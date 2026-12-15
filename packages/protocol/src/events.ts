@@ -258,10 +258,32 @@ export const ItemTransferredEventSchema = event(
   }),
 );
 
-/** The adventure's objective became true. Recorded once; it stays complete (ADR 0023). */
+/**
+ * One of the adventure's objectives became true. Recorded once; it stays complete (ADR 0023,
+ * ADR 0024). Only party-visible objectives reach clients.
+ */
 export const ObjectiveCompletedEventSchema = event(
   'ObjectiveCompleted',
-  z.object({ text: z.string() }),
+  z.object({
+    /** Absent in events from before several objectives (ADR 0024): the single `objective`. */
+    objectiveId: ContentIdSchema.optional(),
+    text: z.string(),
+  }),
+);
+
+/**
+ * A declared state value of the adventure changed (ADR 0024). Values the adventure marks `gm`
+ * are server-only events.
+ */
+export const AdventureStateChangedEventSchema = event(
+  'AdventureStateChanged',
+  z.object({ id: ContentIdSchema, from: ContentIdSchema, to: ContentIdSchema }),
+);
+
+/** The first authored ending whose condition holds; recorded once, and play goes on (ADR 0024). */
+export const EndingReachedEventSchema = event(
+  'EndingReached',
+  z.object({ endingId: ContentIdSchema, text: z.string() }),
 );
 
 /** Server-only: a consequence that could not be applied, and why. */
@@ -387,6 +409,8 @@ export const GameEventSchema = z.discriminatedUnion('type', [
   FactRecordedEventSchema,
   ItemTransferredEventSchema,
   ObjectiveCompletedEventSchema,
+  AdventureStateChangedEventSchema,
+  EndingReachedEventSchema,
   ConsequenceNotAppliedEventSchema,
   AdjudicationEndedEventSchema,
   RoomDescribedEventSchema,

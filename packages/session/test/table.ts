@@ -134,7 +134,12 @@ export class Table {
       const key = presenceKey(actor.locationId, regionId);
       presence[key] = this.state.presence[key] ?? 0;
     }
-    return { entities, presence };
+    const declared = this.session.world.adventure.state;
+    if (declared.length === 0) return { entities, presence };
+    const state = Object.fromEntries(
+      declared.map((variable) => [variable.id, this.state.adventureState[variable.id]?.rev ?? 0]),
+    );
+    return { entities, presence, state };
   }
 
   /** Starts the next attempt of a stage; returns the stage reference for the answer. */

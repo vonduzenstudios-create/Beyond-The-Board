@@ -6,6 +6,7 @@ import type {
   PlayerSummary,
   PlayerView,
 } from '@btb/protocol';
+import { stateValue } from './adventure-state';
 import { canSee, type RecordedEvent } from './audience';
 import { effectiveSettings } from './adjudication/common';
 import { keyHoldersOf } from './adjudication/consequences';
@@ -135,7 +136,7 @@ export function projectForPlayer(
       };
     });
 
-  const objective = world.adventure.objective;
+  const ending = world.adventure.endings.find((candidate) => candidate.id === state.endingId);
   const holders = holdersOf(state, playerId);
   const journal: PlayerView['journal'] = [];
   for (const key of holders) {
@@ -177,7 +178,23 @@ export function projectForPlayer(
     },
     creatures,
     objects,
-    objective: objective ? { text: objective.text, complete: state.objectiveComplete } : null,
+    // GM-only objectives and state values never reach a client (ADR 0024).
+    objectives: world.objectives
+      .filter((objective) => objective.visibility === 'party')
+      .map((objective) => ({
+        id: objective.id,
+        text: objective.text,
+        optional: objective.optional,
+        complete: state.objectivesCompleted.includes(objective.id),
+      })),
+    adventureState: world.adventure.state
+      .filter((variable) => variable.visibility === 'party')
+      .map((variable) => ({
+        id: variable.id,
+        label: variable.label,
+        value: stateValue(world, state, variable.id)!,
+      })),
+    ending: ending ? { id: ending.id, text: ending.text } : null,
     attention: state.attention
       ? {
           adjudicationId: state.attention.adjudicationId,

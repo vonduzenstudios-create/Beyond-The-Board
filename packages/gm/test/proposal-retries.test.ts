@@ -44,6 +44,6 @@ describe('equivalent invalid proposals', () => {
     expect(outcomes.slice(0, 4)).toEqual(['ok', 'rejected', 'ok', 'repeated']);
     expect(seen[0]?.join(' ')).toMatch(/Not possible now: environment chest -> open/);
     expect(t.state.objects['chest']?.state).toBe('locked');
-    expect(t.state.objectiveComplete).toBe(false);
+    expect(t.state.objectivesCompleted).toEqual([]);
   });
 });

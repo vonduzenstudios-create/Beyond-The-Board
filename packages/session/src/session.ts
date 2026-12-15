@@ -1,4 +1,6 @@
 import type { Command, GameEvent, PlayerView, Rejection } from '@btb/protocol';
+import { applyPending } from './adjudication/consequences';
+import { progressEvents } from './adventure-state';
 import type { RecordedEvent } from './audience';
 import { definitionFor, type PendingEvent } from './handlers';
 import { authorizeIssuer, playerIssuer, type Issuer } from './issuer';
@@ -295,14 +297,15 @@ function run(
   const outcome = definition.handle({ world, state: work.state, issuer, at }, command);
   if (!outcome.ok) return refuse(outcome.rejection);
 
+  const events = withOutcomes(world, work.state, outcome.events);
   const afterSeq = work.state.lastSeq;
-  const pendingCount = outcome.events.length;
+  const pendingCount = events.length;
   const entry: LedgerEntry = {
     commandId: command.id,
     fingerprint,
     outcome: { status: 'accepted', afterSeq, lastSeq: afterSeq + pendingCount },
   };
-  const batch = commitBatch(work, issuer, command.id, at, outcome.events, [{ issuer, entry }]);
+  const batch = commitBatch(work, issuer, command.id, at, events, [{ issuer, entry }]);
   advanceQueue(world, work, at);
   return { outcome: 'accepted', events: batch.events, batches: work.batches };
 }
@@ -413,7 +416,7 @@ function advanceQueue(world: SessionWorld, work: Work, at: number): void {
       continue;
     }
     const afterSeq = work.state.lastSeq;
-    const events = [release(), ...outcome.events];
+    const events = withOutcomes(world, work.state, [release(), ...outcome.events]);
     commitBatch(work, issuer, head.commandId, at, events, [
       {
         issuer,
@@ -425,6 +428,23 @@ function advanceQueue(world: SessionWorld, work: Work, at: number): void {
       },
     ]);
   }
+}
+
+/**
+ * A handler's events followed by the objectives and ending they make true (ADR 0024): checked
+ * after every accepted command, so walking into a region or a ruling can complete one alike.
+ */
+function withOutcomes(
+  world: SessionWorld,
+  state: SessionState,
+  events: readonly PendingEvent[],
+): readonly PendingEvent[] {
+  if (
+    events.length === 0 ||
+    (world.objectives.length === 0 && world.adventure.endings.length === 0)
+  )
+    return events;
+  return [...events, ...progressEvents(world, applyPending(state, events))];
 }
 
 function rejection(code: Rejection['code'], message: string): Rejection {

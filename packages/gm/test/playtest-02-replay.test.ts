@@ -89,7 +89,7 @@ describe('run 1 events 71 to 75, run 2 events 77 to 81 and 197 to 201: taking is
     expect(notes[0]?.join(' ')).toMatch(/Does not follow from the action/);
     expect(notes[1]?.join(' ')).toMatch(/Not possible now: .*locked and .* does not carry its key/);
     expect(JSON.stringify(t.state.objects['reliquary'])).toBe(before);
-    expect(t.state.objectiveComplete).toBe(false);
+    expect(t.state.objectivesCompleted).toEqual([]);
     expect(events(t, 'ObjectiveCompleted')).toHaveLength(0);
     expect(events(t, 'ItemTransferred')).toHaveLength(0);
   });
@@ -313,7 +313,7 @@ describe('run 2 events 95 to 144 and 172 to 189: keys change hands only by custo
     await t.settle();
     expect(t.state.adjudications[String(open)]?.check ?? null).toBeNull();
     expect(t.state.objects['reliquary']?.state).toBe('open');
-    expect(t.state.objectiveComplete).toBe(true);
+    expect(t.state.objectivesCompleted).toEqual(['objective']);
     // Event 187: asked again, nothing changes and completion is not repeated.
     t.declare('Open the caskets', 'interact', ['reliquary']);
     await t.settle();

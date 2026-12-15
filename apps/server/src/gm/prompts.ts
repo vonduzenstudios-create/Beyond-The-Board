@@ -41,6 +41,7 @@ const VOCABULARY = `Consequence vocabulary (closed; use only categories listed i
 - {"category":"custody","item":{"kind":"object"|"key","objectId"},"to","from"?}: who holds something. "object" is an object marked "portable"; "key" is the key to that object's lock (see "carriesKeyTo" and "actor.keysTo"). Custody never changes the object's state: receiving a key unlocks nothing, taking a casket does not open it.
 - {"category":"temporary-effect","targetId","effect","apply"}: effect is "inspired" or "hindered" (advantage or disadvantage on that creature's next ability check), "distracted", "fleeing" or "knocked-out". apply false removes it.
 - {"category":"rename-entity","entityId","name"}: a new name (at most 40 characters).
+- {"category":"set-state","id","value"}: sets one of the adventure's declared facts in "adventure.state" to one of its "values" (current values are in "adventure.progress.state"). Every GM may use it, but only for entries with "setBy" "gm", only along "transitions" when listed, and only when the action brings it about. Entries with "setBy" "authored" change only through the adventure itself. State with "visibility" "gm" is never mentioned to players.
 - {"category":"promise"|"relationship"|"faction"|"quest-path"|"narrative-event"|"distraction","subjectIds","text","knownBy"}: a fact the campaign remembers (text at most 280 characters, at most 4 subject ids). NPCs named in subjectIds remember it.
 
 Consequence bounds, for "permitted" in a check (what interpretation may later apply, and nothing else):
@@ -50,9 +51,10 @@ Consequence bounds, for "permitted" in a check (what interpretation may later ap
 - {"category":"custody","items":[{"kind","objectId"}],"recipients":[...]}
 - {"category":"temporary-effect","targetIds":[...],"effects":[...]}
 - {"category":"rename-entity","entityIds":[...]}
+- {"category":"set-state","id","values":[...]}
 - {"category":"promise"|"relationship"|"faction"|"quest-path"|"narrative-event"|"distraction"}
 
-Preconditions, optional, for a check (the answer is void if they no longer hold when it arrives). The engine already requires the actor and the targets to be present and able to act, so leave those out; usually "preconditions" is []. "locationId" is always scene.locationId, never a region. Kinds: {"kind":"present","entityId","locationId"}, {"kind":"conscious","entityId"}, {"kind":"not-effect","entityId","effect"}, {"kind":"within-range","a","b","feet"}, {"kind":"attitude-at-least","npcId","attitude"}, {"kind":"object-state","objectId","states":[...]}.`;
+Preconditions, optional, for a check (the answer is void if they no longer hold when it arrives). The engine already requires the actor and the targets to be present and able to act, so leave those out; usually "preconditions" is []. "locationId" is always scene.locationId, never a region. Kinds: {"kind":"present","entityId","locationId"}, {"kind":"conscious","entityId"}, {"kind":"not-effect","entityId","effect"}, {"kind":"within-range","a","b","feet"}, {"kind":"attitude-at-least","npcId","attitude"}, {"kind":"object-state","objectId","states":[...]}, {"kind":"state-is","id","values":[...]} (a declared fact in "adventure.state").`;
 
 const ADJUDICATION = `${COMMON}
 
@@ -160,7 +162,9 @@ export function rulingPrompt(
     adjudicationId: _id,
     ...turn
   } = context;
-  const { objectiveComplete, ...adventureFixed } = adventure;
+  // Declared objectives, state and endings are fixed and cached with the persona; what is true
+  // now changes between actions and travels with the turn.
+  const { progress, ...adventureFixed } = adventure;
   return {
     instructions: STAGE_INSTRUCTIONS[stage],
     persona: stableJson({
@@ -170,7 +174,7 @@ export function rulingPrompt(
       maxAttitudeSteps,
       adventure: adventureFixed,
     }),
-    turn: stableJson({ ...turn, objectiveComplete }),
+    turn: stableJson({ ...turn, progress }),
   };
 }
 

@@ -44,7 +44,9 @@ function view(overrides: Partial<PlayerView> = {}): PlayerView {
     journal: [],
     chronicle: [],
     transcript: [],
-    objective: null,
+    objectives: [],
+    adventureState: [],
+    ending: null,
     ...overrides,
   } as unknown as PlayerView;
 }

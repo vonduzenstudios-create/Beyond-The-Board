@@ -19,6 +19,7 @@ import {
   findRecord,
   isTerminal,
   requiredBasisKeys,
+  stateBasisKey,
 } from '../adjudication/common';
 import {
   applyConsequences,
@@ -28,6 +29,7 @@ import {
   type ApplyHow,
 } from '../adjudication/consequences';
 import { objectReachProblem } from '../access';
+import { stateRev, stateRulingProblem, stateVariable } from '../adventure-state';
 import { isObjectVisibleToParty, regionIdsOf } from '../knowledge';
 import {
   checkAdvantage,
@@ -96,6 +98,8 @@ function unknownReference(
           return entity(precondition.npcId);
         case 'object-state':
           return entity(precondition.objectId);
+        case 'state-is':
+          return stateVariable(world, precondition.id) ? undefined : `state "${precondition.id}"`;
       }
     })();
     if (problem) return problem;
@@ -117,6 +121,8 @@ function aboutPrecondition(precondition: CheckSpec['preconditions'][number], key
       return key === precondition.npcId;
     case 'object-state':
       return key === precondition.objectId;
+    case 'state-is':
+      return key === stateBasisKey(precondition.id);
   }
 }
 
@@ -278,6 +284,11 @@ export const startAdjudicationAttempt: CommandDefinition<'StartAdjudicationAttem
         return reject('invalid-message', `The basis names an unknown revision of ${id}.`);
       }
     }
+    for (const [id, rev] of Object.entries(basis.state ?? {})) {
+      if (!stateVariable(world, id) || rev > stateRev(state, id)) {
+        return reject('invalid-message', `The basis names an unknown revision of state ${id}.`);
+      }
+    }
     return accept({
       type: 'AdjudicationAttemptStarted',
       payload: {
@@ -354,6 +365,8 @@ function boundProblem(
       return bound.targetIds.every((id) => state.creatures[id]) ? undefined : 'Unknown target.';
     case 'rename-entity':
       return bound.entityIds.every((id) => state.creatures[id]) ? undefined : 'Unknown creature.';
+    case 'set-state':
+      return stateRulingProblem(world, bound.id, bound.values);
     default:
       return undefined;
   }
@@ -374,6 +387,8 @@ function describeConsequence(consequence: Consequence): string {
       return `temporary-effect ${consequence.effect} on ${consequence.targetId}`;
     case 'rename-entity':
       return `rename-entity ${consequence.entityId}`;
+    case 'set-state':
+      return `set-state ${consequence.id} -> ${consequence.value}`;
     default:
       return `a ${consequence.category} fact`;
   }
@@ -461,7 +476,9 @@ function repeatedCheckProblem(
                 ? `att:${bound.npcId}`
                 : bound.category === 'custody'
                   ? `cus:${bound.items.map(itemKey).sort().join(',')}`
-                  : bound.category,
+                  : bound.category === 'set-state'
+                    ? `state:${bound.id}`
+                    : bound.category,
         )
         .sort(),
     ]);

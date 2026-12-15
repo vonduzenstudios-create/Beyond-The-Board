@@ -167,7 +167,19 @@ export const PlayerViewSchema = z.object({
   }),
   creatures: z.array(CreatureViewSchema),
   objects: z.array(ObjectViewSchema),
-  objective: z.object({ text: z.string(), complete: z.boolean() }).nullable(),
+  /** The party's objectives, in authored order (ADR 0024). GM-only objectives are left out. */
+  objectives: z.array(
+    z.object({
+      id: ContentIdSchema,
+      text: z.string(),
+      optional: z.boolean(),
+      complete: z.boolean(),
+    }),
+  ),
+  /** The adventure's declared state the party can see; values marked `gm` are left out. */
+  adventureState: z.array(z.object({ id: ContentIdSchema, label: z.string(), value: z.string() })),
+  /** The authored ending reached, once one has been. */
+  ending: z.object({ id: ContentIdSchema, text: z.string() }).nullable(),
   /** Who has the GM's attention, or null during free exploration (ADR 0016). */
   attention: z
     .object({

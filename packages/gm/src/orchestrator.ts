@@ -11,7 +11,10 @@ import { sleep, type GmClock } from './clock';
 import { GmConfigSchema, type GmConfig, type GmConfigInput } from './config';
 import {
   adjudicationContext,
+  adventureNarrationSafe,
+  checkNamesHiddenState,
   interpretationContext,
+  narrationSafeAdventure,
   type AdjudicationContext,
   type InterpretationContext,
 } from './context';
@@ -159,7 +162,7 @@ export function narrationSafe(context: InterpretationContext): InterpretationCon
   );
   return {
     ...context,
-    adventure: { ...context.adventure, briefing: '' },
+    adventure: narrationSafeAdventure(context.adventure, context.scene),
     scene: {
       ...context.scene,
       creatures: context.scene.creatures.map(
@@ -173,6 +176,16 @@ export function narrationSafe(context: InterpretationContext): InterpretationCon
         .map(({ gmNotes: _notes, ...secret }) => secret),
     },
   };
+}
+
+/** Whether retry notes name GM-only declared state (they repeat rejected proposals). */
+function hiddenStateInNotes(
+  adventure: InterpretationContext['adventure'],
+  notes: readonly string[] | undefined,
+): boolean {
+  if (!notes?.length) return false;
+  const hidden = adventure.state.filter((variable) => variable.visibility !== 'party');
+  return hidden.some((variable) => notes.some((note) => note.includes(variable.id)));
 }
 
 /**
@@ -593,7 +606,12 @@ export class GmOrchestrator {
     }
     const command = this.decisionCommand(key, ref, current, decision);
     if (decision.kind === 'resolve_without_roll') {
-      if (decision.narration && this.config.combineNoRollNarration && isNarrationSafe(context)) {
+      if (
+        decision.narration &&
+        this.config.combineNoRollNarration &&
+        isNarrationSafe(context) &&
+        adventureNarrationSafe(this.port.world, this.port.state())
+      ) {
         this.held.set(adjudicationId, { text: decision.narration, requireAllApplied: true });
       }
     } else if (decision.kind === 'decline') {
@@ -779,7 +797,13 @@ export class GmOrchestrator {
     const context = notes?.length ? { ...retrieved, retry: { problems: [...notes] } } : retrieved;
     const key = requestKey(adjudicationId, 'interpretation', attempt);
     const ref = { adjudicationId, stage: 'interpretation' as const, attempt };
-    const combined = path === 'C';
+    // Path C shares one call between interpretation and narration, so the call sees only what
+    // narration may (narrationSafe). A check about GM-only declared state needs that state to be
+    // interpreted: it is interpreted alone and narrated separately (ADR 0024).
+    const combined =
+      path === 'C' &&
+      !checkNamesHiddenState(context.check, context.adventure) &&
+      !hiddenStateInNotes(context.adventure, notes);
     const meta = {
       adjudicationId,
       stage: combined ? ('interpret-and-narrate' as const) : ('interpretation' as const),

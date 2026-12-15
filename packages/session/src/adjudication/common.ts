@@ -9,6 +9,7 @@ import {
   type Precondition,
 } from '@btb/rules';
 import type { PendingEvent } from '../handlers/types';
+import { stateRev, stateValue } from '../adventure-state';
 import { creatureFootprint, distanceFeet, objectCells, regionIdsOf } from '../knowledge';
 import {
   presenceKey,
@@ -85,7 +86,15 @@ export function changedSinceBasis(state: SessionState, basis: Basis | null): str
   for (const [key, rev] of Object.entries(basis.presence)) {
     if ((state.presence[key] ?? 0) !== rev) changed.push(key);
   }
+  for (const [id, rev] of Object.entries(basis.state ?? {})) {
+    if (stateRev(state, id) !== rev) changed.push(stateBasisKey(id));
+  }
   return changed.sort();
+}
+
+/** How a changed declared state value is named among changed basis keys (ADR 0024). */
+export function stateBasisKey(id: string): string {
+  return `state:${id}`;
 }
 
 /** The current revisions of everything an attempt about this adjudication must read. */
@@ -152,6 +161,10 @@ export function holds(
     case 'object-state': {
       const object = state.objects[precondition.objectId];
       return object !== undefined && precondition.states.includes(object.state);
+    }
+    case 'state-is': {
+      const value = stateValue(world, state, precondition.id);
+      return value !== undefined && precondition.values.includes(value);
     }
   }
 }
@@ -264,7 +277,8 @@ export function endEvent(
       status,
       reason,
       notice: NOTICES[reason],
-      changedSinceBasis: changed.filter((id) => !id.includes('/')),
+      // Entity ids only: presence keys and declared state stay server-side.
+      changedSinceBasis: changed.filter((id) => !id.includes('/') && !id.includes(':')),
       presentationDeadlineAt: at + state.timing.presentationMs,
     },
     audience: { kind: 'party' },
