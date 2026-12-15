@@ -1,6 +1,7 @@
 import { RuntimeIdSchema } from '@btb/core';
 import { GameEventSchema, type GameEvent } from '@btb/protocol';
 import { z } from 'zod';
+import { IssuerSchema } from './issuer';
 
 /**
  * Who may learn about an event. Every committed event carries one; the host filters by it before
@@ -17,8 +18,8 @@ export type Audience = z.infer<typeof AudienceSchema>;
 export const RecordedEventSchema = z.object({
   event: GameEventSchema,
   audience: AudienceSchema,
-  /** Player (or future "gm"/"host" issuer) whose command caused it. */
-  issuer: RuntimeIdSchema.nullable(),
+  /** Who issued the command that caused it. */
+  issuer: IssuerSchema,
 });
 export type RecordedEvent = z.infer<typeof RecordedEventSchema>;
 

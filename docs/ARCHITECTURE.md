@@ -68,8 +68,15 @@ enforces the whole matrix; a planted forbidden import was verified to fail it.
   `MoveCharacter`. Rejection codes are typed (`not-authorized`, `occupied`, `unreachable`, ...).
 - Events implemented: `GameMasterSelected`, `CampaignSettingsChanged`, `CreatureMoved`,
   `RegionsRevealed`, each with an audience.
-- Idempotency: the last 1024 command ids are remembered; a repeat is answered `duplicate`.
-- Saves: `{ format, schemaVersion, state, log }`, validated and checked against content on load.
+- Issuers: `player` (built by the host from a connection) or `gm` (server code only). Each command
+  declares which issuers it accepts; host and GM permissions are independent (ADR 0018).
+- Idempotency: a command ledger beside the state keeps the last 256 commands per issuer with their
+  outcome. A resend of the same command replays the original result; reusing an id for a different
+  command is rejected `command-id-conflict` (ADR 0018).
+- Atomicity: a command's events are applied to a copy and committed with the ledger in one step; a
+  failure commits nothing and the host answers `internal-error`.
+- Saves: `{ format, schemaVersion, state, events, commandLedger }` (format version 2), validated
+  and checked against content and the state on load.
 
 ## Coordinates
 
