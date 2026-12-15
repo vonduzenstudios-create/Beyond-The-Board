@@ -23,4 +23,6 @@ the owner's adjudication amendment).
 
 ## Notes
 
-Details in `docs/AI_GM_SPEC.md`.
+Details in `docs/AI_GM_SPEC.md`. How GM commands relate to work in flight, other players' actions,
+stale answers, timeouts, retries and recovery is decided in ADR 0016; spend and billing recovery in
+ADR 0017. The GM issuer itself is ADR 0018.

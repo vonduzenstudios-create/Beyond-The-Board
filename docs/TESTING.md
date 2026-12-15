@@ -37,8 +37,10 @@ production build. GitHub Actions runs the same command on every push and pull re
 - Still missing from audit F12, to add with their fixes: invariant checks after every command and
   on loading corrupted saves (F6, with the server journal); a hidden NPC moving while two clients
   are connected (F7); a two-player random-command property test checking invariants, replay
-  equality and leaks; the asynchronous adjudication scenarios (F4: guard, unrelated change,
-  timeout, restart with a pending adjudication); hidden blockers once line of sight lands (F11).
+  equality and leaks; the asynchronous adjudication scenarios S1 to S23 in ADR 0016 (guard, queue,
+  rolls, presentation, timeouts, disconnects, restarts); the recovery and spend tests in ADR 0017;
+  the roll input tests in ADR 0019 (virtual and manual entry); hidden blockers once line of sight
+  lands (F11). All planned for phase 3 unless stated.
 - `rendering`: board transform clamping and fit-to-table scale.
 - `ui`: the GM selection view-model.
 

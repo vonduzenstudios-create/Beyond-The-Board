@@ -40,6 +40,7 @@ the GM narrates the confirmed outcome → the world remembers.
 | Campaign settings stored and changeable by host            | implemented (no UI to edit them yet)          |
 | Enter VR, seated at the table, controller rays             | implemented, emulator-tested only             |
 | AI GM adjudication and narration                           | planned, phase 3                              |
+| Rolling checks: Roll button and manual entry of real dice  | planned, phase 3 (ADR 0019)                   |
 | Physical dice                                              | planned, phase 5                              |
 | Characters, combat, rules engine                           | planned, phases 6 and 7                       |
 | First-person perspective                                   | planned, phase 4                              |

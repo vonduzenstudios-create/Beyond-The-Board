@@ -31,16 +31,17 @@ Status: **implemented** (code and tests exist), **partial**, **planned**.
 
 ## Planned
 
-| Area                                                                                    | Phase | Notes                                                                                         |
-| --------------------------------------------------------------------------------------- | ----- | --------------------------------------------------------------------------------------------- |
-| Ability checks, DCs, advantage/disadvantage, committed checks                           | 3     | No automatic natural 20 or 1 on ability checks. Degrees of success only as labelled settings. |
-| Speed limits per turn (a move is not yet limited by speed)                              | 7     | `findPath` already accepts a cost limit.                                                      |
-| Difficult terrain, doors (open, locked), elevation, flying                              | 4, 7  | Multiplier constant exists; nothing uses it yet.                                              |
-| Physical dice with authoritative results                                                | 5     | Result chosen by the session; die orientation chosen so the face lands without relabelling.   |
-| Effects: damage, healing, saves, conditions, areas, durations, concentration, resources | 6     | Data-driven, each with provenance.                                                            |
-| Characters: classes, species, SRD 5.2.1 backgrounds, equipment, spells                  | 6, 7  | Original backstories for every prebuilt character.                                            |
-| Initiative, actions, reactions, opportunity attacks, cover, line of sight               | 7     |                                                                                               |
-| Rests, exhaustion, death saves                                                          | 7, 8  |                                                                                               |
+| Area                                                                                      | Phase | Notes                                                                                         |
+| ----------------------------------------------------------------------------------------- | ----- | --------------------------------------------------------------------------------------------- |
+| Ability checks, DCs, advantage/disadvantage, committed checks                             | 3     | No automatic natural 20 or 1 on ability checks. Degrees of success only as labelled settings. |
+| Speed limits per turn (a move is not yet limited by speed)                                | 7     | `findPath` already accepts a cost limit.                                                      |
+| Difficult terrain, doors (open, locked), elevation, flying                                | 4, 7  | Multiplier constant exists; nothing uses it yet.                                              |
+| Player rolls: virtual (session RNG) or manual entry of real dice, one resolution function | 3     | Dice requests with mixed terms, advantage and disadvantage; method recorded (ADR 0019).       |
+| Physical dice with authoritative results                                                  | 5     | Result chosen by the session; die orientation chosen so the face lands without relabelling.   |
+| Effects: damage, healing, saves, conditions, areas, durations, concentration, resources   | 6     | Data-driven, each with provenance.                                                            |
+| Characters: classes, species, SRD 5.2.1 backgrounds, equipment, spells                    | 6, 7  | Original backstories for every prebuilt character.                                            |
+| Initiative, actions, reactions, opportunity attacks, cover, line of sight                 | 7     |                                                                                               |
+| Rests, exhaustion, death saves                                                            | 7, 8  |                                                                                               |
 
 ## SRD attribution
 
