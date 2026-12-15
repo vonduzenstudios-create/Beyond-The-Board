@@ -5,11 +5,11 @@ import { spawn, type ChildProcess } from 'node:child_process';
  *
  *   pnpm play                  free mock GM; no request reaches the Claude API
  *   pnpm play:live             Haiku first; Haiku and Sonnet selectable in the game (paid)
- *   pnpm play -- --live --gm sonnet
+ *   pnpm play --live --gm sonnet
  *
  * Every argument is passed to the game server (see apps/server/src/main.ts). Stop with Ctrl+C.
  */
-const serverArgs = process.argv.slice(2);
+const serverArgs = process.argv.slice(2).filter((arg) => arg !== '--');
 const port = Number(valueOf('--port') ?? 8787);
 const url = `http://localhost:5173/?server=ws://127.0.0.1:${port}`;
 

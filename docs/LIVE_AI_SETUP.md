@@ -52,12 +52,12 @@ run `/login` in Claude Code first.
 
 From the repository folder (`C:\Games\Beyond-The-Board`), after `git pull` and `pnpm install`:
 
-| Command                           | What runs                                                            |
-| --------------------------------- | -------------------------------------------------------------------- |
-| `pnpm play`                       | Server and client with the free mock GM. No request reaches the API. |
-| `pnpm play:live`                  | Paid models allowed; starts on Haiku. Switch to Sonnet in the game.  |
-| `pnpm play -- --live --gm sonnet` | Starts on Sonnet.                                                    |
-| `pnpm play -- --live --reset`     | Sets the stored game aside and starts the scenario afresh.           |
+| Command                        | What runs                                                            |
+| ------------------------------ | -------------------------------------------------------------------- |
+| `pnpm play`                    | Server and client with the free mock GM. No request reaches the API. |
+| `pnpm play:live`               | Paid models allowed; starts on Haiku. Switch to Sonnet in the game.  |
+| `pnpm play --live --gm sonnet` | Starts on Sonnet.                                                    |
+| `pnpm play --live --reset`     | Sets the stored game aside and starts the scenario afresh.           |
 
 Then open **http://localhost:5173/?server=ws://127.0.0.1:8787**.
 
@@ -77,6 +77,18 @@ Then open **http://localhost:5173/?server=ws://127.0.0.1:8787**.
 
 To play all five GMs on both models, a practical order is: Haiku with each GM (New game between),
 then Sonnet with each GM.
+
+### Playing from GitHub Pages instead
+
+The hosted test build can use a server on your PC, so nothing else needs to run locally:
+
+1. In the repository folder: `pnpm serve:live` (or `pnpm serve` for the free mock). This runs only
+   the game server, allowing the Pages site as a browser origin.
+2. Open https://vonduzenstudios-create.github.io/Beyond-The-Board/?server=ws://127.0.0.1:8787 on
+   the same PC. If the browser asks to allow access to devices on your local network, allow it for
+   this site. The credential stays in the server on your PC; the page only talks to it.
+
+Without `?server=...` the Pages build plays in the browser with the mock GM, as before.
 
 ## 3. Limits and records
 

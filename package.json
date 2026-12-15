@@ -13,6 +13,8 @@
     "game-server": "tsx apps/server/src/main.ts",
     "play": "tsx tools/play.ts",
     "play:live": "tsx tools/play.ts --live --gm haiku",
+    "serve": "tsx apps/server/src/main.ts --allow-origin https://vonduzenstudios-create.github.io",
+    "serve:live": "tsx apps/server/src/main.ts --live --gm haiku --allow-origin https://vonduzenstudios-create.github.io",
     "typecheck": "pnpm -r --parallel typecheck && tsc --noEmit -p tools",
     "lint": "eslint . && pnpm lint:boundaries",
     "lint:boundaries": "depcruise apps packages tools --config .dependency-cruiser.cjs",

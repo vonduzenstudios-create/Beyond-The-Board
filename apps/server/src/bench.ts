@@ -39,6 +39,8 @@ import { openSpendStore } from './gm/stores';
  *   --data-dir <dir> where the spend ledger is (default .data/server, shared with the server)
  */
 const { values } = parseArgs({
+  // `pnpm <script> -- --flag` passes the `--` through; it separates nothing here.
+  args: process.argv.slice(2).filter((arg) => arg !== '--'),
   options: {
     profile: { type: 'string', multiple: true, default: [] },
     gm: { type: 'string', multiple: true, default: [] },

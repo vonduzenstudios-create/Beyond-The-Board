@@ -40,6 +40,8 @@ import { sessionHolder } from './session-store';
  *                         mock GM runs and no request reaches the Claude API.
  */
 const { values } = parseArgs({
+  // `pnpm <script> -- --flag` passes the `--` through; it separates nothing here.
+  args: process.argv.slice(2).filter((arg) => arg !== '--'),
   options: {
     port: { type: 'string', default: '8787' },
     hostname: { type: 'string', default: '127.0.0.1' },
@@ -183,6 +185,11 @@ try {
   console.info(
     `Listening on port ${server.port}: ws://${values.hostname}:${server.port}${PLAY_PATH}?player=<id>`,
   );
+  for (const origin of extraOrigins) {
+    console.info(
+      `Play from ${origin}: add ?server=ws://127.0.0.1:${server.port} to the game's address.`,
+    );
+  }
   const stop = (): void => {
     void server.close().then(() => {
       spend.store.close();
