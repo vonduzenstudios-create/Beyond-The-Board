@@ -261,7 +261,11 @@ function roles(text: string, characters: readonly Character[]): Mention[] {
         'iu',
       ).exec(lower);
       const index = at ? at.index + at[1]!.length : lower.indexOf(name);
-      const clause = lower.slice(0, index).split(/[,;:.!?…—–]/).at(-1) ?? '';
+      const clause =
+        lower
+          .slice(0, index)
+          .split(/[,;:.!?…—–]/)
+          .at(-1) ?? '';
       const lead = clause
         .split(/[^\p{L}]+/u)
         .filter((word) => word.length > 0 && !LEADING.has(word));

@@ -130,6 +130,11 @@ export const TranscriptItemSchema = z.discriminatedUnion('kind', [
     /** Only when the players were shown the DC. */
     dc: z.number().int().optional(),
     success: z.boolean(),
+    /**
+     * Information gathering (a search or a question): the result is what was learned, so the
+     * table shows the total without a success or failure label (ADR 0023).
+     */
+    openEnded: z.boolean().optional(),
   }),
   z.object({
     kind: z.literal('room'),

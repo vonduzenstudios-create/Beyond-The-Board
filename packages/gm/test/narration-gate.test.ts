@@ -21,7 +21,12 @@ const pieces =
   });
 
 function persuaded(provider: ScriptedProvider) {
-  const t = new Playtest({ content, gameMasterId: 'seraphina', provider, config: { rollPath: 'A' } });
+  const t = new Playtest({
+    content,
+    gameMasterId: 'seraphina',
+    provider,
+    config: { rollPath: 'A' },
+  });
   const id = t.declare('I tell Tobin I honour Saint Varra and need his help.', 'persuade', [
     'warden',
   ]);
@@ -133,6 +138,7 @@ describe('answers from committed state when nothing changed', () => {
     );
     provider.narrateOnce.push(() => ({
       deltas: (async function* () {
+        yield '';
         await Promise.resolve();
         throw new ProviderError('connection lost', 'no');
       })(),

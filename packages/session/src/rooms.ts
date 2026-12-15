@@ -79,7 +79,16 @@ export function observerOf(
   return creature ? { cells: creatureFootprint(world, creature), cameFrom } : undefined;
 }
 
-const COMPASS = ['east', 'south-east', 'south', 'south-west', 'west', 'north-west', 'north', 'north-east'];
+const COMPASS = [
+  'east',
+  'south-east',
+  'south',
+  'south-west',
+  'west',
+  'north-west',
+  'north',
+  'north-east',
+];
 
 function centre(cells: readonly { col: number; row: number }[]): { x: number; y: number } {
   const n = Math.max(1, cells.length);

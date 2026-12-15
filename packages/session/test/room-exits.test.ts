@@ -40,7 +40,13 @@ function withIdol(): Table {
   return new Table({ content: result.bundle });
 }
 
-const text = (t: Table, state: SessionState, regionId: string, observer?: string, from?: string[]) =>
+const text = (
+  t: Table,
+  state: SessionState,
+  regionId: string,
+  observer?: string,
+  from?: string[],
+) =>
   describeRoom(
     t.session.world,
     state,
