@@ -304,6 +304,11 @@ Offline estimate at 2026-12-15 prices for 120 actions (5 GMs, paths A to C): Hai
 characters a token, cached system prompts and typical answer lengths; they are estimates, not
 measurements.
 
+**Scenario (owner, 2026-12-15):** the experiential comparison and the five-GM human playtests run on
+The Ratcatcher once it is playable (roadmap phase 3 step 5); the Old Crypt stays an automated
+regression and technical-benchmark scenario. The full versus lean context experiment (ADR 0024 §5)
+is a separate evaluation.
+
 Run identical scenarios with Haiku and Sonnet-class models across all five GMs and measure:
 latency, time to first streamed narration, total resolution time, input and output tokens, prompt
 cache effectiveness, cost per creative action, estimated cost per hour, ruling accuracy against the
