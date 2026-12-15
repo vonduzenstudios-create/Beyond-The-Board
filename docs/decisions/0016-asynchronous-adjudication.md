@@ -609,5 +609,9 @@ Choices made while implementing, within the decision above:
   `rollTimeoutSeconds` (default 120, 0 turns it off). Disconnect grace on the host: 60 s.
 - **Pruning** keeps the 16 newest terminal records; older ids fall below the watermark.
 - **Not yet implemented:** `RouteToMechanic` (no engine mechanic to route to until phases 6 and 7);
-  checks rolled by participants; S6 is client-only (board controls never reach the session); S21 and
-  S22 arrive with `packages/gm`.
+  checks rolled by participants; S21 and S22 arrive with `packages/gm`.
+- **S6** is tested at the host: while an adjudication holds attention, in every phase, another
+  player's resync is answered at once with the current attention and an empty queue, and adds no
+  event, queue entry or ledger record. Board rotation, zoom and camera moves never leave the client
+  (`applyBoardIntent` takes only the board). There is no chat or character-sheet command yet; when
+  they arrive they must be non-consequential and get the same test.

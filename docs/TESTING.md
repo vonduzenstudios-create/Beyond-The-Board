@@ -15,7 +15,7 @@ production build. GitHub Actions runs the same command on every push and pull re
 | `pnpm test`             | Vitest, all in Node                                                     |
 | `pnpm build`            | Vite production build of `apps/client`                                  |
 
-### What the tests cover (154 tests, 20 files)
+### What the tests cover (155 tests, 20 files)
 
 - `core`: seeded RNG determinism and range, unit conversions.
 - `rules`: sizes, campaign settings resolution, dice (`dice.test.ts`: advantage 8 and 17 with +5
@@ -38,7 +38,7 @@ production build. GitHub Actions runs the same command on every push and pull re
     and records nothing; the host answers `internal-error` and keeps serving.
   - `two-clients.test.ts`: replayed results on the wire, a host message carrying a GM issuer still
     acts as the host, other players never receive a command's id.
-  - `adjudication.test.ts`: ADR 0016 scenarios S1 to S5 and S7 to S20 and S23 with a scripted GM
+  - `adjudication.test.ts`: ADR 0016 scenarios S1 to S20 and S23 with a scripted GM (S6: another player resyncs in every phase, from pending to free, and is answered at once with nothing queued, logged or recorded in their ledger)
     (`test/table.ts`): the guard and the queue, stale answers, free exploration, queued moves
     revalidated, cancellation and replacement, assistance, the player's roll, double rolls, manual
     entry, automatic rolls on timeout and disconnect, change after the roll, presentation (host
@@ -54,7 +54,7 @@ production build. GitHub Actions runs the same command on every push and pull re
     rebuilds identical state and ledger, prepared submissions refused after another commit,
     corrupted saves refused with every violation, a save in the middle of an adjudication, version
     2 saves migrate.
-- Still missing: S6 (client only: board controls never reach the session); S21 and S22 and the
+- Still missing: S21 and S22 and the
   spend tests in ADR 0017 (with `packages/gm`); kill-and-recover and journal tests (with
   `apps/server`); a two-player random-command property test checking invariants, replay equality
   and leaks; hidden blockers once line of sight lands (F11).
