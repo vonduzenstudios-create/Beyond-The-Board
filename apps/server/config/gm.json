@@ -1,0 +1,82 @@
+{
+  "defaultProfile": "mock",
+  "profiles": {
+    "mock": {
+      "provider": "mock",
+      "label": "Mock GM (free, offline)",
+      "latency": "lifelike"
+    },
+    "haiku": {
+      "provider": "anthropic",
+      "label": "Claude Haiku 5.5",
+      "model": "claude-haiku-5-5",
+      "pricing": {
+        "checkedOn": "2026-12-15",
+        "source": "https://platform.claude.com/docs/en/about-claude/pricing",
+        "inputPerMTok": 0.1,
+        "outputPerMTok": 0.5,
+        "cacheReadPerMTok": 0.01,
+        "cacheWrite5mPerMTok": 0.125,
+        "cacheWrite1hPerMTok": 0.2,
+        "longContext": {
+          "aboveInputTokens": 100000,
+          "inputPerMTok": 0.5,
+          "outputPerMTok": 2.5,
+          "cacheReadPerMTok": 0.05,
+          "cacheWrite5mPerMTok": 0.625,
+          "cacheWrite1hPerMTok": 1
+        }
+      },
+      "maxOutputTokens": {
+        "adjudication": 1500,
+        "interpretation": 800,
+        "interpret-and-narrate": 1500,
+        "narration": 800
+      },
+      "thinking": "disabled",
+      "effort": "medium",
+      "cacheTtl": "5m",
+      "structuredOutput": true,
+      "requestOverheadTokens": 2000
+    },
+    "sonnet": {
+      "provider": "anthropic",
+      "label": "Claude Sonnet 5.5",
+      "model": "claude-sonnet-5-5",
+      "pricing": {
+        "checkedOn": "2026-12-15",
+        "source": "https://platform.claude.com/docs/en/about-claude/pricing",
+        "inputPerMTok": 2,
+        "outputPerMTok": 10,
+        "cacheReadPerMTok": 0.1,
+        "cacheWrite5mPerMTok": 2.5,
+        "cacheWrite1hPerMTok": 4
+      },
+      "maxOutputTokens": {
+        "adjudication": 1500,
+        "interpretation": 800,
+        "interpret-and-narrate": 1500,
+        "narration": 800
+      },
+      "thinking": "between_tools",
+      "effort": "medium",
+      "cacheTtl": "5m",
+      "structuredOutput": true,
+      "requestOverheadTokens": 2000
+    }
+  },
+  "limits": {
+    "monthlyUsd": 50,
+    "dailyUsd": 5,
+    "sessionUsd": 2,
+    "requestUsd": 0.25,
+    "requestsPerMinute": 30,
+    "concurrentRequests": 2,
+    "warnAt": 0.8
+  },
+  "orchestrator": {
+    "rollPath": "C",
+    "stageTimeoutMs": 20000,
+    "maxAttemptsPerStage": 3
+  }
+}

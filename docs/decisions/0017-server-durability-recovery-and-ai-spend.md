@@ -4,9 +4,9 @@ Status: Accepted. Session-side support **implemented** (phase 3 step 1): committ
 `prepare`/`commit`, `replay`, `checkInvariants`, and invariant checks on restore. The server journal
 and recovery are **implemented** (phase 3 step 2, `apps/server`). The spend ledger (reservations,
 settle, release, unknown outcomes, every limit, recovery) and the orchestrator's recovery rules
-(S21, S22) are **implemented** in `packages/gm` with an in-memory store (phase 3 step 3); a durable
-store on the server comes with the real provider. All of it comes **before any paid AI call is
-enabled**.
+(S21, S22) are **implemented** in `packages/gm` (phase 3 step 3), and the durable server store
+(`apps/server/src/gm/stores.ts`, one ledger for the whole server) with the Claude provider (phase 3
+step 4, ADR 0021). All of it comes **before any paid AI call is enabled**.
 Date: 2026-12-15
 
 ## Context
@@ -266,8 +266,8 @@ authorizes spending.
 - **CLI** (`pnpm game-server`): creates the session from the adventure and players given, or
   recovers it; `--reset` moves the old directory aside and starts afresh. Recovery problems are
   printed and the session is not opened.
-- **Not yet:** player authentication before the server is reachable beyond the owner's machine; the
-  client's WebSocket transport; running the GM orchestrator on the server with a durable spend store
-  (the ledger itself is in `packages/gm`, step 3). After a restart, players who never reconnect now
+- **Not yet:** player authentication before the server is reachable beyond the owner's machine.
+  The client's WebSocket transport and the GM orchestrator on the server with a durable spend store
+  landed in phase 3 step 4 (ADR 0021). After a restart, players who never reconnect now
   start their disconnect grace period when the host starts (phase 3 step 3), so their queued actions
   are dropped and their rolls made like anyone else's.

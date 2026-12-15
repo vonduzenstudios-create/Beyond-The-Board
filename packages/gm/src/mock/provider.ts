@@ -3,11 +3,14 @@ import type { NarrationContext } from '../narration';
 import {
   estimateTokens,
   NO_USAGE,
+  worstCaseUsd,
   type GmProvider,
   type NarrationStream,
   type ProviderAnswer,
+  type ProviderRequest,
   type ProviderUsage,
 } from '../provider';
+import { FREE_PRICING, type ModelPricing } from '../spend';
 import { mockAdjudicate, mockInterpret } from './brain';
 import { mockNarration, predictedNarrationContext } from './narrate';
 
@@ -38,6 +41,8 @@ export interface MockProviderOptions {
   readonly latency?: MockLatency;
   /** How to wait; inject a virtual clock in tests and benchmarks. */
   readonly delay?: (ms: number) => Promise<void>;
+  /** Pretend prices, to exercise spend limits in tests. The mock itself costs nothing. */
+  readonly pricing?: ModelPricing;
 }
 
 const noDelay = (): Promise<void> => Promise.resolve();
@@ -63,24 +68,30 @@ export function chunk(text: string, wordsPerChunk = 3): string[] {
 export class MockGmProvider implements GmProvider {
   readonly model = 'mock';
   readonly maxOutputTokens = 1024;
+  readonly pricing: ModelPricing;
   private readonly latency: MockLatency;
   private readonly delay: (ms: number) => Promise<void>;
 
   constructor(options: MockProviderOptions = {}) {
     this.latency = options.latency ?? INSTANT;
     this.delay = options.delay ?? noDelay;
+    this.pricing = options.pricing ?? FREE_PRICING;
+  }
+
+  maxCostUsd(request: ProviderRequest): number {
+    return worstCaseUsd(estimateTokens(request.context), this.maxOutputTokens, this.pricing);
   }
 
   async adjudicate(context: AdjudicationContext): Promise<ProviderAnswer> {
     await this.delay(this.latency.adjudicateMs);
     const output = mockAdjudicate(context);
-    return { output, usage: usage(context, output) };
+    return { output, usage: usage(context, output), firstTokenMs: this.latency.adjudicateMs };
   }
 
   async interpret(context: InterpretationContext): Promise<ProviderAnswer> {
     await this.delay(this.latency.interpretMs);
     const output = { consequences: mockInterpret(context) };
-    return { output, usage: usage(context, output) };
+    return { output, usage: usage(context, output), firstTokenMs: this.latency.interpretMs };
   }
 
   async interpretAndNarrate(context: InterpretationContext): Promise<ProviderAnswer> {
@@ -88,7 +99,7 @@ export class MockGmProvider implements GmProvider {
     const consequences = mockInterpret(context);
     const narration = mockNarration(predictedNarrationContext(context, consequences));
     const output = { consequences, narration };
-    return { output, usage: usage(context, output) };
+    return { output, usage: usage(context, output), firstTokenMs: this.latency.interpretMs };
   }
 
   narrate(context: NarrationContext): NarrationStream {

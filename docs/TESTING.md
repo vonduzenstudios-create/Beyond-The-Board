@@ -78,8 +78,9 @@ production build. GitHub Actions runs the same command on every push and pull re
   considers your action, manual dice validated with the session's rule and sent raw, streamed
   narration replaced by the chronicle); GM selection.
 - `pnpm bench:gm` runs the phase 3 benchmark with the mock provider and lifelike simulated latency
-  and prints a table per path and GM. With a real provider (owner authorization needed) the same
-  harness produces the Haiku versus Sonnet comparison.
+  and prints a table per path and GM. `--estimate` prices a live run offline. With
+  `--profile <haiku|sonnet> --live --confirm-spend` (owner authorization needed) the same harness
+  produces the Haiku versus Sonnet comparison (`docs/LIVE_AI_SETUP.md`).
 - Still missing: a two-player random-command property test checking invariants, replay equality
   and leaks; hidden blockers once line of sight lands (F11).
 - `server` (ADR 0017 journal and recovery):
@@ -102,6 +103,22 @@ production build. GitHub Actions runs the same command on every push and pull re
   - `kill.test.ts`: the real server process (`pnpm game-server`) killed with SIGKILL after
     acknowledging an accepted and a rejected command; the restarted process recovers both and
     answers resends from the ledger.
+- `server` GM (ADR 0021), all against `FakeApi`, a `fetch` stand-in for the Claude API (no network,
+  no credential, no cost):
+  - `anthropic-provider.test.ts`: requests built from configuration (cached system blocks,
+    thinking per model, structured outputs, streaming); usage, time to first token and stop
+    reason; narration streamed in pieces; refusals; every API error a possibly billed outcome; the
+    prompted-JSON fallback when a schema is refused; every reservation at least the request's bytes
+    plus overhead at the dearest rate plus `max_tokens`, and within the per-request limit; the free
+    preflight passing, and failing closed on a count above the bound or a refused credential.
+  - `config.test.ts`: the checked-in configuration; missing, zero or misspelt prices and unknown
+    default profiles refused; output schemas use only keywords the API accepts.
+  - `spend-store.test.ts`: the durable ledger keeps reservations and settlements (with timings)
+    across restarts and sessions; a crash leaves an unknown outcome counted in full; a torn final
+    entry dropped, a corrupt one refused; one process at a time.
+  - `server-gm.test.ts`: `server-info` on connect, model switching by the host only, unavailable
+    models refused with the picker put back, New game for everyone with the old session kept.
+  - `estimate.test.ts`: the offline estimate prices every recorded request below its worst case.
 - `rendering`: board transform clamping and fit-to-table scale.
 - `ui`: the GM selection view-model.
 

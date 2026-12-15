@@ -27,6 +27,8 @@ import { Timer, type Vector3 } from 'three';
 import { installXrEmulatorIfRequested } from '../dev/xr-emulator';
 import { startLocalGame } from '../local/local-game';
 import { GameClient } from '../net/game-client';
+import type { Transport } from '../net/transport';
+import { serverUrlFromLocation, WebSocketTransport } from '../net/websocket-transport';
 import { applyBoardIntent } from '../interaction/board-controls';
 import { BoardInteraction } from '../interaction/board-interaction';
 import { loadBundledContent } from './content';
@@ -39,7 +41,10 @@ export interface BootstrapTargets {
   readonly uiRoot: HTMLElement;
 }
 
-/** Phase 3 plays the test dungeon offline with a single local player and the mock GM. */
+/**
+ * Phase 3 plays the test dungeon with a single player: in this browser with the mock GM, or on the
+ * game server (`?server=ws://127.0.0.1:8787`), where the GM can run on Claude (ADR 0021).
+ */
 const ADVENTURE_ID = 'proving-grounds';
 const PLAYER_CHARACTERS = ['hero'];
 const ROLL_METHOD_KEY = 'btb.rollMethod';
@@ -73,9 +78,36 @@ export async function bootstrap({ container, canvas, uiRoot }: BootstrapTargets)
   const ui = createUiState();
   const content = loadBundledContent();
 
-  // Game session (local for now) and the client end of the protocol.
-  const local = startLocalGame(content, ADVENTURE_ID, PLAYER_CHARACTERS);
-  const client = new GameClient(local.transport, ui);
+  // Game session (on the server, or in this browser) and the client end of the protocol.
+  const serverUrl = serverUrlFromLocation(window.location.search);
+  let transport: Transport;
+  let newGame: () => void;
+  if (serverUrl) {
+    let dropped = false;
+    transport = new WebSocketTransport(serverUrl, {
+      onOpen: () => {
+        if (dropped) ui.notify('Reconnected to the game server.');
+        dropped = false;
+      },
+      onDrop: () => {
+        if (!dropped) ui.notify('Lost the connection to the game server. Reconnecting…', 'warning');
+        dropped = true;
+      },
+    });
+    // The server sets the old session aside and welcomes everyone to the new one; the page then
+    // reloads (below) so nothing of the old playthrough is carried over.
+    newGame = () => client.control({ type: 'new-game' });
+  } else {
+    const local = startLocalGame(content, ADVENTURE_ID, PLAYER_CHARACTERS);
+    transport = local.transport;
+    // A fresh page is a fresh session: back to choosing a GM, nothing carried over.
+    newGame = () => {
+      local.stop();
+      window.location.reload();
+    };
+  }
+  const client = new GameClient(transport, ui);
+  client.onSessionChange(() => window.location.reload());
 
   // Presentation.
   const renderer = createRenderer(canvas);
@@ -145,12 +177,14 @@ export async function bootstrap({ container, canvas, uiRoot }: BootstrapTargets)
       keyBindings: KEY_BINDINGS,
       play,
       character,
-      // A fresh page is a fresh session: back to choosing a GM, nothing carried over.
-      newGame: () => {
-        local.stop();
-        window.location.reload();
-      },
+      newGame,
       actions: {
+        ...(serverUrl
+          ? {
+              selectGmModel: (profile: string) =>
+                client.control({ type: 'select-gm-model', profile }),
+            }
+          : {}),
         changeGameMaster: () => gmSelection.reopen(),
         toggleGrid,
         togglePerf,

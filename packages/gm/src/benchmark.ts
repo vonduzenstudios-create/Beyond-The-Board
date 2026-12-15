@@ -1,11 +1,11 @@
 import type { ContentBundle } from '@btb/content';
 import type { IntentType } from '@btb/rules';
 import { virtualClock, type GmClock } from './clock';
-import type { ExecutionPath } from './config';
+import type { ExecutionPath, GmConfigInput } from './config';
 import type { CallMetric } from './orchestrator';
 import { Playtest } from './playtest';
 import type { GmProvider } from './provider';
-import type { ModelPricing } from './spend';
+import type { SpendLimits, SpendStore } from './spend';
 
 /**
  * The phase 3 GM benchmark (docs/AI_GM_SPEC.md): identical scripted actions in the playtest
@@ -157,22 +157,40 @@ export interface ActionResult {
   /** From the roll to the first narration text the players see. */
   readonly rollToTextMs: number | null;
   readonly calls: number;
+  /** Wall time of every GM call for the action, added up. */
+  readonly totalMs: number;
   readonly inputTokens: number;
   readonly outputTokens: number;
+  readonly cacheReadTokens: number;
+  readonly cacheWriteTokens: number;
   readonly usd: number;
   /** Answers the session or the schema refused: a measure of ruling accuracy. */
   readonly refused: number;
   readonly narration: string;
+  /** Every provider call the action made, for the full report. */
+  readonly metrics: readonly CallMetric[];
 }
 
 export interface BenchmarkOptions {
   readonly content: ContentBundle;
-  /** A provider per GM; the clock is the run's virtual clock, for simulated latency. */
+  /** A provider per GM; the clock is the run's clock (virtual unless `clock` says otherwise). */
   readonly provider: (gameMasterId: string, clock: GmClock) => GmProvider;
   readonly gameMasterIds: readonly string[];
   readonly paths?: readonly ExecutionPath[];
   readonly scenarios?: readonly BenchmarkScenario[];
-  readonly pricing?: ModelPricing;
+  /** A fresh clock per scenario. Default: a virtual clock. A real provider needs a real clock. */
+  readonly clock?: () => GmClock;
+  /** Orchestrator settings besides the path (the live benchmark turns reading pauses off). */
+  readonly config?: GmConfigInput;
+  /** Where spend is recorded and limited; the live benchmark passes the durable ledger store. */
+  readonly spendStore?: SpendStore;
+  readonly limits?: Partial<SpendLimits>;
+  /** Prefix of the session ids in spend records. */
+  readonly runId?: string;
+  /** For the cost-per-hour estimate. */
+  readonly actionsPerHour?: number;
+  /** Called after each action, for progress output. */
+  readonly onAction?: (result: ActionResult) => void;
 }
 
 export interface BenchmarkReport {
@@ -183,12 +201,30 @@ export interface BenchmarkReport {
     readonly gameMasterId: string;
     readonly actions: number;
     readonly meanToPromptMs: number;
+    readonly p95ToPromptMs: number;
     readonly within3s: number;
     readonly meanRollToTextMs: number | null;
+    /** Mean time to first token over every call that reported one. */
+    readonly meanFirstTokenMs: number | null;
     readonly callsPerAction: number;
     readonly usdPerAction: number;
+    /** Share of prompt tokens read from the cache. */
+    readonly cacheHitRate: number;
     readonly refused: number;
   }[];
+  readonly totals: {
+    readonly actions: number;
+    readonly calls: number;
+    readonly usd: number;
+    readonly usdPerAction: number;
+    /** `usdPerAction` times `actionsPerHour`. */
+    readonly usdPerHour: number;
+    readonly actionsPerHour: number;
+    readonly inputTokens: number;
+    readonly outputTokens: number;
+    readonly cacheReadTokens: number;
+    readonly cacheWriteTokens: number;
+  };
   /** Mean word-set overlap between GMs narrating the same action (0 distinct, 1 identical). */
   readonly personaOverlap: number;
 }
@@ -199,6 +235,18 @@ function sum(values: readonly number[]): number {
 
 function mean(values: readonly number[]): number {
   return values.length === 0 ? 0 : sum(values) / values.length;
+}
+
+function percentile(values: readonly number[], p: number): number {
+  if (values.length === 0) return 0;
+  const sorted = [...values].sort((a, b) => a - b);
+  return sorted[Math.min(sorted.length - 1, Math.ceil(p * sorted.length) - 1)]!;
+}
+
+function cacheHitRate(rows: readonly ActionResult[]): number {
+  const read = sum(rows.map((r) => r.cacheReadTokens));
+  const prompt = sum(rows.map((r) => r.inputTokens + r.cacheReadTokens + r.cacheWriteTokens));
+  return prompt === 0 ? 0 : read / prompt;
 }
 
 function words(text: string): Set<string> {
@@ -218,21 +266,26 @@ function overlap(a: string, b: string): number {
   return union === 0 ? 1 : shared / union;
 }
 
+/** Metric outcomes that stand for a request actually sent to the provider. */
+const PROVIDER_CALLS: ReadonlySet<CallMetric['outcome']> = new Set(['ok', 'timeout', 'error']);
+
 async function runScenario(
   options: BenchmarkOptions,
   gameMasterId: string,
   path: ExecutionPath,
   scenario: BenchmarkScenario,
 ): Promise<ActionResult[]> {
-  const clock = virtualClock();
+  const clock = options.clock ? options.clock() : virtualClock();
   const provider = options.provider(gameMasterId, clock);
   const table = new Playtest({
     clock,
     content: options.content,
     gameMasterId,
     provider,
-    config: { rollPath: path },
-    ...(options.pricing ? { pricing: options.pricing } : {}),
+    config: { ...options.config, rollPath: path },
+    ...(options.spendStore ? { spendStore: options.spendStore } : {}),
+    ...(options.limits ? { limits: options.limits } : {}),
+    sessionId: `${options.runId ?? 'bench'}-${gameMasterId}-${path}-${scenario.id}`,
   });
   const results: ActionResult[] = [];
   for (const step of scenario.steps) {
@@ -280,14 +333,20 @@ async function runScenario(
           ? sum(afterRoll.slice(0, afterRoll.indexOf(textAfterRoll)).map((m) => m.ms)) +
             (textAfterRoll.firstTokenMs ?? textAfterRoll.ms)
           : null,
-      calls: metrics.filter((m) => m.outcome !== 'recorded').length,
+      calls: metrics.filter((m) => PROVIDER_CALLS.has(m.outcome)).length,
+      totalMs: sum(metrics.map((m) => m.ms)),
       inputTokens: sum(metrics.map((m) => m.usage.inputTokens)),
       outputTokens: sum(metrics.map((m) => m.usage.outputTokens)),
+      cacheReadTokens: sum(metrics.map((m) => m.usage.cacheReadTokens)),
+      cacheWriteTokens: sum(metrics.map((m) => m.usage.cacheWriteTokens)),
       usd: sum(metrics.map((m) => m.usd)),
       refused: metrics.filter((m) => m.outcome === 'invalid' || m.outcome === 'rejected').length,
       narration: table.narrationFor(id) ?? '',
+      metrics,
     });
+    options.onAction?.(results[results.length - 1]!);
   }
+  table.orchestrator.stop();
   return results;
 }
 
@@ -306,16 +365,29 @@ export async function runBenchmark(options: BenchmarkOptions): Promise<Benchmark
     options.gameMasterIds.map((gameMasterId) => {
       const rows = results.filter((r) => r.path === path && r.gameMasterId === gameMasterId);
       const rolled = rows.flatMap((r) => (r.rollToTextMs === null ? [] : [r.rollToTextMs]));
+      const firstTokens = rows.flatMap((r) =>
+        r.metrics.flatMap((m) =>
+          m.outcome === 'ok' && m.firstTokenMs !== undefined ? [m.firstTokenMs] : [],
+        ),
+      );
       return {
         path,
         gameMasterId,
         actions: rows.length,
         meanToPromptMs: Math.round(mean(rows.map((r) => r.toPromptMs))),
+        p95ToPromptMs: Math.round(
+          percentile(
+            rows.map((r) => r.toPromptMs),
+            0.95,
+          ),
+        ),
         within3s:
           rows.length === 0 ? 0 : rows.filter((r) => r.toPromptMs <= 3000).length / rows.length,
         meanRollToTextMs: rolled.length > 0 ? Math.round(mean(rolled)) : null,
+        meanFirstTokenMs: firstTokens.length > 0 ? Math.round(mean(firstTokens)) : null,
         callsPerAction: mean(rows.map((r) => r.calls)),
         usdPerAction: mean(rows.map((r) => r.usd)),
+        cacheHitRate: cacheHitRate(rows),
         refused: sum(rows.map((r) => r.refused)),
       };
     }),
@@ -331,27 +403,51 @@ export async function runBenchmark(options: BenchmarkOptions): Promise<Benchmark
       }
     }
   }
+  const actionsPerHour = options.actionsPerHour ?? 30;
+  const usd = sum(results.map((r) => r.usd));
+  const usdPerAction = results.length === 0 ? 0 : usd / results.length;
   return {
     model: options.provider(options.gameMasterIds[0] ?? '', virtualClock()).model,
     results,
     summary,
+    totals: {
+      actions: results.length,
+      calls: sum(results.map((r) => r.calls)),
+      usd,
+      usdPerAction,
+      usdPerHour: usdPerAction * actionsPerHour,
+      actionsPerHour,
+      inputTokens: sum(results.map((r) => r.inputTokens)),
+      outputTokens: sum(results.map((r) => r.outputTokens)),
+      cacheReadTokens: sum(results.map((r) => r.cacheReadTokens)),
+      cacheWriteTokens: sum(results.map((r) => r.cacheWriteTokens)),
+    },
     personaOverlap: Math.round(mean(overlaps) * 100) / 100,
   };
 }
 
 /** A Markdown table of the summary, for reports. */
 export function formatReport(report: BenchmarkReport): string {
+  const t = report.totals;
   const lines = [
     `Model: ${report.model}. Persona overlap (0 distinct, 1 identical): ${report.personaOverlap}.`,
+    `Totals: ${t.actions} actions, ${t.calls} calls, USD ${t.usd.toFixed(4)} ` +
+      `(${t.usdPerAction.toFixed(5)} per action, about ${t.usdPerHour.toFixed(3)} per hour at ` +
+      `${t.actionsPerHour} actions an hour). Tokens: ${t.inputTokens} input, ` +
+      `${t.cacheReadTokens} cache read, ${t.cacheWriteTokens} cache write, ${t.outputTokens} output.`,
     '',
-    '| Path | GM | Actions | Mean to roll prompt (ms) | Within 3 s | Mean roll to text (ms) | Calls/action | USD/action | Refused |',
-    '| ---- | -- | ------- | ------------------------ | ---------- | ---------------------- | ------------ | ---------- | ------- |',
+    '| Path | GM | Actions | Mean to roll prompt (ms) | p95 (ms) | Within 3 s | Mean roll to text (ms) | Mean first token (ms) | Calls/action | USD/action | Cache hits | Refused |',
+    '| ---- | -- | ------- | ------------------------ | -------- | ---------- | ---------------------- | --------------------- | ------------ | ---------- | ---------- | ------- |',
   ];
   for (const row of report.summary) {
     lines.push(
-      `| ${row.path} | ${row.gameMasterId} | ${row.actions} | ${row.meanToPromptMs} | ${Math.round(
-        row.within3s * 100,
-      )}% | ${row.meanRollToTextMs ?? '-'} | ${row.callsPerAction.toFixed(2)} | ${row.usdPerAction.toFixed(4)} | ${row.refused} |`,
+      `| ${row.path} | ${row.gameMasterId} | ${row.actions} | ${row.meanToPromptMs} | ${
+        row.p95ToPromptMs
+      } | ${Math.round(row.within3s * 100)}% | ${row.meanRollToTextMs ?? '-'} | ${
+        row.meanFirstTokenMs ?? '-'
+      } | ${row.callsPerAction.toFixed(2)} | ${row.usdPerAction.toFixed(5)} | ${Math.round(
+        row.cacheHitRate * 100,
+      )}% | ${row.refused} |`,
     );
   }
   return lines.join('\n');

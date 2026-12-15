@@ -25,3 +25,4 @@ Full reasoning for D1 to D14 is in `../ARCHITECTURE_REVIEW.md`.
 | [0018](0018-issuers-and-the-command-ledger.md)                         | Issuers and the command ledger                           | Accepted. Implemented.                                      |
 | [0019](0019-player-roll-input-virtual-and-manual.md)                   | Player roll input: virtual dice and manual entry         | Accepted. Implemented (physical dice phase 5).              |
 | [0020](0020-gm-package-runs-on-the-server-and-in-local-play.md)        | The GM package runs on the server and in local play      | Accepted. Implemented.                                      |
+| [0021](0021-claude-provider-and-live-play-on-the-server.md)            | The Claude provider and live play on the server          | Accepted. Implemented; paid calls await authorization.      |

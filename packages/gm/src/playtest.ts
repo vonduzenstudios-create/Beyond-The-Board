@@ -11,7 +11,7 @@ import {
   type GameSession,
   type SubmitResult,
 } from '@btb/session';
-import { virtualClock, type VirtualClock } from './clock';
+import { virtualClock, type GmClock, type VirtualClock } from './clock';
 import type { GmConfigInput } from './config';
 import { GmOrchestrator, type CallMetric, type GmPort } from './orchestrator';
 import { sessionPort, type NarrationChunk } from './port';
@@ -21,7 +21,6 @@ import {
   memorySpendStore,
   SpendLedger,
   SpendLimitsSchema,
-  type ModelPricing,
   type SpendLimits,
   type SpendStore,
 } from './spend';
@@ -38,13 +37,23 @@ export interface PlaytestOptions {
   readonly gameMasterId: string;
   readonly provider: GmProvider;
   readonly config?: GmConfigInput;
-  readonly pricing?: ModelPricing;
   readonly seed?: number;
   readonly adventureId?: string;
   readonly characterIds?: readonly string[];
   readonly limits?: Partial<SpendLimits>;
-  /** Share a clock with a provider that simulates latency. */
-  readonly clock?: VirtualClock;
+  /**
+   * Share a virtual clock with a provider that simulates latency, or pass a real clock for a
+   * provider that takes real time (the live benchmark): waits then really wait.
+   */
+  readonly clock?: VirtualClock | GmClock;
+  /** Where spend is recorded; the live benchmark passes the server's durable store. */
+  readonly spendStore?: SpendStore;
+  /** Session id in spend records; unique per run when the store is shared. */
+  readonly sessionId?: string;
+}
+
+function isVirtual(clock: GmClock): clock is VirtualClock {
+  return 'runAll' in clock;
 }
 
 export interface GmRestart {
@@ -56,12 +65,12 @@ export interface GmRestart {
 let commandCounter = 0;
 
 export class Playtest {
-  readonly clock: VirtualClock;
+  readonly clock: GmClock;
   readonly session: GameSession;
   orchestrator: GmOrchestrator;
   spend: SpendLedger;
   /** Durable on a server; shared across simulated restarts here. */
-  readonly spendStore: SpendStore = memorySpendStore();
+  readonly spendStore: SpendStore;
   readonly responses: ResponseStore = memoryResponseStore();
   private readonly options: PlaytestOptions;
   readonly narration: NarrationChunk[] = [];
@@ -70,11 +79,12 @@ export class Playtest {
 
   constructor(options: PlaytestOptions) {
     this.clock = options.clock ?? virtualClock();
+    this.spendStore = options.spendStore ?? memorySpendStore();
     const world = createWorld(options.content, options.adventureId ?? PLAYTEST_ADVENTURE);
     this.session = createGameSession(
       world,
       createInitialState(world, {
-        sessionId: `playtest-${options.gameMasterId}`,
+        sessionId: options.sessionId ?? `playtest-${options.gameMasterId}`,
         seed: options.seed ?? 7,
         players: [
           {
@@ -112,7 +122,6 @@ export class Playtest {
       spend: this.spend,
       responses: this.responses,
       ...(this.options.config ? { config: this.options.config } : {}),
-      ...(this.options.pricing ? { pricing: this.options.pricing } : {}),
       onError: (error) => this.errors.push(error),
       onMetric: (metric) => this.metrics.push(metric),
     });
@@ -131,6 +140,12 @@ export class Playtest {
     this.orchestrator.stop();
     this.orchestrator = this.gm(restart);
     this.orchestrator.notify();
+  }
+
+  /** The virtual clock, for tests that move time by hand. */
+  get virtual(): VirtualClock {
+    if (!isVirtual(this.clock)) throw new Error('This table runs on a real clock.');
+    return this.clock;
   }
 
   get state() {
@@ -195,7 +210,8 @@ export class Playtest {
   /** Runs the GM and the session's own timers until nothing more happens on its own. */
   async settle(): Promise<void> {
     for (let i = 0; i < 1000; i += 1) {
-      await this.clock.runAll();
+      if (isVirtual(this.clock)) await this.clock.runAll();
+      else await this.orchestrator.idle();
       const due = dueTimers(this.state, this.clock.now());
       for (const command of due) this.session.submit(SYSTEM_ISSUER, command, this.clock.now());
       if (due.length > 0) {

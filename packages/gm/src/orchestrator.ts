@@ -27,9 +27,15 @@ import {
   readingTimeMs,
   type NarrationContext,
 } from './narration';
-import { estimateTokens, ProviderError, type GmProvider, type ProviderUsage } from './provider';
+import {
+  ProviderError,
+  type GmProvider,
+  type ProviderAnswer,
+  type ProviderRequest,
+  type ProviderUsage,
+} from './provider';
 import { memoryResponseStore, type ResponseStore } from './recorded';
-import { costUsd, FREE_PRICING, type ModelPricing, type SpendLedger } from './spend';
+import { costUsd, type SpendLedger } from './spend';
 
 /**
  * The GM orchestrator (ADR 0016 section 9, docs/AI_GM_SPEC.md). It watches the session, and when
@@ -72,7 +78,6 @@ export interface OrchestratorOptions {
   readonly clock: GmClock;
   readonly spend: SpendLedger;
   readonly config?: GmConfigInput;
-  readonly pricing?: ModelPricing;
   readonly responses?: ResponseStore;
   readonly onError?: (error: unknown, where: string) => void;
   readonly onMetric?: (metric: CallMetric) => void;
@@ -130,7 +135,6 @@ export class GmOrchestrator {
   private readonly provider: GmProvider;
   private readonly clock: GmClock;
   private readonly spend: SpendLedger;
-  private readonly pricing: ModelPricing;
   private readonly responses: ResponseStore;
   private readonly onError: (error: unknown, where: string) => void;
   private readonly onMetric: (metric: CallMetric) => void;
@@ -155,7 +159,6 @@ export class GmOrchestrator {
     this.provider = options.provider;
     this.clock = options.clock;
     this.spend = options.spend;
-    this.pricing = options.pricing ?? FREE_PRICING;
     this.responses = options.responses ?? memoryResponseStore();
     this.onError = options.onError ?? (() => undefined);
     this.onMetric = options.onMetric ?? (() => undefined);
@@ -297,8 +300,8 @@ export class GmOrchestrator {
   private async call(
     key: string,
     meta: { adjudicationId: number; stage: CallStage; attempt: number },
-    inputSize: number,
-    invoke: () => Promise<{ output: unknown; usage: ProviderUsage }>,
+    request: ProviderRequest,
+    invoke: () => Promise<ProviderAnswer>,
   ): Promise<Answer> {
     const recorded = this.responses.get(key);
     if (recorded && !this.consumed.has(key)) {
@@ -317,18 +320,27 @@ export class GmOrchestrator {
     if (status === 'unknown' && !this.config.resendUnknownOutcomes) {
       return { kind: 'unknown' };
     }
-    const reservation = this.spend.reserve(key, this.provider.model, this.maxCost(inputSize));
+    const reservation = this.reserve(key, request);
     if (!reservation.ok) return { kind: 'refused', reason: reservation.reason };
 
     const startedAt = this.clock.now();
-    const pending = invoke();
+    let pending: Promise<ProviderAnswer>;
+    try {
+      pending = invoke();
+    } catch (error) {
+      pending = Promise.reject(error instanceof Error ? error : new Error(String(error)));
+    }
     pending.catch(() => undefined);
     // Whatever happens to the attempt, a response that arrives is recorded and settled (S17).
     const settled = pending.then(
       (answer) => {
         this.responses.put({ requestKey: key, output: answer.output, usage: answer.usage });
-        const usd = costUsd(answer.usage, this.pricing);
-        this.spend.settle(reservation.id, usd, answer.usage);
+        const usd = costUsd(answer.usage, this.provider.pricing);
+        this.spend.settle(reservation.id, usd, answer.usage, {
+          ms: this.clock.now() - startedAt,
+          ...(answer.firstTokenMs !== undefined ? { firstTokenMs: answer.firstTokenMs } : {}),
+          ...(answer.stopReason ? { stopReason: answer.stopReason } : {}),
+        });
         return { answer, usd };
       },
       (error: unknown) => {
@@ -362,6 +374,9 @@ export class GmOrchestrator {
         ...meta,
         model: this.provider.model,
         ms,
+        ...(result.answer.firstTokenMs !== undefined
+          ? { firstTokenMs: result.answer.firstTokenMs }
+          : {}),
         usage: result.answer.usage,
         usd: result.usd,
         outcome: 'ok',
@@ -383,16 +398,20 @@ export class GmOrchestrator {
     }
   }
 
-  private maxCost(inputTokens: number): number {
-    return costUsd(
-      {
-        inputTokens,
-        outputTokens: this.provider.maxOutputTokens,
-        cacheReadTokens: 0,
-        cacheWriteTokens: 0,
-      },
-      this.pricing,
-    );
+  /** Reserves the most the request can cost, as the provider bounds it (ADR 0017 section 5). */
+  private reserve(key: string, request: ProviderRequest) {
+    let maxUsd: number;
+    try {
+      maxUsd = this.provider.maxCostUsd(request);
+    } catch (error) {
+      // A request whose cost cannot be bounded is never sent.
+      this.onError(error, key);
+      return { ok: false as const, reason: 'The cost of the request could not be bounded.' };
+    }
+    return this.spend.reserve(key, this.provider.model, maxUsd, 'language-model', {
+      stage: request.stage,
+      ...(this.provider.priceRef ? { priceRef: this.provider.priceRef } : {}),
+    });
   }
 
   // --- Adjudication stage -----------------------------------------------------------------------
@@ -420,7 +439,7 @@ export class GmOrchestrator {
     const key = requestKey(adjudicationId, 'adjudication', attempt);
     const ref = { adjudicationId, stage: 'adjudication' as const, attempt };
     const meta = { adjudicationId, stage: 'adjudication' as const, attempt };
-    const answer = await this.call(key, meta, estimateTokens(context), () =>
+    const answer = await this.call(key, meta, { stage: 'adjudication', context }, () =>
       this.provider.adjudicate(context),
     );
 
@@ -580,7 +599,10 @@ export class GmOrchestrator {
       attempt,
     };
     const safe = combined ? narrationSafe(context) : context;
-    const answer = await this.call(key, meta, estimateTokens(safe), () =>
+    const request: ProviderRequest = combined
+      ? { stage: 'interpret-and-narrate', context: safe }
+      : { stage: 'interpretation', context: safe };
+    const answer = await this.call(key, meta, request, () =>
       combined ? this.provider.interpretAndNarrate(safe) : this.provider.interpret(safe),
     );
     if (answer.kind === 'unknown' || answer.kind === 'refused') return this.defaultOutcome(ref);
@@ -680,11 +702,7 @@ export class GmOrchestrator {
     const fallback = deterministicSummary(context);
     if (this.spend.statusOf(key) === 'unknown' && !this.config.resendUnknownOutcomes)
       return fallback;
-    const reservation = this.spend.reserve(
-      key,
-      this.provider.model,
-      this.maxCost(estimateTokens(context)),
-    );
+    const reservation = this.reserve(key, { stage: 'narration', context });
     if (!reservation.ok) {
       this.port.streamNarration(adjudicationId, holder, fallback, false);
       return fallback;
@@ -713,8 +731,13 @@ export class GmOrchestrator {
         timer.cancel();
       }
       const usage = await stream.usage;
-      const usd = costUsd(usage, this.pricing);
-      this.spend.settle(reservation.id, usd, usage);
+      const stopReason = stream.stopReason ? await stream.stopReason : undefined;
+      const usd = costUsd(usage, this.provider.pricing);
+      this.spend.settle(reservation.id, usd, usage, {
+        ms: this.clock.now() - startedAt,
+        ...(firstTokenMs !== undefined ? { firstTokenMs } : {}),
+        ...(stopReason ? { stopReason } : {}),
+      });
       this.onMetric({
         ...meta,
         model: this.provider.model,
@@ -724,6 +747,7 @@ export class GmOrchestrator {
         usd,
         outcome: 'ok',
       });
+      if (stopReason === 'refusal') throw new ProviderError('The model declined.', 'unknown');
       if (text.trim().length === 0) throw new ProviderError('Empty narration.', 'unknown');
       return text;
     } catch (error) {
