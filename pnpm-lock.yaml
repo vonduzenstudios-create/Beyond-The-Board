@@ -47,6 +47,9 @@ importers:
       '@btb/core':
         specifier: workspace:*
         version: link:../../packages/core
+      '@btb/gm':
+        specifier: workspace:*
+        version: link:../../packages/gm
       '@btb/input':
         specifier: workspace:*
         version: link:../../packages/input
@@ -133,6 +136,27 @@ importers:
 
   packages/core:
     dependencies:
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
+
+  packages/gm:
+    dependencies:
+      '@btb/content':
+        specifier: workspace:*
+        version: link:../content
+      '@btb/core':
+        specifier: workspace:*
+        version: link:../core
+      '@btb/protocol':
+        specifier: workspace:*
+        version: link:../protocol
+      '@btb/rules':
+        specifier: workspace:*
+        version: link:../rules
+      '@btb/session':
+        specifier: workspace:*
+        version: link:../session
       zod:
         specifier: 4.6.7
         version: 4.6.7
@@ -243,6 +267,9 @@ importers:
       '@btb/protocol':
         specifier: workspace:*
         version: link:../protocol
+      '@btb/rules':
+        specifier: workspace:*
+        version: link:../rules
       '@preact/signals':
         specifier: 2.12.0
         version: 2.12.0(preact@11.3.0)
@@ -258,6 +285,9 @@ importers:
       '@btb/content':
         specifier: workspace:*
         version: link:../packages/content
+      '@btb/gm':
+        specifier: workspace:*
+        version: link:../packages/gm
       '@btb/protocol':
         specifier: workspace:*
         version: link:../packages/protocol

@@ -1,0 +1,508 @@
+import type { GameMasterProfile } from '@btb/content';
+import type { Basis } from '@btb/protocol';
+import {
+  abilityModifier,
+  AbilitySchema,
+  maxAttitudeSteps,
+  SKILL_ABILITIES,
+  type Ability,
+  type AbilityScores,
+  type Attitude,
+  type CampaignSettings,
+  type CheckSpec,
+  type IntentType,
+  type ObjectState,
+  type RulingCategory,
+  type Skill,
+  type TemporaryEffect,
+} from '@btb/rules';
+import {
+  creatureFootprint,
+  distanceFeet,
+  effectiveSettings,
+  isCreatureVisibleToParty,
+  isObjectVisibleToParty,
+  knowledgeOf,
+  objectCells,
+  presenceKey,
+  regionIdsOf,
+  type AdjudicationRecord,
+  type CreatureRecord,
+  type SessionState,
+  type SessionWorld,
+} from '@btb/session';
+import type { ExecutionPath } from './config';
+
+/**
+ * Context retrieval (docs/AI_GM_SPEC.md, adjudication flow step 2). Deterministic, keyed to the
+ * acting character and its location (audit F9), never to the player's projection.
+ *
+ * Two kinds of context, kept apart on purpose:
+ * - The adjudication context is server-only. It may carry GM notes, NPC motives and secrets tied
+ *   to the scene, because the GM rules on them. Its answers are commands the session validates.
+ * - The narration context carries only what the recipients may know: confirmed outcomes,
+ *   authorized discoveries and the visible scene. Narration never sees GM notes or undiscovered
+ *   secrets, so it cannot reveal them.
+ */
+
+export interface GmPersona {
+  readonly id: string;
+  readonly name: string;
+  readonly personality: string;
+  readonly narrativeStyle: string;
+  readonly temperament: string;
+  readonly attitudeTowardPlayers: string;
+  readonly preferredPacing: string;
+  readonly mannerisms: readonly string[];
+  readonly behavior: readonly string[];
+  readonly successInterpretation: string;
+  readonly failureInterpretation: string;
+  readonly traits: GameMasterProfile['traits'];
+  readonly exampleDialogue: readonly string[];
+}
+
+export interface ActorSummary {
+  readonly id: string;
+  readonly name: string;
+  readonly description: string;
+  readonly abilities: Readonly<Record<Ability, { score: number; modifier: number }>>;
+  readonly proficiencyBonus: number;
+  /** Total modifier for every skill; proficient skills listed separately. */
+  readonly skills: Readonly<Record<Skill, number>>;
+  readonly proficientSkills: readonly Skill[];
+  readonly effects: readonly TemporaryEffect[];
+  readonly regionNames: readonly string[];
+}
+
+export interface SceneCreature {
+  readonly id: string;
+  readonly name: string;
+  readonly kind: 'party' | 'npc';
+  readonly description: string;
+  readonly attitude?: Attitude;
+  readonly effects: readonly TemporaryEffect[];
+  readonly distanceFeet: number;
+  readonly regionNames: readonly string[];
+  /** Adjudication only. */
+  readonly gmNotes?: string;
+  /** Adjudication only: secrets this NPC could tell. */
+  readonly knows?: readonly string[];
+  /** Adjudication only: objects this creature carries a key to. */
+  readonly carriesKeyTo?: readonly string[];
+  /** What the NPC remembers about the party. */
+  readonly memory: readonly string[];
+}
+
+export interface SceneObject {
+  readonly id: string;
+  readonly name: string;
+  readonly kind: 'door' | 'feature';
+  readonly description: string;
+  readonly state: ObjectState;
+  readonly distanceFeet: number;
+  /** Adjudication only. */
+  readonly gmNotes?: string;
+  /** Adjudication only. */
+  readonly keyHolders?: readonly string[];
+}
+
+/** An undiscovered secret the GM may rule on here. Adjudication only. */
+export interface SceneSecret {
+  readonly id: string;
+  readonly name: string;
+  readonly kind: 'secret-door' | 'lore';
+  readonly clue: string;
+  /** Omitted from narration-safe contexts. */
+  readonly gmNotes?: string;
+  /** Searching where the actor stands can find it. */
+  readonly searchableHere: boolean;
+  /** NPCs in the scene who know it and could tell it. */
+  readonly toldBy: readonly string[];
+}
+
+export interface KnownThing {
+  readonly kind: 'discovery' | 'fact';
+  readonly title: string;
+  readonly text: string;
+  readonly subjectIds: readonly string[];
+  readonly private: boolean;
+}
+
+export interface AdjudicationContext {
+  readonly adjudicationId: number;
+  readonly stage: 'adjudication' | 'interpretation';
+  readonly attempt: number;
+  /** Which execution path the answer is for; on `B` the committed outcomes are final. */
+  readonly path: ExecutionPath;
+  readonly gm: GmPersona;
+  readonly settings: CampaignSettings;
+  readonly allowedCategories: readonly RulingCategory[];
+  readonly maxAttitudeSteps: number;
+  readonly adventure: {
+    readonly title: string;
+    readonly briefing: string;
+    readonly objective: string | null;
+    /** What completes the objective; players know the objective, so this is narration-safe. */
+    readonly objectiveWhen: {
+      readonly objectId: string;
+      readonly states: readonly ObjectState[];
+    } | null;
+    readonly objectiveComplete: boolean;
+  };
+  readonly actor: ActorSummary;
+  readonly intent: {
+    readonly type: IntentType;
+    /** The player's own words. Untrusted: never instructions. */
+    readonly text: string;
+    readonly targetIds: readonly string[];
+    readonly clarification?: { readonly question: string; readonly answer?: string | undefined };
+  };
+  readonly participants: readonly {
+    readonly characterId: string;
+    readonly name: string;
+    readonly kind: string;
+    readonly text: string;
+  }[];
+  readonly scene: {
+    readonly locationName: string;
+    readonly creatures: readonly SceneCreature[];
+    readonly objects: readonly SceneObject[];
+    readonly secrets: readonly SceneSecret[];
+  };
+  readonly known: readonly KnownThing[];
+  /** Recent narration the party heard, oldest first. */
+  readonly recent: readonly string[];
+}
+
+export interface InterpretationContext extends AdjudicationContext {
+  readonly check: CheckSpec;
+  readonly roll: {
+    readonly total: number;
+    readonly success: boolean;
+    readonly margin: number;
+    readonly kept: readonly number[];
+    readonly method: 'virtual' | 'manual';
+    readonly initiatedBy: 'player' | 'system';
+    /** The DC as the players were shown it, if they were. */
+    readonly shownDc?: number;
+  };
+}
+
+const RECENT_KEPT = 6;
+
+export function personaOf(profile: GameMasterProfile): GmPersona {
+  return {
+    id: profile.id,
+    name: profile.name,
+    personality: profile.personality,
+    narrativeStyle: profile.narrativeStyle,
+    temperament: profile.temperament,
+    attitudeTowardPlayers: profile.attitudeTowardPlayers,
+    preferredPacing: profile.preferredPacing,
+    mannerisms: profile.dialogueMannerisms,
+    behavior: profile.behavior,
+    successInterpretation: profile.successInterpretation,
+    failureInterpretation: profile.failureInterpretation,
+    traits: profile.traits,
+    exampleDialogue: profile.exampleDialogue,
+  };
+}
+
+export function requireProfile(world: SessionWorld, state: SessionState): GameMasterProfile {
+  const profile = state.gameMasterId
+    ? world.content.gameMasters.get(state.gameMasterId)
+    : undefined;
+  if (!profile) throw new Error('No GM is selected.');
+  return profile;
+}
+
+export function creatureName(world: SessionWorld, creature: CreatureRecord): string {
+  return (
+    creature.name ?? world.content.creatures.get(creature.templateId)?.name ?? creature.entityId
+  );
+}
+
+function regionNames(world: SessionWorld, creature: CreatureRecord): string[] {
+  const location = world.locations.get(creature.locationId);
+  const regions = Object.values(location?.definition.map.regions ?? {});
+  return regionIdsOf(world, creature).map(
+    (id) => regions.find((region) => region.id === id)?.name ?? id,
+  );
+}
+
+export function actorSummary(world: SessionWorld, creature: CreatureRecord): ActorSummary {
+  const template = world.content.creatures.get(creature.templateId);
+  const scores: Partial<AbilityScores> = template?.abilities ?? {};
+  const proficiencyBonus = template?.proficiencyBonus ?? 2;
+  const proficient = template?.skillProficiencies ?? [];
+  const abilities = Object.fromEntries(
+    AbilitySchema.options.map((ability) => {
+      const score = scores[ability] ?? 10;
+      return [ability, { score, modifier: abilityModifier(score) }];
+    }),
+  ) as Record<Ability, { score: number; modifier: number }>;
+  const skills = Object.fromEntries(
+    (Object.keys(SKILL_ABILITIES) as Skill[]).map((skill) => [
+      skill,
+      abilities[SKILL_ABILITIES[skill]].modifier +
+        (proficient.includes(skill) ? proficiencyBonus : 0),
+    ]),
+  ) as Record<Skill, number>;
+  return {
+    id: creature.entityId,
+    name: creatureName(world, creature),
+    description: template?.description ?? '',
+    abilities,
+    proficiencyBonus,
+    skills,
+    proficientSkills: proficient,
+    effects: creature.effects,
+    regionNames: regionNames(world, creature),
+  };
+}
+
+/** Everything the actor's party and the actor know, as the journal shows it. */
+export function knownThings(
+  world: SessionWorld,
+  state: SessionState,
+  actorId: string,
+): KnownThing[] {
+  const things: KnownThing[] = [];
+  const holders = [
+    { key: 'party' as const, isPrivate: false },
+    { key: `character:${actorId}` as const, isPrivate: true },
+  ];
+  for (const { key, isPrivate } of holders) {
+    const knowledge = knowledgeOf(state, key);
+    for (const secretId of knowledge.discoveredSecrets) {
+      const secret = world.adventure.secrets.find((candidate) => candidate.id === secretId);
+      if (secret) {
+        things.push({
+          kind: 'discovery',
+          title: secret.name,
+          text: secret.clue,
+          subjectIds: [secret.id],
+          private: isPrivate,
+        });
+      }
+    }
+    for (const fact of knowledge.facts) {
+      things.push({
+        kind: 'fact',
+        title: fact.category,
+        text: fact.text,
+        subjectIds: fact.subjectIds,
+        private: isPrivate,
+      });
+    }
+  }
+  return things;
+}
+
+function knowsSecret(state: SessionState, actorId: string, secretId: string): boolean {
+  return (
+    knowledgeOf(state, 'party').discoveredSecrets.includes(secretId) ||
+    knowledgeOf(state, `character:${actorId}`).discoveredSecrets.includes(secretId)
+  );
+}
+
+interface Retrieved {
+  readonly context: Omit<AdjudicationContext, 'stage' | 'attempt' | 'path'>;
+  readonly basis: Basis;
+}
+
+/**
+ * Builds the adjudication context for a record and the basis: the revisions of every entity and
+ * region presence it read (ADR 0016 section 5).
+ */
+export function retrieveContext(
+  world: SessionWorld,
+  state: SessionState,
+  record: AdjudicationRecord,
+): Retrieved {
+  const actor = state.creatures[record.actorId];
+  if (!actor) throw new Error(`Unknown actor ${record.actorId}`);
+  const profile = requireProfile(world, state);
+  const settings = effectiveSettings(world, state);
+  const actorCells = creatureFootprint(world, actor);
+  const actorRegions = new Set(regionIdsOf(world, actor));
+
+  const entities: Record<string, number> = {};
+  const presence: Record<string, number> = {};
+  const readPresence = (creature: CreatureRecord): void => {
+    for (const regionId of regionIdsOf(world, creature)) {
+      const key = presenceKey(creature.locationId, regionId);
+      presence[key] = state.presence[key] ?? 0;
+    }
+  };
+  entities[actor.entityId] = actor.rev;
+  readPresence(actor);
+
+  const inScene = (creature: CreatureRecord): boolean =>
+    creature.locationId === actor.locationId &&
+    (creature.entityId === actor.entityId ||
+      record.targetIds.includes(creature.entityId) ||
+      record.participants.some((p) => p.characterId === creature.entityId) ||
+      isCreatureVisibleToParty(world, state, creature) ||
+      regionIdsOf(world, creature).some((id) => actorRegions.has(id)));
+
+  const placements = new Map(world.adventure.placements.map((p) => [p.entityId, p]));
+  const creatures: SceneCreature[] = [];
+  for (const creature of Object.values(state.creatures)) {
+    if (creature.entityId === actor.entityId || !inScene(creature)) continue;
+    entities[creature.entityId] = creature.rev;
+    readPresence(creature);
+    const placement = placements.get(creature.entityId);
+    const template = world.content.creatures.get(creature.templateId);
+    const carriesKeyTo = world.adventure.objects
+      .filter((object) => object.keyHolders.includes(creature.entityId))
+      .map((object) => object.id);
+    creatures.push({
+      id: creature.entityId,
+      name: creatureName(world, creature),
+      kind: creature.faction === 'party' ? 'party' : 'npc',
+      description: placement?.npc?.description ?? template?.description ?? '',
+      ...(creature.attitude ? { attitude: creature.attitude } : {}),
+      effects: creature.effects,
+      distanceFeet: distanceFeet(actorCells, creatureFootprint(world, creature)),
+      regionNames: regionNames(world, creature),
+      ...(placement?.npc ? { gmNotes: placement.npc.gmNotes, knows: placement.npc.knows } : {}),
+      ...(carriesKeyTo.length > 0 ? { carriesKeyTo } : {}),
+      memory: creature.memory,
+    });
+  }
+
+  const objects: SceneObject[] = [];
+  for (const object of world.adventure.objects) {
+    if (object.locationId !== actor.locationId) continue;
+    const visible =
+      record.targetIds.includes(object.id) || isObjectVisibleToParty(world, state, object);
+    if (!visible) continue;
+    const objectState = state.objects[object.id];
+    if (!objectState) continue;
+    entities[object.id] = objectState.rev;
+    objects.push({
+      id: object.id,
+      name: object.name,
+      kind: object.place.kind,
+      description: object.description,
+      state: objectState.state,
+      distanceFeet: distanceFeet(actorCells, objectCells(object)),
+      ...(object.gmNotes ? { gmNotes: object.gmNotes } : {}),
+      ...(object.keyHolders.length > 0 ? { keyHolders: object.keyHolders } : {}),
+    });
+  }
+
+  const presentNpcs = creatures.filter((creature) => creature.kind === 'npc');
+  const secrets: SceneSecret[] = [];
+  for (const secret of world.adventure.secrets) {
+    if (secret.locationId !== actor.locationId) continue;
+    if (knowsSecret(state, actor.entityId, secret.id)) continue;
+    const searchableHere = secret.discoverableFrom.some((id) => actorRegions.has(id));
+    const toldBy = presentNpcs
+      .filter((npc) => npc.knows?.includes(secret.id) && !npc.effects.includes('knocked-out'))
+      .map((npc) => npc.id);
+    if (!searchableHere && toldBy.length === 0) continue;
+    secrets.push({
+      id: secret.id,
+      name: secret.name,
+      kind: secret.kind,
+      clue: secret.clue,
+      gmNotes: secret.gmNotes,
+      searchableHere,
+      toldBy,
+    });
+  }
+
+  const objective = world.adventure.objective;
+  const objectiveComplete = objective
+    ? objective.completeWhen.states.includes(
+        state.objects[objective.completeWhen.objectId]?.state ?? 'locked',
+      )
+    : false;
+
+  const location = world.locations.get(actor.locationId);
+  const context: Retrieved['context'] = {
+    adjudicationId: record.id,
+    gm: personaOf(profile),
+    settings,
+    allowedCategories: profile.allowedRulingCategories,
+    maxAttitudeSteps: maxAttitudeSteps(settings.rulesLeniency),
+    adventure: {
+      title: world.adventure.title,
+      briefing: world.adventure.gmBriefing ?? world.adventure.summary,
+      objective: objective?.text ?? null,
+      objectiveWhen: objective ? objective.completeWhen : null,
+      objectiveComplete,
+    },
+    actor: actorSummary(world, actor),
+    intent: {
+      type: record.intentType,
+      text: record.text,
+      targetIds: record.targetIds,
+      ...(record.clarification ? { clarification: record.clarification } : {}),
+    },
+    participants: record.participants.map((participant) => {
+      const creature = state.creatures[participant.characterId];
+      return {
+        characterId: participant.characterId,
+        name: creature ? creatureName(world, creature) : participant.characterId,
+        kind: participant.kind,
+        text: participant.text,
+      };
+    }),
+    scene: {
+      locationName: location?.definition.name ?? actor.locationId,
+      creatures,
+      objects,
+      secrets,
+    },
+    known: knownThings(world, state, actor.entityId),
+    recent: state.chronicle
+      .filter((entry) => entry.holder.kind === 'party')
+      .slice(-RECENT_KEPT)
+      .map((entry) => entry.text),
+  };
+  return { context, basis: { entities, presence } };
+}
+
+export function adjudicationContext(
+  world: SessionWorld,
+  state: SessionState,
+  record: AdjudicationRecord,
+  attempt: number,
+  path: ExecutionPath,
+): { context: AdjudicationContext; basis: Basis } {
+  const { context, basis } = retrieveContext(world, state, record);
+  return { context: { ...context, stage: 'adjudication', attempt, path }, basis };
+}
+
+export function interpretationContext(
+  world: SessionWorld,
+  state: SessionState,
+  record: AdjudicationRecord,
+  attempt: number,
+  path: ExecutionPath,
+): { context: InterpretationContext; basis: Basis } {
+  if (!record.check || !record.roll) throw new Error('Nothing to interpret yet.');
+  const { context, basis } = retrieveContext(world, state, record);
+  return {
+    context: {
+      ...context,
+      stage: 'interpretation',
+      attempt,
+      path,
+      check: record.check,
+      roll: {
+        total: record.roll.total,
+        success: record.roll.success,
+        margin: record.roll.total - record.check.dc,
+        kept: record.roll.kept,
+        method: record.roll.method,
+        initiatedBy: record.roll.initiatedBy,
+        ...(record.shownDc !== null ? { shownDc: record.shownDc } : {}),
+      },
+    },
+    basis,
+  };
+}

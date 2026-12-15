@@ -123,6 +123,26 @@ describe('host: queued commands, narration streaming and disconnects', () => {
     expect(table.record(a1)).toMatchObject({ status: 'rolled', roll: { initiatedBy: 'system' } });
   });
 
+  it('after a restart, rolls for a player who never reconnects', () => {
+    const table = new Table();
+    const a1 = table.declare('host', 'hero-1', 'persuade', ['guard'])!;
+    table.ok(table.commit(a1));
+    // A new host over the same session, as after a server restart: nobody has connected.
+    let clock = table.now;
+    const host = createSessionHost(table.session, {
+      onInternalError: (error) => {
+        throw error;
+      },
+      now: () => clock,
+      disconnectGraceMs: 10_000,
+    });
+    host.connect('guest', new Client().receive);
+    clock += 10_000;
+    table.now = clock;
+    host.tick();
+    expect(table.record(a1)).toMatchObject({ status: 'rolled', roll: { initiatedBy: 'system' } });
+  });
+
   it('runs due timers on tick', () => {
     const { table, host, setClock } = hosted();
     const a1 = table.declare('host', 'hero-1', 'persuade', ['guard'])!;

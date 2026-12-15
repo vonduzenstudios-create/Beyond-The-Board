@@ -46,16 +46,16 @@ Phase 3 order of work:
    and disconnects, the adjudication watermark; ADR 0019 roll input (`resolveRoll`, Roll button and
    manual dice entry with keyboard input); scenarios S1 to S23 as tests, with a scripted mock
    orchestrator. Knowledge holders (F8) and per-recipient event projection (F7) land here too, before
-   any consequence that needs them. Implemented except the client UI (intent entry, Roll button,
-   manual entry, narration log), which lands with local play in step 3, and S21 and S22, which need
-   `packages/gm`.
+   any consequence that needs them. The client UI and S21 and S22 followed in step 3.
 2. **Done.** `apps/server` with WebSocket transport, the commit journal, recovery and `checkInvariants`
    (ADR 0017), with kill-and-recover tests. `pnpm game-server` hosts one session; the client still
-   plays locally until its WebSocket transport lands with step 3.
-3. `packages/gm`: context retrieval keyed to the acting character, committed checks, separate
+   plays locally until its WebSocket transport lands.
+3. **Done (mock GM and local play).** `packages/gm`: context retrieval keyed to the acting character, committed checks, separate
    adjudication and narration contexts, streamed narration with pacing and host skip, the mock
    provider, execution paths A to E behind the same commands, the spend ledger with reservations,
-   unknown outcomes and all limits.
+   unknown outcomes and all limits. Plus the local play UI (action entry with suggested kind and
+   target, clarification answers, Roll button and manual dice entry, streamed narration log,
+   objective, journal, character card, host skip, New game) and `pnpm bench:gm`.
 4. Only after the owner supplies credentials and authorizes spending: the Anthropic provider and the
    Haiku versus Sonnet benchmark, including the 1 to 3 second target for routine GM responses with
    narration streaming as early as possible, and the comparison of execution paths on latency, cost
@@ -78,8 +78,9 @@ can reset to replay with another GM. It runs with the mock GM first and is ready
 testing without a separate gameplay implementation. Not in phase 3: the full character system,
 full combat, more environments, the complete adventure.
 
-Status: content and session rules for the scenario are in (step 1); playable with the mock GM after
-step 3.
+Status: **playable with the mock GM** in local play (`pnpm dev`): pick a GM, play, win, and press
+New game to replay with another GM. Verified end to end in a browser (2026-12-15). Live Claude play
+needs the server's real provider and the owner's authorization (step 4).
 
 ---
 

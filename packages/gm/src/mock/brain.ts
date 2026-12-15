@@ -1,0 +1,793 @@
+import {
+  ATTITUDES,
+  attitudeRank,
+  consequenceWithinBound,
+  SKILL_ABILITIES,
+  skillName,
+  type Attitude,
+  type CheckSpecInput,
+  type Consequence,
+  type ConsequenceBound,
+  type ConsequenceInput,
+  type RulingCategory,
+  type Skill,
+} from '@btb/rules';
+import type {
+  AdjudicationContext,
+  InterpretationContext,
+  SceneCreature,
+  SceneObject,
+  SceneSecret,
+} from '../context';
+import type { AdjudicationDecisionInput as AdjudicationDecision } from '../decisions';
+import { fill, pick, voiceFor, type Voice } from './voices';
+
+/**
+ * The mock GM's judgement: a small rule book that reads the same adjudication context a model
+ * would, picks a check, commits its stakes and bounds, and interprets the result in the style of
+ * the selected GM. It reads DCs authored in GM notes ("DC 15 ... Sleight of Hand") where they
+ * exist, and the SRD 5.2.1 typical DCs (10 easy, 15 medium, 20 hard) otherwise.
+ *
+ * It is deliberately simple: good enough to play the playtest scenario and exercise every engine
+ * path with no API key. It is not the creative GM; that is the language model.
+ */
+
+const DC = { easy: 10, medium: 15, hard: 20 } as const;
+
+const DIFFICULTY_SHIFT = { story: -3, normal: 0, hard: 2, brutal: 4 } as const;
+
+type Words = readonly string[];
+const W = {
+  violence: [
+    'attack',
+    'stab',
+    'hit',
+    'punch',
+    'kill',
+    'strike',
+    'slash',
+    'fight',
+    'shoot',
+    'kick the',
+    'smash the skeleton',
+    'behead',
+  ],
+  force: ['force', 'break', 'smash', 'kick', 'shoulder', 'bash', 'pry', 'ram', 'batter'],
+  pick: ['pick', 'lockpick', 'jimmy', 'tinker', 'tumbler', 'wire', 'pin'],
+  open: ['open', 'unlock', 'use the key', 'use key', 'try the key', 'lift the lid'],
+  close: ['close', 'shut', 'lock it', 'lock the'],
+  steal: ['steal', 'pickpocket', 'lift the key', 'snatch', 'swipe', 'take the key', 'grab the key'],
+  bribe: ['bribe', 'coin', 'silver', 'gold', 'pay', 'purse', 'money'],
+  leverage: ['marrow', 'robber', 'paid', 'ashamed', 'debt'],
+  respect: [
+    'saint',
+    'varra',
+    'pray',
+    'honor',
+    'honour',
+    'respect',
+    'bow',
+    'village',
+    'please',
+    'kneel',
+    'bless',
+    'oath',
+  ],
+  search: [
+    'search',
+    'look for',
+    'examine',
+    'inspect',
+    'investigate',
+    'study',
+    'check the wall',
+    'feel along',
+    'tap',
+    'hidden',
+    'secret',
+  ],
+  perceive: ['listen', 'spot', 'notice', 'watch', 'peer', 'look around'],
+  distract: ['distract', 'sing', 'dance', 'juggle', 'perform', 'throw a', 'toss', 'noise', 'decoy'],
+  scare: ['scare', 'frighten', 'terrify', 'spook'],
+  sneak: ['sneak', 'hide', 'creep', 'tiptoe', 'quietly', 'stealth'],
+  athletic: ['climb', 'jump', 'lift', 'push', 'shove', 'drag', 'swim', 'haul'],
+  acrobatic: ['balance', 'tumble', 'flip', 'vault', 'dodge'],
+  lore: ['recall', 'remember', 'history', 'legend', 'lore'],
+  religion: ['pray', 'prayer', 'saint', 'bless', 'holy', 'rite', 'blessing'],
+  medicine: ['heal', 'bandage', 'tend', 'medicine'],
+  arcana: ['magic', 'arcane', 'rune', 'spell', 'ward'],
+  talk: [
+    'ask',
+    'talk',
+    'speak',
+    'greet',
+    'tell',
+    'say',
+    'chat',
+    'convince',
+    'persuade',
+    'plead',
+    'reason',
+  ],
+} as const;
+
+function has(text: string, words: Words): boolean {
+  return words.some((word) => {
+    const escaped = word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    return new RegExp(`\\b${escaped}`, 'i').test(text);
+  });
+}
+
+function lower(text: string): string {
+  return text.toLowerCase();
+}
+
+/** Words too common to identify anything on their own. */
+const GENERIC = new Set(['door', 'wall', 'room', 'stone', 'small', 'heavy', 'with', 'between']);
+
+/** Words a player might use for an entity: its id and name words, and long description words. */
+function nameWords(entity: { id: string; name: string; description: string }): string[] {
+  const words = new Set<string>();
+  for (const word of `${entity.id.replace(/-/g, ' ')} ${entity.name}`.toLowerCase().split(/\W+/)) {
+    if (word.length >= 4 && !GENERIC.has(word)) words.add(word);
+  }
+  for (const word of entity.description.toLowerCase().split(/\W+/)) {
+    if (word.length >= 7) words.add(word);
+  }
+  return [...words];
+}
+
+/** Mentioned by name, and close enough to be what the player means (within 30 feet). */
+function mentioned<
+  T extends { id: string; name: string; description: string; distanceFeet: number },
+>(text: string, items: readonly T[]): T | undefined {
+  return items.find((item) => item.distanceFeet <= 30 && has(text, nameWords(item)));
+}
+
+/** A DC written in GM notes next to the skill, such as "DC 15 to pick with Sleight of Hand". */
+export function authoredDc(notes: string | undefined, skill: Skill): number | undefined {
+  if (!notes) return undefined;
+  const text = notes.toLowerCase();
+  const at = text.indexOf(skillName(skill).toLowerCase());
+  if (at < 0) return undefined;
+  let best: { dc: number; distance: number } | undefined;
+  for (const match of text.matchAll(/dc\s*(\d{1,2})/g)) {
+    const distance = Math.abs(match.index - at);
+    // Only a DC in the same sentence counts.
+    const between = text.slice(Math.min(match.index, at), Math.max(match.index, at));
+    if (between.includes('.') || between.includes(';')) continue;
+    if (!best || distance < best.distance) best = { dc: Number(match[1]), distance };
+  }
+  return best?.dc;
+}
+
+function clampDc(dc: number): number {
+  return Math.min(30, Math.max(5, Math.round(dc)));
+}
+
+interface Analysis {
+  readonly text: string;
+  readonly npc: SceneCreature | undefined;
+  readonly object: SceneObject | undefined;
+  readonly voice: Voice;
+  readonly seed: string;
+  readonly allowed: ReadonlySet<RulingCategory>;
+  readonly actorId: string;
+  readonly actorName: string;
+}
+
+function analyze(context: AdjudicationContext): Analysis {
+  const clarification = context.intent.clarification?.answer ?? '';
+  const text = lower(`${context.intent.text} ${clarification}`);
+  const targets = new Set(context.intent.targetIds);
+  const npcs = context.scene.creatures.filter((creature) => creature.kind === 'npc');
+  const npc = npcs.find((c) => targets.has(c.id)) ?? mentioned(text, npcs);
+  const object =
+    context.scene.objects.find((o) => targets.has(o.id)) ?? mentioned(text, context.scene.objects);
+  return {
+    text,
+    npc,
+    object,
+    voice: voiceFor(context.gm),
+    seed: `${context.gm.id}:${context.adjudicationId}`,
+    allowed: new Set(context.allowedCategories),
+    actorId: context.actor.id,
+    actorName: context.actor.name,
+  };
+}
+
+function values(a: Analysis, extra: Record<string, string> = {}): Record<string, string> {
+  return {
+    actor: a.actorName,
+    target: a.npc?.name ?? a.object?.name ?? 'it',
+    npc: a.npc?.name ?? 'them',
+    object: (a.object?.name ?? 'door').toLowerCase(),
+    ...extra,
+  };
+}
+
+function line(a: Analysis, bank: readonly string[], slot: string, extra?: Record<string, string>) {
+  return fill(pick(bank, `${a.seed}:${slot}`), values(a, extra));
+}
+
+function shiftedAttitude(current: Attitude, steps: number): Attitude {
+  const rank = Math.min(ATTITUDES.length - 1, Math.max(0, attitudeRank(current) + steps));
+  return ATTITUDES[rank]!;
+}
+
+/** Keeps only consequences and bounds whose category this GM may use. */
+function allowedOnly<T extends { category: string }>(a: Analysis, items: readonly T[]): T[] {
+  return items.filter((item) => a.allowed.has(item.category as RulingCategory));
+}
+
+function dcFor(context: AdjudicationContext, base: number): number {
+  return clampDc(base + DIFFICULTY_SHIFT[context.settings.difficulty]);
+}
+
+/** Rule of cool: GMs who reward style lower the DC for a respectful or clever approach. */
+function coolDiscount(context: AdjudicationContext, clever: boolean): number {
+  if (!clever) return 0;
+  const cool = context.gm.traits.ruleOfCool;
+  return cool >= 90 ? 3 : cool >= 70 ? 2 : 0;
+}
+
+function revealDc(context: AdjudicationContext): boolean {
+  return context.gm.traits.playerGuidance >= 70;
+}
+
+/** What a friendly NPC gives: the keys they carry and the secrets they could tell. */
+/**
+ * What a friendly NPC offers: one thing at a time (a key first, then a secret door they know), so
+ * winning someone over helps without solving the whole adventure in one roll. Asking again later
+ * gets the next.
+ */
+function friendlyGifts(
+  context: AdjudicationContext,
+  a: Analysis,
+  npc: SceneCreature,
+): ConsequenceInput[] {
+  const gifts: ConsequenceInput[] = [];
+  for (const objectId of npc.carriesKeyTo ?? []) {
+    const object = context.scene.objects.find((o) => o.id === objectId);
+    // Keys to objects elsewhere in the location still count: the NPC hands the key over.
+    if (!object || object.state === 'locked') {
+      gifts.push({ category: 'environment', objectId, state: 'closed' });
+    }
+  }
+  for (const secret of context.scene.secrets) {
+    if (secret.toldBy.includes(npc.id) && secret.kind === 'secret-door') {
+      gifts.push({ category: 'discovery', secretId: secret.id, knownBy: 'party' });
+    }
+  }
+  gifts.push({
+    category: 'relationship',
+    subjectIds: [npc.id, a.actorId],
+    text: `${npc.name} has come to trust ${a.actorName}.`,
+  });
+  const allowed = allowedOnly(a, gifts);
+  const first = allowed.find((gift) => gift.category !== 'relationship');
+  return allowed.filter((gift) => gift === first || gift.category === 'relationship');
+}
+
+function giftBounds(gifts: readonly ConsequenceInput[]): ConsequenceBound[] {
+  const bounds: ConsequenceBound[] = [];
+  for (const gift of gifts) {
+    if (gift.category === 'environment')
+      bounds.push({ category: 'environment', objectId: gift.objectId, states: ['closed'] });
+    else if (gift.category === 'discovery')
+      bounds.push({ category: 'discovery', secretIds: [gift.secretId] });
+    else if (gift.category === 'relationship') bounds.push({ category: 'relationship' });
+  }
+  return bounds;
+}
+
+function effectBounds(a: Analysis, targetIds: string[]): ConsequenceBound[] {
+  return allowedOnly(a, [
+    {
+      category: 'temporary-effect' as const,
+      targetIds,
+      effects: ['inspired', 'hindered', 'distracted', 'fleeing', 'knocked-out'] as const,
+    },
+  ]).map((bound) => ({ ...bound, effects: [...bound.effects] }));
+}
+
+function check(
+  context: AdjudicationContext,
+  a: Analysis,
+  spec: {
+    skill: Skill;
+    dc: number;
+    advantage?: 'none' | 'advantage' | 'disadvantage';
+    success: ConsequenceInput[];
+    failure: ConsequenceInput[];
+    permitted: ConsequenceBound[];
+    successText: string;
+    failureText: string;
+  },
+): AdjudicationDecision {
+  const seen = new Set<string>();
+  const permitted = allowedOnly(a, spec.permitted).filter((bound) => {
+    const key = JSON.stringify(bound);
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+  const input: CheckSpecInput = {
+    ability: SKILL_ABILITIES[spec.skill],
+    skill: spec.skill,
+    dc: spec.dc,
+    advantage: spec.advantage ?? 'none',
+    revealDc: revealDc(context),
+    successText: spec.successText,
+    failureText: spec.failureText,
+    permitted,
+    outcomes: {
+      success: allowedOnly(a, spec.success),
+      failure: allowedOnly(a, spec.failure),
+    },
+    interpretation: context.path === 'B' ? 'committed' : 'gm',
+    preconditions: [],
+  };
+  return { kind: 'request_check', check: input };
+}
+
+function resolve(consequences: ConsequenceInput[], a: Analysis): AdjudicationDecision {
+  return {
+    kind: 'resolve_without_roll',
+    consequences: allowedOnly(a, consequences),
+  };
+}
+
+function harsh(context: AdjudicationContext): boolean {
+  return context.gm.traits.dramaticIntensity >= 85 && context.gm.traits.humor < 50;
+}
+
+function failureCost(context: AdjudicationContext, a: Analysis): ConsequenceInput[] {
+  return harsh(context)
+    ? [{ category: 'temporary-effect', targetId: a.actorId, effect: 'hindered' }]
+    : [];
+}
+
+// --- Individual rulings -------------------------------------------------------------------------
+
+function social(
+  context: AdjudicationContext,
+  a: Analysis,
+  npc: SceneCreature,
+): AdjudicationDecision {
+  const attitude = npc.attitude ?? 'indifferent';
+  const type = context.intent.type;
+  const knowsLeverage = context.known.some(
+    (thing) => thing.kind === 'discovery' && thing.subjectIds.some((id) => npc.knows?.includes(id)),
+  );
+  const leverage = knowsLeverage && (has(a.text, W.leverage) || has(a.text, W.bribe));
+  const respectful = has(a.text, W.respect);
+
+  if (attitude === 'friendly' && type === 'persuade') {
+    const gifts = friendlyGifts(context, a, npc).filter((g) => g.category !== 'relationship');
+    if (gifts.length > 0) return resolve(gifts, a);
+    return resolve(
+      [
+        {
+          category: 'narrative-event',
+          subjectIds: [npc.id],
+          text: `${npc.name} answered ${a.actorName}'s questions freely.`,
+        },
+      ],
+      a,
+    );
+  }
+
+  const skill: Skill =
+    type === 'deceive' ? 'deception' : type === 'intimidate' ? 'intimidation' : 'persuasion';
+  const base = attitude === 'hostile' ? DC.hard : attitude === 'indifferent' ? DC.medium : DC.easy;
+  const dc = dcFor(context, base - coolDiscount(context, respectful || leverage));
+  const next = shiftedAttitude(attitude, 1);
+  const success: ConsequenceInput[] = [{ category: 'npc-attitude', npcId: npc.id, attitude: next }];
+  if (next === 'friendly') success.push(...friendlyGifts(context, a, npc));
+  const worse = shiftedAttitude(attitude, -1);
+  const failure: ConsequenceInput[] =
+    (type === 'intimidate' || type === 'deceive') && worse !== attitude
+      ? [{ category: 'npc-attitude', npcId: npc.id, attitude: worse }]
+      : [];
+  failure.push(...failureCost(context, a));
+  failure.push({
+    category: 'relationship',
+    subjectIds: [npc.id, a.actorId],
+    text: `${npc.name} was not won over by ${a.actorName}.`,
+  });
+  // Every gift a two-step improvement could unlock is in bounds, so interpretation may grant it.
+  const reachable = shiftedAttitude(attitude, context.maxAttitudeSteps) === 'friendly';
+  const gifts = reachable ? friendlyGifts(context, a, npc) : [];
+  const permitted: ConsequenceBound[] = [
+    { category: 'npc-attitude', npcId: npc.id, maxSteps: context.maxAttitudeSteps },
+    ...giftBounds(gifts),
+    { category: 'relationship' },
+    ...effectBounds(a, [a.actorId, npc.id]),
+    ...(context.gm.traits.humor >= 80
+      ? [{ category: 'rename-entity' as const, entityIds: [npc.id] }]
+      : []),
+  ];
+  return check(context, a, {
+    skill,
+    dc,
+    advantage: leverage ? 'advantage' : 'none',
+    success,
+    failure,
+    permitted,
+    successText: line(a, a.voice.success, 'social-success'),
+    failureText: line(a, a.voice.failure, 'social-failure'),
+  });
+}
+
+function insight(
+  context: AdjudicationContext,
+  a: Analysis,
+  npc: SceneCreature,
+): AdjudicationDecision {
+  const lore = context.scene.secrets.find(
+    (secret) => secret.kind === 'lore' && secret.searchableHere && npc.knows?.includes(secret.id),
+  );
+  const dc = dcFor(context, authoredDc(lore?.gmNotes, 'insight') ?? DC.medium - 2);
+  const success: ConsequenceInput[] = lore
+    ? [{ category: 'discovery', secretId: lore.id, knownBy: 'actor' }]
+    : [
+        {
+          category: 'narrative-event',
+          subjectIds: [npc.id],
+          text: `${a.actorName} judged ${npc.name} to be ${npc.attitude ?? 'wary'} and hiding nothing urgent.`,
+          knownBy: 'actor',
+        },
+      ];
+  return check(context, a, {
+    skill: 'insight',
+    dc,
+    success,
+    failure: [],
+    permitted: [
+      ...(lore ? [{ category: 'discovery' as const, secretIds: [lore.id] }] : []),
+      { category: 'narrative-event' },
+      ...effectBounds(a, [a.actorId]),
+    ],
+    successText: `You read ${npc.name} like an open book.`,
+    failureText: `${npc.name} gives nothing away.`,
+  });
+}
+
+function searchHere(context: AdjudicationContext, a: Analysis): AdjudicationDecision {
+  const secret: SceneSecret | undefined = context.scene.secrets.find((s) => s.searchableHere);
+  const skill: Skill = has(a.text, W.perceive) ? 'perception' : 'investigation';
+  if (!secret) {
+    return resolve([], a);
+  }
+  const dc = dcFor(
+    context,
+    (authoredDc(secret.gmNotes, skill) ??
+      authoredDc(secret.gmNotes, 'investigation') ??
+      DC.medium) - coolDiscount(context, a.object !== undefined),
+  );
+  return check(context, a, {
+    skill,
+    dc,
+    success: [
+      {
+        category: 'discovery',
+        secretId: secret.id,
+        knownBy: secret.kind === 'lore' ? 'actor' : 'party',
+      },
+    ],
+    failure: failureCost(context, a),
+    permitted: [{ category: 'discovery', secretIds: [secret.id] }, ...effectBounds(a, [a.actorId])],
+    successText: line(a, a.voice.success, 'search-success'),
+    failureText: line(a, a.voice.nothingFound, 'search-failure'),
+  });
+}
+
+/** Studying a feature near a hidden thing gives an edge on the search that follows. */
+function studyFeature(
+  context: AdjudicationContext,
+  a: Analysis,
+  object: SceneObject,
+): AdjudicationDecision {
+  const secret = context.scene.secrets.find((s) => s.searchableHere);
+  if (!secret) return resolve([], a);
+  const skill: Skill = has(a.text, W.religion) ? 'religion' : 'investigation';
+  return check(context, a, {
+    skill,
+    dc: dcFor(context, DC.easy),
+    success: [
+      { category: 'temporary-effect', targetId: a.actorId, effect: 'inspired' },
+      {
+        category: 'narrative-event',
+        subjectIds: [object.id],
+        text: `${a.actorName} noticed something odd about the ${object.name.toLowerCase()}.`,
+      },
+    ],
+    failure: [],
+    permitted: [...effectBounds(a, [a.actorId]), { category: 'narrative-event' }],
+    successText: `Something about the ${object.name.toLowerCase()} tells you where to look next.`,
+    failureText: `The ${object.name.toLowerCase()} keeps its counsel.`,
+  });
+}
+
+function lockedObject(
+  context: AdjudicationContext,
+  a: Analysis,
+  object: SceneObject,
+): AdjudicationDecision {
+  const name = object.name.toLowerCase();
+  if (has(a.text, W.force)) {
+    const dc = dcFor(context, authoredDc(object.gmNotes, 'athletics') ?? DC.hard - 3);
+    return check(context, a, {
+      skill: 'athletics',
+      dc,
+      success: [{ category: 'environment', objectId: object.id, state: 'broken' }],
+      failure: [
+        ...failureCost(context, a),
+        {
+          category: 'narrative-event',
+          subjectIds: [object.id],
+          text: `${a.actorName} tried to force the ${name}; the noise echoed through the crypt.`,
+        },
+      ],
+      permitted: [
+        { category: 'environment', objectId: object.id, states: ['broken'] },
+        { category: 'narrative-event' },
+        ...effectBounds(a, [a.actorId]),
+      ],
+      successText: `The ${name} bursts open with a crack that echoes for a long time.`,
+      failureText: `The ${name} shudders but holds.`,
+    });
+  }
+  if (
+    has(a.text, W.pick) ||
+    (has(a.text, W.open) && has(a.text, ['tool', 'dagger', 'knife', 'hairpin']))
+  ) {
+    const dc = dcFor(context, authoredDc(object.gmNotes, 'sleight-of-hand') ?? DC.medium);
+    return check(context, a, {
+      skill: 'sleight-of-hand',
+      dc,
+      success: [{ category: 'environment', objectId: object.id, state: 'closed' }],
+      failure: failureCost(context, a),
+      permitted: [
+        { category: 'environment', objectId: object.id, states: ['closed', 'open'] },
+        ...effectBounds(a, [a.actorId]),
+      ],
+      successText: `The lock of the ${name} gives a soft click.`,
+      failureText: `The lock of the ${name} refuses to yield.`,
+    });
+  }
+  return { kind: 'decline', reason: line(a, a.voice.locked, 'locked') };
+}
+
+function objectInteraction(
+  context: AdjudicationContext,
+  a: Analysis,
+  object: SceneObject,
+): AdjudicationDecision {
+  if (object.state === 'locked') return lockedObject(context, a, object);
+  if (object.state === 'broken') {
+    return { kind: 'decline', reason: `The ${object.name.toLowerCase()} is already broken open.` };
+  }
+  if (has(a.text, W.close) && object.state === 'open') {
+    return resolve([{ category: 'environment', objectId: object.id, state: 'closed' }], a);
+  }
+  if (has(a.text, W.open) || has(a.text, W.force) || has(a.text, W.pick)) {
+    if (object.state === 'open') return resolve([], a);
+    return resolve([{ category: 'environment', objectId: object.id, state: 'open' }], a);
+  }
+  if (has(a.text, W.search) || has(a.text, W.religion)) return studyFeature(context, a, object);
+  return resolve([], a);
+}
+
+function steal(
+  context: AdjudicationContext,
+  a: Analysis,
+  npc: SceneCreature,
+): AdjudicationDecision {
+  const keys = npc.carriesKeyTo ?? [];
+  if (keys.length === 0)
+    return { kind: 'decline', reason: `${npc.name} has nothing like that to take.` };
+  const distracted = npc.effects.includes('distracted') || npc.effects.includes('knocked-out');
+  const dc = dcFor(context, DC.medium);
+  return check(context, a, {
+    skill: 'sleight-of-hand',
+    dc,
+    advantage: distracted ? 'advantage' : 'disadvantage',
+    success: keys.map((objectId) => ({
+      category: 'environment' as const,
+      objectId,
+      state: 'closed' as const,
+    })),
+    failure: [
+      ...(npc.attitude && npc.attitude !== 'hostile'
+        ? [{ category: 'npc-attitude' as const, npcId: npc.id, attitude: 'hostile' as const }]
+        : []),
+      ...failureCost(context, a),
+    ],
+    permitted: [
+      ...keys.map((objectId) => ({
+        category: 'environment' as const,
+        objectId,
+        states: ['closed' as const],
+      })),
+      { category: 'npc-attitude', npcId: npc.id, maxSteps: context.maxAttitudeSteps },
+      ...effectBounds(a, [a.actorId, npc.id]),
+    ],
+    successText: `The key slips free and into your hand. ${npc.name} never notices.`,
+    failureText: `${npc.name} catches your hand.`,
+  });
+}
+
+function violence(
+  context: AdjudicationContext,
+  a: Analysis,
+  npc: SceneCreature,
+): AdjudicationDecision {
+  if (!harsh(context) || !a.allowed.has('temporary-effect')) {
+    return { kind: 'decline', reason: line(a, a.voice.noCombat, 'no-combat') };
+  }
+  const keys = npc.carriesKeyTo ?? [];
+  return check(context, a, {
+    skill: 'athletics',
+    dc: dcFor(context, DC.medium),
+    success: [
+      { category: 'temporary-effect', targetId: npc.id, effect: 'knocked-out' },
+      ...keys.map((objectId) => ({
+        category: 'environment' as const,
+        objectId,
+        state: 'closed' as const,
+      })),
+    ],
+    failure: [
+      { category: 'temporary-effect', targetId: a.actorId, effect: 'hindered' },
+      ...(npc.attitude && npc.attitude !== 'hostile'
+        ? [{ category: 'npc-attitude' as const, npcId: npc.id, attitude: 'hostile' as const }]
+        : []),
+    ],
+    permitted: [
+      ...effectBounds(a, [a.actorId, npc.id]),
+      ...keys.map((objectId) => ({
+        category: 'environment' as const,
+        objectId,
+        states: ['closed' as const],
+      })),
+      { category: 'npc-attitude', npcId: npc.id, maxSteps: context.maxAttitudeSteps },
+    ],
+    successText: `${npc.name} goes down and stays down.`,
+    failureText: `${npc.name} shrugs off the blow.`,
+  });
+}
+
+const IMPROVISED: readonly [Words, Skill][] = [
+  [W.sneak, 'stealth'],
+  [W.athletic, 'athletics'],
+  [W.acrobatic, 'acrobatics'],
+  [W.distract, 'performance'],
+  [W.scare, 'intimidation'],
+  [W.religion, 'religion'],
+  [W.lore, 'history'],
+  [W.medicine, 'medicine'],
+  [W.arcana, 'arcana'],
+  [W.perceive, 'perception'],
+];
+
+function improvise(context: AdjudicationContext, a: Analysis): AdjudicationDecision | undefined {
+  const match = IMPROVISED.find(([words]) => has(a.text, words));
+  if (!match) return undefined;
+  const skill = match[1];
+  const npc = a.npc;
+  const success: ConsequenceInput[] = [];
+  const targets = [a.actorId, ...(npc ? [npc.id] : [])];
+  if (npc && skill === 'performance') {
+    success.push({ category: 'temporary-effect', targetId: npc.id, effect: 'distracted' });
+  } else if (npc && skill === 'intimidation') {
+    success.push({ category: 'temporary-effect', targetId: npc.id, effect: 'fleeing' });
+  } else if (context.gm.traits.ruleOfCool >= 70) {
+    success.push({ category: 'temporary-effect', targetId: a.actorId, effect: 'inspired' });
+  }
+  const dc = dcFor(context, DC.medium - coolDiscount(context, true));
+  return check(context, a, {
+    skill,
+    dc,
+    success,
+    failure: failureCost(context, a),
+    permitted: [...effectBounds(a, targets), { category: 'narrative-event' }],
+    successText: line(a, a.voice.success, 'improvise-success'),
+    failureText: line(a, a.voice.failure, 'improvise-failure'),
+  });
+}
+
+/** The mock GM's adjudication answer (one of the tools in docs/AI_GM_SPEC.md). */
+export function mockAdjudicate(context: AdjudicationContext): AdjudicationDecision {
+  const a = analyze(context);
+  const type = context.intent.type;
+  const { npc, object } = a;
+
+  if (npc && has(a.text, W.violence)) return violence(context, a, npc);
+  if (npc && has(a.text, W.steal)) return steal(context, a, npc);
+  if (npc && type === 'insight') return insight(context, a, npc);
+  if (npc && (type === 'persuade' || type === 'deceive' || type === 'intimidate')) {
+    return social(context, a, npc);
+  }
+  if (object && (type === 'interact' || type === 'improvise' || type === 'search')) {
+    if (type === 'search' && object.state !== 'locked') return searchHere(context, a);
+    return objectInteraction(context, a, object);
+  }
+  if (type === 'search') return searchHere(context, a);
+  if (npc && has(a.text, W.talk)) return social(context, a, npc);
+  const improvised = improvise(context, a);
+  if (improvised) return improvised;
+  if (!context.intent.clarification) {
+    return { kind: 'ask_clarification', question: line(a, a.voice.clarify, 'clarify') };
+  }
+  return { kind: 'decline', reason: line(a, a.voice.decline, 'decline') };
+}
+
+/**
+ * The mock GM's interpretation (paths A and C): the committed outcome for the result, plus what
+ * this GM's style adds inside the committed bounds.
+ */
+export function mockInterpret(context: InterpretationContext): Consequence[] {
+  const { check, roll } = context;
+  const a = analyze(context);
+  const chosen: Consequence[] = [
+    ...(roll.success ? check.outcomes.success : check.outcomes.failure),
+  ];
+  const traits = context.gm.traits;
+  const within = (consequence: Consequence): boolean => {
+    const npcAttitude =
+      consequence.category === 'npc-attitude'
+        ? context.scene.creatures.find((c) => c.id === consequence.npcId)?.attitude
+        : undefined;
+    return check.permitted.some((bound) => consequenceWithinBound(consequence, bound, npcAttitude));
+  };
+  const add = (consequence: Consequence): void => {
+    if (!within(consequence)) return;
+    if (chosen.some((existing) => JSON.stringify(existing) === JSON.stringify(consequence))) return;
+    if (chosen.length >= 6) return;
+    chosen.push(consequence);
+  };
+
+  if (roll.success && roll.margin >= 5) {
+    // A great success: cinematic GMs push an attitude one more step and celebrate the actor.
+    const attitudeIndex = chosen.findIndex((c) => c.category === 'npc-attitude');
+    const shift = chosen[attitudeIndex];
+    if (
+      shift?.category === 'npc-attitude' &&
+      traits.ruleOfCool >= 80 &&
+      shift.attitude !== 'friendly'
+    ) {
+      const npc = context.scene.creatures.find((c) => c.id === shift.npcId);
+      const better: Consequence = { ...shift, attitude: shiftedAttitude(shift.attitude, 1) };
+      if (npc && within(better)) {
+        chosen[attitudeIndex] = better;
+        if (better.attitude === 'friendly') {
+          for (const gift of friendlyGifts(context, a, npc)) add(gift as Consequence);
+        }
+      }
+    }
+    if (traits.ruleOfCool >= 70 && !context.actor.effects.includes('inspired')) {
+      add({
+        category: 'temporary-effect',
+        targetId: context.actor.id,
+        effect: 'inspired',
+        apply: true,
+      });
+    }
+  }
+  if (roll.success && a.npc && traits.humor >= 80 && a.voice.nicknames.length > 0) {
+    if (!a.voice.nicknames.includes(a.npc.name)) {
+      add({ category: 'rename-entity', entityId: a.npc.id, name: pick(a.voice.nicknames, a.seed) });
+    }
+  }
+  if (!roll.success && roll.margin <= -5 && harsh(context)) {
+    add({
+      category: 'temporary-effect',
+      targetId: context.actor.id,
+      effect: 'hindered',
+      apply: true,
+    });
+  }
+  return chosen;
+}

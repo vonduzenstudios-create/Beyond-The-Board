@@ -15,7 +15,7 @@ production build. GitHub Actions runs the same command on every push and pull re
 | `pnpm test`             | Vitest, all in Node                                                     |
 | `pnpm build`            | Vite production build of `apps/client`                                  |
 
-### What the tests cover (193 tests, 25 files)
+### What the tests cover (228 tests, 30 files)
 
 - `core`: seeded RNG determinism and range, unit conversions.
 - `rules`: sizes, campaign settings resolution, dice (`dice.test.ts`: advantage 8 and 17 with +5
@@ -60,8 +60,27 @@ production build. GitHub Actions runs the same command on every push and pull re
     changes never reach clients, other players' queued commands hidden, replay of committed batches
     rebuilds identical state and ledger, prepared submissions refused after another commit,
     corrupted saves refused with every violation, a save in the middle of an adjudication, version
-    2 saves migrate.
-- Still missing: S21 and S22 and the spend tests in ADR 0017 (with `packages/gm`); a two-player random-command property test checking invariants, replay equality
+    2 saves migrate; after a restart, a player who never reconnects is rolled for once the grace
+    period passes.
+- `gm` (mock provider, virtual clock; no network, no keys, no cost):
+  - `playtest.test.ts`: the acceptance scenario end to end. Winning the warden over (his key, then
+    the vault on a second ask), winning by searching the shrine and forcing the reliquary, the five
+    GMs' different voices for the same action and roll (Aldric shows the DC, Morvane never does),
+    one clarification then a ruling, a locked door explained without a roll, violence declined
+    except by Morvane, a friendly warden answering without a roll.
+  - `orchestrator.test.ts`: execution paths A, B and C and C's fallback when a consequence did not
+    apply, S21 and S22 (crash with an open reservation: unknown outcome, never resent; recorded
+    response reused), S16 and S23, giving up after the attempt limit, stage timeout with a late
+    answer settled, spend refusal, secrets kept out of narration contexts.
+  - `spend.test.ts`: reserve, settle, release, every limit, warnings, recovery to unknown.
+  - `benchmark.test.ts`: the harness runs all scenarios for all GMs and paths.
+- `ui`: `play.test.ts` (guessing the kind of action and target, declaring, blocking while the GM
+  considers your action, manual dice validated with the session's rule and sent raw, streamed
+  narration replaced by the chronicle); GM selection.
+- `pnpm bench:gm` runs the phase 3 benchmark with the mock provider and lifelike simulated latency
+  and prints a table per path and GM. With a real provider (owner authorization needed) the same
+  harness produces the Haiku versus Sonnet comparison.
+- Still missing: a two-player random-command property test checking invariants, replay equality
   and leaks; hidden blockers once line of sight lands (F11).
 - `server` (ADR 0017 journal and recovery):
   - `journal.test.ts`: ledger-only entries read in journal position order; a torn final entry, a

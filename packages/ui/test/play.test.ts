@@ -1,0 +1,160 @@
+import type { PlayerView } from '@btb/protocol';
+import type { DiceRequest } from '@btb/rules';
+import { describe, expect, it } from 'vitest';
+import { createPlayModel, suggestIntent, type CommandInput } from '../src/view-models/play';
+import { createUiState } from '../src/view-models/ui-state';
+
+const ADVANTAGE: DiceRequest = {
+  purpose: 'ability-check',
+  terms: [{ count: 2, sides: 20, keep: { which: 'highest', count: 1 } }],
+  modifiers: [{ value: 5, label: 'Charisma', provenance: 'srd-5.2.1' }],
+};
+
+/** Only the fields the play model reads. */
+function view(overrides: Partial<PlayerView> = {}): PlayerView {
+  return {
+    seq: 1,
+    gameMasterId: 'magnus',
+    you: { playerId: 'p1', displayName: 'You', isHost: true, characterIds: ['hero'] },
+    creatures: [
+      { entityId: 'hero', name: 'Wren Ashford' },
+      { entityId: 'warden', name: 'Old Tobin', description: 'A stooped caretaker.' },
+    ],
+    objects: [{ id: 'iron-door', name: 'Iron-bound door' }],
+    attention: null,
+    adjudication: null,
+    queue: [],
+    journal: [],
+    chronicle: [],
+    objective: null,
+    ...overrides,
+  } as unknown as PlayerView;
+}
+
+function setup(current: PlayerView) {
+  const ui = createUiState();
+  ui.view.value = current;
+  const sent: CommandInput[] = [];
+  const model = createPlayModel({ ui, submit: (command) => sent.push(command), hostNow: () => 0 });
+  return { ui, model, sent };
+}
+
+describe('the play view-model', () => {
+  it('guesses the kind of action and its target from plain words', () => {
+    expect(suggestIntent('I ask Old Tobin for the key', view())).toEqual({
+      intentType: 'persuade',
+      targetIds: ['warden'],
+    });
+    expect(suggestIntent('I threaten the caretaker', view()).intentType).toBe('intimidate');
+    expect(suggestIntent('I try to force the iron door', view())).toEqual({
+      intentType: 'interact',
+      targetIds: ['iron-door'],
+    });
+    // Social actions need someone to aim at.
+    expect(suggestIntent('I ask the walls for help', view()).intentType).toBe('improvise');
+  });
+
+  it('declares with the player’s own choices over the guess, then clears the draft', () => {
+    const { model, sent } = setup(view());
+    model.draft.value = 'I ask Old Tobin for the key';
+    model.chosenIntent.value = 'deceive';
+    model.declare();
+    expect(sent).toEqual([
+      {
+        type: 'DeclareIntent',
+        payload: {
+          actorId: 'hero',
+          intentType: 'deceive',
+          targetIds: ['warden'],
+          text: 'I ask Old Tobin for the key',
+        },
+      },
+    ]);
+    expect(model.draft.value).toBe('');
+    expect(model.chosenIntent.value).toBeNull();
+  });
+
+  it('blocks a second action while the GM is considering yours', () => {
+    const { model, sent } = setup(
+      view({ attention: { adjudicationId: 3, characterId: 'hero', phase: 'adjudicating' } }),
+    );
+    expect(model.blocked.value).toMatch(/considering your action/);
+    model.draft.value = 'I wait.';
+    model.declare();
+    expect(sent).toEqual([]);
+  });
+
+  it('asks for every die by hand, validates with the session’s rule, and sends raw dice', () => {
+    const { model, sent } = setup(
+      view({
+        attention: { adjudicationId: 3, characterId: 'hero', phase: 'adjudicating' },
+        adjudication: {
+          adjudicationId: 3,
+          actorId: 'hero',
+          status: 'awaiting-roll',
+          roll: {
+            ability: 'charisma',
+            skill: 'persuasion',
+            dc: 15,
+            request: ADVANTAGE,
+            deadlineAt: 120_000,
+            yours: true,
+          },
+        } as unknown as PlayerView['adjudication'],
+      }),
+    );
+    const prompt = model.rollPrompt.value;
+    expect(prompt).toMatchObject({
+      label: 'Charisma (Persuasion)',
+      dc: 15,
+      slots: [20, 20],
+      advantage: 'advantage',
+    });
+    model.rollMethod.value = 'manual';
+    model.manualValues.value = ['8'];
+    expect(model.manualProblem.value).toBe('Enter every die.');
+    model.manualValues.value = ['8', '21'];
+    expect(model.manualProblem.value).toMatch(/20/);
+    model.submitManual();
+    expect(sent).toEqual([]);
+    model.manualValues.value = ['8', '17'];
+    expect(model.manualProblem.value).toBeNull();
+    model.submitManual();
+    expect(sent).toEqual([
+      {
+        type: 'RollCheck',
+        payload: {
+          adjudicationId: 3,
+          input: {
+            method: 'manual',
+            dice: [
+              { sides: 20, value: 8 },
+              { sides: 20, value: 17 },
+            ],
+          },
+        },
+      },
+    ]);
+  });
+
+  it('shows streamed narration until the final text arrives in the chronicle', () => {
+    const { ui, model } = setup(view());
+    model.receive([
+      {
+        seq: 2,
+        type: 'IntentDeclared',
+        payload: { adjudicationId: 2, actorId: 'hero', text: 'I greet Tobin.' },
+      } as never,
+    ]);
+    model.receiveNarration(2, 'Tobin ', false);
+    model.receiveNarration(2, 'nods.', false);
+    expect(model.log.value.map((entry) => [entry.kind, entry.text])).toEqual([
+      ['action', 'Wren Ashford: I greet Tobin.'],
+      ['streaming', 'Tobin nods.'],
+    ]);
+    ui.view.value = view({
+      chronicle: [{ adjudicationId: 2, text: 'Tobin nods.', private: false }],
+    });
+    expect(model.log.value.map((entry) => entry.kind)).toEqual(['action', 'narration']);
+  });
+});

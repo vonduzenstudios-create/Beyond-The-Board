@@ -6,10 +6,14 @@ import {
   type GameEvent,
   type PlayerView,
 } from '@btb/protocol';
-import type { UiState } from '@btb/ui';
+import type { CommandInput, UiState } from '@btb/ui';
 import type { Transport } from './transport';
 
-type CommandInput = Command extends infer C ? (C extends Command ? Omit<C, 'id'> : never) : never;
+export interface NarrationChunk {
+  readonly adjudicationId: number;
+  readonly delta: string;
+  readonly done: boolean;
+}
 
 export interface ViewUpdate {
   readonly view: PlayerView;
@@ -24,6 +28,9 @@ export interface ViewUpdate {
  */
 export class GameClient {
   private readonly listeners = new Set<(update: ViewUpdate) => void>();
+  private readonly narrationListeners = new Set<(chunk: NarrationChunk) => void>();
+  /** Host clock minus local clock, from the last message that carried host time. */
+  private hostOffset = 0;
 
   constructor(
     private readonly transport: Transport,
@@ -39,6 +46,16 @@ export class GameClient {
 
   requestSync(): void {
     this.transport.send(encodeMessage({ type: 'sync' }));
+  }
+
+  /** The host's clock as best this client can tell, for deadlines and countdowns. */
+  hostNow(): number {
+    return Date.now() + this.hostOffset;
+  }
+
+  onNarration(listener: (chunk: NarrationChunk) => void): () => void {
+    this.narrationListeners.add(listener);
+    return () => this.narrationListeners.delete(listener);
   }
 
   onUpdate(listener: (update: ViewUpdate) => void): () => void {
@@ -64,9 +81,11 @@ export class GameClient {
           return;
         }
         this.ui.connection.value = 'connected';
+        this.hostOffset = message.hostTime - Date.now();
         this.publish({ view: message.view, events: [], snapshot: true });
         return;
       case 'update':
+        this.hostOffset = message.hostTime - Date.now();
         this.publish({ view: message.view, events: message.events, snapshot: false });
         return;
       case 'command-result':
@@ -77,7 +96,7 @@ export class GameClient {
         this.ui.notify(message.message, 'warning');
         return;
       case 'narration':
-        // Streamed GM narration arrives with the GM orchestrator (Phase 3, step 2).
+        for (const listener of this.narrationListeners) listener(message);
         return;
     }
   };

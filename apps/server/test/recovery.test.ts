@@ -107,6 +107,9 @@ describe('journal recovery (ADR 0017 section 2)', () => {
       },
       now: () => clock,
     });
+    // Both players stay connected, so only the deadlines below end the adjudication.
+    sessionHost.connect('host', () => undefined);
+    sessionHost.connect('guest', () => undefined);
     sessionHost.submitAs(host, selectGm('alpha'));
     const declared = durable.submit(
       host,

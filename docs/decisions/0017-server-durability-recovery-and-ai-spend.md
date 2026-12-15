@@ -2,8 +2,11 @@
 
 Status: Accepted. Session-side support **implemented** (phase 3 step 1): committed batches,
 `prepare`/`commit`, `replay`, `checkInvariants`, and invariant checks on restore. The server journal
-and recovery are **implemented** (phase 3 step 2, `apps/server`). The spend ledger is planned (phase
-3 step 3), **before any paid AI call is enabled**. In-browser local mode is unchanged.
+and recovery are **implemented** (phase 3 step 2, `apps/server`). The spend ledger (reservations,
+settle, release, unknown outcomes, every limit, recovery) and the orchestrator's recovery rules
+(S21, S22) are **implemented** in `packages/gm` with an in-memory store (phase 3 step 3); a durable
+store on the server comes with the real provider. All of it comes **before any paid AI call is
+enabled**.
 Date: 2026-12-15
 
 ## Context
@@ -264,8 +267,7 @@ authorizes spending.
   recovers it; `--reset` moves the old directory aside and starts afresh. Recovery problems are
   printed and the session is not opened.
 - **Not yet:** player authentication before the server is reachable beyond the owner's machine; the
-  client's WebSocket transport (step 3); the spend ledger (step 3). After a restart, players who do
-  not reconnect are not marked disconnected (the session host starts with no disconnect timers);
-  roll and adjudication deadlines still end every wait, so the session cannot stall, but the
-  disconnect rule does not drop their queued actions. Fixing this needs a session host option for
-  players absent at start (`packages/session`).
+  client's WebSocket transport; running the GM orchestrator on the server with a durable spend store
+  (the ledger itself is in `packages/gm`, step 3). After a restart, players who never reconnect now
+  start their disconnect grace period when the host starts (phase 3 step 3), so their queued actions
+  are dropped and their rolls made like anyone else's.

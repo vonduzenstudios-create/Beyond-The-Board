@@ -28,23 +28,23 @@ schemas, exactly as a network hop would, so serialization and leakage bugs surfa
 
 ## Packages
 
-| Package        | Owns                                                                                        | May import                                     |
-| -------------- | ------------------------------------------------------------------------------------------- | ---------------------------------------------- |
-| `core`         | ids, `Result`, seeded RNG (xoshiro128\*\*), fixed-point units, terminology, schema versions | zod                                            |
-| `rules`        | SRD mechanics as data and pure functions: sizes, movement costs, campaign settings, rulings | core, zod                                      |
-| `spatial`      | grid maps, edges and walls, A\* pathfinding, region visibility, occupancy, map views        | core, rules, zod                               |
-| `content`      | Zod schemas and cross-reference validation for `content/`                                   | core, rules, spatial, zod                      |
-| `protocol`     | wire contract: commands, events, player views, client/server messages                       | core, rules, spatial, zod                      |
-| `session`      | authoritative state, command handlers, reducers, projection, saves, session host            | content, core, protocol, rules, spatial, zod   |
-| `rendering`    | three.js scene: tavern, table, GM seat, board, miniatures, perf monitor, XR session         | content, core, protocol, rules, spatial, three |
-| `input`        | desktop pointer, keyboard, orbit camera, XR controllers → device-independent intents        | core, three                                    |
-| `ui`           | Preact components and shared view-models                                                    | content, core, protocol, preact, signals       |
-| `apps/client`  | composition root; the only place packages are wired together                                | everything; `session` only from `src/local/`   |
-| `tools`        | Node scripts (content validation)                                                           | content, protocol, session                     |
-| `gm` (planned) | context retrieval, prompts, tool schemas, providers, cost limits                            | core, rules, content, protocol, session (read) |
-| `apps/server`  | session hosting over WebSocket, commit journal, recovery (ADR 0017); later GM, keys         | core, content, protocol, session, tools, ws    |
+| Package       | Owns                                                                                        | May import                                         |
+| ------------- | ------------------------------------------------------------------------------------------- | -------------------------------------------------- |
+| `core`        | ids, `Result`, seeded RNG (xoshiro128\*\*), fixed-point units, terminology, schema versions | zod                                                |
+| `rules`       | SRD mechanics as data and pure functions: sizes, movement costs, campaign settings, rulings | core, zod                                          |
+| `spatial`     | grid maps, edges and walls, A\* pathfinding, region visibility, occupancy, map views        | core, rules, zod                                   |
+| `content`     | Zod schemas and cross-reference validation for `content/`                                   | core, rules, spatial, zod                          |
+| `protocol`    | wire contract: commands, events, player views, client/server messages                       | core, rules, spatial, zod                          |
+| `session`     | authoritative state, command handlers, reducers, projection, saves, session host            | content, core, protocol, rules, spatial, zod       |
+| `rendering`   | three.js scene: tavern, table, GM seat, board, miniatures, perf monitor, XR session         | content, core, protocol, rules, spatial, three     |
+| `input`       | desktop pointer, keyboard, orbit camera, XR controllers → device-independent intents        | core, three                                        |
+| `ui`          | Preact components and shared view-models                                                    | content, core, protocol, rules, preact, signals    |
+| `apps/client` | composition root; the only place packages are wired together                                | everything; `session`, `gm` only from `src/local/` |
+| `tools`       | Node scripts (content validation, GM benchmark)                                             | content, protocol, session, gm                     |
+| `gm`          | GM orchestrator: contexts, execution paths, mock provider, spend ledger, pacing (ADR 0020)  | content, core, protocol, rules, session, zod       |
+| `apps/server` | session hosting over WebSocket, commit journal, recovery (ADR 0017); later GM, keys         | core, content, protocol, session, tools, ws        |
 
-The first six are headless: compiled with `lib: ["ES2023"]` and no DOM or Node types, and
+The first six and `gm` are headless: compiled with `lib: ["ES2023"]` and no DOM or Node types, and
 dependency-cruiser rejects Node built-ins, three.js and Preact there. `pnpm lint:boundaries`
 enforces the whole matrix; a planted forbidden import was verified to fail it.
 
@@ -122,11 +122,13 @@ enforces the whole matrix; a planted forbidden import was verified to fail it.
 
 ## Phase 3: adjudication and durability
 
-Decisions: ADR 0016 and ADR 0017. The session side below is **implemented** (phase 3 step 1) and
-exercised by scenario tests with a scripted GM. Not built yet: the GM orchestrator and providers
-(`packages/gm`), the spend ledger, and the client UI for intents, rolls and narration. The server
-journal and recovery are **implemented** (phase 3 step 2, `apps/server`, ADR 0017 implementation
-notes).
+Decisions: ADR 0016, 0017 and 0020. The session side below is **implemented** (phase 3 step 1)
+and exercised by scenario tests with a scripted GM. The server journal and recovery are
+**implemented** (phase 3 step 2, `apps/server`, ADR 0017 implementation notes). The GM
+orchestrator with the mock provider, the spend ledger and the client UI for intents, rolls and
+narration are **implemented** (step 3; see `docs/AI_GM_SPEC.md`); local play runs them in the
+browser. Not built yet: a real provider (needs the owner's authorization) and the client's
+WebSocket transport to the server.
 
 - **GM attention and the shared action queue.** While one player's creative action is with the GM,
   other players' consequential commands (move, NPC interaction, inventory, abilities) are accepted

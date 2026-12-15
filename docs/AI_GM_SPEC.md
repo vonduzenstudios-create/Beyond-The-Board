@@ -86,6 +86,44 @@ The benchmark compares latency, cost and creative quality per path and GM. A che
 default only where quality is comparable; integrity rules (validated consequences before narration,
 separate secret-bearing contexts) apply on every path.
 
+## Implementation (phase 3, `packages/gm`)
+
+**Implemented** with the mock provider; a real provider is step 4 and needs the owner's
+authorization. The package is headless and runs on the server and in local play (ADR 0020).
+
+- **Orchestrator** (`GmOrchestrator`). Watches the session through a `GmPort` and runs one stage at
+  a time for the adjudication that holds attention: adjudicate, interpret (when the check left it
+  to the GM), narrate. Every answer is Zod-validated (`decisions.ts`) and becomes ordinary GM
+  commands; the session decides what applies. Up to `maxAttemptsPerStage` attempts per stage, each
+  with a stage timeout; after that the action is declined with a plain explanation or the committed
+  default outcome stands. A late answer is still recorded and its cost settled, never applied.
+- **Paths.** The roll path is configuration: `A`, `B` or `C` (default `C` until the benchmark with a
+  real model says otherwise). C writes narration from a narration-safe context and uses it only if
+  every consequence applied; otherwise it falls back to a narration call. D (narration with a
+  no-roll ruling) is used only when the adjudication context is narration-safe. E: declined,
+  clarification-timeout and other non-resolved endings use a template.
+- **Contexts.** The adjudication context carries GM notes, NPC knowledge and who holds which key;
+  `narrationSafe()` strips all of that, plus every secret the check did not permit, before any
+  narration-bearing call. The narration context holds only applied outcomes, the roll line (DC only
+  when the campaign shows it) and what the recipients may know.
+- **Presentation.** Narration streams to its holders as it is written, is committed once with
+  `DeliverNarration`, then the presentation stays for a reading-time allowance (`pacing`) unless
+  the host skips. If narration fails the deterministic summary is delivered; outcomes stand.
+- **Spend.** Every call reserves its maximum cost first (`SpendLedger`, all ADR 0017 limits), then
+  settles or releases. Unknown outcomes after a crash are never resent unless
+  `resendUnknownOutcomes` allows it; recorded responses are reused after a restart.
+- **Mock GM.** A rule book (`mock/brain.ts`) and five phrase banks (`mock/voices.ts`). It reads
+  DCs from the adventure's GM notes when present, otherwise SRD-typical DCs 10/15/20 shifted by
+  campaign difficulty, with rule-of-cool discounts for generous GMs. Social checks move an NPC one
+  attitude step; a newly friendly NPC offers one thing per ruling (a key, then a secret). Grimble
+  renames things, Morvane alone allows violence (with consequences), Aldric always shows the DC.
+  These are labelled AI rulings, not SRD rules.
+- **Benchmark.** `runBenchmark` plays the phase 3 scenarios (persuasion, an odd request, search,
+  a failed intimidation, an exceptional roll, persistent consequences, a locked door) for every GM
+  and path and reports time to the roll prompt, roll to text, share within 3 s, calls, tokens and
+  cost per action, refusals and persona overlap. `pnpm bench:gm` runs it with the mock (simulated
+  latency, so its timings say nothing about real models).
+
 ## Consequence vocabulary
 
 `npc-attitude`, `faction`, `recruit-companion`, `rename-entity`, `relationship`,

@@ -13,7 +13,7 @@ Full reasoning for D1 to D14 is in `../ARCHITECTURE_REVIEW.md`.
 | [0006](0006-visibility-by-audience-and-per-player-projection.md)       | Visibility by audience and per-player projection         | Accepted. Implemented.                                      |
 | [0007](0007-zod-as-the-single-schema-source.md)                        | Zod as the single schema source                          | Accepted. Implemented for content, protocol and saves.      |
 | [0008](0008-transport-agnostic-protocol.md)                            | Transport-agnostic protocol                              | Accepted. Local transport implemented; network planned.     |
-| [0009](0009-ai-authority-the-gm-issues-commands-never-writes-state.md) | AI authority: the GM issues commands, never writes state | Accepted. Planned (phase 3).                                |
+| [0009](0009-ai-authority-the-gm-issues-commands-never-writes-state.md) | AI authority: the GM issues commands, never writes state | Accepted. Implemented (mock provider).                      |
 | [0010](0010-data-driven-rules-effects.md)                              | Data-driven rules effects                                | Accepted. Planned (phase 6).                                |
 | [0011](0011-rendering-webgl2-merged-vertex-coloured-low-poly-art.md)   | Rendering: WebGL2, merged vertex-coloured low-poly art   | Accepted. Implemented.                                      |
 | [0012](0012-naming-game-master-everywhere.md)                          | Naming: Game Master everywhere                           | Accepted. Implemented.                                      |
@@ -23,4 +23,5 @@ Full reasoning for D1 to D14 is in `../ARCHITECTURE_REVIEW.md`.
 | [0016](0016-asynchronous-adjudication.md)                              | Asynchronous adjudication: GM attention, action queue    | Accepted. Planned (phase 3, session side first).            |
 | [0017](0017-server-durability-recovery-and-ai-spend.md)                | Server durability, recovery and AI spend accounting      | Accepted. Planned (phase 3, before paid calls).             |
 | [0018](0018-issuers-and-the-command-ledger.md)                         | Issuers and the command ledger                           | Accepted. Implemented.                                      |
-| [0019](0019-player-roll-input-virtual-and-manual.md)                   | Player roll input: virtual dice and manual entry         | Accepted. Planned (phase 3; physical dice phase 5).         |
+| [0019](0019-player-roll-input-virtual-and-manual.md)                   | Player roll input: virtual dice and manual entry         | Accepted. Implemented (physical dice phase 5).              |
+| [0020](0020-gm-package-runs-on-the-server-and-in-local-play.md)        | The GM package runs on the server and in local play      | Accepted. Implemented.                                      |

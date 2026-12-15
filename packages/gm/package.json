@@ -1,0 +1,21 @@
+{
+  "name": "@btb/gm",
+  "version": "0.1.0",
+  "private": true,
+  "description": "AI Game Master orchestration: context retrieval, provider interface, mock provider, execution paths, spend accounting, benchmark harness.",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit -p ."
+  },
+  "dependencies": {
+    "@btb/content": "workspace:*",
+    "@btb/core": "workspace:*",
+    "@btb/protocol": "workspace:*",
+    "@btb/rules": "workspace:*",
+    "@btb/session": "workspace:*",
+    "zod": "4.6.7"
+  }
+}

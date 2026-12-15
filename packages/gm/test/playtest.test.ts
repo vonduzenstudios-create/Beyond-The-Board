@@ -1,0 +1,145 @@
+import { describe, expect, it } from 'vitest';
+import { MockGmProvider, Playtest, type GmConfigInput } from '../src';
+import { GM_IDS, realContent } from './content';
+
+const content = realContent();
+
+function table(gameMasterId = 'magnus', config?: GmConfigInput): Playtest {
+  return new Playtest({
+    content,
+    gameMasterId,
+    provider: new MockGmProvider(),
+    ...(config ? { config } : {}),
+  });
+}
+
+describe('the playtest scenario with the mock GM', () => {
+  it('persuading the warden gets his key, and asking again reveals the vault (path C)', async () => {
+    const t = table('magnus');
+    const a1 = t.declare(
+      'I tell Old Tobin the village needs Saint Varra back, and ask for his help.',
+      'persuade',
+      ['warden'],
+    );
+    await t.settle();
+    expect(t.state.adjudications[String(a1)]).toMatchObject({
+      status: 'awaiting-roll',
+      check: { skill: 'persuasion', interpretation: 'gm' },
+    });
+    t.rollManual(a1, 18);
+    await t.settle();
+    expect(t.state.creatures['warden']?.attitude).toBe('friendly');
+    expect(t.state.objects['iron-door']?.state).toBe('closed');
+    // One thing at a time: the key now, the secret when asked again.
+    expect(t.state.knowledge['party']?.discoveredSecrets ?? []).not.toContain('vault-door');
+    expect(t.state.attention).toBeNull();
+    expect(t.narrationFor(a1)).toContain('Persuasion): 22');
+    expect(t.metrics.map((m) => `${m.stage}:${m.outcome}`)).toEqual([
+      'adjudication:ok',
+      'interpret-and-narrate:ok',
+    ]);
+
+    const a2 = t.declare('I ask Tobin whether there is another way into the vault.', 'persuade', [
+      'warden',
+    ]);
+    await t.settle();
+    expect(t.state.adjudications[String(a2)]?.check ?? null).toBeNull();
+    expect(t.state.knowledge['party']?.discoveredSecrets).toContain('vault-door');
+    expect(t.errors).toEqual([]);
+  });
+
+  it('can be won by searching the shrine and forcing the reliquary', async () => {
+    const t = table('grimble');
+    expect(t.move(4, 6).outcome).toBe('accepted');
+    expect(t.move(4, 9).outcome).toBe('accepted');
+    const search = t.declare(
+      'I run my hands along the clean wall looking for a hidden door.',
+      'search',
+    );
+    await t.settle();
+    t.rollManual(search, 19);
+    await t.settle();
+    expect(t.state.knowledge['party']?.discoveredSecrets).toContain('vault-door');
+    expect(t.move(13, 10).outcome).toBe('accepted');
+    const force = t.declare('I force the reliquary lid open with my crowbar.', 'interact', [
+      'reliquary',
+    ]);
+    await t.settle();
+    expect(t.state.adjudications[String(force)]?.check).toMatchObject({
+      skill: 'athletics',
+      dc: 16,
+    });
+    t.rollManual(force, 20);
+    await t.settle();
+    expect(t.state.objects['reliquary']?.state).toBe('broken');
+    expect(t.session.projectFor('player').objective).toMatchObject({ complete: true });
+    expect(t.narrationFor(force)).toMatch(/shiny/i);
+  });
+
+  it('gives each of the five GMs a different voice for the same action and roll', async () => {
+    const texts = new Map<string, string>();
+    for (const gm of GM_IDS) {
+      const t = table(gm);
+      const a1 = t.declare('I ask Old Tobin politely for the key.', 'persuade', ['warden']);
+      await t.settle();
+      t.rollManual(a1, 15);
+      await t.settle();
+      texts.set(gm, t.narrationFor(a1) ?? '');
+    }
+    expect(new Set(texts.values()).size).toBe(5);
+    // Aldric always shows the DC; Morvane never does.
+    expect(texts.get('aldric')).toMatch(/against DC \d+/);
+    expect(texts.get('morvane')).not.toMatch(/DC/);
+  });
+
+  it('asks once for clarification, then rules on the answer', async () => {
+    const t = table('seraphina');
+    const a1 = t.declare('I do the thing.', 'improvise');
+    await t.settle();
+    expect(t.state.adjudications[String(a1)]?.status).toBe('clarifying');
+    t.answer(a1, 'I sing an old hymn to steady my nerves.');
+    await t.settle();
+    expect(t.state.adjudications[String(a1)]?.check?.skill).toBe('performance');
+  });
+
+  it('tells you a locked door is locked and how it might open, without a roll', async () => {
+    const t = table('aldric');
+    t.move(8, 3);
+    t.move(15, 3);
+    const a1 = t.declare('I open the iron door.', 'interact', ['iron-door']);
+    await t.settle();
+    expect(t.state.adjudications[String(a1)]?.terminal).toEqual({ reason: 'declined' });
+    expect(t.narrationFor(a1)).toMatch(/Sleight of Hand/);
+  });
+
+  it('keeps combat out: most GMs decline, Morvane rules on it harshly', async () => {
+    const aldric = table('aldric');
+    const a1 = aldric.declare('I punch Old Tobin and take his keys.', 'improvise', ['warden']);
+    await aldric.settle();
+    expect(aldric.narrationFor(a1)).toMatch(/Attack rules are not in play/);
+
+    const morvane = table('morvane');
+    const b1 = morvane.declare('I punch Old Tobin and take his keys.', 'improvise', ['warden']);
+    await morvane.settle();
+    expect(morvane.state.adjudications[String(b1)]?.check?.skill).toBe('athletics');
+    morvane.rollManual(b1, 2);
+    await morvane.settle();
+    expect(morvane.state.creatures['hero']?.effects).toContain('hindered');
+    expect(morvane.state.creatures['warden']?.attitude).toBe('hostile');
+  });
+
+  it('keeps playing in the changed world: a friendly warden answers without a roll', async () => {
+    const t = table('seraphina');
+    const a1 = t.declare('I tell Tobin I honour Saint Varra and need his help.', 'persuade', [
+      'warden',
+    ]);
+    await t.settle();
+    t.rollManual(a1, 20);
+    await t.settle();
+    const a2 = t.declare('I ask Tobin what else he knows.', 'persuade', ['warden']);
+    await t.settle();
+    const record = t.state.adjudications[String(a2)];
+    expect(record?.check).toBeNull();
+    expect(t.state.creatures['warden']?.memory.length).toBeGreaterThan(0);
+  });
+});

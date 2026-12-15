@@ -1,0 +1,285 @@
+import { z } from 'zod';
+import type { ProviderUsage } from './provider';
+
+/**
+ * AI spend accounting (ADR 0017 sections 5 and 6). Every billable request writes a reservation
+ * of its maximum cost before it is sent; its actual cost is settled when the response arrives.
+ * Limits count settled costs, open reservations and unknown outcomes. A reservation with no
+ * settlement after a crash is an unknown outcome: counted in full and never resent by default,
+ * because application idempotency does not stop a provider from billing twice.
+ *
+ * The ledger is storage-agnostic: local mode keeps it in memory, the server appends it to durable
+ * storage before each request is sent.
+ */
+
+export const SpendCategorySchema = z.enum(['language-model', 'text-to-speech', 'speech-to-text']);
+export type SpendCategory = z.infer<typeof SpendCategorySchema>;
+
+export const SpendEntrySchema = z.discriminatedUnion('kind', [
+  z.object({
+    kind: z.literal('reserve'),
+    id: z.string().min(1),
+    /** What the request is for, such as `adj:12:interpretation:1`. Recorded responses use it. */
+    requestKey: z.string().min(1),
+    category: SpendCategorySchema,
+    sessionId: z.string().min(1),
+    model: z.string().min(1),
+    maxUsd: z.number().nonnegative(),
+    at: z.number().int().nonnegative(),
+  }),
+  z.object({
+    kind: z.literal('settle'),
+    id: z.string().min(1),
+    usd: z.number().nonnegative(),
+    inputTokens: z.number().int().nonnegative(),
+    outputTokens: z.number().int().nonnegative(),
+    cacheReadTokens: z.number().int().nonnegative(),
+    cacheWriteTokens: z.number().int().nonnegative(),
+    at: z.number().int().nonnegative(),
+  }),
+  /** The request provably never left: nothing is owed. */
+  z.object({ kind: z.literal('release'), id: z.string().min(1), at: z.number().int() }),
+  /** Sent, or possibly sent, with no response recorded: counted at the reserved amount. */
+  z.object({ kind: z.literal('unknown'), id: z.string().min(1), at: z.number().int() }),
+]);
+export type SpendEntry = z.infer<typeof SpendEntrySchema>;
+
+/** All limits in USD apply to language-model spend; speech is tracked separately. */
+export const SpendLimitsSchema = z.object({
+  monthlyUsd: z.number().nonnegative().default(50),
+  dailyUsd: z.number().nonnegative().default(5),
+  sessionUsd: z.number().nonnegative().default(2),
+  requestUsd: z.number().nonnegative().default(0.25),
+  requestsPerMinute: z.number().int().positive().default(30),
+  concurrentRequests: z.number().int().positive().default(2),
+  /** A warning fires when a total passes this share of its limit. */
+  warnAt: z.number().min(0).max(1).default(0.8),
+});
+export type SpendLimits = z.infer<typeof SpendLimitsSchema>;
+
+/** Prices per million tokens, from provider configuration. */
+export const ModelPricingSchema = z.object({
+  inputPerMTok: z.number().nonnegative(),
+  outputPerMTok: z.number().nonnegative(),
+  cacheReadPerMTok: z.number().nonnegative(),
+  cacheWritePerMTok: z.number().nonnegative(),
+});
+export type ModelPricing = z.infer<typeof ModelPricingSchema>;
+
+export const FREE_PRICING: ModelPricing = {
+  inputPerMTok: 0,
+  outputPerMTok: 0,
+  cacheReadPerMTok: 0,
+  cacheWritePerMTok: 0,
+};
+
+export function costUsd(usage: ProviderUsage, pricing: ModelPricing): number {
+  return (
+    (usage.inputTokens * pricing.inputPerMTok +
+      usage.outputTokens * pricing.outputPerMTok +
+      usage.cacheReadTokens * pricing.cacheReadPerMTok +
+      usage.cacheWriteTokens * pricing.cacheWritePerMTok) /
+    1_000_000
+  );
+}
+
+/** Where spend entries live. `append` must be durable before it returns on the server. */
+export interface SpendStore {
+  entries(): readonly SpendEntry[];
+  append(entry: SpendEntry): void;
+}
+
+export function memorySpendStore(initial: readonly SpendEntry[] = []): SpendStore {
+  const list = [...initial];
+  return {
+    entries: () => list,
+    append: (entry) => {
+      list.push(SpendEntrySchema.parse(entry));
+    },
+  };
+}
+
+export type ReservationStatus = 'open' | 'settled' | 'released' | 'unknown';
+
+interface Reservation {
+  readonly entry: Extract<SpendEntry, { kind: 'reserve' }>;
+  status: ReservationStatus;
+  usd: number;
+}
+
+export interface SpendTotals {
+  readonly monthUsd: number;
+  readonly dayUsd: number;
+  readonly sessionUsd: number;
+  readonly openUsd: number;
+  readonly unknownUsd: number;
+  readonly openRequests: number;
+  readonly speechUsd: number;
+}
+
+export type ReserveResult =
+  { readonly ok: true; readonly id: string } | { readonly ok: false; readonly reason: string };
+
+const MINUTE_MS = 60_000;
+
+function monthOf(at: number): string {
+  return new Date(at).toISOString().slice(0, 7);
+}
+function dayOf(at: number): string {
+  return new Date(at).toISOString().slice(0, 10);
+}
+
+export class SpendLedger {
+  private readonly reservations = new Map<string, Reservation>();
+  private counter = 0;
+
+  constructor(
+    private readonly store: SpendStore,
+    private readonly limits: SpendLimits,
+    private readonly sessionId: string,
+    private readonly now: () => number,
+  ) {
+    for (const entry of store.entries()) this.apply(entry);
+  }
+
+  private apply(entry: SpendEntry): void {
+    if (entry.kind === 'reserve') {
+      this.reservations.set(entry.id, { entry, status: 'open', usd: entry.maxUsd });
+      this.counter += 1;
+      return;
+    }
+    const reservation = this.reservations.get(entry.id);
+    if (!reservation) return;
+    if (entry.kind === 'settle') {
+      reservation.status = 'settled';
+      reservation.usd = entry.usd;
+    } else if (entry.kind === 'release') {
+      reservation.status = 'released';
+      reservation.usd = 0;
+    } else {
+      reservation.status = 'unknown';
+      reservation.usd = reservation.entry.maxUsd;
+    }
+  }
+
+  private write(entry: SpendEntry): void {
+    this.store.append(entry);
+    this.apply(entry);
+  }
+
+  totals(at = this.now()): SpendTotals {
+    let monthUsd = 0;
+    let dayUsd = 0;
+    let sessionUsd = 0;
+    let openUsd = 0;
+    let unknownUsd = 0;
+    let openRequests = 0;
+    let speechUsd = 0;
+    for (const { entry, status, usd } of this.reservations.values()) {
+      if (entry.category !== 'language-model') {
+        speechUsd += usd;
+        continue;
+      }
+      if (monthOf(entry.at) === monthOf(at)) monthUsd += usd;
+      if (dayOf(entry.at) === dayOf(at)) dayUsd += usd;
+      if (entry.sessionId === this.sessionId) sessionUsd += usd;
+      if (status === 'open') {
+        openUsd += usd;
+        openRequests += 1;
+      }
+      if (status === 'unknown') unknownUsd += usd;
+    }
+    return { monthUsd, dayUsd, sessionUsd, openUsd, unknownUsd, openRequests, speechUsd };
+  }
+
+  /** Limits that have passed their warning threshold. */
+  warnings(at = this.now()): string[] {
+    const totals = this.totals(at);
+    const warn = this.limits.warnAt;
+    const checks: [string, number, number][] = [
+      ['monthly', totals.monthUsd, this.limits.monthlyUsd],
+      ['daily', totals.dayUsd, this.limits.dailyUsd],
+      ['session', totals.sessionUsd, this.limits.sessionUsd],
+    ];
+    return checks
+      .filter(([, used, limit]) => limit > 0 && used >= limit * warn)
+      .map(
+        ([name, used, limit]) =>
+          `AI spend is at ${Math.round((used / limit) * 100)}% of the ${name} limit.`,
+      );
+  }
+
+  /** Writes a reservation, or refuses if any limit would be passed. */
+  reserve(
+    requestKey: string,
+    model: string,
+    maxUsd: number,
+    category: SpendCategory = 'language-model',
+  ): ReserveResult {
+    const at = this.now();
+    if (category === 'language-model') {
+      const totals = this.totals(at);
+      if (maxUsd > this.limits.requestUsd)
+        return { ok: false, reason: 'The request could cost more than the per-request limit.' };
+      if (totals.openRequests >= this.limits.concurrentRequests)
+        return { ok: false, reason: 'Too many AI requests are already running.' };
+      const recent = [...this.reservations.values()].filter(
+        (r) => r.entry.category === 'language-model' && at - r.entry.at < MINUTE_MS,
+      ).length;
+      if (recent >= this.limits.requestsPerMinute)
+        return { ok: false, reason: 'Too many AI requests in the last minute.' };
+      if (totals.monthUsd + maxUsd > this.limits.monthlyUsd)
+        return { ok: false, reason: 'The monthly AI spending limit has been reached.' };
+      if (totals.dayUsd + maxUsd > this.limits.dailyUsd)
+        return { ok: false, reason: 'The daily AI spending limit has been reached.' };
+      if (totals.sessionUsd + maxUsd > this.limits.sessionUsd)
+        return { ok: false, reason: 'This session has reached its AI spending limit.' };
+    }
+    this.counter += 1;
+    const id = `${this.sessionId}:spend:${this.counter}:${at}`;
+    this.write({
+      kind: 'reserve',
+      id,
+      requestKey,
+      category,
+      sessionId: this.sessionId,
+      model,
+      maxUsd,
+      at,
+    });
+    return { ok: true, id };
+  }
+
+  settle(id: string, usd: number, usage: ProviderUsage): void {
+    if (this.reservations.get(id)?.status !== 'open') return;
+    this.write({ kind: 'settle', id, usd, ...usage, at: this.now() });
+  }
+
+  release(id: string): void {
+    if (this.reservations.get(id)?.status !== 'open') return;
+    this.write({ kind: 'release', id, at: this.now() });
+  }
+
+  markUnknown(id: string): void {
+    if (this.reservations.get(id)?.status !== 'open') return;
+    this.write({ kind: 'unknown', id, at: this.now() });
+  }
+
+  /** After a restart: every reservation still open becomes an unknown outcome. */
+  recover(): string[] {
+    const open = [...this.reservations.values()]
+      .filter((r) => r.status === 'open')
+      .map((r) => r.entry);
+    for (const entry of open) this.markUnknown(entry.id);
+    return open.map((entry) => entry.requestKey);
+  }
+
+  /** The latest reservation's status for a request, if there is one. */
+  statusOf(requestKey: string): ReservationStatus | undefined {
+    let status: ReservationStatus | undefined;
+    for (const reservation of this.reservations.values()) {
+      if (reservation.entry.requestKey === requestKey) status = reservation.status;
+    }
+    return status;
+  }
+}

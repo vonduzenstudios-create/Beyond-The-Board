@@ -13,6 +13,7 @@
   "dependencies": {
     "@btb/content": "workspace:*",
     "@btb/core": "workspace:*",
+    "@btb/gm": "workspace:*",
     "@btb/input": "workspace:*",
     "@btb/protocol": "workspace:*",
     "@btb/rendering": "workspace:*",

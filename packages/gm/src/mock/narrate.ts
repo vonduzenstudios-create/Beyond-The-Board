@@ -1,0 +1,211 @@
+import { attitudeRank, type Consequence } from '@btb/rules';
+import type { InterpretationContext } from '../context';
+import { outcomeLine, rollLine, type NarratedOutcome, type NarrationContext } from '../narration';
+import { fill, pick, voiceFor, type Voice } from './voices';
+
+/**
+ * The mock GM's narration: the GM's voice around the confirmed facts. Reads only the narration
+ * context, so it can say nothing the recipients may not know.
+ */
+export function mockNarration(context: NarrationContext): string {
+  const voice = voiceFor(context.gm);
+  const seed = `${context.gm.id}:${context.adjudicationId}`;
+  const target = context.scene.creatures[0]?.name ?? context.scene.objects[0]?.name ?? 'it';
+  const values = {
+    actor: context.actor.name,
+    location: context.scene.locationName,
+    target,
+    object: (context.scene.objects[0]?.name ?? 'door').toLowerCase(),
+  };
+  const say: Say = (bank, slot, extra = {}) =>
+    fill(pick(bank, `${seed}:${slot}`), { ...values, ...extra });
+  const concise = context.verbosity === 'concise';
+  const descriptive = context.verbosity === 'descriptive';
+  // Paragraphs: the scene, the roll and what it meant, what changed, and the hand-back.
+  const lead: string[] = [];
+  const result: string[] = [];
+  const changes: string[] = [];
+  const end: string[] = [];
+  const paragraphs = (): string =>
+    [lead, result, changes, end]
+      .map((part) => part.filter((line) => line.length > 0).join(' '))
+      .filter((paragraph) => paragraph.length > 0)
+      .join('\n\n');
+
+  if (!concise) lead.push(say(voice.opener, 'opener'));
+
+  if (context.ending.reason === 'declined') {
+    result.push(context.declineReason ?? say(voice.decline, 'decline'));
+    end.push(say(voice.closer, 'closer'));
+    return paragraphs();
+  }
+  if (context.ending.status !== 'resolved') {
+    result.push(context.ending.notice);
+    end.push(say(voice.closer, 'closer'));
+    return paragraphs();
+  }
+
+  const roll = rollLine(context);
+  if (roll && context.roll && context.check) {
+    if (descriptive) {
+      lead.push(say(context.roll.success ? voice.diceSuccess : voice.diceFailure, 'dice'));
+    }
+    result.push(roll);
+    result.push(context.roll.success ? context.check.successText : context.check.failureText);
+  }
+
+  for (const outcome of context.outcomes) {
+    changes.push(narrateOutcome(outcome, voice, say));
+  }
+  if (!roll && context.outcomes.length === 0) {
+    result.push(
+      context.intent.type === 'search'
+        ? say(voice.nothingFound, 'nothing')
+        : say(voice.success, 'no-roll'),
+    );
+  }
+  if (context.objective?.justCompleted) end.push(say(voice.objective, 'objective'));
+  end.push(say(voice.closer, 'closer'));
+  return paragraphs();
+}
+
+type Say = (bank: readonly string[], slot: string, extra?: Record<string, string>) => string;
+
+/** One outcome in the GM's voice, followed by the plain fact so the result is never ambiguous. */
+function narrateOutcome(outcome: NarratedOutcome, voice: Voice, say: Say): string {
+  switch (outcome.kind) {
+    case 'attitude': {
+      const warmer = attitudeRank(outcome.to) > attitudeRank(outcome.from);
+      const flourish = say(warmer ? voice.warmer : voice.colder, `attitude:${outcome.name}`, {
+        target: outcome.name,
+      });
+      return `${flourish} (${outcomeLine(outcome)})`;
+    }
+    case 'discovery':
+      return `${say(voice.discovery, 'discovery')} ${outcome.clue}`;
+    case 'object':
+      return outcome.to === 'open' || outcome.to === 'broken'
+        ? `${say(voice.door, `door:${outcome.name}`, { object: outcome.name.toLowerCase(), state: outcome.to })} ${outcomeLine(outcome)}`
+        : outcomeLine(outcome);
+    default:
+      return outcomeLine(outcome);
+  }
+}
+
+/**
+ * Path C: the mock writes narration together with its interpretation, from the narration-safe
+ * interpretation context and the consequences it chose. The orchestrator holds it back until the
+ * consequences are committed and drops it if any of them did not apply.
+ */
+export function predictedNarrationContext(
+  context: InterpretationContext,
+  consequences: readonly Consequence[],
+): NarrationContext {
+  const nameOf = (id: string): string =>
+    context.scene.creatures.find((c) => c.id === id)?.name ??
+    context.scene.objects.find((o) => o.id === id)?.name ??
+    (id === context.actor.id ? context.actor.name : id);
+  const outcomes: NarratedOutcome[] = [];
+  for (const consequence of consequences) {
+    switch (consequence.category) {
+      case 'npc-attitude': {
+        const from = context.scene.creatures.find((c) => c.id === consequence.npcId)?.attitude;
+        if (from)
+          outcomes.push({
+            kind: 'attitude',
+            name: nameOf(consequence.npcId),
+            from,
+            to: consequence.attitude,
+          });
+        break;
+      }
+      case 'discovery': {
+        const secret = context.scene.secrets.find((s) => s.id === consequence.secretId);
+        if (secret) {
+          outcomes.push({
+            kind: 'discovery',
+            name: secret.name,
+            clue: secret.clue,
+            private: consequence.knownBy === 'actor',
+          });
+        }
+        break;
+      }
+      case 'environment':
+        outcomes.push({
+          kind: 'object',
+          name: nameOf(consequence.objectId),
+          to: consequence.state,
+        });
+        break;
+      case 'temporary-effect':
+        outcomes.push({
+          kind: 'effect',
+          name: nameOf(consequence.targetId),
+          effect: consequence.effect,
+          applied: consequence.apply,
+        });
+        break;
+      case 'rename-entity':
+        outcomes.push({
+          kind: 'renamed',
+          from: nameOf(consequence.entityId),
+          to: consequence.name,
+        });
+        break;
+      default:
+        outcomes.push({
+          kind: 'fact',
+          category: consequence.category,
+          text: consequence.text,
+          private: consequence.knownBy === 'actor',
+        });
+    }
+  }
+  return {
+    adjudicationId: context.adjudicationId,
+    gm: context.gm,
+    tone: context.settings.narrativeTone,
+    verbosity: context.settings.verbosity,
+    actor: { id: context.actor.id, name: context.actor.name },
+    intent: { type: context.intent.type, text: context.intent.text },
+    ending: { status: 'resolved', reason: 'resolved', notice: '' },
+    check: {
+      ability: context.check.ability,
+      ...(context.check.skill ? { skill: context.check.skill } : {}),
+      ...(context.roll.shownDc !== undefined ? { dc: context.roll.shownDc } : {}),
+      successText: context.check.successText,
+      failureText: context.check.failureText,
+    },
+    roll: {
+      total: context.roll.total,
+      success: context.roll.success,
+      kept: context.roll.kept,
+      method: context.roll.method,
+      initiatedBy: context.roll.initiatedBy,
+    },
+    outcomes,
+    unapplied: 0,
+    scene: {
+      locationName: context.scene.locationName,
+      creatures: context.scene.creatures
+        .filter((c) => context.intent.targetIds.includes(c.id))
+        .map((c) => ({ id: c.id, name: c.name, description: c.description })),
+      objects: context.scene.objects
+        .filter((o) => context.intent.targetIds.includes(o.id))
+        .map((o) => ({ id: o.id, name: o.name, state: o.state })),
+    },
+    objective: (() => {
+      const { objective, objectiveWhen, objectiveComplete } = context.adventure;
+      if (!objective || !objectiveWhen || objectiveComplete) return null;
+      const justCompleted = consequences.some(
+        (c) =>
+          c.category === 'environment' &&
+          c.objectId === objectiveWhen.objectId &&
+          objectiveWhen.states.includes(c.state),
+      );
+      return { text: objective, justCompleted };
+    })(),
+    holder: { kind: 'party' },
+  };
+}

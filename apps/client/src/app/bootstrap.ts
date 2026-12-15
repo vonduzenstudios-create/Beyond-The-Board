@@ -13,7 +13,14 @@ import {
   TabletopScene,
   XrSessionController,
 } from '@btb/rendering';
-import { App, createGmSelectionModel, createUiState } from '@btb/ui';
+import {
+  App,
+  characterSheet,
+  createGmSelectionModel,
+  createPlayModel,
+  createUiState,
+} from '@btb/ui';
+import type { RollMethod } from '@btb/rules';
 import { effect } from '@preact/signals';
 import { h, render } from 'preact';
 import { Timer, type Vector3 } from 'three';
@@ -32,9 +39,29 @@ export interface BootstrapTargets {
   readonly uiRoot: HTMLElement;
 }
 
-/** Milestone 1 plays the test dungeon offline with a single local player. */
+/** Phase 3 plays the test dungeon offline with a single local player and the mock GM. */
 const ADVENTURE_ID = 'proving-grounds';
 const PLAYER_CHARACTERS = ['hero'];
+const ROLL_METHOD_KEY = 'btb.rollMethod';
+
+/** The player's own default roll method, kept in this browser (ADR 0019). */
+const rollPreference = {
+  get: (): RollMethod | undefined => {
+    try {
+      const stored = localStorage.getItem(ROLL_METHOD_KEY);
+      return stored === 'manual' || stored === 'virtual' ? stored : undefined;
+    } catch {
+      return undefined;
+    }
+  },
+  set: (method: RollMethod): void => {
+    try {
+      localStorage.setItem(ROLL_METHOD_KEY, method);
+    } catch {
+      // Storage can be unavailable (private windows); the choice then lasts this session.
+    }
+  },
+};
 
 /**
  * Composition root: creates each system and connects them. Systems do not reach for each other;
@@ -85,6 +112,24 @@ export async function bootstrap({ container, canvas, uiRoot }: BootstrapTargets)
   });
 
   // Interface.
+  const play = createPlayModel({
+    ui,
+    submit: (command) => client.submit(command),
+    preferences: rollPreference,
+    hostNow: () => client.hostNow(),
+  });
+  client.onUpdate((update) => play.receive(update.events));
+  client.onNarration((chunk) =>
+    play.receiveNarration(chunk.adjudicationId, chunk.delta, chunk.done),
+  );
+  const heroPlacement = content.adventures
+    .get(ADVENTURE_ID)
+    ?.placements.find((placement) => placement.entityId === PLAYER_CHARACTERS[0]);
+  const heroTemplate = heroPlacement && content.creatures.get(heroPlacement.templateId);
+  const character =
+    heroPlacement && heroTemplate
+      ? characterSheet(heroPlacement.entityId, heroTemplate)
+      : undefined;
   const gmSelection = createGmSelectionModel({
     profiles: [...content.gameMasters.values()],
     scenarios: [...content.comparisonScenarios.values()],
@@ -98,6 +143,13 @@ export async function bootstrap({ container, canvas, uiRoot }: BootstrapTargets)
       gmSelection,
       profiles: content.gameMasters,
       keyBindings: KEY_BINDINGS,
+      play,
+      character,
+      // A fresh page is a fresh session: back to choosing a GM, nothing carried over.
+      newGame: () => {
+        local.stop();
+        window.location.reload();
+      },
       actions: {
         changeGameMaster: () => gmSelection.reopen(),
         toggleGrid,
