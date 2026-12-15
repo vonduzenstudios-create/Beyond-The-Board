@@ -18,6 +18,9 @@ Phases follow `docs/ARCHITECTURE_REVIEW.md` section 7, as approved on 2026-12-15
 | 12    | Multiplayer networking                                                                              | planned                          |
 | 13    | Store packaging                                                                                     | planned                          |
 
+Independent audit of phases 1 and 2 (2026-12-15): GO for phase 3 with conditions; see
+`docs/audits/2026-12-15-phase-1-2-architecture-audit.md`.
+
 ---
 
 ## Completion report: first playable milestone (2026-12-15)
