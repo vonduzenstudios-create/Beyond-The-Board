@@ -1,4 +1,7 @@
+import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vite';
+
+const page = (file: string) => fileURLToPath(new URL(file, import.meta.url));
 
 export default defineConfig({
   // Relative asset paths so the build can be served from any folder (static hosts, Quest testing).
@@ -12,9 +15,15 @@ export default defineConfig({
     // three.js is large by design (~140 kB gzipped); split it so app changes don't bust its cache.
     chunkSizeWarningLimit: 650,
     rolldownOptions: {
+      // dice-lab.html is the development-only dice prototype (ADR 0025); the game does not load it.
+      input: { index: page('./index.html'), 'dice-lab': page('./dice-lab.html') },
       output: {
         codeSplitting: {
-          groups: [{ name: 'three', test: /node_modules[\\/]\.pnpm[\\/]three@/ }],
+          groups: [
+            { name: 'three', test: /node_modules[\\/]\.pnpm[\\/]three@/ },
+            // Rapier with its WebAssembly inlined (~1.7 MB gzipped); only the dice lab loads it.
+            { name: 'rapier', test: /node_modules[\\/]\.pnpm[\\/]@dimforge\+rapier3d/ },
+          ],
         },
       },
     },

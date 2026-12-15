@@ -2,15 +2,16 @@
   "name": "@btb/tools",
   "version": "0.1.0",
   "private": true,
-  "description": "Node scripts: content validation, the mock GM benchmark and repository checks.",
+  "description": "Node scripts: content validation, the mock GM benchmark, the dice benchmark and repository checks.",
   "type": "module",
   "exports": {
     "./content-files": "./content-files.ts"
   },
   "dependencies": {
     "@btb/content": "workspace:*",
+    "@btb/dice": "workspace:*",
+    "@btb/gm": "workspace:*",
     "@btb/protocol": "workspace:*",
-    "@btb/session": "workspace:*",
-    "@btb/gm": "workspace:*"
+    "@btb/session": "workspace:*"
   }
 }

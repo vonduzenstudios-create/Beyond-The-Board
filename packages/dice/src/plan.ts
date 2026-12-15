@@ -1,0 +1,202 @@
+import { type Quat, UP, quatFromUnitVectors, quatMultiply, rotate, slerp, lerp, vec } from './math';
+import {
+  type DieShape,
+  faceWithLabel,
+  symmetryTaking,
+  upFace,
+  visualOrientation,
+} from './polyhedron';
+import {
+  DEFAULT_LIMITS,
+  type RestKind,
+  type SettleLimits,
+  type SimulationResult,
+  type ThrowParams,
+  simulateThrow,
+} from './simulate';
+import type { DiceTable } from './table';
+import type { Pose, Trajectory } from './trajectory';
+
+/**
+ * Plans how a die lands on an authoritative result that was decided elsewhere (the session's RNG
+ * or a player's manual entry). Physics only chooses the path; it never chooses the number.
+ *
+ * 1. Simulate the throw from its starting pose to rest, recording every step.
+ * 2. Read which face of the body ended up on top.
+ * 3. Choose the rotational symmetry `g` of the die that carries the target face onto that face, and
+ *    draw the die at `body · g` throughout. The die is symmetric under `g` (same collider, same
+ *    isotropic inertia), so this is the same physical throw started in a different, equally valid
+ *    orientation: no face is ever relabelled, and the numbers on the die never change.
+ * 4. If the throw ends cocked, still moving or outside the tray, try again with the next throw
+ *    variation (nothing has been shown yet). After `maxAttempts`, take the last attempt and append
+ *    a short guided settle onto the nearest face.
+ *
+ * The `search` strategy skips step 3 when it can: it simulates slightly nudged variations of the
+ * throw until one lands on the target by itself (see `PlanOptions.strategy`).
+ */
+
+export interface PlanOptions {
+  readonly limits?: SettleLimits;
+  /** Physics attempts before the guided settle fallback. */
+  readonly maxAttempts?: number;
+  /** Duration of the guided settle. */
+  readonly guidedSeconds?: number;
+  /** Which of the three symmetries about the landed face to use (cosmetic). */
+  readonly twist?: number;
+  /**
+   * `symmetry` (default): one simulation, then the symmetry rotation. The die must not be seen
+   * before its first recorded pose: a visible or held die must never change orientation at release.
+   * `search` (experimental): simulate throw variations (attempt 0 is the throw itself, later ones
+   * are nudged by a few percent) until one lands on the target by itself, with no rotation. Costs
+   * about 20 simulations on average; after `maxSearch` attempts it falls back to `symmetry`. Not a
+   * solution for a held die yet: the nudges alter the release pose and the fallback rotates. That
+   * decision belongs to phase 5 (ADR 0025).
+   */
+  readonly strategy?: 'symmetry' | 'search';
+  readonly maxSearch?: number;
+}
+
+export interface AttemptRecord {
+  readonly rest: RestKind;
+  readonly steps: number;
+}
+
+export interface RollPlan {
+  readonly target: number;
+  /** Body poses to play back. Draw the die at `visualOrientation(pose.orientation, symmetry)`. */
+  readonly trajectory: Trajectory;
+  readonly symmetry: Quat;
+  /** `physics` when a throw came to rest flat on its own; `guided` when the fallback was used. */
+  readonly method: 'physics' | 'guided';
+  /** `search` when a throw variation landed on the target by itself (`symmetry` is identity). */
+  readonly matchedBy: 'symmetry' | 'search';
+  readonly attempts: readonly AttemptRecord[];
+  /** Physics steps simulated across all attempts. */
+  readonly totalSteps: number;
+}
+
+/**
+ * Plans a roll. A generator so the work can be spread across frames: drive it with `next()` under a
+ * time budget, or use `planRollNow`.
+ */
+export function* planRoll(
+  table: DiceTable,
+  shape: DieShape,
+  target: number,
+  throwFor: (attempt: number) => ThrowParams,
+  options: PlanOptions = {},
+): Generator<void, RollPlan, void> {
+  const targetFace = faceWithLabel(shape, target);
+  const limits = options.limits ?? DEFAULT_LIMITS;
+  const maxAttempts = Math.max(1, options.maxAttempts ?? 4);
+  const attempts: AttemptRecord[] = [];
+  let totalSteps = 0;
+  let result: SimulationResult | undefined;
+
+  if (options.strategy === 'search') {
+    let firstFlat: SimulationResult | undefined;
+    const maxSearch = Math.max(1, options.maxSearch ?? 200);
+    for (let attempt = 0; attempt < maxSearch; attempt++) {
+      const r = yield* simulateThrow(table, shape, throwFor(attempt), limits);
+      attempts.push({ rest: r.rest, steps: r.steps });
+      totalSteps += r.steps;
+      if (r.rest !== 'flat') continue;
+      if (r.up.label === target) {
+        const identity = { x: 0, y: 0, z: 0, w: 1 };
+        return checked(shape, {
+          target,
+          trajectory: r.trajectory,
+          symmetry: identity,
+          method: 'physics',
+          matchedBy: 'search',
+          attempts,
+          totalSteps,
+        });
+      }
+      firstFlat ??= r;
+    }
+    result = firstFlat ?? result;
+  }
+
+  if (!result) {
+    for (let attempt = 0; attempt < maxAttempts; attempt++) {
+      result = yield* simulateThrow(table, shape, throwFor(attempt), limits);
+      attempts.push({ rest: result.rest, steps: result.steps });
+      totalSteps += result.steps;
+      if (result.rest === 'flat') break;
+    }
+  }
+  if (!result) throw new Error('no attempt was simulated');
+
+  let trajectory = result.trajectory;
+  let method: RollPlan['method'] = 'physics';
+  if (result.rest !== 'flat') {
+    trajectory = guidedSettle(table, shape, trajectory, options.guidedSeconds ?? 0.4);
+    method = 'guided';
+  }
+  const landed = upFace(shape, trajectory.finalOrientation()).face;
+  const symmetry = symmetryTaking(shape, targetFace, landed, options.twist ?? 0);
+  return checked(shape, {
+    target,
+    trajectory,
+    symmetry,
+    method,
+    matchedBy: 'symmetry',
+    attempts,
+    totalSteps,
+  });
+}
+
+/** Refuses a plan whose drawn die would not show the target. */
+function checked(shape: DieShape, plan: RollPlan): RollPlan {
+  const shown = upFace(shape, visualOrientation(plan.trajectory.finalOrientation(), plan.symmetry));
+  if (shown.label !== plan.target) {
+    throw new Error(`dice plan would show ${shown.label}, not ${plan.target}`);
+  }
+  return plan;
+}
+
+/** Runs `planRoll` to completion synchronously. */
+export function planRollNow(...args: Parameters<typeof planRoll>): RollPlan {
+  const it = planRoll(...args);
+  for (;;) {
+    const r = it.next();
+    if (r.done) return r.value;
+  }
+}
+
+/**
+ * Fallback when physics did not produce a clean rest: from the last recorded pose, tip the die onto
+ * its nearest face and slide it clear of the walls, with an eased blend. The face that ends up is
+ * whichever was already most nearly up, so the motion is small.
+ */
+export function guidedSettle(
+  table: DiceTable,
+  shape: DieShape,
+  trajectory: Trajectory,
+  seconds: number,
+): Trajectory {
+  const start = trajectory.pose(trajectory.frames - 1);
+  const top = upFace(shape, start.orientation);
+  const align = quatFromUnitVectors(rotate(start.orientation, shape.normals[top.face]!), UP);
+  const flat = quatMultiply(align, start.orientation);
+  const { width, depth } = table.settings.tray;
+  const margin = shape.circumradius * 1.05;
+  const clamp = (v: number, half: number) => Math.max(-half + margin, Math.min(half - margin, v));
+  const end = vec(
+    clamp(start.position.x, width / 2),
+    shape.inradius,
+    clamp(start.position.z, depth / 2),
+  );
+  const frames = Math.max(1, Math.round(seconds * trajectory.hz));
+  const poses: Pose[] = [];
+  for (let k = 1; k <= frames; k++) {
+    const t = k / frames;
+    const e = t * t * (3 - 2 * t);
+    poses.push({
+      position: lerp(start.position, end, e),
+      orientation: slerp(start.orientation, flat, e),
+    });
+  }
+  return trajectory.extend(poses);
+}

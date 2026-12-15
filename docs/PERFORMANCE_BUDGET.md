@@ -31,6 +31,15 @@ Tavern, table, GM avatar, crypt map with the hero and one enemy, desktop view:
 
 Headset baseline: **not measured**. See `docs/TESTING.md` for the procedure.
 
+## Physical dice prototype (2026-12-15, desktop only)
+
+Pre-simulation of one d20 throw (ADR 0025), cloud development container (Intel Xeon 2.3 GHz):
+p50 1.3 ms, p95 1.9 ms, max 5.6 ms in Node over 10,000 throws; p50 1.2 ms, p95 1.8 ms in headless
+Chromium. Spread over frames, the worst slice of an interactive throw was 2.5 ms against a 4 ms
+budget. The optional search strategy costs p50 18 ms, p95 88 ms. **Quest: not measured**; use the
+dice lab's Run check in the Quest Browser. The lab page draws one shadow map, which the game does
+not (ADR 0011).
+
 ## How to measure
 
 - Desktop: press F2 or the Perf button. The overlay shows FPS, frame time, worst frame, CPU time,

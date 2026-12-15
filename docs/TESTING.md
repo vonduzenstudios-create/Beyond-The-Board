@@ -21,6 +21,11 @@ production build. GitHub Actions runs the same command on every push and pull re
 - `rules`: sizes, campaign settings resolution, dice (`dice.test.ts`: advantage 8 and 17 with +5
   is 22, disadvantage, mixed and percentile terms, identical results whatever the dice source, no
   automatic natural 20 or 1, manual entry validation, ability modifiers, consequence bounds).
+- `dice` (prototype, ADR 0025): d20 geometry and numbering (opposite faces sum to 21, balanced
+  vertices), the 60 symmetry rotations, isotropic inertia, 600 planned throws (30 per result)
+  each read back from the drawn orientation with independent maths, flat rest inside the tray,
+  forced timeouts and a cocked pose handled by the guided settle, sliced pre-simulation, and the
+  search strategy.
 - `spatial`: map building and walls, pathfinding (walls, corners, occupancy, budgets), visibility.
 - `content`: bundle loading, duplicate ids, cross-references, bad placements, objects, secrets,
   NPC data and the objective.
@@ -141,6 +146,27 @@ These are checked by the browser smoke test below.
    `btbDev.save()` returns a save file.
 
 This flow was run with Playwright and headless Chromium on 2026-12-15 and passed.
+
+## Dice lab (development prototype, D1)
+
+A development-only page for the physical d20 prototype (ADR 0025). It is not part of the game.
+
+- Locally: `pnpm dev`, then open http://localhost:5173/dice-lab.html.
+- Hosted, once merged to `main`:
+  https://vonduzenstudios-create.github.io/Beyond-The-Board/dice-lab.html (also opens in the Quest
+  Browser, which is how to get the first headset timings).
+
+What to try: pick a target (or Random) and press **Throw** or Space. The panel shows the requested
+result, the face detected on top of the drawn die, and whether they match; the close-up in the
+corner shows the top face from above. Slow the playback to ¼× to watch the tumble. Switch
+**Matching** to "search nudged throws (experimental)" to see throws that land on the result with
+no rotation; Run check then also reports how often search fell back to a rotation.
+**Run check** plans 200 to 5,000 throws in the browser and reports matches, fallbacks and
+pre-simulation timing for that device.
+
+`pnpm bench:dice` runs the same check in Node (10,000 throws by default; `--throws`, `--search`,
+`--resim` change the counts) and exits non-zero on any mismatch. On 2026-12-15 the lab was driven
+with Playwright and headless Chromium: 5,000 throws, 0 mismatches.
 
 ## Spoken narration (manual check)
 
