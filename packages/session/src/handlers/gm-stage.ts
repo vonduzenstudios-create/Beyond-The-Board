@@ -46,7 +46,6 @@ function staleEnding(
   state: SessionState,
   record: AdjudicationRecord,
   at: number,
-  extra: CheckSpec['preconditions'] = [],
 ): PendingEvent | undefined {
   const actor = state.creatures[record.actorId];
   const engine = actor
@@ -55,9 +54,58 @@ function staleEnding(
   const failed =
     !engine ||
     !engine.ok ||
-    failingPrecondition(world, state, [...engine.value, ...record.preconditions, ...extra]);
+    failingPrecondition(world, state, [...engine.value, ...record.preconditions]);
   if (!failed) return undefined;
   return endEvent(state, record, 'stale', 'stale', at, changedSinceBasis(state, record.basis));
+}
+
+/** The first entity or location a precondition names that the world does not have. */
+function unknownReference(
+  world: SessionWorld,
+  state: SessionState,
+  preconditions: CheckSpec['preconditions'],
+): string | undefined {
+  const entity = (id: string) =>
+    id in state.creatures || id in state.objects ? undefined : `"${id}"`;
+  for (const precondition of preconditions) {
+    const problem = (() => {
+      switch (precondition.kind) {
+        case 'present':
+          if (!world.locations.has(precondition.locationId)) {
+            return `location "${precondition.locationId}"`;
+          }
+          return entity(precondition.entityId);
+        case 'conscious':
+        case 'not-effect':
+          return entity(precondition.entityId);
+        case 'within-range':
+          return entity(precondition.a) ?? entity(precondition.b);
+        case 'attitude-at-least':
+          return entity(precondition.npcId);
+        case 'object-state':
+          return entity(precondition.objectId);
+      }
+    })();
+    if (problem) return problem;
+  }
+  return undefined;
+}
+
+/** Whether a changed basis key (an entity id, or a `location/region` presence key) bears on it. */
+function aboutPrecondition(precondition: CheckSpec['preconditions'][number], key: string): boolean {
+  switch (precondition.kind) {
+    case 'present':
+      return key === precondition.entityId || key.startsWith(`${precondition.locationId}/`);
+    case 'conscious':
+    case 'not-effect':
+      return key === precondition.entityId;
+    case 'within-range':
+      return key === precondition.a || key === precondition.b || key.includes('/');
+    case 'attitude-at-least':
+      return key === precondition.npcId;
+    case 'object-state':
+      return key === precondition.objectId;
+  }
 }
 
 function engineLimits(
@@ -210,8 +258,29 @@ export const commitCheck: CommandDefinition<'CommitCheck'> = {
     if (!checked.ok) return { ok: false, rejection: checked.rejection };
     const record = checked.value;
     const { check } = command.payload;
-    const stale = staleEnding(world, state, record, at, check.preconditions);
+    const unknown = unknownReference(world, state, check.preconditions);
+    if (unknown) {
+      return reject(
+        'unknown-target',
+        `A precondition of the check names ${unknown}, which does not exist.`,
+      );
+    }
+    const stale = staleEnding(world, state, record, at);
     if (stale) return accept(stale);
+    const own = failingPrecondition(world, state, check.preconditions);
+    if (own) {
+      // The GM's own precondition is false already. If the world changed what it is about since
+      // the GM read it, the answer is stale; otherwise the answer itself is wrong (malformed model
+      // output), and the GM may try again.
+      const changed = changedSinceBasis(state, record.basis);
+      if (changed.some((key) => aboutPrecondition(own, key))) {
+        return accept(endEvent(state, record, 'stale', 'stale', at, changed));
+      }
+      return reject(
+        'precondition-failed',
+        `A precondition of the check (${own.kind}) is false already, and nothing it names changed since the GM read the world.`,
+      );
+    }
 
     const gm = findGameMaster(world, state.gameMasterId)!;
     const settings = effectiveSettings(world, state);

@@ -36,7 +36,11 @@
       "thinking": "disabled",
       "effort": "medium",
       "cacheTtl": "5m",
-      "structuredOutput": true,
+      "structuredOutput": {
+        "adjudication": false,
+        "interpretation": true,
+        "interpret-and-narrate": true
+      },
       "requestOverheadTokens": 2000
     },
     "sonnet": {
@@ -61,7 +65,11 @@
       "thinking": "between_tools",
       "effort": "medium",
       "cacheTtl": "5m",
-      "structuredOutput": true,
+      "structuredOutput": {
+        "adjudication": false,
+        "interpretation": true,
+        "interpret-and-narrate": true
+      },
       "requestOverheadTokens": 2000
     }
   },

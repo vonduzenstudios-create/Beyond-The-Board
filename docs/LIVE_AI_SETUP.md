@@ -126,3 +126,4 @@ case 14.19, which the USD 5 daily limit would stop first). See `docs/AI_GM_SPEC.
 | `... credit balance is too low`                         | Add or claim credits for that Console organization.                |
 | The page says it lost the connection                    | The server stopped; start it again. The page reconnects by itself. |
 | `The spend ledger ... is open in process N`             | Another server or benchmark is running; stop it first.             |
+| `Anthropic API 400: ...` in the server window           | Unbilled; the GM retries the action. Report it if it repeats.      |

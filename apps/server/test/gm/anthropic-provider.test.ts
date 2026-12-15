@@ -1,5 +1,6 @@
 import {
   mockAdjudicate,
+  Playtest,
   type AdjudicationContext,
   type InterpretationContext,
   type NarrationContext,
@@ -54,7 +55,7 @@ describe('Anthropic GM provider', () => {
     const context = adjudication();
     const decision = mockAdjudicate(context);
     api.reply({ kind: 'stream', text: JSON.stringify({ decision }), chunks: 3 });
-    await provider(api).adjudicate(context);
+    await provider(api, { ...haiku, structuredOutput: true }).adjudicate(context);
     const body = api.bodies[0]!;
     expect(api.urls[0]).toMatch(/\/v1\/messages$/);
     expect(body).toMatchObject({
@@ -121,12 +122,49 @@ describe('Anthropic GM provider', () => {
     expect(answer.stopReason).toBe('refusal');
   });
 
-  it('treats every API error as a possibly billed outcome', async () => {
-    const api = new FakeApi();
-    api.reply({ kind: 'error', status: 529, message: 'Overloaded' });
-    await expect(provider(api).interpret(interpretation())).rejects.toMatchObject({
-      billed: 'unknown',
-    });
+  it('treats a server error or overload as a possibly billed outcome', async () => {
+    for (const status of [500, 529]) {
+      const api = new FakeApi();
+      api.reply({ kind: 'error', status, message: 'Overloaded' });
+      await expect(provider(api).interpret(interpretation())).rejects.toMatchObject({
+        billed: 'unknown',
+      });
+    }
+  });
+
+  it('treats a request the API refused before any work as unbilled', async () => {
+    for (const status of [400, 401, 403, 404, 413, 422, 429]) {
+      const api = new FakeApi();
+      api.reply({ kind: 'error', status, message: 'Refused' });
+      await expect(provider(api).interpret(interpretation())).rejects.toMatchObject({
+        billed: 'no',
+      });
+    }
+  });
+
+  it('ships with adjudication as prompted JSON: its schema is too large for the API grammar', () => {
+    for (const profile of [haiku, sonnet]) {
+      expect(provider(new FakeApi(), profile).params(sample('adjudication'))).not.toHaveProperty(
+        'output_config.format',
+      );
+    }
+  });
+
+  it('turns structured outputs off per stage', () => {
+    const profile = {
+      ...haiku,
+      structuredOutput: {
+        adjudication: false,
+        interpretation: true,
+        'interpret-and-narrate': true,
+      },
+    };
+    const p = provider(new FakeApi(), profile);
+    for (const request of samples) {
+      if (request.stage === 'narration') continue;
+      const params = p.params(request);
+      expect(params.output_config?.format !== undefined).toBe(request.stage !== 'adjudication');
+    }
   });
 
   it('falls back to a schema in the prompt when the API refuses the output schema', async () => {
@@ -170,6 +208,47 @@ describe('Anthropic GM provider', () => {
     expect(parseJsonAnswer('{"a":1}')).toEqual({ a: 1 });
     expect(parseJsonAnswer('Here you go:\n```json\n{"a":1}\n```')).toEqual({ a: 1 });
     expect(parseJsonAnswer('no json')).toBeUndefined();
+  });
+});
+
+describe('recovery from a refused request (live Haiku, 2026-12-15)', () => {
+  it('a grammar-too-large 400 costs nothing, and the same action is tried again as prompted JSON', async () => {
+    const api = new FakeApi();
+    const decision = mockAdjudicate(adjudication());
+    api.reply(
+      {
+        kind: 'error',
+        status: 400,
+        message: 'The compiled grammar is too large, which would cause performance issues.',
+      },
+      { kind: 'stream', text: JSON.stringify({ decision }) },
+    );
+    const t = new Playtest({
+      content: realContent(),
+      gameMasterId: 'magnus',
+      provider: provider(api, { ...haiku, structuredOutput: true }),
+      config: { rollPath: 'A' },
+    });
+    const id = t.declare(
+      'I tell Old Tobin the village needs Saint Varra back, and ask for his help.',
+      'persuade',
+      ['warden'],
+    );
+    await t.settle();
+    t.orchestrator.stop();
+    expect(api.bodies).toHaveLength(2);
+    expect(api.bodies[0]).toHaveProperty('output_config.format');
+    expect(api.bodies[1]).not.toHaveProperty('output_config.format');
+    expect(t.state.adjudications[String(id)]).toMatchObject({
+      status: 'awaiting-roll',
+      text: 'I tell Old Tobin the village needs Saint Varra back, and ask for his help.',
+    });
+    // The refused request was released, not held as a possibly billed outcome.
+    const statuses = t.spendStore.entries().map((entry) => entry.kind);
+    expect(statuses).toContain('release');
+    expect(statuses).not.toContain('unknown');
+    // The refusal is still reported, for the server log.
+    expect(t.errors).toEqual([expect.objectContaining({ billed: 'no' })]);
   });
 });
 
