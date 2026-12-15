@@ -99,6 +99,46 @@ export const AdjudicationViewSchema = z.object({
 });
 export type AdjudicationView = z.infer<typeof AdjudicationViewSchema>;
 
+/**
+ * One line of the table's record that the engine writes itself, with no model call: a declared
+ * action, a roll result, or a room description. GM narration is in the chronicle.
+ */
+export const TranscriptItemSchema = z.discriminatedUnion('kind', [
+  z.object({
+    kind: z.literal('action'),
+    adjudicationId: AdjudicationIdSchema,
+    actorId: ContentIdSchema,
+    text: z.string(),
+  }),
+  z.object({
+    kind: z.literal('roll'),
+    adjudicationId: AdjudicationIdSchema,
+    actorId: ContentIdSchema,
+    ability: AbilitySchema,
+    skill: SkillSchema.optional(),
+    method: RollMethodSchema,
+    initiatedBy: z.enum(['player', 'system']),
+    rawDice: z.array(RawDieSchema),
+    kept: z.array(z.number().int()),
+    modifiers: z.array(z.object({ label: z.string(), value: z.number().int() })),
+    modifierTotal: z.number().int(),
+    total: z.number().int(),
+    /** Only when the players were shown the DC. */
+    dc: z.number().int().optional(),
+    success: z.boolean(),
+  }),
+  z.object({
+    kind: z.literal('room'),
+    locationId: ContentIdSchema,
+    regionId: ContentIdSchema,
+    regionName: z.string(),
+    /** First entry, a changed room on return, or a description the player asked for. */
+    mode: z.enum(['first', 'changed', 'requested']),
+    text: z.string(),
+  }),
+]);
+export type TranscriptItem = z.infer<typeof TranscriptItemSchema>;
+
 export const PlayerViewSchema = z.object({
   /** Sequence number of the last event reflected in this view. */
   seq: z.number().int().nonnegative(),
@@ -145,9 +185,22 @@ export const PlayerViewSchema = z.object({
       private: z.boolean(),
     }),
   ),
-  /** Recent GM narration you received, oldest first. */
+  /** Recent GM narration you received, oldest first. `seq` orders it among the transcript. */
   chronicle: z.array(
-    z.object({ adjudicationId: AdjudicationIdSchema, text: z.string(), private: z.boolean() }),
+    z.object({
+      adjudicationId: AdjudicationIdSchema,
+      text: z.string(),
+      private: z.boolean(),
+      seq: z.number().int().positive().optional(),
+    }),
+  ),
+  /** Actions, rolls and room descriptions you received, oldest first, by event sequence. */
+  transcript: z.array(
+    z.object({
+      seq: z.number().int().positive(),
+      private: z.boolean(),
+      item: TranscriptItemSchema,
+    }),
   ),
 });
 export type PlayerView = z.infer<typeof PlayerViewSchema>;

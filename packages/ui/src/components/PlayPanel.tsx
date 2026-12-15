@@ -95,6 +95,7 @@ function Log({ play, actor }: { readonly play: PlayModel; readonly actor: string
       {entries.map((entry) => (
         <li key={entry.key} class={`play__entry play__entry--${entry.kind}`}>
           {entry.private && <span class="badge">Only you</span>}
+          {entry.title && <strong class="play__entry-title">{entry.title}. </strong>}
           {entry.text}
         </li>
       ))}
@@ -114,6 +115,7 @@ function ActionEntry({ play }: { readonly play: PlayModel }) {
     }
   };
   const chosen = new Set(play.targetIds.value);
+  const route = play.route.value.kind;
   return (
     <form
       class="play__entry-form"
@@ -150,13 +152,38 @@ function ActionEntry({ play }: { readonly play: PlayModel }) {
       {!question && (
         <>
           <div class="play__chips" role="group" aria-label="Kind of action">
+            <button
+              type="button"
+              class="chip chip--engine"
+              title={`Ask the ${TERMS.gameMaster} what you can see here. No roll.`}
+              aria-pressed={route === 'look'}
+              onClick={() => {
+                play.chosenRoute.value = 'look';
+                play.chosenIntent.value = null;
+              }}
+            >
+              What do I see?
+            </button>
+            <button
+              type="button"
+              class="chip chip--engine"
+              title="Walk into a room you name, like a click on the board."
+              aria-pressed={route === 'move'}
+              onClick={() => {
+                play.chosenRoute.value = 'move';
+                play.chosenIntent.value = null;
+              }}
+            >
+              Go there
+            </button>
             {INTENTS.map((type) => (
               <button
                 key={type}
                 type="button"
                 class="chip"
-                aria-pressed={play.intentType.value === type}
+                aria-pressed={route === 'intent' && play.intentType.value === type}
                 onClick={() => {
+                  play.chosenRoute.value = 'intent';
                   play.chosenIntent.value = type;
                 }}
               >
@@ -164,7 +191,7 @@ function ActionEntry({ play }: { readonly play: PlayModel }) {
               </button>
             ))}
           </div>
-          {play.targets.value.length > 0 && (
+          {route === 'intent' && play.targets.value.length > 0 && (
             <div class="play__chips" role="group" aria-label="Aimed at">
               {play.targets.value.map((target) => (
                 <button

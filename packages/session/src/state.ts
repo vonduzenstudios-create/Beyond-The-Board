@@ -7,6 +7,7 @@ import {
   CommandSchema,
   HolderSchema,
   QueueIdSchema,
+  TranscriptItemSchema,
   type Holder,
 } from '@btb/protocol';
 import {
@@ -78,6 +79,11 @@ export const KnowledgeRecordSchema = z.object({
   revealedRegions: z.record(ContentIdSchema, z.array(ContentIdSchema)),
   discoveredSecrets: z.array(ContentIdSchema),
   facts: z.array(FactRecordSchema),
+  /**
+   * Rooms described to this holder (`location/region`), with the states of the objects described
+   * then: a room is introduced once, and a return visit reports only what changed.
+   */
+  describedRooms: z.record(z.string(), z.record(ContentIdSchema, ObjectStateSchema)).default({}),
 });
 export type KnowledgeRecord = z.infer<typeof KnowledgeRecordSchema>;
 
@@ -190,12 +196,24 @@ export const ChronicleEntrySchema = z.object({
   adjudicationId: AdjudicationIdSchema,
   text: z.string(),
   holder: HolderSchema,
+  /** The NarrationDelivered event's sequence number; absent in saves from before it was kept. */
+  seq: z.number().int().positive().optional(),
 });
+
+/** What the engine itself wrote to the table: actions, rolls and room descriptions. */
+export const TranscriptEntrySchema = z.object({
+  seq: z.number().int().positive(),
+  holder: HolderSchema,
+  item: TranscriptItemSchema,
+});
+export type TranscriptEntry = z.infer<typeof TranscriptEntrySchema>;
 
 /** Terminal adjudication records kept after presentation ends; older ones are pruned. */
 export const TERMINAL_RECORDS_KEPT = 16;
 /** Narration entries kept in state for views; the event log keeps all of them. */
 export const CHRONICLE_KEPT = 40;
+/** Transcript entries kept in state for views (and reconnects); the event log keeps all. */
+export const TRANSCRIPT_KEPT = 80;
 /** Facts an NPC remembers about the party; the oldest are forgotten first. */
 export const MEMORY_KEPT = 12;
 
@@ -229,6 +247,8 @@ export const SessionStateSchema = z.object({
   /** Highest adjudication id whose record was pruned; anything at or below it is over. */
   adjudicationWatermark: z.number().int().nonnegative(),
   chronicle: z.array(ChronicleEntrySchema),
+  /** Saves from before the transcript existed start with an empty one. */
+  transcript: z.array(TranscriptEntrySchema).default([]),
   timing: AdjudicationTimingSchema,
   /** Server-only. Never projected to any client. */
   rng: RngStateSchema,
@@ -236,7 +256,7 @@ export const SessionStateSchema = z.object({
 export type SessionState = z.infer<typeof SessionStateSchema>;
 
 export function emptyKnowledge(): KnowledgeRecord {
-  return { revealedRegions: {}, discoveredSecrets: [], facts: [] };
+  return { revealedRegions: {}, discoveredSecrets: [], facts: [], describedRooms: {} };
 }
 
 export function knowledgeOf(state: SessionState, key: HolderKey): KnowledgeRecord {

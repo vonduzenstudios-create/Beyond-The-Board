@@ -16,7 +16,12 @@ import {
   isTerminal,
   requiredBasisKeys,
 } from '../adjudication/common';
-import { applyConsequences, engineLimitProblem } from '../adjudication/consequences';
+import {
+  applyConsequences,
+  engineLimitProblem,
+  intentLimitProblem,
+} from '../adjudication/consequences';
+import { isObjectVisibleToParty } from '../knowledge';
 import {
   checkAdvantage,
   checkModifiers,
@@ -24,7 +29,7 @@ import {
   resolveWith,
   shownDc,
 } from '../adjudication/resolution';
-import type { AdjudicationRecord, SessionState } from '../state';
+import { knowledgeOf, type AdjudicationRecord, type SessionState } from '../state';
 import { findGameMaster, type SessionWorld } from '../world';
 import {
   accept,
@@ -112,11 +117,60 @@ function engineLimits(
   world: SessionWorld,
   state: SessionState,
   consequences: readonly Consequence[],
+  record?: AdjudicationRecord,
 ): HandlerOutcome | undefined {
   const settings = effectiveSettings(world, state);
   for (const consequence of consequences) {
-    const problem = engineLimitProblem(world, state, settings, consequence);
+    const problem =
+      engineLimitProblem(world, state, settings, consequence) ??
+      (record ? intentLimitProblem(record.intentType, consequence) : undefined);
     if (problem) return reject('out-of-bounds', problem);
+  }
+  return undefined;
+}
+
+/**
+ * Why a check would only re-decide something already settled (provenance `implementation`): a
+ * secret the party already knows is never found again, an object already in the state a success
+ * would give it needs no roll, and a door with a known working mechanism opens with no roll.
+ * Checks are for real uncertainty with a meaningful failure.
+ */
+function redundantCheckProblem(
+  world: SessionWorld,
+  state: SessionState,
+  record: AdjudicationRecord,
+  check: CheckSpec,
+): string | undefined {
+  const known = new Set([
+    ...knowledgeOf(state, 'party').discoveredSecrets,
+    ...knowledgeOf(state, `character:${record.actorId}`).discoveredSecrets,
+  ]);
+  for (const bound of check.permitted) {
+    if (bound.category !== 'discovery') continue;
+    const repeated = bound.secretIds.find((id) => known.has(id));
+    if (repeated) {
+      const name = world.adventure.secrets.find((secret) => secret.id === repeated)?.name;
+      return `The party already knows ${name ?? repeated} (${repeated}); a check never finds it again. Rule on what the character does with it instead, usually with no roll.`;
+    }
+  }
+  for (const consequence of check.outcomes.success) {
+    if (consequence.category !== 'environment') continue;
+    const object = world.adventure.objects.find((o) => o.id === consequence.objectId);
+    const current = state.objects[consequence.objectId]?.state;
+    if (!object || current === undefined) continue;
+    const name = object.name.toLowerCase();
+    if (current === consequence.state || (consequence.state === 'open' && current === 'broken')) {
+      return `The ${name} (${object.id}) is already ${current}: that needs no check. Resolve without a roll.`;
+    }
+    const mechanism = object.mechanism;
+    if (
+      mechanism &&
+      current === 'closed' &&
+      consequence.state === mechanism.opensTo &&
+      isObjectVisibleToParty(world, state, object)
+    ) {
+      return `The ${name} (${object.id}) opens with its ${mechanism.name} every time: resolve without a roll, with the environment consequence ${object.id} -> ${mechanism.opensTo}.`;
+    }
   }
   return undefined;
 }
@@ -214,14 +268,37 @@ function boundProblem(
       )
         ? undefined
         : 'Unknown secret.';
-    case 'environment':
-      return state.objects[bound.objectId] ? undefined : `Unknown object ${bound.objectId}.`;
+    case 'environment': {
+      if (!state.objects[bound.objectId]) return `Unknown object ${bound.objectId}.`;
+      const object = world.adventure.objects.find((o) => o.id === bound.objectId);
+      return object?.fixed
+        ? `The ${object.name.toLowerCase()} is fixed scenery: rulings never change it.`
+        : undefined;
+    }
     case 'temporary-effect':
       return bound.targetIds.every((id) => state.creatures[id]) ? undefined : 'Unknown target.';
     case 'rename-entity':
       return bound.entityIds.every((id) => state.creatures[id]) ? undefined : 'Unknown creature.';
     default:
       return undefined;
+  }
+}
+
+/** A short, exact description of a consequence for a rejection the GM reads on its retry. */
+function describeConsequence(consequence: Consequence): string {
+  switch (consequence.category) {
+    case 'npc-attitude':
+      return `npc-attitude ${consequence.npcId} -> ${consequence.attitude}`;
+    case 'discovery':
+      return `discovery ${consequence.secretId}`;
+    case 'environment':
+      return `environment ${consequence.objectId} -> ${consequence.state}`;
+    case 'temporary-effect':
+      return `temporary-effect ${consequence.effect} on ${consequence.targetId}`;
+    case 'rename-entity':
+      return `rename-entity ${consequence.entityId}`;
+    default:
+      return `a ${consequence.category} fact`;
   }
 }
 
@@ -294,15 +371,21 @@ export const commitCheck: CommandDefinition<'CommitCheck'> = {
       );
       if (problem) return reject('out-of-bounds', problem);
     }
+    for (const bound of check.permitted) {
+      const problem = intentLimitProblem(record.intentType, bound);
+      if (problem) return reject('out-of-bounds', problem);
+    }
     for (const result of ['success', 'failure'] as const) {
       const outside = outsideBounds(state, check.outcomes[result], check.permitted);
       if (outside) {
         return reject(
           'out-of-bounds',
-          `The ${result} outcome includes a ${outside.category} ruling outside the permitted bounds.`,
+          `The ${result} outcome includes ${describeConsequence(outside)}, which is outside "permitted". Add a bound that covers it to "permitted", or remove it from outcomes.${result}.`,
         );
       }
     }
+    const redundant = redundantCheckProblem(world, state, record, check);
+    if (redundant) return reject('out-of-bounds', redundant);
 
     const actor = state.creatures[record.actorId]!;
     const { advantage, disadvantage, consumed } = checkAdvantage(world, state, record, check);
@@ -352,7 +435,7 @@ export const resolveWithoutRoll: CommandDefinition<'ResolveWithoutRoll'> = {
     const checked = checkStageRef(state, command.payload.ref, ['pending']);
     if (!checked.ok) return { ok: false, rejection: checked.rejection };
     const record = checked.value;
-    const limited = engineLimits(world, state, command.payload.consequences);
+    const limited = engineLimits(world, state, command.payload.consequences, record);
     if (limited) return limited;
     return accept(
       ...resolveWith(world, state, record, command.payload.consequences, 'no-roll', at),
@@ -387,10 +470,10 @@ export const resolveAdjudication: CommandDefinition<'ResolveAdjudication'> = {
     if (outside) {
       return reject(
         'out-of-bounds',
-        `A ${outside.category} ruling is outside the committed bounds.`,
+        `${describeConsequence(outside)} is outside the committed bounds ("check.permitted"). Choose only consequences inside them; the committed outcome for this result always fits.`,
       );
     }
-    const limited = engineLimits(world, state, consequences);
+    const limited = engineLimits(world, state, consequences, record);
     if (limited) return limited;
     return accept(...resolveWith(world, state, record, consequences, 'resolved', at));
   },

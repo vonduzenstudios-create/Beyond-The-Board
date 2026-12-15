@@ -25,29 +25,60 @@ export function edgeOf(
   return edgeKey(cellOf(between[0]), cellOf(between[1]));
 }
 
+/** Whether the party has discovered a secret (party knowledge). */
+export function partyKnowsSecret(state: SessionState, secretId: string): boolean {
+  return knowledgeOf(state, 'party').discoveredSecrets.includes(secretId);
+}
+
+/** The door object a secret-door secret conceals, if the adventure authors one. */
+export function concealedDoorOf(
+  world: SessionWorld,
+  secretId: string,
+): InteractiveObject | undefined {
+  return world.adventure.objects.find((object) => object.concealedBy === secretId);
+}
+
+function doorEdge(object: InteractiveObject): EdgeKey | undefined {
+  return object.place.kind === 'door' ? edgeOf(object.place.between) : undefined;
+}
+
 /**
- * The map as it is now: secret doors the party has discovered are open, and doors that are
- * closed or locked block movement and sight. Everything that moves or sees uses this map.
+ * The map as it is now. A discovered secret door with no door object of its own is an opening;
+ * a door object (concealed or not) blocks movement and sight while it is closed or locked, and a
+ * concealed one stays a wall until the party discovers it. Finding a door is knowledge; opening
+ * it is a separate change of state. Secret regions become ordinary regions once the way into them
+ * is both known and open, so the party sees into them only then. Everything that moves or sees
+ * uses this map.
  */
 export function currentMap(world: SessionWorld, state: SessionState, locationId: string): GridMap {
   const { map } = requireLocation(world, locationId);
-  const discovered = new Set(knowledgeOf(state, 'party').discoveredSecrets);
-  const open = world.adventure.secrets
-    .filter(
-      (secret) => secret.locationId === locationId && secret.between && discovered.has(secret.id),
-    )
-    .map((secret) => edgeOf(secret.between!));
-  const closed = world.adventure.objects
-    .filter(
-      (object) =>
-        object.locationId === locationId &&
-        object.place.kind === 'door' &&
-        objectBlocksPassage(state.objects[object.id]?.state ?? object.state),
-    )
-    .map((object) =>
-      edgeOf((object.place as Extract<InteractiveObject['place'], { kind: 'door' }>).between),
-    );
-  return withEdgeChanges(map, open, closed);
+  const objects = world.adventure.objects.filter((object) => object.locationId === locationId);
+  const stateOf = (object: InteractiveObject) => state.objects[object.id]?.state ?? object.state;
+  const open: EdgeKey[] = [];
+  const closed: EdgeKey[] = [];
+  const accessible = new Set<string>();
+  for (const secret of world.adventure.secrets) {
+    if (secret.locationId !== locationId || !secret.between) continue;
+    if (!partyKnowsSecret(state, secret.id)) continue;
+    const door = objects.find((object) => object.concealedBy === secret.id);
+    if (door && objectBlocksPassage(stateOf(door))) continue;
+    open.push(edgeOf(secret.between));
+    for (const id of secret.revealsRegions) accessible.add(id);
+  }
+  for (const object of objects) {
+    const edge = doorEdge(object);
+    if (!edge) continue;
+    const hidden = object.concealedBy !== undefined && !partyKnowsSecret(state, object.concealedBy);
+    if (hidden || objectBlocksPassage(stateOf(object))) closed.push(edge);
+  }
+  const changed = withEdgeChanges(map, open, closed);
+  if (!map.regions.some((region) => region.secret && accessible.has(region.id))) return changed;
+  return {
+    ...changed,
+    regions: map.regions.map((region) =>
+      region.secret && accessible.has(region.id) ? { ...region, secret: false } : region,
+    ),
+  };
 }
 
 /** Region indices the party has revealed in a location. */
@@ -153,13 +184,30 @@ export function objectCells(object: InteractiveObject): GridCell[] {
     : [cellOf(object.place.cell)];
 }
 
-/** A door is visible once either side is revealed; a feature once its cell is. */
+/**
+ * A door is visible once either side is revealed; a feature once its cell is. A concealed door is
+ * invisible until the party discovers the secret hiding it.
+ */
 export function isObjectVisibleToParty(
   world: SessionWorld,
   state: SessionState,
   object: InteractiveObject,
 ): boolean {
+  if (object.concealedBy !== undefined && !partyKnowsSecret(state, object.concealedBy)) {
+    return false;
+  }
   return objectCells(object).some((cell) => cellRevealed(world, state, object.locationId, cell));
+}
+
+/** Region ids an object touches: both sides of a door, or the feature's cell. */
+export function objectRegionIds(world: SessionWorld, object: InteractiveObject): string[] {
+  const { map } = requireLocation(world, object.locationId);
+  const ids = new Set<string>();
+  for (const cell of objectCells(object)) {
+    const id = map.regions[regionIndexAt(map, cell)]?.id;
+    if (id) ids.add(id);
+  }
+  return [...ids].sort();
 }
 
 /** Whether a grid cell lies in a revealed region of a location. */

@@ -86,3 +86,10 @@ export {
   type BenchmarkScenario,
   type BenchmarkStep,
 } from './benchmark';
+export {
+  isSurroundingsQuestion,
+  localRuling,
+  SURROUNDINGS_QUESTION,
+  type LocalRuling,
+} from './local-rulings';
+export { groundingProblem } from './grounding';

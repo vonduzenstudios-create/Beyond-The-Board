@@ -277,6 +277,24 @@ export const AdjudicationEndedEventSchema = event(
   }),
 );
 
+/**
+ * The engine describes a room from authored text and what is true now: on first entry, on return
+ * when something there changed, or when a player asks. No model call, no roll.
+ */
+export const RoomDescribedEventSchema = event(
+  'RoomDescribed',
+  z.object({
+    locationId: ContentIdSchema,
+    regionId: ContentIdSchema,
+    regionName: z.string(),
+    mode: z.enum(['first', 'changed', 'requested']),
+    text: z.string(),
+    /** States of the objects described, so a return visit reports only what changed. */
+    objects: z.record(ContentIdSchema, ObjectStateSchema),
+    holder: HolderSchema,
+  }),
+);
+
 export const NarrationDeliveredEventSchema = event(
   'NarrationDelivered',
   z.object({ adjudicationId: AdjudicationIdSchema, text: z.string(), holder: HolderSchema }),
@@ -347,6 +365,7 @@ export const GameEventSchema = z.discriminatedUnion('type', [
   FactRecordedEventSchema,
   ConsequenceNotAppliedEventSchema,
   AdjudicationEndedEventSchema,
+  RoomDescribedEventSchema,
   NarrationDeliveredEventSchema,
   PresentationEndedEventSchema,
   ActionQueuedEventSchema,

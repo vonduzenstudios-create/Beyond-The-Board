@@ -66,8 +66,11 @@ Phase 3 order of work:
    found integration bugs (fixed in PR 9: refused requests retried unbilled, model preconditions
    validated) and gameplay issues (fixed next: a `talk` intent and conversation-aware suggestion,
    the recent conversation in GM contexts, NPC replies as direct speech, no dice or trust for
-   routine talk; see `docs/AI_GM_SPEC.md`, "Conversation and intent labels"). **Waiting on the
-   owner:** the playtest of all five GMs on both models, then the Haiku versus Sonnet benchmark
+   routine talk; see `docs/AI_GM_SPEC.md`, "Conversation and intent labels"). A second Haiku
+   playtest found more (a found door treated as open, the GM losing track of the room, room
+   questions sent to the NPC, rolls hidden, retries blaming the player); fixed next, protocol
+   version 6 (`docs/AI_GM_SPEC.md`, "Grounding, authored interactions and retries"). **Waiting on
+   the owner:** the playtest of all five GMs on both models, then the Haiku versus Sonnet benchmark
    (1 to 3 second target, time to first narration token, paths, creative quality).
 
 Phase 5 adds physical virtual dice as another way to make a virtual roll; manual entry stays.

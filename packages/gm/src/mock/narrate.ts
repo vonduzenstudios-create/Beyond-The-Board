@@ -1,6 +1,6 @@
 import { attitudeRank, type Consequence } from '@btb/rules';
 import type { InterpretationContext } from '../context';
-import { outcomeLine, rollLine, type NarratedOutcome, type NarrationContext } from '../narration';
+import { outcomeLine, type NarratedOutcome, type NarrationContext } from '../narration';
 import { fill, pick, voiceFor, type Voice } from './voices';
 
 /**
@@ -10,12 +10,20 @@ import { fill, pick, voiceFor, type Voice } from './voices';
 export function mockNarration(context: NarrationContext): string {
   const voice = voiceFor(context.gm);
   const seed = `${context.gm.id}:${context.adjudicationId}`;
-  const target = context.scene.creatures[0]?.name ?? context.scene.objects[0]?.name ?? 'it';
+  const aimed = new Set(context.intent.targetIds);
+  const target =
+    context.scene.creatures.find((c) => aimed.has(c.id))?.name ??
+    context.scene.objects.find((o) => aimed.has(o.id))?.name ??
+    'it';
   const values = {
     actor: context.actor.name,
     location: context.scene.locationName,
     target,
-    object: (context.scene.objects[0]?.name ?? 'door').toLowerCase(),
+    object: (
+      context.scene.objects.find((o) => aimed.has(o.id))?.name ??
+      context.scene.objects[0]?.name ??
+      'door'
+    ).toLowerCase(),
   };
   const say: Say = (bank, slot, extra = {}) =>
     fill(pick(bank, `${seed}:${slot}`), { ...values, ...extra });
@@ -45,19 +53,20 @@ export function mockNarration(context: NarrationContext): string {
     return paragraphs();
   }
 
-  const roll = rollLine(context);
-  if (roll && context.roll && context.check) {
+  // The dice are already on the table (the transcript shows the roll once); the GM says what
+  // the result means.
+  const rolled = context.roll !== undefined && context.check !== undefined;
+  if (context.roll && context.check) {
     if (descriptive) {
       lead.push(say(context.roll.success ? voice.diceSuccess : voice.diceFailure, 'dice'));
     }
-    result.push(roll);
     result.push(context.roll.success ? context.check.successText : context.check.failureText);
   }
 
   for (const outcome of context.outcomes) {
     changes.push(narrateOutcome(outcome, voice, say));
   }
-  if (!roll && context.outcomes.length === 0) {
+  if (!rolled && context.outcomes.length === 0) {
     result.push(
       context.intent.type === 'search'
         ? say(voice.nothingFound, 'nothing')
@@ -170,7 +179,11 @@ export function predictedNarrationContext(
     tone: context.settings.narrativeTone,
     verbosity: context.settings.verbosity,
     actor: { id: context.actor.id, name: context.actor.name },
-    intent: { type: context.intent.type, text: context.intent.text },
+    intent: {
+      type: context.intent.type,
+      text: context.intent.text,
+      targetIds: [...context.intent.targetIds],
+    },
     ending: { status: 'resolved', reason: 'resolved', notice: '' },
     check: {
       ability: context.check.ability,
@@ -190,13 +203,29 @@ export function predictedNarrationContext(
     unapplied: 0,
     scene: {
       locationName: context.scene.locationName,
+      room: context.scene.room,
       creatures: context.scene.creatures
-        .filter((c) => context.intent.targetIds.includes(c.id))
-        .map((c) => ({ id: c.id, name: c.name, description: c.description })),
+        .filter((c) => context.intent.targetIds.includes(c.id) || c.inRoom)
+        .map((c) => ({
+          id: c.id,
+          name: c.name,
+          description: c.description,
+          inRoom: c.inRoom,
+          regionNames: [...c.regionNames],
+        })),
       objects: context.scene.objects
-        .filter((o) => context.intent.targetIds.includes(o.id))
-        .map((o) => ({ id: o.id, name: o.name, state: o.state })),
+        .filter((o) => context.intent.targetIds.includes(o.id) || o.inRoom)
+        .map((o) => ({
+          id: o.id,
+          name: o.name,
+          state: o.state,
+          inRoom: o.inRoom,
+          regionNames: [...o.regionNames],
+        })),
     },
+    known: context.known
+      .filter((thing) => thing.kind === 'discovery' && !thing.private)
+      .map((thing) => ({ title: thing.title, text: thing.text })),
     objective: (() => {
       const { objective, objectiveWhen, objectiveComplete } = context.adventure;
       if (!objective || !objectiveWhen || objectiveComplete) return null;

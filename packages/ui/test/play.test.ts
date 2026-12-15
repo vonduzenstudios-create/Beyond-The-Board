@@ -1,7 +1,13 @@
-import type { PlayerView } from '@btb/protocol';
+import type { PlayerView, TranscriptItem } from '@btb/protocol';
 import type { DiceRequest } from '@btb/rules';
 import { describe, expect, it } from 'vitest';
-import { createPlayModel, suggestIntent, type CommandInput } from '../src/view-models/play';
+import {
+  createPlayModel,
+  rollText,
+  suggestIntent,
+  suggestRoute,
+  type CommandInput,
+} from '../src/view-models/play';
 import { createUiState } from '../src/view-models/ui-state';
 
 const ADVANTAGE: DiceRequest = {
@@ -37,6 +43,7 @@ function view(overrides: Partial<PlayerView> = {}): PlayerView {
     queue: [],
     journal: [],
     chronicle: [],
+    transcript: [],
     objective: null,
     ...overrides,
   } as unknown as PlayerView;
@@ -194,14 +201,12 @@ describe('the play view-model', () => {
   });
 
   it('shows streamed narration until the final text arrives in the chronicle', () => {
-    const { ui, model } = setup(view());
-    model.receive([
-      {
-        seq: 2,
-        type: 'IntentDeclared',
-        payload: { adjudicationId: 2, actorId: 'hero', text: 'I greet Tobin.' },
-      } as never,
-    ]);
+    const action = {
+      seq: 2,
+      private: false,
+      item: { kind: 'action', adjudicationId: 2, actorId: 'hero', text: 'I greet Tobin.' },
+    } as const;
+    const { ui, model } = setup(view({ transcript: [action] }));
     model.receiveNarration(2, 'Tobin ', false);
     model.receiveNarration(2, 'nods.', false);
     expect(model.log.value.map((entry) => [entry.kind, entry.text])).toEqual([
@@ -209,8 +214,116 @@ describe('the play view-model', () => {
       ['streaming', 'Tobin nods.'],
     ]);
     ui.view.value = view({
-      chronicle: [{ adjudicationId: 2, text: 'Tobin nods.', private: false }],
+      transcript: [action],
+      chronicle: [{ adjudicationId: 2, text: 'Tobin nods.', private: false, seq: 9 }],
     });
     expect(model.log.value.map((entry) => entry.kind)).toEqual(['action', 'narration']);
+  });
+
+  it('sends questions about the room to the GM, not to the nearest NPC (playtest turns 68 to 71)', () => {
+    const v = view();
+    for (const line of ['What do i see in here?', 'Describe the room.', 'Where am I?']) {
+      expect(suggestRoute(line, v), line).toEqual({ kind: 'look' });
+    }
+    // Addressed to someone, it stays an action for the GM to rule on.
+    expect(suggestRoute('Tobin, what do you see in here?', v)).toEqual({ kind: 'intent' });
+    expect(suggestRoute('Enter the room.', v)).toEqual({ kind: 'move' });
+    const { model, sent } = setup(v);
+    model.draft.value = 'What do I see in here?';
+    model.declare();
+    expect(sent.map((command) => command.type)).toEqual(['LookAround']);
+    model.draft.value = 'Enter the room.';
+    model.declare();
+    expect(sent.at(-1)).toMatchObject({ type: 'EnterRegion', payload: { characterId: 'hero' } });
+  });
+
+  it('keeps the actual request in a mixed sentence (turn 22)', () => {
+    const v = view();
+    const line = 'I need to search for clues. I beg you let me enter the vault.';
+    expect(suggestRoute(line, v)).toEqual({ kind: 'intent' });
+    expect(suggestIntent(line, v, 'warden')).toEqual({
+      intentType: 'persuade',
+      targetIds: ['warden'],
+    });
+  });
+
+  it('does not aim at someone named only as the source of directions (turn 157)', () => {
+    const v = view();
+    expect(
+      suggestIntent('Touch the vault floor where tobin told me to.', v).targetIds,
+    ).not.toContain('warden');
+    expect(suggestIntent('I press the stone as Old Tobin said.', v).targetIds).not.toContain(
+      'warden',
+    );
+  });
+
+  it('drops a conversation partner who is no longer present', () => {
+    const far = view({
+      creatures: [
+        { entityId: 'hero', name: 'Wren Ashford', position: { x: 360, y: 0, z: 12000 } },
+        { entityId: 'warden', name: 'Old Tobin', position: { x: 720, y: 0, z: 120 } },
+      ],
+    } as unknown as Partial<PlayerView>);
+    expect(suggestIntent('Why are you afraid of it?', far, 'warden').targetIds).toEqual([]);
+    expect(suggestIntent('Why are you afraid of it?', view(), 'warden').targetIds).toEqual([
+      'warden',
+    ]);
+  });
+
+  it('shows each roll once, from engine data, before the narration', () => {
+    const roll: Extract<TranscriptItem, { kind: 'roll' }> = {
+      kind: 'roll',
+      adjudicationId: 2,
+      actorId: 'hero',
+      ability: 'charisma',
+      skill: 'persuasion',
+      method: 'virtual',
+      initiatedBy: 'player',
+      rawDice: [{ sides: 20, value: 12 }],
+      kept: [12],
+      modifiers: [{ label: 'Charisma', value: 4 }],
+      modifierTotal: 4,
+      total: 16,
+      success: true,
+    };
+    expect(rollText(roll, 'Wren Ashford')).toBe(
+      'Wren Ashford · Persuasion · 12 + 4 = 16 · Success',
+    );
+    expect(
+      rollText(
+        {
+          ...roll,
+          rawDice: [
+            { sides: 20, value: 3 },
+            { sides: 20, value: 15 },
+          ],
+          kept: [15],
+          total: 19,
+          dc: 14,
+          method: 'manual',
+        },
+        'Wren Ashford',
+      ),
+    ).toBe(
+      'Wren Ashford · Persuasion · 3 and 15, keeping 15 + 4 = 19 vs DC 14 · Success · your dice',
+    );
+    expect(rollText({ ...roll, initiatedBy: 'system' }, 'Wren Ashford')).toMatch(
+      /rolled automatically$/,
+    );
+    const transcript = [
+      {
+        seq: 2,
+        private: false,
+        item: { kind: 'action', adjudicationId: 2, actorId: 'hero', text: 'I plead.' },
+      },
+      { seq: 5, private: false, item: roll },
+    ] as unknown as PlayerView['transcript'];
+    const chronicle = [{ adjudicationId: 2, text: 'Tobin relents.', private: false, seq: 7 }];
+    const { ui, model } = setup(view({ transcript, chronicle }));
+    const kinds = () => model.log.value.map((entry) => entry.kind);
+    expect(kinds()).toEqual(['action', 'roll', 'narration']);
+    // A reconnect delivers the same view again: nothing doubles.
+    ui.view.value = view({ transcript, chronicle });
+    expect(kinds()).toEqual(['action', 'roll', 'narration']);
   });
 });

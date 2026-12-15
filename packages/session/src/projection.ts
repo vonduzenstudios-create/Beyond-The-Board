@@ -177,6 +177,14 @@ export function projectForPlayer(
         adjudicationId: entry.adjudicationId,
         text: entry.text,
         private: entry.holder.kind !== 'party',
+        ...(entry.seq !== undefined ? { seq: entry.seq } : {}),
+      })),
+    transcript: state.transcript
+      .filter((entry) => holders.includes(holderKey(entry.holder)))
+      .map((entry) => ({
+        seq: entry.seq,
+        private: entry.holder.kind !== 'party',
+        item: JSON.parse(JSON.stringify(entry.item)) as typeof entry.item,
       })),
   };
 }

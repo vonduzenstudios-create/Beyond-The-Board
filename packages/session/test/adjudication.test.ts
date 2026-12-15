@@ -658,7 +658,12 @@ describe('S14 to S16 presentation', () => {
       'CreatureMoved',
     ]);
     expect(table.session.projectFor('guest').chronicle).toEqual([
-      { adjudicationId: a1, text: 'The guard shrugs.', private: false },
+      {
+        adjudicationId: a1,
+        text: 'The guard shrugs.',
+        private: false,
+        seq: expect.any(Number) as number,
+      },
     ]);
   });
 

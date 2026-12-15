@@ -208,7 +208,12 @@ describe('narration survives the end of presentation', () => {
       }),
     );
     expect(table.session.projectFor('guest').chronicle).toEqual([
-      { adjudicationId: a1, text: 'The guard grins and steps aside.', private: false },
+      {
+        adjudicationId: a1,
+        text: 'The guard grins and steps aside.',
+        private: false,
+        seq: expect.any(Number) as number,
+      },
     ]);
     table.rejected(
       table.gm({ type: 'DeliverNarration', payload: { adjudicationId: a1, text: 'Again.' } }),

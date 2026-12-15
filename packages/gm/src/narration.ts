@@ -11,6 +11,12 @@ import {
 } from '@btb/rules';
 import {
   effectiveSettings,
+  isCreatureVisibleToParty,
+  isObjectVisibleToParty,
+  knowledgeOf,
+  objectRegionIds,
+  regionIdsOf,
+  regionName as regionNameOf,
   type AdjudicationRecord,
   type RecordedEvent,
   type SessionState,
@@ -22,8 +28,10 @@ import {
   personaOf,
   recentConversation,
   requireProfile,
+  sceneRoom,
   type Exchange,
   type GmPersona,
+  type SceneRoom,
 } from './context';
 
 /**
@@ -46,7 +54,12 @@ export interface NarrationContext {
   readonly tone: CampaignSettings['narrativeTone'];
   readonly verbosity: CampaignSettings['verbosity'];
   readonly actor: { readonly id: string; readonly name: string };
-  readonly intent: { readonly type: string; readonly text: string };
+  readonly intent: {
+    readonly type: string;
+    readonly text: string;
+    /** Who or what the action was aimed at (ids in `scene`). */
+    readonly targetIds: readonly string[];
+  };
   readonly ending: {
     readonly status: AdjudicationRecord['status'];
     readonly reason: string;
@@ -72,15 +85,31 @@ export interface NarrationContext {
   readonly unapplied: number;
   readonly scene: {
     readonly locationName: string;
-    /** Who is there to speak: what anyone can see of them, and their visible attitude. */
+    /** The actor's room as the party sees it now. Engine facts outrank earlier prose. */
+    readonly room: SceneRoom | null;
+    /**
+     * Who is there to speak: what anyone can see of them, their visible attitude, and where they
+     * are. A creature not `inRoom` is elsewhere: it stays there and cannot see this room.
+     */
     readonly creatures: readonly {
       id: string;
       name: string;
       description: string;
       attitude?: Attitude;
+      inRoom: boolean;
+      regionNames: string[];
     }[];
-    readonly objects: readonly { id: string; name: string; state: ObjectState }[];
+    /** What is in the room, and anything the action named, with its state now. */
+    readonly objects: readonly {
+      id: string;
+      name: string;
+      state: ObjectState;
+      inRoom: boolean;
+      regionNames: string[];
+    }[];
   };
+  /** What the party already knows. A failed attempt never undoes any of it. */
+  readonly known: readonly { readonly title: string; readonly text: string }[];
   readonly objective: { readonly text: string; readonly justCompleted: boolean } | null;
   /** The conversation so far, oldest first; the narration continues it. */
   readonly recent: readonly Exchange[];
@@ -252,12 +281,27 @@ export function narrationContext(
         objective.completeWhen.states.includes(event.payload.to),
     );
 
+  const actorRegions = new Set(actor ? regionIdsOf(world, actor) : []);
+  const inRoom = (ids: readonly string[]): boolean => ids.some((id) => actorRegions.has(id));
   const visibleCreatures = Object.values(state.creatures).filter(
     (creature) =>
       creature.locationId === actor?.locationId &&
       creature.entityId !== record.actorId &&
-      (record.targetIds.includes(creature.entityId) || creature.faction === 'party'),
+      isCreatureVisibleToParty(world, state, creature) &&
+      (record.targetIds.includes(creature.entityId) ||
+        creature.faction === 'party' ||
+        inRoom(regionIdsOf(world, creature))),
   );
+  const visibleObjects = world.adventure.objects.filter(
+    (object) =>
+      object.locationId === actor?.locationId &&
+      isObjectVisibleToParty(world, state, object) &&
+      (record.targetIds.includes(object.id) || inRoom(objectRegionIds(world, object))),
+  );
+  const known = knowledgeOf(state, 'party').discoveredSecrets.flatMap((secretId) => {
+    const secret = world.adventure.secrets.find((candidate) => candidate.id === secretId);
+    return secret ? [{ title: secret.name, text: secret.clue }] : [];
+  });
   const ruled = ending.reason !== 'declined' && ending.status === 'resolved';
   return {
     adjudicationId: record.id,
@@ -265,7 +309,7 @@ export function narrationContext(
     tone: settings.narrativeTone,
     verbosity: settings.verbosity,
     actor: { id: record.actorId, name: actor ? creatureName(world, actor) : record.actorId },
-    intent: { type: record.intentType, text: record.text },
+    intent: { type: record.intentType, text: record.text, targetIds: [...record.targetIds] },
     ending,
     ...(record.check && ruled
       ? {
@@ -293,6 +337,7 @@ export function narrationContext(
     unapplied,
     scene: {
       locationName: world.locations.get(record.locationId)?.definition.name ?? record.locationId,
+      room: actor ? sceneRoom(world, state, actor.entityId) : null,
       creatures: visibleCreatures.map((creature) => ({
         id: creature.entityId,
         name: creatureName(world, creature),
@@ -302,15 +347,22 @@ export function narrationContext(
           world.content.creatures.get(creature.templateId)?.description ??
           '',
         ...(creature.attitude ? { attitude: creature.attitude } : {}),
+        inRoom: inRoom(regionIdsOf(world, creature)),
+        regionNames: regionIdsOf(world, creature).map((id) =>
+          regionNameOf(world, creature.locationId, id),
+        ),
       })),
-      objects: world.adventure.objects
-        .filter((object) => record.targetIds.includes(object.id))
-        .map((object) => ({
-          id: object.id,
-          name: object.name,
-          state: state.objects[object.id]?.state ?? object.state,
-        })),
+      objects: visibleObjects.map((object) => ({
+        id: object.id,
+        name: object.name,
+        state: state.objects[object.id]?.state ?? object.state,
+        inRoom: inRoom(objectRegionIds(world, object)),
+        regionNames: objectRegionIds(world, object).map((id) =>
+          regionNameOf(world, object.locationId, id),
+        ),
+      })),
     },
+    known,
     objective: objective ? { text: objective.text, justCompleted: objectiveJustCompleted } : null,
     recent: recentConversation(world, state, record.id),
     ...(declineReason ? { declineReason } : {}),
@@ -387,8 +439,7 @@ export function deterministicSummary(context: NarrationContext): string {
   } else if (context.ending.status !== 'resolved') {
     lines.push(context.ending.notice);
   }
-  const roll = rollLine(context);
-  if (roll) lines.push(roll);
+  // The roll itself is shown once, by the table's transcript, before this text.
   if (context.check && context.roll) {
     lines.push(context.roll.success ? context.check.successText : context.check.failureText);
   }

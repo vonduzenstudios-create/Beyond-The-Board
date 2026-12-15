@@ -4,9 +4,10 @@ import {
   maxAttitudeSteps,
   type CampaignSettings,
   type Consequence,
+  type IntentType,
 } from '@btb/rules';
 import type { PendingEvent } from '../handlers/types';
-import { newlyVisibleFromParty, regionIdsOf } from '../knowledge';
+import { concealedDoorOf, newlyVisibleFromParty, regionIdsOf } from '../knowledge';
 import { applyEvent } from '../reducers';
 import { holderKey, knowledgeOf, type SessionState } from '../state';
 import { findGameMaster, type SessionWorld } from '../world';
@@ -38,6 +39,11 @@ export function engineLimitProblem(
   if (!gm?.allowedRulingCategories.includes(consequence.category)) {
     return `This GM may not use ${consequence.category} rulings.`;
   }
+  if (consequence.category === 'environment') {
+    const object = world.adventure.objects.find((o) => o.id === consequence.objectId);
+    if (object?.fixed)
+      return `The ${object.name.toLowerCase()} is fixed scenery: rulings never change it.`;
+  }
   if (consequence.category === 'npc-attitude') {
     const current = state.creatures[consequence.npcId]?.attitude;
     if (
@@ -47,6 +53,20 @@ export function engineLimitProblem(
     ) {
       return 'That attitude change is larger than the campaign allows in one ruling.';
     }
+  }
+  return undefined;
+}
+
+/**
+ * Limits that follow from what the player is doing (provenance `implementation`): a search finds
+ * things and never changes an object's state, so looking around cannot break scenery.
+ */
+export function intentLimitProblem(
+  intentType: IntentType,
+  item: { readonly category: string },
+): string | undefined {
+  if (intentType === 'search' && item.category === 'environment') {
+    return 'A search finds things; it never changes an object. Use a discovery or a fact instead.';
   }
   return undefined;
 }
@@ -288,7 +308,9 @@ function revealedBy(
       (candidate) => candidate.id === consequence.secretId,
     )!;
     const known = new Set(knowledgeOf(state, 'party').revealedRegions[locationId] ?? []);
-    if (secret.kind === 'secret-door') {
+    // A secret door with a door object of its own stays shut when found: what lies behind it is
+    // revealed when the door opens and the party can see through it (currentMap).
+    if (secret.kind === 'secret-door' && !concealedDoorOf(world, secret.id)) {
       for (const id of secret.revealsRegions) if (!known.has(id)) ids.add(id);
     }
   }

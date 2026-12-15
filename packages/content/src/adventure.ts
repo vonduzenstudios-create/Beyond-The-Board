@@ -39,8 +39,27 @@ export type Placement = z.infer<typeof PlacementSchema>;
 const CellTuple = z.tuple([z.number().int().nonnegative(), z.number().int().nonnegative()]);
 
 /**
+ * A working control of an object that anyone who knows it is there can use, with no roll: an
+ * authored story beat played locally (docs/AI_GM_SPEC.md, "Authored beats"). Using it sets the
+ * object to `opensTo` and the table reads `text`.
+ */
+export const MechanismSchema = z.object({
+  /** What the players see once they know the object, such as "a worn square of stone". */
+  name: NonEmptyTextSchema,
+  /** Verbs that operate it ("press", "push"), lower case. Equivalent words still reach the GM. */
+  verbs: z.array(NonEmptyTextSchema).min(1),
+  /** Words for the control itself ("stone", "square", "button"), lower case. */
+  words: z.array(NonEmptyTextSchema).min(1),
+  opensTo: ObjectStateSchema,
+  /** What the table reads when it works. */
+  text: NonEmptyTextSchema,
+});
+export type Mechanism = z.infer<typeof MechanismSchema>;
+
+/**
  * An interactive object. A door sits on a doorway edge and blocks movement and sight while it is
- * closed or locked; a feature sits in a cell.
+ * closed or locked; a feature sits in a cell. A door can also sit on a secret-door edge, concealed
+ * by a secret: nobody sees it until the secret is discovered, and discovering it does not open it.
  */
 export const InteractiveObjectSchema = z.object({
   id: ContentIdSchema,
@@ -56,6 +75,18 @@ export const InteractiveObjectSchema = z.object({
   state: ObjectStateSchema,
   /** Server-only. Creatures (placement ids) who carry a key to it. */
   keyHolders: z.array(ContentIdSchema).default([]),
+  /** Other words players use for it ("seam", "stone door"), lower case. */
+  aliases: z.array(NonEmptyTextSchema).default([]),
+  /**
+   * What anyone in the room sees, per state, for room descriptions. Only states listed here are
+   * described; text is used only while it is true.
+   */
+  stateDescriptions: z.partialRecord(ObjectStateSchema, NonEmptyTextSchema).default({}),
+  /** Scenery: rulings never change its state (a toppled altar stays as it is). */
+  fixed: z.boolean().default(false),
+  /** A secret-door secret that hides this door until the party discovers it. */
+  concealedBy: ContentIdSchema.optional(),
+  mechanism: MechanismSchema.optional(),
 });
 export type InteractiveObject = z.infer<typeof InteractiveObjectSchema>;
 
@@ -75,9 +106,27 @@ export const SecretSchema = z.object({
   discoverableFrom: z.array(ContentIdSchema).default([]),
   /** What the discoverer learns, shown to them when it is discovered. */
   clue: NonEmptyTextSchema,
+  /**
+   * Words for a visible telltale ("clean strip"). Deliberately inspecting it where the secret can
+   * be found finds it with no roll; a general search still uses the authored check.
+   */
+  revealedByInspecting: z.array(NonEmptyTextSchema).default([]),
   gmNotes: NonEmptyTextSchema,
 });
 export type Secret = z.infer<typeof SecretSchema>;
+
+/**
+ * A significant room: a map region whose first entry is described to the table with no roll and
+ * no model call. The description is the room's lasting features; the engine adds what is true now
+ * (objects with state descriptions, exits, who is there).
+ */
+export const RoomSchema = z.object({
+  locationId: ContentIdSchema,
+  regionId: ContentIdSchema,
+  /** Read on first entry. Lasting features only: anything that can change belongs to an object. */
+  description: NonEmptyTextSchema,
+});
+export type Room = z.infer<typeof RoomSchema>;
 
 /**
  * An adventure: locations, maps and initial placements. Secret facts (hidden regions today; NPC
@@ -104,6 +153,7 @@ export const AdventureSchema = z.object({
     .optional(),
   objects: z.array(InteractiveObjectSchema).default([]),
   secrets: z.array(SecretSchema).default([]),
+  rooms: z.array(RoomSchema).default([]),
   /** Server-only briefing for the GM: premise, tone, what matters. */
   gmBriefing: NonEmptyTextSchema.optional(),
 });
