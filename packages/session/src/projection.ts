@@ -258,6 +258,16 @@ export function projectEventFor(
       );
       return object && isObjectVisibleToParty(world, state, object) ? event : undefined;
     }
+    case 'AdjudicationEnded': {
+      // Revisions of things the party cannot see must not leak through a stale notice (ADR 0016
+      // sections 5 and 11).
+      const changed = event.payload.changedSinceBasis.filter((id) => {
+        if (state.creatures[id]) return creatureVisible(id);
+        const object = world.adventure.objects.find((candidate) => candidate.id === id);
+        return object !== undefined && isObjectVisibleToParty(world, state, object);
+      });
+      return { ...event, payload: { ...event.payload, changedSinceBasis: changed } };
+    }
     case 'ActionQueued': {
       if (own) return event;
       const { command: _command, ...payload } = event.payload;

@@ -113,7 +113,7 @@ describe('S2 the guard flees anyway: the revision and precondition safeguard', (
       table.gm({
         type: 'ResolveParticipation',
         payload: {
-          adjudicationId: a1,
+          ref,
           characterId: 'hero-2',
           consequences: [{ category: 'temporary-effect', targetId: 'guard', effect: 'fleeing' }],
         },
@@ -313,32 +313,82 @@ describe('S6 non-consequential activity while the GM is busy', () => {
       );
     };
 
+    /**
+     * The commands that do reach the session but must never wait (ADR 0016 section 1): cancelling
+     * your own queued action. A consequential move queues; its cancellation is accepted at once.
+     */
+    const freeCommands = (phase: string): void => {
+      const queued = table.player('guest', {
+        type: 'MoveCharacter',
+        payload: { characterId: 'hero-2', destination: { col: 1, row: 3 } },
+      });
+      expect(queued.outcome, phase).toBe('queued');
+      const queueId = queued.outcome === 'queued' ? queued.queueId : 0;
+      expect(
+        table.player('guest', { type: 'CancelQueuedAction', payload: { queueId } }).outcome,
+        phase,
+      ).toBe('accepted');
+      expect(table.state.actionQueue, phase).toEqual([]);
+    };
+    const busy = (phase: string): void => {
+      lookAround(phase);
+      freeCommands(phase);
+    };
+
     const a1 = table.declare('host', 'hero-1', 'persuade', ['guard'])!;
     expect(table.record(a1).status).toBe('pending');
-    lookAround('pending');
+    busy('pending');
+
+    const ref = table.start(a1, 'adjudication');
+    table.ok(
+      table.gm({ type: 'RequestClarification', payload: { ref, question: 'How, exactly?' } }),
+    );
+    expect(table.record(a1).status).toBe('clarifying');
+    busy('clarifying');
+    table.ok(
+      table.player('host', {
+        type: 'AnswerClarification',
+        payload: { adjudicationId: a1, text: 'Politely.' },
+      }),
+    );
 
     table.ok(table.commit(a1));
     expect(table.record(a1).status).toBe('awaiting-roll');
-    lookAround('awaiting-roll');
+    busy('awaiting-roll');
 
     table.ok(table.roll('host', a1));
     expect(table.record(a1).status).toBe('rolled');
-    lookAround('rolled');
+    busy('rolled');
 
     table.ok(
       table.interpret(a1, [{ category: 'npc-attitude', npcId: 'guard', attitude: 'friendly' }]),
     );
     expect(table.state.attention?.phase).toBe('presenting');
-    lookAround('presenting');
+    busy('presenting');
 
     table.ok(
       table.gm({ type: 'DeliverNarration', payload: { adjudicationId: a1, text: 'Done.' } }),
     );
-    lookAround('narrated');
+    busy('narrated');
 
     table.ok(table.gm({ type: 'CompletePresentation', payload: { adjudicationId: a1 } }));
     expect(table.state.attention).toBeNull();
     lookAround('free');
+  });
+
+  it('runs the host’s skip at once while the GM is narrating', () => {
+    const table = new Table();
+    const a1 = table.declare('host', 'hero-1', 'persuade', ['guard'])!;
+    table.ok(table.commit(a1));
+    table.ok(table.roll('host', a1));
+    table.ok(
+      table.interpret(a1, [{ category: 'npc-attitude', npcId: 'guard', attitude: 'friendly' }]),
+    );
+    expect(table.state.attention?.phase).toBe('presenting');
+    expect(table.player('host', { type: 'SkipPresentation', payload: {} }).outcome).toBe(
+      'accepted',
+    );
+    expect(table.state.attention).toBeNull();
   });
 });
 
@@ -526,7 +576,14 @@ describe('S13 a change after the roll', () => {
   it('keeps the roll but applies nothing when the adjudication’s preconditions fail', () => {
     const table = new Table();
     const a1 = table.declare('host', 'hero-1', 'persuade', ['guard'])!;
-    table.ok(table.commit(a1));
+    table.ok(
+      table.commit(a1, {
+        permitted: [
+          { category: 'npc-attitude', npcId: 'guard', maxSteps: 1 },
+          { category: 'temporary-effect', targetIds: ['guard'], effects: ['knocked-out'] },
+        ],
+      }),
+    );
     table.ok(table.roll('host', a1, { method: 'manual', dice: [{ sides: 20, value: 17 }] }));
     const ref = table.start(a1, 'interpretation');
     table.ok(
@@ -545,7 +602,7 @@ describe('S13 a change after the roll', () => {
       table.gm({
         type: 'ResolveParticipation',
         payload: {
-          adjudicationId: a1,
+          ref,
           characterId: 'hero-2',
           consequences: [
             { category: 'temporary-effect', targetId: 'guard', effect: 'knocked-out' },
