@@ -1,4 +1,5 @@
 import { attitudeRank, type Consequence } from '@btb/rules';
+import { conditionLeaves } from '@btb/content';
 import type { InterpretationContext } from '../context';
 import { outcomeLine, type NarratedOutcome, type NarrationContext } from '../narration';
 import { fill, pick, voiceFor, type Voice } from './voices';
@@ -75,7 +76,8 @@ export function mockNarration(context: NarrationContext): string {
           : say(voice.success, 'no-roll'),
     );
   }
-  if (context.objective?.justCompleted) end.push(say(voice.objective, 'objective'));
+  if (context.objectivesCompleted.length > 0) end.push(say(voice.objective, 'objective'));
+  if (context.adventureEnding) end.push(context.adventureEnding);
   end.push(say(voice.closer, 'closer'));
   return paragraphs();
 }
@@ -175,6 +177,13 @@ export function predictedNarrationContext(
         });
         break;
       }
+      case 'set-state': {
+        const variable = context.adventure.state.find((v) => v.id === consequence.id);
+        if (variable?.visibility === 'party') {
+          outcomes.push({ kind: 'state', label: variable.label, value: consequence.value });
+        }
+        break;
+      }
       default:
         outcomes.push({
           kind: 'fact',
@@ -237,17 +246,26 @@ export function predictedNarrationContext(
     known: context.known
       .filter((thing) => thing.kind === 'discovery' && !thing.private)
       .map((thing) => ({ title: thing.title, text: thing.text })),
-    objective: (() => {
-      const { objective, objectiveWhen, objectiveComplete } = context.adventure;
-      if (!objective || !objectiveWhen || objectiveComplete) return null;
-      const justCompleted = consequences.some(
-        (c) =>
-          c.category === 'environment' &&
-          c.objectId === objectiveWhen.objectId &&
-          objectiveWhen.states.includes(c.state),
-      );
-      return { text: objective, justCompleted };
-    })(),
+    // A preview from the proposal alone: an open objective one of whose object conditions this
+    // change meets. The engine records the real completion (ADR 0023, ADR 0024).
+    objectivesCompleted: context.adventure.objectives
+      .filter(
+        (objective) =>
+          objective.visibility === 'party' &&
+          !context.adventure.progress.objectivesCompleted.includes(objective.id) &&
+          conditionLeaves(objective.completeWhen).some(
+            (leaf) =>
+              'object-state' in leaf &&
+              consequences.some(
+                (c) =>
+                  c.category === 'environment' &&
+                  c.objectId === leaf['object-state'][0] &&
+                  c.state === leaf['object-state'][1],
+              ),
+          ),
+      )
+      .map((objective) => objective.text),
+    adventureEnding: null,
     recent: context.recent,
     holder: { kind: 'party' },
   };

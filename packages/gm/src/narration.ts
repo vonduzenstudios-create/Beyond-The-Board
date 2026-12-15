@@ -1,4 +1,5 @@
 import type { GameEvent, Holder } from '@btb/protocol';
+import { SHORTHAND_OBJECTIVE_ID } from '@btb/content';
 import {
   ABILITY_NAMES,
   skillName,
@@ -47,7 +48,9 @@ export type NarratedOutcome =
   | { kind: 'renamed'; from: string; to: string }
   | { kind: 'custody'; item: string; from: string | null; to: string }
   | { kind: 'fact'; category: string; text: string; private: boolean }
-  | { kind: 'revealed'; regionNames: string[] };
+  | { kind: 'revealed'; regionNames: string[] }
+  /** A party-visible declared state value changed (ADR 0024); GM-only state never appears. */
+  | { kind: 'state'; label: string; value: string };
 
 export interface NarrationContext {
   readonly adjudicationId: number;
@@ -113,7 +116,10 @@ export interface NarrationContext {
   };
   /** What the party already knows. A failed attempt never undoes any of it. */
   readonly known: readonly { readonly title: string; readonly text: string }[];
-  readonly objective: { readonly text: string; readonly justCompleted: boolean } | null;
+  /** Party objectives this action completed, recorded by the engine (ADR 0023, ADR 0024). */
+  readonly objectivesCompleted: readonly string[];
+  /** The authored ending this action reached, if it reached one (ADR 0024). */
+  readonly adventureEnding: string | null;
   /** The conversation so far, oldest first; the narration continues it. */
   readonly recent: readonly Exchange[];
   /** The GM's own words for a declined action (path E). */
@@ -132,6 +138,8 @@ const OUTCOME_EVENTS: ReadonlySet<GameEvent['type']> = new Set([
   'FactRecorded',
   'ItemTransferred',
   'ObjectiveCompleted',
+  'AdventureStateChanged',
+  'EndingReached',
   'ConsequenceNotApplied',
   'RegionsRevealed',
 ]);
@@ -183,6 +191,8 @@ export function narrationContext(
   };
 
   const outcomes: NarratedOutcome[] = [];
+  const objectivesCompleted: string[] = [];
+  let adventureEnding: string | null = null;
   let unapplied = 0;
   let ending: NarrationContext['ending'] = {
     status: record.status,
@@ -268,6 +278,22 @@ export function narrationContext(
         });
         break;
       }
+      case 'AdventureStateChanged': {
+        const variable = world.adventure.state.find((v) => v.id === event.payload.id);
+        if (variable?.visibility === 'party') {
+          outcomes.push({ kind: 'state', label: variable.label, value: event.payload.to });
+        }
+        break;
+      }
+      case 'ObjectiveCompleted': {
+        const id = event.payload.objectiveId ?? SHORTHAND_OBJECTIVE_ID;
+        const objective = world.objectives.find((candidate) => candidate.id === id);
+        if (objective?.visibility === 'party') objectivesCompleted.push(objective.text);
+        break;
+      }
+      case 'EndingReached':
+        adventureEnding = event.payload.text;
+        break;
       case 'ConsequenceNotApplied':
         unapplied += 1;
         break;
@@ -288,11 +314,6 @@ export function narrationContext(
   const holder: Holder = isPrivate
     ? { kind: 'character', characterId: record.actorId }
     : { kind: 'party' };
-
-  const objective = world.adventure.objective;
-  // Completion is an engine fact recorded once (ADR 0023), never inferred from a state change.
-  const objectiveJustCompleted =
-    objective !== undefined && events.some((event) => event.type === 'ObjectiveCompleted');
 
   const actorRegions = new Set(actor ? regionIdsOf(world, actor) : []);
   const inRoom = (ids: readonly string[]): boolean => ids.some((id) => actorRegions.has(id));
@@ -384,7 +405,9 @@ export function narrationContext(
       })),
     },
     known,
-    objective: objective ? { text: objective.text, justCompleted: objectiveJustCompleted } : null,
+    // Completion is an engine fact recorded once (ADR 0023), never inferred from a state change.
+    objectivesCompleted,
+    adventureEnding,
     recent: recentConversation(world, state, record.id),
     ...(declineReason ? { declineReason } : {}),
     holder,
@@ -435,6 +458,8 @@ export function outcomeLine(outcome: NarratedOutcome): string {
       return outcome.text;
     case 'revealed':
       return `Now in view: ${outcome.regionNames.join(', ')}.`;
+    case 'state':
+      return `${outcome.label}: ${outcome.value}.`;
   }
 }
 
@@ -469,7 +494,8 @@ export function deterministicSummary(context: NarrationContext): string {
     lines.push(context.roll.success ? context.check.successText : context.check.failureText);
   }
   for (const outcome of context.outcomes) lines.push(outcomeLine(outcome));
-  if (context.objective?.justCompleted) lines.push(`Objective complete: ${context.objective.text}`);
+  for (const text of context.objectivesCompleted) lines.push(`Objective complete: ${text}`);
+  if (context.adventureEnding) lines.push(context.adventureEnding);
   if (context.unapplied > 0 && context.outcomes.length === 0) {
     lines.push('That cannot happen as things stand.');
   }

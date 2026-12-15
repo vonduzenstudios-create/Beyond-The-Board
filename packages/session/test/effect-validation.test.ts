@@ -221,7 +221,7 @@ describe('custody, condition and objectives stay distinct', () => {
     const again = t.declare('host', 'hero-1', 'interact', ['strongbox'], 'Open the box.')!;
     t.ok(direct(t, again, opened, 'operate'));
     expect(t.state.objects['strongbox']?.state).toBe('open');
-    expect(t.state.objectiveComplete).toBe(true);
+    expect(t.state.objectivesCompleted).toEqual(['objective']);
     expect(count(t, 'ObjectiveCompleted')).toBe(1);
     finish(t, again);
     // Completion is recorded once: shutting and reopening does not complete it again.
@@ -238,7 +238,9 @@ describe('custody, condition and objectives stay distinct', () => {
       ),
     );
     expect(count(t, 'ObjectiveCompleted')).toBe(1);
-    expect(t.session.projectFor('host').objective).toMatchObject({ complete: true });
+    expect(t.session.projectFor('host').objectives).toMatchObject([
+      { id: 'objective', complete: true },
+    ]);
   });
 
   it('a pickup and a handover are tracked for every participant, in saves and on reconnect', () => {

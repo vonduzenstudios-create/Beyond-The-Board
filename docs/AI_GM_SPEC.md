@@ -228,9 +228,15 @@ After playtest log 02, where schema-valid proposals opened locked doors from roo
   rewording the same proposal counts as a repeat. An identical failed check is refused until the
   approach or circumstance changes.
 
-## Authored modules (planned, ADR 0024)
+## Authored modules (ADR 0024: R2 implemented, the rest planned)
 
-Accepted for phase 3 step 5; nothing here is built. Interaction `words` only speed up obvious
+Implemented (R2): the ruling context lists the adventure's declared state (`setBy`, `visibility`,
+values, transitions), objectives and endings with the persona, and what is true now (`progress`)
+with the turn. Every GM may answer with `set-state` for `setBy: gm` state within its declared values
+and transitions, bound it in a check and require it with a `state-is` precondition. Narration sees
+only party-visible state changes, completed party objectives and the ending reached.
+
+Planned for phase 3 step 5. Interaction `words` only speed up obvious
 matches; any other phrasing still reaches the GM, which may cite the same interaction. A discovery
 never opens, moves or operates what it reveals. `escort` is an engine category like `custody`. The GM answers with the existing decisions
 carrying an `interactionId` when an authored interaction fits; the session substitutes the
@@ -252,7 +258,9 @@ Executable today (`ConsequenceSchema` in `packages/rules/src/adjudication.ts`): 
 `quest-path`, `distraction`) recorded as facts known to a holder and remembered by the NPCs they
 concern. `custody` moves a portable object or a key
 between creatures (always allowed; it is a fact of the world, not a ruling style), and
-`environment` may name a helper (`by`) who acts for the actor. Facts have no mechanical effect yet; `recruit-companion` is not executable yet. A GM
+`environment` may name a helper (`by`) who acts for the actor. `set-state` sets one of the
+adventure's declared state values (ADR 0024); like `custody` every GM may use it, within the
+adventure's declarations. Facts have no mechanical effect yet; `recruit-companion` is not executable yet. A GM
 command whose consequences the profile does not allow, or that exceed the bounds committed with the
 check, is rejected `out-of-bounds` with nothing changed. A consequence that no longer applies when
 the answer arrives (the door is already open, nobody here could reveal that secret) is recorded as

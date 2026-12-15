@@ -1,9 +1,11 @@
-import type {
-  Adventure,
-  ContentBundle,
-  CreatureTemplate,
-  GameMasterProfile,
-  LocationDefinition,
+import {
+  adventureObjectives,
+  type Adventure,
+  type ContentBundle,
+  type Objective,
+  type CreatureTemplate,
+  type GameMasterProfile,
+  type LocationDefinition,
 } from '@btb/content';
 import { buildGridMap, type GridMap } from '@btb/spatial';
 
@@ -14,6 +16,8 @@ import { buildGridMap, type GridMap } from '@btb/spatial';
 export interface SessionWorld {
   readonly content: ContentBundle;
   readonly adventure: Adventure;
+  /** The adventure's objectives, the single `objective` shorthand included (ADR 0024). */
+  readonly objectives: readonly Objective[];
   readonly locations: ReadonlyMap<
     string,
     { readonly definition: LocationDefinition; readonly map: GridMap }
@@ -29,7 +33,7 @@ export function createWorld(content: ContentBundle, adventureId: string): Sessio
       { definition, map: buildGridMap(definition.map) },
     ]),
   );
-  return { content, adventure, locations };
+  return { content, adventure, objectives: adventureObjectives(adventure), locations };
 }
 
 export function requireLocation(

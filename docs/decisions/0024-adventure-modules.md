@@ -231,3 +231,33 @@ root covers development until then.
    (owner decision D4); permanent companions and their behaviour stay in phase 8.
 5. **Interaction words** help recognize obvious actions and never limit what players may say
    (§2, item 3). **Discovery and interaction stay separate** (§2, "Discovering is not interacting").
+
+## Implementation notes
+
+**R2 (implemented, awaiting independent review).** Declared state, conditions, objectives and
+endings, with these choices made while building it:
+
+- Conditions are written as one-key objects (`{ "state-is": ["bell", "rung"] }`), closed with
+  `strictObject` (`packages/content/src/conditions.ts`). `holds-item` and `present-in-region` name a
+  placement or `party` (any party character); `knows-secret` holds for party knowledge or any party
+  character's private knowledge. The loader rejects references to anything undeclared and an
+  objective that waits on itself.
+- `set-state` joins `custody` in `ENGINE_CATEGORIES`: every GM may use it, and the adventure's
+  declarations are its limits. A ruling naming undeclared state, an undeclared value or
+  `setBy: authored` state is rejected whole as not permitted; a value against `transitions` is
+  "Not possible now"; the current value is "no change". Until R3, nothing sets authored state.
+- State lives in `SessionState.adventureState` (value and revision per id). `AdventureStateChanged`
+  is a party event for `party` state and a server event for `gm` state. The basis gains optional
+  `state` revisions; GM contexts read every declared value into it for now (R4 scopes it). A changed
+  value is reported as `state:<id>` among changed basis keys and never reaches a client.
+- Objectives and the first ending are evaluated after every accepted command (`session.ts`) as
+  well as inside the consequence batch, and recorded once (`ObjectiveCompleted` with
+  `objectiveId`, `EndingReached`). The version 1 `objective` is normalized to an objective with id
+  `objective`; old `ObjectiveCompleted` events without an id mean it. Saves keep
+  `SESSION_STATE_VERSION` 2: missing fields take content defaults, the old `objectiveComplete` flag
+  becomes `objectivesCompleted`, and objectives that hold on restore count as complete, as before.
+- Protocol 8: `PlayerView.objective` becomes `objectives`, plus party-visible `adventureState` and
+  the `ending` reached. GM-only objectives and state are never projected.
+- The ruling prompt caches declarations with the persona; the values now (`progress`) travel with
+  the turn. Narration receives party-visible state changes, completed party objectives and the
+  ending text, never GM-only state.

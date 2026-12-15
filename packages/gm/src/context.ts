@@ -1,4 +1,4 @@
-import type { GameMasterProfile } from '@btb/content';
+import type { Condition, GameMasterProfile } from '@btb/content';
 import type { Basis } from '@btb/protocol';
 import {
   abilityModifier,
@@ -20,6 +20,7 @@ import {
   hearingProblem,
   handoverProblem,
   keyHoldersOf,
+  stateValue,
   objectCellsNow,
   objectReachProblem,
   creatureFootprint,
@@ -201,13 +202,35 @@ export interface AdjudicationContext {
   readonly adventure: {
     readonly title: string;
     readonly briefing: string;
-    readonly objective: string | null;
-    /** What completes the objective; players know the objective, so this is narration-safe. */
-    readonly objectiveWhen: {
-      readonly objectId: string;
-      readonly states: readonly ObjectState[];
-    } | null;
-    readonly objectiveComplete: boolean;
+    /** Authored objectives and what completes each (ADR 0024). Fixed for the session. */
+    readonly objectives: readonly {
+      readonly id: string;
+      readonly text: string;
+      /** `gm` objectives are never mentioned to players. */
+      readonly visibility: 'party' | 'gm';
+      readonly optional: boolean;
+      readonly completeWhen: Condition;
+    }[];
+    /**
+     * Declared state (ADR 0024). Fixed for the session; values now are in `progress`. Only
+     * `setBy: gm` state may be set by a ruling (set-state), along `transitions` if given.
+     */
+    readonly state: readonly {
+      readonly id: string;
+      readonly label: string;
+      readonly values: readonly string[];
+      readonly visibility: 'party' | 'gm';
+      readonly setBy: 'authored' | 'gm';
+      readonly transitions?: readonly (readonly [string, string])[];
+    }[];
+    /** Authored endings; the first whose condition holds is reached once. */
+    readonly endings: readonly { readonly id: string; readonly when: Condition }[];
+    /** What is true now: changes during play, so it travels with the turn. */
+    readonly progress: {
+      readonly objectivesCompleted: readonly string[];
+      readonly state: Readonly<Record<string, string>>;
+      readonly endingId: string | null;
+    };
   };
   readonly actor: ActorSummary;
   readonly intent: {
@@ -552,13 +575,7 @@ export function retrieveContext(
     });
   }
 
-  const objective = world.adventure.objective;
-  const objectiveComplete = objective
-    ? objective.completeWhen.states.includes(
-        state.objects[objective.completeWhen.objectId]?.state ?? 'locked',
-      )
-    : false;
-
+  const adventure = world.adventure;
   const location = world.locations.get(actor.locationId);
   const context: Retrieved['context'] = {
     adjudicationId: record.id,
@@ -569,9 +586,29 @@ export function retrieveContext(
     adventure: {
       title: world.adventure.title,
       briefing: world.adventure.gmBriefing ?? world.adventure.summary,
-      objective: objective?.text ?? null,
-      objectiveWhen: objective ? objective.completeWhen : null,
-      objectiveComplete,
+      objectives: world.objectives.map((objective) => ({
+        id: objective.id,
+        text: objective.text,
+        visibility: objective.visibility,
+        optional: objective.optional,
+        completeWhen: objective.completeWhen,
+      })),
+      state: adventure.state.map((variable) => ({
+        id: variable.id,
+        label: variable.label,
+        values: variable.values,
+        visibility: variable.visibility,
+        setBy: variable.setBy,
+        ...(variable.transitions ? { transitions: variable.transitions } : {}),
+      })),
+      endings: adventure.endings.map((ending) => ({ id: ending.id, when: ending.when })),
+      progress: {
+        objectivesCompleted: [...state.objectivesCompleted],
+        state: Object.fromEntries(
+          adventure.state.map((variable) => [variable.id, stateValue(world, state, variable.id)!]),
+        ),
+        endingId: state.endingId,
+      },
     },
     actor: {
       ...actorSummary(world, actor),
@@ -608,7 +645,18 @@ export function retrieveContext(
     known: knownThings(world, state, actor.entityId),
     recent: recentConversation(world, state, record.id),
   };
-  return { context, basis: { entities, presence } };
+  // Every declared value is in the context, so every one is in the basis (ADR 0024; R4 scopes it).
+  const stateBasis = Object.fromEntries(
+    adventure.state.map((variable) => [variable.id, state.adventureState[variable.id]?.rev ?? 0]),
+  );
+  return {
+    context,
+    basis: {
+      entities,
+      presence,
+      ...(adventure.state.length > 0 ? { state: stateBasis } : {}),
+    },
+  };
 }
 
 /** The actor's room as the party sees it now (narration-safe). */

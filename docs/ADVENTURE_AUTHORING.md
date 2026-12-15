@@ -1,17 +1,18 @@
 # Adventure authoring standard
 
 How to write an adventure module that any of the five Game Masters (GMs) can run on any supported
-model, without adventure-specific engine code. The format is decided in ADR 0024 (accepted 2026-12-15; implementation planned).
+model, without adventure-specific engine code. The format is decided in ADR 0024 (accepted 2026-12-15; implemented step by step, R2 so far).
 
 Status of what this guide describes:
 
 - **Implemented** today: locations and grid maps, regions, doorways and secret doors, rooms with
   first-entry text, objects (state, state descriptions, aliases, `fixed`, `portable`, key holders,
   mechanisms), secrets (secret doors and lore), NPC placements (attitude, public description, GM
-  notes, secrets they can tell), custody, one objective.
-- **Planned** (phase 3 step 5, PRs R2 to R7): declared state, conditions, authored interactions,
-  NPC knowledge and `tell`, disguises, concealed features, several objectives and endings, handouts,
-  escort, conditional room lines, item values, the private content repository.
+  notes, secrets they can tell), custody, and (schema version 2, R2) declared state, conditions,
+  the `set-state` consequence and `state-is` precondition, several objectives and endings.
+- **Planned** (phase 3 step 5, PRs R3 to R7): authored interactions, NPC knowledge and `tell`,
+  disguises, concealed features, handouts, escort, conditional room lines, item values, the private
+  content repository.
 - **Later phases**: combat statistics (6, 7), an in-game clock (needs an ADR), movement between
   locations (4), companion tactics (8).
 
@@ -106,16 +107,16 @@ The first pilot review found each of these missing or contradictory. Check every
 | Manuscript element                      | Structured content                                     | Status             |
 | --------------------------------------- | ------------------------------------------------------ | ------------------ |
 | Map sheet, grid, rooms                  | Location with `map.layout`, `regions`, `edges`         | Implemented        |
-| Read-aloud on first entry               | Room `description` plus conditional `lines`            | Lines planned (R2) |
-| Room GM advice                          | Room `gmNotes`, `searchFinds`                          | Planned (R2)       |
+| Read-aloud on first entry               | Room `description` plus conditional `lines`            | Lines planned (R4) |
+| Room GM advice                          | Room `gmNotes`, `searchFinds`                          | Planned (R4)       |
 | Doors, furniture that changes, features | Objects with `state`, `stateDescriptions`, `mechanism` | Implemented        |
 | Hidden doors, clues                     | Secrets (`secret-door`, `lore`) with telltales         | Implemented        |
 | Things that can be carried              | Objects with `portable: true`, optional `valueCp`      | Value planned (R7) |
-| "If X then Y" rules                     | Declared state, conditions, authored interactions      | Planned (R2, R3)   |
+| "If X then Y" rules                     | Declared state, conditions, authored interactions      | R2 done; R3 next   |
 | NPC voice, motives, knowledge           | Placement `npc` with knowledge lists                   | Lists planned (R4) |
 | A creature that looks like an object    | Placement `disguise`                                   | Planned (R5)       |
 | Rescue or escort                        | `escort` consequence, `escort.willingWhen`             | Planned (R6)       |
-| Quests, rewards, endings                | `objectives`, `endings`, custody of reward items       | Planned (R2)       |
+| Quests, rewards, endings                | `objectives`, `endings`, custody of reward items       | Implemented (R2)   |
 | Handouts                                | `handouts/<id>.md`                                     | Planned (R7)       |
 | Stat blocks, encounter rows             | GM notes with provenance until phases 6 and 7          | Later              |
 | Timelines, deadlines                    | GM notes until the clock exists                        | Later              |
@@ -231,7 +232,7 @@ chooses, each with its own mechanism, interaction or ruling. Write the discovery
 is seen, not as what is done ("a loose board, with a box beneath it", not "you lift the board and
 take the box").
 
-### 4.5 Declared state (planned, R2)
+### 4.5 Declared state (implemented, R2)
 
 ```json
 "state": [
@@ -246,7 +247,18 @@ take the box").
 `visibility: gm` values never reach a client. `setBy: authored` means only an authored interaction
 can change it; `gm` lets a GM ruling set it too, within the declared values and transitions.
 
-### 4.6 Conditions (planned, R2)
+Rules the loader enforces: the file declares `"schemaVersion": 2`; ids and values are lowercase
+kebab-case; a variable has at least two distinct values, starts at one of them, and every
+transition joins two different declared values. Omitting `transitions` allows any change. Until
+authored interactions land (R3) nothing changes a `setBy: authored` value, so declare state a GM
+should be able to set in play as `gm`. A ruling sets state with
+`{ "category": "set-state", "id": "warden-deal", "value": "agreed" }`; a check can bound it with
+`{ "category": "set-state", "id": "warden-deal", "values": ["agreed", "refused"] }` and require it
+with the precondition `{ "kind": "state-is", "id": "winch", "values": ["freed"] }`. Every GM may use
+`set-state`; the adventure's declarations are its limits. Players see party values beside the
+objectives.
+
+### 4.6 Conditions (implemented, R2)
 
 ```json
 {
@@ -263,9 +275,22 @@ can change it; `gm` lets a GM ruling set it too, within the declared values and 
 }
 ```
 
-Available: `all`, `any`, `not`, `state-is`, `object-state`, `holds-item`, `knows-secret`,
-`attitude-at-least`, `present-in-region`, `objective-done`. If a rule cannot be written with these,
-raise it as an engine question; do not work around it in prose.
+Each condition is an object with exactly one key:
+
+| Condition                                                        | True when                                                                        |
+| ---------------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| `{ "all": [...] }`, `{ "any": [...] }`, `{ "not": {...} }`       | Every, some, or not the inner condition (lists need at least one entry)          |
+| `{ "state-is": [stateId, value] }`                               | The declared state has that value                                                |
+| `{ "object-state": [objectId, state] }`                          | The object is `open`, `closed`, `locked` or `broken` as named                    |
+| `{ "holds-item": { "holder", "item": { "kind", "objectId" } } }` | The holder carries the portable object (`kind: object`) or its key (`kind: key`) |
+| `{ "knows-secret": secretId }`                                   | The party, or any party character privately, has discovered it                   |
+| `{ "attitude-at-least": [npcId, attitude] }`                     | The NPC is at least that friendly (`hostile` < `indifferent` < `friendly`)       |
+| `{ "present-in-region": { "who", "locationId", "regionId" } }`   | The creature stands in that region                                               |
+| `{ "objective-done": objectiveId }`                              | The objective has been recorded complete                                         |
+
+`holder` and `who` are a placement id, or `party` for any party character. The loader rejects a
+condition that names anything the adventure does not declare. If a rule cannot be written with
+these, raise it as an engine question; do not work around it in prose.
 
 ### 4.7 An authored interaction (planned, R3)
 
@@ -333,7 +358,7 @@ engine refuses a `tell` or a `discovery` the NPC does not hold, so a model canno
 
 Existing vocabulary (implemented): `npc-attitude`, `discovery`, `environment`, `custody`,
 `temporary-effect`, `rename-entity`, and the recorded facts (`promise`, `relationship`, `faction`,
-`quest-path`, `narrative-event`, `distraction`). Planned: `set-state` (R2), `tell` (R4), `escort`
+`quest-path`, `narrative-event`, `distraction`), and `set-state` (R2). Planned: `tell` (R4), `escort`
 and `end-escort` (R6). Authors use the same vocabulary in interaction outcomes as GMs use in rulings.
 
 ```json
@@ -344,7 +369,7 @@ and `end-escort` (R6). Authors use the same vocabulary in interaction outcomes a
 ]
 ```
 
-### 4.10 Objectives, rewards and endings (planned, R2)
+### 4.10 Objectives, rewards and endings (implemented, R2)
 
 ```json
 "objectives": [
@@ -358,6 +383,15 @@ and `end-escort` (R6). Authors use the same vocabulary in interaction outcomes a
     "text": "At the hour the bells ring out over the square." }
 ]
 ```
+
+The engine checks objectives after every accepted command, so walking into a region completes a
+`present-in-region` objective as surely as a ruling completes a `state-is` one. Each objective is
+recorded once, in order, and stays complete even if its condition stops holding; one that waits on
+another (`objective-done`) completes in the same step. `visibility: gm` objectives are tracked for
+the GM and never shown to players. The first ending whose `when` holds is recorded once, shown to
+the table and given to the narration; play goes on. List endings from most to least specific. An
+objective cannot wait on itself. Version 1's single `objective` still works and counts as an
+objective with the id `objective`; a file uses `objective` or `objectives`, not both.
 
 A reward is a portable object (a purse) moved by custody through an interaction whose condition
 includes "not yet paid" state. It can then be paid only once, whatever any model says.

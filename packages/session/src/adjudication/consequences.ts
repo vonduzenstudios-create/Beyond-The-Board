@@ -18,6 +18,12 @@ import {
   regionIdsOf,
 } from '../knowledge';
 import { applyEvent } from '../reducers';
+import {
+  progressEvents,
+  stateChangedEvent,
+  stateChangeProblem,
+  stateRulingProblem,
+} from '../adventure-state';
 import { holderKey, knowledgeOf, type SessionState } from '../state';
 import { findGameMaster, type SessionWorld } from '../world';
 
@@ -56,6 +62,9 @@ export function engineLimitProblem(
     const object = world.adventure.objects.find((o) => o.id === consequence.objectId);
     if (object?.fixed)
       return `The ${object.name.toLowerCase()} is fixed scenery: rulings never change it.`;
+  }
+  if (consequence.category === 'set-state') {
+    return stateRulingProblem(world, consequence.id, [consequence.value]);
   }
   if (consequence.category === 'npc-attitude') {
     const current = state.creatures[consequence.npcId]?.attitude;
@@ -395,6 +404,8 @@ export function applicabilityProblem(
       if (!state.creatures[consequence.entityId]) return impossible('Unknown creature.');
       return dealsWith(world, state, actorId, consequence.entityId, targetIds);
     }
+    case 'set-state':
+      return stateChangeProblem(world, state, consequence.id, consequence.value);
     default: {
       const unknown = consequence.subjectIds.find(
         (id) => !state.creatures[id] && !state.objects[id],
@@ -510,6 +521,8 @@ function eventsFor(
           audience: { kind: 'party' },
         },
       ];
+    case 'set-state':
+      return [stateChangedEvent(world, state, consequence.id, consequence.value)];
     default: {
       const holder: Holder =
         consequence.knownBy === 'actor'
@@ -577,33 +590,10 @@ export function applyConsequences(
       }
     }
   }
-  const completed = objectiveEvent(world, scratch);
-  if (completed) {
-    scratch = applyPending(scratch, [completed]);
-    events.push(completed);
-  }
+  const outcomes = progressEvents(world, scratch);
+  scratch = applyPending(scratch, outcomes);
+  events.push(...outcomes);
   return { events, notApplied, state: scratch };
-}
-
-/** Whether the adventure's objective holds in this state (ADR 0023). */
-export function objectiveHolds(world: SessionWorld, state: SessionState): boolean {
-  const goal = world.adventure.objective?.completeWhen;
-  if (!goal) return false;
-  const record = state.objects[goal.objectId];
-  if (!record || !goal.states.includes(record.state)) return false;
-  if (!goal.carriedByParty) return true;
-  return record.carriedBy !== null && state.creatures[record.carriedBy]?.faction === 'party';
-}
-
-/** The event that completes the objective, the first time its conditions become true. */
-export function objectiveEvent(world: SessionWorld, state: SessionState): PendingEvent | undefined {
-  const objective = world.adventure.objective;
-  if (!objective || state.objectiveComplete || !objectiveHolds(world, state)) return undefined;
-  return {
-    type: 'ObjectiveCompleted',
-    payload: { text: objective.text },
-    audience: { kind: 'party' },
-  };
 }
 
 function revealedBy(

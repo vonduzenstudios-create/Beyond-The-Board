@@ -1,3 +1,4 @@
+import { SHORTHAND_OBJECTIVE_ID } from '@btb/content';
 import type { GameEvent, GameEventOf, Holder } from '@btb/protocol';
 import {
   CHRONICLE_KEPT,
@@ -286,8 +287,18 @@ export function applyEvent(state: SessionState, event: GameEvent): SessionState 
         keys: { ...state.keys, [item.objectId]: [...new Set([...holders, to])].sort() },
       };
     }
-    case 'ObjectiveCompleted':
-      return { ...next, objectiveComplete: true };
+    case 'ObjectiveCompleted': {
+      const id = event.payload.objectiveId ?? SHORTHAND_OBJECTIVE_ID;
+      if (state.objectivesCompleted.includes(id)) return next;
+      return { ...next, objectivesCompleted: [...state.objectivesCompleted, id] };
+    }
+    case 'AdventureStateChanged': {
+      const { id, to } = event.payload;
+      const rev = (state.adventureState[id]?.rev ?? 0) + 1;
+      return { ...next, adventureState: { ...state.adventureState, [id]: { value: to, rev } } };
+    }
+    case 'EndingReached':
+      return state.endingId === null ? { ...next, endingId: event.payload.endingId } : next;
     case 'ConsequenceNotApplied':
       return next;
     case 'AdjudicationEnded': {

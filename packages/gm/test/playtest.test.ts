@@ -87,7 +87,9 @@ describe('the playtest scenario with the mock GM', () => {
     t.rollManual(force, 20);
     await t.settle();
     expect(t.state.objects['reliquary']?.state).toBe('broken');
-    expect(t.session.projectFor('player').objective).toMatchObject({ complete: true });
+    expect(t.session.projectFor('player').objectives).toMatchObject([
+      { id: 'objective', complete: true },
+    ]);
     expect(t.narrationFor(force)).toMatch(/shiny/i);
   });
 

@@ -10,6 +10,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { AnthropicGmProvider, parseJsonAnswer } from '../../src/gm/anthropic-provider';
 import { DEFAULT_GM_CONFIG_PATH, loadGmConfig, type AnthropicProfile } from '../../src/gm/config';
 import { preflight } from '../../src/gm/preflight';
+import { rulingPrompt } from '../../src/gm/prompts';
 import { sampleRequests } from '../../src/gm/samples';
 import { FakeApi, realContent } from './fake-api';
 
@@ -72,6 +73,17 @@ describe('Anthropic GM provider', () => {
     // The persona block never carries whether the objective is complete, nor any id the turn
     // repeats; the turn is the only part that changes between actions.
     expect(JSON.stringify(body.messages)).toContain('current action');
+  });
+
+  it('caches declared objectives with the persona and sends what is true now with the turn', () => {
+    const parts = rulingPrompt('adjudication', adjudication());
+    const persona = JSON.parse(parts.persona) as { adventure: Record<string, unknown> };
+    const turn = JSON.parse(parts.turn) as Record<string, unknown>;
+    expect(Object.keys(persona.adventure)).toEqual(
+      expect.arrayContaining(['objectives', 'state', 'endings']),
+    );
+    expect(persona.adventure).not.toHaveProperty('progress');
+    expect(turn['progress']).toEqual({ objectivesCompleted: [], state: {}, endingId: null });
   });
 
   it('uses between_tools for Sonnet 5.5, which refuses disabled thinking', () => {

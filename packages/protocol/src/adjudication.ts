@@ -38,6 +38,8 @@ export const TERMINAL_STATUSES: ReadonlySet<AdjudicationStatus> = new Set([
 export const BasisSchema = z.object({
   entities: z.record(ContentIdSchema, z.number().int().nonnegative()),
   presence: z.record(z.string().regex(/^[a-z0-9-]+\/[a-z0-9-]+$/), z.number().int().nonnegative()),
+  /** Revisions of the adventure's declared state the attempt read (ADR 0024). */
+  state: z.record(ContentIdSchema, z.number().int().nonnegative()).optional(),
 });
 export type Basis = z.infer<typeof BasisSchema>;
 

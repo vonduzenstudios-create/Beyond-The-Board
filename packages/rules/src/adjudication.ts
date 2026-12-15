@@ -161,6 +161,15 @@ export const ConsequenceSchema = z.discriminatedUnion('category', [
     entityId: ContentIdSchema,
     name: z.string().trim().min(1).max(40),
   }),
+  /**
+   * Sets a value of the adventure's declared state (ADR 0024). Only declared ids and values, along
+   * declared transitions, and only state the adventure lets a GM ruling set.
+   */
+  z.object({
+    category: z.literal('set-state'),
+    id: ContentIdSchema,
+    value: ContentIdSchema,
+  }),
   ...FACT_CATEGORIES.map((category) =>
     z.object({
       category: z.literal(category),
@@ -201,6 +210,11 @@ export const ConsequenceBoundSchema = z.discriminatedUnion('category', [
     category: z.literal('rename-entity'),
     entityIds: z.array(ContentIdSchema).min(1).max(4),
   }),
+  z.object({
+    category: z.literal('set-state'),
+    id: ContentIdSchema,
+    values: z.array(ContentIdSchema).min(1).max(8),
+  }),
   ...FACT_CATEGORIES.map((category) => z.object({ category: z.literal(category) })),
 ]);
 export type ConsequenceBound = z.infer<typeof ConsequenceBoundSchema>;
@@ -229,6 +243,12 @@ export const PreconditionSchema = z.discriminatedUnion('kind', [
     kind: z.literal('object-state'),
     objectId: ContentIdSchema,
     states: z.array(ObjectStateSchema).min(1),
+  }),
+  /** A declared state value of the adventure is one of these (ADR 0024). */
+  z.object({
+    kind: z.literal('state-is'),
+    id: ContentIdSchema,
+    values: z.array(ContentIdSchema).min(1),
   }),
 ]);
 export type Precondition = z.infer<typeof PreconditionSchema>;
@@ -279,9 +299,10 @@ export function maxAttitudeSteps(leniency: RulesLeniency): number {
 
 /**
  * Categories every GM may use: physical facts of the shared world, not a matter of GM style
- * (ADR 0023). A GM profile's allowed categories never need to list them.
+ * (ADR 0023), and the adventure's declared state, whose limits the adventure itself sets (ADR
+ * 0024). A GM profile's allowed categories never need to list them.
  */
-export const ENGINE_CATEGORIES: ReadonlySet<string> = new Set(['custody']);
+export const ENGINE_CATEGORIES: ReadonlySet<string> = new Set(['custody', 'set-state']);
 
 /**
  * Which effects a purpose can produce (ADR 0023, provenance `implementation`). Conversation,
@@ -363,6 +384,10 @@ export function consequenceWithinBound(
       return (bound as Extract<ConsequenceBound, { category: 'rename-entity' }>).entityIds.includes(
         consequence.entityId,
       );
+    case 'set-state': {
+      const b = bound as Extract<ConsequenceBound, { category: 'set-state' }>;
+      return b.id === consequence.id && b.values.includes(consequence.value);
+    }
     default:
       return true;
   }

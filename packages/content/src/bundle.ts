@@ -7,7 +7,8 @@ import {
 } from '@btb/spatial';
 import { footprintCells } from '@btb/rules';
 import type { z } from 'zod';
-import { AdventureSchema, type Adventure } from './adventure';
+import { AdventureSchema, adventureObjectives, type Adventure } from './adventure';
+import { conditionLeaves, type Condition } from './conditions';
 import { CreatureTemplateSchema, type CreatureTemplate } from './creature';
 import {
   ComparisonScenarioSchema,
@@ -169,6 +170,102 @@ function checkAdventure(
     }
   }
   checkAdventureExtras(adventure, entityIds, maps, problems);
+  checkDeclaredState(adventure, entityIds, problems);
+}
+
+/**
+ * Version 2 fields (ADR 0024): declared state, objectives and endings, and every condition naming
+ * only things the adventure declares.
+ */
+function checkDeclaredState(
+  adventure: Adventure,
+  entityIds: ReadonlySet<string>,
+  problems: ContentProblem[],
+): void {
+  const path = `adventures/${adventure.id}`;
+  const usesV2 =
+    adventure.state.length > 0 || adventure.objectives.length > 0 || adventure.endings.length > 0;
+  if (usesV2 && adventure.schemaVersion < 2) {
+    problems.push({ path, message: 'state, objectives and endings need schemaVersion 2' });
+  }
+  if (adventure.objective && adventure.objectives.length > 0) {
+    problems.push({ path, message: 'use either "objective" or "objectives", not both' });
+  }
+  const duplicates = (kind: string, ids: readonly string[]) => {
+    const seen = new Set<string>();
+    for (const id of ids) {
+      if (seen.has(id)) problems.push({ path, message: `${kind} id "${id}" is used twice` });
+      seen.add(id);
+    }
+  };
+  const objectives = adventureObjectives(adventure);
+  duplicates(
+    'state',
+    adventure.state.map((variable) => variable.id),
+  );
+  duplicates(
+    'objective',
+    objectives.map((objective) => objective.id),
+  );
+  duplicates(
+    'ending',
+    adventure.endings.map((ending) => ending.id),
+  );
+
+  const state = new Map(adventure.state.map((variable) => [variable.id, variable]));
+  const objectIds = new Set(adventure.objects.map((object) => object.id));
+  const secretIds = new Set(adventure.secrets.map((secret) => secret.id));
+  const npcIds = new Set(
+    adventure.placements
+      .filter((placement) => placement.npc)
+      .map((placement) => placement.entityId),
+  );
+  const objectiveIds = new Set(objectives.map((objective) => objective.id));
+  const regions = new Set(
+    adventure.locations.flatMap((location) =>
+      Object.values(location.map.regions).map((region) => `${location.id}/${region.id}`),
+    ),
+  );
+  const check = (where: string, condition: Condition, selfObjective?: string) => {
+    const problem = (message: string) => problems.push({ path, message: `${where}: ${message}` });
+    for (const leaf of conditionLeaves(condition)) {
+      if ('state-is' in leaf) {
+        const [id, value] = leaf['state-is'];
+        const variable = state.get(id);
+        if (!variable) problem(`unknown state "${id}"`);
+        else if (!variable.values.includes(value)) problem(`state "${id}" has no value "${value}"`);
+      } else if ('object-state' in leaf) {
+        if (!objectIds.has(leaf['object-state'][0]))
+          problem(`unknown object "${leaf['object-state'][0]}"`);
+      } else if ('holds-item' in leaf) {
+        const { holder, item } = leaf['holds-item'];
+        if (holder !== 'party' && !entityIds.has(holder)) problem(`unknown holder "${holder}"`);
+        const object = adventure.objects.find((candidate) => candidate.id === item.objectId);
+        if (!object) problem(`unknown object "${item.objectId}"`);
+        else if (item.kind === 'object' && !object.portable)
+          problem(`"${item.objectId}" is not portable, so nobody can hold it`);
+      } else if ('knows-secret' in leaf) {
+        if (!secretIds.has(leaf['knows-secret']))
+          problem(`unknown secret "${leaf['knows-secret']}"`);
+      } else if ('attitude-at-least' in leaf) {
+        if (!npcIds.has(leaf['attitude-at-least'][0]))
+          problem(`"${leaf['attitude-at-least'][0]}" is not an NPC`);
+      } else if ('present-in-region' in leaf) {
+        const { who, locationId, regionId } = leaf['present-in-region'];
+        if (who !== 'party' && !entityIds.has(who)) problem(`unknown creature "${who}"`);
+        if (!regions.has(`${locationId}/${regionId}`))
+          problem(`unknown region "${locationId}/${regionId}"`);
+      } else if ('objective-done' in leaf) {
+        const id = leaf['objective-done'];
+        if (!objectiveIds.has(id)) problem(`unknown objective "${id}"`);
+        else if (id === selfObjective) problem('an objective cannot wait on itself');
+      }
+    }
+  };
+  for (const objective of adventure.objectives) {
+    check(`objective "${objective.id}"`, objective.completeWhen, objective.id);
+  }
+  for (const ending of adventure.endings) check(`ending "${ending.id}"`, ending.when);
 }
 
 /** Interactive objects, secrets, NPC data and the objective must all point at real things. */

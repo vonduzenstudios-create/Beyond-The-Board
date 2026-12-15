@@ -235,8 +235,26 @@ export const SessionStateSchema = z.object({
    * saves from before custody was tracked: the adventure's key holders then.
    */
   keys: z.record(ContentIdSchema, z.array(ContentIdSchema)).optional(),
-  /** Whether the objective has been completed; recorded once and never undone (ADR 0023). */
-  objectiveComplete: z.boolean().default(false),
+  /**
+   * Saves from before several objectives (ADR 0024) only: whether the single objective was
+   * complete. Restoring moves it into `objectivesCompleted`; nothing else reads or writes it.
+   */
+  objectiveComplete: z.boolean().optional(),
+  /** Objectives recorded complete, in the order they completed; never undone (ADR 0024). */
+  objectivesCompleted: z.array(ContentIdSchema).default([]),
+  /**
+   * The adventure's declared state (ADR 0024): value and revision per declared id. Server-only;
+   * projections carry only values the adventure marks `party`. Missing ids take their initial
+   * value on restore.
+   */
+  adventureState: z
+    .record(
+      ContentIdSchema,
+      z.object({ value: ContentIdSchema, rev: z.number().int().nonnegative() }),
+    )
+    .default({}),
+  /** The authored ending reached, recorded once (ADR 0024). */
+  endingId: ContentIdSchema.nullable().default(null),
   /** Knowledge per holder: `party` and `character:<id>` (audit F8). */
   knowledge: z.record(z.string(), KnowledgeRecordSchema),
   /** Presence revision per `locationId/regionId`, bumped when a creature enters or leaves. */

@@ -25,10 +25,29 @@ export function PlayPanel({ ui, play, character, newGame }: PlayPanelProps) {
   return (
     <aside class="play" aria-label="Play">
       <Status play={play} />
-      {view.objective && (
-        <p class={`play__objective ${view.objective.complete ? 'play__objective--done' : ''}`}>
-          <span class="play__label">{view.objective.complete ? 'Done' : 'Objective'}</span>{' '}
-          {view.objective.text}
+      {view.objectives.map((objective) => (
+        <p
+          key={objective.id}
+          class={`play__objective ${objective.complete ? 'play__objective--done' : ''}`}
+        >
+          <span class="play__label">
+            {objective.complete ? 'Done' : objective.optional ? 'Optional' : 'Objective'}
+          </span>{' '}
+          {objective.text}
+        </p>
+      ))}
+      {view.adventureState.length > 0 && (
+        <ul class="play__state" aria-label="Situation">
+          {view.adventureState.map((entry) => (
+            <li key={entry.id}>
+              <span class="play__label">{entry.label}</span> {entry.value}
+            </li>
+          ))}
+        </ul>
+      )}
+      {view.ending && (
+        <p class="play__objective play__objective--done" role="status">
+          {view.ending.text}
         </p>
       )}
       <Log play={play} actor={character?.name ?? 'your character'} />

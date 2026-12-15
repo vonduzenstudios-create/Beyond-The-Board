@@ -179,6 +179,8 @@ Physical dice, rules engine, encounters,
 first person, voice, VR UI panels, VR board manipulation, content secrecy split at build time.
 See `docs/ROADMAP.md`.
 
-Adventure modules (proposed, ADR 0024): declared state, conditions, authored interactions, NPC
-knowledge, disguises, objectives and endings, escort, room-scoped GM context and a
-private content repository. Authoring standard: `docs/ADVENTURE_AUTHORING.md`.
+Adventure modules (ADR 0024, accepted). Implemented (R2): declared state, closed conditions,
+several objectives and endings, in `packages/content` (schema and `conditions.ts`) and
+`packages/session/src/adventure-state.ts` (evaluation, recorded once after every accepted
+command). Planned: authored interactions, NPC knowledge, disguises, escort, room-scoped GM context
+and a private content repository. Authoring standard: `docs/ADVENTURE_AUTHORING.md`.

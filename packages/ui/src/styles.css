@@ -483,6 +483,14 @@ summary:focus-visible {
   background: rgba(111, 191, 115, 0.15);
   border-color: #6fbf73;
 }
+.play__state {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.9rem;
+}
 .play__label {
   font-size: 0.72rem;
   font-weight: 700;

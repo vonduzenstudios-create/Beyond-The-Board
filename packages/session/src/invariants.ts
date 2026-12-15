@@ -70,6 +70,21 @@ export function checkInvariants(
         problems.push(`Object ${id} is carried by unknown creature ${record.carriedBy}`);
     }
   }
+  // Declared state holds declared values; objectives and the ending are the adventure's (ADR 0024).
+  for (const [id, record] of Object.entries(state.adventureState)) {
+    const variable = world.adventure.state.find((candidate) => candidate.id === id);
+    if (!variable) problems.push(`Unknown declared state ${id}`);
+    else if (!variable.values.includes(record.value))
+      problems.push(`State ${id} holds undeclared value ${record.value}`);
+  }
+  for (const id of state.objectivesCompleted) {
+    if (!world.objectives.some((objective) => objective.id === id))
+      problems.push(`Unknown objective ${id} is complete`);
+  }
+  if (new Set(state.objectivesCompleted).size !== state.objectivesCompleted.length)
+    problems.push('An objective is recorded complete twice');
+  if (state.endingId !== null && !world.adventure.endings.some((e) => e.id === state.endingId))
+    problems.push(`Unknown ending ${state.endingId}`);
   for (const [objectId, holders] of Object.entries(state.keys ?? {})) {
     if (!state.objects[objectId]) problems.push(`Keys to unknown object ${objectId}`);
     for (const holder of holders) {

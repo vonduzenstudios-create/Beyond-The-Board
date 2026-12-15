@@ -4,7 +4,8 @@ import { RecordedEventSchema } from './audience';
 import { checkInvariants } from './invariants';
 import { CommandLedgerSchema, emptyLedger } from './ledger';
 import { createGameSession, type GameSession } from './session';
-import { objectiveHolds } from './adjudication/consequences';
+import { objectivesHolding } from './adventure-state';
+import { SHORTHAND_OBJECTIVE_ID } from '@btb/content';
 import { DEFAULT_TIMING, SessionStateSchema, type SessionState } from './state';
 import { createWorld, type SessionWorld } from './world';
 import type { ContentBundle } from '@btb/content';
@@ -175,9 +176,22 @@ function withContentDefaults(world: SessionWorld, state: SessionState): SessionS
       creatures[placement.entityId] = { ...creature, attitude: placement.npc.attitude };
     }
   }
-  const restored = { ...state, objects, creatures, keys };
-  return {
-    ...restored,
-    objectiveComplete: state.objectiveComplete || objectiveHolds(world, restored),
-  };
+  // Declared state added to the adventure after the save starts at its initial value (ADR 0024).
+  const adventureState = { ...state.adventureState };
+  for (const variable of world.adventure.state) {
+    adventureState[variable.id] ??= { value: variable.initial, rev: 0 };
+  }
+  const { objectiveComplete, ...rest } = state;
+  const restored = { ...rest, objects, creatures, keys, adventureState };
+  // An objective stays complete once recorded. Saves from before objectives were recorded one by
+  // one carry a single flag, and saves from before that carry nothing: objectives that hold now
+  // count as complete, as they did then (ADR 0023).
+  const legacy = objectiveComplete === true ? [SHORTHAND_OBJECTIVE_ID] : [];
+  const completed = [...state.objectivesCompleted];
+  for (const id of [...legacy, ...objectivesHolding(world, restored)]) {
+    if (!completed.includes(id) && world.objectives.some((objective) => objective.id === id)) {
+      completed.push(id);
+    }
+  }
+  return { ...restored, objectivesCompleted: completed };
 }

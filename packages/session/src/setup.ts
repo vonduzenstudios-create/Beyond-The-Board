@@ -100,7 +100,11 @@ export function createInitialState(world: SessionWorld, setup: SessionSetup): Se
     creatures,
     objects,
     keys,
-    objectiveComplete: false,
+    objectivesCompleted: [],
+    adventureState: Object.fromEntries(
+      world.adventure.state.map((variable) => [variable.id, { value: variable.initial, rev: 0 }]),
+    ),
+    endingId: null,
     knowledge: { party: emptyKnowledge() },
     presence: {},
     attention: null,
