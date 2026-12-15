@@ -93,6 +93,10 @@ Owner direction after the first live playtest: talk should flow like talk at a r
   give, when success and failure both matter (SRD 5.2.1 Influence). What the NPC shares that
   matters later is a consequence (a discovery it can tell, or a remembered fact), so the
   narration, which never sees GM notes or secrets, voices only what was ruled.
+- **Quoted speech is a contract with the voices.** Creature replies stay direct speech in
+  quotation marks, and the sentence names who speaks (`"Take it," Tobin says.`). The browser's
+  spoken narration (ADR 0022) reads quotes in a creature's voice only when they name or imply the
+  speaker, and everything else in the GM's voice. Do not move creature speech into unmarked prose.
 - **Attitudes move for reasons**: courtesy is expected, not rewarded. A greeting or polite words
   never by themselves make an NPC friendly or trusting; one exchange without a check moves an
   attitude at most one step.

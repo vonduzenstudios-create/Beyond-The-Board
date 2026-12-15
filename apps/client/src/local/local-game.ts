@@ -8,6 +8,7 @@ import {
   SpendLedger,
   SpendLimitsSchema,
   type GmClock,
+  type GmConfigInput,
 } from '@btb/gm';
 import {
   createGameSession,
@@ -55,6 +56,7 @@ export function startLocalGame(
   content: ContentBundle,
   adventureId: string,
   characterIds: readonly string[],
+  gmConfig: GmConfigInput = {},
 ): LocalGame {
   const world = createWorld(content, adventureId);
   const seed = crypto.getRandomValues(new Uint32Array(1))[0] ?? 1;
@@ -78,6 +80,7 @@ export function startLocalGame(
       delay: (ms) => browserClock.after(ms).done,
     }),
     clock: browserClock,
+    config: gmConfig,
     // The mock is free; the ledger still runs so local play exercises the same path as the server.
     spend: new SpendLedger(memorySpendStore(), SpendLimitsSchema.parse({}), sessionId, Date.now),
     onError: (error, where) => console.error('[btb] GM error', where, error),

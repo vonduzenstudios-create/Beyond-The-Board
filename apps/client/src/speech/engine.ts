@@ -1,0 +1,75 @@
+import type { DeviceVoice } from './voices';
+
+/**
+ * The only part that touches the browser's `speechSynthesis`. A later provider (streamed audio
+ * from a higher-quality voice service, phase 9) implements the same interface and nothing above
+ * it changes.
+ */
+export interface Utterance {
+  readonly text: string;
+  readonly voiceId: string | undefined;
+  readonly pitch: number;
+  readonly rate: number;
+  readonly volume: number;
+}
+
+export interface SpeechEngine {
+  voices(): DeviceVoice[];
+  /** Calls back whenever the list of voices may have changed. Returns an unsubscribe. */
+  onVoicesChanged(listener: () => void): () => void;
+  /** Says one utterance. Exactly one of `done` or `failed` is called, unless `stop` comes first. */
+  speak(utterance: Utterance, done: () => void, failed: (reason: string) => void): void;
+  /** Silences the current utterance. Its callbacks are no longer called. */
+  stop(): void;
+}
+
+/** The browser's engine, or undefined where speech synthesis does not exist. */
+export function browserEngine(
+  synthesis: SpeechSynthesis | undefined = typeof speechSynthesis === 'undefined'
+    ? undefined
+    : speechSynthesis,
+): SpeechEngine | undefined {
+  if (!synthesis || typeof SpeechSynthesisUtterance === 'undefined') return undefined;
+  let current: SpeechSynthesisUtterance | undefined;
+  // Some browsers drop an utterance when its object is collected; keep it until it ends.
+  return {
+    voices: () =>
+      synthesis.getVoices().map((voice) => ({
+        id: voice.voiceURI || voice.name,
+        name: voice.name,
+        lang: voice.lang,
+        local: voice.localService,
+      })),
+    onVoicesChanged(listener) {
+      synthesis.addEventListener('voiceschanged', listener);
+      return () => synthesis.removeEventListener('voiceschanged', listener);
+    },
+    speak(utterance, done, failed) {
+      const spoken = new SpeechSynthesisUtterance(utterance.text);
+      const voice = synthesis
+        .getVoices()
+        .find((candidate) => (candidate.voiceURI || candidate.name) === utterance.voiceId);
+      if (voice) {
+        spoken.voice = voice;
+        spoken.lang = voice.lang;
+      }
+      spoken.pitch = utterance.pitch;
+      spoken.rate = utterance.rate;
+      spoken.volume = utterance.volume;
+      spoken.onend = () => {
+        if (current === spoken) done();
+      };
+      spoken.onerror = (event) => {
+        if (current === spoken) failed(event.error);
+      };
+      current = spoken;
+      synthesis.speak(spoken);
+    },
+    stop() {
+      // The cancelled utterance reports an error in some browsers and an end in others; neither
+      // is passed on.
+      current = undefined;
+      synthesis.cancel();
+    },
+  };
+}

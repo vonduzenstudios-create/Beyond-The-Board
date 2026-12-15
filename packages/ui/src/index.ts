@@ -23,3 +23,9 @@ export { characterSheet, type CharacterSheet } from './view-models/character';
 export { App, type AppProps } from './components/App';
 export type { HudActions } from './components/Hud';
 export type { KeyBinding } from './components/HelpPanel';
+export type {
+  VoiceAvailability,
+  VoiceModel,
+  VoiceOption,
+  VoiceSettings,
+} from './view-models/voice';

@@ -781,3 +781,59 @@ summary:focus-visible {
     animation: none !important;
   }
 }
+
+/* Spoken narration controls (interim playtesting aid). */
+.voice {
+  position: absolute;
+  top: 3.4rem;
+  left: 0.8rem;
+  max-width: 18rem;
+  padding: 0.4rem 0.5rem;
+  border-radius: 8px;
+  background: var(--panel);
+  border: 1px solid var(--panel-edge);
+  font-size: 0.85rem;
+}
+.voice--off {
+  background: rgba(10, 8, 6, 0.75);
+  color: var(--ink-dim);
+}
+.voice__bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+}
+.voice__speaking {
+  color: var(--accent);
+  font-style: italic;
+}
+.voice__drawer {
+  margin-top: 0.35rem;
+}
+.voice__drawer summary {
+  cursor: pointer;
+  color: var(--ink-dim);
+}
+.voice__field {
+  display: grid;
+  gap: 0.15rem;
+  margin-top: 0.45rem;
+}
+.voice__field select,
+.voice__field input {
+  width: 100%;
+}
+.voice__actions {
+  display: flex;
+  gap: 0.4rem;
+  margin-top: 0.55rem;
+}
+.voice__note {
+  margin: 0.5rem 0 0;
+  color: var(--ink-dim);
+  font-size: 0.8rem;
+}
+.voice--off .voice__note {
+  margin: 0;
+}
