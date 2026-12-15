@@ -45,7 +45,7 @@ the GM narrates the confirmed outcome → the world remembers.
 | Characters, combat, rules engine                           | planned, phases 6 and 7                       |
 | First-person perspective                                   | planned, phase 4                              |
 | Voice (TTS and STT)                                        | planned, phase 9                              |
-| The Hollow Bell demonstration adventure                    | planned, phase 10                             |
+| Traditions demonstration adventure (was The Hollow Bell)   | planned, phase 10                             |
 | Online multiplayer                                         | planned, phase 12                             |
 
 ## Content in this milestone

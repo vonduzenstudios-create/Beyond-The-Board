@@ -1407,12 +1407,17 @@ Audio should eventually support:
 
 Create an original short fantasy adventure.
 
-Working adventure title: The Hollow Bell.
+Working adventure title: Traditions (formerly The Hollow Bell;
+renamed in Appendix A, 2026-12-15).
 
 Premise:
 
-Every midnight, a bell beneath an abandoned chapel rings.
-Every morning, another villager is missing.
+For generations, the village has kept a small nightly tradition.
+Its caretaker is gone, the tradition has been forgotten, and
+villagers have begun to disappear.
+
+Unpublished details, secrets and solutions are kept in the
+private content repository, not in this document (ADR 0024).
 
 Include:
 
@@ -1901,6 +1906,17 @@ Characters
 Interface
 - Preact for the desktop DOM interface. Desktop and VR consume
   shared view models where practical.
+
+Adventures (amended 2026-12-15, ADR 0024)
+- The demonstration adventure is renamed from The Hollow Bell to
+  Traditions, with the revised premise in section 16: a forgotten
+  nightly tradition, an absent caretaker and disappearing villagers.
+- Adventures are structured content: declared state, conditions,
+  authored interactions, NPC knowledge, objectives and endings,
+  applied by the session. No adventure-specific engine code.
+- Unpublished adventure content, GM-only information and solutions
+  live in a separate private content repository, never in the
+  public repository or public client bundles.
 
 Audience, cost and hosting
 - Target Quest 3 and 3S. Initial audience: private development and

@@ -1,0 +1,413 @@
+# Adventure authoring standard
+
+How to write an adventure module that any of the five Game Masters (GMs) can run on any supported
+model, without adventure-specific engine code. The format is decided in ADR 0024 (accepted 2026-12-15; implementation planned).
+
+Status of what this guide describes:
+
+- **Implemented** today: locations and grid maps, regions, doorways and secret doors, rooms with
+  first-entry text, objects (state, state descriptions, aliases, `fixed`, `portable`, key holders,
+  mechanisms), secrets (secret doors and lore), NPC placements (attitude, public description, GM
+  notes, secrets they can tell), custody, one objective.
+- **Planned** (phase 3 step 5, PRs R2 to R7): declared state, conditions, authored interactions,
+  NPC knowledge and `tell`, disguises, concealed features, several objectives and endings, handouts,
+  escort, conditional room lines, item values, the private content repository.
+- **Later phases**: combat statistics (6, 7), an in-game clock (needs an ADR), movement between
+  locations (4), companion tactics (8).
+
+Examples use a neutral illustrative adventure, _The Stopped Clock_: a town clock tower whose
+pendulum weight was stolen, a nervous warden, a hidden stair and a jammed winch. It is not a real
+module. Field names marked _planned_ follow ADR 0024 (accepted) and may still change during
+implementation.
+
+## 1. Five layers
+
+Keep each piece of information in exactly one layer.
+
+| Layer                         | Holds                                                                                          | Changes during play? | Who sees it                                 |
+| ----------------------------- | ---------------------------------------------------------------------------------------------- | -------------------- | ------------------------------------------- |
+| Adventure manuscript          | The book: premise, read-aloud prose, GM advice, maps, handouts, walkthroughs                   | No                   | Author, human GMs                           |
+| Structured adventure content  | The same adventure as validated data: maps, rooms, objects, cast, interactions, state, secrets | No                   | Server; clients only what projection allows |
+| Authoritative session state   | What happened: positions, object states, declared state values, who holds what, who knows what | Yes, by events only  | Server; clients only what projection allows |
+| GM adjudication context       | A room-scoped slice of content and state, with GM notes and undiscovered secrets               | Built per call       | The model, on the server                    |
+| Player-safe narration context | The ruled outcome, the visible scene, what the players know, what an NPC was ruled to tell     | Built per call       | The model, then the players after grounding |
+
+Rules that follow:
+
+- Content never records what happened. "The rope is cut" is a state value, not an edit to the
+  rope's description.
+- The engine builds both contexts; authors never write prompts. Write facts once; the engine
+  decides who may see them.
+- The manuscript is corrected first and then converted, so the book and the data do not drift.
+
+## 2. Manuscript requirements
+
+A GM, human or AI, should never have to invent a fact that changes an outcome. Before conversion,
+the manuscript must answer each item below. "Not applicable" and "the GM may decide; harmless" are
+valid answers; silence is not.
+
+### The authoring contract
+
+1. **Every consequential fact is written down or explicitly left open.**
+2. **Every changeable thing is declared state** with named values and a starting value. A useful
+   test: anything a human GM would note on a save sheet is state.
+3. **Every authored resolution has four parts:** what the character does, what must be true, the
+   check or "no roll", and the outcome on success and on failure.
+4. **Every NPC has knowledge in three lists** (knows, believes wrongly, does not know), plus goals
+   in priority order, limits, and what changes their attitude.
+5. **Read-aloud text describes only lasting features.** Anything that can change belongs to an
+   object or a state value, so a revisit never repeats a stale description.
+6. **Handouts are separate records** with the condition that reveals them.
+7. **Every mechanic not in SRD 5.2.1 is labelled** with its provenance (section 4.11).
+8. **Walkthroughs are written as tests:** a starting state, the actions, and the expected state,
+   knowledge and rewards at the end.
+
+### Checklist of commonly missed facts
+
+The first pilot review found each of these missing or contradictory. Check every module for them.
+
+- [ ] **Doors and openings:** each one's starting state, lock, who holds keys, and what sound passes
+      when it is shut. Make NPC dialogue agree with it (a character who "locked the door twice"
+      needs a locked door).
+- [ ] **Sound and light:** what is audible through one or two shut doors; which rooms are lit and
+      by what; the party's light source and how long it lasts.
+- [ ] **Routes:** every way in and out of each area, including small routes for animals or
+      objects, so "sealing" or "blocking" can be judged.
+- [ ] **NPC routines:** where each NPC goes, by which route, and what they could have seen from
+      where they stand. A captive "who never saw the hidden door" must not sit beside it while
+      someone uses it.
+- [ ] **NPC reactions:** to alarms, noise, violence, bribes, threats, help, and to each other.
+- [ ] **NPC attitudes to the central bargain:** anyone whose consent an ending needs must have a
+      stated position, conditions and refusal.
+- [ ] **Starting appearance:** form, size and posture of every creature on first sight, consistent
+      with its stat block.
+- [ ] **Identity of remains and minor creatures:** whose body, what species of pet; whether
+      anything that looks dangerous is inert.
+- [ ] **Value:** what loose items are worth, and an explicit "nothing else here is valuable" line
+      per room.
+- [ ] **Forcing:** what happens if players break, force, carry off or destroy each puzzle, lock or
+      container.
+- [ ] **Rewards:** each payment's condition, who verifies it, when it is paid, and that it is paid
+      once.
+- [ ] **Time anchors:** when the adventure starts, the time of any deadline, how long each authored
+      task takes, and what "leaving for a while" means. (Not enforced until the clock exists; GM
+      notes until then.)
+- [ ] **One lethality policy** for the whole module, mapped to the `lethality` campaign setting.
+- [ ] **Dated documents agree** with each other, or GM notes say why they deliberately do not.
+- [ ] **Off-map policy:** what exists beyond the maps (town, authorities, other people) and that
+      nothing consequential happens there without authored text.
+- [ ] **Maps:** one grid scale; coordinates in the text match the map; separate sheets say how they
+      relate (or that they are not to scale with each other); map labels carry the edition.
+- [ ] **Pregenerated hero** for single-player tests until the character system exists: ability
+      scores, skills, tool proficiencies, senses (darkvision or not) and equipment.
+
+## 3. Converting the manuscript
+
+| Manuscript element                      | Structured content                                     | Status             |
+| --------------------------------------- | ------------------------------------------------------ | ------------------ |
+| Map sheet, grid, rooms                  | Location with `map.layout`, `regions`, `edges`         | Implemented        |
+| Read-aloud on first entry               | Room `description` plus conditional `lines`            | Lines planned (R2) |
+| Room GM advice                          | Room `gmNotes`, `searchFinds`                          | Planned (R2)       |
+| Doors, furniture that changes, features | Objects with `state`, `stateDescriptions`, `mechanism` | Implemented        |
+| Hidden doors, clues                     | Secrets (`secret-door`, `lore`) with telltales         | Implemented        |
+| Things that can be carried              | Objects with `portable: true`, optional `valueCp`      | Value planned (R7) |
+| "If X then Y" rules                     | Declared state, conditions, authored interactions      | Planned (R2, R3)   |
+| NPC voice, motives, knowledge           | Placement `npc` with knowledge lists                   | Lists planned (R4) |
+| A creature that looks like an object    | Placement `disguise`                                   | Planned (R5)       |
+| Rescue or escort                        | `escort` consequence, `escort.willingWhen`             | Planned (R6)       |
+| Quests, rewards, endings                | `objectives`, `endings`, custody of reward items       | Planned (R2)       |
+| Handouts                                | `handouts/<id>.md`                                     | Planned (R7)       |
+| Stat blocks, encounter rows             | GM notes with provenance until phases 6 and 7          | Later              |
+| Timelines, deadlines                    | GM notes until the clock exists                        | Later              |
+
+Files for one adventure (layout planned in R7; today everything is in `adventure.json`):
+
+```text
+content/adventures/<id>/            (public adventures)
+<private content repository>/adventures/<id>/   (unpublished adventures, never in the public repo)
+  adventure.json      metadata, primer, canon facts, state, objectives, endings, start
+  locations/<id>.json map, regions, edges, rooms
+  cast.json           placements and NPC knowledge
+  objects.json        objects, secrets, interactions
+  handouts/<id>.md    player-facing handouts
+```
+
+## 4. Examples
+
+### 4.1 Metadata and primer
+
+```json
+{
+  "schemaVersion": 2,
+  "id": "stopped-clock",
+  "title": "The Stopped Clock",
+  "summary": "The town clock has stopped. The warden says the pendulum weight was stolen.",
+  "provenance": "homebrew",
+  "level": 3,
+  "partySize": [1, 4],
+  "durationMinutes": [45, 75],
+  "gmBriefing": "Premise, tone, what matters, the module's GM rules and the off-map policy, in under 600 tokens. No secrets the GM would not need for most actions."
+}
+```
+
+`gmBriefing` exists today; the other metadata fields are planned. The briefing is cached with the
+persona on every call, so keep it short and stable. Detail belongs to rooms, objects and NPCs,
+which are sent only when relevant.
+
+### 4.2 A room (implemented, conditional lines planned)
+
+```json
+{
+  "locationId": "clock-tower",
+  "regionId": "gear-loft",
+  "description": "A low loft packed with brass gears the size of cartwheels. Oil drips somewhere in the dark.",
+  "lines": [
+    { "when": { "state-is": ["winch", "jammed"] }, "text": "The winch handle stands rigid." }
+  ],
+  "gmNotes": "Nothing here is valuable apart from the oil can (2 cp).",
+  "searchFinds": "Rags, a broken spoke, the oil can. No hidden compartments."
+}
+```
+
+Write `description` as lasting features only. Put changeable things in objects or state.
+
+### 4.3 An object (implemented)
+
+```json
+{
+  "id": "belfry-door",
+  "name": "Belfry door",
+  "description": "A narrow oak door at the top of the stair.",
+  "gmNotes": "The warden has the key. Picking the old lock is DC 13 with thieves' tools.",
+  "locationId": "clock-tower",
+  "place": {
+    "kind": "door",
+    "between": [
+      [4, 2],
+      [5, 2]
+    ]
+  },
+  "state": "locked",
+  "keyHolders": ["warden"],
+  "aliases": ["oak door", "top door"],
+  "stateDescriptions": {
+    "locked": "The narrow oak door to the belfry is locked.",
+    "open": "The oak door to the belfry stands open."
+  }
+}
+```
+
+Give `stateDescriptions` for every state players can see. Mark immovable scenery `fixed: true` and
+anything that can be carried `portable: true`.
+
+### 4.4 A discovery (implemented)
+
+```json
+{
+  "id": "hidden-stair",
+  "name": "Hidden stair",
+  "kind": "secret-door",
+  "locationId": "clock-tower",
+  "between": [
+    [9, 6],
+    [10, 6]
+  ],
+  "revealsRegions": ["back-stair"],
+  "discoverableFrom": ["gear-loft"],
+  "clue": "One panel of the east wall has hinges hidden behind a gear.",
+  "revealedByInspecting": ["hinges", "east panel"],
+  "gmNotes": "A general search finds it with DC 14 Investigation. The warden knows of it."
+}
+```
+
+Finding a secret never opens it; opening is a mechanism or an interaction. A lore secret
+(`"kind": "lore"`) carries a fact instead of a door.
+
+**Discovering is not interacting.** A discovery makes something known; it never opens it, moves
+what is inside or triggers an interaction. The same holds for a concealed feature or container
+(planned, R3): finding a compartment under a floorboard reveals a closed compartment with its
+contents still inside. Opening it and taking the contents are separate actions the player
+chooses, each with its own mechanism, interaction or ruling. Write the discovery's `clue` as what
+is seen, not as what is done ("a loose board, with a box beneath it", not "you lift the board and
+take the box").
+
+### 4.5 Declared state (planned, R2)
+
+```json
+"state": [
+  { "id": "winch", "label": "Winch", "values": ["jammed", "freed", "broken"], "initial": "jammed",
+    "visibility": "party", "setBy": "authored",
+    "transitions": [["jammed", "freed"], ["jammed", "broken"]] },
+  { "id": "warden-deal", "label": "Warden's deal", "values": ["none", "agreed", "refused"],
+    "initial": "none", "visibility": "gm", "setBy": "gm" }
+]
+```
+
+`visibility: gm` values never reach a client. `setBy: authored` means only an authored interaction
+can change it; `gm` lets a GM ruling set it too, within the declared values and transitions.
+
+### 4.6 Conditions (planned, R2)
+
+```json
+{
+  "all": [
+    { "state-is": ["winch", "freed"] },
+    {
+      "holds-item": {
+        "holder": "party",
+        "item": { "kind": "object", "objectId": "pendulum-weight" }
+      }
+    },
+    { "not": { "attitude-at-least": ["warden", "hostile"] } }
+  ]
+}
+```
+
+Available: `all`, `any`, `not`, `state-is`, `object-state`, `holds-item`, `knows-secret`,
+`attitude-at-least`, `present-in-region`, `objective-done`. If a rule cannot be written with these,
+raise it as an engine question; do not work around it in prose.
+
+### 4.7 An authored interaction (planned, R3)
+
+```json
+{
+  "id": "free-winch",
+  "on": { "object": "winch" },
+  "label": "Free the jammed winch",
+  "words": ["oil", "free", "loosen", "winch"],
+  "requires": { "state-is": ["winch", "jammed"] },
+  "resolution": { "check": { "ability": "strength", "skill": "athletics", "dc": 12 } },
+  "success": [{ "category": "set-state", "id": "winch", "value": "freed" }],
+  "failure": [{ "category": "set-state", "id": "winch", "value": "broken" }],
+  "text": { "success": "The winch shudders and turns.", "failure": "Something inside snaps." },
+  "provenance": "homebrew"
+}
+```
+
+A no-roll interaction uses `"resolution": "no-roll"`. Offer several interactions for one goal
+(oil it: no roll; force it: a check) so creative routes stay authored. Players are never limited to
+the list: when nothing fits, the GM improvises within declared state and facts.
+
+`words` are an optimization for recognizing obvious actions without a model call. They are never a
+password: players never have to guess wording. Phrasing the words do not catch goes to the GM as
+usual, and the GM can still choose the matching authored interaction ("I work some grease into the
+gears" is the same interaction as "oil the winch"). List the plain verbs and nouns a player is
+likely to use; do not try to list every synonym. Authored DCs are
+fixed apart from the campaign difficulty setting.
+
+### 4.8 NPC knowledge (planned, R4; the placement itself is implemented)
+
+```json
+{
+  "entityId": "warden",
+  "templateId": "town-warden",
+  "locationId": "clock-tower",
+  "cell": [2, 8],
+  "faction": "neutral",
+  "npc": {
+    "attitude": "indifferent",
+    "description": "A thin man in a council coat, jangling a ring of keys.",
+    "gmNotes": "He sold the weight to pay a debt and is ashamed of it.",
+    "goals": ["keep his post", "pay off the debt quietly", "get the clock running"],
+    "limits": "Will not name his creditor unless friendly.",
+    "movedBy": "Honesty about the town's need; an offer to keep his secret.",
+    "voice": ["\"The council will have my coat for this.\""],
+    "knows": [
+      {
+        "topic": "hidden stair",
+        "text": "There's a back stair behind the east gear.",
+        "secretId": "hidden-stair"
+      },
+      { "topic": "the bells", "text": "The bells were cast in the old foundry by the river." }
+    ],
+    "believes": [{ "topic": "the thief", "text": "He thinks the weight is still in town." }],
+    "doesNotKnow": ["who bought the weight", "anything about the foundry today"]
+  }
+}
+```
+
+Anything not in `knows` or `believes` is unknown to that NPC, and the GM says so in character. The
+engine refuses a `tell` or a `discovery` the NPC does not hold, so a model cannot leak it.
+
+### 4.9 Consequences
+
+Existing vocabulary (implemented): `npc-attitude`, `discovery`, `environment`, `custody`,
+`temporary-effect`, `rename-entity`, and the recorded facts (`promise`, `relationship`, `faction`,
+`quest-path`, `narrative-event`, `distraction`). Planned: `set-state` (R2), `tell` (R4), `escort`
+and `end-escort` (R6). Authors use the same vocabulary in interaction outcomes as GMs use in rulings.
+
+```json
+[
+  { "category": "custody", "item": { "kind": "object", "objectId": "reward-purse" }, "to": "hero" },
+  { "category": "set-state", "id": "warden-deal", "value": "agreed" },
+  { "category": "tell", "npcId": "warden", "topic": "hidden stair", "knownBy": "party" }
+]
+```
+
+### 4.10 Objectives, rewards and endings (planned, R2)
+
+```json
+"objectives": [
+  { "id": "restart-clock", "text": "Get the town clock running again.", "visibility": "party",
+    "completeWhen": { "all": [{ "state-is": ["winch", "freed"] }, { "state-is": ["weight", "hung"] }] } },
+  { "id": "warden-secret", "text": "Find out what happened to the weight.", "visibility": "party",
+    "optional": true, "completeWhen": { "knows-secret": "warden-debt" } }
+],
+"endings": [
+  { "id": "chimes", "when": { "objective-done": "restart-clock" },
+    "text": "At the hour the bells ring out over the square." }
+]
+```
+
+A reward is a portable object (a purse) moved by custody through an interaction whose condition
+includes "not yet paid" state. It can then be paid only once, whatever any model says.
+
+### 4.11 Provenance
+
+Label every mechanic: `srd-5.2.1` (unchanged SRD), `srd-optional`, `campaign`, `homebrew` (this
+module's own rules, variant creatures, authored DCs that replace an SRD default), `implementation`
+(engine behaviour) and, for rulings made in play, `gm-ruling` or `rule-of-cool`. A module that
+adapts SRD creatures says so and keeps the SRD 5.2.1 attribution statement.
+
+### 4.12 Handouts (planned, R7)
+
+```markdown
+---
+id: council-notice
+title: A notice from the council
+revealedBy: council-notice-found
+---
+
+The clock is to be repaired by the feast day. The warden answers for it.
+```
+
+### 4.13 Walkthrough tests
+
+Write each walkthrough as start, actions, expected end. Example:
+
+| Step  | Action                              | Expected                                                        |
+| ----- | ----------------------------------- | --------------------------------------------------------------- |
+| Start | Hero at the tower door              | `winch: jammed`; objectives open; purse held by the warden      |
+| 1     | "I oil the winch and turn it."      | No roll (authored); `winch: freed`                              |
+| 2     | Ask the warden about the back stair | Attitude indifferent: he deflects; no `tell`                    |
+| End   | Hang the weight                     | `restart-clock` complete once; ending `chimes`; purse paid once |
+
+For a private adventure, these tests live with its content, not in the public repository.
+
+## 5. Hidden information
+
+- Mark nothing secret by wording. Secrecy comes from the field: GM notes, `gm` state, undiscovered
+  secrets, NPC knowledge, disguises and interaction outcomes are server-only by construction.
+- Never put a secret in a room `description`, an object `description`, a `stateDescriptions` entry
+  players can see, an objective's `text` or a public NPC `description`.
+- Unpublished modules live in the private content repository (ADR 0024 §6), never in `content/`.
+
+## 6. Before you submit a module
+
+- [ ] The manuscript passes the checklist in section 2.
+- [ ] Every coordinate in the text matches the map, and every placed entity is on a floor cell.
+- [ ] Every consequential rule is state, a condition or an interaction, not only prose.
+- [ ] Every NPC has knowledge lists, goals and limits.
+- [ ] Every non-SRD mechanic is labelled.
+- [ ] Walkthroughs are written as tests and pass with the mock GM.
+- [ ] Content validation passes (`pnpm validate:content`; the private repository's CI runs it too).

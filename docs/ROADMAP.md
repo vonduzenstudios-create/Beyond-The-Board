@@ -13,7 +13,7 @@ Phases follow `docs/ARCHITECTURE_REVIEW.md` section 7, as approved on 2026-12-15
 | 7     | Encounters, initiative, enemy tactics, interaction system, six more characters                      | planned                           |
 | 8     | Full GM: all consequence types, memory, companions, tuning                                          | planned                           |
 | 9     | Voice                                                                                               | planned                           |
-| 10    | The Hollow Bell                                                                                     | planned                           |
+| 10    | Traditions (demonstration adventure, formerly The Hollow Bell)                                      | planned                           |
 | 11    | Polish, audio, accessibility, optimization                                                          | planned                           |
 | 12    | Multiplayer networking                                                                              | planned                           |
 | 13    | Store packaging                                                                                     | planned                           |
@@ -77,6 +77,24 @@ Phase 3 order of work:
    version 6 (`docs/AI_GM_SPEC.md`, "Grounding, authored interactions and retries"). **Waiting on
    the owner:** the playtest of all five GMs on both models, then the Haiku versus Sonnet benchmark
    (1 to 3 second target, time to first narration token, paths, creative quality).
+5. **Planned (ADR 0024, accepted 2026-12-15): first authored module, text only.** A late phase 3
+   milestone after the Old Crypt playtest and benchmark in step 4; it adds to the phase 3
+   requirements and replaces none of them. The pilot module The Ratcatcher runs as a second
+   text-only scenario; the Old Crypt stays as the regression scenario. Generic engine work, one PR
+   each, every one tested on neutral fixtures: R1 the module format ADR and
+   `docs/ADVENTURE_AUTHORING.md` (this PR); R2 declared state, conditions, several objectives and
+   endings; R3 authored interactions; R4 NPC knowledge, `tell`, room-scoped GM context with a
+   budget and the `contextRichness` setting; R5 disguised creatures; R6 escort, an engine category for
+   willing NPCs, which also covers a simplified solo companion (permanent companions stay in
+   phase 8); R7 the private content root (a separate private content repository, not yet created), module loader, handouts and adventure
+   picker; R8 the module content and walkthrough tests, kept in the private content repository; R9 the
+   probe set comparing `full` and `lean` context on identical mechanics. Scope (owner decision D4):
+   one player with a new level 3 test character (thieves' tools, no darkvision; Wren stays with
+   the Old Crypt), no combat (violence is ruled as a bounded complication), no in-game clock, one
+   flattened location, handouts as text. Deferred: combat and encounter balance (phases 6 and 7),
+   the clock (needs an ADR), movement between locations (phase 4), companion tactics (phase 8),
+   3D rooms, multiplayer rows (phase 12). No paid calls are planned; a live run of R9 needs a new
+   authorization.
 
 Phase 5 adds physical virtual dice as another way to make a virtual roll; manual entry stays.
 

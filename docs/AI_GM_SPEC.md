@@ -228,6 +228,17 @@ After playtest log 02, where schema-valid proposals opened locked doors from roo
   rewording the same proposal counts as a repeat. An identical failed check is refused until the
   approach or circumstance changes.
 
+## Authored modules (planned, ADR 0024)
+
+Accepted for phase 3 step 5; nothing here is built. Interaction `words` only speed up obvious
+matches; any other phrasing still reaches the GM, which may cite the same interaction. A discovery
+never opens, moves or operates what it reveals. `escort` is an engine category like `custody`. The GM answers with the existing decisions
+carrying an `interactionId` when an authored interaction fits; the session substitutes the
+authored check and outcomes (authored DCs move only with the campaign `difficulty` setting). NPC
+knowledge reaches narration only through a `tell` consequence. Retrieval is scoped to the actor's
+room with a token budget; `contextRichness` (`full` or `lean`) varies descriptive content only,
+never the mechanical surface. GM answers may carry an `authoringGap` note for the author.
+
 ## Consequence vocabulary
 
 `npc-attitude`, `faction`, `recruit-companion`, `rename-entity`, `relationship`,
