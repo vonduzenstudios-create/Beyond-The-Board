@@ -1,0 +1,182 @@
+import { GRID_STEP_COST_FEET } from '@btb/rules';
+import { cellKey, NEIGHBOR_OFFSETS, type CellKey, type GridCell } from './cells';
+import { isEdgeOpen, isFloor, type GridMap } from './grid-map';
+
+/**
+ * Whether a single-cell footprint can step from `from` to an adjacent `to` (SRD 5.2.1 grid
+ * movement: diagonals allowed but never across the corner of a wall).
+ */
+export function canStep(map: GridMap, from: GridCell, to: GridCell): boolean {
+  const dc = to.col - from.col;
+  const dr = to.row - from.row;
+  if (Math.max(Math.abs(dc), Math.abs(dr)) !== 1) return false;
+  if (!isFloor(map, from) || !isFloor(map, to)) return false;
+  if (dc === 0 || dr === 0) return isEdgeOpen(map, from, to);
+  const sideA: GridCell = { col: from.col + dc, row: from.row };
+  const sideB: GridCell = { col: from.col, row: from.row + dr };
+  // A wall touching the shared corner blocks the diagonal, as does a rock cell on either side.
+  return (
+    isFloor(map, sideA) &&
+    isFloor(map, sideB) &&
+    isEdgeOpen(map, from, sideA) &&
+    isEdgeOpen(map, from, sideB) &&
+    isEdgeOpen(map, sideA, to) &&
+    isEdgeOpen(map, sideB, to)
+  );
+}
+
+export interface PathOptions {
+  /** Footprint side length in cells (1 for Small and Medium creatures). */
+  readonly footprint?: number;
+  /** Cells the mover cannot pass through (for example, hostile creatures' spaces). */
+  readonly impassable?: ReadonlySet<CellKey>;
+  /** Cells the mover may pass through but not stop in (for example, allies' spaces). */
+  readonly noStopping?: ReadonlySet<CellKey>;
+  /** Give up beyond this cost. Exploration moves have no limit; encounters pass remaining speed. */
+  readonly maxCostFeet?: number;
+}
+
+export interface PathResult {
+  /** Anchor cells visited after the start, ending at the destination. */
+  readonly cells: readonly GridCell[];
+  readonly costFeet: number;
+}
+
+function footprintCells(anchor: GridCell, size: number): GridCell[] {
+  const cells: GridCell[] = [];
+  for (let dr = 0; dr < size; dr += 1) {
+    for (let dc = 0; dc < size; dc += 1) cells.push({ col: anchor.col + dc, row: anchor.row + dr });
+  }
+  return cells;
+}
+
+function canFootprintStep(map: GridMap, from: GridCell, to: GridCell, size: number): boolean {
+  const dc = to.col - from.col;
+  const dr = to.row - from.row;
+  return footprintCells(from, size).every((cell) =>
+    canStep(map, cell, { col: cell.col + dc, row: cell.row + dr }),
+  );
+}
+
+class MinHeap<T> {
+  private readonly items: { priority: number; order: number; value: T }[] = [];
+  private counter = 0;
+
+  get size(): number {
+    return this.items.length;
+  }
+
+  push(value: T, priority: number): void {
+    this.items.push({ priority, order: this.counter++, value });
+    let index = this.items.length - 1;
+    while (index > 0) {
+      const parent = (index - 1) >> 1;
+      if (!this.less(index, parent)) break;
+      this.swap(index, parent);
+      index = parent;
+    }
+  }
+
+  pop(): T | undefined {
+    const top = this.items[0];
+    const last = this.items.pop();
+    if (!top || !last) return undefined;
+    if (this.items.length > 0) {
+      this.items[0] = last;
+      let index = 0;
+      for (;;) {
+        const left = index * 2 + 1;
+        const right = left + 1;
+        let smallest = index;
+        if (left < this.items.length && this.less(left, smallest)) smallest = left;
+        if (right < this.items.length && this.less(right, smallest)) smallest = right;
+        if (smallest === index) break;
+        this.swap(index, smallest);
+        index = smallest;
+      }
+    }
+    return top.value;
+  }
+
+  private less(a: number, b: number): boolean {
+    const x = this.items[a];
+    const y = this.items[b];
+    if (!x || !y) return false;
+    return x.priority !== y.priority ? x.priority < y.priority : x.order < y.order;
+  }
+
+  private swap(a: number, b: number): void {
+    const x = this.items[a];
+    const y = this.items[b];
+    if (!x || !y) return;
+    this.items[a] = y;
+    this.items[b] = x;
+  }
+}
+
+/**
+ * Shortest grid path (A*) for a footprint anchored at `start` to `goal`. Deterministic for equal
+ * inputs, so a client preview and the authoritative validation agree.
+ */
+export function findPath(
+  map: GridMap,
+  start: GridCell,
+  goal: GridCell,
+  options: PathOptions = {},
+): PathResult | null {
+  const size = options.footprint ?? 1;
+  const impassable = options.impassable ?? new Set<CellKey>();
+  const noStopping = options.noStopping ?? new Set<CellKey>();
+  const maxCost = options.maxCostFeet ?? Number.POSITIVE_INFINITY;
+
+  const footprintClear = (anchor: GridCell, stopping: boolean): boolean =>
+    footprintCells(anchor, size).every((cell) => {
+      const key = cellKey(cell);
+      return isFloor(map, cell) && !impassable.has(key) && !(stopping && noStopping.has(key));
+    });
+
+  if (!footprintClear(goal, true)) return null;
+  const startKey = cellKey(start);
+  const goalKey = cellKey(goal);
+  if (startKey === goalKey) return { cells: [], costFeet: 0 };
+
+  const heuristic = (cell: GridCell): number =>
+    Math.max(Math.abs(cell.col - goal.col), Math.abs(cell.row - goal.row)) * GRID_STEP_COST_FEET;
+
+  const cost = new Map<CellKey, number>([[startKey, 0]]);
+  const cameFrom = new Map<CellKey, GridCell>();
+  const open = new MinHeap<GridCell>();
+  open.push(start, heuristic(start));
+
+  while (open.size > 0) {
+    const current = open.pop();
+    if (!current) break;
+    const currentKey = cellKey(current);
+    if (currentKey === goalKey) {
+      const cells: GridCell[] = [];
+      let cursor: GridCell | undefined = current;
+      while (cursor && cellKey(cursor) !== startKey) {
+        cells.push(cursor);
+        cursor = cameFrom.get(cellKey(cursor));
+      }
+      cells.reverse();
+      return { cells, costFeet: cost.get(currentKey) ?? 0 };
+    }
+    const currentCost = cost.get(currentKey) ?? 0;
+    for (const [dc, dr] of NEIGHBOR_OFFSETS) {
+      const next: GridCell = { col: current.col + dc, row: current.row + dr };
+      const nextKey = cellKey(next);
+      const nextCost = currentCost + GRID_STEP_COST_FEET;
+      if (nextCost > maxCost) continue;
+      if (nextCost >= (cost.get(nextKey) ?? Number.POSITIVE_INFINITY)) continue;
+      if (!canFootprintStep(map, current, next, size)) continue;
+      if (!footprintClear(next, false)) continue;
+      cost.set(nextKey, nextCost);
+      cameFrom.set(nextKey, current);
+      // A tiny bias toward orthogonal steps keeps equal-cost paths looking natural.
+      const bias = dc !== 0 && dr !== 0 ? 0.001 : 0;
+      open.push(next, nextCost + heuristic(next) + bias);
+    }
+  }
+  return null;
+}

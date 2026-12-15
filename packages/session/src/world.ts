@@ -1,0 +1,55 @@
+import type {
+  Adventure,
+  ContentBundle,
+  CreatureTemplate,
+  GameMasterProfile,
+  LocationDefinition,
+} from '@btb/content';
+import { buildGridMap, type GridMap } from '@btb/spatial';
+
+/**
+ * Immutable content the session runs against: the adventure plus prebuilt maps. Built once per
+ * session; never serialized (saves reference content by id).
+ */
+export interface SessionWorld {
+  readonly content: ContentBundle;
+  readonly adventure: Adventure;
+  readonly locations: ReadonlyMap<
+    string,
+    { readonly definition: LocationDefinition; readonly map: GridMap }
+  >;
+}
+
+export function createWorld(content: ContentBundle, adventureId: string): SessionWorld {
+  const adventure = content.adventures.get(adventureId);
+  if (!adventure) throw new Error(`Unknown adventure "${adventureId}"`);
+  const locations = new Map(
+    adventure.locations.map((definition) => [
+      definition.id,
+      { definition, map: buildGridMap(definition.map) },
+    ]),
+  );
+  return { content, adventure, locations };
+}
+
+export function requireLocation(
+  world: SessionWorld,
+  locationId: string,
+): { definition: LocationDefinition; map: GridMap } {
+  const location = world.locations.get(locationId);
+  if (!location) throw new Error(`Unknown location "${locationId}"`);
+  return location;
+}
+
+export function requireTemplate(world: SessionWorld, templateId: string): CreatureTemplate {
+  const template = world.content.creatures.get(templateId);
+  if (!template) throw new Error(`Unknown creature template "${templateId}"`);
+  return template;
+}
+
+export function findGameMaster(
+  world: SessionWorld,
+  gameMasterId: string | null,
+): GameMasterProfile | undefined {
+  return gameMasterId === null ? undefined : world.content.gameMasters.get(gameMasterId);
+}

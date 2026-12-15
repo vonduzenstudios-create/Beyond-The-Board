@@ -1,0 +1,162 @@
+import type { PointerIntentHandlers, PointerSource } from '@btb/input';
+import type { CreatureView, PlayerView } from '@btb/protocol';
+import type { BoardPick, BoardView } from '@btb/rendering';
+import { footprintCells } from '@btb/rules';
+import {
+  anchorCellAt,
+  findPath,
+  footprintAt,
+  gridMapFromView,
+  isFloor,
+  occupancyFor,
+  type GridCell,
+  type GridMap,
+} from '@btb/spatial';
+import type { UiState } from '@btb/ui';
+import { Raycaster, type Ray } from 'three';
+import type { GameClient } from '../net/game-client';
+
+/**
+ * Selecting miniatures, previewing paths and requesting moves. Previews run the same pathfinding
+ * and occupancy rules as the session on the same map view, so a green preview is a move the
+ * session will accept. The session still decides.
+ */
+export class BoardInteraction implements PointerIntentHandlers {
+  private readonly raycaster = new Raycaster();
+  private map: GridMap | undefined;
+  private mapKey = '';
+  private pointer = { x: 0, y: 0 };
+
+  constructor(
+    private readonly board: BoardView,
+    private readonly ui: UiState,
+    private readonly client: GameClient,
+  ) {
+    window.addEventListener('pointermove', (event) => {
+      this.pointer = { x: event.clientX, y: event.clientY };
+    });
+  }
+
+  hover(ray: Ray, source: PointerSource): void {
+    const view = this.ui.view.value;
+    const pick = this.pick(ray);
+    this.updateTooltip(view, pick, source);
+    const selected = this.selectedCreature(view);
+    if (!view || !selected || !pick) {
+      this.board.setHover(pick?.kind === 'cell' ? pick.cell : null, true);
+      this.board.setPathPreview(null, true);
+      return;
+    }
+    const cell = pick.kind === 'cell' ? pick.cell : pick.cell;
+    if (!cell) return;
+    const path = this.previewPath(view, selected, cell);
+    this.board.setHover(cell, path !== null);
+    this.board.setPathPreview(path, path !== null);
+  }
+
+  select(ray: Ray): void {
+    const view = this.ui.view.value;
+    const pick = this.pick(ray);
+    if (!view || !pick) return;
+    if (pick.kind === 'creature') {
+      const creature = view.creatures.find((c) => c.entityId === pick.entityId);
+      if (creature?.controlledBy === view.you.playerId) {
+        this.setSelected(creature.entityId);
+        return;
+      }
+      if (creature && !this.selectedCreature(view)) {
+        this.ui.notify(`${creature.name} is not yours to move.`);
+        return;
+      }
+    }
+    const selected = this.selectedCreature(view);
+    const cell = pick.cell;
+    if (!selected || !cell) return;
+    this.client.submit({
+      type: 'MoveCharacter',
+      payload: { characterId: selected.entityId, destination: cell },
+    });
+    this.board.setPathPreview(null, true);
+  }
+
+  cancel(): void {
+    this.setSelected(null);
+    this.board.setHover(null, true);
+    this.board.setPathPreview(null, true);
+  }
+
+  private setSelected(entityId: string | null): void {
+    this.ui.selectedCreatureId.value = entityId;
+    this.board.setSelected(entityId);
+  }
+
+  private pick(ray: Ray): BoardPick | null {
+    this.raycaster.ray.copy(ray);
+    return this.board.pick(this.raycaster);
+  }
+
+  private selectedCreature(view: PlayerView | undefined): CreatureView | undefined {
+    const id = this.ui.selectedCreatureId.value;
+    return id
+      ? view?.creatures.find((c) => c.entityId === id && c.controlledBy === view.you.playerId)
+      : undefined;
+  }
+
+  private previewPath(
+    view: PlayerView,
+    mover: CreatureView,
+    destination: GridCell,
+  ): GridCell[] | null {
+    const map = this.mapFor(view);
+    if (!isFloor(map, destination)) return null;
+    const size = footprintCells(mover.size);
+    const { impassable, noStopping } = occupancyFor(
+      mover.entityId,
+      mover.faction,
+      view.creatures.map((c) => ({
+        id: c.entityId,
+        faction: c.faction,
+        cells: footprintAt(c.position, footprintCells(c.size)),
+      })),
+    );
+    const path = findPath(map, anchorCellAt(mover.position, size), destination, {
+      footprint: size,
+      impassable,
+      noStopping,
+    });
+    return path && path.cells.length > 0 ? [...path.cells] : null;
+  }
+
+  private mapFor(view: PlayerView): GridMap {
+    const key = `${view.location.id}:${view.seq}`;
+    if (!this.map || key !== this.mapKey) {
+      this.map = gridMapFromView(view.location.map);
+      this.mapKey = key;
+    }
+    return this.map;
+  }
+
+  private updateTooltip(
+    view: PlayerView | undefined,
+    pick: BoardPick | null,
+    source: PointerSource,
+  ): void {
+    if (source !== 'mouse' || !view || pick?.kind !== 'creature') {
+      this.ui.tooltip.value = null;
+      return;
+    }
+    const creature = view.creatures.find((c) => c.entityId === pick.entityId);
+    if (!creature) return;
+    const owner =
+      creature.controlledBy === view.you.playerId
+        ? ' (yours)'
+        : creature.faction === 'hostile'
+          ? ' (hostile)'
+          : '';
+    this.ui.tooltip.value = {
+      text: `${creature.name}${owner}`,
+      x: this.pointer.x,
+      y: this.pointer.y,
+    };
+  }
+}

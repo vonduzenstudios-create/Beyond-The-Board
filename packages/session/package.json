@@ -1,0 +1,21 @@
+{
+  "name": "@btb/session",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Authoritative game session: state, command handlers, events, reducers, visibility projection, saves, host.",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit -p ."
+  },
+  "dependencies": {
+    "@btb/content": "workspace:*",
+    "@btb/core": "workspace:*",
+    "@btb/protocol": "workspace:*",
+    "@btb/rules": "workspace:*",
+    "@btb/spatial": "workspace:*",
+    "zod": "4.6.7"
+  }
+}

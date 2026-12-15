@@ -1,0 +1,174 @@
+import { METERS_PER_CELL } from '@btb/core';
+import { gridMapFromView, isFloor, type GridCell, type MapView } from '@btb/spatial';
+import {
+  BoxGeometry,
+  BufferGeometry,
+  Color,
+  Float32BufferAttribute,
+  Group,
+  InstancedMesh,
+  LineSegments,
+  Matrix4,
+  Quaternion,
+  Vector3,
+} from 'three';
+import type { SharedMaterials } from '../materials';
+
+/** Wall height on the tabletop: a cut-away so miniatures stay visible. Full height arrives with first person. */
+export const TABLETOP_WALL_HEIGHT = 1.1;
+const WALL_THICKNESS = 0.22;
+const FLOOR_THICKNESS = 0.12;
+
+const floorGeometry = new BoxGeometry(
+  METERS_PER_CELL * 0.97,
+  FLOOR_THICKNESS,
+  METERS_PER_CELL * 0.97,
+);
+const wallGeometry = new BoxGeometry(1, 1, 1);
+
+/**
+ * Floors and walls of the revealed map as two instanced meshes (two draw calls however large the
+ * map). Rebuilt when the map view changes, which only happens on discovery.
+ */
+export class MapMesh {
+  readonly root = new Group();
+  private floor: InstancedMesh | undefined;
+  private walls: InstancedMesh | undefined;
+  private grid: LineSegments | undefined;
+  private cellByInstance: GridCell[] = [];
+
+  constructor(private readonly materials: SharedMaterials) {
+    this.root.name = 'map';
+  }
+
+  setView(view: MapView): void {
+    this.clear();
+    const map = gridMapFromView(view);
+    const cells: GridCell[] = [];
+    for (let row = 0; row < map.height; row += 1) {
+      for (let col = 0; col < map.width; col += 1)
+        if (isFloor(map, { col, row })) cells.push({ col, row });
+    }
+
+    const matrix = new Matrix4();
+    const color = new Color();
+    const identity = new Quaternion();
+    this.floor = new InstancedMesh(
+      floorGeometry,
+      this.materials.instancedLit,
+      Math.max(1, cells.length),
+    );
+    this.floor.count = cells.length;
+    cells.forEach((cell, index) => {
+      matrix.compose(
+        new Vector3(
+          (cell.col + 0.5) * METERS_PER_CELL,
+          -FLOOR_THICKNESS / 2,
+          (cell.row + 0.5) * METERS_PER_CELL,
+        ),
+        identity,
+        new Vector3(1, 1, 1),
+      );
+      this.floor?.setMatrixAt(index, matrix);
+      // Deterministic per-cell variation so flagstones don't look flat.
+      const noise = ((cell.col * 73856093) ^ (cell.row * 19349663)) & 0xff;
+      color.setRGB(0.42 + noise / 2550, 0.4 + noise / 2800, 0.37 + noise / 3000);
+      this.floor?.setColorAt(index, color);
+    });
+    this.cellByInstance = cells;
+
+    this.walls = new InstancedMesh(
+      wallGeometry,
+      this.materials.instancedLit,
+      Math.max(1, view.walls.length),
+    );
+    this.walls.count = view.walls.length;
+    view.walls.forEach((key, index) => {
+      const match = /^(-?\d+),(-?\d+):([es])$/.exec(key);
+      if (!match) return;
+      const col = Number(match[1]);
+      const row = Number(match[2]);
+      const east = match[3] === 'e';
+      const position = east
+        ? new Vector3(
+            (col + 1) * METERS_PER_CELL,
+            TABLETOP_WALL_HEIGHT / 2,
+            (row + 0.5) * METERS_PER_CELL,
+          )
+        : new Vector3(
+            (col + 0.5) * METERS_PER_CELL,
+            TABLETOP_WALL_HEIGHT / 2,
+            (row + 1) * METERS_PER_CELL,
+          );
+      const scale = east
+        ? new Vector3(WALL_THICKNESS, TABLETOP_WALL_HEIGHT, METERS_PER_CELL + WALL_THICKNESS)
+        : new Vector3(METERS_PER_CELL + WALL_THICKNESS, TABLETOP_WALL_HEIGHT, WALL_THICKNESS);
+      matrix.compose(position, identity, scale);
+      this.walls?.setMatrixAt(index, matrix);
+      this.walls?.setColorAt(index, color.set(index % 3 === 0 ? '#5b544c' : '#66605a'));
+    });
+
+    this.grid = new LineSegments(buildGridLines(cells), this.materials.gridLines);
+    this.grid.visible = false;
+    this.grid.renderOrder = 2;
+    this.root.add(this.floor, this.walls, this.grid);
+  }
+
+  /** The floor mesh, for picking; instanceId maps to a cell through cellForInstance. */
+  get floorMesh(): InstancedMesh | undefined {
+    return this.floor;
+  }
+
+  cellForInstance(instanceId: number): GridCell | undefined {
+    return this.cellByInstance[instanceId];
+  }
+
+  setGridVisible(visible: boolean): void {
+    if (this.grid) this.grid.visible = visible;
+  }
+
+  dispose(): void {
+    this.clear();
+    this.root.removeFromParent();
+  }
+
+  private clear(): void {
+    this.floor?.dispose();
+    this.walls?.dispose();
+    this.grid?.geometry.dispose();
+    for (const object of [this.floor, this.walls, this.grid]) object?.removeFromParent();
+    this.floor = undefined;
+    this.walls = undefined;
+    this.grid = undefined;
+    this.cellByInstance = [];
+  }
+}
+
+/** Square outlines around each floor cell, deduplicated, slightly above the floor. */
+function buildGridLines(cells: readonly GridCell[]): BufferGeometry {
+  const segments = new Set<string>();
+  const positions: number[] = [];
+  const y = 0.012;
+  const add = (x1: number, z1: number, x2: number, z2: number): void => {
+    const key = `${x1},${z1},${x2},${z2}`;
+    if (segments.has(key)) return;
+    segments.add(key);
+    positions.push(
+      x1 * METERS_PER_CELL,
+      y,
+      z1 * METERS_PER_CELL,
+      x2 * METERS_PER_CELL,
+      y,
+      z2 * METERS_PER_CELL,
+    );
+  };
+  for (const { col, row } of cells) {
+    add(col, row, col + 1, row);
+    add(col, row + 1, col + 1, row + 1);
+    add(col, row, col, row + 1);
+    add(col + 1, row, col + 1, row + 1);
+  }
+  const geometry = new BufferGeometry();
+  geometry.setAttribute('position', new Float32BufferAttribute(positions, 3));
+  return geometry;
+}

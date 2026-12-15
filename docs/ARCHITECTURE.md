@@ -1,0 +1,103 @@
+# Architecture
+
+Status as of 2026-12-15: phases 1 and 2 (first playable milestone). Anything marked _planned_ does
+not exist yet. Reasons for each decision are in `docs/decisions/`; the full review is in
+`docs/ARCHITECTURE_REVIEW.md`.
+
+## Runtime topology
+
+```
+ Implemented (development, tests, offline play)
+ ┌───────────────────────────────────────────────────────────────┐
+ │ apps/client (browser / WebXR)                                 │
+ │  rendering ◄─ scene-sync ◄─ GameClient ◄─► LocalTransport ─┐  │
+ │  input ─► board-interaction ─► GameClient                  │  │
+ │  ui (Preact) ◄─ signals ◄─ GameClient                      │  │
+ │                                  src/local/ ── SessionHost ─┘  │
+ │                                                 └─ session     │
+ └───────────────────────────────────────────────────────────────┘
+
+ Planned (phase 3 onward): the same client talks over WebSocket to apps/server, which hosts the
+ session, the GM orchestrator and provider keys. Real AI play always uses the server.
+```
+
+The local transport encodes every message to JSON and validates it with the protocol's Zod
+schemas, exactly as a network hop would, so serialization and leakage bugs surface in local play.
+
+## Packages
+
+| Package            | Owns                                                                                        | May import                                     |
+| ------------------ | ------------------------------------------------------------------------------------------- | ---------------------------------------------- |
+| `core`             | ids, `Result`, seeded RNG (xoshiro128\*\*), fixed-point units, terminology, schema versions | zod                                            |
+| `rules`            | SRD mechanics as data and pure functions: sizes, movement costs, campaign settings, rulings | core, zod                                      |
+| `spatial`          | grid maps, edges and walls, A\* pathfinding, region visibility, occupancy, map views        | core, rules, zod                               |
+| `content`          | Zod schemas and cross-reference validation for `content/`                                   | core, rules, spatial, zod                      |
+| `protocol`         | wire contract: commands, events, player views, client/server messages                       | core, rules, spatial, zod                      |
+| `session`          | authoritative state, command handlers, reducers, projection, saves, session host            | content, core, protocol, rules, spatial, zod   |
+| `rendering`        | three.js scene: tavern, table, GM seat, board, miniatures, perf monitor, XR session         | content, core, protocol, rules, spatial, three |
+| `input`            | desktop pointer, keyboard, orbit camera, XR controllers → device-independent intents        | core, three                                    |
+| `ui`               | Preact components and shared view-models                                                    | content, core, protocol, preact, signals       |
+| `apps/client`      | composition root; the only place packages are wired together                                | everything; `session` only from `src/local/`   |
+| `tools`            | Node scripts (content validation)                                                           | content, protocol, session                     |
+| `gm` (planned)     | context retrieval, prompts, tool schemas, providers, cost limits                            | core, rules, content, protocol, session (read) |
+| `server` (planned) | session hosting over WebSocket, GM orchestration, keys                                      | core, content, protocol, session, gm           |
+
+The first six are headless: compiled with `lib: ["ES2023"]` and no DOM or Node types, and
+dependency-cruiser rejects Node built-ins, three.js and Preact there. `pnpm lint:boundaries`
+enforces the whole matrix; a planted forbidden import was verified to fail it.
+
+## Data flow for a move
+
+1. The player clicks a miniature, then a cell. `board-interaction` previews the path with the same
+   `spatial` pathfinding and `occupancyFor` the server uses, on a map rebuilt from the player's
+   `MapView`, so the preview never knows more than the player.
+2. `GameClient.submit` sends `{ type: 'command', command: MoveCharacter }` with a fresh id.
+3. The session host decodes and validates the message, runs the handler (controller check, known
+   floor, occupancy, path within budget), and either rejects to the sender only or appends
+   `CreatureMoved` and `RegionsRevealed` events.
+4. Reducers apply the events. Each connection receives the events its audience allows plus its own
+   projected view.
+5. `scene-sync` animates the miniature along the path and updates the revealed map; the UI reads
+   the new view through signals.
+
+## Session model
+
+- State (`SessionState`): players, creatures with fixed-point positions, party knowledge (revealed
+  regions per location), chosen GM, campaign setting overrides, RNG state, last sequence number.
+- Commands implemented: `SelectGameMaster` (host only), `ChangeCampaignSettings` (host only),
+  `MoveCharacter`. Rejection codes are typed (`not-authorized`, `occupied`, `unreachable`, ...).
+- Events implemented: `GameMasterSelected`, `CampaignSettingsChanged`, `CreatureMoved`,
+  `RegionsRevealed`, each with an audience.
+- Idempotency: the last 1024 command ids are remembered; a repeat is answered `duplicate`.
+- Saves: `{ format, schemaVersion, state, log }`, validated and checked against content on load.
+
+## Coordinates
+
+- Session: integers in 1/120 ft. A 5 ft cell is 600 units. +Y up, columns along +X, rows along +Z.
+- Rendering: meters (1 ft = 0.3048 m). The board's map frame is full scale and the board root is
+  scaled to fit the table (ADR 0015), then rotated, zoomed and offset by the player's local
+  `BoardTransform`.
+
+## Maps and visibility
+
+- Maps are authored as text layouts: each character is a region key, `#` is rock. Walls are
+  generated on edges between rock and floor and between different regions, unless the map lists a
+  doorway or secret door on that edge.
+- A party sees the regions its characters stand in plus regions across open edges. Secret regions
+  and secret doors are never revealed that way. Line of sight is planned.
+- Pathfinding: A\* with 8 directions, 5 ft per step including diagonals (the SRD's default grid
+  rule), no cutting a wall corner, allies passable but not stoppable, enemies impassable.
+
+## Rendering
+
+- Tavern, table, GM seat and figures are procedural low-poly geometry with vertex colours, merged
+  per material (about 17 draw calls for the whole first scene). Floors and walls are instanced.
+- The GM's avatar, chair runes and colours come from the profile's `presentation.figure` data.
+- XR: `XrSessionController` requests `immersive-vr` with `local-floor`, optional `bounded-floor`
+  and `hand-tracking`. Entering VR seats the player at the foot of the table facing the GM.
+
+## Planned, not built
+
+Server and WebSocket transport, GM orchestration and providers, dice, rules engine, encounters,
+first person, voice, VR UI panels, VR board manipulation, content secrecy split at build time.
+See `docs/ROADMAP.md`.

@@ -1,11 +1,58 @@
 # Architecture review and implementation plan
 
-**Status: Draft, awaiting owner approval.** No implementation code exists yet.
-Date: 2026-12-15. Reviews: `PROJECT_VISION.md` (repo root).
+**Status: Approved 2026-12-15, with the owner amendments in section 0.** Where section 0 and the
+body differ, section 0 wins. Reviews: `PROJECT_VISION.md` (repo root).
 
 This document reviews the vision, challenges it where I think it is wrong or risky, and proposes
 the architecture and phased plan to build against. Section 9 lists the questions only the owner
 can answer. Once approved, the decisions in section 2 become ADRs under `docs/decisions/`.
+
+---
+
+## 0. Owner approval and amendments (2026-12-15)
+
+Approved with these answers and adjustments. Each is reflected in `docs/decisions/`.
+
+- **Q1 Backend.** Approved: real AI GM play always uses a backend. Local dev, tests, offline
+  mechanical play and the mock GM need no backend and no paid credentials.
+- **Q2 Naming.** "Game Master (GM)" in code, docs, schemas and UI, with display terms centralized
+  (`packages/core/src/terminology.ts`).
+- **Q3 Phase 3 AI slice.** Strongly approved, and extended into a Haiku versus Sonnet comparison on
+  identical scenarios: latency, time to first streamed narration, total resolution time, input and
+  output tokens, cache effectiveness, cost per creative action, cost per hour, ruling accuracy,
+  personality consistency, creativity, and whether the five GMs differ meaningfully. Scenarios must
+  include unusual requests, social interaction, unexpected solutions, failed checks, exceptional
+  rolls and persistent consequences.
+- **Q4 Backgrounds.** SRD 5.2.1 backgrounds; original backstories for every prebuilt character.
+- **Q5 UI.** Preact approved for desktop DOM; shared view-models for desktop and VR.
+- **Q6 Audience.** Quest 3 and 3S; private testing with friends first. Basic protections before
+  paid AI is exposed remotely; no complex account system early.
+- **Q7 Budget.** USD 50/month configurable ceiling. Mock by default; no paid calls until the owner
+  provides credentials and authorization. Limits: monthly, daily, per session, per request, request
+  frequency, concurrency, threshold warnings. TTS/STT costs tracked separately. Tests never spend.
+- **Q8 Hosting.** None chosen. Portable Node backend, no vendor-specific dependencies.
+
+Adjustments that supersede parts of the body:
+
+- **Adjudication (supersedes 6.5 step 3–5 and X3).** Commit before the roll: DC, check type,
+  modifiers, advantage state, success and failure conditions, _permitted consequence categories and
+  mechanical bounds_, and optional exceptional outcomes. After the roll the GM interprets the
+  confirmed result creatively within those bounds rather than choosing between two pre-written
+  branches. It can never change the DC, invalidate a success, touch dice, or exceed the bounds.
+  Degrees of success only via labelled settings or rulings; no automatic natural 20/1 on ability
+  checks.
+- **Positions (supersedes D3 and 6.4 session bullet).** Fixed-point integers at 120 units per foot
+  (a tenth of an inch). Grid occupancy is derived from position and size. Nothing is coupled to
+  5-foot increments.
+- **Dice (refines 6.8).** No visible relabelling of faces. Match the result by choosing the die's
+  initial orientation (a valid rotation) before release, benchmark pre-simulation on Quest, spread
+  it across frames if needed, and fall back gracefully if a die fails to settle.
+- **Secrets (supersedes 6.5 "keyword check").** Separate adjudication context from narration
+  context. Narration receives only confirmed outcomes, authorized discoveries and recipient-specific
+  knowledge. Keyword checks are at most a backstop.
+- **Early multiplayer check.** A two-simulated-client integration test against one session lands in
+  the first milestone.
+- **Maintainability.** Packages exist only where they are real boundaries; no placeholder packages.
 
 ---
 
@@ -53,22 +100,22 @@ observes). Most of it should stand. The changes I recommend, in order of impact:
 
 These should be settled before code is written. Each will become an ADR.
 
-| # | Decision | Recommendation | Why it is costly to change later |
-| --- | --- | --- | --- |
-| D1 | Where the authoritative session runs | Server in production, always. Browser-local only for dev, tests and offline mock play. | Secrets, AI keys, anti-cheat and save ownership all depend on it. |
-| D2 | State model | Plain-data state + commands → events → pure reducers. Snapshots for saves and checkpoints; event log for history, replay and replication. Not full event sourcing. | Every system writes through it. Full event sourcing would make every schema migration a replay problem. |
-| D3 | Position representation | Integer cells (5 ft) and integer feet in the session; elevation as integer feet; facing as 8-way enum. Floats only in rendering. | Movement, LOS, cover, AoE, pathfinding and both perspectives depend on it. |
-| D4 | Map model | Square grid with walls and doors on cell *edges*, terrain on cells, per-location maps, multi-level by location. | LOS, cover, movement, rendering and content authoring all depend on it. |
-| D5 | Content secrecy | Each content record splits public and secret fields; the build ships only public data to the client; secret data loads on the server. Undiscovered map regions are streamed on reveal. | Retrofitting secrecy after content is authored means re-authoring it. |
-| D6 | Visibility | Every event carries an audience. Clients receive per-player projections, never raw state. Player knowledge is the union of their characters' knowledge plus party knowledge. | Leaks are designed out, not patched out. |
-| D7 | Schema source of truth | Zod for content, saves, protocol messages and AI tool schemas (tool JSON Schemas generated from Zod). Every schema versioned, with migrators. | One validation library threaded through everything. |
-| D8 | Networking coupling | Transport-agnostic protocol package. Colyseus (currently 0.18) evaluated in the multiplayer phase for rooms and reconnect only, not Schema state sync. | Colyseus Schema classes would leak into the headless core and violate the no-framework rule. |
-| D9 | AI authority | AI acts only through a closed vocabulary of GM commands, each validated, bounded by campaign settings, and recorded with reason, profile, scope and duration. | The safety, fairness and replay guarantees rest on it. |
-| D10 | Rules modelling | Data-driven effect system (damage, heal, save, condition, area, duration, concentration, resource) for spells and features, with named code hooks for the exceptions. | Hundreds of spells and features get authored against it. |
-| D11 | Rendering | three.js `WebGLRenderer` on WebGL2. Shared palette-texture material for low-poly art. Keep rendering isolated so WebGPU can be evaluated later. | The art pipeline and draw-call budget follow from the material strategy. |
-| D12 | Naming | `gm` / `GameMaster` in code. The user-facing title is a content string. | Identifiers spread through every package, schema and save file. |
-| D13 | Repo tooling | pnpm workspaces, TypeScript project references, strict mode, ESLint with import-boundary rules, per-package `lib` settings that exclude DOM from headless packages. | Restructuring a monorepo later is painful; boundaries are cheap only at the start. |
-| D14 | UI technology | DOM UI on desktop with a small reactive library (Preact proposed), world-space panels in VR, sharing view-models. | Thirteen-plus panels in vanilla DOM becomes the monolith the vision warns against. |
+| #   | Decision                             | Recommendation                                                                                                                                                                         | Why it is costly to change later                                                                        |
+| --- | ------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| D1  | Where the authoritative session runs | Server in production, always. Browser-local only for dev, tests and offline mock play.                                                                                                 | Secrets, AI keys, anti-cheat and save ownership all depend on it.                                       |
+| D2  | State model                          | Plain-data state + commands → events → pure reducers. Snapshots for saves and checkpoints; event log for history, replay and replication. Not full event sourcing.                     | Every system writes through it. Full event sourcing would make every schema migration a replay problem. |
+| D3  | Position representation              | Integer cells (5 ft) and integer feet in the session; elevation as integer feet; facing as 8-way enum. Floats only in rendering.                                                       | Movement, LOS, cover, AoE, pathfinding and both perspectives depend on it.                              |
+| D4  | Map model                            | Square grid with walls and doors on cell _edges_, terrain on cells, per-location maps, multi-level by location.                                                                        | LOS, cover, movement, rendering and content authoring all depend on it.                                 |
+| D5  | Content secrecy                      | Each content record splits public and secret fields; the build ships only public data to the client; secret data loads on the server. Undiscovered map regions are streamed on reveal. | Retrofitting secrecy after content is authored means re-authoring it.                                   |
+| D6  | Visibility                           | Every event carries an audience. Clients receive per-player projections, never raw state. Player knowledge is the union of their characters' knowledge plus party knowledge.           | Leaks are designed out, not patched out.                                                                |
+| D7  | Schema source of truth               | Zod for content, saves, protocol messages and AI tool schemas (tool JSON Schemas generated from Zod). Every schema versioned, with migrators.                                          | One validation library threaded through everything.                                                     |
+| D8  | Networking coupling                  | Transport-agnostic protocol package. Colyseus (currently 0.18) evaluated in the multiplayer phase for rooms and reconnect only, not Schema state sync.                                 | Colyseus Schema classes would leak into the headless core and violate the no-framework rule.            |
+| D9  | AI authority                         | AI acts only through a closed vocabulary of GM commands, each validated, bounded by campaign settings, and recorded with reason, profile, scope and duration.                          | The safety, fairness and replay guarantees rest on it.                                                  |
+| D10 | Rules modelling                      | Data-driven effect system (damage, heal, save, condition, area, duration, concentration, resource) for spells and features, with named code hooks for the exceptions.                  | Hundreds of spells and features get authored against it.                                                |
+| D11 | Rendering                            | three.js `WebGLRenderer` on WebGL2. Shared palette-texture material for low-poly art. Keep rendering isolated so WebGPU can be evaluated later.                                        | The art pipeline and draw-call budget follow from the material strategy.                                |
+| D12 | Naming                               | `gm` / `GameMaster` in code. The user-facing title is a content string.                                                                                                                | Identifiers spread through every package, schema and save file.                                         |
+| D13 | Repo tooling                         | pnpm workspaces, TypeScript project references, strict mode, ESLint with import-boundary rules, per-package `lib` settings that exclude DOM from headless packages.                    | Restructuring a monorepo later is painful; boundaries are cheap only at the start.                      |
+| D14 | UI technology                        | DOM UI on desktop with a small reactive library (Preact proposed), world-space panels in VR, sharing view-models.                                                                      | Thirteen-plus panels in vanilla DOM becomes the monolith the vision warns against.                      |
 
 ---
 
@@ -96,13 +143,13 @@ and dice results come from the RNG. Rapier belongs to the client presentation la
 forbids. I'd create packages when the first real code needs them, and split `ai` into a
 provider-free orchestration package (`gm`) whose Anthropic adapter is only importable by the server.
 
-**C5. `protocol` should sit *below* `session`, not beside it.** If commands, client-visible events
+**C5. `protocol` should sit _below_ `session`, not beside it.** If commands, client-visible events
 and player views are defined in `protocol`, then the client depends only on `protocol` and can
 never import session internals or secret types. The session implements the protocol. This makes
 "don't leak hidden state" a compile-time property.
 
 **C6. Personality numbers should never reach the engine.** The vision already says they are not
-success percentages. I'd go further: the engine reads only effective *campaign settings*
+success percentages. I'd go further: the engine reads only effective _campaign settings_
 (leniency, difficulty, lethality, transparency). A GM profile supplies default settings and prompt
 material. That also resolves the overlap between "rules strictness" on the profile and "rules
 leniency" in campaign settings (section 4, item X1).
@@ -127,11 +174,11 @@ effective campaign setting is what the validator enforces. A host override wins.
 
 **X2. Difficulty, lethality and leniency modes are not SRD.** "Story / Normal / Hard / Brutal" and
 "Forgiving / Hardcore" have no SRD definition. Per the vision's own labelling rule, each must be
-defined explicitly as a *campaign-specific mechanic* with documented effects (e.g. encounter
+defined explicitly as a _campaign-specific mechanic_ with documented effects (e.g. encounter
 budget multiplier, whether instant death applies) and listed in `RULES_COVERAGE.md`.
 
 **X3. "AI interprets the result" after the roll versus "never change a committed DC".** Committing
-only the DC still lets the AI decide after seeing the roll what success *means*. Resolution: commit
+only the DC still lets the AI decide after seeing the roll what success _means_. Resolution: commit
 both consequence branches before the roll (section 6.5). The post-roll AI call narrates the
 committed outcome; it may add narrative flavor but no new mechanical effects.
 
@@ -258,19 +305,19 @@ docs/
 
 Allowed imports (anything not listed is forbidden and enforced by lint):
 
-| Package | May import |
-| --- | --- |
-| core | zod |
-| rules | core |
-| content | core, rules |
-| protocol | core, rules (types) |
-| session | core, rules, content, protocol |
-| gm | core, rules, content, protocol, session (read-only query API) |
-| rendering | core, protocol, three, rapier |
-| input | core, three |
-| ui | core, protocol, preact |
+| Package     | May import                                                                                          |
+| ----------- | --------------------------------------------------------------------------------------------------- |
+| core        | zod                                                                                                 |
+| rules       | core                                                                                                |
+| content     | core, rules                                                                                         |
+| protocol    | core, rules (types)                                                                                 |
+| session     | core, rules, content, protocol                                                                      |
+| gm          | core, rules, content, protocol, session (read-only query API)                                       |
+| rendering   | core, protocol, three, rapier                                                                       |
+| input       | core, three                                                                                         |
+| ui          | core, protocol, preact                                                                              |
 | apps/client | core, protocol, rendering, input, ui; session and mock GM only through the dev-only local transport |
-| apps/server | core, content, protocol, session, gm, provider SDKs |
+| apps/server | core, content, protocol, session, gm, provider SDKs                                                 |
 
 `core`, `rules`, `content`, `protocol` and `session` compile with `lib: ["ES2023"]` and no DOM or
 Node types, so a stray `window` or `fs` fails type checking rather than code review.
@@ -334,6 +381,7 @@ adjudication requests, and answers with GM commands.
 7. Memory writes (NPC remembers, promise recorded) are GM commands validated like any other.
 
 Other boundaries:
+
 - Player text is wrapped and labelled as untrusted data in prompts. Its worst case is a ruling that
   is still within validated bounds.
 - Prompt order for caching: static engine instructions and tool schemas, then the GM profile, then
@@ -406,21 +454,21 @@ Other boundaries:
 Each phase ends with type checking, lint, tests and build passing, an architecture check, and docs
 updated. Performance baselines are recorded from phase 2 onward rather than in a late polish phase.
 
-| Phase | Scope | Acceptance criteria (summary) |
-| --- | --- | --- |
-| 1 | Foundation: monorepo, tooling, CI, docs, core, protocol, session skeleton, content schemas, five GM profiles as data | All checks green in CI; boundary lint rejects a forbidden import; session tests run headless in Node; all five profiles validate |
-| 2 | First playable tabletop (the vision's milestone, details in section 8) | Desktop flow works end to end; Enter VR works in an emulator; perf overlay shows baseline |
+| Phase            | Scope                                                                                                                                                                                                                                                    | Acceptance criteria (summary)                                                                                                                                           |
+| ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1                | Foundation: monorepo, tooling, CI, docs, core, protocol, session skeleton, content schemas, five GM profiles as data                                                                                                                                     | All checks green in CI; boundary lint rejects a forbidden import; session tests run headless in Node; all five profiles validate                                        |
+| 2                | First playable tabletop (the vision's milestone, details in section 8)                                                                                                                                                                                   | Desktop flow works end to end; Enter VR works in an emulator; perf overlay shows baseline                                                                               |
 | **3 (moved up)** | **Text-only AI GM slice**: `apps/server`, `gm` package, mock and Anthropic providers, declaration → adjudication → committed check → roll (plain, non-3D) → narration, three consequence types, cost tracking, fixture recording, client talks to server | 20 scripted scenarios × 5 GMs produce only valid rulings; no secret leaks in tests; measured median latency and cost per creative action; owner playtest verdict on fun |
-| 4 | Miniatures, movement, first-person switching, early Quest PWA packaging smoke test | Same position in both perspectives; FP cannot bypass movement or visibility; packaged build launches on a headset |
-| 5 | Physical dice | Visible face always equals the authoritative result across 10,000 simulated throws; spectators see the same roll |
-| 6 | Rules engine core and effect system; four characters (Fighter, Rogue, Cleric, Wizard) | `RULES_COVERAGE.md` lists every implemented rule with its tests; characters validate against the rules |
-| 7 | Encounters, initiative, tactical enemy AI, interaction system; remaining six characters | A full scripted encounter runs headless and deterministically from a seed |
-| 8 | Full GM: all consequence types, memory tiers, companions, personality tuning, selection screen previews | Behavioral scenario suite distinguishes the five GMs; spending caps enforced |
-| 9 | Voice: STT and TTS provider interfaces, streamed narration, distinct voices | Time from end of narration text to first audio measured and within target |
-| 10 | The Hollow Bell (writing starts earlier, in parallel, as content) | Complete playthrough with each GM; multiple resolutions reachable |
-| 11 | Visual polish, audio, accessibility, optimization | Measured headset frame rate at target in every scene |
-| 12 | Multiplayer: rooms, invitations, reconnect, presence, host controls, voice chat | Desktop and Quest players complete a session together; reconnect restores state |
-| 13 | Store packaging and distribution | Store checks pass in a test submission |
+| 4                | Miniatures, movement, first-person switching, early Quest PWA packaging smoke test                                                                                                                                                                       | Same position in both perspectives; FP cannot bypass movement or visibility; packaged build launches on a headset                                                       |
+| 5                | Physical dice                                                                                                                                                                                                                                            | Visible face always equals the authoritative result across 10,000 simulated throws; spectators see the same roll                                                        |
+| 6                | Rules engine core and effect system; four characters (Fighter, Rogue, Cleric, Wizard)                                                                                                                                                                    | `RULES_COVERAGE.md` lists every implemented rule with its tests; characters validate against the rules                                                                  |
+| 7                | Encounters, initiative, tactical enemy AI, interaction system; remaining six characters                                                                                                                                                                  | A full scripted encounter runs headless and deterministically from a seed                                                                                               |
+| 8                | Full GM: all consequence types, memory tiers, companions, personality tuning, selection screen previews                                                                                                                                                  | Behavioral scenario suite distinguishes the five GMs; spending caps enforced                                                                                            |
+| 9                | Voice: STT and TTS provider interfaces, streamed narration, distinct voices                                                                                                                                                                              | Time from end of narration text to first audio measured and within target                                                                                               |
+| 10               | The Hollow Bell (writing starts earlier, in parallel, as content)                                                                                                                                                                                        | Complete playthrough with each GM; multiple resolutions reachable                                                                                                       |
+| 11               | Visual polish, audio, accessibility, optimization                                                                                                                                                                                                        | Measured headset frame rate at target in every scene                                                                                                                    |
+| 12               | Multiplayer: rooms, invitations, reconnect, presence, host controls, voice chat                                                                                                                                                                          | Desktop and Quest players complete a session together; reconnect restores state                                                                                         |
+| 13               | Store packaging and distribution                                                                                                                                                                                                                         | Store checks pass in a test submission                                                                                                                                  |
 
 ---
 

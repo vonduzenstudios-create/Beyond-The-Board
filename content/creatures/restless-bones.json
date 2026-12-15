@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "id": "restless-bones",
+  "name": "Restless Bones",
+  "kind": "monster",
+  "provenance": "homebrew",
+  "size": "medium",
+  "speedFeet": 30,
+  "description": "Placeholder enemy miniature. It has no statistics yet; SRD monsters arrive with encounters.",
+  "miniature": {
+    "build": "skeletal",
+    "heightMeters": 1.75,
+    "outfit": "armor",
+    "ears": "round",
+    "palette": {
+      "primary": "#4a4237",
+      "secondary": "#6b6255",
+      "accent": "#b33a3a",
+      "skin": "#ddd5c2"
+    },
+    "accessories": ["sword"],
+    "effects": []
+  }
+}

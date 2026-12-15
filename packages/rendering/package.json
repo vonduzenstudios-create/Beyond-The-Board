@@ -1,0 +1,24 @@
+{
+  "name": "@btb/rendering",
+  "version": "0.1.0",
+  "private": true,
+  "description": "three.js presentation: tavern, table, GM seat and avatar, board, miniatures, performance stats, WebXR session.",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit -p ."
+  },
+  "dependencies": {
+    "@btb/content": "workspace:*",
+    "@btb/core": "workspace:*",
+    "@btb/protocol": "workspace:*",
+    "@btb/rules": "workspace:*",
+    "@btb/spatial": "workspace:*",
+    "three": "0.187.0"
+  },
+  "devDependencies": {
+    "@types/three": "0.187.0"
+  }
+}

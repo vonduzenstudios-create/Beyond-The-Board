@@ -1,0 +1,109 @@
+{
+  "schemaVersion": 1,
+  "id": "proving-grounds",
+  "title": "Proving Grounds",
+  "summary": "A small test dungeon for the first playable milestone: a few rooms, one hidden vault and one enemy, used to exercise movement, fog of war and hidden information. Not part of The Hollow Bell.",
+  "provenance": "homebrew",
+  "startLocationId": "old-crypt",
+  "locations": [
+    {
+      "id": "old-crypt",
+      "name": "The Old Crypt",
+      "map": {
+        "layout": [
+          "########################",
+          "#AAAAAAA########CCCCCCC#",
+          "#AAAAAAA########CCCCCCC#",
+          "#AAAAAAABBBBBBBBCCCCCCC#",
+          "#AAAAAAA########CCCCCCC#",
+          "#AAAAAAA########CCCCCCC#",
+          "####F##############G####",
+          "####F##############G####",
+          "#DDDDDDDDDD#######HHHHH#",
+          "#DDDDDDDDDDSSSSS##HHHHH#",
+          "#DDDDDDDDDDSSSSS##HHHHH#",
+          "#DDDDDDDDDDSSSSS##HHHHH#",
+          "#DDDDDDDDDD#######HHHHH#",
+          "########################"
+        ],
+        "regions": {
+          "A": { "id": "entry-hall", "name": "Entry Hall" },
+          "B": { "id": "narrow-passage", "name": "Narrow Passage" },
+          "C": { "id": "guard-room", "name": "Guard Room" },
+          "D": { "id": "collapsed-shrine", "name": "Collapsed Shrine" },
+          "F": { "id": "stair-down", "name": "Stair Down" },
+          "G": { "id": "sloped-tunnel", "name": "Sloped Tunnel" },
+          "H": { "id": "flooded-cellar", "name": "Flooded Cellar" },
+          "S": { "id": "sealed-vault", "name": "Sealed Vault", "secret": true }
+        },
+        "edges": [
+          {
+            "between": [
+              [7, 3],
+              [8, 3]
+            ],
+            "kind": "doorway"
+          },
+          {
+            "between": [
+              [15, 3],
+              [16, 3]
+            ],
+            "kind": "doorway"
+          },
+          {
+            "between": [
+              [4, 5],
+              [4, 6]
+            ],
+            "kind": "doorway"
+          },
+          {
+            "between": [
+              [4, 7],
+              [4, 8]
+            ],
+            "kind": "doorway"
+          },
+          {
+            "between": [
+              [19, 5],
+              [19, 6]
+            ],
+            "kind": "doorway"
+          },
+          {
+            "between": [
+              [19, 7],
+              [19, 8]
+            ],
+            "kind": "doorway"
+          },
+          {
+            "between": [
+              [10, 10],
+              [11, 10]
+            ],
+            "kind": "secret-door"
+          }
+        ]
+      }
+    }
+  ],
+  "placements": [
+    {
+      "entityId": "hero",
+      "templateId": "test-adventurer",
+      "locationId": "old-crypt",
+      "cell": [3, 3],
+      "faction": "party"
+    },
+    {
+      "entityId": "bones",
+      "templateId": "restless-bones",
+      "locationId": "old-crypt",
+      "cell": [19, 2],
+      "faction": "hostile"
+    }
+  ]
+}

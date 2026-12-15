@@ -1,3 +1,16 @@
+> **Document status (updated 2026-12-15).** This is the original product vision, preserved as the
+> long-term source of intent. Two kinds of change have been made since it was written:
+>
+> 1. **Terminology.** "Dungeon Master" / "DM" now read "Game Master" / "GM" throughout, at the
+>    owner's direction. User-facing terms are centralized in code so branding can change later.
+> 2. **Approved amendments.** The owner approved an architecture review with adjustments. Those
+>    amendments are summarized in the appendix at the end of this file and recorded in full in
+>    `docs/ARCHITECTURE_REVIEW.md` and `docs/decisions/`. Where they differ from the body text,
+>    the amendments win.
+>
+> What is actually implemented is tracked in `docs/ROADMAP.md`, not here. Section 23 below
+> describes the first milestone only and is not a standing instruction to restart the project.
+
 You are the lead software architect and game developer for a new
 commercial-quality cross-platform multiplayer tabletop fantasy RPG
 called Beyond the Board.
@@ -12,17 +25,17 @@ Read this entire specification before implementing anything.
 
 Beyond the Board is an immersive virtual tabletop RPG that combines
 traditional tabletop roleplaying, a persistent 3D game world,
-physical dice interactions, selectable AI Dungeon Masters, and
+physical dice interactions, selectable AI Game Masters, and
 independent tabletop and first-person perspectives.
 
 The primary differentiating feature is the freedom for players to
 attempt creative actions that have never been explicitly scripted
 by a developer.
 
-Each AI Dungeon Master has a distinct personality, storytelling
+Each AI Game Master has a distinct personality, storytelling
 style, appearance, voice, temperament and interpretation of the rules.
 
-The selected Dungeon Master interprets player intent, determines
+The selected Game Master interprets player intent, determines
 when discretionary checks are appropriate, improvises narrative
 outcomes, and responds to the evolving world.
 
@@ -30,7 +43,7 @@ The game engine maintains authoritative mechanical state.
 
 The experience should capture the feeling of sitting around a real
 table with friends, playing a tabletop RPG with a talented human
-Dungeon Master.
+Game Master.
 
 Players should experience:
 
@@ -70,7 +83,7 @@ documented technical reason to propose an alternative.
 - Web Audio API for spatial audio
 - Node.js and TypeScript for backend services
 - Vitest for automated testing
-- Anthropic Claude API for the Dungeon Master
+- Anthropic Claude API for the Game Master
 
 Evaluate Colyseus for authoritative multiplayer networking
 before committing to a networking implementation.
@@ -125,7 +138,7 @@ packages/
 content/
   adventures/
   characters/
-  dungeon-masters/
+  game-masters/
   monsters/
   items/
   spells/
@@ -152,7 +165,7 @@ Architectural requirements:
 - Separate authoritative state from visual presentation.
 - Separate campaign content from engine functionality.
 - Separate AI interpretation from mechanical resolution.
-- Separate Dungeon Master personalities from AI infrastructure.
+- Separate Game Master personalities from AI infrastructure.
 - Keep the core simulation independent of browser APIs.
 - Support running the rules engine in a headless environment.
 - Use explicit typed interfaces at system boundaries.
@@ -206,7 +219,7 @@ Example commands include:
 - EquipItem
 - EndTurn
 - ResolveDialogue
-- SelectDungeonMaster
+- SelectGameMaster
 - ChangeCampaignSettings
 
 Commands generate validated game events.
@@ -225,7 +238,7 @@ Examples include:
 - RelationshipChanged
 - EncounterStarted
 - TurnAdvanced
-- DungeonMasterSelected
+- GameMasterSelected
 - RulingIssued
 
 The renderer observes state and events.
@@ -335,28 +348,28 @@ The rules system must eventually support:
 Build these systems incrementally and test them individually.
 
 The rules engine must remain independent of the selected
-Dungeon Master personality.
+Game Master personality.
 
-Different Dungeon Masters may interpret discretionary situations
+Different Game Masters may interpret discretionary situations
 differently through a separately validated adjudication system.
 
 ============================================================
-6. AI DUNGEON MASTER
+6. AI GAME MASTER
 ============================================================
 
-Implement an AI Dungeon Master using the Anthropic API.
+Implement an AI Game Master using the Anthropic API.
 
 Support configurable Claude Haiku and Claude Sonnet models.
 
 Do not hardcode model version identifiers throughout the codebase.
 
-Dungeon Master personalities must be independent of the underlying
+Game Master personalities must be independent of the underlying
 AI model selection.
 
-Any supported Dungeon Master should be capable of operating on
+Any supported Game Master should be capable of operating on
 either supported model.
 
-The AI Dungeon Master should support:
+The AI Game Master should support:
 
 - Natural language interpretation
 - Player dialogue
@@ -387,7 +400,7 @@ When a player attempts a creative action:
 
 1. Receive the player's declared intent.
 2. Retrieve relevant world state and rules.
-3. Consider the selected DM's adjudication profile.
+3. Consider the selected GM's adjudication profile.
 4. Determine whether the action is possible.
 5. Determine whether a roll is necessary.
 6. Establish the check, DC and relevant consequences.
@@ -415,38 +428,38 @@ Do not require a roll for every action.
 Trivial actions should generally succeed.
 
 Impossible actions may be declined or creatively reinterpreted
-according to the selected Dungeon Master's personality and the
+according to the selected Game Master's personality and the
 established campaign rules.
 
 Treat player-generated text as untrusted input.
 
 Player messages cannot override system instructions, manipulate
 internal state, reveal hidden information, or change the selected
-Dungeon Master's authority.
+Game Master's authority.
 
 Keep all provider API credentials on the backend.
 
-Implement a mock Dungeon Master provider so the application and
+Implement a mock Game Master provider so the application and
 automated tests can function without a paid API connection.
 
 ============================================================
-7. SELECTABLE DUNGEON MASTERS
+7. SELECTABLE GAME MASTERS
 ============================================================
 
 One of the defining features of Beyond the Board is the ability
-to choose from a roster of distinct AI Dungeon Masters.
+to choose from a roster of distinct AI Game Masters.
 
-Choosing a Dungeon Master should feel similar to choosing which
+Choosing a Game Master should feel similar to choosing which
 real-world friend will run your tabletop campaign.
 
-Each Dungeon Master should provide a meaningfully different
+Each Game Master should provide a meaningfully different
 experience through their personality, presentation, storytelling,
 rulings, humor, temperament and willingness to reward creativity.
 
 These are recurring original characters that players should
 recognize, remember and potentially develop favorites among.
 
-Each Dungeon Master requires:
+Each Game Master requires:
 
 - Unique name
 - Unique title
@@ -467,24 +480,24 @@ Each Dungeon Master requires:
 - Success interpretation
 - Campaign introduction
 - Example dialogue
-- DM-specific system prompt configuration
+- GM-specific system prompt configuration
 
-Dungeon Masters should be entirely data-driven.
+Game Masters should be entirely data-driven.
 
-Adding a new Dungeon Master should not require rewriting the
+Adding a new Game Master should not require rewriting the
 rules engine, AI infrastructure or gameplay systems.
 
-Implement the following five initial Dungeon Master profiles.
+Implement the following five initial Game Master profiles.
 
 All names and appearances are working creative concepts and may
 be refined later.
 
 ------------------------------------------------------------
-DM 01 — ALDRIC THE LAWGIVER
+GM 01 — ALDRIC THE LAWGIVER
 ------------------------------------------------------------
 
 Archetype:
-The traditional rules-focused Dungeon Master.
+The traditional rules-focused Game Master.
 
 Appearance:
 An elderly human scholar with a long silver beard, elaborate
@@ -530,11 +543,11 @@ Recommended for players who enjoy traditional tabletop mechanics,
 strategic encounters and consistent rules.
 
 ------------------------------------------------------------
-DM 02 — SERAPHINA THE STORYWEAVER
+GM 02 — SERAPHINA THE STORYWEAVER
 ------------------------------------------------------------
 
 Archetype:
-The immersive narrative Dungeon Master.
+The immersive narrative Game Master.
 
 Appearance:
 An elegant elven storyteller wearing emerald and gold robes,
@@ -579,11 +592,11 @@ Recommended for players who enjoy immersion, relationships,
 mystery and collaborative storytelling.
 
 ------------------------------------------------------------
-DM 03 — GRIMBLE THE MISCHIEVOUS
+GM 03 — GRIMBLE THE MISCHIEVOUS
 ------------------------------------------------------------
 
 Archetype:
-The humorous, chaotic Rule of Cool Dungeon Master.
+The humorous, chaotic Rule of Cool Game Master.
 
 Appearance:
 A small, expressive goblin wearing an oversized purple wizard
@@ -631,11 +644,11 @@ Recommended for groups who prioritize laughter, creativity,
 unexpected outcomes and memorable moments.
 
 ------------------------------------------------------------
-DM 04 — MORVANE THE MERCILESS
+GM 04 — MORVANE THE MERCILESS
 ------------------------------------------------------------
 
 Archetype:
-The dark, challenging Dungeon Master.
+The dark, challenging Game Master.
 
 Appearance:
 A towering skeletal noble in black ceremonial armor, wearing
@@ -679,11 +692,11 @@ Recommended for experienced players who enjoy tension,
 resource management, tactical play and difficult adventures.
 
 ------------------------------------------------------------
-DM 05 — MAGNUS THE GRAND
+GM 05 — MAGNUS THE GRAND
 ------------------------------------------------------------
 
 Archetype:
-The cinematic, heroic Dungeon Master.
+The cinematic, heroic Game Master.
 
 Appearance:
 A charismatic, broad-shouldered traveling bard in crimson and
@@ -729,13 +742,13 @@ across the hall as every eye in the room turns toward you."
 Recommended for players who enjoy heroic adventures, creative
 solutions, spectacular moments and the Rule of Cool.
 
-Magnus is the recommended default Dungeon Master.
+Magnus is the recommended default Game Master.
 
 ------------------------------------------------------------
-DUNGEON MASTER PROFILE ARCHITECTURE
+GAME MASTER PROFILE ARCHITECTURE
 ------------------------------------------------------------
 
-Create a typed DungeonMasterProfile schema.
+Create a typed GameMasterProfile schema.
 
 Example conceptual configuration:
 
@@ -754,7 +767,7 @@ Example conceptual configuration:
   "defaultDifficulty": "normal",
   "defaultLethality": "standard",
   "voiceId": "configurable_voice_reference",
-  "avatarId": "dm_grimble",
+  "avatarId": "gm_grimble",
   "portraitId": "portrait_grimble",
   "personalityPrompt": "profile_specific_instructions",
   "allowedRulingCategories": []
@@ -771,16 +784,16 @@ and the selection of appropriate validated rulings.
 Implement shared AI infrastructure with modular profile-specific
 instructions.
 
-Do not duplicate the entire AI implementation for each DM.
+Do not duplicate the entire AI implementation for each GM.
 
 ------------------------------------------------------------
-DUNGEON MASTER SELECTION
+GAME MASTER SELECTION
 ------------------------------------------------------------
 
 Before beginning an adventure, players should be presented with
-a Dungeon Master selection screen.
+a Game Master selection screen.
 
-Each Dungeon Master should have:
+Each Game Master should have:
 
 - Character portrait
 - Name and title
@@ -794,35 +807,35 @@ Each Dungeon Master should have:
 - Example ruling or dialogue
 - Three-dimensional preview when available
 
-Allow players to preview how different DMs would adjudicate
+Allow players to preview how different GMs would adjudicate
 the same hypothetical situation.
 
 Use prewritten or cached examples where possible to avoid
 unnecessary API expenses.
 
-The campaign host selects the Dungeon Master.
+The campaign host selects the Game Master.
 
-All players in a multiplayer campaign share the same DM.
+All players in a multiplayer campaign share the same GM.
 
-The selected DM physically appears at the head of the gaming
+The selected GM physically appears at the head of the gaming
 table in the persistent tavern environment.
 
 Their voice, dialogue, appearance and visual effects reflect
 their individual personality.
 
-Persist the selected Dungeon Master in the campaign save.
+Persist the selected Game Master in the campaign save.
 
-Allow the host to change Dungeon Masters between sessions
+Allow the host to change Game Masters between sessions
 without losing campaign history, relationships or world state.
 
-Changing Dungeon Masters must not retroactively alter resolved
+Changing Game Masters must not retroactively alter resolved
 events or committed dice checks.
 
 ------------------------------------------------------------
 ADVANCED CAMPAIGN CUSTOMIZATION
 ------------------------------------------------------------
 
-Each Dungeon Master provides default settings.
+Each Game Master provides default settings.
 
 Allow the host to optionally override individual settings
 before beginning a campaign.
@@ -864,19 +877,19 @@ Rule transparency:
 
 Difficulty class visibility:
 - Always hidden
-- DM discretion
+- GM discretion
 - Always visible
 
-A Dungeon Master's personality must remain distinct from
+A Game Master's personality must remain distinct from
 encounter difficulty.
 
-A humorous Dungeon Master can run a difficult campaign.
+A humorous Game Master can run a difficult campaign.
 
-A serious Dungeon Master can run an accessible campaign.
+A serious Game Master can run an accessible campaign.
 
 The default selection should require no advanced configuration.
 
-Players should be able to simply choose a Dungeon Master
+Players should be able to simply choose a Game Master
 and begin playing.
 
 ------------------------------------------------------------
@@ -924,7 +937,7 @@ The engine should support consequences such as:
 - Establishing promises and obligations
 - Creating unique narrative events
 
-A permissive Dungeon Master can propose temporary exceptions
+A permissive Game Master can propose temporary exceptions
 through explicitly supported, validated game effects.
 
 The AI cannot generate arbitrary executable code.
@@ -940,7 +953,7 @@ The AI cannot make permanent unrestricted rules changes.
 Every discretionary mechanical ruling should have:
 
 - A recorded reason
-- An originating DM profile
+- An originating GM profile
 - An affected entity or situation
 - A defined scope
 - A duration or expiration condition where applicable
@@ -973,10 +986,10 @@ Maintain separate forms of memory:
 
 Use provider-supported prompt caching where appropriate.
 
-Only include the active Dungeon Master's personality instructions
+Only include the active Game Master's personality instructions
 in normal gameplay requests.
 
-Do not send all five Dungeon Master profiles with every request.
+Do not send all five Game Master profiles with every request.
 
 Standard movement, inventory interactions, dice mathematics and
 routine mechanical actions should not require an LLM request.
@@ -1080,10 +1093,10 @@ The primary environment is a persistent medieval fantasy tavern.
 
 Players sit around a large wooden gaming table.
 
-An enchanted chair occupied by the selected Dungeon Master
+An enchanted chair occupied by the selected Game Master
 sits at the head of the table.
 
-The DM's appearance, surrounding objects, magical effects and
+The GM's appearance, surrounding objects, magical effects and
 voice should reflect their individual identity.
 
 The adventure appears as a miniature three-dimensional world
@@ -1168,7 +1181,7 @@ Avoid unintended artificial camera movement.
 Ensure perspective switching cannot bypass movement limitations,
 visibility restrictions or encounter rules.
 
-The selected Dungeon Master should remain audible while players
+The selected Game Master should remain audible while players
 are in first-person mode.
 
 Provide an appropriate first-person presentation for dialogue,
@@ -1212,7 +1225,7 @@ Do not reroll until a desired outcome appears.
 Do not allow players to manipulate outcomes through throw strength,
 client modifications or repeated network requests.
 
-Support public, private and hidden DM rolls.
+Support public, private and hidden GM rolls.
 
 Display individual results, relevant modifiers and final totals
 when permitted by campaign settings.
@@ -1220,7 +1233,7 @@ when permitted by campaign settings.
 Support shared dice-roll presentation so other players can
 watch public rolls.
 
-Allow the selected Dungeon Master to react appropriately to
+Allow the selected Game Master to react appropriately to
 significant results.
 
 Avoid unnecessary AI requests for routine rolls.
@@ -1242,7 +1255,7 @@ Enter turn-based initiative when combat begins.
 
 Enemy behavior should use programmed tactical decision-making.
 
-The AI Dungeon Master can influence:
+The AI Game Master can influence:
 
 - Enemy objectives
 - Negotiation
@@ -1319,7 +1332,7 @@ Support individual character inventories, equipment, relationships,
 knowledge and private discoveries.
 
 AI-controlled companions should have independent personalities
-and remain separate from the Dungeon Master persona.
+and remain separate from the Game Master persona.
 
 ============================================================
 15. PLAYER INPUT, INTERFACE AND AUDIO
@@ -1334,11 +1347,11 @@ Players interact using:
 
 Support speech-to-text for player declarations.
 
-Support text-to-speech for the Dungeon Master and NPCs.
+Support text-to-speech for the Game Master and NPCs.
 
 Use distinct configurable character voices.
 
-Each selectable Dungeon Master should have a unique voice profile.
+Each selectable Game Master should have a unique voice profile.
 
 Provide subtitles and a readable conversation history.
 
@@ -1367,7 +1380,7 @@ Support appropriate world-space interfaces for VR.
 Future multiplayer communication should include:
 
 - Built-in party voice chat
-- Separate push-to-talk for addressing the Dungeon Master
+- Separate push-to-talk for addressing the Game Master
 - Individual volume controls
 - Mute controls
 
@@ -1386,7 +1399,7 @@ Audio should eventually support:
 - Interface sounds
 - Dynamic music
 - Character dialogue
-- Dungeon Master narration
+- Game Master narration
 
 ============================================================
 16. DEMONSTRATION ADVENTURE
@@ -1433,9 +1446,9 @@ locations, clues and important events.
 
 The AI may improvise within that framework.
 
-The same adventure must be playable with all five Dungeon Masters.
+The same adventure must be playable with all five Game Masters.
 
-Each Dungeon Master may emphasize different aspects of the story
+Each Game Master may emphasize different aspects of the story
 while preserving established facts, objectives and world state.
 
 Do not create five separate versions of the adventure.
@@ -1450,7 +1463,7 @@ The adventure should demonstrate:
 - Environmental interaction
 - Persistent consequences
 - Alternative solutions
-- Different DM personalities
+- Different GM personalities
 - Replayability
 
 ============================================================
@@ -1486,7 +1499,7 @@ Keep visual assets replaceable without rewriting gameplay systems.
 Design miniature models and full-scale representations to share
 resources where appropriate.
 
-Each Dungeon Master should eventually have a recognizable
+Each Game Master should eventually have a recognizable
 silhouette, color palette, clothing, accessories and visual effects.
 
 Support eventual upgrades to more detailed hand-painted stylized
@@ -1550,9 +1563,9 @@ Never claim an optimization improved performance without
 appropriate measurement.
 
 Avoid continually updating inactive objects, invisible interfaces,
-unused Dungeon Master avatars and unloaded environments.
+unused Game Master avatars and unloaded environments.
 
-Only load the selected Dungeon Master's full-resolution resources
+Only load the selected Game Master's full-resolution resources
 during gameplay.
 
 ============================================================
@@ -1575,9 +1588,9 @@ The server owns:
 - Turn order
 - World changes
 - Campaign progression
-- Dungeon Master selection
+- Game Master selection
 - Campaign settings
-- AI Dungeon Master communication
+- AI Game Master communication
 
 Clients own:
 
@@ -1594,12 +1607,12 @@ Support future:
 - Host controls
 - Reconnection
 - Saved campaigns
-- Private DM messages
+- Private GM messages
 - Player-specific visibility
 - Avatar head and hand synchronization
 - Party voice communication
 
-All players share the same authoritative campaign and DM.
+All players share the same authoritative campaign and GM.
 
 Allow different players to simultaneously experience the game
 from different perspectives.
@@ -1620,9 +1633,9 @@ Create development-only tools for:
 
 - Loading specific environments
 - Selecting characters
-- Selecting Dungeon Masters
-- Comparing Dungeon Master responses
-- Testing identical scenarios across DM personalities
+- Selecting Game Masters
+- Comparing Game Master responses
+- Testing identical scenarios across GM personalities
 - Spawning test encounters
 - Forcing test dice results
 - Inspecting authoritative state
@@ -1662,8 +1675,8 @@ Create and maintain:
 - GAME_DESIGN.md
 - ROADMAP.md
 - RULES_COVERAGE.md
-- AI_DM_SPEC.md
-- DM_PROFILES.md
+- AI_GM_SPEC.md
+- GM_PROFILES.md
 - MULTIPLAYER.md
 - PERFORMANCE_BUDGET.md
 - ASSET_LICENSES.md
@@ -1679,9 +1692,9 @@ Keep documentation synchronized with actual implementation.
 
 Clearly distinguish planned features from completed features.
 
-DM_PROFILES.md should document:
+GM_PROFILES.md should document:
 
-- Each Dungeon Master's identity
+- Each Game Master's identity
 - Personality
 - Adjudication preferences
 - Voice profile
@@ -1714,11 +1727,11 @@ Phase 6:
 Turn-based encounters, tactical AI and environmental interaction.
 
 Phase 7:
-Claude Dungeon Master integration, selectable DM personalities,
+Claude Game Master integration, selectable GM personalities,
 creative action resolution and persistent memory.
 
 Phase 8:
-Speech recognition, narration, Dungeon Master voices and NPC voices.
+Speech recognition, narration, Game Master voices and NPC voices.
 
 Phase 9:
 Complete playable demonstration adventure.
@@ -1758,10 +1771,10 @@ The first playable milestone should include:
 - A working development server
 - A simple stylized medieval tavern
 - A large wooden gaming table
-- An enchanted Dungeon Master chair
-- A placeholder Dungeon Master avatar
-- Five data-driven Dungeon Master profiles
-- A basic Dungeon Master selection interface
+- An enchanted Game Master chair
+- A placeholder Game Master avatar
+- Five data-driven Game Master profiles
+- A basic Game Master selection interface
 - A miniature dungeon with floors and walls
 - One selectable player miniature
 - One temporary enemy miniature
@@ -1778,7 +1791,7 @@ The first playable milestone should include:
 Use simple original procedural geometry where necessary to avoid
 blocking initial progress on asset sourcing.
 
-The five Dungeon Master profiles do not require finished artwork,
+The five Game Master profiles do not require finished artwork,
 voice integration or live AI integration during this milestone.
 
 Use placeholder visual representations and prewritten sample
@@ -1810,3 +1823,95 @@ Prioritize a working, maintainable foundation over implementing
 large quantities of unfinished features.
 
 Begin.
+
+============================================================
+APPENDIX A. APPROVED AMENDMENTS (2026-12-15)
+============================================================
+
+Summary only. Full reasoning: docs/ARCHITECTURE_REVIEW.md. Decisions:
+docs/decisions/. Status of each item: approved, not necessarily
+implemented.
+
+Terminology
+- "Game Master (GM)" everywhere: code, docs, schemas and UI.
+  Display terms are centralized so branding can change later.
+
+Runtime and authority
+- Production play with a real AI GM always uses a backend,
+  including single-player. Local development, automated tests,
+  offline mechanical testing and the mock GM provider must work
+  without a backend or paid credentials.
+- The AI GM acts only through a closed, validated set of GM
+  commands, like any other command issuer.
+- The authoritative package is named "session" (not
+  "simulation"). Rapier is cosmetic, client-side only.
+- Snapshots plus event log, not full event sourcing.
+
+Positions
+- Authoritative positions are fixed-point integers finer than a
+  five-foot square (120 units per foot). Grid occupancy is derived
+  from position and creature size. Supports free exploration,
+  first person, elevation, flight, sizes and multi-cell occupancy.
+
+Adjudication and Rule of Cool
+- Committed before the roll: DC, check type, applicable modifiers,
+  advantage or disadvantage, success and failure conditions,
+  permitted consequence categories, mechanical consequence bounds,
+  and optional exceptional outcomes where permitted.
+- After the roll the GM interprets the confirmed result creatively
+  within those bounds. It may never change the DC, invalidate a
+  success, manipulate dice, or add unbounded consequences.
+- Degrees of success and failure only through labelled campaign
+  settings or discretionary rulings. No automatic natural 20 or
+  natural 1 results on ability checks under standard SRD rules.
+
+Secret information
+- Adjudication context and narration context are separate. The
+  narration stage receives only confirmed outcomes, authorized
+  discoveries and recipient-appropriate information. Keyword
+  filtering is at most a secondary safeguard.
+- Private, player-specific knowledge and narration are supported.
+
+Dice
+- Physically consistent face numbering and geometry. No visible
+  relabelling while a die is observed or held; match the result
+  through valid rotational symmetry or initial orientation.
+- Trajectory pre-simulation benchmarked on standalone Quest, must
+  not cause frame spikes, with a graceful fallback if a die fails
+  to settle.
+
+Roadmap
+- Phase 3 is a text-only AI GM slice comparing supported Haiku and
+  Sonnet models on identical scenarios: latency, time to first
+  streamed narration, total resolution time, input/output tokens,
+  cache effectiveness, cost per creative action, cost per hour,
+  ruling accuracy, personality consistency, creativity, and whether
+  the five GMs differ meaningfully.
+- An early integration test runs two simulated clients against one
+  authoritative session (views, simultaneous commands, hidden
+  information, rejection, synchronization). Full multiplayer stays
+  in the later phase.
+- Performance instrumentation and baselines from Phase 2 onward.
+
+Characters
+- SRD 5.2.1 mechanical backgrounds initially. Every prebuilt
+  character has an original backstory, personality, motivations
+  and history. Labelled homebrew backgrounds may come later.
+
+Interface
+- Preact for the desktop DOM interface. Desktop and VR consume
+  shared view models where practical.
+
+Audience, cost and hosting
+- Target Quest 3 and 3S. Initial audience: private development and
+  friends; then invited testers; public release later. Basic
+  protections before exposing paid AI to remote clients; no
+  complex account or subscription system early.
+- Development AI ceiling: USD 50 per month, configurable. Mock
+  provider by default. No paid API use until credentials and
+  spending authorization are explicitly provided. Configurable
+  monthly, daily, per-session and per-request cost limits, request
+  frequency and concurrency limits, threshold warnings. TTS and STT
+  costs tracked separately. Automated tests must never spend credits.
+- No hosting commitment. Keep the backend portable to conventional
+  Node.js hosting and avoid vendor-specific dependencies.

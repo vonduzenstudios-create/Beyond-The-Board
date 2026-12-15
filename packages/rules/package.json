@@ -1,0 +1,17 @@
+{
+  "name": "@btb/rules",
+  "version": "0.1.0",
+  "private": true,
+  "description": "SRD 5.2.1 mechanics and campaign-setting definitions as pure functions and data types.",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit -p ."
+  },
+  "dependencies": {
+    "@btb/core": "workspace:*",
+    "zod": "4.6.7"
+  }
+}

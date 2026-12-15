@@ -1,0 +1,20 @@
+{
+  "name": "@btb/input",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Desktop and XR input adapters that produce device-independent intents.",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit -p ."
+  },
+  "dependencies": {
+    "@btb/core": "workspace:*",
+    "three": "0.187.0"
+  },
+  "devDependencies": {
+    "@types/three": "0.187.0"
+  }
+}

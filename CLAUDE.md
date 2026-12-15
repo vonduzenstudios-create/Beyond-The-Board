@@ -1,62 +1,49 @@
 # CLAUDE.md
 
-Durable instructions for every development session on Beyond the Board.
+Beyond the Board: a WebXR and desktop tabletop fantasy RPG with selectable AI Game Masters.
+Keep this file short. Read the linked docs only when your task touches them.
 
-## Read first
+## Where things are
 
-1. **`PROJECT_VISION.md`** (repo root) is the original product specification and the source of
-   truth for intent. Read the sections that bear on your task before you design or change anything.
-   It was written as an opening prompt: its section 23 ("Initial development assignment" ending in
-   "Begin.") describes the *first* milestone only. Do not treat it as an instruction to restart
-   the project. Current status lives in `docs/ROADMAP.md` once it exists.
-2. **`docs/ARCHITECTURE_REVIEW.md`** holds the reviewed architecture, the decisions that are
-   expensive to reverse, and the phased plan. Where it deliberately departs from the vision, the
-   review explains why; follow the review unless the owner has said otherwise.
-3. Architectural decisions are recorded in `docs/decisions/` (ADRs). Add one when you make or
-   change a decision that would be costly to reverse.
+| Need                                                                 | Read                                                    |
+| -------------------------------------------------------------------- | ------------------------------------------------------- |
+| Product intent (long-term vision, approved amendments in Appendix A) | `PROJECT_VISION.md`                                     |
+| What is built, what is next                                          | `docs/ROADMAP.md`                                       |
+| Package boundaries, data flow, coordinates                           | `docs/ARCHITECTURE.md`                                  |
+| Why a decision was made                                              | `docs/decisions/` (ADRs), `docs/ARCHITECTURE_REVIEW.md` |
+| Rules status and SRD labelling                                       | `docs/RULES_COVERAGE.md`                                |
+| AI GM design and GM profiles                                         | `docs/AI_GM_SPEC.md`, `docs/GM_PROFILES.md`             |
+| Tests, headset testing                                               | `docs/TESTING.md`                                       |
+| Frame budgets and baselines                                          | `docs/PERFORMANCE_BUDGET.md`                            |
 
-## Status
+## Commands
 
-The architecture review is awaiting owner approval. Until `docs/ARCHITECTURE_REVIEW.md` is marked
-**Approved**, do not write implementation code.
+`pnpm install`, `pnpm dev`, `pnpm typecheck`, `pnpm lint`, `pnpm test`, `pnpm build`, `pnpm format`,
+`pnpm check` (all of them plus format and content checks). Run `pnpm check` before finishing a change.
 
-## Non-negotiables (summary; details in the vision and the review)
+## Rules that always apply
 
-- The authoritative session is pure TypeScript with no three.js, DOM or Node-only APIs. It must
-  run headless under Vitest.
-- Every consequential change goes command → validation → event(s) → reducer. The renderer only
-  observes. The AI GM is just another command issuer with a restricted, validated command set.
-- Randomness is injected and owned by the session. Its seed and state never reach clients.
-- Secret campaign content never ships to a client bundle or a client projection.
-- Rules: SRD 5.2.1 is the source of truth (CC-BY-4.0, attribution required). Label every
-  mechanic as SRD, optional, campaign-specific, AI ruling, homebrew or temporary Rule of Cool.
-  Never silently invent mechanics. Keep `docs/RULES_COVERAGE.md` current.
-- Validate all external JSON, saves, network messages and AI output at runtime (Zod).
-- No model ids hardcoded outside configuration. Provider keys stay on the server.
-- Do not claim VR hardware verification unless it was performed on a headset.
-- Never claim a performance improvement without a before/after measurement.
-- Keep docs in sync with code and mark planned versus implemented features clearly.
+- `core`, `rules`, `spatial`, `content`, `protocol` and `session` are headless: no three.js, DOM
+  or Node APIs. Allowed imports are enforced by `.dependency-cruiser.cjs`; change the rule only
+  with an ADR.
+- Consequential changes go command → validation → events → reducer inside `packages/session`.
+  Rendering and UI only observe views and events. The AI GM is a command issuer, never a writer.
+- Randomness belongs to the session; its state never reaches clients. Secret content never
+  reaches a client projection.
+- Positions are fixed-point integers (120 units per foot); grid cells are derived.
+- Validate all external data (content, saves, messages, AI output) with Zod.
+- Say "Game Master" / "GM"; display strings come from `packages/core/src/terminology.ts`.
+- Label every mechanic's provenance (SRD 5.2.1, optional, campaign, AI ruling, homebrew). Never
+  invent rules silently.
+- Model ids live only in configuration. No paid API calls unless the owner has provided
+  credentials and authorization; tests must never spend credits.
+- Don't claim headset verification or performance gains without having measured them.
+- Packages and abstractions must earn their place. No placeholder infrastructure.
+- Update the docs your change affects; mark planned versus implemented.
 
-## Before finishing any phase or significant change
+## Session settings (owner's guidance)
 
-Run type checking, lint (including import-boundary rules), the test suite and the production
-build. Report real results. Update the docs that the change affects.
-
-## Recommended session settings (owner's guidance)
-
-| Task | Model | Effort |
-| --- | --- | --- |
-| Initial architecture, initial implementation | Opus 5.5 | Extra high |
-| SRD rules engine | Opus 5.5 | Extra high |
-| AI GM architecture | Opus 5.5 | Extra high |
-| Multiplayer architecture | Opus 5.5 | Extra high |
-| Performance optimization | Opus 5.5 | Extra high |
-| WebXR implementation | Opus 5.5 | High |
-| Major architectural audits | Opus 5.5 | High |
-| UI development | Sonnet 5.5 | High |
-| Routine feature additions | Sonnet 5.5 | High |
-| Adding models and assets | Sonnet 5.5 | Medium |
-| Simple bug fixes | Sonnet 5.5 | Medium |
-
-If a task clearly falls in a heavier row than the current session is running, say so before
-starting.
+Opus 5.5 **high**: architecture, initial implementation, rules engine, AI GM, multiplayer,
+performance. Opus 5.5 **medium**: WebXR, architectural audits. Sonnet 5.5 **high**: UI, routine
+features. Sonnet 5.5 **medium**: models and assets, simple bug fixes. If a task belongs to a
+heavier row than the current session, say so before starting.

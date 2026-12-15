@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "id": "test-adventurer",
+  "name": "Wren Ashford",
+  "kind": "character",
+  "provenance": "homebrew",
+  "size": "medium",
+  "speedFeet": 30,
+  "description": "Placeholder adventurer for the first playable milestone. Full level-five characters arrive with the rules engine.",
+  "miniature": {
+    "build": "average",
+    "heightMeters": 1.75,
+    "outfit": "tunic",
+    "ears": "round",
+    "palette": {
+      "primary": "#2f6f9f",
+      "secondary": "#8a5a2b",
+      "accent": "#d8d8d8",
+      "skin": "#d9a87e"
+    },
+    "accessories": ["sword", "shield"],
+    "effects": []
+  }
+}

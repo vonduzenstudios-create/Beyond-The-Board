@@ -1,0 +1,50 @@
+# Rules coverage
+
+Every mechanic the game uses is listed here with its provenance and its status. Provenance values
+come from `packages/rules/src/provenance.ts`:
+
+| Tag              | Meaning                                                           |
+| ---------------- | ----------------------------------------------------------------- |
+| `srd-5.2.1`      | System Reference Document 5.2.1 rule as written                   |
+| `srd-optional`   | Optional or variant rule from the SRD, enabled by a setting       |
+| `campaign`       | Specific to an adventure or campaign                              |
+| `gm-ruling`      | A ruling made by a GM during play, recorded with reason and scope |
+| `homebrew`       | Original rule or content, clearly labelled                        |
+| `rule-of-cool`   | A bounded creative ruling under the Rule of Cool system           |
+| `implementation` | A simplification the software makes; must be listed below         |
+
+Status: **implemented** (code and tests exist), **partial**, **planned**.
+
+## Implemented in the first milestone
+
+| Mechanic                                                                                          | Provenance       | Status      | Where / notes                                                                                                                          |
+| ------------------------------------------------------------------------------------------------- | ---------------- | ----------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| Creature sizes and space (Tiny to Gargantuan)                                                     | `srd-5.2.1`      | implemented | `rules/src/sizes.ts`. Table values need a final check against the official SRD 5.2.1 PDF.                                              |
+| Grid movement: 5 ft per square, diagonals 5 ft                                                    | `srd-5.2.1`      | implemented | `rules/src/movement.ts`, `spatial/src/movement.ts`. Wording to be verified against the SRD 5.2.1 text.                                 |
+| No diagonal step across a wall corner                                                             | `srd-5.2.1`      | implemented | Same files. To verify: whether SRD 5.2.1 keeps this as a core grid rule or a variant.                                                  |
+| Move through an ally's space, can't end there                                                     | `srd-5.2.1`      | implemented | `rules/src/movement.ts`, `spatial/src/occupancy.ts`.                                                                                   |
+| Can't move through a hostile creature's space                                                     | `srd-5.2.1`      | partial     | Size-difference exception (two sizes larger or smaller) not implemented. Neutral creatures are treated as blocking (`implementation`). |
+| Tiny creatures occupy one whole cell                                                              | `implementation` | implemented | Several Tiny creatures can't share a cell yet.                                                                                         |
+| Region-level visibility                                                                           | `implementation` | implemented | Stand-in for line of sight, light and vision: you see your region and regions through open doorways.                                   |
+| Campaign settings (leniency, difficulty, tone, verbosity, lethality, transparency, DC visibility) | `campaign`       | implemented | `rules/src/campaign-settings.ts`. Stored and changeable by the host; nothing reads them mechanically yet.                              |
+| Ruling categories (closed vocabulary)                                                             | `rule-of-cool`   | partial     | `rules/src/ruling-categories.ts`. Constrains GM profile data; no rulings are executed yet.                                             |
+
+## Planned
+
+| Area                                                                                    | Phase | Notes                                                                                         |
+| --------------------------------------------------------------------------------------- | ----- | --------------------------------------------------------------------------------------------- |
+| Ability checks, DCs, advantage/disadvantage, committed checks                           | 3     | No automatic natural 20 or 1 on ability checks. Degrees of success only as labelled settings. |
+| Speed limits per turn (a move is not yet limited by speed)                              | 7     | `findPath` already accepts a cost limit.                                                      |
+| Difficult terrain, doors (open, locked), elevation, flying                              | 4, 7  | Multiplier constant exists; nothing uses it yet.                                              |
+| Physical dice with authoritative results                                                | 5     | Result chosen by the session; die orientation chosen so the face lands without relabelling.   |
+| Effects: damage, healing, saves, conditions, areas, durations, concentration, resources | 6     | Data-driven, each with provenance.                                                            |
+| Characters: classes, species, SRD 5.2.1 backgrounds, equipment, spells                  | 6, 7  | Original backstories for every prebuilt character.                                            |
+| Initiative, actions, reactions, opportunity attacks, cover, line of sight               | 7     |                                                                                               |
+| Rests, exhaustion, death saves                                                          | 7, 8  |                                                                                               |
+
+## SRD attribution
+
+This work includes material from the System Reference Document 5.2.1 ("SRD 5.2.1") by Wizards of
+the Coast LLC, available at https://www.dndbeyond.com/srd. The SRD 5.2.1 is licensed under the
+Creative Commons Attribution 4.0 International License, available at
+https://creativecommons.org/licenses/by/4.0/legalcode.

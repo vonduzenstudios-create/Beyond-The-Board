@@ -1,0 +1,17 @@
+export { createRenderer } from './renderer';
+export { createSharedMaterials, type SharedMaterials } from './materials';
+export { TabletopScene, PLAYER_SEAT, DESKTOP_VIEW } from './tabletop-scene';
+export { TABLE } from './scene/table';
+export { BoardView, type BoardPick } from './board/board-view';
+export {
+  clampBoardTransform,
+  DEFAULT_BOARD_TRANSFORM,
+  fitToTableScale,
+  MAX_ZOOM,
+  MIN_ZOOM,
+  type BoardTransform,
+} from './board/board-transform';
+export { buildFigure, type BuiltFigure, type FigurePose } from './figures/figure-builder';
+export { PerfMonitor, type PerfSnapshot } from './perf/perf-monitor';
+export { XrSessionController, type XrAvailability } from './xr/xr-session';
+export { cellCenterMeters, metersToCell, positionToMeters } from './coords';

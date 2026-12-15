@@ -1,0 +1,19 @@
+{
+  "name": "@btb/protocol",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Wire contract between clients and the authoritative session: commands, client events, player views, messages.",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit -p ."
+  },
+  "dependencies": {
+    "@btb/core": "workspace:*",
+    "@btb/rules": "workspace:*",
+    "@btb/spatial": "workspace:*",
+    "zod": "4.6.7"
+  }
+}

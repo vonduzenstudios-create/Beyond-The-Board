@@ -1,0 +1,32 @@
+{
+  "name": "@btb/client",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Browser and WebXR client: composition root wiring transport, rendering, input and UI.",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit -p ."
+  },
+  "dependencies": {
+    "@btb/content": "workspace:*",
+    "@btb/core": "workspace:*",
+    "@btb/input": "workspace:*",
+    "@btb/protocol": "workspace:*",
+    "@btb/rendering": "workspace:*",
+    "@btb/rules": "workspace:*",
+    "@btb/session": "workspace:*",
+    "@btb/spatial": "workspace:*",
+    "@btb/ui": "workspace:*",
+    "@preact/signals": "2.12.0",
+    "preact": "11.3.0",
+    "three": "0.187.0"
+  },
+  "devDependencies": {
+    "@types/three": "0.187.0",
+    "iwer": "2.9.2",
+    "vite": "8.4.3"
+  }
+}

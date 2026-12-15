@@ -1,0 +1,103 @@
+import { rngStateFromSeed } from '@btb/core';
+import { footprintCells } from '@btb/rules';
+import { footprintAt, positionForAnchor } from '@btb/spatial';
+import { newlyRevealedRegionIds } from './knowledge';
+import {
+  SESSION_STATE_VERSION,
+  type CreatureRecord,
+  type PlayerRecord,
+  type SessionState,
+} from './state';
+import { requireTemplate, type SessionWorld } from './world';
+
+export interface PlayerSetup {
+  readonly playerId: string;
+  readonly displayName: string;
+  readonly isHost?: boolean;
+  /** Party characters (placement entity ids) this player controls. */
+  readonly characterIds: readonly string[];
+}
+
+export interface SessionSetup {
+  readonly sessionId: string;
+  readonly players: readonly PlayerSetup[];
+  /** Seed for the session RNG. Pass a fixed value in tests; a random one in play. */
+  readonly seed: number;
+}
+
+/** Initial state from the adventure's placements. Validates player/character assignments. */
+export function createInitialState(world: SessionWorld, setup: SessionSetup): SessionState {
+  if (setup.players.length === 0) throw new Error('A session needs at least one player');
+  if (setup.players.filter((player) => player.isHost).length !== 1) {
+    throw new Error('Exactly one player must be the host');
+  }
+  const controllerOf = new Map<string, string>();
+  const players: Record<string, PlayerRecord> = {};
+  for (const player of setup.players) {
+    if (players[player.playerId]) throw new Error(`Duplicate player "${player.playerId}"`);
+    for (const characterId of player.characterIds) {
+      if (controllerOf.has(characterId))
+        throw new Error(`Character "${characterId}" has two controllers`);
+      controllerOf.set(characterId, player.playerId);
+    }
+    players[player.playerId] = {
+      playerId: player.playerId,
+      displayName: player.displayName,
+      isHost: player.isHost ?? false,
+      characterIds: [...player.characterIds],
+    };
+  }
+
+  const creatures: Record<string, CreatureRecord> = {};
+  for (const placement of world.adventure.placements) {
+    const template = requireTemplate(world, placement.templateId);
+    const controlledBy = controllerOf.get(placement.entityId) ?? null;
+    if (controlledBy && placement.faction !== 'party') {
+      throw new Error(
+        `Players can only control party characters; "${placement.entityId}" is ${placement.faction}`,
+      );
+    }
+    const [col, row] = placement.cell;
+    creatures[placement.entityId] = {
+      entityId: placement.entityId,
+      templateId: placement.templateId,
+      faction: placement.faction,
+      locationId: placement.locationId,
+      position: positionForAnchor({ col, row }, footprintCells(template.size)),
+      controlledBy,
+    };
+  }
+  for (const characterId of controllerOf.keys()) {
+    if (!creatures[characterId])
+      throw new Error(`Player controls unknown character "${characterId}"`);
+  }
+
+  let state: SessionState = {
+    schemaVersion: SESSION_STATE_VERSION,
+    sessionId: setup.sessionId,
+    adventureId: world.adventure.id,
+    lastSeq: 0,
+    gameMasterId: null,
+    campaignOverrides: {},
+    players,
+    creatures,
+    partyKnowledge: { revealedRegions: {} },
+    rng: rngStateFromSeed(setup.seed),
+  };
+
+  // The party starts knowing what it can see from where it stands.
+  const byLocation = new Map<string, ReturnType<typeof footprintAt>>();
+  for (const creature of Object.values(creatures)) {
+    if (creature.faction !== 'party') continue;
+    const size = footprintCells(requireTemplate(world, creature.templateId).size);
+    const cells = byLocation.get(creature.locationId) ?? [];
+    cells.push(...footprintAt(creature.position, size));
+    byLocation.set(creature.locationId, cells);
+  }
+  const revealedRegions: Record<string, string[]> = {};
+  for (const [locationId, cells] of byLocation) {
+    revealedRegions[locationId] = newlyRevealedRegionIds(world, state, locationId, cells);
+  }
+  state = { ...state, partyKnowledge: { revealedRegions } };
+  return state;
+}

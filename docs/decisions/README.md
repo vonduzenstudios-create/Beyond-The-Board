@@ -1,0 +1,22 @@
+# Architecture decision records
+
+Short records of decisions that are expensive to reverse. Status says whether each is implemented.
+Full reasoning for D1 to D14 is in `../ARCHITECTURE_REVIEW.md`.
+
+| ADR                                                                    | Decision                                                 | Status                                                      |
+| ---------------------------------------------------------------------- | -------------------------------------------------------- | ----------------------------------------------------------- |
+| [0001](0001-authoritative-session-runs-on-a-server-in-production.md)   | Authoritative session runs on a server in production     | Accepted. Local host implemented; server planned (phase 3). |
+| [0002](0002-packages-and-enforced-dependency-direction.md)             | Packages and enforced dependency direction               | Accepted. Implemented and enforced.                         |
+| [0003](0003-state-model-commands-events-pure-reducers-snapshots.md)    | State model: commands, events, pure reducers, snapshots  | Accepted. Implemented.                                      |
+| [0004](0004-fixed-point-positions-grid-occupancy-derived.md)           | Fixed-point positions; grid occupancy derived            | Accepted (supersedes review D3). Implemented.               |
+| [0005](0005-content-secrecy.md)                                        | Content secrecy                                          | Accepted. Partly implemented.                               |
+| [0006](0006-visibility-by-audience-and-per-player-projection.md)       | Visibility by audience and per-player projection         | Accepted. Implemented.                                      |
+| [0007](0007-zod-as-the-single-schema-source.md)                        | Zod as the single schema source                          | Accepted. Implemented for content, protocol and saves.      |
+| [0008](0008-transport-agnostic-protocol.md)                            | Transport-agnostic protocol                              | Accepted. Local transport implemented; network planned.     |
+| [0009](0009-ai-authority-the-gm-issues-commands-never-writes-state.md) | AI authority: the GM issues commands, never writes state | Accepted. Planned (phase 3).                                |
+| [0010](0010-data-driven-rules-effects.md)                              | Data-driven rules effects                                | Accepted. Planned (phase 6).                                |
+| [0011](0011-rendering-webgl2-merged-vertex-coloured-low-poly-art.md)   | Rendering: WebGL2, merged vertex-coloured low-poly art   | Accepted. Implemented.                                      |
+| [0012](0012-naming-game-master-everywhere.md)                          | Naming: Game Master everywhere                           | Accepted. Implemented.                                      |
+| [0013](0013-tooling.md)                                                | Tooling                                                  | Accepted. Implemented.                                      |
+| [0014](0014-ui-preact-on-desktop-shared-view-models.md)                | UI: Preact on desktop, shared view-models                | Accepted. Desktop implemented; VR panels planned.           |
+| [0015](0015-board-scale-fits-the-table.md)                             | Board scale fits the table                               | Provisional. Implemented.                                   |

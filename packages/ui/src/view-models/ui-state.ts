@@ -1,0 +1,78 @@
+import type { PlayerView } from '@btb/protocol';
+import { signal, type Signal } from '@preact/signals-core';
+
+/**
+ * Presentation state shared by every interface (desktop DOM today, VR panels later). Plain
+ * signals with no DOM or three.js types, so any presenter can read them.
+ */
+export interface PerfStats {
+  readonly fps: number;
+  readonly frameMs: number;
+  readonly worstFrameMs: number;
+  readonly cpuMs: number;
+  readonly drawCalls: number;
+  readonly triangles: number;
+  readonly geometries: number;
+  readonly textures: number;
+  readonly programs: number;
+}
+
+export interface XrInputSummary {
+  readonly handedness: string;
+  readonly profiles: readonly string[];
+  readonly isHand: boolean;
+}
+
+export interface Notice {
+  readonly id: number;
+  readonly tone: 'info' | 'warning';
+  readonly text: string;
+}
+
+export type XrStatus = 'checking' | 'unsupported' | 'insecure-context' | 'supported' | 'active';
+
+export interface UiState {
+  readonly view: Signal<PlayerView | undefined>;
+  readonly connection: Signal<'connecting' | 'connected' | 'error'>;
+  readonly gridVisible: Signal<boolean>;
+  readonly perfVisible: Signal<boolean>;
+  readonly perf: Signal<PerfStats | undefined>;
+  readonly xrStatus: Signal<XrStatus>;
+  readonly xrInputs: Signal<readonly XrInputSummary[]>;
+  readonly selectedCreatureId: Signal<string | null>;
+  readonly tooltip: Signal<{
+    readonly text: string;
+    readonly x: number;
+    readonly y: number;
+  } | null>;
+  readonly notices: Signal<readonly Notice[]>;
+  readonly helpOpen: Signal<boolean>;
+  notify(text: string, tone?: Notice['tone']): void;
+  dismiss(id: number): void;
+}
+
+const NOTICE_LIMIT = 4;
+
+export function createUiState(): UiState {
+  let nextNotice = 1;
+  const notices = signal<readonly Notice[]>([]);
+  return {
+    view: signal(undefined),
+    connection: signal('connecting'),
+    gridVisible: signal(false),
+    perfVisible: signal(false),
+    perf: signal(undefined),
+    xrStatus: signal('checking'),
+    xrInputs: signal([]),
+    selectedCreatureId: signal(null),
+    tooltip: signal(null),
+    notices,
+    helpOpen: signal(false),
+    notify(text, tone = 'info') {
+      notices.value = [...notices.value, { id: nextNotice++, tone, text }].slice(-NOTICE_LIMIT);
+    },
+    dismiss(id) {
+      notices.value = notices.value.filter((notice) => notice.id !== id);
+    },
+  };
+}

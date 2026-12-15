@@ -1,0 +1,43 @@
+import { loadContent, type ContentBundle, type RawContentFile } from '@btb/content';
+
+/**
+ * Bundles content/ into the client. Milestone 1 runs the session in the browser (offline/dev
+ * mode), so the whole adventure, secrets included, is in this bundle. Once the Phase 3 server
+ * exists, production builds will bundle public content only (see ADR 0005).
+ */
+const files = (modules: Record<string, unknown>): RawContentFile[] =>
+  Object.entries(modules)
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([path, data]) => ({ path: path.replace(/^(\.\.\/)+/, ''), data }));
+
+export function loadBundledContent(): ContentBundle {
+  const result = loadContent({
+    gameMasters: files(
+      import.meta.glob('../../../../content/game-masters/*.json', {
+        eager: true,
+        import: 'default',
+      }),
+    ),
+    comparisonScenarios: files(
+      import.meta.glob('../../../../content/game-masters/scenarios/*.json', {
+        eager: true,
+        import: 'default',
+      }),
+    ),
+    creatures: files(
+      import.meta.glob('../../../../content/creatures/*.json', { eager: true, import: 'default' }),
+    ),
+    adventures: files(
+      import.meta.glob('../../../../content/adventures/*/adventure.json', {
+        eager: true,
+        import: 'default',
+      }),
+    ),
+  });
+  if (!result.ok) {
+    throw new Error(
+      `Invalid content:\n${result.problems.map((p) => `${p.path}: ${p.message}`).join('\n')}`,
+    );
+  }
+  return result.bundle;
+}
