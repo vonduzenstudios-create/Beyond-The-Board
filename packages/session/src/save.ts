@@ -4,7 +4,7 @@ import { RecordedEventSchema } from './audience';
 import { checkInvariants } from './invariants';
 import { CommandLedgerSchema, emptyLedger } from './ledger';
 import { createGameSession, type GameSession } from './session';
-import { objectivesHolding } from './adventure-state';
+import { conditionHolds } from './adventure-state';
 import { SHORTHAND_OBJECTIVE_ID } from '@btb/content';
 import { DEFAULT_TIMING, SessionStateSchema, type SessionState } from './state';
 import { createWorld, type SessionWorld } from './world';
@@ -128,7 +128,10 @@ export function restoreSession(data: unknown, content: ContentBundle): RestoreRe
     };
   }
   const world = createWorld(content, state.adventureId);
-  state = withContentDefaults(world, state);
+  // Saves from before objectives were recorded one by one (ADR 0024) have no list of them.
+  const rawState = (migrated as { state?: Record<string, unknown> }).state;
+  const recorded = Array.isArray(rawState?.['objectivesCompleted']);
+  state = withContentDefaults(world, state, recorded);
   const problems: string[] = [];
   if (state.gameMasterId !== null && !content.gameMasters.has(state.gameMasterId)) {
     problems.push(`Save uses GM "${state.gameMasterId}", which is not installed`);
@@ -148,7 +151,11 @@ export function restoreSession(data: unknown, content: ContentBundle): RestoreRe
  * Objects and NPC attitudes a save from before they existed does not hold take their content
  * values (with the exception of doors to secrets already found, above).
  */
-function withContentDefaults(world: SessionWorld, state: SessionState): SessionState {
+function withContentDefaults(
+  world: SessionWorld,
+  state: SessionState,
+  recorded: boolean,
+): SessionState {
   const objects = { ...state.objects };
   const discovered = new Set(state.knowledge['party']?.discoveredSecrets ?? []);
   for (const object of world.adventure.objects) {
@@ -183,15 +190,15 @@ function withContentDefaults(world: SessionWorld, state: SessionState): SessionS
   }
   const { objectiveComplete, ...rest } = state;
   const restored = { ...rest, objects, creatures, keys, adventureState };
-  // An objective stays complete once recorded. Saves from before objectives were recorded one by
-  // one carry a single flag, and saves from before that carry nothing: objectives that hold now
-  // count as complete, as they did then (ADR 0023).
-  const legacy = objectiveComplete === true ? [SHORTHAND_OBJECTIVE_ID] : [];
-  const completed = [...state.objectivesCompleted];
-  for (const id of [...legacy, ...objectivesHolding(world, restored)]) {
-    if (!completed.includes(id) && world.objectives.some((objective) => objective.id === id)) {
-      completed.push(id);
-    }
-  }
-  return { ...restored, objectivesCompleted: completed };
+  // Recorded progress is restored as it was: objectives and the ending are recorded by events
+  // (ADR 0024), never re-derived on load, so nothing is added, dropped or replayed. Anything that
+  // holds but is unrecorded is recorded, with its events, by the next accepted command.
+  if (recorded) return restored;
+  // Older saves knew one objective, the version 1 shorthand. It counts as complete if they say so
+  // or, for saves from before even that flag (ADR 0023), if it holds now, as it did then.
+  const shorthand = world.objectives.find((objective) => objective.id === SHORTHAND_OBJECTIVE_ID);
+  const complete =
+    shorthand !== undefined &&
+    (objectiveComplete === true || conditionHolds(world, restored, shorthand.completeWhen));
+  return { ...restored, objectivesCompleted: complete ? [SHORTHAND_OBJECTIVE_ID] : [] };
 }

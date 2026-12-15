@@ -234,7 +234,11 @@ Implemented (R2): the ruling context lists the adventure's declared state (`setB
 values, transitions), objectives and endings with the persona, and what is true now (`progress`)
 with the turn. Every GM may answer with `set-state` for `setBy: gm` state within its declared values
 and transitions, bound it in a check and require it with a `state-is` precondition. Narration sees
-only party-visible state changes, completed party objectives and the ending reached.
+only party-visible state changes, completed party objectives and the ending reached. Combined
+calls stay narration-safe: path C strips GM-only state, hidden objectives, conditions naming
+anything out of view and all endings, and falls back to separate interpretation and narration when
+the check itself names GM-only state; path D keeps a combined narration only while the adventure
+declares nothing hidden (ADR 0024, implementation notes).
 
 Planned for phase 3 step 5. Interaction `words` only speed up obvious
 matches; any other phrasing still reaches the GM, which may cite the same interaction. A discovery

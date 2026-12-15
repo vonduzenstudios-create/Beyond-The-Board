@@ -1,4 +1,4 @@
-import type { Condition, GameMasterProfile } from '@btb/content';
+import { conditionLeaves, type Condition, type GameMasterProfile } from '@btb/content';
 import type { Basis } from '@btb/protocol';
 import {
   abilityModifier,
@@ -209,7 +209,8 @@ export interface AdjudicationContext {
       /** `gm` objectives are never mentioned to players. */
       readonly visibility: 'party' | 'gm';
       readonly optional: boolean;
-      readonly completeWhen: Condition;
+      /** Absent in narration-safe contexts when it names anything the party cannot see. */
+      readonly completeWhen?: Condition;
     }[];
     /**
      * Declared state (ADR 0024). Fixed for the session; values now are in `progress`. Only
@@ -726,4 +727,134 @@ export function interpretationContext(
     },
     basis,
   };
+}
+
+/**
+ * Whether the adventure's declarations in a ruling context hold nothing the players may not know,
+ * so a narration written from that context may be shown (path D, docs/AI_GM_SPEC.md; ADR 0024).
+ * Conservative: any GM-only state or objective, any ending (its conditions are undisclosed until
+ * one is reached, and the others never are), or a party objective whose condition names something
+ * the party has not found (an undiscovered secret, a concealed object, an unseen region or
+ * creature, a holder other than the party) makes it unsafe, and the narration is then written
+ * separately from a narration-safe context.
+ */
+export function adventureNarrationSafe(world: SessionWorld, state: SessionState): boolean {
+  const adventure = world.adventure;
+  if (adventure.state.some((variable) => variable.visibility !== 'party')) return false;
+  if (world.objectives.some((objective) => objective.visibility !== 'party')) return false;
+  if (adventure.endings.length > 0) return false;
+  const party = knowledgeOf(state, 'party');
+  const objectKnown = (objectId: string): boolean => {
+    const object = adventure.objects.find((candidate) => candidate.id === objectId);
+    return (
+      object !== undefined &&
+      (object.concealedBy === undefined || party.discoveredSecrets.includes(object.concealedBy))
+    );
+  };
+  const creatureSeen = (id: string): boolean => {
+    const creature = state.creatures[id];
+    return (
+      creature !== undefined &&
+      (creature.faction === 'party' || isCreatureVisibleToParty(world, state, creature))
+    );
+  };
+  return world.objectives.every((objective) =>
+    conditionLeaves(objective.completeWhen).every((leaf) => {
+      if ('state-is' in leaf || 'objective-done' in leaf) return true; // party-only, checked above
+      if ('object-state' in leaf) return objectKnown(leaf['object-state'][0]);
+      if ('holds-item' in leaf) {
+        const { holder, item } = leaf['holds-item'];
+        return holder === 'party' && objectKnown(item.objectId);
+      }
+      if ('knows-secret' in leaf) return party.discoveredSecrets.includes(leaf['knows-secret']);
+      if ('attitude-at-least' in leaf) return creatureSeen(leaf['attitude-at-least'][0]);
+      if ('present-in-region' in leaf) {
+        const { who, locationId, regionId } = leaf['present-in-region'];
+        return (
+          (who === 'party' || creatureSeen(who)) &&
+          (party.revealedRegions[locationId] ?? []).includes(regionId)
+        );
+      }
+      return false;
+    }),
+  );
+}
+
+/**
+ * The adventure part of a context made narration-safe (path C, ADR 0024): party objectives, with
+ * their conditions only where every part is already in view, party state by name only, no possible
+ * values and no endings; progress limited to what the party can see. Interpretation chooses within the committed bounds, which carry the
+ * values it may set, so it needs nothing more.
+ */
+export function narrationSafeAdventure(
+  adventure: AdjudicationContext['adventure'],
+  scene: { readonly objects: readonly { readonly id: string }[] },
+): AdjudicationContext['adventure'] {
+  const objectives = adventure.objectives.filter((objective) => objective.visibility === 'party');
+  const state = adventure.state.filter((variable) => variable.visibility === 'party');
+  const objectiveIds = new Set(objectives.map((objective) => objective.id));
+  const stateIds = new Set(state.map((variable) => variable.id));
+  const seen = new Set(scene.objects.map((object) => object.id));
+  // A condition stays only if every part names what this context already shows: party state,
+  // objects in the scene, party objectives. Anything else may be undiscovered.
+  const visible = (condition: Condition): boolean =>
+    conditionLeaves(condition).every(
+      (leaf) =>
+        ('state-is' in leaf && stateIds.has(leaf['state-is'][0])) ||
+        ('object-state' in leaf && seen.has(leaf['object-state'][0])) ||
+        ('objective-done' in leaf && objectiveIds.has(leaf['objective-done'])),
+    );
+  return {
+    title: adventure.title,
+    briefing: '',
+    objectives: objectives.map((objective) => ({
+      id: objective.id,
+      text: objective.text,
+      visibility: objective.visibility,
+      optional: objective.optional,
+      ...(objective.completeWhen && visible(objective.completeWhen)
+        ? { completeWhen: objective.completeWhen }
+        : {}),
+    })),
+    state: state.map((variable) => ({
+      id: variable.id,
+      label: variable.label,
+      values: [],
+      visibility: variable.visibility,
+      setBy: variable.setBy,
+    })),
+    endings: [],
+    progress: {
+      objectivesCompleted: adventure.progress.objectivesCompleted.filter((id) =>
+        objectiveIds.has(id),
+      ),
+      state: Object.fromEntries(
+        Object.entries(adventure.progress.state).filter(([id]) => stateIds.has(id)),
+      ),
+      endingId: adventure.progress.endingId,
+    },
+  };
+}
+
+/**
+ * Whether a committed check names GM-only declared state (bounds, outcomes or preconditions):
+ * its interpretation then needs that state, so it cannot share a call with narration (path C).
+ */
+export function checkNamesHiddenState(
+  check: CheckSpec,
+  adventure: AdjudicationContext['adventure'],
+): boolean {
+  const hidden = new Set(
+    adventure.state.filter((variable) => variable.visibility !== 'party').map((v) => v.id),
+  );
+  if (hidden.size === 0) return false;
+  return (
+    check.permitted.some((bound) => bound.category === 'set-state' && hidden.has(bound.id)) ||
+    [...check.outcomes.success, ...check.outcomes.failure].some(
+      (consequence) => consequence.category === 'set-state' && hidden.has(consequence.id),
+    ) ||
+    check.preconditions.some(
+      (precondition) => precondition.kind === 'state-is' && hidden.has(precondition.id),
+    )
+  );
 }

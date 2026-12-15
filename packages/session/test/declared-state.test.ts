@@ -102,6 +102,21 @@ function declaredContent(overrides: Record<string, unknown> = {}): ContentBundle
   return result.bundle;
 }
 
+/** The version 1 fixture with the chest (the shorthand objective's object) in another state. */
+function contentWithChest(state: string): ContentBundle {
+  const raw = rawContent();
+  const base = adventureData();
+  const objects = (base['objects'] as Record<string, unknown>[]).map((object) =>
+    object['id'] === 'chest' ? { ...object, state } : object,
+  );
+  const result = loadContent({
+    ...raw,
+    adventures: [{ path: 'adventures/test/adventure.json', data: adventureData({ objects }) }],
+  });
+  if (!result.ok) throw new Error(result.problems.map((p) => p.message).join('\n'));
+  return result.bundle;
+}
+
 function table(): Table {
   return new Table({ content: declaredContent() });
 }
@@ -318,6 +333,93 @@ describe('declared state (ADR 0024)', () => {
     expect(state.endingId).toBe('quiet');
   });
 
+  it('restores recorded progress exactly and records what is unrecorded with events, once', () => {
+    const t = table();
+    ringBell(t);
+    moveTo(t, 'hero-1', 5, 2);
+    moveTo(t, 'hero-1', 6, 2);
+    // A save whose record lags the world (content gained objectives after it was made): restore
+    // changes nothing it did not record; the next accepted command records the rest, in order.
+    const save = JSON.parse(JSON.stringify(createSaveFile(t.session))) as {
+      state: Record<string, unknown>;
+    };
+    save.state['objectivesCompleted'] = ['ring-bell'];
+    save.state['endingId'] = null;
+    const restored = restoreSession(save, declaredContent());
+    if (!restored.ok) throw new Error(restored.problems.join('\n'));
+    const session = restored.session;
+    expect(session.getState().objectivesCompleted).toEqual(['ring-bell']);
+    expect(session.getState().endingId).toBeNull();
+    const before = session.getEventLog().length;
+    session.submit(
+      { kind: 'player', playerId: 'host' },
+      {
+        id: 'after-restore',
+        type: 'MoveCharacter',
+        payload: { characterId: 'hero-1', destination: { col: 7, row: 2 } },
+      },
+      t.now,
+    );
+    const added = session
+      .getEventLog()
+      .slice(before)
+      .map((recorded) => recorded.event)
+      .filter((event) => event.type === 'ObjectiveCompleted' || event.type === 'EndingReached');
+    expect(added.map((event) => event.payload)).toEqual([
+      { objectiveId: 'reach-den', text: 'Reach the den.' },
+      { objectiveId: 'both', text: 'Ring the bell and reach the den.' },
+      { endingId: 'quiet', text: 'The bell fades and the cave falls quiet.' },
+    ]);
+    expect(session.getState().objectivesCompleted).toEqual(['ring-bell', 'reach-den', 'both']);
+  });
+
+  it('a restored session never records completed outcomes again', () => {
+    const t = table();
+    ringBell(t);
+    moveTo(t, 'hero-1', 5, 2);
+    moveTo(t, 'hero-1', 6, 2);
+    const restored = restoreSession(
+      JSON.parse(JSON.stringify(createSaveFile(t.session))),
+      declaredContent(),
+    );
+    if (!restored.ok) throw new Error(restored.problems.join('\n'));
+    const session = restored.session;
+    const before = session.getEventLog().length;
+    session.submit(
+      { kind: 'player', playerId: 'host' },
+      {
+        id: 'after-restore',
+        type: 'MoveCharacter',
+        payload: { characterId: 'hero-1', destination: { col: 7, row: 2 } },
+      },
+      t.now,
+    );
+    const types = session
+      .getEventLog()
+      .slice(before)
+      .map((recorded) => recorded.event.type);
+    expect(types).toContain('CreatureMoved');
+    expect(types).not.toContain('ObjectiveCompleted');
+    expect(types).not.toContain('EndingReached');
+  });
+
+  it('a legacy save under version 2 content gains no progress it never recorded', () => {
+    const t = table();
+    ringBell(t);
+    const save = JSON.parse(JSON.stringify(createSaveFile(t.session))) as {
+      state: Record<string, unknown>;
+    };
+    // As a save from before ADR 0024 would read: no list, no ending.
+    delete save.state['objectivesCompleted'];
+    delete save.state['endingId'];
+    save.state['objectiveComplete'] = false;
+    const restored = restoreSession(save, declaredContent());
+    if (!restored.ok) throw new Error(restored.problems.join('\n'));
+    // "ring-bell" holds, but only the version 1 shorthand is ever re-derived on load.
+    expect(restored.session.getState().objectivesCompleted).toEqual([]);
+    expect(restored.session.getState().endingId).toBeNull();
+  });
+
   it('restores saves from before declared state with content defaults', () => {
     const t = table();
     const save = JSON.parse(JSON.stringify(createSaveFile(t.session))) as {
@@ -352,6 +454,18 @@ describe('declared state (ADR 0024)', () => {
 });
 
 describe('the single objective shorthand (version 1 adventures)', () => {
+  it('counts a holding shorthand objective in saves from before it was recorded, as before', () => {
+    const t = new Table({ content: contentWithChest('open') });
+    const save = JSON.parse(JSON.stringify(createSaveFile(t.session))) as {
+      state: Record<string, unknown>;
+    };
+    delete save.state['objectivesCompleted'];
+    delete save.state['objectiveComplete'];
+    const restored = restoreSession(save, t.session.world.content);
+    if (!restored.ok) throw new Error(restored.problems.join('\n'));
+    expect(restored.session.getState().objectivesCompleted).toEqual(['objective']);
+  });
+
   it('restores a legacy completion flag as the shorthand objective', () => {
     const t = new Table();
     const save = JSON.parse(JSON.stringify(createSaveFile(t.session))) as {

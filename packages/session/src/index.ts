@@ -83,13 +83,7 @@ export { effectiveSettings } from './adjudication/common';
 export { MAX_ATTEMPTS_PER_STAGE } from './handlers/gm-stage';
 export { PROBLEM_LABELS } from './handlers/gm-stage';
 export { keyHoldersOf } from './adjudication/consequences';
-export {
-  conditionHolds,
-  stateValue,
-  stateVariable,
-  progressEvents,
-  objectivesHolding,
-} from './adventure-state';
+export { conditionHolds, stateValue, stateVariable, progressEvents } from './adventure-state';
 export {
   EARSHOT_FEET,
   handoverProblem,

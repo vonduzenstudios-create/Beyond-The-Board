@@ -1,5 +1,5 @@
 import { attitudeRank, type Consequence } from '@btb/rules';
-import { conditionLeaves } from '@btb/content';
+import type { Condition } from '@btb/content';
 import type { InterpretationContext } from '../context';
 import { outcomeLine, type NarratedOutcome, type NarrationContext } from '../narration';
 import { fill, pick, voiceFor, type Voice } from './voices';
@@ -246,27 +246,71 @@ export function predictedNarrationContext(
     known: context.known
       .filter((thing) => thing.kind === 'discovery' && !thing.private)
       .map((thing) => ({ title: thing.title, text: thing.text })),
-    // A preview from the proposal alone: an open objective one of whose object conditions this
-    // change meets. The engine records the real completion (ADR 0023, ADR 0024).
+    // Announced only when the proposal provably completes it (see predictedComplete); the
+    // engine records the real completion (ADR 0023, ADR 0024).
     objectivesCompleted: context.adventure.objectives
       .filter(
         (objective) =>
           objective.visibility === 'party' &&
           !context.adventure.progress.objectivesCompleted.includes(objective.id) &&
-          conditionLeaves(objective.completeWhen).some(
-            (leaf) =>
-              'object-state' in leaf &&
-              consequences.some(
-                (c) =>
-                  c.category === 'environment' &&
-                  c.objectId === leaf['object-state'][0] &&
-                  c.state === leaf['object-state'][1],
-              ),
-          ),
+          objective.completeWhen !== undefined &&
+          predictedComplete(context, consequences, objective.completeWhen) === true,
       )
       .map((objective) => objective.text),
     adventureEnding: null,
     recent: context.recent,
     holder: { kind: 'party' },
   };
+}
+
+/**
+ * Whether a condition will hold once the proposal applies, as far as the context can tell:
+ * `true`, `false`, or `undefined` when it cannot tell (three-valued, so `not` of an unknown stays
+ * unknown). Reads declared state, object states in the scene and completed objectives, with the
+ * proposal's own changes; anything else (custody, knowledge, attitudes, presence) is unknown. A
+ * preview for the mock narrator only: it never announces what it cannot prove.
+ */
+export function predictedComplete(
+  context: InterpretationContext,
+  consequences: readonly Consequence[],
+  condition: Condition,
+): boolean | undefined {
+  const recurse = (inner: Condition) => predictedComplete(context, consequences, inner);
+  if ('all' in condition) {
+    const results = condition.all.map(recurse);
+    if (results.includes(false)) return false;
+    return results.every((result) => result === true) ? true : undefined;
+  }
+  if ('any' in condition) {
+    const results = condition.any.map(recurse);
+    if (results.includes(true)) return true;
+    return results.every((result) => result === false) ? false : undefined;
+  }
+  if ('not' in condition) {
+    const inner = recurse(condition.not);
+    return inner === undefined ? undefined : !inner;
+  }
+  if ('state-is' in condition) {
+    const [id, value] = condition['state-is'];
+    const set = consequences.filter((c) => c.category === 'set-state' && c.id === id).at(-1);
+    const now = set?.category === 'set-state' ? set.value : context.adventure.progress.state[id];
+    return now === undefined ? undefined : now === value;
+  }
+  if ('object-state' in condition) {
+    const [id, value] = condition['object-state'];
+    const changed = consequences
+      .filter((c) => c.category === 'environment' && c.objectId === id)
+      .at(-1);
+    const now =
+      changed?.category === 'environment'
+        ? changed.state
+        : context.scene.objects.find((object) => object.id === id)?.state;
+    return now === undefined ? undefined : now === value;
+  }
+  if ('objective-done' in condition) {
+    return context.adventure.progress.objectivesCompleted.includes(condition['objective-done'])
+      ? true
+      : undefined;
+  }
+  return undefined;
 }

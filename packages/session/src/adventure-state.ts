@@ -201,10 +201,3 @@ export function progressEvents(world: SessionWorld, state: SessionState): Pendin
   }
   return events;
 }
-
-/** Objectives that hold now, recorded or not: for restoring saves from before they were recorded. */
-export function objectivesHolding(world: SessionWorld, state: SessionState): string[] {
-  return world.objectives
-    .filter((objective) => conditionHolds(world, state, objective.completeWhen))
-    .map((objective) => objective.id);
-}

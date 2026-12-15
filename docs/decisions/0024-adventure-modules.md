@@ -254,10 +254,21 @@ endings, with these choices made while building it:
   well as inside the consequence batch, and recorded once (`ObjectiveCompleted` with
   `objectiveId`, `EndingReached`). The version 1 `objective` is normalized to an objective with id
   `objective`; old `ObjectiveCompleted` events without an id mean it. Saves keep
-  `SESSION_STATE_VERSION` 2: missing fields take content defaults, the old `objectiveComplete` flag
-  becomes `objectivesCompleted`, and objectives that hold on restore count as complete, as before.
+  `SESSION_STATE_VERSION` 2 and missing declared state takes its initial value. Recorded progress
+  is restored exactly and never re-derived: an objective or ending that holds but was not recorded
+  is recorded, with its events and in order, by the next accepted command. Only saves from before
+  this change (no list) are migrated: the old `objectiveComplete` flag, or the version 1 shorthand
+  holding on load as before ADR 0023's flag, becomes `objectivesCompleted: ["objective"]`.
 - Protocol 8: `PlayerView.objective` becomes `objectives`, plus party-visible `adventureState` and
   the `ending` reached. GM-only objectives and state are never projected.
 - The ruling prompt caches declarations with the persona; the values now (`progress`) travel with
   the turn. Narration receives party-visible state changes, completed party objectives and the
   ending text, never GM-only state.
+- Combined calls (review of PR 18). Path C's narration-safe context keeps party objectives (with
+  their conditions only where every part is in view), party state by name, no possible values,
+  no endings and party progress only; a check whose bounds, outcomes or preconditions name GM-only
+  state is interpreted alone and narrated separately. Path D keeps a no-roll answer's narration
+  only while the adventure declares nothing hidden (no GM-only state or objectives, no endings, and
+  party objective conditions that name only what the party has found); otherwise narration is a
+  separate call. The mock narrator previews a completion only when it can prove it (three-valued
+  conditions); the engine's recorded events stay the authority.
