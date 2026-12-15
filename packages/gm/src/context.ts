@@ -18,14 +18,19 @@ import {
 } from '@btb/rules';
 import {
   creatureFootprint,
+  describeRoom,
   distanceFeet,
   effectiveSettings,
   isCreatureVisibleToParty,
   isObjectVisibleToParty,
   knowledgeOf,
   objectCells,
+  objectRegionIds,
   presenceKey,
+  primaryRegionOf,
   regionIdsOf,
+  regionName,
+  roomOf,
   type AdjudicationRecord,
   type CreatureRecord,
   type SessionState,
@@ -83,6 +88,11 @@ export interface SceneCreature {
   readonly effects: readonly TemporaryEffect[];
   readonly distanceFeet: number;
   readonly regionNames: readonly string[];
+  /**
+   * Whether it shares the actor's room. A creature elsewhere stays where it is: it may hear a
+   * call within earshot, but it cannot see this room or what is in it.
+   */
+  readonly inRoom: boolean;
   /** Adjudication only. */
   readonly gmNotes?: string;
   /** Adjudication only: secrets this NPC could tell. */
@@ -99,11 +109,34 @@ export interface SceneObject {
   readonly kind: 'door' | 'feature';
   readonly description: string;
   readonly state: ObjectState;
+  /** What anyone looking at it sees now, when the adventure says. */
+  readonly looksLike?: string;
   readonly distanceFeet: number;
+  /** Rooms it is in (both sides of a door). */
+  readonly regionNames: readonly string[];
+  /** Whether it is in the actor's room (visible here), or only known elsewhere. */
+  readonly inRoom: boolean;
+  /** Other words players use for it. */
+  readonly aliases?: readonly string[];
+  /** Scenery: no ruling may change its state. */
+  readonly fixed?: true;
+  /**
+   * A known working control: using it sets the object to `opensTo` with no roll, every time.
+   * Visible to the players once they know the object.
+   */
+  readonly mechanism?: { readonly name: string; readonly opensTo: ObjectState };
   /** Adjudication only. */
   readonly gmNotes?: string;
   /** Adjudication only. */
   readonly keyHolders?: readonly string[];
+}
+
+/** Where the actor stands, as the party sees it now: authored text and current state. */
+export interface SceneRoom {
+  readonly id: string;
+  readonly name: string;
+  /** Narration-safe: built only from what the party can see. */
+  readonly description: string;
 }
 
 /** An undiscovered secret the GM may rule on here. Adjudication only. */
@@ -118,6 +151,11 @@ export interface SceneSecret {
   readonly searchableHere: boolean;
   /** NPCs in the scene who know it and could tell it. */
   readonly toldBy: readonly string[];
+  /**
+   * Words for a visible telltale: deliberately inspecting it here finds the secret with no roll.
+   * A general search uses the check in the GM notes.
+   */
+  readonly revealedByInspecting?: readonly string[];
 }
 
 export interface KnownThing {
@@ -167,6 +205,8 @@ export interface AdjudicationContext {
     /** The location's id: the one `present` preconditions name (never a region id). */
     readonly locationId: string;
     readonly locationName: string;
+    /** The actor's room. Engine facts here outrank anything earlier prose said. */
+    readonly room: SceneRoom | null;
     readonly creatures: readonly SceneCreature[];
     readonly objects: readonly SceneObject[];
     readonly secrets: readonly SceneSecret[];
@@ -177,6 +217,11 @@ export interface AdjudicationContext {
    * heard back. The current action continues it.
    */
   readonly recent: readonly Exchange[];
+  /**
+   * Present on a retry: why this stage's earlier answers were rejected, with legal alternatives.
+   * Strict validation stands; fix the answer, do not repeat it.
+   */
+  readonly retry?: { readonly problems: readonly string[] };
 }
 
 /** One turn of the table's recent conversation. Narration-safe: the party saw all of it. */
@@ -372,6 +417,7 @@ export function retrieveContext(
   entities[actor.entityId] = actor.rev;
   readPresence(actor);
 
+  const sameRoom = (ids: readonly string[]): boolean => ids.some((id) => actorRegions.has(id));
   const inScene = (creature: CreatureRecord): boolean =>
     creature.locationId === actor.locationId &&
     (creature.entityId === actor.entityId ||
@@ -400,6 +446,7 @@ export function retrieveContext(
       effects: creature.effects,
       distanceFeet: distanceFeet(actorCells, creatureFootprint(world, creature)),
       regionNames: regionNames(world, creature),
+      inRoom: sameRoom(regionIdsOf(world, creature)),
       ...(placement?.npc ? { gmNotes: placement.npc.gmNotes, knows: placement.npc.knows } : {}),
       ...(carriesKeyTo.length > 0 ? { carriesKeyTo } : {}),
       memory: creature.memory,
@@ -415,13 +462,23 @@ export function retrieveContext(
     const objectState = state.objects[object.id];
     if (!objectState) continue;
     entities[object.id] = objectState.rev;
+    const regions = objectRegionIds(world, object);
+    const looksLike = object.stateDescriptions[objectState.state];
     objects.push({
       id: object.id,
       name: object.name,
       kind: object.place.kind,
       description: object.description,
       state: objectState.state,
+      ...(looksLike ? { looksLike } : {}),
       distanceFeet: distanceFeet(actorCells, objectCells(object)),
+      regionNames: regions.map((id) => regionName(world, object.locationId, id)),
+      inRoom: sameRoom(regions),
+      ...(object.aliases.length > 0 ? { aliases: object.aliases } : {}),
+      ...(object.fixed ? { fixed: true as const } : {}),
+      ...(object.mechanism
+        ? { mechanism: { name: object.mechanism.name, opensTo: object.mechanism.opensTo } }
+        : {}),
       ...(object.gmNotes ? { gmNotes: object.gmNotes } : {}),
       ...(object.keyHolders.length > 0 ? { keyHolders: object.keyHolders } : {}),
     });
@@ -445,6 +502,9 @@ export function retrieveContext(
       gmNotes: secret.gmNotes,
       searchableHere,
       toldBy,
+      ...(searchableHere && secret.revealedByInspecting.length > 0
+        ? { revealedByInspecting: secret.revealedByInspecting }
+        : {}),
     });
   }
 
@@ -488,6 +548,7 @@ export function retrieveContext(
     scene: {
       locationId: actor.locationId,
       locationName: location?.definition.name ?? actor.locationId,
+      room: sceneRoom(world, state, actor.entityId),
       creatures,
       objects,
       secrets,
@@ -496,6 +557,26 @@ export function retrieveContext(
     recent: recentConversation(world, state, record.id),
   };
   return { context, basis: { entities, presence } };
+}
+
+/** The actor's room as the party sees it now (narration-safe). */
+export function sceneRoom(
+  world: SessionWorld,
+  state: SessionState,
+  actorId: string,
+): SceneRoom | null {
+  const actor = state.creatures[actorId];
+  const regionId = primaryRegionOf(world, state, actorId);
+  if (!actor || !regionId) return null;
+  const description = describeRoom(world, state, actor.locationId, regionId, 'requested');
+  return {
+    id: regionId,
+    name: regionName(world, actor.locationId, regionId),
+    description:
+      description?.text ??
+      roomOf(world, actor.locationId, regionId)?.description ??
+      regionName(world, actor.locationId, regionId),
+  };
 }
 
 export function adjudicationContext(

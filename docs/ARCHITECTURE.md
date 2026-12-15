@@ -110,6 +110,21 @@ enforces the whole matrix; a planted forbidden import was verified to fail it.
   doorway or secret door on that edge.
 - A party sees the regions its characters stand in plus regions across open edges. Secret regions
   and secret doors are never revealed that way. Line of sight is planned.
+- Knowing a secret door and passing it are separate (2026-12-15). An adventure may place a door
+  object on a secret door's edge (`concealedBy` names the secret). Until the party knows the
+  secret, the edge stays a wall and the object is invisible; once known, the door is visible but
+  blocks while closed or locked, and the room beyond stays unseen until the door opens. A secret
+  door with no door object opens when found, as before. Saves made before a door object existed
+  get it open if the secret was already found, so a route that was passable stays passable.
+- Rooms (`rooms` in the adventure) carry an authored description per region. The session writes a
+  `RoomDescribed` event, with no roll and no model call, the first time the party enters a
+  described region, again when the visible state of its objects changed (only the change), and
+  whenever a player asks (`LookAround`). `EnterRegion` moves a character into a named or the only
+  sensible neighbouring region, the same as a click on the board.
+- The chat transcript (`transcript` in state and in each player view, protocol version 6) records
+  what the engine itself says: the declared action, each roll as resolved (raw dice, kept dice,
+  modifiers, total, success, the DC only when shown, how it was rolled) and room descriptions,
+  ordered with narration by a shared sequence number. The GM's prose never repeats the roll.
 - Pathfinding: A\* with 8 directions, 5 ft per step including diagonals (the SRD's default grid
   rule), no cutting a wall corner, allies passable but not stoppable, enemies impassable.
 

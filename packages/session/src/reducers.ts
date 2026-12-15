@@ -5,6 +5,8 @@ import {
   holderKey,
   MEMORY_KEPT,
   TERMINAL_RECORDS_KEPT,
+  TRANSCRIPT_KEPT,
+  type TranscriptEntry,
   type AdjudicationRecord,
   type CreatureRecord,
   type KnowledgeRecord,
@@ -66,7 +68,16 @@ export function applyEvent(state: SessionState, event: GameEvent): SessionState 
         narrated: false,
       };
       return {
-        ...putRecord(next, record),
+        ...withTranscript(putRecord(next, record), {
+          seq: event.seq,
+          holder: { kind: 'party' },
+          item: {
+            kind: 'action',
+            adjudicationId: p.adjudicationId,
+            actorId: p.actorId,
+            text: p.text,
+          },
+        }),
         attention: {
           adjudicationId: p.adjudicationId,
           actorId: p.actorId,
@@ -91,17 +102,21 @@ export function applyEvent(state: SessionState, event: GameEvent): SessionState 
         deadlineAt: event.payload.deadlineAt,
       }));
     case 'ClarificationAnswered':
-      return updateRecord(next, event.payload.adjudicationId, (record) => ({
-        ...record,
-        status: 'pending',
-        clarification: record.clarification
-          ? { ...record.clarification, answer: event.payload.text }
-          : null,
-        deadlineAt: event.payload.deadlineAt,
-        // The answer changes what the GM must rule on: the attempt that asked is over, and any
-        // answer to it is refused until a new attempt starts (ADR 0016 section 8).
-        basis: null,
-      }));
+      return updateRecord(
+        answeredInTranscript(next, event.payload.adjudicationId, event.payload.text),
+        event.payload.adjudicationId,
+        (record) => ({
+          ...record,
+          status: 'pending',
+          clarification: record.clarification
+            ? { ...record.clarification, answer: event.payload.text }
+            : null,
+          deadlineAt: event.payload.deadlineAt,
+          // The answer changes what the GM must rule on: the attempt that asked is over, and any
+          // answer to it is refused until a new attempt starts (ADR 0016 section 8).
+          basis: null,
+        }),
+      );
     case 'ParticipantJoined':
       return updateRecord(next, event.payload.adjudicationId, (record) => ({
         ...record,
@@ -150,7 +165,31 @@ export function applyEvent(state: SessionState, event: GameEvent): SessionState 
       }));
     case 'CheckRolled': {
       const p = event.payload;
-      return updateRecord(next, p.adjudicationId, (record) => ({
+      const rolled = state.adjudications[String(p.adjudicationId)];
+      const logged =
+        rolled?.check && rolled.request
+          ? withTranscript(next, {
+              seq: event.seq,
+              holder: { kind: 'party' },
+              item: {
+                kind: 'roll',
+                adjudicationId: p.adjudicationId,
+                actorId: p.actorId,
+                ability: rolled.check.ability,
+                ...(rolled.check.skill ? { skill: rolled.check.skill } : {}),
+                method: p.method,
+                initiatedBy: p.initiatedBy,
+                rawDice: p.rawDice.map((die) => ({ ...die })),
+                kept: [...p.kept],
+                modifiers: rolled.request.modifiers.map(({ label, value }) => ({ label, value })),
+                modifierTotal: p.modifierTotal,
+                total: p.total,
+                ...(p.dc !== undefined ? { dc: p.dc } : {}),
+                success: p.success,
+              },
+            })
+          : next;
+      return updateRecord(logged, p.adjudicationId, (record) => ({
         ...record,
         status: 'rolled',
         stage: 'interpretation',
@@ -255,9 +294,31 @@ export function applyEvent(state: SessionState, event: GameEvent): SessionState 
         ...narrated,
         chronicle: [
           ...narrated.chronicle,
-          { adjudicationId: p.adjudicationId, text: p.text, holder: p.holder },
+          { adjudicationId: p.adjudicationId, text: p.text, holder: p.holder, seq: event.seq },
         ].slice(-CHRONICLE_KEPT),
       };
+    }
+    case 'RoomDescribed': {
+      const p = event.payload;
+      const described = updateKnowledge(next, p.holder, (record) => ({
+        ...record,
+        describedRooms: {
+          ...record.describedRooms,
+          [`${p.locationId}/${p.regionId}`]: { ...p.objects },
+        },
+      }));
+      return withTranscript(described, {
+        seq: event.seq,
+        holder: p.holder,
+        item: {
+          kind: 'room',
+          locationId: p.locationId,
+          regionId: p.regionId,
+          regionName: p.regionName,
+          mode: p.mode,
+          text: p.text,
+        },
+      });
     }
     case 'PresentationEnded':
       return pruneRecords({ ...next, attention: null });
@@ -286,6 +347,22 @@ export function applyEvent(state: SessionState, event: GameEvent): SessionState 
         actionQueue: state.actionQueue.filter((entry) => entry.queueId !== event.payload.queueId),
       };
   }
+}
+
+function withTranscript(state: SessionState, entry: TranscriptEntry): SessionState {
+  return { ...state, transcript: [...state.transcript, entry].slice(-TRANSCRIPT_KEPT) };
+}
+
+/** The answer to the GM's question becomes part of the action, as the table reads it. */
+function answeredInTranscript(state: SessionState, adjudicationId: number, answer: string) {
+  return {
+    ...state,
+    transcript: state.transcript.map((entry) =>
+      entry.item.kind === 'action' && entry.item.adjudicationId === adjudicationId
+        ? { ...entry, item: { ...entry.item, text: `${entry.item.text} (${answer})` } }
+        : entry,
+    ),
+  };
 }
 
 function applyCreatureMoved(

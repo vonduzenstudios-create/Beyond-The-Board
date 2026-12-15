@@ -517,6 +517,25 @@ summary:focus-visible {
   padding-left: 0.6rem;
   border-left: 3px solid var(--panel-edge);
 }
+/* Engine entries: exact results and what the room looks like, never the GM's prose. */
+.play__entry--roll {
+  align-self: center;
+  padding: 0.2rem 0.6rem;
+  border-radius: 999px;
+  font-variant-numeric: tabular-nums;
+  font-size: 0.9em;
+  background: rgba(243, 210, 122, 0.14);
+  border: 1px solid rgba(243, 210, 122, 0.45);
+}
+.play__entry--room {
+  padding: 0.35rem 0.6rem;
+  border-radius: 6px;
+  font-style: italic;
+  background: rgba(255, 255, 255, 0.05);
+}
+.play__entry-title {
+  font-style: normal;
+}
 .play__entry--streaming::after {
   content: '▍';
   color: var(--accent);
@@ -590,6 +609,9 @@ summary:focus-visible {
   color: var(--accent-ink);
   background: var(--accent);
   border-color: #f3d27a;
+}
+.chip--engine {
+  border-style: dashed;
 }
 .chip--target[aria-pressed='true'] {
   background: #8fb8e8;

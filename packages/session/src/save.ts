@@ -78,6 +78,7 @@ const SAVE_MIGRATIONS: Readonly<Record<number, Migration>> = {
         adjudications: {},
         adjudicationWatermark: 0,
         chronicle: [],
+        transcript: [],
         timing: DEFAULT_TIMING,
       },
     };
@@ -141,11 +142,22 @@ export function restoreSession(data: unknown, content: ContentBundle): RestoreRe
   return { ok: true, session: createGameSession(world, state, events, commandLedger) };
 }
 
-/** Objects and NPC attitudes a save from before they existed does not hold take their content values. */
+/**
+ * Objects and NPC attitudes a save from before they existed does not hold take their content
+ * values (with the exception of doors to secrets already found, above).
+ */
 function withContentDefaults(world: SessionWorld, state: SessionState): SessionState {
   const objects = { ...state.objects };
+  const discovered = new Set(state.knowledge['party']?.discoveredSecrets ?? []);
   for (const object of world.adventure.objects) {
-    objects[object.id] ??= { id: object.id, state: object.state, rev: 0 };
+    // A door added to content after the save hid a secret the party may already have found:
+    // before doors and discoveries were separate, finding it opened the way, so it stays open and
+    // the route the party was using remains passable.
+    const state =
+      object.concealedBy !== undefined && discovered.has(object.concealedBy)
+        ? 'open'
+        : object.state;
+    objects[object.id] ??= { id: object.id, state, rev: 0 };
   }
   const creatures = { ...state.creatures };
   for (const placement of world.adventure.placements) {

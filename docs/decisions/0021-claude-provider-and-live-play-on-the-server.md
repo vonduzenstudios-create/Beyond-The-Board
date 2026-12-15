@@ -75,7 +75,7 @@ playtest them and benchmark the models. The owner set these conditions before an
     action and is refused while the GM is working on one. The top bar shows today's spend against
     the daily limit, with the session and month on hover; warnings appear as notices. New game asks
     the server to set the session aside and start a fresh one for everyone. Control messages
-    (`new-game`, `select-gm-model`) and `server-info` are protocol version 4. (Version 5 adds the `talk` intent.)
+    (`new-game`, `select-gm-model`) and `server-info` are protocol version 4. (Version 5 adds the `talk` intent; version 6 the chat transcript, `EnterRegion` and `LookAround`.)
 11. **Benchmark.** `pnpm bench:gm` runs the mock (free). `--estimate` records every request a run
     makes with the mock, builds each one exactly as the provider would send it, and prices it
     (worst case and expected), with no network. A live run needs `--live --confirm-spend` and one

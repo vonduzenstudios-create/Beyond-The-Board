@@ -2,102 +2,249 @@ import { footprintCells } from '@btb/rules';
 import {
   anchorCellAt,
   cellKey,
+  edgeKey,
   findPath,
   isFloor,
+  NO_REGION,
   occupancyFor,
   positionForAnchor,
+  regionIndexAt,
   type GridCell,
 } from '@btb/spatial';
+import { applyPending } from '../adjudication/consequences';
 import {
   creatureFootprint,
   newlyRevealedRegionIds,
   partyKnownMap,
   regionIdsOf,
 } from '../knowledge';
-import { requireTemplate } from '../world';
-import { accept, reject, type CommandDefinition, type PendingEvent } from './types';
+import { regionName, roomEntryEvents, roomOf } from '../rooms';
+import { knowledgeOf, type CreatureRecord, type SessionState } from '../state';
+import { requireTemplate, type SessionWorld } from '../world';
+import {
+  accept,
+  reject,
+  type CommandDefinition,
+  type HandlerContext,
+  type HandlerOutcome,
+  type PendingEvent,
+} from './types';
+
+function obstacles(world: SessionWorld, state: SessionState, mover: CreatureRecord) {
+  return occupancyFor(
+    mover.entityId,
+    mover.faction,
+    Object.values(state.creatures)
+      .filter((other) => other.locationId === mover.locationId)
+      .map((other) => ({
+        id: other.entityId,
+        faction: other.faction,
+        cells: creatureFootprint(world, other),
+      })),
+  );
+}
 
 /**
- * Moves a character to a destination cell along the shortest valid path on the map the party
- * knows (SRD 5.2.1 grid movement). Outside encounters there is no movement budget; encounters
- * (Phase 7) will pass the creature's remaining speed as the limit.
+ * The events of one move along the shortest valid path on the map the party knows (SRD 5.2.1 grid
+ * movement), shared by board clicks and "enter the room" in chat. A party character entering a
+ * significant room hears it described in the same batch.
+ */
+function moveEvents(
+  world: SessionWorld,
+  state: SessionState,
+  mover: CreatureRecord,
+  destination: GridCell,
+): HandlerOutcome {
+  const size = footprintCells(requireTemplate(world, mover.templateId).size);
+  const known = partyKnownMap(world, state, mover.locationId);
+  if (!isFloor(known, destination)) {
+    return reject('not-visible', 'That space is not explored floor.');
+  }
+  const { impassable, noStopping } = obstacles(world, state, mover);
+  const start = anchorCellAt(mover.position, size);
+  const path = findPath(known, start, destination, { footprint: size, impassable, noStopping });
+  if (!path) {
+    const blockedByCreature = [...impassable, ...noStopping].includes(cellKey(destination));
+    return blockedByCreature
+      ? reject('occupied', 'Another creature is in that space.')
+      : reject('unreachable', 'There is no path to that space.');
+  }
+  if (path.cells.length === 0) return reject('no-change', 'The character is already there.');
+
+  const to = positionForAnchor(destination, size, mover.position.y);
+  const fromRegions = regionIdsOf(world, mover);
+  const events: PendingEvent[] = [
+    {
+      type: 'CreatureMoved',
+      payload: {
+        entityId: mover.entityId,
+        locationId: mover.locationId,
+        from: mover.position,
+        to,
+        path: path.cells.map((cell) => ({ col: cell.col, row: cell.row })),
+        distanceFeet: path.costFeet,
+        fromRegions,
+        toRegions: regionIdsOf(world, { ...mover, position: to }),
+      },
+      audience: { kind: 'party' },
+    },
+  ];
+
+  if (mover.faction === 'party') {
+    const covered: GridCell[] = [];
+    for (const anchor of [start, ...path.cells]) {
+      for (let dr = 0; dr < size; dr += 1) {
+        for (let dc = 0; dc < size; dc += 1)
+          covered.push({ col: anchor.col + dc, row: anchor.row + dr });
+      }
+    }
+    const regionIds = newlyRevealedRegionIds(world, state, mover.locationId, covered);
+    if (regionIds.length > 0) {
+      events.push({
+        type: 'RegionsRevealed',
+        payload: { locationId: mover.locationId, regionIds, holder: { kind: 'party' } },
+        audience: { kind: 'party' },
+      });
+    }
+    events.push(
+      ...roomEntryEvents(world, applyPending(state, events), mover.entityId, fromRegions),
+    );
+  }
+  return accept(...events);
+}
+
+function controlledMover(
+  { state, issuer }: HandlerContext,
+  characterId: string,
+): CreatureRecord | HandlerOutcome {
+  const mover = state.creatures[characterId];
+  if (!mover) return reject('unknown-target', `No character "${characterId}".`);
+  if (issuer.kind !== 'player' || mover.controlledBy !== issuer.playerId) {
+    return reject('not-authorized', 'You can only move characters you control.');
+  }
+  return mover;
+}
+
+const isOutcome = (value: CreatureRecord | HandlerOutcome): value is HandlerOutcome =>
+  'ok' in value;
+
+/**
+ * Moves a character to a destination cell. Outside encounters there is no movement budget;
+ * encounters (Phase 7) will pass the creature's remaining speed as the limit.
  */
 export const moveCharacter: CommandDefinition<'MoveCharacter'> = {
   issuers: { player: 'any' },
   notPermitted: 'Only players move their characters.',
   consequential: { actingCharacter: (command) => command.payload.characterId },
-  handle: ({ world, state, issuer }, command) => {
-    const { characterId, destination } = command.payload;
-    const mover = state.creatures[characterId];
-    if (!mover) return reject('unknown-target', `No character "${characterId}".`);
-    if (issuer.kind !== 'player' || mover.controlledBy !== issuer.playerId) {
-      return reject('not-authorized', 'You can only move characters you control.');
-    }
+  handle: (context, command) => {
+    const mover = controlledMover(context, command.payload.characterId);
+    if (isOutcome(mover)) return mover;
+    return moveEvents(context.world, context.state, mover, command.payload.destination);
+  },
+};
 
-    const template = requireTemplate(world, mover.templateId);
-    const size = footprintCells(template.size);
-    const known = partyKnownMap(world, state, mover.locationId);
-    if (!isFloor(known, destination)) {
-      return reject('not-visible', 'That space is not explored floor.');
-    }
-
-    const { impassable, noStopping } = occupancyFor(
-      mover.entityId,
-      mover.faction,
-      Object.values(state.creatures)
-        .filter((other) => other.locationId === mover.locationId)
-        .map((other) => ({
-          id: other.entityId,
-          faction: other.faction,
-          cells: creatureFootprint(world, other),
-        })),
-    );
-
-    const start = anchorCellAt(mover.position, size);
-    const path = findPath(known, start, destination, { footprint: size, impassable, noStopping });
-    if (!path) {
-      const blockedByCreature = [...impassable, ...noStopping].includes(cellKey(destination));
-      return blockedByCreature
-        ? reject('occupied', 'Another creature is in that space.')
-        : reject('unreachable', 'There is no path to that space.');
-    }
-    if (path.cells.length === 0) return reject('no-change', 'The character is already there.');
-
-    const to = positionForAnchor(destination, size, mover.position.y);
-    const events: PendingEvent[] = [
-      {
-        type: 'CreatureMoved',
-        payload: {
-          entityId: mover.entityId,
-          locationId: mover.locationId,
-          from: mover.position,
-          to,
-          path: path.cells.map((cell) => ({ col: cell.col, row: cell.row })),
-          distanceFeet: path.costFeet,
-          fromRegions: regionIdsOf(world, mover),
-          toRegions: regionIdsOf(world, { ...mover, position: to }),
-        },
-        audience: { kind: 'party' },
-      },
-    ];
-
-    if (mover.faction === 'party') {
-      const covered: GridCell[] = [];
-      for (const anchor of [start, ...path.cells]) {
-        for (let dr = 0; dr < size; dr += 1) {
-          for (let dc = 0; dc < size; dc += 1)
-            covered.push({ col: anchor.col + dc, row: anchor.row + dr });
-        }
-      }
-      const regionIds = newlyRevealedRegionIds(world, state, mover.locationId, covered);
-      if (regionIds.length > 0) {
-        events.push({
-          type: 'RegionsRevealed',
-          payload: { locationId: mover.locationId, regionIds, holder: { kind: 'party' } },
-          audience: { kind: 'party' },
-        });
+/** Regions next to where the character stands that the party can walk into now. */
+function neighbourRegions(
+  world: SessionWorld,
+  state: SessionState,
+  mover: CreatureRecord,
+): string[] {
+  const map = partyKnownMap(world, state, mover.locationId);
+  const here = new Set(creatureFootprint(world, mover).map((cell) => regionIndexAt(map, cell)));
+  const found = new Set<number>();
+  for (let row = 0; row < map.height; row += 1) {
+    for (let col = 0; col < map.width; col += 1) {
+      const cell = { col, row };
+      if (!here.has(regionIndexAt(map, cell))) continue;
+      for (const next of [
+        { col: col + 1, row },
+        { col: col - 1, row },
+        { col, row: row + 1 },
+        { col, row: row - 1 },
+      ]) {
+        const there = regionIndexAt(map, next);
+        if (there === NO_REGION || here.has(there)) continue;
+        if (!map.walls.has(edgeKey(cell, next))) found.add(there);
       }
     }
-    return accept(...events);
+  }
+  return [...found].map((index) => map.regions[index]!.id);
+}
+
+/** The nearest cell of a region the character can reach and stop in, if any. */
+function nearestReachable(
+  world: SessionWorld,
+  state: SessionState,
+  mover: CreatureRecord,
+  regionId: string,
+): GridCell | undefined {
+  const size = footprintCells(requireTemplate(world, mover.templateId).size);
+  const map = partyKnownMap(world, state, mover.locationId);
+  const index = map.regions.findIndex((region) => region.id === regionId);
+  const start = anchorCellAt(mover.position, size);
+  const { impassable, noStopping } = obstacles(world, state, mover);
+  const cells: GridCell[] = [];
+  for (let row = 0; row < map.height; row += 1) {
+    for (let col = 0; col < map.width; col += 1) {
+      if (regionIndexAt(map, { col, row }) === index) cells.push({ col, row });
+    }
+  }
+  cells.sort(
+    (a, b) =>
+      Math.max(Math.abs(a.col - start.col), Math.abs(a.row - start.row)) -
+        Math.max(Math.abs(b.col - start.col), Math.abs(b.row - start.row)) ||
+      a.row - b.row ||
+      a.col - b.col,
+  );
+  for (const cell of cells) {
+    if (findPath(map, start, cell, { footprint: size, impassable, noStopping })) return cell;
+  }
+  return undefined;
+}
+
+/**
+ * "Enter the vault": the same move a click on the board makes, into the nearest reachable space of
+ * a room the party knows. With no room named, the one room the character is plainly heading for:
+ * the only neighbouring room not yet described to the party, else the only neighbour. Otherwise
+ * the player is asked which.
+ */
+export const enterRegion: CommandDefinition<'EnterRegion'> = {
+  issuers: { player: 'any' },
+  notPermitted: 'Only players move their characters.',
+  consequential: { actingCharacter: (command) => command.payload.characterId },
+  handle: (context, command) => {
+    const { world, state } = context;
+    const mover = controlledMover(context, command.payload.characterId);
+    if (isOutcome(mover)) return mover;
+    const locationId = mover.locationId;
+    const here = regionIdsOf(world, mover);
+    let regionId = command.payload.regionId;
+    if (regionId === undefined) {
+      const neighbours = neighbourRegions(world, state, mover);
+      const described = knowledgeOf(state, 'party').describedRooms;
+      const fresh = neighbours.filter(
+        (id) => roomOf(world, locationId, id) && !described[`${locationId}/${id}`],
+      );
+      if (fresh.length === 1) regionId = fresh[0];
+      else if (neighbours.length === 1) regionId = neighbours[0];
+      else if (neighbours.length === 0) {
+        return reject('unreachable', 'There is no open way out of here that you know of.');
+      } else {
+        const names = neighbours.map((id) => `the ${regionName(world, locationId, id)}`);
+        return reject(
+          'ambiguous',
+          `Which way: ${names.slice(0, -1).join(', ')} or ${names.at(-1)}?`,
+        );
+      }
+    }
+    const known = partyKnownMap(world, state, locationId);
+    if (!known.regions.some((region) => region.id === regionId)) {
+      return reject('not-visible', 'You do not know a way there.');
+    }
+    const name = regionName(world, locationId, regionId!);
+    if (here.includes(regionId!)) return reject('no-change', `You are already in the ${name}.`);
+    const destination = nearestReachable(world, state, mover, regionId!);
+    if (!destination) return reject('unreachable', `There is no open way into the ${name}.`);
+    return moveEvents(world, state, mover, destination);
   },
 };

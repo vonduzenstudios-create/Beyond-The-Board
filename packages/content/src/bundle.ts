@@ -209,10 +209,33 @@ function checkAdventureExtras(
       continue;
     }
     if (object.place.kind === 'door') {
-      if (edgeKind(object.locationId, object.place.between) !== 'doorway') {
+      const kind = edgeKind(object.locationId, object.place.between);
+      if (object.concealedBy) {
+        const secret = adventure.secrets.find((candidate) => candidate.id === object.concealedBy);
+        if (!secret || secret.kind !== 'secret-door') {
+          problems.push({
+            path,
+            message: `door "${object.id}" is concealed by "${object.concealedBy}", which is not a secret door`,
+          });
+        } else if (
+          kind !== 'secret-door' ||
+          !secret.between ||
+          edgeKind(object.locationId, secret.between) !== 'secret-door' ||
+          JSON.stringify([...secret.between].map(String).sort()) !==
+            JSON.stringify([...object.place.between].map(String).sort())
+        ) {
+          problems.push({
+            path,
+            message: `door "${object.id}" must sit on the secret-door edge of "${secret.id}"`,
+          });
+        }
+      } else if (kind !== 'doorway') {
         problems.push({ path, message: `door "${object.id}" is not on a doorway edge` });
       }
     } else {
+      if (object.concealedBy) {
+        problems.push({ path, message: `only doors can be concealed ("${object.id}")` });
+      }
       const [col, row] = object.place.cell;
       if (!isFloor(map, { col, row })) {
         problems.push({ path, message: `object "${object.id}" is not on a floor cell` });
@@ -267,6 +290,16 @@ function checkAdventureExtras(
           message: `NPC "${placement.entityId}" knows unknown secret "${id}"`,
         });
       }
+    }
+  }
+
+  const roomKeys = new Set<string>();
+  for (const room of adventure.rooms) {
+    const key = `${room.locationId}/${room.regionId}`;
+    if (roomKeys.has(key)) problems.push({ path, message: `room "${key}" is described twice` });
+    roomKeys.add(key);
+    if (!locations.has(room.locationId) || !regionIds(room.locationId).has(room.regionId)) {
+      problems.push({ path, message: `room "${key}" names an unknown location or region` });
     }
   }
 

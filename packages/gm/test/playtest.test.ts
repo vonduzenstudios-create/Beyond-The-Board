@@ -33,7 +33,14 @@ describe('the playtest scenario with the mock GM', () => {
     // One thing at a time: the key now, the secret when asked again.
     expect(t.state.knowledge['party']?.discoveredSecrets ?? []).not.toContain('vault-door');
     expect(t.state.attention).toBeNull();
-    expect(t.narrationFor(a1)).toContain('Persuasion): 22');
+    // The roll shows once, as an engine entry in the transcript, not in the narration.
+    expect(t.state.transcript.find((e) => e.item.kind === 'roll')?.item).toMatchObject({
+      adjudicationId: a1,
+      skill: 'persuasion',
+      total: 22,
+      success: true,
+    });
+    expect(t.narrationFor(a1)).not.toContain('22');
     expect(t.metrics.map((m) => `${m.stage}:${m.outcome}`)).toEqual([
       'adjudication:ok',
       'interpret-and-narrate:ok',
@@ -57,9 +64,15 @@ describe('the playtest scenario with the mock GM', () => {
       'search',
     );
     await t.settle();
-    t.rollManual(search, 19);
-    await t.settle();
+    // Inspecting the authored telltale finds the door with no roll; it stays shut.
+    expect(t.state.adjudications[String(search)]?.check ?? null).toBeNull();
     expect(t.state.knowledge['party']?.discoveredSecrets).toContain('vault-door');
+    expect(t.state.objects['stone-door']?.state).toBe('closed');
+    expect(t.move(13, 10).outcome).toBe('rejected');
+    const press = t.declare('I press the worn square of stone.', 'interact');
+    await t.settle();
+    expect(t.state.adjudications[String(press)]?.check ?? null).toBeNull();
+    expect(t.state.objects['stone-door']?.state).toBe('open');
     expect(t.move(13, 10).outcome).toBe('accepted');
     const force = t.declare('I force the reliquary lid open with my crowbar.', 'interact', [
       'reliquary',
@@ -78,6 +91,7 @@ describe('the playtest scenario with the mock GM', () => {
 
   it('gives each of the five GMs a different voice for the same action and roll', async () => {
     const texts = new Map<string, string>();
+    const dcs = new Map<string, number | undefined>();
     for (const gm of GM_IDS) {
       const t = table(gm);
       const a1 = t.declare('I ask Old Tobin politely for the key.', 'persuade', ['warden']);
@@ -85,10 +99,13 @@ describe('the playtest scenario with the mock GM', () => {
       t.rollManual(a1, 15);
       await t.settle();
       texts.set(gm, t.narrationFor(a1) ?? '');
+      const roll = t.state.transcript.find((e) => e.item.kind === 'roll')?.item;
+      dcs.set(gm, roll?.kind === 'roll' ? roll.dc : undefined);
     }
     expect(new Set(texts.values()).size).toBe(5);
-    // Aldric always shows the DC; Morvane never does.
-    expect(texts.get('aldric')).toMatch(/against DC \d+/);
+    // Aldric always shows the DC; Morvane never does. The table shows it with the roll.
+    expect(dcs.get('aldric')).toEqual(expect.any(Number));
+    expect(dcs.get('morvane')).toBeUndefined();
     expect(texts.get('morvane')).not.toMatch(/DC/);
   });
 

@@ -45,6 +45,22 @@ export const MoveCharacterCommandSchema = command(
   }),
 );
 
+/**
+ * Moves a character into a room by name, on the same path rules as MoveCharacter: "enter the
+ * vault" in chat and a click on the board reach the same place. Without a region, the one room the
+ * character is plainly heading for (a single unvisited neighbour), or a question back.
+ */
+export const EnterRegionCommandSchema = command(
+  'EnterRegion',
+  z.object({ characterId: ContentIdSchema, regionId: ContentIdSchema.optional() }),
+);
+
+/** Asks what the character can see where they stand. Free: no GM attention, no roll. */
+export const LookAroundCommandSchema = command(
+  'LookAround',
+  z.object({ characterId: ContentIdSchema }),
+);
+
 const PlayerText = z.string().trim().min(1).max(500);
 const GmText = z.string().trim().min(1).max(4000);
 
@@ -226,6 +242,8 @@ export const CommandSchema = z.discriminatedUnion('type', [
   SelectGameMasterCommandSchema,
   ChangeCampaignSettingsCommandSchema,
   MoveCharacterCommandSchema,
+  EnterRegionCommandSchema,
+  LookAroundCommandSchema,
   DeclareIntentCommandSchema,
   CancelIntentCommandSchema,
   AnswerClarificationCommandSchema,
@@ -284,6 +302,8 @@ export const RejectionCodeSchema = z.enum([
   'precondition-failed',
   /** The session is shutting down or read-only. */
   'unavailable',
+  /** The command could mean more than one thing; the message asks which. */
+  'ambiguous',
 ]);
 export type RejectionCode = z.infer<typeof RejectionCodeSchema>;
 

@@ -102,6 +102,40 @@ Owner direction after the first live playtest: talk should flow like talk at a r
 - The mock GM follows the same rules: talk resolves without dice, a friendly NPC shares one thing
   per ruling, and its narration gives the NPC a line in each GM's voice.
 
+## Grounding, authored interactions and retries (implemented 2026-12-15)
+
+After the post-PR 10 Haiku playtest, which lost track of the room, rerolled a known discovery and
+broke the altar while looking around.
+
+- **Room grounding.** Adjudication and narration contexts carry the acting character's room (its
+  authored description), which creatures and objects are in it (`inRoom`), each object's authored
+  `stateDescriptions` (`looksLike`), and what the party already knows (`known`: discovered secrets
+  by title and clue). Undiscovered concealed objects never appear. Prompts say that engine facts
+  outrank earlier prose, that NPCs elsewhere stay where they are, and that the GM never speaks of
+  itself in the third person.
+- **Local rulings** (`local-rulings.ts`). Before any model call, the orchestrator checks whether
+  adventure data and engine state already settle the action, and if so rules with no call and no
+  roll: a question about the surroundings (the room description), using a known authored
+  `mechanism` ("press the worn square": the door opens, every time), opening or forcing a door that
+  already stands open, which door when several fit, inspecting a secret's telltale named in
+  `revealedByInspecting` (found, with its clue, no roll), and walking into a room (movement
+  advice). Everything else goes to the model as before.
+- **Engine guards** (session, so they hold for every GM and provider): no check to discover a
+  secret the party already knows, no check whose success only repeats an object's current state,
+  no check to open a door a known mechanism opens for free, no `environment` change to `fixed`
+  scenery, and no `environment` consequence from a plain search.
+- **Grounding check** (`grounding.ts`). Narration that names an undiscovered concealed object,
+  says a door opened that did not, calls a known door hidden, moves an NPC from another room into
+  this one, or names the GM persona is not shown; the deterministic summary of what was ruled is
+  shown instead. Outcomes stand either way.
+- **Retries.** A rejected answer's concise reason (schema path, the consequence outside its
+  bounds, the known secret) goes into the next attempt's context (`retry.problems`). An answer
+  identical to one already rejected is not submitted again. When attempts run out, the message
+  says whether it was a technical problem or the GM could not settle on a valid ruling, and never
+  blames the player's wording; an unclear action gets a clarifying question instead.
+- **NPC speech** stays in quotation marks with the speaker named in the sentence (browser voices
+  rely on it).
+
 ## Execution paths: stages are distinct, calls need not be
 
 Adjudication, interpretation and narration remain separate stages with separate contexts, but a
@@ -139,8 +173,9 @@ authorization. The package is headless and runs on the server and in local play 
   clarification-timeout and other non-resolved endings use a template.
 - **Contexts.** The adjudication context carries GM notes, NPC knowledge and who holds which key;
   `narrationSafe()` strips all of that, plus every secret the check did not permit, before any
-  narration-bearing call. The narration context holds only applied outcomes, the roll line (DC only
-  when the campaign shows it) and what the recipients may know.
+  narration-bearing call. The narration context holds only applied outcomes and what the recipients may know. The roll is
+  shown once by the engine in the chat transcript (DC only when the campaign shows it), so the
+  narration does not repeat it (2026-12-15).
 - **Presentation.** Narration streams to its holders as it is written, is committed once with
   `DeliverNarration`, then the presentation stays for a reading-time allowance (`pacing`) unless
   the host skips. If narration fails the deterministic summary is delivered; outcomes stand.

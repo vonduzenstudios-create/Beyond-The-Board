@@ -132,7 +132,7 @@
       "npc": {
         "attitude": "indifferent",
         "description": "An old man with a lantern and a heavy ring of keys. He eyes visitors as if they were trouble.",
-        "gmNotes": "Tobin took silver from a grave robber called Marrow to keep people away from the shrine stairs, and he is ashamed of it. He carries the key to the iron door. He knows about the hidden vault door in the shrine but will only reveal it to someone he trusts (friendly). He fears the skeleton and believes it cannot be reasoned with. Flattery fails; honesty about the village's need, or respect for Saint Varra, moves him.",
+        "gmNotes": "Tobin took silver from a grave robber called Marrow to keep people away from the shrine stairs, and he is ashamed of it. He carries the key to the iron door. He knows about the hidden vault door in the shrine (press the worn square of stone beside the seam to open it) but will only reveal it to someone he trusts (friendly). He stays in the entry hall unless someone leads him elsewhere. He fears the skeleton and believes it cannot be reasoned with. Flattery fails; honesty about the village's need, or respect for Saint Varra, moves him.",
         "knows": ["vault-door", "warden-bribe"]
       }
     },
@@ -173,7 +173,14 @@
         ]
       },
       "state": "locked",
-      "keyHolders": ["warden"]
+      "keyHolders": ["warden"],
+      "aliases": ["iron door", "iron-bound door", "guard room door"],
+      "stateDescriptions": {
+        "locked": "An iron-bound door stands shut between the passage and the guard room, its old lock fastened.",
+        "closed": "The iron-bound door between the passage and the guard room is unlocked but shut.",
+        "open": "The iron-bound door between the passage and the guard room stands open.",
+        "broken": "The iron-bound door between the passage and the guard room hangs wrecked on its hinges."
+      }
     },
     {
       "id": "reliquary",
@@ -186,19 +193,81 @@
         "cell": [14, 10]
       },
       "state": "locked",
-      "keyHolders": ["bones"]
+      "keyHolders": ["bones"],
+      "aliases": ["casket", "silver casket", "relic", "plinth"],
+      "stateDescriptions": {
+        "locked": "A small silver casket rests on a stone plinth. An iron lock holds the lid shut.",
+        "closed": "A small silver casket rests on a stone plinth. Its iron lock hangs open, but the lid is still down.",
+        "open": "A small silver casket rests open on its stone plinth.",
+        "broken": "A small silver casket lies on its stone plinth, its lid wrenched open."
+      }
     },
     {
       "id": "shrine-altar",
       "name": "Cracked altar",
       "description": "A toppled altar to Saint Varra. Dust lies thick everywhere except along one wall.",
-      "gmNotes": "A clue: the clean wall is where the vault door opens. Studying the altar gives advantage-worthy hints to a search.",
+      "gmNotes": "Scenery: it stays as it is. A clue: the clean strip of the east wall is where the vault door is; studying the altar points there.",
       "locationId": "old-crypt",
       "place": {
         "kind": "feature",
         "cell": [3, 10]
       },
-      "state": "closed"
+      "state": "closed",
+      "fixed": true,
+      "aliases": ["altar"]
+    },
+    {
+      "id": "stone-door",
+      "name": "Stone door",
+      "description": "A stone door flush with the east wall of the shrine, cut to pass for plain masonry. Beside it, a small square of stone sticks out, worn smooth in the middle.",
+      "gmNotes": "Found and still shut, it opens when anyone presses the worn square beside it: no roll, it works every time. It can also be forced (DC 18 Athletics) but that is never needed.",
+      "locationId": "old-crypt",
+      "place": {
+        "kind": "door",
+        "between": [
+          [10, 10],
+          [11, 10]
+        ]
+      },
+      "state": "closed",
+      "concealedBy": "vault-door",
+      "aliases": ["vault door", "stone door", "seam", "hidden door", "secret door", "fitted door"],
+      "stateDescriptions": {
+        "closed": "A narrow seam outlines a stone door flush with the east wall. Beside it, a small square of stone sticks out, worn smooth in the middle.",
+        "open": "The stone door in the east wall stands open on the vault beyond.",
+        "broken": "The stone door in the east wall lies cracked and pushed aside."
+      },
+      "mechanism": {
+        "name": "worn square of stone",
+        "verbs": [
+          "press",
+          "push",
+          "touch",
+          "tap",
+          "pull",
+          "use",
+          "operate",
+          "trigger",
+          "open",
+          "work",
+          "prod",
+          "poke"
+        ],
+        "words": [
+          "square",
+          "stone",
+          "button",
+          "switch",
+          "catch",
+          "mechanism",
+          "block",
+          "door",
+          "seam",
+          "wall"
+        ],
+        "opensTo": "open",
+        "text": "The stone sinks under your thumb. The door slides aside with a low scrape."
+      }
     }
   ],
   "secrets": [
@@ -213,8 +282,22 @@
       ],
       "revealsRegions": ["sealed-vault"],
       "discoverableFrom": ["collapsed-shrine"],
-      "clue": "Behind the shrine's clean wall is a stone door, fitted so well you could walk past it a hundred times.",
-      "gmNotes": "DC 14 Investigation (or Perception) from the shrine finds it; Tobin or the skeleton can tell of it if friendly."
+      "clue": "A narrow seam outlines a stone door flush with the shrine's east wall, where the dust is wiped clean. Beside it, a small square of stone sticks out, worn smooth in the middle.",
+      "gmNotes": "Inspecting the clean strip of the east wall finds it with no roll. A general search of the shrine finds it with DC 14 Investigation (or Perception). Tobin or the skeleton can tell of it if friendly, and would say to press the worn square beside the seam. Finding it does not open it: the stone door stays shut until someone presses the worn square (no roll).",
+      "revealedByInspecting": [
+        "clean strip",
+        "clean stone",
+        "clean wall",
+        "east wall",
+        "strip of stone",
+        "strip of wall",
+        "clean part",
+        "clean patch",
+        "dust-free",
+        "free of dust",
+        "without dust",
+        "no dust"
+      ]
     },
     {
       "id": "warden-bribe",
@@ -224,6 +307,33 @@
       "discoverableFrom": ["entry-hall"],
       "clue": "Old Tobin was paid by a grave robber called Marrow to keep visitors away from the shrine, and he is ashamed of it.",
       "gmNotes": "Insight (DC 13) on Tobin senses the guilt; pressing him with it can make him helpful or hostile."
+    }
+  ],
+  "rooms": [
+    {
+      "locationId": "old-crypt",
+      "regionId": "entry-hall",
+      "description": "A low hall of worn flagstones. Stone benches line the walls, and the air smells of old lamp smoke."
+    },
+    {
+      "locationId": "old-crypt",
+      "regionId": "guard-room",
+      "description": "A square chamber with an empty weapon rack and a rotted table. Rusted armour hangs from pegs on the walls."
+    },
+    {
+      "locationId": "old-crypt",
+      "regionId": "collapsed-shrine",
+      "description": "A cracked altar lies on its side. Dust covers the floor and walls, except for a clean strip of stone along the east wall."
+    },
+    {
+      "locationId": "old-crypt",
+      "regionId": "sealed-vault",
+      "description": "A cramped vault of dressed stone. The air is dry and very still."
+    },
+    {
+      "locationId": "old-crypt",
+      "regionId": "flooded-cellar",
+      "description": "Black water stands ankle-deep across the floor. Broken barrels float against the far wall."
     }
   ]
 }

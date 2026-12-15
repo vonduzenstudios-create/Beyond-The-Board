@@ -1,5 +1,5 @@
 import { TERMS } from '@btb/core';
-import type { Command, GameEvent, PlayerView } from '@btb/protocol';
+import type { Command, GameEvent, PlayerView, TranscriptItem } from '@btb/protocol';
 import {
   ABILITY_NAMES,
   describeDice,
@@ -38,10 +38,23 @@ export interface PlayDeps {
 
 export interface LogEntry {
   readonly key: string;
-  readonly kind: 'action' | 'narration' | 'streaming';
+  /** `roll` and `room` are written by the engine itself, never by the GM's prose. */
+  readonly kind: 'action' | 'roll' | 'room' | 'narration' | 'streaming';
   readonly text: string;
   readonly private?: boolean;
+  /** For a room description: the room's name. */
+  readonly title?: string;
 }
+
+/**
+ * Where the player's words go. Most go to the GM as an action; a question about the obvious
+ * surroundings is answered by the engine (no roll, no one targeted); walking into a room is
+ * movement, the same as a click on the board.
+ */
+export type Route =
+  | { readonly kind: 'intent' }
+  | { readonly kind: 'look' }
+  | { readonly kind: 'move'; readonly regionId?: string };
 
 export interface Target {
   readonly id: string;
@@ -83,11 +96,38 @@ const INTENT_VERBS: readonly [IntentType, readonly string[]][] = [
   ['insight', ['read', 'study his', 'study her', 'study their', 'watch his', 'watch her']],
   [
     'search',
-    ['search', 'look for', 'look around', 'examine', 'inspect', 'investigate', 'feel along'],
+    [
+      'search',
+      'look for',
+      'look around',
+      'examine',
+      'inspect',
+      'investigate',
+      'feel along',
+      'poke around',
+      'pokes around',
+    ],
   ],
   [
     'interact',
-    ['open', 'unlock', 'pick', 'force', 'break', 'close', 'push', 'pull', 'take', 'use', 'lift'],
+    [
+      'open',
+      'unlock',
+      'pick',
+      'force',
+      'break',
+      'close',
+      'push',
+      'pull',
+      'take',
+      'use',
+      'lift',
+      'press',
+      'touch',
+      'tap',
+      'kick',
+      'knock',
+    ],
   ],
   [
     'talk',
@@ -146,15 +186,28 @@ export function targetsIn(view: PlayerView): Target[] {
   ];
 }
 
-/** The character's own first verb in the text (the main action), if any names an intent. */
+/** Words that make what follows a purpose ("I need to search..."), not the action itself. */
+const PURPOSE = /\b(?:need|needs|want|wants|have|has|hope|hoped|came|come|wish|meant)\s+to\s+$/;
+
+/**
+ * The character's main verb (the action), if any names an intent: the first one that is not only
+ * a purpose. "I need to search for clues. I beg you let me in" is a plea, not a search.
+ */
 function verbOf(lower: string): IntentType | undefined {
-  let found: { type: IntentType; at: number } | undefined;
+  let found: { type: IntentType; at: number; purpose: boolean } | undefined;
   for (const [type, verbs] of INTENT_VERBS) {
     for (const verb of verbs) {
-      const match = new RegExp(`${SUBJECT}(${verb})(?:s|es|d|ed|ing|e|ize|ise|izes|ises)?\\b`).exec(
-        lower,
+      const pattern = new RegExp(
+        `${SUBJECT}(${verb})(?:s|es|d|ed|ing|e|ize|ise|izes|ises)?\\b`,
+        'gd',
       );
-      if (match && (!found || match.index < found.at)) found = { type, at: match.index };
+      for (const match of lower.matchAll(pattern)) {
+        const start = match.indices?.[1]?.[0] ?? match.index;
+        const purpose = PURPOSE.test(lower.slice(0, start));
+        const better =
+          !found || (found.purpose && !purpose) || (found.purpose === purpose && start < found.at);
+        if (better) found = { type, at: start, purpose };
+      }
     }
   }
   return found?.type;
@@ -163,24 +216,102 @@ function verbOf(lower: string): IntentType | undefined {
 /** Social range, in position units (120 per foot). */
 const EARSHOT_UNITS = 60 * 120;
 
-/** The nearest other creature within earshot of the player's character. */
+/** Position units per grid cell (five feet at 120 units per foot). */
+const CELL_UNITS = 5 * 120;
+/** Close enough to keep talking to someone in the next room, in position units. */
+const NEARBY_UNITS = 30 * 120;
+
+/** The region id at a position, from the map the player can see; undefined if not known. */
+function regionAt(view: PlayerView, position: { x: number; z: number }): string | undefined {
+  const map = view.location?.map;
+  if (!map) return undefined;
+  const key = map.rows[Math.floor(position.z / CELL_UNITS)]?.[Math.floor(position.x / CELL_UNITS)];
+  return map.regions.find((region) => region.key === key)?.id;
+}
+
+/**
+ * Whether a creature is present for a conversation: in the player's character's room (when the
+ * map says), or close by. Someone in another room is not spoken to unless named.
+ */
+function present(view: PlayerView, creatureId: string): boolean {
+  const me = view.creatures.find((creature) => view.you.characterIds.includes(creature.entityId));
+  const other = view.creatures.find((creature) => creature.entityId === creatureId);
+  if (!me || !other) return false;
+  const distance = Math.hypot(other.position.x - me.position.x, other.position.z - me.position.z);
+  if (distance > EARSHOT_UNITS) return false;
+  const mine = regionAt(view, me.position);
+  const theirs = regionAt(view, other.position);
+  if (mine === undefined || theirs === undefined) return true;
+  return mine === theirs || distance <= NEARBY_UNITS;
+}
+
+/** The nearest other creature present for a conversation. */
 function nearestCreature(view: PlayerView): Target | undefined {
   const me = view.creatures.find((creature) => view.you.characterIds.includes(creature.entityId));
   if (!me) return undefined;
   let best: { target: Target; distance: number } | undefined;
   for (const creature of view.creatures) {
     if (view.you.characterIds.includes(creature.entityId)) continue;
+    if (!present(view, creature.entityId)) continue;
     const distance = Math.hypot(
       creature.position.x - me.position.x,
       creature.position.z - me.position.z,
     );
-    if (distance > EARSHOT_UNITS || (best && best.distance <= distance)) continue;
+    if (best && best.distance <= distance) continue;
     best = {
       target: { id: creature.entityId, name: creature.name, kind: 'creature' },
       distance,
     };
   }
   return best?.target;
+}
+
+/** "Where Tobin told me", "as Tobin said": a creature named as the source of what the player knows. */
+function namedAsSource(lower: string, name: string): boolean {
+  const word = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return (
+    new RegExp(`\\b(?:where|what|as|like|that|how)\\s+(?:\\w+\\s+){0,2}${word}\\b`).test(lower) ||
+    new RegExp(
+      `\\b${word}\\s+(?:told|said|says|showed|mentioned|described|suggested|pointed|meant)\\b`,
+    ).test(lower)
+  );
+}
+
+const SURROUNDINGS =
+  /^(?:\/me\s+)?(?:so\s+|ok(?:ay)?[,\s]+|and\s+)?(?:what\s+(?:do|can)\s+(?:i|we)\s+(?:see|notice)|what(?:'s| is)\s+(?:in\s+)?(?:here|around(?:\s+(?:me|us))?|in\s+(?:this|the)\s+(?:room|place|chamber))|what\s+does\s+(?:this|the)\s+(?:room|place|chamber)\s+look\s+like|where\s+am\s+i|where\s+are\s+we|describe\s+(?:the|this)\s+(?:room|place|chamber|area)|(?:i\s+)?look\s+at\s+(?:the|this)\s+room)\b/;
+
+const MOVEMENT =
+  /^(?:\/me\s+)?(?:(?:i|we)\s+(?:\w+ly\s+)?)?(?:enter|go\s+(?:in|into|through|inside|to)|walk\s+(?:in|into|through|inside|to)|step\s+(?:in|into|through|inside)|head\s+(?:in|into|to|through)|move\s+(?:in|into|to))\b/;
+
+/**
+ * Whether the words are for the engine rather than an action for the GM: a question about the
+ * obvious surroundings (answered with a description, no roll, no one targeted), or walking into
+ * a room (normal movement). Anything addressed to someone stays an action.
+ */
+export function suggestRoute(text: string, view: PlayerView): Route {
+  const lower = text.toLowerCase().replace(/[’']/g, "'").trim();
+  const names = view.creatures
+    .filter((creature) => !view.you.characterIds.includes(creature.entityId))
+    .flatMap((creature) => words(creature.name));
+  const addressesSomeone =
+    /\b(you|your|sir|madam|ma'am|friend)\b|["“]/.test(lower) ||
+    words(lower).some((word) => names.includes(word));
+  if (addressesSomeone) return { kind: 'intent' };
+  if (SURROUNDINGS.test(lower)) return { kind: 'look' };
+  if (MOVEMENT.test(lower)) {
+    const me = view.creatures.find((creature) => view.you.characterIds.includes(creature.entityId));
+    const here = me ? regionAt(view, me.position) : undefined;
+    const said = new Set(words(lower));
+    const named = (view.location?.map.regions ?? []).filter(
+      (region) =>
+        region.id !== here &&
+        words(`${region.name} ${region.id.replace(/-/g, ' ')}`).some(
+          (word) => said.has(word) && !['room', 'door'].includes(word),
+        ),
+    );
+    return named.length === 1 ? { kind: 'move', regionId: named[0]!.id } : { kind: 'move' };
+  }
+  return { kind: 'intent' };
 }
 
 /**
@@ -196,12 +327,20 @@ export function suggestIntent(
   view: PlayerView,
   partner?: string,
 ): { intentType: IntentType; targetIds: string[] } {
-  const lower = text.toLowerCase().trim();
+  const lower = text
+    .toLowerCase()
+    .replace(/^\/me\s+/, '')
+    .trim();
   const said = new Set(words(text));
-  const targets = targetsIn(view).filter((target) =>
-    words(`${target.id.replace(/-/g, ' ')} ${target.name}`).some(
-      (word) => said.has(word) && !['door', 'wall', 'room'].includes(word),
-    ),
+  const targets = targetsIn(view).filter(
+    (target) =>
+      words(`${target.id.replace(/-/g, ' ')} ${target.name}`).some(
+        (word) => said.has(word) && !['door', 'wall', 'room'].includes(word),
+      ) &&
+      // Someone named only as the source of directions is not who the action is aimed at.
+      !(
+        target.kind === 'creature' && words(target.name).some((word) => namedAsSource(lower, word))
+      ),
   );
   const describedCreature = view.creatures.find(
     (creature) =>
@@ -221,8 +360,11 @@ export function suggestIntent(
   if (!targets.some((target) => target.kind === 'creature') && addressing) {
     // "Him", "sir" or a plain question: the person this player is already talking to, or else
     // the nearest one within earshot.
+    // The conversation continues only while the partner is still present.
     const others = targetsIn(view).filter((target) => target.kind === 'creature');
-    const continued = others.find((target) => target.id === partner) ?? nearestCreature(view);
+    const continued =
+      others.find((target) => target.id === partner && present(view, target.id)) ??
+      nearestCreature(view);
     if (continued) targets.unshift(continued);
   }
   const aimsAtCreature = targets.some((target) => target.kind === 'creature');
@@ -251,12 +393,43 @@ function advantageOf(request: DiceRequest): RollPrompt['advantage'] {
   return d20.keep.which === 'highest' ? 'advantage' : 'disadvantage';
 }
 
+const SIGNED = (value: number): string => (value < 0 ? `− ${-value}` : `+ ${value}`);
+
+/**
+ * One roll as the table reads it, from engine data alone: "Wren Ashford · Persuasion · 12 + 4 =
+ * 16 · Success". Raw dice, the kept die with advantage or disadvantage, modifiers, total, the DC
+ * only when it was shown, and how the roll was made when it was not the player's own button.
+ */
+export function rollText(item: Extract<TranscriptItem, { kind: 'roll' }>, actor: string): string {
+  const check = item.skill ? skillName(item.skill) : ABILITY_NAMES[item.ability];
+  const dice =
+    item.rawDice.length > 1
+      ? `${item.rawDice.map((die) => die.value).join(' and ')}, keeping ${item.kept.join(', ')}`
+      : String(item.kept[0] ?? item.rawDice[0]?.value ?? '');
+  const sum =
+    item.modifierTotal === 0
+      ? `${dice} = ${item.total}`
+      : `${dice} ${SIGNED(item.modifierTotal)} = ${item.total}`;
+  const against = item.dc !== undefined ? ` vs DC ${item.dc}` : '';
+  const how =
+    item.initiatedBy === 'system'
+      ? ' · rolled automatically'
+      : item.method === 'manual'
+        ? ' · your dice'
+        : '';
+  return `${actor} · ${check} · ${sum}${against} · ${item.success ? 'Success' : 'Failure'}${how}`;
+}
+
 export interface PlayModel {
   readonly draft: Signal<string>;
   /** Null: follow the suggestion. */
   readonly chosenIntent: Signal<IntentType | null>;
   readonly chosenTargets: Signal<readonly string[] | null>;
   readonly suggestion: ReadonlySignal<{ intentType: IntentType; targetIds: string[] }>;
+  /** Null: follow the guess. The player's own choice always wins. */
+  readonly chosenRoute: Signal<Route['kind'] | null>;
+  /** Where the words will go: the GM, a description of the room, or movement. */
+  readonly route: ReadonlySignal<Route>;
   readonly intentType: ReadonlySignal<IntentType>;
   readonly targetIds: ReadonlySignal<readonly string[]>;
   readonly targets: ReadonlySignal<readonly Target[]>;
@@ -286,8 +459,6 @@ export interface PlayModel {
   readonly receiveNarration: (adjudicationId: number, delta: string, done: boolean) => void;
 }
 
-const ACTIONS_KEPT = 40;
-
 export function createPlayModel(deps: PlayDeps): PlayModel {
   const { ui } = deps;
   const draft = signal('');
@@ -296,7 +467,7 @@ export function createPlayModel(deps: PlayDeps): PlayModel {
   const defaultMethod = signal<RollMethod>(deps.preferences?.get() ?? 'virtual');
   const rollMethod = signal<RollMethod>(defaultMethod.value);
   const manualValues = signal<readonly string[]>([]);
-  const actions = signal<readonly { adjudicationId: number; text: string }[]>([]);
+  const chosenRoute = signal<Route['kind'] | null>(null);
   const streaming = signal<{ adjudicationId: number; text: string } | null>(null);
   /** The creature this player last spoke to; a reply with no one named continues with them. */
   const partner = signal<string | undefined>(undefined);
@@ -312,6 +483,14 @@ export function createPlayModel(deps: PlayDeps): PlayModel {
     return current
       ? suggestIntent(draft.value, current, partner.value)
       : { intentType: 'improvise' as const, targetIds: [] };
+  });
+  const route = computed<Route>(() => {
+    const current = view();
+    const guessed: Route = current ? suggestRoute(draft.value, current) : { kind: 'intent' };
+    const chosen = chosenRoute.value ?? (chosenIntent.value !== null ? 'intent' : null);
+    if (chosen === null) return guessed;
+    if (chosen === 'move') return guessed.kind === 'move' ? guessed : { kind: 'move' };
+    return { kind: chosen };
   });
   const intentType = computed(() => chosenIntent.value ?? suggestion.value.intentType);
   const targetIds = computed(() => chosenTargets.value ?? suggestion.value.targetIds);
@@ -400,16 +579,45 @@ export function createPlayModel(deps: PlayDeps): PlayModel {
     return manualDiceProblem(adjudication.roll.request, dice) ?? null;
   });
 
+  /**
+   * The table's record, rebuilt from the view: actions, rolls and room descriptions from the
+   * transcript, narration from the chronicle, in event order. Built from state rather than from
+   * events as they arrive, so a reconnect shows the same record and nothing twice.
+   */
   const log = computed<readonly LogEntry[]>(() => {
     const current = view();
+    const nameOf = (id: string): string =>
+      current?.creatures.find((creature) => creature.entityId === id)?.name ?? 'Someone';
     const entries: (LogEntry & { order: number })[] = [];
-    for (const action of actions.value) {
-      entries.push({
-        key: `action-${action.adjudicationId}`,
-        kind: 'action',
-        text: action.text,
-        order: action.adjudicationId * 2,
-      });
+    for (const { seq, item, private: isPrivate } of current?.transcript ?? []) {
+      const shared = { order: seq, ...(isPrivate ? { private: true } : {}) };
+      switch (item.kind) {
+        case 'action':
+          entries.push({
+            ...shared,
+            key: `action-${item.adjudicationId}`,
+            kind: 'action',
+            text: `${nameOf(item.actorId)}: ${item.text}`,
+          });
+          break;
+        case 'roll':
+          entries.push({
+            ...shared,
+            key: `roll-${item.adjudicationId}`,
+            kind: 'roll',
+            text: rollText(item, nameOf(item.actorId)),
+          });
+          break;
+        case 'room':
+          entries.push({
+            ...shared,
+            key: `room-${seq}`,
+            kind: 'room',
+            title: item.regionName,
+            text: item.text,
+          });
+          break;
+      }
     }
     const narrated = new Set<number>();
     for (const entry of current?.chronicle ?? []) {
@@ -419,7 +627,8 @@ export function createPlayModel(deps: PlayDeps): PlayModel {
         kind: 'narration',
         text: entry.text,
         private: entry.private,
-        order: entry.adjudicationId * 2 + 1,
+        // Saves from before narration kept its sequence number order it after its action.
+        order: entry.seq ?? entry.adjudicationId + 0.5,
       });
     }
     const live = streaming.value;
@@ -428,7 +637,7 @@ export function createPlayModel(deps: PlayDeps): PlayModel {
         key: `streaming-${live.adjudicationId}`,
         kind: 'streaming',
         text: live.text,
-        order: live.adjudicationId * 2 + 1,
+        order: Number.MAX_SAFE_INTEGER,
       });
     }
     return entries.sort((a, b) => a.order - b.order).map(({ order: _order, ...entry }) => entry);
@@ -444,6 +653,8 @@ export function createPlayModel(deps: PlayDeps): PlayModel {
     chosenIntent,
     chosenTargets,
     suggestion,
+    chosenRoute,
+    route,
     intentType,
     targetIds,
     targets,
@@ -469,6 +680,25 @@ export function createPlayModel(deps: PlayDeps): PlayModel {
       const text = draft.value.trim();
       const actor = actorId.value;
       if (!text || !actor || blocked.value) return;
+      const where = route.value;
+      if (where.kind !== 'intent') {
+        if (where.kind === 'look') {
+          deps.submit({ type: 'LookAround', payload: { characterId: actor } });
+        } else {
+          deps.submit({
+            type: 'EnterRegion',
+            payload: {
+              characterId: actor,
+              ...(where.regionId ? { regionId: where.regionId } : {}),
+            },
+          });
+        }
+        draft.value = '';
+        chosenIntent.value = null;
+        chosenTargets.value = null;
+        chosenRoute.value = null;
+        return;
+      }
       deps.submit({
         type: 'DeclareIntent',
         payload: {
@@ -481,10 +711,12 @@ export function createPlayModel(deps: PlayDeps): PlayModel {
       const spokenTo = targetIds.value.find((id) =>
         view()?.creatures.some((creature) => creature.entityId === id),
       );
-      if (spokenTo) partner.value = spokenTo;
+      // Speaking to someone sets the conversation; an action aimed at no one suspends it.
+      partner.value = spokenTo;
       draft.value = '';
       chosenIntent.value = null;
       chosenTargets.value = null;
+      chosenRoute.value = null;
     },
     answer() {
       const question = clarification.value;
@@ -528,24 +760,7 @@ export function createPlayModel(deps: PlayDeps): PlayModel {
     },
     receive(events) {
       for (const event of events) {
-        if (event.type === 'IntentDeclared') {
-          const name =
-            view()?.creatures.find((c) => c.entityId === event.payload.actorId)?.name ?? 'Someone';
-          actions.value = [
-            ...actions.value,
-            {
-              adjudicationId: event.payload.adjudicationId,
-              text: `${name}: ${event.payload.text}`,
-            },
-          ].slice(-ACTIONS_KEPT);
-        } else if (event.type === 'ClarificationAnswered') {
-          // The answer becomes part of the action the GM rules on.
-          actions.value = actions.value.map((action) =>
-            action.adjudicationId === event.payload.adjudicationId
-              ? { ...action, text: `${action.text} (${event.payload.text})` }
-              : action,
-          );
-        } else if (event.type === 'RollRequested') {
+        if (event.type === 'RollRequested') {
           manualValues.value = [];
           rollMethod.value = defaultMethod.value;
         }

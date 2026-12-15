@@ -1,0 +1,235 @@
+import type { InteractiveObject } from '@btb/content';
+import type { ConsequenceInput } from '@btb/rules';
+import {
+  creatureFootprint,
+  describeRoom,
+  distanceFeet,
+  isObjectVisibleToParty,
+  objectCells,
+  objectRegionIds,
+  partyKnowsSecret,
+  primaryRegionOf,
+  regionIdsOf,
+  regionName,
+  type AdjudicationRecord,
+  type SessionState,
+  type SessionWorld,
+} from '@btb/session';
+import type { AdjudicationDecisionInput } from './decisions';
+
+/**
+ * Authored beats played locally (docs/AI_GM_SPEC.md, "Authored beats"): the few rulings the
+ * adventure data and the engine already settle, answered with no model call and no roll. Each
+ * one reads only what the party can see or already knows, so its text is safe to show. Anything
+ * less certain than these goes to the GM, which still has the same facts in its context.
+ *
+ * - "What do I see in here?": the room as the party sees it now.
+ * - Using a known working mechanism ("press the worn square"): the door opens, every time.
+ * - Opening, pushing or forcing a door that already stands open: it is open; walk through.
+ * - Inspecting an authored telltale where a secret can be found ("the clean strip"): found.
+ * - "Enter the vault" said as an action: the way is open; how to walk there.
+ *
+ * Provenance: `implementation` for the matching, `homebrew` (adventure data) for the texts.
+ */
+
+export interface LocalRuling {
+  readonly rule: 'look' | 'mechanism' | 'already-open' | 'which-door' | 'inspect' | 'move';
+  readonly decision: AdjudicationDecisionInput;
+}
+
+const lower = (text: string): string => text.toLowerCase().replace(/[’']/g, "'");
+
+function hasWord(text: string, words: readonly string[]): boolean {
+  return words.some((word) => {
+    const escaped = word.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    return new RegExp(`\\b${escaped}(?:s|es|ed|ing)?\\b`).test(text);
+  });
+}
+
+/** A question about the obvious surroundings, for the GM rather than anyone in the room. */
+export const SURROUNDINGS_QUESTION =
+  /^(?:\/me\s+)?(?:so\s+|ok(?:ay)?[,\s]+|and\s+)?(?:what\s+(?:do|can)\s+(?:i|we)\s+(?:see|notice)|what(?:'s| is)\s+(?:in\s+)?(?:here|around(?:\s+(?:me|us))?|in\s+(?:this|the)\s+(?:room|place|chamber))|what\s+does\s+(?:this|the)\s+(?:room|place|chamber)\s+look\s+like|where\s+am\s+i|where\s+are\s+we|describe\s+(?:the|this)\s+(?:room|place|chamber|area)|(?:i\s+)?look\s+at\s+(?:the|this)\s+room)\b/;
+
+export function isSurroundingsQuestion(text: string): boolean {
+  return SURROUNDINGS_QUESTION.test(lower(text).trim());
+}
+
+const OPEN_VERBS = ['open', 'push', 'pull', 'force', 'shove', 'kick', 'break', 'pry', 'heave'];
+const INSPECT_VERBS = [
+  'inspect',
+  'examine',
+  'study',
+  'look at',
+  'look closely',
+  'check',
+  'feel',
+  'touch',
+  'run my hand',
+  'run my hands',
+  'search',
+  'investigate',
+  'tap',
+  'brush',
+  'wipe',
+];
+const MOVE_PHRASE =
+  /\b(?:enter|go (?:in|into|through|to)|walk (?:in|into|through|to)|step (?:in|into|through)|head (?:in|into|to|through)|move (?:in|into|to)|go inside|walk inside|step inside)\b/;
+
+function doorWords(object: InteractiveObject): string[] {
+  return [object.name.toLowerCase(), ...object.aliases];
+}
+
+/** Objects in the actor's room (or aimed at), visible to the party. */
+function nearbyObjects(
+  world: SessionWorld,
+  state: SessionState,
+  record: AdjudicationRecord,
+): InteractiveObject[] {
+  const actor = state.creatures[record.actorId];
+  if (!actor) return [];
+  const here = new Set(regionIdsOf(world, actor));
+  const cells = creatureFootprint(world, actor);
+  return world.adventure.objects.filter(
+    (object) =>
+      object.locationId === actor.locationId &&
+      isObjectVisibleToParty(world, state, object) &&
+      (record.targetIds.includes(object.id) ||
+        objectRegionIds(world, object).some((id) => here.has(id)) ||
+        distanceFeet(cells, objectCells(object)) <= 15),
+  );
+}
+
+function stateOf(state: SessionState, object: InteractiveObject) {
+  return state.objects[object.id]?.state ?? object.state;
+}
+
+function noRoll(
+  rule: LocalRuling['rule'],
+  narration: string,
+  consequences: ConsequenceInput[] = [],
+): LocalRuling {
+  return { rule, decision: { kind: 'resolve_without_roll', consequences, narration } };
+}
+
+function alreadyOpen(
+  world: SessionWorld,
+  actor: NonNullable<SessionState['creatures'][string]>,
+  door: InteractiveObject,
+  current: 'open' | 'broken',
+): string {
+  const side = objectRegionIds(world, door)
+    .filter((id) => !regionIdsOf(world, actor).includes(id))
+    .map((id) => regionName(world, actor.locationId, id))[0];
+  return `The ${door.name.toLowerCase()} already stands ${current === 'open' ? 'open' : 'broken open'}; nothing blocks the way${side ? ` into the ${side}` : ''}. Walk through on the board, or say "enter the ${side ?? 'room'}".`;
+}
+
+/** The ruling the adventure and the engine already settle for this action, if any. */
+export function localRuling(
+  world: SessionWorld,
+  state: SessionState,
+  record: AdjudicationRecord,
+): LocalRuling | undefined {
+  const actor = state.creatures[record.actorId];
+  if (!actor) return undefined;
+  const text = lower(`${record.text} ${record.clarification?.answer ?? ''}`);
+  const aimsAtCreature = record.targetIds.some((id) => state.creatures[id] !== undefined);
+
+  // 1. A question about the obvious surroundings, asked of the GM.
+  if (!aimsAtCreature && isSurroundingsQuestion(record.text)) {
+    const regionId = primaryRegionOf(world, state, actor.entityId);
+    const room = regionId
+      ? describeRoom(world, state, actor.locationId, regionId, 'requested')
+      : undefined;
+    if (room) return noRoll('look', room.text);
+  }
+
+  const nearby = nearbyObjects(world, state, record);
+  const named = (object: InteractiveObject): boolean =>
+    record.targetIds.includes(object.id) || hasWord(text, doorWords(object));
+
+  // 2. A known working mechanism, used.
+  for (const object of nearby) {
+    const mechanism = object.mechanism;
+    if (!mechanism || aimsAtCreature) continue;
+    const meant =
+      record.targetIds.includes(object.id) ||
+      hasWord(text, mechanism.words) ||
+      hasWord(text, object.aliases);
+    if (!meant || !hasWord(text, mechanism.verbs)) continue;
+    if (hasWord(text, ['force', 'break', 'smash', 'kick', 'shoulder', 'ram', 'batter'])) continue;
+    const current = stateOf(state, object);
+    if (current === 'closed') {
+      return noRoll(`mechanism`, `${mechanism.text}`, [
+        { category: 'environment', objectId: object.id, state: mechanism.opensTo },
+      ]);
+    }
+    if (object.place.kind === 'door' && (current === 'open' || current === 'broken')) {
+      return noRoll('already-open', alreadyOpen(world, actor, object, current));
+    }
+  }
+
+  // 3. A door that already stands open needs no force.
+  const doors = nearby.filter((object) => object.place.kind === 'door');
+  if (!aimsAtCreature && hasWord(text, OPEN_VERBS)) {
+    const specific = doors.filter(named);
+    const generic = /\bdoor(?:way)?s?\b/.test(text) ? doors : [];
+    const candidates = specific.length > 0 ? specific : generic;
+    if (candidates.length > 1 && specific.length === 0) {
+      const names = candidates.map((door) => `the ${door.name.toLowerCase()}`);
+      return {
+        rule: 'which-door',
+        decision: {
+          kind: 'ask_clarification',
+          question: `Which door do you mean: ${names.slice(0, -1).join(', ')} or ${names.at(-1)}?`,
+        },
+      };
+    }
+    const door = candidates[0];
+    if (candidates.length === 1 && door) {
+      const current = stateOf(state, door);
+      if (current === 'open' || current === 'broken') {
+        return noRoll('already-open', alreadyOpen(world, actor, door, current));
+      }
+    }
+  }
+
+  // 4. Inspecting the telltale of a secret that can be found here.
+  if (!aimsAtCreature && hasWord(text, INSPECT_VERBS)) {
+    const here = new Set(regionIdsOf(world, actor));
+    for (const secret of world.adventure.secrets) {
+      if (secret.locationId !== actor.locationId || partyKnowsSecret(state, secret.id)) continue;
+      if (!secret.discoverableFrom.some((id) => here.has(id))) continue;
+      if (secret.revealedByInspecting.length === 0) continue;
+      if (!secret.revealedByInspecting.some((phrase) => text.includes(phrase.toLowerCase()))) {
+        continue;
+      }
+      return noRoll('inspect', `${secret.clue} What do you do?`, [
+        {
+          category: 'discovery',
+          secretId: secret.id,
+          knownBy: secret.kind === 'lore' ? 'actor' : 'party',
+        },
+      ]);
+    }
+  }
+
+  // 5. Walking into a room is movement, not a check.
+  if (!aimsAtCreature && MOVE_PHRASE.test(text)) {
+    const here = regionIdsOf(world, actor);
+    const location = world.locations.get(actor.locationId);
+    const named = location?.map.regions.filter(
+      (region) =>
+        !here.includes(region.id) &&
+        !region.secret &&
+        hasWord(text, [region.name.toLowerCase(), region.id.replace(/-/g, ' ')]),
+    );
+    const name = named?.length === 1 ? named[0]!.name : undefined;
+    return noRoll(
+      'move',
+      name
+        ? `Nothing stops you going into the ${name}. Walk there on the board, or say "enter the ${name}".`
+        : 'Nothing stops you. Walk there on the board, or name the room you want to enter.',
+    );
+  }
+  return undefined;
+}

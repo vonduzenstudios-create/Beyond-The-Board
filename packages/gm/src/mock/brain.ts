@@ -91,7 +91,8 @@ const W = {
   scare: ['scare', 'frighten', 'terrify', 'spook'],
   sneak: ['sneak', 'hide', 'creep', 'tiptoe', 'quietly', 'stealth'],
   athletic: ['climb', 'jump', 'lift', 'push', 'shove', 'drag', 'swim', 'haul'],
-  acrobatic: ['balance', 'tumble', 'flip', 'vault', 'dodge'],
+  // Not 'vault': here it is far more often a room than a leap.
+  acrobatic: ['balance', 'tumble', 'flip', 'somersault', 'cartwheel', 'dodge'],
   lore: ['recall', 'remember', 'history', 'legend', 'lore'],
   religion: ['pray', 'prayer', 'saint', 'bless', 'holy', 'rite', 'blessing'],
   medicine: ['heal', 'bandage', 'tend', 'medicine'],
@@ -585,6 +586,12 @@ function objectInteraction(
   a: Analysis,
   object: SceneObject,
 ): AdjudicationDecision {
+  if (object.fixed) {
+    // Scenery: it can be studied, never changed.
+    return has(a.text, W.search) || has(a.text, W.religion)
+      ? studyFeature(context, a, object)
+      : resolve([], a);
+  }
   if (object.state === 'locked') return lockedObject(context, a, object);
   if (object.state === 'broken') {
     return { kind: 'decline', reason: `The ${object.name.toLowerCase()} is already broken open.` };

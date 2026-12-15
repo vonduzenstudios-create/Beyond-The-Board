@@ -19,7 +19,10 @@ import {
   AdjudicationDecisionSchema,
   InterpretAndNarrateDecisionSchema,
   InterpretationDecisionSchema,
+  type AdjudicationDecision,
 } from './decisions';
+import { groundingProblem } from './grounding';
+import { localRuling } from './local-rulings';
 import {
   deterministicSummary,
   narrationContext,
@@ -70,7 +73,8 @@ export interface CallMetric {
   readonly firstTokenMs?: number;
   readonly usage: ProviderUsage;
   readonly usd: number;
-  readonly outcome: 'ok' | 'invalid' | 'rejected' | 'timeout' | 'error' | 'recorded';
+  readonly outcome:
+    'ok' | 'invalid' | 'rejected' | 'repeated' | 'ungrounded' | 'timeout' | 'error' | 'recorded';
 }
 
 export interface OrchestratorOptions {
@@ -91,8 +95,37 @@ type Answer =
 
 const TIMED_OUT = Symbol('timed-out');
 
-const GIVE_UP_REASON = 'The GM could not find a ruling for that. Try putting it another way.';
+/**
+ * Why an action ended with no ruling. A technical failure is never blamed on the player's wording:
+ * unclear intent is handled by the GM asking a question instead (docs/AI_GM_SPEC.md).
+ */
+const GIVE_UP_INVALID =
+  'The GM could not settle on a valid ruling for that. That is a problem on our side, not your wording: nothing happened, and you can try the same action again.';
+const GIVE_UP_TECHNICAL =
+  'The GM could not answer just now (a technical problem). Nothing happened; try the action again in a moment.';
 const REFUSED_REASON = 'The GM is unavailable right now';
+
+/** How many rejection reasons a retry carries; the newest are kept. */
+const RETRY_NOTES_KEPT = 4;
+
+/** Stable JSON, so the same answer twice is recognised whatever its key order. */
+function answerKey(value: unknown): string {
+  return JSON.stringify(value, (_key, inner: unknown) =>
+    inner && typeof inner === 'object' && !Array.isArray(inner)
+      ? Object.fromEntries(
+          Object.entries(inner as Record<string, unknown>).sort(([a], [b]) => a.localeCompare(b)),
+        )
+      : inner,
+  );
+}
+
+/** A short account of why an answer failed schema validation, for the next attempt. */
+function schemaProblem(error: { issues: readonly { path: PropertyKey[]; message: string }[] }) {
+  const issues = error.issues
+    .slice(0, 3)
+    .map((issue) => `${issue.path.map(String).join('.') || 'answer'}: ${issue.message}`);
+  return `The answer did not match the schema (${issues.join('; ')}). Answer again with every field valid; an empty list where at least one item is required is never valid.`;
+}
 
 /** Removes everything a narration-safe context must not carry (path C, docs/AI_GM_SPEC.md). */
 export function narrationSafe(context: InterpretationContext): InterpretationContext {
@@ -175,6 +208,14 @@ export class GmOrchestrator {
   /** Narration written with the answer (paths C and D), held until the outcome is committed. */
   private readonly held = new Map<number, { text: string; requireAllApplied: boolean }>();
   private readonly declineReasons = new Map<number, string>();
+  /** Why earlier answers of a stage were rejected, by `adjudicationId:stage`, for the retry. */
+  private readonly retryNotes = new Map<string, string[]>();
+  /** Answers already rejected, by `adjudicationId:stage`: the same one is never submitted twice. */
+  private readonly rejectedAnswers = new Map<string, Set<string>>();
+  /** Whether the stage's failures so far were technical (no answer) or invalid answers. */
+  private readonly failureKinds = new Map<string, 'technical' | 'invalid'>();
+  /** Adjudications whose authored local ruling has been tried. */
+  private readonly localTried = new Set<number>();
   private scheduled = false;
   private stopped = false;
 
@@ -456,105 +497,189 @@ export class GmOrchestrator {
     }
     const current = this.record(adjudicationId);
     if (!current || current.status !== 'pending') return;
-    const { context } = adjudicationContext(
+    const key = requestKey(adjudicationId, 'adjudication', attempt);
+    const ref = { adjudicationId, stage: 'adjudication' as const, attempt };
+    const meta = { adjudicationId, stage: 'adjudication' as const, attempt };
+
+    // Authored beats and engine facts first: no model call, no roll.
+    if (!this.localTried.has(adjudicationId)) {
+      this.localTried.add(adjudicationId);
+      const local = localRuling(this.port.world, this.port.state(), current);
+      const parsed = local ? AdjudicationDecisionSchema.safeParse(local.decision) : undefined;
+      if (parsed?.success) {
+        const result = this.submit(this.decisionCommand(key, ref, current, parsed.data));
+        if (this.accepted(result)) {
+          if (parsed.data.kind === 'resolve_without_roll' && parsed.data.narration) {
+            this.held.set(adjudicationId, {
+              text: parsed.data.narration,
+              requireAllApplied: true,
+            });
+          }
+          return;
+        }
+      }
+    }
+
+    const notes = this.retryNotes.get(`${adjudicationId}:adjudication`);
+    const { context: retrieved } = adjudicationContext(
       this.port.world,
       this.port.state(),
       current,
       attempt,
       path,
     );
-    const key = requestKey(adjudicationId, 'adjudication', attempt);
-    const ref = { adjudicationId, stage: 'adjudication' as const, attempt };
-    const meta = { adjudicationId, stage: 'adjudication' as const, attempt };
+    const context = notes?.length ? { ...retrieved, retry: { problems: [...notes] } } : retrieved;
     const answer = await this.call(key, meta, { stage: 'adjudication', context }, () =>
       this.provider.adjudicate(context),
     );
 
-    if (answer.kind === 'unknown') return this.decline(ref, GIVE_UP_REASON);
+    if (answer.kind === 'unknown') return this.decline(ref, GIVE_UP_TECHNICAL);
     if (answer.kind === 'refused') return this.decline(ref, `${REFUSED_REASON}: ${answer.reason}`);
-    if (answer.kind === 'failed') return this.retryOrGiveUp(ref, 'adjudication');
+    if (answer.kind === 'failed') return this.retryOrGiveUp(ref, 'adjudication', 'technical');
 
     const parsed = AdjudicationDecisionSchema.safeParse(answer.output);
     if (!parsed.success) {
-      this.onMetric({
-        ...meta,
-        model: this.provider.model,
-        ms: 0,
-        usage: NO_USAGE_METRIC,
-        usd: 0,
-        outcome: 'invalid',
-      });
-      return this.retryOrGiveUp(ref, 'adjudication');
+      this.metric(meta, 'invalid');
+      this.note(adjudicationId, 'adjudication', schemaProblem(parsed.error));
+      return this.retryOrGiveUp(ref, 'adjudication', 'invalid');
     }
     const decision = parsed.data;
-    let command: Command;
+    if (decision.kind === 'ask_clarification' && current.clarification) {
+      // One question per action: a second one would stall the table.
+      this.note(
+        adjudicationId,
+        'adjudication',
+        'The player already answered one question about this action; rule on their answer now.',
+      );
+      return this.retryOrGiveUp(ref, 'adjudication', 'invalid');
+    }
+    const rejected = this.rejectedAnswers.get(`${adjudicationId}:adjudication`);
+    const proposal = answerKey(decision);
+    if (rejected?.has(proposal)) {
+      this.metric(meta, 'repeated');
+      this.note(
+        adjudicationId,
+        'adjudication',
+        'You sent an answer that was already rejected, unchanged. Fix the problems listed, or choose another kind of ruling.',
+      );
+      return this.retryOrGiveUp(ref, 'adjudication', 'invalid');
+    }
+    const command = this.decisionCommand(key, ref, current, decision);
+    if (decision.kind === 'resolve_without_roll') {
+      if (decision.narration && this.config.combineNoRollNarration && isNarrationSafe(context)) {
+        this.held.set(adjudicationId, { text: decision.narration, requireAllApplied: true });
+      }
+    } else if (decision.kind === 'decline') {
+      this.declineReasons.set(adjudicationId, decision.reason);
+    }
+    const result = this.submit(command);
+    if (!this.accepted(result)) {
+      this.held.delete(adjudicationId);
+      this.declineReasons.delete(adjudicationId);
+      this.metric(meta, 'rejected');
+      this.rejectAnswer(adjudicationId, 'adjudication', proposal, result);
+      await this.retryOrGiveUp(ref, 'adjudication', 'invalid');
+    }
+  }
+
+  /** The session command for an adjudication decision. */
+  private decisionCommand(
+    key: string,
+    ref: { adjudicationId: number; stage: 'adjudication'; attempt: number },
+    record: AdjudicationRecord,
+    decision: AdjudicationDecision,
+  ): Command {
     switch (decision.kind) {
       case 'request_check': {
         const check: CheckSpec = {
           ...decision.check,
           preconditions: normalizePreconditions(
             this.port.world,
-            current.actorId,
+            record.actorId,
             this.port.state(),
             decision.check.preconditions,
           ),
-          interpretation: path === 'B' ? 'committed' : 'gm',
+          interpretation: this.config.rollPath === 'B' ? 'committed' : 'gm',
         };
-        command = { id: `${key}:commit`, type: 'CommitCheck', payload: { ref, check } };
-        break;
+        return { id: `${key}:commit`, type: 'CommitCheck', payload: { ref, check } };
       }
       case 'resolve_without_roll':
-        command = {
+        return {
           id: `${key}:resolve`,
           type: 'ResolveWithoutRoll',
           payload: { ref, consequences: decision.consequences },
         };
-        if (decision.narration && this.config.combineNoRollNarration && isNarrationSafe(context)) {
-          this.held.set(adjudicationId, { text: decision.narration, requireAllApplied: true });
-        }
-        break;
       case 'decline':
-        this.declineReasons.set(adjudicationId, decision.reason);
-        command = {
+        return {
           id: `${key}:decline`,
           type: 'DeclineIntent',
           payload: { ref, reason: decision.reason },
         };
-        break;
       case 'ask_clarification':
-        if (current.clarification) {
-          // One question per action: a second one would stall the table.
-          return this.retryOrGiveUp(ref, 'adjudication');
-        }
-        command = {
+        return {
           id: `${key}:clarify`,
           type: 'RequestClarification',
           payload: { ref, question: decision.question },
         };
-        break;
     }
-    const result = this.submit(command);
-    if (!this.accepted(result)) {
-      this.held.delete(adjudicationId);
-      this.onMetric({
-        ...meta,
-        model: this.provider.model,
-        ms: 0,
-        usage: NO_USAGE_METRIC,
-        usd: 0,
-        outcome: 'rejected',
-      });
-      await this.retryOrGiveUp(ref, 'adjudication');
-    }
+  }
+
+  private metric(
+    meta: { adjudicationId: number; stage: CallStage; attempt: number },
+    outcome: CallMetric['outcome'],
+  ): void {
+    this.onMetric({
+      ...meta,
+      model: this.provider.model,
+      ms: 0,
+      usage: NO_USAGE_METRIC,
+      usd: 0,
+      outcome,
+    });
+  }
+
+  /** Records why an answer failed, for the next attempt's context. */
+  private note(adjudicationId: number, stage: string, problem: string): void {
+    const key = `${adjudicationId}:${stage}`;
+    const notes = [...(this.retryNotes.get(key) ?? []), problem].slice(-RETRY_NOTES_KEPT);
+    this.retryNotes.set(key, notes);
+  }
+
+  private rejectAnswer(
+    adjudicationId: number,
+    stage: string,
+    proposal: string,
+    result: SubmitResult,
+  ): void {
+    const key = `${adjudicationId}:${stage}`;
+    const rejected = this.rejectedAnswers.get(key) ?? new Set<string>();
+    rejected.add(proposal);
+    this.rejectedAnswers.set(key, rejected);
+    const reason =
+      result.outcome === 'rejected'
+        ? result.rejection.message
+        : result.outcome === 'duplicate' && result.original.status === 'rejected'
+          ? (result.original.rejection?.message ?? 'The answer was rejected.')
+          : 'The answer was rejected.';
+    this.note(adjudicationId, stage, `The engine rejected your answer: ${reason}`);
   }
 
   private async retryOrGiveUp(
     ref: { adjudicationId: number; stage: 'adjudication' | 'interpretation'; attempt: number },
     stage: 'adjudication' | 'interpretation',
+    kind: 'technical' | 'invalid',
   ): Promise<void> {
+    const key = `${ref.adjudicationId}:${stage}`;
+    // Any invalid answer means the model was reachable: the problem was the ruling.
+    if (kind === 'invalid' || !this.failureKinds.has(key)) this.failureKinds.set(key, kind);
     const failures = this.failed(ref.adjudicationId, stage);
     if (failures < this.config.maxAttemptsPerStage) return; // the next step starts a new attempt
-    if (stage === 'adjudication') return this.decline(ref, GIVE_UP_REASON);
+    if (stage === 'adjudication') {
+      return this.decline(
+        ref,
+        this.failureKinds.get(key) === 'technical' ? GIVE_UP_TECHNICAL : GIVE_UP_INVALID,
+      );
+    }
     return this.defaultOutcome(ref);
   }
 
@@ -616,13 +741,15 @@ export class GmOrchestrator {
     }
     const current = this.record(adjudicationId);
     if (!current || current.status !== 'rolled') return;
-    const { context } = interpretationContext(
+    const { context: retrieved } = interpretationContext(
       this.port.world,
       this.port.state(),
       current,
       attempt,
       path,
     );
+    const notes = this.retryNotes.get(`${adjudicationId}:interpretation`);
+    const context = notes?.length ? { ...retrieved, retry: { problems: [...notes] } } : retrieved;
     const key = requestKey(adjudicationId, 'interpretation', attempt);
     const ref = { adjudicationId, stage: 'interpretation' as const, attempt };
     const combined = path === 'C';
@@ -639,21 +766,25 @@ export class GmOrchestrator {
       combined ? this.provider.interpretAndNarrate(safe) : this.provider.interpret(safe),
     );
     if (answer.kind === 'unknown' || answer.kind === 'refused') return this.defaultOutcome(ref);
-    if (answer.kind === 'failed') return this.retryOrGiveUp(ref, 'interpretation');
+    if (answer.kind === 'failed') return this.retryOrGiveUp(ref, 'interpretation', 'technical');
 
     const parsed = combined
       ? InterpretAndNarrateDecisionSchema.safeParse(answer.output)
       : InterpretationDecisionSchema.safeParse(answer.output);
     if (!parsed.success) {
-      this.onMetric({
-        ...meta,
-        model: this.provider.model,
-        ms: 0,
-        usage: NO_USAGE_METRIC,
-        usd: 0,
-        outcome: 'invalid',
-      });
-      return this.retryOrGiveUp(ref, 'interpretation');
+      this.metric(meta, 'invalid');
+      this.note(adjudicationId, 'interpretation', schemaProblem(parsed.error));
+      return this.retryOrGiveUp(ref, 'interpretation', 'invalid');
+    }
+    const proposal = answerKey(parsed.data.consequences);
+    if (this.rejectedAnswers.get(`${adjudicationId}:interpretation`)?.has(proposal)) {
+      this.metric(meta, 'repeated');
+      this.note(
+        adjudicationId,
+        'interpretation',
+        'You sent consequences that were already rejected, unchanged. Choose consequences inside "check.permitted"; the committed outcome for this result always fits.',
+      );
+      return this.retryOrGiveUp(ref, 'interpretation', 'invalid');
     }
     const result = this.submit({
       id: `${key}:resolve`,
@@ -661,15 +792,9 @@ export class GmOrchestrator {
       payload: { ref, consequences: parsed.data.consequences },
     });
     if (!this.accepted(result)) {
-      this.onMetric({
-        ...meta,
-        model: this.provider.model,
-        ms: 0,
-        usage: NO_USAGE_METRIC,
-        usd: 0,
-        outcome: 'rejected',
-      });
-      return this.retryOrGiveUp(ref, 'interpretation');
+      this.metric(meta, 'rejected');
+      this.rejectAnswer(adjudicationId, 'interpretation', proposal, result);
+      return this.retryOrGiveUp(ref, 'interpretation', 'invalid');
     }
     const narration =
       'narration' in parsed.data ? (parsed.data as { narration: string }).narration : undefined;
@@ -702,8 +827,16 @@ export class GmOrchestrator {
       (context.ending.reason === 'declined' || context.ending.status !== 'resolved');
 
     const shownAt = this.clock.now();
+    const ungrounded = (prose: string): string | undefined =>
+      groundingProblem(this.port.world, this.port.state(), record, prose, events);
+    const heldProblem = held ? ungrounded(held.text) : undefined;
+    if (held && heldProblem) {
+      // A combined reply that contradicts the engine is not shown (docs/AI_GM_SPEC.md).
+      this.onError(new Error(`Held narration not shown: ${heldProblem}`), `adj:${adjudicationId}`);
+      this.metric({ adjudicationId, stage: 'narration', attempt: 0 }, 'ungrounded');
+    }
     let text: string;
-    if (held && (!held.requireAllApplied || context.unapplied === 0)) {
+    if (held && !heldProblem && (!held.requireAllApplied || context.unapplied === 0)) {
       text = held.text;
       this.port.streamNarration(adjudicationId, holder, text, false);
     } else if (templated) {
@@ -711,6 +844,14 @@ export class GmOrchestrator {
       this.port.streamNarration(adjudicationId, holder, text, false);
     } else {
       text = await this.streamFromProvider(context, holder);
+      const problem = ungrounded(text);
+      if (problem) {
+        // Already streamed: every client replaces it with the committed text below.
+        this.onError(new Error(`Narration replaced: ${problem}`), `adj:${adjudicationId}`);
+        this.metric({ adjudicationId, stage: 'narration', attempt: 1 }, 'ungrounded');
+        text = deterministicSummary(context);
+        this.port.streamNarration(adjudicationId, holder, `\n${text}`, false);
+      }
     }
     this.port.streamNarration(adjudicationId, holder, '', true);
     this.submit({

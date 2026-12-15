@@ -11,56 +11,12 @@ import {
   type AdjudicationContext,
   type GmConfigInput,
   type GmProvider,
-  type InterpretationContext,
-  type ModelPricing,
-  type NarrationContext,
-  type ProviderRequest,
-  type NarrationStream,
   type ProviderAnswer,
 } from '../src';
 import { realContent } from './content';
+import { ScriptedProvider } from './scripted';
 
 const content = realContent();
-
-type Override<A, R> = ((context: A) => R) | undefined;
-
-/** The mock GM with individual calls replaced, and a count of real calls. */
-class ScriptedProvider implements GmProvider {
-  readonly model = 'scripted';
-  readonly calls: string[] = [];
-  private readonly mock: MockGmProvider;
-  readonly pricing: ModelPricing;
-
-  constructor(pricing?: ModelPricing) {
-    this.mock = new MockGmProvider(pricing ? { pricing } : {});
-    this.pricing = this.mock.pricing;
-  }
-
-  maxCostUsd(request: ProviderRequest): number {
-    return this.mock.maxCostUsd(request);
-  }
-
-  adjudicateOnce: Override<AdjudicationContext, Promise<ProviderAnswer>>[] = [];
-  interpretOnce: Override<InterpretationContext, Promise<ProviderAnswer>>[] = [];
-  narrateOnce: Override<NarrationContext, NarrationStream>[] = [];
-
-  adjudicate(context: AdjudicationContext): Promise<ProviderAnswer> {
-    this.calls.push('adjudicate');
-    return this.adjudicateOnce.shift()?.(context) ?? this.mock.adjudicate(context);
-  }
-  interpret(context: InterpretationContext): Promise<ProviderAnswer> {
-    this.calls.push('interpret');
-    return this.interpretOnce.shift()?.(context) ?? this.mock.interpret(context);
-  }
-  interpretAndNarrate(context: InterpretationContext): Promise<ProviderAnswer> {
-    this.calls.push('interpretAndNarrate');
-    return this.interpretOnce.shift()?.(context) ?? this.mock.interpretAndNarrate(context);
-  }
-  narrate(context: NarrationContext): NarrationStream {
-    this.calls.push('narrate');
-    return this.narrateOnce.shift()?.(context) ?? this.mock.narrate(context);
-  }
-}
 
 const never = <T>(): Promise<T> => new Promise<T>(() => undefined);
 const garbage = (): Promise<ProviderAnswer> =>
@@ -107,7 +63,13 @@ describe('execution paths', () => {
     await t.settle();
     expect(provider.calls).toEqual(['adjudicate', 'narrate']);
     expect(t.state.creatures['warden']?.attitude).toBe('indifferent');
-    expect(t.narrationFor(a1)).toMatch(/a failure/);
+    // The roll is on the table once, as an engine entry; the narration says what it means.
+    expect(t.state.transcript.filter((e) => e.item.kind === 'roll')).toEqual([
+      expect.objectContaining({
+        item: expect.objectContaining({ adjudicationId: a1, success: false }) as unknown,
+      }),
+    ]);
+    expect(t.narrationFor(a1)).not.toMatch(/\d+ against DC|rolls /);
   });
 
   it('path C writes narration with the interpretation, used only because everything applied', async () => {
@@ -167,7 +129,9 @@ describe('failures and retries', () => {
     const a1 = t.declare(PERSUADE, 'persuade', ['warden']);
     await t.settle();
     expect(t.state.adjudications[String(a1)]?.terminal).toEqual({ reason: 'declined' });
-    expect(t.narrationFor(a1)).toMatch(/could not find a ruling/);
+    // A technical failure is never blamed on the player's wording.
+    expect(t.narrationFor(a1)).toMatch(/could not settle on a valid ruling/);
+    expect(t.narrationFor(a1)).not.toMatch(/another way|rephrase/i);
     expect(t.state.attention).toBeNull();
   });
 
@@ -213,7 +177,8 @@ describe('failures and retries', () => {
     t.rollManual(a1, 15);
     await t.settle();
     expect(t.state.creatures['warden']?.attitude).toBe('friendly');
-    expect(t.narrationFor(a1)).toMatch(/^Wren Ashford rolls Charisma \(Persuasion\)/);
+    // The committed summary: what the result means and what changed, built from engine facts.
+    expect(t.narrationFor(a1)).toMatch(/^It goes as you hoped.* Old Tobin is now friendly\./);
     expect(t.state.attention).toBeNull();
     expect(t.spendStore.entries().some((e) => e.kind === 'unknown')).toBe(true);
   });

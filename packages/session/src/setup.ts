@@ -104,6 +104,7 @@ export function createInitialState(world: SessionWorld, setup: SessionSetup): Se
     adjudications: {},
     adjudicationWatermark: 0,
     chronicle: [],
+    transcript: [],
     timing: { ...DEFAULT_TIMING, ...setup.timing },
     rng: rngStateFromSeed(setup.seed),
   };

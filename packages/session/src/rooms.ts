@@ -1,0 +1,235 @@
+import type { InteractiveObject, Room } from '@btb/content';
+import type { ObjectState } from '@btb/rules';
+import { edgeKey, NO_REGION, regionIndexAt, type EdgeKey, type GridCell } from '@btb/spatial';
+import type { PendingEvent } from './handlers/types';
+import {
+  currentMap,
+  edgeOf,
+  isCreatureVisibleToParty,
+  isObjectVisibleToParty,
+  objectRegionIds,
+  regionIdsOf,
+  revealedRegionIndices,
+} from './knowledge';
+import { knowledgeOf, type SessionState } from './state';
+import { requireLocation, requireTemplate, type SessionWorld } from './world';
+
+/**
+ * Room descriptions (docs/AI_GM_SPEC.md, "Authored beats"): played locally from adventure data and
+ * the world as it is, with no roll and no model call. A significant room (one the adventure
+ * describes) is introduced on first entry; a return reports only what changed; a player can ask
+ * for a fresh description at any time. Everything here is built from what the party can see, so
+ * it is safe to show: concealed doors, unrevealed regions and unseen creatures are never named.
+ */
+
+export type RoomMode = 'first' | 'changed' | 'requested';
+
+export function roomOf(
+  world: SessionWorld,
+  locationId: string,
+  regionId: string,
+): Room | undefined {
+  return world.adventure.rooms.find(
+    (room) => room.locationId === locationId && room.regionId === regionId,
+  );
+}
+
+export function regionName(world: SessionWorld, locationId: string, regionId: string): string {
+  const { map } = requireLocation(world, locationId);
+  return map.regions.find((region) => region.id === regionId)?.name ?? regionId;
+}
+
+/** The objects a description covers: visible, in the room, and with something to say. */
+function describedObjects(
+  world: SessionWorld,
+  state: SessionState,
+  locationId: string,
+  regionId: string,
+): InteractiveObject[] {
+  return world.adventure.objects.filter(
+    (object) =>
+      object.locationId === locationId &&
+      Object.keys(object.stateDescriptions).length > 0 &&
+      objectRegionIds(world, object).includes(regionId) &&
+      isObjectVisibleToParty(world, state, object),
+  );
+}
+
+function stateOf(state: SessionState, object: InteractiveObject): ObjectState {
+  return state.objects[object.id]?.state ?? object.state;
+}
+
+const DIRECTIONS: Readonly<Record<string, string>> = {
+  '1,0': 'east',
+  '-1,0': 'west',
+  '0,1': 'south',
+  '0,-1': 'north',
+};
+
+/** Open ways out the party knows, other than doors (each door describes itself). */
+function exitsOf(
+  world: SessionWorld,
+  state: SessionState,
+  locationId: string,
+  regionId: string,
+): string[] {
+  const map = currentMap(world, state, locationId);
+  const here = map.regions.findIndex((region) => region.id === regionId);
+  if (here < 0) return [];
+  const known = revealedRegionIndices(world, state, locationId);
+  const doors = new Set<EdgeKey>(
+    world.adventure.objects
+      .filter((object) => object.locationId === locationId && object.place.kind === 'door')
+      .map((object) =>
+        edgeOf((object.place as Extract<InteractiveObject['place'], { kind: 'door' }>).between),
+      ),
+  );
+  const exits = new Map<number, string>();
+  for (let row = 0; row < map.height; row += 1) {
+    for (let col = 0; col < map.width; col += 1) {
+      const cell: GridCell = { col, row };
+      if (regionIndexAt(map, cell) !== here) continue;
+      for (const [dc, dr] of [
+        [1, 0],
+        [-1, 0],
+        [0, 1],
+        [0, -1],
+      ] as const) {
+        const next: GridCell = { col: col + dc, row: row + dr };
+        const there = regionIndexAt(map, next);
+        if (there === NO_REGION || there === here || exits.has(there) || !known.has(there))
+          continue;
+        const edge = edgeKey(cell, next);
+        if (map.walls.has(edge) || doors.has(edge)) continue;
+        exits.set(there, `the ${map.regions[there]!.name} to the ${DIRECTIONS[`${dc},${dr}`]}`);
+      }
+    }
+  }
+  return [...exits.values()];
+}
+
+function listed(items: readonly string[]): string {
+  if (items.length <= 1) return items.join('');
+  return `${items.slice(0, -1).join(', ')} and ${items.at(-1)!}`;
+}
+
+/** Creatures the party can see in the room, other than its own characters. */
+function occupantsOf(
+  world: SessionWorld,
+  state: SessionState,
+  locationId: string,
+  regionId: string,
+): string[] {
+  return Object.values(state.creatures)
+    .filter(
+      (creature) =>
+        creature.faction !== 'party' &&
+        creature.locationId === locationId &&
+        regionIdsOf(world, creature).includes(regionId) &&
+        isCreatureVisibleToParty(world, state, creature),
+    )
+    .sort((a, b) => a.entityId.localeCompare(b.entityId))
+    .map((creature) => creature.name ?? requireTemplate(world, creature.templateId).name);
+}
+
+export interface RoomDescription {
+  readonly text: string;
+  readonly objects: Record<string, ObjectState>;
+}
+
+/**
+ * The description of a room as the party sees it now. `changed` describes only the objects whose
+ * state differs from `previous`, and nothing if none does.
+ */
+export function describeRoom(
+  world: SessionWorld,
+  state: SessionState,
+  locationId: string,
+  regionId: string,
+  mode: RoomMode,
+  previous?: Readonly<Record<string, ObjectState>>,
+): RoomDescription | undefined {
+  const objects = describedObjects(world, state, locationId, regionId);
+  const states = Object.fromEntries(objects.map((object) => [object.id, stateOf(state, object)]));
+  const line = (object: InteractiveObject) => object.stateDescriptions[stateOf(state, object)];
+  if (mode === 'changed') {
+    const lines = objects
+      .filter((object) => previous?.[object.id] !== stateOf(state, object))
+      .map(line)
+      .filter((text): text is string => text !== undefined);
+    return lines.length > 0 ? { text: lines.join(' '), objects: states } : undefined;
+  }
+  const room = roomOf(world, locationId, regionId);
+  const parts: string[] = [room?.description ?? `${regionName(world, locationId, regionId)}.`];
+  for (const object of objects) {
+    const text = line(object);
+    if (text) parts.push(text);
+  }
+  const exits = exitsOf(world, state, locationId, regionId);
+  if (exits.length > 0) parts.push(`Ways on: ${listed(exits)}.`);
+  const occupants = occupantsOf(world, state, locationId, regionId);
+  if (occupants.length > 0) {
+    parts.push(`${listed(occupants)} ${occupants.length === 1 ? 'is' : 'are'} here.`);
+  }
+  return { text: parts.join(' '), objects: states };
+}
+
+export function roomDescribedEvent(
+  world: SessionWorld,
+  locationId: string,
+  regionId: string,
+  mode: RoomMode,
+  description: RoomDescription,
+): PendingEvent {
+  return {
+    type: 'RoomDescribed',
+    payload: {
+      locationId,
+      regionId,
+      regionName: regionName(world, locationId, regionId),
+      mode,
+      text: description.text,
+      objects: description.objects,
+      holder: { kind: 'party' },
+    },
+    audience: { kind: 'party' },
+  };
+}
+
+/**
+ * What a party character entering rooms is told: the first time, the room's introduction; on a
+ * return, only what changed since the party last had it described; otherwise nothing.
+ */
+export function roomEntryEvents(
+  world: SessionWorld,
+  state: SessionState,
+  characterId: string,
+  fromRegions: readonly string[],
+): PendingEvent[] {
+  const creature = state.creatures[characterId];
+  if (!creature || creature.faction !== 'party') return [];
+  const described = knowledgeOf(state, 'party').describedRooms;
+  const events: PendingEvent[] = [];
+  for (const regionId of regionIdsOf(world, creature)) {
+    if (fromRegions.includes(regionId)) continue;
+    if (!roomOf(world, creature.locationId, regionId)) continue;
+    const previous = described[`${creature.locationId}/${regionId}`];
+    const mode: RoomMode = previous ? 'changed' : 'first';
+    const description = describeRoom(world, state, creature.locationId, regionId, mode, previous);
+    if (description) {
+      events.push(roomDescribedEvent(world, creature.locationId, regionId, mode, description));
+    }
+  }
+  return events;
+}
+
+/** The region a creature's anchor stands in: where "here" is for a description. */
+export function primaryRegionOf(
+  world: SessionWorld,
+  state: SessionState,
+  characterId: string,
+): string | undefined {
+  const creature = state.creatures[characterId];
+  if (!creature) return undefined;
+  return regionIdsOf(world, creature)[0];
+}
