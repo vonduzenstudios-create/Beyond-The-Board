@@ -13,7 +13,7 @@ export interface Job {
 export interface PlayerDeps {
   readonly engine: SpeechEngine;
   /** How a job sounds right now (settings are read when it starts, so changes apply at once). */
-  readonly sound: (job: Job) => Omit<Utterance, 'text'>;
+  readonly sound: (job: Job, retry?: boolean) => Omit<Utterance, 'text'>;
   /** Called when the engine refuses to speak (for example before the page has been clicked). */
   readonly onBlocked?: () => void;
   readonly setTimer?: (fn: () => void, ms: number) => unknown;
@@ -34,6 +34,7 @@ export class SpeechPlayer {
   private current: Job | undefined;
   private watchdog: unknown;
   private lastGroup: Job[] = [];
+  private readonly retried = new WeakSet<Job>();
   private readonly speakingSignal = signal<string | null>(null);
   private readonly replayableSignal = signal(false);
 
@@ -98,30 +99,55 @@ export class SpeechPlayer {
     this.current = job;
     this.speakingSignal.value = job.speakerLabel;
     const sound = this.deps.sound(job);
-    const setTimer = this.deps.setTimer ?? ((fn, ms) => setTimeout(fn, ms));
-    this.watchdog = setTimer(() => this.finish(true, true), allowedMs(job.text, sound.rate));
+    this.watch(job, sound.rate);
     this.deps.engine.speak(
       { text: job.text, ...sound },
       () => this.finish(false),
-      (reason) => {
-        // The engine was not allowed to speak: the rest would fail the same way.
-        if (reason === 'not-allowed') {
-          this.queue = [];
-          this.deps.onBlocked?.();
-        }
-        this.finish(false);
-      },
+      (reason) => this.failed(job, sound.voiceId, reason),
     );
+  }
+
+  /** Gives up on an utterance that never ends. */
+  private watch(job: Job, rate: number): void {
+    const setTimer = this.deps.setTimer ?? ((fn, ms) => setTimeout(fn, ms));
+    this.watchdog = setTimer(() => this.finish(true, true), allowedMs(job.text, rate));
+  }
+
+  private failed(job: Job, tried: string | undefined, reason: string): void {
+    // The engine was not allowed to speak: the rest would fail the same way.
+    if (reason === 'not-allowed') {
+      this.queue = [];
+      this.deps.onBlocked?.();
+    } else if (this.current === job && !this.retried.has(job)) {
+      // A voice served over the network can fail where a stored one does not: say the line once
+      // more in a voice stored on the device, rather than losing it.
+      this.retried.add(job);
+      const again = this.deps.sound(job, true);
+      if (again.voiceId !== tried) {
+        clearTimer(this.deps, this.watchdog);
+        this.watch(job, again.rate);
+        this.deps.engine.speak(
+          { text: job.text, ...again },
+          () => this.finish(false),
+          () => this.finish(false),
+        );
+        return;
+      }
+    }
+    this.finish(false);
   }
 
   /** Ends the current utterance, then starts the next. `silence` stops the engine first. */
   private finish(silence: boolean, advance = false): void {
     if (!this.current) return;
-    const clear = this.deps.clearTimer ?? ((handle) => clearTimeout(handle as never));
-    clear(this.watchdog);
+    clearTimer(this.deps, this.watchdog);
     if (silence) this.deps.engine.stop();
     this.current = undefined;
     if (!silence || advance) this.next();
     else this.speakingSignal.value = null;
   }
+}
+
+function clearTimer(deps: PlayerDeps, handle: unknown): void {
+  (deps.clearTimer ?? ((h) => clearTimeout(h as never)))(handle);
 }

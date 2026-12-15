@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { characterVoice, gameMasterVoice } from '../src/speech/profiles';
-import { chooseVoice, genderOf, usableVoices } from '../src/speech/voices';
-import { VOICES } from './fake-engine';
+import { chooseVoice, genderOf, qualityOf, usableVoices } from '../src/speech/voices';
+import { NATURAL, VOICES } from './fake-engine';
 
 describe('voice profiles', () => {
   it('gives the five Game Masters the owner’s pitch and rate', () => {
@@ -20,11 +20,11 @@ describe('voice profiles', () => {
   });
 
   it('gives Old Tobin his voice whatever he is called, and others a stable one', () => {
-    const tobin = characterVoice('crypt-warden', 'warden', 'Old Tobin');
+    const tobin = characterVoice('crypt-warden', 'Old Tobin');
     expect([tobin.pitch, tobin.rate]).toEqual([0.75, 0.85]);
-    expect(characterVoice('crypt-warden', 'other', 'The Keeper').pitch).toBe(0.75);
-    const bones = characterVoice('restless-bones', 'bones', 'Restless bones');
-    expect(characterVoice('restless-bones', 'bones', 'Rattles')).toMatchObject({
+    expect(characterVoice('crypt-warden', 'The Keeper').pitch).toBe(0.75);
+    const bones = characterVoice('restless-bones', 'Restless bones');
+    expect(characterVoice('restless-bones', 'Rattles')).toMatchObject({
       pitch: bones.pitch,
       rate: bones.rate,
       gender: bones.gender,
@@ -35,13 +35,39 @@ describe('voice profiles', () => {
 });
 
 describe('device voices', () => {
-  it('uses only voices installed locally in English', () => {
+  it('offers English voices, best first, and can keep to those stored on the device', () => {
     expect(usableVoices(VOICES).map((voice) => voice.id)).toEqual([
+      'google',
       'david',
       'hazel',
       'mark',
       'zira',
     ]);
+    expect(usableVoices(VOICES, true).map((voice) => voice.id)).toEqual([
+      'david',
+      'hazel',
+      'mark',
+      'zira',
+    ]);
+  });
+
+  it('puts natural and neural voices ahead of the old system voices', () => {
+    expect(qualityOf(NATURAL[0]!)).toBe(3);
+    expect(
+      usableVoices([...VOICES, ...NATURAL])
+        .map((voice) => voice.id)
+        .slice(0, 4),
+    ).toEqual(['aria', 'christopher', 'guy', 'jenny']);
+    expect(qualityOf({ id: 'x', name: 'Samantha (Enhanced)', lang: 'en-US', local: true })).toBe(2);
+  });
+
+  it('gives the narrator the best voice and each character the next best of their gender', () => {
+    const voices = usableVoices([...VOICES, ...NATURAL]);
+    const narrator = chooseVoice('gm', 'male', voices, new Set())!;
+    expect(narrator.id).toBe('christopher');
+    const next = chooseVoice('npc:a', 'male', voices, new Set([narrator.id]))!;
+    expect(next.id).toBe('guy');
+    expect(chooseVoice('npc:b', 'female', voices, new Set())!.id).toBe('aria');
   });
 
   it('reads gender from common voice names', () => {
@@ -55,10 +81,14 @@ describe('device voices', () => {
   it('prefers the right gender and avoids voices already taken', () => {
     const voices = usableVoices(VOICES);
     expect(chooseVoice('gm', 'female', voices, new Set())?.id).toMatch(/zira|hazel/);
+    expect(genderOf('Microsoft Jenny Online (Natural) - English (United States)')).toBe('female');
+    expect(genderOf('Microsoft Christopher Online (Natural) - English (United States)')).toBe(
+      'male',
+    );
     const first = chooseVoice('a', 'male', voices, new Set())!;
     const second = chooseVoice('b', 'male', voices, new Set([first.id]))!;
     expect(second.id).not.toBe(first.id);
-    expect(['david', 'mark']).toContain(second.id);
+    expect(['google', 'david', 'mark']).toContain(second.id);
   });
 
   it('falls back to what exists, and to nothing when nothing does', () => {

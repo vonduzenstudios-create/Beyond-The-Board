@@ -10,14 +10,24 @@ const clamped = (min: number, max: number, fallback: number) =>
     .catch(fallback)
     .transform((value) => Math.min(max, Math.max(min, value)));
 
-/** Stored preferences are outside data: anything unreadable falls back to the defaults. */
-const SettingsSchema = z.object({
-  enabled: z.boolean().catch(true),
-  voiceId: z.string().nullable().catch(null),
-  rate: clamped(0.5, 1.5, 1),
-  pitch: clamped(0.6, 1.4, 1),
-  volume: clamped(0, 1, 1),
-});
+/**
+ * Stored preferences are outside data: anything unreadable falls back to the defaults. A voice
+ * chosen before characters could be chosen separately (`voiceId`) becomes the narrator's.
+ */
+const SettingsSchema = z
+  .object({
+    enabled: z.boolean().catch(true),
+    voices: z.record(z.string(), z.string()).catch({}),
+    voiceId: z.string().nullable().catch(null),
+    localOnly: z.boolean().catch(false),
+    rate: clamped(0.5, 1.5, 1),
+    pitch: clamped(0.6, 1.4, 1),
+    volume: clamped(0, 1, 1),
+  })
+  .transform(({ voiceId, voices, ...rest }) => ({
+    ...rest,
+    voices: voiceId && !voices.gm ? { ...voices, gm: voiceId } : voices,
+  }));
 
 export const DEFAULT_SETTINGS: VoiceSettings = SettingsSchema.parse({});
 
@@ -32,8 +42,7 @@ export function localSettingsStore(storage: Storage | undefined = safeStorage())
     load() {
       try {
         const raw = storage?.getItem(STORAGE_KEY);
-        const parsed = SettingsSchema.safeParse(raw ? JSON.parse(raw) : {});
-        return parsed.success ? parsed.data : DEFAULT_SETTINGS;
+        return parseSettings(raw ? JSON.parse(raw) : {});
       } catch {
         return DEFAULT_SETTINGS;
       }

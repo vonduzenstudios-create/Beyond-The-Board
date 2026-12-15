@@ -51,6 +51,7 @@ export function gameMasterVoice(gameMasterId: string, name?: string): VoiceProfi
   );
 }
 
-export function characterVoice(templateId: string, entityId: string, name: string): VoiceProfile {
-  return { label: name, ...(CHARACTER_VOICES[templateId] ?? derived(entityId)) };
+/** A character's voice follows their template, so the same kind of creature always sounds alike. */
+export function characterVoice(templateId: string, name: string): VoiceProfile {
+  return { label: name, ...(CHARACTER_VOICES[templateId] ?? derived(templateId)) };
 }

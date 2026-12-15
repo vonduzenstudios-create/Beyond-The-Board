@@ -59,20 +59,24 @@ export function VoicePanel({ voice }: { readonly voice: VoiceModel }) {
       </div>
       <details class="voice__drawer">
         <summary>Voice settings</summary>
-        <label class="voice__field">
-          <span>{voice.narrator.value ? `${voice.narrator.value}’s voice` : 'Narrator voice'}</span>
-          <select
-            value={settings.voiceId ?? ''}
-            onChange={(event) => voice.update({ voiceId: event.currentTarget.value || null })}
-          >
-            <option value="">Automatic</option>
-            {voice.voices.value.map((option) => (
-              <option key={option.id} value={option.id}>
-                {option.label}
+        {voice.speakers.value.map((speaker) => (
+          <label key={speaker.key} class="voice__field">
+            <span>{speaker.label}</span>
+            <select
+              value={settings.voices[speaker.key] ?? ''}
+              onChange={(event) => voice.setVoice(speaker.key, event.currentTarget.value || null)}
+            >
+              <option value="">
+                {speaker.current ? `Automatic (${speaker.current})` : 'Automatic'}
               </option>
-            ))}
-          </select>
-        </label>
+              {voice.voices.value.map((option) => (
+                <option key={option.id} value={option.id}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
+          </label>
+        ))}
         <Slider
           label="Speed"
           min={0.5}
@@ -104,14 +108,23 @@ export function VoicePanel({ voice }: { readonly voice: VoiceModel }) {
           <button
             type="button"
             class="button button--small button--ghost"
-            onClick={() => voice.update({ voiceId: null, rate: 1, pitch: 1, volume: 1 })}
+            onClick={() => voice.reset()}
           >
             Reset
           </button>
         </div>
+        <label class="voice__check">
+          <input
+            type="checkbox"
+            checked={settings.localOnly}
+            onChange={(event) => voice.update({ localOnly: event.currentTarget.checked })}
+          />
+          <span>Only voices stored on this device</span>
+        </label>
         <p class="voice__note">
-          Uses voices installed on this device. Each Game Master and character keeps their own pitch
-          and pace; speed and pitch here scale all of them.
+          The best voices (marked Natural, Neural or Online) are often served over the network by
+          your browser. Each Game Master and character keeps their own pitch and pace; speed and
+          pitch here scale all of them.
         </p>
       </details>
     </aside>

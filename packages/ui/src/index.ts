@@ -28,4 +28,5 @@ export type {
   VoiceModel,
   VoiceOption,
   VoiceSettings,
+  VoiceSpeaker,
 } from './view-models/voice';

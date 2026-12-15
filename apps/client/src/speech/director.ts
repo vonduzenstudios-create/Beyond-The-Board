@@ -1,5 +1,11 @@
 import type { GameEvent, PlayerView } from '@btb/protocol';
-import type { VoiceAvailability, VoiceModel, VoiceOption, VoiceSettings } from '@btb/ui';
+import type {
+  VoiceAvailability,
+  VoiceModel,
+  VoiceOption,
+  VoiceSettings,
+  VoiceSpeaker,
+} from '@btb/ui';
 import { computed, signal, type Signal } from '@preact/signals';
 import type { SpeechEngine } from './engine';
 import { SpeechPlayer, type Job } from './player';
@@ -70,7 +76,13 @@ const STREAMS_KEPT = 200;
 export class SpeechDirector implements VoiceModel {
   readonly settings: Signal<VoiceSettings>;
   private readonly loaded = signal(false);
-  private readonly deviceVoices = signal<readonly DeviceVoice[]>([]);
+  private readonly offered = signal<readonly DeviceVoice[]>([]);
+  /** The voices that may be used: English, best first, and only local ones if so asked. */
+  private readonly deviceVoices = computed(() =>
+    usableVoices(this.offered.value, this.settings.value.localOnly),
+  );
+  /** Who is in the scene, for the voice panel. */
+  private readonly roster = signal<readonly { key: string; label: string }[]>([]);
   private readonly gameMasterId = signal<string | null>(null);
   private readonly gameMasterName = signal<string | null>(null);
   private readonly player: SpeechPlayer | undefined;
@@ -93,7 +105,17 @@ export class SpeechDirector implements VoiceModel {
       label: `${voice.name} (${voice.lang})`,
     })),
   );
-  readonly narrator = computed(() => this.gameMasterName.value);
+  readonly speakers = computed<readonly VoiceSpeaker[]>(() => {
+    const all = this.deviceVoices.value;
+    const nameOf = (id: string | undefined): string | null =>
+      all.find((voice) => voice.id === id)?.name ?? null;
+    const narrator = this.gameMasterName.value ?? 'Game Master';
+    return [{ key: 'gm', label: narrator }, ...this.roster.value].map(({ key, label }) => ({
+      key,
+      label: key === 'gm' ? `${label} (narrator)` : label,
+      current: nameOf(this.pick(key, label)?.id),
+    }));
+  });
   readonly speaking = computed(() => this.player?.speaking.value ?? null);
   readonly canReplay = computed(() => this.player?.canReplay.value ?? false);
 
@@ -106,7 +128,7 @@ export class SpeechDirector implements VoiceModel {
     if (!engine) return;
     this.player = new SpeechPlayer({
       engine,
-      sound: (job) => this.sound(job),
+      sound: (job, retry) => this.sound(job, retry),
       onBlocked: () => {
         // Browsers refuse speech until the page has been clicked; Replay works after that.
         if (this.warnedBlocked) return;
@@ -115,7 +137,7 @@ export class SpeechDirector implements VoiceModel {
       },
     });
     const refresh = (): void => {
-      this.deviceVoices.value = usableVoices(engine.voices());
+      this.offered.value = engine.voices();
       this.assigned.clear();
     };
     refresh();
@@ -132,22 +154,48 @@ export class SpeechDirector implements VoiceModel {
 
   // --- Settings and controls (the voice panel) ------------------------------------------------
 
-  update(patch: Partial<VoiceSettings>): void {
-    const next = { ...this.settings.value, ...patch };
-    this.settings.value = next;
-    this.deps.settings.save(next);
-    // Turning speech off, or choosing another voice, applies to what is being said now.
-    if (!next.enabled) this.silence();
+  update(patch: Partial<Omit<VoiceSettings, 'voices'>>): void {
+    const before = this.settings.value;
+    this.change({ ...before, ...patch });
+    if (patch.localOnly !== undefined && patch.localOnly !== before.localOnly)
+      this.assigned.clear();
+    // Turning speech off applies to what is being said now.
+    if (!this.settings.value.enabled) this.silence();
   }
 
-  preview(): void {
-    const profile = this.narratorProfile();
+  setVoice(speakerKey: string, voiceId: string | null): void {
+    const { [speakerKey]: _replaced, ...others } = this.settings.value.voices;
+    this.change({
+      ...this.settings.value,
+      voices: voiceId ? { ...others, [speakerKey]: voiceId } : others,
+    });
+    this.preview(speakerKey);
+  }
+
+  reset(): void {
+    this.assigned.clear();
+    this.change({ ...this.settings.value, voices: {}, rate: 1, pitch: 1, volume: 1 });
+  }
+
+  preview(speakerKey = 'gm'): void {
+    const label =
+      speakerKey === 'gm'
+        ? this.narratorProfile().label
+        : (this.roster.value.find((entry) => entry.key === speakerKey)?.label ?? speakerKey);
     this.player?.preview({
       group: 'preview',
-      speakerKey: 'gm',
-      speakerLabel: profile.label,
-      text: `I am ${profile.label}. Shall we begin?`,
+      speakerKey,
+      speakerLabel: label,
+      text:
+        speakerKey === 'gm'
+          ? `I am ${label}. Shall we begin?`
+          : `${label} here. What brings you to this place?`,
     });
+  }
+
+  private change(next: VoiceSettings): void {
+    this.settings.value = next;
+    this.deps.settings.save(next);
   }
 
   skip(): void {
@@ -168,6 +216,7 @@ export class SpeechDirector implements VoiceModel {
   receiveUpdate(update: NarrationUpdate): void {
     const { view, events } = update;
     this.view = view;
+    this.roster.value = rosterOf(view, this.roster.value);
     this.gameMasterId.value = view.gameMasterId;
     this.gameMasterName.value = view.gameMasterId ? gameMasterVoice(view.gameMasterId).label : null;
     for (const event of events) {
@@ -291,11 +340,11 @@ export class SpeechDirector implements VoiceModel {
       const profile = this.narratorProfile();
       return { group, speakerKey: 'gm', speakerLabel: profile.label, text: line.text };
     }
-    const profile = this.characterProfile(line.speaker);
+    const creature = this.view?.creatures.find((c) => c.entityId === line.speaker);
     return {
       group,
-      speakerKey: `npc:${line.speaker}`,
-      speakerLabel: profile.label,
+      speakerKey: `npc:${creature?.templateId ?? line.speaker}`,
+      speakerLabel: creature?.name ?? line.speaker,
       text: line.text,
     };
   }
@@ -305,31 +354,31 @@ export class SpeechDirector implements VoiceModel {
     return gameMasterVoice(id, this.gameMasterName.value ?? 'The Game Master');
   }
 
-  private characterProfile(entityId: string): VoiceProfile {
-    const creature = this.view?.creatures.find((c) => c.entityId === entityId);
-    return characterVoice(creature?.templateId ?? entityId, entityId, creature?.name ?? entityId);
-  }
-
-  private profileOf(job: Job): VoiceProfile {
-    return job.speakerKey === 'gm'
-      ? this.narratorProfile()
-      : this.characterProfile(job.speakerKey.slice('npc:'.length));
+  private profileOf(key: string, label: string): VoiceProfile {
+    return key === 'gm' ? this.narratorProfile() : characterVoice(key.slice('npc:'.length), label);
   }
 
   /** How a job sounds: the speaker's own pitch and pace, scaled by the player's settings. */
-  private sound(job: Job): {
+  private sound(
+    job: Job,
+    retry = false,
+  ): {
     voiceId: string | undefined;
     pitch: number;
     rate: number;
     volume: number;
   } {
     const settings = this.settings.value;
-    const profile = this.profileOf(job);
-    const override = job.speakerKey === 'gm' ? settings.voiceId : null;
-    const voices = this.deviceVoices.value;
-    const voice =
-      voices.find((candidate) => candidate.id === override) ??
-      this.voiceFor(job.speakerKey, profile);
+    const profile = this.profileOf(job.speakerKey, job.speakerLabel);
+    // A voice that failed is replaced by the best one stored on the device.
+    const voice = retry
+      ? chooseVoice(
+          job.speakerKey,
+          profile.gender,
+          usableVoices(this.offered.value, true),
+          new Set(),
+        )
+      : this.pick(job.speakerKey, job.speakerLabel);
     return {
       voiceId: voice?.id,
       pitch: Math.min(2, Math.max(0.1, profile.pitch * settings.pitch)),
@@ -338,16 +387,40 @@ export class SpeechDirector implements VoiceModel {
     };
   }
 
-  /** Each speaker keeps the device voice first chosen for them, different from the others' where possible. */
-  private voiceFor(key: string, profile: VoiceProfile): DeviceVoice | undefined {
+  /**
+   * The voice for a speaker: the one the player chose, else the best unused voice of their
+   * gender, kept for the session.
+   */
+  private pick(key: string, label: string): DeviceVoice | undefined {
     const voices = this.deviceVoices.value;
-    const known = this.assigned.get(key);
-    const existing = voices.find((voice) => voice.id === known);
-    if (existing) return existing;
-    const chosen = chooseVoice(key, profile.gender, voices, new Set(this.assigned.values()));
-    if (chosen) this.assigned.set(key, chosen.id);
-    return chosen;
+    const chosen = this.settings.value.voices;
+    const own = voices.find((voice) => voice.id === chosen[key]);
+    if (own) return own;
+    const known = voices.find((voice) => voice.id === this.assigned.get(key));
+    if (known) return known;
+    // Voices the player chose for others are theirs; the narrator picks first.
+    const taken = new Set([...this.assigned.values(), ...Object.values(chosen)]);
+    const picked = chooseVoice(key, this.profileOf(key, label).gender, voices, taken);
+    if (picked) this.assigned.set(key, picked.id);
+    return picked;
   }
+}
+
+/** The non-player creatures in the scene, kept once each by template, in view order. */
+function rosterOf(
+  view: PlayerView,
+  previous: readonly { key: string; label: string }[],
+): { key: string; label: string }[] {
+  const mine = new Set(view.you.characterIds);
+  const seen = new Map(previous.map((entry) => [entry.key, entry]));
+  for (const creature of view.creatures) {
+    if (mine.has(creature.entityId) || creature.faction === 'party') continue;
+    seen.set(`npc:${creature.templateId}`, {
+      key: `npc:${creature.templateId}`,
+      label: creature.name,
+    });
+  }
+  return [...seen.values()];
 }
 
 function closed(): Stream {

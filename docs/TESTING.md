@@ -146,11 +146,12 @@ This flow was run with Playwright and headless Chromium on 2026-12-15 and passed
 
 Automated tests cover speaker identification, the queue and the settings with a fake speech engine
 (`apps/client/test`). Real voices need a real browser: open the game in Chrome, Edge or Safari
-with an English voice installed, choose a GM and click **Play with ...**.
+with an English voice installed (Edge has the best: Aria, Jenny, Guy, Christopher), choose a GM and click **Play with ...**.
 
 1. The GM reads the Entry Hall description in their own voice (Grimble is high and quick, Morvane
-   deep and slow). **Voice settings** has a voice list, speed, pitch and volume, **Preview** and
-   **Reset**. Reload: the choices are kept.
+   deep and slow). **Voice settings** has a voice list for the GM and for each character in the scene (choosing
+   one plays a sample), speed, pitch and volume, **Only voices stored on this device**, **Preview**
+   and **Reset**. Reload: the choices are kept.
 2. Talk to Old Tobin ("Hello sir, who are you?"). The GM narrates in the GM's voice and Tobin's
    quoted words come in a different, lower voice. Dice lines are shown but not read.
 3. **Skip** silences the narration; **Replay** says the last narration again; sending a new action

@@ -824,6 +824,12 @@ summary:focus-visible {
 .voice__field input {
   width: 100%;
 }
+.voice__check {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin-top: 0.55rem;
+}
 .voice__actions {
   display: flex;
   gap: 0.4rem;

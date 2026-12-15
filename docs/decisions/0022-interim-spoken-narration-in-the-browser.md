@@ -23,15 +23,23 @@ voices installed on the device, no API calls, no subscription, no cost.
    streamed audio from a provider; the script, the queue and the panel do not change. Provider
    voices will resolve from the GM profile's `voice.voiceRef`; until then pitch and rate come from
    `profiles.ts`.
-3. **Local voices only.** Voices with `localService === false` are never used, so no text leaves the
-   device, and only English voices are used. With no usable voice (or no `speechSynthesis`) the
-   panel says so and the game stays text.
+3. **Best browser voices, not only stored ones.** The first version used only voices stored on the
+   device and sounded like a handful of joke voices. The owner's Drowned Lantern prototype sounded
+   far better because it used any English voice the browser lists, which in Edge includes the
+   neural "Online (Natural)" voices (Aria, Jenny, Guy, Christopher...). The same applies here:
+   every English voice is offered, ranked best first (Natural/Neural/Online, then Premium/Enhanced,
+   then Google, then the old system voices), and the narrator gets the best of their gender. Those
+   voices are free, with no key or account, but the browser's vendor serves them over the network,
+   so the narration text then leaves the device. **Only voices stored on this device** in the panel
+   turns them off. If a network voice fails, the line is said again once in a stored voice. With no
+   English voice at all, or no `speechSynthesis`, the panel says so and play stays text.
 4. **Voices per speaker.** Each Game Master has a fixed pitch and rate (Magnus 0.95/1.00, Aldric
    0.80/0.90, Grimble 1.35/1.15, Morvane 0.60/0.80, Seraphina 1.05/0.95). Characters keep a voice
    per creature template (Old Tobin 0.75/0.85), others get a stable pitch, rate and gender from
-   their id. The device voice is chosen by gender (read from common voice names), avoiding voices
-   already used, and kept for the session. The player's speed and pitch settings scale every
-   speaker; volume is absolute; the narrator's device voice can be chosen.
+   their template. The voice is the best unused one of their gender (read from common voice names,
+   including Edge's neural names) and is kept for the session; the player can choose a voice for
+   the GM and for each character in the scene (kept by creature template). The player's speed
+   and pitch settings scale every speaker; volume is absolute.
 5. **Speaker identification.** The narration prompt asks for creature replies as direct speech in
    quotation marks (`AI_GM_SPEC.md`, conversation). The script reads a quoted passage as a
    creature's only when the sentence names them (the tag after the quote, `"Go," Tobin says.`, or
@@ -64,8 +72,8 @@ voices installed on the device, no API calls, no subscription, no cost.
 
 ## Consequences
 
-- Playtesting is audible without any account, key or cost. Voice quality is whatever the device
-  has; some devices have one voice only, so characters then differ by pitch and pace alone.
+- Playtesting is audible without any account, key or cost. Voice quality is whatever the browser
+  offers (Edge is by far the best); some devices have one voice only, so characters then differ by pitch and pace alone.
 - Chrome and Edge refuse speech until the page has been clicked; the player is told once, and
   Replay works afterwards.
 - Narration that is not in quotation marks, or that does not name its speaker, is read by the GM.
@@ -73,3 +81,7 @@ voices installed on the device, no API calls, no subscription, no cost.
   pace; the table's attention is still held by the GM's pacing, not by every listener.
 - Not done here (phase 9): provider voices, streaming audio, speech input, voice for the GM
   avatar's mouth, per-character voice assignment by content, and spend tracking for TTS.
+- The Drowned Lantern prototype also used "Claude voices" (`window.claude.use('tts')`: buttery,
+  airy, glassy, rounded), a service that exists only inside Claude artifacts. It is not available to
+  a page on GitHub Pages and is the likeliest reason that prototype sounded better still than any
+  browser voice. Matching it needs a provider voice, which is phase 9 (the `SpeechEngine` seam).
