@@ -2,6 +2,7 @@ import {
   ATTITUDES,
   attitudeRank,
   consequenceWithinBound,
+  DIFFICULTY_DC_SHIFT,
   SKILL_ABILITIES,
   skillName,
   type Attitude,
@@ -17,10 +18,12 @@ import type {
   AdjudicationContext,
   InterpretationContext,
   SceneCreature,
+  SceneInteraction,
   SceneObject,
   SceneSecret,
 } from '../context';
 import type { AdjudicationDecisionInput as AdjudicationDecision } from '../decisions';
+import { isQuestion } from '../local-rulings';
 import { fill, pick, voiceFor, type Voice } from './voices';
 
 /**
@@ -34,8 +37,6 @@ import { fill, pick, voiceFor, type Voice } from './voices';
  */
 
 const DC = { easy: 10, medium: 15, hard: 20 } as const;
-
-const DIFFICULTY_SHIFT = { story: -3, normal: 0, hard: 2, brutal: 4 } as const;
 
 type Words = readonly string[];
 const W = {
@@ -226,7 +227,7 @@ function allowedOnly<T extends { category: string }>(a: Analysis, items: readonl
 }
 
 function dcFor(context: AdjudicationContext, base: number): number {
-  return clampDc(base + DIFFICULTY_SHIFT[context.settings.difficulty]);
+  return clampDc(base + DIFFICULTY_DC_SHIFT[context.settings.difficulty]);
 }
 
 /** Rule of cool: GMs who reward style lower the DC for a respectful or clever approach. */
@@ -814,11 +815,58 @@ function improvise(context: AdjudicationContext, a: Analysis): AdjudicationDecis
   });
 }
 
+const STOP_WORDS = new Set(['the', 'and', 'with', 'from', 'into', 'onto', 'that', 'this', 'your']);
+
+function contentWords(text: string): Set<string> {
+  return new Set(
+    lower(text)
+      .split(/[^a-z']+/)
+      .filter((word) => word.length >= 3 && !STOP_WORDS.has(word)),
+  );
+}
+
+/**
+ * An authored interaction that fits the action (ADR 0024, R3): its object or NPC is the target or
+ * its label shares the action's words. A real GM reads meaning; this mock reads overlap. A question
+ * is answered, never performed, and an accomplished check is not rolled again.
+ */
+function authoredInteraction(context: AdjudicationContext, a: Analysis) {
+  if (isQuestion(context.intent.text)) return undefined;
+  // A rejection that points at the authored interaction is taken up.
+  for (const problem of context.retry?.problems ?? []) {
+    const id = /interactionId ([a-z0-9-]+)/.exec(problem)?.[1];
+    const named = context.scene.interactions.find((interaction) => interaction.id === id);
+    if (named) return named;
+  }
+  const words = contentWords(a.text);
+  let best: { interaction: SceneInteraction; score: number } | undefined;
+  for (const interaction of context.scene.interactions) {
+    if (interaction.done && interaction.resolution !== 'no-roll') continue;
+    const label = [...contentWords(interaction.label)].filter((word) => words.has(word)).length;
+    const aimed = context.intent.targetIds.includes(interaction.on) ? 1 : 0;
+    const score = label + aimed;
+    if (label > 0 && (!best || score > best.score)) best = { interaction, score };
+  }
+  return best?.interaction;
+}
+
 /** The mock GM's adjudication answer (one of the tools in docs/AI_GM_SPEC.md). */
 export function mockAdjudicate(context: AdjudicationContext): AdjudicationDecision {
   const a = analyze(context);
   const type = context.intent.type;
   const { npc, object } = a;
+
+  const authored = authoredInteraction(context, a);
+  if (authored) {
+    return authored.resolution === 'no-roll'
+      ? {
+          kind: 'resolve_without_roll',
+          purpose: 'other',
+          consequences: [],
+          interactionId: authored.id,
+        }
+      : { kind: 'request_check', interactionId: authored.id };
+  }
 
   if (npc && has(a.text, W.violence)) return violence(context, a, npc);
   if (npc && has(a.text, W.steal)) return steal(context, a, npc);

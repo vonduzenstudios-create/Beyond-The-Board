@@ -120,6 +120,12 @@ export interface NarrationContext {
   readonly objectivesCompleted: readonly string[];
   /** The authored ending this action reached, if it reached one (ADR 0024). */
   readonly adventureEnding: string | null;
+  /**
+   * The authored text for the interaction result that actually happened (ADR 0024, R3), to read
+   * as written. Present only once the engine applied the interaction; the other result's text,
+   * its requirements and its unrealized outcomes never reach narration.
+   */
+  readonly interactionText?: string;
   /** The conversation so far, oldest first; the narration continues it. */
   readonly recent: readonly Exchange[];
   /** The GM's own words for a declined action (path E). */
@@ -140,6 +146,7 @@ const OUTCOME_EVENTS: ReadonlySet<GameEvent['type']> = new Set([
   'ObjectiveCompleted',
   'AdventureStateChanged',
   'EndingReached',
+  'InteractionResolved',
   'ConsequenceNotApplied',
   'RegionsRevealed',
 ]);
@@ -193,6 +200,7 @@ export function narrationContext(
   const outcomes: NarratedOutcome[] = [];
   const objectivesCompleted: string[] = [];
   let adventureEnding: string | null = null;
+  let interactionText: string | undefined;
   let unapplied = 0;
   let ending: NarrationContext['ending'] = {
     status: record.status,
@@ -294,6 +302,13 @@ export function narrationContext(
       case 'EndingReached':
         adventureEnding = event.payload.text;
         break;
+      case 'InteractionResolved': {
+        const interaction = world.adventure.interactions.find(
+          (candidate) => candidate.id === event.payload.interactionId,
+        );
+        interactionText = interaction?.text[event.payload.result];
+        break;
+      }
       case 'ConsequenceNotApplied':
         unapplied += 1;
         break;
@@ -408,6 +423,7 @@ export function narrationContext(
     // Completion is an engine fact recorded once (ADR 0023), never inferred from a state change.
     objectivesCompleted,
     adventureEnding,
+    ...(interactionText !== undefined ? { interactionText } : {}),
     recent: recentConversation(world, state, record.id),
     ...(declineReason ? { declineReason } : {}),
     holder,
@@ -490,7 +506,9 @@ export function deterministicSummary(context: NarrationContext): string {
     lines.push(context.ending.notice);
   }
   // The roll itself is shown once, by the table's transcript, before this text.
-  if (context.check && context.roll) {
+  if (context.interactionText !== undefined) {
+    lines.push(context.interactionText);
+  } else if (context.check && context.roll) {
     lines.push(context.roll.success ? context.check.successText : context.check.failureText);
   }
   for (const outcome of context.outcomes) lines.push(outcomeLine(outcome));

@@ -13,8 +13,8 @@ import { handoverProblem, hearingProblem, objectReachProblem, shareRoom } from '
 import type { PendingEvent } from '../handlers/types';
 import {
   concealedDoorOf,
+  hiddenObjectProblem,
   newlyVisibleFromParty,
-  partyKnowsSecret,
   regionIdsOf,
 } from '../knowledge';
 import { applyEvent } from '../reducers';
@@ -100,6 +100,13 @@ export interface ApplyScope {
   /** Who or what the player aimed the action at. */
   readonly targetIds: readonly string[];
   readonly how: ApplyHow;
+  /**
+   * The outcome of an authored interaction (ADR 0024, R3): the author decided how the effect comes
+   * about (a lever that lifts a distant gate, a check that springs a lock), so an object's change
+   * does not need the actor's hand on it or a key; the session already checked the actor can get
+   * at the interaction's own target. Nothing broken mends, and a lock still needs a key to close.
+   */
+  readonly authored?: boolean;
 }
 
 /**
@@ -263,7 +270,9 @@ function custodyProblem(
       holders[0]!;
   }
   if (from === null) {
-    // Picked up from where it lies.
+    // Picked up from where it lies: only once it is found, and out of any shut container.
+    const hidden = hiddenObjectProblem(world, state, object);
+    if (hidden) return impossible(hidden);
     if (to !== actorId) {
       const dealt = dealsWith(world, state, actorId, to, scope.targetIds);
       if (dealt) return dealt;
@@ -349,9 +358,8 @@ export function applicabilityProblem(
       const record = state.objects[consequence.objectId];
       if (!object || !record) return impossible(`Unknown object ${consequence.objectId}.`);
       const name = object.name.toLowerCase();
-      if (object.concealedBy !== undefined && !partyKnowsSecret(state, object.concealedBy)) {
-        return impossible(`The ${name} (${object.id}) has not been found.`);
-      }
+      const hidden = hiddenObjectProblem(world, state, object);
+      if (hidden) return impossible(hidden);
       if (record.state === consequence.state) {
         return noChange(`The ${name} is already ${STATE_WORDS[record.state]}.`);
       }
@@ -369,6 +377,17 @@ export function applicabilityProblem(
             `${nameOf(world, state, agentId)} is ${agent.attitude ?? 'unwilling'}: they do not do it for the actor with no roll.`,
           );
         }
+      }
+      if (scope.authored && consequence.by === undefined) {
+        return transitionProblem(
+          world,
+          state,
+          actorId,
+          object,
+          record.state,
+          consequence.state,
+          'roll',
+        );
       }
       const mechanism = object.mechanism;
       const byControl =
@@ -416,12 +435,12 @@ export function applicabilityProblem(
 }
 
 function discoveryHolder(
-  kind: 'secret-door' | 'lore',
+  kind: 'secret-door' | 'hidden-object' | 'lore',
   knownBy: 'party' | 'actor',
   actorId: string,
 ): Holder {
-  // A door is a physical fact of the shared map: the whole party learns it.
-  return kind === 'secret-door' || knownBy === 'party'
+  // A door or a hidden object is a physical fact of the shared map: the whole party learns it.
+  return kind !== 'lore' || knownBy === 'party'
     ? { kind: 'party' }
     : { kind: 'character', characterId: actorId };
 }

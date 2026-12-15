@@ -11,6 +11,7 @@ import {
   RawDieSchema,
   RollMethodSchema,
   SkillSchema,
+  ToolSchema,
   TemporaryEffectSchema,
 } from '@btb/rules';
 import { MapViewSchema } from '@btb/spatial';
@@ -81,6 +82,7 @@ export const AdjudicationViewSchema = z.object({
     .object({
       ability: AbilitySchema,
       skill: SkillSchema.optional(),
+      tool: ToolSchema.optional(),
       dc: z.number().int().optional(),
       request: DiceRequestSchema,
       deadlineAt: z.number().nullable(),
@@ -120,6 +122,7 @@ export const TranscriptItemSchema = z.discriminatedUnion('kind', [
     actorId: ContentIdSchema,
     ability: AbilitySchema,
     skill: SkillSchema.optional(),
+    tool: ToolSchema.optional(),
     method: RollMethodSchema,
     initiatedBy: z.enum(['player', 'system']),
     rawDice: z.array(RawDieSchema),

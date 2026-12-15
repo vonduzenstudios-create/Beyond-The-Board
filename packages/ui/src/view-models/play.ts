@@ -6,6 +6,7 @@ import {
   diceSlots,
   manualDiceProblem,
   skillName,
+  toolName,
   type DiceRequest,
   type DieSides,
   type IntentType,
@@ -448,9 +449,10 @@ export function suggestIntent(
 }
 
 function rollLabel(roll: NonNullable<NonNullable<PlayerView['adjudication']>['roll']>): string {
-  return roll.skill
+  const base = roll.skill
     ? `${ABILITY_NAMES[roll.ability]} (${skillName(roll.skill)})`
     : ABILITY_NAMES[roll.ability];
+  return roll.tool ? `${base} with ${toolName(roll.tool)}` : base;
 }
 
 function advantageOf(request: DiceRequest): RollPrompt['advantage'] {
@@ -467,7 +469,8 @@ const SIGNED = (value: number): string => (value < 0 ? `− ${-value}` : `+ ${va
  * only when it was shown, and how the roll was made when it was not the player's own button.
  */
 export function rollText(item: Extract<TranscriptItem, { kind: 'roll' }>, actor: string): string {
-  const check = item.skill ? skillName(item.skill) : ABILITY_NAMES[item.ability];
+  const named = item.skill ? skillName(item.skill) : ABILITY_NAMES[item.ability];
+  const check = item.tool ? `${named} with ${toolName(item.tool)}` : named;
   const dice =
     item.rawDice.length > 1
       ? `${item.rawDice.map((die) => die.value).join(' and ')}, keeping ${item.kept.join(', ')}`

@@ -105,6 +105,7 @@ export function createInitialState(world: SessionWorld, setup: SessionSetup): Se
       world.adventure.state.map((variable) => [variable.id, { value: variable.initial, rev: 0 }]),
     ),
     endingId: null,
+    interactionsSucceeded: [],
     knowledge: { party: emptyKnowledge() },
     presence: {},
     attention: null,

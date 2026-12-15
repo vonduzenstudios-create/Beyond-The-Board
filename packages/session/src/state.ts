@@ -151,6 +151,8 @@ export const AdjudicationRecordSchema = z.object({
     .nullable(),
   clarification: z.object({ question: z.string(), answer: z.string().optional() }).nullable(),
   check: CheckSpecSchema.nullable(),
+  /** The authored interaction the ruling applies (ADR 0024, R3), if any. */
+  interactionId: ContentIdSchema.nullable().default(null),
   request: DiceRequestSchema.nullable(),
   /** What the roll prompt showed of the DC, if anything. */
   shownDc: z.number().int().nullable(),
@@ -255,6 +257,11 @@ export const SessionStateSchema = z.object({
     .default({}),
   /** The authored ending reached, recorded once (ADR 0024). */
   endingId: ContentIdSchema.nullable().default(null),
+  /**
+   * Authored interactions that have succeeded, in order (ADR 0024, R3). Server-only. A success
+   * stays accomplished: its check is never rolled again.
+   */
+  interactionsSucceeded: z.array(ContentIdSchema).default([]),
   /** Knowledge per holder: `party` and `character:<id>` (audit F8). */
   knowledge: z.record(z.string(), KnowledgeRecordSchema),
   /** Presence revision per `locationId/regionId`, bumped when a creature enters or leaves. */

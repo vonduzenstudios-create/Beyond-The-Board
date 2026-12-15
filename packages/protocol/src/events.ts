@@ -13,6 +13,7 @@ import {
   RawDieSchema,
   RollMethodSchema,
   SkillSchema,
+  ToolSchema,
   TemporaryEffectSchema,
 } from '@btb/rules';
 import { z } from 'zod';
@@ -157,6 +158,8 @@ export const CheckCommittedEventSchema = event(
     preconditions: z.array(PreconditionSchema),
     request: DiceRequestSchema,
     rollDeadlineAt: HostTime.nullable(),
+    /** The authored interaction the check is (ADR 0024, R3). */
+    interactionId: ContentIdSchema.optional(),
   }),
 );
 
@@ -168,6 +171,7 @@ export const RollRequestedEventSchema = event(
     actorId: ContentIdSchema,
     ability: AbilitySchema,
     skill: SkillSchema.optional(),
+    tool: ToolSchema.optional(),
     dc: z.number().int().optional(),
     request: DiceRequestSchema,
     rollDeadlineAt: HostTime.nullable(),
@@ -284,6 +288,19 @@ export const AdventureStateChangedEventSchema = event(
 export const EndingReachedEventSchema = event(
   'EndingReached',
   z.object({ endingId: ContentIdSchema, text: z.string() }),
+);
+
+/**
+ * Server-only: an authored interaction resolved, and with which result (ADR 0024, R3). A success
+ * is recorded once and stays accomplished.
+ */
+export const InteractionResolvedEventSchema = event(
+  'InteractionResolved',
+  z.object({
+    adjudicationId: AdjudicationIdSchema,
+    interactionId: ContentIdSchema,
+    result: z.enum(['success', 'failure']),
+  }),
 );
 
 /** Server-only: a consequence that could not be applied, and why. */
@@ -411,6 +428,7 @@ export const GameEventSchema = z.discriminatedUnion('type', [
   ObjectiveCompletedEventSchema,
   AdventureStateChangedEventSchema,
   EndingReachedEventSchema,
+  InteractionResolvedEventSchema,
   ConsequenceNotAppliedEventSchema,
   AdjudicationEndedEventSchema,
   RoomDescribedEventSchema,

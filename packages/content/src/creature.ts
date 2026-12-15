@@ -1,5 +1,11 @@
 import { ContentIdSchema } from '@btb/core';
-import { AbilityScoresSchema, CreatureSizeSchema, ProvenanceSchema, SkillSchema } from '@btb/rules';
+import {
+  AbilityScoresSchema,
+  CreatureSizeSchema,
+  ProvenanceSchema,
+  SkillSchema,
+  ToolSchema,
+} from '@btb/rules';
 import { z } from 'zod';
 import { NonEmptyTextSchema } from './common';
 import { FigureSchema } from './figure';
@@ -26,5 +32,7 @@ export const CreatureTemplateSchema = z.object({
   abilities: AbilityScoresSchema.optional(),
   proficiencyBonus: z.number().int().min(2).max(9).default(2),
   skillProficiencies: z.array(SkillSchema).default([]),
+  /** Tools the creature is proficient with (SRD 5.2.1, "Tools"). */
+  toolProficiencies: z.array(ToolSchema).default([]),
 });
 export type CreatureTemplate = z.infer<typeof CreatureTemplateSchema>;

@@ -1,7 +1,8 @@
 # ADR 0024: Adventure modules: structured content, declared state and authored interactions
 
-Status: **Accepted** (owner, 2026-12-15). Nothing here is implemented; the work is planned as phase 3
-step 5, PRs R2 to R8 (`docs/ROADMAP.md`). Authoring standard: `docs/ADVENTURE_AUTHORING.md`.
+Status: **Accepted** (owner, 2026-12-15). R2 is implemented (PR 18) and R3 is implemented, awaiting
+independent review; R4 to R8 are planned as phase 3 step 5 (`docs/ROADMAP.md`). Authoring standard:
+`docs/ADVENTURE_AUTHORING.md`.
 Date: 2026-12-15
 
 ## Context
@@ -234,7 +235,7 @@ root covers development until then.
 
 ## Implementation notes
 
-**R2 (implemented, awaiting independent review).** Declared state, conditions, objectives and
+**R2 (implemented, PR 18).** Declared state, conditions, objectives and
 endings, with these choices made while building it:
 
 - Conditions are written as one-key objects (`{ "state-is": ["bell", "rung"] }`), closed with
@@ -274,3 +275,66 @@ endings, with these choices made while building it:
   object, which its text discloses; found secrets, seen creatures and revealed regions); otherwise
   narration is a separate call. The mock narrator previews a completion only when it can prove it (three-valued
   conditions); the engine's recorded events stay the authority.
+
+**R3 (implemented, awaiting independent review).** Authored interactions and concealed features,
+with these choices made while building it:
+
+- Interactions are a version 2 top-level list (`packages/content/src/adventure.ts`):
+  `{ id, on, label, words, requires?, purpose, resolution, success, failure, text, provenance }`.
+  `on` is `{ "object": id }`, `{ "npc": id }` or `{ "room": { locationId, regionId } }`.
+  `resolution` is `"no-roll"` or `{ "check": { ability, skill?, tool?, dc } }`. `purpose` (ADR
+  0023, never `question`, default `other`) is an addition to the ADR's list: it is the action's
+  purpose on the committed check and in the record. Outcomes use the consequence vocabulary; a
+  custody `to` or temporary-effect `targetId` of `actor` means the acting character, and no
+  placement may then be called `actor`. The loader checks every reference, as for R2 conditions.
+- The GM cites an interaction by id on the existing decisions and commands: `resolve_without_roll`
+  / `ResolveWithoutRoll` and `request_check` / `CommitCheck` gain an optional `interactionId`;
+  `CommitCheck.check` becomes optional when it is given. The session
+  (`packages/session/src/interactions.ts`, `handlers/gm-stage.ts`) checks the interaction exists,
+  matches the decision's kind, is not answered as a question, is available (its object found and
+  within the room-level reach of ADR 0023, or its NPC dealt with, or the actor in its room, and its
+  `requires` holding), and for a check that it has not already succeeded. It then applies exactly
+  the authored outcomes. A no-roll answer's own consequences must be empty or exactly the authored
+  ones; a check sent along must match the authored ability, skill, tool and DC, with no advantage,
+  modifier, precondition or other outcomes. Anything else is rejected and never adjusted.
+- Authored checks are committed with `interpretation: committed` (path B): the authored outcome for
+  the result applies with the roll, and no interpretation follows, so they commit no interpretation
+  bounds. Their DC is the authored DC shifted only by the campaign `difficulty`
+  (`difficultyAdjustedDc` in `packages/rules`, the same shift the GM prompt already used, now one
+  shared table). A GM's own check with the same ability and skill (and tool) on an available
+  interaction's object or NPC is that check in disguise and is rejected, naming the interaction to
+  cite; another approach stays the GM's improvisation. Authored state still changes only through
+  interactions.
+- Authored outcomes are checked whole against the world before they apply, like any ruling, but as
+  the author's: GM category permissions and purpose limits do not apply, an object's change does
+  not need the actor's hand on it or a key (a lever may lift a distant gate), nothing broken mends
+  and locking still needs a key. The action's own type still limits them (a search never moves or
+  changes objects).
+- `InteractionResolved` (server event) records the interaction and its result on the record
+  (`AdjudicationRecord.interactionId`); successes are kept in `SessionState.interactionsSucceeded`
+  and stay accomplished across save and restore (state version unchanged; older saves start with
+  none). A succeeded check is never rolled again; a no-roll interaction may be repeated, and its
+  outcomes are then usually no change.
+- Narration receives `interactionText`, the authored text for the result that actually happened,
+  only once the engine applied it; the committed check's own texts are neutral, so the other
+  result's text never reaches a narration context. Adjudication contexts list only interactions
+  available now, with label, target, resolution (DC as it stands) and whether it is done; never the
+  requirement, the outcomes or the text. Narration-safe contexts carry none, and a context that
+  lists any is not narration-safe, so path D's combined narration is not used there.
+- Local rulings (`packages/gm/src/local-rulings.ts`) recognize an available interaction when its
+  object or NPC is named or aimed at (a room's by being in it) and one of its own words is used;
+  the best match wins and a tie, a question, a negation or an accomplished check goes to the GM.
+  Unrecognized phrasing always reaches the GM, which may cite the same interaction. The mock GM
+  cites an interaction whose label shares the action's words, or one a rejection names.
+- Tools (SRD 5.2.1): a closed list in `packages/rules`, `toolProficiencies` on creature templates
+  and an optional `tool` on any check. Tool proficiency adds the proficiency bonus (once, not again
+  for the skill); proficiency with both the tool and the check's skill also gives advantage.
+  Whether the character has the tool in hand is not tracked until phase 6.
+- Concealment and containers: a feature can be `concealedBy` a new secret kind, `hidden-object`
+  (a physical fact the whole party learns), and a portable feature can lie `inside` a fixed-place
+  feature on the same cell. Until someone takes it, it is seen and reached only while its container
+  is found and open or broken. Finding a container reveals it as it is, closed and full; opening it
+  and taking what is inside are separate actions, refused while it is unfound or shut. The save
+  migration that opened found secret doors applies to doors only.
+- Protocol 9: the optional `interactionId` fields, `InteractionResolved`, and an optional `tool` on
+  `RollRequested`, the roll prompt and the transcript's roll entry.

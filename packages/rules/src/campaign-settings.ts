@@ -70,3 +70,23 @@ export function resolveCampaignSettings(
   }
   return resolved;
 }
+
+/**
+ * How the campaign `difficulty` shifts a DC (provenance `campaign`, docs/RULES_COVERAGE.md). It is
+ * the only adjustment an authored DC takes (ADR 0024, owner decision D6); the GM applies the same
+ * shift to the DCs it sets for improvised checks.
+ */
+export const DIFFICULTY_DC_SHIFT: Readonly<Record<z.infer<typeof DifficultySchema>, number>> = {
+  story: -3,
+  normal: 0,
+  hard: 2,
+  brutal: 4,
+};
+
+/** A DC after the campaign difficulty, kept within 1 to 30. */
+export function difficultyAdjustedDc(
+  dc: number,
+  difficulty: z.infer<typeof DifficultySchema>,
+): number {
+  return Math.min(30, Math.max(1, dc + DIFFICULTY_DC_SHIFT[difficulty]));
+}

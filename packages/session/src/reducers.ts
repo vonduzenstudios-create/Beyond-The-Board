@@ -58,6 +58,7 @@ export function applyEvent(state: SessionState, event: GameEvent): SessionState 
         participation: null,
         clarification: null,
         check: null,
+        interactionId: null,
         request: null,
         shownDc: null,
         rollDeadlineAt: null,
@@ -154,6 +155,7 @@ export function applyEvent(state: SessionState, event: GameEvent): SessionState 
         ...record,
         status: 'awaiting-roll',
         check: event.payload.check,
+        interactionId: event.payload.interactionId ?? null,
         preconditions: [...event.payload.preconditions],
         request: event.payload.request,
         rollDeadlineAt: event.payload.rollDeadlineAt,
@@ -178,6 +180,7 @@ export function applyEvent(state: SessionState, event: GameEvent): SessionState 
                 actorId: p.actorId,
                 ability: rolled.check.ability,
                 ...(rolled.check.skill ? { skill: rolled.check.skill } : {}),
+                ...(rolled.check.tool ? { tool: rolled.check.tool } : {}),
                 method: p.method,
                 initiatedBy: p.initiatedBy,
                 rawDice: p.rawDice.map((die) => ({ ...die })),
@@ -299,6 +302,20 @@ export function applyEvent(state: SessionState, event: GameEvent): SessionState 
     }
     case 'EndingReached':
       return state.endingId === null ? { ...next, endingId: event.payload.endingId } : next;
+    case 'InteractionResolved': {
+      const { adjudicationId, interactionId, result } = event.payload;
+      const recorded = updateRecord(next, adjudicationId, (record) => ({
+        ...record,
+        interactionId,
+      }));
+      if (result !== 'success' || state.interactionsSucceeded.includes(interactionId)) {
+        return recorded;
+      }
+      return {
+        ...recorded,
+        interactionsSucceeded: [...state.interactionsSucceeded, interactionId],
+      };
+    }
     case 'ConsequenceNotApplied':
       return next;
     case 'AdjudicationEnded': {

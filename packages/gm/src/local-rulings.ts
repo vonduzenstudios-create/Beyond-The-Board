@@ -1,6 +1,8 @@
-import type { InteractiveObject } from '@btb/content';
+import type { Interaction, InteractiveObject } from '@btb/content';
 import type { ActionPurpose, ConsequenceInput } from '@btb/rules';
 import {
+  availableInteractions,
+  interactionSucceeded,
   creatureFootprint,
   describeRoom,
   observerOf,
@@ -26,6 +28,8 @@ import type { AdjudicationDecisionInput } from './decisions';
  *
  * - "What do I see in here?": the room as the party sees it now.
  * - Using a known working mechanism ("press the worn square"): the door opens, every time.
+ * - An obvious authored interaction ("oil the winch"): its authored resolution, by id (ADR 0024,
+ *   R3). Its words only recognize it: phrasing they miss goes to the GM, who can cite it too.
  * - Opening, pushing or forcing a door that already stands open: it is open; walk through.
  * - Inspecting an authored telltale where a secret can be found ("the clean strip"): found.
  * - "Enter the vault" said as an action: the way is open; how to walk there.
@@ -34,7 +38,8 @@ import type { AdjudicationDecisionInput } from './decisions';
  */
 
 export interface LocalRuling {
-  readonly rule: 'look' | 'mechanism' | 'already-open' | 'which-door' | 'inspect' | 'move';
+  readonly rule:
+    'look' | 'mechanism' | 'interaction' | 'already-open' | 'which-door' | 'inspect' | 'move';
   readonly decision: AdjudicationDecisionInput;
 }
 
@@ -130,6 +135,85 @@ export function isQuestion(text: string): boolean {
   );
 }
 
+/** Words that turn an action around; such sentences are the GM's to read. */
+const NEGATION = /\b(?:don't|do not|never|without|instead of|rather than|not)\b/;
+
+/** What players call the thing an interaction is attached to. */
+function subjectWords(
+  world: SessionWorld,
+  state: SessionState,
+  interaction: Interaction,
+): string[] {
+  const { on } = interaction;
+  if ('object' in on) {
+    const object = world.adventure.objects.find((candidate) => candidate.id === on.object);
+    return object ? doorWords(object) : [];
+  }
+  if ('npc' in on) {
+    const creature = state.creatures[on.npc];
+    const name = creature?.name ?? world.content.creatures.get(creature?.templateId ?? '')?.name;
+    return name ? [name.toLowerCase()] : [];
+  }
+  return [regionName(world, on.room.locationId, on.room.regionId).toLowerCase()];
+}
+
+/**
+ * The authored interaction the words plainly name (ADR 0024, R3): available to the actor now, its
+ * object or NPC named or aimed at (a room's interaction is named by being in the room), and at
+ * least one of its own action words used. The best match wins; a tie is the GM's to read. A
+ * check already accomplished is left to the GM, which says so.
+ */
+function interactionRuling(
+  world: SessionWorld,
+  state: SessionState,
+  record: AdjudicationRecord,
+  text: string,
+): LocalRuling | undefined {
+  if (NEGATION.test(text)) return undefined;
+  const aimsAtCreature = record.targetIds.some((id) => state.creatures[id] !== undefined);
+  let best: { interaction: Interaction; score: number } | undefined;
+  let tied = false;
+  for (const interaction of availableInteractions(world, state, record.actorId, record.targetIds)) {
+    if (interaction.words.length === 0) continue;
+    const { on } = interaction;
+    const subject = subjectWords(world, state, interaction);
+    const id = 'object' in on ? on.object : 'npc' in on ? on.npc : undefined;
+    if (aimsAtCreature && !('npc' in on && record.targetIds.includes(on.npc))) continue;
+    const named =
+      'room' in on || (id !== undefined && record.targetIds.includes(id)) || hasWord(text, subject);
+    if (!named) continue;
+    const used = interaction.words.filter(
+      (word) => !subject.includes(word.toLowerCase()) && hasWord(text, [word]),
+    );
+    if (used.length === 0) continue;
+    if (!best || used.length > best.score) {
+      best = { interaction, score: used.length };
+      tied = false;
+    } else if (used.length === best.score) {
+      tied = true;
+    }
+  }
+  if (!best || tied) return undefined;
+  const { interaction } = best;
+  if (interaction.resolution !== 'no-roll') {
+    if (interactionSucceeded(state, interaction.id)) return undefined;
+    return {
+      rule: 'interaction',
+      decision: { kind: 'request_check', interactionId: interaction.id },
+    };
+  }
+  return {
+    rule: 'interaction',
+    decision: {
+      kind: 'resolve_without_roll',
+      purpose: interaction.purpose,
+      consequences: [],
+      interactionId: interaction.id,
+      ...(interaction.text.success ? { narration: interaction.text.success } : {}),
+    },
+  };
+}
+
 function alreadyOpen(
   world: SessionWorld,
   actor: NonNullable<SessionState['creatures'][string]>,
@@ -197,6 +281,10 @@ export function localRuling(
       return noRoll('already-open', alreadyOpen(world, actor, object, current), 'operate');
     }
   }
+
+  // 2b. An authored interaction the words plainly name.
+  const authored = interactionRuling(world, state, record, text);
+  if (authored) return authored;
 
   // 3. A door that already stands open needs no force.
   const doors = nearby.filter((object) => object.place.kind === 'door');
