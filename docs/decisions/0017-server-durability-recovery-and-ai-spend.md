@@ -1,9 +1,9 @@
 # ADR 0017: Server durability, recovery and AI spend accounting
 
 Status: Accepted. Session-side support **implemented** (phase 3 step 1): committed batches,
-`prepare`/`commit`, `replay`, `checkInvariants`, and invariant checks on restore. The server journal,
-recovery and spend ledger are planned (phase 3 steps 2 and 3), **before any paid AI call is
-enabled**. In-browser local mode is unchanged.
+`prepare`/`commit`, `replay`, `checkInvariants`, and invariant checks on restore. The server journal
+and recovery are **implemented** (phase 3 step 2, `apps/server`). The spend ledger is planned (phase
+3 step 3), **before any paid AI call is enabled**. In-browser local mode is unchanged.
 Date: 2026-12-15
 
 ## Context
@@ -212,3 +212,51 @@ authorizes spending.
   adjudications and attention, the queue and the ledger. Restore runs it and refuses a save with
   the violations listed; `GameSessionOptions.assertInvariants` runs it after every command (on in
   all session tests).
+
+## Implementation notes (phase 3 step 2: `apps/server`)
+
+- **Entry granularity.** One journal entry per submission, holding every `CommittedBatch` it
+  produced (the command's own batch and any queued actions it released), so a submission is
+  recovered whole or not at all. `journalPos` rises by one per entry. An entry carries the batches
+  (issuer, command id, host time, events with audiences, ledger changes) rather than the command
+  payload: replay needs only those. Entries are validated with Zod on read.
+- **File layout** (`apps/server/src/session-store.ts`), one directory per session:
+  `snapshot-<pos>.json` (save format plus `journalPos`), `journal-<pos>.jsonl` (entries after
+  `<pos>`), and `lock` (the owning process id; a lock left by a process that is no longer running
+  is taken over, so two processes never write one journal). Each line is
+  `<crc32> <json>\n`; the checksum catches damage that still parses.
+- **Commit order** (`durable-session.ts`): `prepare` against the current state → append → `fsync`
+  → `commit` in memory → the session host acknowledges and broadcasts. The wrapper refuses to
+  write an entry for a submission prepared before another one was committed. Writes are
+  synchronous, one flush per submission; there is no group commit, because on the cloud test
+  container a submission with its flush took 0.19 ms median and 0.44 ms at the 95th percentile
+  (400 submissions). That container is not the owner's hardware; the phase 3 benchmark measures
+  it on the real host before group commit is considered.
+- **Write failure.** The command is answered `internal-error`, nothing is applied, connected players
+  are told the game is paused, timers stop, and every later command is refused until a restart
+  recovers. If the flush failed after the bytes were written, the entry may survive: recovery then
+  includes it, and a client resending the same command id gets its recorded outcome from the
+  ledger, never a second application.
+- **Torn entries.** The last line is discarded if it has no line end, fails its checksum, does not
+  parse, or is followed only by zero bytes; recovery truncates the file there before appending.
+  The same faults on any earlier line stop recovery with the problem listed; so do a gap, a repeat,
+  another session's entry, a non-empty segment newer than the latest snapshot, a replay error, or a
+  broken invariant after replay.
+- **Snapshots** every 500 entries (configurable): the new segment file is created first, the
+  snapshot is written to a temporary file, flushed, renamed into place and the directory flushed;
+  older files are then deleted. A failure before the rename keeps the current segment; a failure
+  during it stops the session like a write failure. Windows cannot flush a directory, so that step
+  is skipped there.
+- **Transport** (`server.ts`): `ws://<host>:<port>/play?player=<id>`, loopback only by default
+  because players are not authenticated yet; browser origins other than loopback are refused unless
+  configured; unknown players and other paths are refused before the upgrade; text messages up to
+  64 KiB. A 250 ms tick runs `SessionHost.tick()` for timers and disconnects.
+- **CLI** (`pnpm game-server`): creates the session from the adventure and players given, or
+  recovers it; `--reset` moves the old directory aside and starts afresh. Recovery problems are
+  printed and the session is not opened.
+- **Not yet:** player authentication before the server is reachable beyond the owner's machine; the
+  client's WebSocket transport (step 3); the spend ledger (step 3). After a restart, players who do
+  not reconnect are not marked disconnected (the session host starts with no disconnect timers);
+  roll and adjudication deadlines still end every wait, so the session cannot stall, but the
+  disconnect rule does not drop their queued actions. Fixing this needs a session host option for
+  players absent at start (`packages/session`).

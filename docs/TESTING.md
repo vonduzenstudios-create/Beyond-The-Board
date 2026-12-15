@@ -15,7 +15,7 @@ production build. GitHub Actions runs the same command on every push and pull re
 | `pnpm test`             | Vitest, all in Node                                                     |
 | `pnpm build`            | Vite production build of `apps/client`                                  |
 
-### What the tests cover (154 tests, 20 files)
+### What the tests cover (179 tests, 24 files)
 
 - `core`: seeded RNG determinism and range, unit conversions.
 - `rules`: sizes, campaign settings resolution, dice (`dice.test.ts`: advantage 8 and 17 with +5
@@ -56,8 +56,27 @@ production build. GitHub Actions runs the same command on every push and pull re
     2 saves migrate.
 - Still missing: S6 (client only: board controls never reach the session); S21 and S22 and the
   spend tests in ADR 0017 (with `packages/gm`); kill-and-recover and journal tests (with
-  `apps/server`); a two-player random-command property test checking invariants, replay equality
+  `apps/server`, now done); a two-player random-command property test checking invariants, replay equality
   and leaks; hidden blockers once line of sight lands (F11).
+- `server` (ADR 0017 journal and recovery):
+  - `journal.test.ts`: ledger-only entries read in journal position order; a torn final entry, a
+    damaged last line or zero padding is discarded; a corrupt entry before the last, a gap, a
+    repeat or another session's entry stops recovery.
+  - `recovery.test.ts`: rejections between accepted commands recovered at their own journal
+    positions and still answered as rejections after recovery; all batches of a submission that
+    releases a queued action in one entry; snapshots and segment rotation; torn entry cut off and
+    appending resumes; invariant-breaking snapshots refused with every violation; a session open in
+    another process refused. Kill-and-recover at each commit point with an injected file fault:
+    failure before the append (not acknowledged, not recovered, session halted); written but not
+    flushed and lost (absent) or kept by the OS (present once, resend answered from the ledger);
+    flushed but not acknowledged (present, resend replayed); every acknowledged command survives.
+  - `server.test.ts`: WebSocket welcome, acknowledgement and per-player updates, replayed results,
+    malformed and binary messages, unknown players, other paths and foreign origins refused, the
+    same state after a restart, a journal write failure pausing the session without acknowledging
+    or broadcasting, and a server refusing to start on a bad journal.
+  - `kill.test.ts`: the real server process (`pnpm game-server`) killed with SIGKILL after
+    acknowledging an accepted and a rejected command; the restarted process recovers both and
+    answers resends from the ledger.
 - `rendering`: board transform clamping and fit-to-table scale.
 - `ui`: the GM selection view-model.
 
