@@ -198,6 +198,24 @@ authorization. The package is headless and runs on the server and in local play 
   cost per action, refusals and persona overlap. `pnpm bench:gm` runs it with the mock (simulated
   latency, so its timings say nothing about real models).
 
+## Validating proposed effects (implemented 2026-12-15, ADR 0023)
+
+After playtest log 02, where schema-valid proposals opened locked doors from rooms away, turned
+"take the reliquary" into breaking it, and raised alerts for checks nobody could make.
+
+- Every check and no-roll ruling declares its **purpose** (`converse`, `question`, `acquire`,
+  `give`, `operate`, `force`, `search`, `other`). A question, conversation or search changes no
+  object and moves no item; acquiring or giving changes no object state; operating never breaks.
+- **Access**, **transitions** and **custody** are checked by the session (ADR 0023). The context
+  tells the GM what is `withinReach`, who `canHear`, which keys the actor holds (`keysTo`), what
+  it carries, and which objects are `portable`.
+- A no-roll ruling is accepted whole or not at all. A check's bounds and both outcome lists are
+  simulated before any dice; a refused check leaves no roll, alert or fact.
+- Rejections are labelled: "Not permitted", "Exceeds a bound", "Does not follow from the
+  action", "Not possible now", "Repeats a settled check". Retries are compared without prose, so
+  rewording the same proposal counts as a repeat. An identical failed check is refused until the
+  approach or circumstance changes.
+
 ## Consequence vocabulary
 
 `npc-attitude`, `faction`, `recruit-companion`, `rename-entity`, `relationship`,
@@ -209,11 +227,14 @@ Executable today (`ConsequenceSchema` in `packages/rules/src/adjudication.ts`): 
 `discovery` (a secret, to a holder), `environment` (an object's state), `temporary-effect`,
 `rename-entity`, and the fact categories (`promise`, `narrative-event`, `relationship`, `faction`,
 `quest-path`, `distraction`) recorded as facts known to a holder and remembered by the NPCs they
-concern. Facts have no mechanical effect yet; `recruit-companion` is not executable yet. A GM
+concern. `custody` moves a portable object or a key
+between creatures (always allowed; it is a fact of the world, not a ruling style), and
+`environment` may name a helper (`by`) who acts for the actor. Facts have no mechanical effect yet; `recruit-companion` is not executable yet. A GM
 command whose consequences the profile does not allow, or that exceed the bounds committed with the
 check, is rejected `out-of-bounds` with nothing changed. A consequence that no longer applies when
 the answer arrives (the door is already open, nobody here could reveal that secret) is recorded as
-not applied; the rest apply.
+not applied; the rest apply. A consequence that is impossible (out of reach, against the
+transition rules, an item that cannot be carried) rejects the whole ruling (ADR 0023).
 
 ## Providers, models and cost
 

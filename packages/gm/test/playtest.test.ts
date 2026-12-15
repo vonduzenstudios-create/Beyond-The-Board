@@ -29,7 +29,9 @@ describe('the playtest scenario with the mock GM', () => {
     t.rollManual(a1, 18);
     await t.settle();
     expect(t.state.creatures['warden']?.attitude).toBe('friendly');
-    expect(t.state.objects['iron-door']?.state).toBe('closed');
+    // He hands the key over; that unlocks nothing by itself (ADR 0023).
+    expect(t.state.keys?.['iron-door']).toEqual(['hero']);
+    expect(t.state.objects['iron-door']?.state).toBe('locked');
     // One thing at a time: the key now, the secret when asked again.
     expect(t.state.knowledge['party']?.discoveredSecrets ?? []).not.toContain('vault-door');
     expect(t.state.attention).toBeNull();

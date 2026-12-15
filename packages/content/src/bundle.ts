@@ -241,6 +241,13 @@ function checkAdventureExtras(
         problems.push({ path, message: `object "${object.id}" is not on a floor cell` });
       }
     }
+    if (object.portable && (object.place.kind !== 'feature' || object.fixed)) {
+      problems.push({ path, message: `only movable features can be portable ("${object.id}")` });
+    }
+    const control = object.mechanism?.at;
+    if (control && !isFloor(map, { col: control[0], row: control[1] })) {
+      problems.push({ path, message: `the control of "${object.id}" is not on a floor cell` });
+    }
     for (const holder of object.keyHolders) {
       if (!entityIds.has(holder)) {
         problems.push({
@@ -308,5 +315,15 @@ function checkAdventureExtras(
       path,
       message: `objective names unknown object "${adventure.objective.completeWhen.objectId}"`,
     });
+  }
+  const goal = adventure.objective?.completeWhen;
+  if (goal?.carriedByParty) {
+    const object = adventure.objects.find((candidate) => candidate.id === goal.objectId);
+    if (object && !object.portable) {
+      problems.push({
+        path,
+        message: `the objective asks the party to carry "${goal.objectId}", which is not portable`,
+      });
+    }
   }
 }

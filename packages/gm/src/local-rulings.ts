@@ -1,5 +1,5 @@
 import type { InteractiveObject } from '@btb/content';
-import type { ConsequenceInput } from '@btb/rules';
+import type { ActionPurpose, ConsequenceInput } from '@btb/rules';
 import {
   creatureFootprint,
   describeRoom,
@@ -106,9 +106,27 @@ function stateOf(state: SessionState, object: InteractiveObject) {
 function noRoll(
   rule: LocalRuling['rule'],
   narration: string,
+  purpose: ActionPurpose,
   consequences: ConsequenceInput[] = [],
 ): LocalRuling {
-  return { rule, decision: { kind: 'resolve_without_roll', consequences, narration } };
+  return { rule, decision: { kind: 'resolve_without_roll', purpose, consequences, narration } };
+}
+
+/**
+ * Whether the words ask about an action rather than take it ("can I press the stone?", "is there
+ * anywhere to use the key?"). Asking never executes what it asks about (ADR 0023): the GM answers.
+ * Plain English grammar, not adventure vocabulary.
+ */
+export function isQuestion(text: string): boolean {
+  const said = lower(text)
+    .replace(/^\/me\s+/, '')
+    .trim();
+  return (
+    /\?\s*["”']?\s*$/.test(said) ||
+    /^(?:so\s+|and\s+|ok(?:ay)?[,\s]+)?(?:can|could|may|might|should|would|will|do|does|did|is|are|was|were|what|where|how|why|when|which|who|whose|am)\b/.test(
+      said,
+    )
+  );
 }
 
 function alreadyOpen(
@@ -140,9 +158,12 @@ export function localRuling(
     const room = regionId
       ? describeRoom(world, state, actor.locationId, regionId, 'requested')
       : undefined;
-    if (room) return noRoll('look', room.text);
+    if (room) return noRoll('look', room.text, 'question');
   }
 
+  // Beyond a look at the room, a question is the GM's to answer: it never works a mechanism,
+  // finds a secret or walks anywhere by itself.
+  if (isQuestion(record.text)) return undefined;
   const nearby = nearbyObjects(world, state, record);
   const named = (object: InteractiveObject): boolean =>
     record.targetIds.includes(object.id) || hasWord(text, doorWords(object));
@@ -159,12 +180,12 @@ export function localRuling(
     if (hasWord(text, ['force', 'break', 'smash', 'kick', 'shoulder', 'ram', 'batter'])) continue;
     const current = stateOf(state, object);
     if (current === 'closed') {
-      return noRoll(`mechanism`, `${mechanism.text}`, [
+      return noRoll(`mechanism`, `${mechanism.text}`, 'operate', [
         { category: 'environment', objectId: object.id, state: mechanism.opensTo },
       ]);
     }
     if (object.place.kind === 'door' && (current === 'open' || current === 'broken')) {
-      return noRoll('already-open', alreadyOpen(world, actor, object, current));
+      return noRoll('already-open', alreadyOpen(world, actor, object, current), 'operate');
     }
   }
 
@@ -188,7 +209,7 @@ export function localRuling(
     if (candidates.length === 1 && door) {
       const current = stateOf(state, door);
       if (current === 'open' || current === 'broken') {
-        return noRoll('already-open', alreadyOpen(world, actor, door, current));
+        return noRoll('already-open', alreadyOpen(world, actor, door, current), 'operate');
       }
     }
   }
@@ -203,7 +224,7 @@ export function localRuling(
       if (!secret.revealedByInspecting.some((phrase) => text.includes(phrase.toLowerCase()))) {
         continue;
       }
-      return noRoll('inspect', `${secret.clue} What do you do?`, [
+      return noRoll('inspect', `${secret.clue} What do you do?`, 'search', [
         {
           category: 'discovery',
           secretId: secret.id,
@@ -229,6 +250,7 @@ export function localRuling(
       name
         ? `Nothing stops you going into the ${name}. Walk there on the board, or say "enter the ${name}".`
         : 'Nothing stops you. Walk there on the board, or name the room you want to enter.',
+      'other',
     );
   }
   return undefined;

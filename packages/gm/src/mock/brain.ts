@@ -9,6 +9,7 @@ import {
   type Consequence,
   type ConsequenceBound,
   type ConsequenceInput,
+  type ActionPurpose,
   type RulingCategory,
   type Skill,
 } from '@btb/rules';
@@ -57,6 +58,7 @@ const W = {
   open: ['open', 'unlock', 'use the key', 'use key', 'try the key', 'lift the lid'],
   close: ['close', 'shut', 'lock it', 'lock the'],
   steal: ['steal', 'pickpocket', 'lift the key', 'snatch', 'swipe', 'take the key', 'grab the key'],
+  take: ['take', 'grab', 'pick up', 'pick it up', 'pocket', 'carry', 'collect', 'claim'],
   bribe: ['bribe', 'coin', 'silver', 'gold', 'pay', 'purse', 'money'],
   leverage: ['marrow', 'robber', 'paid', 'ashamed', 'debt'],
   respect: [
@@ -216,9 +218,11 @@ function shiftedAttitude(current: Attitude, steps: number): Attitude {
   return ATTITUDES[rank]!;
 }
 
-/** Keeps only consequences and bounds whose category this GM may use. */
+/** Keeps only consequences and bounds whose category this GM may use (custody is the engine's). */
 function allowedOnly<T extends { category: string }>(a: Analysis, items: readonly T[]): T[] {
-  return items.filter((item) => a.allowed.has(item.category as RulingCategory));
+  return items.filter(
+    (item) => item.category === 'custody' || a.allowed.has(item.category as RulingCategory),
+  );
 }
 
 function dcFor(context: AdjudicationContext, base: number): number {
@@ -248,11 +252,18 @@ function friendlyGifts(
   npc: SceneCreature,
 ): ConsequenceInput[] {
   const gifts: ConsequenceInput[] = [];
-  for (const objectId of npc.carriesKeyTo ?? []) {
-    const object = context.scene.objects.find((o) => o.id === objectId);
-    // Keys to objects elsewhere in the location still count: the NPC hands the key over.
-    if (!object || object.state === 'locked') {
-      gifts.push({ category: 'environment', objectId, state: 'closed' });
+  // A key changes hands only within reach; handing it over unlocks nothing (ADR 0023).
+  if (npc.withinReach) {
+    for (const objectId of npc.carriesKeyTo ?? []) {
+      const object = context.scene.objects.find((o) => o.id === objectId);
+      if (!object || object.state === 'locked') {
+        gifts.push({
+          category: 'custody',
+          item: { kind: 'key', objectId },
+          from: npc.id,
+          to: a.actorId,
+        });
+      }
     }
   }
   for (const secret of context.scene.secrets) {
@@ -273,8 +284,8 @@ function friendlyGifts(
 function giftBounds(gifts: readonly ConsequenceInput[]): ConsequenceBound[] {
   const bounds: ConsequenceBound[] = [];
   for (const gift of gifts) {
-    if (gift.category === 'environment')
-      bounds.push({ category: 'environment', objectId: gift.objectId, states: ['closed'] });
+    if (gift.category === 'custody')
+      bounds.push({ category: 'custody', items: [gift.item], recipients: [gift.to] });
     else if (gift.category === 'discovery')
       bounds.push({ category: 'discovery', secretIds: [gift.secretId] });
     else if (gift.category === 'relationship') bounds.push({ category: 'relationship' });
@@ -304,6 +315,7 @@ function check(
     permitted: ConsequenceBound[];
     successText: string;
     failureText: string;
+    purpose: ActionPurpose;
   },
 ): AdjudicationDecision {
   const seen = new Set<string>();
@@ -316,6 +328,7 @@ function check(
   const input: CheckSpecInput = {
     ability: SKILL_ABILITIES[spec.skill],
     skill: spec.skill,
+    purpose: spec.purpose,
     dc: spec.dc,
     advantage: spec.advantage ?? 'none',
     revealDc: revealDc(context),
@@ -329,14 +342,24 @@ function check(
     interpretation: context.path === 'B' ? 'committed' : 'gm',
     preconditions: [],
   };
-  return { kind: 'request_check', check: input };
+  return { kind: 'request_check', check: { ...input, purpose: spec.purpose } };
 }
 
-function resolve(consequences: ConsequenceInput[], a: Analysis): AdjudicationDecision {
+function resolve(
+  consequences: ConsequenceInput[],
+  a: Analysis,
+  purpose: ActionPurpose,
+): AdjudicationDecision {
   return {
     kind: 'resolve_without_roll',
+    purpose,
     consequences: allowedOnly(a, consequences),
   };
+}
+
+/** Acquiring through someone: any custody in play makes it a request for the thing. */
+function socialPurpose(items: readonly { category: string }[]): ActionPurpose {
+  return items.some((item) => item.category === 'custody') ? 'acquire' : 'converse';
 }
 
 function harsh(context: AdjudicationContext): boolean {
@@ -400,6 +423,7 @@ function social(
     skill,
     dc,
     advantage: leverage ? 'advantage' : 'none',
+    purpose: socialPurpose(permitted),
     success,
     failure,
     permitted,
@@ -415,7 +439,7 @@ function friendlyAnswer(
   npc: SceneCreature,
 ): AdjudicationDecision {
   const gifts = friendlyGifts(context, a, npc).filter((g) => g.category !== 'relationship');
-  if (gifts.length > 0) return resolve(gifts, a);
+  if (gifts.length > 0) return resolve(gifts, a, socialPurpose(gifts));
   return resolve(
     [
       {
@@ -425,6 +449,7 @@ function friendlyAnswer(
       },
     ],
     a,
+    'converse',
   );
 }
 
@@ -438,7 +463,7 @@ function conversation(
   npc: SceneCreature,
 ): AdjudicationDecision {
   if ((npc.attitude ?? 'indifferent') === 'friendly') return friendlyAnswer(context, a, npc);
-  return resolve([], a);
+  return resolve([], a, 'converse');
 }
 
 function insight(
@@ -462,6 +487,7 @@ function insight(
       ];
   return check(context, a, {
     skill: 'insight',
+    purpose: 'other',
     dc,
     success,
     failure: [],
@@ -479,7 +505,7 @@ function searchHere(context: AdjudicationContext, a: Analysis): AdjudicationDeci
   const secret: SceneSecret | undefined = context.scene.secrets.find((s) => s.searchableHere);
   const skill: Skill = has(a.text, W.perceive) ? 'perception' : 'investigation';
   if (!secret) {
-    return resolve([], a);
+    return resolve([], a, 'search');
   }
   const dc = dcFor(
     context,
@@ -489,6 +515,7 @@ function searchHere(context: AdjudicationContext, a: Analysis): AdjudicationDeci
   );
   return check(context, a, {
     skill,
+    purpose: 'search',
     dc,
     success: [
       {
@@ -511,10 +538,11 @@ function studyFeature(
   object: SceneObject,
 ): AdjudicationDecision {
   const secret = context.scene.secrets.find((s) => s.searchableHere);
-  if (!secret) return resolve([], a);
+  if (!secret) return resolve([], a, 'search');
   const skill: Skill = has(a.text, W.religion) ? 'religion' : 'investigation';
   return check(context, a, {
     skill,
+    purpose: 'search',
     dc: dcFor(context, DC.easy),
     success: [
       { category: 'temporary-effect', targetId: a.actorId, effect: 'inspired' },
@@ -537,10 +565,25 @@ function lockedObject(
   object: SceneObject,
 ): AdjudicationDecision {
   const name = object.name.toLowerCase();
+  if (context.actor.keysTo.includes(object.id) && !has(a.text, W.force)) {
+    // The key opens its lock, every time: no roll (ADR 0023).
+    return resolve(
+      [
+        {
+          category: 'environment',
+          objectId: object.id,
+          state: has(a.text, ['unlock']) ? 'closed' : 'open',
+        },
+      ],
+      a,
+      'operate',
+    );
+  }
   if (has(a.text, W.force)) {
     const dc = dcFor(context, authoredDc(object.gmNotes, 'athletics') ?? DC.hard - 3);
     return check(context, a, {
       skill: 'athletics',
+      purpose: 'force',
       dc,
       success: [{ category: 'environment', objectId: object.id, state: 'broken' }],
       failure: [
@@ -567,6 +610,7 @@ function lockedObject(
     const dc = dcFor(context, authoredDc(object.gmNotes, 'sleight-of-hand') ?? DC.medium);
     return check(context, a, {
       skill: 'sleight-of-hand',
+      purpose: 'operate',
       dc,
       success: [{ category: 'environment', objectId: object.id, state: 'closed' }],
       failure: failureCost(context, a),
@@ -581,30 +625,65 @@ function lockedObject(
   return { kind: 'decline', reason: line(a, a.voice.locked, 'locked') };
 }
 
+/**
+ * Taking something changes who holds it, never its state (ADR 0023). What cannot be carried stays
+ * put, and the GM says so plainly instead of doing something else.
+ */
+function acquire(a: Analysis, object: SceneObject): AdjudicationDecision {
+  const name = object.name.toLowerCase();
+  if (object.carriedBy === a.actorId) {
+    return resolve([], a, 'acquire');
+  }
+  if (!object.portable || object.fixed) {
+    return {
+      kind: 'decline',
+      reason: `The ${name} is not something you can carry off here; it stays where it is. You can still look at it${object.state === 'locked' ? ', or try its lock' : ''}.`,
+    };
+  }
+  if (object.carriedBy) return { kind: 'decline', reason: `Someone else is holding the ${name}.` };
+  return resolve(
+    [{ category: 'custody', item: { kind: 'object', objectId: object.id }, to: a.actorId }],
+    a,
+    'acquire',
+  );
+}
+
 function objectInteraction(
   context: AdjudicationContext,
   a: Analysis,
   object: SceneObject,
 ): AdjudicationDecision {
+  if (!object.withinReach && !object.carriedBy) {
+    return {
+      kind: 'decline',
+      reason: `The ${object.name.toLowerCase()} is out of reach from where you stand; go to it first.`,
+    };
+  }
+  const opening = has(a.text, W.open) || has(a.text, W.force) || has(a.text, W.pick);
+  if (has(a.text, W.take) && !opening) return acquire(a, object);
   if (object.fixed) {
     // Scenery: it can be studied, never changed.
     return has(a.text, W.search) || has(a.text, W.religion)
       ? studyFeature(context, a, object)
-      : resolve([], a);
+      : resolve([], a, 'other');
   }
   if (object.state === 'locked') return lockedObject(context, a, object);
   if (object.state === 'broken') {
     return { kind: 'decline', reason: `The ${object.name.toLowerCase()} is already broken open.` };
   }
   if (has(a.text, W.close) && object.state === 'open') {
-    return resolve([{ category: 'environment', objectId: object.id, state: 'closed' }], a);
+    return resolve(
+      [{ category: 'environment', objectId: object.id, state: 'closed' }],
+      a,
+      'operate',
+    );
   }
-  if (has(a.text, W.open) || has(a.text, W.force) || has(a.text, W.pick)) {
-    if (object.state === 'open') return resolve([], a);
-    return resolve([{ category: 'environment', objectId: object.id, state: 'open' }], a);
+  if (opening) {
+    if (object.state === 'open') return resolve([], a, 'operate');
+    return resolve([{ category: 'environment', objectId: object.id, state: 'open' }], a, 'operate');
   }
   if (has(a.text, W.search) || has(a.text, W.religion)) return studyFeature(context, a, object);
-  return resolve([], a);
+  return resolve([], a, 'other');
 }
 
 function steal(
@@ -615,17 +694,26 @@ function steal(
   const keys = npc.carriesKeyTo ?? [];
   if (keys.length === 0)
     return { kind: 'decline', reason: `${npc.name} has nothing like that to take.` };
+  if (!npc.withinReach) {
+    return {
+      kind: 'decline',
+      reason: `${npc.name} is out of reach; you would have to get close first.`,
+    };
+  }
   const distracted = npc.effects.includes('distracted') || npc.effects.includes('knocked-out');
   const dc = dcFor(context, DC.medium);
+  const taken = keys.map((objectId) => ({
+    category: 'custody' as const,
+    item: { kind: 'key' as const, objectId },
+    from: npc.id,
+    to: a.actorId,
+  }));
   return check(context, a, {
     skill: 'sleight-of-hand',
+    purpose: 'acquire',
     dc,
     advantage: distracted ? 'advantage' : 'disadvantage',
-    success: keys.map((objectId) => ({
-      category: 'environment' as const,
-      objectId,
-      state: 'closed' as const,
-    })),
+    success: taken,
     failure: [
       ...(npc.attitude && npc.attitude !== 'hostile'
         ? [{ category: 'npc-attitude' as const, npcId: npc.id, attitude: 'hostile' as const }]
@@ -633,11 +721,7 @@ function steal(
       ...failureCost(context, a),
     ],
     permitted: [
-      ...keys.map((objectId) => ({
-        category: 'environment' as const,
-        objectId,
-        states: ['closed' as const],
-      })),
+      { category: 'custody', items: taken.map((t) => t.item), recipients: [a.actorId] },
       { category: 'npc-attitude', npcId: npc.id, maxSteps: context.maxAttitudeSteps },
       ...effectBounds(a, [a.actorId, npc.id]),
     ],
@@ -654,18 +738,18 @@ function violence(
   if (!harsh(context) || !a.allowed.has('temporary-effect')) {
     return { kind: 'decline', reason: line(a, a.voice.noCombat, 'no-combat') };
   }
-  const keys = npc.carriesKeyTo ?? [];
+  const keys = npc.withinReach ? (npc.carriesKeyTo ?? []) : [];
+  const taken = keys.map((objectId) => ({
+    category: 'custody' as const,
+    item: { kind: 'key' as const, objectId },
+    from: npc.id,
+    to: a.actorId,
+  }));
   return check(context, a, {
     skill: 'athletics',
+    purpose: 'force',
     dc: dcFor(context, DC.medium),
-    success: [
-      { category: 'temporary-effect', targetId: npc.id, effect: 'knocked-out' },
-      ...keys.map((objectId) => ({
-        category: 'environment' as const,
-        objectId,
-        state: 'closed' as const,
-      })),
-    ],
+    success: [{ category: 'temporary-effect', targetId: npc.id, effect: 'knocked-out' }, ...taken],
     failure: [
       { category: 'temporary-effect', targetId: a.actorId, effect: 'hindered' },
       ...(npc.attitude && npc.attitude !== 'hostile'
@@ -674,11 +758,15 @@ function violence(
     ],
     permitted: [
       ...effectBounds(a, [a.actorId, npc.id]),
-      ...keys.map((objectId) => ({
-        category: 'environment' as const,
-        objectId,
-        states: ['closed' as const],
-      })),
+      ...(taken.length > 0
+        ? [
+            {
+              category: 'custody' as const,
+              items: taken.map((t) => t.item),
+              recipients: [a.actorId],
+            },
+          ]
+        : []),
       { category: 'npc-attitude', npcId: npc.id, maxSteps: context.maxAttitudeSteps },
     ],
     successText: `${npc.name} goes down and stays down.`,
@@ -716,6 +804,7 @@ function improvise(context: AdjudicationContext, a: Analysis): AdjudicationDecis
   const dc = dcFor(context, DC.medium - coolDiscount(context, true));
   return check(context, a, {
     skill,
+    purpose: 'other',
     dc,
     success,
     failure: failureCost(context, a),

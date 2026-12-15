@@ -53,6 +53,11 @@ export const MechanismSchema = z.object({
   opensTo: ObjectStateSchema,
   /** What the table reads when it works. */
   text: NonEmptyTextSchema,
+  /**
+   * Where the control is, when it is not on the object itself (a lever in one room that opens a
+   * door in another): using it needs reach to this cell, not to the object (ADR 0023).
+   */
+  at: CellTuple.optional(),
 });
 export type Mechanism = z.infer<typeof MechanismSchema>;
 
@@ -84,6 +89,11 @@ export const InteractiveObjectSchema = z.object({
   stateDescriptions: z.partialRecord(ObjectStateSchema, NonEmptyTextSchema).default({}),
   /** Scenery: rulings never change its state (a toppled altar stays as it is). */
   fixed: z.boolean().default(false),
+  /**
+   * A feature someone can pick up and carry (ADR 0023). Only portable objects change hands;
+   * anything else stays where it is, whatever the prose says.
+   */
+  portable: z.boolean().default(false),
   /** A secret-door secret that hides this door until the party discovers it. */
   concealedBy: ContentIdSchema.optional(),
   mechanism: MechanismSchema.optional(),
@@ -148,6 +158,8 @@ export const AdventureSchema = z.object({
       completeWhen: z.object({
         objectId: ContentIdSchema,
         states: z.array(ObjectStateSchema).min(1),
+        /** Also requires a party character to carry the object (it must be portable). */
+        carriedByParty: z.boolean().default(false),
       }),
     })
     .optional(),

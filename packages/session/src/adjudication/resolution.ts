@@ -59,7 +59,10 @@ export function resolveWith(
       endEvent(state, record, 'stale', 'stale', at, changed),
     ];
   }
-  const outcome = applyConsequences(world, state, record.actorId, consequences, record.targetIds);
+  const outcome = applyConsequences(world, state, record.actorId, consequences, {
+    targetIds: record.targetIds,
+    how: record.roll ? 'roll' : 'no-roll',
+  });
   return [
     ...outcome.events,
     ...notAppliedEvents(record.id, outcome.notApplied),

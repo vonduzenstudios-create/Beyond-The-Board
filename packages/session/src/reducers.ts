@@ -254,7 +254,7 @@ export function applyEvent(state: SessionState, event: GameEvent): SessionState 
           { seq: event.seq, category: p.category, subjectIds: [...p.subjectIds], text: p.text },
         ],
       }));
-      for (const subjectId of p.subjectIds) {
+      for (const subjectId of p.rememberedBy ?? p.subjectIds) {
         if (!result.creatures[subjectId] || result.creatures[subjectId].faction === 'party')
           continue;
         result = updateCreature(result, subjectId, (creature) => ({
@@ -264,6 +264,27 @@ export function applyEvent(state: SessionState, event: GameEvent): SessionState 
       }
       return result;
     }
+    case 'ItemTransferred': {
+      const { item, from, to } = event.payload;
+      if (item.kind === 'object') {
+        const object = state.objects[item.objectId];
+        if (!object) throw new Error(`ItemTransferred for unknown object ${item.objectId}`);
+        return {
+          ...next,
+          objects: {
+            ...state.objects,
+            [object.id]: { ...object, carriedBy: to, rev: object.rev + 1 },
+          },
+        };
+      }
+      const holders = (state.keys?.[item.objectId] ?? []).filter((id) => id !== from);
+      return {
+        ...next,
+        keys: { ...state.keys, [item.objectId]: [...new Set([...holders, to])].sort() },
+      };
+    }
+    case 'ObjectiveCompleted':
+      return { ...next, objectiveComplete: true };
     case 'ConsequenceNotApplied':
       return next;
     case 'AdjudicationEnded': {

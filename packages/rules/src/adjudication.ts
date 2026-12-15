@@ -69,6 +69,40 @@ export function objectBlocksPassage(state: ObjectState): boolean {
   return state === 'closed' || state === 'locked';
 }
 
+/**
+ * Something that can change hands (ADR 0023): a portable object, or the key to an object's lock.
+ * Custody is independent of an object's state: taking a casket does not open it, and receiving a
+ * key does not unlock anything.
+ */
+export const ItemRefSchema = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('object'), objectId: ContentIdSchema }),
+  z.object({ kind: z.literal('key'), objectId: ContentIdSchema }),
+]);
+export type ItemRef = z.infer<typeof ItemRefSchema>;
+
+export function itemKey(item: ItemRef): string {
+  return `${item.kind}:${item.objectId}`;
+}
+
+/**
+ * What the acting character is doing, as the GM reads the player's words (ADR 0023). The session
+ * checks that every proposed effect follows from it: a request to acquire something never opens
+ * or breaks it, a question never executes the interaction it asks about, and talking never moves
+ * objects. `other` adds no restriction beyond the engine's own checks.
+ */
+export const ACTION_PURPOSES = [
+  'converse',
+  'question',
+  'acquire',
+  'give',
+  'operate',
+  'force',
+  'search',
+  'other',
+] as const;
+export const ActionPurposeSchema = z.enum(ACTION_PURPOSES);
+export type ActionPurpose = z.infer<typeof ActionPurposeSchema>;
+
 /** Who learns a discovery or a recorded fact (audit F8). */
 export const KnownBySchema = z.enum(['party', 'actor']);
 export type KnownBy = z.infer<typeof KnownBySchema>;
@@ -101,6 +135,19 @@ export const ConsequenceSchema = z.discriminatedUnion('category', [
     category: z.literal('environment'),
     objectId: ContentIdSchema,
     state: ObjectStateSchema,
+    /**
+     * Who does it, when not the acting character: an NPC the actor asks for help (ADR 0023). The
+     * session checks that this creature can reach the object and hear the request.
+     */
+    by: ContentIdSchema.optional(),
+  }),
+  z.object({
+    category: z.literal('custody'),
+    item: ItemRefSchema,
+    /** The creature who ends up holding it. */
+    to: ContentIdSchema,
+    /** Who held it before; checked against the current holder. Omitted: the one holder. */
+    from: ContentIdSchema.optional(),
   }),
   z.object({
     category: z.literal('temporary-effect'),
@@ -139,6 +186,11 @@ export const ConsequenceBoundSchema = z.discriminatedUnion('category', [
     category: z.literal('environment'),
     objectId: ContentIdSchema,
     states: z.array(ObjectStateSchema).min(1),
+  }),
+  z.object({
+    category: z.literal('custody'),
+    items: z.array(ItemRefSchema).min(1).max(4),
+    recipients: z.array(ContentIdSchema).min(1).max(4),
   }),
   z.object({
     category: z.literal('temporary-effect'),
@@ -188,6 +240,8 @@ export type Precondition = z.infer<typeof PreconditionSchema>;
 export const CheckSpecSchema = z.object({
   ability: AbilitySchema,
   skill: SkillSchema.optional(),
+  /** What the actor is doing (ADR 0023); every bound and outcome must follow from it. */
+  purpose: ActionPurposeSchema.default('other'),
   dc: z.number().int().min(1).max(30),
   advantage: z.enum(['none', 'advantage', 'disadvantage']).default('none'),
   /** A situational bonus or penalty, labelled as a GM ruling. */
@@ -223,6 +277,54 @@ export function maxAttitudeSteps(leniency: RulesLeniency): number {
   return leniency === 'strict' || leniency === 'balanced' ? 1 : 2;
 }
 
+/**
+ * Categories every GM may use: physical facts of the shared world, not a matter of GM style
+ * (ADR 0023). A GM profile's allowed categories never need to list them.
+ */
+export const ENGINE_CATEGORIES: ReadonlySet<string> = new Set(['custody']);
+
+/**
+ * Which effects a purpose can produce (ADR 0023, provenance `implementation`). Conversation,
+ * questions and searches never move or change objects; acquiring or giving changes who holds
+ * something, never its state; operating does not break things. Undefined means allowed.
+ */
+export function purposeProblem(
+  purpose: ActionPurpose,
+  item: {
+    readonly category: string;
+    readonly state?: ObjectState | undefined;
+    readonly states?: readonly ObjectState[] | undefined;
+  },
+): string | undefined {
+  const physical = item.category === 'environment' || item.category === 'custody';
+  switch (purpose) {
+    case 'converse':
+    case 'question':
+      return physical
+        ? `A ${purpose === 'question' ? 'question about an action' : 'conversation'} does not perform it: no ${item.category} change follows from words alone. Answer, or rule on an action the player actually takes.`
+        : undefined;
+    case 'search':
+      return physical
+        ? 'A search finds things; it never changes or moves an object. Use a discovery or a fact instead.'
+        : undefined;
+    case 'acquire':
+    case 'give':
+      return item.category === 'environment'
+        ? `To ${purpose} something changes who holds it, never its state: use a custody consequence. Opening, unlocking or breaking it is a separate action the player has not taken.`
+        : undefined;
+    case 'operate': {
+      const breaks =
+        item.category === 'environment' &&
+        (item.state === 'broken' || (item.states ?? []).includes('broken'));
+      return breaks
+        ? 'Operating or opening something does not break it; breaking it takes force (purpose "force"), which the player must choose.'
+        : undefined;
+    }
+    default:
+      return undefined;
+  }
+}
+
 /** Whether a consequence falls inside a bound. */
 export function consequenceWithinBound(
   consequence: Consequence,
@@ -245,6 +347,13 @@ export function consequenceWithinBound(
     case 'environment': {
       const b = bound as Extract<ConsequenceBound, { category: 'environment' }>;
       return b.objectId === consequence.objectId && b.states.includes(consequence.state);
+    }
+    case 'custody': {
+      const b = bound as Extract<ConsequenceBound, { category: 'custody' }>;
+      return (
+        b.items.some((item) => itemKey(item) === itemKey(consequence.item)) &&
+        b.recipients.includes(consequence.to)
+      );
     }
     case 'temporary-effect': {
       const b = bound as Extract<ConsequenceBound, { category: 'temporary-effect' }>;

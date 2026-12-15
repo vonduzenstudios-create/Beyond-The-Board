@@ -60,10 +60,24 @@ export function checkInvariants(
     }
   }
 
-  // Objects exist in content.
-  for (const id of Object.keys(state.objects)) {
-    if (!world.adventure.objects.some((object) => object.id === id))
-      problems.push(`Unknown object ${id}`);
+  // Objects exist in content; only portable ones are carried, by creatures in play (ADR 0023).
+  for (const [id, record] of Object.entries(state.objects)) {
+    const object = world.adventure.objects.find((candidate) => candidate.id === id);
+    if (!object) problems.push(`Unknown object ${id}`);
+    if (record.carriedBy !== null) {
+      if (!object?.portable) problems.push(`Object ${id} is carried but not portable`);
+      if (!state.creatures[record.carriedBy])
+        problems.push(`Object ${id} is carried by unknown creature ${record.carriedBy}`);
+    }
+  }
+  for (const [objectId, holders] of Object.entries(state.keys ?? {})) {
+    if (!state.objects[objectId]) problems.push(`Keys to unknown object ${objectId}`);
+    for (const holder of holders) {
+      if (!state.creatures[holder])
+        problems.push(`Key to ${objectId} is held by unknown creature ${holder}`);
+    }
+    if (new Set(holders).size !== holders.length)
+      problems.push(`A key holder of ${objectId} is listed twice`);
   }
 
   // Knowledge: holders and regions exist.

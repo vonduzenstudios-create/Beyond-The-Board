@@ -63,6 +63,8 @@ export const ObjectRecordSchema = z.object({
   id: ContentIdSchema,
   state: ObjectStateSchema,
   rev: z.number().int().nonnegative(),
+  /** A portable object carried by this creature; null where it lies (ADR 0023). */
+  carriedBy: ContentIdSchema.nullable().default(null),
 });
 export type ObjectRecord = z.infer<typeof ObjectRecordSchema>;
 
@@ -228,6 +230,13 @@ export const SessionStateSchema = z.object({
   players: z.record(RuntimeIdSchema, PlayerRecordSchema),
   creatures: z.record(ContentIdSchema, CreatureRecordSchema),
   objects: z.record(ContentIdSchema, ObjectRecordSchema),
+  /**
+   * Who carries a key to each lockable object, by object id (ADR 0023). Server-only. Absent in
+   * saves from before custody was tracked: the adventure's key holders then.
+   */
+  keys: z.record(ContentIdSchema, z.array(ContentIdSchema)).optional(),
+  /** Whether the objective has been completed; recorded once and never undone (ADR 0023). */
+  objectiveComplete: z.boolean().default(false),
   /** Knowledge per holder: `party` and `character:<id>` (audit F8). */
   knowledge: z.record(z.string(), KnowledgeRecordSchema),
   /** Presence revision per `locationId/regionId`, bumped when a creature enters or leaves. */

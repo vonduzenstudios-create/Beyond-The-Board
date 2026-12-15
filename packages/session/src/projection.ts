@@ -8,6 +8,8 @@ import type {
 } from '@btb/protocol';
 import { canSee, type RecordedEvent } from './audience';
 import { effectiveSettings } from './adjudication/common';
+import { keyHoldersOf } from './adjudication/consequences';
+import { objectCellsNow } from './access';
 import {
   isCellVisibleToParty,
   isCreatureVisibleToParty,
@@ -91,21 +93,47 @@ export function projectForPlayer(
         ...(creature.attitude !== undefined ? { attitude: creature.attitude } : {}),
         ...(npc ? { description: npc.description } : {}),
         effects: [...creature.effects],
+        ...(creature.faction === 'party'
+          ? {
+              keys: world.adventure.objects
+                .filter((object) =>
+                  keyHoldersOf(world, state, object.id).includes(creature.entityId),
+                )
+                .map((object) => object.id),
+            }
+          : {}),
       };
     });
 
+  const carrierOf = (id: string) => {
+    const carrier = state.objects[id]?.carriedBy;
+    return carrier ? state.creatures[carrier] : undefined;
+  };
   const objects: ObjectView[] = world.adventure.objects
-    .filter(
-      (object) => object.locationId === locationId && isObjectVisibleToParty(world, state, object),
-    )
-    .map((object) => ({
-      id: object.id,
-      name: object.name,
-      description: object.description,
-      state: state.objects[object.id]?.state ?? object.state,
-      cells: objectCells(object),
-      kind: object.place.kind,
-    }));
+    .filter((object) => {
+      const carrier = carrierOf(object.id);
+      if (carrier) {
+        return (
+          carrier.locationId === locationId &&
+          (carrier.faction === 'party' || isCreatureVisibleToParty(world, state, carrier))
+        );
+      }
+      return object.locationId === locationId && isObjectVisibleToParty(world, state, object);
+    })
+    .map((object) => {
+      const carrier = carrierOf(object.id);
+      return {
+        id: object.id,
+        name: object.name,
+        description: object.description,
+        state: state.objects[object.id]?.state ?? object.state,
+        cells: carrier
+          ? objectCellsNow(world, state, object).cells.slice(0, 1)
+          : objectCells(object),
+        kind: object.place.kind,
+        ...(carrier ? { carriedBy: carrier.entityId } : {}),
+      };
+    });
 
   const objective = world.adventure.objective;
   const holders = holdersOf(state, playerId);
@@ -149,14 +177,7 @@ export function projectForPlayer(
     },
     creatures,
     objects,
-    objective: objective
-      ? {
-          text: objective.text,
-          complete: objective.completeWhen.states.includes(
-            state.objects[objective.completeWhen.objectId]?.state ?? 'closed',
-          ),
-        }
-      : null,
+    objective: objective ? { text: objective.text, complete: state.objectiveComplete } : null,
     attention: state.attention
       ? {
           adjudicationId: state.attention.adjudicationId,

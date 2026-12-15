@@ -4,6 +4,7 @@ import { RecordedEventSchema } from './audience';
 import { checkInvariants } from './invariants';
 import { CommandLedgerSchema, emptyLedger } from './ledger';
 import { createGameSession, type GameSession } from './session';
+import { objectiveHolds } from './adjudication/consequences';
 import { DEFAULT_TIMING, SessionStateSchema, type SessionState } from './state';
 import { createWorld, type SessionWorld } from './world';
 import type { ContentBundle } from '@btb/content';
@@ -157,8 +158,16 @@ function withContentDefaults(world: SessionWorld, state: SessionState): SessionS
       object.concealedBy !== undefined && discovered.has(object.concealedBy)
         ? 'open'
         : object.state;
-    objects[object.id] ??= { id: object.id, state, rev: 0 };
+    objects[object.id] ??= { id: object.id, state, rev: 0, carriedBy: null };
   }
+  // Saves from before custody was tracked: keys are where the adventure put them (ADR 0023).
+  const keys =
+    state.keys ??
+    Object.fromEntries(
+      world.adventure.objects
+        .filter((object) => object.keyHolders.length > 0)
+        .map((object) => [object.id, [...object.keyHolders].sort()]),
+    );
   const creatures = { ...state.creatures };
   for (const placement of world.adventure.placements) {
     const creature = creatures[placement.entityId];
@@ -166,5 +175,9 @@ function withContentDefaults(world: SessionWorld, state: SessionState): SessionS
       creatures[placement.entityId] = { ...creature, attitude: placement.npc.attitude };
     }
   }
-  return { ...state, objects, creatures };
+  const restored = { ...state, objects, creatures, keys };
+  return {
+    ...restored,
+    objectiveComplete: state.objectiveComplete || objectiveHolds(world, restored),
+  };
 }

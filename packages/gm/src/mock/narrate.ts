@@ -164,6 +164,17 @@ export function predictedNarrationContext(
           to: consequence.name,
         });
         break;
+      case 'custody': {
+        const objectName = nameOf(consequence.item.objectId).toLowerCase();
+        outcomes.push({
+          kind: 'custody',
+          item:
+            consequence.item.kind === 'key' ? `the key to the ${objectName}` : `the ${objectName}`,
+          from: consequence.from ? nameOf(consequence.from) : null,
+          to: nameOf(consequence.to),
+        });
+        break;
+      }
       default:
         outcomes.push({
           kind: 'fact',

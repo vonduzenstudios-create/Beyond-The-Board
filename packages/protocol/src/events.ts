@@ -6,6 +6,7 @@ import {
   CheckSpecSchema,
   ConsequenceSchema,
   DiceRequestSchema,
+  ItemRefSchema,
   IntentTypeSchema,
   ObjectStateSchema,
   PreconditionSchema,
@@ -239,7 +240,28 @@ export const FactRecordedEventSchema = event(
     subjectIds: z.array(ContentIdSchema),
     text: z.string(),
     holder: HolderSchema,
+    /**
+     * NPC subjects who remember it: those who could perceive the action (ADR 0023). Absent in
+     * events from before it was recorded: then every NPC subject remembers it.
+     */
+    rememberedBy: z.array(ContentIdSchema).optional(),
   }),
+);
+
+/** A portable object or a key changed hands (ADR 0023). `from` null: picked up from where it lay. */
+export const ItemTransferredEventSchema = event(
+  'ItemTransferred',
+  z.object({
+    item: ItemRefSchema,
+    from: ContentIdSchema.nullable(),
+    to: ContentIdSchema,
+  }),
+);
+
+/** The adventure's objective became true. Recorded once; it stays complete (ADR 0023). */
+export const ObjectiveCompletedEventSchema = event(
+  'ObjectiveCompleted',
+  z.object({ text: z.string() }),
 );
 
 /** Server-only: a consequence that could not be applied, and why. */
@@ -363,6 +385,8 @@ export const GameEventSchema = z.discriminatedUnion('type', [
   TemporaryEffectChangedEventSchema,
   EntityRenamedEventSchema,
   FactRecordedEventSchema,
+  ItemTransferredEventSchema,
+  ObjectiveCompletedEventSchema,
   ConsequenceNotAppliedEventSchema,
   AdjudicationEndedEventSchema,
   RoomDescribedEventSchema,

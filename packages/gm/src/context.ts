@@ -17,6 +17,11 @@ import {
   type TemporaryEffect,
 } from '@btb/rules';
 import {
+  hearingProblem,
+  handoverProblem,
+  keyHoldersOf,
+  objectCellsNow,
+  objectReachProblem,
   creatureFootprint,
   describeRoom,
   distanceFeet,
@@ -24,7 +29,6 @@ import {
   isCreatureVisibleToParty,
   isObjectVisibleToParty,
   knowledgeOf,
-  objectCells,
   objectRegionIds,
   presenceKey,
   primaryRegionOf,
@@ -77,6 +81,10 @@ export interface ActorSummary {
   readonly proficientSkills: readonly Skill[];
   readonly effects: readonly TemporaryEffect[];
   readonly regionNames: readonly string[];
+  /** Objects whose keys the actor carries (ADR 0023). */
+  readonly keysTo: readonly string[];
+  /** Portable objects the actor carries. */
+  readonly carrying: readonly string[];
 }
 
 export interface SceneCreature {
@@ -97,8 +105,15 @@ export interface SceneCreature {
   readonly gmNotes?: string;
   /** Adjudication only: secrets this NPC could tell. */
   readonly knows?: readonly string[];
-  /** Adjudication only: objects this creature carries a key to. */
+  /**
+   * Adjudication only for NPCs: objects this creature carries a key to, as the engine tracks it
+   * now (ADR 0023). Handing a key over is a custody consequence; it unlocks nothing by itself.
+   */
   readonly carriesKeyTo?: readonly string[];
+  /** Whether the actor could hand something to this creature, or take it, without moving. */
+  readonly withinReach: boolean;
+  /** Whether this creature can hear the actor now (open ways, within earshot). */
+  readonly canHear: boolean;
   /** What the NPC remembers about the party. */
   readonly memory: readonly string[];
 }
@@ -120,6 +135,12 @@ export interface SceneObject {
   readonly aliases?: readonly string[];
   /** Scenery: no ruling may change its state. */
   readonly fixed?: true;
+  /** It can be picked up and carried (a custody consequence); anything else stays put. */
+  readonly portable?: true;
+  /** Who carries it now, if anyone. */
+  readonly carriedBy?: string;
+  /** Whether the actor can put a hand on it now (or on its control); remote objects cannot change by the actor's hand. */
+  readonly withinReach: boolean;
   /**
    * A known working control: using it sets the object to `opensTo` with no roll, every time.
    * Visible to the players once they know the object.
@@ -309,7 +330,10 @@ function regionNames(world: SessionWorld, creature: CreatureRecord): string[] {
   );
 }
 
-export function actorSummary(world: SessionWorld, creature: CreatureRecord): ActorSummary {
+export function actorSummary(
+  world: SessionWorld,
+  creature: CreatureRecord,
+): Omit<ActorSummary, 'keysTo' | 'carrying'> {
   const template = world.content.creatures.get(creature.templateId);
   const scores: Partial<AbilityScores> = template?.abilities ?? {};
   const proficiencyBonus = template?.proficiencyBonus ?? 2;
@@ -435,7 +459,7 @@ export function retrieveContext(
     const placement = placements.get(creature.entityId);
     const template = world.content.creatures.get(creature.templateId);
     const carriesKeyTo = world.adventure.objects
-      .filter((object) => object.keyHolders.includes(creature.entityId))
+      .filter((object) => keyHoldersOf(world, state, object.id).includes(creature.entityId))
       .map((object) => object.id);
     creatures.push({
       id: creature.entityId,
@@ -447,6 +471,8 @@ export function retrieveContext(
       distanceFeet: distanceFeet(actorCells, creatureFootprint(world, creature)),
       regionNames: regionNames(world, creature),
       inRoom: sameRoom(regionIdsOf(world, creature)),
+      withinReach: !handoverProblem(world, state, actor.entityId, creature.entityId),
+      canHear: !hearingProblem(world, state, actor.entityId, creature.entityId),
       ...(placement?.npc ? { gmNotes: placement.npc.gmNotes, knows: placement.npc.knows } : {}),
       ...(carriesKeyTo.length > 0 ? { carriesKeyTo } : {}),
       memory: creature.memory,
@@ -455,12 +481,18 @@ export function retrieveContext(
 
   const objects: SceneObject[] = [];
   for (const object of world.adventure.objects) {
-    if (object.locationId !== actor.locationId) continue;
-    const visible =
-      record.targetIds.includes(object.id) || isObjectVisibleToParty(world, state, object);
-    if (!visible) continue;
     const objectState = state.objects[object.id];
     if (!objectState) continue;
+    const carried = objectState.carriedBy !== null;
+    const where = objectCellsNow(world, state, object);
+    if (where.locationId !== actor.locationId) continue;
+    const visible =
+      record.targetIds.includes(object.id) ||
+      (carried
+        ? objectState.carriedBy === actor.entityId ||
+          inScene(state.creatures[objectState.carriedBy!]!)
+        : isObjectVisibleToParty(world, state, object));
+    if (!visible) continue;
     entities[object.id] = objectState.rev;
     const regions = objectRegionIds(world, object);
     const looksLike = object.stateDescriptions[objectState.state];
@@ -471,16 +503,27 @@ export function retrieveContext(
       description: object.description,
       state: objectState.state,
       ...(looksLike ? { looksLike } : {}),
-      distanceFeet: distanceFeet(actorCells, objectCells(object)),
+      distanceFeet: distanceFeet(actorCells, where.cells),
       regionNames: regions.map((id) => regionName(world, object.locationId, id)),
-      inRoom: sameRoom(regions),
+      inRoom: carried ? true : sameRoom(regions),
+      withinReach: !objectReachProblem(
+        world,
+        state,
+        actor.entityId,
+        object,
+        object.mechanism?.at !== undefined,
+      ),
       ...(object.aliases.length > 0 ? { aliases: object.aliases } : {}),
       ...(object.fixed ? { fixed: true as const } : {}),
+      ...(object.portable ? { portable: true as const } : {}),
+      ...(carried ? { carriedBy: objectState.carriedBy! } : {}),
       ...(object.mechanism
         ? { mechanism: { name: object.mechanism.name, opensTo: object.mechanism.opensTo } }
         : {}),
       ...(object.gmNotes ? { gmNotes: object.gmNotes } : {}),
-      ...(object.keyHolders.length > 0 ? { keyHolders: object.keyHolders } : {}),
+      ...(keyHoldersOf(world, state, object.id).length > 0
+        ? { keyHolders: keyHoldersOf(world, state, object.id) }
+        : {}),
     });
   }
 
@@ -529,7 +572,15 @@ export function retrieveContext(
       objectiveWhen: objective ? objective.completeWhen : null,
       objectiveComplete,
     },
-    actor: actorSummary(world, actor),
+    actor: {
+      ...actorSummary(world, actor),
+      keysTo: world.adventure.objects
+        .filter((object) => keyHoldersOf(world, state, object.id).includes(actor.entityId))
+        .map((object) => object.id),
+      carrying: world.adventure.objects
+        .filter((object) => state.objects[object.id]?.carriedBy === actor.entityId)
+        .map((object) => object.id),
+    },
     intent: {
       type: record.intentType,
       text: record.text,

@@ -1,5 +1,6 @@
 import { ContentIdSchema, RuntimeIdSchema } from '@btb/core';
 import {
+  ActionPurposeSchema,
   CampaignSettingOverridesSchema,
   CheckSpecSchema,
   ConsequenceSchema,
@@ -160,7 +161,12 @@ export const CommitCheckCommandSchema = command(
 
 export const ResolveWithoutRollCommandSchema = command(
   'ResolveWithoutRoll',
-  z.object({ ref: StageRefSchema, consequences: z.array(ConsequenceSchema).max(6) }),
+  z.object({
+    ref: StageRefSchema,
+    consequences: z.array(ConsequenceSchema).max(6),
+    /** What the actor is doing (ADR 0023); every consequence must follow from it. */
+    purpose: ActionPurposeSchema.default('other'),
+  }),
 );
 
 export const DeclineIntentCommandSchema = command(

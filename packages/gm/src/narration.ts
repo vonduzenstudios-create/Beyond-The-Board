@@ -45,6 +45,7 @@ export type NarratedOutcome =
   | { kind: 'object'; name: string; to: ObjectState }
   | { kind: 'effect'; name: string; effect: TemporaryEffect; applied: boolean }
   | { kind: 'renamed'; from: string; to: string }
+  | { kind: 'custody'; item: string; from: string | null; to: string }
   | { kind: 'fact'; category: string; text: string; private: boolean }
   | { kind: 'revealed'; regionNames: string[] };
 
@@ -127,6 +128,8 @@ const OUTCOME_EVENTS: ReadonlySet<GameEvent['type']> = new Set([
   'TemporaryEffectChanged',
   'EntityRenamed',
   'FactRecorded',
+  'ItemTransferred',
+  'ObjectiveCompleted',
   'ConsequenceNotApplied',
   'RegionsRevealed',
 ]);
@@ -250,6 +253,19 @@ export function narrationContext(
           });
         }
         break;
+      case 'ItemTransferred': {
+        const objectName = nameOf(event.payload.item.objectId);
+        outcomes.push({
+          kind: 'custody',
+          item:
+            event.payload.item.kind === 'key'
+              ? `the key to the ${objectName.toLowerCase()}`
+              : `the ${objectName.toLowerCase()}`,
+          from: event.payload.from ? nameOf(event.payload.from) : null,
+          to: nameOf(event.payload.to),
+        });
+        break;
+      }
       case 'ConsequenceNotApplied':
         unapplied += 1;
         break;
@@ -272,14 +288,9 @@ export function narrationContext(
     : { kind: 'party' };
 
   const objective = world.adventure.objective;
+  // Completion is an engine fact recorded once (ADR 0023), never inferred from a state change.
   const objectiveJustCompleted =
-    objective !== undefined &&
-    events.some(
-      (event) =>
-        event.type === 'ObjectStateChanged' &&
-        event.payload.objectId === objective.completeWhen.objectId &&
-        objective.completeWhen.states.includes(event.payload.to),
-    );
+    objective !== undefined && events.some((event) => event.type === 'ObjectiveCompleted');
 
   const actorRegions = new Set(actor ? regionIdsOf(world, actor) : []);
   const inRoom = (ids: readonly string[]): boolean => ids.some((id) => actorRegions.has(id));
@@ -406,6 +417,10 @@ export function outcomeLine(outcome: NarratedOutcome): string {
         : `${outcome.name} is no longer ${outcome.effect}.`;
     case 'renamed':
       return `${outcome.from} is now known as ${outcome.to}.`;
+    case 'custody':
+      return outcome.from
+        ? `${outcome.from} hands ${outcome.item} to ${outcome.to}.`
+        : `${outcome.to} picks up ${outcome.item}.`;
     case 'fact':
       return outcome.text;
     case 'revealed':

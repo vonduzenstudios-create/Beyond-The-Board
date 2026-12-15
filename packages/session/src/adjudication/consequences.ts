@@ -1,13 +1,22 @@
+import type { InteractiveObject } from '@btb/content';
 import type { GameEvent, Holder } from '@btb/protocol';
 import {
   attitudeRank,
+  ENGINE_CATEGORIES,
   maxAttitudeSteps,
   type CampaignSettings,
   type Consequence,
   type IntentType,
+  type ObjectState,
 } from '@btb/rules';
+import { handoverProblem, hearingProblem, objectReachProblem, shareRoom } from '../access';
 import type { PendingEvent } from '../handlers/types';
-import { concealedDoorOf, newlyVisibleFromParty, regionIdsOf } from '../knowledge';
+import {
+  concealedDoorOf,
+  newlyVisibleFromParty,
+  partyKnowsSecret,
+  regionIdsOf,
+} from '../knowledge';
 import { applyEvent } from '../reducers';
 import { holderKey, knowledgeOf, type SessionState } from '../state';
 import { findGameMaster, type SessionWorld } from '../world';
@@ -15,6 +24,7 @@ import { findGameMaster, type SessionWorld } from '../world';
 export interface NotApplied {
   readonly consequence: Consequence;
   readonly reason: string;
+  readonly kind: 'no-change' | 'impossible' | 'stale';
 }
 
 export interface ConsequenceOutcome {
@@ -36,7 +46,10 @@ export function engineLimitProblem(
   consequence: Consequence,
 ): string | undefined {
   const gm = findGameMaster(world, state.gameMasterId);
-  if (!gm?.allowedRulingCategories.includes(consequence.category)) {
+  if (
+    !ENGINE_CATEGORIES.has(consequence.category) &&
+    !gm?.allowedRulingCategories.includes(consequence.category as never)
+  ) {
     return `This GM may not use ${consequence.category} rulings.`;
   }
   if (consequence.category === 'environment') {
@@ -65,76 +78,328 @@ export function intentLimitProblem(
   intentType: IntentType,
   item: { readonly category: string },
 ): string | undefined {
-  if (intentType === 'search' && item.category === 'environment') {
-    return 'A search finds things; it never changes an object. Use a discovery or a fact instead.';
+  if (intentType === 'search' && (item.category === 'environment' || item.category === 'custody')) {
+    return 'A search finds things; it never changes or moves an object. Use a discovery or a fact instead.';
   }
   return undefined;
 }
 
-/** Why a consequence cannot apply to the world as it is now, if it cannot. */
+/** How a consequence would come about: a ruling with no roll, or the outcome of a rolled check. */
+export type ApplyHow = 'no-roll' | 'roll';
+
+export interface ApplyScope {
+  /** Who or what the player aimed the action at. */
+  readonly targetIds: readonly string[];
+  readonly how: ApplyHow;
+}
+
+/**
+ * A reason a consequence does not apply. `no-change` is harmless (it is already so); anything
+ * else means the proposal does not follow from the action and the world as it is (ADR 0023).
+ */
+export interface Problem {
+  readonly kind: 'no-change' | 'impossible';
+  readonly reason: string;
+}
+
+const noChange = (reason = 'No change.'): Problem => ({ kind: 'no-change', reason });
+const impossible = (reason: string): Problem => ({ kind: 'impossible', reason });
+
+/** Who carries a key to an object now (server-only). */
+export function keyHoldersOf(world: SessionWorld, state: SessionState, objectId: string): string[] {
+  return (
+    state.keys?.[objectId] ??
+    world.adventure.objects.find((object) => object.id === objectId)?.keyHolders ??
+    []
+  );
+}
+
+function nameOf(world: SessionWorld, state: SessionState, id: string): string {
+  const creature = state.creatures[id];
+  if (creature)
+    return creature.name ?? world.content.creatures.get(creature.templateId)?.name ?? id;
+  return world.adventure.objects.find((object) => object.id === id)?.name ?? id;
+}
+
+/**
+ * Whether the actor is dealing with this creature: it shares the actor's room, or the player aimed
+ * the action at it and it can hear them. Knowing someone exists elsewhere is not enough.
+ */
+export function dealsWith(
+  world: SessionWorld,
+  state: SessionState,
+  actorId: string,
+  creatureId: string,
+  targetIds: readonly string[],
+): Problem | undefined {
+  if (creatureId === actorId || shareRoom(world, state, actorId, creatureId)) return undefined;
+  const name = nameOf(world, state, creatureId);
+  if (!targetIds.includes(creatureId)) {
+    const aimed = targetIds.map((id) => nameOf(world, state, id));
+    return impossible(
+      `${name} is not in the actor's room and the player did not address them (the action is aimed at ${aimed.length > 0 ? aimed.join(', ') : 'no one in particular'}). Rule only on who and what the player is dealing with.`,
+    );
+  }
+  const unheard = hearingProblem(world, state, actorId, creatureId);
+  return unheard ? impossible(unheard) : undefined;
+}
+
+/** NPC subjects of a fact who could perceive the action: only they remember it. */
+function perceivers(
+  world: SessionWorld,
+  state: SessionState,
+  actorId: string,
+  subjectIds: readonly string[],
+): string[] {
+  return subjectIds.filter((id) => {
+    const creature = state.creatures[id];
+    if (!creature || creature.faction === 'party') return false;
+    return shareRoom(world, state, actorId, id) || !hearingProblem(world, state, actorId, id);
+  });
+}
+
+const STATE_WORDS: Record<ObjectState, string> = {
+  open: 'open',
+  closed: 'shut but unlocked',
+  locked: 'locked',
+  broken: 'broken',
+};
+
+/**
+ * Whether an object may go from one state to another this way (ADR 0023, provenance
+ * `implementation`, after SRD 5.2.1 on locks): a lock yields to its key, or to a check (picking
+ * or forcing it); breaking something locked is never automatic; nothing in play mends what is
+ * broken; locking needs the key.
+ */
+function transitionProblem(
+  world: SessionWorld,
+  state: SessionState,
+  agentId: string,
+  object: InteractiveObject,
+  from: ObjectState,
+  to: ObjectState,
+  how: ApplyHow,
+): Problem | undefined {
+  const name = object.name.toLowerCase();
+  const agent = nameOf(world, state, agentId);
+  const hasKey = keyHoldersOf(world, state, object.id).includes(agentId);
+  if (from === 'broken') {
+    return impossible(
+      `The ${name} (${object.id}) is broken; nothing in play mends it, so it cannot become ${STATE_WORDS[to]}.`,
+    );
+  }
+  if (to === 'locked' && !hasKey) {
+    return impossible(
+      `Locking the ${name} (${object.id}) needs its key, and ${agent} does not carry one.`,
+    );
+  }
+  if (from === 'locked' && to === 'broken' && how === 'no-roll') {
+    return impossible(
+      `The ${name} (${object.id}) is locked: breaking it open is never automatic. It takes a check to force it, and only if the player chooses force.`,
+    );
+  }
+  if (from === 'locked' && (to === 'open' || to === 'closed') && how === 'no-roll' && !hasKey) {
+    return impossible(
+      `The ${name} (${object.id}) is locked and ${agent} does not carry its key. Proposed: ${from} -> ${to}. It opens with no roll only for someone holding the key; otherwise picking the lock takes a check, if the player tries it. Taking or asking for the thing is not opening it.`,
+    );
+  }
+  return undefined;
+}
+
+function custodyProblem(
+  world: SessionWorld,
+  state: SessionState,
+  actorId: string,
+  consequence: Extract<Consequence, { category: 'custody' }>,
+  scope: ApplyScope,
+): Problem | undefined {
+  const { item, to } = consequence;
+  const object = world.adventure.objects.find((candidate) => candidate.id === item.objectId);
+  const record = state.objects[item.objectId];
+  if (!object || !record) return impossible(`Unknown object ${item.objectId}.`);
+  const recipient = state.creatures[to];
+  if (!recipient) return impossible(`Unknown recipient ${to}.`);
+  if (recipient.effects.includes('knocked-out')) {
+    return impossible(`${nameOf(world, state, to)} is knocked out and cannot take anything.`);
+  }
+  const name = object.name.toLowerCase();
+  let from: string | null;
+  if (item.kind === 'object') {
+    if (!object.portable) {
+      return impossible(
+        `The ${name} (${object.id}) cannot be carried: the adventure does not make it portable, so the engine cannot track anyone holding it. It stays where it is; say so plainly, and offer what can be done with it.`,
+      );
+    }
+    from = record.carriedBy;
+    if (consequence.from !== undefined && consequence.from !== from) {
+      return impossible(
+        `${nameOf(world, state, consequence.from)} does not hold the ${name}; ${from ? `${nameOf(world, state, from)} does` : 'it lies where it was'}.`,
+      );
+    }
+    if (from === to) return noChange(`${nameOf(world, state, to)} already holds the ${name}.`);
+  } else {
+    const holders = keyHoldersOf(world, state, object.id);
+    if (holders.includes(to)) {
+      return noChange(`${nameOf(world, state, to)} already carries the key to the ${name}.`);
+    }
+    if (holders.length === 0) return impossible(`No one in play carries a key to the ${name}.`);
+    if (consequence.from !== undefined && !holders.includes(consequence.from)) {
+      return impossible(
+        `${nameOf(world, state, consequence.from)} does not carry a key to the ${name}.`,
+      );
+    }
+    from =
+      consequence.from ??
+      holders.find((holder) => !handoverProblem(world, state, holder, to)) ??
+      holders[0]!;
+  }
+  if (from === null) {
+    // Picked up from where it lies.
+    if (to !== actorId) {
+      const dealt = dealsWith(world, state, actorId, to, scope.targetIds);
+      if (dealt) return dealt;
+    }
+    const reach = objectReachProblem(world, state, to, object);
+    return reach ? impossible(reach) : undefined;
+  }
+  const handover = handoverProblem(world, state, from, to);
+  if (handover) return impossible(handover);
+  for (const party of [from, to]) {
+    if (party === actorId) continue;
+    const dealt = dealsWith(world, state, actorId, party, scope.targetIds);
+    if (dealt) return dealt;
+  }
+  const giver = state.creatures[from]!;
+  const willing =
+    from === actorId ||
+    giver.faction === 'party' ||
+    giver.attitude === 'friendly' ||
+    giver.effects.includes('knocked-out');
+  if (!willing && scope.how === 'no-roll') {
+    return impossible(
+      `${nameOf(world, state, from)} is ${giver.attitude ?? 'unwilling'} and does not hand it over freely: with no roll, only a friendly or helpless holder gives something up. Otherwise it takes a check (persuading them, or taking it by sleight of hand), if the player tries.`,
+    );
+  }
+  return undefined;
+}
+
+/** Why a consequence cannot apply to the world as it is now, if it cannot (ADR 0016, ADR 0023). */
 export function applicabilityProblem(
   world: SessionWorld,
   state: SessionState,
   actorId: string,
   consequence: Consequence,
-  targetIds: readonly string[] = [],
-): string | undefined {
+  scope: ApplyScope = { targetIds: [], how: 'roll' },
+): Problem | undefined {
   const actor = state.creatures[actorId];
-  if (!actor) return 'The actor is gone.';
-  const here = (id: string): boolean => state.creatures[id]?.locationId === actor.locationId;
+  if (!actor) return impossible('The actor is gone.');
+  const { targetIds } = scope;
   switch (consequence.category) {
     case 'npc-attitude': {
       const npc = state.creatures[consequence.npcId];
-      if (!npc || npc.attitude === undefined) return 'Not an NPC.';
-      if (!here(npc.entityId)) return 'The NPC is not here.';
-      if (npc.attitude === consequence.attitude) return 'No change.';
+      if (!npc || npc.attitude === undefined)
+        return impossible(`${consequence.npcId} is not an NPC.`);
+      const dealt = dealsWith(world, state, actorId, npc.entityId, targetIds);
+      if (dealt) return dealt;
+      if (npc.attitude === consequence.attitude) {
+        return noChange(`${nameOf(world, state, npc.entityId)} is already ${npc.attitude}.`);
+      }
       return undefined;
     }
     case 'discovery': {
       const secret = world.adventure.secrets.find(
         (candidate) => candidate.id === consequence.secretId,
       );
-      if (!secret) return 'Unknown secret.';
-      if (secret.locationId !== actor.locationId) return 'The secret is elsewhere.';
+      if (!secret) return impossible('Unknown secret.');
+      if (secret.locationId !== actor.locationId) return impossible('The secret is elsewhere.');
       const holder = discoveryHolder(secret.kind, consequence.knownBy, actorId);
       if (knowledgeOf(state, holderKey(holder)).discoveredSecrets.includes(secret.id)) {
-        return 'Already known.';
+        return noChange('Already known.');
       }
       const actorRegions = new Set(regionIdsOf(world, actor));
       const searchable = secret.discoverableFrom.some((id) => actorRegions.has(id));
-      // An NPC can tell what they know, but only one the action is aimed at.
+      // An NPC can tell what they know, but only one the action is aimed at, within earshot.
       const toldBy = world.adventure.placements.some(
         (placement) =>
           placement.npc?.knows.includes(secret.id) &&
           targetIds.includes(placement.entityId) &&
-          here(placement.entityId) &&
-          !state.creatures[placement.entityId]!.effects.includes('knocked-out'),
+          state.creatures[placement.entityId] !== undefined &&
+          !state.creatures[placement.entityId]!.effects.includes('knocked-out') &&
+          !hearingProblem(world, state, actorId, placement.entityId),
       );
-      return searchable || toldBy ? undefined : 'Nothing here could reveal that.';
+      return searchable || toldBy
+        ? undefined
+        : impossible(
+            `Nothing here could reveal ${secret.name}: it cannot be found from where ${nameOf(world, state, actorId)} stands, and no one the actor is dealing with tells it.`,
+          );
     }
     case 'environment': {
       const object = world.adventure.objects.find(
         (candidate) => candidate.id === consequence.objectId,
       );
       const record = state.objects[consequence.objectId];
-      if (!object || !record) return 'Unknown object.';
-      if (object.locationId !== actor.locationId) return 'The object is elsewhere.';
-      if (record.state === consequence.state) return 'No change.';
-      return undefined;
+      if (!object || !record) return impossible(`Unknown object ${consequence.objectId}.`);
+      const name = object.name.toLowerCase();
+      if (object.concealedBy !== undefined && !partyKnowsSecret(state, object.concealedBy)) {
+        return impossible(`The ${name} (${object.id}) has not been found.`);
+      }
+      if (record.state === consequence.state) {
+        return noChange(`The ${name} is already ${STATE_WORDS[record.state]}.`);
+      }
+      const agentId = consequence.by ?? actorId;
+      const agent = state.creatures[agentId];
+      if (!agent) return impossible(`Unknown creature ${agentId}.`);
+      if (agent.effects.includes('knocked-out')) {
+        return impossible(`${nameOf(world, state, agentId)} is knocked out.`);
+      }
+      if (agentId !== actorId) {
+        const dealt = dealsWith(world, state, actorId, agentId, targetIds);
+        if (dealt) return dealt;
+        if (agent.faction !== 'party' && agent.attitude !== 'friendly' && scope.how === 'no-roll') {
+          return impossible(
+            `${nameOf(world, state, agentId)} is ${agent.attitude ?? 'unwilling'}: they do not do it for the actor with no roll.`,
+          );
+        }
+      }
+      const mechanism = object.mechanism;
+      const byControl =
+        mechanism !== undefined &&
+        record.state === 'closed' &&
+        consequence.state === mechanism.opensTo;
+      const reach = objectReachProblem(world, state, agentId, object, byControl);
+      if (reach) return impossible(reach);
+      if (byControl) return undefined;
+      return transitionProblem(
+        world,
+        state,
+        agentId,
+        object,
+        record.state,
+        consequence.state,
+        scope.how,
+      );
     }
+    case 'custody':
+      return custodyProblem(world, state, actorId, consequence, scope);
     case 'temporary-effect': {
       const target = state.creatures[consequence.targetId];
-      if (!target || !here(target.entityId)) return 'The target is not here.';
-      if (target.effects.includes(consequence.effect) === consequence.apply) return 'No change.';
+      if (!target) return impossible(`Unknown creature ${consequence.targetId}.`);
+      if (consequence.targetId !== actorId) {
+        const dealt = dealsWith(world, state, actorId, consequence.targetId, targetIds);
+        if (dealt) return dealt;
+      }
+      if (target.effects.includes(consequence.effect) === consequence.apply) return noChange();
       return undefined;
     }
-    case 'rename-entity':
-      return here(consequence.entityId) ? undefined : 'The creature is not here.';
+    case 'rename-entity': {
+      if (!state.creatures[consequence.entityId]) return impossible('Unknown creature.');
+      return dealsWith(world, state, actorId, consequence.entityId, targetIds);
+    }
     default: {
       const unknown = consequence.subjectIds.find(
         (id) => !state.creatures[id] && !state.objects[id],
       );
-      return unknown ? `Unknown subject ${unknown}.` : undefined;
+      return unknown ? impossible(`Unknown subject ${unknown}.`) : undefined;
     }
   }
 }
@@ -206,6 +471,25 @@ function eventsFor(
         },
       ];
     }
+    case 'custody': {
+      const { item, to } = consequence;
+      const from =
+        item.kind === 'object'
+          ? state.objects[item.objectId]!.carriedBy
+          : (consequence.from ??
+            keyHoldersOf(world, state, item.objectId).find(
+              (holder) => !handoverProblem(world, state, holder, to),
+            ) ??
+            keyHoldersOf(world, state, item.objectId)[0]!);
+      const seen = [from, to].some((id) => id !== null && state.creatures[id]?.faction === 'party');
+      return [
+        {
+          type: 'ItemTransferred',
+          payload: { item: { ...item }, from, to },
+          audience: seen ? { kind: 'party' } : { kind: 'server' },
+        },
+      ];
+    }
     case 'temporary-effect':
       return [
         {
@@ -239,6 +523,7 @@ function eventsFor(
             subjectIds: [...consequence.subjectIds],
             text: consequence.text,
             holder,
+            rememberedBy: perceivers(world, state, actorId, consequence.subjectIds),
           },
           audience: { kind: 'holders', holders: [holder] },
         },
@@ -270,15 +555,15 @@ export function applyConsequences(
   state: SessionState,
   actorId: string,
   consequences: readonly Consequence[],
-  targetIds: readonly string[] = [],
+  scope: ApplyScope = { targetIds: [], how: 'roll' },
 ): ConsequenceOutcome {
   let scratch = state;
   const events: PendingEvent[] = [];
   const notApplied: NotApplied[] = [];
   for (const consequence of consequences) {
-    const problem = applicabilityProblem(world, scratch, actorId, consequence, targetIds);
+    const problem = applicabilityProblem(world, scratch, actorId, consequence, scope);
     if (problem) {
-      notApplied.push({ consequence, reason: problem });
+      notApplied.push({ consequence, reason: problem.reason, kind: problem.kind });
       continue;
     }
     const produced = eventsFor(world, scratch, actorId, consequence);
@@ -292,7 +577,33 @@ export function applyConsequences(
       }
     }
   }
+  const completed = objectiveEvent(world, scratch);
+  if (completed) {
+    scratch = applyPending(scratch, [completed]);
+    events.push(completed);
+  }
   return { events, notApplied, state: scratch };
+}
+
+/** Whether the adventure's objective holds in this state (ADR 0023). */
+export function objectiveHolds(world: SessionWorld, state: SessionState): boolean {
+  const goal = world.adventure.objective?.completeWhen;
+  if (!goal) return false;
+  const record = state.objects[goal.objectId];
+  if (!record || !goal.states.includes(record.state)) return false;
+  if (!goal.carriedByParty) return true;
+  return record.carriedBy !== null && state.creatures[record.carriedBy]?.faction === 'party';
+}
+
+/** The event that completes the objective, the first time its conditions become true. */
+export function objectiveEvent(world: SessionWorld, state: SessionState): PendingEvent | undefined {
+  const objective = world.adventure.objective;
+  if (!objective || state.objectiveComplete || !objectiveHolds(world, state)) return undefined;
+  return {
+    type: 'ObjectiveCompleted',
+    payload: { text: objective.text },
+    audience: { kind: 'party' },
+  };
 }
 
 function revealedBy(
@@ -325,7 +636,7 @@ function revealedBy(
 /** Server-only records of what did not apply, for the record and the narration context. */
 export function notAppliedEvents(
   adjudicationId: number,
-  notApplied: readonly NotApplied[],
+  notApplied: readonly Pick<NotApplied, 'consequence' | 'reason'>[],
 ): PendingEvent[] {
   return notApplied.map(({ consequence, reason }) => ({
     type: 'ConsequenceNotApplied',
