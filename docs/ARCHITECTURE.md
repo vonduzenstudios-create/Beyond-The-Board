@@ -96,6 +96,29 @@ enforces the whole matrix; a planted forbidden import was verified to fail it.
 - XR: `XrSessionController` requests `immersive-vr` with `local-floor`, optional `bounded-floor`
   and `hand-tracking`. Entering VR seats the player at the foot of the table facing the GM.
 
+## Planned for phase 3: adjudication and durability
+
+None of this is built yet. Decisions: ADR 0016 and ADR 0017.
+
+- **GM attention and the shared action queue.** While one player's creative action is with the GM,
+  other players' consequential commands (move, NPC interaction, inventory, abilities) are accepted
+  as `queued`, revalidated against the current world when their turn comes, and cancellable.
+  Looking around, the personal board view, perspectives, sheets, inventory browsing, preparing
+  actions and chat stay available. Reactions, assistance, cooperation and GM-requested
+  participation go through explicit windows. This is a gameplay rule held in session state, not a
+  lock: the server, rendering and networking stay responsive.
+- **Stale-answer safeguard.** Entities carry revisions and regions carry presence revisions. Each
+  AI attempt records the revisions it read; GM commands are checked against them and against
+  declared preconditions at commit time.
+- **Timeouts, cancellation, disconnects.** Every waiting state has a deadline enforced by a system
+  issuer, so attention always comes back. A roll is never lost: each committed check carries a
+  default outcome.
+- **Server durability.** Each committed batch (events, ledger change) is appended to a journal and
+  flushed before anything is acknowledged; recovery is snapshot plus journal replay through the
+  reducers, followed by `checkInvariants`.
+- **AI spend.** A durable reservation precedes every billable request; a reservation with no
+  recorded response after a crash is an unknown outcome, counted in full and not resent by default.
+
 ## Planned, not built
 
 Server and WebSocket transport, GM orchestration and providers, dice, rules engine, encounters,

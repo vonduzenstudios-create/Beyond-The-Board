@@ -20,3 +20,5 @@ Full reasoning for D1 to D14 is in `../ARCHITECTURE_REVIEW.md`.
 | [0013](0013-tooling.md)                                                | Tooling                                                  | Accepted. Implemented.                                      |
 | [0014](0014-ui-preact-on-desktop-shared-view-models.md)                | UI: Preact on desktop, shared view-models                | Accepted. Desktop implemented; VR panels planned.           |
 | [0015](0015-board-scale-fits-the-table.md)                             | Board scale fits the table                               | Provisional. Implemented.                                   |
+| [0016](0016-asynchronous-adjudication.md)                              | Asynchronous adjudication: GM attention, action queue    | Accepted. Planned (phase 3, session side first).            |
+| [0017](0017-server-durability-recovery-and-ai-spend.md)                | Server durability, recovery and AI spend accounting      | Accepted. Planned (phase 3, before paid calls).             |

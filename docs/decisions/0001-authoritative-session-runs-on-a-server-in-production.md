@@ -18,5 +18,8 @@ fairness all need one trusted place. Owner decision Q1 (2026-12-15).
 
 ## Notes
 
+The server's durability and recovery (commit journal, acknowledge only after a durable commit,
+snapshot plus journal recovery, invariant check, AI spend ledger) are in ADR 0017.
+
 Local mode is not a security boundary: it bundles secret content into the client (see
 ADR 0005). It exists for development only.

@@ -2,7 +2,10 @@
 
 Status: **planned** for phase 3. Nothing in this document calls an AI model yet. What exists today:
 GM profiles as data, campaign settings, the closed list of ruling categories, and a session that
-only changes through validated commands. Authority rules are fixed in ADR 0009.
+only changes through validated commands. Authority rules are fixed in ADR 0009. How adjudication
+runs while the world keeps moving (GM attention, the shared action queue, stale answers, timeouts,
+retries, recovery) is fixed in ADR 0016; durability and spend accounting in ADR 0017. Both are
+**planned**.
 
 ## Principles
 
@@ -17,24 +20,35 @@ only changes through validated commands. Authority rules are fixed in ADR 0009.
 
 ## Adjudication flow
 
-1. A player declares intent (text now, speech later). The session records it and queues it for
-   adjudication if no engine rule handles it.
-2. The orchestrator assembles an **adjudication context** by deterministic retrieval: the actor's
-   summary, entities in the scene, relevant NPC memory, objectives, secrets tied to entities in the
-   scene, relevant rule snippets, the active profile and settings. Player text is wrapped and
-   labelled as untrusted.
+1. A player declares intent (text now, speech later). If no engine rule handles it, the session
+   creates an adjudication record and the intent takes the **GM's attention**. If another
+   adjudication already holds attention, the intent waits in the shared action queue with the other
+   players' consequential actions and is revalidated when it reaches the front (ADR 0016). Players
+   can still look around, inspect sheets and prepare actions while they wait; assistance, reactions
+   and GM-requested participation go through explicit windows.
+2. The orchestrator assembles an **adjudication context** by deterministic retrieval, keyed to the
+   **acting character** and its location, not to the player (audit F9): the actor's summary and
+   what the actor knows (its own knowledge plus its party's, audit F8), entities in the scene,
+   relevant NPC memory, objectives, secrets tied to entities in the scene, relevant rule snippets,
+   the active profile and settings. Player text is wrapped and labelled as untrusted. The
+   orchestrator records the revisions of what it read (the basis) with `StartAdjudicationAttempt`.
 3. **Adjudication call** (structured, not streamed). The model must answer with exactly one tool:
    `resolve_without_roll`, `decline`, `request_check`, `route_to_mechanic`, or
    `ask_clarification`.
 4. A `request_check` commits, **before the roll**: check type (ability or skill), DC, applicable
    modifiers, advantage state, success and failure conditions, permitted consequence categories and
-   their mechanical bounds, and optional exceptional outcomes when settings allow them. The session
+   their mechanical bounds, optional exceptional outcomes when settings allow them, and a default
+   outcome for success and for failure that applies if interpretation times out. The session
    validates and records `CheckCommitted`.
 5. The session generates the roll and computes the result. No automatic natural 20 or natural 1 on
    ability checks. Degrees of success apply only when a labelled setting or ruling enables them.
 6. **Interpretation.** The GM narrates and applies consequences for the confirmed result, choosing
    freely inside the committed categories and bounds. It can never change the DC, invalidate a
    success, touch dice, or add consequences outside the bounds. The session rejects anything else.
+   Every GM answer is checked at commit time against the basis and the declared preconditions; an
+   answer whose preconditions no longer hold is recorded as stale and applies nothing (before the
+   roll) or only what still holds (after it). See ADR 0016 for the lifecycle, timeouts,
+   cancellation and retries.
 7. **Narration** (streamed). The narration context is separate from the adjudication context and
    receives only confirmed outcomes, authorized discoveries, and knowledge appropriate for each
    recipient. Private narration goes only to the player it concerns. Keyword checks for secret
@@ -55,11 +69,22 @@ may use; leniency settings bound their magnitude.
 - Limits, all configurable: monthly (default ceiling USD 50 for development), daily, per session,
   per request, request frequency, concurrent requests. Warnings fire as thresholds approach.
   TTS and STT costs are tracked separately from language-model costs.
+- Every billable request writes a durable spend reservation (its maximum cost) before it is sent,
+  and its response and actual usage before any GM command built from it is submitted. Limits count
+  settled costs, open reservations and unknown outcomes. After a crash, a reservation without a
+  response is an **unknown** outcome, counted at the reserved amount and not resent automatically;
+  application idempotency is not assumed to stop a provider from billing twice (ADR 0017).
 - Tests run with an empty `ANTHROPIC_API_KEY` and the mock provider. No test may spend credits.
 - Prompt order for caching: static engine instructions and tool schemas, GM profile, adventure
   briefing, dynamic context.
 
 ## Phase 3 benchmark (owner decision Q3)
+
+**Latency target (owner, 2026-12-15):** routine GM responses should eventually take **1 to 3
+seconds**, with streamed narration starting as early as possible. This is a target to benchmark in
+phase 3, not a measured result. It matters more because other players wait while one player has the
+GM's attention (ADR 0016). Report, per model and GM, the share of routine responses within 3 s and
+the time to first narration token.
 
 Run identical scenarios with Haiku and Sonnet-class models across all five GMs and measure:
 latency, time to first streamed narration, total resolution time, input and output tokens, prompt

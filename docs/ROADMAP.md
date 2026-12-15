@@ -21,6 +21,40 @@ Phases follow `docs/ARCHITECTURE_REVIEW.md` section 7, as approved on 2026-12-15
 Independent audit of phases 1 and 2 (2026-12-15): GO for phase 3 with conditions; see
 `docs/audits/2026-12-15-phase-1-2-architecture-audit.md`.
 
+## Phase 3 prerequisites and order (owner-approved 2026-12-15)
+
+The owner approved the audit's findings. Each audit finding is scheduled here; nothing below is
+implemented unless it says so.
+
+| Finding         | What                                                                                             | When                                                                               | Status                             |
+| --------------- | ------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------- | ---------------------------------- |
+| F1, F2, F3, F10 | Persisted issuer-scoped command ledger with result replay; GM issuer; atomic batches             | Before phase 3                                                                     | **Implemented** in PR 3 (ADR 0018) |
+| F4              | Asynchronous adjudication: GM attention, shared action queue, revisions, preconditions           | ADR now; session side first in phase 3, before orchestrator code                   | ADR 0016 accepted; planned         |
+| F5, F6          | Server commit journal, acknowledge after durable commit, recovery, invariant check, spend ledger | ADR now; built with the phase 3 server foundation, before any paid call            | ADR 0017 accepted; planned         |
+| F7              | Per-recipient event projection                                                                   | Early phase 3, before the first command that moves or changes a non-party creature | Planned (ADR 0006 amendment)       |
+| F8              | Knowledge holders (party and character)                                                          | Early phase 3, before the first discovery or private-narration consequence         | Planned (ADR 0006 amendment)       |
+| F9              | Several locations per player in the projection                                                   | Phase 4. Phase 3 AI context is keyed to the acting character and its location      | Planned                            |
+| F11             | Rejections must not reveal hidden blockers                                                       | With line of sight (rules engine, phase 6 or 7)                                    | Planned                            |
+| F12             | Missing tests                                                                                    | With each fix; the list of tests still missing is in `docs/TESTING.md`             | Partly done (PR 3)                 |
+
+Phase 3 order of work:
+
+1. Session side of ADR 0016: command classes, GM attention, shared action queue, adjudication
+   records, entity and presence revisions, preconditions, lifecycle, participation windows, system
+   issuer for timeouts and disconnects; scenarios S1 to S15 as tests, with a scripted mock
+   orchestrator. Knowledge holders (F8) and per-recipient event projection (F7) land here too, before
+   any consequence that needs them.
+2. `apps/server` with WebSocket transport, the commit journal, recovery and `checkInvariants`
+   (ADR 0017), with kill-and-recover tests.
+3. `packages/gm`: context retrieval keyed to the acting character, committed checks, separate
+   adjudication and narration contexts, the mock provider, the spend ledger with reservations,
+   unknown outcomes and all limits.
+4. Only after the owner supplies credentials and authorizes spending: the Anthropic provider and the
+   Haiku versus Sonnet benchmark, including the 1 to 3 second target for routine GM responses with
+   narration streaming as early as possible (`docs/AI_GM_SPEC.md`).
+
+No AI provider integration and no paid API usage before step 4.
+
 ---
 
 ## Completion report: first playable milestone (2026-12-15)
