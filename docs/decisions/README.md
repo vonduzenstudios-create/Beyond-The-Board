@@ -20,3 +20,4 @@ Full reasoning for D1 to D14 is in `../ARCHITECTURE_REVIEW.md`.
 | [0013](0013-tooling.md)                                                | Tooling                                                  | Accepted. Implemented.                                      |
 | [0014](0014-ui-preact-on-desktop-shared-view-models.md)                | UI: Preact on desktop, shared view-models                | Accepted. Desktop implemented; VR panels planned.           |
 | [0015](0015-board-scale-fits-the-table.md)                             | Board scale fits the table                               | Provisional. Implemented.                                   |
+| [0018](0018-issuers-and-the-command-ledger.md)                         | Issuers and the command ledger                           | Accepted. Implemented.                                      |

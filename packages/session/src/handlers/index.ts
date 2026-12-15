@@ -2,18 +2,17 @@ import type { Command, CommandType } from '@btb/protocol';
 import { changeCampaignSettings } from './change-campaign-settings';
 import { moveCharacter } from './move-character';
 import { selectGameMaster } from './select-game-master';
-import type { CommandHandler, HandlerContext, HandlerOutcome } from './types';
+import type { CommandDefinition } from './types';
 
-/** One handler per command type. Adding a command means adding a file and a line here. */
-const HANDLERS: { readonly [T in CommandType]: CommandHandler<T> } = {
+/** One definition per command type. Adding a command means adding a file and a line here. */
+const COMMANDS: { readonly [T in CommandType]: CommandDefinition<T> } = {
   SelectGameMaster: selectGameMaster,
   ChangeCampaignSettings: changeCampaignSettings,
   MoveCharacter: moveCharacter,
 };
 
-export function handleCommand(context: HandlerContext, command: Command): HandlerOutcome {
-  const handler = HANDLERS[command.type] as CommandHandler<typeof command.type>;
-  return handler(context, command);
+export function definitionFor(command: Command): CommandDefinition<typeof command.type> {
+  return COMMANDS[command.type] as CommandDefinition<typeof command.type>;
 }
 
-export type { HandlerContext, HandlerOutcome, PendingEvent } from './types';
+export type { CommandDefinition, HandlerContext, HandlerOutcome, PendingEvent } from './types';

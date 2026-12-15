@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createInitialState, createWorld, SessionStateSchema } from '../src';
+import { createInitialState, createWorld, playerIssuer, SessionStateSchema } from '../src';
 import { applyEvent } from '../src/reducers';
 import { fixtureContent, fixtureSession, move, selectGm } from './helpers';
 
@@ -61,7 +61,7 @@ describe('projection', () => {
 describe('SelectGameMaster', () => {
   it('lets the host choose and applies that GM’s default settings', () => {
     const session = fixtureSession();
-    const result = session.submit('host', selectGm('beta'));
+    const result = session.submit(playerIssuer('host'), selectGm('beta'));
     expect(result.outcome).toBe('accepted');
     const view = session.projectFor('guest');
     expect(view.gameMasterId).toBe('beta');
@@ -70,16 +70,16 @@ describe('SelectGameMaster', () => {
 
   it('rejects non-hosts, unknown GMs and no-op changes', () => {
     const session = fixtureSession();
-    expect(session.submit('guest', selectGm('beta'))).toMatchObject({
+    expect(session.submit(playerIssuer('guest'), selectGm('beta'))).toMatchObject({
       outcome: 'rejected',
       rejection: { code: 'not-authorized' },
     });
-    expect(session.submit('host', selectGm('zeta'))).toMatchObject({
+    expect(session.submit(playerIssuer('host'), selectGm('zeta'))).toMatchObject({
       outcome: 'rejected',
       rejection: { code: 'unknown-target' },
     });
-    session.submit('host', selectGm('alpha'));
-    expect(session.submit('host', selectGm('alpha'))).toMatchObject({
+    session.submit(playerIssuer('host'), selectGm('alpha'));
+    expect(session.submit(playerIssuer('host'), selectGm('alpha'))).toMatchObject({
       outcome: 'rejected',
       rejection: { code: 'no-change' },
     });
@@ -87,12 +87,12 @@ describe('SelectGameMaster', () => {
 
   it('keeps host overrides when the GM changes', () => {
     const session = fixtureSession();
-    session.submit('host', {
+    session.submit(playerIssuer('host'), {
       id: 'settings-1',
       type: 'ChangeCampaignSettings',
       payload: { overrides: { difficulty: 'story' } },
     });
-    session.submit('host', selectGm('beta'));
+    session.submit(playerIssuer('host'), selectGm('beta'));
     const settings = session.projectFor('host').campaignSettings;
     expect(settings.effective.difficulty).toBe('story');
     expect(settings.effective.narrativeTone).toBe('dark');
@@ -102,7 +102,7 @@ describe('SelectGameMaster', () => {
 describe('MoveCharacter', () => {
   it('moves along a valid path and reveals what the character can now see', () => {
     const session = fixtureSession();
-    const result = session.submit('host', move('hero-1', 5, 2));
+    const result = session.submit(playerIssuer('host'), move('hero-1', 5, 2));
     expect(result.outcome).toBe('accepted');
     if (result.outcome !== 'accepted') return;
     expect(result.events.map((e) => e.event.type)).toEqual(['CreatureMoved', 'RegionsRevealed']);
@@ -115,76 +115,71 @@ describe('MoveCharacter', () => {
 
   it('rejects moving a character you do not control', () => {
     const session = fixtureSession();
-    expect(session.submit('guest', move('hero-1', 3, 3))).toMatchObject({
+    expect(session.submit(playerIssuer('guest'), move('hero-1', 3, 3))).toMatchObject({
       rejection: { code: 'not-authorized' },
     });
-    expect(session.submit('host', move('goblin', 7, 2))).toMatchObject({
+    expect(session.submit(playerIssuer('host'), move('goblin', 7, 2))).toMatchObject({
       rejection: { code: 'not-authorized' },
     });
-    expect(session.submit('host', move('nobody', 1, 1))).toMatchObject({
+    expect(session.submit(playerIssuer('host'), move('nobody', 1, 1))).toMatchObject({
       rejection: { code: 'unknown-target' },
     });
   });
 
   it('rejects unexplored or solid destinations, including the secret vault', () => {
     const session = fixtureSession();
-    expect(session.submit('host', move('hero-1', 7, 2))).toMatchObject({
+    expect(session.submit(playerIssuer('host'), move('hero-1', 7, 2))).toMatchObject({
       rejection: { code: 'not-visible' },
     });
-    expect(session.submit('host', move('hero-1', 0, 0))).toMatchObject({
+    expect(session.submit(playerIssuer('host'), move('hero-1', 0, 0))).toMatchObject({
       rejection: { code: 'not-visible' },
     });
-    session.submit('host', move('hero-1', 6, 3));
-    expect(session.submit('host', move('hero-1', 6, 4))).toMatchObject({
+    session.submit(playerIssuer('host'), move('hero-1', 6, 3));
+    expect(session.submit(playerIssuer('host'), move('hero-1', 6, 4))).toMatchObject({
       rejection: { code: 'not-visible' },
     });
   });
 
   it('applies SRD occupancy: pass through allies, never stop on them, never pass hostiles', () => {
     const session = fixtureSession();
-    expect(session.submit('host', move('hero-1', 2, 1))).toMatchObject({
+    expect(session.submit(playerIssuer('host'), move('hero-1', 2, 1))).toMatchObject({
       rejection: { code: 'occupied' },
     });
     // hero-1 at (1,1) can pass through hero-2 at (2,1) to reach (3,1).
-    expect(session.submit('host', move('hero-1', 3, 1)).outcome).toBe('accepted');
-    session.submit('host', move('hero-1', 5, 2));
-    expect(session.submit('host', move('hero-1', 8, 2))).toMatchObject({
+    expect(session.submit(playerIssuer('host'), move('hero-1', 3, 1)).outcome).toBe('accepted');
+    session.submit(playerIssuer('host'), move('hero-1', 5, 2));
+    expect(session.submit(playerIssuer('host'), move('hero-1', 8, 2))).toMatchObject({
       rejection: { code: 'occupied' },
     });
   });
 
   it('rejects a move to where the character already stands', () => {
-    expect(fixtureSession().submit('host', move('hero-1', 1, 1))).toMatchObject({
+    expect(fixtureSession().submit(playerIssuer('host'), move('hero-1', 1, 1))).toMatchObject({
       rejection: { code: 'no-change' },
     });
   });
 });
 
 describe('command pipeline', () => {
-  it('treats a repeated command id as a duplicate and does not apply it twice', () => {
-    const session = fixtureSession();
-    const command = move('hero-1', 3, 3);
-    expect(session.submit('host', command).outcome).toBe('accepted');
-    const seq = session.getState().lastSeq;
-    expect(session.submit('host', command).outcome).toBe('duplicate');
-    expect(session.getState().lastSeq).toBe(seq);
-  });
-
   it('numbers events in order and records their cause', () => {
     const session = fixtureSession();
-    session.submit('host', selectGm('alpha'));
-    session.submit('host', move('hero-1', 5, 2));
+    session.submit(playerIssuer('host'), selectGm('alpha'));
+    session.submit(playerIssuer('host'), move('hero-1', 5, 2));
     const log = session.getEventLog();
     expect(log.map((r) => r.event.seq)).toEqual([1, 2, 3]);
-    expect(log.every((r) => r.issuer === 'host' && r.event.causedBy)).toBe(true);
+    expect(
+      log.every(
+        (r) => r.issuer.kind === 'player' && r.issuer.playerId === 'host' && r.event.causedBy,
+      ),
+    ).toBe(true);
   });
 
   it('rebuilds the same state by replaying the event log from the initial state', () => {
     const session = fixtureSession(5);
     const initial = session.getState();
-    session.submit('host', selectGm('beta'));
-    session.submit('host', move('hero-1', 5, 2));
-    session.submit('guest', move('hero-2', 4, 3));
+    session.submit(playerIssuer('host'), selectGm('beta'));
+    session.submit(playerIssuer('host'), move('hero-1', 5, 2));
+    session.submit(playerIssuer('guest'), move('hero-2', 4, 3));
     const replayed = session
       .getEventLog()
       .reduce((state, recorded) => applyEvent(state, recorded.event), initial);
@@ -192,7 +187,7 @@ describe('command pipeline', () => {
   });
 
   it('rejects commands from unknown players', () => {
-    expect(fixtureSession().submit('stranger', move('hero-1', 3, 3))).toMatchObject({
+    expect(fixtureSession().submit(playerIssuer('stranger'), move('hero-1', 3, 3))).toMatchObject({
       rejection: { code: 'not-authorized' },
     });
   });

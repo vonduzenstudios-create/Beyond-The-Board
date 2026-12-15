@@ -22,9 +22,13 @@ export const ServerMessageSchema = z.discriminatedUnion('type', [
   z.object({
     type: z.literal('command-result'),
     commandId: RuntimeIdSchema,
-    /** "duplicate" means this command id was already processed; its earlier outcome stands. */
-    outcome: z.enum(['accepted', 'rejected', 'duplicate']),
+    outcome: z.enum(['accepted', 'rejected']),
     rejection: RejectionSchema.optional(),
+    /**
+     * True when this command id was already handled for this player: the outcome is the original
+     * one, replayed, and nothing was applied again.
+     */
+    replayed: z.boolean().optional(),
   }),
   /** New events this player may see, with the view they produce. Sent to every affected player. */
   z.object({

@@ -15,15 +15,30 @@ production build. GitHub Actions runs the same command on every push and pull re
 | `pnpm test`             | Vitest, all in Node                                                     |
 | `pnpm build`            | Vite production build of `apps/client`                                  |
 
-### What the tests cover (81 tests, 13 files)
+### What the tests cover (99 tests, 16 files)
 
 - `core`: seeded RNG determinism and range, unit conversions.
 - `rules`: sizes, campaign settings resolution.
 - `spatial`: map building and walls, pathfinding (walls, corners, occupancy, budgets), visibility.
 - `content`: bundle loading, duplicate ids, cross-references, bad placements.
 - `protocol`: message encoding and rejection of malformed messages.
-- `session`: every command handler, projection with no hidden data, save and restore, duplicate
-  commands, and the two-simulated-client integration test (`two-clients.test.ts`).
+- `session`: every command handler, projection with no hidden data, save and restore, and the
+  two-simulated-client integration test (`two-clients.test.ts`). Audit regression tests:
+  - `command-ledger.test.ts` (F1, F2): a resend after save and restore is not applied twice;
+    accepted and rejected outcomes are replayed, a rejection even after the state changed; reuse
+    of an id with a different payload is refused; ids are scoped per player and for the GM; the
+    per-issuer bound; ledgers that contradict their state are refused; version 1 saves migrate.
+  - `issuers.test.ts` (F3): GM authority is independent of being the host, needs a selected GM,
+    and cannot issue player commands.
+  - `atomicity.test.ts` (F10): a reducer failure on the second event of a command commits nothing
+    and records nothing; the host answers `internal-error` and keeps serving.
+  - `two-clients.test.ts`: replayed results on the wire, a host message carrying a GM issuer still
+    acts as the host, other players never receive a command's id.
+- Still missing from audit F12, to add with their fixes: invariant checks after every command and
+  on loading corrupted saves (F6, with the server journal); a hidden NPC moving while two clients
+  are connected (F7); a two-player random-command property test checking invariants, replay
+  equality and leaks; the asynchronous adjudication scenarios (F4: guard, unrelated change,
+  timeout, restart with a pending adjudication); hidden blockers once line of sight lands (F11).
 - `rendering`: board transform clamping and fit-to-table scale.
 - `ui`: the GM selection view-model.
 

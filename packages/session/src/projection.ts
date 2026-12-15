@@ -83,9 +83,17 @@ export function projectForPlayer(
   };
 }
 
-/** The subset of recorded events a player may receive. */
+/**
+ * The subset of recorded events a player may receive. Command ids are scoped to their issuer and
+ * GM command ids are derived from adjudications, so `causedBy` is kept only on events caused by
+ * the recipient's own commands.
+ */
 export function eventsVisibleTo(events: readonly RecordedEvent[], playerId: string): GameEvent[] {
   return events
     .filter((recorded) => canSee(recorded.audience, playerId))
-    .map((recorded) => recorded.event);
+    .map(({ event, issuer }) => {
+      if (issuer.kind === 'player' && issuer.playerId === playerId) return event;
+      const { causedBy: _causedBy, ...rest } = event;
+      return rest as GameEvent;
+    });
 }

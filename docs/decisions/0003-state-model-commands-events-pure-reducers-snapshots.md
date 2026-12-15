@@ -9,12 +9,13 @@ Every consequential change must be validated, replayable and attributable (revie
 
 ## Decision
 
-- Clients and the GM submit commands with a client-generated id. Handlers validate and return
-  events or a typed rejection; pure reducers apply events. Duplicate ids within the last 1024
-  commands are reported as duplicates and change nothing.
-- Every event records an audience (ADR 0006) and the command that caused it.
-- Saves are a versioned snapshot plus the event log, validated with Zod on load. This is not full
-  event sourcing: schema migrations apply to snapshots, not to replays.
+- Clients and the GM submit commands with an id chosen by the issuer. Handlers validate and return
+  events or a typed rejection; pure reducers apply events. A command commits all of its events or
+  none. Ids are scoped to their issuer and recorded in a command ledger that replays the original
+  outcome to a resend (ADR 0018).
+- Every event records an audience (ADR 0006), its issuer and the command that caused it.
+- Saves are a versioned snapshot, the event log and the command ledger, validated with Zod on load.
+  This is not full event sourcing: schema migrations apply to snapshots, not to replays.
 
 ## Notes
 

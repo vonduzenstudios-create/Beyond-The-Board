@@ -12,7 +12,10 @@ const event = <T extends string, P extends z.ZodType>(type: T, payload: P) =>
     seq: z.number().int().positive(),
     type: z.literal(type),
     payload,
-    /** The command that caused it, when there was one. */
+    /**
+     * The command that caused it. Command ids are scoped to their issuer, so clients only receive
+     * it on events caused by their own commands.
+     */
     causedBy: RuntimeIdSchema.optional(),
   });
 
