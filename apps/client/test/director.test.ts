@@ -1,0 +1,279 @@
+import type { PlayerView } from '@btb/protocol';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { SpeechDirector, spokenPacing } from '../src/speech/director';
+import { DEFAULT_SETTINGS, parseSettings, type SettingsStore } from '../src/speech/settings';
+import { FakeEngine, VOICES } from './fake-engine';
+
+function memoryStore(initial = DEFAULT_SETTINGS): SettingsStore & { saved: unknown[] } {
+  let current = initial;
+  const saved: unknown[] = [];
+  return {
+    saved,
+    load: () => current,
+    save: (settings) => {
+      current = settings;
+      saved.push(settings);
+    },
+  };
+}
+
+function view(overrides: Record<string, unknown> = {}): PlayerView {
+  return {
+    seq: 1,
+    gameMasterId: 'magnus',
+    you: { playerId: 'p', displayName: 'You', isHost: true, characterIds: ['hero'] },
+    location: { id: 'old-crypt', name: 'The Old Crypt' },
+    creatures: [
+      { entityId: 'hero', templateId: 'test-adventurer', name: 'Wren Ashford', faction: 'party' },
+      { entityId: 'warden', templateId: 'crypt-warden', name: 'Old Tobin', faction: 'neutral' },
+    ],
+    chronicle: [],
+    ...overrides,
+  } as unknown as PlayerView;
+}
+
+function setup(options: { voices?: typeof VOICES } = {}) {
+  const engine = new FakeEngine(options.voices ?? VOICES);
+  const store = memoryStore();
+  const notices: string[] = [];
+  const director = new SpeechDirector({ engine, settings: store }, (text) => notices.push(text));
+  return { engine, director, store, notices };
+}
+
+afterEach(() => vi.useRealTimers());
+
+describe('availability', () => {
+  it('falls back to text when the browser has no speech synthesis', () => {
+    const director = new SpeechDirector({ engine: undefined, settings: memoryStore() });
+    expect(director.availability.value).toBe('unsupported');
+    director.receiveUpdate({ view: view(), events: [], snapshot: false });
+    director.receiveNarration(1, 'Nothing is said.', true);
+    director.preview();
+    director.replay();
+    director.skip();
+    expect(director.speaking.value).toBeNull();
+  });
+
+  it('falls back to text when no suitable local voice exists', () => {
+    vi.useFakeTimers();
+    const { engine, director } = setup({
+      voices: VOICES.filter((voice) => voice.id === 'google' || voice.id === 'hortense'),
+    });
+    expect(director.availability.value).toBe('checking');
+    vi.advanceTimersByTime(2000);
+    expect(director.availability.value).toBe('no-voices');
+    director.receiveUpdate({ view: view(), events: [], snapshot: false });
+    director.receiveNarration(1, 'Nothing is said.', true);
+    expect(engine.said).toEqual([]);
+  });
+
+  it('lists installed voices and uses a late-arriving list', () => {
+    const engine = new FakeEngine([]);
+    const director = new SpeechDirector({ engine, settings: memoryStore() });
+    expect(director.voices.value).toEqual([]);
+    engine.list = VOICES;
+    engine.fireVoicesChanged();
+    expect(director.availability.value).toBe('ready');
+    expect(director.voices.value.map((v) => v.id)).toEqual(['david', 'hazel', 'mark', 'zira']);
+  });
+});
+
+describe('speaking the narration', () => {
+  it('introduces the room in the Game Master’s voice once the Game Master is chosen', () => {
+    const { engine, director } = setup();
+    director.receiveUpdate({ view: view({ gameMasterId: null }), events: [], snapshot: true });
+    expect(engine.said).toEqual([]);
+    director.receiveUpdate({ view: view(), events: [], snapshot: false });
+    expect(engine.texts).toEqual(['You are in The Old Crypt.']);
+    expect(engine.said[0]).toMatchObject({ pitch: 0.95, rate: 1 });
+    // The same room is not introduced twice.
+    director.receiveUpdate({ view: view({ seq: 2 }), events: [], snapshot: false });
+    engine.finish();
+    expect(engine.said).toHaveLength(1);
+  });
+
+  it('does not introduce a room on returning to a game in progress', () => {
+    const { engine, director } = setup();
+    const chronicle = [{ adjudicationId: 1, text: 'Earlier.', private: false }];
+    director.receiveUpdate({ view: view({ chronicle }), events: [], snapshot: true });
+    expect(engine.said).toEqual([]);
+  });
+
+  it('speaks streamed sentences as they complete, without repeating them', () => {
+    const { engine, director } = setup();
+    director.receiveUpdate({ view: view(), events: [], snapshot: false });
+    engine.finish();
+    director.receiveNarration(1, 'The lantern swings. Tobin ', false);
+    expect(engine.texts.slice(1)).toEqual(['The lantern swings.']);
+    director.receiveNarration(1, 'watches you.', false);
+    director.receiveNarration(1, '', true);
+    // The committed narration arrives in the chronicle afterwards.
+    const chronicle = [
+      { adjudicationId: 1, text: 'The lantern swings. Tobin watches you.', private: false },
+    ];
+    director.receiveUpdate({ view: view({ chronicle, seq: 2 }), events: [], snapshot: false });
+    for (let i = 0; i < 5; i += 1) engine.finish();
+    expect(engine.texts.slice(1)).toEqual(['The lantern swings.', 'Tobin watches you.']);
+  });
+
+  it('speaks narration that arrives only in the chronicle', () => {
+    const { engine, director } = setup();
+    director.receiveUpdate({ view: view(), events: [], snapshot: false });
+    engine.finish();
+    const chronicle = [{ adjudicationId: 4, text: 'The door is locked.', private: false }];
+    director.receiveUpdate({ view: view({ chronicle, seq: 2 }), events: [], snapshot: false });
+    director.receiveUpdate({ view: view({ chronicle, seq: 3 }), events: [], snapshot: false });
+    engine.finish();
+    expect(engine.texts.slice(1)).toEqual(['The door is locked.']);
+  });
+
+  it('gives a character their own voice and queues voices one at a time', () => {
+    const { engine, director } = setup();
+    director.receiveUpdate({ view: view(), events: [], snapshot: false });
+    engine.finish();
+    director.receiveNarration(2, 'Tobin squints. "Move along," Tobin says.', true);
+    // Only the first is being said; the rest wait their turn.
+    expect(engine.texts.slice(1)).toEqual(['Tobin squints.']);
+    engine.finish();
+    expect(engine.texts.slice(1)).toEqual(['Tobin squints.', 'Move along,']);
+    expect(engine.said[2]).toMatchObject({ pitch: 0.75, rate: 0.85 });
+    expect(engine.said[2]!.voiceId).not.toBe(engine.said[1]!.voiceId);
+    engine.finish();
+    expect(engine.texts.at(-1)).toBe('Tobin says.');
+    expect(engine.said.at(-1)).toMatchObject({ pitch: 0.95, rate: 1 });
+  });
+
+  it('never reads dice lines aloud', () => {
+    const { engine, director } = setup();
+    director.receiveUpdate({ view: view(), events: [], snapshot: false });
+    engine.finish();
+    director.receiveNarration(
+      3,
+      'Wren Ashford rolls Persuasion: 17 against DC 15, a success.',
+      true,
+    );
+    expect(engine.said).toHaveLength(1);
+  });
+
+  it('speaks in each Game Master’s pitch and rate, scaled by the player’s settings', () => {
+    const { engine, director } = setup();
+    director.receiveUpdate({
+      view: view({ gameMasterId: 'grimble' }),
+      events: [],
+      snapshot: false,
+    });
+    expect(engine.said[0]).toMatchObject({ pitch: 1.35, rate: 1.15, volume: 1 });
+    engine.finish();
+    director.update({ rate: 0.5, pitch: 0.6, volume: 0.4 });
+    director.receiveNarration(1, 'Hehehe.', true);
+    expect(engine.said[1]!.pitch).toBeCloseTo(0.81);
+    expect(engine.said[1]!.rate).toBeCloseTo(0.575);
+    expect(engine.said[1]!.volume).toBe(0.4);
+  });
+});
+
+describe('controls', () => {
+  it('stops for the player’s own action and does not resume the cut-off narration', () => {
+    const { engine, director } = setup();
+    director.receiveUpdate({ view: view(), events: [], snapshot: false });
+    engine.finish();
+    director.receiveNarration(1, 'One. Two. Three.', false);
+    expect(engine.speaking).toBe(true);
+    director.noteLocalCommand('DeclareIntent');
+    expect(engine.speaking).toBe(false);
+    director.receiveNarration(1, ' Four. Five.', true);
+    director.receiveUpdate({
+      view: view({
+        chronicle: [{ adjudicationId: 1, text: 'One. Two. Three. Four. Five.', private: false }],
+      }),
+      events: [],
+      snapshot: false,
+    });
+    expect(engine.texts.slice(1)).toEqual(['One.']);
+    expect(director.speaking.value).toBeNull();
+    // The next narration is heard as usual.
+    director.receiveNarration(2, 'Later.', true);
+    expect(engine.texts.at(-1)).toBe('Later.');
+  });
+
+  it('ignores commands that are not the player moving on', () => {
+    const { engine, director } = setup();
+    director.receiveUpdate({ view: view(), events: [], snapshot: false });
+    director.noteLocalCommand('MoveCreature');
+    expect(engine.speaking).toBe(true);
+  });
+
+  it('skips and replays the last narration', () => {
+    const { engine, director } = setup();
+    director.receiveUpdate({ view: view(), events: [], snapshot: false });
+    engine.finish();
+    director.receiveNarration(1, 'One. Two.', true);
+    director.skip();
+    expect(director.speaking.value).toBeNull();
+    expect(director.canReplay.value).toBe(true);
+    director.replay();
+    expect(engine.texts.slice(-1)).toEqual(['One.']);
+    engine.finish();
+    expect(engine.texts.slice(-1)).toEqual(['Two.']);
+  });
+
+  it('turns off on request and stays text-only until turned on again', () => {
+    const { engine, director, store } = setup();
+    director.receiveUpdate({ view: view(), events: [], snapshot: false });
+    director.update({ enabled: false });
+    expect(engine.speaking).toBe(false);
+    director.receiveNarration(1, 'Silent.', true);
+    expect(engine.texts).toEqual(['You are in The Old Crypt.']);
+    expect(store.saved.at(-1)).toMatchObject({ enabled: false });
+    director.update({ enabled: true });
+    director.receiveNarration(2, 'Heard.', true);
+    expect(engine.texts.at(-1)).toBe('Heard.');
+  });
+
+  it('previews the Game Master’s voice, and a chosen voice overrides the automatic one', () => {
+    const { engine, director } = setup();
+    director.receiveUpdate({
+      view: view({ gameMasterId: 'seraphina' }),
+      events: [],
+      snapshot: false,
+    });
+    director.update({ voiceId: 'mark' });
+    director.preview();
+    expect(engine.texts.at(-1)).toMatch(/^I am Seraphina/);
+    expect(engine.said.at(-1)).toMatchObject({ voiceId: 'mark', pitch: 1.05, rate: 0.95 });
+  });
+
+  it('says so, once, when the browser refuses to speak', () => {
+    const { engine, director, notices } = setup();
+    director.receiveUpdate({ view: view(), events: [], snapshot: false });
+    engine.fail('not-allowed');
+    director.receiveNarration(1, 'One.', true);
+    engine.fail('not-allowed');
+    expect(notices).toHaveLength(1);
+  });
+});
+
+describe('preferences', () => {
+  it('start from safe values and keep only valid stored ones', () => {
+    expect(parseSettings({ rate: 99, pitch: 'high', volume: -3, enabled: 'yes' })).toEqual({
+      enabled: true,
+      voiceId: null,
+      rate: 1.5,
+      pitch: 1,
+      volume: 0,
+    });
+    expect(parseSettings('garbage')).toEqual(DEFAULT_SETTINGS);
+  });
+
+  it('are saved when changed and used at the next start', () => {
+    const { director, store } = setup();
+    director.update({ rate: 1.2, voiceId: 'david' });
+    const again = new SpeechDirector({ engine: new FakeEngine(VOICES), settings: store });
+    expect(again.settings.value).toMatchObject({ rate: 1.2, voiceId: 'david' });
+  });
+
+  it('give the Game Master time to say narration at the speed it is spoken', () => {
+    expect(spokenPacing({ ...DEFAULT_SETTINGS, rate: 1 }).charsPerSecond).toBe(13);
+    expect(spokenPacing({ ...DEFAULT_SETTINGS, rate: 0.5 }).charsPerSecond).toBe(6.5);
+  });
+});

@@ -27,6 +27,9 @@ import { Timer, type Vector3 } from 'three';
 import { installXrEmulatorIfRequested } from '../dev/xr-emulator';
 import { startLocalGame } from '../local/local-game';
 import { GameClient } from '../net/game-client';
+import { SpeechDirector, spokenPacing } from '../speech/director';
+import { browserEngine } from '../speech/engine';
+import { localSettingsStore } from '../speech/settings';
 import type { Transport } from '../net/transport';
 import { serverUrlFromLocation, WebSocketTransport } from '../net/websocket-transport';
 import { applyBoardIntent } from '../interaction/board-controls';
@@ -78,6 +81,12 @@ export async function bootstrap({ container, canvas, uiRoot }: BootstrapTargets)
   const ui = createUiState();
   const content = loadBundledContent();
 
+  // Spoken narration (interim playtesting aid, ADR 0022): client-side only, never sent anywhere.
+  const speech = new SpeechDirector(
+    { engine: browserEngine(), settings: localSettingsStore() },
+    (text) => ui.notify(text, 'warning'),
+  );
+
   // Game session (on the server, or in this browser) and the client end of the protocol.
   const serverUrl = serverUrlFromLocation(window.location.search);
   let transport: Transport;
@@ -98,7 +107,13 @@ export async function bootstrap({ container, canvas, uiRoot }: BootstrapTargets)
     // reloads (below) so nothing of the old playthrough is carried over.
     newGame = () => client.control({ type: 'new-game' });
   } else {
-    const local = startLocalGame(content, ADVENTURE_ID, PLAYER_CHARACTERS);
+    // With speech on, narration holds the table's attention for as long as it takes to say.
+    const voice = speech.settings.value;
+    const local = startLocalGame(content, ADVENTURE_ID, PLAYER_CHARACTERS, {
+      ...(voice.enabled && speech.availability.value !== 'unsupported'
+        ? { pacing: spokenPacing(voice) }
+        : {}),
+    });
     transport = local.transport;
     // A fresh page is a fresh session: back to choosing a GM, nothing carried over.
     newGame = () => {
@@ -108,6 +123,10 @@ export async function bootstrap({ container, canvas, uiRoot }: BootstrapTargets)
   }
   const client = new GameClient(transport, ui);
   client.onSessionChange(() => window.location.reload());
+  client.onUpdate((update) => speech.receiveUpdate(update));
+  client.onNarration((chunk) =>
+    speech.receiveNarration(chunk.adjudicationId, chunk.delta, chunk.done),
+  );
 
   // Presentation.
   const renderer = createRenderer(canvas);
@@ -146,7 +165,11 @@ export async function bootstrap({ container, canvas, uiRoot }: BootstrapTargets)
   // Interface.
   const play = createPlayModel({
     ui,
-    submit: (command) => client.submit(command),
+    submit: (command) => {
+      // Acting cuts off whoever is talking.
+      speech.noteLocalCommand(command.type);
+      client.submit(command);
+    },
     preferences: rollPreference,
     hostNow: () => client.hostNow(),
   });
@@ -178,6 +201,7 @@ export async function bootstrap({ container, canvas, uiRoot }: BootstrapTargets)
       play,
       character,
       newGame,
+      voice: speech,
       actions: {
         ...(serverUrl
           ? {

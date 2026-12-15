@@ -18,6 +18,11 @@ Phases follow `docs/ARCHITECTURE_REVIEW.md` section 7, as approved on 2026-12-15
 | 12    | Multiplayer networking                                                                              | planned                           |
 | 13    | Store packaging                                                                                     | planned                           |
 
+Interim voice for playtesting (2026-12-15, owner request): the browser reads narration, character
+dialogue and room introductions with the device's own voices, a distinct voice per Game Master and
+character, with a settings panel, skip, replay and interrupt. Client only, no cost; **implemented**,
+see ADR 0022. This is not phase 9: no provider voices, speech input or cost tracking.
+
 Independent audit of phases 1 and 2 (2026-12-15): GO for phase 3 with conditions; see
 `docs/audits/2026-12-15-phase-1-2-architecture-audit.md`.
 

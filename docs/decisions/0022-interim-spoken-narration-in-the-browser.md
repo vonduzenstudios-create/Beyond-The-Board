@@ -1,0 +1,74 @@
+# ADR 0022: Interim spoken narration in the browser
+
+Status: Accepted. **Implemented** (interim playtesting aid ahead of phase 9).
+Date: 2026-12-15
+
+## Context
+
+Playtesting the text game is more enjoyable, and shows problems with pacing and persona sooner,
+when the Game Master and the characters are heard. Phase 9 (voice) is not started and will bring
+paid providers, streaming audio, speech input and cost tracking. The owner asked (2026-12-15) for
+a lightweight stand-in, like the Drowned Lantern prototype: the browser's `speechSynthesis` with
+voices installed on the device, no API calls, no subscription, no cost.
+
+## Decision
+
+1. **Client-only, outside the game.** `apps/client/src/speech` observes what the client already
+   receives: the narration stream, committed events and the player's view. It never submits
+   commands, reads session or GM state, or adds anything to the protocol, so the session stays
+   authoritative and unchanged (ADR 0009). Settings live in this browser (`btb.voice`), validated
+   with Zod on load.
+2. **One seam for later providers.** `SpeechEngine` (`engine.ts`) is the only code that touches
+   `speechSynthesis`: list voices, say one utterance, stop. Phase 9 adds an engine that plays
+   streamed audio from a provider; the script, the queue and the panel do not change. Provider
+   voices will resolve from the GM profile's `voice.voiceRef`; until then pitch and rate come from
+   `profiles.ts`.
+3. **Local voices only.** Voices with `localService === false` are never used, so no text leaves the
+   device, and only English voices are used. With no usable voice (or no `speechSynthesis`) the
+   panel says so and the game stays text.
+4. **Voices per speaker.** Each Game Master has a fixed pitch and rate (Magnus 0.95/1.00, Aldric
+   0.80/0.90, Grimble 1.35/1.15, Morvane 0.60/0.80, Seraphina 1.05/0.95). Characters keep a voice
+   per creature template (Old Tobin 0.75/0.85), others get a stable pitch, rate and gender from
+   their id. The device voice is chosen by gender (read from common voice names), avoiding voices
+   already used, and kept for the session. The player's speed and pitch settings scale every
+   speaker; volume is absolute; the narrator's device voice can be chosen.
+5. **Speaker identification.** The narration prompt asks for creature replies as direct speech in
+   quotation marks (`AI_GM_SPEC.md`, conversation). The script reads a quoted passage as a
+   creature's only when the sentence names them (the tag after the quote, `"Go," Tobin says.`, or
+   a lead-in that names exactly one character), or the conversation does (the creature who spoke
+   last in this narration, then the creature the player's action was aimed at, from
+   `IntentDeclared.targetIds`). A tag naming a player's character means the GM repeats that
+   character's words. Anything else is the GM's voice, so a line is never given to the wrong
+   character. No server change was needed. This depends on the prompt convention; a structured
+   speaker field in narration would be more reliable and is a phase 9 candidate.
+6. **What is spoken.** GM narration (streamed or from the chronicle), character dialogue and a
+   one-line introduction ("You are in The Old Crypt.") when a room is first entered. Not spoken:
+   the player's own words, roll and difficulty lines (`DC 15`, `rolls ...: 17`), notices and other
+   interface text. History on page load is not read aloud.
+7. **Early, complete sentences, no repeats.** Streamed text is split into groups (a sentence with
+   its quotes); a group is spoken as soon as its end is certain. Streamed text is validated
+   narration: the orchestrator holds it until consequences are committed (ADR 0016). Each
+   narration keeps a count of groups already said, so the stream and the later chronicle entry
+   never play twice. Long sentences are chunked (about 220 characters) for engines that cut off.
+8. **Queue, skip, replay, interrupt.** One utterance at a time, so voices never overlap; a stuck
+   utterance is skipped after a timeout. Skip silences what is being said and what is waiting,
+   and anything still streaming for it. Replay says the last narration again. The player's own
+   `DeclareIntent`, `AnswerClarification`, `RollCheck` or `SkipPresentation` also cuts speech off.
+9. **Presentation timing.** The GM, not the client, ends presentation (ADR 0016 section 7: no client
+   acknowledgement). With speech on, local play gives the GM a slower narration pacing (about 13
+   characters per second times the speed setting, up to 75 s) so attention is held about as long
+   as the text takes to say, instead of as long as it takes to read. On a game server the same
+   knob is `orchestrator.pacing` in its GM configuration. The host's Skip narration button and
+   the voice panel's Skip are the player's way to move on.
+
+## Consequences
+
+- Playtesting is audible without any account, key or cost. Voice quality is whatever the device
+  has; some devices have one voice only, so characters then differ by pitch and pace alone.
+- Chrome and Edge refuse speech until the page has been clicked; the player is told once, and
+  Replay works afterwards.
+- Narration that is not in quotation marks, or that does not name its speaker, is read by the GM.
+- Speech state is per client. In multiplayer each player hears their own narration at their own
+  pace; the table's attention is still held by the GM's pacing, not by every listener.
+- Not done here (phase 9): provider voices, streaming audio, speech input, voice for the GM
+  avatar's mouth, per-character voice assignment by content, and spend tracking for TTS.

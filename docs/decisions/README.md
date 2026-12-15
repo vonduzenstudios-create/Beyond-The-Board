@@ -26,3 +26,4 @@ Full reasoning for D1 to D14 is in `../ARCHITECTURE_REVIEW.md`.
 | [0019](0019-player-roll-input-virtual-and-manual.md)                   | Player roll input: virtual dice and manual entry         | Accepted. Implemented (physical dice phase 5).              |
 | [0020](0020-gm-package-runs-on-the-server-and-in-local-play.md)        | The GM package runs on the server and in local play      | Accepted. Implemented.                                      |
 | [0021](0021-claude-provider-and-live-play-on-the-server.md)            | The Claude provider and live play on the server          | Accepted. Implemented; paid calls await authorization.      |
+| [0022](0022-interim-spoken-narration-in-the-browser.md)                | Interim spoken narration in the browser                  | Accepted. Implemented (client only; phase 9 replaces it).   |
