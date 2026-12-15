@@ -130,6 +130,8 @@ export const AdjudicationRecordSchema = z.object({
       characterId: ContentIdSchema,
       kind: z.enum(['assist', 'cooperate', 'requested']),
       text: z.string(),
+      /** For requested participants: whether the GM has ruled on the answer (once only). */
+      resolved: z.boolean().default(false),
     }),
   ),
   participation: z

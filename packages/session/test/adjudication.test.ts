@@ -1,12 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import { TERMINAL_STATUSES } from '@btb/protocol';
-import { dueTimers, SYSTEM_ISSUER } from '../src';
+import {
+  decodeServerMessage,
+  encodeMessage,
+  TERMINAL_STATUSES,
+  type ServerMessage,
+} from '@btb/protocol';
+import { createSessionHost, dueTimers, SYSTEM_ISSUER } from '../src';
 import { contentWithGate, Table } from './table';
 
 /**
  * ADR 0016 scenarios as regression tests, with a scripted GM in place of the orchestrator.
- * S6 (purely client-side activity) is covered by the client; S21 and S22 need the spend ledger and
- * are tested with the orchestrator.
+ * S21 and S22 need the spend ledger and are tested with the orchestrator.
  */
 
 describe('S1 the guard: attention, the shared queue and revalidation', () => {
@@ -109,7 +113,7 @@ describe('S2 the guard flees anyway: the revision and precondition safeguard', (
       table.gm({
         type: 'ResolveParticipation',
         payload: {
-          adjudicationId: a1,
+          ref,
           characterId: 'hero-2',
           consequences: [{ category: 'temporary-effect', targetId: 'guard', effect: 'fleeing' }],
         },
@@ -252,6 +256,139 @@ describe('S5 cancelling and replacing queued actions', () => {
       'not-authorized',
     );
     expect(a1).toBeGreaterThan(0);
+  });
+});
+
+describe('S6 non-consequential activity while the GM is busy', () => {
+  it('lets another player look, resync and read the table in every phase without queueing or waiting', () => {
+    const table = new Table();
+    const host = createSessionHost(table.session, {
+      onInternalError: (error) => {
+        throw error;
+      },
+      now: () => table.now,
+    });
+    const inbox: ServerMessage[] = [];
+    const guest = host.connect('guest', (raw) => {
+      const decoded = decodeServerMessage(raw);
+      if (!decoded.success) throw new Error(`invalid message: ${raw}`);
+      inbox.push(decoded.data);
+    });
+
+    /**
+     * What the guest can do that changes nothing in the session: ask for the table as it stands.
+     * Board rotation, zoom and camera moves never leave the client (applyBoardIntent takes only
+     * the board), so the session must not even notice them; a resync is the only message a
+     * passive client sends.
+     */
+    const lookAround = (phase: string): void => {
+      const before = {
+        seq: table.session.getEventLog().length,
+        queue: table.state.actionQueue.length,
+        ledger: table.session.getCommandLedger().players['guest']?.length ?? 0,
+        attention: table.state.attention,
+      };
+      inbox.length = 0;
+      guest.receive(encodeMessage({ type: 'sync' }));
+      // Answered at once, in the same call: nothing waits for the GM.
+      expect(
+        inbox.map((message) => message.type),
+        phase,
+      ).toEqual(['welcome']);
+      const welcome = inbox[0];
+      if (welcome?.type !== 'welcome') throw new Error('expected a welcome');
+      // The guest sees who has the GM's attention (the subtle indicator), and nothing is queued.
+      expect(welcome.view.attention, phase).toEqual(
+        before.attention && {
+          adjudicationId: before.attention.adjudicationId,
+          characterId: before.attention.actorId,
+          phase: before.attention.phase,
+        },
+      );
+      expect(welcome.view.queue, phase).toEqual([]);
+      expect(table.session.getEventLog().length, phase).toBe(before.seq);
+      expect(table.state.actionQueue.length, phase).toBe(before.queue);
+      expect(table.session.getCommandLedger().players['guest']?.length ?? 0, phase).toBe(
+        before.ledger,
+      );
+    };
+
+    /**
+     * The commands that do reach the session but must never wait (ADR 0016 section 1): cancelling
+     * your own queued action. A consequential move queues; its cancellation is accepted at once.
+     */
+    const freeCommands = (phase: string): void => {
+      const queued = table.player('guest', {
+        type: 'MoveCharacter',
+        payload: { characterId: 'hero-2', destination: { col: 1, row: 3 } },
+      });
+      expect(queued.outcome, phase).toBe('queued');
+      const queueId = queued.outcome === 'queued' ? queued.queueId : 0;
+      expect(
+        table.player('guest', { type: 'CancelQueuedAction', payload: { queueId } }).outcome,
+        phase,
+      ).toBe('accepted');
+      expect(table.state.actionQueue, phase).toEqual([]);
+    };
+    const busy = (phase: string): void => {
+      lookAround(phase);
+      freeCommands(phase);
+    };
+
+    const a1 = table.declare('host', 'hero-1', 'persuade', ['guard'])!;
+    expect(table.record(a1).status).toBe('pending');
+    busy('pending');
+
+    const ref = table.start(a1, 'adjudication');
+    table.ok(
+      table.gm({ type: 'RequestClarification', payload: { ref, question: 'How, exactly?' } }),
+    );
+    expect(table.record(a1).status).toBe('clarifying');
+    busy('clarifying');
+    table.ok(
+      table.player('host', {
+        type: 'AnswerClarification',
+        payload: { adjudicationId: a1, text: 'Politely.' },
+      }),
+    );
+
+    table.ok(table.commit(a1));
+    expect(table.record(a1).status).toBe('awaiting-roll');
+    busy('awaiting-roll');
+
+    table.ok(table.roll('host', a1));
+    expect(table.record(a1).status).toBe('rolled');
+    busy('rolled');
+
+    table.ok(
+      table.interpret(a1, [{ category: 'npc-attitude', npcId: 'guard', attitude: 'friendly' }]),
+    );
+    expect(table.state.attention?.phase).toBe('presenting');
+    busy('presenting');
+
+    table.ok(
+      table.gm({ type: 'DeliverNarration', payload: { adjudicationId: a1, text: 'Done.' } }),
+    );
+    busy('narrated');
+
+    table.ok(table.gm({ type: 'CompletePresentation', payload: { adjudicationId: a1 } }));
+    expect(table.state.attention).toBeNull();
+    lookAround('free');
+  });
+
+  it('runs the host’s skip at once while the GM is narrating', () => {
+    const table = new Table();
+    const a1 = table.declare('host', 'hero-1', 'persuade', ['guard'])!;
+    table.ok(table.commit(a1));
+    table.ok(table.roll('host', a1));
+    table.ok(
+      table.interpret(a1, [{ category: 'npc-attitude', npcId: 'guard', attitude: 'friendly' }]),
+    );
+    expect(table.state.attention?.phase).toBe('presenting');
+    expect(table.player('host', { type: 'SkipPresentation', payload: {} }).outcome).toBe(
+      'accepted',
+    );
+    expect(table.state.attention).toBeNull();
   });
 });
 
@@ -439,7 +576,14 @@ describe('S13 a change after the roll', () => {
   it('keeps the roll but applies nothing when the adjudication’s preconditions fail', () => {
     const table = new Table();
     const a1 = table.declare('host', 'hero-1', 'persuade', ['guard'])!;
-    table.ok(table.commit(a1));
+    table.ok(
+      table.commit(a1, {
+        permitted: [
+          { category: 'npc-attitude', npcId: 'guard', maxSteps: 1 },
+          { category: 'temporary-effect', targetIds: ['guard'], effects: ['knocked-out'] },
+        ],
+      }),
+    );
     table.ok(table.roll('host', a1, { method: 'manual', dice: [{ sides: 20, value: 17 }] }));
     const ref = table.start(a1, 'interpretation');
     table.ok(
@@ -458,7 +602,7 @@ describe('S13 a change after the roll', () => {
       table.gm({
         type: 'ResolveParticipation',
         payload: {
-          adjudicationId: a1,
+          ref,
           characterId: 'hero-2',
           consequences: [
             { category: 'temporary-effect', targetId: 'guard', effect: 'knocked-out' },

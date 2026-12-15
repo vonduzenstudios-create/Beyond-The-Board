@@ -225,6 +225,13 @@ function run(
   }
 
   const refuse = (refusal: Rejection): SubmitResult => {
+    // System commands (timers, disconnects) have deterministic ids and are retried on every tick.
+    // Recording a rejection would answer every later tick "duplicate", so a timer refused once
+    // (say, the host clock stepped back) would never fire. Handlers ignore records that moved on,
+    // so a repeated system id is safe without the ledger.
+    if (issuer.kind === 'system') {
+      return { outcome: 'rejected', rejection: refusal, batches: work.batches };
+    }
     const entry: LedgerEntry = {
       commandId: command.id,
       fingerprint,

@@ -358,23 +358,45 @@ export const requestParticipation: CommandDefinition<'RequestParticipation'> = {
   },
 };
 
-/** What a participant's answer does, bounded by the engine like any ruling. */
+/**
+ * What a requested participant's answer does. Checked like every GM answer (ADR 0016 sections 5
+ * and 13): the attempt that asked, an open window, one ruling per participant, the committed
+ * bounds once a check is committed, and the engine's limits.
+ */
 export const resolveParticipation: CommandDefinition<'ResolveParticipation'> = {
   issuers: { gm: true },
   notPermitted: 'Only the GM rules on participation.',
-  handle: ({ world, state }, command) => {
-    const { adjudicationId, characterId, consequences } = command.payload;
-    const found = findRecord(state, adjudicationId);
-    if (!found.ok) return { ok: false, rejection: found.rejection };
-    const record = found.value;
-    if (isTerminal(record)) return reject('not-now', 'That adjudication is already over.');
-    if (!record.participants.some((participant) => participant.characterId === characterId)) {
-      return reject('not-now', `${characterId} has not joined this adjudication.`);
+  handle: ({ world, state, at }, command) => {
+    const { ref, characterId, consequences } = command.payload;
+    const checked = checkStageRef(state, ref, ['pending', 'awaiting-roll', 'rolled']);
+    if (!checked.ok) return { ok: false, rejection: checked.rejection };
+    const record = checked.value;
+    const window = record.participation;
+    if (!window || at > window.deadlineAt || !window.characterIds.includes(characterId)) {
+      return reject('window-closed', 'The GM is no longer asking for that.');
+    }
+    const participant = record.participants.find(
+      (candidate) => candidate.characterId === characterId && candidate.kind === 'requested',
+    );
+    if (!participant) return reject('not-now', `${characterId} has not answered the GM.`);
+    if (participant.resolved) return reject('no-change', 'That answer has already been ruled on.');
+    if (record.check) {
+      const outside = outsideBounds(state, consequences, record.check.permitted);
+      if (outside) {
+        return reject(
+          'out-of-bounds',
+          `A ${outside.category} ruling is outside the committed bounds.`,
+        );
+      }
     }
     const limited = engineLimits(world, state, consequences);
     if (limited) return limited;
     const outcome = applyConsequences(world, state, characterId, consequences);
     if (outcome.events.length === 0) return reject('no-change', 'None of that applies now.');
-    return accept(...outcome.events);
+    return accept(...outcome.events, {
+      type: 'ParticipationResolved',
+      payload: { adjudicationId: record.id, characterId },
+      audience: { kind: 'party' },
+    });
   },
 };

@@ -35,6 +35,10 @@ retries after restarts, so all of these must hold before it starts.
   - Same issuer, same id, different command: rejected with `command-id-conflict`; not recorded,
     so the original entry stands.
   - Different issuers never collide.
+  - System commands (timers, disconnects) are recorded only when accepted. Their ids are
+    deterministic and retried on every tick, so a recorded rejection would turn every later tick
+    into a `duplicate` and the timer would never fire; handlers already ignore records that moved
+    on, so a repeated system id is safe.
 - **The ledger sits beside the state, not inside it.** Reducers neither read nor write it, and
   replaying the event log reproduces `SessionState` alone. It is committed together with state and
   log and saved with them (save format version 2; version 1 saves load with an empty ledger).

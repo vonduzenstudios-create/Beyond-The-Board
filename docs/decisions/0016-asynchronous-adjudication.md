@@ -602,12 +602,30 @@ Choices made while implementing, within the decision above:
   only the check's own, narrower ones.
 - **Path B** is `CommitCheck` with `interpretation: 'committed'`: the outcome for each result is
   committed before the roll and applied in the roll's batch, with no interpretation call.
-- **`ResolveParticipation`** (GM) rules on a participant's contribution within the window's bounds.
+- **`ResolveParticipation`** (GM) rules on a requested participant's answer. It carries the stage
+  reference of the attempt that asked and is checked like every GM answer: that attempt must still
+  be current, the window open (before its deadline), the participant must have answered and not
+  yet been ruled on (`ParticipationResolved` marks it, once only), and once a check is committed the
+  ruling must stay inside the check's committed bounds as well as the engine's limits. Assistance
+  (`Assist`) is not ruled on this way; it is part of the next attempt's basis.
+- **A clarification answer ends the attempt that asked** (section 8): `ClarificationAnswered`
+  clears the basis, so any answer to the old attempt is refused and the GM must start a new one.
+  A participant joining before the check allows a new attempt but does not force one.
+- **Narration after the presentation ended.** `DeliverNarration` is accepted for any settled
+  adjudication not yet narrated, whatever the attention state, so text the host skipped mid-stream
+  or that outlived the presentation timeout still reaches the chronicle, recaps and saves.
+  `CompletePresentation` still needs the presentation to be running.
+- **Stale notices** reach a player only with the entities their party can see:
+  `changedSinceBasis` is filtered per recipient like other events (sections 5 and 11).
 - **Timers** are pure: `dueTimers(state, now)` returns system commands with deterministic ids;
   `host.tick()` submits them. Defaults: start 15 s, each stage 30 s, clarification 180 s,
   participation 60 s, presentation 90 s, overall cap 15 min; automatic roll after the campaign's
   `rollTimeoutSeconds` (default 120, 0 turns it off). Disconnect grace on the host: 60 s.
 - **Pruning** keeps the 16 newest terminal records; older ids fall below the watermark.
 - **Not yet implemented:** `RouteToMechanic` (no engine mechanic to route to until phases 6 and 7);
-  checks rolled by participants; S6 is client-only (board controls never reach the session); S21 and
-  S22 arrive with `packages/gm`.
+  checks rolled by participants; S21 and S22 arrive with `packages/gm`.
+- **S6** is tested at the host: while an adjudication holds attention, in every phase, another
+  player's resync is answered at once with the current attention and an empty queue, and adds no
+  event, queue entry or ledger record. Board rotation, zoom and camera moves never leave the client
+  (`applyBoardIntent` takes only the board). There is no chat or character-sheet command yet; when
+  they arrive they must be non-consequential and get the same test.

@@ -15,7 +15,7 @@ production build. GitHub Actions runs the same command on every push and pull re
 | `pnpm test`             | Vitest, all in Node                                                     |
 | `pnpm build`            | Vite production build of `apps/client`                                  |
 
-### What the tests cover (182 tests, 24 files)
+### What the tests cover (193 tests, 25 files)
 
 - `core`: seeded RNG determinism and range, unit conversions.
 - `rules`: sizes, campaign settings resolution, dice (`dice.test.ts`: advantage 8 and 17 with +5
@@ -38,7 +38,10 @@ production build. GitHub Actions runs the same command on every push and pull re
     and records nothing; the host answers `internal-error` and keeps serving.
   - `two-clients.test.ts`: replayed results on the wire, a host message carrying a GM issuer still
     acts as the host, other players never receive a command's id.
-  - `adjudication.test.ts`: ADR 0016 scenarios S1 to S5 and S7 to S20 and S23 with a scripted GM
+  - `adjudication.test.ts`: ADR 0016 scenarios S1 to S20 and S23 with a scripted GM. S6: in every
+    phase (pending, clarifying, awaiting-roll, rolled, presenting, narrated, free) another player's
+    resync is answered at once with nothing queued, logged or recorded, their move queues and its
+    cancellation is accepted at once, and the host's skip runs immediately.
     (`test/table.ts`): the guard and the queue, stale answers, free exploration, queued moves
     revalidated, cancellation and replacement, assistance, the player's roll, double rolls, manual
     entry, automatic rolls on timeout and disconnect, change after the roll, presentation (host
@@ -48,15 +51,17 @@ production build. GitHub Actions runs the same command on every push and pull re
     nothing could reveal, NPCs telling secrets, private lore following its character, NPC memory,
     renames, forbidden categories, attitude limits by leniency, engine preconditions, path B,
     temporary effects, DC visibility, settings refused while the GM is busy.
+  - `review-findings.test.ts` (independent review of PR 5): participation rulings once only,
+    within committed bounds, within the window and the asking attempt, never for assistance; a
+    clarification answer invalidates the attempt that asked; narration committed after a skip;
+    stale notices without hidden creatures; a refused timer still fires later.
   - `host-and-durability.test.ts` (F6, F7, ADR 0017 session side): queued then final results on
     the wire, narration streamed only to its holders, disconnect grace, timers on tick, hidden NPC
     changes never reach clients, other players' queued commands hidden, replay of committed batches
     rebuilds identical state and ledger, prepared submissions refused after another commit,
     corrupted saves refused with every violation, a save in the middle of an adjudication, version
     2 saves migrate.
-- Still missing: S6 (client only: board controls never reach the session); S21 and S22 and the
-  spend tests in ADR 0017 (with `packages/gm`); kill-and-recover and journal tests (with
-  `apps/server`, now done); a two-player random-command property test checking invariants, replay equality
+- Still missing: S21 and S22 and the spend tests in ADR 0017 (with `packages/gm`); a two-player random-command property test checking invariants, replay equality
   and leaks; hidden blockers once line of sight lands (F11).
 - `server` (ADR 0017 journal and recovery):
   - `journal.test.ts`: ledger-only entries read in journal position order; a torn final entry, a

@@ -1,4 +1,4 @@
-import { findRecord } from '../adjudication/common';
+import { findRecord, isTerminal } from '../adjudication/common';
 import type { SessionState } from '../state';
 import { accept, reject, type CommandDefinition, type HandlerOutcome } from './types';
 
@@ -16,7 +16,11 @@ function presenting(state: SessionState, adjudicationId: number): HandlerOutcome
   return undefined;
 }
 
-/** Commits the final narration text once, for recaps and saves. Private text goes to the actor. */
+/**
+ * Commits the final narration text once, for recaps and saves. Private text goes to the actor.
+ * Accepted after presentation ended too: the host usually skips while the text is still
+ * streaming, and the text must still reach the chronicle (ADR 0016 section 7).
+ */
 export const deliverNarration: CommandDefinition<'DeliverNarration'> = {
   issuers: { gm: true },
   notPermitted: 'Only the GM narrates.',
@@ -25,8 +29,7 @@ export const deliverNarration: CommandDefinition<'DeliverNarration'> = {
     const found = findRecord(state, adjudicationId);
     if (!found.ok) return { ok: false, rejection: found.rejection };
     const record = found.value;
-    const notNow = presenting(state, adjudicationId);
-    if (notNow) return notNow;
+    if (!isTerminal(record)) return reject('not-now', 'That outcome is not settled yet.');
     if (record.narrated) return reject('no-change', 'This outcome has already been narrated.');
     const holder = command.payload.private
       ? { kind: 'character' as const, characterId: record.actorId }

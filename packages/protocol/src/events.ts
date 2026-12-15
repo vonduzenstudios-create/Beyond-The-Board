@@ -131,6 +131,12 @@ export const ParticipantJoinedEventSchema = event(
   }),
 );
 
+/** The GM has ruled on a requested participant's answer; a participant is ruled on once. */
+export const ParticipationResolvedEventSchema = event(
+  'ParticipationResolved',
+  z.object({ adjudicationId: AdjudicationIdSchema, characterId: ContentIdSchema }),
+);
+
 export const ParticipationRequestedEventSchema = event(
   'ParticipationRequested',
   z.object({
@@ -328,6 +334,7 @@ export const GameEventSchema = z.discriminatedUnion('type', [
   ClarificationAnsweredEventSchema,
   ParticipantJoinedEventSchema,
   ParticipationRequestedEventSchema,
+  ParticipationResolvedEventSchema,
   CheckCommittedEventSchema,
   RollRequestedEventSchema,
   CheckRolledEventSchema,

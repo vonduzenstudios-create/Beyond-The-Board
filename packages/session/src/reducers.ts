@@ -98,6 +98,9 @@ export function applyEvent(state: SessionState, event: GameEvent): SessionState 
           ? { ...record.clarification, answer: event.payload.text }
           : null,
         deadlineAt: event.payload.deadlineAt,
+        // The answer changes what the GM must rule on: the attempt that asked is over, and any
+        // answer to it is refused until a new attempt starts (ADR 0016 section 8).
+        basis: null,
       }));
     case 'ParticipantJoined':
       return updateRecord(next, event.payload.adjudicationId, (record) => ({
@@ -108,8 +111,18 @@ export function applyEvent(state: SessionState, event: GameEvent): SessionState 
             characterId: event.payload.characterId,
             kind: event.payload.kind,
             text: event.payload.text,
+            resolved: false,
           },
         ],
+      }));
+    case 'ParticipationResolved':
+      return updateRecord(next, event.payload.adjudicationId, (record) => ({
+        ...record,
+        participants: record.participants.map((participant) =>
+          participant.characterId === event.payload.characterId && participant.kind === 'requested'
+            ? { ...participant, resolved: true }
+            : participant,
+        ),
       }));
     case 'ParticipationRequested':
       return updateRecord(next, event.payload.adjudicationId, (record) => ({

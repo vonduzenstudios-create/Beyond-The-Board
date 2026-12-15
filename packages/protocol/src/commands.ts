@@ -170,7 +170,8 @@ export const RequestParticipationCommandSchema = command(
 export const ResolveParticipationCommandSchema = command(
   'ResolveParticipation',
   z.object({
-    adjudicationId: AdjudicationIdSchema,
+    /** The attempt that asked for participation; checked like every other GM answer. */
+    ref: StageRefSchema,
     characterId: ContentIdSchema,
     consequences: z.array(ConsequenceSchema).max(4),
   }),
