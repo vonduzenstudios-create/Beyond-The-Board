@@ -55,7 +55,13 @@ validated, tested with a scripted GM. The orchestrator, prompts, providers and s
    success, touch dice, or add consequences outside the bounds. The session rejects anything else.
    Every GM answer is checked at commit time against the basis and the declared preconditions; an
    answer whose preconditions no longer hold is recorded as stale and applies nothing (before the
-   roll) or only what still holds (after it). See ADR 0016 for the lifecycle, timeouts,
+   roll) or only what still holds (after it). A check's own (model-written) preconditions must name
+   things that exist and must hold when it is committed: one that names an unknown entity or
+   location (for example a region id where a location id belongs) is rejected as malformed, and so
+   is one that is already false while nothing it names changed since the basis; the GM then gets
+   another attempt. Only a change to what it names makes it stale. The adjudication context gives
+   `scene.locationId` so the model has the canonical id, and the orchestrator reads a region of the
+   actor's own location as that location. See ADR 0016 for the lifecycle, timeouts,
    cancellation and retries.
 7. **Narration** (streamed). The narration context is separate from the adjudication context and
    receives only confirmed outcomes, authorized discoveries, and knowledge appropriate for each

@@ -809,6 +809,64 @@ describe('S19 and S20 no duplicate consequences', () => {
 });
 
 describe('S23 invalid AI output', () => {
+  const checkWith = (preconditions: unknown[]) => ({
+    ability: 'charisma' as const,
+    skill: 'persuasion' as const,
+    dc: 13,
+    successText: 'He agrees.',
+    failureText: 'He refuses.',
+    permitted: [{ category: 'npc-attitude' as const, npcId: 'guard', maxSteps: 1 }],
+    outcomes: { success: [], failure: [] },
+    preconditions: preconditions as never,
+  });
+
+  it('rejects a check whose precondition names a place that is not a location (live Haiku, 2026-12-15)', () => {
+    const table = new Table();
+    const a1 = table.declare('host', 'hero-1', 'persuade', ['guard'])!;
+    const ref = table.start(a1, 'adjudication');
+    table.rejected(
+      table.gm({
+        type: 'CommitCheck',
+        payload: {
+          ref,
+          check: checkWith([{ kind: 'present', entityId: 'hero-1', locationId: 'a-region-id' }]),
+        },
+      }),
+      'unknown-target',
+    );
+    expect(table.record(a1).status).toBe('pending');
+  });
+
+  it('rejects, not stales, a check whose own precondition is false while nothing changed', () => {
+    const table = new Table();
+    const a1 = table.declare('host', 'hero-1', 'persuade', ['guard'])!;
+    const ref1 = table.start(a1, 'adjudication');
+    table.rejected(
+      table.gm({
+        type: 'CommitCheck',
+        payload: {
+          ref: ref1,
+          check: checkWith([{ kind: 'attitude-at-least', npcId: 'guard', attitude: 'friendly' }]),
+        },
+      }),
+      'precondition-failed',
+    );
+    expect(table.record(a1).status).toBe('pending');
+    // The GM tries again with a sound answer, and the action goes on.
+    const ref2 = table.start(a1, 'adjudication');
+    const here = table.state.creatures['hero-1']!.locationId;
+    table.ok(
+      table.gm({
+        type: 'CommitCheck',
+        payload: {
+          ref: ref2,
+          check: checkWith([{ kind: 'present', entityId: 'hero-1', locationId: here }]),
+        },
+      }),
+    );
+    expect(table.record(a1).status).toBe('awaiting-roll');
+  });
+
   it('rejects a ruling outside the bounds with nothing changed, then accepts attempt 2 and refuses attempt 1', () => {
     const table = new Table();
     const a1 = table.declare('host', 'hero-1', 'persuade', ['guard'])!;

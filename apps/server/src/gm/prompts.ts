@@ -42,7 +42,7 @@ Consequence bounds, for "permitted" in a check (what interpretation may later ap
 - {"category":"rename-entity","entityIds":[...]}
 - {"category":"promise"|"relationship"|"faction"|"quest-path"|"narrative-event"|"distraction"}
 
-Preconditions, optional, for a check (the answer is void if they no longer hold when it arrives): {"kind":"present","entityId","locationId"}, {"kind":"conscious","entityId"}, {"kind":"not-effect","entityId","effect"}, {"kind":"within-range","a","b","feet"}, {"kind":"attitude-at-least","npcId","attitude"}, {"kind":"object-state","objectId","states":[...]}.`;
+Preconditions, optional, for a check (the answer is void if they no longer hold when it arrives). The engine already requires the actor and the targets to be present and able to act, so leave those out; usually "preconditions" is []. "locationId" is always scene.locationId, never a region. Kinds: {"kind":"present","entityId","locationId"}, {"kind":"conscious","entityId"}, {"kind":"not-effect","entityId","effect"}, {"kind":"within-range","a","b","feet"}, {"kind":"attitude-at-least","npcId","attitude"}, {"kind":"object-state","objectId","states":[...]}.`;
 
 const ADJUDICATION = `${COMMON}
 

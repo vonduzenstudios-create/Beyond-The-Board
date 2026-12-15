@@ -298,6 +298,32 @@ describe('recovery after a restart (ADR 0017)', () => {
   });
 });
 
+describe('model preconditions', () => {
+  it('a present precondition naming a region of the scene means the scene, not a stale check', async () => {
+    const provider = new ScriptedProvider();
+    const mock = new MockGmProvider();
+    provider.adjudicateOnce.push(async (context) => {
+      const answer = await mock.adjudicate(context);
+      const output = answer.output as { check: Record<string, unknown> };
+      expect(context.scene.locationId).toBe('old-crypt');
+      output.check['preconditions'] = [
+        { kind: 'present', entityId: context.actor.id, locationId: 'entry-hall' },
+      ];
+      return answer;
+    });
+    const t = table(provider, { rollPath: 'A' });
+    const a1 = t.declare(PERSUADE, 'persuade', ['warden']);
+    await t.settle();
+    expect(JSON.stringify(t.state.adjudications[String(a1)]?.preconditions)).not.toContain(
+      'entry-hall',
+    );
+    t.rollManual(a1, 15);
+    await t.settle();
+    expect(t.state.adjudications[String(a1)]?.status).not.toBe('stale');
+    expect(t.state.creatures['warden']?.attitude).toBe('friendly');
+  });
+});
+
 describe('secrets stay out of narration', () => {
   it('the narration context carries no GM notes or undiscovered secrets', async () => {
     const t = table(new MockGmProvider(), { rollPath: 'A' });

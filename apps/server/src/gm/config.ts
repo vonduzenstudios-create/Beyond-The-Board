@@ -67,9 +67,21 @@ export const AnthropicProfileSchema = z
     cacheTtl: z.enum(['5m', '1h']).default('5m'),
     /**
      * `true`: answers are constrained by a JSON schema (structured outputs). `false`: the schema
-     * is in the prompt and answers are only validated after they arrive.
+     * is in the prompt and answers are only validated after they arrive. Per stage as an object:
+     * the adjudication schema is too large for the API's grammar compiler (400, 2026-12-15).
      */
-    structuredOutput: z.boolean().default(true),
+    structuredOutput: z
+      .union([
+        z.boolean(),
+        z
+          .object({
+            adjudication: z.boolean(),
+            interpretation: z.boolean(),
+            'interpret-and-narrate': z.boolean(),
+          })
+          .strict(),
+      ])
+      .default(true),
     /**
      * Tokens the API may add beyond the request body (its own system prompt for structured
      * outputs, message framing). Added to every reservation; the preflight checks it is enough.

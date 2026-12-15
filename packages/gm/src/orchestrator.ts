@@ -119,6 +119,33 @@ export function narrationSafe(context: InterpretationContext): InterpretationCon
   };
 }
 
+/**
+ * A model may name a region (`entry-hall`) where a `present` precondition needs the location
+ * (`old-crypt`); such a precondition could never hold, and the action would end as stale with
+ * nothing changed. A region of the actor's location is read as that location.
+ */
+export function normalizePreconditions(
+  world: SessionWorld,
+  actorId: string,
+  state: SessionState,
+  preconditions: CheckSpec['preconditions'],
+): CheckSpec['preconditions'] {
+  const actor = state.creatures[actorId];
+  if (!actor) return preconditions;
+  const regions = new Set(
+    Object.values(world.locations.get(actor.locationId)?.definition.map.regions ?? {}).map(
+      (region) => region.id,
+    ),
+  );
+  return preconditions.map((precondition) =>
+    precondition.kind === 'present' &&
+    !world.locations.has(precondition.locationId) &&
+    regions.has(precondition.locationId)
+      ? { ...precondition, locationId: actor.locationId }
+      : precondition,
+  );
+}
+
 /** Whether an adjudication context holds nothing the players may not know (path D). */
 export function isNarrationSafe(context: AdjudicationContext): boolean {
   return (
@@ -465,6 +492,12 @@ export class GmOrchestrator {
       case 'request_check': {
         const check: CheckSpec = {
           ...decision.check,
+          preconditions: normalizePreconditions(
+            this.port.world,
+            current.actorId,
+            this.port.state(),
+            decision.check.preconditions,
+          ),
           interpretation: path === 'B' ? 'committed' : 'gm',
         };
         command = { id: `${key}:commit`, type: 'CommitCheck', payload: { ref, check } };

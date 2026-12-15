@@ -47,13 +47,19 @@ playtest them and benchmark the models. The owner set these conditions before an
    JSON with sorted keys, so the prefix caches across actions. Haiku runs with thinking
    `disabled`, Sonnet 5.5 with `between_tools` (it refuses `disabled`), both at effort `medium`.
    Structured answers use structured outputs (`output_config.format`); Sonnet 5.5 refuses forced
-   tool use, so no tools are used. If the API refuses a schema, that stage falls back to the schema
-   in the prompt and the answer is still Zod-validated. Every call streams: narration deltas reach
+   tool use, so no tools are used. `structuredOutput` is set per stage: adjudication runs with
+   the schema in the prompt, because the API refused its schema as too large to compile (HTTP 400
+   "compiled grammar is too large", first live Haiku playtest, 2026-12-15); interpretation and
+   interpret-and-narrate keep structured outputs. If the API refuses a schema anyway, that stage
+   falls back to the schema in the prompt; the answer is Zod-validated either way. Every call streams: narration deltas reach
    players as they arrive, and structured calls record time to first token.
-7. **Accounting.** The SDK's retries are off (`maxRetries: 0`): one call, one reservation. Every
-   SDK error is a possibly billed outcome: the reservation settles nothing and stays counted until
-   released by the orchestrator's normal path, and after a crash it is an unknown outcome that is
-   never resent (ADR 0017). A refusal (`stop_reason: refusal`) is a settled call whose answer the
+7. **Accounting.** The SDK's retries are off (`maxRetries: 0`): one call, one reservation. An
+   HTTP 400, 401, 403, 404, 413, 422 or 429 means the API refused the request before any model
+   work, so it is unbilled: the reservation is released and the orchestrator tries the same action
+   again (up to `maxAttemptsPerStage`). Every other SDK error (5xx, overload, timeout, a stream cut
+   short) is a possibly billed outcome: the reservation stays counted as unknown and the call is
+   never resent (ADR 0017). Until 2026-12-15 every error counted as possibly billed, so the first
+   live 400 ended the player's action instead of retrying it. A refusal (`stop_reason: refusal`) is a settled call whose answer the
    orchestrator rejects.
 8. **Durable spend ledger.** One append-only file for the whole server
    (`<data-dir>/spend/ledger.jsonl`), outside every session directory, so it survives new games,

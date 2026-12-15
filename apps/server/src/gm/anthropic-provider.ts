@@ -66,9 +66,23 @@ export function parseJsonAnswer(text: string): unknown {
   }
 }
 
-/** Every failure after the request may have left is possibly billed (ADR 0017 section 6). */
+/**
+ * HTTP statuses where the API refused the request before any model work: invalid request,
+ * authentication, permission, not found, too large, rate limited. Nothing is generated, so
+ * nothing is billed, and the orchestrator may try again.
+ */
+const REFUSED_BEFORE_WORK = new Set([400, 401, 403, 404, 413, 422, 429]);
+
+/**
+ * Every other failure after the request may have left is possibly billed (ADR 0017 section 6):
+ * a server error, an overload, a timeout or a dropped connection mid-stream.
+ */
 function providerError(error: unknown): ProviderError {
   if (error instanceof ProviderError) return error;
+  const status: unknown = error instanceof Anthropic.APIError ? error.status : undefined;
+  if (typeof status === 'number' && REFUSED_BEFORE_WORK.has(status)) {
+    return new ProviderError(`Anthropic API ${status}: ${(error as Error).message}`, 'no');
+  }
   const message =
     error instanceof Anthropic.APIError
       ? `Anthropic API ${error.status ?? 'error'}: ${error.message}`
@@ -98,7 +112,10 @@ export class AnthropicGmProvider implements GmProvider {
     this.now = options.now ?? (() => performance.now());
     this.log = options.log ?? (() => undefined);
     const on = options.profile.structuredOutput;
-    this.structured = { adjudication: on, interpretation: on, 'interpret-and-narrate': on };
+    this.structured =
+      typeof on === 'boolean'
+        ? { adjudication: on, interpretation: on, 'interpret-and-narrate': on }
+        : { ...on };
   }
 
   /** The request exactly as it is sent (without the stream flag). */

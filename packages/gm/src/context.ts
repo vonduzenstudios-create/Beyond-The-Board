@@ -164,6 +164,8 @@ export interface AdjudicationContext {
     readonly text: string;
   }[];
   readonly scene: {
+    /** The location's id: the one `present` preconditions name (never a region id). */
+    readonly locationId: string;
     readonly locationName: string;
     readonly creatures: readonly SceneCreature[];
     readonly objects: readonly SceneObject[];
@@ -452,6 +454,7 @@ export function retrieveContext(
       };
     }),
     scene: {
+      locationId: actor.locationId,
       locationName: location?.definition.name ?? actor.locationId,
       creatures,
       objects,

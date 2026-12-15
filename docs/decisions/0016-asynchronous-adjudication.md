@@ -193,7 +193,11 @@ functions: `present(entity, location)`, `conscious(entity)`, `not-condition(enti
 `not-engaged-hostile(entity)`, `within-range(a, b, feet)`, `object-state(gate, closed)`,
 `can-reach(agent, object)`, `attitude-at-least(npc, indifferent)`. Each intent type and each
 consequence category declares its engine preconditions; a committed check may add narrower ones,
-labelled as an AI ruling. The AI can never remove or weaken the engine's.
+labelled as an AI ruling. The AI can never remove or weaken the engine's. (Implemented
+2026-12-15:) at `CommitCheck` the session rejects a check whose own preconditions name an unknown
+entity or location (`unknown-target`), or are false already while nothing they name changed since
+the basis (`precondition-failed`): that is malformed GM output, and the GM may try again. Stale
+remains the outcome only when the basis changed what the failing precondition is about.
 
 **Commit-time check.** Every GM stage command carries `{ adjudicationId, stage, attempt, basis }`.
 Its handler:
