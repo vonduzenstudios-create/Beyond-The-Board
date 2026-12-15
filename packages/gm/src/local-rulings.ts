@@ -3,6 +3,7 @@ import type { ActionPurpose, ConsequenceInput } from '@btb/rules';
 import {
   creatureFootprint,
   describeRoom,
+  observerOf,
   distanceFeet,
   isObjectVisibleToParty,
   objectCells,
@@ -156,7 +157,15 @@ export function localRuling(
   if (!aimsAtCreature && isSurroundingsQuestion(record.text)) {
     const regionId = primaryRegionOf(world, state, actor.entityId);
     const room = regionId
-      ? describeRoom(world, state, actor.locationId, regionId, 'requested')
+      ? describeRoom(
+          world,
+          state,
+          actor.locationId,
+          regionId,
+          'requested',
+          undefined,
+          observerOf(world, state, actor.entityId),
+        )
       : undefined;
     if (room) return noRoll('look', room.text, 'question');
   }

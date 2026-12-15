@@ -107,6 +107,8 @@ export interface NarrationContext {
       state: ObjectState;
       inRoom: boolean;
       regionNames: string[];
+      /** Who carries it now; a carried object is with them, not where it was found. */
+      carriedBy?: string;
     }[];
   };
   /** What the party already knows. A failed attempt never undoes any of it. */
@@ -307,13 +309,20 @@ export function narrationContext(
     (object) =>
       object.locationId === actor?.locationId &&
       isObjectVisibleToParty(world, state, object) &&
-      (record.targetIds.includes(object.id) || inRoom(objectRegionIds(world, object))),
+      (record.targetIds.includes(object.id) ||
+        inRoom(objectRegionIds(world, object)) ||
+        (state.objects[object.id]?.carriedBy ?? null) !== null),
   );
   const known = knowledgeOf(state, 'party').discoveredSecrets.flatMap((secretId) => {
     const secret = world.adventure.secrets.find((candidate) => candidate.id === secretId);
     return secret ? [{ title: secret.name, text: secret.clue }] : [];
   });
   const ruled = ending.reason !== 'declined' && ending.status === 'resolved';
+  const carrierOf = (objectId: string): { carriedBy?: string } => {
+    const carrier = state.objects[objectId]?.carriedBy;
+    const creature = carrier ? state.creatures[carrier] : undefined;
+    return creature ? { carriedBy: creatureName(world, creature) } : {};
+  };
   return {
     adjudicationId: record.id,
     gm: personaOf(profile),
@@ -371,6 +380,7 @@ export function narrationContext(
         regionNames: objectRegionIds(world, object).map((id) =>
           regionNameOf(world, object.locationId, id),
         ),
+        ...carrierOf(object.id),
       })),
     },
     known,
@@ -460,7 +470,17 @@ export function deterministicSummary(context: NarrationContext): string {
   }
   for (const outcome of context.outcomes) lines.push(outcomeLine(outcome));
   if (context.objective?.justCompleted) lines.push(`Objective complete: ${context.objective.text}`);
-  if (lines.length === 0) lines.push(context.ending.notice || 'Nothing comes of it.');
+  if (context.unapplied > 0 && context.outcomes.length === 0) {
+    lines.push('That cannot happen as things stand.');
+  }
+  if (lines.length === 0) {
+    // Nothing changed: answer from the committed state instead of a generic notice.
+    const targeted = context.scene.objects.filter((o) => context.intent.targetIds.includes(o.id));
+    for (const object of targeted) {
+      lines.push(`The ${object.name.toLowerCase()} is ${object.state}.`);
+    }
+    lines.push(targeted.length > 0 ? 'Nothing else changes.' : 'Nothing comes of it.');
+  }
   return lines.join(' ');
 }
 

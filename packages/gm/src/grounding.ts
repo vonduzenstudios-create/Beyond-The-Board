@@ -20,7 +20,8 @@ import { creatureName } from './context';
  * - naming a hidden door the party has not found;
  * - saying a shut door opened, or that a door the party knows is still hidden;
  * - moving an NPC who is in another room into this one;
- * - talking about the GM in the third person.
+ * - talking about the GM in the third person;
+ * - using the engine's own vocabulary (outcome lists, schemas, field names) inside the fiction.
  *
  * Provenance: `implementation`.
  */
@@ -42,6 +43,10 @@ const HIDDEN =
   "(?:still hidden|remains? hidden|stays? hidden|no sign|nowhere to be|cannot find|can't find|could not find|couldn't find|is not there|isn't there|vanishe[sd]|hidden again|undiscovered)";
 const ARRIVES =
   '(?:walks|steps|comes|crosses|hurries|shuffles|kneels|crouches|joins you|stands beside you|is beside you|next to you|at your side|runs (?:his|her|their) hands?|presses|examines|studies the)';
+
+/** Words of the machinery, never of the world. Generic, not tied to any adventure. */
+const INTERNAL =
+  /\b(?:outcomes? (?:list|array)|consequences? (?:list|array)|the engine|schema|json|adjudications?|preconditions?|successtext|failuretext|targetids|stageref|permitted consequences?|ruling notice)\b/;
 
 export function groundingProblem(
   world: SessionWorld,
@@ -104,8 +109,14 @@ export function groundingProblem(
     }
   }
 
+  const internal = INTERNAL.exec(prose);
+  if (internal) return `It uses internal wording ("${internal[0]}").`;
+
   const gm = state.gameMasterId ? world.content.gameMasters.get(state.gameMasterId) : undefined;
-  if (gm && new RegExp(`\\b${esc(gm.name.toLowerCase())}\\b`).test(prose)) {
+  if (
+    /\bthe (?:gm|game master)\b/.test(prose) ||
+    (gm && new RegExp(`\\b${esc(gm.name.toLowerCase())}\\b`).test(prose))
+  ) {
     return 'It talks about the GM in the third person.';
   }
   return undefined;

@@ -266,14 +266,63 @@ function nearestCreature(view: PlayerView): Target | undefined {
   return best?.target;
 }
 
-/** "Where Tobin told me", "as Tobin said": a creature named as the source of what the player knows. */
+/**
+ * "Where Tobin told me", "as Tobin said", "the key I got from Tobin": a creature named as the
+ * source of what the player knows or holds, not the one the action is aimed at. "Take the key from
+ * it" still aims at it: only a finished acquisition ("got", "was given") makes a source.
+ */
 function namedAsSource(lower: string, name: string): boolean {
   const word = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   return (
     new RegExp(`\\b(?:where|what|as|like|that|how)\\s+(?:\\w+\\s+){0,2}${word}\\b`).test(lower) ||
     new RegExp(
+      `\\b(?:got|received|took|bought|stole|won|found|was given|were given|had)\\s+(?:\\w+\\s+){0,3}?from\\s+(?:\\w+\\s+){0,2}${word}\\b`,
+    ).test(lower) ||
+    new RegExp(`\\b${word}\\s+(?:gave|handed|lent|sold)\\b`).test(lower) ||
+    new RegExp(
       `\\b${word}\\s+(?:told|said|says|showed|mentioned|described|suggested|pointed|meant)\\b`,
     ).test(lower)
+  );
+}
+
+/** A question rather than a statement or an action. */
+function isQuestion(lower: string): boolean {
+  return (
+    /\?\s*$/.test(lower) ||
+    /^(?:so\s+|and\s+|ok(?:ay)?[,\s]+)?(?:where|what|who|why|how|when|which|is|are|can|could|do|does|did|will|would|should|may|might|have|has)\b/.test(
+      lower,
+    )
+  );
+}
+
+/** "Can I…?", "Is there anywhere to…?", "Would it work to…?": asking what is possible. */
+const ASKS_POSSIBILITY =
+  /^(?:so\s+|and\s+|ok(?:ay)?[,\s]+)?(?:can|could|may|might|should|would|is there|are there|is it possible|where can|where could|where should|how (?:can|could|do|would)|what (?:can|could|would|happens))\b/;
+
+/** Words a view knows a creature by: its name and the telling words of its description. */
+function creatureWords(view: PlayerView, creatureId: string): string[] {
+  const creature = view.creatures.find((c) => c.entityId === creatureId);
+  if (!creature) return [];
+  return [
+    ...words(creature.name),
+    ...words(creature.description ?? '').filter((word) => word.length >= 7),
+  ];
+}
+
+/** Whether the text speaks of the creature in the third person ("a skeleton", "the warden"). */
+function referredTo(lower: string, view: PlayerView, creatureId: string): boolean {
+  return creatureWords(view, creatureId).some((word) =>
+    new RegExp(
+      `\\b(?:a|an|the|this|that|these|those|his|her|their|its)\\s+(?:\\w+\\s+){0,2}${word}`,
+    ).test(lower),
+  );
+}
+
+function mentionsCreature(lower: string, view: PlayerView): boolean {
+  return view.creatures.some(
+    (creature) =>
+      !view.you.characterIds.includes(creature.entityId) &&
+      referredTo(lower, view, creature.entityId),
   );
 }
 
@@ -355,16 +404,33 @@ export function suggestIntent(
       kind: 'creature',
     });
   }
-  const verb = verbOf(lower);
+  // A question about someone ("Why is there a skeleton here?") is about them, not to them: they
+  // are a reference, and the question goes to whoever the player is talking with, or the GM.
+  const question = isQuestion(lower);
+  const secondPerson = /\b(?:you|your|yours|sir|madam|ma'am|friend)\b/.test(lower);
+  if (question && !secondPerson) {
+    for (let i = targets.length - 1; i >= 0; i -= 1) {
+      const target = targets[i]!;
+      if (target.kind === 'creature' && referredTo(lower, view, target.id)) targets.splice(i, 1);
+    }
+  }
+  let verb = verbOf(lower);
+  // Asking whether something can be done does not do it: the GM answers the question.
+  if (question && (verb === 'interact' || verb === 'search') && ASKS_POSSIBILITY.test(lower)) {
+    verb = undefined;
+  }
   const addressing = ADDRESS.test(lower) || verb === 'talk' || (verb && SOCIAL_SKILLS.has(verb));
   if (!targets.some((target) => target.kind === 'creature') && addressing) {
     // "Him", "sir" or a plain question: the person this player is already talking to, or else
     // the nearest one within earshot.
-    // The conversation continues only while the partner is still present.
+    // The conversation continues only while the partner is still present. A question that only
+    // talks about someone in the third person goes to the GM when no conversation is going on.
     const others = targetsIn(view).filter((target) => target.kind === 'creature');
+    const aboutSomeone =
+      question && !secondPerson && (mentionsCreature(lower, view) || ASKS_POSSIBILITY.test(lower));
     const continued =
       others.find((target) => target.id === partner && present(view, target.id)) ??
-      nearestCreature(view);
+      (aboutSomeone ? undefined : nearestCreature(view));
     if (continued) targets.unshift(continued);
   }
   const aimsAtCreature = targets.some((target) => target.kind === 'creature');
@@ -417,7 +483,9 @@ export function rollText(item: Extract<TranscriptItem, { kind: 'roll' }>, actor:
       : item.method === 'manual'
         ? ' · your dice'
         : '';
-  return `${actor} · ${check} · ${sum}${against} · ${item.success ? 'Success' : 'Failure'}${how}`;
+  // An open-ended look shows its total only: what was found tells the result (owner, log 02).
+  const verdict = item.openEnded ? '' : ` · ${item.success ? 'Success' : 'Failure'}`;
+  return `${actor} · ${check} · ${sum}${against}${verdict}${how}`;
 }
 
 export interface PlayModel {

@@ -49,6 +49,13 @@ voices installed on the device, no API calls, no subscription, no cost.
    character's words. Anything else is the GM's voice, so a line is never given to the wrong
    character. No server change was needed. This depends on the prompt convention; a structured
    speaker field in narration would be more reliable and is a phase 9 candidate.
+   Amended 2026-12-15 (playtest log 02): a name counts as the speaker only where it acts, at the
+   start of its sentence or clause (`Tobin squints`, `With a snort, Tobin turns`). A name later in
+   the clause is a listener (`He stares at Wren`, `he says to Wren`) and decides nothing, so the
+   conversation (last speaker, then the single creature aimed at, unless named only as a
+   listener) still applies. Two creatures aimed at with nothing else to go on is the GM's voice.
+   Only sentences that passed the grounding check are ever streamed (AI_GM_SPEC.md), so speech
+   never reads prose that the chat later drops.
 6. **What is spoken.** GM narration (streamed or from the chronicle), character dialogue and a
    the engine's room descriptions (the `room` items of the view's transcript: first entry, a changed
    room on return, a requested look), each once, in the GM's voice. Not spoken:

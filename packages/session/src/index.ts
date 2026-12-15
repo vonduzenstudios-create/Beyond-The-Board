@@ -69,7 +69,15 @@ export {
   partyKnowsSecret,
   regionIdsOf,
 } from './knowledge';
-export { describeRoom, primaryRegionOf, regionName, roomOf, type RoomDescription } from './rooms';
+export {
+  describeRoom,
+  observerOf,
+  primaryRegionOf,
+  regionName,
+  roomOf,
+  type Observer,
+  type RoomDescription,
+} from './rooms';
 export { TRANSCRIPT_KEPT, type TranscriptEntry } from './state';
 export { effectiveSettings } from './adjudication/common';
 export { MAX_ATTEMPTS_PER_STAGE } from './handlers/gm-stage';

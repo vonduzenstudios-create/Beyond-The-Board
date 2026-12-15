@@ -186,6 +186,9 @@ export function applyEvent(state: SessionState, event: GameEvent): SessionState 
                 total: p.total,
                 ...(p.dc !== undefined ? { dc: p.dc } : {}),
                 success: p.success,
+                ...(rolled.check.purpose === 'search' || rolled.check.purpose === 'question'
+                  ? { openEnded: true }
+                  : {}),
               },
             })
           : next;

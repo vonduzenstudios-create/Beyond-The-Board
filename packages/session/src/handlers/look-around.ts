@@ -1,4 +1,4 @@
-import { describeRoom, primaryRegionOf, roomDescribedEvent } from '../rooms';
+import { describeRoom, observerOf, primaryRegionOf, roomDescribedEvent } from '../rooms';
 import { accept, reject, type CommandDefinition } from './types';
 
 /**
@@ -18,7 +18,15 @@ export const lookAround: CommandDefinition<'LookAround'> = {
     }
     const regionId = primaryRegionOf(world, state, characterId);
     if (!regionId) return reject('not-visible', 'There is nothing to see here.');
-    const description = describeRoom(world, state, character.locationId, regionId, 'requested');
+    const description = describeRoom(
+      world,
+      state,
+      character.locationId,
+      regionId,
+      'requested',
+      undefined,
+      observerOf(world, state, characterId),
+    );
     if (!description) return reject('not-visible', 'There is nothing to see here.');
     return accept(
       roomDescribedEvent(world, character.locationId, regionId, 'requested', description),

@@ -257,6 +257,77 @@ describe('the play view-model', () => {
     );
   });
 
+  it('a creature the player got something from is the source, not the target (log 02, 172)', () => {
+    const v = view();
+    const line = 'Is there anywhere to use the key i got from mr bones';
+    const guess = suggestIntent(line, v);
+    expect(guess.targetIds).not.toContain('bones');
+    // Asking whether something can be done does not attempt it.
+    expect(guess.intentType).not.toBe('interact');
+    // Taking something from someone still aims at them.
+    expect(suggestIntent('I take the key from the restless bones', v).targetIds).toContain('bones');
+    // The same shape with other names and wording.
+    const mill = view({
+      creatures: [
+        { entityId: 'pc', name: 'Kestrel', position: { x: 360, y: 0, z: 360 } },
+        { entityId: 'miller', name: 'Hedda Vane', position: { x: 480, y: 0, z: 360 } },
+      ],
+      you: { playerId: 'p1', displayName: 'You', isHost: true, characterIds: ['pc'] },
+      objects: [{ id: 'trapdoor', name: 'Trapdoor' }],
+    } as unknown as Partial<PlayerView>);
+    expect(
+      suggestIntent('Could I open the trapdoor with the coin Hedda gave me?', mill).targetIds,
+    ).not.toContain('miller');
+    expect(suggestIntent('Could I open the trapdoor?', mill).intentType).toBe('improvise');
+    expect(suggestIntent('I open the trapdoor.', mill)).toEqual({
+      intentType: 'interact',
+      targetIds: ['trapdoor'],
+    });
+  });
+
+  it('a question about someone is not addressed to them (log 02, 83)', () => {
+    const v = view({
+      creatures: [
+        { entityId: 'hero', name: 'Wren Ashford', position: { x: 2160, y: 0, z: 240 } },
+        {
+          entityId: 'bones',
+          name: 'Restless bones',
+          description: 'A skeleton in rusted mail.',
+          position: { x: 2280, y: 0, z: 240 },
+        },
+      ],
+    } as unknown as Partial<PlayerView>);
+    expect(suggestIntent('Why is there a skeleton here', v)).toEqual({
+      intentType: 'improvise',
+      targetIds: [],
+    });
+    // Spoken to, the same creature is the recipient.
+    expect(suggestIntent('Why are you here, skeleton?', v)).toMatchObject({
+      intentType: 'talk',
+      targetIds: ['bones'],
+    });
+    // During a conversation, a question about someone else goes to the partner.
+    expect(suggestIntent('What about the skeleton?', view(), 'warden')).toEqual({
+      intentType: 'talk',
+      targetIds: ['warden'],
+    });
+  });
+
+  it('the player’s own choice overrides the guess when declaring', () => {
+    const { model, sent } = setup(view());
+    model.draft.value = 'Why is there a skeleton here';
+    // The guess sends the question to the GM...
+    expect(model.suggestion.value.targetIds).not.toContain('bones');
+    // ...but a manual choice is kept exactly.
+    model.chosenIntent.value = 'talk';
+    model.chosenTargets.value = ['bones'];
+    model.declare();
+    expect(sent[0]).toMatchObject({
+      type: 'DeclareIntent',
+      payload: { intentType: 'talk', targetIds: ['bones'] },
+    });
+  });
+
   it('drops a conversation partner who is no longer present', () => {
     const far = view({
       creatures: [
@@ -309,6 +380,10 @@ describe('the play view-model', () => {
     );
     expect(rollText({ ...roll, initiatedBy: 'system' }, 'Wren Ashford')).toMatch(
       /rolled automatically$/,
+    );
+    // Open-ended information gathering: the total, and the narration tells what was found.
+    expect(rollText({ ...roll, skill: 'perception', openEnded: true }, 'Wren Ashford')).toBe(
+      'Wren Ashford · Perception · 12 + 4 = 16',
     );
     const transcript = [
       {
