@@ -1,11 +1,23 @@
 import { ContentIdSchema, PositionSchema, RuntimeIdSchema } from '@btb/core';
 import {
+  AbilitySchema,
+  AttitudeSchema,
   CampaignSettingOverridesSchema,
   CampaignSettingsSchema,
   CreatureSizeSchema,
+  DiceRequestSchema,
+  IntentTypeSchema,
+  ObjectStateSchema,
+  RawDieSchema,
+  RollMethodSchema,
+  SkillSchema,
+  TemporaryEffectSchema,
 } from '@btb/rules';
 import { MapViewSchema } from '@btb/spatial';
 import { z } from 'zod';
+import { AdjudicationIdSchema, AdjudicationStatusSchema, QueueIdSchema } from './adjudication';
+import { CommandSchema } from './commands';
+import { GridCellSchema } from './shared';
 
 /**
  * Everything one player is allowed to know, built by the session's projection. Never contains
@@ -21,6 +33,10 @@ export const CreatureViewSchema = z.object({
   position: PositionSchema,
   /** Player controlling this creature, if any. */
   controlledBy: RuntimeIdSchema.nullable(),
+  /** For NPCs: how they feel about the party, and what anyone can see of them. */
+  attitude: AttitudeSchema.optional(),
+  description: z.string().optional(),
+  effects: z.array(TemporaryEffectSchema),
 });
 export type CreatureView = z.infer<typeof CreatureViewSchema>;
 
@@ -31,6 +47,57 @@ export const PlayerSummarySchema = z.object({
   characterIds: z.array(ContentIdSchema),
 });
 export type PlayerSummary = z.infer<typeof PlayerSummarySchema>;
+
+export const ObjectViewSchema = z.object({
+  id: ContentIdSchema,
+  name: z.string(),
+  description: z.string(),
+  state: ObjectStateSchema,
+  /** A door sits between two cells; a feature in one. */
+  cells: z.array(GridCellSchema).min(1).max(2),
+  kind: z.enum(['door', 'feature']),
+});
+export type ObjectView = z.infer<typeof ObjectViewSchema>;
+
+/** The adjudication holding the GM's attention, as the table sees it. */
+export const AdjudicationViewSchema = z.object({
+  adjudicationId: AdjudicationIdSchema,
+  actorId: ContentIdSchema,
+  intentType: IntentTypeSchema,
+  text: z.string(),
+  status: AdjudicationStatusSchema,
+  clarification: z.object({ question: z.string(), deadlineAt: z.number() }).optional(),
+  participation: z
+    .object({ characterIds: z.array(ContentIdSchema), prompt: z.string(), deadlineAt: z.number() })
+    .optional(),
+  /** Whether other characters may still assist (before a check is committed). */
+  assistOpen: z.boolean(),
+  participants: z.array(z.object({ characterId: ContentIdSchema, kind: z.string() })),
+  roll: z
+    .object({
+      ability: AbilitySchema,
+      skill: SkillSchema.optional(),
+      dc: z.number().int().optional(),
+      request: DiceRequestSchema,
+      deadlineAt: z.number().nullable(),
+      /** True for the player who must roll. */
+      yours: z.boolean(),
+    })
+    .optional(),
+  result: z
+    .object({
+      method: RollMethodSchema,
+      initiatedBy: z.enum(['player', 'system']),
+      rawDice: z.array(RawDieSchema),
+      kept: z.array(z.number().int()),
+      modifierTotal: z.number().int(),
+      total: z.number().int(),
+      dc: z.number().int().optional(),
+      success: z.boolean(),
+    })
+    .optional(),
+});
+export type AdjudicationView = z.infer<typeof AdjudicationViewSchema>;
 
 export const PlayerViewSchema = z.object({
   /** Sequence number of the last event reflected in this view. */
@@ -50,5 +117,37 @@ export const PlayerViewSchema = z.object({
     map: MapViewSchema,
   }),
   creatures: z.array(CreatureViewSchema),
+  objects: z.array(ObjectViewSchema),
+  objective: z.object({ text: z.string(), complete: z.boolean() }).nullable(),
+  /** Who has the GM's attention, or null during free exploration (ADR 0016). */
+  attention: z
+    .object({
+      adjudicationId: AdjudicationIdSchema,
+      characterId: ContentIdSchema,
+      phase: z.enum(['adjudicating', 'presenting']),
+    })
+    .nullable(),
+  adjudication: AdjudicationViewSchema.nullable(),
+  /** Characters waiting for the GM, in order. Your own entries carry their id and command. */
+  queue: z.array(
+    z.object({
+      characterId: ContentIdSchema,
+      queueId: QueueIdSchema.optional(),
+      command: CommandSchema.optional(),
+    }),
+  ),
+  /** What your characters know: discoveries and recorded facts (audit F8). */
+  journal: z.array(
+    z.object({
+      kind: z.enum(['discovery', 'fact']),
+      title: z.string(),
+      text: z.string(),
+      private: z.boolean(),
+    }),
+  ),
+  /** Recent GM narration you received, oldest first. */
+  chronicle: z.array(
+    z.object({ adjudicationId: AdjudicationIdSchema, text: z.string(), private: z.boolean() }),
+  ),
 });
 export type PlayerView = z.infer<typeof PlayerViewSchema>;

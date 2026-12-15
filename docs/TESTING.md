@@ -15,32 +15,56 @@ production build. GitHub Actions runs the same command on every push and pull re
 | `pnpm test`             | Vitest, all in Node                                                     |
 | `pnpm build`            | Vite production build of `apps/client`                                  |
 
-### What the tests cover (99 tests, 16 files)
+### What the tests cover (165 tests, 21 files)
 
 - `core`: seeded RNG determinism and range, unit conversions.
-- `rules`: sizes, campaign settings resolution.
+- `rules`: sizes, campaign settings resolution, dice (`dice.test.ts`: advantage 8 and 17 with +5
+  is 22, disadvantage, mixed and percentile terms, identical results whatever the dice source, no
+  automatic natural 20 or 1, manual entry validation, ability modifiers, consequence bounds).
 - `spatial`: map building and walls, pathfinding (walls, corners, occupancy, budgets), visibility.
-- `content`: bundle loading, duplicate ids, cross-references, bad placements.
+- `content`: bundle loading, duplicate ids, cross-references, bad placements, objects, secrets,
+  NPC data and the objective.
 - `protocol`: message encoding and rejection of malformed messages.
 - `session`: every command handler, projection with no hidden data, save and restore, and the
-  two-simulated-client integration test (`two-clients.test.ts`). Audit regression tests:
+  two-simulated-client integration test (`two-clients.test.ts`). Every session test runs
+  `checkInvariants` after each command. Audit regression tests:
   - `command-ledger.test.ts` (F1, F2): a resend after save and restore is not applied twice;
     accepted and rejected outcomes are replayed, a rejection even after the state changed; reuse
     of an id with a different payload is refused; ids are scoped per player and for the GM; the
-    per-issuer bound; ledgers that contradict their state are refused; version 1 saves migrate.
+    per-issuer bound; ledgers that contradict their state are refused; older saves migrate.
   - `issuers.test.ts` (F3): GM authority is independent of being the host, needs a selected GM,
     and cannot issue player commands.
   - `atomicity.test.ts` (F10): a reducer failure on the second event of a command commits nothing
     and records nothing; the host answers `internal-error` and keeps serving.
   - `two-clients.test.ts`: replayed results on the wire, a host message carrying a GM issuer still
     acts as the host, other players never receive a command's id.
-- Still missing from audit F12, to add with their fixes: invariant checks after every command and
-  on loading corrupted saves (F6, with the server journal); a hidden NPC moving while two clients
-  are connected (F7); a two-player random-command property test checking invariants, replay
-  equality and leaks; the asynchronous adjudication scenarios S1 to S23 in ADR 0016 (guard, queue,
-  rolls, presentation, timeouts, disconnects, restarts); the recovery and spend tests in ADR 0017;
-  the roll input tests in ADR 0019 (virtual and manual entry); hidden blockers once line of sight
-  lands (F11). All planned for phase 3 unless stated.
+  - `adjudication.test.ts`: ADR 0016 scenarios S1 to S20 and S23 with a scripted GM. S6: in every
+    phase (pending, clarifying, awaiting-roll, rolled, presenting, narrated, free) another player's
+    resync is answered at once with nothing queued, logged or recorded, their move queues and its
+    cancellation is accepted at once, and the host's skip runs immediately.
+    (`test/table.ts`): the guard and the queue, stale answers, free exploration, queued moves
+    revalidated, cancellation and replacement, assistance, the player's roll, double rolls, manual
+    entry, automatic rolls on timeout and disconnect, change after the roll, presentation (host
+    skip, silent clients, failed narration), timeouts, unanswered clarifications, duplicate GM
+    answers, the watermark, invalid output and retries.
+  - `knowledge-and-rulings.test.ts` (F8 and rulings): secret doors found by search, discoveries
+    nothing could reveal, NPCs telling secrets, private lore following its character, NPC memory,
+    renames, forbidden categories, attitude limits by leniency, engine preconditions, path B,
+    temporary effects, DC visibility, settings refused while the GM is busy.
+  - `review-findings.test.ts` (independent review of PR 5): participation rulings once only,
+    within committed bounds, within the window and the asking attempt, never for assistance; a
+    clarification answer invalidates the attempt that asked; narration committed after a skip;
+    stale notices without hidden creatures; a refused timer still fires later.
+  - `host-and-durability.test.ts` (F6, F7, ADR 0017 session side): queued then final results on
+    the wire, narration streamed only to its holders, disconnect grace, timers on tick, hidden NPC
+    changes never reach clients, other players' queued commands hidden, replay of committed batches
+    rebuilds identical state and ledger, prepared submissions refused after another commit,
+    corrupted saves refused with every violation, a save in the middle of an adjudication, version
+    2 saves migrate.
+- Still missing: S21 and S22 and the
+  spend tests in ADR 0017 (with `packages/gm`); kill-and-recover and journal tests (with
+  `apps/server`); a two-player random-command property test checking invariants, replay equality
+  and leaks; hidden blockers once line of sight lands (F11).
 - `rendering`: board transform clamping and fit-to-table scale.
 - `ui`: the GM selection view-model.
 

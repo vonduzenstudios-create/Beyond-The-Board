@@ -1,0 +1,402 @@
+import {
+  consequenceWithinBound,
+  maxAttitudeSteps,
+  type CheckSpec,
+  type Consequence,
+  type ConsequenceBound,
+} from '@btb/rules';
+import {
+  changedSinceBasis,
+  checkStageRef,
+  effectiveSettings,
+  endEvent,
+  enginePreconditions,
+  failingPrecondition,
+  findRecord,
+  isTerminal,
+  requiredBasisKeys,
+} from '../adjudication/common';
+import { applyConsequences, engineLimitProblem } from '../adjudication/consequences';
+import {
+  checkAdvantage,
+  checkModifiers,
+  diceRequestFor,
+  resolveWith,
+  shownDc,
+} from '../adjudication/resolution';
+import type { AdjudicationRecord, SessionState } from '../state';
+import { findGameMaster, type SessionWorld } from '../world';
+import {
+  accept,
+  reject,
+  type CommandDefinition,
+  type HandlerOutcome,
+  type PendingEvent,
+} from './types';
+
+/** Attempts allowed per stage, including clarification rounds. Retries are the orchestrator's call. */
+export const MAX_ATTEMPTS_PER_STAGE = 4;
+
+/**
+ * The commit-time check before a GM answer applies (ADR 0016 section 5): if the adjudication's
+ * preconditions no longer hold, the answer is accepted but ends the adjudication `stale`.
+ */
+function staleEnding(
+  world: SessionWorld,
+  state: SessionState,
+  record: AdjudicationRecord,
+  at: number,
+  extra: CheckSpec['preconditions'] = [],
+): PendingEvent | undefined {
+  const actor = state.creatures[record.actorId];
+  const engine = actor
+    ? enginePreconditions(world, actor, record.intentType, record.targetIds, state)
+    : undefined;
+  const failed =
+    !engine ||
+    !engine.ok ||
+    failingPrecondition(world, state, [...engine.value, ...record.preconditions, ...extra]);
+  if (!failed) return undefined;
+  return endEvent(state, record, 'stale', 'stale', at, changedSinceBasis(state, record.basis));
+}
+
+function engineLimits(
+  world: SessionWorld,
+  state: SessionState,
+  consequences: readonly Consequence[],
+): HandlerOutcome | undefined {
+  const settings = effectiveSettings(world, state);
+  for (const consequence of consequences) {
+    const problem = engineLimitProblem(world, state, settings, consequence);
+    if (problem) return reject('out-of-bounds', problem);
+  }
+  return undefined;
+}
+
+export const startAdjudicationAttempt: CommandDefinition<'StartAdjudicationAttempt'> = {
+  issuers: { gm: true },
+  notPermitted: 'Only the GM starts adjudication attempts.',
+  handle: ({ world, state, at }, command) => {
+    const { adjudicationId, stage, attempt, basis } = command.payload;
+    const found = findRecord(state, adjudicationId);
+    if (!found.ok) return { ok: false, rejection: found.rejection };
+    const record = found.value;
+    if (isTerminal(record) || state.attention?.adjudicationId !== record.id) {
+      return reject('not-now', 'That adjudication is not active.');
+    }
+    const expectedStatus =
+      stage === 'adjudication' ? 'pending' : stage === 'interpretation' ? 'rolled' : undefined;
+    if (record.status !== expectedStatus) {
+      return reject('not-now', `No ${stage} attempt while the adjudication is ${record.status}.`);
+    }
+    if (stage === 'interpretation' && record.check?.interpretation === 'committed') {
+      return reject('not-now', 'This check was committed with outcomes per result.');
+    }
+    const expectedAttempt = record.stage === stage ? record.attempt + 1 : 1;
+    if (attempt !== expectedAttempt)
+      return reject('not-now', `The next attempt is ${expectedAttempt}.`);
+    if (attempt > MAX_ATTEMPTS_PER_STAGE)
+      return reject('not-now', 'No attempts left for this stage.');
+    const required = requiredBasisKeys(world, state, record);
+    for (const id of required.entities) {
+      if (!(id in basis.entities))
+        return reject('invalid-message', `The basis must include ${id}.`);
+    }
+    for (const key of required.presence) {
+      if (!(key in basis.presence))
+        return reject('invalid-message', `The basis must include ${key}.`);
+    }
+    for (const [id, rev] of Object.entries(basis.entities)) {
+      const current = state.creatures[id]?.rev ?? state.objects[id]?.rev;
+      if (current === undefined || rev > current) {
+        return reject('invalid-message', `The basis names an unknown revision of ${id}.`);
+      }
+    }
+    return accept({
+      type: 'AdjudicationAttemptStarted',
+      payload: {
+        adjudicationId,
+        stage,
+        attempt,
+        basis,
+        deadlineAt: Math.min(at + state.timing.stageMs, record.capAt),
+      },
+      audience: { kind: 'server' },
+    });
+  },
+};
+
+export const requestClarification: CommandDefinition<'RequestClarification'> = {
+  issuers: { gm: true },
+  notPermitted: 'Only the GM asks for clarification.',
+  handle: ({ state, at }, command) => {
+    const checked = checkStageRef(state, command.payload.ref, ['pending']);
+    if (!checked.ok) return { ok: false, rejection: checked.rejection };
+    const record = checked.value;
+    return accept({
+      type: 'ClarificationRequested',
+      payload: {
+        adjudicationId: record.id,
+        question: command.payload.question,
+        deadlineAt: Math.min(at + state.timing.clarificationMs, record.capAt),
+      },
+      audience: { kind: 'party' },
+    });
+  },
+};
+
+function boundProblem(
+  world: SessionWorld,
+  state: SessionState,
+  bound: ConsequenceBound,
+  allowed: readonly string[],
+  maxSteps: number,
+): string | undefined {
+  if (!allowed.includes(bound.category)) return `This GM may not use ${bound.category} rulings.`;
+  switch (bound.category) {
+    case 'npc-attitude':
+      if (state.creatures[bound.npcId]?.attitude === undefined)
+        return `${bound.npcId} is not an NPC.`;
+      if (bound.maxSteps > maxSteps)
+        return 'That attitude change is larger than the campaign allows.';
+      return undefined;
+    case 'discovery':
+      return bound.secretIds.every((id) =>
+        world.adventure.secrets.some((secret) => secret.id === id),
+      )
+        ? undefined
+        : 'Unknown secret.';
+    case 'environment':
+      return state.objects[bound.objectId] ? undefined : `Unknown object ${bound.objectId}.`;
+    case 'temporary-effect':
+      return bound.targetIds.every((id) => state.creatures[id]) ? undefined : 'Unknown target.';
+    case 'rename-entity':
+      return bound.entityIds.every((id) => state.creatures[id]) ? undefined : 'Unknown creature.';
+    default:
+      return undefined;
+  }
+}
+
+/** Whether every consequence falls inside one of the bounds. */
+function outsideBounds(
+  state: SessionState,
+  consequences: readonly Consequence[],
+  bounds: readonly ConsequenceBound[],
+): Consequence | undefined {
+  return consequences.find(
+    (consequence) =>
+      !bounds.some((bound) =>
+        consequenceWithinBound(
+          consequence,
+          bound,
+          consequence.category === 'npc-attitude'
+            ? state.creatures[consequence.npcId]?.attitude
+            : undefined,
+        ),
+      ),
+  );
+}
+
+/**
+ * Commits the check before anyone rolls (ADR 0009, ADR 0016 section 6): the DC, modifiers,
+ * advantage, permitted consequences with bounds and a default outcome per result. No die is
+ * rolled; the record waits for the player. Help can no longer be added.
+ */
+export const commitCheck: CommandDefinition<'CommitCheck'> = {
+  issuers: { gm: true },
+  notPermitted: 'Only the GM commits checks.',
+  handle: ({ world, state, at }, command) => {
+    const checked = checkStageRef(state, command.payload.ref, ['pending']);
+    if (!checked.ok) return { ok: false, rejection: checked.rejection };
+    const record = checked.value;
+    const { check } = command.payload;
+    const stale = staleEnding(world, state, record, at, check.preconditions);
+    if (stale) return accept(stale);
+
+    const gm = findGameMaster(world, state.gameMasterId)!;
+    const settings = effectiveSettings(world, state);
+    for (const bound of check.permitted) {
+      const problem = boundProblem(
+        world,
+        state,
+        bound,
+        gm.allowedRulingCategories,
+        maxAttitudeSteps(settings.rulesLeniency),
+      );
+      if (problem) return reject('out-of-bounds', problem);
+    }
+    for (const result of ['success', 'failure'] as const) {
+      const outside = outsideBounds(state, check.outcomes[result], check.permitted);
+      if (outside) {
+        return reject(
+          'out-of-bounds',
+          `The ${result} outcome includes a ${outside.category} ruling outside the permitted bounds.`,
+        );
+      }
+    }
+
+    const actor = state.creatures[record.actorId]!;
+    const { advantage, disadvantage, consumed } = checkAdvantage(world, state, record, check);
+    const request = diceRequestFor(checkModifiers(world, actor, check), advantage, disadvantage);
+    const timeout = settings.rollTimeoutSeconds;
+    const rollDeadlineAt = timeout > 0 ? Math.min(at + timeout * 1000, record.capAt) : null;
+    const dc = shownDc(world, state, check);
+    return accept(
+      {
+        type: 'CheckCommitted',
+        payload: {
+          adjudicationId: record.id,
+          check,
+          preconditions: check.preconditions,
+          request,
+          rollDeadlineAt,
+        },
+        audience: { kind: 'server' },
+      },
+      {
+        type: 'RollRequested',
+        payload: {
+          adjudicationId: record.id,
+          actorId: record.actorId,
+          ability: check.ability,
+          ...(check.skill ? { skill: check.skill } : {}),
+          ...(dc !== undefined ? { dc } : {}),
+          request,
+          rollDeadlineAt,
+        },
+        audience: { kind: 'party' },
+      },
+      ...consumed.map((effect): PendingEvent => ({
+        type: 'TemporaryEffectChanged',
+        payload: { entityId: record.actorId, effect, applied: false },
+        audience: { kind: 'party' },
+      })),
+    );
+  },
+};
+
+/** The GM resolves the action with no roll (path D). Consequences are bounded by the engine. */
+export const resolveWithoutRoll: CommandDefinition<'ResolveWithoutRoll'> = {
+  issuers: { gm: true },
+  notPermitted: 'Only the GM resolves actions.',
+  handle: ({ world, state, at }, command) => {
+    const checked = checkStageRef(state, command.payload.ref, ['pending']);
+    if (!checked.ok) return { ok: false, rejection: checked.rejection };
+    const record = checked.value;
+    const limited = engineLimits(world, state, command.payload.consequences);
+    if (limited) return limited;
+    return accept(
+      ...resolveWith(world, state, record, command.payload.consequences, 'no-roll', at),
+    );
+  },
+};
+
+export const declineIntent: CommandDefinition<'DeclineIntent'> = {
+  issuers: { gm: true },
+  notPermitted: 'Only the GM declines actions.',
+  handle: ({ state, at }, command) => {
+    const checked = checkStageRef(state, command.payload.ref, ['pending']);
+    if (!checked.ok) return { ok: false, rejection: checked.rejection };
+    return accept(endEvent(state, checked.value, 'resolved', 'declined', at));
+  },
+};
+
+/**
+ * Interpretation of the confirmed result (ADR 0016 section 5): only consequences inside the
+ * committed bounds; the roll stands, so a consequence whose own preconditions fail is recorded as
+ * not applied, and if the adjudication's preconditions fail nothing applies.
+ */
+export const resolveAdjudication: CommandDefinition<'ResolveAdjudication'> = {
+  issuers: { gm: true },
+  notPermitted: 'Only the GM interprets results.',
+  handle: ({ world, state, at }, command) => {
+    const checked = checkStageRef(state, command.payload.ref, ['rolled']);
+    if (!checked.ok) return { ok: false, rejection: checked.rejection };
+    const record = checked.value;
+    const { consequences } = command.payload;
+    const outside = outsideBounds(state, consequences, record.check!.permitted);
+    if (outside) {
+      return reject(
+        'out-of-bounds',
+        `A ${outside.category} ruling is outside the committed bounds.`,
+      );
+    }
+    const limited = engineLimits(world, state, consequences);
+    if (limited) return limited;
+    return accept(...resolveWith(world, state, record, consequences, 'resolved', at));
+  },
+};
+
+export const requestParticipation: CommandDefinition<'RequestParticipation'> = {
+  issuers: { gm: true },
+  notPermitted: 'Only the GM asks for participation.',
+  handle: ({ state, at }, command) => {
+    const checked = checkStageRef(state, command.payload.ref, [
+      'pending',
+      'awaiting-roll',
+      'rolled',
+    ]);
+    if (!checked.ok) return { ok: false, rejection: checked.rejection };
+    const record = checked.value;
+    const { characterIds, prompt } = command.payload;
+    for (const id of characterIds) {
+      const character = state.creatures[id];
+      if (!character || character.faction !== 'party' || id === record.actorId) {
+        return reject('unknown-target', `${id} cannot be asked to participate.`);
+      }
+    }
+    return accept({
+      type: 'ParticipationRequested',
+      payload: {
+        adjudicationId: record.id,
+        characterIds: [...characterIds],
+        prompt,
+        deadlineAt: Math.min(at + state.timing.participationMs, record.capAt),
+      },
+      audience: { kind: 'party' },
+    });
+  },
+};
+
+/**
+ * What a requested participant's answer does. Checked like every GM answer (ADR 0016 sections 5
+ * and 13): the attempt that asked, an open window, one ruling per participant, the committed
+ * bounds once a check is committed, and the engine's limits.
+ */
+export const resolveParticipation: CommandDefinition<'ResolveParticipation'> = {
+  issuers: { gm: true },
+  notPermitted: 'Only the GM rules on participation.',
+  handle: ({ world, state, at }, command) => {
+    const { ref, characterId, consequences } = command.payload;
+    const checked = checkStageRef(state, ref, ['pending', 'awaiting-roll', 'rolled']);
+    if (!checked.ok) return { ok: false, rejection: checked.rejection };
+    const record = checked.value;
+    const window = record.participation;
+    if (!window || at > window.deadlineAt || !window.characterIds.includes(characterId)) {
+      return reject('window-closed', 'The GM is no longer asking for that.');
+    }
+    const participant = record.participants.find(
+      (candidate) => candidate.characterId === characterId && candidate.kind === 'requested',
+    );
+    if (!participant) return reject('not-now', `${characterId} has not answered the GM.`);
+    if (participant.resolved) return reject('no-change', 'That answer has already been ruled on.');
+    if (record.check) {
+      const outside = outsideBounds(state, consequences, record.check.permitted);
+      if (outside) {
+        return reject(
+          'out-of-bounds',
+          `A ${outside.category} ruling is outside the committed bounds.`,
+        );
+      }
+    }
+    const limited = engineLimits(world, state, consequences);
+    if (limited) return limited;
+    const outcome = applyConsequences(world, state, characterId, consequences);
+    if (outcome.events.length === 0) return reject('no-change', 'None of that applies now.');
+    return accept(...outcome.events, {
+      type: 'ParticipationResolved',
+      payload: { adjudicationId: record.id, characterId },
+      audience: { kind: 'party' },
+    });
+  },
+};

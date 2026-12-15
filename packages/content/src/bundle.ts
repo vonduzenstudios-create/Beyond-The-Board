@@ -168,4 +168,104 @@ function checkAdventure(
       occupied.set(key, placement.entityId);
     }
   }
+  checkAdventureExtras(adventure, entityIds, maps, problems);
+}
+
+/** Interactive objects, secrets, NPC data and the objective must all point at real things. */
+function checkAdventureExtras(
+  adventure: Adventure,
+  entityIds: ReadonlySet<string>,
+  maps: ReadonlyMap<string, ReturnType<typeof buildGridMap>>,
+  problems: ContentProblem[],
+): void {
+  const path = `adventures/${adventure.id}`;
+  const locations = new Map(adventure.locations.map((location) => [location.id, location]));
+  const edgeKind = (locationId: string, between: readonly (readonly [number, number])[]) => {
+    const location = locations.get(locationId);
+    const [[a1, b1], [a2, b2]] = between as [[number, number], [number, number]];
+    return location?.map.edges.find((edge) => {
+      const [[c1, r1], [c2, r2]] = edge.between;
+      return (
+        (c1 === a1 && r1 === b1 && c2 === a2 && r2 === b2) ||
+        (c1 === a2 && r1 === b2 && c2 === a1 && r2 === b1)
+      );
+    })?.kind;
+  };
+  const regionIds = (locationId: string): Set<string> =>
+    new Set(Object.values(locations.get(locationId)?.map.regions ?? {}).map((region) => region.id));
+
+  const objectIds = new Set<string>();
+  for (const object of adventure.objects) {
+    if (objectIds.has(object.id) || entityIds.has(object.id)) {
+      problems.push({ path, message: `object id "${object.id}" is used twice` });
+    }
+    objectIds.add(object.id);
+    const map = maps.get(object.locationId);
+    if (!map) {
+      problems.push({
+        path,
+        message: `object "${object.id}" uses unknown location "${object.locationId}"`,
+      });
+      continue;
+    }
+    if (object.place.kind === 'door') {
+      if (edgeKind(object.locationId, object.place.between) !== 'doorway') {
+        problems.push({ path, message: `door "${object.id}" is not on a doorway edge` });
+      }
+    } else {
+      const [col, row] = object.place.cell;
+      if (!isFloor(map, { col, row })) {
+        problems.push({ path, message: `object "${object.id}" is not on a floor cell` });
+      }
+    }
+  }
+
+  const secretIds = new Set<string>();
+  for (const secret of adventure.secrets) {
+    if (secretIds.has(secret.id))
+      problems.push({ path, message: `secret id "${secret.id}" is used twice` });
+    secretIds.add(secret.id);
+    if (!locations.has(secret.locationId)) {
+      problems.push({
+        path,
+        message: `secret "${secret.id}" uses unknown location "${secret.locationId}"`,
+      });
+      continue;
+    }
+    if (secret.kind === 'secret-door') {
+      if (!secret.between || edgeKind(secret.locationId, secret.between) !== 'secret-door') {
+        problems.push({ path, message: `secret door "${secret.id}" is not on a secret-door edge` });
+      }
+    }
+    const known = regionIds(secret.locationId);
+    for (const id of [...secret.revealsRegions, ...secret.discoverableFrom]) {
+      if (!known.has(id))
+        problems.push({ path, message: `secret "${secret.id}" names unknown region "${id}"` });
+    }
+  }
+
+  for (const placement of adventure.placements) {
+    if (!placement.npc) continue;
+    if (placement.faction === 'party') {
+      problems.push({
+        path,
+        message: `party character "${placement.entityId}" cannot have NPC data`,
+      });
+    }
+    for (const id of placement.npc.knows) {
+      if (!secretIds.has(id)) {
+        problems.push({
+          path,
+          message: `NPC "${placement.entityId}" knows unknown secret "${id}"`,
+        });
+      }
+    }
+  }
+
+  if (adventure.objective && !objectIds.has(adventure.objective.completeWhen.objectId)) {
+    problems.push({
+      path,
+      message: `objective names unknown object "${adventure.objective.completeWhen.objectId}"`,
+    });
+  }
 }

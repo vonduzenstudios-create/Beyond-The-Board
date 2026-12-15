@@ -3,8 +3,12 @@ import { footprintCells } from '@btb/rules';
 import { footprintAt, positionForAnchor } from '@btb/spatial';
 import { newlyRevealedRegionIds } from './knowledge';
 import {
+  DEFAULT_TIMING,
+  emptyKnowledge,
   SESSION_STATE_VERSION,
+  type AdjudicationTiming,
   type CreatureRecord,
+  type ObjectRecord,
   type PlayerRecord,
   type SessionState,
 } from './state';
@@ -23,6 +27,8 @@ export interface SessionSetup {
   readonly players: readonly PlayerSetup[];
   /** Seed for the session RNG. Pass a fixed value in tests; a random one in play. */
   readonly seed: number;
+  /** Adjudication deadlines (server configuration); defaults otherwise. */
+  readonly timing?: Partial<AdjudicationTiming>;
 }
 
 /** Initial state from the adventure's placements. Validates player/character assignments. */
@@ -65,11 +71,20 @@ export function createInitialState(world: SessionWorld, setup: SessionSetup): Se
       locationId: placement.locationId,
       position: positionForAnchor({ col, row }, footprintCells(template.size)),
       controlledBy,
+      rev: 0,
+      ...(placement.npc ? { attitude: placement.npc.attitude } : {}),
+      effects: [],
+      memory: [],
     };
   }
   for (const characterId of controllerOf.keys()) {
     if (!creatures[characterId])
       throw new Error(`Player controls unknown character "${characterId}"`);
+  }
+
+  const objects: Record<string, ObjectRecord> = {};
+  for (const object of world.adventure.objects) {
+    objects[object.id] = { id: object.id, state: object.state, rev: 0 };
   }
 
   let state: SessionState = {
@@ -81,7 +96,15 @@ export function createInitialState(world: SessionWorld, setup: SessionSetup): Se
     campaignOverrides: {},
     players,
     creatures,
-    partyKnowledge: { revealedRegions: {} },
+    objects,
+    knowledge: { party: emptyKnowledge() },
+    presence: {},
+    attention: null,
+    actionQueue: [],
+    adjudications: {},
+    adjudicationWatermark: 0,
+    chronicle: [],
+    timing: { ...DEFAULT_TIMING, ...setup.timing },
     rng: rngStateFromSeed(setup.seed),
   };
 
@@ -98,6 +121,6 @@ export function createInitialState(world: SessionWorld, setup: SessionSetup): Se
   for (const [locationId, cells] of byLocation) {
     revealedRegions[locationId] = newlyRevealedRegionIds(world, state, locationId, cells);
   }
-  state = { ...state, partyKnowledge: { revealedRegions } };
+  state = { ...state, knowledge: { party: { ...emptyKnowledge(), revealedRegions } } };
   return state;
 }

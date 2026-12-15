@@ -1,10 +1,11 @@
 import { migrateToVersion, type Migration } from '@btb/core';
 import { z } from 'zod';
 import { RecordedEventSchema } from './audience';
-import { CommandLedgerSchema, emptyLedger, ledgerProblems } from './ledger';
+import { checkInvariants } from './invariants';
+import { CommandLedgerSchema, emptyLedger } from './ledger';
 import { createGameSession, type GameSession } from './session';
-import { SessionStateSchema } from './state';
-import { createWorld } from './world';
+import { DEFAULT_TIMING, SessionStateSchema, type SessionState } from './state';
+import { createWorld, type SessionWorld } from './world';
 import type { ContentBundle } from '@btb/content';
 
 /**
@@ -14,7 +15,7 @@ import type { ContentBundle } from '@btb/content';
  * Checkpoints use the same format.
  */
 export const SAVE_FORMAT = 'beyond-the-board-save';
-export const SAVE_SCHEMA_VERSION = 2;
+export const SAVE_SCHEMA_VERSION = 3;
 
 export const SaveFileSchema = z.object({
   format: z.literal(SAVE_FORMAT),
@@ -46,6 +47,41 @@ const SAVE_MIGRATIONS: Readonly<Record<number, Migration>> = {
       : save['events'],
     commandLedger: emptyLedger(),
   }),
+  // v3 (session state v2, ADR 0016 and audit F8): revisions, knowledge holders, objects, attention,
+  // the action queue and adjudication records. Objects and NPC attitudes are filled in from
+  // content on restore.
+  2: (save) => {
+    const state = (save['state'] ?? {}) as Record<string, unknown>;
+    const { partyKnowledge, ...rest } = state as { partyKnowledge?: { revealedRegions?: unknown } };
+    const creatures = Object.fromEntries(
+      Object.entries((state['creatures'] ?? {}) as Record<string, Record<string, unknown>>).map(
+        ([id, creature]) => [id, { ...creature, rev: 0, effects: [], memory: [] }],
+      ),
+    );
+    return {
+      ...save,
+      state: {
+        ...rest,
+        schemaVersion: 2,
+        creatures,
+        objects: {},
+        knowledge: {
+          party: {
+            revealedRegions: partyKnowledge?.revealedRegions ?? {},
+            discoveredSecrets: [],
+            facts: [],
+          },
+        },
+        presence: {},
+        attention: null,
+        actionQueue: [],
+        adjudications: {},
+        adjudicationWatermark: 0,
+        chronicle: [],
+        timing: DEFAULT_TIMING,
+      },
+    };
+  },
 };
 
 export function createSaveFile(session: GameSession): SaveFile {
@@ -80,7 +116,8 @@ export function restoreSession(data: unknown, content: ContentBundle): RestoreRe
       problems: parsed.error.issues.map((issue) => `${issue.path.join('.')}: ${issue.message}`),
     };
   }
-  const { state, events, commandLedger } = parsed.data;
+  const { events, commandLedger } = parsed.data;
+  let { state } = parsed.data;
   if (!content.adventures.has(state.adventureId)) {
     return {
       ok: false,
@@ -88,19 +125,34 @@ export function restoreSession(data: unknown, content: ContentBundle): RestoreRe
     };
   }
   const world = createWorld(content, state.adventureId);
+  state = withContentDefaults(world, state);
   const problems: string[] = [];
-  for (const creature of Object.values(state.creatures)) {
-    if (!world.locations.has(creature.locationId))
-      problems.push(`Creature ${creature.entityId} is in unknown location ${creature.locationId}`);
-    if (!content.creatures.has(creature.templateId))
-      problems.push(`Creature ${creature.entityId} uses unknown template ${creature.templateId}`);
-  }
   if (state.gameMasterId !== null && !content.gameMasters.has(state.gameMasterId)) {
     problems.push(`Save uses GM "${state.gameMasterId}", which is not installed`);
   }
-  problems.push(
-    ...ledgerProblems(commandLedger, new Set(Object.keys(state.players)), state.lastSeq),
-  );
+  const last = events.at(-1);
+  if ((last?.event.seq ?? 0) !== state.lastSeq) {
+    problems.push(
+      `The event log ends at ${last?.event.seq ?? 0} but the state is at ${state.lastSeq}`,
+    );
+  }
+  problems.push(...checkInvariants(world, state, commandLedger));
   if (problems.length > 0) return { ok: false, problems };
   return { ok: true, session: createGameSession(world, state, events, commandLedger) };
+}
+
+/** Objects and NPC attitudes a save from before they existed does not hold take their content values. */
+function withContentDefaults(world: SessionWorld, state: SessionState): SessionState {
+  const objects = { ...state.objects };
+  for (const object of world.adventure.objects) {
+    objects[object.id] ??= { id: object.id, state: object.state, rev: 0 };
+  }
+  const creatures = { ...state.creatures };
+  for (const placement of world.adventure.placements) {
+    const creature = creatures[placement.entityId];
+    if (creature && placement.npc && creature.attitude === undefined) {
+      creatures[placement.entityId] = { ...creature, attitude: placement.npc.attitude };
+    }
+  }
+  return { ...state, objects, creatures };
 }

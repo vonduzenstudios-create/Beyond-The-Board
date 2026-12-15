@@ -1,5 +1,5 @@
 import { ContentIdSchema } from '@btb/core';
-import { CreatureSizeSchema, ProvenanceSchema } from '@btb/rules';
+import { AbilityScoresSchema, CreatureSizeSchema, ProvenanceSchema, SkillSchema } from '@btb/rules';
 import { z } from 'zod';
 import { NonEmptyTextSchema } from './common';
 import { FigureSchema } from './figure';
@@ -19,5 +19,12 @@ export const CreatureTemplateSchema = z.object({
   speedFeet: z.number().int().positive().multipleOf(5),
   description: NonEmptyTextSchema,
   miniature: FigureSchema,
+  /**
+   * Just enough statistics for ability checks (SRD 5.2.1 ability scores, proficiency bonus and
+   * skill proficiencies). Omitted scores count as 10. The full character system is phase 6.
+   */
+  abilities: AbilityScoresSchema.optional(),
+  proficiencyBonus: z.number().int().min(2).max(9).default(2),
+  skillProficiencies: z.array(SkillSchema).default([]),
 });
 export type CreatureTemplate = z.infer<typeof CreatureTemplateSchema>;

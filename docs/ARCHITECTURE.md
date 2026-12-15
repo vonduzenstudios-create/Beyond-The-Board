@@ -1,6 +1,6 @@
 # Architecture
 
-Status as of 2026-12-15: phases 1 and 2 (first playable milestone). Anything marked _planned_ does
+Status as of 2026-12-15: phases 1 and 2, plus phase 3 step 1 (the session side of adjudication). Anything marked _planned_ does
 not exist yet. Reasons for each decision are in `docs/decisions/`; the full review is in
 `docs/ARCHITECTURE_REVIEW.md`.
 
@@ -62,21 +62,36 @@ enforces the whole matrix; a planted forbidden import was verified to fail it.
 
 ## Session model
 
-- State (`SessionState`): players, creatures with fixed-point positions, party knowledge (revealed
-  regions per location), chosen GM, campaign setting overrides, RNG state, last sequence number.
-- Commands implemented: `SelectGameMaster` (host only), `ChangeCampaignSettings` (host only),
-  `MoveCharacter`. Rejection codes are typed (`not-authorized`, `occupied`, `unreachable`, ...).
-- Events implemented: `GameMasterSelected`, `CampaignSettingsChanged`, `CreatureMoved`,
-  `RegionsRevealed`, each with an audience.
-- Issuers: `player` (built by the host from a connection) or `gm` (server code only). Each command
-  declares which issuers it accepts; host and GM permissions are independent (ADR 0018).
+- State (`SessionState`, version 2): players; creatures with fixed-point positions, revisions,
+  NPC attitudes, temporary effects and memory; interactive objects (doors and features) with
+  states and revisions; knowledge by holder (`party`, `character:<id>`: revealed regions,
+  discovered secrets, facts); presence revisions per region; GM attention, the action queue,
+  adjudication records and their watermark; the chronicle; chosen GM, campaign setting overrides,
+  RNG state, last sequence number.
+- Commands: 26 types in three issuer classes. Player: move, declare/cancel intent, answer a
+  clarification, roll, assist, participate, cancel a queued action, skip presentation (host),
+  cancel an adjudication, plus the host's settings commands. GM: start an attempt, clarify, commit a
+  check, resolve without a roll, decline, resolve, request and resolve participation, deliver
+  narration, complete presentation. System: expire, automatic roll, expire presentation, handle
+  disconnect. Rejection codes are typed (`not-authorized`, `occupied`, `stale`, `out-of-bounds`,
+  `invalid-dice-entry`, ...).
+- Events carry an audience (everyone, party, players, holders, server only) and are projected per
+  recipient (F7): hidden NPCs' changes are dropped, movement paths are clipped, other players'
+  queued commands are stripped.
+- Issuers: `player` (built by the host from a connection), `gm` (server code only) or `system`
+  (timers and disconnects). Each command declares which issuers it accepts; host and GM
+  permissions are independent (ADR 0018).
 - Idempotency: a command ledger beside the state keeps the last 256 commands per issuer with their
   outcome. A resend of the same command replays the original result; reusing an id for a different
   command is rejected `command-id-conflict` (ADR 0018).
 - Atomicity: a command's events are applied to a copy and committed with the ledger in one step; a
   failure commits nothing and the host answers `internal-error`.
-- Saves: `{ format, schemaVersion, state, events, commandLedger }` (format version 2), validated
-  and checked against content and the state on load.
+- Saves: `{ format, schemaVersion, state, events, commandLedger }` (format version 3, with
+  migrations from 1 and 2), validated, checked against content and refused if `checkInvariants`
+  finds violations.
+- Time: commands are submitted with the host's clock (`submit(issuer, command, at)`); the session
+  never reads a clock. `dueTimers(state, now)` lists the system commands whose deadlines passed and
+  the host submits them on `tick()`.
 
 ## Coordinates
 
@@ -103,9 +118,12 @@ enforces the whole matrix; a planted forbidden import was verified to fail it.
 - XR: `XrSessionController` requests `immersive-vr` with `local-floor`, optional `bounded-floor`
   and `hand-tracking`. Entering VR seats the player at the foot of the table facing the GM.
 
-## Planned for phase 3: adjudication and durability
+## Phase 3: adjudication and durability
 
-None of this is built yet. Decisions: ADR 0016 and ADR 0017.
+Decisions: ADR 0016 and ADR 0017. The session side below is **implemented** (phase 3 step 1) and
+exercised by scenario tests with a scripted GM. Not built yet: the GM orchestrator and providers
+(`packages/gm`), the server journal and recovery, the spend ledger, and the client UI for intents,
+rolls and narration.
 
 - **GM attention and the shared action queue.** While one player's creative action is with the GM,
   other players' consequential commands (move, NPC interaction, inventory, abilities) are accepted
@@ -127,14 +145,16 @@ None of this is built yet. Decisions: ADR 0016 and ADR 0017.
 - **Timeouts, cancellation, disconnects.** Every waiting state has a deadline enforced by a system
   issuer, so attention always comes back. A roll is never lost: each committed check carries a
   default outcome.
-- **Server durability.** Each durable change (events, ledger change, or a ledger change alone) is
+- **Server durability** (_planned_; the session already provides committed batches,
+  `prepare`/`commit`, `replay` and `checkInvariants`). Each durable change (events, ledger change, or a ledger change alone) is
   appended to a journal at its own journal position and flushed before anything is acknowledged; recovery is snapshot plus journal replay through the
   reducers, followed by `checkInvariants`.
-- **AI spend.** A durable reservation precedes every billable request; a reservation with no
+- **AI spend** (_planned_). A durable reservation precedes every billable request; a reservation with no
   recorded response after a crash is an unknown outcome, counted in full and not resent by default.
 
 ## Planned, not built
 
-Server and WebSocket transport, GM orchestration and providers, dice, rules engine, encounters,
+Server and WebSocket transport, GM orchestration and providers, intent and roll UI, physical
+dice, rules engine, encounters,
 first person, voice, VR UI panels, VR board manipulation, content secrecy split at build time.
 See `docs/ROADMAP.md`.

@@ -1,0 +1,34 @@
+{
+  "schemaVersion": 1,
+  "id": "crypt-warden",
+  "name": "Old Tobin",
+  "kind": "npc",
+  "provenance": "homebrew",
+  "size": "medium",
+  "speedFeet": 25,
+  "description": "The crypt's elderly warden: lantern, ring of keys, suspicious squint.",
+  "miniature": {
+    "build": "broad",
+    "heightMeters": 1.65,
+    "outfit": "robe",
+    "ears": "round",
+    "palette": {
+      "primary": "#5a4a3a",
+      "secondary": "#7d6a4f",
+      "accent": "#e0b050",
+      "skin": "#c99a78"
+    },
+    "accessories": ["beard", "staff"],
+    "effects": []
+  },
+  "abilities": {
+    "strength": 9,
+    "dexterity": 10,
+    "constitution": 11,
+    "intelligence": 12,
+    "wisdom": 14,
+    "charisma": 11
+  },
+  "proficiencyBonus": 2,
+  "skillProficiencies": ["insight", "religion"]
+}

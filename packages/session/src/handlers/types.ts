@@ -25,6 +25,8 @@ export interface HandlerContext {
   readonly state: SessionState;
   /** Already authorized against the handler's issuer policy. */
   readonly issuer: Issuer;
+  /** Host time the command was submitted at (ms since the epoch), journaled with it. */
+  readonly at: number;
 }
 
 /** Validates one command against current state. Pure: no mutation, no I/O, no randomness except through state. */
@@ -36,6 +38,14 @@ export type CommandHandler<T extends CommandType> = (
 /** A command's handler and who may issue it. The session authorizes before calling `handle`. */
 export interface CommandDefinition<T extends CommandType> {
   readonly issuers: IssuerPolicy;
+  /**
+   * Consequential commands (ADR 0016 section 1) wait in the shared action queue while another
+   * adjudication has the GM's attention. They name the character acting; one without a character
+   * (a host setting) is refused until the GM is free instead.
+   */
+  readonly consequential?: {
+    readonly actingCharacter: (command: CommandOf<T>) => string | undefined;
+  };
   /** Rejection message for an issuer the policy does not allow. */
   readonly notPermitted: string;
   readonly handle: CommandHandler<T>;

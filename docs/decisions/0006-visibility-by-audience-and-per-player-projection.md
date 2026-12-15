@@ -15,7 +15,10 @@ Leaks should be designed out, not patched out (review D6).
 
 ## Notes
 
-Planned amendments (audit 2026-12-15, owner-approved as early phase 3 requirements):
+Amendments (audit 2026-12-15, owner-approved as early phase 3 requirements). F7 and F8 are
+**implemented** (phase 3 step 1): `projectEventFor` in `packages/session/src/projection.ts`, and
+`knowledge` keyed by holder (`party`, `character:<id>`) with a `holders` audience resolved through
+current control in `src/audience.ts`. F9 is still planned.
 
 - **Per-recipient event projection (F7).** Each event type gets a projection function
   `(event, recipient) → event | partial event | nothing`; the audience stays as a coarse first

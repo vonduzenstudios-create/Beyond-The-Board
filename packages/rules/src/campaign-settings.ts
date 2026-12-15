@@ -15,8 +15,17 @@ export const VerbositySchema = z.enum(['concise', 'normal', 'descriptive']);
 export const LethalitySchema = z.enum(['forgiving', 'standard', 'hardcore']);
 export const RuleTransparencySchema = z.enum(['hidden', 'partial', 'full']);
 export const DcVisibilitySchema = z.enum(['always-hidden', 'gm-discretion', 'always-visible']);
+export type RulesLeniency = z.infer<typeof RulesLeniencySchema>;
 
-export const CampaignSettingsSchema = z.object({
+/**
+ * Seconds a player has to roll a committed check before the system rolls virtually for them
+ * (ADR 0016 section 6). 0 turns the automatic roll off: the adjudication's overall cap still
+ * applies. Generous by default, because manual entry of real dice takes longer (ADR 0019).
+ */
+export const RollTimeoutSecondsSchema = z.number().int().min(0).max(900);
+export const DEFAULT_ROLL_TIMEOUT_SECONDS = 120;
+
+const CampaignSettingsShape = z.object({
   rulesLeniency: RulesLeniencySchema,
   difficulty: DifficultySchema,
   narrativeTone: NarrativeToneSchema,
@@ -24,10 +33,16 @@ export const CampaignSettingsSchema = z.object({
   lethality: LethalitySchema,
   ruleTransparency: RuleTransparencySchema,
   dcVisibility: DcVisibilitySchema,
+  rollTimeoutSeconds: RollTimeoutSecondsSchema,
+});
+
+/** Settings in full. GM profiles may leave out the roll timeout, which then takes its default. */
+export const CampaignSettingsSchema = CampaignSettingsShape.extend({
+  rollTimeoutSeconds: RollTimeoutSecondsSchema.default(DEFAULT_ROLL_TIMEOUT_SECONDS),
 });
 export type CampaignSettings = z.infer<typeof CampaignSettingsSchema>;
 
-export const CampaignSettingOverridesSchema = CampaignSettingsSchema.partial();
+export const CampaignSettingOverridesSchema = CampaignSettingsShape.partial();
 export type CampaignSettingOverrides = z.infer<typeof CampaignSettingOverridesSchema>;
 
 export const CAMPAIGN_SETTINGS_PROVENANCE: Provenance = 'campaign';
@@ -41,6 +56,7 @@ export const DEFAULT_CAMPAIGN_SETTINGS: CampaignSettings = {
   lethality: 'standard',
   ruleTransparency: 'partial',
   dcVisibility: 'gm-discretion',
+  rollTimeoutSeconds: DEFAULT_ROLL_TIMEOUT_SECONDS,
 };
 
 export function resolveCampaignSettings(
@@ -50,7 +66,7 @@ export function resolveCampaignSettings(
   const resolved: CampaignSettings = { ...defaults };
   for (const key of Object.keys(overrides) as (keyof CampaignSettings)[]) {
     const value = overrides[key];
-    if (value !== undefined) (resolved as Record<string, string>)[key] = value;
+    if (value !== undefined) (resolved as Record<string, unknown>)[key] = value;
   }
   return resolved;
 }

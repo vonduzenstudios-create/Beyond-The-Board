@@ -24,6 +24,10 @@ export const LedgerOutcomeSchema = z.discriminatedUnion('status', [
     lastSeq: z.number().int().nonnegative(),
   }),
   z.object({ status: z.literal('rejected'), rejection: RejectionSchema }),
+  /** Waiting in the shared action queue; moves to its final outcome exactly once (ADR 0016). */
+  z.object({ status: z.literal('queued'), queueId: z.number().int().positive() }),
+  /** A queued command that was cancelled before it ran. */
+  z.object({ status: z.literal('cancelled') }),
 ]);
 export type LedgerOutcome = z.infer<typeof LedgerOutcomeSchema>;
 
@@ -40,15 +44,34 @@ const Entries = z.array(LedgerEntrySchema).max(LEDGER_ENTRIES_PER_ISSUER);
 export const CommandLedgerSchema = z.object({
   players: z.record(RuntimeIdSchema, Entries),
   gm: Entries,
+  system: Entries.default([]),
 });
 export type CommandLedger = z.infer<typeof CommandLedgerSchema>;
 
 export function emptyLedger(): CommandLedger {
-  return { players: {}, gm: [] };
+  return { players: {}, gm: [], system: [] };
 }
 
 function entriesOf(ledger: CommandLedger, issuer: Issuer): readonly LedgerEntry[] {
-  return issuer.kind === 'player' ? (ledger.players[issuer.playerId] ?? []) : ledger.gm;
+  switch (issuer.kind) {
+    case 'player':
+      return ledger.players[issuer.playerId] ?? [];
+    case 'gm':
+      return ledger.gm;
+    case 'system':
+      return ledger.system;
+  }
+}
+
+function withEntries(ledger: CommandLedger, issuer: Issuer, entries: LedgerEntry[]): CommandLedger {
+  switch (issuer.kind) {
+    case 'player':
+      return { ...ledger, players: { ...ledger.players, [issuer.playerId]: entries } };
+    case 'gm':
+      return { ...ledger, gm: entries };
+    case 'system':
+      return { ...ledger, system: entries };
+  }
 }
 
 export function findEntry(
@@ -66,9 +89,35 @@ export function recordEntry(
   entry: LedgerEntry,
 ): CommandLedger {
   const entries = [...entriesOf(ledger, issuer), entry].slice(-LEDGER_ENTRIES_PER_ISSUER);
-  return issuer.kind === 'player'
-    ? { ...ledger, players: { ...ledger.players, [issuer.playerId]: entries } }
-    : { ...ledger, gm: entries };
+  return withEntries(ledger, issuer, entries);
+}
+
+/**
+ * Moves an entry to a new outcome (a queued command reaching its final outcome). If the entry has
+ * already fallen out of the window it is appended again, so a resend still finds it.
+ */
+export function settleEntry(
+  ledger: CommandLedger,
+  issuer: Issuer,
+  entry: LedgerEntry,
+): CommandLedger {
+  const entries = entriesOf(ledger, issuer);
+  const index = entries.findIndex((existing) => existing.commandId === entry.commandId);
+  if (index === -1) return recordEntry(ledger, issuer, entry);
+  const next = [...entries];
+  next[index] = entry;
+  return withEntries(ledger, issuer, next);
+}
+
+/**
+ * Applies one journaled ledger change: replaces the issuer's entry with the same id or appends
+ * it. Recovery uses this to replay ledger-only journal entries (ADR 0017).
+ */
+export function applyLedgerChange(
+  ledger: CommandLedger,
+  change: { readonly issuer: Issuer; readonly entry: LedgerEntry },
+): CommandLedger {
+  return settleEntry(ledger, change.issuer, change.entry);
 }
 
 export function commandFingerprint(command: Command): string {
@@ -115,5 +164,6 @@ export function ledgerProblems(
     check(`player ${playerId}`, entries);
   }
   check('the GM', ledger.gm);
+  check('the system', ledger.system);
   return problems;
 }

@@ -1,9 +1,29 @@
-import { DEFAULT_CAMPAIGN_SETTINGS, resolveCampaignSettings } from '@btb/rules';
-import type { CreatureView, GameEvent, PlayerSummary, PlayerView } from '@btb/protocol';
+import type {
+  AdjudicationView,
+  CreatureView,
+  GameEvent,
+  ObjectView,
+  PlayerSummary,
+  PlayerView,
+} from '@btb/protocol';
 import { canSee, type RecordedEvent } from './audience';
-import { isCreatureVisibleToParty, partyMapView } from './knowledge';
-import type { PlayerRecord, SessionState } from './state';
-import { findGameMaster, requireLocation, requireTemplate, type SessionWorld } from './world';
+import { effectiveSettings } from './adjudication/common';
+import {
+  isCellVisibleToParty,
+  isCreatureVisibleToParty,
+  isObjectVisibleToParty,
+  objectCells,
+  partyMapView,
+} from './knowledge';
+import {
+  activeAdjudication,
+  holderKey,
+  knowledgeOf,
+  type HolderKey,
+  type PlayerRecord,
+  type SessionState,
+} from './state';
+import { requireLocation, requireTemplate, type SessionWorld } from './world';
 
 function summarize(player: PlayerRecord): PlayerSummary {
   return {
@@ -23,9 +43,18 @@ function focusLocationId(world: SessionWorld, state: SessionState, player: Playe
   return world.adventure.startLocationId;
 }
 
+/** Knowledge holders whose knowledge reaches this player: the party and their own characters. */
+function holdersOf(state: SessionState, playerId: string): HolderKey[] {
+  const own = Object.values(state.creatures)
+    .filter((creature) => creature.controlledBy === playerId)
+    .map((creature) => holderKey({ kind: 'character', characterId: creature.entityId }));
+  return ['party', ...own];
+}
+
 /**
  * Builds everything one player may know. This is the only path from authoritative state to a
- * client; anything not copied here (RNG, secret regions, unseen creatures) cannot leak.
+ * client; anything not copied here (RNG, secret regions, unseen creatures, NPC motives, committed
+ * bounds, other characters' private knowledge) cannot leak.
  */
 export function projectForPlayer(
   world: SessionWorld,
@@ -36,7 +65,10 @@ export function projectForPlayer(
   if (!player) throw new Error(`Unknown player "${playerId}"`);
   const locationId = focusLocationId(world, state, player);
   const location = requireLocation(world, locationId);
-  const gm = findGameMaster(world, state.gameMasterId);
+  const settings = effectiveSettings(world, state);
+  const placements = new Map(
+    world.adventure.placements.map((placement) => [placement.entityId, placement]),
+  );
 
   const creatures: CreatureView[] = Object.values(state.creatures)
     .filter(
@@ -46,17 +78,59 @@ export function projectForPlayer(
     .sort((a, b) => a.entityId.localeCompare(b.entityId))
     .map((creature) => {
       const template = requireTemplate(world, creature.templateId);
+      const npc = placements.get(creature.entityId)?.npc;
       return {
         entityId: creature.entityId,
         templateId: creature.templateId,
-        name: template.name,
+        name: creature.name ?? template.name,
         faction: creature.faction,
         size: template.size,
         speedFeet: template.speedFeet,
         position: { ...creature.position },
         controlledBy: creature.controlledBy,
+        ...(creature.attitude !== undefined ? { attitude: creature.attitude } : {}),
+        ...(npc ? { description: npc.description } : {}),
+        effects: [...creature.effects],
       };
     });
+
+  const objects: ObjectView[] = world.adventure.objects
+    .filter(
+      (object) => object.locationId === locationId && isObjectVisibleToParty(world, state, object),
+    )
+    .map((object) => ({
+      id: object.id,
+      name: object.name,
+      description: object.description,
+      state: state.objects[object.id]?.state ?? object.state,
+      cells: objectCells(object),
+      kind: object.place.kind,
+    }));
+
+  const objective = world.adventure.objective;
+  const holders = holdersOf(state, playerId);
+  const journal: PlayerView['journal'] = [];
+  for (const key of holders) {
+    const record = knowledgeOf(state, key);
+    for (const secretId of record.discoveredSecrets) {
+      const secret = world.adventure.secrets.find((candidate) => candidate.id === secretId);
+      if (secret)
+        journal.push({
+          kind: 'discovery',
+          title: secret.name,
+          text: secret.clue,
+          private: key !== 'party',
+        });
+    }
+    for (const fact of record.facts) {
+      journal.push({
+        kind: 'fact',
+        title: fact.category,
+        text: fact.text,
+        private: key !== 'party',
+      });
+    }
+  }
 
   return {
     seq: state.lastSeq,
@@ -67,33 +141,164 @@ export function projectForPlayer(
       .sort((a, b) => a.playerId.localeCompare(b.playerId))
       .map(summarize),
     gameMasterId: state.gameMasterId,
-    campaignSettings: {
-      effective: resolveCampaignSettings(
-        gm?.defaultCampaignSettings ?? DEFAULT_CAMPAIGN_SETTINGS,
-        state.campaignOverrides,
-      ),
-      overrides: { ...state.campaignOverrides },
-    },
+    campaignSettings: { effective: settings, overrides: { ...state.campaignOverrides } },
     location: {
       id: locationId,
       name: location.definition.name,
       map: partyMapView(world, state, locationId),
     },
     creatures,
+    objects,
+    objective: objective
+      ? {
+          text: objective.text,
+          complete: objective.completeWhen.states.includes(
+            state.objects[objective.completeWhen.objectId]?.state ?? 'closed',
+          ),
+        }
+      : null,
+    attention: state.attention
+      ? {
+          adjudicationId: state.attention.adjudicationId,
+          characterId: state.attention.actorId,
+          phase: state.attention.phase,
+        }
+      : null,
+    adjudication: adjudicationView(state, playerId),
+    queue: state.actionQueue.map((entry) =>
+      entry.playerId === playerId
+        ? { characterId: entry.characterId, queueId: entry.queueId, command: entry.command }
+        : { characterId: entry.characterId },
+    ),
+    journal,
+    chronicle: state.chronicle
+      .filter((entry) => holders.includes(holderKey(entry.holder)))
+      .map((entry) => ({
+        adjudicationId: entry.adjudicationId,
+        text: entry.text,
+        private: entry.holder.kind !== 'party',
+      })),
   };
 }
 
+/** What the table sees of the adjudication holding attention: never its bounds or basis. */
+function adjudicationView(state: SessionState, playerId: string): AdjudicationView | null {
+  const record = activeAdjudication(state);
+  if (!record) return null;
+  const yours = state.creatures[record.actorId]?.controlledBy === playerId;
+  const view: AdjudicationView = {
+    adjudicationId: record.id,
+    actorId: record.actorId,
+    intentType: record.intentType,
+    text: record.text,
+    status: record.status,
+    assistOpen: record.status === 'pending' || record.status === 'clarifying',
+    participants: record.participants.map(({ characterId, kind }) => ({ characterId, kind })),
+  };
+  if (record.status === 'clarifying' && record.clarification) {
+    view.clarification = { question: record.clarification.question, deadlineAt: record.deadlineAt };
+  }
+  if (record.participation) view.participation = { ...record.participation };
+  if (record.check && record.request) {
+    view.roll = {
+      ability: record.check.ability,
+      ...(record.check.skill ? { skill: record.check.skill } : {}),
+      ...(record.shownDc !== null ? { dc: record.shownDc } : {}),
+      request: record.request,
+      deadlineAt: record.rollDeadlineAt,
+      yours,
+    };
+  }
+  if (record.roll) {
+    view.result = {
+      ...record.roll,
+      ...(record.shownDc !== null ? { dc: record.shownDc } : {}),
+    };
+  }
+  return view;
+}
+
 /**
- * The subset of recorded events a player may receive. Command ids are scoped to their issuer and
- * GM command ids are derived from adjudications, so `causedBy` is kept only on events caused by
- * the recipient's own commands.
+ * One event as one recipient may see it (audit F7), or undefined if they may not see it at all.
+ * The audience is a coarse first filter; then each event type is projected: things happening to
+ * creatures and objects the party cannot see are dropped, a hidden NPC's path is cut to the cells
+ * the party can see, and details of someone else's queued action are removed. Command ids are
+ * scoped to their issuer, so `causedBy` is kept only on the recipient's own events.
  */
-export function eventsVisibleTo(events: readonly RecordedEvent[], playerId: string): GameEvent[] {
-  return events
-    .filter((recorded) => canSee(recorded.audience, playerId))
-    .map(({ event, issuer }) => {
-      if (issuer.kind === 'player' && issuer.playerId === playerId) return event;
-      const { causedBy: _causedBy, ...rest } = event;
-      return rest as GameEvent;
-    });
+export function projectEventFor(
+  world: SessionWorld,
+  state: SessionState,
+  recorded: RecordedEvent,
+  playerId: string,
+): GameEvent | undefined {
+  if (!canSee(recorded.audience, playerId, state)) return undefined;
+  const own = recorded.issuer.kind === 'player' && recorded.issuer.playerId === playerId;
+  const event = own ? recorded.event : withoutCause(recorded.event);
+  const creatureVisible = (id: string): boolean => {
+    const creature = state.creatures[id];
+    return creature !== undefined && isCreatureVisibleToParty(world, state, creature);
+  };
+  switch (event.type) {
+    case 'CreatureMoved': {
+      const creature = state.creatures[event.payload.entityId];
+      if (!creature || creature.faction === 'party') return event;
+      const seen = (cell: { col: number; row: number }) =>
+        isCellVisibleToParty(world, state, event.payload.locationId, cell);
+      const path = event.payload.path.filter(seen);
+      if (path.length === 0 && !creatureVisible(creature.entityId)) return undefined;
+      return { ...event, payload: { ...event.payload, path, fromRegions: [], toRegions: [] } };
+    }
+    case 'NpcAttitudeChanged':
+    case 'TemporaryEffectChanged':
+    case 'EntityRenamed':
+      return creatureVisible(event.payload.entityId) ? event : undefined;
+    case 'ObjectStateChanged': {
+      const object = world.adventure.objects.find(
+        (candidate) => candidate.id === event.payload.objectId,
+      );
+      return object && isObjectVisibleToParty(world, state, object) ? event : undefined;
+    }
+    case 'AdjudicationEnded': {
+      // Revisions of things the party cannot see must not leak through a stale notice (ADR 0016
+      // sections 5 and 11).
+      const changed = event.payload.changedSinceBasis.filter((id) => {
+        if (state.creatures[id]) return creatureVisible(id);
+        const object = world.adventure.objects.find((candidate) => candidate.id === id);
+        return object !== undefined && isObjectVisibleToParty(world, state, object);
+      });
+      return { ...event, payload: { ...event.payload, changedSinceBasis: changed } };
+    }
+    case 'ActionQueued': {
+      if (own) return event;
+      const { command: _command, ...payload } = event.payload;
+      return { ...event, payload };
+    }
+    case 'QueuedActionReleased': {
+      if (own || !event.payload.rejection) return event;
+      const { rejection: _rejection, ...payload } = event.payload;
+      return { ...event, payload };
+    }
+    default:
+      return event;
+  }
+}
+
+function withoutCause(event: GameEvent): GameEvent {
+  const { causedBy: _causedBy, ...rest } = event;
+  return rest;
+}
+
+/** The recorded events a player may receive, each projected for them. */
+export function eventsVisibleTo(
+  world: SessionWorld,
+  state: SessionState,
+  events: readonly RecordedEvent[],
+  playerId: string,
+): GameEvent[] {
+  const visible: GameEvent[] = [];
+  for (const recorded of events) {
+    const projected = projectEventFor(world, state, recorded, playerId);
+    if (projected) visible.push(projected);
+  }
+  return visible;
 }

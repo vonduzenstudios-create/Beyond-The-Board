@@ -2,11 +2,16 @@ import {
   decodeClientMessage,
   encodeMessage,
   PROTOCOL_VERSION,
+  type Command,
+  type Holder,
   type ServerMessage,
 } from '@btb/protocol';
-import { playerIssuer } from './issuer';
+import { canSee } from './audience';
+import { playerIssuer, SYSTEM_ISSUER, type Issuer } from './issuer';
+import type { LedgerOutcome } from './ledger';
 import { eventsVisibleTo } from './projection';
-import type { GameSession, SubmitResult } from './session';
+import type { CommittedBatch, GameSession, SubmitResult } from './session';
+import { dueTimers } from './timers';
 
 export interface HostConnection {
   readonly playerId: string;
@@ -17,6 +22,21 @@ export interface HostConnection {
 
 export interface SessionHost {
   connect(playerId: string, send: (raw: string) => void): HostConnection;
+  /**
+   * Submits a command from server code: the GM orchestrator (`gm`) or timers (`system`). Results
+   * reach clients like any other. Never reachable from a client message.
+   */
+  submitAs(issuer: Issuer, command: Command): SubmitResult;
+  /**
+   * Streams narration text to the players who may receive it (ADR 0016 section 7). Transient:
+   * the final text is committed once with `DeliverNarration`.
+   */
+  streamNarration(adjudicationId: number, holder: Holder, delta: string, done: boolean): void;
+  /** Submits every system command that is due: expired deadlines and disconnects past grace. */
+  tick(): void;
+  /** Called after every committed submission, with its batches (the orchestrator listens). */
+  onCommitted(listener: (batches: readonly CommittedBatch[]) => void): () => void;
+  readonly session: GameSession;
 }
 
 export interface SessionHostOptions {
@@ -26,25 +46,104 @@ export interface SessionHostOptions {
    */
   readonly onInternalError: (
     error: unknown,
-    context: { playerId: string; commandId: string },
+    context: { playerId?: string; commandId: string },
   ) => void;
+  /** Host clock in milliseconds since the epoch. Stamped on every command (ADR 0016 section 10). */
+  readonly now?: () => number;
+  /** How long a disconnected player keeps their place before the system acts for them. */
+  readonly disconnectGraceMs?: number;
 }
+
+export const DEFAULT_DISCONNECT_GRACE_MS = 60_000;
 
 /**
  * Connects transports to a session: decodes and validates client messages, submits commands on
- * behalf of the connection's player, and sends each player only what they may see. The local
- * (in-browser) transport and the future network server both use this.
+ * behalf of the connection's player, stamps host time, runs timers, and sends each player only
+ * what they may see. The local (in-browser) host and the server both use this.
  */
-export function createSessionHost(
-  session: GameSession,
-  { onInternalError }: SessionHostOptions,
-): SessionHost {
+export function createSessionHost(session: GameSession, options: SessionHostOptions): SessionHost {
+  const now = options.now ?? (() => Date.now());
+  const graceMs = options.disconnectGraceMs ?? DEFAULT_DISCONNECT_GRACE_MS;
   const connections = new Map<HostConnection, (message: ServerMessage) => void>();
+  const listeners = new Set<(batches: readonly CommittedBatch[]) => void>();
+  /** Players with no open connection, and since when. */
+  const disconnectedSince = new Map<string, number>();
 
-  return {
+  const connectedPlayers = (): Set<string> =>
+    new Set([...connections.keys()].map((c) => c.playerId));
+
+  const deliverTo = (playerId: string, message: ServerMessage): void => {
+    for (const [connection, deliver] of connections) {
+      if (connection.playerId === playerId) deliver(message);
+    }
+  };
+
+  const resultMessage = (
+    commandId: string,
+    outcome: LedgerOutcome,
+    replayed = false,
+  ): ServerMessage => ({
+    type: 'command-result',
+    commandId,
+    outcome: outcome.status,
+    ...(outcome.status === 'rejected' ? { rejection: outcome.rejection } : {}),
+    ...(replayed ? { replayed: true } : {}),
+  });
+
+  /** Sends every connection its projected events and view, and final outcomes of queued commands. */
+  const broadcast = (
+    batches: readonly CommittedBatch[],
+    skipResultFor?: { playerId: string; commandId: string },
+  ): void => {
+    if (batches.length === 0) return;
+    for (const listener of listeners) listener(batches);
+    const state = session.getState();
+    const hostTime = now();
+    for (const batch of batches) {
+      for (const change of batch.ledgerChanges) {
+        if (change.issuer.kind !== 'player') continue;
+        const skip =
+          skipResultFor?.playerId === change.issuer.playerId &&
+          skipResultFor.commandId === change.entry.commandId;
+        if (!skip)
+          deliverTo(
+            change.issuer.playerId,
+            resultMessage(change.entry.commandId, change.entry.outcome),
+          );
+      }
+    }
+    const events = batches.flatMap((batch) => batch.events);
+    for (const [connection, deliver] of connections) {
+      const visible = eventsVisibleTo(session.world, state, events, connection.playerId);
+      if (visible.length > 0) {
+        deliver({
+          type: 'update',
+          events: visible,
+          view: session.projectFor(connection.playerId),
+          hostTime,
+        });
+      }
+    }
+  };
+
+  const submitAs = (issuer: Issuer, command: Command): SubmitResult => {
+    const result = session.submit(issuer, command, now());
+    broadcast(result.batches);
+    return result;
+  };
+
+  const host: SessionHost = {
+    session,
     connect(playerId, send) {
       if (!session.getState().players[playerId]) throw new Error(`Unknown player "${playerId}"`);
       const deliver = (message: ServerMessage): void => send(encodeMessage(message));
+      const welcome = (): void =>
+        deliver({
+          type: 'welcome',
+          protocolVersion: PROTOCOL_VERSION,
+          view: session.projectFor(playerId),
+          hostTime: now(),
+        });
       const connection: HostConnection = {
         playerId,
         receive(raw) {
@@ -55,20 +154,16 @@ export function createSessionHost(
           }
           const message = decoded.data;
           if (message.type === 'sync') {
-            deliver({
-              type: 'welcome',
-              protocolVersion: PROTOCOL_VERSION,
-              view: session.projectFor(playerId),
-            });
+            welcome();
             return;
           }
           const { command } = message;
           // Connections only ever create player issuers: no client message can act as the GM.
           let result: SubmitResult;
           try {
-            result = session.submit(playerIssuer(playerId), command);
+            result = session.submit(playerIssuer(playerId), command, now());
           } catch (error) {
-            onInternalError(error, { playerId, commandId: command.id });
+            options.onInternalError(error, { playerId, commandId: command.id });
             deliver({
               type: 'command-result',
               commandId: command.id,
@@ -78,17 +173,9 @@ export function createSessionHost(
             return;
           }
           switch (result.outcome) {
-            case 'duplicate': {
-              const { original } = result;
-              deliver({
-                type: 'command-result',
-                commandId: command.id,
-                outcome: original.status,
-                ...(original.status === 'rejected' ? { rejection: original.rejection } : {}),
-                replayed: true,
-              });
+            case 'duplicate':
+              deliver(resultMessage(command.id, result.original, true));
               return;
-            }
             case 'rejected':
               deliver({
                 type: 'command-result',
@@ -97,32 +184,56 @@ export function createSessionHost(
                 rejection: result.rejection,
               });
               return;
+            case 'queued':
             case 'accepted':
-              deliver({ type: 'command-result', commandId: command.id, outcome: 'accepted' });
-              for (const [other, otherDeliver] of connections) {
-                const events = eventsVisibleTo(result.events, other.playerId);
-                if (events.length > 0) {
-                  otherDeliver({
-                    type: 'update',
-                    events,
-                    view: session.projectFor(other.playerId),
-                  });
-                }
-              }
+              deliver({ type: 'command-result', commandId: command.id, outcome: result.outcome });
+              broadcast(result.batches, { playerId, commandId: command.id });
               return;
           }
         },
         close() {
           connections.delete(connection);
+          if (!connectedPlayers().has(playerId)) disconnectedSince.set(playerId, now());
         },
       };
       connections.set(connection, deliver);
-      deliver({
-        type: 'welcome',
-        protocolVersion: PROTOCOL_VERSION,
-        view: session.projectFor(playerId),
-      });
+      disconnectedSince.delete(playerId);
+      welcome();
       return connection;
     },
+    submitAs,
+    streamNarration(adjudicationId, holder, delta, done) {
+      const state = session.getState();
+      for (const [connection, deliver] of connections) {
+        if (canSee({ kind: 'holders', holders: [holder] }, connection.playerId, state)) {
+          deliver({ type: 'narration', adjudicationId, delta, done });
+        }
+      }
+    },
+    tick() {
+      const time = now();
+      const run = (command: Command): void => {
+        try {
+          submitAs(SYSTEM_ISSUER, command);
+        } catch (error) {
+          options.onInternalError(error, { commandId: command.id });
+        }
+      };
+      for (const [playerId, since] of [...disconnectedSince]) {
+        if (time - since < graceMs) continue;
+        disconnectedSince.delete(playerId);
+        run({
+          id: `sys:disconnect:${playerId}:${since}`,
+          type: 'HandleDisconnect',
+          payload: { playerId },
+        });
+      }
+      for (const command of dueTimers(session.getState(), time)) run(command);
+    },
+    onCommitted(listener) {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
   };
+  return host;
 }

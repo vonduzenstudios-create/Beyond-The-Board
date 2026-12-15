@@ -1,0 +1,154 @@
+import { cellKey, isFloor } from '@btb/spatial';
+import { TERMINAL_STATUSES } from '@btb/protocol';
+import { creatureFootprint } from './knowledge';
+import { ledgerProblems, type CommandLedger } from './ledger';
+import type { SessionState } from './state';
+import { requireLocation, type SessionWorld } from './world';
+
+/**
+ * Every rule the state must satisfy, checked as a whole (audit F6, ADR 0017 section 3). Used when
+ * restoring a save, after journal recovery, and after every command in tests. Reports every
+ * violation, not only the first. Pure.
+ */
+export function checkInvariants(
+  world: SessionWorld,
+  state: SessionState,
+  ledger: CommandLedger,
+): string[] {
+  const problems: string[] = [];
+  const playerIds = new Set(Object.keys(state.players));
+
+  // Creatures: content exists, positions on floor, no two creatures in one cell.
+  const occupied = new Map<string, string>();
+  for (const creature of Object.values(state.creatures)) {
+    const template = world.content.creatures.get(creature.templateId);
+    if (!template)
+      problems.push(`Creature ${creature.entityId} uses unknown template ${creature.templateId}`);
+    if (!world.locations.has(creature.locationId)) {
+      problems.push(`Creature ${creature.entityId} is in unknown location ${creature.locationId}`);
+      continue;
+    }
+    if (!template) continue;
+    const { map } = requireLocation(world, creature.locationId);
+    for (const cell of creatureFootprint(world, creature)) {
+      if (!isFloor(map, cell))
+        problems.push(`Creature ${creature.entityId} stands off the floor at ${cellKey(cell)}`);
+      const key = `${creature.locationId}:${cellKey(cell)}`;
+      const other = occupied.get(key);
+      if (other) problems.push(`Creatures ${other} and ${creature.entityId} share ${key}`);
+      occupied.set(key, creature.entityId);
+    }
+    // Control: controllers exist and agree with the players' character lists.
+    if (creature.controlledBy !== null) {
+      const controller = state.players[creature.controlledBy];
+      if (!controller)
+        problems.push(
+          `Creature ${creature.entityId} is controlled by unknown player ${creature.controlledBy}`,
+        );
+      else if (!controller.characterIds.includes(creature.entityId)) {
+        problems.push(
+          `Player ${controller.playerId} does not list ${creature.entityId} they control`,
+        );
+      }
+    }
+  }
+  for (const player of Object.values(state.players)) {
+    for (const id of player.characterIds) {
+      if (state.creatures[id]?.controlledBy !== player.playerId) {
+        problems.push(`Player ${player.playerId} lists ${id} but does not control it`);
+      }
+    }
+  }
+
+  // Objects exist in content.
+  for (const id of Object.keys(state.objects)) {
+    if (!world.adventure.objects.some((object) => object.id === id))
+      problems.push(`Unknown object ${id}`);
+  }
+
+  // Knowledge: holders and regions exist.
+  for (const [key, record] of Object.entries(state.knowledge)) {
+    if (key !== 'party') {
+      const characterId = key.startsWith('character:') ? key.slice('character:'.length) : undefined;
+      if (!characterId || !state.creatures[characterId])
+        problems.push(`Knowledge holder ${key} does not exist`);
+    }
+    for (const [locationId, regionIds] of Object.entries(record.revealedRegions)) {
+      const location = world.locations.get(locationId);
+      if (!location) {
+        problems.push(`Knowledge ${key} names unknown location ${locationId}`);
+        continue;
+      }
+      for (const regionId of regionIds) {
+        if (!location.map.regions.some((region) => region.id === regionId)) {
+          problems.push(`Knowledge ${key} reveals unknown region ${regionId}`);
+        }
+      }
+    }
+    for (const secretId of record.discoveredSecrets) {
+      if (!world.adventure.secrets.some((secret) => secret.id === secretId)) {
+        problems.push(`Knowledge ${key} names unknown secret ${secretId}`);
+      }
+    }
+  }
+
+  // Adjudications and attention (ADR 0016).
+  const live = Object.values(state.adjudications).filter(
+    (record) => !TERMINAL_STATUSES.has(record.status),
+  );
+  if (live.length > 1) problems.push(`${live.length} adjudications are live at once`);
+  for (const record of Object.values(state.adjudications)) {
+    if (record.id <= state.adjudicationWatermark)
+      problems.push(`Adjudication ${record.id} is at or below the watermark`);
+    if (record.id > state.lastSeq)
+      problems.push(`Adjudication ${record.id} is newer than the last event`);
+    if (record.basis) {
+      for (const [id, rev] of Object.entries(record.basis.entities)) {
+        const current = state.creatures[id]?.rev ?? state.objects[id]?.rev;
+        if (current !== undefined && rev > current)
+          problems.push(`Adjudication ${record.id} read a future revision of ${id}`);
+      }
+    }
+    if (record.status === 'awaiting-roll' && (!record.check || !record.request)) {
+      problems.push(`Adjudication ${record.id} awaits a roll with no committed check`);
+    }
+    if (record.status === 'rolled' && !record.roll)
+      problems.push(`Adjudication ${record.id} is rolled with no roll`);
+  }
+  const attention = state.attention;
+  if (attention) {
+    const record = state.adjudications[String(attention.adjudicationId)];
+    if (!record) problems.push(`Attention names missing adjudication ${attention.adjudicationId}`);
+    else {
+      const terminal = TERMINAL_STATUSES.has(record.status);
+      if (attention.phase === 'adjudicating' && terminal)
+        problems.push('Attention is adjudicating a finished adjudication');
+      if (attention.phase === 'presenting' && !terminal)
+        problems.push('Attention is presenting a live adjudication');
+      if (attention.phase === 'presenting' && attention.presentationDeadlineAt === null) {
+        problems.push('Presentation has no deadline');
+      }
+    }
+  }
+  for (const record of live) {
+    if (attention?.adjudicationId !== record.id)
+      problems.push(`Live adjudication ${record.id} does not hold attention`);
+  }
+
+  // The queue: one entry per character, unique ids, known players.
+  const queuedCharacters = new Set<string>();
+  const queueIds = new Set<number>();
+  for (const entry of state.actionQueue) {
+    if (queuedCharacters.has(entry.characterId))
+      problems.push(`Character ${entry.characterId} is queued twice`);
+    queuedCharacters.add(entry.characterId);
+    if (queueIds.has(entry.queueId)) problems.push(`Queue id ${entry.queueId} repeats`);
+    queueIds.add(entry.queueId);
+    if (!playerIds.has(entry.playerId))
+      problems.push(`Queued action for unknown player ${entry.playerId}`);
+  }
+
+  // Sequence and ledger.
+  problems.push(...ledgerProblems(ledger, playerIds, state.lastSeq));
+  return problems;
+}

@@ -163,6 +163,19 @@ export function adventureData(overrides: Record<string, unknown> = {}): Record<s
         faction: 'party',
       },
       {
+        entityId: 'guard',
+        templateId: 'hero',
+        locationId: 'cave',
+        cell: [4, 3],
+        faction: 'neutral',
+        npc: {
+          attitude: 'indifferent',
+          description: 'A bored guard.',
+          gmNotes: 'Secretly owes the goblin money.',
+          knows: ['vault-door'],
+        },
+      },
+      {
         entityId: 'goblin',
         templateId: 'brute',
         locationId: 'cave',
@@ -177,6 +190,57 @@ export function adventureData(overrides: Record<string, unknown> = {}): Record<s
         faction: 'hostile',
       },
     ],
+    objective: { text: 'Open the chest.', completeWhen: { objectId: 'chest', states: ['open'] } },
+    objects: [
+      {
+        id: 'gate',
+        name: 'Gate',
+        description: 'An iron gate between the arch and the den.',
+        locationId: 'cave',
+        place: {
+          kind: 'door',
+          between: [
+            [5, 2],
+            [6, 2],
+          ],
+        },
+        state: 'open',
+      },
+      {
+        id: 'chest',
+        name: 'Chest',
+        description: 'A locked chest.',
+        locationId: 'cave',
+        place: { kind: 'feature', cell: [6, 5] },
+        state: 'locked',
+      },
+    ],
+    secrets: [
+      {
+        id: 'vault-door',
+        name: 'Vault door',
+        kind: 'secret-door',
+        locationId: 'cave',
+        between: [
+          [6, 3],
+          [6, 4],
+        ],
+        revealsRegions: ['vault'],
+        discoverableFrom: ['den'],
+        clue: 'A door hides in the den floor.',
+        gmNotes: 'DC 12 Investigation.',
+      },
+      {
+        id: 'guard-debt',
+        name: 'Guard debt',
+        kind: 'lore',
+        locationId: 'cave',
+        discoverableFrom: ['hall'],
+        clue: 'The guard owes the goblin money.',
+        gmNotes: 'Insight DC 12.',
+      },
+    ],
+    gmBriefing: 'Fixture briefing.',
     ...overrides,
   };
 }
@@ -184,7 +248,21 @@ export function adventureData(overrides: Record<string, unknown> = {}): Record<s
 export function rawContent(): RawContent {
   return {
     gameMasters: [
-      { path: 'gm/alpha.json', data: gmProfileData('alpha', { isDefault: true }) },
+      {
+        path: 'gm/alpha.json',
+        data: gmProfileData('alpha', {
+          isDefault: true,
+          allowedRulingCategories: [
+            'npc-attitude',
+            'discovery',
+            'environment',
+            'temporary-effect',
+            'rename-entity',
+            'promise',
+            'narrative-event',
+          ],
+        }),
+      },
       {
         path: 'gm/beta.json',
         data: gmProfileData('beta', {
@@ -207,7 +285,21 @@ export function rawContent(): RawContent {
       },
     ],
     creatures: [
-      { path: 'creatures/hero.json', data: creatureData('hero') },
+      {
+        path: 'creatures/hero.json',
+        data: creatureData('hero', {
+          abilities: {
+            strength: 14,
+            dexterity: 12,
+            constitution: 12,
+            intelligence: 10,
+            wisdom: 10,
+            charisma: 16,
+          },
+          proficiencyBonus: 2,
+          skillProficiencies: ['persuasion', 'investigation'],
+        }),
+      },
       { path: 'creatures/brute.json', data: creatureData('brute', { kind: 'monster' }) },
     ],
     adventures: [{ path: 'adventures/test/adventure.json', data: adventureData() }],

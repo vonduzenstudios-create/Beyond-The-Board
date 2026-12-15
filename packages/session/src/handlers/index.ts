@@ -1,14 +1,64 @@
 import type { Command, CommandType } from '@btb/protocol';
 import { changeCampaignSettings } from './change-campaign-settings';
+import {
+  commitCheck,
+  declineIntent,
+  requestClarification,
+  requestParticipation,
+  resolveAdjudication,
+  resolveParticipation,
+  resolveWithoutRoll,
+  startAdjudicationAttempt,
+} from './gm-stage';
+import {
+  answerClarification,
+  assist,
+  cancelAdjudication,
+  cancelIntent,
+  declareIntent,
+  participate,
+} from './intent';
 import { moveCharacter } from './move-character';
+import {
+  completePresentation,
+  deliverNarration,
+  expirePresentation,
+  skipPresentation,
+} from './presentation';
+import { cancelQueuedAction } from './queue';
+import { autoRoll, rollCheck } from './roll';
 import { selectGameMaster } from './select-game-master';
+import { expireAdjudication, handleDisconnect } from './system';
 import type { CommandDefinition } from './types';
 
-/** One definition per command type. Adding a command means adding a file and a line here. */
+/** One definition per command type. Adding a command means adding a handler and a line here. */
 const COMMANDS: { readonly [T in CommandType]: CommandDefinition<T> } = {
   SelectGameMaster: selectGameMaster,
   ChangeCampaignSettings: changeCampaignSettings,
   MoveCharacter: moveCharacter,
+  DeclareIntent: declareIntent,
+  CancelIntent: cancelIntent,
+  AnswerClarification: answerClarification,
+  RollCheck: rollCheck,
+  Assist: assist,
+  Participate: participate,
+  CancelQueuedAction: cancelQueuedAction,
+  SkipPresentation: skipPresentation,
+  CancelAdjudication: cancelAdjudication,
+  StartAdjudicationAttempt: startAdjudicationAttempt,
+  RequestClarification: requestClarification,
+  CommitCheck: commitCheck,
+  ResolveWithoutRoll: resolveWithoutRoll,
+  DeclineIntent: declineIntent,
+  ResolveAdjudication: resolveAdjudication,
+  RequestParticipation: requestParticipation,
+  ResolveParticipation: resolveParticipation,
+  DeliverNarration: deliverNarration,
+  CompletePresentation: completePresentation,
+  ExpireAdjudication: expireAdjudication,
+  AutoRoll: autoRoll,
+  ExpirePresentation: expirePresentation,
+  HandleDisconnect: handleDisconnect,
 };
 
 export function definitionFor(command: Command): CommandDefinition<typeof command.type> {

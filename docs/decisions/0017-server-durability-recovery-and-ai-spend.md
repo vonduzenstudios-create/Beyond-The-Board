@@ -1,7 +1,9 @@
 # ADR 0017: Server durability, recovery and AI spend accounting
 
-Status: Accepted. Planned (phase 3). Built with the phase 3 server foundation, **before any paid AI
-call is enabled**. In-browser local mode is unchanged.
+Status: Accepted. Session-side support **implemented** (phase 3 step 1): committed batches,
+`prepare`/`commit`, `replay`, `checkInvariants`, and invariant checks on restore. The server journal,
+recovery and spend ledger are planned (phase 3 steps 2 and 3), **before any paid AI call is
+enabled**. In-browser local mode is unchanged.
 Date: 2026-12-15
 
 ## Context
@@ -194,3 +196,19 @@ authorizes spending.
 - Acknowledgement latency includes one flush; group commit keeps it small. This is measured in the
   phase 3 benchmark, not assumed.
 - Saves remain the portable format; the journal is a server detail between snapshots.
+
+## Implementation notes (phase 3 step 1)
+
+- `GameSession.submit(issuer, command, at)` returns the `CommittedBatch`es it produced: each holds
+  the issuer, command id, time, events and ledger changes, including ledger-only batches for
+  rejections and the extra batches when a queued command runs. All batches of one submission must
+  be journalled together.
+- `prepare(issuer, command, at)` computes without committing; `commit()` refuses if anything else
+  committed meanwhile. This is the hook for journal-before-apply on the server.
+- `replay(batch)` reapplies a journalled batch without re-running handlers; the test rebuilds an
+  identical state and ledger from the batches of a run with rejections, queueing and an
+  adjudication.
+- `checkInvariants(world, state, ledger)` checks creatures, occupancy, control, objects, knowledge,
+  adjudications and attention, the queue and the ledger. Restore runs it and refuses a save with
+  the violations listed; `GameSessionOptions.assertInvariants` runs it after every command (on in
+  all session tests).

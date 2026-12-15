@@ -33,14 +33,14 @@ describe('atomic command application (F10)', () => {
     const command = move('hero-1', 5, 2);
     fault.onType = 'RegionsRevealed';
 
-    expect(() => session.submit(host, command)).toThrow(/injected failure/);
+    expect(() => session.submit(host, command, 0)).toThrow(/injected failure/);
     expect(session.getState()).toBe(state);
     expect(session.getEventLog()).toHaveLength(0);
     expect(session.getCommandLedger()).toBe(ledger);
 
     // The failed command was not recorded, so a retry once the fault is gone runs normally.
     fault.onType = undefined;
-    const retry = session.submit(host, command);
+    const retry = session.submit(host, command, 0);
     expect(retry.outcome).toBe('accepted');
     expect(retry.outcome === 'accepted' && retry.events.map((e) => e.event.seq)).toEqual([1, 2]);
   });

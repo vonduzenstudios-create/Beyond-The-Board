@@ -1,0 +1,130 @@
+import { randomInt, type RandomSource } from '@btb/core';
+import { z } from 'zod';
+import { ProvenanceSchema, type Provenance } from './provenance';
+
+/**
+ * Dice requests and their resolution (ADR 0019). Every player-facing roll is described by a
+ * request committed before any die is rolled. The raw dice come either from the session's RNG
+ * (virtual) or from the player's own physical dice (manual entry); both are resolved by the same
+ * function, so keeping, modifiers and totals never depend on the input method.
+ */
+export const DIE_SIDES = [4, 6, 8, 10, 12, 20, 100] as const;
+export const DieSidesSchema = z.literal([...DIE_SIDES]);
+export type DieSides = z.infer<typeof DieSidesSchema>;
+
+export const DiceTermSchema = z
+  .object({
+    count: z.number().int().min(1).max(20),
+    sides: DieSidesSchema,
+    /** Keep only some of the dice: advantage is 2d20 keep highest 1. */
+    keep: z
+      .object({ which: z.enum(['highest', 'lowest']), count: z.number().int().min(1) })
+      .optional(),
+  })
+  .refine((term) => !term.keep || term.keep.count <= term.count, {
+    message: 'Cannot keep more dice than are rolled',
+  });
+export type DiceTerm = z.infer<typeof DiceTermSchema>;
+
+export const RollModifierSchema = z.object({
+  value: z.number().int().min(-30).max(30),
+  /** What the modifier is, for the roll breakdown ("Charisma", "Proficiency", ...). */
+  label: z.string().min(1).max(80),
+  provenance: ProvenanceSchema,
+});
+export type RollModifier = z.infer<typeof RollModifierSchema>;
+
+export const DiceRequestSchema = z.object({
+  purpose: z.enum(['ability-check']),
+  terms: z.array(DiceTermSchema).min(1).max(6),
+  modifiers: z.array(RollModifierSchema).max(8),
+});
+export type DiceRequest = z.infer<typeof DiceRequestSchema>;
+
+/** One physical or virtual die as rolled. A percentile die is one value from 1 to 100. */
+export const RawDieSchema = z.object({
+  sides: DieSidesSchema,
+  value: z.number().int(),
+});
+export type RawDie = z.infer<typeof RawDieSchema>;
+
+export const RollMethodSchema = z.enum(['virtual', 'manual']);
+export type RollMethod = z.infer<typeof RollMethodSchema>;
+
+export interface ResolvedTerm {
+  readonly sides: DieSides;
+  readonly rolled: readonly number[];
+  readonly kept: readonly number[];
+}
+
+export interface ResolvedRoll {
+  readonly terms: readonly ResolvedTerm[];
+  readonly modifierTotal: number;
+  readonly total: number;
+}
+
+export const DICE_PROVENANCE: Provenance = 'srd-5.2.1';
+
+/** How many dice a request needs, in entry order: one slot per die, grouped by term. */
+export function diceSlots(request: DiceRequest): DieSides[] {
+  return request.terms.flatMap((term) => Array.from({ length: term.count }, () => term.sides));
+}
+
+/**
+ * Why manual dice do not fit the request, or undefined when they do. The dice must be entered in
+ * slot order (the prompt shows one slot per die), each an integer from 1 to its sides.
+ */
+export function manualDiceProblem(
+  request: DiceRequest,
+  dice: readonly RawDie[],
+): string | undefined {
+  const slots = diceSlots(request);
+  if (dice.length !== slots.length) {
+    return `Enter exactly ${slots.length} ${slots.length === 1 ? 'die' : 'dice'} (${describeDice(request)}).`;
+  }
+  for (const [index, sides] of slots.entries()) {
+    const die = dice[index]!;
+    if (die.sides !== sides) return `Die ${index + 1} must be a d${sides}.`;
+    if (!Number.isInteger(die.value) || die.value < 1 || die.value > sides) {
+      return `Die ${index + 1} (d${sides}) must be a whole number from 1 to ${sides}.`;
+    }
+  }
+  return undefined;
+}
+
+/** Draws one virtual die per slot from the session's random source. */
+export function rollVirtualDice(request: DiceRequest, source: RandomSource): RawDie[] {
+  return diceSlots(request).map((sides) => ({ sides, value: randomInt(source, 1, sides) }));
+}
+
+/**
+ * The one resolution function for every input method: keeps the highest or lowest dice where a
+ * term says so, adds every kept die and every modifier. There is no automatic success or failure
+ * on a natural 20 or 1 for ability checks (SRD 5.2.1); callers compare the total with the DC.
+ * Throws if the dice do not fit the request: validate manual input with `manualDiceProblem` first.
+ */
+export function resolveRoll(request: DiceRequest, dice: readonly RawDie[]): ResolvedRoll {
+  const problem = manualDiceProblem(request, dice);
+  if (problem) throw new Error(`Dice do not fit the request: ${problem}`);
+  let cursor = 0;
+  const terms: ResolvedTerm[] = request.terms.map((term) => {
+    const rolled = dice.slice(cursor, cursor + term.count).map((die) => die.value);
+    cursor += term.count;
+    if (!term.keep) return { sides: term.sides, rolled, kept: rolled };
+    const order = [...rolled].sort((a, b) => (term.keep!.which === 'highest' ? b - a : a - b));
+    return { sides: term.sides, rolled, kept: order.slice(0, term.keep.count) };
+  });
+  const diceTotal = terms.reduce((sum, term) => sum + term.kept.reduce((a, b) => a + b, 0), 0);
+  const modifierTotal = request.modifiers.reduce((sum, modifier) => sum + modifier.value, 0);
+  return { terms, modifierTotal, total: diceTotal + modifierTotal };
+}
+
+/** "2d20 (keep highest 1) + 1d4", for prompts and errors. */
+export function describeDice(request: DiceRequest): string {
+  return request.terms
+    .map((term) => {
+      const base = `${term.count}d${term.sides}`;
+      return term.keep ? `${base} (keep ${term.keep.which} ${term.keep.count})` : base;
+    })
+    .join(' + ');
+}

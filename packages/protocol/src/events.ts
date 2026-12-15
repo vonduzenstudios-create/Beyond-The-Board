@@ -1,6 +1,29 @@
-import { ContentIdSchema, PositionSchema, RuntimeIdSchema } from '@btb/core';
-import { CampaignSettingOverridesSchema } from '@btb/rules';
+import { ContentIdSchema, PositionSchema, RngStateSchema, RuntimeIdSchema } from '@btb/core';
+import {
+  AbilitySchema,
+  AttitudeSchema,
+  CampaignSettingOverridesSchema,
+  CheckSpecSchema,
+  ConsequenceSchema,
+  DiceRequestSchema,
+  IntentTypeSchema,
+  ObjectStateSchema,
+  PreconditionSchema,
+  RawDieSchema,
+  RollMethodSchema,
+  SkillSchema,
+  TemporaryEffectSchema,
+} from '@btb/rules';
 import { z } from 'zod';
+import {
+  AdjudicationIdSchema,
+  AdjudicationStageSchema,
+  AdjudicationStatusSchema,
+  BasisSchema,
+  HolderSchema,
+  QueueIdSchema,
+} from './adjudication';
+import { CommandSchema, RejectionSchema } from './commands';
 import { GridCellSchema } from './shared';
 
 /**
@@ -39,12 +62,265 @@ export const CreatureMovedEventSchema = event(
     /** Anchor cells passed through, ending at the destination, for presentation. */
     path: z.array(GridCellSchema),
     distanceFeet: z.number().nonnegative(),
+    /** Regions occupied before and after, for presence revisions. */
+    fromRegions: z.array(ContentIdSchema).default([]),
+    toRegions: z.array(ContentIdSchema).default([]),
   }),
 );
 
 export const RegionsRevealedEventSchema = event(
   'RegionsRevealed',
-  z.object({ locationId: ContentIdSchema, regionIds: z.array(ContentIdSchema).min(1) }),
+  z.object({
+    locationId: ContentIdSchema,
+    regionIds: z.array(ContentIdSchema).min(1),
+    holder: HolderSchema.default({ kind: 'party' }),
+  }),
+);
+
+// Adjudication (ADR 0016). Host times are milliseconds since the epoch, stamped by the host.
+
+const HostTime = z.number().int().nonnegative();
+
+export const IntentDeclaredEventSchema = event(
+  'IntentDeclared',
+  z.object({
+    adjudicationId: AdjudicationIdSchema,
+    actorId: ContentIdSchema,
+    declaredBy: RuntimeIdSchema,
+    intentType: IntentTypeSchema,
+    targetIds: z.array(ContentIdSchema),
+    text: z.string(),
+    locationId: ContentIdSchema,
+    createdAt: HostTime,
+    /** Overall cap on how long this adjudication may hold the GM's attention. */
+    capAt: HostTime,
+    /** Deadline for the GM to start working on it. */
+    deadlineAt: HostTime,
+  }),
+);
+
+/** Server-only: an AI attempt began, with the revisions it read. */
+export const AdjudicationAttemptStartedEventSchema = event(
+  'AdjudicationAttemptStarted',
+  z.object({
+    adjudicationId: AdjudicationIdSchema,
+    stage: AdjudicationStageSchema,
+    attempt: z.number().int().positive(),
+    basis: BasisSchema,
+    deadlineAt: HostTime,
+  }),
+);
+
+export const ClarificationRequestedEventSchema = event(
+  'ClarificationRequested',
+  z.object({ adjudicationId: AdjudicationIdSchema, question: z.string(), deadlineAt: HostTime }),
+);
+
+export const ClarificationAnsweredEventSchema = event(
+  'ClarificationAnswered',
+  z.object({ adjudicationId: AdjudicationIdSchema, text: z.string(), deadlineAt: HostTime }),
+);
+
+export const ParticipantJoinedEventSchema = event(
+  'ParticipantJoined',
+  z.object({
+    adjudicationId: AdjudicationIdSchema,
+    characterId: ContentIdSchema,
+    kind: z.enum(['assist', 'cooperate', 'requested']),
+    text: z.string(),
+  }),
+);
+
+/** The GM has ruled on a requested participant's answer; a participant is ruled on once. */
+export const ParticipationResolvedEventSchema = event(
+  'ParticipationResolved',
+  z.object({ adjudicationId: AdjudicationIdSchema, characterId: ContentIdSchema }),
+);
+
+export const ParticipationRequestedEventSchema = event(
+  'ParticipationRequested',
+  z.object({
+    adjudicationId: AdjudicationIdSchema,
+    characterIds: z.array(ContentIdSchema),
+    prompt: z.string(),
+    deadlineAt: HostTime,
+  }),
+);
+
+/** Server-only: the full committed check, its bounds, default outcomes and preconditions. */
+export const CheckCommittedEventSchema = event(
+  'CheckCommitted',
+  z.object({
+    adjudicationId: AdjudicationIdSchema,
+    check: CheckSpecSchema,
+    preconditions: z.array(PreconditionSchema),
+    request: DiceRequestSchema,
+    rollDeadlineAt: HostTime.nullable(),
+  }),
+);
+
+/** The roll prompt, for everyone at the table. The DC is included only when it may be shown. */
+export const RollRequestedEventSchema = event(
+  'RollRequested',
+  z.object({
+    adjudicationId: AdjudicationIdSchema,
+    actorId: ContentIdSchema,
+    ability: AbilitySchema,
+    skill: SkillSchema.optional(),
+    dc: z.number().int().optional(),
+    request: DiceRequestSchema,
+    rollDeadlineAt: HostTime.nullable(),
+  }),
+);
+
+export const CheckRolledEventSchema = event(
+  'CheckRolled',
+  z.object({
+    adjudicationId: AdjudicationIdSchema,
+    actorId: ContentIdSchema,
+    method: RollMethodSchema,
+    /** Who made the roll happen: the player, or the system on timeout, disconnect or cancel. */
+    initiatedBy: z.enum(['player', 'system']),
+    systemReason: z.enum(['timeout', 'disconnect', 'cancelled']).optional(),
+    rawDice: z.array(RawDieSchema),
+    kept: z.array(z.number().int()),
+    modifierTotal: z.number().int(),
+    total: z.number().int(),
+    dc: z.number().int().optional(),
+    success: z.boolean(),
+    /** When interpretation must have started. */
+    deadlineAt: HostTime,
+  }),
+);
+
+/** Server-only: the session's random state after a draw. Never sent to any client. */
+export const RngAdvancedEventSchema = event('RngAdvanced', z.object({ state: RngStateSchema }));
+
+export const NpcAttitudeChangedEventSchema = event(
+  'NpcAttitudeChanged',
+  z.object({ entityId: ContentIdSchema, from: AttitudeSchema, to: AttitudeSchema }),
+);
+
+export const SecretDiscoveredEventSchema = event(
+  'SecretDiscovered',
+  z.object({
+    secretId: ContentIdSchema,
+    name: z.string(),
+    clue: z.string(),
+    locationId: ContentIdSchema,
+    holder: HolderSchema,
+  }),
+);
+
+export const ObjectStateChangedEventSchema = event(
+  'ObjectStateChanged',
+  z.object({
+    objectId: ContentIdSchema,
+    locationId: ContentIdSchema,
+    from: ObjectStateSchema,
+    to: ObjectStateSchema,
+  }),
+);
+
+export const TemporaryEffectChangedEventSchema = event(
+  'TemporaryEffectChanged',
+  z.object({ entityId: ContentIdSchema, effect: TemporaryEffectSchema, applied: z.boolean() }),
+);
+
+export const EntityRenamedEventSchema = event(
+  'EntityRenamed',
+  z.object({ entityId: ContentIdSchema, name: z.string() }),
+);
+
+export const FactRecordedEventSchema = event(
+  'FactRecorded',
+  z.object({
+    category: z.string(),
+    subjectIds: z.array(ContentIdSchema),
+    text: z.string(),
+    holder: HolderSchema,
+  }),
+);
+
+/** Server-only: a consequence that could not be applied, and why. */
+export const ConsequenceNotAppliedEventSchema = event(
+  'ConsequenceNotApplied',
+  z.object({
+    adjudicationId: AdjudicationIdSchema,
+    consequence: ConsequenceSchema,
+    reason: z.string(),
+  }),
+);
+
+export const AdjudicationEndedEventSchema = event(
+  'AdjudicationEnded',
+  z.object({
+    adjudicationId: AdjudicationIdSchema,
+    actorId: ContentIdSchema,
+    status: AdjudicationStatusSchema,
+    /** Why: resolved, no-roll, declined, default-outcome, stale, timed-out, cancelled. */
+    reason: z.enum([
+      'resolved',
+      'no-roll',
+      'committed-outcome',
+      'declined',
+      'default-outcome',
+      'stale',
+      'timed-out',
+      'cancelled',
+    ]),
+    /** A recipient-safe line for the table; never names facts the party does not know. */
+    notice: z.string(),
+    /** Entities that changed since the answer's basis, so narration uses current state. */
+    changedSinceBasis: z.array(ContentIdSchema),
+    presentationDeadlineAt: HostTime,
+  }),
+);
+
+export const NarrationDeliveredEventSchema = event(
+  'NarrationDelivered',
+  z.object({ adjudicationId: AdjudicationIdSchema, text: z.string(), holder: HolderSchema }),
+);
+
+export const PresentationEndedEventSchema = event(
+  'PresentationEnded',
+  z.object({
+    adjudicationId: AdjudicationIdSchema,
+    reason: z.enum(['complete', 'skipped', 'expired']),
+  }),
+);
+
+// The shared action queue (ADR 0016 section 3).
+
+/** The command is server data; clients other than the issuer receive only who is waiting. */
+export const ActionQueuedEventSchema = event(
+  'ActionQueued',
+  z.object({
+    queueId: QueueIdSchema,
+    characterId: ContentIdSchema,
+    playerId: RuntimeIdSchema,
+    enqueuedAt: HostTime,
+    command: CommandSchema.optional(),
+  }),
+);
+
+export const QueuedActionCancelledEventSchema = event(
+  'QueuedActionCancelled',
+  z.object({
+    queueId: QueueIdSchema,
+    characterId: ContentIdSchema,
+    reason: z.enum(['cancelled', 'replaced', 'disconnected']),
+  }),
+);
+
+export const QueuedActionReleasedEventSchema = event(
+  'QueuedActionReleased',
+  z.object({
+    queueId: QueueIdSchema,
+    characterId: ContentIdSchema,
+    /** Present when revalidation rejected it; only its issuer receives the reason. */
+    rejection: RejectionSchema.optional(),
+  }),
 );
 
 export const GameEventSchema = z.discriminatedUnion('type', [
@@ -52,6 +328,30 @@ export const GameEventSchema = z.discriminatedUnion('type', [
   CampaignSettingsChangedEventSchema,
   CreatureMovedEventSchema,
   RegionsRevealedEventSchema,
+  IntentDeclaredEventSchema,
+  AdjudicationAttemptStartedEventSchema,
+  ClarificationRequestedEventSchema,
+  ClarificationAnsweredEventSchema,
+  ParticipantJoinedEventSchema,
+  ParticipationRequestedEventSchema,
+  ParticipationResolvedEventSchema,
+  CheckCommittedEventSchema,
+  RollRequestedEventSchema,
+  CheckRolledEventSchema,
+  RngAdvancedEventSchema,
+  NpcAttitudeChangedEventSchema,
+  SecretDiscoveredEventSchema,
+  ObjectStateChangedEventSchema,
+  TemporaryEffectChangedEventSchema,
+  EntityRenamedEventSchema,
+  FactRecordedEventSchema,
+  ConsequenceNotAppliedEventSchema,
+  AdjudicationEndedEventSchema,
+  NarrationDeliveredEventSchema,
+  PresentationEndedEventSchema,
+  ActionQueuedEventSchema,
+  QueuedActionCancelledEventSchema,
+  QueuedActionReleasedEventSchema,
 ]);
 
 export type GameEvent = z.infer<typeof GameEventSchema>;

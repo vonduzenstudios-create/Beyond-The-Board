@@ -11,12 +11,15 @@ import type { SessionState } from './state';
 export const IssuerSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('player'), playerId: RuntimeIdSchema }),
   z.object({ kind: z.literal('gm') }),
+  /** Timers and disconnect handling (ADR 0016 section 10). Reachable only from host code. */
+  z.object({ kind: z.literal('system') }),
 ]);
 export type Issuer = z.infer<typeof IssuerSchema>;
 export type PlayerIssuer = Extract<Issuer, { kind: 'player' }>;
 
 export const playerIssuer = (playerId: string): PlayerIssuer => ({ kind: 'player', playerId });
 export const GM_ISSUER: Issuer = { kind: 'gm' };
+export const SYSTEM_ISSUER: Issuer = { kind: 'system' };
 
 /**
  * Which issuers a command accepts. Every handler declares one, and the session checks it before
@@ -28,6 +31,8 @@ export interface IssuerPolicy {
   readonly player?: 'any' | 'host';
   /** Whether the GM may issue it. A GM command also needs a GM to be selected. */
   readonly gm?: boolean;
+  /** Whether the system (timers, disconnect handling) may issue it. */
+  readonly system?: boolean;
 }
 
 export type Authorization =
@@ -51,5 +56,7 @@ export function authorizeIssuer(
       if (policy.gm !== true) return { ok: false, reason: 'not-permitted' };
       if (state.gameMasterId === null) return { ok: false, reason: 'no-gm' };
       return { ok: true };
+    case 'system':
+      return policy.system === true ? { ok: true } : { ok: false, reason: 'not-permitted' };
   }
 }

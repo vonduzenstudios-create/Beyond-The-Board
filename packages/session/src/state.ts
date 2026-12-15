@@ -1,14 +1,35 @@
 import { ContentIdSchema, PositionSchema, RngStateSchema, RuntimeIdSchema } from '@btb/core';
-import { CampaignSettingOverridesSchema } from '@btb/rules';
+import {
+  AdjudicationIdSchema,
+  AdjudicationStageSchema,
+  AdjudicationStatusSchema,
+  BasisSchema,
+  CommandSchema,
+  HolderSchema,
+  QueueIdSchema,
+  type Holder,
+} from '@btb/protocol';
+import {
+  AttitudeSchema,
+  CampaignSettingOverridesSchema,
+  CheckSpecSchema,
+  DiceRequestSchema,
+  IntentTypeSchema,
+  ObjectStateSchema,
+  PreconditionSchema,
+  RawDieSchema,
+  RollMethodSchema,
+  TemporaryEffectSchema,
+} from '@btb/rules';
 import { FactionSchema } from '@btb/content';
 import { z } from 'zod';
 
 /**
  * Authoritative session state: plain, JSON-serializable data. Content (maps, templates, GM
  * profiles) is referenced by id and never copied in, so state stays small and saves stay valid
- * when presentation content changes.
+ * when presentation content changes. Everything here is server-only; clients receive projections.
  */
-export const SESSION_STATE_VERSION = 1;
+export const SESSION_STATE_VERSION = 2;
 
 export const PlayerRecordSchema = z.object({
   playerId: RuntimeIdSchema,
@@ -25,8 +46,158 @@ export const CreatureRecordSchema = z.object({
   locationId: ContentIdSchema,
   position: PositionSchema,
   controlledBy: RuntimeIdSchema.nullable(),
+  /** Revision, incremented by every event that changes this creature (ADR 0016 section 5). */
+  rev: z.number().int().nonnegative(),
+  /** NPCs only. */
+  attitude: AttitudeSchema.optional(),
+  /** A name given in play (rename-entity), shown instead of the template's. */
+  name: z.string().optional(),
+  effects: z.array(TemporaryEffectSchema),
+  /** What this creature remembers about the party: recorded facts it is a subject of. */
+  memory: z.array(z.string()),
 });
 export type CreatureRecord = z.infer<typeof CreatureRecordSchema>;
+
+export const ObjectRecordSchema = z.object({
+  id: ContentIdSchema,
+  state: ObjectStateSchema,
+  rev: z.number().int().nonnegative(),
+});
+export type ObjectRecord = z.infer<typeof ObjectRecordSchema>;
+
+export const FactRecordSchema = z.object({
+  seq: z.number().int().positive(),
+  category: z.string(),
+  subjectIds: z.array(ContentIdSchema),
+  text: z.string(),
+});
+
+/** What one holder knows (audit F8). The party record also holds the explored map. */
+export const KnowledgeRecordSchema = z.object({
+  /** Region ids per location. */
+  revealedRegions: z.record(ContentIdSchema, z.array(ContentIdSchema)),
+  discoveredSecrets: z.array(ContentIdSchema),
+  facts: z.array(FactRecordSchema),
+});
+export type KnowledgeRecord = z.infer<typeof KnowledgeRecordSchema>;
+
+/** `party`, or `character:<id>` for a character's private knowledge. */
+export type HolderKey = 'party' | `character:${string}`;
+
+export function holderKey(holder: Holder): HolderKey {
+  return holder.kind === 'party' ? 'party' : `character:${holder.characterId}`;
+}
+
+export const QueueEntrySchema = z.object({
+  queueId: QueueIdSchema,
+  playerId: RuntimeIdSchema,
+  characterId: ContentIdSchema,
+  commandId: RuntimeIdSchema,
+  command: CommandSchema,
+  enqueuedAt: z.number().int().nonnegative(),
+});
+export type QueueEntry = z.infer<typeof QueueEntrySchema>;
+
+export const RollRecordSchema = z.object({
+  method: RollMethodSchema,
+  initiatedBy: z.enum(['player', 'system']),
+  rawDice: z.array(RawDieSchema),
+  kept: z.array(z.number().int()),
+  modifierTotal: z.number().int(),
+  total: z.number().int(),
+  success: z.boolean(),
+});
+export type RollRecord = z.infer<typeof RollRecordSchema>;
+
+/** One creative action with the GM (ADR 0016 section 5). Server-only. */
+export const AdjudicationRecordSchema = z.object({
+  id: AdjudicationIdSchema,
+  actorId: ContentIdSchema,
+  declaredBy: RuntimeIdSchema,
+  intentType: IntentTypeSchema,
+  targetIds: z.array(ContentIdSchema),
+  text: z.string(),
+  locationId: ContentIdSchema,
+  status: AdjudicationStatusSchema,
+  stage: AdjudicationStageSchema,
+  /** 0 until the first attempt of the current stage starts. */
+  attempt: z.number().int().nonnegative(),
+  basis: BasisSchema.nullable(),
+  /** Engine preconditions, plus the narrower ones committed with the check. */
+  preconditions: z.array(PreconditionSchema),
+  participants: z.array(
+    z.object({
+      characterId: ContentIdSchema,
+      kind: z.enum(['assist', 'cooperate', 'requested']),
+      text: z.string(),
+      /** For requested participants: whether the GM has ruled on the answer (once only). */
+      resolved: z.boolean().default(false),
+    }),
+  ),
+  participation: z
+    .object({
+      characterIds: z.array(ContentIdSchema),
+      prompt: z.string(),
+      deadlineAt: z.number().int(),
+    })
+    .nullable(),
+  clarification: z.object({ question: z.string(), answer: z.string().optional() }).nullable(),
+  check: CheckSpecSchema.nullable(),
+  request: DiceRequestSchema.nullable(),
+  /** What the roll prompt showed of the DC, if anything. */
+  shownDc: z.number().int().nullable(),
+  rollDeadlineAt: z.number().int().nullable(),
+  roll: RollRecordSchema.nullable(),
+  createdAt: z.number().int().nonnegative(),
+  /** Deadline of the current waiting state (start, stage attempt, clarification, interpretation). */
+  deadlineAt: z.number().int().nonnegative(),
+  /** Overall cap on how long this adjudication may hold attention. */
+  capAt: z.number().int().nonnegative(),
+  terminal: z.object({ reason: z.string() }).nullable(),
+  narrated: z.boolean(),
+});
+export type AdjudicationRecord = z.infer<typeof AdjudicationRecordSchema>;
+
+/**
+ * How long each waiting state may last, in milliseconds (ADR 0016 section 10). Server
+ * configuration, saved with the session so deadlines replay identically. The automatic roll
+ * timeout is a campaign setting instead.
+ */
+export const AdjudicationTimingSchema = z.object({
+  /** From declaring (or answering a clarification, or rolling) until the GM starts an attempt. */
+  startMs: z.number().int().positive(),
+  /** One AI stage attempt. */
+  stageMs: z.number().int().positive(),
+  clarificationMs: z.number().int().positive(),
+  participationMs: z.number().int().positive(),
+  /** Hard limit on presentation; pacing normally ends it much sooner. */
+  presentationMs: z.number().int().positive(),
+  /** Overall cap on one adjudication holding attention, whatever happens inside it. */
+  capMs: z.number().int().positive(),
+});
+export type AdjudicationTiming = z.infer<typeof AdjudicationTimingSchema>;
+
+export const DEFAULT_TIMING: AdjudicationTiming = {
+  startMs: 15_000,
+  stageMs: 30_000,
+  clarificationMs: 180_000,
+  participationMs: 60_000,
+  presentationMs: 90_000,
+  capMs: 15 * 60_000,
+};
+
+export const ChronicleEntrySchema = z.object({
+  adjudicationId: AdjudicationIdSchema,
+  text: z.string(),
+  holder: HolderSchema,
+});
+
+/** Terminal adjudication records kept after presentation ends; older ones are pruned. */
+export const TERMINAL_RECORDS_KEPT = 16;
+/** Narration entries kept in state for views; the event log keeps all of them. */
+export const CHRONICLE_KEPT = 40;
+/** Facts an NPC remembers about the party; the oldest are forgotten first. */
+export const MEMORY_KEPT = 12;
 
 export const SessionStateSchema = z.object({
   schemaVersion: z.literal(SESSION_STATE_VERSION),
@@ -38,11 +209,45 @@ export const SessionStateSchema = z.object({
   campaignOverrides: CampaignSettingOverridesSchema,
   players: z.record(RuntimeIdSchema, PlayerRecordSchema),
   creatures: z.record(ContentIdSchema, CreatureRecordSchema),
-  /** What the party has discovered, shared by all its players. Region ids per location. */
-  partyKnowledge: z.object({
-    revealedRegions: z.record(ContentIdSchema, z.array(ContentIdSchema)),
-  }),
+  objects: z.record(ContentIdSchema, ObjectRecordSchema),
+  /** Knowledge per holder: `party` and `character:<id>` (audit F8). */
+  knowledge: z.record(z.string(), KnowledgeRecordSchema),
+  /** Presence revision per `locationId/regionId`, bumped when a creature enters or leaves. */
+  presence: z.record(z.string(), z.number().int().nonnegative()),
+  /** Who has the GM's attention; null in free exploration (ADR 0016 section 2). */
+  attention: z
+    .object({
+      adjudicationId: AdjudicationIdSchema,
+      actorId: ContentIdSchema,
+      phase: z.enum(['adjudicating', 'presenting']),
+      presentationDeadlineAt: z.number().int().nullable(),
+    })
+    .nullable(),
+  actionQueue: z.array(QueueEntrySchema),
+  /** Keyed by adjudication id. */
+  adjudications: z.record(z.string(), AdjudicationRecordSchema),
+  /** Highest adjudication id whose record was pruned; anything at or below it is over. */
+  adjudicationWatermark: z.number().int().nonnegative(),
+  chronicle: z.array(ChronicleEntrySchema),
+  timing: AdjudicationTimingSchema,
   /** Server-only. Never projected to any client. */
   rng: RngStateSchema,
 });
 export type SessionState = z.infer<typeof SessionStateSchema>;
+
+export function emptyKnowledge(): KnowledgeRecord {
+  return { revealedRegions: {}, discoveredSecrets: [], facts: [] };
+}
+
+export function knowledgeOf(state: SessionState, key: HolderKey): KnowledgeRecord {
+  return state.knowledge[key] ?? emptyKnowledge();
+}
+
+/** The adjudication holding attention, if any. */
+export function activeAdjudication(state: SessionState): AdjudicationRecord | undefined {
+  return state.attention ? state.adjudications[String(state.attention.adjudicationId)] : undefined;
+}
+
+export function presenceKey(locationId: string, regionId: string): string {
+  return `${locationId}/${regionId}`;
+}
