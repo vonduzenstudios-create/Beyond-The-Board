@@ -1,0 +1,16 @@
+{
+  "name": "@btb/dice",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Cosmetic physical dice: die geometry, rotational symmetry, Rapier pre-simulation and recorded trajectories that land on a supplied authoritative result.",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit -p ."
+  },
+  "dependencies": {
+    "@dimforge/rapier3d-compat": "0.21.0"
+  }
+}

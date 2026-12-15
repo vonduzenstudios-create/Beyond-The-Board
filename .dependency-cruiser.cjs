@@ -21,6 +21,8 @@ const ALLOWED = {
   session: { packages: ['content', 'core', 'protocol', 'rules', 'spatial'], npm: ['zod'] },
   gm: { packages: ['content', 'core', 'protocol', 'rules', 'session'], npm: ['zod'] },
   rendering: { packages: ['content', 'core', 'protocol', 'rules', 'spatial'], npm: ['three'] },
+  // Cosmetic physical dice (ADR 0025): headless, so it can run in a worker; no game state.
+  dice: { packages: [], npm: ['@dimforge/rapier3d-compat'] },
   input: { packages: ['core'], npm: ['three'] },
   ui: {
     packages: ['content', 'core', 'protocol', 'rules'],
@@ -28,7 +30,7 @@ const ALLOWED = {
   },
 };
 
-const HEADLESS = ['core', 'rules', 'spatial', 'content', 'protocol', 'session', 'gm'];
+const HEADLESS = ['core', 'rules', 'spatial', 'content', 'protocol', 'session', 'gm', 'dice'];
 
 const packageRules = Object.entries(ALLOWED).flatMap(([name, allowed]) => {
   const self = [name, ...allowed.packages].join('|');

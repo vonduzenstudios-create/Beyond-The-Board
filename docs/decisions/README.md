@@ -29,3 +29,4 @@ Full reasoning for D1 to D14 is in `../ARCHITECTURE_REVIEW.md`.
 | [0022](0022-interim-spoken-narration-in-the-browser.md)                | Interim spoken narration in the browser                  | Accepted. Implemented (client only; phase 9 replaces it).   |
 | [0023](0023-validating-proposed-effects.md)                            | Validating proposed effects against the world            | Accepted. Implemented.                                      |
 | [0024](0024-adventure-modules.md)                                      | Adventure modules: declared state, authored interactions | Accepted. Planned (phase 3 step 5).                         |
+| [0025](0025-physical-dice-prototype.md)                                | Physical dice prototype: pre-simulation and symmetry     | Proposed. Prototype implemented (dev only, D1).             |

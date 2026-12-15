@@ -23,6 +23,11 @@ dialogue and room introductions with the device's own voices, a distinct voice p
 character, with a settings panel, skip, replay and interrupt. Client only, no cost; **implemented**,
 see ADR 0022. This is not phase 9: no provider voices, speech input or cost tracking.
 
+Physical dice prototype D1 (2026-12-15, owner request, brought forward from phase 5): a
+development-only page with one d20 that lands on a supplied result by pre-simulation and rotational
+symmetry, with automated checks and desktop measurements; **implemented, not integrated**, see
+ADR 0025. Phase 5 itself stays planned and in its place in the sequence.
+
 Independent audit of phases 1 and 2 (2026-12-15): GO for phase 3 with conditions; see
 `docs/audits/2026-12-15-phase-1-2-architecture-audit.md`.
 
@@ -229,8 +234,8 @@ a server. Six headless packages hold all game logic; boundaries are enforced in 
    many miniatures and first person are where budgets will be tested.
 4. **AI latency and cost** are unknown until the phase 3 benchmark. The two-call design
    (adjudicate, then narrate) doubles round trips on creative actions.
-5. **Dice without relabelling** (choosing initial orientation from a pre-simulation) is unproven on
-   Quest hardware.
+5. **Dice without relabelling** (choosing initial orientation from a pre-simulation) works on
+   desktop (D1 prototype: 0 mismatches in 10,000 throws, ADR 0025) and is unmeasured on Quest.
 6. **Save growth.** Saves carry the full event log; long campaigns will need checkpoints and log
    compaction.
 7. **Toolchain pin.** TypeScript is held at 6.0.3 until typescript-eslint supports newer versions.

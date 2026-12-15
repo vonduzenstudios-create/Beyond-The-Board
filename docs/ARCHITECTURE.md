@@ -40,12 +40,13 @@ schemas, exactly as a network hop would, so serialization and leakage bugs surfa
 | `rendering`   | three.js scene: tavern, table, GM seat, board, miniatures, perf monitor, XR session         | content, core, protocol, rules, spatial, three       |
 | `input`       | desktop pointer, keyboard, orbit camera, XR controllers → device-independent intents        | core, three                                          |
 | `ui`          | Preact components and shared view-models                                                    | content, core, protocol, rules, preact, signals      |
+| `dice`        | cosmetic physical dice: die shapes, symmetry, Rapier pre-simulation, recorded rolls (0025)  | rapier3d-compat                                      |
 | `apps/client` | composition root; the only place packages are wired together                                | everything; `session`, `gm` only from `src/local/`   |
-| `tools`       | Node scripts (content validation, GM benchmark)                                             | content, protocol, session, gm                       |
+| `tools`       | Node scripts (content validation, GM benchmark, dice benchmark)                             | content, protocol, session, gm, dice                 |
 | `gm`          | GM orchestrator: contexts, execution paths, mock provider, spend ledger, pacing (ADR 0020)  | content, core, protocol, rules, session, zod         |
 | `apps/server` | session hosting over WebSocket, journal, recovery, GM, Claude provider, spend (0017, 0021)  | content, core, gm, protocol, session, tools, ws, sdk |
 
-The first six and `gm` are headless: compiled with `lib: ["ES2023"]` and no DOM or Node types, and
+The first six, `gm` and `dice` are headless: compiled with `lib: ["ES2023"]` and no DOM or Node types, and
 dependency-cruiser rejects Node built-ins, three.js and Preact there. `pnpm lint:boundaries`
 enforces the whole matrix; a planted forbidden import was verified to fail it.
 
@@ -175,7 +176,8 @@ browser. The Claude provider, the durable spend ledger and the client's WebSocke
 
 ## Planned, not built
 
-Physical dice, rules engine, encounters,
+Physical dice in play (a development-only d20 prototype exists: `dice-lab.html`, ADR 0025), rules
+engine, encounters,
 first person, voice, VR UI panels, VR board manipulation, content secrecy split at build time.
 See `docs/ROADMAP.md`.
 
