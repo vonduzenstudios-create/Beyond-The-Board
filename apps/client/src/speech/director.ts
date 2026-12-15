@@ -78,7 +78,8 @@ export class SpeechDirector implements VoiceModel {
   private readonly streams = new Map<number, Stream>();
   private readonly aims = new Map<number, Aim>();
   private view: PlayerView | undefined;
-  private introduced: string | undefined;
+  /** The newest transcript entry already read (or passed over), by event sequence. */
+  private roomsHeard = 0;
   private warnedBlocked = false;
 
   readonly availability = computed<VoiceAvailability>(() => {
@@ -229,20 +230,32 @@ export class SpeechDirector implements VoiceModel {
     this.player.enqueue(lines.map((line) => this.job(`narration-${adjudicationId}`, line)));
   }
 
-  /** Introduces a room when the player first stands in it. */
+  /**
+   * Reads room descriptions as the engine writes them (first entry, a changed room, a requested
+   * look): the transcript's `room` items, in order, once each. Actions and dice in the transcript
+   * are never read.
+   */
   private introduce(view: PlayerView, snapshot: boolean): void {
-    if (!view.gameMasterId || this.introduced === view.location.id) return;
-    const first = this.introduced === undefined;
-    this.introduced = view.location.id;
-    // Coming back to a game in progress is not arriving.
-    if (first && snapshot && view.chronicle.length > 0) return;
-    if (!this.player || !this.settings.value.enabled || this.availability.value !== 'ready') return;
-    this.player.enqueue([
-      this.job(`room-${view.location.id}`, {
-        speaker: null,
-        text: `You are in ${view.location.name}.`,
-      }),
-    ]);
+    const transcript = view.transcript;
+    const newest = transcript.reduce((top, entry) => Math.max(top, entry.seq), 0);
+    if (snapshot) {
+      // Coming back to a game in progress is not arriving; a game that has only just begun is.
+      const begun =
+        view.chronicle.length > 0 || transcript.some((entry) => entry.item.kind !== 'room');
+      if (begun) this.roomsHeard = newest;
+    }
+    if (!view.gameMasterId) return;
+    const speak = this.player && this.settings.value.enabled && this.availability.value === 'ready';
+    const rooms = transcript.filter(
+      (entry) => entry.item.kind === 'room' && entry.seq > this.roomsHeard,
+    );
+    this.roomsHeard = Math.max(this.roomsHeard, newest);
+    if (!speak) return;
+    for (const entry of rooms) {
+      if (entry.item.kind !== 'room') continue;
+      const { lines } = plan(entry.item.text, true, this.castFor(0));
+      this.player?.enqueue(lines.map((line) => this.job(`room-${entry.seq}`, line)));
+    }
   }
 
   private silence(): void {

@@ -42,8 +42,9 @@ voices installed on the device, no API calls, no subscription, no cost.
    character. No server change was needed. This depends on the prompt convention; a structured
    speaker field in narration would be more reliable and is a phase 9 candidate.
 6. **What is spoken.** GM narration (streamed or from the chronicle), character dialogue and a
-   one-line introduction ("You are in The Old Crypt.") when a room is first entered. Not spoken:
-   the player's own words, roll and difficulty lines (`DC 15`, `rolls ...: 17`), notices and other
+   the engine's room descriptions (the `room` items of the view's transcript: first entry, a changed
+   room on return, a requested look), each once, in the GM's voice. Not spoken:
+   the player's own words, the transcript's action and roll items, roll and difficulty lines (`DC 15`, `rolls ...: 17`), notices and other
    interface text. History on page load is not read aloud.
 7. **Early, complete sentences, no repeats.** Streamed text is split into groups (a sentence with
    its quotes); a group is spoken as soon as its end is certain. Streamed text is validated

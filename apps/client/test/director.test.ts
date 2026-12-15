@@ -17,6 +17,21 @@ function memoryStore(initial = DEFAULT_SETTINGS): SettingsStore & { saved: unkno
   };
 }
 
+function room(seq: number, text: string, mode = 'first') {
+  return {
+    seq,
+    private: false,
+    item: {
+      kind: 'room',
+      locationId: 'old-crypt',
+      regionId: 'entry-hall',
+      regionName: 'Entry Hall',
+      mode,
+      text,
+    },
+  };
+}
+
 function view(overrides: Record<string, unknown> = {}): PlayerView {
   return {
     seq: 1,
@@ -28,6 +43,7 @@ function view(overrides: Record<string, unknown> = {}): PlayerView {
       { entityId: 'warden', templateId: 'crypt-warden', name: 'Old Tobin', faction: 'neutral' },
     ],
     chronicle: [],
+    transcript: [room(1, 'A cold hall of cracked flagstones.')],
     ...overrides,
   } as unknown as PlayerView;
 }
@@ -79,20 +95,48 @@ describe('availability', () => {
 });
 
 describe('speaking the narration', () => {
-  it('introduces the room in the Game Master’s voice once the Game Master is chosen', () => {
+  it('reads the room description in the Game Master’s voice once the Game Master is chosen', () => {
     const { engine, director } = setup();
-    director.receiveUpdate({ view: view({ gameMasterId: null }), events: [], snapshot: true });
+    director.receiveUpdate({
+      view: view({ gameMasterId: null, transcript: [] }),
+      events: [],
+      snapshot: true,
+    });
     expect(engine.said).toEqual([]);
     director.receiveUpdate({ view: view(), events: [], snapshot: false });
-    expect(engine.texts).toEqual(['You are in The Old Crypt.']);
+    expect(engine.texts).toEqual(['A cold hall of cracked flagstones.']);
     expect(engine.said[0]).toMatchObject({ pitch: 0.95, rate: 1 });
-    // The same room is not introduced twice.
+    // The same description is not read twice.
     director.receiveUpdate({ view: view({ seq: 2 }), events: [], snapshot: false });
     engine.finish();
     expect(engine.said).toHaveLength(1);
   });
 
-  it('does not introduce a room on returning to a game in progress', () => {
+  it('reads each later room description once, and never the dice or actions', () => {
+    const { engine, director } = setup();
+    director.receiveUpdate({ view: view(), events: [], snapshot: false });
+    engine.finish();
+    const transcript = [
+      room(1, 'A cold hall of cracked flagstones.'),
+      {
+        seq: 2,
+        private: false,
+        item: { kind: 'action', adjudicationId: 1, actorId: 'hero', text: 'I look around.' },
+      },
+      {
+        seq: 3,
+        private: false,
+        item: { kind: 'roll', adjudicationId: 1, actorId: 'hero', total: 17, success: true },
+      },
+      room(4, 'A narrow passage. Water drips somewhere.', 'requested'),
+    ];
+    director.receiveUpdate({ view: view({ transcript }), events: [], snapshot: false });
+    director.receiveUpdate({ view: view({ transcript }), events: [], snapshot: false });
+    for (let i = 0; i < 4; i += 1) engine.finish();
+    expect(engine.texts.slice(1)).toEqual(['A narrow passage.', 'Water drips somewhere.']);
+  });
+
+  it('does not read a room on returning to a game in progress', () => {
     const { engine, director } = setup();
     const chronicle = [{ adjudicationId: 1, text: 'Earlier.', private: false }];
     director.receiveUpdate({ view: view({ chronicle }), events: [], snapshot: true });
@@ -223,7 +267,7 @@ describe('controls', () => {
     director.update({ enabled: false });
     expect(engine.speaking).toBe(false);
     director.receiveNarration(1, 'Silent.', true);
-    expect(engine.texts).toEqual(['You are in The Old Crypt.']);
+    expect(engine.texts).toEqual(['A cold hall of cracked flagstones.']);
     expect(store.saved.at(-1)).toMatchObject({ enabled: false });
     director.update({ enabled: true });
     director.receiveNarration(2, 'Heard.', true);

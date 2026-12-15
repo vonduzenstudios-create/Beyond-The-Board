@@ -148,7 +148,7 @@ Automated tests cover speaker identification, the queue and the settings with a 
 (`apps/client/test`). Real voices need a real browser: open the game in Chrome, Edge or Safari
 with an English voice installed, choose a GM and click **Play with ...**.
 
-1. The GM says "You are in The Old Crypt." in their own voice (Grimble is high and quick, Morvane
+1. The GM reads the Entry Hall description in their own voice (Grimble is high and quick, Morvane
    deep and slow). **Voice settings** has a voice list, speed, pitch and volume, **Preview** and
    **Reset**. Reload: the choices are kept.
 2. Talk to Old Tobin ("Hello sir, who are you?"). The GM narrates in the GM's voice and Tobin's
