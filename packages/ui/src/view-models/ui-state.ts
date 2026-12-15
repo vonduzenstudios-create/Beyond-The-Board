@@ -1,4 +1,4 @@
-import type { PlayerView } from '@btb/protocol';
+import type { PlayerView, ServerInfo } from '@btb/protocol';
 import { signal, type Signal } from '@preact/signals-core';
 
 /**
@@ -34,6 +34,8 @@ export type XrStatus = 'checking' | 'unsupported' | 'insecure-context' | 'suppor
 export interface UiState {
   readonly view: Signal<PlayerView | undefined>;
   readonly connection: Signal<'connecting' | 'connected' | 'error'>;
+  /** The game server's GM model and spend, when playing on a server (ADR 0021). */
+  readonly server: Signal<ServerInfo | undefined>;
   readonly gridVisible: Signal<boolean>;
   readonly perfVisible: Signal<boolean>;
   readonly perf: Signal<PerfStats | undefined>;
@@ -59,6 +61,7 @@ export function createUiState(): UiState {
   return {
     view: signal(undefined),
     connection: signal('connecting'),
+    server: signal(undefined),
     gridVisible: signal(false),
     perfVisible: signal(false),
     perf: signal(undefined),

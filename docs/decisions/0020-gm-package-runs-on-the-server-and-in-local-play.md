@@ -26,7 +26,8 @@ So the same orchestrator must run in Node (the server) and in the browser (local
    and the port onto the session (`GmPort`: the server's or local host via `hostPort`, or a bare
    session via `sessionPort`).
 3. **Real providers live with the runtime that holds the keys.** The Anthropic provider will be in
-   `apps/server` (planned, after the owner authorizes spending). `packages/gm` ships only the mock
+   `apps/server` (implemented in phase 3 step 4, ADR 0021; paid calls wait for the owner's
+   authorization). `packages/gm` ships only the mock
    provider, which has no keys and costs nothing.
 4. **In the client, only the local host may embed it.** The rule that kept `session` inside
    `apps/client/src/local/` now covers `gm` too. Local play wires the session host, the

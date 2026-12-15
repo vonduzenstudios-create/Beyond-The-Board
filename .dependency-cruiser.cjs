@@ -107,6 +107,14 @@ module.exports = {
       to: { path: '^apps/server/' },
     },
     {
+      name: 'claude-api-server-only',
+      comment:
+        'The Claude API client holds the credential; only the game server may use it (ADR 0021).',
+      severity: 'error',
+      from: { pathNot: '^apps/server/' },
+      to: { path: npm('@anthropic-ai/sdk') },
+    },
+    {
       name: 'no-test-code-in-src',
       comment: 'Production code must not import tests or fixtures.',
       severity: 'error',

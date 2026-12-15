@@ -16,6 +16,9 @@ pnpm install
 pnpm dev        # http://localhost:5173
 pnpm check      # typecheck, lint, boundaries, format, content, tests, build
 pnpm game-server   # hosts a session at ws://127.0.0.1:8787/play?player=player-1 (data in .data/)
+pnpm play          # server and client together, free mock GM: open the URL it prints
+pnpm play:live     # GMs on Claude Haiku or Sonnet (paid; see docs/LIVE_AI_SETUP.md)
+pnpm bench:gm      # GM benchmark with the mock; --estimate prices a live run offline
 ```
 
 `pnpm game-server --reset` sets the stored session aside and starts the scenario afresh; see
@@ -29,10 +32,10 @@ Add `?xr-emulator` to the dev URL to try the VR path in a desktop browser. For a
 | Path          | Contents                                                                                            |
 | ------------- | --------------------------------------------------------------------------------------------------- |
 | `apps/client` | The browser app and composition root                                                                |
-| `apps/server` | Node game server: sessions over WebSocket, commit journal and recovery                              |
+| `apps/server` | Node game server: sessions over WebSocket, journal and recovery, AI GM with Claude, spend ledger    |
 | `packages/*`  | `core`, `rules`, `spatial`, `content`, `protocol`, `session` (headless), `rendering`, `input`, `ui` |
 | `content/`    | GM profiles, comparison scenarios, creatures, adventures (JSON)                                     |
-| `tools/`      | Content validator                                                                                   |
+| `tools/`      | Content validator, `pnpm play` launcher                                                             |
 | `docs/`       | Architecture, decisions, rules coverage, testing, performance                                       |
 
 Start with [`CLAUDE.md`](CLAUDE.md) for the working rules and

@@ -13,6 +13,57 @@ export const ClientMessageSchema = z.discriminatedUnion('type', [
 ]);
 export type ClientMessage = z.infer<typeof ClientMessageSchema>;
 
+/**
+ * Client → game server, outside the session: requests about how the server hosts the game, not
+ * game commands. Only the host player may send them, and only a game server answers them (local
+ * play has no server). They never change game state through any path but a fresh session.
+ */
+export const ControlMessageSchema = z.discriminatedUnion('type', [
+  /** Set the current session aside and start the adventure afresh. */
+  z.object({ type: z.literal('new-game') }),
+  /** Use another of the server's configured GM models for the next GM calls. */
+  z.object({
+    type: z.literal('select-gm-model'),
+    profile: z.string().regex(/^[a-z0-9-]{1,32}$/),
+  }),
+]);
+export type ControlMessage = z.infer<typeof ControlMessageSchema>;
+
+const UsdSchema = z.number().nonnegative();
+
+/** What a game server tells its players about how the GM is run. */
+export const ServerInfoSchema = z.object({
+  gm: z.object({
+    /** The configured profile in use, and the model behind it. */
+    profile: z.string(),
+    label: z.string(),
+    model: z.string(),
+    /** True when GM calls cost money (a real provider). */
+    paid: z.boolean(),
+    choices: z.array(
+      z.object({
+        profile: z.string(),
+        label: z.string(),
+        paid: z.boolean(),
+        /** Why it cannot be chosen now (no credentials, invalid prices), if it cannot. */
+        unavailable: z.string().optional(),
+      }),
+    ),
+  }),
+  /** AI spend as the server's ledger counts it (settled, open and unknown), with the limits. */
+  spend: z.object({
+    monthUsd: UsdSchema,
+    dayUsd: UsdSchema,
+    sessionUsd: UsdSchema,
+    unknownUsd: UsdSchema,
+    monthlyLimitUsd: UsdSchema,
+    dailyLimitUsd: UsdSchema,
+    sessionLimitUsd: UsdSchema,
+    warnings: z.array(z.string()),
+  }),
+});
+export type ServerInfo = z.infer<typeof ServerInfoSchema>;
+
 /** Host → client. */
 export const ServerMessageSchema = z.discriminatedUnion('type', [
   z.object({
@@ -56,16 +107,24 @@ export const ServerMessageSchema = z.discriminatedUnion('type', [
     done: z.boolean(),
   }),
   z.object({ type: z.literal('error'), message: z.string() }),
+  /** From a game server only: its GM model and AI spend, after welcome and whenever they change. */
+  z.object({ type: z.literal('server-info'), info: ServerInfoSchema }),
 ]);
 export type ServerMessage = z.infer<typeof ServerMessageSchema>;
 
 /** Wire encoding. JSON for now; the codec is the only place that would change. */
-export function encodeMessage(message: ClientMessage | ServerMessage): string {
+export function encodeMessage(message: ClientMessage | ControlMessage | ServerMessage): string {
   return JSON.stringify(message);
 }
 
 export function decodeClientMessage(raw: string): ReturnType<typeof ClientMessageSchema.safeParse> {
   return ClientMessageSchema.safeParse(safeJsonParse(raw));
+}
+
+export function decodeControlMessage(
+  raw: string,
+): ReturnType<typeof ControlMessageSchema.safeParse> {
+  return ControlMessageSchema.safeParse(safeJsonParse(raw));
 }
 
 export function decodeServerMessage(raw: string): ReturnType<typeof ServerMessageSchema.safeParse> {

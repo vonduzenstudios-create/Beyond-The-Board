@@ -1,0 +1,201 @@
+import {
+  mockAdjudicate,
+  type AdjudicationContext,
+  type InterpretationContext,
+  type NarrationContext,
+  type ProviderRequest,
+} from '@btb/gm';
+import { beforeAll, describe, expect, it } from 'vitest';
+import { AnthropicGmProvider, parseJsonAnswer } from '../../src/gm/anthropic-provider';
+import { DEFAULT_GM_CONFIG_PATH, loadGmConfig, type AnthropicProfile } from '../../src/gm/config';
+import { preflight } from '../../src/gm/preflight';
+import { sampleRequests } from '../../src/gm/samples';
+import { FakeApi, realContent } from './fake-api';
+
+/** Everything here runs against FakeApi: no network, no credentials, no cost. */
+const loaded = loadGmConfig(DEFAULT_GM_CONFIG_PATH);
+if (!loaded.ok) throw new Error(loaded.problems.join('\n'));
+const config = loaded.config;
+const haiku = config.profiles.haiku as AnthropicProfile;
+const sonnet = config.profiles.sonnet as AnthropicProfile;
+
+let samples: ProviderRequest[];
+beforeAll(async () => {
+  samples = await sampleRequests(realContent());
+});
+
+function sample(stage: ProviderRequest['stage']): ProviderRequest {
+  const found = samples.find((r) => r.stage === stage);
+  if (!found) throw new Error(`No ${stage} sample`);
+  return found;
+}
+const adjudication = () => sample('adjudication').context as AdjudicationContext;
+const interpretation = () => sample('interpretation').context as InterpretationContext;
+const narration = () => sample('narration').context as NarrationContext;
+
+function provider(api: FakeApi, profile = haiku): AnthropicGmProvider {
+  let t = 0;
+  return new AnthropicGmProvider({ profile, client: api.client(), now: () => (t += 10) });
+}
+
+describe('Anthropic GM provider', () => {
+  it('has no real credential in tests', () => {
+    expect(process.env.ANTHROPIC_API_KEY ?? '').toBe('');
+  });
+
+  it('records a sample request for every stage', () => {
+    expect(samples.map((r) => r.stage).sort()).toEqual(
+      ['adjudication', 'interpret-and-narrate', 'interpretation', 'narration'].sort(),
+    );
+  });
+
+  it('builds cached, streamed, structured requests from configuration', async () => {
+    const api = new FakeApi();
+    const context = adjudication();
+    const decision = mockAdjudicate(context);
+    api.reply({ kind: 'stream', text: JSON.stringify({ decision }), chunks: 3 });
+    await provider(api).adjudicate(context);
+    const body = api.bodies[0]!;
+    expect(api.urls[0]).toMatch(/\/v1\/messages$/);
+    expect(body).toMatchObject({
+      model: 'claude-haiku-5-5',
+      max_tokens: haiku.maxOutputTokens.adjudication,
+      stream: true,
+      thinking: { type: 'disabled' },
+      output_config: { effort: 'medium', format: { type: 'json_schema' } },
+    });
+    const system = body.system as { text: string; cache_control?: unknown }[];
+    expect(system).toHaveLength(2);
+    for (const block of system)
+      expect(block.cache_control).toEqual({ type: 'ephemeral', ttl: '5m' });
+    // The persona block never carries whether the objective is complete, nor any id the turn
+    // repeats; the turn is the only part that changes between actions.
+    expect(JSON.stringify(body.messages)).toContain('current action');
+  });
+
+  it('uses between_tools for Sonnet 5.5, which refuses disabled thinking', () => {
+    const params = provider(new FakeApi(), sonnet).params(sample('narration'));
+    expect(params.thinking).toEqual({ type: 'between_tools' });
+    expect(params.model).toBe('claude-sonnet-5-5');
+  });
+
+  it('reports usage, time to first token and the stop reason', async () => {
+    const api = new FakeApi();
+    const context = adjudication();
+    const decision = mockAdjudicate(context);
+    api.reply({
+      kind: 'stream',
+      text: JSON.stringify({ decision }),
+      usage: { input: 300, output: 120, cacheRead: 2000, cacheWrite: 0 },
+    });
+    const answer = await provider(api).adjudicate(context);
+    expect(answer.output).toEqual(JSON.parse(JSON.stringify(decision)));
+    expect(answer.usage).toEqual({
+      inputTokens: 300,
+      outputTokens: 120,
+      cacheReadTokens: 2000,
+      cacheWriteTokens: 0,
+    });
+    expect(answer.firstTokenMs).toBeGreaterThan(0);
+    expect(answer.stopReason).toBe('end_turn');
+  });
+
+  it('streams narration text as it arrives', async () => {
+    const api = new FakeApi();
+    api.reply({ kind: 'stream', text: 'The warden squints at you, then nods.', chunks: 4 });
+    const stream = provider(api).narrate(narration());
+    const parts: string[] = [];
+    for await (const delta of stream.deltas) parts.push(delta);
+    expect(parts.length).toBeGreaterThan(1);
+    expect(parts.join('')).toBe('The warden squints at you, then nods.');
+    expect((await stream.usage).outputTokens).toBe(40);
+    expect(await stream.stopReason).toBe('end_turn');
+    expect(api.bodies[0]).not.toHaveProperty('output_config.format');
+  });
+
+  it('turns a refusal into an answer the orchestrator rejects', async () => {
+    const api = new FakeApi();
+    api.reply({ kind: 'stream', text: '', stopReason: 'refusal' });
+    const answer = await provider(api).interpret(interpretation());
+    expect(answer.output).toEqual({ refused: true });
+    expect(answer.stopReason).toBe('refusal');
+  });
+
+  it('treats every API error as a possibly billed outcome', async () => {
+    const api = new FakeApi();
+    api.reply({ kind: 'error', status: 529, message: 'Overloaded' });
+    await expect(provider(api).interpret(interpretation())).rejects.toMatchObject({
+      billed: 'unknown',
+    });
+  });
+
+  it('falls back to a schema in the prompt when the API refuses the output schema', async () => {
+    const api = new FakeApi();
+    const p = provider(api);
+    const context = interpretation();
+    api.reply({ kind: 'error', status: 400, message: 'Schema is too complex' });
+    await expect(p.interpret(context)).rejects.toThrow(/Schema is too complex/);
+    api.reply({ kind: 'stream', text: '```json\n{"consequences": []}\n```' });
+    const answer = await p.interpret(context);
+    expect(answer.output).toEqual({ consequences: [] });
+    const retried = api.bodies[1]!;
+    expect(retried).not.toHaveProperty('output_config.format');
+    expect((retried.system as { text: string }[])[0]!.text).toContain('JSON Schema');
+  });
+
+  it('reserves more than any request can cost', () => {
+    for (const profile of [haiku, sonnet]) {
+      const p = provider(new FakeApi(), profile);
+      for (const request of samples) {
+        const params = p.params(request);
+        const bytes = Buffer.byteLength(JSON.stringify(params), 'utf8');
+        expect(p.maxInputTokens(request)).toBeGreaterThanOrEqual(
+          bytes + profile.requestOverheadTokens,
+        );
+        // Every input token at the dearest rate, and every allowed output token.
+        const pricing = p.pricing;
+        const dearest = Math.max(
+          pricing.inputPerMTok,
+          pricing.cacheWritePerMTok,
+          pricing.cacheReadPerMTok,
+        );
+        const floor = (bytes * dearest + params.max_tokens * pricing.outputPerMTok) / 1e6;
+        expect(p.maxCostUsd(request)).toBeGreaterThanOrEqual(floor);
+        expect(p.maxCostUsd(request)).toBeLessThanOrEqual(config.limits.requestUsd);
+      }
+    }
+  });
+
+  it('parses JSON answers wrapped in prose or fences', () => {
+    expect(parseJsonAnswer('{"a":1}')).toEqual({ a: 1 });
+    expect(parseJsonAnswer('Here you go:\n```json\n{"a":1}\n```')).toEqual({ a: 1 });
+    expect(parseJsonAnswer('no json')).toBeUndefined();
+  });
+});
+
+describe('free preflight', () => {
+  it('passes when the API counts no more tokens than are reserved', async () => {
+    const api = new FakeApi();
+    for (const _ of samples) api.reply({ kind: 'count', inputTokens: 1000 });
+    const result = await preflight(provider(api), api.client(), samples);
+    expect(result.ok).toBe(true);
+    expect(api.urls.every((url) => url.endsWith('/v1/messages/count_tokens'))).toBe(true);
+    expect(api.bodies[0]).toHaveProperty('system');
+    expect(api.bodies[0]).not.toHaveProperty('max_tokens');
+  });
+
+  it('fails closed when a request counts more tokens than its reservation', async () => {
+    const api = new FakeApi();
+    for (const _ of samples) api.reply({ kind: 'count', inputTokens: 10_000_000 });
+    const result = await preflight(provider(api), api.client(), samples);
+    expect(result).toMatchObject({ ok: false });
+    expect(!result.ok && result.problem).toMatch(/raise requestOverheadTokens/);
+  });
+
+  it('fails closed when the credential is refused', async () => {
+    const api = new FakeApi();
+    api.reply({ kind: 'error', status: 401, message: 'invalid x-api-key' });
+    const result = await preflight(provider(api), api.client(), samples);
+    expect(result).toMatchObject({ ok: false });
+  });
+});

@@ -12,7 +12,9 @@ import {
   type GmConfigInput,
   type GmProvider,
   type InterpretationContext,
+  type ModelPricing,
   type NarrationContext,
+  type ProviderRequest,
   type NarrationStream,
   type ProviderAnswer,
 } from '../src';
@@ -25,9 +27,19 @@ type Override<A, R> = ((context: A) => R) | undefined;
 /** The mock GM with individual calls replaced, and a count of real calls. */
 class ScriptedProvider implements GmProvider {
   readonly model = 'scripted';
-  readonly maxOutputTokens = 1024;
   readonly calls: string[] = [];
-  private readonly mock = new MockGmProvider();
+  private readonly mock: MockGmProvider;
+  readonly pricing: ModelPricing;
+
+  constructor(pricing?: ModelPricing) {
+    this.mock = new MockGmProvider(pricing ? { pricing } : {});
+    this.pricing = this.mock.pricing;
+  }
+
+  maxCostUsd(request: ProviderRequest): number {
+    return this.mock.maxCostUsd(request);
+  }
+
   adjudicateOnce: Override<AdjudicationContext, Promise<ProviderAnswer>>[] = [];
   interpretOnce: Override<InterpretationContext, Promise<ProviderAnswer>>[] = [];
   narrateOnce: Override<NarrationContext, NarrationStream>[] = [];
@@ -207,15 +219,13 @@ describe('failures and retries', () => {
   });
 
   it('refuses to call when a spending limit would be passed, and says so', async () => {
-    const provider = new ScriptedProvider();
-    const t = table(provider, undefined, {
-      pricing: {
-        inputPerMTok: 1000,
-        outputPerMTok: 1000,
-        cacheReadPerMTok: 0,
-        cacheWritePerMTok: 0,
-      },
+    const provider = new ScriptedProvider({
+      inputPerMTok: 1000,
+      outputPerMTok: 1000,
+      cacheReadPerMTok: 0,
+      cacheWritePerMTok: 0,
     });
+    const t = table(provider);
     const a1 = t.declare(PERSUADE, 'persuade', ['warden']);
     await t.settle();
     expect(provider.calls).toEqual([]);
@@ -260,7 +270,7 @@ describe('recovery after a restart (ADR 0017)', () => {
     first.adjudicateOnce.push(never);
     const t = table(first);
     const a1 = t.declare(PERSUADE, 'persuade', ['warden']);
-    await t.clock.advance(1);
+    await t.virtual.advance(1);
     expect(t.spend.statusOf(`adj:${a1}:adjudication:1`)).toBe('open');
     const second = new ScriptedProvider();
     t.restartGm({ provider: second });
@@ -278,7 +288,7 @@ describe('recovery after a restart (ADR 0017)', () => {
     await t.settle();
     first.interpretOnce.push(never);
     t.rollManual(a1, 15);
-    await t.clock.advance(1);
+    await t.virtual.advance(1);
     const second = new ScriptedProvider();
     t.restartGm({ provider: second });
     await t.settle();

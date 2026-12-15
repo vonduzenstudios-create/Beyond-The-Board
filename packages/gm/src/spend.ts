@@ -1,5 +1,21 @@
 import { z } from 'zod';
-import type { ProviderUsage } from './provider';
+
+/** Token counts a provider reports for one call. */
+export interface ProviderUsage {
+  /** Input tokens billed at the full input price (not read from or written to the cache). */
+  readonly inputTokens: number;
+  /** Output tokens, including any thinking the model did. */
+  readonly outputTokens: number;
+  readonly cacheReadTokens: number;
+  readonly cacheWriteTokens: number;
+}
+
+export const NO_USAGE: ProviderUsage = {
+  inputTokens: 0,
+  outputTokens: 0,
+  cacheReadTokens: 0,
+  cacheWriteTokens: 0,
+};
 
 /**
  * AI spend accounting (ADR 0017 sections 5 and 6). Every billable request writes a reservation
@@ -26,6 +42,10 @@ export const SpendEntrySchema = z.discriminatedUnion('kind', [
     model: z.string().min(1),
     maxUsd: z.number().nonnegative(),
     at: z.number().int().nonnegative(),
+    /** The call's stage, for reports. */
+    stage: z.string().min(1).optional(),
+    /** Which price table the reservation used (configuration, with its date). */
+    priceRef: z.string().min(1).optional(),
   }),
   z.object({
     kind: z.literal('settle'),
@@ -36,6 +56,11 @@ export const SpendEntrySchema = z.discriminatedUnion('kind', [
     cacheReadTokens: z.number().int().nonnegative(),
     cacheWriteTokens: z.number().int().nonnegative(),
     at: z.number().int().nonnegative(),
+    /** Milliseconds from sending to the complete response. */
+    ms: z.number().nonnegative().optional(),
+    /** Milliseconds from sending to the first output token. */
+    firstTokenMs: z.number().nonnegative().optional(),
+    stopReason: z.string().min(1).optional(),
   }),
   /** The request provably never left: nothing is owed. */
   z.object({ kind: z.literal('release'), id: z.string().min(1), at: z.number().int() }),
@@ -57,12 +82,22 @@ export const SpendLimitsSchema = z.object({
 });
 export type SpendLimits = z.infer<typeof SpendLimitsSchema>;
 
-/** Prices per million tokens, from provider configuration. */
-export const ModelPricingSchema = z.object({
+const RatesSchema = z.object({
   inputPerMTok: z.number().nonnegative(),
   outputPerMTok: z.number().nonnegative(),
   cacheReadPerMTok: z.number().nonnegative(),
+  /** The price of the cache writes this provider makes (5-minute or 1-hour, per its settings). */
   cacheWritePerMTok: z.number().nonnegative(),
+});
+export type Rates = z.infer<typeof RatesSchema>;
+
+/**
+ * Prices per million tokens, from provider configuration. Some models charge more for long
+ * prompts: `longContext` applies when a request's prompt (all input tokens, cached or not) is
+ * larger than `aboveInputTokens`.
+ */
+export const ModelPricingSchema = RatesSchema.extend({
+  longContext: RatesSchema.extend({ aboveInputTokens: z.number().int().positive() }).optional(),
 });
 export type ModelPricing = z.infer<typeof ModelPricingSchema>;
 
@@ -74,11 +109,16 @@ export const FREE_PRICING: ModelPricing = {
 };
 
 export function costUsd(usage: ProviderUsage, pricing: ModelPricing): number {
+  const prompt = usage.inputTokens + usage.cacheReadTokens + usage.cacheWriteTokens;
+  const rates: Rates =
+    pricing.longContext && prompt > pricing.longContext.aboveInputTokens
+      ? pricing.longContext
+      : pricing;
   return (
-    (usage.inputTokens * pricing.inputPerMTok +
-      usage.outputTokens * pricing.outputPerMTok +
-      usage.cacheReadTokens * pricing.cacheReadPerMTok +
-      usage.cacheWriteTokens * pricing.cacheWritePerMTok) /
+    (usage.inputTokens * rates.inputPerMTok +
+      usage.outputTokens * rates.outputPerMTok +
+      usage.cacheReadTokens * rates.cacheReadPerMTok +
+      usage.cacheWriteTokens * rates.cacheWritePerMTok) /
     1_000_000
   );
 }
@@ -136,10 +176,26 @@ export class SpendLedger {
   constructor(
     private readonly store: SpendStore,
     private readonly limits: SpendLimits,
-    private readonly sessionId: string,
+    private sessionId: string,
     private readonly now: () => number,
   ) {
     for (const entry of store.entries()) this.apply(entry);
+  }
+
+  /**
+   * The server keeps one ledger for every session it hosts, so that late settlements of an
+   * earlier session still reach it. A new game moves the per-session view to the new session.
+   */
+  startSession(sessionId: string): void {
+    this.sessionId = sessionId;
+  }
+
+  get currentSession(): string {
+    return this.sessionId;
+  }
+
+  get configuredLimits(): SpendLimits {
+    return this.limits;
   }
 
   private apply(entry: SpendEntry): void {
@@ -215,7 +271,10 @@ export class SpendLedger {
     model: string,
     maxUsd: number,
     category: SpendCategory = 'language-model',
+    details: { readonly stage?: string; readonly priceRef?: string } = {},
   ): ReserveResult {
+    if (!Number.isFinite(maxUsd) || maxUsd < 0)
+      return { ok: false, reason: 'The cost of the request could not be bounded.' };
     const at = this.now();
     if (category === 'language-model') {
       const totals = this.totals(at);
@@ -246,13 +305,38 @@ export class SpendLedger {
       model,
       maxUsd,
       at,
+      ...(details.stage ? { stage: details.stage } : {}),
+      ...(details.priceRef ? { priceRef: details.priceRef } : {}),
     });
     return { ok: true, id };
   }
 
-  settle(id: string, usd: number, usage: ProviderUsage): void {
+  settle(
+    id: string,
+    usd: number,
+    usage: ProviderUsage,
+    timing: {
+      readonly ms?: number;
+      readonly firstTokenMs?: number;
+      readonly stopReason?: string;
+    } = {},
+  ): void {
     if (this.reservations.get(id)?.status !== 'open') return;
-    this.write({ kind: 'settle', id, usd, ...usage, at: this.now() });
+    this.write({
+      kind: 'settle',
+      id,
+      usd,
+      inputTokens: usage.inputTokens,
+      outputTokens: usage.outputTokens,
+      cacheReadTokens: usage.cacheReadTokens,
+      cacheWriteTokens: usage.cacheWriteTokens,
+      at: this.now(),
+      ...(timing.ms !== undefined ? { ms: Math.max(0, timing.ms) } : {}),
+      ...(timing.firstTokenMs !== undefined
+        ? { firstTokenMs: Math.max(0, timing.firstTokenMs) }
+        : {}),
+      ...(timing.stopReason ? { stopReason: timing.stopReason } : {}),
+    });
   }
 
   release(id: string): void {
@@ -274,11 +358,15 @@ export class SpendLedger {
     return open.map((entry) => entry.requestKey);
   }
 
-  /** The latest reservation's status for a request, if there is one. */
+  /** The latest reservation's status for a request of the current session, if there is one. */
   statusOf(requestKey: string): ReservationStatus | undefined {
     let status: ReservationStatus | undefined;
     for (const reservation of this.reservations.values()) {
-      if (reservation.entry.requestKey === requestKey) status = reservation.status;
+      if (
+        reservation.entry.requestKey === requestKey &&
+        reservation.entry.sessionId === this.sessionId
+      )
+        status = reservation.status;
     }
     return status;
   }

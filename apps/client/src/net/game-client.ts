@@ -3,6 +3,7 @@ import {
   encodeMessage,
   PROTOCOL_VERSION,
   type Command,
+  type ControlMessage,
   type GameEvent,
   type PlayerView,
 } from '@btb/protocol';
@@ -31,6 +32,9 @@ export class GameClient {
   private readonly narrationListeners = new Set<(chunk: NarrationChunk) => void>();
   /** Host clock minus local clock, from the last message that carried host time. */
   private hostOffset = 0;
+  private sessionId: string | undefined;
+  private readonly sessionListeners = new Set<() => void>();
+  private readonly warned = new Set<string>();
 
   constructor(
     private readonly transport: Transport,
@@ -42,6 +46,17 @@ export class GameClient {
   submit(command: CommandInput): void {
     const full = { ...command, id: crypto.randomUUID() } as Command;
     this.transport.send(encodeMessage({ type: 'command', command: full }));
+  }
+
+  /** Server-only requests from the host: start a new game, switch the GM's model. */
+  control(message: ControlMessage): void {
+    this.transport.send(encodeMessage(message));
+  }
+
+  /** Called when the host starts a new game on the server (a different session is welcomed). */
+  onSessionChange(listener: () => void): () => void {
+    this.sessionListeners.add(listener);
+    return () => this.sessionListeners.delete(listener);
   }
 
   requestSync(): void {
@@ -82,6 +97,12 @@ export class GameClient {
         }
         this.ui.connection.value = 'connected';
         this.hostOffset = message.hostTime - Date.now();
+        if (this.sessionId !== undefined && this.sessionId !== message.view.sessionId) {
+          this.sessionId = message.view.sessionId;
+          for (const listener of this.sessionListeners) listener();
+          return;
+        }
+        this.sessionId = message.view.sessionId;
         this.publish({ view: message.view, events: [], snapshot: true });
         return;
       case 'update':
@@ -97,6 +118,16 @@ export class GameClient {
         return;
       case 'narration':
         for (const listener of this.narrationListeners) listener(message);
+        return;
+      case 'server-info':
+        this.ui.server.value = message.info;
+        for (const warning of message.info.spend.warnings) {
+          // One notice per limit, not one per percent.
+          const key = warning.replace(/\d+%/, '');
+          if (this.warned.has(key)) continue;
+          this.warned.add(key);
+          this.ui.notify(warning, 'warning');
+        }
         return;
     }
   };

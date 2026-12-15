@@ -1,26 +1,43 @@
 import { randomInt } from 'node:crypto';
-import { existsSync, renameSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { loadContent } from '@btb/content';
 import type { PlayerSetup } from '@btb/session';
 import { readContentFolder } from '@btb/tools/content-files';
-import { isLoopbackOrigin, PLAY_PATH, RecoveryError, startGameServer } from './server';
+import { AnthropicGmProvider, createAnthropicClient } from './gm/anthropic-provider';
+import { realClock } from './gm/clock';
+import { DEFAULT_GM_CONFIG_PATH, loadGmConfig, type AnthropicProfile } from './gm/config';
+import { preflight } from './gm/preflight';
+import { ServerGm } from './gm/runtime';
+import { sampleRequests } from './gm/samples';
+import { openSpendStore, spendLedgerPath } from './gm/stores';
+import {
+  isLoopbackOrigin,
+  PLAY_PATH,
+  RecoveryError,
+  setSessionAside,
+  startGameServer,
+} from './server';
 import { sessionHolder } from './session-store';
 
 /**
- * CLI: `pnpm game-server [options]`. Hosts one session, recovering it from its directory if it exists.
+ * CLI: `pnpm game-server [options]`. Hosts one session, recovering it from its directory if it
+ * exists, with an AI Game Master (ADR 0021).
  *
  *   --port <n>            default 8787 (0 picks a free port)
  *   --hostname <addr>     default 127.0.0.1 (there is no player authentication yet)
- *   --data-dir <path>     default .data/server
+ *   --data-dir <path>     default .data/server (sessions, and the spend ledger in spend/)
  *   --session <id>        default "default"
  *   --adventure <id>      for a new session, default "proving-grounds"
  *   --player <id:chars>   for a new session, repeatable; the first is the host.
  *                         default "player-1:hero"
  *   --allow-origin <url>  browser origin allowed besides loopback, repeatable
  *   --reset               set the session's directory aside and start the scenario afresh
+ *   --gm <profile>        GM model profile from the GM config (default: its defaultProfile)
+ *   --gm-config <path>    default apps/server/config/gm.json
+ *   --live                allow the paid profiles (Haiku, Sonnet). Without it only the free
+ *                         mock GM runs and no request reaches the Claude API.
  */
 const { values } = parseArgs({
   options: {
@@ -33,6 +50,9 @@ const { values } = parseArgs({
     'allow-origin': { type: 'string', multiple: true, default: [] },
     'content-dir': { type: 'string' },
     reset: { type: 'boolean', default: false },
+    gm: { type: 'string' },
+    'gm-config': { type: 'string', default: DEFAULT_GM_CONFIG_PATH },
+    live: { type: 'boolean', default: false },
   },
 });
 
@@ -47,16 +67,79 @@ if (!loaded.ok) {
   fail(`Invalid content:\n  ${loaded.problems.map((p) => `${p.path}: ${p.message}`).join('\n  ')}`);
 }
 
+const gmConfig = loadGmConfig(values['gm-config']);
+if (!gmConfig.ok)
+  fail(`GM config ${values['gm-config']} is invalid:\n  ${gmConfig.problems.join('\n  ')}`);
+const config = gmConfig.config;
+const initialProfile = values.gm ?? config.defaultProfile;
+if (!Object.hasOwn(config.profiles, initialProfile)) {
+  fail(
+    `No GM profile "${initialProfile}" in ${values['gm-config']}. ` +
+      `Choose one of: ${Object.keys(config.profiles).join(', ')}`,
+  );
+}
+
 const sessionDir = resolve(values['data-dir'], 'sessions', values.session);
-if (values.reset && existsSync(sessionDir)) {
+if (values.reset) {
   const holder = sessionHolder(sessionDir);
   if (holder !== undefined)
     fail(`Session "${values.session}" is open in process ${holder}; stop it first.`);
-  // Kept, not deleted: a reset is a new playthrough, and the old one may be worth a look.
-  const aside = `${sessionDir}.reset-${new Date().toISOString().replace(/[:.]/g, '-')}`;
-  renameSync(sessionDir, aside);
-  console.info(`Previous session moved to ${aside}`);
+  const aside = setSessionAside(sessionDir, 'reset');
+  if (aside) console.info(`Previous session moved to ${aside}`);
 }
+
+const spend = openSpendStore(resolve(values['data-dir']));
+if (!spend.ok) fail(`Cannot open the spend ledger:\n  ${spend.problems.join('\n  ')}`);
+if (spend.store.tornBytes > 0) {
+  console.info(`Spend ledger: discarded ${spend.store.tornBytes} bytes of a torn final entry.`);
+}
+
+// Paid profiles stay unavailable unless --live is given and the free preflight passes for them.
+const unavailable: Record<string, string> = {};
+const paidProfiles = Object.entries(config.profiles).flatMap(([id, profile]) =>
+  profile.provider === 'anthropic' ? [[id, profile] as const] : [],
+);
+const client = values.live ? createAnthropicClient() : undefined;
+if (!client) {
+  for (const [id] of paidProfiles) unavailable[id] = 'the server was started without --live';
+} else {
+  const samples = await sampleRequests(loaded.bundle);
+  for (const [id, profile] of paidProfiles) {
+    const provider = new AnthropicGmProvider({ profile, client });
+    const result = await preflight(provider, client, samples);
+    for (const line of result.lines) {
+      console.info(
+        `[preflight] ${id} ${line.stage}: ${line.inputTokens} input tokens counted, ` +
+          `${line.reservedInputTokens} reserved, reservation USD ${line.maxCostUsd.toFixed(4)}`,
+      );
+    }
+    if (result.ok) console.info(`[preflight] ${id}: ready (${profile.model})`);
+    else {
+      unavailable[id] = result.problem;
+      console.error(`[preflight] ${id} unavailable: ${result.problem}`);
+    }
+  }
+}
+if (unavailable[initialProfile]) {
+  fail(`GM profile "${initialProfile}" cannot be used: ${unavailable[initialProfile]}.`);
+}
+
+const gm = new ServerGm({
+  config,
+  spend: spend.store,
+  unavailable,
+  initialProfile,
+  clock: realClock,
+  log: (line) => console.info(line),
+  paidProvider: (_id, profile: AnthropicProfile) => {
+    if (!client) throw new Error('Paid GM profiles need --live.');
+    return new AnthropicGmProvider({
+      profile,
+      client,
+      log: (line) => console.info(`[gm] ${line}`),
+    });
+  },
+});
 
 const players: PlayerSetup[] = values.player.map((spec, index) => {
   const [playerId = '', characters = ''] = spec.split(':');
@@ -75,13 +158,15 @@ try {
     sessionDir,
     newSession: () => ({
       adventureId: values.adventure,
-      sessionId: values.session,
+      // Unique per playthrough: spend records and recorded GM responses are keyed by it.
+      sessionId: `${values.session}-${Date.now().toString(36)}`,
       seed: randomInt(1, 2 ** 31),
       players,
     }),
     port: Number(values.port),
     hostname: values.hostname,
     allowOrigin: (origin) => isLoopbackOrigin(origin) || extraOrigins.has(origin),
+    gm,
   });
   const { created, replayedEntries, tornBytes } = server.opened;
   console.info(
@@ -90,15 +175,24 @@ try {
       : `Recovered session "${values.session}": ${replayedEntries} journal entries replayed` +
           (tornBytes > 0 ? `, ${tornBytes} bytes of an unacknowledged torn entry discarded` : ''),
   );
+  const totals = gm.ledger.totals();
+  console.info(
+    `GM: ${gm.describe()}. Spend so far: USD ${totals.monthUsd.toFixed(4)} this month, ` +
+      `${totals.dayUsd.toFixed(4)} today (ledger ${spendLedgerPath(resolve(values['data-dir']))}).`,
+  );
   console.info(
     `Listening on port ${server.port}: ws://${values.hostname}:${server.port}${PLAY_PATH}?player=<id>`,
   );
   const stop = (): void => {
-    void server.close().then(() => process.exit(0));
+    void server.close().then(() => {
+      spend.store.close();
+      process.exit(0);
+    });
   };
   process.on('SIGINT', stop);
   process.on('SIGTERM', stop);
 } catch (error) {
+  spend.store.close();
   if (error instanceof RecoveryError) fail(error.message);
   throw error;
 }

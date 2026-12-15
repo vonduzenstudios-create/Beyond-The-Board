@@ -1,24 +1,29 @@
+import { existsSync, renameSync } from 'node:fs';
 import { createServer, type IncomingMessage } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import type { Duplex } from 'node:stream';
 import type { ContentBundle } from '@btb/content';
-import { encodeMessage } from '@btb/protocol';
+import { decodeControlMessage, encodeMessage, type ControlMessage } from '@btb/protocol';
 import {
   createGameSession,
   createInitialState,
   createSessionHost,
   createWorld,
+  type HostConnection,
   type SessionHost,
   type SessionSetup,
 } from '@btb/session';
 import { WebSocketServer, type WebSocket } from 'ws';
 import { durableSession, type DurableSession } from './durable-session';
+import type { ServerGm } from './gm/runtime';
+import { openResponseStore, type DurableResponseStore } from './gm/stores';
 import type { AppendFile } from './journal';
 import {
   createStoredSession,
   openStoredSession,
   sessionExists,
   type OpenResult,
+  type SessionStore,
 } from './session-store';
 
 /** Clients connect to ws://<host>:<port>/play?player=<playerId>. */
@@ -31,9 +36,12 @@ export interface NewSessionSetup extends SessionSetup {
 
 export interface GameServerOptions {
   readonly content: ContentBundle;
-  /** The session's own directory (journal, snapshots, lock). */
+  /** The session's own directory (journal, snapshots, recorded GM responses, lock). */
   readonly sessionDir: string;
-  /** Used only when `sessionDir` holds no session yet. */
+  /**
+   * Used when `sessionDir` holds no session yet, and for every new game. Each call should give
+   * a new session id: spend records and recorded responses are keyed by it.
+   */
   readonly newSession: () => NewSessionSetup;
   readonly port: number;
   /** Interface to listen on. Defaults to loopback: there is no player authentication yet. */
@@ -43,6 +51,8 @@ export interface GameServerOptions {
    * server on this machine. Requests without an Origin header (non-browser clients) are allowed.
    */
   readonly allowOrigin?: (origin: string) => boolean;
+  /** The GM. Without one the session is hosted with no GM (tests of the transport alone). */
+  readonly gm?: ServerGm;
   /** How often due timers and disconnects are checked. */
   readonly tickMs?: number;
   readonly disconnectGraceMs?: number;
@@ -50,10 +60,12 @@ export interface GameServerOptions {
   readonly now?: () => number;
   /** Tests only: a journal file that fails at chosen points. */
   readonly openFile?: (path: string) => AppendFile;
+  readonly log?: (line: string) => void;
 }
 
 export interface GameServer {
   readonly port: number;
+  /** The current session's host and session; a new game replaces both. */
   readonly host: SessionHost;
   readonly session: DurableSession;
   /** What opening the session found: a new session, or entries replayed from the journal. */
@@ -84,53 +96,160 @@ export function isLoopbackOrigin(origin: string): boolean {
 }
 
 /**
+ * Moves a session directory aside (kept, not deleted: a finished playthrough may be worth a
+ * look) and returns where it went.
+ */
+export function setSessionAside(sessionDir: string, why: 'reset' | 'ended'): string | undefined {
+  if (!existsSync(sessionDir)) return undefined;
+  const aside = `${sessionDir}.${why}-${new Date().toISOString().replace(/[:.]/g, '-')}`;
+  renameSync(sessionDir, aside);
+  return aside;
+}
+
+/** One hosted session: its durable state, host, timers and recorded GM responses. */
+interface Slot {
+  readonly session: DurableSession;
+  readonly store: SessionStore;
+  readonly host: SessionHost;
+  readonly responses: DurableResponseStore;
+  readonly ticker: ReturnType<typeof setInterval>;
+}
+
+/**
  * Hosts one authoritative session over WebSocket. Opening recovers it from its directory (or
  * creates it), every change is journaled before it is acknowledged, and a storage failure stops
- * the session from accepting commands while connected players can still read their view.
+ * the session from accepting commands while connected players can still read their view. The
+ * host player may start a new game (the old session is set aside) and switch the GM's model.
  */
 export async function startGameServer(options: GameServerOptions): Promise<GameServer> {
+  const log = options.log ?? ((line: string) => console.info(line));
   const storeOptions = {
     content: options.content,
     ...(options.snapshotEvery !== undefined ? { snapshotEvery: options.snapshotEvery } : {}),
     ...(options.openFile ? { openFile: options.openFile } : {}),
   };
-  const created = !sessionExists(options.sessionDir);
-  let opened: OpenResult;
-  if (created) {
-    const setup = options.newSession();
-    const world = createWorld(options.content, setup.adventureId);
-    const fresh = createGameSession(world, createInitialState(world, setup));
-    opened = createStoredSession(options.sessionDir, fresh, storeOptions);
-  } else {
-    opened = openStoredSession(options.sessionDir, storeOptions);
-  }
-  if (!opened.ok) throw new RecoveryError(opened.problems);
-  const { store } = opened;
-
-  const session = durableSession(opened.session, store);
-  const host = createSessionHost(session, {
-    onInternalError: (error, context) => console.error('[btb] command failed', context, error),
-    ...(options.now ? { now: options.now } : {}),
-    ...(options.disconnectGraceMs !== undefined
-      ? { disconnectGraceMs: options.disconnectGraceMs }
-      : {}),
-  });
-
-  const sockets = new Set<WebSocket>();
+  const sockets = new Map<WebSocket, { playerId: string; connection: HostConnection }>();
   const sendRaw = (socket: WebSocket, raw: string): void => {
     if (socket.readyState === socket.OPEN) socket.send(raw);
   };
-
-  const ticker = setInterval(() => host.tick(), options.tickMs ?? 250);
   const pausedNotice = encodeMessage({
     type: 'error',
     message: 'The game is paused: the server could not save. The owner has been told.',
   });
-  session.onHalt((error) => {
-    clearInterval(ticker);
-    console.error('[btb] journal write failed; the session no longer accepts commands', error);
-    for (const socket of sockets) sendRaw(socket, pausedNotice);
+  const sendInfo = (socket: WebSocket): void => {
+    if (options.gm)
+      sendRaw(socket, encodeMessage({ type: 'server-info', info: options.gm.info() }));
+  };
+
+  const openSlot = (): { slot: Slot; opened: GameServer['opened'] } => {
+    const created = !sessionExists(options.sessionDir);
+    let result: OpenResult;
+    if (created) {
+      const setup = options.newSession();
+      const world = createWorld(options.content, setup.adventureId);
+      const fresh = createGameSession(world, createInitialState(world, setup));
+      result = createStoredSession(options.sessionDir, fresh, storeOptions);
+    } else {
+      result = openStoredSession(options.sessionDir, storeOptions);
+    }
+    if (!result.ok) throw new RecoveryError(result.problems);
+    const responses = openResponseStore(options.sessionDir);
+    if (!responses.ok) {
+      result.store.close();
+      throw new RecoveryError(responses.problems);
+    }
+    const session = durableSession(result.session, result.store);
+    const host = createSessionHost(session, {
+      onInternalError: (error, context) => console.error('[btb] command failed', context, error),
+      ...(options.now ? { now: options.now } : {}),
+      ...(options.disconnectGraceMs !== undefined
+        ? { disconnectGraceMs: options.disconnectGraceMs }
+        : {}),
+    });
+    const ticker = setInterval(() => host.tick(), options.tickMs ?? 250);
+    session.onHalt((error) => {
+      clearInterval(ticker);
+      options.gm?.detach();
+      console.error('[btb] journal write failed; the session no longer accepts commands', error);
+      for (const socket of sockets.keys()) sendRaw(socket, pausedNotice);
+    });
+    options.gm?.attach(host, responses.store, session.getState().sessionId, !created);
+    return {
+      slot: { session, store: result.store, host, responses: responses.store, ticker },
+      opened: {
+        created,
+        replayedEntries: result.recovered.entries,
+        tornBytes: result.recovered.tornBytes,
+      },
+    };
+  };
+
+  const closeSlot = (slot: Slot): void => {
+    clearInterval(slot.ticker);
+    options.gm?.detach();
+    // Every acknowledged change is already durable: closing writes nothing.
+    slot.responses.close();
+    slot.store.close();
+  };
+
+  const first = openSlot();
+  const opened = first.opened;
+  let slot = first.slot;
+  const unsubscribeInfo = options.gm?.onInfoChange(() => {
+    for (const socket of sockets.keys()) sendInfo(socket);
   });
+
+  const connectSocket = (socket: WebSocket, playerId: string): void => {
+    const connection = slot.host.connect(playerId, (raw) => sendRaw(socket, raw));
+    sockets.set(socket, { playerId, connection });
+    // Players joining a halted session can still read their view, and are told why commands fail.
+    if (slot.session.haltedBy !== null) sendRaw(socket, pausedNotice);
+    sendInfo(socket);
+  };
+
+  const newGame = (): void => {
+    closeSlot(slot);
+    const aside = setSessionAside(options.sessionDir, 'ended');
+    if (aside) log(`Previous session moved to ${aside}`);
+    ({ slot } = openSlot());
+    log(`New game: session "${slot.session.getState().sessionId}"`);
+    for (const [socket, { playerId, connection }] of [...sockets]) {
+      connection.close();
+      if (slot.session.getState().players[playerId]) connectSocket(socket, playerId);
+      else {
+        sockets.delete(socket);
+        socket.close(1000, 'Not a player in the new game');
+      }
+    }
+  };
+
+  const control = (socket: WebSocket, playerId: string, message: ControlMessage): void => {
+    const reply = (text: string): void =>
+      sendRaw(socket, encodeMessage({ type: 'error', message: text }));
+    if (!slot.session.getState().players[playerId]?.isHost) {
+      reply('Only the host can do that.');
+      return;
+    }
+    if (message.type === 'new-game') {
+      try {
+        newGame();
+      } catch (error) {
+        console.error('[btb] could not start a new game', error);
+        reply('The server could not start a new game. See the server console.');
+      }
+      return;
+    }
+    if (!options.gm) {
+      reply('This server has no GM.');
+      return;
+    }
+    const result = options.gm.select(message.profile);
+    if (!result.ok) {
+      reply(result.reason);
+      // Puts the picker back on the model actually in use.
+      sendInfo(socket);
+    }
+  };
 
   const allowOrigin = options.allowOrigin ?? isLoopbackOrigin;
   const wss = new WebSocketServer({ noServer: true, maxPayload: MAX_MESSAGE_BYTES });
@@ -148,12 +267,9 @@ export async function startGameServer(options: GameServerOptions): Promise<GameS
     const origin = request.headers.origin;
     if (origin !== undefined && !allowOrigin(origin)) return refuse(403, 'Forbidden');
     const playerId = url.searchParams.get('player') ?? '';
-    if (!session.getState().players[playerId]) return refuse(404, 'Not Found');
+    if (!slot.session.getState().players[playerId]) return refuse(404, 'Not Found');
     wss.handleUpgrade(request, socket, head, (ws) => {
-      sockets.add(ws);
-      const connection = host.connect(playerId, (raw) => sendRaw(ws, raw));
-      // Players joining a halted session can still read their view, and are told why commands fail.
-      if (session.haltedBy !== null) sendRaw(ws, pausedNotice);
+      connectSocket(ws, playerId);
       ws.on('message', (data, isBinary) => {
         if (isBinary) {
           sendRaw(ws, encodeMessage({ type: 'error', message: 'Messages must be text.' }));
@@ -164,11 +280,17 @@ export async function startGameServer(options: GameServerOptions): Promise<GameS
           : Buffer.isBuffer(data)
             ? data
             : Buffer.from(data);
-        connection.receive(bytes.toString('utf8'));
+        const raw = bytes.toString('utf8');
+        const control_ = decodeControlMessage(raw);
+        if (control_.success) {
+          control(ws, playerId, control_.data);
+          return;
+        }
+        sockets.get(ws)?.connection.receive(raw);
       });
       ws.on('close', () => {
+        sockets.get(ws)?.connection.close();
         sockets.delete(ws);
-        connection.close();
       });
       ws.on('error', (error) => console.warn('[btb] socket error', error.message));
     });
@@ -185,21 +307,20 @@ export async function startGameServer(options: GameServerOptions): Promise<GameS
   let closing: Promise<void> | undefined;
   return {
     port: (http.address() as AddressInfo).port,
-    host,
-    session,
-    opened: {
-      created,
-      replayedEntries: opened.recovered.entries,
-      tornBytes: opened.recovered.tornBytes,
+    get host() {
+      return slot.host;
     },
+    get session() {
+      return slot.session;
+    },
+    opened,
     close() {
       closing ??= (async () => {
-        clearInterval(ticker);
-        for (const socket of sockets) socket.terminate();
+        unsubscribeInfo?.();
+        for (const socket of sockets.keys()) socket.terminate();
         await new Promise<void>((resolve) => wss.close(() => resolve()));
         await new Promise<void>((resolve) => http.close(() => resolve()));
-        // Every acknowledged change is already durable: closing writes nothing.
-        store.close();
+        closeSlot(slot);
       })();
       return closing;
     },

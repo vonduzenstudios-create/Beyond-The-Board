@@ -9,6 +9,8 @@ export interface HudActions {
   readonly toggleHelp: () => void;
   readonly resetBoard: () => void;
   readonly enterVr: () => void;
+  /** On a game server: switch the GM's model (host only). */
+  readonly selectGmModel?: (profile: string) => void;
 }
 
 /** A slim top bar. Most information is contextual, not permanent HUD (PROJECT_VISION.md §15). */
@@ -55,6 +57,13 @@ export function Hud({
           </button>
         )}
       </span>
+      {ui.server.value && (
+        <GmModel
+          ui={ui}
+          isHost={view?.you.isHost ?? false}
+          {...(actions.selectGmModel ? { select: actions.selectGmModel } : {})}
+        />
+      )}
       <span class="hud__actions">
         <button
           type="button"
@@ -97,5 +106,62 @@ export function Hud({
         </button>
       </span>
     </header>
+  );
+}
+
+function usd(value: number): string {
+  return `$${value < 10 ? value.toFixed(2) : value.toFixed(0)}`;
+}
+
+/** Which model the GM runs on (server play), and what the AI has cost so far. */
+function GmModel({
+  ui,
+  isHost,
+  select,
+}: {
+  readonly ui: UiState;
+  readonly isHost: boolean;
+  readonly select?: (profile: string) => void;
+}) {
+  const info = ui.server.value;
+  if (!info) return null;
+  const { gm, spend } = info;
+  const spendTitle =
+    `This session ${usd(spend.sessionUsd)} of ${usd(spend.sessionLimitUsd)}, ` +
+    `today ${usd(spend.dayUsd)} of ${usd(spend.dailyLimitUsd)}, ` +
+    `this month ${usd(spend.monthUsd)} of ${usd(spend.monthlyLimitUsd)}` +
+    (spend.unknownUsd > 0 ? `, ${usd(spend.unknownUsd)} with unknown outcome` : '');
+  return (
+    <span class="hud__model">
+      <label>
+        {TERMS.gameMasterShort} model{' '}
+        {isHost && select ? (
+          <select
+            class="hud__select"
+            value={gm.profile}
+            onChange={(event) => select(event.currentTarget.value)}
+          >
+            {gm.choices.map((choice) => (
+              <option
+                key={choice.profile}
+                value={choice.profile}
+                disabled={choice.unavailable !== undefined}
+                title={choice.unavailable}
+              >
+                {choice.label}
+                {choice.unavailable !== undefined ? ' (unavailable)' : ''}
+              </option>
+            ))}
+          </select>
+        ) : (
+          <strong>{gm.label}</strong>
+        )}
+      </label>
+      {gm.paid && (
+        <span class="hud__spend" title={spendTitle}>
+          AI today {usd(spend.dayUsd)} / {usd(spend.dailyLimitUsd)}
+        </span>
+      )}
+    </span>
   );
 }

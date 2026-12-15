@@ -26,17 +26,17 @@ Independent audit of phases 1 and 2 (2026-12-15): GO for phase 3 with conditions
 The owner approved the audit's findings. Each audit finding is scheduled here; nothing below is
 implemented unless it says so.
 
-| Finding         | What                                                                                                                               | When                                                                               | Status                                                      |
-| --------------- | ---------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- | ----------------------------------------------------------- |
-| F1, F2, F3, F10 | Persisted issuer-scoped command ledger with result replay; GM issuer; atomic batches                                               | Before phase 3                                                                     | **Implemented** in PR 3 (ADR 0018)                          |
-| F4              | Asynchronous adjudication: GM attention, shared action queue, revisions, preconditions                                             | ADR now; session side first in phase 3, before orchestrator code                   | Session side **implemented**                                |
-| F5, F6          | Server commit journal, acknowledge after durable commit, recovery, invariant check, spend ledger                                   | ADR now; built with the phase 3 server foundation, before any paid call            | F6, journal, recovery **implemented**; spend ledger planned |
-| Owner review    | Player-initiated rolls (virtual and manual entry), presentation stage, journal position, long-term idempotency, AI execution paths | Phase 3                                                                            | Session side **implemented**                                |
-| F7              | Per-recipient event projection                                                                                                     | Early phase 3, before the first command that moves or changes a non-party creature | **Implemented**                                             |
-| F8              | Knowledge holders (party and character)                                                                                            | Early phase 3, before the first discovery or private-narration consequence         | **Implemented**                                             |
-| F9              | Several locations per player in the projection                                                                                     | Phase 4. Phase 3 AI context is keyed to the acting character and its location      | Planned                                                     |
-| F11             | Rejections must not reveal hidden blockers                                                                                         | With line of sight (rules engine, phase 6 or 7)                                    | Planned                                                     |
-| F12             | Missing tests                                                                                                                      | With each fix; the list of tests still missing is in `docs/TESTING.md`             | Mostly done (PR 3, phase 3 step 1)                          |
+| Finding         | What                                                                                                                               | When                                                                               | Status                                           |
+| --------------- | ---------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- | ------------------------------------------------ |
+| F1, F2, F3, F10 | Persisted issuer-scoped command ledger with result replay; GM issuer; atomic batches                                               | Before phase 3                                                                     | **Implemented** in PR 3 (ADR 0018)               |
+| F4              | Asynchronous adjudication: GM attention, shared action queue, revisions, preconditions                                             | ADR now; session side first in phase 3, before orchestrator code                   | Session side **implemented**                     |
+| F5, F6          | Server commit journal, acknowledge after durable commit, recovery, invariant check, spend ledger                                   | ADR now; built with the phase 3 server foundation, before any paid call            | **Implemented** (durable spend ledger in step 4) |
+| Owner review    | Player-initiated rolls (virtual and manual entry), presentation stage, journal position, long-term idempotency, AI execution paths | Phase 3                                                                            | Session side **implemented**                     |
+| F7              | Per-recipient event projection                                                                                                     | Early phase 3, before the first command that moves or changes a non-party creature | **Implemented**                                  |
+| F8              | Knowledge holders (party and character)                                                                                            | Early phase 3, before the first discovery or private-narration consequence         | **Implemented**                                  |
+| F9              | Several locations per player in the projection                                                                                     | Phase 4. Phase 3 AI context is keyed to the acting character and its location      | Planned                                          |
+| F11             | Rejections must not reveal hidden blockers                                                                                         | With line of sight (rules engine, phase 6 or 7)                                    | Planned                                          |
+| F12             | Missing tests                                                                                                                      | With each fix; the list of tests still missing is in `docs/TESTING.md`             | Mostly done (PR 3, phase 3 step 1)               |
 
 Phase 3 order of work:
 
@@ -56,14 +56,19 @@ Phase 3 order of work:
    unknown outcomes and all limits. Plus the local play UI (action entry with suggested kind and
    target, clarification answers, Roll button and manual dice entry, streamed narration log,
    objective, journal, character card, host skip, New game) and `pnpm bench:gm`.
-4. Only after the owner supplies credentials and authorizes spending: the Anthropic provider and the
-   Haiku versus Sonnet benchmark, including the 1 to 3 second target for routine GM responses with
-   narration streaming as early as possible, and the comparison of execution paths on latency, cost
-   and creative quality (`docs/AI_GM_SPEC.md`).
+4. **Implemented, not yet run against the API.** The Claude provider for Haiku 5.5 and Sonnet 5.5
+   on the server (ADR 0021): prices required in configuration, reservations bounding the whole
+   request, a durable server-wide spend ledger, streamed narration, per-request tokens, cost, time
+   to first token and total time, a free preflight, the client's WebSocket transport with a model
+   picker and spend display, `pnpm play` / `pnpm play:live`, and the live benchmark behind
+   `--live --confirm-spend` with an offline cost estimate. Setup: `docs/LIVE_AI_SETUP.md`.
+   **Waiting on the owner:** credentials and spending authorization, then the Haiku versus Sonnet
+   benchmark (1 to 3 second target, time to first narration token, paths, creative quality) and
+   the owner's playtest of all five GMs on both models.
 
 Phase 5 adds physical virtual dice as another way to make a virtual roll; manual entry stays.
 
-No AI provider integration and no paid API usage before step 4.
+No paid API usage until the owner authorizes it; no test or CI run can spend.
 
 ### Phase 3 acceptance: the playtest scenario (owner, 2026-12-15)
 
@@ -80,7 +85,8 @@ full combat, more environments, the complete adventure.
 
 Status: **playable with the mock GM** in local play (`pnpm dev`): pick a GM, play, win, and press
 New game to replay with another GM. Verified end to end in a browser (2026-12-15). Live Claude play
-needs the server's real provider and the owner's authorization (step 4).
+runs through the server (`pnpm play:live`, step 4) once the owner adds credentials and authorizes
+spending.
 
 ---
 

@@ -143,9 +143,18 @@ not applied; the rest apply.
 
 ## Providers, models and cost
 
-- Provider interface with a **mock provider by default** (scripted and recorded responses). Real
-  providers are enabled only after the owner supplies credentials and spending authorization.
-- Model ids, routing, timeouts and retries live in server configuration only.
+- Provider interface with a **mock provider by default** (scripted and recorded responses). The
+  Claude provider (Haiku 5.5, Sonnet 5.5) is **implemented** on the server (ADR 0021) and enabled
+  only with `--live`, after the owner supplies credentials and spending authorization. Setup and
+  commands: `docs/LIVE_AI_SETUP.md`.
+- Model ids, prices, `max_tokens` per stage, thinking, effort, cache lifetime, timeouts and limits
+  live in server configuration only (`apps/server/config/gm.json`). A paid profile without a full
+  price table fails closed.
+- Each request reserves an upper bound of its cost: every request byte as a token plus a fixed
+  overhead, at the dearest input rate, plus `max_tokens` of output. A free preflight (token
+  counting) checks the bound against the API's own count before a paid profile is offered.
+- Every request records input, cache-read, cache-write and output tokens, cost, total time, time to
+  first token and stop reason in the durable ledger and in one server log line.
 - Limits, all configurable: monthly (default ceiling USD 50 for development), daily, per session,
   per request, request frequency, concurrent requests. Warnings fire as thresholds approach.
   TTS and STT costs are tracked separately from language-model costs.
@@ -155,8 +164,10 @@ not applied; the rest apply.
   response is an **unknown** outcome, counted at the reserved amount and not resent automatically;
   application idempotency is not assumed to stop a provider from billing twice (ADR 0017).
 - Tests run with an empty `ANTHROPIC_API_KEY` and the mock provider. No test may spend credits.
-- Prompt order for caching: static engine instructions and tool schemas, GM profile, adventure
-  briefing, dynamic context.
+- Prompt order for caching: static stage instructions (and the schema when it is in the prompt),
+  then GM profile, campaign settings and adventure briefing, each cached, then the action as JSON
+  with sorted keys. No tools: structured answers use structured outputs (Sonnet 5.5 refuses forced
+  tool use).
 
 ## Phase 3 benchmark (owner decision Q3)
 
@@ -167,6 +178,13 @@ GM's attention (ADR 0016). Report, per model and GM, the share of routine respon
 the time to first narration token. Measure the time from the player's action to the roll prompt and
 from the roll to the first narration token separately, since the player's own roll sits between
 them, and compare execution paths A to E above.
+
+**Tooling (implemented):** `pnpm bench:gm --estimate` prices a full run offline from the real
+requests; `pnpm bench:gm --profile <haiku|sonnet> --live --confirm-spend` runs it against the API.
+Offline estimate at 2026-12-15 prices for 120 actions (5 GMs, paths A to C): Haiku about USD 0.11
+(worst case 0.71), Sonnet about USD 2.11 (worst case 14.19). Expected figures assume about 3.5
+characters a token, cached system prompts and typical answer lengths; they are estimates, not
+measurements.
 
 Run identical scenarios with Haiku and Sonnet-class models across all five GMs and measure:
 latency, time to first streamed narration, total resolution time, input and output tokens, prompt

@@ -3,12 +3,19 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { loadContent, type ContentBundle } from '@btb/content';
 import { rawContent } from '@btb/content/testing';
-import type { Command } from '@btb/protocol';
+import {
+  decodeServerMessage,
+  encodeMessage,
+  type Command,
+  type ControlMessage,
+  type ServerMessage,
+} from '@btb/protocol';
 import { createGameSession, createInitialState, createWorld, type GameSession } from '@btb/session';
 import { afterEach } from 'vitest';
 import type { AppendFile } from '../src/journal';
 import { openAppendFile } from '../src/journal';
-import type { NewSessionSetup } from '../src/server';
+import { WebSocket } from 'ws';
+import { PLAY_PATH, type NewSessionSetup } from '../src/server';
 
 export function fixtureContent(): ContentBundle {
   const result = loadContent(rawContent());
@@ -87,4 +94,74 @@ export class FaultyFiles {
       close: () => real.close(),
     };
   };
+}
+
+/** A WebSocket client that keeps every message it receives and can wait for the next ones. */
+export class TestClient {
+  readonly inbox: ServerMessage[] = [];
+  private waiters: (() => void)[] = [];
+
+  private constructor(readonly socket: WebSocket) {
+    socket.on('message', (data: Buffer) => {
+      const decoded = decodeServerMessage(data.toString('utf8'));
+      if (!decoded.success) throw new Error(`Invalid server message: ${data.toString('utf8')}`);
+      this.inbox.push(decoded.data);
+      for (const wake of this.waiters.splice(0)) wake();
+    });
+  }
+
+  static connect(port: number, playerId: string, origin?: string): Promise<TestClient> {
+    const socket = new WebSocket(`ws://127.0.0.1:${port}${PLAY_PATH}?player=${playerId}`, {
+      ...(origin ? { origin } : {}),
+    });
+    const client = new TestClient(socket);
+    return new Promise((resolve, reject) => {
+      socket.once('open', () => resolve(client));
+      socket.once('unexpected-response', (_request, response) =>
+        reject(new Error(`HTTP ${response.statusCode}`)),
+      );
+      socket.once('error', reject);
+    });
+  }
+
+  send(command: Command): void {
+    this.socket.send(encodeMessage({ type: 'command', command }));
+  }
+
+  control(message: ControlMessage): void {
+    this.socket.send(encodeMessage(message));
+  }
+
+  async next<T extends ServerMessage['type']>(
+    type: T,
+    match: (message: Extract<ServerMessage, { type: T }>) => boolean = () => true,
+  ): Promise<Extract<ServerMessage, { type: T }>> {
+    for (;;) {
+      const found = this.inbox.find(
+        (m): m is Extract<ServerMessage, { type: T }> => m.type === type && match(m as never),
+      );
+      if (found) {
+        this.inbox.splice(this.inbox.indexOf(found), 1);
+        return found;
+      }
+      await new Promise<void>((resolve, reject) => {
+        const timer = setTimeout(() => reject(new Error(`No ${type} message`)), 2000);
+        this.waiters.push(() => {
+          clearTimeout(timer);
+          resolve();
+        });
+      });
+    }
+  }
+
+  result(commandId: string) {
+    return this.next('command-result', (m) => m.commandId === commandId);
+  }
+
+  close(): Promise<void> {
+    return new Promise((resolve) => {
+      this.socket.once('close', () => resolve());
+      this.socket.close();
+    });
+  }
 }

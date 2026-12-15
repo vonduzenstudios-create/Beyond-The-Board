@@ -110,6 +110,27 @@ summary:focus-visible {
   align-items: center;
   gap: 0.5rem;
 }
+.hud__model {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--ink-dim);
+}
+.hud__select {
+  font: inherit;
+  color: inherit;
+  background: transparent;
+  border: 1px solid var(--panel-edge);
+  border-radius: 4px;
+  padding: 0.1rem 0.3rem;
+}
+.hud__select option {
+  color: var(--ink);
+  background: var(--panel);
+}
+.hud__spend {
+  font-variant-numeric: tabular-nums;
+}
 .hud__actions {
   margin-left: auto;
   display: flex;

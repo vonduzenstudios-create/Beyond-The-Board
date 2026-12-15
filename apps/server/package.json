@@ -9,8 +9,10 @@
     "typecheck": "tsc --noEmit -p ."
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "1.21.0",
     "@btb/content": "workspace:*",
     "@btb/core": "workspace:*",
+    "@btb/gm": "workspace:*",
     "@btb/protocol": "workspace:*",
     "@btb/session": "workspace:*",
     "@btb/tools": "workspace:*",

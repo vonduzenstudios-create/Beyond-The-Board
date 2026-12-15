@@ -44,11 +44,15 @@ export {
 export { hostPort, sessionPort, type NarrationChunk } from './port';
 export {
   estimateTokens,
+  maxTokensOf,
   NO_USAGE,
   ProviderError,
+  worstCaseUsd,
   type GmProvider,
   type NarrationStream,
   type ProviderAnswer,
+  type ProviderRequest,
+  type ProviderStage,
   type ProviderUsage,
 } from './provider';
 export { memoryResponseStore, type RecordedResponse, type ResponseStore } from './recorded';
@@ -61,6 +65,8 @@ export {
   SpendLedger,
   SpendLimitsSchema,
   type ModelPricing,
+  type Rates,
+  type ReservationStatus,
   type SpendEntry,
   type SpendLimits,
   type SpendStore,
