@@ -37,6 +37,7 @@ export {
   isNarrationSafe,
   narrationSafe,
   requestKey,
+  SentenceGate,
   type CallMetric,
   type CallStage,
   type GmPort,

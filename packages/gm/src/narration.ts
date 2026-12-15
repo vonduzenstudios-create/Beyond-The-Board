@@ -460,7 +460,17 @@ export function deterministicSummary(context: NarrationContext): string {
   }
   for (const outcome of context.outcomes) lines.push(outcomeLine(outcome));
   if (context.objective?.justCompleted) lines.push(`Objective complete: ${context.objective.text}`);
-  if (lines.length === 0) lines.push(context.ending.notice || 'Nothing comes of it.');
+  if (context.unapplied > 0 && context.outcomes.length === 0) {
+    lines.push('That cannot happen as things stand.');
+  }
+  if (lines.length === 0) {
+    // Nothing changed: answer from the committed state instead of a generic notice.
+    const targeted = context.scene.objects.filter((o) => context.intent.targetIds.includes(o.id));
+    for (const object of targeted) {
+      lines.push(`The ${object.name.toLowerCase()} is ${object.state}.`);
+    }
+    lines.push(targeted.length > 0 ? 'Nothing else changes.' : 'Nothing comes of it.');
+  }
   return lines.join(' ');
 }
 

@@ -71,6 +71,8 @@ export interface CallMetric {
   readonly model: string;
   readonly ms: number;
   readonly firstTokenMs?: number;
+  /** Narration: when the first checked sentence reached the table (gating latency). */
+  readonly firstShownMs?: number;
   readonly usage: ProviderUsage;
   readonly usd: number;
   readonly outcome:
@@ -868,15 +870,9 @@ export class GmOrchestrator {
       text = deterministicSummary(context);
       this.port.streamNarration(adjudicationId, holder, text, false);
     } else {
-      text = await this.streamFromProvider(context, holder);
-      const problem = ungrounded(text);
-      if (problem) {
-        // Already streamed: every client replaces it with the committed text below.
-        this.onError(new Error(`Narration replaced: ${problem}`), `adj:${adjudicationId}`);
-        this.metric({ adjudicationId, stage: 'narration', attempt: 1 }, 'ungrounded');
-        text = deterministicSummary(context);
-        this.port.streamNarration(adjudicationId, holder, `\n${text}`, false);
-      }
+      // Streamed prose is checked sentence by sentence before anyone reads or hears it, so what
+      // was shown is exactly what is committed (chat, replay and speech agree).
+      text = await this.streamFromProvider(context, holder, ungrounded);
     }
     this.port.streamNarration(adjudicationId, holder, '', true);
     this.submit({
@@ -893,8 +889,17 @@ export class GmOrchestrator {
     });
   }
 
-  /** Streams narration; on any failure the deterministic summary stands in (scenario S16). */
-  private async streamFromProvider(context: NarrationContext, holder: Holder): Promise<string> {
+  /**
+   * Streams narration one complete sentence at a time, each only once the text so far passes the
+   * grounding check. Prose that fails it, and anything after it, is never shown; the
+   * deterministic summary follows what was already shown. On any failure the summary stands in
+   * (scenario S16). Returns exactly the text that was streamed.
+   */
+  private async streamFromProvider(
+    context: NarrationContext,
+    holder: Holder,
+    ungrounded: (prose: string) => string | undefined,
+  ): Promise<string> {
     const adjudicationId = context.adjudicationId;
     const key = `adj:${adjudicationId}:narration:1`;
     const meta = { adjudicationId, stage: 'narration' as const, attempt: 1 };
@@ -908,7 +913,20 @@ export class GmOrchestrator {
     }
     const startedAt = this.clock.now();
     let firstTokenMs: number | undefined;
+    let firstShownMs: number | undefined;
     let text = '';
+    const gate = new SentenceGate(ungrounded);
+    const show = (piece: string): void => {
+      if (piece.length === 0) return;
+      firstShownMs ??= this.clock.now() - startedAt;
+      this.port.streamNarration(adjudicationId, holder, piece, false);
+    };
+    const withFallback = (): string => {
+      const shown = gate.shown;
+      const tail = shown.trim().length > 0 ? `\n${fallback}` : fallback;
+      this.port.streamNarration(adjudicationId, holder, tail, false);
+      return shown + tail;
+    };
     try {
       const stream = this.provider.narrate(context);
       const iterator = stream.deltas[Symbol.asyncIterator]();
@@ -924,11 +942,12 @@ export class GmOrchestrator {
           if (next.done) break;
           firstTokenMs ??= this.clock.now() - startedAt;
           text += next.value;
-          this.port.streamNarration(adjudicationId, holder, next.value, false);
+          show(gate.push(next.value));
         }
       } finally {
         timer.cancel();
       }
+      show(gate.finish());
       const usage = await stream.usage;
       const stopReason = stream.stopReason ? await stream.stopReason : undefined;
       const usd = costUsd(usage, this.provider.pricing);
@@ -942,13 +961,20 @@ export class GmOrchestrator {
         model: this.provider.model,
         ms: this.clock.now() - startedAt,
         ...(firstTokenMs !== undefined ? { firstTokenMs } : {}),
+        ...(firstShownMs !== undefined ? { firstShownMs } : {}),
         usage,
         usd,
         outcome: 'ok',
       });
       if (stopReason === 'refusal') throw new ProviderError('The model declined.', 'unknown');
       if (text.trim().length === 0) throw new ProviderError('Empty narration.', 'unknown');
-      return text;
+      if (gate.problem !== undefined) {
+        // Kept for diagnosis only; the player never sees the reason or the discarded prose.
+        this.onError(new Error(`Narration cut: ${gate.problem}`), `adj:${adjudicationId}`);
+        this.metric({ adjudicationId, stage: 'narration', attempt: 1 }, 'ungrounded');
+        return withFallback();
+      }
+      return gate.shown;
     } catch (error) {
       if (error instanceof ProviderError && error.billed === 'no')
         this.spend.release(reservation.id);
@@ -962,9 +988,8 @@ export class GmOrchestrator {
         usd: 0,
         outcome: 'error',
       });
-      // Anything already streamed is replaced by the committed summary on every client.
-      this.port.streamNarration(adjudicationId, holder, `\n${fallback}`, false);
-      return fallback;
+      // Only checked sentences were shown; the summary follows them.
+      return withFallback();
     }
   }
 }
@@ -982,4 +1007,52 @@ export function requestKey(
   attempt: number,
 ): string {
   return `adj:${adjudicationId}:${stage}:${attempt}`;
+}
+
+/**
+ * Holds streamed prose until a sentence is complete, then releases it only if everything shown so
+ * far passes `check`. After the first failure nothing more is released.
+ */
+export class SentenceGate {
+  private pending = '';
+  shown = '';
+  problem: string | undefined;
+
+  constructor(private readonly check: (prose: string) => string | undefined) {}
+
+  /** Adds streamed text; returns the part that may be shown now. */
+  push(delta: string): string {
+    if (this.problem !== undefined) return '';
+    this.pending += delta;
+    const end = lastSentenceEnd(this.pending);
+    return end > 0 ? this.release(end) : '';
+  }
+
+  /** The stream ended: releases the last, possibly unterminated, sentence if it passes. */
+  finish(): string {
+    if (this.problem !== undefined || this.pending.length === 0) return '';
+    return this.release(this.pending.length);
+  }
+
+  private release(end: number): string {
+    const piece = this.pending.slice(0, end);
+    const problem = this.check(this.shown + piece);
+    if (problem !== undefined) {
+      this.problem = problem;
+      this.pending = '';
+      return '';
+    }
+    this.pending = this.pending.slice(end);
+    this.shown += piece;
+    return piece;
+  }
+}
+
+/** The index just past the last complete sentence (terminator, closing quotes, whitespace). */
+function lastSentenceEnd(text: string): number {
+  let end = 0;
+  for (const match of text.matchAll(/[.!?\u2026]+["\u201d\u2019')\]]*\s+|\n+/g)) {
+    end = match.index + match[0].length;
+  }
+  return end;
 }
