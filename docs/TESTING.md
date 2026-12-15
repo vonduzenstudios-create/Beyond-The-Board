@@ -159,7 +159,8 @@ A development-only page for the physical d20 prototype (ADR 0025). It is not par
 What to try: pick a target (or Random) and press **Throw** or Space. The panel shows the requested
 result, the face detected on top of the drawn die, and whether they match; the close-up in the
 corner shows the top face from above. Slow the playback to ¼× to watch the tumble. Switch
-**Matching** to "search nudged throws" to see throws that land on the result with no rotation.
+**Matching** to "search nudged throws (experimental)" to see throws that land on the result with
+no rotation; Run check then also reports how often search fell back to a rotation.
 **Run check** plans 200 to 5,000 throws in the browser and reports matches, fallbacks and
 pre-simulation timing for that device.
 

@@ -13,6 +13,7 @@ import {
   initPhysics,
   planRoll,
   planRollNow,
+  simulateThrow,
   throwSequence,
 } from '../src';
 
@@ -194,5 +195,32 @@ describe('the search strategy lands on the result without any rotation', () => {
     );
     expect(shownFace(plan).label).toBe(20);
     expect(plan.attempts.length).toBeGreaterThanOrEqual(1);
+  });
+});
+
+describe('one simulation per table at a time', () => {
+  it('refuses a second throw while one is mid-simulation, then accepts it afterwards', () => {
+    const throwFor = throwSequence(table.settings.tray, cosmeticRandom(77));
+    const first = simulateThrow(table, d20, throwFor(0));
+    first.next(); // started: its die is in the world
+    expect(table.simulating).toBe(true);
+    const second = simulateThrow(table, d20, throwFor(0));
+    expect(() => second.next()).toThrow(/already simulating/);
+    expect(() =>
+      planRollNow(table, d20, 5, throwSequence(table.settings.tray, cosmeticRandom(1))),
+    ).toThrow(/already simulating/);
+    let r = first.next();
+    while (!r.done) r = first.next();
+    expect(table.simulating).toBe(false);
+    expect(table.world.bodies.len()).toBe(0);
+    expect(planRollNow(table, d20, 5, throwFor).target).toBe(5);
+  });
+
+  it('frees the table when a simulation is abandoned', () => {
+    const it = simulateThrow(table, d20, throwSequence(table.settings.tray, cosmeticRandom(3))(0));
+    it.next();
+    it.return(undefined as never);
+    expect(table.simulating).toBe(false);
+    expect(table.world.bodies.len()).toBe(0);
   });
 });

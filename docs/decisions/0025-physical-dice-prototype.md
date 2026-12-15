@@ -60,11 +60,18 @@ Playback uses the recording, not a second simulation. Re-simulating from the rot
 the same face only 86% of the time because of float rounding in a chaotic system. The recording
 (about 100 poses, 2.9 kB) is therefore also the right format for spectators later.
 
-**Search strategy (investigated, optional).** If the die must be visible or held before release, a
-rotation at release would show. `strategy: 'search'` instead simulates the throw and then slightly
-nudged variations (speed within 4%, spin within 8%, start tilt within 3 degrees) until one lands on
-the target by itself, with no rotation. It needs about 22 simulations on average and 65 at p95,
-and falls back to a rotation after 200 (0.35% of rolls).
+**The rule this rests on.** A die that is visible or held before release must never change
+orientation discontinuously at release (PROJECT_VISION section 12 and Appendix A: no visible
+relabelling). The symmetry strategy is valid only when the die is first seen at its first recorded
+pose: in the lab it is hidden from the moment Throw is pressed until playback shows that pose. How
+a die the player holds in VR satisfies the rule is **not decided here; it is deferred to phase 5**.
+
+**Search strategy (experimental, not a solution for held dice).** `strategy: 'search'` simulates
+the throw and then slightly nudged variations (speed within 4%, spin within 8%, start tilt within 3
+degrees) until one lands on the target by itself, with no rotation. It needs about 22 simulations on
+average and 65 at p95. After 200 it falls back to a rotation (0.35% of rolls), and its nudges change
+the release pose slightly, so on its own it does not meet the rule above for a held die. It is kept
+as a measured option for the phase 5 decision, not as the answer.
 
 ### 3. Failures
 
@@ -87,7 +94,11 @@ from the session.
 `apps/client/dice-lab.html` is a development-only page: target 1 to 20 or random, throw strength,
 playback speed, pre-simulation mode, matching strategy, a close-up from above, requested and
 detected faces, and a "Run check" button that plans 200 to 5,000 throws in the browser and reports
-correctness and timing. The game never links to or loads it; Rapier is a separate chunk that only
+correctness and timing (guided settles and search-to-rotation fallbacks are counted separately).
+Only one simulation runs in a table at a time: `DiceTable` refuses a second, and the lab locks its
+throw and settings controls while a throw is prepared or a check runs, with the strategy fixed for
+the whole check. Playback always starts at the first recorded pose, whatever time planning took.
+The game never links to or loads it; Rapier is a separate chunk that only
 this page loads. The die mesh builder lives with the page for now and moves to `rendering` at
 integration (which adds `dice` to `rendering`'s allowed imports).
 
@@ -105,7 +116,7 @@ Chromium 158). **Nothing has been measured on a Quest.**
 | Pre-simulation ms, p50 / p95 / max                      | 1.30 / 1.94 / 5.62 (p99 2.93) | 1.20 / 1.80 / 5.50             |
 | Physics steps per roll, p50 / p95 / max                 | 103 / 120 / 320               |                                |
 | Roll length s, p50 / p95 / max                          | 0.86 / 0.99 / 1.27            | 0.86 / 0.99 / 1.27             |
-| Search strategy: ms p50 / p95 / max                     | 18 / 88 / 262 (2,000 throws)  | 18 / 82 / 247 (1,000 throws)   |
+| Search (experimental): ms p50 / p95 / max               | 18 / 88 / 262 (2,000 throws)  | 18 / 82 / 247 (1,000 throws)   |
 | Interactive throw, spread over frames: worst frame cost | n/a                           | 1.4 to 2.5 ms (budget 4 ms)    |
 
 The guided settle was exercised by tests that force timeouts and a cocked pose; it never triggered
@@ -118,9 +129,10 @@ in normal throws.
   search strategy would cost hundreds of milliseconds at p95 and must run in a worker during the
   server round trip, with a cap before falling back. Run "Run check" in the Quest Browser to find
   out.
-- **Held dice in VR.** The symmetry rotation must be chosen before the player sees numbers. Options
-  for phase 5: a closed hand or cup hides the die until release; the search strategy; or a hybrid
-  (search within a time budget, then rotate). To be decided with headset testing.
+- **Held dice in VR (deferred to phase 5).** A held die is visible before release, so it must not
+  be rotated at release. Candidates to evaluate then: a closed hand or cup that hides the die until
+  release, the experimental search strategy (whose release-pose nudges and rotation fallback would
+  both need answers), or something else found in headset testing.
 - **Feel.** Rolls are short (under 1.3 s), as on felt. Tuning (materials, damping, tray size) is
   cosmetic and does not affect correctness.
 - **Bundle size.** The compat build adds 4.3 MB (1.7 MB gzipped), only on the lab page. Production

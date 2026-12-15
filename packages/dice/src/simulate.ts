@@ -55,13 +55,28 @@ export interface SimulationResult {
 /**
  * Simulates one throw to rest and records the die's pose at every step. A generator: it yields
  * every `stepsPerSlice` steps so the caller decides how much to do per frame (or runs it in a
- * worker). The die body is removed from the world when the generator finishes or is abandoned.
+ * worker). Only one throw may simulate in a table at a time; a second one is refused until the
+ * first finishes (or is closed with `return()`), which also removes its die from the world.
  */
 export function* simulateThrow(
   table: DiceTable,
   shape: DieShape,
   params: ThrowParams,
   limits: SettleLimits = DEFAULT_LIMITS,
+): Generator<void, SimulationResult, void> {
+  table.claim();
+  try {
+    return yield* runThrow(table, shape, params, limits);
+  } finally {
+    table.release();
+  }
+}
+
+function* runThrow(
+  table: DiceTable,
+  shape: DieShape,
+  params: ThrowParams,
+  limits: SettleLimits,
 ): Generator<void, SimulationResult, void> {
   const { world, settings } = table;
   const { die } = settings;

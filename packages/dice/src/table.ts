@@ -85,6 +85,7 @@ export function initPhysics(): Promise<void> {
 export class DiceTable {
   readonly world: RAPIER.World;
   readonly settings: TableSettings;
+  private busy = false;
 
   constructor(settings: TableSettings = DEFAULT_TABLE) {
     this.settings = settings;
@@ -134,6 +135,23 @@ export class DiceTable {
       p.y >= 0 &&
       p.y <= containmentHeight
     );
+  }
+
+  /**
+   * Takes the world for one simulation. A second throw in the same world would collide with the
+   * first die, so overlapping simulations are refused rather than silently mixed.
+   */
+  claim(): void {
+    if (this.busy) throw new Error('the dice table is already simulating a throw');
+    this.busy = true;
+  }
+
+  release(): void {
+    this.busy = false;
+  }
+
+  get simulating(): boolean {
+    return this.busy;
   }
 
   dispose(): void {

@@ -10,6 +10,7 @@ import {
 } from '@btb/dice';
 import { PerspectiveCamera, Quaternion, Vector3 } from 'three';
 import { createDieMesh } from './die-mesh';
+import { PlaybackClock } from './playback-clock';
 import { createStage } from './scene';
 
 /**
@@ -58,7 +59,8 @@ insetLabel.style.cssText =
   'px;font-size:12px;color:#e2c99f;pointer-events:none';
 document.body.append(insetLabel);
 
-const strategy = () => (ui.strategy.value === 'search' ? 'search' : 'symmetry');
+type Strategy = 'symmetry' | 'search';
+const strategy = (): Strategy => (ui.strategy.value === 'search' ? 'search' : 'symmetry');
 
 /** The authoritative result. In the game this comes from the session, never from the client. */
 function authoritativeResult(): number {
@@ -112,22 +114,40 @@ interface Playback {
   readonly presimMs: number;
   readonly frames: number;
   readonly worstSliceMs: number;
-  readonly started: number;
-  elapsed: number;
+  readonly clock: PlaybackClock;
   done: boolean;
 }
 
 let table: DiceTable | undefined;
 let planning: Planning | undefined;
 let playback: Playback | undefined;
+/** True while the automated check runs: interactive throws must not share its table. */
+let checking = false;
+
+/** Controls that start a simulation or change its settings. */
+const simulationControls = () => [
+  ui.throwButton,
+  ui.target,
+  ui.strength,
+  ui.mode,
+  ui.strategy,
+  ui.batch,
+  ui.batchCount,
+];
+function lockControls(locked: boolean): void {
+  for (const c of simulationControls()) c.disabled = locked;
+}
 const SLICE_BUDGET_MS = 4;
 
 function throwDie(): void {
-  if (!table || planning || ui.throwButton.disabled) return;
+  if (!table || planning || checking || ui.throwButton.disabled) return;
   const target = authoritativeResult();
   const seed = cosmeticSeed();
   const strength = Number(ui.strength.value);
   playback = undefined;
+  // Hidden until release: the die is first seen at its first recorded pose, never re-oriented.
+  die.visible = false;
+  lockControls(true);
   ui.requested.textContent = String(target);
   ui.detected.textContent = '…';
   ui.verdict.textContent = 'Preparing throw…';
@@ -173,10 +193,10 @@ function advancePlanning(budgetMs: number): void {
     presimMs: p.busyMs,
     frames: p.frames,
     worstSliceMs: p.worstSliceMs,
-    started: performance.now(),
-    elapsed: 0,
+    clock: new PlaybackClock(),
     done: false,
   };
+  lockControls(false);
   ui.verdict.textContent = 'Rolling…';
   showStats();
 }
@@ -189,12 +209,13 @@ function frame(now: number): void {
   if (planning) advancePlanning(SLICE_BUDGET_MS);
   const pb = playback;
   if (pb && !pb.done) {
-    pb.elapsed += dt * Number(ui.speed.value);
-    const pose = pb.plan.trajectory.sample(pb.elapsed);
+    const elapsed = pb.clock.tick(dt, Number(ui.speed.value));
+    const pose = pb.plan.trajectory.sample(elapsed);
     die.position.set(pose.position.x, pose.position.y, pose.position.z);
     body.set(pose.orientation.x, pose.orientation.y, pose.orientation.z, pose.orientation.w);
     die.quaternion.copy(body).multiply(pb.symmetry);
-    if (pb.elapsed >= pb.plan.trajectory.duration) {
+    die.visible = true;
+    if (elapsed >= pb.plan.trajectory.duration) {
       pb.done = true;
       settle(pb);
     }
@@ -278,8 +299,11 @@ function showStats(alignment?: number): void {
 
 interface BatchSummary {
   throws: number;
+  strategy: Strategy;
   mismatches: number;
   guided: number;
+  /** Search strategy only: rolls where no nudged throw landed on the target, so a rotation was used. */
+  searchFallbacks: number;
   nonFlatAttempts: number;
   rests: Record<string, number>;
   ms: { p50: number; p95: number; max: number; mean: number };
@@ -288,8 +312,13 @@ interface BatchSummary {
 }
 
 /** Plans `count` throws (targets 1..20 in turn), checking each final drawn face. */
-async function runBatch(count: number, onProgress?: (done: number) => void): Promise<BatchSummary> {
+async function runBatch(
+  count: number,
+  strategy: Strategy,
+  onProgress?: (done: number) => void,
+): Promise<BatchSummary> {
   if (!table) throw new Error('physics not ready');
+  let searchFallbacks = 0;
   const random = cosmeticRandom(20261215);
   const times: number[] = [];
   const durations: number[] = [];
@@ -308,7 +337,7 @@ async function runBatch(count: number, onProgress?: (done: number) => void): Pro
       shape,
       target,
       throwSequence(DEFAULT_TABLE.tray, cosmeticRandom(seed)),
-      { twist: seed % 3, strategy: strategy() },
+      { twist: seed % 3, strategy },
     );
     let r = it.next();
     while (!r.done) r = it.next();
@@ -319,6 +348,7 @@ async function runBatch(count: number, onProgress?: (done: number) => void): Pro
     if (detectTopFace(q).label !== target) mismatches++;
     else perTarget[target]!++;
     if (plan.method === 'guided') guided++;
+    if (strategy === 'search' && plan.matchedBy !== 'search') searchFallbacks++;
     for (const a of plan.attempts) {
       rests[a.rest] = (rests[a.rest] ?? 0) + 1;
       if (a.rest !== 'flat') nonFlat++;
@@ -335,7 +365,9 @@ async function runBatch(count: number, onProgress?: (done: number) => void): Pro
   const sd = sorted(durations);
   return {
     throws: count,
+    strategy,
     mismatches,
+    searchFallbacks,
     guided,
     nonFlatAttempts: nonFlat,
     rests,
@@ -353,15 +385,30 @@ async function runBatch(count: number, onProgress?: (done: number) => void): Pro
 ui.batch.addEventListener('click', () => void runCheck());
 
 async function runCheck(): Promise<void> {
-  ui.batch.disabled = true;
+  // Interactive throws and the check never share the table: wait for a throw being prepared, and
+  // lock every control that could start one or change settings until the check ends.
+  if (!table || planning || checking) return;
+  checking = true;
+  lockControls(true);
   ui.batchOut.hidden = false;
   const count = Number(ui.batchCount.value);
+  const chosen = strategy();
+  const pct = (n: number, of: number) => ((100 * n) / of).toFixed(2);
   try {
-    const s = await runBatch(count, (n) => (ui.batchOut.textContent = `Running… ${n} / ${count}`));
+    const s = await runBatch(
+      count,
+      chosen,
+      (n) => (ui.batchOut.textContent = `Running… ${n} / ${count}`),
+    );
     ui.batchOut.textContent = [
-      `${s.throws} throws, all 20 results, matching by ${strategy()}`,
+      `${s.throws} throws, all 20 results, matching by ${s.strategy}`,
       `matches: ${s.throws - s.mismatches} / ${s.throws}  (min per result ${Math.min(...s.perTarget)})`,
-      `guided fallback: ${s.guided} (${((100 * s.guided) / s.throws).toFixed(2)}%)`,
+      `guided settle: ${s.guided} (${pct(s.guided, s.throws)}%)`,
+      ...(s.strategy === 'search'
+        ? [
+            `search fell back to a rotation: ${s.searchFallbacks} (${pct(s.searchFallbacks, s.throws)}%)`,
+          ]
+        : []),
       `attempt outcomes: ${Object.entries(s.rests)
         .map(([k, v]) => `${k} ${v}`)
         .join(', ')}`,
@@ -370,7 +417,8 @@ async function runCheck(): Promise<void> {
       `device: ${navigator.userAgent}`,
     ].join('\n');
   } finally {
-    ui.batch.disabled = false;
+    checking = false;
+    lockControls(false);
   }
 }
 
@@ -385,6 +433,7 @@ addEventListener('keydown', (e) => {
 // Automation hook for the headless check in docs/TESTING.md.
 Object.assign(globalThis, { diceLab: { runBatch, throwDie, detectTopFace } });
 
+lockControls(true);
 requestAnimationFrame(frame);
 initPhysics()
   .then(() => {
@@ -392,7 +441,7 @@ initPhysics()
     // Warm up Rapier and the JIT so the first real throw is timed fairly.
     const warm = planRoll(table, shape, 20, throwSequence(DEFAULT_TABLE.tray, cosmeticRandom(1)));
     while (!warm.next().done);
-    ui.throwButton.disabled = false;
+    lockControls(false);
     ui.throwButton.textContent = 'Throw (Space)';
   })
   .catch((error: unknown) => {

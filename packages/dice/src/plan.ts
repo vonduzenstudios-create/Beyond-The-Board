@@ -44,12 +44,13 @@ export interface PlanOptions {
   /** Which of the three symmetries about the landed face to use (cosmetic). */
   readonly twist?: number;
   /**
-   * `symmetry` (default): one simulation, then the symmetry rotation; needs the die unobserved at
-   * release (it appears from a hand, cup or the table edge).
-   * `search`: simulate throw variations (attempt 0 is the throw itself, later ones are nudged by a
-   * few percent) until one lands on the target by itself, so the die needs no rotation at all and
-   * may be seen and held before release. Costs about 20 simulations on average; after
-   * `maxSearch` attempts it falls back to `symmetry`.
+   * `symmetry` (default): one simulation, then the symmetry rotation. The die must not be seen
+   * before its first recorded pose: a visible or held die must never change orientation at release.
+   * `search` (experimental): simulate throw variations (attempt 0 is the throw itself, later ones
+   * are nudged by a few percent) until one lands on the target by itself, with no rotation. Costs
+   * about 20 simulations on average; after `maxSearch` attempts it falls back to `symmetry`. Not a
+   * solution for a held die yet: the nudges alter the release pose and the fallback rotates. That
+   * decision belongs to phase 5 (ADR 0025).
    */
   readonly strategy?: 'symmetry' | 'search';
   readonly maxSearch?: number;
