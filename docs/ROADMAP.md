@@ -74,49 +74,65 @@ Phase 3 order of work:
    routine talk; see `docs/AI_GM_SPEC.md`, "Conversation and intent labels"). A second Haiku
    playtest found more (a found door treated as open, the GM losing track of the room, room
    questions sent to the NPC, rolls hidden, retries blaming the player); fixed next, protocol
-   version 6 (`docs/AI_GM_SPEC.md`, "Grounding, authored interactions and retries"). **Waiting on
-   the owner:** the playtest of all five GMs on both models, then the Haiku versus Sonnet benchmark
-   (1 to 3 second target, time to first narration token, paths, creative quality).
-5. **Planned (ADR 0024, accepted 2026-12-15): first authored module, text only.** A late phase 3
-   milestone after the Old Crypt playtest and benchmark in step 4; it adds to the phase 3
-   requirements and replaces none of them. The pilot module The Ratcatcher runs as a second
-   text-only scenario; the Old Crypt stays as the regression scenario. Generic engine work, one PR
-   each, every one tested on neutral fixtures: R1 the module format ADR and
-   `docs/ADVENTURE_AUTHORING.md` (this PR); R2 declared state, conditions, several objectives and
-   endings; R3 authored interactions; R4 NPC knowledge, `tell`, room-scoped GM context with a
-   budget and the `contextRichness` setting; R5 disguised creatures; R6 escort, an engine category for
-   willing NPCs, which also covers a simplified solo companion (permanent companions stay in
-   phase 8); R7 the private content root (a separate private content repository, not yet created), module loader, handouts and adventure
-   picker; R8 the module content and walkthrough tests, kept in the private content repository; R9 the
-   probe set comparing `full` and `lean` context on identical mechanics. Scope (owner decision D4):
-   one player with a new level 3 test character (thieves' tools, no darkvision; Wren stays with
-   the Old Crypt), no combat (violence is ruled as a bounded complication), no in-game clock, one
-   flattened location, handouts as text. Deferred: combat and encounter balance (phases 6 and 7),
-   the clock (needs an ADR), movement between locations (phase 4), companion tactics (phase 8),
-   3D rooms, multiplayer rows (phase 12). No paid calls are planned; a live run of R9 needs a new
-   authorization.
+   version 6 (`docs/AI_GM_SPEC.md`, "Grounding, authored interactions and retries"). The remaining
+   five-GM human playtests and the experiential Haiku versus Sonnet comparison moved to The
+   Ratcatcher (owner, 2026-12-15; step 5). The technical benchmark (`pnpm bench:gm`: latency, time
+   to first narration token, tokens, cost, paths A to E) stays available on every scenario.
+5. **In progress (ADR 0024, accepted 2026-12-15): first authored module, text only.** The pilot
+   module The Ratcatcher becomes the phase 3 playtest scenario; the Old Crypt stays as the
+   automated regression scenario and technical reference (owner, 2026-12-15). Generic engine work
+   in ADR 0024 order, one independently reviewed PR each, every one tested on neutral fixtures:
+   - R1 the module format ADR and `docs/ADVENTURE_AUTHORING.md` (**done**, PR 16);
+   - R2 declared state, conditions, several objectives and endings;
+   - R3 authored interactions and concealed features;
+   - R4 NPC knowledge, `tell`, room-scoped GM context with a budget, the `contextRichness`
+     setting, conditional room lines;
+   - R5 disguised creatures;
+   - R6 escort, an engine category for willing NPCs that also covers a simplified solo companion
+     (permanent companions stay in phase 8);
+   - R7 the private content root (a separate private content repository, not yet created), the
+     module loader, handouts and the adventure picker;
+   - R8 the module content (manuscript v1.1, supplied at conversion) and walkthrough tests, kept in
+     the private content repository;
+   - R9 the probe set comparing `full` and `lean` context on identical mechanics, a separate
+     evaluation from the playtests.
+
+   Scope (owner decision D4): one player with a new level 3 test character (thieves' tools, no
+   darkvision; Wren stays with the Old Crypt), no combat (violence is ruled as a bounded
+   complication), no in-game clock, one flattened location, handouts as text. Deferred: combat and
+   encounter balance (phases 6 and 7), the clock (needs an ADR), movement between locations
+   (phase 4), companion tactics (phase 8), 3D rooms, multiplayer rows (phase 12). No paid calls
+   are planned; any live run needs a new authorization.
 
 Phase 5 adds physical virtual dice as another way to make a virtual roll; manual entry stays.
 
 No paid API usage until the owner authorizes it; no test or CI run can spend.
 
-### Phase 3 acceptance: the playtest scenario (owner, 2026-12-15)
+### Phase 3 acceptance (owner, 2026-12-15; revised the same day)
 
-Phase 3 ends with a small, self-contained single-player scenario the owner plays: the Old Crypt,
-one predefined test character with ability scores and skills (Wren Ashford), a clear objective
-(recover Saint Varra's reliquary from the sealed vault), a handful of interactive objects (the
-locked iron door, the shrine altar, the reliquary), at least two NPCs (Old Tobin the warden, who
-holds the guard-room key and knows of the vault; the restless bones in the guard room) and several
-ways through (talk, bribe, search, force). The owner picks any of the five GMs, types actions in
-plain language, gets rulings, rolls, sees consequences and keeps playing in the changed world, and
-can reset to replay with another GM. It runs with the mock GM first and is ready for live Claude
-testing without a separate gameplay implementation. Not in phase 3: the full character system,
-full combat, more environments, the complete adventure.
+Phase 3 ends when the owner has played a small, self-contained single-player scenario with an
+AI GM and compared the models on it. Since the revision, that scenario is **The Ratcatcher**
+(step 5), not the Old Crypt: human playtesting showed the Old Crypt lacks the narrative structure,
+context and player motivation needed to judge the GM experience.
 
-Status: **playable with the mock GM** in local play (`pnpm dev`): pick a GM, play, win, and press
-New game to replay with another GM. Verified end to end in a browser (2026-12-15). Live Claude play
-runs through the server (`pnpm play:live`, step 4) once the owner adds credentials and authorizes
-spending.
+- **The Ratcatcher, once playable (after R8):** one predefined level 3 test character, a clear
+  objective, interactive objects, several NPCs and several ways through. The owner picks any of
+  the five GMs, types actions in plain language, gets rulings, rolls and consequences, keeps
+  playing in the changed world, and can reset to replay with another GM. It runs with the mock GM
+  first and with live models through the server when authorized. The five-GM human playtests and
+  the experiential Haiku versus Sonnet comparison happen here.
+- **The full versus lean context experiment** (R9) is a separate evaluation on identical mechanics.
+- **The Old Crypt** stays as an automated regression scenario and technical reference: its replay
+  tests and the mock playthrough must keep passing, and it remains playable, but no further human
+  playtesting of it is required.
+- **The technical benchmark** (`pnpm bench:gm`) and its measurements (latency, time to first token,
+  tokens, cost, execution paths) stay available for every scenario.
+
+Not in phase 3: the full character system, combat, an in-game clock, more environments, movement
+between locations, permanent companions.
+
+Old Crypt status: **playable with the mock GM** in local play (`pnpm dev`) and with live models
+through the server (`pnpm play:live`); verified end to end in a browser (2026-12-15).
 
 ---
 
