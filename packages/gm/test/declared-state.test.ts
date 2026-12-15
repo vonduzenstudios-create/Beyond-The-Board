@@ -11,7 +11,7 @@ import {
   type GameSession,
 } from '@btb/session';
 import { describe, expect, it } from 'vitest';
-import { adjudicationContext } from '../src/context';
+import { adjudicationContext, adventureNarrationSafe } from '../src/context';
 import { narrationContext, outcomeEvents } from '../src/narration';
 
 /**
@@ -146,5 +146,81 @@ describe('declared state in GM contexts (ADR 0024)', () => {
     expect(told.outcomes).toEqual([{ kind: 'state', label: 'Bell', value: 'rung' }]);
     expect(told.objectivesCompleted).toEqual(['Ring the bell.']);
     expect(told.adventureEnding).toBe('The bell rang.');
+  });
+});
+
+describe('path D eligibility reads what the party has found (ADR 0024)', () => {
+  function world(objective: Record<string, unknown>) {
+    const raw = rawContent();
+    const result = loadContent({
+      ...raw,
+      adventures: [
+        {
+          path: 'adventures/test/adventure.json',
+          data: adventureData({ schemaVersion: 2, objective: undefined, objectives: [objective] }),
+        },
+      ],
+    });
+    if (!result.ok) throw new Error(result.problems.map((p) => p.message).join('\n'));
+    const built = createWorld(result.bundle, 'test-dungeon');
+    const state = createInitialState(built, {
+      sessionId: 'session-1',
+      seed: 1,
+      players: [{ playerId: 'host', displayName: 'Host', isHost: true, characterIds: ['hero-1'] }],
+    });
+    return { world: built, state };
+  }
+
+  it('an unconcealed object in a room the party has not seen is not yet known', () => {
+    // The chest is an ordinary feature in the vault, which nobody has seen at the start.
+    const { world: w, state } = world({
+      id: 'open-chest',
+      text: 'Open the chest.',
+      completeWhen: { 'object-state': ['chest', 'open'] },
+    });
+    expect(state.knowledge['party']?.revealedRegions['cave']).not.toContain('vault');
+    expect(adventureNarrationSafe(w, state)).toBe(false);
+    const found = {
+      ...state,
+      knowledge: {
+        ...state.knowledge,
+        party: {
+          ...state.knowledge['party']!,
+          revealedRegions: {
+            cave: [...state.knowledge['party']!.revealedRegions['cave']!, 'vault'],
+          },
+        },
+      },
+    };
+    expect(adventureNarrationSafe(w, found)).toBe(true);
+  });
+
+  it('the version 1 objective discloses its own object, as it always has', () => {
+    // The fixture's shorthand objective is the same chest, unseen: it is the stated quest target.
+    const raw = rawContent();
+    const result = loadContent(raw);
+    if (!result.ok) throw new Error(result.problems.map((p) => p.message).join('\n'));
+    const w = createWorld(result.bundle, 'test-dungeon');
+    const state = createInitialState(w, {
+      sessionId: 'session-1',
+      seed: 1,
+      players: [{ playerId: 'host', displayName: 'Host', isHost: true, characterIds: ['hero-1'] }],
+    });
+    expect(state.knowledge['party']?.revealedRegions['cave']).not.toContain('vault');
+    expect(adventureNarrationSafe(w, state)).toBe(true);
+  });
+
+  it('an object counts as found while a party character holds it', () => {
+    const { world: w, state } = world({
+      id: 'keep-chest',
+      text: 'Keep the chest locked.',
+      completeWhen: { 'object-state': ['chest', 'locked'] },
+    });
+    // Held by a party character, wherever it was authored, the party has it in hand.
+    const held = {
+      ...state,
+      objects: { ...state.objects, chest: { ...state.objects['chest']!, carriedBy: 'hero-1' } },
+    };
+    expect(adventureNarrationSafe(w, held)).toBe(true);
   });
 });

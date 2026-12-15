@@ -269,6 +269,8 @@ endings, with these choices made while building it:
   no endings and party progress only; a check whose bounds, outcomes or preconditions name GM-only
   state is interpreted alone and narrated separately. Path D keeps a no-roll answer's narration
   only while the adventure declares nothing hidden (no GM-only state or objectives, no endings, and
-  party objective conditions that name only what the party has found); otherwise narration is a
-  separate call. The mock narrator previews a completion only when it can prove it (three-valued
+  party objective conditions that name only what the party has found: objects whose place it has
+  seen, or that it sees or holds now, as projections show them; the version 1 `objective`'s own
+  object, which its text discloses; found secrets, seen creatures and revealed regions); otherwise
+  narration is a separate call. The mock narrator previews a completion only when it can prove it (three-valued
   conditions); the engine's recorded events stay the authority.

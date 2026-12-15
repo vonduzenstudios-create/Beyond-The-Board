@@ -734,8 +734,8 @@ export function interpretationContext(
  * so a narration written from that context may be shown (path D, docs/AI_GM_SPEC.md; ADR 0024).
  * Conservative: any GM-only state or objective, any ending (its conditions are undisclosed until
  * one is reached, and the others never are), or a party objective whose condition names something
- * the party has not found (an undiscovered secret, a concealed object, an unseen region or
- * creature, a holder other than the party) makes it unsafe, and the narration is then written
+ * the party has not found (an undiscovered secret, an object it has never seen or a concealed one,
+ * an unseen region or creature, a holder other than the party) makes it unsafe, and the narration is then written
  * separately from a narration-safe context.
  */
 export function adventureNarrationSafe(world: SessionWorld, state: SessionState): boolean {
@@ -744,20 +744,26 @@ export function adventureNarrationSafe(world: SessionWorld, state: SessionState)
   if (world.objectives.some((objective) => objective.visibility !== 'party')) return false;
   if (adventure.endings.length > 0) return false;
   const party = knowledgeOf(state, 'party');
+  // The version 1 `objective` names its object to the players by construction (its text is the
+  // quest), so that object is public knowledge; every other object counts as found only once the
+  // party has seen where it is, or sees or holds it now, as projections show it.
+  const disclosed = adventure.objective?.completeWhen.objectId;
   const objectKnown = (objectId: string): boolean => {
     const object = adventure.objects.find((candidate) => candidate.id === objectId);
-    return (
-      object !== undefined &&
-      (object.concealedBy === undefined || party.discoveredSecrets.includes(object.concealedBy))
-    );
+    if (!object) return false;
+    if (object.concealedBy !== undefined && !party.discoveredSecrets.includes(object.concealedBy))
+      return false;
+    if (objectId === disclosed || isObjectVisibleToParty(world, state, object)) return true;
+    const carrier = state.objects[objectId]?.carriedBy;
+    return carrier !== null && carrier !== undefined && creatureSeen(carrier);
   };
-  const creatureSeen = (id: string): boolean => {
+  function creatureSeen(id: string): boolean {
     const creature = state.creatures[id];
     return (
       creature !== undefined &&
       (creature.faction === 'party' || isCreatureVisibleToParty(world, state, creature))
     );
-  };
+  }
   return world.objectives.every((objective) =>
     conditionLeaves(objective.completeWhen).every((leaf) => {
       if ('state-is' in leaf || 'objective-done' in leaf) return true; // party-only, checked above
