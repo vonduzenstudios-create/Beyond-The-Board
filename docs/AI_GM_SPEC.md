@@ -38,10 +38,16 @@ retries, recovery) is fixed in ADR 0016; durability and spend accounting in ADR 
 4. A `request_check` commits, **before the roll**: check type (ability or skill), DC, applicable
    modifiers, advantage state, success and failure conditions, permitted consequence categories and
    their mechanical bounds, optional exceptional outcomes when settings allow them, and a default
-   outcome for success and for failure that applies if interpretation times out. The session
-   validates and records `CheckCommitted`.
-5. The session generates the roll and computes the result. No automatic natural 20 or natural 1 on
-   ability checks. Degrees of success apply only when a labelled setting or ruling enables them.
+   outcome for success and for failure that applies if interpretation cannot be obtained, and the
+   dice request (which dice, how many, advantage or disadvantage). The session validates and
+   records `CheckCommitted`, and the adjudication waits for the roll. Nothing has been rolled yet.
+5. **The player rolls.** The player is prompted and chooses virtual dice (a Roll button in phase 3,
+   physical virtual dice in phase 5) or manual entry of real dice rolled at the table (ADR 0019).
+   The session takes the raw dice from its RNG or from the validated entry and resolves them with
+   the same rules. No automatic natural 20 or natural 1 on ability checks. Degrees of success apply
+   only when a labelled setting or ruling enables them. Refusing to roll or disconnecting does not
+   avoid the check: after a configurable timeout the system rolls virtually. A repeated roll
+   request cannot produce a second result.
 6. **Interpretation.** The GM narrates and applies consequences for the confirmed result, choosing
    freely inside the committed categories and bounds. It can never change the DC, invalidate a
    success, touch dice, or add consequences outside the bounds. The session rejects anything else.
@@ -52,7 +58,31 @@ retries, recovery) is fixed in ADR 0016; durability and spend accounting in ADR 
 7. **Narration** (streamed). The narration context is separate from the adjudication context and
    receives only confirmed outcomes, authorized discoveries, and knowledge appropriate for each
    recipient. Private narration goes only to the player it concerns. Keyword checks for secret
-   terms are at most a backstop.
+   terms are at most a backstop. Narration happens in a **presentation stage** that keeps the GM's
+   attention, so the next queued action does not interrupt it. It ends when the stream finishes
+   and a configurable pacing allowance has passed, when the host skips, or on timeout; no client
+   has to acknowledge it, and a failed narration falls back to a deterministic summary. The
+   mechanical outcome is already committed and stands either way. Attention then moves to the next
+   player (ADR 0016 section 7).
+
+## Execution paths: stages are distinct, calls need not be
+
+Adjudication, interpretation and narration remain separate stages with separate contexts, but a
+stage that can be resolved mechanically or from committed outcomes does not need its own paid call.
+Phase 3 implements and benchmarks these paths (ADR 0016 section 9):
+
+- **A. Full:** three calls (adjudicate, interpret, narrate).
+- **B. Committed outcomes:** the check commits outcomes per result; the engine applies the one the
+  roll selects; one narration call. Two calls.
+- **C. Interpret and narrate together:** one call for both after the roll, using only a
+  narration-safe context; the text is buffered until the consequences are committed. Two calls.
+- **D. No roll:** the adjudication answer resolves the action; narration is a second call, or part
+  of the same answer when its context is narration-safe. One or two calls.
+- **E. Routine or declined:** templates or one short call.
+
+The benchmark compares latency, cost and creative quality per path and GM. A cheaper path is the
+default only where quality is comparable; integrity rules (validated consequences before narration,
+separate secret-bearing contexts) apply on every path.
 
 ## Consequence vocabulary
 
@@ -84,7 +114,9 @@ may use; leniency settings bound their magnitude.
 seconds**, with streamed narration starting as early as possible. This is a target to benchmark in
 phase 3, not a measured result. It matters more because other players wait while one player has the
 GM's attention (ADR 0016). Report, per model and GM, the share of routine responses within 3 s and
-the time to first narration token.
+the time to first narration token. Measure the time from the player's action to the roll prompt and
+from the roll to the first narration token separately, since the player's own roll sits between
+them, and compare execution paths A to E above.
 
 Run identical scenarios with Haiku and Sonnet-class models across all five GMs and measure:
 latency, time to first streamed narration, total resolution time, input and output tokens, prompt

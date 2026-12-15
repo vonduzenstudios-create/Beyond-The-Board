@@ -23,3 +23,4 @@ Full reasoning for D1 to D14 is in `../ARCHITECTURE_REVIEW.md`.
 | [0016](0016-asynchronous-adjudication.md)                              | Asynchronous adjudication: GM attention, action queue    | Accepted. Planned (phase 3, session side first).            |
 | [0017](0017-server-durability-recovery-and-ai-spend.md)                | Server durability, recovery and AI spend accounting      | Accepted. Planned (phase 3, before paid calls).             |
 | [0018](0018-issuers-and-the-command-ledger.md)                         | Issuers and the command ledger                           | Accepted. Implemented.                                      |
+| [0019](0019-player-roll-input-virtual-and-manual.md)                   | Player roll input: virtual dice and manual entry         | Accepted. Planned (phase 3; physical dice phase 5).         |

@@ -114,14 +114,21 @@ None of this is built yet. Decisions: ADR 0016 and ADR 0017.
   actions and chat stay available. Reactions, assistance, cooperation and GM-requested
   participation go through explicit windows. This is a gameplay rule held in session state, not a
   lock: the server, rendering and networking stay responsive.
+- **The player rolls.** Committing a check and rolling it are separate stages. The player rolls
+  virtually (Roll button in phase 3, physical virtual dice in phase 5) or enters real dice by hand
+  (ADR 0019); both feed one rules function. A timeout or disconnect rolls virtually; a check cannot
+  be escaped and a roll cannot be repeated.
+- **Presentation.** After the outcome is committed, the GM's narration streams while attention is
+  still held, so the next queued action waits for it. Pacing, host skip and timeouts end it; no
+  client has to acknowledge it.
 - **Stale-answer safeguard.** Entities carry revisions and regions carry presence revisions. Each
   AI attempt records the revisions it read; GM commands are checked against them and against
   declared preconditions at commit time.
 - **Timeouts, cancellation, disconnects.** Every waiting state has a deadline enforced by a system
   issuer, so attention always comes back. A roll is never lost: each committed check carries a
   default outcome.
-- **Server durability.** Each committed batch (events, ledger change) is appended to a journal and
-  flushed before anything is acknowledged; recovery is snapshot plus journal replay through the
+- **Server durability.** Each durable change (events, ledger change, or a ledger change alone) is
+  appended to a journal at its own journal position and flushed before anything is acknowledged; recovery is snapshot plus journal replay through the
   reducers, followed by `checkInvariants`.
 - **AI spend.** A durable reservation precedes every billable request; a reservation with no
   recorded response after a crash is an unknown outcome, counted in full and not resent by default.

@@ -29,11 +29,18 @@ Owner direction (2026-12-15):
 
 ### 1. Commit journal
 
-- Each hosted session has an append-only **journal**. One entry per committed batch:
-  `{ format, schemaVersion, sessionId, seqRange, hostTime, command (issuer, id, payload),
-ledgerUpdate, events }`. Adjudication, attention and queue transitions are events, so they are
-  covered. A rejection that changes the command ledger (ADR 0018) is journaled too, so a rejected
-  command cannot be accepted on a resend after a crash.
+- Each hosted session has an append-only **journal**. One entry per durable change:
+  `{ format, schemaVersion, sessionId, journalPos, hostTime, command (issuer, id, payload),
+ledgerUpdate, events, seqRange? }`.
+- **Journal position, not event sequence, is the recovery cursor.** `journalPos` is a counter that
+  increases by exactly one for every entry, whatever the entry holds. The gameplay event sequence
+  (`seq`, `lastSeq`) only moves when events are committed, so several entries can share it: a
+  rejected command changes the command ledger (ADR 0018) but commits no event, and so can a
+  duplicate-id conflict that is recorded, a queued command's move to its final outcome, or a
+  recorded narration completion. Entries with no events still get their own `journalPos` and are
+  replayed. Adjudication, attention and queue transitions are events, so they are covered either way.
+  A rejection is journaled before it is answered, so a command refused before a crash is not
+  accepted on a resend after it.
 - **Commit order.** Handler → batch computed against a copy of state (F10) → journal append →
   durable (the store confirms: `fsync` for a file, transaction commit for a database) → state and
   ledger swapped in memory → acknowledgement to the issuer and broadcast to other connections. No
@@ -45,7 +52,8 @@ ledgerUpdate, events }`. Adjudication, attention and queue transitions are event
 - **Batching.** Entries may be group-committed (several batches, one flush) to save latency, as
   long as no acknowledgement for any of them precedes the flush.
 - **Snapshots.** Periodically (every N entries or T seconds, configuration) the server writes a
-  snapshot in the existing save format (state, command ledger and log), durably, and then starts a new journal segment. Older segments can be archived or
+  snapshot in the existing save format (state, command ledger and log) plus the `journalPos` it
+  includes, durably, and then starts a new journal segment. Older segments can be archived or
   deleted once a later snapshot is durable.
 - **Storage.** Phase 3 implements one store: an append-only file per session with `fsync`, which
   works on any host and keeps the project portable (no hosting commitment yet). A database store
@@ -58,12 +66,15 @@ On start, or when a session is reopened:
 
 1. Load the latest durable snapshot; validate it with Zod and the content checks `restoreSession`
    already performs; run the invariant check (section 3).
-2. Read journal entries after the snapshot's last sequence. Each is validated with Zod and must
-   continue the sequence exactly. A torn final entry (partial write) is discarded: it was never
-   acknowledged, because acknowledgement follows the flush. A malformed or out-of-sequence entry
-   anywhere else stops recovery: the session is not opened, and the owner is told.
-3. Apply each entry's events through the reducers (not the handlers, which would re-roll and
-   re-decide) and its ledger update to the ledger. Replay is valid only within one schema version
+2. Read journal entries after the snapshot's `journalPos`. Each is validated with Zod; its
+   `journalPos` must be exactly one more than the previous entry's, and any events it carries must
+   continue the event sequence exactly (an entry without events leaves the sequence unchanged). A
+   torn final entry (partial write) is discarded: it was never acknowledged, because acknowledgement
+   follows the flush. A malformed entry, a gap or a repeat anywhere else stops recovery: the session
+   is not opened, and the owner is told.
+3. Apply each entry in `journalPos` order: its events through the reducers (not the handlers, which
+   would re-roll and re-decide), and its ledger update to the ledger, including entries that carry
+   only a ledger update (rejections, conflicts, queued commands reaching their final outcome). Replay is valid only within one schema version
    (ADR 0003): before a server upgrade that changes a schema, a snapshot is taken and migrated; a
    journal from another version is never replayed.
 4. Run the invariant check again on the result.
@@ -83,7 +94,8 @@ grows:
   it (or is derived from it; the session work may make `controlledBy` the single source);
 - knowledge: revealed region ids exist in their maps; knowledge holders name existing parties or
   characters (once F8 lands);
-- sequence: `lastSeq` equals the last logged event's sequence;
+- sequence: `lastSeq` equals the last logged event's sequence; the snapshot's `journalPos` is not
+  ahead of the journal;
 - command ledger: within its per-issuer bound, sequence ranges within `lastSeq`;
 - adjudications (ADR 0016): at most one holds attention and it is non-terminal; `attention` names
   it; at most one non-terminal adjudication per actor; attempts and revisions are non-negative and
@@ -101,6 +113,11 @@ restore. It holds no keys and makes no paid calls (ADR 0001), so it needs no spe
 
 ### 5. AI spend ledger
 
+- **Its own journal.** The spend ledger is append-only with its own monotonically increasing
+  position, recovered the same way as a session journal. It is never pruned: entries may be
+  archived by month, but the index of call keys is kept, so a key can never be reserved or settled
+  twice, however old it is. This protection is independent of the bounded command ledger
+  (ADR 0016 section 13).
 - **Scope.** One server-wide ledger, because limits span sessions (monthly, daily), with
   per-session and per-request views. It has the same durability guarantee as the journal: written
   and flushed before the action it records is taken. It may share the journal's store.
@@ -146,7 +163,8 @@ restore. It holds no keys and makes no paid calls (ADR 0001), so it needs no spe
   at integration. Anything else after the request may have left the server (timeouts, dropped
   connections, server errors) is treated as possibly billed.
 - Narration calls follow the same reservation rules. A narration call lost in a crash is not
-  resent automatically; the committed outcome is shown with a short deterministic summary instead.
+  resent automatically; the committed outcome is shown with a short deterministic summary instead
+  (ADR 0016 section 12). Narration failure never undoes a committed mechanical outcome.
 
 ## Gate for paid calls
 
@@ -157,6 +175,8 @@ authorizes spending.
 
 ## Tests to add with the implementation
 
+- Journal positions: a run of rejected commands (ledger-only entries) between two accepted ones is
+  recovered completely, and a rejected command resent after recovery gets its original rejection.
 - Kill-and-recover: commit batches, crash at each point (before append, after append before flush,
   after flush before acknowledgement), recover, and check that every acknowledged batch is present
   and nothing unacknowledged is.
