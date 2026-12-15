@@ -202,21 +202,6 @@ describe('authored interactions (ADR 0024 R3)', () => {
         pattern,
       );
     }
-    fresh();
-    // The GM's own check on the same object with the authored ability and skill is the authored
-    // check in disguise.
-    expect(
-      message(
-        t.commit(a, {
-          ability: 'strength',
-          skill: 'athletics',
-          dc: 8,
-          purpose: 'force',
-          permitted: [{ category: 'narrative-event' }],
-          outcomes: { success: [], failure: [] },
-        }),
-      ),
-    ).toMatch(/^Not permitted: This is the authored interaction force-winch .*DC 14/);
     // Authored state never moves by a GM's own ruling.
     fresh();
     const ref = t.start(a, 'adjudication');
@@ -237,6 +222,108 @@ describe('authored interactions (ADR 0024 R3)', () => {
     t.ok(commitInteraction(t, a, 'force-winch', authored));
     expect(t.record(a).check?.dc).toBe(14);
     expect(t.state.adventureState['winch']?.value).toBe('jammed');
+  });
+
+  it('tells an authored check in disguise from a different approach with the same skill', () => {
+    const rejected = (
+      object: string,
+      text: string,
+      check: Parameters<Table['commit']>[1],
+      type: 'interact' | 'improvise' | 'persuade' = 'interact',
+    ) => {
+      const t = table();
+      const a = t.declare('host', 'hero-1', type, [object], text)!;
+      return { t, a, result: t.commit(a, check) };
+    };
+    const lock = { ability: 'dexterity', skill: 'sleight-of-hand', tool: 'thieves-tools', dc: 10 };
+    // The authored check's own effect (the strongbox unlocked) at a GM DC: refused, whether the
+    // effect is an outcome or only within the bounds interpretation could use.
+    for (const shape of [
+      {
+        permitted: [{ category: 'environment', objectId: 'strongbox', states: ['closed'] }],
+        outcomes: {
+          success: [{ category: 'environment', objectId: 'strongbox', state: 'closed' }],
+          failure: [],
+        },
+      },
+      {
+        permitted: [{ category: 'environment', objectId: 'strongbox', states: ['closed'] }],
+        outcomes: { success: [], failure: [] },
+      },
+    ] as const) {
+      const { result } = rejected('strongbox', 'I work the lock with a bent nail.', {
+        ...lock,
+        purpose: 'operate',
+        ...shape,
+      } as never);
+      expect(message(result)).toMatch(
+        /^Not permitted: This is the authored interaction pick-strongbox .*DC 15\). Request it with interactionId pick-strongbox/,
+      );
+    }
+    // Winning the guard over with the authored skill is the authored check, whatever its label.
+    expect(message(rejected('guard', 'I flatter the guard.', {}, 'persuade').result)).toMatch(
+      /authored interaction bribe-guard .*DC 12/,
+    );
+
+    // The same skill on the same object for another purpose: climbing onto the winch to reach a
+    // ledge is Strength (Athletics), but it frees nothing, so it is the GM's ruling at the GM's DC.
+    const climb = rejected(
+      'winch',
+      'I climb onto the winch to reach the ledge.',
+      {
+        ability: 'strength',
+        skill: 'athletics',
+        dc: 10,
+        purpose: 'other',
+        permitted: [{ category: 'narrative-event' }],
+        outcomes: {
+          success: [{ category: 'narrative-event', text: 'You reach the ledge.', subjectIds: [] }],
+          failure: [],
+        },
+      },
+      'improvise',
+    );
+    let t = climb.t;
+    t.ok(climb.result);
+    expect(t.record(climb.a)).toMatchObject({ interactionId: null, check: { dc: 10 } });
+    t.ok(t.roll('host', climb.a, d20(15)));
+    t.ok(
+      t.interpret(climb.a, [
+        { category: 'narrative-event', text: 'You reach the ledge.', subjectIds: [] },
+      ]),
+    );
+    // Nothing authored happened, and forcing the winch is still there to try at its own DC.
+    expect(t.state.adventureState['winch']?.value).toBe('jammed');
+    expect(t.state.interactionsSucceeded).toEqual([]);
+    t.narrateAndComplete(climb.a);
+    const force = t.declare('host', 'hero-1', 'interact', ['winch'], 'I heave on the winch.')!;
+    t.ok(commitInteraction(t, force, 'force-winch'));
+    expect(t.record(force).check?.dc).toBe(14);
+
+    // Talking with the authored skill that wins nothing lasting is the GM's too.
+    const chat = rejected(
+      'guard',
+      'I chat with the guard about the weather.',
+      {
+        dc: 8,
+        purpose: 'converse',
+        permitted: [{ category: 'narrative-event' }],
+        outcomes: {
+          success: [
+            {
+              category: 'narrative-event',
+              text: 'The guard grumbles about the damp.',
+              subjectIds: ['guard'],
+            },
+          ],
+          failure: [],
+        },
+      },
+      'persuade',
+    );
+    t = chat.t;
+    t.ok(chat.result);
+    expect(t.record(chat.a).interactionId).toBeNull();
   });
 
   it('never performs an interaction that the player only asks about', () => {

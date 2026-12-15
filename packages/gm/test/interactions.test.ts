@@ -2,7 +2,13 @@ import { loadContent, type ContentBundle } from '@btb/content';
 import { interactionRawContent } from '@btb/content/testing';
 import { DIFFICULTY_DC_SHIFT } from '@btb/rules';
 import { describe, expect, it } from 'vitest';
-import { adjudicationContext, isNarrationSafe, narrationSafe, Playtest } from '../src';
+import {
+  adjudicationContext,
+  isNarrationSafe,
+  MockGmProvider,
+  narrationSafe,
+  Playtest,
+} from '../src';
 import { narrationContext, outcomeEvents } from '../src/narration';
 import { GM_IDS, realContent } from './content';
 import { answer, ScriptedProvider } from './scripted';
@@ -107,28 +113,136 @@ describe('authored interactions through the GM (ADR 0024 R3)', () => {
       answer({
         kind: 'request_check',
         check: {
-          ability: 'strength',
-          skill: 'athletics',
+          ability: 'dexterity',
+          skill: 'sleight-of-hand',
+          tool: 'thieves-tools',
           dc: 9,
-          purpose: 'force',
+          purpose: 'operate',
           advantage: 'none',
           revealDc: false,
-          successText: 'It gives.',
+          successText: 'It clicks.',
           failureText: 'It holds.',
-          permitted: [{ category: 'narrative-event' }],
-          outcomes: { success: [], failure: [] },
+          permitted: [{ category: 'environment', objectId: 'strongbox', states: ['closed'] }],
+          outcomes: {
+            success: [{ category: 'environment', objectId: 'strongbox', state: 'closed' }],
+            failure: [],
+          },
           interpretation: 'gm',
           preconditions: [],
         },
       }),
     );
-    const id = t.declare('I throw my weight against the crank.', 'interact', ['winch'], 'hero-1');
+    const id = t.declare('I work the lock with a bent nail.', 'interact', ['strongbox'], 'hero-1');
     await t.settle();
     const outcomes = t.metrics.filter((m) => m.adjudicationId === id).map((m) => m.outcome);
     expect(outcomes.slice(0, 2)).toEqual(['ok', 'rejected']);
     // The mock GM reads the rejection and commits the authored check by id.
-    expect(t.state.adjudications[String(id)]?.interactionId).toBe('force-winch');
-    expect(committedDc(t, id)).toBe(14);
+    expect(t.state.adjudications[String(id)]?.interactionId).toBe('pick-strongbox');
+    expect(committedDc(t, id)).toBe(15);
+  });
+
+  it("lets a different approach with the same skill stand at the GM's own DC", async () => {
+    const { t, provider } = playtest();
+    provider.adjudicateOnce.push(
+      answer({
+        kind: 'request_check',
+        check: {
+          ability: 'strength',
+          skill: 'athletics',
+          dc: 10,
+          purpose: 'other',
+          advantage: 'none',
+          revealDc: false,
+          successText: 'You haul yourself up onto the ledge.',
+          failureText: 'You slip back down.',
+          permitted: [{ category: 'narrative-event' }],
+          outcomes: {
+            success: [
+              { category: 'narrative-event', text: 'You reach the ledge.', subjectIds: [] },
+            ],
+            failure: [],
+          },
+          interpretation: 'gm',
+          preconditions: [],
+        },
+      }),
+    );
+    const id = t.declare(
+      'I climb onto the winch to reach the ledge.',
+      'improvise',
+      ['winch'],
+      'hero-1',
+    );
+    await t.settle();
+    expect(t.state.adjudications[String(id)]).toMatchObject({
+      status: 'awaiting-roll',
+      interactionId: null,
+      check: { dc: 10, skill: 'athletics' },
+    });
+    t.rollManual(id, 20);
+    await t.settle();
+    expect(t.state.adventureState['winch']?.value).toBe('jammed');
+    expect(t.state.interactionsSucceeded).toEqual([]);
+  });
+
+  it('never performs an authored interaction the player only examines, discusses or negates', async () => {
+    // Through the orchestrator with the real mock GM and every real GM profile: neither the local
+    // rulings nor the mock may run an interaction for these, whatever the intent chosen.
+    const content = withRealGms();
+    const cases: [string, string[], string[]][] = [
+      ['I inspect the winch for traces of oil.', ['winch'], ['search', 'interact']],
+      ['I look around the winch for some oil.', ['winch'], ['search', 'interact']],
+      ['I pick up my belongings beside the strongbox.', [], ['interact']],
+      ['I pick up my belongings beside the strongbox.', ['strongbox'], ['interact']],
+      ['I consider whether to force the winch.', ['winch'], ['interact', 'improvise']],
+      ["I don't oil the winch.", ['winch'], ['interact']],
+      ['I examine the winch.', ['winch'], ['search', 'interact']],
+      ['I talk to the guard.', ['guard'], ['talk']],
+      ['I look at the strongbox.', ['strongbox'], ['search', 'interact']],
+    ];
+    for (const gameMasterId of GM_IDS) {
+      for (const [text, targets, types] of cases) {
+        for (const type of types) {
+          const t = new Playtest({
+            content,
+            gameMasterId,
+            adventureId: 'test-dungeon',
+            characterIds: ['hero-1', 'hero-2'],
+            provider: new MockGmProvider(),
+          });
+          const id = t.declare(text, type as never, targets, 'hero-1');
+          await t.settle();
+          // Roll high on whatever check the GM chose: any authored success would show now.
+          if (t.state.adjudications[String(id)]?.status === 'awaiting-roll') {
+            t.rollManual(id, 20);
+            await t.settle();
+          }
+          const where = `${gameMasterId}: ${type} "${text}"`;
+          expect(t.state.adjudications[String(id)]?.interactionId, where).toBeNull();
+          expect(t.state.interactionsSucceeded, where).toEqual([]);
+          expect(t.state.adventureState['winch']?.value, where).toBe('jammed');
+          expect(t.state.objects['strongbox']?.state ?? 'locked', where).toBe('locked');
+          expect(t.state.creatures['guard']?.attitude, where).toBe('indifferent');
+        }
+      }
+    }
+  });
+
+  it('keeps plain shortcuts local, in natural phrasing', async () => {
+    for (const [text, targets, interactionId] of [
+      ['I oil the winch.', ['winch'], 'oil-winch'],
+      ['Carefully, I heave on the crank.', [], 'force-winch'],
+      ['I pick the lock on the strongbox.', [], 'pick-strongbox'],
+      ["Let me try to pick the strongbox's lock.", ['strongbox'], 'pick-strongbox'],
+      ['Bribe the guard with five silver.', ['guard'], 'bribe-guard'],
+      ['I wrench it.', ['winch'], 'force-winch'],
+    ] as const) {
+      const { t, provider } = playtest();
+      const id = t.declare(text, 'interact', [...targets], 'hero-1');
+      await t.settle();
+      expect(provider.calls, text).not.toContain('adjudicate');
+      expect(t.state.adjudications[String(id)]?.interactionId, text).toBe(interactionId);
+    }
   });
 
   it('every GM profile commits the authored DC, adjusted only by its campaign difficulty', async () => {

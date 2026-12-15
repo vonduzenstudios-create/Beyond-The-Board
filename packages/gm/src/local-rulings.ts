@@ -18,6 +18,7 @@ import {
   type SessionState,
   type SessionWorld,
 } from '@btb/session';
+import { affirmativeAction, plainlyTakes } from './affirmative';
 import type { AdjudicationDecisionInput } from './decisions';
 
 /**
@@ -28,8 +29,9 @@ import type { AdjudicationDecisionInput } from './decisions';
  *
  * - "What do I see in here?": the room as the party sees it now.
  * - Using a known working mechanism ("press the worn square"): the door opens, every time.
- * - An obvious authored interaction ("oil the winch"): its authored resolution, by id (ADR 0024,
- *   R3). Its words only recognize it: phrasing they miss goes to the GM, who can cite it too.
+ * - An authored interaction plainly taken ("oil the winch"): its authored resolution, by id (ADR
+ *   0024, R3). Only one affirmative action whose verb is one of its words: anything less certain,
+ *   and phrasing the words miss, goes to the GM, who can cite it too.
  * - Opening, pushing or forcing a door that already stands open: it is open; walk through.
  * - Inspecting an authored telltale where a secret can be found ("the clean strip"): found.
  * - "Enter the vault" said as an action: the way is open; how to walk there.
@@ -44,6 +46,12 @@ export interface LocalRuling {
 }
 
 const lower = (text: string): string => text.toLowerCase().replace(/[’']/g, "'");
+
+function creatureName(world: SessionWorld, creature: SessionState['creatures'][string]): string {
+  return (
+    creature.name ?? world.content.creatures.get(creature.templateId)?.name ?? creature.entityId
+  );
+}
 
 function hasWord(text: string, words: readonly string[]): boolean {
   return words.some((word) => {
@@ -135,9 +143,6 @@ export function isQuestion(text: string): boolean {
   );
 }
 
-/** Words that turn an action around; such sentences are the GM's to read. */
-const NEGATION = /\b(?:don't|do not|never|without|instead of|rather than|not)\b/;
-
 /** What players call the thing an interaction is attached to. */
 function subjectWords(
   world: SessionWorld,
@@ -151,17 +156,18 @@ function subjectWords(
   }
   if ('npc' in on) {
     const creature = state.creatures[on.npc];
-    const name = creature?.name ?? world.content.creatures.get(creature?.templateId ?? '')?.name;
-    return name ? [name.toLowerCase()] : [];
+    return creature ? [creatureName(world, creature).toLowerCase()] : [];
   }
   return [regionName(world, on.room.locationId, on.room.regionId).toLowerCase()];
 }
 
 /**
- * The authored interaction the words plainly name (ADR 0024, R3): available to the actor now, its
- * object or NPC named or aimed at (a room's interaction is named by being in the room), and at
- * least one of its own action words used. The best match wins; a tie is the GM's to read. A
- * check already accomplished is left to the GM, which says so.
+ * The authored interaction the words plainly take (ADR 0024, R3): one affirmative action whose main
+ * verb is one of the interaction's words and which acts on its object or NPC, named or aimed at
+ * (a room's interaction acts on the room). Examining, searching, talking about or weighing the
+ * thing is another verb and goes to the GM, and so does a negation, a question, a second clause or
+ * a phrasal verb ("pick up"). Exactly one interaction may fit; more is the GM's to read. A check
+ * already accomplished is left to the GM, which says so.
  */
 function interactionRuling(
   world: SessionWorld,
@@ -169,32 +175,42 @@ function interactionRuling(
   record: AdjudicationRecord,
   text: string,
 ): LocalRuling | undefined {
-  if (NEGATION.test(text)) return undefined;
+  const action = affirmativeAction(text);
+  if (!action) return undefined;
   const aimsAtCreature = record.targetIds.some((id) => state.creatures[id] !== undefined);
-  let best: { interaction: Interaction; score: number } | undefined;
-  let tied = false;
-  for (const interaction of availableInteractions(world, state, record.actorId, record.targetIds)) {
-    if (interaction.words.length === 0) continue;
-    const { on } = interaction;
-    const subject = subjectWords(world, state, interaction);
-    const id = 'object' in on ? on.object : 'npc' in on ? on.npc : undefined;
-    if (aimsAtCreature && !('npc' in on && record.targetIds.includes(on.npc))) continue;
-    const named =
-      'room' in on || (id !== undefined && record.targetIds.includes(id)) || hasWord(text, subject);
-    if (!named) continue;
-    const used = interaction.words.filter(
-      (word) => !subject.includes(word.toLowerCase()) && hasWord(text, [word]),
-    );
-    if (used.length === 0) continue;
-    if (!best || used.length > best.score) {
-      best = { interaction, score: used.length };
-      tied = false;
-    } else if (used.length === best.score) {
-      tied = true;
-    }
-  }
-  if (!best || tied) return undefined;
-  const { interaction } = best;
+  const actor = state.creatures[record.actorId];
+  // What else is in view by name: words that name one of these are about it, not the target.
+  const inView = [
+    ...nearbyObjects(world, state, record).flatMap(doorWords),
+    ...Object.values(state.creatures)
+      .filter(
+        (creature) =>
+          creature.entityId !== record.actorId && creature.locationId === actor?.locationId,
+      )
+      .map((creature) => creatureName(world, creature).toLowerCase()),
+  ];
+  const fits = availableInteractions(world, state, record.actorId, record.targetIds).filter(
+    (interaction) => {
+      if (interaction.words.length === 0) return false;
+      const { on } = interaction;
+      if ('room' in on) {
+        return (
+          !aimsAtCreature &&
+          plainlyTakes(action, interaction.words, 'room', subjectWords(world, state, interaction))
+        );
+      }
+      const id = 'object' in on ? on.object : on.npc;
+      if (aimsAtCreature && !('npc' in on && record.targetIds.includes(on.npc))) return false;
+      const names = subjectWords(world, state, interaction);
+      return plainlyTakes(action, interaction.words, {
+        names,
+        aimed: record.targetIds.includes(id),
+        others: inView.filter((name) => !names.includes(name)),
+      });
+    },
+  );
+  const interaction = fits.length === 1 ? fits[0] : undefined;
+  if (!interaction) return undefined;
   if (interaction.resolution !== 'no-roll') {
     if (interactionSucceeded(state, interaction.id)) return undefined;
     return {

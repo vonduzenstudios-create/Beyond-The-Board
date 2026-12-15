@@ -123,8 +123,10 @@ broke the altar while looking around.
   `mechanism` ("press the worn square": the door opens, every time), opening or forcing a door that
   already stands open, which door when several fit, inspecting a secret's telltale named in
   `revealedByInspecting` (found, with its clue, no roll), and walking into a room (movement
-  advice), and an obvious authored interaction (ADR 0024 R3: its object or NPC named and one of
-  its words used; cited by id). Everything else goes to the model as before.
+  advice), and an authored interaction plainly taken (ADR 0024 R3: one affirmative action whose
+  main verb is one of its words and acts on its object or NPC; examining, discussing, weighing,
+  negating or asking about it goes to the model; cited by id). Everything else goes to the model as
+  before.
 - **Engine guards** (session, so they hold for every GM and provider): no check to discover a
   secret the party already knows, no check whose success only repeats an object's current state,
   no check to open a door a known mechanism opens for free, no `environment` change to `fixed`
@@ -247,9 +249,13 @@ its DC as it stands, and whether it is done), never their requirements, outcomes
 answers with the existing decisions carrying an `interactionId` when one fits, in whatever words
 the player used; the session substitutes the authored check and outcomes and rejects any change
 to them (authored DCs move only with the campaign `difficulty` setting; rule of cool is for
-improvised checks). A GM's own check with an available interaction's ability and skill on its
-object or NPC is rejected with the id to cite. Interaction `words` only speed up obvious matches
-in local rulings; any other phrasing, a question, a negation or a tie still reaches the GM.
+improvised checks). A GM's own check that uses an available interaction's ability with its skill
+or tool to bring about what that interaction's success brings about is rejected with the id to
+cite; the same skill on the same object for another purpose (climbing a winch rather than freeing
+it) stays the GM's ruling (limits in ADR 0024, R3 notes). Interaction `words` only speed up
+obvious matches in local rulings, and only for one plainly affirmative action whose verb is one of
+them; any other phrasing, a question, a negation, examining or discussing the thing, or more than
+one fit still reaches the GM.
 Narration receives `interactionText`, the authored text of the result that happened, and nothing
 of the other result; a context listing interactions is not narration-safe (no path D combined
 narration, and path C contexts carry none). A discovery never opens, moves or operates what it

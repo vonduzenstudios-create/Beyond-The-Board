@@ -1,9 +1,12 @@
 import { ACTOR_PLACEHOLDER, type Interaction } from '@btb/content';
 import {
+  ATTITUDES,
+  attitudeRank,
   difficultyAdjustedDc,
   type ActionPurpose,
   type CheckSpec,
   type Consequence,
+  type ConsequenceBound,
 } from '@btb/rules';
 import { objectReachProblem } from './access';
 import { dealsWith, intentLimitProblem } from './adjudication/consequences';
@@ -265,10 +268,77 @@ export function interactionUseProblem(
 }
 
 /**
+ * The lasting effects a consequence makes, as comparable keys: which object ends in which state,
+ * which NPC at which attitude, which secret found, which item moved, which declared state set,
+ * which effect on whom. Facts (narrative, relationship and the like) record; they change nothing
+ * an authored check decides, so they have no key.
+ */
+function effectKeys(consequence: Consequence): string[] {
+  switch (consequence.category) {
+    case 'environment':
+      return [`environment:${consequence.objectId}:${consequence.state}`];
+    case 'npc-attitude':
+      return [`attitude:${consequence.npcId}:${consequence.attitude}`];
+    case 'discovery':
+      return [`discovery:${consequence.secretId}`];
+    case 'custody':
+      return [`custody:${JSON.stringify(consequence.item)}`];
+    case 'temporary-effect':
+      return [`effect:${consequence.targetId}:${consequence.effect}:${consequence.apply}`];
+    case 'rename-entity':
+      return [`rename:${consequence.entityId}`];
+    case 'set-state':
+      return [`state:${consequence.id}:${consequence.value}`];
+    default:
+      return [];
+  }
+}
+
+/** The effect keys a check's bounds would let interpretation reach. */
+function boundKeys(state: SessionState, bound: ConsequenceBound): string[] {
+  switch (bound.category) {
+    case 'environment':
+      return bound.states.map((value) => `environment:${bound.objectId}:${value}`);
+    case 'npc-attitude': {
+      const current = attitudeRank(state.creatures[bound.npcId]?.attitude ?? 'indifferent');
+      return ATTITUDES.filter(
+        (attitude) => Math.abs(attitudeRank(attitude) - current) <= bound.maxSteps,
+      ).map((attitude) => `attitude:${bound.npcId}:${attitude}`);
+    }
+    case 'discovery':
+      return bound.secretIds.map((id) => `discovery:${id}`);
+    case 'custody':
+      return bound.items.map((item) => `custody:${JSON.stringify(item)}`);
+    case 'temporary-effect':
+      return bound.targetIds.flatMap((target) =>
+        bound.effects.flatMap((effect) => [
+          `effect:${target}:${effect}:true`,
+          `effect:${target}:${effect}:false`,
+        ]),
+      );
+    case 'rename-entity':
+      return bound.entityIds.map((id) => `rename:${id}`);
+    case 'set-state':
+      return bound.values.map((value) => `state:${bound.id}:${value}`);
+    default:
+      return [];
+  }
+}
+
+/**
  * Whether a GM's own check is an authored interaction's check in disguise (ADR 0024, owner
- * decision D6): the same ability and skill (and tool), aimed at the interaction's object or NPC,
- * while the interaction is available and not yet accomplished. Its DC and outcomes are authored, so
- * it must be committed by id. A different approach stays the GM's own ruling.
+ * decision D6; refined after the R3 review): the same ability, with the same skill or tool, as an available,
+ * not yet accomplished authored check, and on success it would bring about something that authored
+ * success brings about (the same object state, NPC attitude, secret, item, declared state or
+ * effect), through its outcomes or through the bounds interpretation may use. That check's DC and
+ * outcomes are authored, so it must be committed by id.
+ *
+ * Purpose comes from the consequences, not from the GM's label for them: climbing onto the winch
+ * to reach a ledge is Strength (Athletics) on the same object, but it does not free the winch, so
+ * it stays the GM's own ruling at the GM's own DC. A different skill reaching the same effect is
+ * a different approach and stays the GM's too; declared state is how an author makes an effect
+ * reachable only one way. An authored success that changes nothing lasting (facts only) has no
+ * effect to compare: then only the same check aimed at the same object or NPC counts.
  */
 export function shadowedInteraction(
   world: SessionWorld,
@@ -276,6 +346,10 @@ export function shadowedInteraction(
   record: AdjudicationRecord,
   check: CheckSpec,
 ): Interaction | undefined {
+  const reach = new Set<string>([
+    ...check.outcomes.success.flatMap(effectKeys),
+    ...check.permitted.flatMap((bound) => boundKeys(state, bound)),
+  ]);
   const aimed = new Set<string>(record.targetIds);
   for (const bound of check.permitted) {
     if (bound.category === 'environment') aimed.add(bound.objectId);
@@ -289,14 +363,22 @@ export function shadowedInteraction(
     (interaction) => {
       if (interaction.resolution === 'no-roll') return false;
       if (interactionSucceeded(state, interaction.id)) return false;
-      const subject = interactionSubject(interaction);
-      if (subject === undefined || !aimed.has(subject)) return false;
       const authored = interaction.resolution.check;
-      return (
+      // The same check: its ability, with its skill or its tool (a lock picked with Sleight of
+      // Hand and no tools is still that lock's authored check, short of its tool).
+      const sameCheck =
         authored.ability === check.ability &&
-        (authored.skill ?? null) === (check.skill ?? null) &&
-        (authored.tool ?? null) === (check.tool ?? null)
-      );
+        ((authored.skill !== undefined && authored.skill === check.skill) ||
+          (authored.tool !== undefined && authored.tool === check.tool) ||
+          (authored.skill === undefined &&
+            authored.tool === undefined &&
+            check.skill === undefined &&
+            check.tool === undefined));
+      if (!sameCheck) return false;
+      const effects = authoredOutcomes(interaction, 'success', record.actorId).flatMap(effectKeys);
+      if (effects.length > 0) return effects.some((key) => reach.has(key));
+      const subject = interactionSubject(interaction);
+      return subject !== undefined && aimed.has(subject);
     },
   );
 }

@@ -198,6 +198,11 @@ export interface SceneSecret {
 export interface SceneInteraction {
   readonly id: string;
   readonly label: string;
+  /**
+   * The author's words that recognize it locally. An optimization only (ADR 0024): any phrasing
+   * that plainly takes the action may cite it, and these words alone never mean it is taken.
+   */
+  readonly words: readonly string[];
   /** The object or NPC id it is attached to, or `room` for the actor's room. */
   readonly on: string;
   /** No roll, or the authored check with its DC as it stands (adjusted only by difficulty). */
@@ -623,6 +628,7 @@ export function retrieveContext(
     return {
       id: interaction.id,
       label: interaction.label,
+      words: interaction.words,
       on: 'object' in on ? on.object : 'npc' in on ? on.npc : 'room',
       resolution: check
         ? {

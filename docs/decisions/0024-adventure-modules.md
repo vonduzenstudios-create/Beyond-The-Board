@@ -301,10 +301,21 @@ with these choices made while building it:
   the result applies with the roll, and no interpretation follows, so they commit no interpretation
   bounds. Their DC is the authored DC shifted only by the campaign `difficulty`
   (`difficultyAdjustedDc` in `packages/rules`, the same shift the GM prompt already used, now one
-  shared table). A GM's own check with the same ability and skill (and tool) on an available
-  interaction's object or NPC is that check in disguise and is rejected, naming the interaction to
-  cite; another approach stays the GM's improvisation. Authored state still changes only through
-  interactions.
+  shared table). A GM's own check is an authored check in disguise, and is rejected naming the
+  interaction to cite, when it uses the same ability with the same skill or tool as an available,
+  not yet accomplished authored check **and** its success would bring about something that authored
+  success brings about: the same object state, NPC attitude, secret, item, declared state or
+  effect, through its outcomes or through the bounds interpretation may use (revised after the R3
+  review). The purpose comes from the consequences, not from the GM's label: climbing onto a winch
+  to reach a ledge is Strength (Athletics) on the authored "force the winch" object, but it frees
+  nothing, so it stays the GM's own ruling at the GM's DC, and the authored check stays available.
+  Known limits, chosen to keep player agency where equivalence cannot be shown: a different skill
+  or ability reaching the same effect is treated as a different approach (declared state is how an
+  author makes an effect reachable only through interactions); persuading an NPC to the authored
+  attitude with the authored skill counts as the authored check whatever means the player
+  describes, since the engine cannot tell a bribe from flattery; and an authored success with only
+  facts has no effect to compare, so then the old test applies (the same check aimed at its object
+  or NPC). Authored state still changes only through interactions.
 - Authored outcomes are checked whole against the world before they apply, like any ruling, but as
   the author's: GM category permissions and purpose limits do not apply, an object's change does
   not need the actor's hand on it or a key (a lever may lift a distant gate), nothing broken mends
@@ -321,11 +332,21 @@ with these choices made while building it:
   available now, with label, target, resolution (DC as it stands) and whether it is done; never the
   requirement, the outcomes or the text. Narration-safe contexts carry none, and a context that
   lists any is not narration-safe, so path D's combined narration is not used there.
-- Local rulings (`packages/gm/src/local-rulings.ts`) recognize an available interaction when its
-  object or NPC is named or aimed at (a room's by being in it) and one of its own words is used;
-  the best match wins and a tie, a question, a negation or an accomplished check goes to the GM.
-  Unrecognized phrasing always reaches the GM, which may cite the same interaction. The mock GM
-  cites an interaction whose label shares the action's words, or one a rejection names.
+- Local rulings (`packages/gm/src/local-rulings.ts`) run an available interaction only on an
+  unambiguous affirmative action (revised after the R3 review; `packages/gm/src/affirmative.ts`):
+  one clause, not a question, no negation, its main verb first after the speaker ("I", "let me", an
+  adverb, "try to"), that verb one of the interaction's words (inflected), not a phrasal verb
+  ("pick up", "look around"), and what the verb acts on naming the object or NPC, or the target
+  aimed at on the board while that phrase is not the speaker's own thing or another thing in view
+  by name. A room's interaction needs the phrase bare or naming the room. Exactly one interaction
+  may fit. "I inspect the winch for traces of oil", "I consider whether to force the winch" and "I
+  pick up my belongings beside the strongbox" therefore go to the GM, while "I oil the winch",
+  "carefully, I heave on the crank" and "let me try to pick the strongbox's lock" stay local. Plain
+  grammar only, no adventure vocabulary. Anything uncertain reaches the GM, which may cite the
+  same interaction in any words. The mock GM uses the same reading (the interaction's words or its
+  label's verb) and never picks one by a shared object name; it takes up an interaction a shadow
+  rejection names only for a hands-on attempt whose verb acts on that object or NPC, never for
+  talk, insight or a search, and otherwise rules on something else.
 - Tools (SRD 5.2.1): a closed list in `packages/rules`, `toolProficiencies` on creature templates
   and an optional `tool` on any check. Tool proficiency adds the proficiency bonus (once, not again
   for the skill); proficiency with both the tool and the check's skill also gives advantage.
