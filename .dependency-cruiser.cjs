@@ -92,6 +92,21 @@ module.exports = {
       to: { path: '^packages/(session|gm)/' },
     },
     {
+      name: 'server-headless-only',
+      comment:
+        'The server (apps/server) hosts sessions in Node: never rendering, input, UI or client code.',
+      severity: 'error',
+      from: { path: '^apps/server/' },
+      to: { path: '^(packages/(rendering|input|ui)|apps/client)/' },
+    },
+    {
+      name: 'client-not-server',
+      comment: 'The client reaches the server only through the protocol, over a transport.',
+      severity: 'error',
+      from: { path: '^apps/client/' },
+      to: { path: '^apps/server/' },
+    },
+    {
       name: 'no-test-code-in-src',
       comment: 'Production code must not import tests or fixtures.',
       severity: 'error',

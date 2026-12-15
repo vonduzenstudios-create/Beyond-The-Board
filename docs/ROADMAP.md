@@ -2,21 +2,21 @@
 
 Phases follow `docs/ARCHITECTURE_REVIEW.md` section 7, as approved on 2026-12-15.
 
-| Phase | Scope                                                                                               | Status                        |
-| ----- | --------------------------------------------------------------------------------------------------- | ----------------------------- |
-| 1     | Foundation: monorepo, tooling, CI, docs, core, protocol, session, content schemas, five GM profiles | **done**                      |
-| 2     | First playable tabletop                                                                             | **done** (headset unverified) |
-| 3     | Text-only AI GM slice with server, mock and real providers, cost limits, Haiku vs Sonnet benchmark  | **in progress** (step 1 done) |
-| 4     | Miniatures, movement, first person, early Quest packaging smoke test                                | planned                       |
-| 5     | Physical dice                                                                                       | planned                       |
-| 6     | Rules engine core, effect system, four characters                                                   | planned                       |
-| 7     | Encounters, initiative, enemy tactics, interaction system, six more characters                      | planned                       |
-| 8     | Full GM: all consequence types, memory, companions, tuning                                          | planned                       |
-| 9     | Voice                                                                                               | planned                       |
-| 10    | The Hollow Bell                                                                                     | planned                       |
-| 11    | Polish, audio, accessibility, optimization                                                          | planned                       |
-| 12    | Multiplayer networking                                                                              | planned                       |
-| 13    | Store packaging                                                                                     | planned                       |
+| Phase | Scope                                                                                               | Status                            |
+| ----- | --------------------------------------------------------------------------------------------------- | --------------------------------- |
+| 1     | Foundation: monorepo, tooling, CI, docs, core, protocol, session, content schemas, five GM profiles | **done**                          |
+| 2     | First playable tabletop                                                                             | **done** (headset unverified)     |
+| 3     | Text-only AI GM slice with server, mock and real providers, cost limits, Haiku vs Sonnet benchmark  | **in progress** (steps 1, 2 done) |
+| 4     | Miniatures, movement, first person, early Quest packaging smoke test                                | planned                           |
+| 5     | Physical dice                                                                                       | planned                           |
+| 6     | Rules engine core, effect system, four characters                                                   | planned                           |
+| 7     | Encounters, initiative, enemy tactics, interaction system, six more characters                      | planned                           |
+| 8     | Full GM: all consequence types, memory, companions, tuning                                          | planned                           |
+| 9     | Voice                                                                                               | planned                           |
+| 10    | The Hollow Bell                                                                                     | planned                           |
+| 11    | Polish, audio, accessibility, optimization                                                          | planned                           |
+| 12    | Multiplayer networking                                                                              | planned                           |
+| 13    | Store packaging                                                                                     | planned                           |
 
 Independent audit of phases 1 and 2 (2026-12-15): GO for phase 3 with conditions; see
 `docs/audits/2026-12-15-phase-1-2-architecture-audit.md`.
@@ -26,17 +26,17 @@ Independent audit of phases 1 and 2 (2026-12-15): GO for phase 3 with conditions
 The owner approved the audit's findings. Each audit finding is scheduled here; nothing below is
 implemented unless it says so.
 
-| Finding         | What                                                                                                                               | When                                                                               | Status                              |
-| --------------- | ---------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- | ----------------------------------- |
-| F1, F2, F3, F10 | Persisted issuer-scoped command ledger with result replay; GM issuer; atomic batches                                               | Before phase 3                                                                     | **Implemented** in PR 3 (ADR 0018)  |
-| F4              | Asynchronous adjudication: GM attention, shared action queue, revisions, preconditions                                             | ADR now; session side first in phase 3, before orchestrator code                   | Session side **implemented**        |
-| F5, F6          | Server commit journal, acknowledge after durable commit, recovery, invariant check, spend ledger                                   | ADR now; built with the phase 3 server foundation, before any paid call            | F6 **implemented**; journal planned |
-| Owner review    | Player-initiated rolls (virtual and manual entry), presentation stage, journal position, long-term idempotency, AI execution paths | Phase 3                                                                            | Session side **implemented**        |
-| F7              | Per-recipient event projection                                                                                                     | Early phase 3, before the first command that moves or changes a non-party creature | **Implemented**                     |
-| F8              | Knowledge holders (party and character)                                                                                            | Early phase 3, before the first discovery or private-narration consequence         | **Implemented**                     |
-| F9              | Several locations per player in the projection                                                                                     | Phase 4. Phase 3 AI context is keyed to the acting character and its location      | Planned                             |
-| F11             | Rejections must not reveal hidden blockers                                                                                         | With line of sight (rules engine, phase 6 or 7)                                    | Planned                             |
-| F12             | Missing tests                                                                                                                      | With each fix; the list of tests still missing is in `docs/TESTING.md`             | Mostly done (PR 3, phase 3 step 1)  |
+| Finding         | What                                                                                                                               | When                                                                               | Status                                                      |
+| --------------- | ---------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- | ----------------------------------------------------------- |
+| F1, F2, F3, F10 | Persisted issuer-scoped command ledger with result replay; GM issuer; atomic batches                                               | Before phase 3                                                                     | **Implemented** in PR 3 (ADR 0018)                          |
+| F4              | Asynchronous adjudication: GM attention, shared action queue, revisions, preconditions                                             | ADR now; session side first in phase 3, before orchestrator code                   | Session side **implemented**                                |
+| F5, F6          | Server commit journal, acknowledge after durable commit, recovery, invariant check, spend ledger                                   | ADR now; built with the phase 3 server foundation, before any paid call            | F6, journal, recovery **implemented**; spend ledger planned |
+| Owner review    | Player-initiated rolls (virtual and manual entry), presentation stage, journal position, long-term idempotency, AI execution paths | Phase 3                                                                            | Session side **implemented**                                |
+| F7              | Per-recipient event projection                                                                                                     | Early phase 3, before the first command that moves or changes a non-party creature | **Implemented**                                             |
+| F8              | Knowledge holders (party and character)                                                                                            | Early phase 3, before the first discovery or private-narration consequence         | **Implemented**                                             |
+| F9              | Several locations per player in the projection                                                                                     | Phase 4. Phase 3 AI context is keyed to the acting character and its location      | Planned                                                     |
+| F11             | Rejections must not reveal hidden blockers                                                                                         | With line of sight (rules engine, phase 6 or 7)                                    | Planned                                                     |
+| F12             | Missing tests                                                                                                                      | With each fix; the list of tests still missing is in `docs/TESTING.md`             | Mostly done (PR 3, phase 3 step 1)                          |
 
 Phase 3 order of work:
 
@@ -47,8 +47,9 @@ Phase 3 order of work:
    manual dice entry with keyboard input); scenarios S1 to S23 as tests, with a scripted mock
    orchestrator. Knowledge holders (F8) and per-recipient event projection (F7) land here too, before
    any consequence that needs them. The client UI and S21 and S22 followed in step 3.
-2. `apps/server` with WebSocket transport, the commit journal, recovery and `checkInvariants`
-   (ADR 0017), with kill-and-recover tests.
+2. **Done.** `apps/server` with WebSocket transport, the commit journal, recovery and `checkInvariants`
+   (ADR 0017), with kill-and-recover tests. `pnpm game-server` hosts one session; the client still
+   plays locally until its WebSocket transport lands.
 3. **Done (mock GM and local play).** `packages/gm`: context retrieval keyed to the acting character, committed checks, separate
    adjudication and narration contexts, streamed narration with pacing and host skip, the mock
    provider, execution paths A to E behind the same commands, the spend ledger with reservations,

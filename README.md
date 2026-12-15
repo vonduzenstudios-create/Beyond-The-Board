@@ -15,7 +15,11 @@ Requires Node 22.12 or later and pnpm 10 (`corepack enable` provides it).
 pnpm install
 pnpm dev        # http://localhost:5173
 pnpm check      # typecheck, lint, boundaries, format, content, tests, build
+pnpm game-server   # hosts a session at ws://127.0.0.1:8787/play?player=player-1 (data in .data/)
 ```
+
+`pnpm game-server --reset` sets the stored session aside and starts the scenario afresh; see
+`apps/server/src/main.ts` for the other options.
 
 Add `?xr-emulator` to the dev URL to try the VR path in a desktop browser. For a Quest headset see
 [`docs/TESTING.md`](docs/TESTING.md).
@@ -25,6 +29,7 @@ Add `?xr-emulator` to the dev URL to try the VR path in a desktop browser. For a
 | Path          | Contents                                                                                            |
 | ------------- | --------------------------------------------------------------------------------------------------- |
 | `apps/client` | The browser app and composition root                                                                |
+| `apps/server` | Node game server: sessions over WebSocket, commit journal and recovery                              |
 | `packages/*`  | `core`, `rules`, `spatial`, `content`, `protocol`, `session` (headless), `rendering`, `input`, `ui` |
 | `content/`    | GM profiles, comparison scenarios, creatures, adventures (JSON)                                     |
 | `tools/`      | Content validator                                                                                   |

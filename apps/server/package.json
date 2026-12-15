@@ -1,0 +1,23 @@
+{
+  "name": "@btb/server",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Node game server: hosts authoritative sessions over WebSocket with a durable commit journal and recovery (ADR 0017).",
+  "type": "module",
+  "scripts": {
+    "start": "tsx src/main.ts",
+    "typecheck": "tsc --noEmit -p ."
+  },
+  "dependencies": {
+    "@btb/content": "workspace:*",
+    "@btb/core": "workspace:*",
+    "@btb/protocol": "workspace:*",
+    "@btb/session": "workspace:*",
+    "@btb/tools": "workspace:*",
+    "ws": "8.23.2",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@types/ws": "8.18.2"
+  }
+}
