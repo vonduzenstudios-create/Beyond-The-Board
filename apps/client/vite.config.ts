@@ -16,7 +16,7 @@ export default defineConfig({
     chunkSizeWarningLimit: 650,
     rolldownOptions: {
       // dice-lab.html is the development-only dice prototype (ADR 0025); the game does not load it.
-      input: { main: page('./index.html'), 'dice-lab': page('./dice-lab.html') },
+      input: { index: page('./index.html'), 'dice-lab': page('./dice-lab.html') },
       output: {
         codeSplitting: {
           groups: [
