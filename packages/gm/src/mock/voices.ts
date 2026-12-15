@@ -22,6 +22,8 @@ export interface Voice {
   readonly clarify: readonly string[];
   readonly closer: readonly string[];
   readonly objective: readonly string[];
+  /** An NPC answering plain conversation, in this GM's telling. No dice, nothing changes. */
+  readonly conversation: readonly string[];
   /** Silly names Grimble gives; empty for GMs who do not rename things. */
   readonly nicknames: readonly string[];
 }
@@ -67,6 +69,9 @@ const MAGNUS: Voice = {
   clarify: ['Paint me the picture! What exactly does {actor} do, and to whom?'],
   closer: ['What does our hero do next?', 'The stage is yours. What now?'],
   objective: ['The reliquary is won! Let the bells of the village ring for {actor}!'],
+  conversation: [
+    '{target} hears {actor} out, then answers: "Ask what you will, traveller. Whether the answer pleases you is another verse."',
+  ],
   nicknames: [],
 };
 
@@ -107,6 +112,9 @@ const SERAPHINA: Voice = {
   clarify: ['Tell me more. What is {actor} hoping to accomplish, and who are they reaching for?'],
   closer: ['What do you do?', 'Where does your heart lead you next?'],
   objective: ['The reliquary opens. Inside, silver light, and the long-kept promise of a saint.'],
+  conversation: [
+    '{target} listens, and answers in kind: "I hear you. Tell me more, and I will tell you what I can."',
+  ],
   nicknames: [],
 };
 
@@ -135,6 +143,9 @@ const ALDRIC: Voice = {
   ],
   closer: ['What is your next action?'],
   objective: ['Objective complete: the reliquary is open.'],
+  conversation: [
+    '{target} replies: "Say what you came to say." The conversation goes on; no check is needed.',
+  ],
   nicknames: [],
 };
 
@@ -180,6 +191,9 @@ const GRIMBLE: Voice = {
   clarify: ['Wait wait wait. What are you actually doing? Who are we doing it to?'],
   closer: ['What next? Something silly, I hope.', 'Your move, troublemaker.'],
   objective: ['YOU GOT IT! The shiny box is open! Shiny shiny shiny!'],
+  conversation: [
+    '{target} looks at {actor} as if they were a talking turnip, then answers: "Well? Go on, then."',
+  ],
   nicknames: ['Sir Rattlesworth', 'Old Clackjaw', 'Lord Knucklebones', 'Captain Creak'],
 };
 
@@ -200,6 +214,9 @@ const MORVANE: Voice = {
   clarify: ['Be precise. What do you do?'],
   closer: ['And now?', 'What do you do.'],
   objective: ['The reliquary opens. Whatever slept here, you have woken it.'],
+  conversation: [
+    '{target} answers slowly, low: "Few come down here to talk. Fewer leave content."',
+  ],
   nicknames: [],
 };
 

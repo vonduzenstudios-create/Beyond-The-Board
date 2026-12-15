@@ -17,7 +17,14 @@ import {
   type SessionWorld,
 } from '@btb/session';
 import type { Pacing } from './config';
-import { creatureName, personaOf, requireProfile, type GmPersona } from './context';
+import {
+  creatureName,
+  personaOf,
+  recentConversation,
+  requireProfile,
+  type Exchange,
+  type GmPersona,
+} from './context';
 
 /**
  * The narration context (docs/AI_GM_SPEC.md, step 7): only confirmed outcomes, authorized
@@ -65,10 +72,18 @@ export interface NarrationContext {
   readonly unapplied: number;
   readonly scene: {
     readonly locationName: string;
-    readonly creatures: readonly { id: string; name: string; description: string }[];
+    /** Who is there to speak: what anyone can see of them, and their visible attitude. */
+    readonly creatures: readonly {
+      id: string;
+      name: string;
+      description: string;
+      attitude?: Attitude;
+    }[];
     readonly objects: readonly { id: string; name: string; state: ObjectState }[];
   };
   readonly objective: { readonly text: string; readonly justCompleted: boolean } | null;
+  /** The conversation so far, oldest first; the narration continues it. */
+  readonly recent: readonly Exchange[];
   /** The GM's own words for a declined action (path E). */
   readonly declineReason?: string;
   readonly holder: Holder;
@@ -286,6 +301,7 @@ export function narrationContext(
             ?.description ??
           world.content.creatures.get(creature.templateId)?.description ??
           '',
+        ...(creature.attitude ? { attitude: creature.attitude } : {}),
       })),
       objects: world.adventure.objects
         .filter((object) => record.targetIds.includes(object.id))
@@ -296,6 +312,7 @@ export function narrationContext(
         })),
     },
     objective: objective ? { text: objective.text, justCompleted: objectiveJustCompleted } : null,
+    recent: recentConversation(world, state, record.id),
     ...(declineReason ? { declineReason } : {}),
     holder,
   };

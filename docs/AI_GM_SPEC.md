@@ -32,8 +32,10 @@ validated, tested with a scripted GM. The orchestrator, prompts, providers and s
    **acting character** and its location, not to the player (audit F9): the actor's summary and
    what the actor knows (its own knowledge plus its party's, audit F8), entities in the scene,
    relevant NPC memory, objectives, secrets tied to entities in the scene, relevant rule snippets,
-   the active profile and settings. Player text is wrapped and labelled as untrusted. The
-   orchestrator records the revisions of what it read (the basis) with `StartAdjudicationAttempt`.
+   the active profile and settings, and the **recent conversation** (the last six party exchanges:
+   who acted, their words, what the party heard). Player text is wrapped and labelled as
+   untrusted. The orchestrator records the revisions of what it read (the basis) with
+   `StartAdjudicationAttempt`.
 3. **Adjudication call** (structured, not streamed). The model must answer with exactly one tool:
    `resolve_without_roll`, `decline`, `request_check`, `route_to_mechanic`, or
    `ask_clarification`.
@@ -72,6 +74,33 @@ validated, tested with a scripted GM. The orchestrator, prompts, providers and s
    has to acknowledge it, and a failed narration falls back to a deterministic summary. The
    mechanical outcome is already committed and stands either way. Attention then moves to the next
    player (ADR 0016 section 7).
+
+## Conversation and intent labels (implemented 2026-12-15)
+
+Owner direction after the first live playtest: talk should flow like talk at a real table.
+
+- **The intent type is a label, not a ruling.** The desktop interface suggests one (`suggestIntent`
+  in `packages/ui`) and the player may change it; the session uses it only for engine
+  preconditions (range, conscious targets). The GM rules on the player's words and the recent
+  conversation; the prompts say so. The suggestion follows the conversation: words that address
+  someone ("you", "sir", a greeting, a question) with no one named continue with the creature the
+  player last spoke to, or the nearest one within earshot; an intent verb counts only where the
+  character does it ("I search", "Then I open"), so "my sister disappeared while searching" is not
+  a search.
+- **`talk`** (protocol version 5) is conversation. Most of it needs no dice: the GM answers with
+  `resolve_without_roll` and the narration gives the NPC's reply as direct speech, framed by the
+  persona's narration. A check is for changing a mind or getting what the NPC would not freely
+  give, when success and failure both matter (SRD 5.2.1 Influence). What the NPC shares that
+  matters later is a consequence (a discovery it can tell, or a remembered fact), so the
+  narration, which never sees GM notes or secrets, voices only what was ruled.
+- **Attitudes move for reasons**: courtesy is expected, not rewarded. A greeting or polite words
+  never by themselves make an NPC friendly or trusting; one exchange without a check moves an
+  attitude at most one step.
+- **Personas keep their freedom.** The rules above are defaults; each GM's profile still decides
+  how generous, strict, funny or dark the answer is. Nothing in the prompts names an adventure,
+  NPC or place.
+- The mock GM follows the same rules: talk resolves without dice, a friendly NPC shares one thing
+  per ruling, and its narration gives the NPC a line in each GM's voice.
 
 ## Execution paths: stages are distinct, calls need not be
 

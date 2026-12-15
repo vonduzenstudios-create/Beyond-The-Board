@@ -204,6 +204,21 @@ describe('Anthropic GM provider', () => {
     }
   });
 
+  it('tells every GM that conversation needs no dice and the label is only a hint', () => {
+    const p = provider(new FakeApi());
+    const adjudicationSystem = JSON.stringify(p.params(sample('adjudication')).system);
+    expect(adjudicationSystem).toMatch(/intent\.type\\" is only a label/);
+    expect(adjudicationSystem).toMatch(/Most conversation needs no dice/);
+    expect(adjudicationSystem).toMatch(/never by themselves make an NPC friendly/);
+    const narrationSystem = JSON.stringify(p.params(sample('narration')).system);
+    expect(narrationSystem).toMatch(/give its reply as direct speech/);
+    // Nothing in the instructions names this adventure's people or places.
+    for (const system of [adjudicationSystem, narrationSystem]) {
+      const instructions = system.split('"text":')[1] ?? '';
+      expect(instructions).not.toMatch(/Tobin|warden|crypt|reliquary/i);
+    }
+  });
+
   it('parses JSON answers wrapped in prose or fences', () => {
     expect(parseJsonAnswer('{"a":1}')).toEqual({ a: 1 });
     expect(parseJsonAnswer('Here you go:\n```json\n{"a":1}\n```')).toEqual({ a: 1 });

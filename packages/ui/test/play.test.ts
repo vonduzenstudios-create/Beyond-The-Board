@@ -17,8 +17,19 @@ function view(overrides: Partial<PlayerView> = {}): PlayerView {
     gameMasterId: 'magnus',
     you: { playerId: 'p1', displayName: 'You', isHost: true, characterIds: ['hero'] },
     creatures: [
-      { entityId: 'hero', name: 'Wren Ashford' },
-      { entityId: 'warden', name: 'Old Tobin', description: 'A stooped caretaker.' },
+      { entityId: 'hero', name: 'Wren Ashford', position: { x: 360, y: 0, z: 360 } },
+      {
+        entityId: 'warden',
+        name: 'Old Tobin',
+        description: 'A stooped caretaker.',
+        position: { x: 720, y: 0, z: 120 },
+      },
+      {
+        entityId: 'bones',
+        name: 'Restless bones',
+        description: 'A skeleton in rusted mail.',
+        position: { x: 2280, y: 0, z: 240 },
+      },
     ],
     objects: [{ id: 'iron-door', name: 'Iron-bound door' }],
     attention: null,
@@ -42,16 +53,61 @@ function setup(current: PlayerView) {
 describe('the play view-model', () => {
   it('guesses the kind of action and its target from plain words', () => {
     expect(suggestIntent('I ask Old Tobin for the key', view())).toEqual({
-      intentType: 'persuade',
+      intentType: 'talk',
       targetIds: ['warden'],
     });
+    expect(suggestIntent('I try to convince Old Tobin to open up', view()).intentType).toBe(
+      'persuade',
+    );
     expect(suggestIntent('I threaten the caretaker', view()).intentType).toBe('intimidate');
     expect(suggestIntent('I try to force the iron door', view())).toEqual({
       intentType: 'interact',
       targetIds: ['iron-door'],
     });
     // Social actions need someone to aim at.
-    expect(suggestIntent('I ask the walls for help', view()).intentType).toBe('improvise');
+    expect(suggestIntent('I ask the walls for help', view({ creatures: [] })).intentType).toBe(
+      'improvise',
+    );
+  });
+
+  it('follows the conversation, not keywords inside the story (live playtest, 2026-12-15)', () => {
+    const v = view();
+    // Lines from the playtest that were guessed as "Search" or "Try something" with no target.
+    const lines = [
+      'I walk up to the old man and ask him if he has any information about the silver reliquary.',
+      'I tell Tobin that my younger sister disappeared while searching for this reliquary.',
+      'Where is the reliquary',
+      'Hello sir, can you help me?',
+      'Thank you, sir. My younger sister disappeared three nights ago while searching for it.',
+    ];
+    for (const line of lines) {
+      expect(suggestIntent(line, v, 'warden'), line).toEqual({
+        intentType: 'talk',
+        targetIds: ['warden'],
+      });
+    }
+    // With no conversation yet, words that address someone go to the nearest creature in earshot.
+    expect(suggestIntent('Hello sir, can you help me?', v)).toEqual({
+      intentType: 'talk',
+      targetIds: ['warden'],
+    });
+    // A greeting is conversation, never a Persuasion check.
+    expect(suggestIntent('I greet Old Tobin warmly.', v).intentType).toBe('talk');
+    // The character's own action still counts.
+    expect(suggestIntent('I search the shrine wall for a hidden door.', v, 'warden')).toEqual({
+      intentType: 'search',
+      targetIds: [],
+    });
+    expect(suggestIntent('Then I examine the iron door.', v, 'warden').intentType).toBe('search');
+  });
+
+  it('remembers who the player last spoke to', () => {
+    const { model, sent } = setup(view());
+    model.draft.value = 'I ask Old Tobin about the crypt.';
+    model.declare();
+    model.draft.value = 'Why are you afraid of it?';
+    expect(model.suggestion.value).toEqual({ intentType: 'talk', targetIds: ['warden'] });
+    expect(sent).toHaveLength(1);
   });
 
   it('declares with the player’s own choices over the guess, then clears the draft', () => {

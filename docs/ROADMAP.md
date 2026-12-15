@@ -56,15 +56,19 @@ Phase 3 order of work:
    unknown outcomes and all limits. Plus the local play UI (action entry with suggested kind and
    target, clarification answers, Roll button and manual dice entry, streamed narration log,
    objective, journal, character card, host skip, New game) and `pnpm bench:gm`.
-4. **Implemented, not yet run against the API.** The Claude provider for Haiku 5.5 and Sonnet 5.5
+4. **Implemented; live playtesting started 2026-12-15.** The Claude provider for Haiku 5.5 and Sonnet 5.5
    on the server (ADR 0021): prices required in configuration, reservations bounding the whole
    request, a durable server-wide spend ledger, streamed narration, per-request tokens, cost, time
    to first token and total time, a free preflight, the client's WebSocket transport with a model
    picker and spend display, `pnpm play` / `pnpm play:live`, and the live benchmark behind
    `--live --confirm-spend` with an offline cost estimate. Setup: `docs/LIVE_AI_SETUP.md`.
-   **Waiting on the owner:** credentials and spending authorization, then the Haiku versus Sonnet
-   benchmark (1 to 3 second target, time to first narration token, paths, creative quality) and
-   the owner's playtest of all five GMs on both models.
+   The owner authorized USD 10 and signed in on their PC (2026-12-15). The first Haiku playtest
+   found integration bugs (fixed in PR 9: refused requests retried unbilled, model preconditions
+   validated) and gameplay issues (fixed next: a `talk` intent and conversation-aware suggestion,
+   the recent conversation in GM contexts, NPC replies as direct speech, no dice or trust for
+   routine talk; see `docs/AI_GM_SPEC.md`, "Conversation and intent labels"). **Waiting on the
+   owner:** the playtest of all five GMs on both models, then the Haiku versus Sonnet benchmark
+   (1 to 3 second target, time to first narration token, paths, creative quality).
 
 Phase 5 adds physical virtual dice as another way to make a virtual roll; manual entry stays.
 

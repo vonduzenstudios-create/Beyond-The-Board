@@ -10,8 +10,14 @@ import type { RulesLeniency } from './campaign-settings';
  * roll. All of it is closed vocabulary validated with Zod; the session evaluates and applies it.
  */
 
-/** What kind of creative action a player declares. Each type declares engine preconditions. */
+/**
+ * What kind of action a player declares. Each type declares engine preconditions. The type is the
+ * player's label (often suggested by the interface); the GM rules on the player's words.
+ * `talk` is conversation: the GM answers in character and asks for a check only when the outcome
+ * is uncertain and matters (SRD 5.2.1 Influence is for changing a mind, not for every word).
+ */
 export const IntentTypeSchema = z.enum([
+  'talk',
   'persuade',
   'deceive',
   'intimidate',
@@ -23,6 +29,7 @@ export const IntentTypeSchema = z.enum([
 export type IntentType = z.infer<typeof IntentTypeSchema>;
 
 export const SOCIAL_INTENTS: ReadonlySet<IntentType> = new Set([
+  'talk',
   'persuade',
   'deceive',
   'intimidate',

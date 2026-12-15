@@ -15,6 +15,7 @@ export {
   interpretationContext,
   type AdjudicationContext,
   type InterpretationContext,
+  type Exchange,
   type GmPersona,
 } from './context';
 export {
