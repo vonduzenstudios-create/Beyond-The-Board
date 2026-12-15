@@ -36,7 +36,9 @@ export function startLocalGame(
       players: [{ playerId: LOCAL_PLAYER_ID, displayName: 'You', isHost: true, characterIds }],
     }),
   );
-  const host = createSessionHost(session);
+  const host = createSessionHost(session, {
+    onInternalError: (error, context) => console.error('[btb] command failed', context, error),
+  });
 
   let handler: ((raw: string) => void) | undefined;
   const pending: string[] = [];

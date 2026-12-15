@@ -1,29 +1,52 @@
 import { migrateToVersion, type Migration } from '@btb/core';
 import { z } from 'zod';
 import { RecordedEventSchema } from './audience';
+import { CommandLedgerSchema, emptyLedger, ledgerProblems } from './ledger';
 import { createGameSession, type GameSession } from './session';
 import { SessionStateSchema } from './state';
 import { createWorld } from './world';
 import type { ContentBundle } from '@btb/content';
 
 /**
- * Versioned save format: a state snapshot plus the event log. Loading never replays events to
- * rebuild state; the log is history (UI, debugging, replays in tests). Checkpoints use the same
- * format.
+ * Versioned save format: a state snapshot, the event log and the command ledger. Loading never
+ * replays events to rebuild state; the log is history (UI, debugging, replays in tests). The
+ * ledger is saved so a command resent after a load is recognized and not applied twice.
+ * Checkpoints use the same format.
  */
 export const SAVE_FORMAT = 'beyond-the-board-save';
-export const SAVE_SCHEMA_VERSION = 1;
+export const SAVE_SCHEMA_VERSION = 2;
 
 export const SaveFileSchema = z.object({
   format: z.literal(SAVE_FORMAT),
   schemaVersion: z.literal(SAVE_SCHEMA_VERSION),
   state: SessionStateSchema,
   events: z.array(RecordedEventSchema),
+  commandLedger: CommandLedgerSchema,
 });
 export type SaveFile = z.infer<typeof SaveFileSchema>;
 
-/** migrations[n] upgrades a version-n save to n + 1. Empty until the format first changes. */
-const SAVE_MIGRATIONS: Readonly<Record<number, Migration>> = {};
+/** migrations[n] upgrades a version-n save to n + 1. */
+const SAVE_MIGRATIONS: Readonly<Record<number, Migration>> = {
+  // v1 recorded the issuer as a bare player id and kept no command ledger. Commands handled
+  // before a v1 save are not known after loading it.
+  1: (save) => ({
+    ...save,
+    events: Array.isArray(save['events'])
+      ? (save['events'] as unknown[]).map((recorded) =>
+          typeof recorded === 'object' && recorded !== null
+            ? {
+                ...recorded,
+                issuer:
+                  typeof (recorded as { issuer?: unknown }).issuer === 'string'
+                    ? { kind: 'player', playerId: (recorded as { issuer: string }).issuer }
+                    : (recorded as { issuer?: unknown }).issuer,
+              }
+            : recorded,
+        )
+      : save['events'],
+    commandLedger: emptyLedger(),
+  }),
+};
 
 export function createSaveFile(session: GameSession): SaveFile {
   return {
@@ -32,6 +55,9 @@ export function createSaveFile(session: GameSession): SaveFile {
     // State and events are plain JSON data by design; a JSON round trip is the deep copy.
     state: JSON.parse(JSON.stringify(session.getState())) as SaveFile['state'],
     events: JSON.parse(JSON.stringify(session.getEventLog())) as SaveFile['events'],
+    commandLedger: JSON.parse(
+      JSON.stringify(session.getCommandLedger()),
+    ) as SaveFile['commandLedger'],
   };
 }
 
@@ -54,7 +80,7 @@ export function restoreSession(data: unknown, content: ContentBundle): RestoreRe
       problems: parsed.error.issues.map((issue) => `${issue.path.join('.')}: ${issue.message}`),
     };
   }
-  const { state, events } = parsed.data;
+  const { state, events, commandLedger } = parsed.data;
   if (!content.adventures.has(state.adventureId)) {
     return {
       ok: false,
@@ -72,6 +98,9 @@ export function restoreSession(data: unknown, content: ContentBundle): RestoreRe
   if (state.gameMasterId !== null && !content.gameMasters.has(state.gameMasterId)) {
     problems.push(`Save uses GM "${state.gameMasterId}", which is not installed`);
   }
+  problems.push(
+    ...ledgerProblems(commandLedger, new Set(Object.keys(state.players)), state.lastSeq),
+  );
   if (problems.length > 0) return { ok: false, problems };
-  return { ok: true, session: createGameSession(world, state, events) };
+  return { ok: true, session: createGameSession(world, state, events, commandLedger) };
 }

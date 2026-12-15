@@ -14,9 +14,15 @@ phase 12; the server itself arrives in phase 3.
 - **Protocol** (`packages/protocol`): versioned, Zod-validated client and server messages.
   `PROTOCOL_VERSION` is checked on welcome.
 - **Authority and roles**: one host per session. Only the host can choose the GM or change campaign
-  settings. A player can move only characters they control.
-- **Idempotency**: command ids are remembered (last 1024), so a resent command is answered
-  `duplicate` and applied once.
+  settings. A player can move only characters they control. Connections always act as their player;
+  no message can act as the GM, whatever fields it carries (ADR 0018).
+- **Idempotency**: command ids are scoped to the player who sent them and recorded with their
+  outcome, including across save and load. A resent command gets its original `accepted` or
+  `rejected` result with `replayed: true` and is applied once; reusing an id for a different
+  command is rejected `command-id-conflict`. A client whose acknowledgement was lost and whose
+  command was accepted should `sync` to get the resulting view.
+- **Failures**: if the session fails while handling a command nothing is committed, the sender gets
+  `internal-error`, and the host keeps serving.
 - **Ordering**: commands are processed one at a time in arrival order. Of two conflicting moves into
   the same cell, the first wins and the second is rejected as `occupied`.
 
@@ -24,8 +30,10 @@ phase 12; the server itself arrives in phase 3.
 
 `packages/session/test/two-clients.test.ts` connects two simulated clients through the real wire
 codec and checks: initial views, broadcast of accepted moves, sender-only rejections, simultaneous
-conflicting commands, sync requests, duplicate commands, malformed messages, and that no raw
-message to either client contains hidden information (RNG state, secret regions, unseen creatures).
+conflicting commands, sync requests, replayed results for resent commands, that a host connection
+cannot act as the GM, that other players never see a command's id, malformed messages, and that no
+raw message to either client contains hidden information (RNG state, secret regions, unseen
+creatures).
 
 ## Planned
 

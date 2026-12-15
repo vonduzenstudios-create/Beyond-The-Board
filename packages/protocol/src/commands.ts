@@ -50,6 +50,10 @@ export const RejectionCodeSchema = z.enum([
   'occupied',
   'unreachable',
   'no-change',
+  /** The issuer already used this command id for a different command. */
+  'command-id-conflict',
+  /** The session failed while handling the command. Nothing was committed. */
+  'internal-error',
 ]);
 export type RejectionCode = z.infer<typeof RejectionCodeSchema>;
 

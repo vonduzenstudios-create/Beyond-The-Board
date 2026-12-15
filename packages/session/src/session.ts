@@ -1,6 +1,15 @@
 import type { Command, GameEvent, PlayerView, Rejection } from '@btb/protocol';
 import type { RecordedEvent } from './audience';
-import { handleCommand } from './handlers';
+import { definitionFor } from './handlers';
+import { authorizeIssuer, type Issuer } from './issuer';
+import {
+  commandFingerprint,
+  emptyLedger,
+  findEntry,
+  recordEntry,
+  type CommandLedger,
+  type LedgerOutcome,
+} from './ledger';
 import { eventsVisibleTo, projectForPlayer } from './projection';
 import { applyEvent } from './reducers';
 import type { SessionState } from './state';
@@ -9,7 +18,8 @@ import type { SessionWorld } from './world';
 export type SubmitResult =
   | { readonly outcome: 'accepted'; readonly events: readonly RecordedEvent[] }
   | { readonly outcome: 'rejected'; readonly rejection: Rejection }
-  | { readonly outcome: 'duplicate' };
+  /** The issuer already sent this command; `original` is what happened then. Nothing changed. */
+  | { readonly outcome: 'duplicate'; readonly original: LedgerOutcome };
 
 /**
  * The authoritative game session. Synchronous and free of I/O: transports, AI orchestration and
@@ -17,71 +27,106 @@ export type SubmitResult =
  */
 export interface GameSession {
   readonly world: SessionWorld;
-  /** Validates and, if valid, commits a command issued by `playerId`. */
-  submit(playerId: string, command: Command): SubmitResult;
+  /**
+   * Validates and, if valid, commits a command. Each submission is atomic: state, event log and
+   * command ledger change together or not at all. If a handler or reducer throws, nothing is
+   * committed and the error propagates to the caller.
+   */
+  submit(issuer: Issuer, command: Command): SubmitResult;
   /** Full authoritative state. Server-side use only: never send it to a client. */
   getState(): SessionState;
   /** Every committed event with its audience, oldest first. */
   getEventLog(): readonly RecordedEvent[];
+  /** Handled commands per issuer, for saves. Server-side use only. */
+  getCommandLedger(): CommandLedger;
   projectFor(playerId: string): PlayerView;
   /** Events after `afterSeq` that `playerId` may see (for reconnects). */
   eventsFor(playerId: string, afterSeq: number): GameEvent[];
 }
 
-/** Command ids remembered for duplicate detection. Older ids fall out first. */
-const REMEMBERED_COMMANDS = 1024;
+const UNAUTHORIZED: Record<'unknown-player' | 'no-gm', string> = {
+  'unknown-player': 'Unknown player.',
+  'no-gm': 'No Game Master is selected.',
+};
 
 export function createGameSession(
   world: SessionWorld,
   initialState: SessionState,
   initialLog: readonly RecordedEvent[] = [],
+  initialLedger: CommandLedger = emptyLedger(),
 ): GameSession {
   let state = initialState;
+  let ledger = initialLedger;
   const log: RecordedEvent[] = [...initialLog];
-  const processed = new Set<string>();
-  const processedOrder: string[] = [];
-
-  const remember = (commandId: string): void => {
-    processed.add(commandId);
-    processedOrder.push(commandId);
-    if (processedOrder.length > REMEMBERED_COMMANDS) {
-      const oldest = processedOrder.shift();
-      if (oldest !== undefined) processed.delete(oldest);
-    }
-  };
 
   return {
     world,
-    submit(playerId, command) {
-      if (processed.has(command.id)) return { outcome: 'duplicate' };
-      const issuer = state.players[playerId];
-      if (!issuer) {
-        return {
-          outcome: 'rejected',
-          rejection: { code: 'not-authorized', message: 'Unknown player.' },
-        };
+    submit(issuer, command) {
+      const authorization = authorizeIssuer(definitionFor(command).issuers, issuer, state);
+      // An unknown player has no ledger; anything else is checked against the issuer's own ids.
+      if (!authorization.ok && authorization.reason === 'unknown-player') {
+        return reject({ code: 'not-authorized', message: UNAUTHORIZED['unknown-player'] });
       }
-      const result = handleCommand({ world, state, issuer }, command);
-      remember(command.id);
-      if (!result.ok) return { outcome: 'rejected', rejection: result.rejection };
 
+      const fingerprint = commandFingerprint(command);
+      const previous = findEntry(ledger, issuer, command.id);
+      if (previous) {
+        if (previous.fingerprint === fingerprint)
+          return { outcome: 'duplicate', original: previous.outcome };
+        return reject({
+          code: 'command-id-conflict',
+          message: 'That command id was already used for a different command.',
+        });
+      }
+
+      const remember = (outcome: LedgerOutcome): CommandLedger =>
+        recordEntry(ledger, issuer, { commandId: command.id, fingerprint, outcome });
+
+      if (!authorization.ok) {
+        const rejection: Rejection = {
+          code: 'not-authorized',
+          message:
+            authorization.reason === 'no-gm'
+              ? UNAUTHORIZED['no-gm']
+              : definitionFor(command).notPermitted,
+        };
+        ledger = remember({ status: 'rejected', rejection });
+        return reject(rejection);
+      }
+
+      const result = definitionFor(command).handle({ world, state, issuer }, command);
+      if (!result.ok) {
+        ledger = remember({ status: 'rejected', rejection: result.rejection });
+        return reject(result.rejection);
+      }
+
+      // Build everything on locals first: a throw below leaves the session untouched.
+      let next = state;
       const committed: RecordedEvent[] = [];
       for (const pending of result.events) {
         const event = {
-          seq: state.lastSeq + 1,
+          seq: next.lastSeq + 1,
           type: pending.type,
           payload: pending.payload,
           causedBy: command.id,
         } as GameEvent;
-        state = applyEvent(state, event);
-        const recorded: RecordedEvent = { event, audience: pending.audience, issuer: playerId };
-        log.push(recorded);
-        committed.push(recorded);
+        next = applyEvent(next, event);
+        committed.push({ event, audience: pending.audience, issuer });
       }
+      const nextLedger = remember({
+        status: 'accepted',
+        afterSeq: state.lastSeq,
+        lastSeq: next.lastSeq,
+      });
+
+      state = next;
+      ledger = nextLedger;
+      log.push(...committed);
       return { outcome: 'accepted', events: committed };
     },
     getState: () => state,
     getEventLog: () => log,
+    getCommandLedger: () => ledger,
     projectFor: (playerId) => projectForPlayer(world, state, playerId),
     eventsFor: (playerId, afterSeq) =>
       eventsVisibleTo(
@@ -89,4 +134,8 @@ export function createGameSession(
         playerId,
       ),
   };
+}
+
+function reject(rejection: Rejection): SubmitResult {
+  return { outcome: 'rejected', rejection };
 }

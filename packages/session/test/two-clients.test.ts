@@ -35,14 +35,17 @@ class SimulatedClient {
 
 function setup() {
   const session = fixtureSession(31337);
-  const host = createSessionHost(session);
+  const internalErrors: unknown[] = [];
+  const host = createSessionHost(session, {
+    onInternalError: (error) => internalErrors.push(error),
+  });
   const alice = new SimulatedClient();
   const bob = new SimulatedClient();
   const aliceConnection = host.connect('host', alice.receive);
   const bobConnection = host.connect('guest', bob.receive);
   const send = (connection: { receive(raw: string): void }, command: Command): void =>
     connection.receive(encodeMessage({ type: 'command', command }));
-  return { session, alice, bob, aliceConnection, bobConnection, send };
+  return { session, alice, bob, aliceConnection, bobConnection, send, internalErrors };
 }
 
 const shared = (view: PlayerView | undefined) => {
@@ -144,13 +147,58 @@ describe('two clients, one authoritative session', () => {
     });
   });
 
-  it('acknowledges a resent command as a duplicate without re-applying it', () => {
-    const { session, alice, aliceConnection } = setup();
-    const command = move('hero-1', 3, 3);
-    aliceConnection.receive(encodeMessage({ type: 'command', command }));
+  it('replays the original result to a client that resends a command', () => {
+    const { session, alice, bob, aliceConnection, bobConnection, send } = setup();
+    const accepted = move('hero-1', 3, 3);
+    send(aliceConnection, accepted);
     const seq = session.getState().lastSeq;
-    aliceConnection.receive(encodeMessage({ type: 'command', command }));
-    expect(alice.last()).toMatchObject({ type: 'command-result', outcome: 'duplicate' });
+    const bobInbox = bob.inbox.length;
+    send(aliceConnection, accepted);
+    expect(alice.last()).toEqual({
+      type: 'command-result',
+      commandId: accepted.id,
+      outcome: 'accepted',
+      replayed: true,
+    });
     expect(session.getState().lastSeq).toBe(seq);
+    expect(bob.inbox.length).toBe(bobInbox);
+
+    const refused = move('hero-1', 3, 3);
+    send(bobConnection, refused);
+    send(bobConnection, refused);
+    expect(bob.last()).toMatchObject({
+      outcome: 'rejected',
+      rejection: { code: 'not-authorized' },
+      replayed: true,
+    });
+  });
+
+  it('never lets a client message act as the GM, even from the host', () => {
+    const { session, alice, aliceConnection } = setup();
+    aliceConnection.receive(
+      JSON.stringify({
+        type: 'command',
+        issuer: { kind: 'gm' },
+        command: { ...move('hero-1', 3, 3), issuer: { kind: 'gm' } },
+      }),
+    );
+    expect(alice.ofType('command-result').at(-1)?.outcome).toBe('accepted');
+    expect(session.getEventLog().map((recorded) => recorded.issuer)).toEqual([
+      { kind: 'player', playerId: 'host' },
+    ]);
+    expect(session.getCommandLedger().gm).toEqual([]);
+  });
+
+  it('shows each client the command ids of its own commands only', () => {
+    const { alice, bob, aliceConnection, send } = setup();
+    const command = move('hero-1', 5, 2);
+    send(aliceConnection, command);
+    const aliceEvents = alice.ofType('update').at(-1)?.events ?? [];
+    const bobEvents = bob.ofType('update').at(-1)?.events ?? [];
+    expect(aliceEvents.length).toBeGreaterThan(0);
+    expect(aliceEvents.every((event) => event.causedBy === command.id)).toBe(true);
+    expect(bobEvents.length).toBe(aliceEvents.length);
+    expect(bobEvents.every((event) => event.causedBy === undefined)).toBe(true);
+    expect(bob.raw.join('\n')).not.toContain(command.id);
   });
 });
