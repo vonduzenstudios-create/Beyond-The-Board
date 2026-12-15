@@ -52,14 +52,19 @@ describe('discoveries and knowledge holders (F8)', () => {
     expect(view.objects.map((object) => object.id)).toContain('chest');
   });
 
-  it('a discovery that nothing here could reveal is not applied', () => {
+  it('a discovery that nothing here could reveal is rejected whole, with the reason', () => {
     const table = new Table();
-    // The guard knows the secret but is not who the action is aimed at.
+    // The guard knows the secret but is not who the action is aimed at. A direct ruling that
+    // cannot happen is rejected rather than partly applied (ADR 0023).
     const a1 = table.declare('host', 'hero-1', 'search', [])!;
-    const result = table.ok(
-      resolveWithoutRoll(table, a1, [{ category: 'discovery', secretId: 'vault-door' }]),
+    const result = resolveWithoutRoll(table, a1, [
+      { category: 'discovery', secretId: 'vault-door' },
+    ]);
+    expect(result.outcome).toBe('rejected');
+    expect(result.outcome === 'rejected' && result.rejection.message).toMatch(
+      /^Not possible now: discovery vault-door\. Nothing here could reveal/,
     );
-    expect(table.eventTypes(result)).toEqual(['ConsequenceNotApplied', 'AdjudicationEnded']);
+    expect(table.state.knowledge['party']?.discoveredSecrets ?? []).not.toContain('vault-door');
   });
 
   it('an NPC who knows a secret can tell it anywhere', () => {

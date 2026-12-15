@@ -87,14 +87,14 @@ describe('execution paths', () => {
     const t = table(provider, { rollPath: 'C' });
     const a1 = t.declare(PERSUADE, 'persuade', ['warden']);
     await t.settle();
-    // The answer unlocks the door twice; the second change finds it already unlocked.
+    // The answer hands the key over twice; the second finds it already handed over.
     provider.interpretOnce.push(() =>
       Promise.resolve({
         output: {
           consequences: [
             { category: 'npc-attitude', npcId: 'warden', attitude: 'friendly' },
-            { category: 'environment', objectId: 'iron-door', state: 'closed' },
-            { category: 'environment', objectId: 'iron-door', state: 'closed' },
+            { category: 'custody', item: { kind: 'key', objectId: 'iron-door' }, to: 'hero' },
+            { category: 'custody', item: { kind: 'key', objectId: 'iron-door' }, to: 'hero' },
           ],
           narration: 'Tobin tells you everything, twice.',
         },

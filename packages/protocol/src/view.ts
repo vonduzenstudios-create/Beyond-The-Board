@@ -37,6 +37,8 @@ export const CreatureViewSchema = z.object({
   attitude: AttitudeSchema.optional(),
   description: z.string().optional(),
   effects: z.array(TemporaryEffectSchema),
+  /** Party characters only: objects whose keys they carry (ADR 0023). */
+  keys: z.array(ContentIdSchema).optional(),
 });
 export type CreatureView = z.infer<typeof CreatureViewSchema>;
 
@@ -56,6 +58,8 @@ export const ObjectViewSchema = z.object({
   /** A door sits between two cells; a feature in one. */
   cells: z.array(GridCellSchema).min(1).max(2),
   kind: z.enum(['door', 'feature']),
+  /** Who carries it, when someone does (ADR 0023); `cells` are then where they stand. */
+  carriedBy: ContentIdSchema.optional(),
 });
 export type ObjectView = z.infer<typeof ObjectViewSchema>;
 

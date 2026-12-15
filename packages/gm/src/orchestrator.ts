@@ -108,12 +108,33 @@ const REFUSED_REASON = 'The GM is unavailable right now';
 /** How many rejection reasons a retry carries; the newest are kept. */
 const RETRY_NOTES_KEPT = 4;
 
+/** Prose an answer carries that does not change what it proposes. */
+const PROSE_KEYS = new Set([
+  'narration',
+  'reason',
+  'question',
+  'successText',
+  'failureText',
+  'label',
+  'text',
+]);
+
+/**
+ * What an answer proposes, without its prose (ADR 0023): the same invalid proposal reworded is
+ * still the same proposal, and is never submitted twice.
+ */
+export function proposalKey(value: unknown): string {
+  return answerKey(value, PROSE_KEYS);
+}
+
 /** Stable JSON, so the same answer twice is recognised whatever its key order. */
-function answerKey(value: unknown): string {
+function answerKey(value: unknown, ignore: ReadonlySet<string> = new Set()): string {
   return JSON.stringify(value, (_key, inner: unknown) =>
     inner && typeof inner === 'object' && !Array.isArray(inner)
       ? Object.fromEntries(
-          Object.entries(inner as Record<string, unknown>).sort(([a], [b]) => a.localeCompare(b)),
+          Object.entries(inner as Record<string, unknown>)
+            .filter(([key]) => !ignore.has(key))
+            .sort(([a], [b]) => a.localeCompare(b)),
         )
       : inner,
   );
@@ -554,13 +575,17 @@ export class GmOrchestrator {
       return this.retryOrGiveUp(ref, 'adjudication', 'invalid');
     }
     const rejected = this.rejectedAnswers.get(`${adjudicationId}:adjudication`);
-    const proposal = answerKey(decision);
+    // Decisions that do nothing but talk are told apart by their words; the rest by what they do.
+    const proposal =
+      decision.kind === 'decline' || decision.kind === 'ask_clarification'
+        ? answerKey(decision)
+        : proposalKey(decision);
     if (rejected?.has(proposal)) {
       this.metric(meta, 'repeated');
       this.note(
         adjudicationId,
         'adjudication',
-        'You sent an answer that was already rejected, unchanged. Fix the problems listed, or choose another kind of ruling.',
+        'You sent a proposal that was already rejected (reworded or not, it changes the same things). Fix the problems listed, or choose another kind of ruling.',
       );
       return this.retryOrGiveUp(ref, 'adjudication', 'invalid');
     }
@@ -607,7 +632,7 @@ export class GmOrchestrator {
         return {
           id: `${key}:resolve`,
           type: 'ResolveWithoutRoll',
-          payload: { ref, consequences: decision.consequences },
+          payload: { ref, consequences: decision.consequences, purpose: decision.purpose },
         };
       case 'decline':
         return {
@@ -776,7 +801,7 @@ export class GmOrchestrator {
       this.note(adjudicationId, 'interpretation', schemaProblem(parsed.error));
       return this.retryOrGiveUp(ref, 'interpretation', 'invalid');
     }
-    const proposal = answerKey(parsed.data.consequences);
+    const proposal = proposalKey(parsed.data.consequences);
     if (this.rejectedAnswers.get(`${adjudicationId}:interpretation`)?.has(proposal)) {
       this.metric(meta, 'repeated');
       this.note(

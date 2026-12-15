@@ -60,7 +60,8 @@ describe('S1 the guard: attention, the shared queue and revalidation', () => {
     table.ok(
       table.interpret(a1, [
         { category: 'npc-attitude', npcId: 'guard', attitude: 'friendly' },
-        { category: 'environment', objectId: 'gate', state: 'open' },
+        // The guard stands by the gate; the hero across the hall could not reach it (ADR 0023).
+        { category: 'environment', objectId: 'gate', state: 'open', by: 'guard' },
       ]),
     );
     expect(table.state.attention?.phase).toBe('presenting');
@@ -189,12 +190,17 @@ describe('S4 a queued move is revalidated when its turn comes', () => {
     expect(queued.outcome).toBe('queued');
     table.ok(
       table.commit(a1, {
-        permitted: [{ category: 'environment', objectId: 'gate', states: ['locked'] }],
+        permitted: [{ category: 'environment', objectId: 'gate', states: ['closed'] }],
         outcomes: { success: [], failure: [] },
       }),
     );
     table.ok(table.roll('host', a1));
-    table.ok(table.interpret(a1, [{ category: 'environment', objectId: 'gate', state: 'locked' }]));
+    // The guard by the gate swings it shut (ADR 0023: someone must reach it).
+    table.ok(
+      table.interpret(a1, [
+        { category: 'environment', objectId: 'gate', state: 'closed', by: 'guard' },
+      ]),
+    );
     const completed = table.narrateAndComplete(a1);
     const released = completed.batches[1]!;
     expect(released.events[0]!.event).toMatchObject({

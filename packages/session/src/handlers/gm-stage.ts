@@ -1,6 +1,10 @@
 import {
   consequenceWithinBound,
+  ENGINE_CATEGORIES,
+  itemKey,
   maxAttitudeSteps,
+  purposeProblem,
+  type ActionPurpose,
   type CheckSpec,
   type Consequence,
   type ConsequenceBound,
@@ -18,10 +22,13 @@ import {
 } from '../adjudication/common';
 import {
   applyConsequences,
+  dealsWith,
   engineLimitProblem,
   intentLimitProblem,
+  type ApplyHow,
 } from '../adjudication/consequences';
-import { isObjectVisibleToParty } from '../knowledge';
+import { objectReachProblem } from '../access';
+import { isObjectVisibleToParty, regionIdsOf } from '../knowledge';
 import {
   checkAdvantage,
   checkModifiers,
@@ -113,20 +120,77 @@ function aboutPrecondition(precondition: CheckSpec['preconditions'][number], key
   }
 }
 
+/**
+ * Rejection messages say which kind of problem it is (ADR 0023), so a retry fixes the right thing:
+ * a permission the GM does not have, a bound the answer exceeds, an effect that does not follow
+ * from what the actor is doing, or a change the world as it is now does not allow.
+ */
+export const PROBLEM_LABELS = {
+  permission: 'Not permitted',
+  bound: 'Exceeds a bound',
+  purpose: 'Does not follow from the action',
+  world: 'Not possible now',
+  repeat: 'Repeats a settled check',
+} as const;
+
+function labelled(kind: keyof typeof PROBLEM_LABELS, message: string): string {
+  return `${PROBLEM_LABELS[kind]}: ${message}`;
+}
+
 function engineLimits(
   world: SessionWorld,
   state: SessionState,
   consequences: readonly Consequence[],
   record?: AdjudicationRecord,
+  purpose?: ActionPurpose,
 ): HandlerOutcome | undefined {
   const settings = effectiveSettings(world, state);
   for (const consequence of consequences) {
-    const problem =
-      engineLimitProblem(world, state, settings, consequence) ??
-      (record ? intentLimitProblem(record.intentType, consequence) : undefined);
-    if (problem) return reject('out-of-bounds', problem);
+    const permission = engineLimitProblem(world, state, settings, consequence);
+    if (permission) {
+      const kind = /larger than/.test(permission) ? 'bound' : 'permission';
+      return reject('out-of-bounds', labelled(kind, permission));
+    }
+    const intent =
+      (record ? intentLimitProblem(record.intentType, consequence) : undefined) ??
+      (purpose
+        ? purposeProblem(purpose, {
+            category: consequence.category,
+            state: consequence.category === 'environment' ? consequence.state : undefined,
+          })
+        : undefined);
+    if (intent) {
+      return reject(
+        'out-of-bounds',
+        labelled('purpose', `${describeConsequence(consequence)}: ${intent}`),
+      );
+    }
   }
   return undefined;
+}
+
+/**
+ * Tries the consequences against the world as it is now, in order, as they would apply (ADR
+ * 0023): the first that cannot happen, with why. Consequences that are already so are harmless.
+ */
+function worldProblem(
+  world: SessionWorld,
+  state: SessionState,
+  actorId: string,
+  record: AdjudicationRecord,
+  consequences: readonly Consequence[],
+  how: ApplyHow,
+): string | undefined {
+  const outcome = applyConsequences(world, state, actorId, consequences, {
+    targetIds: record.targetIds,
+    how,
+  });
+  const failed = outcome.notApplied.find((item) => item.kind === 'impossible');
+  if (!failed) return undefined;
+  return labelled(
+    'world',
+    `${describeConsequence(failed.consequence)}. ${failed.reason} Nothing was applied: propose only what the action can do, or explain the limitation to the player with no consequence.`,
+  );
 }
 
 /**
@@ -254,7 +318,8 @@ function boundProblem(
   allowed: readonly string[],
   maxSteps: number,
 ): string | undefined {
-  if (!allowed.includes(bound.category)) return `This GM may not use ${bound.category} rulings.`;
+  if (!ENGINE_CATEGORIES.has(bound.category) && !allowed.includes(bound.category))
+    return `This GM may not use ${bound.category} rulings.`;
   switch (bound.category) {
     case 'npc-attitude':
       if (state.creatures[bound.npcId]?.attitude === undefined)
@@ -275,6 +340,16 @@ function boundProblem(
         ? `The ${object.name.toLowerCase()} is fixed scenery: rulings never change it.`
         : undefined;
     }
+    case 'custody': {
+      for (const item of bound.items) {
+        const object = world.adventure.objects.find((o) => o.id === item.objectId);
+        if (!object) return `Unknown object ${item.objectId}.`;
+        if (item.kind === 'object' && !object.portable) {
+          return `The ${object.name.toLowerCase()} (${object.id}) cannot be carried: the adventure does not make it portable.`;
+        }
+      }
+      return bound.recipients.every((id) => state.creatures[id]) ? undefined : 'Unknown recipient.';
+    }
     case 'temporary-effect':
       return bound.targetIds.every((id) => state.creatures[id]) ? undefined : 'Unknown target.';
     case 'rename-entity':
@@ -292,7 +367,9 @@ function describeConsequence(consequence: Consequence): string {
     case 'discovery':
       return `discovery ${consequence.secretId}`;
     case 'environment':
-      return `environment ${consequence.objectId} -> ${consequence.state}`;
+      return `environment ${consequence.objectId} -> ${consequence.state}${consequence.by ? ` by ${consequence.by}` : ''}`;
+    case 'custody':
+      return `custody ${itemKey(consequence.item)} to ${consequence.to}${consequence.from ? ` from ${consequence.from}` : ''}`;
     case 'temporary-effect':
       return `temporary-effect ${consequence.effect} on ${consequence.targetId}`;
     case 'rename-entity':
@@ -300,6 +377,119 @@ function describeConsequence(consequence: Consequence): string {
     default:
       return `a ${consequence.category} fact`;
   }
+}
+
+/**
+ * Whether a bound is about something the actor can affect at all (ADR 0023): an object someone
+ * involved can reach, a creature the actor is dealing with. Checked before anyone rolls, so an
+ * impossible attempt never costs a roll, an attitude, an alert or a remembered fact.
+ */
+function boundAccessProblem(
+  world: SessionWorld,
+  state: SessionState,
+  record: AdjudicationRecord,
+  bound: ConsequenceBound,
+  helpers: readonly string[],
+): string | undefined {
+  const deal = (id: string) =>
+    dealsWith(world, state, record.actorId, id, record.targetIds)?.reason;
+  switch (bound.category) {
+    case 'npc-attitude':
+      return deal(bound.npcId);
+    case 'temporary-effect':
+    case 'rename-entity': {
+      const ids = bound.category === 'temporary-effect' ? bound.targetIds : bound.entityIds;
+      for (const id of ids) {
+        const problem = id === record.actorId ? undefined : deal(id);
+        if (problem) return problem;
+      }
+      return undefined;
+    }
+    case 'environment': {
+      const object = world.adventure.objects.find((o) => o.id === bound.objectId);
+      if (!object) return `Unknown object ${bound.objectId}.`;
+      // The actor, or someone the actor is dealing with who could do it for them.
+      const others = Object.keys(state.creatures).filter(
+        (id) =>
+          id !== record.actorId && !dealsWith(world, state, record.actorId, id, record.targetIds),
+      );
+      const agents = [record.actorId, ...new Set([...helpers, ...others])];
+      const problems = agents.map((agent) =>
+        objectReachProblem(world, state, agent, object, object.mechanism?.at !== undefined),
+      );
+      return problems.every((problem) => problem !== undefined) ? problems[0] : undefined;
+    }
+    case 'custody': {
+      for (const id of bound.recipients) {
+        const problem = id === record.actorId ? undefined : deal(id);
+        if (problem) return problem;
+      }
+      return undefined;
+    }
+    default:
+      return undefined;
+  }
+}
+
+/**
+ * A check that repeats one that just failed, with nothing changed (ADR 0023, provenance
+ * `implementation`): same actor, same room, same ability and skill, same stakes, same advantage
+ * and modifier. A changed approach, cost or circumstance makes a new check; the same one again is
+ * not a fresh chance.
+ */
+function repeatedCheckProblem(
+  world: SessionWorld,
+  state: SessionState,
+  record: AdjudicationRecord,
+  check: CheckSpec,
+): string | undefined {
+  const actor = state.creatures[record.actorId];
+  if (!actor) return undefined;
+  const signature = (spec: CheckSpec) =>
+    JSON.stringify([
+      spec.ability,
+      spec.skill ?? null,
+      spec.advantage,
+      spec.situational?.value ?? 0,
+      spec.permitted
+        .map((bound) =>
+          bound.category === 'environment'
+            ? `env:${bound.objectId}`
+            : bound.category === 'discovery'
+              ? `disc:${[...bound.secretIds].sort().join(',')}`
+              : bound.category === 'npc-attitude'
+                ? `att:${bound.npcId}`
+                : bound.category === 'custody'
+                  ? `cus:${bound.items.map(itemKey).sort().join(',')}`
+                  : bound.category,
+        )
+        .sort(),
+    ]);
+  const previous = Object.values(state.adjudications)
+    .filter(
+      (other) =>
+        other.id !== record.id &&
+        other.actorId === record.actorId &&
+        other.check !== null &&
+        other.roll !== null &&
+        other.status === 'resolved',
+    )
+    .sort((a, b) => b.id - a.id)[0];
+  if (!previous?.check || !previous.roll || previous.roll.success) return undefined;
+  if (previous.locationId !== actor.locationId) return undefined;
+  const regionsNow = regionIdsOf(world, actor).join(',');
+  const regionsThen = previous.basis?.presence
+    ? Object.keys(previous.basis.presence)
+        .filter((key) => key.startsWith(`${actor.locationId}/`))
+        .map((key) => key.slice(actor.locationId.length + 1))
+    : [];
+  if (regionsThen.length > 0 && !regionsThen.some((id) => regionsNow.split(',').includes(id)))
+    return undefined;
+  if (signature(previous.check) !== signature(check)) return undefined;
+  return labelled(
+    'repeat',
+    `${record.actorId} already tried this check (adjudication ${previous.id}) and failed (total ${previous.roll.total}), and nothing about the approach, cost or circumstances has changed. Do not roll it again: resolve without a roll from that result. A failed attempt proves nothing is there only if the earlier check could not have missed it; say what the character notices, not that nothing exists.`,
+  );
 }
 
 /** Whether every consequence falls inside one of the bounds. */
@@ -372,20 +562,56 @@ export const commitCheck: CommandDefinition<'CommitCheck'> = {
       if (problem) return reject('out-of-bounds', problem);
     }
     for (const bound of check.permitted) {
-      const problem = intentLimitProblem(record.intentType, bound);
-      if (problem) return reject('out-of-bounds', problem);
+      const problem =
+        intentLimitProblem(record.intentType, bound) ??
+        purposeProblem(check.purpose, {
+          category: bound.category,
+          states: bound.category === 'environment' ? bound.states : undefined,
+        });
+      if (problem) return reject('out-of-bounds', labelled('purpose', problem));
     }
     for (const result of ['success', 'failure'] as const) {
       const outside = outsideBounds(state, check.outcomes[result], check.permitted);
       if (outside) {
         return reject(
           'out-of-bounds',
-          `The ${result} outcome includes ${describeConsequence(outside)}, which is outside "permitted". Add a bound that covers it to "permitted", or remove it from outcomes.${result}.`,
+          labelled(
+            'bound',
+            `The ${result} outcome includes ${describeConsequence(outside)}, which is outside "permitted". Add a bound that covers it to "permitted", or remove it from outcomes.${result}.`,
+          ),
         );
       }
     }
+    // Every possible result must be possible before anyone rolls (ADR 0023).
+    const helpers = [...check.outcomes.success, ...check.outcomes.failure].flatMap((item) =>
+      item.category === 'environment' && item.by ? [item.by] : [],
+    );
+    for (const bound of check.permitted) {
+      const problem = boundAccessProblem(world, state, record, bound, helpers);
+      if (problem) {
+        return reject(
+          'precondition-failed',
+          labelled('world', `${problem} No roll: rule on what the actor can actually reach.`),
+        );
+      }
+    }
+    for (const result of ['success', 'failure'] as const) {
+      const limited = engineLimits(world, state, check.outcomes[result], record, check.purpose);
+      if (limited) return limited;
+      const problem = worldProblem(
+        world,
+        state,
+        record.actorId,
+        record,
+        check.outcomes[result],
+        'roll',
+      );
+      if (problem) return reject('precondition-failed', `The ${result} outcome: ${problem}`);
+    }
     const redundant = redundantCheckProblem(world, state, record, check);
     if (redundant) return reject('out-of-bounds', redundant);
+    const repeated = repeatedCheckProblem(world, state, record, check);
+    if (repeated) return reject('out-of-bounds', repeated);
 
     const actor = state.creatures[record.actorId]!;
     const { advantage, disadvantage, consumed } = checkAdvantage(world, state, record, check);
@@ -435,11 +661,16 @@ export const resolveWithoutRoll: CommandDefinition<'ResolveWithoutRoll'> = {
     const checked = checkStageRef(state, command.payload.ref, ['pending']);
     if (!checked.ok) return { ok: false, rejection: checked.rejection };
     const record = checked.value;
-    const limited = engineLimits(world, state, command.payload.consequences, record);
+    const { consequences, purpose } = command.payload;
+    const limited = engineLimits(world, state, consequences, record, purpose);
     if (limited) return limited;
-    return accept(
-      ...resolveWith(world, state, record, command.payload.consequences, 'no-roll', at),
-    );
+    // A direct ruling is checked whole against the world now (ADR 0023): nothing partial applies.
+    const stale = staleEnding(world, state, record, at);
+    if (!stale) {
+      const problem = worldProblem(world, state, record.actorId, record, consequences, 'no-roll');
+      if (problem) return reject('precondition-failed', problem);
+    }
+    return accept(...resolveWith(world, state, record, consequences, 'no-roll', at));
   },
 };
 
@@ -470,10 +701,13 @@ export const resolveAdjudication: CommandDefinition<'ResolveAdjudication'> = {
     if (outside) {
       return reject(
         'out-of-bounds',
-        `${describeConsequence(outside)} is outside the committed bounds ("check.permitted"). Choose only consequences inside them; the committed outcome for this result always fits.`,
+        labelled(
+          'bound',
+          `${describeConsequence(outside)} is outside the committed bounds ("check.permitted"). Choose only consequences inside them; the committed outcome for this result always fits.`,
+        ),
       );
     }
-    const limited = engineLimits(world, state, consequences, record);
+    const limited = engineLimits(world, state, consequences, record, record.check!.purpose);
     if (limited) return limited;
     return accept(...resolveWith(world, state, record, consequences, 'resolved', at));
   },
@@ -541,9 +775,12 @@ export const resolveParticipation: CommandDefinition<'ResolveParticipation'> = {
         );
       }
     }
-    const limited = engineLimits(world, state, consequences);
+    const limited = engineLimits(world, state, consequences, undefined, record.check?.purpose);
     if (limited) return limited;
-    const outcome = applyConsequences(world, state, characterId, consequences);
+    const outcome = applyConsequences(world, state, characterId, consequences, {
+      targetIds: record.targetIds,
+      how: record.roll ? 'roll' : 'no-roll',
+    });
     if (outcome.events.length === 0) return reject('no-change', 'None of that applies now.');
     return accept(...outcome.events, {
       type: 'ParticipationResolved',

@@ -154,6 +154,7 @@ describe('discovery and physical state stay distinct (turns 53 to 67)', () => {
         check: {
           ability: 'wisdom',
           skill: 'perception',
+          purpose: 'search',
           dc: 15,
           revealDc: true,
           successText: 'You spot something.',
@@ -277,6 +278,7 @@ describe('grounding the GM in the current room', () => {
       // The model proposes discovering the door again, and walks Tobin over.
       return answer({
         kind: 'resolve_without_roll',
+        purpose: 'question',
         consequences: [{ category: 'discovery', secretId: 'vault-door' }],
         narration: 'Tobin walks over and studies the wall beside you.',
       })();
@@ -318,7 +320,10 @@ describe('grounding the GM in the current room', () => {
     await t.settle();
     t.rollManual(plea, 18);
     await t.settle();
-    expect(t.state.objects['iron-door']?.state).toBe('closed');
+    // Tobin is won over, but he cannot unlock a door at the far end of the crypt from the hall,
+    // and nobody touched it (ADR 0023): the closest state change is never substituted.
+    expect(t.state.creatures['warden']?.attitude).toBe('friendly');
+    expect(t.state.objects['iron-door']?.state).toBe('locked');
     expect(t.state.objects['stone-door']?.state).toBe('closed');
     expect(known(t)).not.toContain('vault-door');
     expect(t.narrationFor(plea)).not.toMatch(/vault door/i);
@@ -414,6 +419,7 @@ describe('redundant actions cost nothing (turns 89 to 97, 112, 169)', () => {
         check: {
           ability: 'strength',
           skill: 'athletics',
+          purpose: 'force',
           dc: 17,
           successText: 'It grinds open.',
           failureText: 'It does not budge.',
@@ -430,6 +436,7 @@ describe('redundant actions cost nothing (turns 89 to 97, 112, 169)', () => {
       retry = context.retry?.problems;
       return answer({
         kind: 'resolve_without_roll',
+        purpose: 'operate',
         consequences: [{ category: 'environment', objectId: 'stone-door', state: 'open' }],
       })();
     });
@@ -454,6 +461,7 @@ describe('redundant actions cost nothing (turns 89 to 97, 112, 169)', () => {
         check: {
           ability: 'wisdom',
           skill: 'perception',
+          purpose: 'search',
           dc: 15,
           successText: 'You find the seam.',
           failureText: 'The seam eludes you.',
@@ -483,6 +491,7 @@ describe('redundant actions cost nothing (turns 89 to 97, 112, 169)', () => {
     provider.adjudicateOnce.push(
       answer({
         kind: 'resolve_without_roll',
+        purpose: 'search',
         consequences: [{ category: 'environment', objectId: 'shrine-altar', state: 'broken' }],
       }),
     );
@@ -499,6 +508,7 @@ describe('malformed proposals get bounded, informed retries (turns 105 to 111)',
     check: {
       ability: 'strength',
       skill: 'athletics',
+      purpose: 'other',
       dc: 12,
       successText: 'Stone grates under your boot.',
       failureText: 'You stub your toe.',

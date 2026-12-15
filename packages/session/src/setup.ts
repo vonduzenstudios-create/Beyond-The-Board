@@ -83,8 +83,10 @@ export function createInitialState(world: SessionWorld, setup: SessionSetup): Se
   }
 
   const objects: Record<string, ObjectRecord> = {};
+  const keys: Record<string, string[]> = {};
   for (const object of world.adventure.objects) {
-    objects[object.id] = { id: object.id, state: object.state, rev: 0 };
+    objects[object.id] = { id: object.id, state: object.state, rev: 0, carriedBy: null };
+    if (object.keyHolders.length > 0) keys[object.id] = [...object.keyHolders].sort();
   }
 
   let state: SessionState = {
@@ -97,6 +99,8 @@ export function createInitialState(world: SessionWorld, setup: SessionSetup): Se
     players,
     creatures,
     objects,
+    keys,
+    objectiveComplete: false,
     knowledge: { party: emptyKnowledge() },
     presence: {},
     attention: null,
