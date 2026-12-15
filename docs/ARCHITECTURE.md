@@ -17,8 +17,10 @@ not exist yet. Reasons for each decision are in `docs/decisions/`; the full revi
  │                                                 └─ session     │
  └───────────────────────────────────────────────────────────────┘
 
- Planned (phase 3 onward): the same client talks over WebSocket to apps/server, which hosts the
- session, the GM orchestrator and provider keys. Real AI play always uses the server.
+ Implemented (phase 3 step 2): apps/server hosts one session over WebSocket
+ (ws://127.0.0.1:8787/play?player=<id>) with the same SessionHost, journaling every change before
+ it is acknowledged. Planned: the client's WebSocket transport, and the GM orchestrator and
+ provider keys on the server. Real AI play always uses the server.
 ```
 
 The local transport encodes every message to JSON and validates it with the protocol's Zod
@@ -26,21 +28,21 @@ schemas, exactly as a network hop would, so serialization and leakage bugs surfa
 
 ## Packages
 
-| Package            | Owns                                                                                        | May import                                     |
-| ------------------ | ------------------------------------------------------------------------------------------- | ---------------------------------------------- |
-| `core`             | ids, `Result`, seeded RNG (xoshiro128\*\*), fixed-point units, terminology, schema versions | zod                                            |
-| `rules`            | SRD mechanics as data and pure functions: sizes, movement costs, campaign settings, rulings | core, zod                                      |
-| `spatial`          | grid maps, edges and walls, A\* pathfinding, region visibility, occupancy, map views        | core, rules, zod                               |
-| `content`          | Zod schemas and cross-reference validation for `content/`                                   | core, rules, spatial, zod                      |
-| `protocol`         | wire contract: commands, events, player views, client/server messages                       | core, rules, spatial, zod                      |
-| `session`          | authoritative state, command handlers, reducers, projection, saves, session host            | content, core, protocol, rules, spatial, zod   |
-| `rendering`        | three.js scene: tavern, table, GM seat, board, miniatures, perf monitor, XR session         | content, core, protocol, rules, spatial, three |
-| `input`            | desktop pointer, keyboard, orbit camera, XR controllers → device-independent intents        | core, three                                    |
-| `ui`               | Preact components and shared view-models                                                    | content, core, protocol, preact, signals       |
-| `apps/client`      | composition root; the only place packages are wired together                                | everything; `session` only from `src/local/`   |
-| `tools`            | Node scripts (content validation)                                                           | content, protocol, session                     |
-| `gm` (planned)     | context retrieval, prompts, tool schemas, providers, cost limits                            | core, rules, content, protocol, session (read) |
-| `server` (planned) | session hosting over WebSocket, GM orchestration, keys                                      | core, content, protocol, session, gm           |
+| Package        | Owns                                                                                        | May import                                     |
+| -------------- | ------------------------------------------------------------------------------------------- | ---------------------------------------------- |
+| `core`         | ids, `Result`, seeded RNG (xoshiro128\*\*), fixed-point units, terminology, schema versions | zod                                            |
+| `rules`        | SRD mechanics as data and pure functions: sizes, movement costs, campaign settings, rulings | core, zod                                      |
+| `spatial`      | grid maps, edges and walls, A\* pathfinding, region visibility, occupancy, map views        | core, rules, zod                               |
+| `content`      | Zod schemas and cross-reference validation for `content/`                                   | core, rules, spatial, zod                      |
+| `protocol`     | wire contract: commands, events, player views, client/server messages                       | core, rules, spatial, zod                      |
+| `session`      | authoritative state, command handlers, reducers, projection, saves, session host            | content, core, protocol, rules, spatial, zod   |
+| `rendering`    | three.js scene: tavern, table, GM seat, board, miniatures, perf monitor, XR session         | content, core, protocol, rules, spatial, three |
+| `input`        | desktop pointer, keyboard, orbit camera, XR controllers → device-independent intents        | core, three                                    |
+| `ui`           | Preact components and shared view-models                                                    | content, core, protocol, preact, signals       |
+| `apps/client`  | composition root; the only place packages are wired together                                | everything; `session` only from `src/local/`   |
+| `tools`        | Node scripts (content validation)                                                           | content, protocol, session                     |
+| `gm` (planned) | context retrieval, prompts, tool schemas, providers, cost limits                            | core, rules, content, protocol, session (read) |
+| `apps/server`  | session hosting over WebSocket, commit journal, recovery (ADR 0017); later GM, keys         | core, content, protocol, session, tools, ws    |
 
 The first six are headless: compiled with `lib: ["ES2023"]` and no DOM or Node types, and
 dependency-cruiser rejects Node built-ins, three.js and Preact there. `pnpm lint:boundaries`
@@ -122,8 +124,9 @@ enforces the whole matrix; a planted forbidden import was verified to fail it.
 
 Decisions: ADR 0016 and ADR 0017. The session side below is **implemented** (phase 3 step 1) and
 exercised by scenario tests with a scripted GM. Not built yet: the GM orchestrator and providers
-(`packages/gm`), the server journal and recovery, the spend ledger, and the client UI for intents,
-rolls and narration.
+(`packages/gm`), the spend ledger, and the client UI for intents, rolls and narration. The server
+journal and recovery are **implemented** (phase 3 step 2, `apps/server`, ADR 0017 implementation
+notes).
 
 - **GM attention and the shared action queue.** While one player's creative action is with the GM,
   other players' consequential commands (move, NPC interaction, inventory, abilities) are accepted

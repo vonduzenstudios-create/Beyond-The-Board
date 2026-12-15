@@ -10,6 +10,7 @@
     "dev": "pnpm --filter @btb/client dev",
     "build": "pnpm --filter @btb/client build",
     "preview": "pnpm --filter @btb/client preview",
+    "game-server": "tsx apps/server/src/main.ts",
     "typecheck": "pnpm -r --parallel typecheck && tsc --noEmit -p tools",
     "lint": "eslint . && pnpm lint:boundaries",
     "lint:boundaries": "depcruise apps packages tools --config .dependency-cruiser.cjs",
