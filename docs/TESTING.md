@@ -63,6 +63,18 @@ Emulation Runtime with a Quest 3 profile. Choose a GM, then **Enter VR**. Expect
 This passed in headless Chromium on 2026-12-15. It proves the code path runs; it says nothing
 about real hardware, comfort or frame rate.
 
+## Hosted test build (GitHub Pages)
+
+`.github/workflows/pages.yml` runs `pnpm check` and publishes `apps/client/dist` to GitHub Pages on
+every push to `main` (or by hand from the Actions tab). The build is static: the mock GM, no
+server, no API keys. It lives at https://vonduzenstudios-create.github.io/Beyond-The-Board/.
+
+One-time setup by the owner: **Settings → Pages → Build and deployment → Source: GitHub Actions**.
+
+Pages serves HTTPS, which WebXR accepts as a secure context, so a headset can open the URL directly
+without USB or `adb reverse`. Development-only helpers (`?xr-emulator`, `btbDev`) are not in this
+build.
+
 ## On a Meta Quest 3 or 3S (not yet done)
 
 **Nothing below has been run on a headset.** Results go in this file and in
