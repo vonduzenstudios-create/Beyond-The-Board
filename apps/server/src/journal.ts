@@ -56,15 +56,16 @@ export function journalEntry(
   hostTime: number,
   batches: readonly CommittedBatch[],
 ): JournalEntry {
-  return {
+  // Validated on write with the schema recovery reads with: an entry that could not be replayed
+  // is never written, so the command fails before it is acknowledged.
+  return JournalEntrySchema.parse({
     format: JOURNAL_FORMAT,
     schemaVersion: SAVE_SCHEMA_VERSION,
     sessionId,
     journalPos,
     hostTime,
-    // Batches are plain JSON data by design; the entry is encoded as it stands.
-    batches: batches as JournalEntry['batches'],
-  };
+    batches,
+  });
 }
 
 export function encodeEntry(entry: JournalEntry): Buffer {
@@ -76,23 +77,35 @@ function checksum(json: string): string {
   return crc32(json).toString(16).padStart(8, '0');
 }
 
-type DecodedLine = { ok: true; entry: JournalEntry } | { ok: false; problem: string };
+/**
+ * `torn`: the line was never completely written (no checksum or a checksum that does not match).
+ * Only such a line, at the end, may be discarded. A line whose checksum matches was written whole,
+ * flushed and possibly acknowledged; if it does not parse or fails the schema, recovery stops.
+ */
+type DecodedLine =
+  { ok: true; entry: JournalEntry } | { ok: false; torn: boolean; problem: string };
 
 function decodeLine(line: string): DecodedLine {
   const space = line.indexOf(' ');
-  if (space !== 8) return { ok: false, problem: 'no checksum' };
+  if (space !== 8) return { ok: false, torn: true, problem: 'no checksum' };
   const json = line.slice(space + 1);
-  if (checksum(json) !== line.slice(0, space)) return { ok: false, problem: 'checksum mismatch' };
+  if (checksum(json) !== line.slice(0, space)) {
+    return { ok: false, torn: true, problem: 'checksum mismatch' };
+  }
   let data: unknown;
   try {
     data = JSON.parse(json);
   } catch {
-    return { ok: false, problem: 'not JSON' };
+    return { ok: false, torn: false, problem: 'not JSON' };
   }
   const parsed = JournalEntrySchema.safeParse(data);
   if (!parsed.success) {
     const issue = parsed.error.issues[0];
-    return { ok: false, problem: `${issue?.path.join('.') ?? ''}: ${issue?.message ?? 'invalid'}` };
+    return {
+      ok: false,
+      torn: false,
+      problem: `${issue?.path.join('.') ?? ''}: ${issue?.message ?? 'invalid'}`,
+    };
   }
   return { ok: true, entry: parsed.data };
 }
@@ -127,9 +140,9 @@ export function readSegment(
     const isLast = end >= bytes.length || isPadding(bytes.subarray(end));
     const line = bytes.subarray(offset, newline === -1 ? bytes.length : newline).toString('utf8');
     const decoded: DecodedLine =
-      newline === -1 ? { ok: false, problem: 'no line end' } : decodeLine(line);
+      newline === -1 ? { ok: false, torn: true, problem: 'no line end' } : decodeLine(line);
     if (!decoded.ok) {
-      if (isLast)
+      if (isLast && decoded.torn)
         return { ok: true, entries, validBytes: offset, tornBytes: bytes.length - offset };
       return {
         ok: false,

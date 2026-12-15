@@ -1,3 +1,4 @@
+import { spawnSync } from 'node:child_process';
 import {
   appendFileSync,
   readdirSync,
@@ -16,7 +17,12 @@ import {
 import { createSessionHost, GM_ISSUER, playerIssuer, type GameSession } from '@btb/session';
 import { describe, expect, it } from 'vitest';
 import { durableSession, SessionHaltedError } from '../src/durable-session';
-import { createStoredSession, openStoredSession, type StoreOptions } from '../src/session-store';
+import {
+  createStoredSession,
+  openStoredSession,
+  sessionHolder,
+  type StoreOptions,
+} from '../src/session-store';
 import {
   FaultyFiles,
   fixtureContent,
@@ -221,11 +227,24 @@ describe('journal recovery (ADR 0017 section 2)', () => {
     expect(opened.problems.join('\n')).toMatch(/event log ends at 0 but the state is at 5/);
   });
 
+  it('takes over a lock left by a process that has stopped', () => {
+    const dir = tempSessionDir();
+    const { store } = create(dir);
+    store.close();
+    const stopped = spawnSync(process.execPath, ['-e', '']).pid;
+    writeFileSync(join(dir, 'lock'), String(stopped));
+    expect(sessionHolder(dir)).toBeUndefined();
+    const opened = recover(dir);
+    expect(readFileSync(join(dir, 'lock'), 'utf8')).toBe(String(process.pid));
+    opened.store.close();
+  });
+
   it('refuses a session another running process has open', () => {
     const dir = tempSessionDir();
     const { store } = create(dir);
     store.close();
     writeFileSync(join(dir, 'lock'), String(process.ppid));
+    expect(sessionHolder(dir)).toBe(process.ppid);
     expect(openStoredSession(dir, { content })).toMatchObject({
       ok: false,
       problems: [expect.stringMatching(/is open in process/)],

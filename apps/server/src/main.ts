@@ -7,6 +7,7 @@ import { loadContent } from '@btb/content';
 import type { PlayerSetup } from '@btb/session';
 import { readContentFolder } from '@btb/tools/content-files';
 import { isLoopbackOrigin, PLAY_PATH, RecoveryError, startGameServer } from './server';
+import { sessionHolder } from './session-store';
 
 /**
  * CLI: `pnpm game-server [options]`. Hosts one session, recovering it from its directory if it exists.
@@ -48,6 +49,9 @@ if (!loaded.ok) {
 
 const sessionDir = resolve(values['data-dir'], 'sessions', values.session);
 if (values.reset && existsSync(sessionDir)) {
+  const holder = sessionHolder(sessionDir);
+  if (holder !== undefined)
+    fail(`Session "${values.session}" is open in process ${holder}; stop it first.`);
   // Kept, not deleted: a reset is a new playthrough, and the old one may be worth a look.
   const aside = `${sessionDir}.reset-${new Date().toISOString().replace(/[:.]/g, '-')}`;
   renameSync(sessionDir, aside);

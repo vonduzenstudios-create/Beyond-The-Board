@@ -179,6 +179,11 @@ describe('WebSocket server', () => {
     client.send(selectGm('alpha', 'gm-2'));
     expect(await client.result('gm-2')).toMatchObject({ rejection: { code: 'internal-error' } });
     expect(client.inbox.some((m) => m.type === 'update')).toBe(false);
+    // Someone joining later still sees their view and learns why commands fail.
+    const late = await TestClient.connect(server.port, 'guest');
+    await late.next('welcome');
+    expect((await late.next('error')).message).toMatch(/paused/);
+    await late.close();
     await client.close();
   });
 

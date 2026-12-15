@@ -1,3 +1,4 @@
+import { crc32 } from 'node:zlib';
 import type { CommittedBatch } from '@btb/session';
 import { describe, expect, it } from 'vitest';
 import { encodeEntry, journalEntry, readSegment } from '../src/journal';
@@ -58,6 +59,28 @@ describe('journal segments', () => {
       ok: true,
       validBytes: good.length,
     });
+  });
+
+  it('refuses a complete, checksummed last line that does not parse or fails the schema', () => {
+    const good = entry(1);
+    const valid = journalEntry('session-1', 2, 0, [batch('c-2')]);
+    const json = JSON.stringify({ ...valid, schemaVersion: 2 });
+    const wrongVersion = Buffer.from(`${crc32(json).toString(16).padStart(8, '0')} ${json}\n`);
+    expect(readSegment(Buffer.concat([good, wrongVersion]), expected)).toMatchObject({
+      ok: false,
+      problems: [expect.stringMatching(/corrupt \(schemaVersion/)],
+    });
+    const notJson = '{"unfinished": ';
+    const garbage = Buffer.from(`${crc32(notJson).toString(16).padStart(8, '0')} ${notJson}\n`);
+    expect(readSegment(Buffer.concat([good, garbage]), expected)).toMatchObject({
+      ok: false,
+      problems: [expect.stringMatching(/corrupt \(not JSON\)/)],
+    });
+  });
+
+  it('validates entries on write, so nothing unreplayable is ever written', () => {
+    const broken = { ...batch('c-1'), events: [{ event: { seq: 'one' } }] } as never;
+    expect(() => journalEntry('session-1', 1, 0, [broken])).toThrow();
   });
 
   it('stops on a corrupt entry before the last one', () => {

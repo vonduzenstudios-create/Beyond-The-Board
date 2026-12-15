@@ -219,11 +219,14 @@ authorizes spending.
   produced (the command's own batch and any queued actions it released), so a submission is
   recovered whole or not at all. `journalPos` rises by one per entry. An entry carries the batches
   (issuer, command id, host time, events with audiences, ledger changes) rather than the command
-  payload: replay needs only those. Entries are validated with Zod on read.
+  payload: replay needs only those. Entries are validated with the same Zod schema on write and on
+  read, so an entry recovery could not replay is never written (the command fails before it is
+  acknowledged and the session halts).
 - **File layout** (`apps/server/src/session-store.ts`), one directory per session:
   `snapshot-<pos>.json` (save format plus `journalPos`), `journal-<pos>.jsonl` (entries after
-  `<pos>`), and `lock` (the owning process id; a lock left by a process that is no longer running
-  is taken over, so two processes never write one journal). Each line is
+  `<pos>`), and `lock` (the owning process id, created exclusively; a lock left by a process that
+  is no longer running is removed and the exclusive create retried once, so two processes never
+  write one journal; `--reset` refuses while another process holds the lock). Each line is
   `<crc32> <json>\n`; the checksum catches damage that still parses.
 - **Commit order** (`durable-session.ts`): `prepare` against the current state → append → `fsync`
   → `commit` in memory → the session host acknowledges and broadcasts. The wrapper refuses to
@@ -233,20 +236,26 @@ authorizes spending.
   (400 submissions). That container is not the owner's hardware; the phase 3 benchmark measures
   it on the real host before group commit is considered.
 - **Write failure.** The command is answered `internal-error`, nothing is applied, connected players
-  are told the game is paused, timers stop, and every later command is refused until a restart
+  (and anyone who connects later) are told the game is paused, timers stop, and every later command is refused until a restart
   recovers. If the flush failed after the bytes were written, the entry may survive: recovery then
   includes it, and a client resending the same command id gets its recorded outcome from the
   ledger, never a second application.
-- **Torn entries.** The last line is discarded if it has no line end, fails its checksum, does not
-  parse, or is followed only by zero bytes; recovery truncates the file there before appending.
-  The same faults on any earlier line stop recovery with the problem listed; so do a gap, a repeat,
-  another session's entry, a non-empty segment newer than the latest snapshot, a replay error, or a
-  broken invariant after replay.
+- **Torn entries.** Only a last line that was never completely written is discarded: one with no
+  line end, no checksum or a checksum that does not match, or one followed only by zero bytes.
+  Recovery truncates the file there before appending. A line whose checksum matches was written
+  whole and may have been acknowledged, so if it does not parse or fails the schema (for example
+  after a schema change), recovery stops instead, wherever the line is. Any fault on an earlier
+  line also stops recovery with the problem listed; so do a gap, a repeat, another session's entry,
+  a non-empty segment newer than the latest snapshot, a replay error, or a broken invariant after
+  replay.
 - **Snapshots** every 500 entries (configurable): the new segment file is created first, the
   snapshot is written to a temporary file, flushed, renamed into place and the directory flushed;
   older files are then deleted. A failure before the rename keeps the current segment; a failure
   during it stops the session like a write failure. Windows cannot flush a directory, so that step
-  is skipped there.
+  is skipped there. Snapshots use the save format, which holds the whole event log, and are written
+  synchronously before the 500th command's acknowledgement; that cost grows with the campaign.
+  Acceptable for the playtest; the phase 3 benchmark measures it, and the options are to trim the
+  log in snapshots or to snapshot after acknowledging (the journal already holds the entry).
 - **Transport** (`server.ts`): `ws://<host>:<port>/play?player=<id>`, loopback only by default
   because players are not authenticated yet; browser origins other than loopback are refused unless
   configured; unknown players and other paths are refused before the upgrade; text messages up to

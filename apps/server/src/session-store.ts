@@ -11,6 +11,7 @@ import {
   truncateSync,
   unlinkSync,
   writeFileSync,
+  writeSync,
 } from 'node:fs';
 import { join } from 'node:path';
 import type { ContentBundle } from '@btb/content';
@@ -335,20 +336,47 @@ function syncDir(dir: string): void {
   }
 }
 
+/** The id of another running process that has the session in `dir` open, if any. */
+export function sessionHolder(dir: string): number | undefined {
+  let holder: number;
+  try {
+    holder = Number(readFileSync(join(dir, 'lock'), 'utf8'));
+  } catch {
+    return undefined;
+  }
+  return Number.isInteger(holder) && holder !== process.pid && isRunning(holder)
+    ? holder
+    : undefined;
+}
+
 /**
- * One process per session directory: two writers would interleave entries. A lock left by a
- * process that no longer runs (a crash) is taken over.
+ * One process per session directory: two writers would interleave entries. The lock file is
+ * created exclusively; a lock left by a process that no longer runs (a crash) is removed and the
+ * exclusive create tried once more, so of two processes taking it over only one succeeds.
  */
 function acquireLock(dir: string): { ok: true } | { ok: false; problems: string[] } {
   const path = join(dir, 'lock');
-  if (existsSync(path)) {
-    const holder = Number(readFileSync(path, 'utf8'));
-    if (Number.isInteger(holder) && holder !== process.pid && isRunning(holder)) {
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    try {
+      const fd = openSync(path, 'wx');
+      try {
+        writeSync(fd, String(process.pid));
+        fsyncSync(fd);
+      } finally {
+        closeSync(fd);
+      }
+      return { ok: true };
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error;
+    }
+    const holder = sessionHolder(dir);
+    if (holder !== undefined) {
       return { ok: false, problems: [`Session ${dir} is open in process ${holder}`] };
     }
+    // Left by a process that has stopped, or by this one (a test reopening after a simulated crash).
+    rmSync(path, { force: true });
   }
-  writeFileSync(path, String(process.pid));
-  return { ok: true };
+  return { ok: false, problems: [`Session ${dir} is being opened by another process`] };
 }
 
 function releaseLock(dir: string): void {

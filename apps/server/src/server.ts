@@ -122,14 +122,14 @@ export async function startGameServer(options: GameServerOptions): Promise<GameS
   };
 
   const ticker = setInterval(() => host.tick(), options.tickMs ?? 250);
+  const pausedNotice = encodeMessage({
+    type: 'error',
+    message: 'The game is paused: the server could not save. The owner has been told.',
+  });
   session.onHalt((error) => {
     clearInterval(ticker);
     console.error('[btb] journal write failed; the session no longer accepts commands', error);
-    const notice = encodeMessage({
-      type: 'error',
-      message: 'The game is paused: the server could not save. The owner has been told.',
-    });
-    for (const socket of sockets) sendRaw(socket, notice);
+    for (const socket of sockets) sendRaw(socket, pausedNotice);
   });
 
   const allowOrigin = options.allowOrigin ?? isLoopbackOrigin;
@@ -152,6 +152,8 @@ export async function startGameServer(options: GameServerOptions): Promise<GameS
     wss.handleUpgrade(request, socket, head, (ws) => {
       sockets.add(ws);
       const connection = host.connect(playerId, (raw) => sendRaw(ws, raw));
+      // Players joining a halted session can still read their view, and are told why commands fail.
+      if (session.haltedBy !== null) sendRaw(ws, pausedNotice);
       ws.on('message', (data, isBinary) => {
         if (isBinary) {
           sendRaw(ws, encodeMessage({ type: 'error', message: 'Messages must be text.' }));
