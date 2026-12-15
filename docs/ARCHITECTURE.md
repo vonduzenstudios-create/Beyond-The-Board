@@ -180,5 +180,5 @@ first person, voice, VR UI panels, VR board manipulation, content secrecy split 
 See `docs/ROADMAP.md`.
 
 Adventure modules (proposed, ADR 0024): declared state, conditions, authored interactions, NPC
-knowledge, disguises, objectives and endings, follow and escort, room-scoped GM context and a
-private content root. Authoring standard: `docs/ADVENTURE_AUTHORING.md`.
+knowledge, disguises, objectives and endings, escort, room-scoped GM context and a
+private content repository. Authoring standard: `docs/ADVENTURE_AUTHORING.md`.

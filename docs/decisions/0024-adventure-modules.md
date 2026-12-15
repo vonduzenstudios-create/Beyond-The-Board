@@ -1,6 +1,6 @@
 # ADR 0024: Adventure modules: structured content, declared state and authored interactions
 
-Status: **Proposed** (owner review). Nothing here is implemented; the work is planned as phase 3
+Status: **Accepted** (owner, 2026-12-15). Nothing here is implemented; the work is planned as phase 3
 step 5, PRs R2 to R8 (`docs/ROADMAP.md`). Authoring standard: `docs/ADVENTURE_AUTHORING.md`.
 Date: 2026-12-15
 
@@ -25,7 +25,8 @@ custody, access, action purpose and a once-only objective. What it cannot expres
 - what an NPC knows, believes wrongly and does not know;
 - a creature that looks like something else until discovered;
 - several objectives and endings that depend on state;
-- an NPC who follows or is escorted by the party.
+- a willing NPC whom the party escorts, or who accompanies it for one adventure;
+- a concealed feature or container (only doors can be concealed today).
 
 Two further constraints: the repository is public and the GitHub Pages build bundles `content/`
 into the client (ADR 0005 accepted this for development only), and the owner wants to test whether
@@ -73,8 +74,12 @@ the system that reads it.
    outcomes use the existing consequence vocabulary plus `set-state`. The GM answers with the
    existing decisions (`resolve_without_roll`, `request_check`) carrying an `interactionId`; the
    session checks `requires` and substitutes the authored check and outcomes, rejecting any
-   mismatch. Local rulings (`local-rulings.ts`) match interactions by words with no model call, as
-   they do mechanisms today. `mechanism` stays as shorthand for a no-roll interaction.
+   mismatch. `mechanism` stays as shorthand for a no-roll interaction.
+   **Words are an optimization, never a requirement.** `words` let local rulings
+   (`local-rulings.ts`) recognize an obvious action with no model call, as they do mechanisms
+   today. Players never have to guess wording: any phrasing that the local match does not
+   recognize goes to the GM as usual, and the GM may still cite the equivalent authored interaction.
+   A failed word match never refuses an action and never makes an interaction unavailable.
    **Authored DCs are fixed**, adjusted only by the approved campaign `difficulty` setting; a
    persona's rule-of-cool reduction applies only to improvised checks (owner decision D6). Every
    other GM profile commitment and ADR 0009 authority stays as it is.
@@ -91,15 +96,37 @@ topic, knownBy }`, records the topic as knowledge of its holder and is the only 
    `objective` stays as shorthand. `endings: [{ id, when, text }]` give the closing narration the
    authored outcome that holds.
 
+### Discovering is not interacting
+
+Discovery and interaction stay separate steps, as they are today for secret doors (PR 12, ADR 0023).
+A `discovery` consequence, a telltale found by inspection or an NPC's `tell` makes something known:
+the party learns it exists and reads its clue. It never changes an object's state, never moves an
+item and never triggers an interaction's outcomes. Opening a found compartment, taking what is in
+it or operating a found mechanism is a separate action the player chooses, resolved by its own
+mechanism, interaction or ruling. `concealedBy` extends from doors to features and containers
+(R3), with the same rule: finding the compartment reveals it, closed, with its contents still
+inside. Purpose checks (ADR 0023) already forbid a search from changing objects or custody; the
+session enforces the same for every discovery.
+
+### Smaller records
+
 Two smaller records complete the set:
 
 - **Handouts** (R7): `handouts/<id>.md` with a title, player-facing text, an optional image and the
   secret that reveals it. The journal shows a handout to the holder who knows that secret.
-- **Follow and escort** (R6): `{ category: 'follow', npcId, leaderId }` and its stop form. The
-  session moves followers when their leader changes region, over legal paths and through ways the
-  party can use, into free cells, and refuses honestly otherwise (a shut door, an unknown panel, an
-  NPC who is unconscious, hostile or unwilling). This is the first executable effect of the
-  existing `recruit-companion` category. Companion tactics stay in phase 8 (owner decision D4).
+- **Escort** (R6): `{ category: 'escort', npcId, leaderId }` and `{ category: 'end-escort', npcId }`.
+  The session moves an escorted NPC when its leader changes region, over legal paths and through
+  ways the party can use, into free cells. Escort is an **engine category**, available under every
+  GM profile like `custody`, because leaving a rescued NPC stranded is not a matter of GM style
+  (owner, 2026-12-15). It never overrides the world: the session refuses it honestly when the NPC
+  is unwilling, unconscious, restrained by declared state (still tied up), out of reach, or when
+  the way is shut, unknown or impassable. Willingness comes from content: an optional
+  `escort: { willingWhen }` condition on the placement, otherwise the NPC is willing only when
+  friendly. The same record covers an authored ally who accompanies the party for one adventure
+  (a simplified solo companion, owner decision D4), joined by an authored interaction.
+  **Escort is not recruitment.** `recruit-companion` stays a GM profile category for a permanent
+  adventuring companion with its own sheet, loyalty and tactics, planned for phase 8; escort
+  carries none of that and ends with the adventure.
 
 Room records gain conditional lines (`lines: [{ when, text }]`), server-only `gmNotes`, and an
 authored `searchFinds` text for a general search. Portable objects gain an optional `valueCp`
@@ -151,10 +178,15 @@ total time, tokens and cost per action.
 Unpublished adventure content, GM-only information, secrets, solutions and hidden state stay out of
 the public repository and the public client bundle (owner decision D1). The minimum work:
 
-1. **A private content root.** The server takes a second content directory (for example
-   `--content-private <dir>`) outside the public repository: a private repository or a local folder
-   on the owner's PC. It is merged with `content/` and validated by the same schemas. A
-   `.gitignore` entry for a conventional in-tree name protects against accidental commits.
+1. **A private content repository** (owner, 2026-12-15). Authored adventures live in a separate
+   private GitHub repository, not yet created, holding only content: `adventures/<id>/` folders in
+   the module layout, their handouts and their walkthrough tests. The server takes it as a second
+   content root (for example `--content-private <dir>`, a local clone such as the one beside the
+   engine on the owner's PC), merges it with `content/` and validates it with the same schemas. The
+   engine repository never depends on it: public CI, the public build and local play work without
+   it. A `.gitignore` entry for a conventional in-tree clone path guards against accidental commits.
+   The private repository's own CI checks out the public engine at a pinned commit and runs
+   `validate:content` and its walkthrough tests against it.
 2. **No adventure content in the client.** The client already renders the map from the projected
    player view (`PlayerView.location.map`), not from content. What remains is in
    `apps/client/src/app/bootstrap.ts`: the hard-coded adventure id and the hero placement and
@@ -167,7 +199,7 @@ the public repository and the public client bundle (owner decision D1). The mini
    fixture, and projection tests extend to every new server-only field (declared `gm` state, NPC
    knowledge, disguises, interactions' outcomes, room GM notes).
 5. **Private tests stay private.** Walkthrough tests that use a private adventure live with that
-   content (the private repository's CI or a local run). Public CI tests only neutral fixtures.
+   content, in the private repository's CI. Public CI tests only neutral fixtures.
 
 This is one PR (planned R7, together with the loader, handouts and the adventure picker). The
 public/secret field split that ADR 0005 plans for shipping builds remains future work; the private
@@ -185,16 +217,17 @@ root covers development until then.
 - Authors must declare state and knowledge up front (`docs/ADVENTURE_AUTHORING.md`). That is more
   work per module than prose, and it is the point.
 
-## Open points for owner review
+## Resolved points (owner, 2026-12-15)
 
-1. **`follow` and GM profiles.** Should following be an engine category that every profile may use
-   (like `custody`, a fact of the world), or stay under `recruit-companion`, which profiles may
-   withhold? Proposed: engine category for escort, so a strict GM cannot strand a rescued NPC.
-2. **Vision §16 and roadmap phase 10.** The demonstration adventure is now called Traditions
-   (formerly The Hollow Bell). The roadmap is updated; `PROJECT_VISION.md` needs an Appendix A
-   amendment, which only the owner approves.
-3. **Where private content lives.** A private GitHub repository (CI for private walkthrough tests,
-   backed up) or a folder on the owner's PC only. Proposed: a private repository.
-4. **Phase placement of minimal follow.** The roadmap puts companions in phase 8; this ADR moves a
-   minimal follow and escort into phase 3 step 5 (approved as scope in D4), leaving companion
-   behaviour in phase 8.
+1. **Escort is an engine category** available to every GM profile, bounded by NPC willingness,
+   world state, access and physical feasibility, and distinct from recruiting a permanent companion
+   (§2, "Escort").
+2. **Traditions.** The demonstration adventure is renamed from The Hollow Bell to Traditions, with
+   a revised premise; `PROJECT_VISION.md` §16 and Appendix A are amended. Unpublished details stay
+   in the private content repository.
+3. **Private content repository.** A separate private GitHub repository holds authored adventures
+   (§6). It is documented here and will be created when R7 needs it.
+4. **Phase placement.** Minimal escort and the simplified solo companion are in phase 3 step 5
+   (owner decision D4); permanent companions and their behaviour stay in phase 8.
+5. **Interaction words** help recognize obvious actions and never limit what players may say
+   (§2, item 3). **Discovery and interaction stay separate** (§2, "Discovering is not interacting").

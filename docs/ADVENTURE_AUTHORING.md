@@ -1,7 +1,7 @@
 # Adventure authoring standard
 
 How to write an adventure module that any of the five Game Masters (GMs) can run on any supported
-model, without adventure-specific engine code. The format is decided in ADR 0024 (**proposed**).
+model, without adventure-specific engine code. The format is decided in ADR 0024 (accepted 2026-12-15; implementation planned).
 
 Status of what this guide describes:
 
@@ -10,14 +10,15 @@ Status of what this guide describes:
   mechanisms), secrets (secret doors and lore), NPC placements (attitude, public description, GM
   notes, secrets they can tell), custody, one objective.
 - **Planned** (phase 3 step 5, PRs R2 to R7): declared state, conditions, authored interactions,
-  NPC knowledge and `tell`, disguises, several objectives and endings, handouts, follow and escort,
-  conditional room lines, item values, the private content root.
+  NPC knowledge and `tell`, disguises, concealed features, several objectives and endings, handouts,
+  escort, conditional room lines, item values, the private content repository.
 - **Later phases**: combat statistics (6, 7), an in-game clock (needs an ADR), movement between
   locations (4), companion tactics (8).
 
 Examples use a neutral illustrative adventure, _The Stopped Clock_: a town clock tower whose
 pendulum weight was stolen, a nervous warden, a hidden stair and a jammed winch. It is not a real
-module. Field names marked _planned_ follow ADR 0024 and may change in review.
+module. Field names marked _planned_ follow ADR 0024 (accepted) and may still change during
+implementation.
 
 ## 1. Five layers
 
@@ -113,7 +114,7 @@ The first pilot review found each of these missing or contradictory. Check every
 | "If X then Y" rules                     | Declared state, conditions, authored interactions      | Planned (R2, R3)   |
 | NPC voice, motives, knowledge           | Placement `npc` with knowledge lists                   | Lists planned (R4) |
 | A creature that looks like an object    | Placement `disguise`                                   | Planned (R5)       |
-| Rescue or escort                        | `follow` consequence                                   | Planned (R6)       |
+| Rescue or escort                        | `escort` consequence, `escort.willingWhen`             | Planned (R6)       |
 | Quests, rewards, endings                | `objectives`, `endings`, custody of reward items       | Planned (R2)       |
 | Handouts                                | `handouts/<id>.md`                                     | Planned (R7)       |
 | Stat blocks, encounter rows             | GM notes with provenance until phases 6 and 7          | Later              |
@@ -123,7 +124,7 @@ Files for one adventure (layout planned in R7; today everything is in `adventure
 
 ```text
 content/adventures/<id>/            (public adventures)
-<private root>/adventures/<id>/     (unpublished adventures, never in the public repo)
+<private content repository>/adventures/<id>/   (unpublished adventures, never in the public repo)
   adventure.json      metadata, primer, canon facts, state, objectives, endings, start
   locations/<id>.json map, regions, edges, rooms
   cast.json           placements and NPC knowledge
@@ -222,6 +223,14 @@ anything that can be carried `portable: true`.
 Finding a secret never opens it; opening is a mechanism or an interaction. A lore secret
 (`"kind": "lore"`) carries a fact instead of a door.
 
+**Discovering is not interacting.** A discovery makes something known; it never opens it, moves
+what is inside or triggers an interaction. The same holds for a concealed feature or container
+(planned, R3): finding a compartment under a floorboard reveals a closed compartment with its
+contents still inside. Opening it and taking the contents are separate actions the player
+chooses, each with its own mechanism, interaction or ruling. Write the discovery's `clue` as what
+is seen, not as what is done ("a loose board, with a box beneath it", not "you lift the board and
+take the box").
+
 ### 4.5 Declared state (planned, R2)
 
 ```json
@@ -277,7 +286,13 @@ raise it as an engine question; do not work around it in prose.
 
 A no-roll interaction uses `"resolution": "no-roll"`. Offer several interactions for one goal
 (oil it: no roll; force it: a check) so creative routes stay authored. Players are never limited to
-the list: when nothing fits, the GM improvises within declared state and facts. Authored DCs are
+the list: when nothing fits, the GM improvises within declared state and facts.
+
+`words` are an optimization for recognizing obvious actions without a model call. They are never a
+password: players never have to guess wording. Phrasing the words do not catch goes to the GM as
+usual, and the GM can still choose the matching authored interaction ("I work some grease into the
+gears" is the same interaction as "oil the winch"). List the plain verbs and nouns a player is
+likely to use; do not try to list every synonym. Authored DCs are
 fixed apart from the campaign difficulty setting.
 
 ### 4.8 NPC knowledge (planned, R4; the placement itself is implemented)
@@ -318,8 +333,8 @@ engine refuses a `tell` or a `discovery` the NPC does not hold, so a model canno
 
 Existing vocabulary (implemented): `npc-attitude`, `discovery`, `environment`, `custody`,
 `temporary-effect`, `rename-entity`, and the recorded facts (`promise`, `relationship`, `faction`,
-`quest-path`, `narrative-event`, `distraction`). Planned: `set-state` (R2), `tell` (R4), `follow`
-(R6). Authors use the same vocabulary in interaction outcomes as GMs use in rulings.
+`quest-path`, `narrative-event`, `distraction`). Planned: `set-state` (R2), `tell` (R4), `escort`
+and `end-escort` (R6). Authors use the same vocabulary in interaction outcomes as GMs use in rulings.
 
 ```json
 [
@@ -385,7 +400,7 @@ For a private adventure, these tests live with its content, not in the public re
   secrets, NPC knowledge, disguises and interaction outcomes are server-only by construction.
 - Never put a secret in a room `description`, an object `description`, a `stateDescriptions` entry
   players can see, an objective's `text` or a public NPC `description`.
-- Unpublished modules live in the private content root (ADR 0024 §6), never in `content/`.
+- Unpublished modules live in the private content repository (ADR 0024 §6), never in `content/`.
 
 ## 6. Before you submit a module
 
@@ -395,4 +410,4 @@ For a private adventure, these tests live with its content, not in the public re
 - [ ] Every NPC has knowledge lists, goals and limits.
 - [ ] Every non-SRD mechanic is labelled.
 - [ ] Walkthroughs are written as tests and pass with the mock GM.
-- [ ] Content validation passes (`pnpm validate:content`; the private root has its own run).
+- [ ] Content validation passes (`pnpm validate:content`; the private repository's CI runs it too).

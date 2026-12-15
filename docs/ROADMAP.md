@@ -77,16 +77,17 @@ Phase 3 order of work:
    version 6 (`docs/AI_GM_SPEC.md`, "Grounding, authored interactions and retries"). **Waiting on
    the owner:** the playtest of all five GMs on both models, then the Haiku versus Sonnet benchmark
    (1 to 3 second target, time to first narration token, paths, creative quality).
-5. **Planned (proposed 2026-12-15, ADR 0024): first authored module, text only.** A late phase 3
+5. **Planned (ADR 0024, accepted 2026-12-15): first authored module, text only.** A late phase 3
    milestone after the Old Crypt playtest and benchmark in step 4; it adds to the phase 3
    requirements and replaces none of them. The pilot module The Ratcatcher runs as a second
    text-only scenario; the Old Crypt stays as the regression scenario. Generic engine work, one PR
    each, every one tested on neutral fixtures: R1 the module format ADR and
    `docs/ADVENTURE_AUTHORING.md` (this PR); R2 declared state, conditions, several objectives and
    endings; R3 authored interactions; R4 NPC knowledge, `tell`, room-scoped GM context with a
-   budget and the `contextRichness` setting; R5 disguised creatures; R6 follow and escort (a
-   simplified solo companion); R7 the private content root, module loader, handouts and adventure
-   picker; R8 the module content and walkthrough tests, kept in the private content root; R9 the
+   budget and the `contextRichness` setting; R5 disguised creatures; R6 escort, an engine category for
+   willing NPCs, which also covers a simplified solo companion (permanent companions stay in
+   phase 8); R7 the private content root (a separate private content repository, not yet created), module loader, handouts and adventure
+   picker; R8 the module content and walkthrough tests, kept in the private content repository; R9 the
    probe set comparing `full` and `lean` context on identical mechanics. Scope (owner decision D4):
    one player with a new level 3 test character (thieves' tools, no darkvision; Wren stays with
    the Old Crypt), no combat (violence is ruled as a bounded complication), no in-game clock, one

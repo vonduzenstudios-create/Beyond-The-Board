@@ -20,6 +20,6 @@ In local mode the whole content folder is bundled into the client, so a determin
 read secrets in devtools. Acceptable for development; not for distribution.
 
 2026-12-15: ADR 0024 §6 plans the minimum for development: unpublished adventures live in a
-private content root that only the server loads, and the client stops reading adventure content
+separate private content repository that only the server loads, and the client stops reading adventure content
 (it already renders the map from the projected view). The field-level public/secret split for
 shipping builds stays planned here.
