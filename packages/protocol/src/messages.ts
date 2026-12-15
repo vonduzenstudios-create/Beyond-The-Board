@@ -1,5 +1,6 @@
 import { RuntimeIdSchema } from '@btb/core';
 import { z } from 'zod';
+import { AdjudicationIdSchema } from './adjudication';
 import { CommandSchema, RejectionSchema } from './commands';
 import { GameEventSchema } from './events';
 import { PlayerViewSchema } from './view';
@@ -18,11 +19,17 @@ export const ServerMessageSchema = z.discriminatedUnion('type', [
     type: z.literal('welcome'),
     protocolVersion: z.number().int().positive(),
     view: PlayerViewSchema,
+    /** The host's clock when sent, so clients can show deadlines in their own time. */
+    hostTime: z.number(),
   }),
   z.object({
     type: z.literal('command-result'),
     commandId: RuntimeIdSchema,
-    outcome: z.enum(['accepted', 'rejected']),
+    /**
+     * `queued`: waiting for the GM's attention; a later result for the same id gives the final
+     * outcome. `cancelled`: a queued command that will never run.
+     */
+    outcome: z.enum(['accepted', 'rejected', 'queued', 'cancelled']),
     rejection: RejectionSchema.optional(),
     /**
      * True when this command id was already handled for this player: the outcome is the original
@@ -35,6 +42,18 @@ export const ServerMessageSchema = z.discriminatedUnion('type', [
     type: z.literal('update'),
     events: z.array(GameEventSchema),
     view: PlayerViewSchema,
+    hostTime: z.number(),
+  }),
+  /**
+   * Streamed GM narration (ADR 0016 section 7). Transient: outside the event log, filtered per
+   * recipient like events. The final text arrives once as a NarrationDelivered event.
+   */
+  z.object({
+    type: z.literal('narration'),
+    adjudicationId: AdjudicationIdSchema,
+    /** Text to append. */
+    delta: z.string(),
+    done: z.boolean(),
   }),
   z.object({ type: z.literal('error'), message: z.string() }),
 ]);

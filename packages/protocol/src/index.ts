@@ -1,5 +1,6 @@
 export * from './version';
 export * from './shared';
+export * from './adjudication';
 export * from './commands';
 export * from './events';
 export * from './view';

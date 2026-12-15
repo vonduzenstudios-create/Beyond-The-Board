@@ -1,8 +1,17 @@
 export { createWorld, type SessionWorld } from './world';
 export { createInitialState, type PlayerSetup, type SessionSetup } from './setup';
-export { createGameSession, type GameSession, type SubmitResult } from './session';
+export {
+  createGameSession,
+  type CommittedBatch,
+  type GameSession,
+  type GameSessionOptions,
+  type LedgerChange,
+  type PreparedSubmission,
+  type SubmitResult,
+} from './session';
 export {
   createSessionHost,
+  DEFAULT_DISCONNECT_GRACE_MS,
   type HostConnection,
   type SessionHost,
   type SessionHostOptions,
@@ -15,23 +24,48 @@ export {
   type RestoreResult,
 } from './save';
 export {
+  activeAdjudication,
+  AdjudicationTimingSchema,
+  DEFAULT_TIMING,
+  knowledgeOf,
+  presenceKey,
   SessionStateSchema,
-  type SessionState,
+  type AdjudicationRecord,
+  type AdjudicationTiming,
   type CreatureRecord,
+  type KnowledgeRecord,
   type PlayerRecord,
+  type SessionState,
 } from './state';
 export {
   authorizeIssuer,
   GM_ISSUER,
   IssuerSchema,
   playerIssuer,
+  SYSTEM_ISSUER,
   type Issuer,
   type IssuerPolicy,
 } from './issuer';
 export {
+  applyLedgerChange,
   CommandLedgerSchema,
   LEDGER_ENTRIES_PER_ISSUER,
   type CommandLedger,
+  type LedgerEntry,
   type LedgerOutcome,
 } from './ledger';
-export { AudienceSchema, type Audience, type RecordedEvent } from './audience';
+export { AudienceSchema, RecordedEventSchema, type Audience, type RecordedEvent } from './audience';
+export { checkInvariants } from './invariants';
+export { dueTimers, nextDeadline } from './timers';
+export { projectEventFor } from './projection';
+export {
+  creatureFootprint,
+  currentMap,
+  distanceFeet,
+  isCreatureVisibleToParty,
+  isObjectVisibleToParty,
+  objectCells,
+  regionIdsOf,
+} from './knowledge';
+export { effectiveSettings } from './adjudication/common';
+export { MAX_ATTEMPTS_PER_STAGE } from './handlers/gm-stage';

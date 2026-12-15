@@ -4,6 +4,8 @@ import { accept, reject, type CommandDefinition } from './types';
 /** The campaign host chooses the GM. Everyone sees the choice. */
 export const selectGameMaster: CommandDefinition<'SelectGameMaster'> = {
   issuers: { player: 'host' },
+  // No character acts: refused while the GM is busy rather than queued (ADR 0016 section 1).
+  consequential: { actingCharacter: () => undefined },
   notPermitted: `Only the host can choose the ${TERMS.gameMaster}.`,
   handle: ({ world, state }, command) => {
     const { gameMasterId } = command.payload;

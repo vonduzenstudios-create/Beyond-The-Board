@@ -6,7 +6,7 @@
   "provenance": "homebrew",
   "size": "medium",
   "speedFeet": 30,
-  "description": "Placeholder adventurer for the first playable milestone. Full level-five characters arrive with the rules engine.",
+  "description": "Wren Ashford, a curious young relic-hunter and the predefined test character for the phase 3 playtest. Only ability scores and skill proficiencies exist so far; the full character system arrives with the rules engine.",
   "miniature": {
     "build": "average",
     "heightMeters": 1.75,
@@ -20,5 +20,15 @@
     },
     "accessories": ["sword", "shield"],
     "effects": []
-  }
+  },
+  "abilities": {
+    "strength": 13,
+    "dexterity": 14,
+    "constitution": 12,
+    "intelligence": 12,
+    "wisdom": 13,
+    "charisma": 15
+  },
+  "proficiencyBonus": 2,
+  "skillProficiencies": ["athletics", "investigation", "persuasion", "sleight-of-hand"]
 }

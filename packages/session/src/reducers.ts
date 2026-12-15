@@ -1,9 +1,20 @@
-import type { GameEvent } from '@btb/protocol';
-import type { SessionState } from './state';
+import type { GameEvent, GameEventOf, Holder } from '@btb/protocol';
+import {
+  CHRONICLE_KEPT,
+  emptyKnowledge,
+  holderKey,
+  MEMORY_KEPT,
+  TERMINAL_RECORDS_KEPT,
+  type AdjudicationRecord,
+  type CreatureRecord,
+  type KnowledgeRecord,
+  type SessionState,
+} from './state';
 
 /**
  * Applies a committed event to state. Pure and total: every event type has exactly one case, and
- * the same events always produce the same state (replays and tests rely on this).
+ * the same events always produce the same state (replays, recovery and tests rely on this).
+ * Revisions (ADR 0016 section 5) are bumped here, so replay reproduces them.
  */
 export function applyEvent(state: SessionState, event: GameEvent): SessionState {
   const next: SessionState = { ...state, lastSeq: event.seq };
@@ -12,32 +23,331 @@ export function applyEvent(state: SessionState, event: GameEvent): SessionState 
       return { ...next, gameMasterId: event.payload.gameMasterId };
     case 'CampaignSettingsChanged':
       return { ...next, campaignOverrides: { ...event.payload.overrides } };
-    case 'CreatureMoved': {
-      const creature = state.creatures[event.payload.entityId];
-      if (!creature)
-        throw new Error(`CreatureMoved for unknown creature ${event.payload.entityId}`);
-      return {
-        ...next,
-        creatures: {
-          ...state.creatures,
-          [creature.entityId]: { ...creature, position: event.payload.to },
-        },
-      };
-    }
+    case 'CreatureMoved':
+      return applyCreatureMoved(next, event);
     case 'RegionsRevealed': {
-      const { locationId, regionIds } = event.payload;
-      const known = new Set(state.partyKnowledge.revealedRegions[locationId] ?? []);
-      for (const id of regionIds) known.add(id);
+      const { locationId, regionIds, holder } = event.payload;
+      return updateKnowledge(next, holder, (record) => {
+        const known = new Set(record.revealedRegions[locationId] ?? []);
+        for (const id of regionIds) known.add(id);
+        return {
+          ...record,
+          revealedRegions: { ...record.revealedRegions, [locationId]: [...known].sort() },
+        };
+      });
+    }
+    case 'IntentDeclared': {
+      const p = event.payload;
+      const record: AdjudicationRecord = {
+        id: p.adjudicationId,
+        actorId: p.actorId,
+        declaredBy: p.declaredBy,
+        intentType: p.intentType,
+        targetIds: [...p.targetIds],
+        text: p.text,
+        locationId: p.locationId,
+        status: 'pending',
+        stage: 'adjudication',
+        attempt: 0,
+        basis: null,
+        preconditions: [],
+        participants: [],
+        participation: null,
+        clarification: null,
+        check: null,
+        request: null,
+        shownDc: null,
+        rollDeadlineAt: null,
+        roll: null,
+        createdAt: p.createdAt,
+        deadlineAt: p.deadlineAt,
+        capAt: p.capAt,
+        terminal: null,
+        narrated: false,
+      };
       return {
-        ...next,
-        partyKnowledge: {
-          ...state.partyKnowledge,
-          revealedRegions: {
-            ...state.partyKnowledge.revealedRegions,
-            [locationId]: [...known].sort(),
-          },
+        ...putRecord(next, record),
+        attention: {
+          adjudicationId: p.adjudicationId,
+          actorId: p.actorId,
+          phase: 'adjudicating',
+          presentationDeadlineAt: null,
         },
       };
     }
+    case 'AdjudicationAttemptStarted':
+      return updateRecord(next, event.payload.adjudicationId, (record) => ({
+        ...record,
+        stage: event.payload.stage,
+        attempt: event.payload.attempt,
+        basis: event.payload.basis,
+        deadlineAt: event.payload.deadlineAt,
+      }));
+    case 'ClarificationRequested':
+      return updateRecord(next, event.payload.adjudicationId, (record) => ({
+        ...record,
+        status: 'clarifying',
+        clarification: { question: event.payload.question },
+        deadlineAt: event.payload.deadlineAt,
+      }));
+    case 'ClarificationAnswered':
+      return updateRecord(next, event.payload.adjudicationId, (record) => ({
+        ...record,
+        status: 'pending',
+        clarification: record.clarification
+          ? { ...record.clarification, answer: event.payload.text }
+          : null,
+        deadlineAt: event.payload.deadlineAt,
+      }));
+    case 'ParticipantJoined':
+      return updateRecord(next, event.payload.adjudicationId, (record) => ({
+        ...record,
+        participants: [
+          ...record.participants,
+          {
+            characterId: event.payload.characterId,
+            kind: event.payload.kind,
+            text: event.payload.text,
+          },
+        ],
+      }));
+    case 'ParticipationRequested':
+      return updateRecord(next, event.payload.adjudicationId, (record) => ({
+        ...record,
+        participation: {
+          characterIds: [...event.payload.characterIds],
+          prompt: event.payload.prompt,
+          deadlineAt: event.payload.deadlineAt,
+        },
+      }));
+    case 'CheckCommitted':
+      return updateRecord(next, event.payload.adjudicationId, (record) => ({
+        ...record,
+        status: 'awaiting-roll',
+        check: event.payload.check,
+        preconditions: [...event.payload.preconditions],
+        request: event.payload.request,
+        rollDeadlineAt: event.payload.rollDeadlineAt,
+        participation: null,
+      }));
+    case 'RollRequested':
+      return updateRecord(next, event.payload.adjudicationId, (record) => ({
+        ...record,
+        shownDc: event.payload.dc ?? null,
+      }));
+    case 'CheckRolled': {
+      const p = event.payload;
+      return updateRecord(next, p.adjudicationId, (record) => ({
+        ...record,
+        status: 'rolled',
+        stage: 'interpretation',
+        attempt: 0,
+        basis: null,
+        roll: {
+          method: p.method,
+          initiatedBy: p.initiatedBy,
+          rawDice: [...p.rawDice],
+          kept: [...p.kept],
+          modifierTotal: p.modifierTotal,
+          total: p.total,
+          success: p.success,
+        },
+        deadlineAt: p.deadlineAt,
+      }));
+    }
+    case 'RngAdvanced':
+      return { ...next, rng: event.payload.state };
+    case 'NpcAttitudeChanged':
+      return updateCreature(next, event.payload.entityId, (creature) => ({
+        ...creature,
+        attitude: event.payload.to,
+      }));
+    case 'SecretDiscovered':
+      return updateKnowledge(next, event.payload.holder, (record) => ({
+        ...record,
+        discoveredSecrets: [
+          ...new Set([...record.discoveredSecrets, event.payload.secretId]),
+        ].sort(),
+      }));
+    case 'ObjectStateChanged': {
+      const object = state.objects[event.payload.objectId];
+      if (!object)
+        throw new Error(`ObjectStateChanged for unknown object ${event.payload.objectId}`);
+      return {
+        ...next,
+        objects: {
+          ...state.objects,
+          [object.id]: { ...object, state: event.payload.to, rev: object.rev + 1 },
+        },
+      };
+    }
+    case 'TemporaryEffectChanged':
+      return updateCreature(next, event.payload.entityId, (creature) => {
+        const effects = new Set(creature.effects);
+        if (event.payload.applied) effects.add(event.payload.effect);
+        else effects.delete(event.payload.effect);
+        return { ...creature, effects: [...effects].sort() };
+      });
+    case 'EntityRenamed':
+      return updateCreature(next, event.payload.entityId, (creature) => ({
+        ...creature,
+        name: event.payload.name,
+      }));
+    case 'FactRecorded': {
+      const p = event.payload;
+      let result = updateKnowledge(next, p.holder, (record) => ({
+        ...record,
+        facts: [
+          ...record.facts,
+          { seq: event.seq, category: p.category, subjectIds: [...p.subjectIds], text: p.text },
+        ],
+      }));
+      for (const subjectId of p.subjectIds) {
+        if (!result.creatures[subjectId] || result.creatures[subjectId].faction === 'party')
+          continue;
+        result = updateCreature(result, subjectId, (creature) => ({
+          ...creature,
+          memory: [...creature.memory, p.text].slice(-MEMORY_KEPT),
+        }));
+      }
+      return result;
+    }
+    case 'ConsequenceNotApplied':
+      return next;
+    case 'AdjudicationEnded': {
+      const p = event.payload;
+      const ended = updateRecord(next, p.adjudicationId, (record) => ({
+        ...record,
+        status: p.status,
+        participation: null,
+        terminal: { reason: p.reason },
+      }));
+      return {
+        ...ended,
+        attention: {
+          adjudicationId: p.adjudicationId,
+          actorId: p.actorId,
+          phase: 'presenting',
+          presentationDeadlineAt: p.presentationDeadlineAt,
+        },
+      };
+    }
+    case 'NarrationDelivered': {
+      const p = event.payload;
+      const narrated = updateRecord(next, p.adjudicationId, (record) => ({
+        ...record,
+        narrated: true,
+      }));
+      return {
+        ...narrated,
+        chronicle: [
+          ...narrated.chronicle,
+          { adjudicationId: p.adjudicationId, text: p.text, holder: p.holder },
+        ].slice(-CHRONICLE_KEPT),
+      };
+    }
+    case 'PresentationEnded':
+      return pruneRecords({ ...next, attention: null });
+    case 'ActionQueued': {
+      const p = event.payload;
+      if (!p.command) throw new Error('ActionQueued without its command');
+      return {
+        ...next,
+        actionQueue: [
+          ...state.actionQueue,
+          {
+            queueId: p.queueId,
+            playerId: p.playerId,
+            characterId: p.characterId,
+            commandId: p.command.id,
+            command: p.command,
+            enqueuedAt: p.enqueuedAt,
+          },
+        ],
+      };
+    }
+    case 'QueuedActionCancelled':
+    case 'QueuedActionReleased':
+      return {
+        ...next,
+        actionQueue: state.actionQueue.filter((entry) => entry.queueId !== event.payload.queueId),
+      };
   }
+}
+
+function applyCreatureMoved(
+  state: SessionState,
+  event: GameEventOf<'CreatureMoved'>,
+): SessionState {
+  const { entityId, to, fromRegions, toRegions, locationId } = event.payload;
+  const moved = updateCreature(state, entityId, (creature) => ({ ...creature, position: to }));
+  // Presence revisions catch arrivals and departures that no entity's own revision shows.
+  const from = new Set(fromRegions);
+  const into = new Set(toRegions);
+  const presence = { ...moved.presence };
+  for (const id of new Set([...from, ...into])) {
+    if (from.has(id) && into.has(id)) continue;
+    const key = `${locationId}/${id}`;
+    presence[key] = (presence[key] ?? 0) + 1;
+  }
+  return { ...moved, presence };
+}
+
+function updateCreature(
+  state: SessionState,
+  entityId: string,
+  change: (creature: CreatureRecord) => CreatureRecord,
+): SessionState {
+  const creature = state.creatures[entityId];
+  if (!creature) throw new Error(`Event for unknown creature ${entityId}`);
+  return {
+    ...state,
+    creatures: { ...state.creatures, [entityId]: { ...change(creature), rev: creature.rev + 1 } },
+  };
+}
+
+function updateKnowledge(
+  state: SessionState,
+  holder: Holder,
+  change: (record: KnowledgeRecord) => KnowledgeRecord,
+): SessionState {
+  const key = holderKey(holder);
+  return {
+    ...state,
+    knowledge: { ...state.knowledge, [key]: change(state.knowledge[key] ?? emptyKnowledge()) },
+  };
+}
+
+function putRecord(state: SessionState, record: AdjudicationRecord): SessionState {
+  return { ...state, adjudications: { ...state.adjudications, [String(record.id)]: record } };
+}
+
+function updateRecord(
+  state: SessionState,
+  adjudicationId: number,
+  change: (record: AdjudicationRecord) => AdjudicationRecord,
+): SessionState {
+  const record = state.adjudications[String(adjudicationId)];
+  if (!record) throw new Error(`Event for unknown adjudication ${adjudicationId}`);
+  return putRecord(state, change(record));
+}
+
+/**
+ * Keeps the last few terminal records and raises the watermark past the rest (ADR 0016 section
+ * 13), so a command naming a pruned adjudication is still recognised as over.
+ */
+function pruneRecords(state: SessionState): SessionState {
+  const terminal = Object.values(state.adjudications)
+    .filter((record) => record.terminal !== null)
+    .sort((a, b) => a.id - b.id);
+  const excess = terminal.length - TERMINAL_RECORDS_KEPT;
+  if (excess <= 0) return state;
+  const pruned = terminal.slice(0, excess);
+  const adjudications = { ...state.adjudications };
+  for (const record of pruned) delete adjudications[String(record.id)];
+  return {
+    ...state,
+    adjudications,
+    adjudicationWatermark: Math.max(state.adjudicationWatermark, pruned.at(-1)!.id),
+  };
 }

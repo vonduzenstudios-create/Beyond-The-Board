@@ -8,7 +8,12 @@ import {
   positionForAnchor,
   type GridCell,
 } from '@btb/spatial';
-import { creatureFootprint, newlyRevealedRegionIds, partyKnownMap } from '../knowledge';
+import {
+  creatureFootprint,
+  newlyRevealedRegionIds,
+  partyKnownMap,
+  regionIdsOf,
+} from '../knowledge';
 import { requireTemplate } from '../world';
 import { accept, reject, type CommandDefinition, type PendingEvent } from './types';
 
@@ -20,6 +25,7 @@ import { accept, reject, type CommandDefinition, type PendingEvent } from './typ
 export const moveCharacter: CommandDefinition<'MoveCharacter'> = {
   issuers: { player: 'any' },
   notPermitted: 'Only players move their characters.',
+  consequential: { actingCharacter: (command) => command.payload.characterId },
   handle: ({ world, state, issuer }, command) => {
     const { characterId, destination } = command.payload;
     const mover = state.creatures[characterId];
@@ -68,6 +74,8 @@ export const moveCharacter: CommandDefinition<'MoveCharacter'> = {
           to,
           path: path.cells.map((cell) => ({ col: cell.col, row: cell.row })),
           distanceFeet: path.costFeet,
+          fromRegions: regionIdsOf(world, mover),
+          toRegions: regionIdsOf(world, { ...mover, position: to }),
         },
         audience: { kind: 'party' },
       },
@@ -85,7 +93,7 @@ export const moveCharacter: CommandDefinition<'MoveCharacter'> = {
       if (regionIds.length > 0) {
         events.push({
           type: 'RegionsRevealed',
-          payload: { locationId: mover.locationId, regionIds },
+          payload: { locationId: mover.locationId, regionIds, holder: { kind: 'party' } },
           audience: { kind: 'party' },
         });
       }

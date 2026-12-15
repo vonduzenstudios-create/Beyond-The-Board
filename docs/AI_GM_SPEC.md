@@ -4,8 +4,10 @@ Status: **planned** for phase 3. Nothing in this document calls an AI model yet.
 GM profiles as data, campaign settings, the closed list of ruling categories, and a session that
 only changes through validated commands. Authority rules are fixed in ADR 0009. How adjudication
 runs while the world keeps moving (GM attention, the shared action queue, stale answers, timeouts,
-retries, recovery) is fixed in ADR 0016; durability and spend accounting in ADR 0017. Both are
-**planned**.
+retries, recovery) is fixed in ADR 0016; durability and spend accounting in ADR 0017. The
+session side of ADR 0016 is **implemented** (phase 3 step 1): every GM command below exists and is
+validated, tested with a scripted GM. The orchestrator, prompts, providers and spend ledger
+(`packages/gm`) are **planned**.
 
 ## Principles
 
@@ -90,6 +92,16 @@ separate secret-bearing contexts) apply on every path.
 `temporary-effect`, `distraction`, `quest-path`, `promise`, `narrative-event`, `discovery`,
 `environment` (`packages/rules/src/ruling-categories.ts`). Each profile lists the categories it
 may use; leniency settings bound their magnitude.
+
+Executable today (`ConsequenceSchema` in `packages/rules/src/adjudication.ts`): `npc-attitude`,
+`discovery` (a secret, to a holder), `environment` (an object's state), `temporary-effect`,
+`rename-entity`, and the fact categories (`promise`, `narrative-event`, `relationship`, `faction`,
+`quest-path`, `distraction`) recorded as facts known to a holder and remembered by the NPCs they
+concern. Facts have no mechanical effect yet; `recruit-companion` is not executable yet. A GM
+command whose consequences the profile does not allow, or that exceed the bounds committed with the
+check, is rejected `out-of-bounds` with nothing changed. A consequence that no longer applies when
+the answer arrives (the door is already open, nobody here could reveal that secret) is recorded as
+not applied; the rest apply.
 
 ## Providers, models and cost
 

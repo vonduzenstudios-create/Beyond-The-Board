@@ -1,13 +1,16 @@
 import type { Command, GameEvent, PlayerView, Rejection } from '@btb/protocol';
 import type { RecordedEvent } from './audience';
-import { definitionFor } from './handlers';
-import { authorizeIssuer, type Issuer } from './issuer';
+import { definitionFor, type PendingEvent } from './handlers';
+import { authorizeIssuer, playerIssuer, type Issuer } from './issuer';
+import { checkInvariants } from './invariants';
 import {
+  applyLedgerChange,
   commandFingerprint,
   emptyLedger,
   findEntry,
   recordEntry,
   type CommandLedger,
+  type LedgerEntry,
   type LedgerOutcome,
 } from './ledger';
 import { eventsVisibleTo, projectForPlayer } from './projection';
@@ -15,24 +18,82 @@ import { applyEvent } from './reducers';
 import type { SessionState } from './state';
 import type { SessionWorld } from './world';
 
-export type SubmitResult =
-  | { readonly outcome: 'accepted'; readonly events: readonly RecordedEvent[] }
-  | { readonly outcome: 'rejected'; readonly rejection: Rejection }
-  /** The issuer already sent this command; `original` is what happened then. Nothing changed. */
-  | { readonly outcome: 'duplicate'; readonly original: LedgerOutcome };
+/** One change to the command ledger, journaled with its batch (ADR 0017). */
+export interface LedgerChange {
+  readonly issuer: Issuer;
+  readonly entry: LedgerEntry;
+}
 
 /**
- * The authoritative game session. Synchronous and free of I/O: transports, AI orchestration and
- * persistence live outside and talk to it only through `submit` and the read methods.
+ * One durable change: the events a command committed (possibly none) and the ledger entries it
+ * wrote or moved. A submission produces one batch for the command itself and one more for each
+ * queued action that runs because attention came free (ADR 0016 section 3). The server journals
+ * each batch at its own journal position (ADR 0017).
+ */
+export interface CommittedBatch {
+  readonly issuer: Issuer;
+  readonly commandId: string;
+  readonly at: number;
+  readonly events: readonly RecordedEvent[];
+  readonly ledgerChanges: readonly LedgerChange[];
+}
+
+export type SubmitResult =
+  | {
+      readonly outcome: 'accepted';
+      readonly events: readonly RecordedEvent[];
+      readonly batches: readonly CommittedBatch[];
+    }
+  /** Waiting for the GM's attention. Its final outcome arrives in a later batch. */
+  | {
+      readonly outcome: 'queued';
+      readonly queueId: number;
+      readonly events: readonly RecordedEvent[];
+      readonly batches: readonly CommittedBatch[];
+    }
+  | {
+      readonly outcome: 'rejected';
+      readonly rejection: Rejection;
+      readonly batches: readonly CommittedBatch[];
+    }
+  /** The issuer already sent this command; `original` is what happened then. Nothing changed. */
+  | {
+      readonly outcome: 'duplicate';
+      readonly original: LedgerOutcome;
+      readonly batches: readonly CommittedBatch[];
+    };
+
+/**
+ * A submission computed against the current state but not yet applied. The server makes the
+ * batches durable before calling `commit` (ADR 0017: never acknowledge before the journal flush).
+ * Only one may be outstanding: committing after another submission was committed throws.
+ */
+export interface PreparedSubmission {
+  readonly result: SubmitResult;
+  commit(): void;
+}
+
+export interface GameSessionOptions {
+  /** Run `checkInvariants` after every submission and throw on a violation (tests, development). */
+  readonly assertInvariants?: boolean;
+}
+
+/**
+ * The authoritative game session. Synchronous and free of I/O: transports, AI orchestration,
+ * timers and persistence live outside and talk to it only through `submit` and the read methods.
  */
 export interface GameSession {
   readonly world: SessionWorld;
   /**
-   * Validates and, if valid, commits a command. Each submission is atomic: state, event log and
-   * command ledger change together or not at all. If a handler or reducer throws, nothing is
-   * committed and the error propagates to the caller.
+   * Validates and, if valid, commits a command issued at host time `at`. Each submission is
+   * atomic: state, event log and command ledger change together or not at all. If a handler or
+   * reducer throws, nothing is committed and the error propagates to the caller.
    */
-  submit(issuer: Issuer, command: Command): SubmitResult;
+  submit(issuer: Issuer, command: Command, at: number): SubmitResult;
+  /** As `submit`, but leaves applying the result to the caller (after a durable write). */
+  prepare(issuer: Issuer, command: Command, at: number): PreparedSubmission;
+  /** Applies a journaled batch during recovery: events through the reducers, then its ledger changes. */
+  replay(batch: CommittedBatch): void;
   /** Full authoritative state. Server-side use only: never send it to a client. */
   getState(): SessionState;
   /** Every committed event with its audience, oldest first. */
@@ -40,7 +101,7 @@ export interface GameSession {
   /** Handled commands per issuer, for saves. Server-side use only. */
   getCommandLedger(): CommandLedger;
   projectFor(playerId: string): PlayerView;
-  /** Events after `afterSeq` that `playerId` may see (for reconnects). */
+  /** Events after `afterSeq` that `playerId` may see, projected for them (reconnects). */
   eventsFor(playerId: string, afterSeq: number): GameEvent[];
 }
 
@@ -49,80 +110,70 @@ const UNAUTHORIZED: Record<'unknown-player' | 'no-gm', string> = {
   'no-gm': 'No Game Master is selected.',
 };
 
+interface Work {
+  state: SessionState;
+  ledger: CommandLedger;
+  readonly log: RecordedEvent[];
+  readonly batches: CommittedBatch[];
+}
+
 export function createGameSession(
   world: SessionWorld,
   initialState: SessionState,
   initialLog: readonly RecordedEvent[] = [],
   initialLedger: CommandLedger = emptyLedger(),
+  options: GameSessionOptions = {},
 ): GameSession {
   let state = initialState;
   let ledger = initialLedger;
   const log: RecordedEvent[] = [...initialLog];
 
+  const prepare = (issuer: Issuer, command: Command, at: number): PreparedSubmission => {
+    const work: Work = { state, ledger, log: [], batches: [] };
+    const result = run(world, work, issuer, command, at);
+    if (options.assertInvariants) {
+      const problems = checkInvariants(world, work.state, work.ledger);
+      if (problems.length > 0) {
+        throw new Error(`Invariants broken after ${command.type}:\n${problems.join('\n')}`);
+      }
+    }
+    const base = state;
+    let committed = false;
+    return {
+      result,
+      commit() {
+        if (committed) return;
+        if (state !== base)
+          throw new Error('Another submission was committed after this one was prepared');
+        committed = true;
+        state = work.state;
+        ledger = work.ledger;
+        log.push(...work.log);
+      },
+    };
+  };
+
   return {
     world,
-    submit(issuer, command) {
-      const authorization = authorizeIssuer(definitionFor(command).issuers, issuer, state);
-      // An unknown player has no ledger; anything else is checked against the issuer's own ids.
-      if (!authorization.ok && authorization.reason === 'unknown-player') {
-        return reject({ code: 'not-authorized', message: UNAUTHORIZED['unknown-player'] });
-      }
-
-      const fingerprint = commandFingerprint(command);
-      const previous = findEntry(ledger, issuer, command.id);
-      if (previous) {
-        if (previous.fingerprint === fingerprint)
-          return { outcome: 'duplicate', original: previous.outcome };
-        return reject({
-          code: 'command-id-conflict',
-          message: 'That command id was already used for a different command.',
-        });
-      }
-
-      const remember = (outcome: LedgerOutcome): CommandLedger =>
-        recordEntry(ledger, issuer, { commandId: command.id, fingerprint, outcome });
-
-      if (!authorization.ok) {
-        const rejection: Rejection = {
-          code: 'not-authorized',
-          message:
-            authorization.reason === 'no-gm'
-              ? UNAUTHORIZED['no-gm']
-              : definitionFor(command).notPermitted,
-        };
-        ledger = remember({ status: 'rejected', rejection });
-        return reject(rejection);
-      }
-
-      const result = definitionFor(command).handle({ world, state, issuer }, command);
-      if (!result.ok) {
-        ledger = remember({ status: 'rejected', rejection: result.rejection });
-        return reject(result.rejection);
-      }
-
-      // Build everything on locals first: a throw below leaves the session untouched.
+    prepare,
+    submit(issuer, command, at) {
+      const prepared = prepare(issuer, command, at);
+      prepared.commit();
+      return prepared.result;
+    },
+    replay(batch) {
       let next = state;
-      const committed: RecordedEvent[] = [];
-      for (const pending of result.events) {
-        const event = {
-          seq: next.lastSeq + 1,
-          type: pending.type,
-          payload: pending.payload,
-          causedBy: command.id,
-        } as GameEvent;
-        next = applyEvent(next, event);
-        committed.push({ event, audience: pending.audience, issuer });
+      for (const recorded of batch.events) {
+        if (recorded.event.seq !== next.lastSeq + 1) {
+          throw new Error(`Replay expected event ${next.lastSeq + 1}, got ${recorded.event.seq}`);
+        }
+        next = applyEvent(next, recorded.event);
       }
-      const nextLedger = remember({
-        status: 'accepted',
-        afterSeq: state.lastSeq,
-        lastSeq: next.lastSeq,
-      });
-
+      let nextLedger = ledger;
+      for (const change of batch.ledgerChanges) nextLedger = applyLedgerChange(nextLedger, change);
       state = next;
       ledger = nextLedger;
-      log.push(...committed);
-      return { outcome: 'accepted', events: committed };
+      log.push(...batch.events);
     },
     getState: () => state,
     getEventLog: () => log,
@@ -130,12 +181,245 @@ export function createGameSession(
     projectFor: (playerId) => projectForPlayer(world, state, playerId),
     eventsFor: (playerId, afterSeq) =>
       eventsVisibleTo(
+        world,
+        state,
         log.filter((recorded) => recorded.event.seq > afterSeq),
         playerId,
       ),
   };
 }
 
-function reject(rejection: Rejection): SubmitResult {
-  return { outcome: 'rejected', rejection };
+/** Handles one submission on the working copy, then runs queued actions while attention is free. */
+function run(
+  world: SessionWorld,
+  work: Work,
+  issuer: Issuer,
+  command: Command,
+  at: number,
+): SubmitResult {
+  const definition = definitionFor(command);
+  const authorization = authorizeIssuer(definition.issuers, issuer, work.state);
+  // An unknown player has no ledger; anything else is checked against the issuer's own ids.
+  if (!authorization.ok && authorization.reason === 'unknown-player') {
+    return {
+      outcome: 'rejected',
+      rejection: rejection('not-authorized', UNAUTHORIZED['unknown-player']),
+      batches: [],
+    };
+  }
+
+  const fingerprint = commandFingerprint(command);
+  const previous = findEntry(work.ledger, issuer, command.id);
+  if (previous) {
+    if (previous.fingerprint === fingerprint) {
+      return { outcome: 'duplicate', original: previous.outcome, batches: [] };
+    }
+    return {
+      outcome: 'rejected',
+      rejection: rejection(
+        'command-id-conflict',
+        'That command id was already used for a different command.',
+      ),
+      batches: [],
+    };
+  }
+
+  const refuse = (refusal: Rejection): SubmitResult => {
+    const entry: LedgerEntry = {
+      commandId: command.id,
+      fingerprint,
+      outcome: { status: 'rejected', rejection: refusal },
+    };
+    work.ledger = recordEntry(work.ledger, issuer, entry);
+    work.batches.push({
+      issuer,
+      commandId: command.id,
+      at,
+      events: [],
+      ledgerChanges: [{ issuer, entry }],
+    });
+    return { outcome: 'rejected', rejection: refusal, batches: work.batches };
+  };
+
+  if (!authorization.ok) {
+    return refuse(
+      rejection(
+        'not-authorized',
+        authorization.reason === 'no-gm' ? UNAUTHORIZED['no-gm'] : definition.notPermitted,
+      ),
+    );
+  }
+
+  // While another adjudication holds the GM's attention, consequential commands wait their turn.
+  if (definition.consequential && work.state.attention !== null) {
+    const characterId = definition.consequential.actingCharacter(command);
+    if (characterId === undefined) {
+      return refuse(rejection('not-now', 'Wait until the Game Master is free.'));
+    }
+    const character = work.state.creatures[characterId];
+    if (!character) return refuse(rejection('unknown-target', `No character "${characterId}".`));
+    if (issuer.kind !== 'player' || character.controlledBy !== issuer.playerId) {
+      return refuse(rejection('not-authorized', 'You can only act for characters you control.'));
+    }
+    const replaced = work.state.actionQueue.find((entry) => entry.characterId === characterId);
+    const pending: PendingEvent[] = [];
+    if (replaced) {
+      pending.push({
+        type: 'QueuedActionCancelled',
+        payload: { queueId: replaced.queueId, characterId, reason: 'replaced' },
+        audience: { kind: 'party' },
+      });
+    }
+    const queueId = work.state.lastSeq + pending.length + 1;
+    pending.push({
+      type: 'ActionQueued',
+      payload: { queueId, characterId, playerId: issuer.playerId, enqueuedAt: at, command },
+      audience: { kind: 'party' },
+    });
+    const entry: LedgerEntry = {
+      commandId: command.id,
+      fingerprint,
+      outcome: { status: 'queued', queueId },
+    };
+    const batch = commitBatch(work, issuer, command.id, at, pending, [{ issuer, entry }]);
+    return { outcome: 'queued', queueId, events: batch.events, batches: work.batches };
+  }
+
+  const outcome = definition.handle({ world, state: work.state, issuer, at }, command);
+  if (!outcome.ok) return refuse(outcome.rejection);
+
+  const afterSeq = work.state.lastSeq;
+  const pendingCount = outcome.events.length;
+  const entry: LedgerEntry = {
+    commandId: command.id,
+    fingerprint,
+    outcome: { status: 'accepted', afterSeq, lastSeq: afterSeq + pendingCount },
+  };
+  const batch = commitBatch(work, issuer, command.id, at, outcome.events, [{ issuer, entry }]);
+  advanceQueue(world, work, at);
+  return { outcome: 'accepted', events: batch.events, batches: work.batches };
+}
+
+/**
+ * Applies pending events to the working copy as one batch. Queued actions that the batch cancels
+ * move to their final ledger outcome in the same batch.
+ */
+function commitBatch(
+  work: Work,
+  issuer: Issuer,
+  commandId: string,
+  at: number,
+  pending: readonly PendingEvent[],
+  ledgerChanges: LedgerChange[],
+): CommittedBatch {
+  const before = work.state;
+  const committed: RecordedEvent[] = [];
+  let next = work.state;
+  for (const event of pending) {
+    const full = {
+      seq: next.lastSeq + 1,
+      type: event.type,
+      payload: event.payload,
+      causedBy: commandId,
+    } as GameEvent;
+    next = applyEvent(next, full);
+    committed.push({ event: full, audience: event.audience, issuer });
+  }
+  const changes = [...ledgerChanges];
+  for (const recorded of committed) {
+    if (recorded.event.type !== 'QueuedActionCancelled') continue;
+    const cancelledId = recorded.event.payload.queueId;
+    const entry = before.actionQueue.find((candidate) => candidate.queueId === cancelledId);
+    if (!entry) continue;
+    changes.push({
+      issuer: playerIssuer(entry.playerId),
+      entry: {
+        commandId: entry.commandId,
+        fingerprint: commandFingerprint(entry.command),
+        outcome: { status: 'cancelled' },
+      },
+    });
+  }
+  let ledger = work.ledger;
+  for (const change of changes) ledger = applyLedgerChange(ledger, change);
+  work.state = next;
+  work.ledger = ledger;
+  work.log.push(...committed);
+  const batch: CommittedBatch = {
+    issuer,
+    commandId,
+    at,
+    events: committed,
+    ledgerChanges: changes,
+  };
+  work.batches.push(batch);
+  return batch;
+}
+
+/**
+ * When attention is free, the head of the queue runs through the normal pipeline under its
+ * original issuer and id, against the current state: this is its revalidation. Repeats until a
+ * command takes attention or the queue is empty (ADR 0016 section 3).
+ */
+function advanceQueue(world: SessionWorld, work: Work, at: number): void {
+  while (work.state.attention === null && work.state.actionQueue.length > 0) {
+    const head = work.state.actionQueue[0]!;
+    const issuer = playerIssuer(head.playerId);
+    const fingerprint = commandFingerprint(head.command);
+    const release = (refusal?: Rejection): PendingEvent => ({
+      type: 'QueuedActionReleased',
+      payload: {
+        queueId: head.queueId,
+        characterId: head.characterId,
+        ...(refusal ? { rejection: refusal } : {}),
+      },
+      audience: { kind: 'party' },
+    });
+    const released = applyEvent(work.state, {
+      seq: work.state.lastSeq + 1,
+      type: 'QueuedActionReleased',
+      payload: { queueId: head.queueId, characterId: head.characterId },
+    });
+    const definition = definitionFor(head.command);
+    const authorization = authorizeIssuer(definition.issuers, issuer, released);
+    const outcome = authorization.ok
+      ? definition.handle({ world, state: released, issuer, at }, head.command)
+      : { ok: false as const, rejection: rejection('not-authorized', definition.notPermitted) };
+    if (!outcome.ok) {
+      commitBatch(
+        work,
+        issuer,
+        head.commandId,
+        at,
+        [release(outcome.rejection)],
+        [
+          {
+            issuer,
+            entry: {
+              commandId: head.commandId,
+              fingerprint,
+              outcome: { status: 'rejected', rejection: outcome.rejection },
+            },
+          },
+        ],
+      );
+      continue;
+    }
+    const afterSeq = work.state.lastSeq;
+    const events = [release(), ...outcome.events];
+    commitBatch(work, issuer, head.commandId, at, events, [
+      {
+        issuer,
+        entry: {
+          commandId: head.commandId,
+          fingerprint,
+          outcome: { status: 'accepted', afterSeq, lastSeq: afterSeq + events.length },
+        },
+      },
+    ]);
+  }
+}
+
+function rejection(code: Rejection['code'], message: string): Rejection {
+  return { code, message };
 }

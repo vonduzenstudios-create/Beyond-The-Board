@@ -5,8 +5,8 @@ import { fixtureContent, fixtureSession, move, selectGm } from './helpers';
 describe('save and load', () => {
   it('round-trips state, event history and RNG through JSON', () => {
     const session = fixtureSession(77);
-    session.submit(playerIssuer('host'), selectGm('beta'));
-    session.submit(playerIssuer('host'), move('hero-1', 5, 2));
+    session.submit(playerIssuer('host'), selectGm('beta'), 0);
+    session.submit(playerIssuer('host'), move('hero-1', 5, 2), 0);
     const json = JSON.stringify(createSaveFile(session));
 
     const restored = restoreSession(JSON.parse(json), fixtureContent());
@@ -16,7 +16,7 @@ describe('save and load', () => {
     expect(restored.session.getEventLog()).toEqual(session.getEventLog());
     expect(restored.session.projectFor('guest')).toEqual(session.projectFor('guest'));
     // Play continues with correct sequence numbers.
-    const next = restored.session.submit(playerIssuer('guest'), move('hero-2', 3, 3));
+    const next = restored.session.submit(playerIssuer('guest'), move('hero-2', 3, 3), 0);
     expect(next.outcome === 'accepted' && next.events[0]?.event.seq).toBe(4);
   });
 
@@ -39,6 +39,6 @@ describe('save and load', () => {
 
   it('rejects saves from a newer, unknown format version', () => {
     const save = createSaveFile(fixtureSession());
-    expect(restoreSession({ ...save, schemaVersion: 3 }, fixtureContent()).ok).toBe(false);
+    expect(restoreSession({ ...save, schemaVersion: 4 }, fixtureContent()).ok).toBe(false);
   });
 });

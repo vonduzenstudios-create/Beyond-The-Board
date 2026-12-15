@@ -167,3 +167,19 @@ export function buildGridMap(definition: MapDefinition): GridMap {
   }
   return { width, height, cellRegions, regions, walls, secretDoors };
 }
+
+/**
+ * The same map with some edges opened (discovered secret doors) and some closed (shut doors).
+ * Returns the map itself when nothing changes, so callers can rebuild freely.
+ */
+export function withEdgeChanges(
+  map: GridMap,
+  open: readonly EdgeKey[],
+  closed: readonly EdgeKey[],
+): GridMap {
+  if (open.length === 0 && closed.length === 0) return map;
+  const walls = new Set(map.walls);
+  for (const key of open) walls.delete(key);
+  for (const key of closed) walls.add(key);
+  return { ...map, walls };
+}

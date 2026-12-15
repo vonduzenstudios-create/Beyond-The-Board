@@ -1,6 +1,20 @@
 import { ContentIdSchema, RuntimeIdSchema } from '@btb/core';
-import { CampaignSettingOverridesSchema } from '@btb/rules';
+import {
+  CampaignSettingOverridesSchema,
+  CheckSpecSchema,
+  ConsequenceSchema,
+  IntentTypeSchema,
+  RawDieSchema,
+} from '@btb/rules';
 import { z } from 'zod';
+import {
+  AdjudicationIdSchema,
+  AdjudicationStageSchema,
+  AdjudicationStatusSchema,
+  BasisSchema,
+  QueueIdSchema,
+  StageRefSchema,
+} from './adjudication';
 import { GridCellSchema } from './shared';
 
 /**
@@ -31,11 +45,212 @@ export const MoveCharacterCommandSchema = command(
   }),
 );
 
+const PlayerText = z.string().trim().min(1).max(500);
+const GmText = z.string().trim().min(1).max(4000);
+
+// Player commands for adjudication (ADR 0016, ADR 0019).
+
+/** A creative action for the GM. Takes the GM's attention, or waits in the shared queue. */
+export const DeclareIntentCommandSchema = command(
+  'DeclareIntent',
+  z.object({
+    actorId: ContentIdSchema,
+    intentType: IntentTypeSchema,
+    /** Creatures or objects the action is aimed at. */
+    targetIds: z.array(ContentIdSchema).max(3).default([]),
+    /** The player's own words. Untrusted: shown to the GM wrapped and labelled. */
+    text: PlayerText,
+  }),
+);
+
+export const CancelIntentCommandSchema = command(
+  'CancelIntent',
+  z.object({ adjudicationId: AdjudicationIdSchema }),
+);
+
+export const AnswerClarificationCommandSchema = command(
+  'AnswerClarification',
+  z.object({ adjudicationId: AdjudicationIdSchema, text: PlayerText }),
+);
+
+export const RollInputSchema = z.discriminatedUnion('method', [
+  z.object({ method: z.literal('virtual') }),
+  /** Real dice rolled at the table, entered in slot order. An honor-system feature. */
+  z.object({ method: z.literal('manual'), dice: z.array(RawDieSchema).min(1).max(40) }),
+]);
+export type RollInput = z.infer<typeof RollInputSchema>;
+
+export const RollCheckCommandSchema = command(
+  'RollCheck',
+  z.object({ adjudicationId: AdjudicationIdSchema, input: RollInputSchema }),
+);
+
+/** Help or join in before a check is committed (participation window). */
+export const AssistCommandSchema = command(
+  'Assist',
+  z.object({
+    adjudicationId: AdjudicationIdSchema,
+    characterId: ContentIdSchema,
+    kind: z.enum(['assist', 'cooperate']),
+    text: PlayerText,
+  }),
+);
+
+/** Answer a GM request for participation. */
+export const ParticipateCommandSchema = command(
+  'Participate',
+  z.object({
+    adjudicationId: AdjudicationIdSchema,
+    characterId: ContentIdSchema,
+    text: PlayerText,
+  }),
+);
+
+export const CancelQueuedActionCommandSchema = command(
+  'CancelQueuedAction',
+  z.object({ queueId: QueueIdSchema }),
+);
+
+/** The host ends the GM's narration early; the text stays available. */
+export const SkipPresentationCommandSchema = command('SkipPresentation', z.object({}));
+
+/** The host (or the system) ends an adjudication. After a committed check it rolls first. */
+export const CancelAdjudicationCommandSchema = command(
+  'CancelAdjudication',
+  z.object({ adjudicationId: AdjudicationIdSchema }),
+);
+
+// GM commands. Ids derive from the stage and attempt: adj:<id>:<stage>:<attempt>:<step>.
+
+export const StartAdjudicationAttemptCommandSchema = command(
+  'StartAdjudicationAttempt',
+  z.object({
+    adjudicationId: AdjudicationIdSchema,
+    stage: AdjudicationStageSchema,
+    attempt: z.number().int().positive(),
+    basis: BasisSchema,
+  }),
+);
+
+export const RequestClarificationCommandSchema = command(
+  'RequestClarification',
+  z.object({ ref: StageRefSchema, question: z.string().trim().min(1).max(500) }),
+);
+
+export const CommitCheckCommandSchema = command(
+  'CommitCheck',
+  z.object({ ref: StageRefSchema, check: CheckSpecSchema }),
+);
+
+export const ResolveWithoutRollCommandSchema = command(
+  'ResolveWithoutRoll',
+  z.object({ ref: StageRefSchema, consequences: z.array(ConsequenceSchema).max(6) }),
+);
+
+export const DeclineIntentCommandSchema = command(
+  'DeclineIntent',
+  z.object({ ref: StageRefSchema, reason: z.string().trim().min(1).max(500) }),
+);
+
+export const ResolveAdjudicationCommandSchema = command(
+  'ResolveAdjudication',
+  z.object({ ref: StageRefSchema, consequences: z.array(ConsequenceSchema).max(6) }),
+);
+
+export const RequestParticipationCommandSchema = command(
+  'RequestParticipation',
+  z.object({
+    ref: StageRefSchema,
+    characterIds: z.array(ContentIdSchema).min(1).max(6),
+    prompt: z.string().trim().min(1).max(500),
+  }),
+);
+
+/** Applies what a participant's answer does, validated like any ruling. */
+export const ResolveParticipationCommandSchema = command(
+  'ResolveParticipation',
+  z.object({
+    adjudicationId: AdjudicationIdSchema,
+    characterId: ContentIdSchema,
+    consequences: z.array(ConsequenceSchema).max(4),
+  }),
+);
+
+export const DeliverNarrationCommandSchema = command(
+  'DeliverNarration',
+  z.object({
+    adjudicationId: AdjudicationIdSchema,
+    text: GmText,
+    /** Only the actor's controller receives it (audit F8). */
+    private: z.boolean().default(false),
+  }),
+);
+
+export const CompletePresentationCommandSchema = command(
+  'CompletePresentation',
+  z.object({ adjudicationId: AdjudicationIdSchema }),
+);
+
+// System commands: timers and disconnects (ADR 0016 section 10). Ids derive from what expired.
+
+export const ExpireAdjudicationCommandSchema = command(
+  'ExpireAdjudication',
+  z.object({
+    adjudicationId: AdjudicationIdSchema,
+    status: AdjudicationStatusSchema,
+    attempt: z.number().int().nonnegative(),
+  }),
+);
+
+export const AutoRollCommandSchema = command(
+  'AutoRoll',
+  z.object({
+    adjudicationId: AdjudicationIdSchema,
+    reason: z.enum(['timeout', 'disconnect', 'cancelled']),
+  }),
+);
+
+export const ExpirePresentationCommandSchema = command(
+  'ExpirePresentation',
+  z.object({ adjudicationId: AdjudicationIdSchema }),
+);
+
+/** A player stayed disconnected past the grace period. */
+export const HandleDisconnectCommandSchema = command(
+  'HandleDisconnect',
+  z.object({ playerId: RuntimeIdSchema }),
+);
+
 export const CommandSchema = z.discriminatedUnion('type', [
   SelectGameMasterCommandSchema,
   ChangeCampaignSettingsCommandSchema,
   MoveCharacterCommandSchema,
+  DeclareIntentCommandSchema,
+  CancelIntentCommandSchema,
+  AnswerClarificationCommandSchema,
+  RollCheckCommandSchema,
+  AssistCommandSchema,
+  ParticipateCommandSchema,
+  CancelQueuedActionCommandSchema,
+  SkipPresentationCommandSchema,
+  CancelAdjudicationCommandSchema,
+  StartAdjudicationAttemptCommandSchema,
+  RequestClarificationCommandSchema,
+  CommitCheckCommandSchema,
+  ResolveWithoutRollCommandSchema,
+  DeclineIntentCommandSchema,
+  ResolveAdjudicationCommandSchema,
+  RequestParticipationCommandSchema,
+  ResolveParticipationCommandSchema,
+  DeliverNarrationCommandSchema,
+  CompletePresentationCommandSchema,
+  ExpireAdjudicationCommandSchema,
+  AutoRollCommandSchema,
+  ExpirePresentationCommandSchema,
+  HandleDisconnectCommandSchema,
 ]);
+/** What a sender writes; defaults (for example an empty target list) are filled in on parse. */
+export type CommandInput = z.input<typeof CommandSchema>;
 
 export type Command = z.infer<typeof CommandSchema>;
 export type CommandType = Command['type'];
@@ -54,6 +269,20 @@ export const RejectionCodeSchema = z.enum([
   'command-id-conflict',
   /** The session failed while handling the command. Nothing was committed. */
   'internal-error',
+  /** The command does not fit the adjudication's current state, stage or attempt. */
+  'not-now',
+  /** A roll for an adjudication that is not awaiting one (already rolled, or no check). */
+  'not-awaiting-roll',
+  /** Manual dice that do not match the request; nothing was recorded. */
+  'invalid-dice-entry',
+  /** A participation answer after its window closed, or for a character not invited. */
+  'window-closed',
+  /** A ruling outside the committed bounds, the GM's categories or the engine's limits. */
+  'out-of-bounds',
+  /** The action's preconditions do not hold (target gone, out of range, ...). */
+  'precondition-failed',
+  /** The session is shutting down or read-only. */
+  'unavailable',
 ]);
 export type RejectionCode = z.infer<typeof RejectionCodeSchema>;
 

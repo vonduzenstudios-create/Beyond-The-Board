@@ -6,7 +6,7 @@
   "provenance": "homebrew",
   "size": "medium",
   "speedFeet": 30,
-  "description": "Placeholder enemy miniature. It has no statistics yet; SRD monsters arrive with encounters.",
+  "description": "A skeleton in rusted mail, bound to stand guard long after its oath ended. It has no combat statistics yet; SRD monsters arrive with encounters.",
   "miniature": {
     "build": "skeletal",
     "heightMeters": 1.75,
@@ -20,5 +20,13 @@
     },
     "accessories": ["sword"],
     "effects": []
+  },
+  "abilities": {
+    "strength": 10,
+    "dexterity": 14,
+    "constitution": 15,
+    "intelligence": 6,
+    "wisdom": 8,
+    "charisma": 5
   }
 }

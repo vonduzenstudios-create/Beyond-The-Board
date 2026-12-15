@@ -12,7 +12,7 @@ describe('issuer policies (F3)', () => {
 
   it('keeps GM authority separate from being the host', () => {
     const session = fixtureSession();
-    session.submit(host, selectGm('alpha'));
+    session.submit(host, selectGm('alpha'), 0);
     const state = session.getState();
     expect(authorizeIssuer(gmOnly, host, state)).toEqual({ ok: false, reason: 'not-permitted' });
     expect(authorizeIssuer(gmOnly, guest, state)).toEqual({ ok: false, reason: 'not-permitted' });
@@ -41,10 +41,10 @@ describe('issuer policies (F3)', () => {
 
   it('does not let the GM issue player commands', () => {
     const session = fixtureSession();
-    session.submit(host, selectGm('alpha'));
+    session.submit(host, selectGm('alpha'), 0);
     const seq = session.getState().lastSeq;
     for (const command of [move('hero-1', 3, 3), selectGm('beta')]) {
-      expect(session.submit(GM_ISSUER, command)).toMatchObject({
+      expect(session.submit(GM_ISSUER, command, 0)).toMatchObject({
         outcome: 'rejected',
         rejection: { code: 'not-authorized' },
       });
@@ -54,7 +54,7 @@ describe('issuer policies (F3)', () => {
 
   it('records who issued each event', () => {
     const session = fixtureSession();
-    session.submit(guest, move('hero-2', 3, 3));
+    session.submit(guest, move('hero-2', 3, 3), 0);
     expect(session.getEventLog().map((recorded) => recorded.issuer)).toEqual([guest]);
   });
 });

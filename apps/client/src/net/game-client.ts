@@ -76,6 +76,9 @@ export class GameClient {
       case 'error':
         this.ui.notify(message.message, 'warning');
         return;
+      case 'narration':
+        // Streamed GM narration arrives with the GM orchestrator (Phase 3, step 2).
+        return;
     }
   };
 

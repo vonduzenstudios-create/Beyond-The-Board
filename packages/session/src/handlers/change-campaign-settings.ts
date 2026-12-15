@@ -3,6 +3,8 @@ import { accept, reject, type CommandDefinition } from './types';
 /** The host replaces their setting overrides; unset settings follow the GM's defaults. */
 export const changeCampaignSettings: CommandDefinition<'ChangeCampaignSettings'> = {
   issuers: { player: 'host' },
+  // No character acts: refused while the GM is busy rather than queued (ADR 0016 section 1).
+  consequential: { actingCharacter: () => undefined },
   notPermitted: 'Only the host can change campaign settings.',
   handle: ({ state }, command) => {
     const { overrides } = command.payload;

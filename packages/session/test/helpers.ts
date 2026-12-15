@@ -1,7 +1,13 @@
 import { loadContent, type ContentBundle } from '@btb/content';
 import { rawContent } from '@btb/content/testing';
 import type { Command } from '@btb/protocol';
-import { createGameSession, createInitialState, createWorld, type GameSession } from '../src';
+import {
+  createGameSession,
+  createInitialState,
+  createWorld,
+  type GameSession,
+  type SessionSetup,
+} from '../src';
 
 export function fixtureContent(): ContentBundle {
   const result = loadContent(rawContent());
@@ -9,18 +15,25 @@ export function fixtureContent(): ContentBundle {
   return result.bundle;
 }
 
-/** Two players: "host" controls hero-1, "guest" controls hero-2. */
-export function fixtureSession(seed = 1): GameSession {
-  const world = createWorld(fixtureContent(), 'test-dungeon');
+/**
+ * Two players: "host" controls hero-1, "guest" controls hero-2. Invariants are checked after
+ * every command (ADR 0017 section 3).
+ */
+export function fixtureSession(
+  seed = 1,
+  options: { content?: ContentBundle; timing?: SessionSetup['timing'] } = {},
+): GameSession {
+  const world = createWorld(options.content ?? fixtureContent(), 'test-dungeon');
   const state = createInitialState(world, {
     sessionId: 'session-1',
     seed,
+    ...(options.timing ? { timing: options.timing } : {}),
     players: [
       { playerId: 'host', displayName: 'Host', isHost: true, characterIds: ['hero-1'] },
       { playerId: 'guest', displayName: 'Guest', characterIds: ['hero-2'] },
     ],
   });
-  return createGameSession(world, state);
+  return createGameSession(world, state, [], undefined, { assertInvariants: true });
 }
 
 let counter = 0;

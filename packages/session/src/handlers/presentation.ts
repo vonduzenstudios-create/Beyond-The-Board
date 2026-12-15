@@ -1,0 +1,84 @@
+import { findRecord } from '../adjudication/common';
+import type { SessionState } from '../state';
+import { accept, reject, type CommandDefinition, type HandlerOutcome } from './types';
+
+/**
+ * Presentation (ADR 0016 section 7): the outcome is already committed; the GM's narration holds
+ * attention until it is complete, skipped by the host or expired. No client has to acknowledge it.
+ */
+function presenting(state: SessionState, adjudicationId: number): HandlerOutcome | undefined {
+  if (
+    state.attention?.adjudicationId !== adjudicationId ||
+    state.attention.phase !== 'presenting'
+  ) {
+    return reject('not-now', 'That outcome is not being presented.');
+  }
+  return undefined;
+}
+
+/** Commits the final narration text once, for recaps and saves. Private text goes to the actor. */
+export const deliverNarration: CommandDefinition<'DeliverNarration'> = {
+  issuers: { gm: true },
+  notPermitted: 'Only the GM narrates.',
+  handle: ({ state }, command) => {
+    const { adjudicationId, text } = command.payload;
+    const found = findRecord(state, adjudicationId);
+    if (!found.ok) return { ok: false, rejection: found.rejection };
+    const record = found.value;
+    const notNow = presenting(state, adjudicationId);
+    if (notNow) return notNow;
+    if (record.narrated) return reject('no-change', 'This outcome has already been narrated.');
+    const holder = command.payload.private
+      ? { kind: 'character' as const, characterId: record.actorId }
+      : { kind: 'party' as const };
+    return accept({
+      type: 'NarrationDelivered',
+      payload: { adjudicationId, text, holder },
+      audience: { kind: 'holders', holders: [holder] },
+    });
+  },
+};
+
+export const completePresentation: CommandDefinition<'CompletePresentation'> = {
+  issuers: { gm: true },
+  notPermitted: 'Only the GM completes narration.',
+  handle: ({ state }, command) => {
+    const notNow = presenting(state, command.payload.adjudicationId);
+    if (notNow) return notNow;
+    return accept({
+      type: 'PresentationEnded',
+      payload: { adjudicationId: command.payload.adjudicationId, reason: 'complete' },
+      audience: { kind: 'party' },
+    });
+  },
+};
+
+export const skipPresentation: CommandDefinition<'SkipPresentation'> = {
+  issuers: { player: 'host' },
+  notPermitted: 'Only the host can skip narration.',
+  handle: ({ state }) => {
+    if (state.attention?.phase !== 'presenting')
+      return reject('not-now', 'Nothing is being narrated.');
+    return accept({
+      type: 'PresentationEnded',
+      payload: { adjudicationId: state.attention.adjudicationId, reason: 'skipped' },
+      audience: { kind: 'party' },
+    });
+  },
+};
+
+export const expirePresentation: CommandDefinition<'ExpirePresentation'> = {
+  issuers: { system: true },
+  notPermitted: 'Only the system expires narration.',
+  handle: ({ state, at }, command) => {
+    const notNow = presenting(state, command.payload.adjudicationId);
+    if (notNow) return notNow;
+    const deadline = state.attention!.presentationDeadlineAt;
+    if (deadline !== null && at < deadline) return reject('not-now', 'Narration has time left.');
+    return accept({
+      type: 'PresentationEnded',
+      payload: { adjudicationId: command.payload.adjudicationId, reason: 'expired' },
+      audience: { kind: 'party' },
+    });
+  },
+};

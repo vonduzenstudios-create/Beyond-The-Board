@@ -1,6 +1,8 @@
 # ADR 0019: Player roll input: virtual dice and manual entry
 
-Status: Accepted. Planned (phase 3: Roll button and manual entry; phase 5: physical virtual dice).
+Status: Accepted. Session side **implemented** (phase 3 step 1: dice requests, `resolveRoll`,
+`RollCheck` with virtual or manual input, method recorded). The Roll button and keyboard entry UI
+are planned with local play (phase 3 step 3); physical virtual dice in phase 5.
 Date: 2026-12-15
 
 ## Context
@@ -122,3 +124,12 @@ exactly as it would a virtual roll of 8 and 17.
   RNG state never reaches clients, and manual values are input, not randomness.
 - Every future player-facing roll (attacks, saves, damage in phases 6 and 7) uses the same request
   and `resolveRoll`, so manual entry works for them without new design.
+
+## Implementation notes (phase 3 step 1)
+
+`packages/rules/src/dice.ts` holds `DiceRequest`, `manualDiceProblem` (exact dice in slot order,
+whole numbers from 1 to the die's sides), `rollVirtualDice` and the one `resolveRoll`. The session
+emits `RollRequested` with the request, then `CheckRolled` with raw dice, kept dice, total, method
+and who initiated it (`player` or `system` with reason `timeout` or `disconnect`; automatic rolls
+are always virtual). Only a virtual roll advances the RNG (`RngAdvanced`, server-only). Tests:
+`packages/rules/test/dice.test.ts` and S8 to S12 in `packages/session/test/adjudication.test.ts`.

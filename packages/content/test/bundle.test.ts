@@ -109,4 +109,58 @@ describe('loadContent', () => {
     });
     expect(messages(result).some((m) => m.includes('duplicate id "hero"'))).toBe(true);
   });
+
+  it('checks objects, secrets, NPC knowledge and the objective against the map', () => {
+    const raw = rawContent();
+    const base = adventureData();
+    const result = loadContent({
+      ...raw,
+      adventures: [
+        {
+          path: 'adventures/test/adventure.json',
+          data: adventureData({
+            objects: [
+              ...(base['objects'] as unknown[]),
+              {
+                id: 'fake-door',
+                name: 'Fake',
+                description: 'Not on a doorway.',
+                locationId: 'cave',
+                place: {
+                  kind: 'door',
+                  between: [
+                    [1, 1],
+                    [2, 1],
+                  ],
+                },
+                state: 'closed',
+              },
+            ],
+            secrets: [
+              {
+                id: 'nowhere-door',
+                name: 'Nowhere',
+                kind: 'secret-door',
+                locationId: 'cave',
+                between: [
+                  [4, 2],
+                  [5, 2],
+                ],
+                discoverableFrom: ['attic'],
+                clue: 'x',
+                gmNotes: 'y',
+              },
+            ],
+            objective: { text: 'x', completeWhen: { objectId: 'missing', states: ['open'] } },
+          }),
+        },
+      ],
+    });
+    const problems = messages(result).join('\n');
+    expect(problems).toContain('door "fake-door" is not on a doorway edge');
+    expect(problems).toContain('secret door "nowhere-door" is not on a secret-door edge');
+    expect(problems).toContain('unknown region "attic"');
+    expect(problems).toContain('knows unknown secret "vault-door"');
+    expect(problems).toContain('objective names unknown object "missing"');
+  });
 });

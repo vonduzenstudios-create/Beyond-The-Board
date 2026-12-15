@@ -1,6 +1,7 @@
 # ADR 0016: Asynchronous adjudication: GM attention, a shared action queue and stale-response checks
 
-Status: Accepted. Planned (phase 3). The session side lands before any GM orchestrator code.
+Status: Accepted. Session side **implemented** (phase 3 step 1); the GM orchestrator is planned
+(phase 3 step 3). See "Implementation notes" at the end.
 Date: 2026-12-15
 
 ## Context
@@ -579,3 +580,34 @@ default outcome for the roll, presents the deterministic summary and advances th
   responses (ADR 0017).
 - Latency matters more now that others wait and the player rolls in between: see the phase 3
   latency target in `docs/AI_GM_SPEC.md`.
+
+## Implementation notes (phase 3 step 1)
+
+Code: `packages/session/src/adjudication/`, `src/handlers/` (intent, gm-stage, roll, presentation,
+system, queue), `src/timers.ts`, `src/host.ts`. Vocabulary (intents, consequences, preconditions,
+check specification) lives in `packages/rules/src/adjudication.ts`; commands and events in
+`packages/protocol`. Scenario tests: `packages/session/test/adjudication.test.ts` with the scripted
+GM in `test/table.ts`.
+
+Choices made while implementing, within the decision above:
+
+- **Consequential commands** are `MoveCharacter` and `DeclareIntent`, queued per character while
+  attention is held. `SelectGameMaster` and `ChangeCampaignSettings` are also consequential but have
+  no acting character: they are refused `not-now` while the GM is busy rather than queued.
+- **Stage commands** carry `{ adjudicationId, stage, attempt }`. `StartAdjudicationAttempt` records
+  the attempt's basis, which must cover the actor, the targets, assistants and the presence of their
+  regions. At most 4 attempts per stage.
+- **Preconditions.** Engine preconditions (actor conscious, targets present and conscious, within
+  10 ft to interact or 60 ft to talk) are derived from the intent at every stage; the record keeps
+  only the check's own, narrower ones.
+- **Path B** is `CommitCheck` with `interpretation: 'committed'`: the outcome for each result is
+  committed before the roll and applied in the roll's batch, with no interpretation call.
+- **`ResolveParticipation`** (GM) rules on a participant's contribution within the window's bounds.
+- **Timers** are pure: `dueTimers(state, now)` returns system commands with deterministic ids;
+  `host.tick()` submits them. Defaults: start 15 s, each stage 30 s, clarification 180 s,
+  participation 60 s, presentation 90 s, overall cap 15 min; automatic roll after the campaign's
+  `rollTimeoutSeconds` (default 120, 0 turns it off). Disconnect grace on the host: 60 s.
+- **Pruning** keeps the 16 newest terminal records; older ids fall below the watermark.
+- **Not yet implemented:** `RouteToMechanic` (no engine mechanic to route to until phases 6 and 7);
+  checks rolled by participants; S6 is client-only (board controls never reach the session); S21 and
+  S22 arrive with `packages/gm`.

@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "proving-grounds",
   "title": "Proving Grounds",
-  "summary": "A small test dungeon for the first playable milestone: a few rooms, one hidden vault and one enemy, used to exercise movement, fog of war and hidden information. Not part of The Hollow Bell.",
+  "summary": "A small single-player playtest scenario in the Old Crypt: recover a relic from a sealed vault by talking, searching, sneaking or forcing your way. Used to test the AI Game Master loop. Not part of The Hollow Bell.",
   "provenance": "homebrew",
   "startLocationId": "old-crypt",
   "locations": [
@@ -27,14 +27,39 @@
           "########################"
         ],
         "regions": {
-          "A": { "id": "entry-hall", "name": "Entry Hall" },
-          "B": { "id": "narrow-passage", "name": "Narrow Passage" },
-          "C": { "id": "guard-room", "name": "Guard Room" },
-          "D": { "id": "collapsed-shrine", "name": "Collapsed Shrine" },
-          "F": { "id": "stair-down", "name": "Stair Down" },
-          "G": { "id": "sloped-tunnel", "name": "Sloped Tunnel" },
-          "H": { "id": "flooded-cellar", "name": "Flooded Cellar" },
-          "S": { "id": "sealed-vault", "name": "Sealed Vault", "secret": true }
+          "A": {
+            "id": "entry-hall",
+            "name": "Entry Hall"
+          },
+          "B": {
+            "id": "narrow-passage",
+            "name": "Narrow Passage"
+          },
+          "C": {
+            "id": "guard-room",
+            "name": "Guard Room"
+          },
+          "D": {
+            "id": "collapsed-shrine",
+            "name": "Collapsed Shrine"
+          },
+          "F": {
+            "id": "stair-down",
+            "name": "Stair Down"
+          },
+          "G": {
+            "id": "sloped-tunnel",
+            "name": "Sloped Tunnel"
+          },
+          "H": {
+            "id": "flooded-cellar",
+            "name": "Flooded Cellar"
+          },
+          "S": {
+            "id": "sealed-vault",
+            "name": "Sealed Vault",
+            "secret": true
+          }
         },
         "edges": [
           {
@@ -99,11 +124,104 @@
       "faction": "party"
     },
     {
+      "entityId": "warden",
+      "templateId": "crypt-warden",
+      "locationId": "old-crypt",
+      "cell": [6, 1],
+      "faction": "neutral",
+      "npc": {
+        "attitude": "indifferent",
+        "description": "An old man with a lantern and a heavy ring of keys. He eyes visitors as if they were trouble.",
+        "gmNotes": "Tobin took silver from a grave robber called Marrow to keep people away from the shrine stairs, and he is ashamed of it. He carries the key to the iron door. He knows about the hidden vault door in the shrine but will only reveal it to someone he trusts (friendly). He fears the skeleton and believes it cannot be reasoned with. Flattery fails; honesty about the village's need, or respect for Saint Varra, moves him.",
+        "knows": ["vault-door", "warden-bribe"]
+      }
+    },
+    {
       "entityId": "bones",
       "templateId": "restless-bones",
       "locationId": "old-crypt",
       "cell": [19, 2],
-      "faction": "hostile"
+      "faction": "hostile",
+      "npc": {
+        "attitude": "hostile",
+        "description": "A skeleton in rusted mail stands rigidly at attention, a cord with an old iron key around its neck.",
+        "gmNotes": "A guardian bound by an oath to the saint. It answers in creaks and gestures, not words, but understands speech. It will not let anyone take the key by force, yet it respects courtesy, prayer and anyone who honours the saint; if friendly it may hand over the key or even bow out of its oath. It is easily confused by things that look like orders from a superior.",
+        "knows": ["vault-door"]
+      }
+    }
+  ],
+  "gmBriefing": "Wren Ashford has come to the Old Crypt to recover Saint Varra's silver reliquary, which the village wants back for its shrine. The reliquary rests in a vault sealed behind a hidden door in the collapsed shrine below the entry hall. Old Tobin, the warden, keeps the keys and was paid by a grave robber to turn visitors away, but he is lonely, devout and frightened of the restless dead. The skeleton in the guard room is a bound guardian that wears the reliquary's key on a cord around its neck; it is not evil, only dutiful, and longs to be released from its oath. There is no combat in this playtest: violence should lead to complications, not fights. Reward creative, respectful and clever approaches; every obstacle has more than one solution.",
+  "objective": {
+    "text": "Recover Saint Varra's silver reliquary from the sealed vault and open it.",
+    "completeWhen": {
+      "objectId": "reliquary",
+      "states": ["open", "broken"]
+    }
+  },
+  "objects": [
+    {
+      "id": "iron-door",
+      "name": "Iron-bound door",
+      "description": "A heavy door banded with iron, between the passage and the guard room. It is locked.",
+      "gmNotes": "Tobin has the key. The lock is old (DC 15 to pick with Sleight of Hand); forcing it is loud (DC 17 Athletics) and wakes the guardian's attention.",
+      "locationId": "old-crypt",
+      "place": {
+        "kind": "door",
+        "between": [
+          [15, 3],
+          [16, 3]
+        ]
+      },
+      "state": "locked"
+    },
+    {
+      "id": "reliquary",
+      "name": "Silver reliquary",
+      "description": "A small silver casket on a stone plinth, sealed with an iron lock.",
+      "gmNotes": "The skeleton's key opens it. Without the key: DC 18 Sleight of Hand, or force it open (DC 16 Athletics) and break it, which counts but upsets the warden if he learns of it.",
+      "locationId": "old-crypt",
+      "place": {
+        "kind": "feature",
+        "cell": [14, 10]
+      },
+      "state": "locked"
+    },
+    {
+      "id": "shrine-altar",
+      "name": "Cracked altar",
+      "description": "A toppled altar to Saint Varra. Dust lies thick everywhere except along one wall.",
+      "gmNotes": "A clue: the clean wall is where the vault door opens. Studying the altar gives advantage-worthy hints to a search.",
+      "locationId": "old-crypt",
+      "place": {
+        "kind": "feature",
+        "cell": [3, 10]
+      },
+      "state": "closed"
+    }
+  ],
+  "secrets": [
+    {
+      "id": "vault-door",
+      "name": "Hidden vault door",
+      "kind": "secret-door",
+      "locationId": "old-crypt",
+      "between": [
+        [10, 10],
+        [11, 10]
+      ],
+      "revealsRegions": ["sealed-vault"],
+      "discoverableFrom": ["collapsed-shrine"],
+      "clue": "Behind the shrine's clean wall is a stone door, fitted so well you could walk past it a hundred times.",
+      "gmNotes": "DC 14 Investigation (or Perception) from the shrine finds it; Tobin or the skeleton can tell of it if friendly."
+    },
+    {
+      "id": "warden-bribe",
+      "name": "The warden's secret",
+      "kind": "lore",
+      "locationId": "old-crypt",
+      "discoverableFrom": ["entry-hall"],
+      "clue": "Old Tobin was paid by a grave robber called Marrow to keep visitors away from the shrine, and he is ashamed of it.",
+      "gmNotes": "Insight (DC 13) on Tobin senses the guilt; pressing him with it can make him helpful or hostile."
     }
   ]
 }
