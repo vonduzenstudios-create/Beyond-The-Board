@@ -2,11 +2,12 @@
   "name": "@btb/tools",
   "version": "0.1.0",
   "private": true,
-  "description": "Node scripts: content validation and repository checks.",
+  "description": "Node scripts: content validation, the mock GM benchmark and repository checks.",
   "type": "module",
   "dependencies": {
     "@btb/content": "workspace:*",
     "@btb/protocol": "workspace:*",
-    "@btb/session": "workspace:*"
+    "@btb/session": "workspace:*",
+    "@btb/gm": "workspace:*"
   }
 }

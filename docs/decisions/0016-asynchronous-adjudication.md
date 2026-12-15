@@ -1,7 +1,7 @@
 # ADR 0016: Asynchronous adjudication: GM attention, a shared action queue and stale-response checks
 
-Status: Accepted. Session side **implemented** (phase 3 step 1); the GM orchestrator is planned
-(phase 3 step 3). See "Implementation notes" at the end.
+Status: Accepted. Session side **implemented** (phase 3 step 1); the GM orchestrator with the mock
+provider **implemented** (phase 3 step 3, `packages/gm`, ADR 0020). See "Implementation notes" at the end.
 Date: 2026-12-15
 
 ## Context
@@ -623,7 +623,7 @@ Choices made while implementing, within the decision above:
   `rollTimeoutSeconds` (default 120, 0 turns it off). Disconnect grace on the host: 60 s.
 - **Pruning** keeps the 16 newest terminal records; older ids fall below the watermark.
 - **Not yet implemented:** `RouteToMechanic` (no engine mechanic to route to until phases 6 and 7);
-  checks rolled by participants; S21 and S22 arrive with `packages/gm`.
+  checks rolled by participants. S21 and S22 are tested in `packages/gm`.
 - **S6** is tested at the host: while an adjudication holds attention, in every phase, another
   player's resync is answered at once with the current attention and an empty queue, and adds no
   event, queue entry or ledger record. Board rotation, zoom and camera moves never leave the client

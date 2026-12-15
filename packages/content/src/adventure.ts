@@ -54,6 +54,8 @@ export const InteractiveObjectSchema = z.object({
     z.object({ kind: z.literal('feature'), cell: CellTuple }),
   ]),
   state: ObjectStateSchema,
+  /** Server-only. Creatures (placement ids) who carry a key to it. */
+  keyHolders: z.array(ContentIdSchema).default([]),
 });
 export type InteractiveObject = z.infer<typeof InteractiveObjectSchema>;
 

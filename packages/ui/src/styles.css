@@ -7,6 +7,7 @@
   --accent: #e0b23c;
   --accent-ink: #1b130c;
   --warn: #ff9d8a;
+  --play-width: min(27rem, 42vw);
   font-family:
     system-ui,
     -apple-system,
@@ -48,7 +49,10 @@ body {
 }
 
 button:focus-visible,
-select:focus-visible {
+select:focus-visible,
+input:focus-visible,
+textarea:focus-visible,
+summary:focus-visible {
   outline: 3px solid var(--accent);
   outline-offset: 2px;
 }
@@ -366,7 +370,7 @@ select:focus-visible {
 
 .notices {
   position: absolute;
-  right: 0.8rem;
+  right: calc(var(--play-width) + 1.6rem);
   bottom: 0.8rem;
   display: flex;
   flex-direction: column;
@@ -405,7 +409,321 @@ select:focus-visible {
   white-space: nowrap;
 }
 
+/* Text play (phase 3). */
+.play {
+  position: absolute;
+  top: 3rem;
+  right: 0.8rem;
+  bottom: 0.8rem;
+  width: var(--play-width);
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  padding: 0.8rem;
+  border-radius: 12px;
+  background: var(--panel);
+  border: 1px solid var(--panel-edge);
+  font-size: 0.93rem;
+  line-height: 1.45;
+  overflow-y: auto;
+}
+.play__status {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0;
+  color: var(--ink-dim);
+  font-size: 0.86rem;
+}
+.play__dot {
+  width: 0.55rem;
+  height: 0.55rem;
+  border-radius: 50%;
+  background: #6fbf73;
+  flex: none;
+}
+.play__status--busy .play__dot {
+  background: var(--accent);
+  animation: play-pulse 1.4s ease-in-out infinite;
+}
+@keyframes play-pulse {
+  50% {
+    opacity: 0.35;
+  }
+}
+.play__objective {
+  margin: 0;
+  padding: 0.45rem 0.6rem;
+  border-radius: 8px;
+  background: rgba(224, 178, 60, 0.1);
+  border: 1px solid rgba(224, 178, 60, 0.35);
+}
+.play__objective--done {
+  background: rgba(111, 191, 115, 0.15);
+  border-color: #6fbf73;
+}
+.play__label {
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+.play__log {
+  flex: 1 1 12rem;
+  min-height: 8rem;
+  margin: 0;
+  padding: 0 0.2rem 0 0;
+  list-style: none;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+.play__entry {
+  white-space: pre-wrap;
+}
+.play__entry--action {
+  align-self: flex-end;
+  max-width: 88%;
+  padding: 0.35rem 0.6rem;
+  border-radius: 10px 10px 2px 10px;
+  background: rgba(61, 127, 214, 0.22);
+  border: 1px solid rgba(61, 127, 214, 0.5);
+}
+.play__entry--narration,
+.play__entry--streaming {
+  padding-left: 0.6rem;
+  border-left: 3px solid var(--panel-edge);
+}
+.play__entry--streaming::after {
+  content: '▍';
+  color: var(--accent);
+  animation: play-pulse 1s steps(2) infinite;
+}
+.play__entry .badge {
+  margin-right: 0.4rem;
+}
+.play__end {
+  height: 0;
+}
+.play__empty,
+.play__small,
+.play__hint {
+  color: var(--ink-dim);
+  font-size: 0.84rem;
+}
+.play__skip {
+  align-self: flex-end;
+}
+.play__entry-form,
+.roll {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  padding-top: 0.55rem;
+  border-top: 1px solid var(--panel-edge);
+}
+.play__question {
+  margin: 0;
+  padding: 0.45rem 0.6rem;
+  border-radius: 8px;
+  background: rgba(61, 127, 214, 0.15);
+}
+.play__sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.play__text {
+  font: inherit;
+  color: var(--ink);
+  background: rgba(0, 0, 0, 0.35);
+  border: 1px solid var(--panel-edge);
+  border-radius: 8px;
+  padding: 0.5rem 0.6rem;
+  resize: vertical;
+}
+.play__text:disabled {
+  opacity: 0.6;
+}
+.play__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+}
+.chip {
+  font: inherit;
+  font-size: 0.8rem;
+  padding: 0.15rem 0.55rem;
+  border-radius: 999px;
+  color: var(--ink-dim);
+  background: transparent;
+  border: 1px solid var(--panel-edge);
+  cursor: pointer;
+}
+.chip[aria-pressed='true'],
+.chip[aria-checked='true'] {
+  color: var(--accent-ink);
+  background: var(--accent);
+  border-color: #f3d27a;
+}
+.chip--target[aria-pressed='true'] {
+  background: #8fb8e8;
+  border-color: #b9d4f3;
+}
+.play__send {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+.play__send .button {
+  margin-left: auto;
+}
+.play__drawer summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.play__journal {
+  margin: 0.4rem 0 0;
+  padding-left: 1rem;
+}
+.play__journal p {
+  margin: 0.1rem 0 0.4rem;
+  color: var(--ink-dim);
+}
+.play__journal .badge {
+  margin-left: 0.4rem;
+}
+.play__new-game {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.85rem;
+}
+.roll {
+  padding: 0.6rem;
+  border: 1px solid var(--accent);
+  border-radius: 10px;
+  background: rgba(224, 178, 60, 0.08);
+}
+.roll__title {
+  display: flex;
+  align-items: baseline;
+  gap: 0.6rem;
+  margin: 0;
+  font-size: 1.05rem;
+}
+.roll__dc {
+  margin-left: auto;
+  font-size: 0.85rem;
+  color: var(--accent);
+}
+.roll__dice {
+  margin: 0;
+  font-weight: 600;
+}
+.roll__dice .badge {
+  margin-left: 0.5rem;
+}
+.roll__mods {
+  font-weight: 400;
+  color: var(--ink-dim);
+}
+.roll__methods {
+  display: flex;
+  gap: 0.35rem;
+}
+.roll__help,
+.roll__footer {
+  margin: 0;
+  font-size: 0.82rem;
+  color: var(--ink-dim);
+}
+.roll__manual {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+.roll__slots {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.roll__slot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.15rem;
+  font-size: 0.78rem;
+  color: var(--accent);
+}
+.roll__slot input {
+  width: 4rem;
+  font: inherit;
+  font-size: 1.2rem;
+  text-align: center;
+  color: var(--ink);
+  background: rgba(0, 0, 0, 0.4);
+  border: 2px solid var(--panel-edge);
+  border-radius: 8px;
+  padding: 0.3rem;
+}
+.roll__slot--empty input {
+  border-color: var(--accent);
+}
+.roll__problem {
+  min-height: 1.2em;
+  margin: 0;
+  color: var(--warn);
+  font-size: 0.84rem;
+}
+.roll__button {
+  font-size: 1.05rem;
+}
+.roll__default {
+  white-space: nowrap;
+}
+.sheet__abilities {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 0.3rem;
+  margin: 0.5rem 0;
+  text-align: center;
+}
+.sheet__abilities dt {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--accent);
+}
+.sheet__abilities dd {
+  margin: 0;
+}
+.sheet__abilities span,
+.sheet__skills span {
+  color: var(--ink-dim);
+}
+.sheet__skills {
+  columns: 2;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.84rem;
+}
+.sheet__skill--proficient {
+  color: var(--accent);
+  font-weight: 600;
+}
+
 @media (max-width: 760px) {
+  .play {
+    --play-width: calc(100vw - 1.6rem);
+    top: auto;
+    height: 55vh;
+  }
   .gm-select__body {
     grid-template-columns: 1fr;
   }

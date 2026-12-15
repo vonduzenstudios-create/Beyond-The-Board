@@ -218,6 +218,14 @@ function checkAdventureExtras(
         problems.push({ path, message: `object "${object.id}" is not on a floor cell` });
       }
     }
+    for (const holder of object.keyHolders) {
+      if (!entityIds.has(holder)) {
+        problems.push({
+          path,
+          message: `object "${object.id}" names unknown key holder "${holder}"`,
+        });
+      }
+    }
   }
 
   const secretIds = new Set<string>();

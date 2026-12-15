@@ -1,8 +1,10 @@
 # ADR 0019: Player roll input: virtual dice and manual entry
 
-Status: Accepted. Session side **implemented** (phase 3 step 1: dice requests, `resolveRoll`,
-`RollCheck` with virtual or manual input, method recorded). The Roll button and keyboard entry UI
-are planned with local play (phase 3 step 3); physical virtual dice in phase 5.
+Status: Accepted. **Implemented** in phase 3: session side in step 1 (dice requests,
+`resolveRoll`, `RollCheck` with virtual or manual input, method recorded); the Roll button, keyboard
+entry with one highlighted field per die, validation before sending, the countdown to the automatic
+roll and the per-player default (kept in the browser) in step 3. VR number pad and physical virtual
+dice in phase 5.
 Date: 2026-12-15
 
 ## Context

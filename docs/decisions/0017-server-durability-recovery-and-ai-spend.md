@@ -1,9 +1,11 @@
 # ADR 0017: Server durability, recovery and AI spend accounting
 
 Status: Accepted. Session-side support **implemented** (phase 3 step 1): committed batches,
-`prepare`/`commit`, `replay`, `checkInvariants`, and invariant checks on restore. The server journal,
-recovery and spend ledger are planned (phase 3 steps 2 and 3), **before any paid AI call is
-enabled**. In-browser local mode is unchanged.
+`prepare`/`commit`, `replay`, `checkInvariants`, and invariant checks on restore. The spend ledger
+(reservations, settle, release, unknown outcomes, every limit, recovery) and the orchestrator's
+recovery rules (S21, S22) are **implemented** in `packages/gm` with an in-memory store (phase 3
+step 3); the server supplies the durable store. The server journal and recovery are in
+`apps/server`. All of it comes **before any paid AI call is enabled**.
 Date: 2026-12-15
 
 ## Context

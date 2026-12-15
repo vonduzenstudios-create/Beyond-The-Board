@@ -68,6 +68,11 @@ export function createSessionHost(session: GameSession, options: SessionHostOpti
   const listeners = new Set<(batches: readonly CommittedBatch[]) => void>();
   /** Players with no open connection, and since when. */
   const disconnectedSince = new Map<string, number>();
+  // Nobody is connected when a host starts, including after a server restart: every player's
+  // grace period starts now and ends when they connect (ADR 0016 section 10).
+  for (const playerId of Object.keys(session.getState().players)) {
+    disconnectedSince.set(playerId, now());
+  }
 
   const connectedPlayers = (): Set<string> =>
     new Set([...connections.keys()].map((c) => c.playerId));

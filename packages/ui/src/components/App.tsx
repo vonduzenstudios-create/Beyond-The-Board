@@ -1,11 +1,14 @@
 import type { GameMasterProfile } from '@btb/content';
+import type { CharacterSheet } from '../view-models/character';
 import type { GmSelectionModel } from '../view-models/gm-selection';
+import type { PlayModel } from '../view-models/play';
 import type { UiState } from '../view-models/ui-state';
 import { GmSelectionScreen } from './GmSelectionScreen';
 import { HelpPanel, type KeyBinding } from './HelpPanel';
 import { Hud, type HudActions } from './Hud';
 import { Notices } from './Notices';
 import { PerfOverlay } from './PerfOverlay';
+import { PlayPanel } from './PlayPanel';
 import { Tooltip } from './Tooltip';
 
 export interface AppProps {
@@ -14,10 +17,22 @@ export interface AppProps {
   readonly profiles: ReadonlyMap<string, GameMasterProfile>;
   readonly actions: HudActions;
   readonly keyBindings: readonly KeyBinding[];
+  readonly play: PlayModel;
+  readonly character: CharacterSheet | undefined;
+  readonly newGame: () => void;
 }
 
 /** Root of the desktop interface. Pure presentation: state comes in through signals. */
-export function App({ ui, gmSelection, profiles, actions, keyBindings }: AppProps) {
+export function App({
+  ui,
+  gmSelection,
+  profiles,
+  actions,
+  keyBindings,
+  play,
+  character,
+  newGame,
+}: AppProps) {
   const view = ui.view.value;
   const gm = view?.gameMasterId ? profiles.get(view.gameMasterId) : undefined;
   if (ui.connection.value === 'error') {
@@ -30,6 +45,9 @@ export function App({ ui, gmSelection, profiles, actions, keyBindings }: AppProp
   return (
     <>
       <Hud ui={ui} gm={gm} actions={{ ...actions, changeGameMaster: () => gmSelection.reopen() }} />
+      {!gmSelection.open.value && (
+        <PlayPanel ui={ui} play={play} character={character} newGame={newGame} />
+      )}
       {gmSelection.open.value && <GmSelectionScreen model={gmSelection} />}
       {ui.perfVisible.value && <PerfOverlay ui={ui} />}
       {ui.helpOpen.value && <HelpPanel bindings={keyBindings} onClose={actions.toggleHelp} />}

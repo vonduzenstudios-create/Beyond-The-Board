@@ -19,15 +19,16 @@ const ALLOWED = {
   content: { packages: ['core', 'rules', 'spatial'], npm: ['zod'] },
   protocol: { packages: ['core', 'rules', 'spatial'], npm: ['zod'] },
   session: { packages: ['content', 'core', 'protocol', 'rules', 'spatial'], npm: ['zod'] },
+  gm: { packages: ['content', 'core', 'protocol', 'rules', 'session'], npm: ['zod'] },
   rendering: { packages: ['content', 'core', 'protocol', 'rules', 'spatial'], npm: ['three'] },
   input: { packages: ['core'], npm: ['three'] },
   ui: {
-    packages: ['content', 'core', 'protocol'],
+    packages: ['content', 'core', 'protocol', 'rules'],
     npm: ['preact', '@preact/signals', '@preact/signals-core'],
   },
 };
 
-const HEADLESS = ['core', 'rules', 'spatial', 'content', 'protocol', 'session'];
+const HEADLESS = ['core', 'rules', 'spatial', 'content', 'protocol', 'session', 'gm'];
 
 const packageRules = Object.entries(ALLOWED).flatMap(([name, allowed]) => {
   const self = [name, ...allowed.packages].join('|');
@@ -85,10 +86,10 @@ module.exports = {
     {
       name: 'session-only-in-local-host',
       comment:
-        'The client talks to the session through the protocol. Only the local host may embed it.',
+        'The client talks to the session through the protocol. Only the local host may embed it and its GM.',
       severity: 'error',
       from: { path: '^apps/client/src/', pathNot: '^apps/client/src/local/' },
-      to: { path: '^packages/session/' },
+      to: { path: '^packages/(session|gm)/' },
     },
     {
       name: 'no-test-code-in-src',

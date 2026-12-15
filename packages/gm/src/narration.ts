@@ -1,0 +1,388 @@
+import type { GameEvent, Holder } from '@btb/protocol';
+import {
+  ABILITY_NAMES,
+  skillName,
+  type Ability,
+  type Attitude,
+  type ObjectState,
+  type Skill,
+  type CampaignSettings,
+  type TemporaryEffect,
+} from '@btb/rules';
+import {
+  effectiveSettings,
+  type AdjudicationRecord,
+  type RecordedEvent,
+  type SessionState,
+  type SessionWorld,
+} from '@btb/session';
+import type { Pacing } from './config';
+import { creatureName, personaOf, requireProfile, type GmPersona } from './context';
+
+/**
+ * The narration context (docs/AI_GM_SPEC.md, step 7): only confirmed outcomes, authorized
+ * discoveries and what the recipients can see. No GM notes, no undiscovered secrets, no NPC
+ * motives. Built from committed events, so narration describes what actually happened.
+ */
+export type NarratedOutcome =
+  | { kind: 'attitude'; name: string; from: Attitude; to: Attitude }
+  | { kind: 'discovery'; name: string; clue: string; private: boolean }
+  | { kind: 'object'; name: string; to: ObjectState }
+  | { kind: 'effect'; name: string; effect: TemporaryEffect; applied: boolean }
+  | { kind: 'renamed'; from: string; to: string }
+  | { kind: 'fact'; category: string; text: string; private: boolean }
+  | { kind: 'revealed'; regionNames: string[] };
+
+export interface NarrationContext {
+  readonly adjudicationId: number;
+  readonly gm: GmPersona;
+  readonly tone: CampaignSettings['narrativeTone'];
+  readonly verbosity: CampaignSettings['verbosity'];
+  readonly actor: { readonly id: string; readonly name: string };
+  readonly intent: { readonly type: string; readonly text: string };
+  readonly ending: {
+    readonly status: AdjudicationRecord['status'];
+    readonly reason: string;
+    readonly notice: string;
+  };
+  readonly check?: {
+    readonly ability: Ability;
+    readonly skill?: Skill;
+    /** Only if the players were shown it. */
+    readonly dc?: number;
+    readonly successText: string;
+    readonly failureText: string;
+  };
+  readonly roll?: {
+    readonly total: number;
+    readonly success: boolean;
+    readonly kept: readonly number[];
+    readonly method: 'virtual' | 'manual';
+    readonly initiatedBy: 'player' | 'system';
+  };
+  readonly outcomes: readonly NarratedOutcome[];
+  /** Consequences that could not apply; narration must not describe them as happening. */
+  readonly unapplied: number;
+  readonly scene: {
+    readonly locationName: string;
+    readonly creatures: readonly { id: string; name: string; description: string }[];
+    readonly objects: readonly { id: string; name: string; state: ObjectState }[];
+  };
+  readonly objective: { readonly text: string; readonly justCompleted: boolean } | null;
+  /** The GM's own words for a declined action (path E). */
+  readonly declineReason?: string;
+  readonly holder: Holder;
+}
+
+const OUTCOME_EVENTS: ReadonlySet<GameEvent['type']> = new Set([
+  'CheckRolled',
+  'RngAdvanced',
+  'NpcAttitudeChanged',
+  'SecretDiscovered',
+  'ObjectStateChanged',
+  'TemporaryEffectChanged',
+  'EntityRenamed',
+  'FactRecorded',
+  'ConsequenceNotApplied',
+  'RegionsRevealed',
+]);
+
+/**
+ * The events an adjudication's ending committed: the ending and the consequence events of the
+ * same batch, which always come immediately before it in the log.
+ */
+export function outcomeEvents(log: readonly RecordedEvent[], adjudicationId: number): GameEvent[] {
+  let end = -1;
+  for (let i = log.length - 1; i >= 0; i -= 1) {
+    const event = log[i]!.event;
+    if (event.type === 'AdjudicationEnded' && event.payload.adjudicationId === adjudicationId) {
+      end = i;
+      break;
+    }
+  }
+  if (end < 0) return [];
+  let start = end;
+  while (start > 0 && OUTCOME_EVENTS.has(log[start - 1]!.event.type)) start -= 1;
+  // A roll belongs to this adjudication only if it names it.
+  return log
+    .slice(start, end + 1)
+    .map((recorded) => recorded.event)
+    .filter(
+      (event) => event.type !== 'CheckRolled' || event.payload.adjudicationId === adjudicationId,
+    );
+}
+
+function regionName(world: SessionWorld, locationId: string, regionId: string): string {
+  const regions = Object.values(world.locations.get(locationId)?.definition.map.regions ?? {});
+  return regions.find((region) => region.id === regionId)?.name ?? regionId;
+}
+
+export function narrationContext(
+  world: SessionWorld,
+  state: SessionState,
+  record: AdjudicationRecord,
+  events: readonly GameEvent[],
+  declineReason?: string,
+): NarrationContext {
+  const profile = requireProfile(world, state);
+  const settings = effectiveSettings(world, state);
+  const actor = state.creatures[record.actorId];
+  const nameOf = (id: string): string => {
+    const creature = state.creatures[id];
+    if (creature) return creatureName(world, creature);
+    return world.adventure.objects.find((object) => object.id === id)?.name ?? id;
+  };
+
+  const outcomes: NarratedOutcome[] = [];
+  let unapplied = 0;
+  let ending: NarrationContext['ending'] = {
+    status: record.status,
+    reason: record.terminal?.reason ?? 'resolved',
+    notice: '',
+  };
+  for (const event of events) {
+    switch (event.type) {
+      case 'NpcAttitudeChanged':
+        outcomes.push({
+          kind: 'attitude',
+          name: nameOf(event.payload.entityId),
+          from: event.payload.from,
+          to: event.payload.to,
+        });
+        break;
+      case 'SecretDiscovered': {
+        const secret = world.adventure.secrets.find((s) => s.id === event.payload.secretId);
+        if (secret) {
+          outcomes.push({
+            kind: 'discovery',
+            name: secret.name,
+            clue: secret.clue,
+            private: event.payload.holder.kind !== 'party',
+          });
+        }
+        break;
+      }
+      case 'ObjectStateChanged':
+        outcomes.push({
+          kind: 'object',
+          name: nameOf(event.payload.objectId),
+          to: event.payload.to,
+        });
+        break;
+      case 'TemporaryEffectChanged':
+        outcomes.push({
+          kind: 'effect',
+          name: nameOf(event.payload.entityId),
+          effect: event.payload.effect,
+          applied: event.payload.applied,
+        });
+        break;
+      case 'EntityRenamed': {
+        const template = state.creatures[event.payload.entityId];
+        outcomes.push({
+          kind: 'renamed',
+          from: template
+            ? (world.content.creatures.get(template.templateId)?.name ?? event.payload.entityId)
+            : event.payload.entityId,
+          to: event.payload.name,
+        });
+        break;
+      }
+      case 'FactRecorded':
+        outcomes.push({
+          kind: 'fact',
+          category: event.payload.category,
+          text: event.payload.text,
+          private: event.payload.holder.kind !== 'party',
+        });
+        break;
+      case 'RegionsRevealed':
+        if (event.payload.regionIds.length > 0) {
+          outcomes.push({
+            kind: 'revealed',
+            regionNames: event.payload.regionIds.map((id) =>
+              regionName(world, event.payload.locationId, id),
+            ),
+          });
+        }
+        break;
+      case 'ConsequenceNotApplied':
+        unapplied += 1;
+        break;
+      case 'AdjudicationEnded':
+        ending = {
+          status: event.payload.status,
+          reason: event.payload.reason,
+          notice: event.payload.notice,
+        };
+        break;
+      default:
+        break;
+    }
+  }
+
+  const knowledge = outcomes.filter((o) => o.kind === 'discovery' || o.kind === 'fact');
+  const isPrivate = knowledge.length > 0 && knowledge.every((o) => 'private' in o && o.private);
+  const holder: Holder = isPrivate
+    ? { kind: 'character', characterId: record.actorId }
+    : { kind: 'party' };
+
+  const objective = world.adventure.objective;
+  const objectiveJustCompleted =
+    objective !== undefined &&
+    events.some(
+      (event) =>
+        event.type === 'ObjectStateChanged' &&
+        event.payload.objectId === objective.completeWhen.objectId &&
+        objective.completeWhen.states.includes(event.payload.to),
+    );
+
+  const visibleCreatures = Object.values(state.creatures).filter(
+    (creature) =>
+      creature.locationId === actor?.locationId &&
+      creature.entityId !== record.actorId &&
+      (record.targetIds.includes(creature.entityId) || creature.faction === 'party'),
+  );
+  const ruled = ending.reason !== 'declined' && ending.status === 'resolved';
+  return {
+    adjudicationId: record.id,
+    gm: personaOf(profile),
+    tone: settings.narrativeTone,
+    verbosity: settings.verbosity,
+    actor: { id: record.actorId, name: actor ? creatureName(world, actor) : record.actorId },
+    intent: { type: record.intentType, text: record.text },
+    ending,
+    ...(record.check && ruled
+      ? {
+          check: {
+            ability: record.check.ability,
+            ...(record.check.skill ? { skill: record.check.skill } : {}),
+            ...(record.shownDc !== null ? { dc: record.shownDc } : {}),
+            successText: record.check.successText,
+            failureText: record.check.failureText,
+          },
+        }
+      : {}),
+    ...(record.roll
+      ? {
+          roll: {
+            total: record.roll.total,
+            success: record.roll.success,
+            kept: record.roll.kept,
+            method: record.roll.method,
+            initiatedBy: record.roll.initiatedBy,
+          },
+        }
+      : {}),
+    outcomes,
+    unapplied,
+    scene: {
+      locationName: world.locations.get(record.locationId)?.definition.name ?? record.locationId,
+      creatures: visibleCreatures.map((creature) => ({
+        id: creature.entityId,
+        name: creatureName(world, creature),
+        description:
+          world.adventure.placements.find((p) => p.entityId === creature.entityId)?.npc
+            ?.description ??
+          world.content.creatures.get(creature.templateId)?.description ??
+          '',
+      })),
+      objects: world.adventure.objects
+        .filter((object) => record.targetIds.includes(object.id))
+        .map((object) => ({
+          id: object.id,
+          name: object.name,
+          state: state.objects[object.id]?.state ?? object.state,
+        })),
+    },
+    objective: objective ? { text: objective.text, justCompleted: objectiveJustCompleted } : null,
+    ...(declineReason ? { declineReason } : {}),
+    holder,
+  };
+}
+
+export function checkLabel(check: { ability: Ability; skill?: Skill }): string {
+  return check.skill
+    ? `${ABILITY_NAMES[check.ability]} (${skillName(check.skill)})`
+    : ABILITY_NAMES[check.ability];
+}
+
+const STATE_WORDS: Record<ObjectState, string> = {
+  open: 'open',
+  closed: 'unlocked and closed',
+  locked: 'locked',
+  broken: 'broken open',
+};
+
+const EFFECT_WORDS: Record<TemporaryEffect, string> = {
+  inspired: 'inspired (advantage on the next check)',
+  hindered: 'hindered (disadvantage on the next check)',
+  distracted: 'distracted',
+  fleeing: 'fleeing',
+  'knocked-out': 'knocked out',
+};
+
+/** One plain line per outcome, used by the summary and the mock GM. */
+export function outcomeLine(outcome: NarratedOutcome): string {
+  switch (outcome.kind) {
+    case 'attitude':
+      return `${outcome.name} is now ${outcome.to}.`;
+    case 'discovery':
+      return `Discovered: ${outcome.name}. ${outcome.clue}`;
+    case 'object':
+      return `The ${outcome.name.toLowerCase()} is ${STATE_WORDS[outcome.to]}.`;
+    case 'effect':
+      return outcome.applied
+        ? `${outcome.name} is ${EFFECT_WORDS[outcome.effect]}.`
+        : `${outcome.name} is no longer ${outcome.effect}.`;
+    case 'renamed':
+      return `${outcome.from} is now known as ${outcome.to}.`;
+    case 'fact':
+      return outcome.text;
+    case 'revealed':
+      return `Now in view: ${outcome.regionNames.join(', ')}.`;
+  }
+}
+
+export function rollLine(context: NarrationContext): string | undefined {
+  const { check, roll } = context;
+  if (!check || !roll) return undefined;
+  const how =
+    roll.initiatedBy === 'system'
+      ? ' (rolled automatically)'
+      : roll.method === 'manual'
+        ? ' (entered by hand)'
+        : '';
+  const against = check.dc !== undefined ? ` against DC ${check.dc}` : '';
+  return `${context.actor.name} rolls ${checkLabel(check)}: ${roll.total}${against}${how}, ${
+    roll.success ? 'a success' : 'a failure'
+  }.`;
+}
+
+/**
+ * The deterministic summary (ADR 0016 section 7): what players get when narration fails or is not
+ * available. Built only from the narration context, so it is always safe to show.
+ */
+export function deterministicSummary(context: NarrationContext): string {
+  const lines: string[] = [];
+  if (context.ending.reason === 'declined') {
+    lines.push(context.declineReason ?? context.ending.notice);
+  } else if (context.ending.status !== 'resolved') {
+    lines.push(context.ending.notice);
+  }
+  const roll = rollLine(context);
+  if (roll) lines.push(roll);
+  if (context.check && context.roll) {
+    lines.push(context.roll.success ? context.check.successText : context.check.failureText);
+  }
+  for (const outcome of context.outcomes) lines.push(outcomeLine(outcome));
+  if (context.objective?.justCompleted) lines.push(`Objective complete: ${context.objective.text}`);
+  if (lines.length === 0) lines.push(context.ending.notice || 'Nothing comes of it.');
+  return lines.join(' ');
+}
+
+/** How long presentation should hold attention for a text, once it is complete. */
+export function readingTimeMs(text: string, pacing: Pacing): number {
+  const ms = (text.length / pacing.charsPerSecond) * 1000;
+  return Math.round(Math.min(pacing.maxMs, Math.max(pacing.minMs, ms)));
+}

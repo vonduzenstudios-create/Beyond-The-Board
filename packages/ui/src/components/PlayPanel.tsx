@@ -1,0 +1,390 @@
+import { TERMS } from '@btb/core';
+import type { IntentType } from '@btb/rules';
+import { useEffect, useRef, useState } from 'preact/hooks';
+import { signed, type CharacterSheet } from '../view-models/character';
+import { INTENT_LABELS, secondsLeft, type PlayModel, type RollPrompt } from '../view-models/play';
+import type { UiState } from '../view-models/ui-state';
+
+export interface PlayPanelProps {
+  readonly ui: UiState;
+  readonly play: PlayModel;
+  readonly character: CharacterSheet | undefined;
+  /** Starts over from the beginning, back to choosing a GM. */
+  readonly newGame: () => void;
+}
+
+const INTENTS = Object.keys(INTENT_LABELS) as IntentType[];
+
+/**
+ * The text play loop on the desktop (phase 3): what happened, what you can do now, the roll when
+ * the GM asks for one, and what your character knows.
+ */
+export function PlayPanel({ ui, play, character, newGame }: PlayPanelProps) {
+  const view = ui.view.value;
+  if (!view?.gameMasterId) return null;
+  return (
+    <aside class="play" aria-label="Play">
+      <Status play={play} />
+      {view.objective && (
+        <p class={`play__objective ${view.objective.complete ? 'play__objective--done' : ''}`}>
+          <span class="play__label">{view.objective.complete ? 'Done' : 'Objective'}</span>{' '}
+          {view.objective.text}
+        </p>
+      )}
+      <Log play={play} actor={character?.name ?? 'your character'} />
+      {play.canSkip.value && (
+        <button
+          type="button"
+          class="button button--small button--ghost play__skip"
+          onClick={play.skip}
+        >
+          Skip narration
+        </button>
+      )}
+      {play.rollPrompt.value ? (
+        <RollPanel play={play} prompt={play.rollPrompt.value} />
+      ) : (
+        <ActionEntry play={play} />
+      )}
+      <details class="play__drawer">
+        <summary>Journal ({view.journal.length})</summary>
+        {view.journal.length === 0 ? (
+          <p class="play__empty">Nothing learned yet.</p>
+        ) : (
+          <ul class="play__journal">
+            {view.journal.map((entry) => (
+              <li key={`${entry.kind}-${entry.title}`}>
+                <strong>{entry.title.charAt(0).toUpperCase() + entry.title.slice(1)}</strong>
+                {entry.private && <span class="badge">Only you</span>}
+                <p>{entry.text}</p>
+              </li>
+            ))}
+          </ul>
+        )}
+      </details>
+      {character && <CharacterCard sheet={character} />}
+      <NewGame newGame={newGame} />
+    </aside>
+  );
+}
+
+function Status({ play }: { readonly play: PlayModel }) {
+  const busy = play.status.value.startsWith('The table') ? '' : 'play__status--busy';
+  return (
+    <p class={`play__status ${busy}`} role="status" aria-live="polite">
+      <span class="play__dot" aria-hidden="true" />
+      {play.status.value}
+    </p>
+  );
+}
+
+function Log({ play, actor }: { readonly play: PlayModel; readonly actor: string }) {
+  const end = useRef<HTMLLIElement>(null);
+  const entries = play.log.value;
+  const last = entries[entries.length - 1];
+  useEffect(() => {
+    end.current?.scrollIntoView({ block: 'end' });
+  }, [entries.length, last?.text.length]);
+  return (
+    <ol class="play__log" aria-label="What has happened" aria-live="polite">
+      {entries.length === 0 && (
+        <li class="play__empty">
+          Describe what {actor} does in your own words. The {TERMS.gameMaster} decides what happens.
+        </li>
+      )}
+      {entries.map((entry) => (
+        <li key={entry.key} class={`play__entry play__entry--${entry.kind}`}>
+          {entry.private && <span class="badge">Only you</span>}
+          {entry.text}
+        </li>
+      ))}
+      <li ref={end} class="play__end" aria-hidden="true" />
+    </ol>
+  );
+}
+
+function ActionEntry({ play }: { readonly play: PlayModel }) {
+  const question = play.clarification.value;
+  const blocked = question ? null : play.blocked.value;
+  const send = (): void => (question ? play.answer() : play.declare());
+  const onKey = (event: KeyboardEvent): void => {
+    if (event.key === 'Enter' && !event.shiftKey) {
+      event.preventDefault();
+      send();
+    }
+  };
+  const chosen = new Set(play.targetIds.value);
+  return (
+    <form
+      class="play__entry-form"
+      onSubmit={(event) => {
+        event.preventDefault();
+        send();
+      }}
+    >
+      {question && (
+        <p class="play__question">
+          <span class="play__label">{TERMS.gameMaster} asks</span> {question.question}
+        </p>
+      )}
+      <label class="play__sr" for="play-text">
+        {question ? 'Your answer' : 'What do you do?'}
+      </label>
+      <textarea
+        id="play-text"
+        class="play__text"
+        rows={2}
+        maxLength={500}
+        placeholder={
+          question
+            ? 'Answer in your own words…'
+            : 'What do you do? e.g. “I ask the old warden about the crypt.”'
+        }
+        value={play.draft.value}
+        disabled={blocked !== null}
+        onInput={(event) => {
+          play.draft.value = event.currentTarget.value;
+        }}
+        onKeyDown={onKey}
+      />
+      {!question && (
+        <>
+          <div class="play__chips" role="group" aria-label="Kind of action">
+            {INTENTS.map((type) => (
+              <button
+                key={type}
+                type="button"
+                class="chip"
+                aria-pressed={play.intentType.value === type}
+                onClick={() => {
+                  play.chosenIntent.value = type;
+                }}
+              >
+                {INTENT_LABELS[type]}
+              </button>
+            ))}
+          </div>
+          {play.targets.value.length > 0 && (
+            <div class="play__chips" role="group" aria-label="Aimed at">
+              {play.targets.value.map((target) => (
+                <button
+                  key={target.id}
+                  type="button"
+                  class="chip chip--target"
+                  aria-pressed={chosen.has(target.id)}
+                  onClick={() => play.toggleTarget(target.id)}
+                >
+                  {target.name}
+                </button>
+              ))}
+            </div>
+          )}
+        </>
+      )}
+      <div class="play__send">
+        <span class="play__hint">{blocked ?? 'Enter to send, Shift+Enter for a new line.'}</span>
+        <button
+          type="submit"
+          class="button"
+          disabled={blocked !== null || play.draft.value.trim() === ''}
+        >
+          {question ? 'Answer' : 'Act'}
+        </button>
+      </div>
+    </form>
+  );
+}
+
+function useNow(play: PlayModel, active: boolean): number {
+  const [now, setNow] = useState(() => play.hostNow());
+  useEffect(() => {
+    if (!active) return undefined;
+    const timer = setInterval(() => setNow(play.hostNow()), 250);
+    return () => clearInterval(timer);
+  }, [active, play]);
+  return now;
+}
+
+function RollPanel({ play, prompt }: { readonly play: PlayModel; readonly prompt: RollPrompt }) {
+  const now = useNow(play, prompt.deadlineAt !== null);
+  const left = secondsLeft(prompt.deadlineAt, now);
+  const manual = play.rollMethod.value === 'manual';
+  const values = play.manualValues.value;
+  const problem = play.manualProblem.value;
+  const first = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (manual) first.current?.focus();
+  }, [manual, prompt.adjudicationId]);
+  const total = prompt.modifiers.reduce((sum, m) => sum + m.value, 0);
+  return (
+    <section class="roll" aria-labelledby="roll-title">
+      <h2 id="roll-title" class="roll__title">
+        Roll {prompt.label}
+        {prompt.dc !== undefined && <span class="roll__dc">DC {prompt.dc}</span>}
+      </h2>
+      <p class="roll__dice">
+        {prompt.dice}
+        {prompt.advantage !== 'none' && (
+          <span class="badge">
+            {prompt.advantage === 'advantage' ? 'Advantage' : 'Disadvantage'}
+          </span>
+        )}
+        {prompt.modifiers.length > 0 && (
+          <span class="roll__mods">
+            {' '}
+            {prompt.modifiers.map((m) => `${m.label} ${signed(m.value)}`).join(', ')} (total{' '}
+            {signed(total)})
+          </span>
+        )}
+      </p>
+      <div class="roll__methods" role="radiogroup" aria-label="How to roll">
+        <button
+          type="button"
+          role="radio"
+          class="chip"
+          aria-checked={!manual}
+          onClick={() => {
+            play.rollMethod.value = 'virtual';
+          }}
+        >
+          Roll for me
+        </button>
+        <button
+          type="button"
+          role="radio"
+          class="chip"
+          aria-checked={manual}
+          onClick={() => {
+            play.rollMethod.value = 'manual';
+          }}
+        >
+          Enter my own dice
+        </button>
+      </div>
+      {manual ? (
+        <form
+          class="roll__manual"
+          onSubmit={(event) => {
+            event.preventDefault();
+            play.submitManual();
+          }}
+        >
+          <p class="roll__help">
+            Roll your real dice and enter each one as it landed. The game adds the modifiers
+            {prompt.advantage !== 'none' ? ' and keeps the right die' : ''}.
+          </p>
+          <div class="roll__slots">
+            {prompt.slots.map((sides, index) => {
+              const value = values[index] ?? '';
+              return (
+                <label
+                  key={index}
+                  class={`roll__slot ${value.trim() === '' ? 'roll__slot--empty' : ''}`}
+                >
+                  <span>d{sides}</span>
+                  <input
+                    {...(index === 0 ? { ref: first } : {})}
+                    type="number"
+                    inputMode="numeric"
+                    min={1}
+                    max={sides}
+                    value={value}
+                    aria-label={`Die ${index + 1}, a d${sides}`}
+                    onInput={(event) => {
+                      const next = [...values];
+                      while (next.length < prompt.slots.length) next.push('');
+                      next[index] = event.currentTarget.value;
+                      play.manualValues.value = next;
+                    }}
+                  />
+                </label>
+              );
+            })}
+          </div>
+          <p class="roll__problem" aria-live="polite">
+            {problem && values.some((v) => v.trim() !== '') ? problem : ''}
+          </p>
+          <button type="submit" class="button" disabled={problem !== null}>
+            Confirm dice
+          </button>
+        </form>
+      ) : (
+        <button type="button" class="button roll__button" onClick={play.rollVirtual}>
+          Roll {prompt.dice}
+        </button>
+      )}
+      <p class="roll__footer">
+        {left !== null && <span>Rolls itself in {left} s.</span>}{' '}
+        <label class="roll__default">
+          <input
+            type="checkbox"
+            checked={play.defaultMethod.value === play.rollMethod.value}
+            onChange={() => play.setDefaultMethod(play.rollMethod.value)}
+          />{' '}
+          Always start with “{manual ? 'Enter my own dice' : 'Roll for me'}”
+        </label>
+      </p>
+    </section>
+  );
+}
+
+function CharacterCard({ sheet }: { readonly sheet: CharacterSheet }) {
+  return (
+    <details class="play__drawer">
+      <summary>{sheet.name}</summary>
+      <p class="play__small">{sheet.description}</p>
+      <dl class="sheet__abilities">
+        {sheet.abilities.map((a) => (
+          <div key={a.ability}>
+            <dt>{a.name.slice(0, 3)}</dt>
+            <dd>
+              {a.score} <span>({signed(a.modifier)})</span>
+            </dd>
+          </div>
+        ))}
+      </dl>
+      <ul class="sheet__skills">
+        {sheet.skills.map((s) => (
+          <li key={s.skill} class={s.proficient ? 'sheet__skill--proficient' : ''}>
+            {s.name} <span>{signed(s.total)}</span>
+          </li>
+        ))}
+      </ul>
+      <p class="play__small">
+        Proficiency bonus {signed(sheet.proficiencyBonus)}. Highlighted skills are proficient. SRD
+        5.2.1 arithmetic.
+      </p>
+    </details>
+  );
+}
+
+function NewGame({ newGame }: { readonly newGame: () => void }) {
+  const [confirming, setConfirming] = useState(false);
+  return (
+    <div class="play__new-game">
+      {confirming ? (
+        <>
+          <span>Start over? This adventure’s progress is lost.</span>
+          <button type="button" class="button button--small" onClick={newGame}>
+            Start over
+          </button>
+          <button
+            type="button"
+            class="button button--small button--ghost"
+            onClick={() => setConfirming(false)}
+          >
+            Keep playing
+          </button>
+        </>
+      ) : (
+        <button
+          type="button"
+          class="button button--small button--ghost"
+          onClick={() => setConfirming(true)}
+        >
+          New game
+        </button>
+      )}
+    </div>
+  );
+}
