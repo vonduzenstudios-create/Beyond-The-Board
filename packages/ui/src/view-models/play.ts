@@ -61,6 +61,7 @@ export interface RollPrompt {
 }
 
 export const INTENT_LABELS: Readonly<Record<IntentType, string>> = {
+  talk: 'Talk',
   persuade: 'Persuade',
   deceive: 'Deceive',
   intimidate: 'Intimidate',
@@ -70,50 +71,54 @@ export const INTENT_LABELS: Readonly<Record<IntentType, string>> = {
   improvise: 'Try something',
 };
 
-const INTENT_WORDS: readonly [IntentType, readonly string[]][] = [
-  ['intimidate', ['threaten', 'intimidate', 'scare', 'menace', 'demand', 'frighten']],
-  ['deceive', ['lie', 'trick', 'deceive', 'pretend', 'bluff', 'disguise', 'fool']],
-  [
-    'insight',
-    [
-      'read his',
-      'read her',
-      'read their',
-      'is he lying',
-      'is she lying',
-      'motive',
-      'sense',
-      'insight',
-      'trust him',
-      'trust her',
-    ],
-  ],
+/**
+ * Verbs that name what the player's character does. They count only where the character is
+ * the one doing it (the start of a sentence, or after "I", "we", "let me", "then"...), so
+ * "my sister disappeared while searching" is not a search.
+ */
+const INTENT_VERBS: readonly [IntentType, readonly string[]][] = [
+  ['intimidate', ['threaten', 'intimidate', 'scare', 'menace', 'frighten', 'demand']],
+  ['deceive', ['lie', 'trick', 'deceive', 'pretend', 'bluff', 'fool', 'feign']],
+  ['persuade', ['persuade', 'convince', 'plead', 'beg', 'bribe', 'bargain', 'haggle', 'urge']],
+  ['insight', ['read', 'study his', 'study her', 'study their', 'watch his', 'watch her']],
   [
     'search',
-    ['search', 'look for', 'examine', 'inspect', 'investigate', 'hidden', 'secret', 'feel along'],
-  ],
-  [
-    'persuade',
-    [
-      'ask',
-      'persuade',
-      'convince',
-      'plead',
-      'tell',
-      'talk',
-      'beg',
-      'bribe',
-      'offer',
-      'greet',
-      'promise',
-      'swear',
-    ],
+    ['search', 'look for', 'look around', 'examine', 'inspect', 'investigate', 'feel along'],
   ],
   [
     'interact',
     ['open', 'unlock', 'pick', 'force', 'break', 'close', 'push', 'pull', 'take', 'use', 'lift'],
   ],
+  [
+    'talk',
+    [
+      'ask',
+      'tell',
+      'say',
+      'talk',
+      'speak',
+      'greet',
+      'thank',
+      'reply',
+      'answer',
+      'explain',
+      'introduce',
+      'apolog',
+      'call out',
+      'shout',
+      'whisper',
+    ],
+  ],
 ];
+
+/** Where a verb is the character's own: the start of a sentence or after a subject. */
+const SUBJECT = String.raw`(?:^|[.!?;:]\s*|\b(?:i|we|i'll|we'll|i'd|let me|let's|then|and|to|try to|tries to)\s+(?:\w+ly\s+)?)`;
+
+/** Words that show the player is speaking to someone, not acting on the world. */
+const ADDRESS =
+  /(^|\s)["“]|\?|^(where|what|who|why|how|when|which|is|are|can|could|do|does|did|will|would|have|has)\b|\b(you|your|sir|madam|ma'am|friend|hello|hi|greetings|good (morning|evening|day)|thank|please|him|her|them)\b/;
+
+const SOCIAL_SKILLS = new Set<IntentType>(['persuade', 'deceive', 'intimidate', 'insight']);
 
 function words(text: string): string[] {
   return text
@@ -141,15 +146,57 @@ export function targetsIn(view: PlayerView): Target[] {
   ];
 }
 
+/** The character's own first verb in the text (the main action), if any names an intent. */
+function verbOf(lower: string): IntentType | undefined {
+  let found: { type: IntentType; at: number } | undefined;
+  for (const [type, verbs] of INTENT_VERBS) {
+    for (const verb of verbs) {
+      const match = new RegExp(`${SUBJECT}(${verb})(?:s|es|d|ed|ing|e|ize|ise|izes|ises)?\\b`).exec(
+        lower,
+      );
+      if (match && (!found || match.index < found.at)) found = { type, at: match.index };
+    }
+  }
+  return found?.type;
+}
+
+/** Social range, in position units (120 per foot). */
+const EARSHOT_UNITS = 60 * 120;
+
+/** The nearest other creature within earshot of the player's character. */
+function nearestCreature(view: PlayerView): Target | undefined {
+  const me = view.creatures.find((creature) => view.you.characterIds.includes(creature.entityId));
+  if (!me) return undefined;
+  let best: { target: Target; distance: number } | undefined;
+  for (const creature of view.creatures) {
+    if (view.you.characterIds.includes(creature.entityId)) continue;
+    const distance = Math.hypot(
+      creature.position.x - me.position.x,
+      creature.position.z - me.position.z,
+    );
+    if (distance > EARSHOT_UNITS || (best && best.distance <= distance)) continue;
+    best = {
+      target: { id: creature.entityId, name: creature.name, kind: 'creature' },
+      distance,
+    };
+  }
+  return best?.target;
+}
+
 /**
- * A first guess at what the player means, from their words: the kind of action and who or what
- * it is aimed at. The player can change both before sending; the GM rules on the words.
+ * A first guess at what the player means, from their words and the conversation they are in:
+ * the kind of action and who or what it is aimed at. It is only a label: the player can change
+ * it before sending, and the GM rules on the words and the recent conversation, not the label.
+ *
+ * `partner` is the creature this player last spoke to. Words that address someone ("you",
+ * "sir", a question, a greeting) with no one named continue that conversation.
  */
 export function suggestIntent(
   text: string,
   view: PlayerView,
+  partner?: string,
 ): { intentType: IntentType; targetIds: string[] } {
-  const lower = ` ${text.toLowerCase()} `;
+  const lower = text.toLowerCase().trim();
   const said = new Set(words(text));
   const targets = targetsIn(view).filter((target) =>
     words(`${target.id.replace(/-/g, ' ')} ${target.name}`).some(
@@ -169,20 +216,27 @@ export function suggestIntent(
       kind: 'creature',
     });
   }
+  const verb = verbOf(lower);
+  const addressing = ADDRESS.test(lower) || verb === 'talk' || (verb && SOCIAL_SKILLS.has(verb));
+  if (!targets.some((target) => target.kind === 'creature') && addressing) {
+    // "Him", "sir" or a plain question: the person this player is already talking to, or else
+    // the nearest one within earshot.
+    const others = targetsIn(view).filter((target) => target.kind === 'creature');
+    const continued = others.find((target) => target.id === partner) ?? nearestCreature(view);
+    if (continued) targets.unshift(continued);
+  }
   const aimsAtCreature = targets.some((target) => target.kind === 'creature');
   let intentType: IntentType = 'improvise';
-  for (const [type, cues] of INTENT_WORDS) {
-    if (!cues.some((cue) => new RegExp(`\\b${cue}`).test(lower))) continue;
-    if (
-      (type === 'persuade' || type === 'deceive' || type === 'intimidate' || type === 'insight') &&
-      !aimsAtCreature
-    ) {
-      continue;
-    }
-    intentType = type;
-    break;
-  }
-  return { intentType, targetIds: targets.slice(0, 3).map((target) => target.id) };
+  if (verb && SOCIAL_SKILLS.has(verb)) intentType = aimsAtCreature ? verb : 'improvise';
+  else if (verb === 'talk') intentType = aimsAtCreature ? 'talk' : 'improvise';
+  else if (verb) intentType = verb;
+  else if (aimsAtCreature && addressing) intentType = 'talk';
+  // Talking aims at the people spoken to, not the things mentioned.
+  const aimed =
+    intentType === 'talk' || SOCIAL_SKILLS.has(intentType)
+      ? targets.filter((target) => target.kind === 'creature')
+      : targets;
+  return { intentType, targetIds: aimed.slice(0, 3).map((target) => target.id) };
 }
 
 function rollLabel(roll: NonNullable<NonNullable<PlayerView['adjudication']>['roll']>): string {
@@ -244,6 +298,8 @@ export function createPlayModel(deps: PlayDeps): PlayModel {
   const manualValues = signal<readonly string[]>([]);
   const actions = signal<readonly { adjudicationId: number; text: string }[]>([]);
   const streaming = signal<{ adjudicationId: number; text: string } | null>(null);
+  /** The creature this player last spoke to; a reply with no one named continues with them. */
+  const partner = signal<string | undefined>(undefined);
 
   const view = (): PlayerView | undefined => ui.view.value;
   const actorId = computed(() => view()?.you.characterIds[0]);
@@ -254,7 +310,7 @@ export function createPlayModel(deps: PlayDeps): PlayModel {
   const suggestion = computed(() => {
     const current = view();
     return current
-      ? suggestIntent(draft.value, current)
+      ? suggestIntent(draft.value, current, partner.value)
       : { intentType: 'improvise' as const, targetIds: [] };
   });
   const intentType = computed(() => chosenIntent.value ?? suggestion.value.intentType);
@@ -422,6 +478,10 @@ export function createPlayModel(deps: PlayDeps): PlayModel {
           text,
         },
       });
+      const spokenTo = targetIds.value.find((id) =>
+        view()?.creatures.some((creature) => creature.entityId === id),
+      );
+      if (spokenTo) partner.value = spokenTo;
       draft.value = '';
       chosenIntent.value = null;
       chosenTargets.value = null;

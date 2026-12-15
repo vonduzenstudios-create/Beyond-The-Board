@@ -298,6 +298,42 @@ describe('recovery after a restart (ADR 0017)', () => {
   });
 });
 
+describe('conversation (live playtest, 2026-12-15)', () => {
+  it('talking needs no dice, a greeting changes no attitude, and the NPC answers', async () => {
+    const provider = new ScriptedProvider();
+    const t = table(provider);
+    const hello = t.declare('Hello sir, good day to you. Can you help me?', 'talk', ['warden']);
+    await t.settle();
+    expect(t.state.adjudications[String(hello)]?.check ?? null).toBeNull();
+    expect(t.state.creatures['warden']?.attitude).toBe('indifferent');
+    expect(provider.calls).toEqual(['adjudicate', 'narrate']);
+    expect(t.narrationFor(hello)).toMatch(/Old Tobin/);
+  });
+
+  it('the GM hears the conversation so far: who spoke, their words, and the answer', async () => {
+    const provider = new ScriptedProvider();
+    const t = table(provider);
+    t.declare('I ask Tobin whether anyone else came looking for the reliquary.', 'talk', [
+      'warden',
+    ]);
+    await t.settle();
+    let seen: AdjudicationContext | undefined;
+    const mock = new MockGmProvider();
+    provider.adjudicateOnce.push((context) => {
+      seen = context;
+      return mock.adjudicate(context);
+    });
+    t.declare('My younger sister disappeared while searching for it.', 'search', []);
+    await t.settle();
+    expect(seen?.recent).toHaveLength(1);
+    expect(seen?.recent[0]?.actor).toBe(seen?.actor.name);
+    expect(seen?.recent[0]?.said).toBe(
+      'I ask Tobin whether anyone else came looking for the reliquary.',
+    );
+    expect(seen?.recent[0]?.heard).toContain('Old Tobin');
+  });
+});
+
 describe('model preconditions', () => {
   it('a present precondition naming a region of the scene means the scene, not a stale check', async () => {
     const provider = new ScriptedProvider();

@@ -61,7 +61,9 @@ export function mockNarration(context: NarrationContext): string {
     result.push(
       context.intent.type === 'search'
         ? say(voice.nothingFound, 'nothing')
-        : say(voice.success, 'no-roll'),
+        : context.intent.type === 'talk' && context.scene.creatures.length > 0
+          ? say(voice.conversation, 'conversation')
+          : say(voice.success, 'no-roll'),
     );
   }
   if (context.objective?.justCompleted) end.push(say(voice.objective, 'objective'));
@@ -206,6 +208,7 @@ export function predictedNarrationContext(
       );
       return { text: objective, justCompleted };
     })(),
+    recent: context.recent,
     holder: { kind: 'party' },
   };
 }

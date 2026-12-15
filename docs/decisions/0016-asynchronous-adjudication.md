@@ -161,7 +161,7 @@ schedules when they arrive, and recovery after a crash.
 | ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
 | `adjudicationId`          | From the declaring event's sequence number: deterministic, monotonic, survives save, load and recovery.                                 |
 | `actor`, `declaredBy`     | The acting character, and the player issuer who declared it (for cancel, clarification and rolling).                                    |
-| `intent`                  | Intent type from a closed list (for example `persuade`, `improvise-use`, `search`), target ids, and the player's text (untrusted).      |
+| `intent`                  | Intent type from a closed list (for example `talk`, `persuade`, `search`), target ids, and the player's text (untrusted).               |
 | `locationId`              | Where the actor was when it took attention.                                                                                             |
 | `status`, `stage`         | Section 7. `stage` is `adjudication`, `interpretation` or `narration`.                                                                  |
 | `attempt`                 | Current attempt for the current stage, starting at 1. Only the session increments it.                                                   |

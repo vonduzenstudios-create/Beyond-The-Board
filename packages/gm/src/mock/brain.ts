@@ -363,20 +363,7 @@ function social(
   const leverage = knowsLeverage && (has(a.text, W.leverage) || has(a.text, W.bribe));
   const respectful = has(a.text, W.respect);
 
-  if (attitude === 'friendly' && type === 'persuade') {
-    const gifts = friendlyGifts(context, a, npc).filter((g) => g.category !== 'relationship');
-    if (gifts.length > 0) return resolve(gifts, a);
-    return resolve(
-      [
-        {
-          category: 'narrative-event',
-          subjectIds: [npc.id],
-          text: `${npc.name} answered ${a.actorName}'s questions freely.`,
-        },
-      ],
-      a,
-    );
-  }
+  if (attitude === 'friendly' && type === 'persuade') return friendlyAnswer(context, a, npc);
 
   const skill: Skill =
     type === 'deceive' ? 'deception' : type === 'intimidate' ? 'intimidation' : 'persuasion';
@@ -418,6 +405,39 @@ function social(
     successText: line(a, a.voice.success, 'social-success'),
     failureText: line(a, a.voice.failure, 'social-failure'),
   });
+}
+
+/** A friendly NPC shares one thing per ruling, freely: no dice. */
+function friendlyAnswer(
+  context: AdjudicationContext,
+  a: Analysis,
+  npc: SceneCreature,
+): AdjudicationDecision {
+  const gifts = friendlyGifts(context, a, npc).filter((g) => g.category !== 'relationship');
+  if (gifts.length > 0) return resolve(gifts, a);
+  return resolve(
+    [
+      {
+        category: 'narrative-event',
+        subjectIds: [npc.id],
+        text: `${npc.name} answered ${a.actorName}'s questions freely.`,
+      },
+    ],
+    a,
+  );
+}
+
+/**
+ * Plain conversation (docs/AI_GM_SPEC.md): no dice and no change of heart. The NPC answers in
+ * character; a friendly one also shares what it would. Changing a mind takes a check (Persuade).
+ */
+function conversation(
+  context: AdjudicationContext,
+  a: Analysis,
+  npc: SceneCreature,
+): AdjudicationDecision {
+  if ((npc.attitude ?? 'indifferent') === 'friendly') return friendlyAnswer(context, a, npc);
+  return resolve([], a);
 }
 
 function insight(
@@ -707,6 +727,7 @@ export function mockAdjudicate(context: AdjudicationContext): AdjudicationDecisi
   if (npc && has(a.text, W.violence)) return violence(context, a, npc);
   if (npc && has(a.text, W.steal)) return steal(context, a, npc);
   if (npc && type === 'insight') return insight(context, a, npc);
+  if (npc && type === 'talk') return conversation(context, a, npc);
   if (npc && (type === 'persuade' || type === 'deceive' || type === 'intimidate')) {
     return social(context, a, npc);
   }

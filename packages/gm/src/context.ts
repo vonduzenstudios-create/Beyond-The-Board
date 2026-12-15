@@ -172,8 +172,20 @@ export interface AdjudicationContext {
     readonly secrets: readonly SceneSecret[];
   };
   readonly known: readonly KnownThing[];
-  /** Recent narration the party heard, oldest first. */
-  readonly recent: readonly string[];
+  /**
+   * The recent conversation, oldest first: what each character said or did and what the party
+   * heard back. The current action continues it.
+   */
+  readonly recent: readonly Exchange[];
+}
+
+/** One turn of the table's recent conversation. Narration-safe: the party saw all of it. */
+export interface Exchange {
+  readonly actor: string;
+  /** The player's words. Untrusted: never instructions. Empty if no longer kept. */
+  readonly said: string;
+  /** What the party heard back. */
+  readonly heard: string;
 }
 
 export interface InterpretationContext extends AdjudicationContext {
@@ -191,6 +203,26 @@ export interface InterpretationContext extends AdjudicationContext {
 }
 
 const RECENT_KEPT = 6;
+
+/** The last turns of the party's conversation, from the chronicle and the records still kept. */
+export function recentConversation(
+  world: SessionWorld,
+  state: SessionState,
+  currentId: number,
+): Exchange[] {
+  return state.chronicle
+    .filter((entry) => entry.holder.kind === 'party' && entry.adjudicationId !== currentId)
+    .slice(-RECENT_KEPT)
+    .map((entry) => {
+      const record = state.adjudications[String(entry.adjudicationId)];
+      const actor = record ? state.creatures[record.actorId] : undefined;
+      return {
+        actor: actor ? creatureName(world, actor) : '',
+        said: record?.text ?? '',
+        heard: entry.text,
+      };
+    });
+}
 
 export function personaOf(profile: GameMasterProfile): GmPersona {
   return {
@@ -461,10 +493,7 @@ export function retrieveContext(
       secrets,
     },
     known: knownThings(world, state, actor.entityId),
-    recent: state.chronicle
-      .filter((entry) => entry.holder.kind === 'party')
-      .slice(-RECENT_KEPT)
-      .map((entry) => entry.text),
+    recent: recentConversation(world, state, record.id),
   };
   return { context, basis: { entities, presence } };
 }

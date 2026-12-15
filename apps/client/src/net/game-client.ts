@@ -90,6 +90,10 @@ export class GameClient {
       case 'welcome':
         if (message.protocolVersion !== PROTOCOL_VERSION) {
           this.ui.connection.value = 'error';
+          this.ui.notify(
+            'This page and the game server are different versions. Reload the page, and update the server if it still happens.',
+            'warning',
+          );
           console.error(
             `[btb] protocol mismatch: host ${message.protocolVersion}, client ${PROTOCOL_VERSION}`,
           );
