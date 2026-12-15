@@ -2,21 +2,21 @@
 
 Phases follow `docs/ARCHITECTURE_REVIEW.md` section 7, as approved on 2026-12-15.
 
-| Phase | Scope                                                                                               | Status                                          |
-| ----- | --------------------------------------------------------------------------------------------------- | ----------------------------------------------- |
-| 1     | Foundation: monorepo, tooling, CI, docs, core, protocol, session, content schemas, five GM profiles | **done** (CI configured, not yet run on GitHub) |
-| 2     | First playable tabletop                                                                             | **done** (headset unverified)                   |
-| 3     | Text-only AI GM slice with server, mock and real providers, cost limits, Haiku vs Sonnet benchmark  | next, waiting for owner go-ahead                |
-| 4     | Miniatures, movement, first person, early Quest packaging smoke test                                | planned                                         |
-| 5     | Physical dice                                                                                       | planned                                         |
-| 6     | Rules engine core, effect system, four characters                                                   | planned                                         |
-| 7     | Encounters, initiative, enemy tactics, interaction system, six more characters                      | planned                                         |
-| 8     | Full GM: all consequence types, memory, companions, tuning                                          | planned                                         |
-| 9     | Voice                                                                                               | planned                                         |
-| 10    | The Hollow Bell                                                                                     | planned                                         |
-| 11    | Polish, audio, accessibility, optimization                                                          | planned                                         |
-| 12    | Multiplayer networking                                                                              | planned                                         |
-| 13    | Store packaging                                                                                     | planned                                         |
+| Phase | Scope                                                                                               | Status                           |
+| ----- | --------------------------------------------------------------------------------------------------- | -------------------------------- |
+| 1     | Foundation: monorepo, tooling, CI, docs, core, protocol, session, content schemas, five GM profiles | **done**                         |
+| 2     | First playable tabletop                                                                             | **done** (headset unverified)    |
+| 3     | Text-only AI GM slice with server, mock and real providers, cost limits, Haiku vs Sonnet benchmark  | next, waiting for owner go-ahead |
+| 4     | Miniatures, movement, first person, early Quest packaging smoke test                                | planned                          |
+| 5     | Physical dice                                                                                       | planned                          |
+| 6     | Rules engine core, effect system, four characters                                                   | planned                          |
+| 7     | Encounters, initiative, enemy tactics, interaction system, six more characters                      | planned                          |
+| 8     | Full GM: all consequence types, memory, companions, tuning                                          | planned                          |
+| 9     | Voice                                                                                               | planned                          |
+| 10    | The Hollow Bell                                                                                     | planned                          |
+| 11    | Polish, audio, accessibility, optimization                                                          | planned                          |
+| 12    | Multiplayer networking                                                                              | planned                          |
+| 13    | Store packaging                                                                                     | planned                          |
 
 ---
 
@@ -86,6 +86,7 @@ a server. Six headless packages hold all game logic; boundaries are enforced in 
   hero to the corridor (authoritative position updated, guard room revealed), perf overlay, board
   rotation and zoom. No console errors.
 - WebXR emulator test: session started, two tracked-pointer controllers connected.
+- GitHub Actions ran `pnpm check` on the pushed branch and passed.
 - Build: 212 kB app JS and 574 kB three.js chunk (68 kB and 142 kB gzipped). Desktop scene: 17
   draw calls, about 10,600 triangles, 0 textures.
 
@@ -101,7 +102,6 @@ a server. Six headless packages hold all game logic; boundaries are enforced in 
   clients even before the whole map is revealed.
 - Campaign settings can be changed by command but have no editing UI yet.
 - Grid movement and size rules still need a final check against the official SRD 5.2.1 text.
-- CI is configured but has not run on GitHub yet.
 
 ### 7. Remaining architectural risks
 
