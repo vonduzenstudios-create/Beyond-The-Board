@@ -2,7 +2,7 @@ import type { PlayerView } from '@btb/protocol';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SpeechDirector, spokenPacing } from '../src/speech/director';
 import { DEFAULT_SETTINGS, parseSettings, type SettingsStore } from '../src/speech/settings';
-import { FakeEngine, VOICES } from './fake-engine';
+import { FakeEngine, NATURAL, VOICES } from './fake-engine';
 
 function memoryStore(initial = DEFAULT_SETTINGS): SettingsStore & { saved: unknown[] } {
   let current = initial;
@@ -73,7 +73,7 @@ describe('availability', () => {
   it('falls back to text when no suitable local voice exists', () => {
     vi.useFakeTimers();
     const { engine, director } = setup({
-      voices: VOICES.filter((voice) => voice.id === 'google' || voice.id === 'hortense'),
+      voices: VOICES.filter((voice) => voice.id === 'hortense'),
     });
     expect(director.availability.value).toBe('checking');
     vi.advanceTimersByTime(2000);
@@ -90,7 +90,13 @@ describe('availability', () => {
     engine.list = VOICES;
     engine.fireVoicesChanged();
     expect(director.availability.value).toBe('ready');
-    expect(director.voices.value.map((v) => v.id)).toEqual(['david', 'hazel', 'mark', 'zira']);
+    expect(director.voices.value.map((v) => v.id)).toEqual([
+      'google',
+      'david',
+      'hazel',
+      'mark',
+      'zira',
+    ]);
   });
 });
 
@@ -274,17 +280,62 @@ describe('controls', () => {
     expect(engine.texts.at(-1)).toBe('Heard.');
   });
 
-  it('previews the Game Master’s voice, and a chosen voice overrides the automatic one', () => {
+  it('previews a speaker’s voice, and a chosen voice replaces the automatic one', () => {
     const { engine, director } = setup();
     director.receiveUpdate({
       view: view({ gameMasterId: 'seraphina' }),
       events: [],
       snapshot: false,
     });
-    director.update({ voiceId: 'mark' });
-    director.preview();
+    engine.finish();
+    director.setVoice('gm', 'mark');
     expect(engine.texts.at(-1)).toMatch(/^I am Seraphina/);
     expect(engine.said.at(-1)).toMatchObject({ voiceId: 'mark', pitch: 1.05, rate: 0.95 });
+    director.setVoice('npc:crypt-warden', 'david');
+    expect(engine.texts.at(-1)).toMatch(/^Old Tobin here/);
+    expect(engine.said.at(-1)).toMatchObject({ voiceId: 'david', pitch: 0.75, rate: 0.85 });
+    expect(director.settings.value.voices).toEqual({ gm: 'mark', 'npc:crypt-warden': 'david' });
+    director.setVoice('gm', null);
+    expect(director.settings.value.voices).toEqual({ 'npc:crypt-warden': 'david' });
+  });
+
+  it('lists the Game Master and the characters in the scene for voice choice', () => {
+    const { director } = setup();
+    director.receiveUpdate({ view: view(), events: [], snapshot: false });
+    expect(director.speakers.value.map((s) => [s.key, s.label])).toEqual([
+      ['gm', 'Magnus (narrator)'],
+      ['npc:crypt-warden', 'Old Tobin'],
+    ]);
+    expect(director.speakers.value.every((s) => s.current !== null)).toBe(true);
+  });
+
+  it('gives the narrator the best natural voice and keeps to device voices on request', () => {
+    const engine = new FakeEngine([...VOICES, ...NATURAL]);
+    const director = new SpeechDirector({ engine, settings: memoryStore() });
+    director.receiveUpdate({ view: view(), events: [], snapshot: false });
+    expect(engine.said[0]!.voiceId).toBe('christopher');
+    engine.finish();
+    director.receiveNarration(1, 'Tobin squints. "Move along," Tobin says.', true);
+    engine.finish();
+    expect(engine.said[2]!.voiceId).toBe('guy');
+    director.update({ localOnly: true });
+    expect(director.voices.value.every((v) => !/Online/.test(v.label))).toBe(true);
+    director.receiveNarration(2, 'Later.', true);
+    engine.finish();
+    expect(['google', 'david', 'mark']).toContain(engine.said.at(-1)!.voiceId);
+  });
+
+  it('says a line again in a stored voice when a network voice fails', () => {
+    const engine = new FakeEngine([...VOICES, ...NATURAL]);
+    const director = new SpeechDirector({ engine, settings: memoryStore() });
+    director.receiveUpdate({ view: view(), events: [], snapshot: false });
+    expect(engine.said[0]!.voiceId).toBe('christopher');
+    engine.fail('network');
+    expect(engine.texts).toEqual([
+      'A cold hall of cracked flagstones.',
+      'A cold hall of cracked flagstones.',
+    ]);
+    expect(['david', 'mark', 'google']).toContain(engine.said[1]!.voiceId);
   });
 
   it('says so, once, when the browser refuses to speak', () => {
@@ -301,19 +352,35 @@ describe('preferences', () => {
   it('start from safe values and keep only valid stored ones', () => {
     expect(parseSettings({ rate: 99, pitch: 'high', volume: -3, enabled: 'yes' })).toEqual({
       enabled: true,
-      voiceId: null,
+      voices: {},
+      localOnly: false,
       rate: 1.5,
       pitch: 1,
       volume: 0,
     });
     expect(parseSettings('garbage')).toEqual(DEFAULT_SETTINGS);
+    expect(parseSettings({ voices: { gm: 5 } }).voices).toEqual({});
+  });
+
+  it('carry over a narrator voice chosen before characters had their own', () => {
+    expect(parseSettings({ voiceId: 'david' }).voices).toEqual({ gm: 'david' });
+    expect(parseSettings({ voiceId: 'david', voices: { gm: 'mark' } }).voices).toEqual({
+      gm: 'mark',
+    });
   });
 
   it('are saved when changed and used at the next start', () => {
     const { director, store } = setup();
-    director.update({ rate: 1.2, voiceId: 'david' });
+    director.update({ rate: 1.2, localOnly: true });
+    director.setVoice('gm', 'david');
     const again = new SpeechDirector({ engine: new FakeEngine(VOICES), settings: store });
-    expect(again.settings.value).toMatchObject({ rate: 1.2, voiceId: 'david' });
+    expect(again.settings.value).toMatchObject({
+      rate: 1.2,
+      localOnly: true,
+      voices: { gm: 'david' },
+    });
+    again.reset();
+    expect(again.settings.value).toMatchObject({ rate: 1, voices: {}, localOnly: true });
   });
 
   it('give the Game Master time to say narration at the speed it is spoken', () => {

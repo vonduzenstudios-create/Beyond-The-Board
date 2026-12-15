@@ -23,6 +23,8 @@ export interface SpeechEngine {
   stop(): void;
 }
 
+const SETTLE_MS = 200;
+
 /** The browser's engine, or undefined where speech synthesis does not exist. */
 export function browserEngine(
   synthesis: SpeechSynthesis | undefined = typeof speechSynthesis === 'undefined'
@@ -31,6 +33,8 @@ export function browserEngine(
 ): SpeechEngine | undefined {
   if (!synthesis || typeof SpeechSynthesisUtterance === 'undefined') return undefined;
   let current: SpeechSynthesisUtterance | undefined;
+  let pending: ReturnType<typeof setTimeout> | undefined;
+  let stoppedAt = 0;
   // Some browsers drop an utterance when its object is collected; keep it until it ends.
   return {
     voices: () =>
@@ -45,6 +49,12 @@ export function browserEngine(
       return () => synthesis.removeEventListener('voiceschanged', listener);
     },
     speak(utterance, done, failed) {
+      // Speaking at once after a cancel is dropped by some browsers.
+      const wait = Math.max(0, SETTLE_MS - (Date.now() - stoppedAt));
+      if (wait > 0) {
+        pending = setTimeout(() => this.speak(utterance, done, failed), wait);
+        return;
+      }
       const spoken = new SpeechSynthesisUtterance(utterance.text);
       const voice = synthesis
         .getVoices()
@@ -63,12 +73,16 @@ export function browserEngine(
         if (current === spoken) failed(event.error);
       };
       current = spoken;
+      // A browser left idle can stay paused.
+      synthesis.resume();
       synthesis.speak(spoken);
     },
     stop() {
       // The cancelled utterance reports an error in some browsers and an end in others; neither
       // is passed on.
       current = undefined;
+      clearTimeout(pending);
+      stoppedAt = Date.now();
       synthesis.cancel();
     },
   };

@@ -66,3 +66,31 @@ export const VOICES: DeviceVoice[] = [
   { id: 'google', name: 'Google UK English Male', lang: 'en-GB', local: false },
   { id: 'hortense', name: 'Microsoft Hortense - French (France)', lang: 'fr-FR', local: true },
 ];
+
+/** Voices as Edge lists them: neural voices that the browser's vendor serves online. */
+export const NATURAL: DeviceVoice[] = [
+  {
+    id: 'aria',
+    name: 'Microsoft Aria Online (Natural) - English (United States)',
+    lang: 'en-US',
+    local: false,
+  },
+  {
+    id: 'jenny',
+    name: 'Microsoft Jenny Online (Natural) - English (United States)',
+    lang: 'en-US',
+    local: false,
+  },
+  {
+    id: 'guy',
+    name: 'Microsoft Guy Online (Natural) - English (United States)',
+    lang: 'en-US',
+    local: false,
+  },
+  {
+    id: 'christopher',
+    name: 'Microsoft Christopher Online (Natural) - English (United States)',
+    lang: 'en-US',
+    local: false,
+  },
+];
