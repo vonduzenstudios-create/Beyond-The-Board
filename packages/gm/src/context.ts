@@ -24,6 +24,7 @@ import {
   objectReachProblem,
   creatureFootprint,
   describeRoom,
+  observerOf,
   distanceFeet,
   effectiveSettings,
   isCreatureVisibleToParty,
@@ -619,7 +620,15 @@ export function sceneRoom(
   const actor = state.creatures[actorId];
   const regionId = primaryRegionOf(world, state, actorId);
   if (!actor || !regionId) return null;
-  const description = describeRoom(world, state, actor.locationId, regionId, 'requested');
+  const description = describeRoom(
+    world,
+    state,
+    actor.locationId,
+    regionId,
+    'requested',
+    undefined,
+    observerOf(world, state, actorId),
+  );
   return {
     id: regionId,
     name: regionName(world, actor.locationId, regionId),

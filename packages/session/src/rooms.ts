@@ -3,6 +3,7 @@ import type { ObjectState } from '@btb/rules';
 import { edgeKey, NO_REGION, regionIndexAt, type EdgeKey, type GridCell } from '@btb/spatial';
 import type { PendingEvent } from './handlers/types';
 import {
+  creatureFootprint,
   currentMap,
   edgeOf,
   isCreatureVisibleToParty,
@@ -51,7 +52,9 @@ function describedObjects(
       object.locationId === locationId &&
       Object.keys(object.stateDescriptions).length > 0 &&
       objectRegionIds(world, object).includes(regionId) &&
-      isObjectVisibleToParty(world, state, object),
+      isObjectVisibleToParty(world, state, object) &&
+      // A carried object is with its carrier, not where it was authored (ADR 0023).
+      (state.objects[object.id]?.carriedBy ?? null) === null,
   );
 }
 
@@ -59,19 +62,55 @@ function stateOf(state: SessionState, object: InteractiveObject): ObjectState {
   return state.objects[object.id]?.state ?? object.state;
 }
 
-const DIRECTIONS: Readonly<Record<string, string>> = {
-  '1,0': 'east',
-  '-1,0': 'west',
-  '0,1': 'south',
-  '0,-1': 'north',
-};
+/** Who a description is for: where they stand, and the rooms they just came from. */
+export interface Observer {
+  readonly cells: readonly GridCell[];
+  readonly cameFrom?: readonly string[];
+}
 
-/** Open ways out the party knows, other than doors (each door describes itself). */
+/** An observer for a creature: its footprint, and optionally where it just came from. */
+export function observerOf(
+  world: SessionWorld,
+  state: SessionState,
+  creatureId: string,
+  cameFrom: readonly string[] = [],
+): Observer | undefined {
+  const creature = state.creatures[creatureId];
+  return creature ? { cells: creatureFootprint(world, creature), cameFrom } : undefined;
+}
+
+const COMPASS = ['east', 'south-east', 'south', 'south-west', 'west', 'north-west', 'north', 'north-east'];
+
+function centre(cells: readonly { col: number; row: number }[]): { x: number; y: number } {
+  const n = Math.max(1, cells.length);
+  return {
+    x: cells.reduce((sum, cell) => sum + cell.col + 0.5, 0) / n,
+    y: cells.reduce((sum, cell) => sum + cell.row + 0.5, 0) / n,
+  };
+}
+
+/** The compass heading from one point to another (rows grow southwards), or none if very close. */
+function heading(from: { x: number; y: number }, to: { x: number; y: number }): string | undefined {
+  const dx = to.x - from.x;
+  const dy = to.y - from.y;
+  if (Math.hypot(dx, dy) < 1) return undefined;
+  const octant = Math.round(Math.atan2(dy, dx) / (Math.PI / 4));
+  return COMPASS[(octant + 8) % 8];
+}
+
+/**
+ * Open ways out the party knows, other than doors (each door describes itself). Each is placed
+ * by where its opening actually is: from the observer when there is one ("north of you"),
+ * otherwise from the middle of the room ("on the north side"). A way back to where the observer
+ * just came from says so. Directions never come from a fixed heading, so they stay right on the
+ * way back (playtest log 02, run 2, events 50 to 61).
+ */
 function exitsOf(
   world: SessionWorld,
   state: SessionState,
   locationId: string,
   regionId: string,
+  observer?: Observer,
 ): string[] {
   const map = currentMap(world, state, locationId);
   const here = map.regions.findIndex((region) => region.id === regionId);
@@ -84,11 +123,13 @@ function exitsOf(
         edgeOf((object.place as Extract<InteractiveObject['place'], { kind: 'door' }>).between),
       ),
   );
-  const exits = new Map<number, string>();
+  const roomCells: GridCell[] = [];
+  const openings = new Map<number, { col: number; row: number }[]>();
   for (let row = 0; row < map.height; row += 1) {
     for (let col = 0; col < map.width; col += 1) {
       const cell: GridCell = { col, row };
       if (regionIndexAt(map, cell) !== here) continue;
+      roomCells.push(cell);
       for (const [dc, dr] of [
         [1, 0],
         [-1, 0],
@@ -97,15 +138,25 @@ function exitsOf(
       ] as const) {
         const next: GridCell = { col: col + dc, row: row + dr };
         const there = regionIndexAt(map, next);
-        if (there === NO_REGION || there === here || exits.has(there) || !known.has(there))
-          continue;
+        if (there === NO_REGION || there === here || !known.has(there)) continue;
         const edge = edgeKey(cell, next);
         if (map.walls.has(edge) || doors.has(edge)) continue;
-        exits.set(there, `the ${map.regions[there]!.name} to the ${DIRECTIONS[`${dc},${dr}`]}`);
+        // The midpoint of the opening, in cell units.
+        const list = openings.get(there) ?? [];
+        list.push({ col: col + dc / 2, row: row + dr / 2 });
+        openings.set(there, list);
       }
     }
   }
-  return [...exits.values()];
+  const from = centre(observer && observer.cells.length > 0 ? observer.cells : roomCells);
+  return [...openings.entries()].map(([index, cells]) => {
+    const region = map.regions[index]!;
+    const back = observer?.cameFrom?.includes(region.id) ?? false;
+    const name = `${back ? 'back to ' : ''}the ${region.name}`;
+    const way = heading(from, centre(cells));
+    if (!way) return `${name}, right beside you`;
+    return observer ? `${name}, ${way} of you` : `${name}, on the ${way} side`;
+  });
 }
 
 function listed(items: readonly string[]): string {
@@ -148,6 +199,7 @@ export function describeRoom(
   regionId: string,
   mode: RoomMode,
   previous?: Readonly<Record<string, ObjectState>>,
+  observer?: Observer,
 ): RoomDescription | undefined {
   const objects = describedObjects(world, state, locationId, regionId);
   const states = Object.fromEntries(objects.map((object) => [object.id, stateOf(state, object)]));
@@ -165,7 +217,7 @@ export function describeRoom(
     const text = line(object);
     if (text) parts.push(text);
   }
-  const exits = exitsOf(world, state, locationId, regionId);
+  const exits = exitsOf(world, state, locationId, regionId, observer);
   if (exits.length > 0) parts.push(`Ways on: ${listed(exits)}.`);
   const occupants = occupantsOf(world, state, locationId, regionId);
   if (occupants.length > 0) {
@@ -215,7 +267,15 @@ export function roomEntryEvents(
     if (!roomOf(world, creature.locationId, regionId)) continue;
     const previous = described[`${creature.locationId}/${regionId}`];
     const mode: RoomMode = previous ? 'changed' : 'first';
-    const description = describeRoom(world, state, creature.locationId, regionId, mode, previous);
+    const description = describeRoom(
+      world,
+      state,
+      creature.locationId,
+      regionId,
+      mode,
+      previous,
+      observerOf(world, state, characterId, fromRegions),
+    );
     if (description) {
       events.push(roomDescribedEvent(world, creature.locationId, regionId, mode, description));
     }

@@ -107,6 +107,8 @@ export interface NarrationContext {
       state: ObjectState;
       inRoom: boolean;
       regionNames: string[];
+      /** Who carries it now; a carried object is with them, not where it was found. */
+      carriedBy?: string;
     }[];
   };
   /** What the party already knows. A failed attempt never undoes any of it. */
@@ -307,13 +309,20 @@ export function narrationContext(
     (object) =>
       object.locationId === actor?.locationId &&
       isObjectVisibleToParty(world, state, object) &&
-      (record.targetIds.includes(object.id) || inRoom(objectRegionIds(world, object))),
+      (record.targetIds.includes(object.id) ||
+        inRoom(objectRegionIds(world, object)) ||
+        (state.objects[object.id]?.carriedBy ?? null) !== null),
   );
   const known = knowledgeOf(state, 'party').discoveredSecrets.flatMap((secretId) => {
     const secret = world.adventure.secrets.find((candidate) => candidate.id === secretId);
     return secret ? [{ title: secret.name, text: secret.clue }] : [];
   });
   const ruled = ending.reason !== 'declined' && ending.status === 'resolved';
+  const carrierOf = (objectId: string): { carriedBy?: string } => {
+    const carrier = state.objects[objectId]?.carriedBy;
+    const creature = carrier ? state.creatures[carrier] : undefined;
+    return creature ? { carriedBy: creatureName(world, creature) } : {};
+  };
   return {
     adjudicationId: record.id,
     gm: personaOf(profile),
@@ -371,6 +380,7 @@ export function narrationContext(
         regionNames: objectRegionIds(world, object).map((id) =>
           regionNameOf(world, object.locationId, id),
         ),
+        ...carrierOf(object.id),
       })),
     },
     known,
