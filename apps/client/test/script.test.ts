@@ -73,6 +73,82 @@ describe('speaker identification', () => {
   });
 });
 
+describe('speaker identification: listeners, pronouns and context (playtest log 02)', () => {
+  const MILL: Cast = {
+    speakers: [
+      { entityId: 'miller', name: 'Hedda Vane' },
+      { entityId: 'ferryman', name: 'Osric' },
+    ],
+    party: [
+      { entityId: 'pc-1', name: 'Kestrel' },
+      { entityId: 'pc-2', name: 'Bram Holt' },
+    ],
+    aimedAt: [],
+  };
+
+  it('a sentence naming only the listener does not make the GM speak (run 2, events 8 to 11)', () => {
+    const cast = { ...CAST, aimedAt: ['warden'] };
+    const text =
+      'He fixes a long stare on Wren. "Beat me silly, will you? Hah! I\'ve had sharper threats from rats," he says.';
+    const quoted = say(text, cast).filter((l) => l.speaker !== null || /Hah|Beat/.test(l.text));
+    expect(quoted.every((l) => l.speaker === 'warden')).toBe(true);
+  });
+
+  it('the same shape transfers to other names and wording', () => {
+    const cast = { ...MILL, aimedAt: ['miller'] };
+    const lines = say('She glances over at Kestrel. "Flour costs coin," she mutters.', cast);
+    expect(lines.find((l) => l.text === 'Flour costs coin,')?.speaker).toBe('miller');
+  });
+
+  it('a party character acting in the lead-in keeps their words with the GM', () => {
+    const cast = { ...MILL, aimedAt: ['miller'] };
+    const lines = say('Kestrel leans on the counter. "We need the boat tonight."', cast);
+    expect(lines.at(-1)).toEqual({ speaker: null, text: 'We need the boat tonight.' });
+  });
+
+  it('a tag addressed to a character names the listener, not the speaker', () => {
+    const cast = { ...MILL, aimedAt: ['ferryman'] };
+    const lines = say('"The river is high," Osric tells Kestrel.', cast);
+    expect(lines[0]?.speaker).toBe('ferryman');
+    const toListener = say('"Mind the rope," he says to Bram Holt.', cast);
+    expect(toListener[0]?.speaker).toBe('ferryman');
+  });
+
+  it('a creature named only as a listener is not given the line by context', () => {
+    const cast = { ...MILL, aimedAt: ['ferryman'] };
+    const lines = say('A voice from the loft calls down to Osric. "Wait!"', cast);
+    expect(lines.at(-1)).toEqual({ speaker: null, text: 'Wait!' });
+  });
+
+  it('with two creatures addressed and nothing else to go on, the GM reads it', () => {
+    const cast = { ...MILL, aimedAt: ['miller', 'ferryman'] };
+    expect(say('Someone laughs. "Not likely."', cast).at(-1)?.speaker).toBeNull();
+  });
+
+  it('several speakers in one narration keep their own voices', () => {
+    const lines = say(
+      'With a snort, Hedda Vane turns away. "Ask him." Osric shrugs. "Two silver." "Robbery," she says.',
+      MILL,
+    );
+    const speakerOf = (text: string) => lines.find((l) => l.text === text)?.speaker;
+    expect(speakerOf('Ask him.')).toBe('miller');
+    expect(speakerOf('Two silver.')).toBe('ferryman');
+    // A pronoun alone continues with the last speaker; the GM never guesses a gender.
+    expect(speakerOf('Robbery,')).toBe('ferryman');
+  });
+
+  it('streamed and replayed text give the same speakers, even when a stream is cut short', () => {
+    const cast = { ...MILL, aimedAt: ['miller'] };
+    const full = 'She looks at Kestrel. "No." Osric coughs. "Yes."';
+    const whole = plan(full, true, cast).lines;
+    const first = plan(full.slice(0, 30), false, cast);
+    const rest = plan(full, true, cast, first.groups).lines;
+    expect([...first.lines, ...rest]).toEqual(whole);
+    expect(whole.find((l) => l.text === 'No.')?.speaker).toBe('miller');
+    expect(whole.find((l) => l.text === 'Yes.')?.speaker).toBe('ferryman');
+  });
+});
+
 describe('what is not spoken', () => {
   it('drops dice and difficulty lines', () => {
     expect(isMechanical('Wren Ashford rolls Persuasion: 17 against DC 15, a success.')).toBe(true);

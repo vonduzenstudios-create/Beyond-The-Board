@@ -236,22 +236,57 @@ function namesOf(character: Character): string[] {
   ];
 }
 
-function named(text: string, characters: readonly Character[]): string[] {
-  const found: { id: string; at: number }[] = [];
+interface Mention {
+  readonly id: string;
+  /** Acting (starts its sentence or clause) rather than addressed or looked at. */
+  readonly acting: boolean;
+}
+
+/** Words that may stand before a name that still starts its clause. */
+const LEADING = new Set(['old', 'the', 'young', 'sir', 'lady', 'lord', 'dead', 'and', 'then']);
+
+/**
+ * The characters a text names, in order, and whether each acts or is acted on. A name that starts
+ * its sentence or clause is the one acting (`Tobin squints`, `With a snort, Tobin turns`); a name
+ * later in the clause is a listener or an object (`He stares at Wren`, `he says to Wren`).
+ */
+function roles(text: string, characters: readonly Character[]): Mention[] {
+  const found: { id: string; at: number; acting: boolean }[] = [];
+  const lower = text.toLowerCase();
   for (const character of characters) {
     for (const name of namesOf(character)) {
       if (!mentions(text, name)) continue;
-      found.push({ id: character.entityId, at: text.toLowerCase().indexOf(name) });
+      const at = new RegExp(
+        `(^|[^\\p{L}])${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}($|[^\\p{L}])`,
+        'iu',
+      ).exec(lower);
+      const index = at ? at.index + at[1]!.length : lower.indexOf(name);
+      const clause = lower.slice(0, index).split(/[,;:.!?…—–]/).at(-1) ?? '';
+      const lead = clause
+        .split(/[^\p{L}]+/u)
+        .filter((word) => word.length > 0 && !LEADING.has(word));
+      found.push({ id: character.entityId, at: index, acting: lead.length === 0 });
       break;
     }
   }
-  return found.sort((a, b) => a.at - b.at).map((entry) => entry.id);
+  return found.sort((a, b) => a.at - b.at).map(({ id, acting }) => ({ id, acting }));
+}
+
+/** Splits narration into sentences, last first. */
+function sentencesBackwards(text: string): string[] {
+  return (text.match(/[^.!?…]+[.!?…]*/g) ?? []).map((part) => part.trim()).reverse();
 }
 
 /**
- * Who says a quoted passage, from the narration around it. The tag after the quote names the
- * speaker best (`"Take it," Tobin says.`), then a lead-in that names exactly one character. A
- * tag that names a player's character means the Game Master is repeating that character's words.
+ * Who says a quoted passage, from the narration around it (Log 02, run 2, events 8 to 11):
+ *
+ * 1. The tag after the quote: a creature acting there speaks (`"Take it," Tobin says.`); a
+ *    player's character acting there means the GM is repeating that character's words.
+ * 2. The lead-in, nearest sentence first: the first sentence with someone acting decides it the
+ *    same way. `He stares at Wren.` names Wren only as the one stared at, so it decides nothing.
+ * 3. The conversation: the creature who spoke last in this narration, else the one creature the
+ *    player's action was aimed at, unless the text names it only as a listener.
+ * 4. Otherwise the Game Master reads it, so a line is never given to the wrong character.
  */
 function speakerOf(
   group: readonly Piece[],
@@ -264,13 +299,29 @@ function speakerOf(
     index < 0 ? before : group[index]?.kind === 'narration' ? group[index].text : '';
   const everyone = [...cast.speakers, ...cast.party];
   const isParty = (id: string): boolean => cast.party.some((c) => c.entityId === id);
-  const tag = named(textAt(at + 1), everyone);
-  if (tag.length > 0) return tag.find((id) => !isParty(id)) ?? null;
-  const lead = named(textAt(at === 0 ? -1 : at - 1), everyone);
-  if (lead.length === 1) return isParty(lead[0]!) ? null : lead[0]!;
-  return (
-    previous ?? cast.aimedAt.find((id) => cast.speakers.some((s) => s.entityId === id)) ?? null
+  const listeners = new Set<string>();
+  const decide = (text: string): Speaker | undefined => {
+    const found = roles(text, everyone);
+    for (const mention of found) if (!mention.acting) listeners.add(mention.id);
+    const acting = found.filter((mention) => mention.acting);
+    if (acting.length === 0) return undefined;
+    const creature = acting.find((mention) => !isParty(mention.id));
+    return creature ? creature.id : null;
+  };
+  const tag = sentencesBackwards(textAt(at + 1)).at(-1);
+  if (tag !== undefined) {
+    const speaker = decide(tag);
+    if (speaker !== undefined) return speaker;
+  }
+  for (const sentence of sentencesBackwards(textAt(at === 0 ? -1 : at - 1))) {
+    const speaker = decide(sentence);
+    if (speaker !== undefined) return speaker;
+  }
+  if (previous !== null && !listeners.has(previous)) return previous;
+  const aimed = cast.aimedAt.filter(
+    (id) => cast.speakers.some((s) => s.entityId === id) && !listeners.has(id),
   );
+  return aimed.length === 1 ? aimed[0]! : null;
 }
 
 /**
