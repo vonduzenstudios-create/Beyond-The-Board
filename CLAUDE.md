@@ -13,6 +13,7 @@ Keep this file short. Read the linked docs only when your task touches them.
 | Why a decision was made                                              | `docs/decisions/` (ADRs), `docs/ARCHITECTURE_REVIEW.md` |
 | Rules status and SRD labelling                                       | `docs/RULES_COVERAGE.md`                                |
 | AI GM design and GM profiles                                         | `docs/AI_GM_SPEC.md`, `docs/GM_PROFILES.md`             |
+| Writing or converting an adventure module                            | `docs/ADVENTURE_AUTHORING.md`                           |
 | Tests, headset testing                                               | `docs/TESTING.md`                                       |
 | Frame budgets and baselines                                          | `docs/PERFORMANCE_BUDGET.md`                            |
 

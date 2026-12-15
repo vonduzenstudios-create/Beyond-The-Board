@@ -178,3 +178,7 @@ browser. The Claude provider, the durable spend ledger and the client's WebSocke
 Physical dice, rules engine, encounters,
 first person, voice, VR UI panels, VR board manipulation, content secrecy split at build time.
 See `docs/ROADMAP.md`.
+
+Adventure modules (proposed, ADR 0024): declared state, conditions, authored interactions, NPC
+knowledge, disguises, objectives and endings, follow and escort, room-scoped GM context and a
+private content root. Authoring standard: `docs/ADVENTURE_AUTHORING.md`.

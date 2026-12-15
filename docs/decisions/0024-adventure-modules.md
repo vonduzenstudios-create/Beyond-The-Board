@@ -1,0 +1,200 @@
+# ADR 0024: Adventure modules: structured content, declared state and authored interactions
+
+Status: **Proposed** (owner review). Nothing here is implemented; the work is planned as phase 3
+step 5, PRs R2 to R8 (`docs/ROADMAP.md`). Authoring standard: `docs/ADVENTURE_AUTHORING.md`.
+Date: 2026-12-15
+
+## Context
+
+The first professionally authored pilot module, The Ratcatcher, was reviewed against the engine on
+2026-12-15. The review found that the module is a good test of a GM, but that it is written as prose
+rules: dozens of conditionals (where an NPC goes when warned, which reward is paid once, which
+changes persist) and a save checklist that is really a list of state variables. A GM, and a small
+model such as Haiku in particular, will not apply that many conditionals reliably, and the engine
+cannot enforce prose.
+
+The current content format (`packages/content/src/adventure.ts`) already covers more than half of
+what such a module needs: locations and grid maps with regions and secret doors, rooms with
+first-entry text, objects with state descriptions, aliases and mechanisms, secret doors and lore
+secrets that NPCs can tell, NPC placements with server-only notes, and (ADR 0023) portable items,
+custody, access, action purpose and a once-only objective. What it cannot express:
+
+- state that is not an object's open, closed, locked or broken (a rope cut, a gap plugged, a deal
+  made, a fee paid);
+- an authored check or outcome that every GM and model applies the same way;
+- what an NPC knows, believes wrongly and does not know;
+- a creature that looks like something else until discovered;
+- several objectives and endings that depend on state;
+- an NPC who follows or is escorted by the party.
+
+Two further constraints: the repository is public and the GitHub Pages build bundles `content/`
+into the client (ADR 0005 accepted this for development only), and the owner wants to test whether
+richer authored context improves GM quality without changing the mechanics between runs.
+
+## Decision
+
+### 1. Five layers, kept apart
+
+| Layer                         | What it is                                                                                       | Where it lives                                            | Who sees it                                 |
+| ----------------------------- | ------------------------------------------------------------------------------------------------ | --------------------------------------------------------- | ------------------------------------------- |
+| Adventure manuscript          | The human-readable book: prose, maps, handouts, design notes                                     | Outside the engine (the author's files)                   | The author and human GMs                    |
+| Structured adventure content  | Validated data converted from the manuscript: maps, rooms, objects, cast, interactions, state    | `content/adventures/<id>/` or a private content root (§6) | The server; clients only through projection |
+| Authoritative session state   | Everything that changed: positions, object states, declared state, custody, knowledge, attitudes | Session state, journal and saves                          | The server; clients only through projection |
+| GM adjudication context       | A room-scoped slice of content and state, including GM notes and undiscovered secrets            | Built per call by `packages/gm`                           | The model, on the server; never a client    |
+| Player-safe narration context | Ruled outcomes, the visible scene, what the recipients know, text an NPC was ruled to tell       | Built per call by `packages/gm`                           | The model, then players after grounding     |
+
+Content is immutable. Everything that happens is session state, written only by commands, events
+and reducers (ADR 0003). Save and resume, "no reset, no respawn, no second payout" and private
+knowledge all follow from that, with no adventure-specific code.
+
+The manuscript is the author's source of truth for intent; the structured content is the game's
+source of truth for play. Corrections go into the manuscript first and are then converted, so the
+two do not drift.
+
+### 2. Schema version 2: six concepts, closed vocabularies
+
+`AdventureSchema` gains `schemaVersion: 2`. Version 1 files keep loading unchanged; the Old Crypt
+stays at version 1. Every new field is used by the engine when it lands; nothing is added ahead of
+the system that reads it.
+
+1. **Declared state** (R2). `state: [{ id, label, values, initial, visibility, setBy, transitions? }]`.
+   `visibility` is `party` (projected) or `gm` (server-only). `setBy` is `authored` (only an
+   authored interaction may set it) or `gm` (a GM ruling may set it too). A new consequence,
+   `{ category: 'set-state', id, value }`, sets a declared value; anything undeclared, unlisted or
+   against `transitions` is rejected "Not possible now" (ADR 0023 wording). State variables carry
+   revisions, enter the basis and get a `state-is` precondition, like objects (ADR 0016).
+2. **Conditions** (R2). One closed type used by interactions, objectives, endings, conditional room
+   lines and NPC knowledge: `all`, `any`, `not`, `state-is`, `object-state`, `holds-item`,
+   `knows-secret`, `attitude-at-least`, `present-in-region`, `objective-done`. No arithmetic, no
+   variables, no loops. A module that needs more needs a new generic engine feature and an ADR.
+3. **Authored interactions** (R3). On an object, an NPC or a room:
+   `{ id, label, words?, requires?, resolution, success, failure?, text?, provenance }`, where
+   `resolution` is `no-roll` or an authored check (ability, optional skill or tool, DC) and the
+   outcomes use the existing consequence vocabulary plus `set-state`. The GM answers with the
+   existing decisions (`resolve_without_roll`, `request_check`) carrying an `interactionId`; the
+   session checks `requires` and substitutes the authored check and outcomes, rejecting any
+   mismatch. Local rulings (`local-rulings.ts`) match interactions by words with no model call, as
+   they do mechanisms today. `mechanism` stays as shorthand for a no-roll interaction.
+   **Authored DCs are fixed**, adjusted only by the approved campaign `difficulty` setting; a
+   persona's rule-of-cool reduction applies only to improvised checks (owner decision D6). Every
+   other GM profile commitment and ADR 0009 authority stays as it is.
+4. **NPC knowledge** (R4). On an NPC placement: `knows: [{ topic, text, secretId? }]`, `believes`,
+   `doesNotKnow`, `goals` (in priority order), `limits`, `movedBy` and `voice`. Today's `knows`
+   (secret ids) becomes topics with a `secretId`. A new consequence, `{ category: 'tell', npcId,
+topic, knownBy }`, records the topic as knowledge of its holder and is the only way the topic's
+   text reaches narration. The session refuses a `tell` or `discovery` the NPC does not hold.
+5. **Disguise** (R5). `disguise: { name, description, revealedBy }` on a placement, where
+   `revealedBy` is a secret. Until that secret is known, projections, room descriptions, narration
+   contexts and grounding use only the disguise.
+6. **Objectives and endings** (R2). `objectives: [{ id, text, visibility, optional, completeWhen }]`
+   with a `Condition`, each recorded once (generalizing ADR 0023 §7); the existing single
+   `objective` stays as shorthand. `endings: [{ id, when, text }]` give the closing narration the
+   authored outcome that holds.
+
+Two smaller records complete the set:
+
+- **Handouts** (R7): `handouts/<id>.md` with a title, player-facing text, an optional image and the
+  secret that reveals it. The journal shows a handout to the holder who knows that secret.
+- **Follow and escort** (R6): `{ category: 'follow', npcId, leaderId }` and its stop form. The
+  session moves followers when their leader changes region, over legal paths and through ways the
+  party can use, into free cells, and refuses honestly otherwise (a shut door, an unknown panel, an
+  NPC who is unconscious, hostile or unwilling). This is the first executable effect of the
+  existing `recruit-companion` category. Companion tactics stay in phase 8 (owner decision D4).
+
+Room records gain conditional lines (`lines: [{ when, text }]`), server-only `gmNotes`, and an
+authored `searchFinds` text for a general search. Portable objects gain an optional `valueCp`
+(value in copper pieces, an integer); quantities and coins as currency wait for phase 6.
+
+### 3. GM context: room-scoped, budgeted, two richness profiles
+
+Retrieval (R4) stays deterministic and keyed to the acting character (audit F9), but is scoped to
+the actor's room, the doors on its edges, what the action names, and NPCs addressed or in earshot,
+instead of every visible object in the location. A token budget caps the slice; anything dropped
+is dropped farthest first and recorded in the GM metrics. The adventure primer (premise, tone,
+module rules, off-map policy, at most about 600 tokens) joins the persona in the cached prefix
+(ADR 0021 ordering). Prompts still never name an adventure, NPC or place.
+
+A server configuration value, `contextRichness: full | lean`, selects how much **descriptive**
+content goes to the model: primer detail, room GM notes, NPC goals, voice, beliefs and stated
+ignorance, and the text of canon facts. It never changes the **mechanical** surface: maps, objects,
+ids, states, interactions with their conditions and checks, secrets and who can find or tell them,
+custody, access and validation are identical in both. Narration contexts stay player-safe in both.
+
+GM answers may carry an `authoringGap` note: a consequential fact the content did not supply. The
+server logs it for the author; players never see it.
+
+### 4. What stays out
+
+- No scripting language, triggers or timelines in content. An in-game clock and scheduled events
+  need their own ADR (proposed for phase 7 or 8); until then, timing stays in GM notes as prose and
+  is not enforced.
+- No combat statistics in adventure data until the rules engine (phase 6) and encounters (phase 7).
+  Stat blocks stay in GM notes with their provenance.
+- No movement between locations until phase 4 (with audit F9). A module whose sheets are separate
+  maps is represented as one location for the text slice.
+- No per-GM content hooks. Content is persona-neutral; all five GMs share the same facts.
+- No adventure-specific production code. Tests use independent fixture adventures, as ADR 0023's
+  did.
+
+### 5. Comparative test (owner decision D2)
+
+The Ratcatcher text scenario runs twice with one set of content, one engine and identical world
+state, varying only `contextRichness` (`full`, `lean`). The Old Crypt stays unchanged as a
+regression scenario. The same scripted probe set runs through `pnpm bench:gm` for each GM: the mock
+provider in CI, live models only after the owner authorizes spending. Scored: invented and ignored
+consequential facts (human review aided by `authoringGap`), rejections and retries, grounding cuts,
+DC and outcome consistency across GMs, share of actions resolved locally, time to first token,
+total time, tokens and cost per action.
+
+### 6. Content secrecy (refines ADR 0005)
+
+Unpublished adventure content, GM-only information, secrets, solutions and hidden state stay out of
+the public repository and the public client bundle (owner decision D1). The minimum work:
+
+1. **A private content root.** The server takes a second content directory (for example
+   `--content-private <dir>`) outside the public repository: a private repository or a local folder
+   on the owner's PC. It is merged with `content/` and validated by the same schemas. A
+   `.gitignore` entry for a conventional in-tree name protects against accidental commits.
+2. **No adventure content in the client.** The client already renders the map from the projected
+   player view (`PlayerView.location.map`), not from content. What remains is in
+   `apps/client/src/app/bootstrap.ts`: the hard-coded adventure id and the hero placement and
+   template read from bundled content. These move to the server's existing `server-info` message
+   (adventure list and public metadata) and to creature views (name and miniature).
+3. **Private adventures play only through the server.** In-browser local play keeps public content
+   only (the Old Crypt). The Pages build plays a private adventure against the server on the owner's
+   PC, with the mock GM at no cost or a live model when authorized.
+4. **Guards.** A build test fails if any client chunk contains a canary string planted in a private
+   fixture, and projection tests extend to every new server-only field (declared `gm` state, NPC
+   knowledge, disguises, interactions' outcomes, room GM notes).
+5. **Private tests stay private.** Walkthrough tests that use a private adventure live with that
+   content (the private repository's CI or a local run). Public CI tests only neutral fixtures.
+
+This is one PR (planned R7, together with the loader, handouts and the adventure picker). The
+public/secret field split that ADR 0005 plans for shipping builds remains future work; the private
+root covers development until then.
+
+## Consequences
+
+- Adding an adventure becomes content work plus tests. A missing capability shows up as a generic
+  feature with its own ADR, not as an adventure branch in the engine.
+- The GM's task narrows from "write a ruling" to "pick the authored interaction that fits, or
+  improvise within declared facts", which suits smaller models; validation keeps a wrong pick
+  harmless.
+- Saves, protocol and the GM vocabulary change in R2 to R6; each PR bumps versions and loads old
+  saves with content defaults, as ADR 0023 did.
+- Authors must declare state and knowledge up front (`docs/ADVENTURE_AUTHORING.md`). That is more
+  work per module than prose, and it is the point.
+
+## Open points for owner review
+
+1. **`follow` and GM profiles.** Should following be an engine category that every profile may use
+   (like `custody`, a fact of the world), or stay under `recruit-companion`, which profiles may
+   withhold? Proposed: engine category for escort, so a strict GM cannot strand a rescued NPC.
+2. **Vision §16 and roadmap phase 10.** The demonstration adventure is now called Traditions
+   (formerly The Hollow Bell). The roadmap is updated; `PROJECT_VISION.md` needs an Appendix A
+   amendment, which only the owner approves.
+3. **Where private content lives.** A private GitHub repository (CI for private walkthrough tests,
+   backed up) or a folder on the owner's PC only. Proposed: a private repository.
+4. **Phase placement of minimal follow.** The roadmap puts companions in phase 8; this ADR moves a
+   minimal follow and escort into phase 3 step 5 (approved as scope in D4), leaving companion
+   behaviour in phase 8.
