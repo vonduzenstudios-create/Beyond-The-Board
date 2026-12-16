@@ -213,6 +213,16 @@ throws, are repeated at six camera positions besides the default, including the 
 the flattest angle, and with the follow camera still converging at shallow angles. It needs Playwright (present in the cloud development environment, not a
 repository dependency) and is not part of `pnpm check`. 142 of 142 checks passed on 2026-12-16.
 
+Handout reader check (task #87): with `pnpm build` and `pnpm preview` running, `node
+apps/client/e2e/handouts.e2e.mjs` drives the development page `handouts.html` (made-up views, no
+adventure content) in headless Chromium: nothing opens on a first view or on a reload with a known
+handout; a first reveal brings the text into view while the focus stays in the field being typed
+in, and is announced politely; Escape while typing leaves it; a reconnect or a change of scope
+(a private note becoming the party's) does not reopen it; Escape inside the panel puts it away and
+gives the focus back; Read reopens a known handout with the focus, and Escape returns the focus to
+that button; several reveals queue with Next and Close all; on a 420 px wide screen the panel fits
+above the play panel. Like the dice check it needs Playwright and is not part of `pnpm check`.
+
 `pnpm bench:dice` runs the same check in Node (10,000 throws by default; `--throws`, `--search`,
 `--resim` change the counts) and exits non-zero on any mismatch. On 2026-12-15 the lab was driven
 with Playwright and headless Chromium: 5,000 throws, 0 mismatches.
