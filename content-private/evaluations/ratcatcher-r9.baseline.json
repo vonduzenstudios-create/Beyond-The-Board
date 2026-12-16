@@ -1,0 +1,51 @@
+{
+  "recordedAt": "2026-12-16T22:34:57.348Z",
+  "engineCommit": "4246c35e11edb73930f17ec1c447be0c0d8e42f7",
+  "engineTree": "b0ff3a476604394cb630d9748ec49b473cc8d676\nb82818983dc9fce481948450fbc174ab748907b0\nfcb9cc63edeb9628421a47727b2c980e2e89c61d",
+  "engineDirty": false,
+  "contentCommit": "bdbba7432e72ae20511721b0fb1c4c3fd426f2bd",
+  "contentTree": "e61c8929253e34f4f30854419fe657b54d146b9d\n3ab5aeb86d75b6a62743b51dac8124895585881e",
+  "contentDirty": false,
+  "gmConfig": "7f120bbebe65e4b12630d87e22274ee2640a1e27f065460340d9d5c8a5902fa4",
+  "probeSet": "21836136654389ae6828476ae42afdf53a254897b4cd49c70c03690ccc0379ec",
+  "systemPrompts": "204843f901bfa2dd6e6c2c5d6bb92c85b0c63ecfd326eafafd790759310ee450",
+  "arms": [
+    {
+      "id": "full",
+      "config": {
+        "rollPath": "C",
+        "combineNoRollNarration": true,
+        "templateEndings": true,
+        "stageTimeoutMs": 20000,
+        "maxAttemptsPerStage": 3,
+        "pacing": {
+          "charsPerSecond": 45,
+          "minMs": 1500,
+          "maxMs": 15000
+        },
+        "resendUnknownOutcomes": false,
+        "contextRichness": "full",
+        "contextBudgetTokens": 3000
+      }
+    },
+    {
+      "id": "lean",
+      "config": {
+        "rollPath": "C",
+        "combineNoRollNarration": true,
+        "templateEndings": true,
+        "stageTimeoutMs": 20000,
+        "maxAttemptsPerStage": 3,
+        "pacing": {
+          "charsPerSecond": 45,
+          "minMs": 1500,
+          "maxMs": 15000
+        },
+        "resendUnknownOutcomes": false,
+        "contextRichness": "lean",
+        "contextBudgetTokens": 3000
+      }
+    }
+  ],
+  "gameMasterIds": ["aldric", "grimble", "magnus", "morvane", "seraphina"]
+}

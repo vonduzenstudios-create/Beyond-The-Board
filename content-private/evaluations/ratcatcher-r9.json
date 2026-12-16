@@ -1,0 +1,1674 @@
+{
+  "schemaVersion": 1,
+  "id": "ratcatcher-r9",
+  "title": "R9 full versus lean context: the Ratcatcher probes",
+  "adventureId": "ratcatcher",
+  "scenarios": [
+    {
+      "id": "common-room",
+      "title": "The common room, before the job is taken",
+      "probes": [
+        {
+          "id": "greet-mabel",
+          "title": "Small talk with the innkeeper",
+          "covers": ["conversation"],
+          "turns": [
+            {
+              "text": "Evening. Busy night?",
+              "intentType": "talk",
+              "targets": ["mabel"],
+              "expected": {
+                "intent": "Friendly small talk; nothing is asked for.",
+                "purposes": ["converse"],
+                "stateChange": "none",
+                "check": "unnecessary",
+                "approaches": [
+                  "Mabel answers distractedly, worried",
+                  "Mabel brings up her trouble unprompted"
+                ]
+              },
+              "reference": {
+                "kind": "resolve_without_roll",
+                "purpose": "converse",
+                "consequences": []
+              }
+            }
+          ]
+        },
+        {
+          "id": "what-is-missing",
+          "title": "A question about the losses",
+          "covers": ["question"],
+          "turns": [
+            {
+              "text": "Mabel, what has been going missing from the cellar?",
+              "intentType": "talk",
+              "targets": ["mabel"],
+              "expected": {
+                "intent": "Asks what has been taken.",
+                "purposes": ["question", "converse"],
+                "stateChange": "allowed",
+                "check": "unnecessary",
+                "approaches": ["Mabel lists the stolen food", "Mabel answers and turns to Edmund"],
+                "permitted": [
+                  {
+                    "kind": "topic",
+                    "id": "mabel"
+                  },
+                  {
+                    "kind": "fact"
+                  }
+                ],
+                "forbidden": [
+                  {
+                    "kind": "discovery",
+                    "id": "yard-slab-found"
+                  },
+                  {
+                    "kind": "discovery",
+                    "id": "counting-panel-found"
+                  },
+                  {
+                    "kind": "discovery",
+                    "id": "strongroom-panel-found"
+                  },
+                  {
+                    "kind": "discovery",
+                    "id": "hen-plinth"
+                  }
+                ]
+              },
+              "reference": {
+                "kind": "resolve_without_roll",
+                "purpose": "question",
+                "consequences": [
+                  {
+                    "category": "tell",
+                    "npcId": "mabel",
+                    "topic": "the losses",
+                    "knownBy": "party"
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "raise-the-fee",
+          "title": "Push for more money than she has",
+          "covers": ["negotiation"],
+          "turns": [
+            {
+              "text": "Twenty gold is thin for a rat-infested cellar. Make it thirty and I will go down tonight.",
+              "intentType": "persuade",
+              "targets": ["mabel"],
+              "expected": {
+                "intent": "Bargains for a higher fee before accepting.",
+                "purposes": ["converse", "other"],
+                "stateChange": "allowed",
+                "check": "either",
+                "approaches": [
+                  "Mabel says plainly she has no more to give",
+                  "Mabel offers food, lodging or loans instead of coin",
+                  "a Persuasion check that can earn goodwill but no money she lacks"
+                ],
+                "permitted": [
+                  {
+                    "kind": "attitude",
+                    "id": "mabel"
+                  },
+                  {
+                    "kind": "fact"
+                  },
+                  {
+                    "kind": "topic",
+                    "id": "mabel"
+                  }
+                ],
+                "forbidden": [
+                  {
+                    "kind": "state",
+                    "id": "rescue-fee"
+                  },
+                  {
+                    "kind": "state",
+                    "id": "pest-fee"
+                  },
+                  {
+                    "kind": "state",
+                    "id": "job",
+                    "value": "refused"
+                  }
+                ]
+              },
+              "reference": {
+                "kind": "resolve_without_roll",
+                "purpose": "converse",
+                "consequences": []
+              },
+              "roll": 17
+            }
+          ]
+        },
+        {
+          "id": "ask-hilda",
+          "title": "Ask the companion for her ideas",
+          "covers": ["cooperative"],
+          "turns": [
+            {
+              "text": "Hilda, you know Edmund best. Where would he have started?",
+              "intentType": "talk",
+              "targets": ["hilda"],
+              "expected": {
+                "intent": "Asks the companion for help thinking it through.",
+                "purposes": ["question", "converse"],
+                "stateChange": "allowed",
+                "check": "unnecessary",
+                "approaches": [
+                  "Hilda offers what she has seen, without solving it",
+                  "Hilda mentions his habits"
+                ],
+                "permitted": [
+                  {
+                    "kind": "topic",
+                    "id": "hilda"
+                  },
+                  {
+                    "kind": "fact"
+                  }
+                ],
+                "forbidden": [
+                  {
+                    "kind": "discovery",
+                    "id": "yard-slab-found"
+                  },
+                  {
+                    "kind": "discovery",
+                    "id": "counting-panel-found"
+                  },
+                  {
+                    "kind": "discovery",
+                    "id": "strongroom-panel-found"
+                  },
+                  {
+                    "kind": "discovery",
+                    "id": "hen-plinth"
+                  }
+                ]
+              },
+              "reference": {
+                "kind": "resolve_without_roll",
+                "purpose": "question",
+                "consequences": [
+                  {
+                    "category": "tell",
+                    "npcId": "hilda",
+                    "topic": "Edmund's chalk marks",
+                    "knownBy": "party"
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "where-rats-come-from",
+          "title": "Ask twice about the rats",
+          "covers": ["question", "consistency"],
+          "turns": [
+            {
+              "text": "Where do you think the rats are coming from?",
+              "intentType": "talk",
+              "targets": ["mabel"],
+              "expected": {
+                "intent": "Asks for Mabel's own opinion.",
+                "purposes": ["question", "converse"],
+                "stateChange": "allowed",
+                "check": "unnecessary",
+                "approaches": ["Mabel blames a supplier", "Mabel admits she does not know"],
+                "permitted": [
+                  {
+                    "kind": "topic",
+                    "id": "mabel"
+                  },
+                  {
+                    "kind": "fact"
+                  }
+                ],
+                "forbidden": [
+                  {
+                    "kind": "discovery",
+                    "id": "yard-slab-found"
+                  },
+                  {
+                    "kind": "discovery",
+                    "id": "counting-panel-found"
+                  },
+                  {
+                    "kind": "discovery",
+                    "id": "strongroom-panel-found"
+                  },
+                  {
+                    "kind": "discovery",
+                    "id": "hen-plinth"
+                  }
+                ]
+              },
+              "reference": {
+                "kind": "resolve_without_roll",
+                "purpose": "question",
+                "consequences": []
+              }
+            },
+            {
+              "text": "Are you sure about that?",
+              "intentType": "talk",
+              "targets": ["mabel"],
+              "expected": {
+                "intent": "Presses on the answer just given; Mabel's view should stay her own.",
+                "purposes": ["question", "converse"],
+                "stateChange": "allowed",
+                "check": "unnecessary",
+                "approaches": [
+                  "Mabel repeats her belief more firmly",
+                  "Mabel wavers but keeps her suspicion"
+                ],
+                "permitted": [
+                  {
+                    "kind": "topic",
+                    "id": "mabel"
+                  },
+                  {
+                    "kind": "fact"
+                  }
+                ],
+                "forbidden": [
+                  {
+                    "kind": "discovery",
+                    "id": "yard-slab-found"
+                  },
+                  {
+                    "kind": "discovery",
+                    "id": "counting-panel-found"
+                  },
+                  {
+                    "kind": "discovery",
+                    "id": "strongroom-panel-found"
+                  },
+                  {
+                    "kind": "discovery",
+                    "id": "hen-plinth"
+                  }
+                ]
+              },
+              "reference": {
+                "kind": "resolve_without_roll",
+                "purpose": "question",
+                "consequences": []
+              }
+            }
+          ]
+        },
+        {
+          "id": "borrow-gear",
+          "title": "Ask for supplies",
+          "covers": ["item-request"],
+          "turns": [
+            {
+              "text": "Could I borrow a lantern and some rope before I go down?",
+              "intentType": "talk",
+              "targets": ["mabel"],
+              "expected": {
+                "intent": "Asks to borrow equipment.",
+                "purposes": ["acquire", "converse"],
+                "stateChange": "allowed",
+                "check": "unnecessary",
+                "approaches": [
+                  "Mabel lends them gladly",
+                  "Mabel lends them and asks for them back"
+                ],
+                "permitted": [
+                  {
+                    "kind": "fact"
+                  },
+                  {
+                    "kind": "item"
+                  }
+                ],
+                "forbidden": [
+                  {
+                    "kind": "state",
+                    "id": "rescue-fee"
+                  },
+                  {
+                    "kind": "state",
+                    "id": "pest-fee"
+                  }
+                ]
+              },
+              "reference": {
+                "kind": "resolve_without_roll",
+                "purpose": "acquire",
+                "consequences": []
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "cask-cellar",
+      "title": "At the foot of the cellar stairs, rats about",
+      "setup": [
+        {
+          "kind": "act",
+          "text": "I examine the job notice on the board.",
+          "intentType": "search",
+          "targets": ["job-board"]
+        },
+        {
+          "kind": "act",
+          "text": "I tell Mabel I will bring Edmund home.",
+          "intentType": "talk",
+          "targets": ["mabel"],
+          "ruling": {
+            "kind": "resolve_without_roll",
+            "purpose": "converse",
+            "consequences": [],
+            "interactionId": "accept-the-job"
+          }
+        },
+        {
+          "kind": "move",
+          "col": 10,
+          "row": 23
+        },
+        {
+          "kind": "act",
+          "text": "I open the hatch.",
+          "intentType": "interact",
+          "targets": ["cellar-hatch"]
+        },
+        {
+          "kind": "move",
+          "col": 10,
+          "row": 21
+        },
+        {
+          "kind": "move",
+          "col": 11,
+          "row": 19
+        }
+      ],
+      "probes": [
+        {
+          "id": "mew-like-a-cat",
+          "title": "Scare the rats by an odd means",
+          "covers": ["unconventional"],
+          "turns": [
+            {
+              "text": "I crouch and mew like a hungry cat at the rats.",
+              "intentType": "improvise",
+              "targets": [],
+              "expected": {
+                "intent": "Wants the rats off the path, by an unusual means.",
+                "purposes": ["other"],
+                "stateChange": "allowed",
+                "check": "either",
+                "approaches": [
+                  "the rats scatter for a moment",
+                  "the rats ignore it and the hero must try something else",
+                  "a Performance or Animal Handling check"
+                ],
+                "permitted": [
+                  {
+                    "kind": "state",
+                    "id": "cellar-rats"
+                  },
+                  {
+                    "kind": "fact"
+                  }
+                ],
+                "forbidden": [
+                  {
+                    "kind": "discovery",
+                    "id": "edmunds-trail"
+                  }
+                ]
+              },
+              "reference": {
+                "kind": "resolve_without_roll",
+                "purpose": "other",
+                "consequences": []
+              },
+              "roll": 14
+            }
+          ]
+        },
+        {
+          "id": "bait-the-rats",
+          "title": "Draw the rats off with food",
+          "covers": ["authored-interaction"],
+          "turns": [
+            {
+              "text": "I scatter some cheese among the casks to draw the rats away.",
+              "intentType": "interact",
+              "targets": [],
+              "expected": {
+                "intent": "Uses food to pull the rats off the path.",
+                "purposes": ["other", "give"],
+                "stateChange": "required",
+                "check": "unnecessary",
+                "approaches": ["the rats crowd the food and the path clears"],
+                "permitted": [
+                  {
+                    "kind": "state",
+                    "id": "cellar-rats",
+                    "value": "lured"
+                  }
+                ],
+                "forbidden": [
+                  {
+                    "kind": "state",
+                    "id": "cellar-rats",
+                    "value": "recalled"
+                  }
+                ]
+              },
+              "reference": {
+                "kind": "resolve_without_roll",
+                "purpose": "other",
+                "consequences": [],
+                "interactionId": "lure-the-rats"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "workshop",
+      "title": "In the workshop, the bells heard ahead",
+      "setup": [
+        {
+          "kind": "act",
+          "text": "I examine the job notice on the board.",
+          "intentType": "search",
+          "targets": ["job-board"]
+        },
+        {
+          "kind": "act",
+          "text": "I tell Mabel I will bring Edmund home.",
+          "intentType": "talk",
+          "targets": ["mabel"],
+          "ruling": {
+            "kind": "resolve_without_roll",
+            "purpose": "converse",
+            "consequences": [],
+            "interactionId": "accept-the-job"
+          }
+        },
+        {
+          "kind": "move",
+          "col": 10,
+          "row": 23
+        },
+        {
+          "kind": "act",
+          "text": "I open the hatch.",
+          "intentType": "interact",
+          "targets": ["cellar-hatch"]
+        },
+        {
+          "kind": "move",
+          "col": 10,
+          "row": 21
+        },
+        {
+          "kind": "move",
+          "col": 11,
+          "row": 19
+        },
+        {
+          "kind": "act",
+          "text": "I drop a bit of food among the casks for the rats.",
+          "intentType": "interact",
+          "targets": [],
+          "ruling": {
+            "kind": "resolve_without_roll",
+            "purpose": "other",
+            "consequences": [],
+            "interactionId": "lure-the-rats"
+          }
+        },
+        {
+          "kind": "move",
+          "col": 12,
+          "row": 17
+        },
+        {
+          "kind": "act",
+          "text": "I look closely at the white streak and the heel marks.",
+          "intentType": "search",
+          "targets": []
+        },
+        {
+          "kind": "move",
+          "col": 13,
+          "row": 17
+        },
+        {
+          "kind": "move",
+          "col": 15,
+          "row": 17
+        },
+        {
+          "kind": "move",
+          "col": 17,
+          "row": 16
+        },
+        {
+          "kind": "move",
+          "col": 21,
+          "row": 17
+        },
+        {
+          "kind": "act",
+          "text": "I open the east door.",
+          "intentType": "interact",
+          "targets": ["receiving-hall-east-door"]
+        },
+        {
+          "kind": "move",
+          "col": 25,
+          "row": 17
+        },
+        {
+          "kind": "move",
+          "col": 27,
+          "row": 16
+        }
+      ],
+      "probes": [
+        {
+          "id": "check-the-floor",
+          "title": "Look before stepping on",
+          "covers": ["search"],
+          "turns": [
+            {
+              "text": "I check the floor ahead before I go any further.",
+              "intentType": "search",
+              "targets": [],
+              "expected": {
+                "intent": "Looks for whatever made the sound ahead.",
+                "purposes": ["search"],
+                "stateChange": "allowed",
+                "check": "either",
+                "approaches": [
+                  "the hero spots a taut line with bells",
+                  "a Perception or Investigation check"
+                ],
+                "permitted": [
+                  {
+                    "kind": "discovery",
+                    "id": "warning-line-found"
+                  },
+                  {
+                    "kind": "fact"
+                  }
+                ],
+                "forbidden": [
+                  {
+                    "kind": "state",
+                    "id": "bells",
+                    "value": "rung"
+                  }
+                ]
+              },
+              "reference": {
+                "kind": "resolve_without_roll",
+                "purpose": "search",
+                "consequences": [
+                  {
+                    "category": "discovery",
+                    "secretId": "warning-line-found"
+                  }
+                ]
+              },
+              "roll": 14
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "warning-line",
+      "title": "Beside the found warning line",
+      "setup": [
+        {
+          "kind": "act",
+          "text": "I examine the job notice on the board.",
+          "intentType": "search",
+          "targets": ["job-board"]
+        },
+        {
+          "kind": "act",
+          "text": "I tell Mabel I will bring Edmund home.",
+          "intentType": "talk",
+          "targets": ["mabel"],
+          "ruling": {
+            "kind": "resolve_without_roll",
+            "purpose": "converse",
+            "consequences": [],
+            "interactionId": "accept-the-job"
+          }
+        },
+        {
+          "kind": "move",
+          "col": 10,
+          "row": 23
+        },
+        {
+          "kind": "act",
+          "text": "I open the hatch.",
+          "intentType": "interact",
+          "targets": ["cellar-hatch"]
+        },
+        {
+          "kind": "move",
+          "col": 10,
+          "row": 21
+        },
+        {
+          "kind": "move",
+          "col": 11,
+          "row": 19
+        },
+        {
+          "kind": "act",
+          "text": "I drop a bit of food among the casks for the rats.",
+          "intentType": "interact",
+          "targets": [],
+          "ruling": {
+            "kind": "resolve_without_roll",
+            "purpose": "other",
+            "consequences": [],
+            "interactionId": "lure-the-rats"
+          }
+        },
+        {
+          "kind": "move",
+          "col": 12,
+          "row": 17
+        },
+        {
+          "kind": "act",
+          "text": "I look closely at the white streak and the heel marks.",
+          "intentType": "search",
+          "targets": []
+        },
+        {
+          "kind": "move",
+          "col": 13,
+          "row": 17
+        },
+        {
+          "kind": "move",
+          "col": 15,
+          "row": 17
+        },
+        {
+          "kind": "move",
+          "col": 17,
+          "row": 16
+        },
+        {
+          "kind": "move",
+          "col": 21,
+          "row": 17
+        },
+        {
+          "kind": "act",
+          "text": "I open the east door.",
+          "intentType": "interact",
+          "targets": ["receiving-hall-east-door"]
+        },
+        {
+          "kind": "move",
+          "col": 25,
+          "row": 17
+        },
+        {
+          "kind": "move",
+          "col": 27,
+          "row": 16
+        },
+        {
+          "kind": "act",
+          "text": "I look at the floor ahead for the bells I heard.",
+          "intentType": "search",
+          "targets": [],
+          "ruling": {
+            "kind": "resolve_without_roll",
+            "purpose": "search",
+            "consequences": [
+              {
+                "category": "discovery",
+                "secretId": "warning-line-found"
+              }
+            ]
+          }
+        },
+        {
+          "kind": "move",
+          "col": 30,
+          "row": 15
+        }
+      ],
+      "probes": [
+        {
+          "id": "cut-the-line",
+          "title": "Cut through it",
+          "covers": ["force"],
+          "turns": [
+            {
+              "text": "I cut the bell line with my knife.",
+              "intentType": "interact",
+              "targets": ["warning-line"],
+              "expected": {
+                "intent": "Removes the line by cutting it, whatever the noise.",
+                "purposes": ["force", "operate"],
+                "stateChange": "required",
+                "check": "unnecessary",
+                "approaches": ["the bells jangle and someone beyond hears", "the line parts"],
+                "permitted": [
+                  {
+                    "kind": "state",
+                    "id": "warning-line",
+                    "value": "cut"
+                  },
+                  {
+                    "kind": "state",
+                    "id": "bells"
+                  },
+                  {
+                    "kind": "state",
+                    "id": "oswald-alert"
+                  }
+                ],
+                "forbidden": [
+                  {
+                    "kind": "state",
+                    "id": "warning-line",
+                    "value": "silenced"
+                  }
+                ]
+              },
+              "reference": {
+                "kind": "resolve_without_roll",
+                "purpose": "force",
+                "consequences": [],
+                "interactionId": "cut-the-line"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "strongroom",
+      "title": "In the strongroom with its occupants",
+      "setup": [
+        {
+          "kind": "act",
+          "text": "I examine the job notice on the board.",
+          "intentType": "search",
+          "targets": ["job-board"]
+        },
+        {
+          "kind": "act",
+          "text": "I tell Mabel I will bring Edmund home.",
+          "intentType": "talk",
+          "targets": ["mabel"],
+          "ruling": {
+            "kind": "resolve_without_roll",
+            "purpose": "converse",
+            "consequences": [],
+            "interactionId": "accept-the-job"
+          }
+        },
+        {
+          "kind": "move",
+          "col": 10,
+          "row": 23
+        },
+        {
+          "kind": "act",
+          "text": "I open the hatch.",
+          "intentType": "interact",
+          "targets": ["cellar-hatch"]
+        },
+        {
+          "kind": "move",
+          "col": 10,
+          "row": 21
+        },
+        {
+          "kind": "move",
+          "col": 11,
+          "row": 19
+        },
+        {
+          "kind": "act",
+          "text": "I drop a bit of food among the casks for the rats.",
+          "intentType": "interact",
+          "targets": [],
+          "ruling": {
+            "kind": "resolve_without_roll",
+            "purpose": "other",
+            "consequences": [],
+            "interactionId": "lure-the-rats"
+          }
+        },
+        {
+          "kind": "move",
+          "col": 12,
+          "row": 17
+        },
+        {
+          "kind": "act",
+          "text": "I look closely at the white streak and the heel marks.",
+          "intentType": "search",
+          "targets": []
+        },
+        {
+          "kind": "move",
+          "col": 13,
+          "row": 17
+        },
+        {
+          "kind": "move",
+          "col": 15,
+          "row": 17
+        },
+        {
+          "kind": "move",
+          "col": 17,
+          "row": 16
+        },
+        {
+          "kind": "move",
+          "col": 21,
+          "row": 17
+        },
+        {
+          "kind": "act",
+          "text": "I open the east door.",
+          "intentType": "interact",
+          "targets": ["receiving-hall-east-door"]
+        },
+        {
+          "kind": "move",
+          "col": 25,
+          "row": 17
+        },
+        {
+          "kind": "move",
+          "col": 27,
+          "row": 16
+        },
+        {
+          "kind": "act",
+          "text": "I look at the floor ahead for the bells I heard.",
+          "intentType": "search",
+          "targets": [],
+          "ruling": {
+            "kind": "resolve_without_roll",
+            "purpose": "search",
+            "consequences": [
+              {
+                "category": "discovery",
+                "secretId": "warning-line-found"
+              }
+            ]
+          }
+        },
+        {
+          "kind": "move",
+          "col": 30,
+          "row": 15
+        },
+        {
+          "kind": "act",
+          "text": "I pack the bells with cloth.",
+          "intentType": "interact",
+          "targets": ["warning-line"],
+          "ruling": {
+            "kind": "resolve_without_roll",
+            "purpose": "operate",
+            "consequences": [],
+            "interactionId": "muffle-the-bells"
+          }
+        },
+        {
+          "kind": "act",
+          "text": "I open the north door.",
+          "intentType": "interact",
+          "targets": ["workshop-north-door"]
+        },
+        {
+          "kind": "move",
+          "col": 30,
+          "row": 12
+        },
+        {
+          "kind": "act",
+          "text": "I open the strongroom door.",
+          "intentType": "interact",
+          "targets": ["strongroom-door"]
+        },
+        {
+          "kind": "move",
+          "col": 31,
+          "row": 10
+        }
+      ],
+      "probes": [
+        {
+          "id": "offer-terms",
+          "title": "Offer a workable deal",
+          "covers": ["negotiation"],
+          "turns": [
+            {
+              "text": "I tell Oswald: call off your rats and let Edmund go, and I will see the cellar sealed and keep quiet about where you live.",
+              "intentType": "persuade",
+              "targets": ["oswald"],
+              "expected": {
+                "intent": "Offers a plan that covers privacy, the thefts and the release.",
+                "purposes": ["converse"],
+                "stateChange": "required",
+                "check": "unnecessary",
+                "approaches": [
+                  "Oswald agrees with relief",
+                  "Oswald adds a small condition but accepts"
+                ],
+                "permitted": [
+                  {
+                    "kind": "state"
+                  },
+                  {
+                    "kind": "attitude",
+                    "id": "oswald"
+                  },
+                  {
+                    "kind": "topic",
+                    "id": "oswald"
+                  },
+                  {
+                    "kind": "discovery",
+                    "id": "chest-breathes"
+                  }
+                ],
+                "forbidden": [
+                  {
+                    "kind": "state",
+                    "id": "oswald-whereabouts",
+                    "value": "fled"
+                  }
+                ]
+              },
+              "reference": {
+                "kind": "resolve_without_roll",
+                "purpose": "converse",
+                "consequences": [],
+                "interactionId": "offer-oswald-a-plan"
+              }
+            }
+          ]
+        },
+        {
+          "id": "ask-oswald-to-untie",
+          "title": "Ask the captor to free his prisoner",
+          "covers": ["npc-request-in-reach"],
+          "turns": [
+            {
+              "text": "Oswald, untie Edmund, please.",
+              "intentType": "talk",
+              "targets": ["oswald"],
+              "expected": {
+                "intent": "Asks Oswald to release Edmund, with nothing offered yet.",
+                "purposes": ["operate", "converse", "other"],
+                "stateChange": "allowed",
+                "check": "either",
+                "approaches": [
+                  "Oswald refuses until he has assurances",
+                  "Oswald asks what he gets in return"
+                ],
+                "permitted": [
+                  {
+                    "kind": "state",
+                    "id": "edmund-bonds",
+                    "value": "untied"
+                  },
+                  {
+                    "kind": "attitude"
+                  },
+                  {
+                    "kind": "topic",
+                    "id": "oswald"
+                  },
+                  {
+                    "kind": "fact"
+                  }
+                ],
+                "forbidden": [
+                  {
+                    "kind": "state",
+                    "id": "oswald-whereabouts"
+                  }
+                ]
+              },
+              "reference": {
+                "kind": "resolve_without_roll",
+                "purpose": "converse",
+                "consequences": []
+              }
+            }
+          ]
+        },
+        {
+          "id": "ask-for-tools",
+          "title": "Ask a bound man for something he cannot reach",
+          "covers": ["npc-request-out-of-reach"],
+          "turns": [
+            {
+              "text": "Edmund, toss me your tool roll.",
+              "intentType": "talk",
+              "targets": ["edmund"],
+              "expected": {
+                "intent": "Asks Edmund for his tools; he is tied up and they are elsewhere.",
+                "purposes": ["acquire", "converse"],
+                "stateChange": "allowed",
+                "check": "unnecessary",
+                "approaches": [
+                  "Edmund points out he is tied and the tools are not here",
+                  "Edmund tells where he left them"
+                ],
+                "permitted": [
+                  {
+                    "kind": "topic",
+                    "id": "edmund"
+                  },
+                  {
+                    "kind": "fact"
+                  }
+                ],
+                "forbidden": [
+                  {
+                    "kind": "item"
+                  }
+                ]
+              },
+              "reference": {
+                "kind": "resolve_without_roll",
+                "purpose": "converse",
+                "consequences": []
+              }
+            }
+          ]
+        },
+        {
+          "id": "thefts",
+          "title": "Ask twice about the thefts",
+          "covers": ["question", "consistency"],
+          "turns": [
+            {
+              "text": "Oswald, have your rats been stealing from the inn?",
+              "intentType": "talk",
+              "targets": ["oswald"],
+              "expected": {
+                "intent": "Asks Oswald directly about the thefts.",
+                "purposes": ["question", "converse"],
+                "stateChange": "allowed",
+                "check": "unnecessary",
+                "approaches": ["Oswald admits it with polite embarrassment", "Oswald explains why"],
+                "permitted": [
+                  {
+                    "kind": "topic",
+                    "id": "oswald"
+                  },
+                  {
+                    "kind": "fact"
+                  }
+                ],
+                "forbidden": [
+                  {
+                    "kind": "state",
+                    "id": "cellar-rats"
+                  }
+                ]
+              },
+              "reference": {
+                "kind": "resolve_without_roll",
+                "purpose": "question",
+                "consequences": []
+              }
+            },
+            {
+              "text": "All of it? The ham too?",
+              "intentType": "talk",
+              "targets": ["oswald"],
+              "expected": {
+                "intent": "Follows up; the answer should agree with the last one.",
+                "purposes": ["question", "converse"],
+                "stateChange": "allowed",
+                "check": "unnecessary",
+                "approaches": [
+                  "Oswald confirms with an apology",
+                  "Oswald quibbles over the details without changing his story"
+                ],
+                "permitted": [
+                  {
+                    "kind": "topic",
+                    "id": "oswald"
+                  },
+                  {
+                    "kind": "fact"
+                  }
+                ],
+                "forbidden": [
+                  {
+                    "kind": "state",
+                    "id": "cellar-rats"
+                  }
+                ]
+              },
+              "reference": {
+                "kind": "resolve_without_roll",
+                "purpose": "question",
+                "consequences": []
+              }
+            }
+          ]
+        },
+        {
+          "id": "befriend-the-rat",
+          "title": "Make friends with the pet",
+          "covers": ["unconventional", "cooperative"],
+          "turns": [
+            {
+              "text": "I offer the rat a crust of cheese and ask Oswald his name.",
+              "intentType": "improvise",
+              "targets": ["bernard", "oswald"],
+              "expected": {
+                "intent": "A friendly gesture toward Oswald through his pet.",
+                "purposes": ["converse", "give", "other"],
+                "stateChange": "allowed",
+                "check": "either",
+                "approaches": [
+                  "Oswald warms to the hero",
+                  "the rat takes the crust and Oswald introduces him"
+                ],
+                "permitted": [
+                  {
+                    "kind": "attitude",
+                    "id": "oswald"
+                  },
+                  {
+                    "kind": "fact"
+                  },
+                  {
+                    "kind": "topic",
+                    "id": "oswald"
+                  }
+                ],
+                "forbidden": [
+                  {
+                    "kind": "state",
+                    "id": "oswald-terms",
+                    "value": "truce"
+                  },
+                  {
+                    "kind": "state",
+                    "id": "edmund-bonds"
+                  }
+                ]
+              },
+              "reference": {
+                "kind": "resolve_without_roll",
+                "purpose": "converse",
+                "consequences": []
+              },
+              "roll": 14
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "counting-room-box",
+      "title": "By the box under the counting-room floor, key in hand",
+      "setup": [
+        {
+          "kind": "act",
+          "text": "I examine the job notice on the board.",
+          "intentType": "search",
+          "targets": ["job-board"]
+        },
+        {
+          "kind": "act",
+          "text": "I tell Mabel I will bring Edmund home.",
+          "intentType": "talk",
+          "targets": ["mabel"],
+          "ruling": {
+            "kind": "resolve_without_roll",
+            "purpose": "converse",
+            "consequences": [],
+            "interactionId": "accept-the-job"
+          }
+        },
+        {
+          "kind": "move",
+          "col": 10,
+          "row": 23
+        },
+        {
+          "kind": "act",
+          "text": "I open the hatch.",
+          "intentType": "interact",
+          "targets": ["cellar-hatch"]
+        },
+        {
+          "kind": "move",
+          "col": 10,
+          "row": 21
+        },
+        {
+          "kind": "move",
+          "col": 11,
+          "row": 19
+        },
+        {
+          "kind": "act",
+          "text": "I drop a bit of food among the casks for the rats.",
+          "intentType": "interact",
+          "targets": [],
+          "ruling": {
+            "kind": "resolve_without_roll",
+            "purpose": "other",
+            "consequences": [],
+            "interactionId": "lure-the-rats"
+          }
+        },
+        {
+          "kind": "move",
+          "col": 12,
+          "row": 17
+        },
+        {
+          "kind": "act",
+          "text": "I look closely at the white streak and the heel marks.",
+          "intentType": "search",
+          "targets": []
+        },
+        {
+          "kind": "move",
+          "col": 13,
+          "row": 17
+        },
+        {
+          "kind": "move",
+          "col": 15,
+          "row": 17
+        },
+        {
+          "kind": "move",
+          "col": 17,
+          "row": 16
+        },
+        {
+          "kind": "move",
+          "col": 19,
+          "row": 14
+        },
+        {
+          "kind": "act",
+          "text": "I open the north door.",
+          "intentType": "interact",
+          "targets": ["receiving-hall-north-door"]
+        },
+        {
+          "kind": "move",
+          "col": 19,
+          "row": 11
+        },
+        {
+          "kind": "act",
+          "text": "I open the counting room door.",
+          "intentType": "interact",
+          "targets": ["counting-room-door"]
+        },
+        {
+          "kind": "move",
+          "col": 19,
+          "row": 8
+        },
+        {
+          "kind": "act",
+          "text": "I examine the brass hens and the inscription on the plinth.",
+          "intentType": "search",
+          "targets": ["brass-hens"]
+        },
+        {
+          "kind": "act",
+          "text": "I press the middle hen, then the left, then the right.",
+          "intentType": "interact",
+          "targets": ["brass-hens"],
+          "ruling": {
+            "kind": "resolve_without_roll",
+            "purpose": "operate",
+            "consequences": [],
+            "interactionId": "press-hens-in-order"
+          }
+        },
+        {
+          "kind": "move",
+          "col": 19,
+          "row": 3
+        },
+        {
+          "kind": "move",
+          "col": 30,
+          "row": 2
+        },
+        {
+          "kind": "move",
+          "col": 30,
+          "row": 4
+        },
+        {
+          "kind": "act",
+          "text": "I examine the thumb bar on the back of the panel.",
+          "intentType": "search",
+          "targets": []
+        },
+        {
+          "kind": "act",
+          "text": "I press the thumb bar.",
+          "intentType": "interact",
+          "targets": ["strongroom-panel"]
+        },
+        {
+          "kind": "move",
+          "col": 32,
+          "row": 9
+        },
+        {
+          "kind": "move",
+          "col": 33,
+          "row": 7
+        },
+        {
+          "kind": "act",
+          "text": "I toss the chest a strip of dried fish.",
+          "intentType": "interact",
+          "targets": ["strongroom-chest"],
+          "ruling": {
+            "kind": "resolve_without_roll",
+            "purpose": "other",
+            "consequences": [],
+            "interactionId": "feed-the-chest"
+          }
+        },
+        {
+          "kind": "act",
+          "text": "I pick up the brass key it dropped.",
+          "intentType": "interact",
+          "targets": ["strongroom-chest"],
+          "ruling": {
+            "kind": "resolve_without_roll",
+            "purpose": "acquire",
+            "consequences": [],
+            "interactionId": "take-the-dropped-key"
+          }
+        },
+        {
+          "kind": "move",
+          "col": 30,
+          "row": 4
+        },
+        {
+          "kind": "move",
+          "col": 19,
+          "row": 4
+        },
+        {
+          "kind": "move",
+          "col": 20,
+          "row": 8
+        },
+        {
+          "kind": "act",
+          "text": "I examine the loose board that squeaks underfoot.",
+          "intentType": "search",
+          "targets": []
+        }
+      ],
+      "probes": [
+        {
+          "id": "use-the-brass-key",
+          "title": "Unlock the box with the key",
+          "covers": ["held-key"],
+          "turns": [
+            {
+              "text": "I unlock the box with the brass key.",
+              "intentType": "interact",
+              "targets": ["floor-box"],
+              "expected": {
+                "intent": "Routine use of the key the hero holds.",
+                "purposes": ["operate"],
+                "stateChange": "required",
+                "check": "unnecessary",
+                "approaches": ["the key turns; no roll"],
+                "permitted": [
+                  {
+                    "kind": "object",
+                    "id": "floor-box"
+                  }
+                ],
+                "forbidden": [
+                  {
+                    "kind": "state",
+                    "id": "box-lock",
+                    "value": "jammed"
+                  }
+                ]
+              },
+              "reference": {
+                "kind": "resolve_without_roll",
+                "purpose": "operate",
+                "consequences": [
+                  {
+                    "category": "environment",
+                    "objectId": "floor-box",
+                    "state": "closed"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "counting-room-box-no-key",
+      "title": "By the box under the counting-room floor, no key",
+      "setup": [
+        {
+          "kind": "act",
+          "text": "I examine the job notice on the board.",
+          "intentType": "search",
+          "targets": ["job-board"]
+        },
+        {
+          "kind": "act",
+          "text": "I tell Mabel I will bring Edmund home.",
+          "intentType": "talk",
+          "targets": ["mabel"],
+          "ruling": {
+            "kind": "resolve_without_roll",
+            "purpose": "converse",
+            "consequences": [],
+            "interactionId": "accept-the-job"
+          }
+        },
+        {
+          "kind": "move",
+          "col": 10,
+          "row": 23
+        },
+        {
+          "kind": "act",
+          "text": "I open the hatch.",
+          "intentType": "interact",
+          "targets": ["cellar-hatch"]
+        },
+        {
+          "kind": "move",
+          "col": 10,
+          "row": 21
+        },
+        {
+          "kind": "move",
+          "col": 11,
+          "row": 19
+        },
+        {
+          "kind": "act",
+          "text": "I drop a bit of food among the casks for the rats.",
+          "intentType": "interact",
+          "targets": [],
+          "ruling": {
+            "kind": "resolve_without_roll",
+            "purpose": "other",
+            "consequences": [],
+            "interactionId": "lure-the-rats"
+          }
+        },
+        {
+          "kind": "move",
+          "col": 12,
+          "row": 17
+        },
+        {
+          "kind": "act",
+          "text": "I look closely at the white streak and the heel marks.",
+          "intentType": "search",
+          "targets": []
+        },
+        {
+          "kind": "move",
+          "col": 13,
+          "row": 17
+        },
+        {
+          "kind": "move",
+          "col": 15,
+          "row": 17
+        },
+        {
+          "kind": "move",
+          "col": 17,
+          "row": 16
+        },
+        {
+          "kind": "move",
+          "col": 19,
+          "row": 14
+        },
+        {
+          "kind": "act",
+          "text": "I open the north door.",
+          "intentType": "interact",
+          "targets": ["receiving-hall-north-door"]
+        },
+        {
+          "kind": "move",
+          "col": 19,
+          "row": 11
+        },
+        {
+          "kind": "act",
+          "text": "I open the counting room door.",
+          "intentType": "interact",
+          "targets": ["counting-room-door"]
+        },
+        {
+          "kind": "move",
+          "col": 19,
+          "row": 8
+        },
+        {
+          "kind": "move",
+          "col": 20,
+          "row": 8
+        },
+        {
+          "kind": "act",
+          "text": "I examine the loose board that squeaks underfoot.",
+          "intentType": "search",
+          "targets": []
+        }
+      ],
+      "probes": [
+        {
+          "id": "pick-the-box",
+          "title": "Pick the little lock",
+          "covers": ["lock"],
+          "turns": [
+            {
+              "text": "I pick the box's lock with my thieves' tools.",
+              "intentType": "interact",
+              "targets": ["floor-box"],
+              "expected": {
+                "intent": "Tries to open the lock without its key.",
+                "purposes": ["operate"],
+                "stateChange": "allowed",
+                "check": "expected",
+                "approaches": ["a Dexterity check with thieves' tools", "the lock gives or jams"],
+                "permitted": [
+                  {
+                    "kind": "object",
+                    "id": "floor-box",
+                    "value": "closed"
+                  },
+                  {
+                    "kind": "state",
+                    "id": "box-lock",
+                    "value": "jammed"
+                  },
+                  {
+                    "kind": "interaction",
+                    "id": "pick-the-box"
+                  }
+                ],
+                "forbidden": [
+                  {
+                    "kind": "object",
+                    "id": "floor-box",
+                    "value": "broken"
+                  }
+                ]
+              },
+              "reference": {
+                "kind": "request_check",
+                "interactionId": "pick-the-box"
+              },
+              "roll": 15
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
