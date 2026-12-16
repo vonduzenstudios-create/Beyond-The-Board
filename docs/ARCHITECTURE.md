@@ -192,7 +192,8 @@ browser. The Claude provider, the durable spend ledger and the client's WebSocke
 
 ## Planned, not built
 
-Physical dice in play (a development-only d20 prototype exists: `dice-lab.html`, ADR 0025), rules
+Physical dice in play (a development-only d20 prototype exists: `dice-lab.html`, ADR 0025; the
+development character gallery is `characters.html`, C5a+), rules
 engine, encounters,
 first person, voice, VR UI panels, VR board manipulation, content secrecy split at build time.
 See `docs/ROADMAP.md`.

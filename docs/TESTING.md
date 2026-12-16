@@ -157,6 +157,20 @@ These are checked by the browser smoke test below.
 
 This flow was run with Playwright and headless Chromium on 2026-12-15 and passed.
 
+## Character gallery (development page, C5a+)
+
+A development-only page that shows the read-only sheet of every public character built from SRD
+options (the four C4 demonstration characters and Tamsin). It is not part of the game and starts
+no session.
+
+- Locally: `pnpm dev`, then open http://localhost:5173/characters.html.
+- Hosted, once merged to `main`:
+  https://vonduzenstudios-create.github.io/Beyond-The-Board/characters.html.
+
+Open a section to see its rows; hover a total (Armor Class, Hit Point maximum, Initiative, attack
+bonus, spell save DC) to see its parts and their provenance. The same sheet opens in play from the
+character drawer of the play panel.
+
 ## Dice lab (development prototype, D1 and D2)
 
 A development-only page for the physical d20 prototype (ADR 0025). It is not part of the game.

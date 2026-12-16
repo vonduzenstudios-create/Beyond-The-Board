@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import type { AdventureChoice } from '@btb/protocol';
 import { paragraphs } from '../view-models/adventure';
 import { signed, type CharacterSheet } from '../view-models/character';
+import { CharacterSheetBody } from './CharacterSheetView';
 import { INTENT_LABELS, secondsLeft, type PlayModel, type RollPrompt } from '../view-models/play';
 import type { UiState } from '../view-models/ui-state';
 
@@ -401,28 +402,7 @@ function CharacterCard({ sheet }: { readonly sheet: CharacterSheet }) {
   return (
     <details class="play__drawer">
       <summary>{sheet.name}</summary>
-      <p class="play__small">{sheet.description}</p>
-      <dl class="sheet__abilities">
-        {sheet.abilities.map((a) => (
-          <div key={a.ability}>
-            <dt>{a.name.slice(0, 3)}</dt>
-            <dd>
-              {a.score} <span>({signed(a.modifier)})</span>
-            </dd>
-          </div>
-        ))}
-      </dl>
-      <ul class="sheet__skills">
-        {sheet.skills.map((s) => (
-          <li key={s.skill} class={s.proficient ? 'sheet__skill--proficient' : ''}>
-            {s.name} <span>{signed(s.total)}</span>
-          </li>
-        ))}
-      </ul>
-      <p class="play__small">
-        Proficiency bonus {signed(sheet.proficiencyBonus)}. Highlighted skills are proficient. SRD
-        5.2.1 arithmetic.
-      </p>
+      <CharacterSheetBody sheet={sheet} />
     </details>
   );
 }

@@ -15,8 +15,13 @@ export default defineConfig({
     // three.js is large by design (~140 kB gzipped); split it so app changes don't bust its cache.
     chunkSizeWarningLimit: 650,
     rolldownOptions: {
-      // dice-lab.html is the development-only dice prototype (ADR 0025); the game does not load it.
-      input: { index: page('./index.html'), 'dice-lab': page('./dice-lab.html') },
+      // dice-lab.html is the development-only dice prototype (ADR 0025) and characters.html the
+      // development character gallery (C5a+); the game loads neither.
+      input: {
+        index: page('./index.html'),
+        'dice-lab': page('./dice-lab.html'),
+        characters: page('./characters.html'),
+      },
       output: {
         codeSplitting: {
           groups: [
