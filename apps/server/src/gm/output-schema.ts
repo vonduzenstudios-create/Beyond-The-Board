@@ -109,10 +109,40 @@ function clean(value: Json): Json {
   return out;
 }
 
-/** A Zod schema as the API accepts it, for `output_config.format`. */
+/**
+ * Defaulted fields the model must still decide every time. `knownBy` says which characters learn
+ * something in the world (ADR 0027): its default ("party") is right for most outcomes, but a
+ * whisper left to the default would become everyone's knowledge, so the model states it.
+ * (`private` stays optional: its default, false, is the shared-table default.)
+ */
+const DECIDED_BY_THE_GM = ['knownBy'];
+
+function keepRequired(value: Json): Json {
+  if (Array.isArray(value)) return value.map(keepRequired);
+  if (!isObject(value)) return value;
+  const out: JsonObject = {};
+  for (const [key, child] of Object.entries(value)) out[key] = keepRequired(child);
+  const properties = out['properties'];
+  if (isObject(properties)) {
+    const required = Array.isArray(out['required']) ? [...(out['required'] as string[])] : [];
+    for (const key of DECIDED_BY_THE_GM) {
+      if (key in properties && !required.includes(key)) required.push(key);
+    }
+    if (required.length > 0) out['required'] = required;
+  }
+  return out;
+}
+
+/**
+ * A Zod schema as the API accepts it, for `output_config.format` and the prompted-JSON format.
+ * Generated from the input side (schema simplification tier A, 2026-12-16): what validation
+ * accepts, so a field with a default (advantage, revealDc, interpretation, preconditions,
+ * knownBy, private, apply, subjectIds) is optional for the model and filled in by the same Zod
+ * schemas that validate every answer. Required fields stay required; validation is unchanged.
+ */
 export function toApiSchema(schema: z.ZodType): JsonObject {
-  const generated = z.toJSONSchema(schema, { io: 'output', target: 'draft-7' }) as unknown as Json;
-  const cleaned = clean(generated);
+  const generated = z.toJSONSchema(schema, { io: 'input', target: 'draft-7' }) as unknown as Json;
+  const cleaned = keepRequired(clean(generated));
   if (!isObject(cleaned)) throw new Error('A schema must be an object.');
   // The API wants an object at the top: a top-level union is wrapped by the caller.
   return cleaned;
