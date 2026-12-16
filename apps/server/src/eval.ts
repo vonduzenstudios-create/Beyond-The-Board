@@ -1,5 +1,3 @@
-import { execFileSync } from 'node:child_process';
-import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -23,6 +21,7 @@ import {
 } from '@btb/gm';
 import { privateContentRoot, PUBLIC_CONTENT_ROOT, readAllContent } from '@btb/tools/content-files';
 import { AnthropicGmProvider, createAnthropicClient } from './gm/anthropic-provider';
+import { baselineOf, baselineProblems, pinnable, type Baseline } from './gm/baseline';
 import { DEFAULT_GM_CONFIG_PATH, loadGmConfig, type AnthropicProfile } from './gm/config';
 import { estimateRun, type RecordedAction } from './gm/estimate';
 import { RecordingProvider, sampleRequests } from './gm/samples';
@@ -119,28 +118,19 @@ const recordedResults = await runEvaluation({
   },
 });
 
-const baseline = baselineOf(requests);
-/** Kept in the pin for the record, not compared: they change with commits that change nothing. */
-const RECORD_ONLY = new Set(['recordedAt', 'engineCommit', 'contentCommit']);
+const baseline = baselineOf({
+  engineRoot: repoRoot,
+  contentRoot: privateRoot ?? null,
+  gmConfigText: readFileSync(values['gm-config'], 'utf8'),
+  probeSetText: setText,
+  systemPrompts: systemPrompts(requests),
+  arms: arms.map((arm) => ({ id: arm.id, config: arm.config })),
+  gameMasterIds,
+});
 if (values['check-baseline']) {
-  const pinned = JSON.parse(readFileSync(values['check-baseline'], 'utf8')) as Record<
-    string,
-    unknown
-  >;
-  const differs = Object.keys(pinned).filter(
-    (key) => !RECORD_ONLY.has(key) && JSON.stringify(pinned[key]) !== JSON.stringify(baseline[key]),
-  );
-  if (differs.length > 0) fail(`Not the pinned baseline: ${differs.join(', ')} differ.`);
-  // Trees say nothing about uncommitted edits, so a dirty checkout can match while playing
-  // different mechanics: neither the pin nor the run may have local changes.
-  for (const [key, side] of [
-    ['engineDirty', 'engine'],
-    ['contentDirty', 'private content'],
-  ] as const) {
-    if (pinned[key] !== false || baseline[key] !== false) {
-      fail(`The ${side} checkout of the pin or of this run has local changes: commit them first.`);
-    }
-  }
+  const pinned = JSON.parse(readFileSync(values['check-baseline'], 'utf8')) as Baseline;
+  const problems = baselineProblems(pinned, baseline);
+  if (problems.length > 0) fail(problems.join('\n'));
   console.info('Baseline matches the pin.');
 }
 
@@ -174,7 +164,7 @@ if (values.out) {
   writeFileSync(join(out, 'blind-sheet.md'), `${blind.sheet}\n`);
   writeFileSync(join(out, 'blind-key.json'), `${JSON.stringify(blind.key, null, 2)}\n`);
   writeFileSync(join(out, 'baseline.json'), `${JSON.stringify(baseline, null, 2)}\n`);
-  if (baseline['engineDirty'] !== false || baseline['contentDirty'] !== false) {
+  if (!pinnable(baseline)) {
     console.warn('\nThis baseline has local changes and cannot serve as a pin: commit them first.');
   }
   console.info(`\nWritten to ${out}.`);
@@ -187,63 +177,21 @@ if (pairs.startMismatches.length > 0 || pairs.inputMismatches.length > 0) {
 
 // ---------------------------------------------------------------------------------------------
 
-function sha256(text: string): string {
-  return createHash('sha256').update(text).digest('hex');
-}
-
-function git(cwd: string, ...args: string[]): string | null {
-  try {
-    return execFileSync('git', args, {
-      cwd,
-      encoding: 'utf8',
-      stdio: ['ignore', 'pipe', 'ignore'],
-    }).trim();
-  } catch {
-    return null;
-  }
-}
-
-/**
- * What the comparison depends on, so a later run can prove it plays the same baseline: the engine
- * and private content commits (and whether either has local changes), the GM configuration, the
- * probe set, and the system prompts every GM would be sent.
- */
-function baselineOf(recordedRequests: readonly ProviderRequest[]): Record<string, unknown> {
+/** Every system prompt the recorded requests would send, as the first paid profile builds them. */
+function systemPrompts(recordedRequests: readonly ProviderRequest[]): Set<string> {
   const prompts = new Set<string>();
   const first = paidProfiles[0];
-  if (first) {
-    const provider = pricer(first.profile);
-    for (const request of recordedRequests) {
-      const params = provider.params(request);
-      prompts.add(
-        Array.isArray(params.system)
-          ? params.system.map((block) => block.text).join('')
-          : (params.system ?? ''),
-      );
-    }
+  if (!first) return prompts;
+  const provider = pricer(first.profile);
+  for (const request of recordedRequests) {
+    const params = provider.params(request);
+    prompts.add(
+      Array.isArray(params.system)
+        ? params.system.map((block) => block.text).join('')
+        : (params.system ?? ''),
+    );
   }
-  return {
-    recordedAt: new Date().toISOString(),
-    // For the record only: a merge commit differs while the code stays the same.
-    engineCommit: git(repoRoot, 'rev-parse', 'HEAD'),
-    // What is compared: the git trees of everything that shapes play and prompts.
-    engineTree: git(repoRoot, 'rev-parse', 'HEAD:packages', 'HEAD:content', 'HEAD:apps/server/src'),
-    engineDirty:
-      (git(repoRoot, 'status', '--porcelain', '--', 'apps', 'packages', 'content') ?? '') !== '',
-    contentCommit: privateRoot ? git(privateRoot, 'rev-parse', 'HEAD') : null,
-    contentTree: privateRoot
-      ? git(privateRoot, 'rev-parse', 'HEAD:adventures', 'HEAD:creatures')
-      : null,
-    contentDirty: privateRoot
-      ? (git(privateRoot, 'status', '--porcelain', '--', 'adventures', 'creatures') ?? '') !== ''
-      : false,
-    gmConfig: sha256(readFileSync(values['gm-config'], 'utf8')),
-    // Parsed, so reformatting the file keeps the pin; any change to its content does not.
-    probeSet: sha256(JSON.stringify(JSON.parse(setText))),
-    systemPrompts: sha256([...prompts].sort().join('\u0000')),
-    arms: arms.map((arm) => ({ id: arm.id, config: arm.config })),
-    gameMasterIds,
-  };
+  return prompts;
 }
 
 async function estimateText(rows: readonly TurnResult[]): Promise<string> {
