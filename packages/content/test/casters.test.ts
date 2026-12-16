@@ -809,6 +809,33 @@ describe('Spellcasting (C3g)', () => {
     expect(savant(['magic-missile', 'shatter'])).toEqual([
       'wizard.spellbook: Magic Missile is already added by Evoker (Wizard); choose another',
     ]);
+    // The level 5 free spell may not repeat a level 3 one (review of PR 47).
+    const withoutFireball = (wizardSpells(5)['wizard.prepared'] as string[]).map((id) =>
+      id === 'fireball' ? 'shield' : id,
+    );
+    for (const repeat of ['shatter', 'scorching-ray']) {
+      const name = repeat === 'shatter' ? 'Shatter' : 'Scorching Ray';
+      expect(
+        problemsOf(
+          wizardAt(5, { 'wizard.prepared': withoutFireball, 'wizard.subclass.savant-5': [repeat] }),
+        ),
+      ).toEqual([
+        `wizard.subclass.savant-5: ${name} is already added to the spellbook by Evoker (Wizard) (wizard.subclass.savant); choose another`,
+      ]);
+    }
+    const distinct = wizardAt(5, {
+      'wizard.prepared': withoutFireball,
+      'wizard.subclass.savant-5': ['lightning-bolt'],
+    });
+    expect(problemsOf(distinct)).toEqual([]);
+    const book = castingOf(distinct)[0]!.spellbook!;
+    expect(book).toHaveLength(17);
+    expect(new Set(ids(book)).size).toBe(17);
+    expect(book.slice(14).map((s) => [s.spell.id, s.source.choice])).toEqual([
+      ['scorching-ray', 'wizard.subclass.savant'],
+      ['shatter', 'wizard.subclass.savant'],
+      ['lightning-bolt', 'wizard.subclass.savant-5'],
+    ]);
     expect(problemsOf(wizardAt(4, { 'wizard.subclass.savant-5': ['fireball'] }))).toEqual([
       'wizard.subclass.savant-5: Evoker (Wizard) asks for this choice from character level 5, not 4',
     ]);

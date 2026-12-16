@@ -547,9 +547,19 @@ class Builder {
         this.problems.push(`${key}: ${owner?.name ?? 'this source'} has no spellbook`);
         return;
       }
-      this.spellsOf(owner.id).spellbook.push(
-        ...known.map((entry) => ({ ...entry, alwaysPrepared: false })),
-      );
+      // A free spell already added to the same book by an earlier free choice would be wasted
+      // (an implementation rule, as for the book's own spells): the later answer is rejected.
+      const book = this.spellsOf(owner.id).spellbook;
+      for (const entry of known) {
+        const earlier = book.find((added) => added.spell.id === entry.spell.id);
+        if (earlier) {
+          this.problems.push(
+            `${key}: ${entry.spell.name} is already added to the spellbook by ${earlier.source.label} (${earlier.source.choice}); choose another`,
+          );
+          continue;
+        }
+        book.push({ ...entry, alwaysPrepared: false });
+      }
       return;
     }
     const ability = AbilitySchema.safeParse(answerOf(choice.abilityChoice!));
