@@ -1,5 +1,11 @@
 import { loadContent, type ContentBundle, type RawContent } from '@btb/content';
-import { adventureData, creatureData, rawContent } from '@btb/content/testing';
+import {
+  adventureData,
+  classFiles,
+  creatureData,
+  originFiles,
+  rawContent,
+} from '@btb/content/testing';
 import { PlayerViewSchema, type Command } from '@btb/protocol';
 import { describe, expect, it } from 'vitest';
 import {
@@ -10,6 +16,9 @@ import {
   playerIssuer,
   restoreSession,
 } from '../src';
+import greatsword from '../../../content/items/greatsword.json';
+import longbow from '../../../content/items/longbow.json';
+import longsword from '../../../content/items/longsword.json';
 import { selectGm } from './helpers';
 
 /**
@@ -235,6 +244,98 @@ describe('choosing a character before play', () => {
     expect(game.projectFor('host').characterChoices).toEqual([]);
     expect(rejection(game.submit(playerIssuer('host'), choose('hero-1', 'brute'), 0))).toBe(
       'not-authorized',
+    );
+  });
+});
+
+/** A level 1 Soldier Human Fighter: Con 13 + 1 = 14 (+2), Hit Points 10 + 2 = 12 (pp. 22, 46). */
+function fighterData(id: string): Record<string, unknown> {
+  return creatureData(id, {
+    abilities: {
+      strength: 15,
+      dexterity: 14,
+      constitution: 13,
+      intelligence: 8,
+      wisdom: 10,
+      charisma: 12,
+    },
+    character: {
+      classes: [{ class: 'fighter', level: 1 }],
+      background: 'soldier',
+      species: 'human',
+      abilityMethod: 'standard-array',
+      choices: {
+        'background.ability-scores': { strength: 2, constitution: 1 },
+        'background.tool': 'dice-set',
+        'origin.languages': ['dwarvish', 'giant'],
+        'species.skillful': ['perception'],
+        'species.versatile': 'alert',
+        'fighter.skills': ['acrobatics', 'survival'],
+        'fighter.fighting-style': 'defense',
+        'fighter.weapon-mastery': ['longsword', 'greatsword', 'longbow'],
+      },
+    },
+  });
+}
+
+describe('choosing after recording spent resources (ADR 0032)', () => {
+  function builtContent(): ContentBundle {
+    const base = raw();
+    const origins = originFiles();
+    const classes = classFiles();
+    const result = loadContent({
+      ...base,
+      creatures: base.creatures.map((file) =>
+        file.path === 'creatures/hero.json'
+          ? { ...file, data: fighterData('hero') }
+          : file.path === 'creatures/scout.json'
+            ? { ...file, data: fighterData('scout') }
+            : file,
+      ),
+      backgrounds: origins.backgrounds,
+      feats: [...origins.feats, ...classes.feats],
+      species: origins.species,
+      spells: origins.spells,
+      classes: classes.classes,
+      subclasses: classes.subclasses,
+      items: [greatsword, longbow, longsword].map((data) => ({
+        path: `items/${data.id}.json`,
+        data,
+      })),
+    });
+    if (!result.ok) throw new Error(result.problems.map((p) => p.message).join('\n'));
+    return result.bundle;
+  }
+
+  it('clears what the previous character spent, and the save restores', () => {
+    const bundle = builtContent();
+    const game = session(bundle);
+    counter += 1;
+    const spent = game.submit(
+      playerIssuer('host'),
+      {
+        id: `hp-${counter}`,
+        type: 'CorrectCharacterResource',
+        payload: { characterId: 'hero-1', resource: { kind: 'hit-points' }, expended: 5 },
+      },
+      0,
+    );
+    expect(spent.outcome).toBe('accepted');
+    expect(game.getState().creatures['hero-1']!.expended?.hitPointsLost).toBe(5);
+
+    expect(game.submit(playerIssuer('host'), choose('hero-1', 'scout'), 0).outcome).toBe(
+      'accepted',
+    );
+    expect(game.getState().creatures['hero-1']!.expended).toBeUndefined();
+    expect(game.projectFor('host').creatures.find((c) => c.entityId === 'hero-1')?.expended).toBe(
+      undefined,
+    );
+
+    const restored = restoreSession(JSON.parse(JSON.stringify(createSaveFile(game))), bundle);
+    expect(restored.ok).toBe(true);
+    if (!restored.ok) return;
+    expect(restored.session.getState().creatures['hero-1']).toEqual(
+      game.getState().creatures['hero-1'],
     );
   });
 });
