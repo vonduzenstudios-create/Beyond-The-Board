@@ -49,10 +49,24 @@ export const NO_ARMOR_TRAINING: ArmorTraining = {
   shield: false,
 };
 
-/** What a creature wears: at most one suit of armour and one Shield ("One at a Time", p. 92). */
+/**
+ * What a creature wears: at most one suit of armour and one Shield ("One at a Time", p. 92). Each
+ * carries its definition's provenance, so values authored on the item (its Armor Class, Shield
+ * bonus, Stealth column) are attributed to the item, not to the SRD.
+ */
 export interface WornEquipment {
-  readonly armor?: { readonly id: string; readonly name: string; readonly spec: ArmorSpec };
-  readonly shield?: { readonly id: string; readonly name: string; readonly spec: ShieldSpec };
+  readonly armor?: {
+    readonly id: string;
+    readonly name: string;
+    readonly provenance: Provenance;
+    readonly spec: ArmorSpec;
+  };
+  readonly shield?: {
+    readonly id: string;
+    readonly name: string;
+    readonly provenance: Provenance;
+    readonly spec: ShieldSpec;
+  };
 }
 
 /**
@@ -66,6 +80,12 @@ export interface ArmorClassBase {
   readonly provenance: Provenance;
   readonly base: number;
   readonly abilities: readonly Ability[];
+  /**
+   * Who says the abilities (and the Dexterity cap) apply, when that differs from who set `base`:
+   * armour's base comes from its item, the Dexterity rule by category from the SRD (p. 92).
+   * Defaults to `provenance`.
+   */
+  readonly abilityProvenance?: Provenance | undefined;
   /** The most Dexterity can add; `0` means it adds nothing. Penalties always count in full. */
   readonly dexterityCap?: number | undefined;
   /** Usable only while wearing no armour, or no armour and no Shield. */
@@ -137,13 +157,17 @@ const CATEGORY_NAMES: Record<ArmorCategory, string> = {
   heavy: 'Heavy',
 };
 
-/** The base Armor Class a suit of armour gives: its column plus Dexterity by category (p. 92). */
+/**
+ * The base Armor Class a suit of armour gives: its column, attributed to the item, plus Dexterity
+ * by category, an SRD rule whatever the armour (p. 92).
+ */
 export function armorBase(armor: NonNullable<WornEquipment['armor']>): ArmorClassBase {
   const cap = DEXTERITY_CAP[armor.spec.category];
   return {
     id: armor.id,
     label: armor.name,
-    provenance: 'srd-5.2.1',
+    provenance: armor.provenance,
+    abilityProvenance: 'srd-5.2.1',
     base: armor.spec.baseArmorClass,
     abilities: cap === 0 ? [] : ['dexterity'],
     dexterityCap: cap,
@@ -155,6 +179,10 @@ export function armorBase(armor: NonNullable<WornEquipment['armor']>): ArmorClas
  * Disadvantage on Strength and Dexterity D20 Tests and no spellcasting. An untrained Shield gives
  * no Armor Class. The Strength column slows the wearer by 10 feet; the Stealth column gives
  * Disadvantage on Dexterity (Stealth). Carried, unworn items contribute nothing.
+ *
+ * Provenance: what the item authors (its Armor Class, Shield bonus, Stealth column) carries the
+ * item's provenance; what the SRD rules apply to any armour (training penalties, the 10-foot
+ * Speed reduction below the Strength score) stays `srd-5.2.1`.
  */
 export function equipmentContributions(
   stats: CreatureStatistics,
@@ -194,7 +222,7 @@ export function equipmentContributions(
         ability: 'dexterity',
         skill: 'stealth',
         label: armor.name,
-        provenance: 'srd-5.2.1',
+        provenance: armor.provenance,
       });
     }
   }
@@ -204,7 +232,7 @@ export function equipmentContributions(
       target: 'armor-class',
       value: shield.spec.armorClassBonus,
       label: shield.name,
-      provenance: 'srd-5.2.1',
+      provenance: shield.provenance,
     });
   }
   return contributions;
@@ -228,7 +256,7 @@ function baseParts(stats: CreatureStatistics, base: ArmorClassBase): RollModifie
     parts.push({
       value,
       label: cap === undefined ? ABILITY_NAMES[ability] : `${ABILITY_NAMES[ability]} (max +${cap})`,
-      provenance: base.provenance,
+      provenance: base.abilityProvenance ?? base.provenance,
     });
   }
   return parts;
@@ -295,7 +323,14 @@ export function armorClass(
   };
 }
 
-/** Speed after contributions (the Strength requirement, p. 92), never below 0. */
+/** The label of the part that raises a negative Speed to 0. */
+export const SPEED_FLOOR_LABEL = 'Speed cannot fall below 0';
+
+/**
+ * Speed after contributions (the Strength requirement, p. 92), never below 0. The parts always
+ * add up to the total: when reductions would make it negative, a final part labelled
+ * `implementation` (the SRD states no floor for Speed) brings it back to 0.
+ */
 export function derivedSpeed(
   speedFeet: number,
   contributions: readonly Contribution[],
@@ -305,7 +340,9 @@ export function derivedSpeed(
     if (c.target === 'speed')
       parts.push({ value: c.value, label: c.label, provenance: c.provenance });
   }
-  return { total: Math.max(0, totalOf(parts)), parts };
+  const sum = totalOf(parts);
+  if (sum < 0) parts.push({ value: -sum, label: SPEED_FLOOR_LABEL, provenance: 'implementation' });
+  return { total: totalOf(parts), parts };
 }
 
 /** Penalties from contributions: Disadvantage and blocked spellcasting, as derived data. */

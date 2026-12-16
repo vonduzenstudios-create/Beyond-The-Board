@@ -4,7 +4,10 @@ import {
   CLASS_CORE,
   CLASS_IDS,
   defenses,
+  derivedSpeed,
   NO_ARMOR_TRAINING,
+  SPEED_FLOOR_LABEL,
+  totalOf,
   type ArmorClassBase,
   type ArmorSpec,
   type ArmorTraining,
@@ -39,6 +42,7 @@ const armor = (
 ) => ({
   id,
   name,
+  provenance: 'srd-5.2.1' as const,
   spec: { stealthDisadvantage: false, ...spec },
 });
 const LEATHER = armor('leather-armor', 'Leather Armor', { category: 'light', baseArmorClass: 11 });
@@ -53,7 +57,12 @@ const CHAIN_MAIL = armor('chain-mail', 'Chain Mail', {
   strengthRequirement: 13,
   stealthDisadvantage: true,
 });
-const SHIELD = { id: 'shield', name: 'Shield', spec: { armorClassBonus: 2 } };
+const SHIELD = {
+  id: 'shield',
+  name: 'Shield',
+  provenance: 'srd-5.2.1' as const,
+  spec: { armorClassBonus: 2 },
+};
 
 const ALL: ArmorTraining = { light: true, medium: true, heavy: true, shield: true };
 
@@ -264,5 +273,110 @@ describe('competing base calculations (Armor Class, pp. 7 and 25)', () => {
       'not an eligible',
     );
     expect(() => armorClass(tough, {}, [], 'mage-armor')).toThrow('not an eligible');
+  });
+});
+
+describe('derived Speed reconciles with its parts', () => {
+  const slow = (value: number): Contribution => ({
+    target: 'speed',
+    value,
+    label: `Slowed ${value}`,
+    provenance: 'srd-5.2.1',
+  });
+
+  it('adds an explicit floor part when reductions would go below 0', () => {
+    const result = derivedSpeed(5, [slow(-10)]);
+    expect(result.total).toBe(0);
+    expect(result.parts).toEqual([
+      { value: 5, label: 'Speed', provenance: 'srd-5.2.1' },
+      { value: -10, label: 'Slowed -10', provenance: 'srd-5.2.1' },
+      { value: 5, label: SPEED_FLOOR_LABEL, provenance: 'implementation' },
+    ]);
+  });
+
+  it('adds no floor part at exactly 0 or above', () => {
+    expect(derivedSpeed(10, [slow(-10)]).parts.map((p) => p.label)).toEqual([
+      'Speed',
+      'Slowed -10',
+    ]);
+    expect(derivedSpeed(10, [slow(-10)]).total).toBe(0);
+    expect(derivedSpeed(30, [slow(-10)]).total).toBe(20);
+    expect(derivedSpeed(30, []).parts).toEqual([
+      { value: 30, label: 'Speed', provenance: 'srd-5.2.1' },
+    ]);
+  });
+
+  it('always satisfies totalOf(parts) === total', () => {
+    for (const speed of [0, 5, 10, 25, 30, 40]) {
+      for (const cuts of [[], [-10], [-10, -10], [-10, -20, -30], [5, -40]]) {
+        const result = derivedSpeed(speed, cuts.map(slow));
+        expect(result.total, `${speed} ${cuts.join(',')}`).toBe(
+          Math.max(0, speed + cuts.reduce((a, b) => a + b, 0)),
+        );
+        expect(totalOf(result.parts), `${speed} ${cuts.join(',')}`).toBe(result.total);
+      }
+    }
+  });
+
+  it('reconciles through defenses() for a weak wearer of heavy armour', () => {
+    const speed = defenses(stats({ str: 8 }), 5, { armor: CHAIN_MAIL }, ALL).speed;
+    expect(speed.total).toBe(0);
+    expect(totalOf(speed.parts)).toBe(0);
+  });
+});
+
+describe('equipment provenance', () => {
+  const HOMEBREW_ARMOR = {
+    id: 'bone-lamellar',
+    name: 'Bone Lamellar',
+    provenance: 'homebrew' as const,
+    spec: {
+      category: 'medium' as const,
+      baseArmorClass: 13,
+      strengthRequirement: 14,
+      stealthDisadvantage: true,
+    },
+  };
+  const HOMEBREW_SHIELD = {
+    id: 'kite-shield',
+    name: 'Kite Shield',
+    provenance: 'homebrew' as const,
+    spec: { armorClassBonus: 3 },
+  };
+
+  it('attributes authored values to the item and universal rules to the SRD', () => {
+    const result = defenses(
+      stats({ str: 10, dex: 16 }),
+      30,
+      { armor: HOMEBREW_ARMOR, shield: HOMEBREW_SHIELD },
+      { ...NO_ARMOR_TRAINING, shield: true },
+    );
+    expect(result.armorClass.parts).toEqual([
+      { value: 13, label: 'Bone Lamellar (base 13)', provenance: 'homebrew' },
+      { value: 2, label: 'Dexterity (max +2)', provenance: 'srd-5.2.1' },
+      { value: 3, label: 'Kite Shield', provenance: 'homebrew' },
+    ]);
+    const byTarget = Object.fromEntries(
+      result.contributions.map((c) => [
+        c.target,
+        c.target === 'armor-class-base' ? c.base.provenance : c.provenance,
+      ]),
+    );
+    expect(byTarget).toEqual({
+      'armor-class-base': 'homebrew',
+      'armor-class': 'homebrew',
+      'ability-check': 'homebrew',
+      'd20-tests': 'srd-5.2.1',
+      spellcasting: 'srd-5.2.1',
+      speed: 'srd-5.2.1',
+    });
+  });
+
+  it('keeps SRD equipment attributed to the SRD', () => {
+    const result = defenses(stats({ dex: 18 }), 30, { armor: HALF_PLATE, shield: SHIELD }, ALL);
+    expect(new Set(result.armorClass.parts.map((p) => p.provenance))).toEqual(
+      new Set(['srd-5.2.1']),
+    );
+    expect(new Set(result.penalties.map((p) => p.provenance))).toEqual(new Set(['srd-5.2.1']));
   });
 });

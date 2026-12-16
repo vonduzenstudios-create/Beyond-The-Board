@@ -68,7 +68,7 @@ function items(): ReadonlyMap<string, ItemDefinition> {
   );
 }
 
-function load(characters: Record<string, unknown>[]) {
+function load(characters: Record<string, unknown>[], extraItems: { id: string }[] = []) {
   const raw = rawContent();
   return loadContent({
     ...raw,
@@ -76,7 +76,7 @@ function load(characters: Record<string, unknown>[]) {
       ...raw.creatures,
       ...characters.map((data) => ({ path: `creatures/${String(data['id'])}.json`, data })),
     ],
-    items: FILES.map((data) => ({ path: `items/${data.id}.json`, data })),
+    items: [...FILES, ...extraItems].map((data) => ({ path: `items/${data.id}.json`, data })),
   });
 }
 
@@ -321,5 +321,93 @@ describe('invalid starting equipment is rejected', () => {
 describe('stat blocks and existing content', () => {
   it('derive no character defenses for a template without a character section', () => {
     expect(characterDefenses(template(creatureData('plain')), items())).toBeUndefined();
+  });
+});
+
+describe('equipment provenance through the content pipeline', () => {
+  const BONE_LAMELLAR = {
+    schemaVersion: 1,
+    id: 'bone-lamellar',
+    name: 'Bone Lamellar',
+    provenance: 'homebrew',
+    kind: 'armor',
+    weightLb: 30,
+    costCp: 4000,
+    armor: {
+      category: 'medium',
+      baseArmorClass: 13,
+      strengthRequirement: 14,
+      stealthDisadvantage: true,
+    },
+  };
+  const KITE_SHIELD = {
+    schemaVersion: 1,
+    id: 'kite-shield',
+    name: 'Kite Shield',
+    provenance: 'homebrew',
+    kind: 'shield',
+    weightLb: 8,
+    costCp: 2000,
+    shield: { armorClassBonus: 3 },
+  };
+
+  function loaded(data: Record<string, unknown>) {
+    const result = load([data], [BONE_LAMELLAR, KITE_SHIELD]);
+    if (!result.ok) throw new Error(result.problems.map((p) => p.message).join('\n'));
+    return { t: result.bundle.creatures.get(String(data['id']))!, items: result.bundle.items };
+  }
+
+  it('attributes a homebrew armour and Shield’s authored values to homebrew', () => {
+    const { t, items: bundleItems } = loaded(
+      character(
+        'f',
+        'fighter',
+        [10, 16, 14, 10, 12, 8],
+        [
+          { item: 'bone-lamellar', equipped: true },
+          { item: 'kite-shield', equipped: true },
+        ],
+      ),
+    );
+    const d = characterDefenses(t, bundleItems)!;
+    expect(d.armorClass.total).toBe(18);
+    expect(d.armorClass.parts).toEqual([
+      { value: 13, label: 'Bone Lamellar (base 13)', provenance: 'homebrew' },
+      { value: 2, label: 'Dexterity (max +2)', provenance: 'srd-5.2.1' },
+      { value: 3, label: 'Kite Shield', provenance: 'homebrew' },
+    ]);
+    expect(d.penalties).toEqual([
+      expect.objectContaining({
+        target: 'ability-check',
+        skill: 'stealth',
+        provenance: 'homebrew',
+      }),
+    ]);
+    // The 10-foot reduction below the Strength score is the SRD's rule, whatever the armour.
+    expect(d.speed.parts.at(-1)).toEqual({
+      value: -10,
+      label: 'Bone Lamellar (Strength 14)',
+      provenance: 'srd-5.2.1',
+    });
+  });
+
+  it('keeps SRD armour and Shield attributed to the SRD', () => {
+    const { t, items: bundleItems } = loaded(
+      character(
+        'f',
+        'fighter',
+        [16, 14, 15, 10, 12, 8],
+        [
+          { item: 'chain-mail', equipped: true },
+          { item: 'shield', equipped: true },
+        ],
+      ),
+    );
+    const d = characterDefenses(t, bundleItems)!;
+    expect(d.armorClass.parts).toEqual([
+      { value: 16, label: 'Chain Mail (base 16)', provenance: 'srd-5.2.1' },
+      { value: 2, label: 'Shield', provenance: 'srd-5.2.1' },
+    ]);
+    expect(d.penalties.map((p) => p.provenance)).toEqual(['srd-5.2.1']);
   });
 });

@@ -206,10 +206,23 @@ export function startingWornEquipment(
     if (!entry.equipped || !definition) continue;
     worn =
       definition.kind === 'armor'
-        ? { ...worn, armor: { id: definition.id, name: definition.name, spec: definition.armor } }
+        ? {
+            ...worn,
+            armor: {
+              id: definition.id,
+              name: definition.name,
+              provenance: definition.provenance,
+              spec: definition.armor,
+            },
+          }
         : {
             ...worn,
-            shield: { id: definition.id, name: definition.name, spec: definition.shield },
+            shield: {
+              id: definition.id,
+              name: definition.name,
+              provenance: definition.provenance,
+              spec: definition.shield,
+            },
           };
   }
   return worn;

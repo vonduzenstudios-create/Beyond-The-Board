@@ -35,7 +35,12 @@ second inventory beside it.
    armour and one Shield may be equipped; content with two is rejected.
 5. **Armor Class is derived, never stored.** `defenses()` in `rules` takes the statistics, the
    worn equipment, the creature's training and any other contributions, and returns Armor Class,
-   Speed and penalties, each total with its parts (value, label, provenance).
+   Speed and penalties, each total with its parts (value, label, provenance). Worn items carry their
+   definition's provenance: a value the item authors (its Armor Class, Shield bonus, Stealth
+   column) is attributed to the item, while a rule the SRD applies to any armour (Dexterity by
+   category, training penalties, the 10-foot Strength reduction) stays `srd-5.2.1`, so homebrew
+   armour is never credited to the SRD. Every total equals the sum of its parts; where Speed would
+   fall below 0, an explicit `implementation` part brings it back to 0.
 6. **Several base calculations, one in effect.** Unarmored (10 + Dexterity), worn armour and
    feature bases (such as Unarmored Defense) are all candidates; each states when it is eligible
    (no armour, no Shield). The highest eligible one is used by default; ties go to the first
