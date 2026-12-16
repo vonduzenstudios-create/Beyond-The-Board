@@ -99,23 +99,25 @@ type Say = (bank: readonly string[], slot: string, extra?: Record<string, string
 
 /**
  * A question to an NPC about something it already told (ADR 0024, R4): its words again, for the
- * topic the adjudication matched (`recall`), never a second reading of the question. The words are
- * read back only if this narration's audience already knows them (`known`): a private telling is
- * not in a narration the whole table hears (ADR 0027), so it reaches nobody it was not told to.
- * In a `lean` context the adjudication has no authored words, and the generic lines are used.
+ * NPC and topic the adjudication matched (`recall`), never a second reading of the question, and
+ * whether the NPC was picked on the board or named in the words. Eligibility is that exact telling
+ * (ADR 0027): one the actor alone heard in private is repeated only in a private narration, never
+ * at the table, whoever else may have said the same words. The words must also be among what this
+ * narration's audience knows. In a `lean` context the adjudication has no authored words, and the
+ * generic lines are used.
  */
 function repeatedTopic(
   context: NarrationContext,
   recall: MockRecall | undefined,
 ): { name: string; text: string } | undefined {
   if (!recall?.says) return undefined;
+  if (recall.inPrivate && context.audience.kind !== 'character') return undefined;
   const npc = context.scene.creatures.find((c) => c.id === recall.npcId);
-  if (!npc || !context.intent.targetIds.includes(npc.id)) return undefined;
+  if (!npc) return undefined;
   return context.known.some((thing) => thing.text === recall.says)
     ? { name: npc.name, text: recall.says }
     : undefined;
 }
-
 /** One outcome in the GM's voice, followed by the plain fact so the result is never ambiguous. */
 function narrateOutcome(outcome: NarratedOutcome, voice: Voice, say: Say): string {
   switch (outcome.kind) {

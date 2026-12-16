@@ -109,9 +109,12 @@ Owner direction after the first live playtest: talk should flow like talk at a r
   the asker already heard, it repeats the NPC's authored words with no check, no `tell`, no
   knowledge event and no state change (Engine PR A). The narration repeats the topic the
   adjudication matched, kept by the mock provider itself; it never rereads the question, so a
-  question about something the NPC does not know is not answered with a near topic. The words are
-  read back only when the narration's audience already knows them: a private telling never reaches
-  the table, and another character's question is an ordinary first telling. In `lean` contexts the
+  question about something the NPC does not know is not answered with a near topic. It works the
+  same whether the NPC was picked on the board or named in the words. Eligibility is that exact
+  telling, by NPC and topic: one the actor alone heard in private (`heardInPrivate` in the NPC's
+  mind) is repeated only in a private narration, never at the table, even if another NPC said the
+  same words to the party; the words must also be among what the narration's audience knows.
+  Another character's question is an ordinary first telling. In `lean` contexts the
   mock has no authored words and uses its generic lines. Narration contexts carry spoken words
   only, never the topic keys they are filed under.
 
@@ -362,7 +365,8 @@ reveals: a found container is closed and full until someone opens it.
 
 NPC knowledge (implemented, R4a). An NPC's `mind` in the adjudication context lists the topics it
 can tell, each with what it says and whether it is a fact, a sincere belief or a lie, and whether
-the party already heard it, plus what it does not know, its goals, limits, what moves it and voice
+the party already heard it (and `heardInPrivate` when only the actor heard it, in private, so it
+is repeated to that character alone; ADR 0027), plus what it does not know, its goals, limits, what moves it and voice
 lines. The GM shares a topic with a `tell` consequence (an engine category): with no roll in
 ordinary conversation, behind a persuasion check when the NPC would not freely give it. The
 session refuses a topic the NPC does not hold; a heard topic is repeated with no roll. Narration

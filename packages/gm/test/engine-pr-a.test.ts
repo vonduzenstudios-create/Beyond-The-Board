@@ -166,6 +166,8 @@ describe('a mechanism among others that share its words, under every GM (Engine 
       'Once the guard looks away I pull the ring.',
       'I pull the ring and run.',
       'Should I pull the ring?',
+      'I pull no lever.',
+      'I pull the ring only on your signal.',
     ];
     for (const gameMasterId of GM_IDS) {
       for (const text of sentences) {
@@ -292,6 +294,94 @@ describe('the mock GM asked again about what an NPC told, under every GM (Engine
       ).toEqual([]);
       expect(t.narrationFor(again), gameMasterId).toContain('CANARY-GUARD-BELIEF');
       expect(told(t), gameMasterId).toBe(knowledge);
+    }
+  });
+
+  it('names the NPC in words: the same words again, with no board target', async () => {
+    const bundle = withRealGms(knowledgeRawContent());
+    for (const gameMasterId of GM_IDS) {
+      const { t } = table(gameMasterId, bundle);
+      t.declare('What do you know about the flood?', 'talk', ['guard'], 'hero-1');
+      await t.settle();
+      const knowledge = told(t);
+      let again = 0;
+      const events = await eventsDuring(t, async () => {
+        again = t.declare('Guard, tell me about the flood again.', 'talk', [], 'hero-1');
+        await t.settle();
+      });
+      expect(t.state.adjudications[String(again)]?.check, gameMasterId).toBeNull();
+      expect(
+        events.filter((type) => CHANGES.includes(type)),
+        gameMasterId,
+      ).toEqual([]);
+      expect(t.narrationFor(again), gameMasterId).toContain('took the mill');
+      expect(told(t), gameMasterId).toBe(knowledge);
+    }
+  });
+
+  it('checks the exact telling, not matching words: another NPC saying the same is no licence', async () => {
+    // The keeper and the guard give the same reply on the flood.
+    const FLOOD = 'The river came over the wall at night and took the mill.';
+    const raw = knowledgeRawContent();
+    const adventure = raw.adventures[0]!.data as Record<string, unknown>;
+    adventure['placements'] = (adventure['placements'] as Record<string, unknown>[]).map(
+      (placement) => {
+        if (placement['entityId'] !== 'keeper') return placement;
+        const npc = placement['npc'] as Record<string, unknown>;
+        return {
+          ...placement,
+          npc: {
+            ...npc,
+            believes: [{ topic: 'flood', text: FLOOD, sincere: false }],
+          },
+        };
+      },
+    );
+    const bundle = withRealGms(raw);
+    for (const gameMasterId of GM_IDS) {
+      for (const confided of [true, false]) {
+        const where = `${gameMasterId}: ${confided ? 'private' : 'actor-only'}`;
+        const { t, provider } = table(gameMasterId, bundle);
+        const telling = (npcId: string, extra: Record<string, unknown>) =>
+          answer({
+            kind: 'resolve_without_roll',
+            purpose: 'converse',
+            consequences: [{ category: 'tell', npcId, topic: 'flood', ...extra }],
+          });
+        // The keeper tells the party; the guard tells hero-1 alone, in private or not.
+        provider.adjudicateOnce.push(
+          telling('keeper', { knownBy: 'party' }),
+          telling('guard', { knownBy: 'actor', ...(confided ? { private: true } : {}) }),
+        );
+        t.declare('Keeper, what of the flood?', 'talk', ['keeper'], 'hero-1');
+        await t.settle();
+        t.declare('(quietly) And you, guard, what of the flood?', 'talk', ['guard'], 'hero-1');
+        await t.settle();
+        expect(
+          (t.state.knowledge['party']?.told ?? []).map((e) => e.npcId),
+          where,
+        ).toEqual(['keeper']);
+        const knowledge = told(t);
+
+        // hero-1 asks the guard again, at the table.
+        let again = 0;
+        const events = await eventsDuring(t, async () => {
+          again = t.declare('Tell me about the flood again.', 'talk', ['guard'], 'hero-1');
+          await t.settle();
+        });
+        expect(t.state.adjudications[String(again)]?.check, where).toBeNull();
+        expect(
+          events.filter((type) => CHANGES.includes(type)),
+          where,
+        ).toEqual([]);
+        const guard = provider.narrated.at(-1)!.scene.creatures.find((c) => c.id === 'guard')!;
+        const quoted = `${guard.name}: "${FLOOD}"`;
+        if (confided) expect(t.narrationFor(again), where).not.toContain(quoted);
+        else expect(t.narrationFor(again), where).toContain(quoted);
+        // Nobody else learned anything (ADR 0027).
+        expect(t.state.knowledge['character:hero-2']?.told ?? [], where).toEqual([]);
+        expect(told(t), where).toBe(knowledge);
+      }
     }
   });
 

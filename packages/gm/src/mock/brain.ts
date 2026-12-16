@@ -510,6 +510,7 @@ function askAbout(
       npcId: npc.id,
       topic,
       ...(held.says !== undefined ? { says: held.says } : {}),
+      ...(held.heardInPrivate ? { inPrivate: true as const } : {}),
     };
     return resolve([], a, 'converse');
   }
@@ -1236,7 +1237,13 @@ function dialogue(
  * a model and never part of any context.
  */
 export interface MockNotes {
-  recall?: { readonly npcId: string; readonly topic: string; readonly says?: string };
+  recall?: {
+    readonly npcId: string;
+    readonly topic: string;
+    readonly says?: string;
+    /** The actor alone heard it, in private: repeated only in a private narration. */
+    readonly inPrivate?: true;
+  };
 }
 
 export function mockAdjudicate(

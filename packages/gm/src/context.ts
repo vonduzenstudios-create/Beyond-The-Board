@@ -207,6 +207,11 @@ export interface NpcMind {
     readonly truth: 'fact' | 'belief' | 'lie';
     readonly secretId?: string;
     readonly heard: boolean;
+    /**
+     * Heard only by the actor, told in private (ADR 0027): repeat it to that character alone,
+     * never in front of the table. Absent otherwise.
+     */
+    readonly heardInPrivate?: true;
   }[];
   /** Topics they are asked about and honestly cannot answer. */
   readonly doesNotKnow: readonly string[];
@@ -639,12 +644,20 @@ export function npcMind(
   npcId: string,
   npc: Npc,
 ): NpcMind {
-  const heard = (topic: string) =>
-    ['party', `character:${actorId}`].some((key) =>
-      knowledgeOf(state, key as 'party').told.some(
-        (entry) => entry.npcId === npcId && entry.topic === topic,
-      ),
+  const tellings = (topic: string) =>
+    ['party', `character:${actorId}`].flatMap((key) =>
+      knowledgeOf(state, key as 'party')
+        .told.filter((entry) => entry.npcId === npcId && entry.topic === topic)
+        .map((entry) => ({ key, private: entry.private === true })),
     );
+  const heard = (topic: string) => tellings(topic).length > 0;
+  // Told only to the actor, in private: the table never heard it (ADR 0027).
+  const inPrivate = (topic: string) => {
+    const told = tellings(topic);
+    return told.length > 0 && told.every((telling) => telling.private)
+      ? { heardInPrivate: true as const }
+      : {};
+  };
   const clue = (secretId: string | undefined) =>
     world.adventure.secrets.find((secret) => secret.id === secretId)?.clue;
   return {
@@ -655,12 +668,14 @@ export function npcMind(
         truth: 'fact' as const,
         ...(entry.secretId !== undefined ? { secretId: entry.secretId } : {}),
         heard: heard(entry.topic),
+        ...inPrivate(entry.topic),
       })),
       ...npc.believes.map((entry) => ({
         topic: entry.topic,
         says: entry.text,
         truth: entry.sincere ? ('belief' as const) : ('lie' as const),
         heard: heard(entry.topic),
+        ...inPrivate(entry.topic),
       })),
     ],
     doesNotKnow: npc.doesNotKnow,
