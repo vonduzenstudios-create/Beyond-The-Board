@@ -1,0 +1,53 @@
+{
+  "schemaVersion": 1,
+  "id": "champion",
+  "name": "Champion",
+  "class": "fighter",
+  "provenance": "srd-5.2.1",
+  "reference": {
+    "document": "srd-5.2.1",
+    "page": 49
+  },
+  "summary": "Fighter subclass through level 5: Improved Critical and Remarkable Athlete.",
+  "description": "Fighter Subclass: Champion\nPursue Physical Excellence in Combat\nA Champion focuses on the development of martial prowess in a relentless pursuit of victory. Champions combine rigorous training with physical excellence to deal devastating blows, withstand peril, and garner glory. Whether in athletic contests or bloody battle, Champions strive for the crown of the victor.\nLevel 3: Improved Critical\nYour attack rolls with weapons and Unarmed Strikes can score a Critical Hit on a roll of 19 or 20 on the d20.\nLevel 3: Remarkable Athlete\nThanks to your athleticism, you have Advantage on Initiative rolls and Strength (Athletics) checks.\nIn addition, immediately after you score a Critical Hit, you can move up to half your Speed without provoking Opportunity Attacks.",
+  "featuresThroughLevel": 5,
+  "features": [
+    {
+      "name": "Improved Critical",
+      "summary": "Weapon attacks and Unarmed Strikes score a Critical Hit on a 19 or 20.",
+      "automation": {
+        "status": "unavailable",
+        "needs": ["attacks"]
+      },
+      "level": 3
+    },
+    {
+      "name": "Remarkable Athlete",
+      "summary": "Advantage on Initiative rolls and Strength (Athletics) checks.",
+      "automation": {
+        "status": "calculated"
+      },
+      "grants": [
+        {
+          "kind": "advantage",
+          "on": "initiative"
+        },
+        {
+          "kind": "check-advantage",
+          "ability": "strength",
+          "skill": "athletics"
+        }
+      ],
+      "level": 3
+    },
+    {
+      "name": "Remarkable Athlete (after a Critical Hit)",
+      "summary": "After you score a Critical Hit, move up to half your Speed without provoking Opportunity Attacks.",
+      "automation": {
+        "status": "unavailable",
+        "needs": ["attacks", "combat"]
+      },
+      "level": 3
+    }
+  ]
+}

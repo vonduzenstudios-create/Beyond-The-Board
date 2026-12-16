@@ -1,0 +1,62 @@
+{
+  "schemaVersion": 1,
+  "id": "grappler",
+  "name": "Grappler",
+  "category": "general",
+  "provenance": "srd-5.2.1",
+  "reference": {
+    "document": "srd-5.2.1",
+    "page": 87
+  },
+  "description": "General Feat (Prerequisite: Level 4+, Strength or Dexterity 13+)\nYou gain the following benefits.\nAbility Score Increase. Increase your Strength or Dexterity score by 1, to a maximum of 20.\nPunch and Grab. When you hit a creature with an Unarmed Strike as part of the Attack action on your turn, you can use both the Damage and the Grapple option. You can use this benefit only once per turn.\nAttack Advantage. You have Advantage on attack rolls against a creature Grappled by you.\nFast Wrestler. You don’t have to spend extra movement to move a creature Grappled by you if the creature is your size or smaller.",
+  "prerequisite": {
+    "level": 4,
+    "abilityAtLeast": {
+      "anyOf": ["strength", "dexterity"],
+      "score": 13
+    }
+  },
+  "choices": [
+    {
+      "id": "increase",
+      "kind": "ability-increase",
+      "from": ["strength", "dexterity"],
+      "patterns": [[1]],
+      "maximum": 20
+    }
+  ],
+  "benefits": [
+    {
+      "name": "Ability Score Increase",
+      "summary": "+1 to Strength or Dexterity, to a maximum of 20.",
+      "automation": {
+        "status": "applied"
+      },
+      "uses": ["increase"]
+    },
+    {
+      "name": "Punch and Grab",
+      "summary": "Once per turn, an Unarmed Strike that hits during the Attack action can both damage and grapple.",
+      "automation": {
+        "status": "unavailable",
+        "needs": ["attacks", "action-economy", "conditions"]
+      }
+    },
+    {
+      "name": "Attack Advantage",
+      "summary": "Advantage on attack rolls against a creature you are grappling.",
+      "automation": {
+        "status": "unavailable",
+        "needs": ["attacks", "conditions"]
+      }
+    },
+    {
+      "name": "Fast Wrestler",
+      "summary": "Moving a creature you grapple that is your size or smaller costs no extra movement.",
+      "automation": {
+        "status": "unavailable",
+        "needs": ["combat", "conditions"]
+      }
+    }
+  ]
+}

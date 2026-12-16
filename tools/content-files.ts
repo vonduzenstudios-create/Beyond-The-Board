@@ -5,7 +5,7 @@ import type { RawContent, RawContentFile } from '@btb/content';
 /**
  * Reads the content/ folder from disk in the layout the client bundles with import.meta.glob:
  *   game-masters/*.json, game-masters/scenarios/*.json, creatures/*.json, items/*.json,
- *   backgrounds/*.json, feats/*.json, species/*.json,
+ *   backgrounds/*.json, feats/*.json, species/*.json, classes/*.json, subclasses/*.json,
  *   adventures/<id>/adventure.json
  */
 export function readContentFolder(root: string): RawContent {
@@ -48,6 +48,8 @@ export function readContentFolder(root: string): RawContent {
     backgrounds: read('backgrounds', isJson),
     feats: read('feats', isJson),
     species: read('species', isJson),
+    classes: read('classes', isJson),
+    subclasses: read('subclasses', isJson),
     adventures: adventureDirs
       .sort()
       .flatMap((dir) => read(join('adventures', dir), (name) => name === 'adventure.json')),

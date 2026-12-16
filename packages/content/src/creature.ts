@@ -204,7 +204,7 @@ export const CreatureTemplateSchema = z
       }
       if (character.expertise.length > 0) {
         problem(
-          'a character with a background gains Expertise from class features (C3d): remove expertise',
+          'a character with a background gains Expertise from class features (C3d): remove expertise and answer the Expertise choice',
           ['character', 'expertise'],
         );
       }
@@ -284,7 +284,7 @@ export function creatureStatistics(
       ? characterProficiencyBonus(character.classes)
       : (template.proficiencyBonus ?? DEFAULT_PROFICIENCY_BONUS),
     skillProficiencies: build ? [...build.skills.keys()] : template.skillProficiencies,
-    expertise: character?.expertise ?? [],
+    expertise: build ? [...build.expertise.keys()] : (character?.expertise ?? []),
     toolProficiencies: build ? [...build.tools.keys()] : template.toolProficiencies,
     savingThrowProficiencies: character ? classSavingThrows(character.classes) : [],
   };
@@ -430,13 +430,15 @@ export function characterDefenses(
   const character = template.character;
   if (!character) return undefined;
   // A species names the source of its Speed (C3b); its value equals the authored `speedFeet`.
-  const species = templateBuild(template, catalog)?.species;
+  const build = templateBuild(template, catalog);
+  const species = build?.species;
   return defenses(
     creatureStatistics(template, catalog),
     species ? species.speed : template.speedFeet,
     startingWornEquipment(template, catalog.items),
     classArmorTraining(character.classes),
-    options.other,
+    // Features and feats (Defense, Second-Story Work: C3d) before any further contributions.
+    [...(build?.contributions ?? []), ...(options.other ?? [])],
     options.choose,
   );
 }
@@ -518,6 +520,8 @@ export function characterWeaponAttacks(
   if (!character) return undefined;
   const stats = creatureStatistics(template, catalog);
   const proficiencies = classWeaponProficiencies(character.classes);
+  // Bonuses such as Archery's +2 with Ranged weapons (C3d).
+  const contributions = templateBuild(template, catalog)?.contributions ?? [];
   const attacks: WeaponAttack[] = [];
   // A pack stands for its contents (ADR 0029): read the same expanded entries as carried weight.
   for (const entry of startingCarriedEntries(template, catalog.items) ?? []) {
@@ -533,7 +537,7 @@ export function characterWeaponAttacks(
       provenance: weapon.provenance,
       spec: weapon.weapon,
     };
-    attacks.push(weaponAttack(stats, ref, weaponProficient(proficiencies, ref)));
+    attacks.push(weaponAttack(stats, ref, weaponProficient(proficiencies, ref), contributions));
   }
   return attacks;
 }

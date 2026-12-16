@@ -64,6 +64,31 @@ export type Contribution =
       readonly value: number;
       readonly label: string;
       readonly provenance: Provenance;
+      /** Only while wearing armour, such as the Defense feat (C3d). */
+      readonly requires?: { readonly armor: true } | undefined;
+    }
+  | {
+      /** Advantage on a kind of roll, such as Remarkable Athlete's Initiative (C3d). */
+      readonly target: 'advantage';
+      readonly on:
+        | { readonly roll: 'initiative' }
+        | { readonly roll: 'ability-check'; readonly ability: Ability; readonly skill: Skill };
+      readonly label: string;
+      readonly provenance: Provenance;
+    }
+  | {
+      /** A Climb Speed equal to the Speed, such as Second-Story Work (C3d). */
+      readonly target: 'climb-speed';
+      readonly label: string;
+      readonly provenance: Provenance;
+    }
+  | {
+      /** A bonus to attack rolls with Ranged weapons, such as the Archery feat (C3d). */
+      readonly target: 'weapon-attack';
+      readonly weaponType: 'ranged';
+      readonly value: number;
+      readonly label: string;
+      readonly provenance: Provenance;
     }
   | {
       readonly target: 'speed';

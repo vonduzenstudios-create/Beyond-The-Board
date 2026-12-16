@@ -1,0 +1,47 @@
+{
+  "schemaVersion": 1,
+  "id": "thief",
+  "name": "Thief",
+  "class": "rogue",
+  "provenance": "srd-5.2.1",
+  "reference": {
+    "document": "srd-5.2.1",
+    "page": 64
+  },
+  "summary": "Rogue subclass through level 5: Fast Hands and Second-Story Work.",
+  "description": "Rogue Subclass: Thief\nHunt for Treasure as a Classic Adventurer\nA mix of burglar, treasure hunter, and explorer, you are the epitome of an adventurer. In addition to improving your agility and stealth, you gain abilities useful for delving into ruins and getting maximum benefit from the magic items you find there.\nLevel 3: Fast Hands\nAs a Bonus Action, you can do one of the following.\nSleight of Hand. Make a Dexterity (Sleight of Hand) check to pick a lock or disarm a trap with Thieves’ Tools or to pick a pocket.\nUse an Object. Take the Utilize action, or take the Magic action to use a magic item that requires that action.\nLevel 3: Second-Story Work\nYou’ve trained to get into especially hard-to-reach places, granting you these benefits.\nClimber. You gain a Climb Speed equal to your Speed.\nJumper. You can determine your jump distance using your Dexterity rather than your Strength.",
+  "featuresThroughLevel": 5,
+  "features": [
+    {
+      "name": "Fast Hands",
+      "summary": "Bonus Action: a Sleight of Hand check (lock, trap, pocket), the Utilize action, or the Magic action for a magic item.",
+      "automation": {
+        "status": "unavailable",
+        "needs": ["action-economy"]
+      },
+      "level": 3
+    },
+    {
+      "name": "Second-Story Work: Climber",
+      "summary": "A Climb Speed equal to your Speed.",
+      "automation": {
+        "status": "calculated"
+      },
+      "grants": [
+        {
+          "kind": "climb-speed",
+          "value": "speed"
+        }
+      ],
+      "level": 3
+    },
+    {
+      "name": "Second-Story Work: Jumper",
+      "summary": "Use Dexterity instead of Strength for your jump distance.",
+      "automation": {
+        "status": "described"
+      },
+      "level": 3
+    }
+  ]
+}

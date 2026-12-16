@@ -399,7 +399,7 @@ describe('validation of origins and answers', () => {
       expect(result.error.issues.map((issue) => issue.message)).toEqual([
         'a character with a background takes its skills from its options: remove skillProficiencies',
         'a character with a background takes its tools from its options: remove toolProficiencies',
-        'a character with a background gains Expertise from class features (C3d): remove expertise',
+        'a character with a background gains Expertise from class features (C3d): remove expertise and answer the Expertise choice',
       ]);
     }
   });

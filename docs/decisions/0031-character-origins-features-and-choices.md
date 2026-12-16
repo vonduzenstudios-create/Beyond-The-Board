@@ -5,8 +5,10 @@ C3a: backgrounds, Origin feats, ability increases, sourced skill and tool profic
 languages and the Alert Initiative bonus (`packages/content/src/origins.ts`,
 `packages/content/src/build.ts`, `packages/rules/src/ability-scores.ts`). Implemented for C3b: the
 nine SRD species with their choices and trait statuses (§10). Implemented for C3c: weapons,
-ammunition, tools and foci as items with derived attack numbers (§11). Class features and subclasses (C3d, C3e), resource definitions (C3f) and spellcasting
-foundations (C3g) are planned.
+ammunition, tools and foci as items with derived attack numbers (§11). Implemented for C3d: the
+class feature framework with the Fighter, Rogue, Champion and Thief through level 5 and the
+General and Fighting Style feats they take (§12). Cleric and Wizard features (C3e), resource
+definitions (C3f) and spellcasting foundations (C3g) are planned.
 Date: 2026-12-16
 
 ## Context
@@ -107,6 +109,34 @@ system for phase 6; it does not exist yet.
     contents here too. A tool item is one proficiency (a variant for Gaming Sets and Musical
     Instruments). A focus records its type and how it is used; a staff names its Quarterstaff.
     Ammunition is the bundle as sold, because single pieces would not have exact weights.
+12. **Class and subclass features are definitions too (C3d).** A class definition
+    (`content/classes/`) adds the class's skill choice, fixed tools and its features by level to
+    the core traits in `rules/src/classes.ts`; a subclass (`content/subclasses/`) names its class.
+    Features are benefits with a required `level` and an automation status, defined through
+    `featuresThroughLevel`. Answers are keyed `<class>.<choice>` (`fighter.skills`,
+    `rogue.expertise`); a feat or subclass chosen there takes its own answers under the same key
+    (`fighter.feat-4.increase`). A class and its subclass are resolved together one level at a
+    time: at each level the class's choices, grants and features, then the subclass's (chosen at
+    its class level; a subclass feature below that level is rejected, in the bundle and in the
+    build, so nothing a subclass grants is backdated), so features come in level order and a feat's prerequisite sees exactly
+    what came before: its level is the level of the feature that gives it, its
+    ability minimum reads the scores with the increases so far, and the Fighting Style feature is
+    any class feature that gives a Fighting Style feat (p. 87). A feat choice without a category
+    takes any feat the character qualifies for (Ability Score Improvement feature). New choice
+    kinds: `expertise` (in a skill the character is proficient in, from any source, by the level
+    the Expertise is gained: every source of that level or earlier qualifies whatever its order,
+    and the level is carried through a feat taken by a class feature; pp. 61, 182), `language` (Standard or either table), `weapon-mastery`
+    (weapon definition ids, different across every such choice, limited to proficient weapons
+    when the feature says so) and `subclass`. New grants and contributions: a language, a tool
+    proficiency, `armor-class` with `requires.armor` (Defense), `advantage` on Initiative or on a
+    kind of check (Remarkable Athlete), `climb-speed` (Second-Story Work) and `weapon-attack` for
+    Ranged weapons (Archery). Advantage, the Climb Speed and Archery are `calculated`: no game
+    system reads them yet (check-time features are C3h). Levels 1 to 20 stay valid (owner
+    amendment): a class without a definition gives its core traits only, and levels past
+    `featuresThroughLevel` add a coverage note to the build, never a problem. Weapon Mastery
+    choices are recorded and validated while the feature is `unavailable`, like spell choices,
+    so they need no new shape when attacks arrive. `MISSING_SYSTEMS` gains `resources` (limited
+    uses: definitions in C3f, counters in C5) and `post-roll-changes` (Tactical Mind).
 
 ## Consequences
 
@@ -121,5 +151,9 @@ system for phase 6; it does not exist yet.
   only through the origin step (p. 20).
 - Acolyte and Sage load but their characters are rejected until spell definitions exist: Magic
   Initiate's spell choices cannot be validated before C3g.
+- The content bundle gains `classes` and `subclasses` (C3d). `creatureStatistics` takes Expertise
+  from the build, and `characterDefenses` and `characterWeaponAttacks` read the build's
+  contributions (Defense, Second-Story Work, Archery). A template with a background but no
+  class definition is unchanged apart from a coverage note.
 - Background equipment packages are not modelled: a level-five character's starting equipment is
   the GM's call (SRD 5.2.1 p. 24) and stays authored per character (ADR 0029).

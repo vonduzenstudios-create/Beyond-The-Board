@@ -462,7 +462,7 @@ describe('the content catalog matches SRD 5.2.1', () => {
     }
   });
 
-  it('loads the four SRD backgrounds and four Origin feats from disk (C3a)', () => {
+  it('loads the four SRD backgrounds and the SRD feats from disk (C3a, C3d)', () => {
     const loaded = bundle();
     expect([...loaded.backgrounds.keys()].sort()).toEqual([
       'acolyte',
@@ -470,19 +470,63 @@ describe('the content catalog matches SRD 5.2.1', () => {
       'sage',
       'soldier',
     ]);
-    expect([...loaded.feats.keys()].sort()).toEqual([
-      'alert',
-      'magic-initiate',
-      'savage-attacker',
-      'skilled',
+    expect([...loaded.feats.values()].map((f) => `${f.category}:${f.id}`).sort()).toEqual([
+      'fighting-style:archery',
+      'fighting-style:defense',
+      'fighting-style:great-weapon-fighting',
+      'fighting-style:two-weapon-fighting',
+      'general:ability-score-improvement',
+      'general:grappler',
+      'origin:alert',
+      'origin:magic-initiate',
+      'origin:savage-attacker',
+      'origin:skilled',
     ]);
+    // Defense and the two Fighting Style feats after it are on p. 88.
+    const page88 = new Set(['defense', 'great-weapon-fighting', 'two-weapon-fighting']);
     for (const definition of [...loaded.backgrounds.values(), ...loaded.feats.values()]) {
       expect(definition.provenance, definition.id).toBe('srd-5.2.1');
       expect(definition.reference, definition.id).toEqual({
         document: 'srd-5.2.1',
-        page: 'abilityScores' in definition ? 83 : 87,
+        page: 'abilityScores' in definition ? 83 : page88.has(definition.id) ? 88 : 87,
       });
     }
+  });
+
+  it('loads the SRD Fighter, Rogue, Champion and Thief from disk (C3d)', () => {
+    const loaded = bundle();
+    expect(
+      [...loaded.classes.values()].map((c) => [c.id, c.reference?.page, c.featuresThroughLevel]),
+    ).toEqual([
+      ['fighter', 47, 5],
+      ['rogue', 61, 5],
+    ]);
+    expect([...loaded.subclasses.values()].map((s) => [s.id, s.class, s.reference?.page])).toEqual([
+      ['champion', 'fighter', 49],
+      ['thief', 'rogue', 64],
+    ]);
+    // Summaries name every value of a level 1 to 5 breakpoint (Fighter Features table p. 47,
+    // Rogue Features table p. 62); the descriptions stay verbatim.
+    const summary = (classId: string, name: string) =>
+      loaded.classes.get(classId)!.features.find((f) => f.name === name)!.summary;
+    const secondWind = summary('fighter', 'Second Wind');
+    expect(secondWind).toContain('2 at levels 1–3');
+    expect(secondWind).toContain('3 at levels 4–5');
+    const sneakAttack = summary('rogue', 'Sneak Attack');
+    for (const part of [
+      '1d6 at levels 1–2',
+      '2d6 at 3–4',
+      '3d6 at 5',
+      'Advantage',
+      'within 5 feet',
+      'not Incapacitated',
+      'no Disadvantage',
+    ]) {
+      expect(sneakAttack).toContain(part);
+    }
+    expect(
+      loaded.classes.get('rogue')!.features.find((f) => f.name === 'Sneak Attack')!.automation,
+    ).toEqual({ status: 'unavailable', needs: ['attacks', 'damage'] });
   });
 
   it('loads the nine SRD species from disk (C3b)', () => {

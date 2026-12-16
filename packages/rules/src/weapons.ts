@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { abilityModifier, type Ability } from './abilities';
+import type { Contribution } from './contributions';
 import type { RollEdge, RollModifier } from './dice';
 import type { Provenance } from './provenance';
 import { abilityScore, totalOf, type CreatureStatistics } from './statistics';
@@ -194,6 +195,8 @@ export function weaponAttack(
   stats: CreatureStatistics,
   weapon: WeaponRef,
   proficient: boolean,
+  /** Bonuses to attack rolls, such as Archery's +2 with Ranged weapons (C3d). */
+  contributions: readonly Contribution[] = [],
 ): WeaponAttack {
   const spec = weapon.spec;
   const strength = abilityModifier(abilityScore(stats, 'strength'));
@@ -217,6 +220,11 @@ export function weaponAttack(
       label: 'Proficiency Bonus (weapon proficiency)',
       provenance: 'srd-5.2.1',
     });
+  }
+  for (const c of contributions) {
+    if (c.target === 'weapon-attack' && c.weaponType === spec.type) {
+      attackParts.push({ value: c.value, label: c.label, provenance: c.provenance });
+    }
   }
   const damageParts: RollModifier[] = 'flat' in spec.damage ? [] : [abilityPart];
   const edges: RollEdge[] = [];
