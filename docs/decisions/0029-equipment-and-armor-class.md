@@ -55,7 +55,8 @@ second inventory beside it.
    `spellcasting`) and carries its label and provenance. Equipment produces them now; class
    features, spells, conditions and magic items will produce them later through the effect system
    of ADR 0010. Only the targets a current source needs exist; this is not a general effects
-   engine.
+   engine. (From C3a the type lives in `rules/src/contributions.ts` and gains `initiative`; ADR
+   0031.)
 8. **Penalties are derived once and applied where a system exists.** Untrained armour
    (Disadvantage on Strength and Dexterity D20 Tests, no spellcasting), a missed Strength
    requirement (Speed −10 feet) and Stealth Disadvantage are derived by `defenses()`. From C2c,

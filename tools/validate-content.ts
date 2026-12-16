@@ -14,5 +14,6 @@ if (!result.ok) {
 const { bundle } = result;
 console.info(
   `Content OK: ${bundle.gameMasters.size} GMs, ${bundle.comparisonScenarios.size} comparison scenarios, ` +
-    `${bundle.creatures.size} creatures, ${bundle.items.size} items, ${bundle.adventures.size} adventures.`,
+    `${bundle.creatures.size} creatures, ${bundle.items.size} items, ${bundle.backgrounds.size} backgrounds, ` +
+    `${bundle.feats.size} feats, ${bundle.adventures.size} adventures.`,
 );

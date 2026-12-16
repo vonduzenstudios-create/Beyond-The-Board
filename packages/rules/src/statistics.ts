@@ -5,11 +5,14 @@ import {
   SKILL_ABILITIES,
   skillName,
   toolName,
+  toolOf,
   type Ability,
   type AbilityScores,
   type Skill,
   type Tool,
+  type ToolProficiency,
 } from './abilities';
+import type { Contribution } from './contributions';
 import type { RollModifier } from './dice';
 
 /**
@@ -37,7 +40,8 @@ export interface CreatureStatistics {
   readonly skillProficiencies?: readonly Skill[] | undefined;
   /** Skills in which the creature has Expertise; each must also be a skill proficiency. */
   readonly expertise?: readonly Skill[] | undefined;
-  readonly toolProficiencies?: readonly Tool[] | undefined;
+  /** Tools, or variants of a tool with variants (a Dice Set is a Gaming Set, C3a). */
+  readonly toolProficiencies?: readonly ToolProficiency[] | undefined;
   readonly savingThrowProficiencies?: readonly Ability[] | undefined;
 }
 
@@ -89,8 +93,16 @@ export function skillProficiency(stats: CreatureStatistics, skill: Skill): Profi
   return stats.expertise?.includes(skill) ? 'expertise' : 'proficient';
 }
 
+/**
+ * Proficiency with the tool a check names. A proficiency in one variant of a tool with variants
+ * (a Dice Set) counts for a check that names the generic tool (Gaming Set): checks do not name
+ * variants (an implementation choice, C3a; the SRD makes each variant a separate proficiency,
+ * p. 93, so a character's choices always name a variant).
+ */
 export function toolProficiency(stats: CreatureStatistics, tool: Tool): ProficiencyLevel {
-  return stats.toolProficiencies?.includes(tool) ? 'proficient' : 'none';
+  return stats.toolProficiencies?.some((held) => held === tool || toolOf(held) === tool)
+    ? 'proficient'
+    : 'none';
 }
 
 export function savingThrowProficiency(
@@ -185,11 +197,19 @@ export function savingThrowModifiers(stats: CreatureStatistics, ability: Ability
 
 /**
  * The parts of an Initiative roll, a Dexterity check ("Playing the Game", "Combat", "Initiative";
- * "Character Creation": write your Dexterity modifier for Initiative). Additions such as the Alert
- * feat arrive with feats (C3).
+ * "Character Creation": write your Dexterity modifier for Initiative), plus any `initiative`
+ * contributions, such as the Alert feat's Proficiency Bonus (C3a, "Feats", p. 87).
  */
-export function initiativeModifiers(stats: CreatureStatistics): RollModifier[] {
-  return abilityCheckModifiers(stats, { ability: 'dexterity' });
+export function initiativeModifiers(
+  stats: CreatureStatistics,
+  contributions: readonly Contribution[] = [],
+): RollModifier[] {
+  const parts = abilityCheckModifiers(stats, { ability: 'dexterity' });
+  for (const c of contributions) {
+    if (c.target === 'initiative')
+      parts.push({ value: c.value, label: c.label, provenance: c.provenance });
+  }
+  return parts;
 }
 
 /** The sum of a list of parts. */

@@ -165,26 +165,26 @@ describe('four level-five characters’ starting armour', () => {
   const WIZARD = character('wizard-5', 'wizard', [8, 14, 12, 17, 12, 10], []);
 
   it('Fighter: Chain Mail 16 + Shield 2 = 18, Speed 30 (Strength 16 meets 13), Stealth Disadvantage', () => {
-    const d = characterDefenses(template(FIGHTER), items())!;
+    const d = characterDefenses(template(FIGHTER), { items: items() })!;
     expect(d.armorClass.total).toBe(18);
     expect(d.speed.total).toBe(30);
     expect(d.penalties.map((p) => p.target)).toEqual(['ability-check']);
   });
 
   it('Rogue: Leather 11 + Dexterity 3 = 14, no penalties', () => {
-    const d = characterDefenses(template(ROGUE), items())!;
+    const d = characterDefenses(template(ROGUE), { items: items() })!;
     expect(d.armorClass.total).toBe(14);
     expect(d.penalties).toEqual([]);
   });
 
   it('Cleric: Scale Mail 14 + Dexterity 0 + Shield 2 = 16, Stealth Disadvantage', () => {
-    const d = characterDefenses(template(CLERIC), items())!;
+    const d = characterDefenses(template(CLERIC), { items: items() })!;
     expect(d.armorClass.total).toBe(16);
     expect(d.penalties.map((p) => p.target)).toEqual(['ability-check']);
   });
 
   it('Wizard: unarmored 10 + Dexterity 2 = 12', () => {
-    const d = characterDefenses(template(WIZARD), items())!;
+    const d = characterDefenses(template(WIZARD), { items: items() })!;
     expect(d.armorClass.total).toBe(12);
     expect(d.armorClass.base).toBe('unarmored');
   });
@@ -198,7 +198,7 @@ describe('carried, untrained and weak wearers', () => {
       [8, 14, 12, 17, 12, 10],
       [{ item: 'leather-armor' }, { item: 'plate-armor' }, { item: 'shield' }, { item: 'shield' }],
     );
-    const d = characterDefenses(template(data), items())!;
+    const d = characterDefenses(template(data), { items: items() })!;
     expect(d.armorClass.total).toBe(12);
     expect(d.penalties).toEqual([]);
     expect(d.ignored).toEqual([]);
@@ -211,7 +211,7 @@ describe('carried, untrained and weak wearers', () => {
       [8, 14, 12, 17, 12, 10],
       [{ item: 'leather-armor', equipped: true }],
     );
-    const d = characterDefenses(template(data), items())!;
+    const d = characterDefenses(template(data), { items: items() })!;
     expect(d.armorClass.total).toBe(13);
     expect(d.penalties.map((p) => p.target)).toEqual(['d20-tests', 'spellcasting']);
   });
@@ -226,7 +226,7 @@ describe('carried, untrained and weak wearers', () => {
         { item: 'shield', equipped: true },
       ],
     );
-    const d = characterDefenses(template(data), items())!;
+    const d = characterDefenses(template(data), { items: items() })!;
     expect(d.armorClass.total).toBe(14);
     expect(d.ignored).toEqual(['Shield gives no Armor Class without Shield training']);
   });
@@ -238,7 +238,7 @@ describe('carried, untrained and weak wearers', () => {
       [12, 10, 14, 10, 17, 12],
       [{ item: 'plate-armor', equipped: true }],
     );
-    const d = characterDefenses(template(data), items())!;
+    const d = characterDefenses(template(data), { items: items() })!;
     expect(d.armorClass.total).toBe(18);
     expect(d.speed.total).toBe(20);
     expect(d.penalties.map((p) => p.target)).toEqual([
@@ -267,10 +267,12 @@ describe('carried, untrained and weak wearers', () => {
       },
     };
     const t = template(data);
-    expect(characterDefenses(t, items(), { other: [unarmoredDefense] })!.armorClass.total).toBe(17);
     expect(
-      characterDefenses(t, items(), { other: [unarmoredDefense], choose: 'unarmored' })!.armorClass
-        .total,
+      characterDefenses(t, { items: items() }, { other: [unarmoredDefense] })!.armorClass.total,
+    ).toBe(17);
+    expect(
+      characterDefenses(t, { items: items() }, { other: [unarmoredDefense], choose: 'unarmored' })!
+        .armorClass.total,
     ).toBe(14);
   });
 });
@@ -320,7 +322,7 @@ describe('invalid starting equipment is rejected', () => {
 
 describe('stat blocks and existing content', () => {
   it('derive no character defenses for a template without a character section', () => {
-    expect(characterDefenses(template(creatureData('plain')), items())).toBeUndefined();
+    expect(characterDefenses(template(creatureData('plain')), { items: items() })).toBeUndefined();
   });
 });
 
@@ -369,7 +371,7 @@ describe('equipment provenance through the content pipeline', () => {
         ],
       ),
     );
-    const d = characterDefenses(t, bundleItems)!;
+    const d = characterDefenses(t, { items: bundleItems })!;
     expect(d.armorClass.total).toBe(18);
     expect(d.armorClass.parts).toEqual([
       { value: 13, label: 'Bone Lamellar (base 13)', provenance: 'homebrew' },
@@ -403,7 +405,7 @@ describe('equipment provenance through the content pipeline', () => {
         ],
       ),
     );
-    const d = characterDefenses(t, bundleItems)!;
+    const d = characterDefenses(t, { items: bundleItems })!;
     expect(d.armorClass.parts).toEqual([
       { value: 16, label: 'Chain Mail (base 16)', provenance: 'srd-5.2.1' },
       { value: 2, label: 'Shield', provenance: 'srd-5.2.1' },

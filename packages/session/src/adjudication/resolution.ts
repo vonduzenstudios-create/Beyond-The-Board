@@ -105,7 +105,7 @@ function rolledInteraction(record: AdjudicationRecord, success: boolean) {
 
 /** The statistics a creature's template gives, for the shared derivations (ADR 0028). */
 function statisticsOf(world: SessionWorld, templateId: string): CreatureStatistics {
-  return creatureStatistics(requireTemplate(world, templateId));
+  return creatureStatistics(requireTemplate(world, templateId), world.content);
 }
 
 /** Ability, proficiency and situational modifiers for a check (SRD 5.2.1). */
@@ -177,7 +177,7 @@ export function checkAdvantage(
   }
   // Armour penalties come from the shared derivation (rules + content), never recomputed here.
   // Until equipment can change in play, the authored starting equipment is what is worn.
-  const defenses = characterDefenses(requireTemplate(world, actor.templateId), world.content.items);
+  const defenses = characterDefenses(requireTemplate(world, actor.templateId), world.content);
   if (defenses) edges.push(...armorCheckEdges(defenses.penalties, check));
   return { edges, consumed };
 }

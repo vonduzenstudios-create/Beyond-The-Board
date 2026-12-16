@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "id": "skilled",
+  "name": "Skilled",
+  "category": "origin",
+  "provenance": "srd-5.2.1",
+  "reference": {
+    "document": "srd-5.2.1",
+    "page": 87
+  },
+  "description": "Origin Feat\nYou gain proficiency in any combination of three skills or tools of your choice.\nRepeatable. You can take this feat more than once.",
+  "repeatable": true,
+  "choices": [
+    {
+      "id": "proficiencies",
+      "kind": "skill-or-tool",
+      "count": 3
+    }
+  ],
+  "benefits": [
+    {
+      "name": "Skilled",
+      "summary": "Proficiency in any three skills or tools.",
+      "automation": {
+        "status": "applied"
+      },
+      "uses": ["proficiencies"]
+    }
+  ]
+}

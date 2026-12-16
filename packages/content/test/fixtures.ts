@@ -1,4 +1,12 @@
-import type { RawContent } from '../src';
+import type { RawContent, RawContentFile } from '../src';
+import acolyte from '../../../content/backgrounds/acolyte.json';
+import criminal from '../../../content/backgrounds/criminal.json';
+import sage from '../../../content/backgrounds/sage.json';
+import soldier from '../../../content/backgrounds/soldier.json';
+import alert from '../../../content/feats/alert.json';
+import magicInitiate from '../../../content/feats/magic-initiate.json';
+import savageAttacker from '../../../content/feats/savage-attacker.json';
+import skilled from '../../../content/feats/skilled.json';
 
 // Exposed as @btb/content/testing so other packages' tests share one fixture world.
 
@@ -947,4 +955,51 @@ export function disguiseRawContent(overrides: Record<string, unknown> = {}): Raw
       { path: 'adventures/test/adventure.json', data: disguiseAdventureData(overrides) },
     ],
   };
+}
+
+/** The SRD backgrounds and Origin feats in `content/` (C3a), as raw files. */
+export function originFiles(): { backgrounds: RawContentFile[]; feats: RawContentFile[] } {
+  return {
+    backgrounds: [acolyte, criminal, sage, soldier].map((data) => ({
+      path: `backgrounds/${data.id}.json`,
+      data,
+    })),
+    feats: [alert, magicInitiate, savageAttacker, skilled].map((data) => ({
+      path: `feats/${data.id}.json`,
+      data,
+    })),
+  };
+}
+
+/**
+ * A level-5 Rogue with the Criminal background, built from origins (C3a): test data only, not a
+ * playable character. Base scores are the SRD's Standard Array suggestion for a Rogue (p. 21);
+ * the background adds +1 to Dexterity, Constitution and Intelligence.
+ */
+export function criminalRogueData(
+  id = 'criminal-rogue',
+  character: Record<string, unknown> = {},
+  overrides: Record<string, unknown> = {},
+): Record<string, unknown> {
+  return creatureData(id, {
+    abilities: {
+      strength: 12,
+      dexterity: 15,
+      constitution: 13,
+      intelligence: 14,
+      wisdom: 10,
+      charisma: 8,
+    },
+    character: {
+      classes: [{ class: 'rogue', level: 5 }],
+      background: 'criminal',
+      abilityMethod: 'standard-array',
+      choices: {
+        'background.ability-scores': { dexterity: 1, constitution: 1, intelligence: 1 },
+        'origin.languages': ['elvish', 'halfling'],
+      },
+      ...character,
+    },
+    ...overrides,
+  });
 }

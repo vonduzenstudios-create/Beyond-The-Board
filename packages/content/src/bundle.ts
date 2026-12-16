@@ -20,11 +20,19 @@ import {
 } from './adventure';
 import { conditionLeaves, type Condition } from './conditions';
 import {
+  characterBuildProblems,
   CreatureTemplateSchema,
   startingEquipmentProblems,
   type CreatureTemplate,
 } from './creature';
 import { itemDefinitionProblems, ItemDefinitionSchema, type ItemDefinition } from './item';
+import {
+  BackgroundDefinitionSchema,
+  backgroundProblems,
+  FeatDefinitionSchema,
+  type BackgroundDefinition,
+  type FeatDefinition,
+} from './origins';
 import {
   ComparisonScenarioSchema,
   GameMasterProfileSchema,
@@ -40,6 +48,10 @@ export interface ContentBundle {
   readonly adventures: ReadonlyMap<string, Adventure>;
   /** Item definitions (C2a). */
   readonly items: ReadonlyMap<string, ItemDefinition>;
+  /** Backgrounds (C3a). */
+  readonly backgrounds: ReadonlyMap<string, BackgroundDefinition>;
+  /** Feats (C3a). */
+  readonly feats: ReadonlyMap<string, FeatDefinition>;
 }
 
 /** Raw files as loaded from disk or bundled by Vite: a source path and its parsed JSON. */
@@ -55,6 +67,10 @@ export interface RawContent {
   readonly adventures: readonly RawContentFile[];
   /** `items/*.json` (C2a). Omitted: none. */
   readonly items?: readonly RawContentFile[];
+  /** `backgrounds/*.json` (C3a). Omitted: none. */
+  readonly backgrounds?: readonly RawContentFile[];
+  /** `feats/*.json` (C3a). Omitted: none. */
+  readonly feats?: readonly RawContentFile[];
 }
 
 export interface ContentProblem {
@@ -100,6 +116,8 @@ export function loadContent(raw: RawContent): ContentLoadResult {
   const creatures = parseAll(raw.creatures, CreatureTemplateSchema, problems);
   const adventures = parseAll(raw.adventures, AdventureSchema, problems);
   const items = parseAll(raw.items ?? [], ItemDefinitionSchema, problems);
+  const backgrounds = parseAll(raw.backgrounds ?? [], BackgroundDefinitionSchema, problems);
+  const feats = parseAll(raw.feats ?? [], FeatDefinitionSchema, problems);
 
   const defaults = [...gameMasters.values()].filter((gm) => gm.isDefault);
   if (gameMasters.size > 0 && defaults.length !== 1) {
@@ -124,8 +142,18 @@ export function loadContent(raw: RawContent): ContentLoadResult {
   for (const { id, message } of itemDefinitionProblems(items)) {
     problems.push({ path: `items/${id}`, message });
   }
+  for (const { id, message } of backgroundProblems(backgrounds, feats)) {
+    problems.push({ path: `backgrounds/${id}`, message });
+  }
+  const catalog = { items, backgrounds, feats };
   for (const template of creatures.values()) {
-    for (const message of startingEquipmentProblems(template, items)) {
+    const origins = characterBuildProblems(template, catalog);
+    for (const message of origins) {
+      problems.push({ path: `creatures/${template.id}`, message });
+    }
+    // Equipment checks read final scores (capacity), which need a valid build.
+    if (origins.length > 0) continue;
+    for (const message of startingEquipmentProblems(template, catalog)) {
       problems.push({ path: `creatures/${template.id}`, message });
     }
   }
@@ -133,7 +161,7 @@ export function loadContent(raw: RawContent): ContentLoadResult {
   if (problems.length > 0) return { ok: false, problems };
   return {
     ok: true,
-    bundle: { gameMasters, comparisonScenarios, creatures, adventures, items },
+    bundle: { gameMasters, comparisonScenarios, creatures, adventures, items, backgrounds, feats },
   };
 }
 
