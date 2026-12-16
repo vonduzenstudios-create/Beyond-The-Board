@@ -591,9 +591,19 @@ for (const kind of ['d4', 'd6', 'd8', 'd10', 'd12', 'd%']) {
     `${kind}: setDie refused while rolling`,
   );
   await settled();
+  const after = await state();
+  check(
+    after.kind === kind &&
+      after.shown === Number(values[0]) &&
+      after.requested === Number(values[0]),
+    `${kind}: the interrupted roll still lands on the requested ${values[0]} (shown ${after.shown})`,
+  );
   check(!(await page.$eval('#die', (e) => e.disabled)), `${kind}: Die menu unlocked after`);
+  check(
+    await page.evaluate((k) => globalThis.diceLab.setDie(k), kind),
+    `${kind}: setDie works again after the roll settles`,
+  );
   await page.selectOption('#speed', '1');
-  check((await state()).shown === Number(values[0]), `${kind}: Throw button shows ${values[0]}`);
 }
 await idle();
 await page.evaluate(() => globalThis.diceLab.setDie('d20'));
