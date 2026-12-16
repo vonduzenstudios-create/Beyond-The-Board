@@ -243,6 +243,11 @@ export class BoardView {
     return this.objects.get(objectId)?.view;
   }
 
+  /** Whether the grid is shown, for tests and tooling. */
+  get gridShown(): boolean {
+    return this.map.gridShown;
+  }
+
   /** Wall edges currently drawn, for tests and tooling. */
   get drawnWalls(): readonly string[] {
     return this.map.drawnWalls;

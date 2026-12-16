@@ -148,6 +148,30 @@ describe('doors on the board', () => {
     expect(view.objectView('oak-door')).toBeInstanceOf(DoorView);
   });
 
+  it('keeps the grid shown when a found door or a revealed room rebuilds the walls', () => {
+    const view = board();
+    view.setGridVisible(true);
+    view.syncObjects(
+      [
+        door(),
+        door({
+          id: 'hidden',
+          cells: [
+            { col: 4, row: 2 },
+            { col: 4, row: 3 },
+          ],
+        }),
+      ],
+      false,
+    );
+    expect(view.gridShown).toBe(true);
+    view.setMap(mapView());
+    expect(view.gridShown).toBe(true);
+    view.setGridVisible(false);
+    view.setMap(mapView());
+    expect(view.gridShown).toBe(false);
+  });
+
   it('draws a concealed door as plain wall until the view carries it', () => {
     const view = board();
     // The hidden door is not in the view's objects: its edge is an ordinary wall.

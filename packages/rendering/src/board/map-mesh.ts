@@ -37,6 +37,8 @@ export class MapMesh {
   private grid: LineSegments | undefined;
   private cellByInstance: GridCell[] = [];
   private wallKeys: readonly string[] = [];
+  /** Kept across rebuilds: discovering a room or a door must not hide the player's grid. */
+  private gridVisible = false;
 
   constructor(private readonly materials: SharedMaterials) {
     this.root.name = 'map';
@@ -116,7 +118,7 @@ export class MapMesh {
     });
 
     this.grid = new LineSegments(buildGridLines(cells), this.materials.gridLines);
-    this.grid.visible = false;
+    this.grid.visible = this.gridVisible;
     this.grid.renderOrder = 2;
     this.root.add(this.floor, this.walls, this.grid);
   }
@@ -130,12 +132,18 @@ export class MapMesh {
     return this.cellByInstance[instanceId];
   }
 
+  /** Whether the grid is shown (for tests and tooling). */
+  get gridShown(): boolean {
+    return this.grid?.visible ?? false;
+  }
+
   /** The wall edges drawn (for tests and tooling). */
   get drawnWalls(): readonly string[] {
     return this.wallKeys;
   }
 
   setGridVisible(visible: boolean): void {
+    this.gridVisible = visible;
     if (this.grid) this.grid.visible = visible;
   }
 
