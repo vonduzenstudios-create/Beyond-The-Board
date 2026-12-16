@@ -286,6 +286,17 @@ describe('Cleric and Life Domain (C3e)', () => {
     expect(ClassDefinitionSchema.safeParse(broken).error?.issues.map((i) => i.message)).toContain(
       '"when" names an option of an option choice the benefit uses',
     );
+    // A conditional benefit using another choice: that choice would be asked, and grant, for
+    // either option, so it is rejected.
+    const dependent = JSON.parse(JSON.stringify(clericData)) as typeof broken;
+    dependent.features = dependent.features.filter((f) => f.name !== 'Skill Proficiencies');
+    dependent.features.find((f) => f.name === 'Divine Order: Protector')!.uses = [
+      'divine-order',
+      'skills',
+    ];
+    expect(
+      ClassDefinitionSchema.safeParse(dependent).error?.issues.map((i) => i.message),
+    ).toContain('a benefit with "when" uses only its option choice "divine-order"');
     const unused = JSON.parse(JSON.stringify(clericData)) as typeof broken;
     unused.features.find((f) => f.name === 'Divine Order: Protector')!.uses = [];
     expect(ClassDefinitionSchema.safeParse(unused).success).toBe(false);

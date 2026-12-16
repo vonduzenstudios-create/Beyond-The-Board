@@ -337,6 +337,15 @@ function checkChoicesAndBenefits(
           path: [benefitsKey, index, 'when'],
         });
       }
+      // Choices are asked whatever option is chosen: a conditional benefit may use only its own
+      // option selector, or an unchosen option's choice would still grant (C3e review).
+      if (benefit.uses.some((used) => used !== benefit.when!.choice)) {
+        context.addIssue({
+          code: 'custom',
+          message: `a benefit with "when" uses only its option choice "${benefit.when.choice}"`,
+          path: [benefitsKey, index, 'uses'],
+        });
+      }
     }
     for (const used of benefit.uses) {
       if (!ids.has(used)) {

@@ -145,7 +145,10 @@ system for phase 6; it does not exist yet.
     resources, rests): no cantrip or spell choices are asked before spell definitions exist (C3g).
     A benefit may name the option it belongs to (`when`: an option of an `option` choice it
     uses): it is listed and applied only when that option is chosen, so each Divine Order shows
-    its own features with their own statuses, and the one choice is answered once.
+    its own features with their own statuses, and the one choice is answered once. Such a
+    benefit may use only that option choice: choices are asked whatever option is chosen, so a
+    choice that only an unchosen option needed would still be asked and grant. Conditional
+    dependent choices are not supported yet.
     Features can now grant weapon proficiency and armour training (Protector Divine Order:
     Martial weapons, Heavy armor); `characterWeaponProficiencies` and `characterArmorTraining`
     add them to the initial class's core traits, so Armor Class, attacks, Weapon Mastery choices
