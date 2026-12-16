@@ -1,0 +1,127 @@
+import { characterResourceLimits, type ResourceLimits } from '@btb/content';
+import type { ExpendedResources, ResourceRef } from '@btb/protocol';
+import type { CreatureRecord } from './state';
+import { requireTemplate, type SessionWorld } from './world';
+
+/**
+ * Tracked resources of party characters (C5b, ADR 0032): what each has spent of its derived
+ * limits. Players record and correct it themselves (honor system); nothing else writes it yet.
+ */
+
+/** The derived limits of a party character with tracked resources; undefined otherwise. */
+export function resourceLimitsOf(
+  world: SessionWorld,
+  creature: CreatureRecord,
+): ResourceLimits | undefined {
+  if (creature.faction !== 'party') return undefined;
+  return characterResourceLimits(requireTemplate(world, creature.templateId), world.content);
+}
+
+/** The limit of one resource, or undefined when the character does not have it. */
+export function limitOf(limits: ResourceLimits, resource: ResourceRef): number | undefined {
+  switch (resource.kind) {
+    case 'hit-points':
+      return limits.hitPointMaximum;
+    case 'spell-slot': {
+      const count = limits.spellSlots[resource.level - 1] ?? 0;
+      return count > 0 ? count : undefined;
+    }
+    case 'uses':
+      return limits.uses.find((entry) => entry.id === resource.resourceId)?.uses;
+  }
+}
+
+export function emptyExpended(): ExpendedResources {
+  return { hitPointsLost: 0, spellSlots: {}, uses: {} };
+}
+
+/** How much of one resource is spent; 0 when nothing is recorded. */
+export function expendedOf(expended: ExpendedResources | undefined, resource: ResourceRef): number {
+  if (!expended) return 0;
+  switch (resource.kind) {
+    case 'hit-points':
+      return expended.hitPointsLost;
+    case 'spell-slot':
+      return expended.spellSlots[String(resource.level)] ?? 0;
+    case 'uses':
+      return expended.uses[resource.resourceId] ?? 0;
+  }
+}
+
+/** The record with one resource set to `amount` spent; zero entries are left out. */
+export function withExpended(
+  expended: ExpendedResources | undefined,
+  resource: ResourceRef,
+  amount: number,
+): ExpendedResources {
+  const current = expended ?? emptyExpended();
+  const set = (record: Record<string, number>, key: string): Record<string, number> => {
+    const { [key]: _old, ...rest } = record;
+    return amount > 0 ? { ...rest, [key]: amount } : rest;
+  };
+  switch (resource.kind) {
+    case 'hit-points':
+      return { ...current, hitPointsLost: amount };
+    case 'spell-slot':
+      return { ...current, spellSlots: set(current.spellSlots, String(resource.level)) };
+    case 'uses':
+      return { ...current, uses: set(current.uses, resource.resourceId) };
+  }
+}
+
+/** Whether a record holds nothing spent. */
+export function isEmptyExpended(expended: ExpendedResources): boolean {
+  return (
+    expended.hitPointsLost === 0 &&
+    Object.keys(expended.spellSlots).length === 0 &&
+    Object.keys(expended.uses).length === 0
+  );
+}
+
+/** How a resource is named in messages: "Hit Points", "level 2 spell slots", "Second Wind". */
+export function resourceName(limits: ResourceLimits, resource: ResourceRef): string {
+  switch (resource.kind) {
+    case 'hit-points':
+      return 'Hit Points';
+    case 'spell-slot':
+      return `level ${resource.level} spell slots`;
+    case 'uses':
+      return (
+        limits.uses.find((entry) => entry.id === resource.resourceId)?.name ?? resource.resourceId
+      );
+  }
+}
+
+/** How the table's record names a resource: "Hit Points", "Level 2 spell slots", "Second Wind". */
+export function resourceLabel(limits: ResourceLimits, resource: ResourceRef): string {
+  return resource.kind === 'spell-slot'
+    ? `Level ${resource.level} spell slots`
+    : resourceName(limits, resource);
+}
+
+/**
+ * Where a creature's record spends more than its current limits allow, or names a resource it
+ * does not have (for example after a content edit lowered a maximum). Used by `checkInvariants`,
+ * so a save that no longer fits the content is refused rather than silently changed.
+ */
+export function expendedProblems(world: SessionWorld, creature: CreatureRecord): string[] {
+  const expended = creature.expended;
+  if (!expended) return [];
+  const id = creature.entityId;
+  const limits = resourceLimitsOf(world, creature);
+  if (!limits) return [`${id} has spent resources but has none tracked`];
+  const problems: string[] = [];
+  const check = (resource: ResourceRef, amount: number) => {
+    const limit = limitOf(limits, resource);
+    if (limit === undefined)
+      problems.push(`${id} has spent ${resourceName(limits, resource)} it does not have`);
+    else if (amount > limit)
+      problems.push(`${id} has spent ${amount} ${resourceName(limits, resource)} of ${limit}`);
+  };
+  if (expended.hitPointsLost > 0) check({ kind: 'hit-points' }, expended.hitPointsLost);
+  for (const [level, amount] of Object.entries(expended.spellSlots))
+    check({ kind: 'spell-slot', level: Number(level) }, amount);
+  for (const [resourceId, amount] of Object.entries(expended.uses))
+    check({ kind: 'uses', resourceId }, amount);
+  return problems;
+}

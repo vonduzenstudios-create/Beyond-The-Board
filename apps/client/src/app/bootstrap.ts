@@ -23,7 +23,12 @@ import {
   ownTemplateId,
   type CharacterSheet,
 } from '@btb/ui';
-import { partyCharacterIds, type Adventure, type ContentBundle } from '@btb/content';
+import {
+  characterResourceLimits,
+  partyCharacterIds,
+  type Adventure,
+  type ContentBundle,
+} from '@btb/content';
 import type { PlayerView } from '@btb/protocol';
 import type { RollMethod } from '@btb/rules';
 import { computed, effect } from '@preact/signals';
@@ -207,6 +212,11 @@ export async function bootstrap({ container, canvas, uiRoot }: BootstrapTargets)
     },
     preferences: rollPreference,
     hostNow: () => client.hostNow(),
+    // Party templates are public content (the loader insists), so the limits are derived here too.
+    resourceLimits: (templateId) => {
+      const template = content.creatures.get(templateId);
+      return template ? characterResourceLimits(template, content) : undefined;
+    },
   });
   client.onUpdate((update) => play.receive(update.events));
   client.onNarration((chunk) =>

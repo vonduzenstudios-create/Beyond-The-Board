@@ -950,3 +950,23 @@ summary:focus-visible {
 .voice--off .voice__note {
   margin: 0;
 }
+/* C5b: the honor-system tracker above the sheet. Plain controls; visual design belongs to the UI track. */
+.tracker {
+  margin: 0.4rem 0 0.6rem;
+}
+.tracker__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.3rem;
+  margin: 0.25rem 0;
+}
+.tracker__label {
+  flex: 1 1 8rem;
+}
+.tracker__value {
+  min-width: 5.5rem;
+}
+.tracker__amount {
+  width: 3.5rem;
+}

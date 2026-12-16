@@ -26,7 +26,7 @@ import {
   QueueIdSchema,
 } from './adjudication';
 import { CommandSchema, RejectionSchema } from './commands';
-import { GridCellSchema } from './shared';
+import { EXPENDED_MAX, GridCellSchema, ResourceRefSchema } from './shared';
 
 /**
  * Events are facts the session has committed. Clients receive only the events their player may
@@ -447,6 +447,23 @@ export const PresentationEndedEventSchema = event(
   }),
 );
 
+/**
+ * A player corrected what their character has spent (C5b, ADR 0032). `maximum` is the derived
+ * limit when it was made, for the table's record; the state keeps only what is spent.
+ */
+export const CharacterResourceCorrectedEventSchema = event(
+  'CharacterResourceCorrected',
+  z.object({
+    characterId: ContentIdSchema,
+    resource: ResourceRefSchema,
+    /** How the table names it: "Hit Points", "Level 2 spell slots", "Second Wind". */
+    label: z.string().min(1).max(80),
+    from: z.number().int().min(0).max(EXPENDED_MAX),
+    to: z.number().int().min(0).max(EXPENDED_MAX),
+    maximum: z.number().int().min(0).max(EXPENDED_MAX),
+  }),
+);
+
 // The shared action queue (ADR 0016 section 3).
 
 /** The command is server data; clients other than the issuer receive only who is waiting. */
@@ -520,6 +537,7 @@ export const GameEventSchema = z.discriminatedUnion('type', [
   ActionQueuedEventSchema,
   QueuedActionCancelledEventSchema,
   QueuedActionReleasedEventSchema,
+  CharacterResourceCorrectedEventSchema,
 ]);
 
 export type GameEvent = z.infer<typeof GameEventSchema>;

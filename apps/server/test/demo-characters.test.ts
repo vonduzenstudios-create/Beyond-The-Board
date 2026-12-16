@@ -15,6 +15,7 @@ import {
   characterBuild,
   characterDefenses,
   characterHitPoints,
+  characterResourceLimits,
   characterInitiative,
   characterLoad,
   characterWeaponAttacks,
@@ -652,5 +653,39 @@ describe('existing characters are unchanged', () => {
       const base = Object.values(template(id).abilities!).sort((a, b) => b - a);
       expect(base, id).toEqual([15, 14, 13, 12, 10, 8]);
     }
+  });
+});
+
+describe('tracked resource limits (C5b)', () => {
+  // Hand values from the tables above: Hit Points, slots 4/3/2 for the casters (Magic Initiate
+  // adds no slots), and the uses at level 5. Rests are not automated; these are only the limits.
+  it.each([
+    [
+      'demo-fighter',
+      54,
+      [],
+      [
+        ['second-wind', 3],
+        ['action-surge', 1],
+      ],
+    ],
+    ['demo-rogue', 38, [], []],
+    ['demo-cleric', 38, [4, 3, 2], [['channel-divinity', 2]]],
+    ['demo-wizard', 32, [4, 3, 2], [['arcane-recovery', 1]]],
+  ] as const)('%s: %i Hit Points, slots %j, uses %j', (id, hitPoints, slots, uses) => {
+    const limits = characterResourceLimits(template(id), loaded)!;
+    expect(limits.hitPointMaximum).toBe(hitPoints);
+    expect(limits.spellSlots).toEqual(slots);
+    expect(limits.uses.map((u) => [u.id, u.uses])).toEqual(uses);
+  });
+
+  it("tracks Tamsin's Hit Points only, and nothing for Wren (a stat block)", () => {
+    const tamsin = characterResourceLimits(template('test-rogue'), loaded)!;
+    expect(tamsin.hitPointMaximum).toBe(
+      characterHitPoints(template('test-rogue'), loaded)!.maximum.total,
+    );
+    expect(tamsin.spellSlots).toEqual([]);
+    expect(tamsin.uses).toEqual([]);
+    expect(characterResourceLimits(template('test-adventurer'), loaded)).toBeUndefined();
   });
 });

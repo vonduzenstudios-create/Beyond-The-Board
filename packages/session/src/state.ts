@@ -5,6 +5,7 @@ import {
   AdjudicationStatusSchema,
   BasisSchema,
   CommandSchema,
+  ExpendedResourcesSchema,
   HolderSchema,
   QueueIdSchema,
   TranscriptItemSchema,
@@ -62,6 +63,11 @@ export const CreatureRecordSchema = z.object({
    * goes with no one, and in saves from before escort.
    */
   escortedBy: ContentIdSchema.optional(),
+  /**
+   * Party characters only: what they have spent of their derived limits (C5b, ADR 0032). Absent
+   * when nothing is spent, and in saves from before tracking.
+   */
+  expended: ExpendedResourcesSchema.optional(),
 });
 export type CreatureRecord = z.infer<typeof CreatureRecordSchema>;
 

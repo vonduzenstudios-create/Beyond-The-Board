@@ -1,5 +1,6 @@
 import type { Command, CommandType } from '@btb/protocol';
 import { changeCampaignSettings } from './change-campaign-settings';
+import { correctCharacterResource } from './character-resources';
 import {
   commitCheck,
   declineIntent,
@@ -62,6 +63,7 @@ const COMMANDS: { readonly [T in CommandType]: CommandDefinition<T> } = {
   AutoRoll: autoRoll,
   ExpirePresentation: expirePresentation,
   HandleDisconnect: handleDisconnect,
+  CorrectCharacterResource: correctCharacterResource,
 };
 
 export function definitionFor(command: Command): CommandDefinition<typeof command.type> {

@@ -16,7 +16,7 @@ import {
   QueueIdSchema,
   StageRefSchema,
 } from './adjudication';
-import { GridCellSchema } from './shared';
+import { EXPENDED_MAX, GridCellSchema, ResourceRefSchema } from './shared';
 
 /**
  * Commands are requests. The session validates each one and either emits events or rejects it.
@@ -120,6 +120,21 @@ export const ParticipateCommandSchema = command(
     adjudicationId: AdjudicationIdSchema,
     characterId: ContentIdSchema,
     text: PlayerText,
+  }),
+);
+
+/**
+ * A player's own record of what their character has spent (C5b, ADR 0032): an honor-system
+ * correction, like manual dice. It states the new amount spent, not a change, so a resend or a
+ * double click changes nothing more. Free: no GM attention, no queue, no roll. Restoring a slot
+ * after a misplay is a correction to a smaller amount. Hit Points spent are Hit Points lost.
+ */
+export const CorrectCharacterResourceCommandSchema = command(
+  'CorrectCharacterResource',
+  z.object({
+    characterId: ContentIdSchema,
+    resource: ResourceRefSchema,
+    expended: z.number().int().min(0).max(EXPENDED_MAX),
   }),
 );
 
@@ -291,6 +306,7 @@ export const CommandSchema = z.discriminatedUnion('type', [
   AutoRollCommandSchema,
   ExpirePresentationCommandSchema,
   HandleDisconnectCommandSchema,
+  CorrectCharacterResourceCommandSchema,
 ]);
 /** What a sender writes; defaults (for example an empty target list) are filled in on parse. */
 export type CommandInput = z.input<typeof CommandSchema>;

@@ -1,0 +1,92 @@
+import type { ResourceLimits } from '@btb/content';
+import type { ExpendedResources, ResourceRef, TranscriptItem } from '@btb/protocol';
+
+/**
+ * Your character's tracked resources (C5b, ADR 0032): current Hit Points, spell slots and limited
+ * uses, from the derived limits (content) and what the view says is spent. Honor system: the
+ * player records and corrects them; the session only checks the limits. DOM-free, so a VR panel
+ * can present the same model later.
+ */
+export interface TrackedResource {
+  readonly resource: ResourceRef;
+  /** "Hit Points", "Level 1 spell slots", "Second Wind". */
+  readonly label: string;
+  readonly maximum: number;
+  readonly expended: number;
+  /** What is left: current Hit Points, unspent slots or uses. */
+  readonly remaining: number;
+}
+
+export interface ResourceTracker {
+  readonly characterId: string;
+  readonly hitPoints: TrackedResource;
+  /** Spell levels the character has slots of, lowest first. */
+  readonly spellSlots: readonly TrackedResource[];
+  readonly uses: readonly TrackedResource[];
+}
+
+export function resourceTracker(
+  characterId: string,
+  limits: ResourceLimits,
+  expended: ExpendedResources | undefined,
+): ResourceTracker {
+  const tracked = (resource: ResourceRef, label: string, maximum: number): TrackedResource => {
+    const spent = Math.min(maximum, spentOf(expended, resource));
+    return { resource, label, maximum, expended: spent, remaining: maximum - spent };
+  };
+  return {
+    characterId,
+    hitPoints: tracked({ kind: 'hit-points' }, 'Hit Points', limits.hitPointMaximum),
+    spellSlots: limits.spellSlots.flatMap((count, index) =>
+      count > 0
+        ? [
+            tracked(
+              { kind: 'spell-slot', level: index + 1 },
+              `Level ${index + 1} spell slots`,
+              count,
+            ),
+          ]
+        : [],
+    ),
+    uses: limits.uses.map((entry) =>
+      tracked({ kind: 'uses', resourceId: entry.id }, entry.name, entry.uses),
+    ),
+  };
+}
+
+function spentOf(expended: ExpendedResources | undefined, resource: ResourceRef): number {
+  if (!expended) return 0;
+  switch (resource.kind) {
+    case 'hit-points':
+      return expended.hitPointsLost;
+    case 'spell-slot':
+      return expended.spellSlots[String(resource.level)] ?? 0;
+    case 'uses':
+      return expended.uses[resource.resourceId] ?? 0;
+  }
+}
+
+/**
+ * The amount spent that leaves `remaining`, kept within 0 and the maximum; undefined when it
+ * would change nothing (so no command is sent).
+ */
+export function expendedFor(tracked: TrackedResource, remaining: number): number | undefined {
+  if (!Number.isFinite(remaining)) return undefined;
+  const clamped = Math.max(0, Math.min(tracked.maximum, Math.round(remaining)));
+  const expended = tracked.maximum - clamped;
+  return expended === tracked.expended ? undefined : expended;
+}
+
+/**
+ * A correction as the table's record reads it: "Durra: Hit Points 30 of 44 (was 44)",
+ * "Ithriel: Level 1 spell slots 3 of 4 left (was 4)".
+ */
+export function resourceCorrectionText(
+  item: Extract<TranscriptItem, { kind: 'resource' }>,
+  character: string,
+): string {
+  const now = item.maximum - item.to;
+  const was = item.maximum - item.from;
+  const left = item.resource.kind === 'hit-points' ? '' : ' left';
+  return `${character}: ${item.label} ${now} of ${item.maximum}${left} (was ${was}).`;
+}

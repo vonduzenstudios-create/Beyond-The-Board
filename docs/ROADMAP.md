@@ -86,8 +86,11 @@ panel built only from the existing derivations (final statistics with their part
 and sources, attacks, equipment and load, every feature with its automation status, resource and
 spell slot maxima, spells): **implemented**; plain layout, visual design stays with the UI track.
 C5a+, a development-only character gallery page (`characters.html`) showing every built public
-character: **implemented**. C5b (current Hit Points, slots and uses), C5c (GM character
-awareness) and C5d (character selection) are on hold pending plan review and owner decisions.
+character: **implemented**. C5b, current Hit Points, spell slots and limited uses that players
+record and correct themselves (honor system, owner decision C5-2), validated by the session
+against the derived limits, saved, replayed and shown to the table (ADR 0032, protocol 15):
+**implemented**; no rests, casting or GM powers. C5c (GM character awareness) and C5d (character
+selection) are on hold pending owner decisions.
 Phase 6 itself stays planned and in its place in the sequence.
 
 Independent audit of phases 1 and 2 (2026-12-15): GO for phase 3 with conditions; see

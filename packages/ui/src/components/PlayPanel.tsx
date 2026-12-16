@@ -5,6 +5,7 @@ import type { AdventureChoice } from '@btb/protocol';
 import { paragraphs } from '../view-models/adventure';
 import { signed, type CharacterSheet } from '../view-models/character';
 import { CharacterSheetBody } from './CharacterSheetView';
+import { ResourceTrackerView } from './ResourceTrackerView';
 import { INTENT_LABELS, secondsLeft, type PlayModel, type RollPrompt } from '../view-models/play';
 import type { UiState } from '../view-models/ui-state';
 
@@ -100,7 +101,7 @@ export function PlayPanel({ ui, play, character, newGame }: PlayPanelProps) {
           </ul>
         </details>
       )}
-      {character && <CharacterCard sheet={character} />}
+      {character && <CharacterCard sheet={character} play={play} />}
       <NewGame
         newGame={newGame}
         adventures={ui.adventures.value}
@@ -398,10 +399,21 @@ function RollPanel({ play, prompt }: { readonly play: PlayModel; readonly prompt
   );
 }
 
-function CharacterCard({ sheet }: { readonly sheet: CharacterSheet }) {
+function CharacterCard({
+  sheet,
+  play,
+}: {
+  readonly sheet: CharacterSheet;
+  readonly play: PlayModel;
+}) {
+  const tracker = play.tracker.value;
   return (
     <details class="play__drawer">
-      <summary>{sheet.name}</summary>
+      <summary>
+        {sheet.name}
+        {tracker && ` · ${tracker.hitPoints.remaining}/${tracker.hitPoints.maximum} HP`}
+      </summary>
+      {tracker && <ResourceTrackerView tracker={tracker} correct={play.correctResource} />}
       <CharacterSheetBody sheet={sheet} />
     </details>
   );
