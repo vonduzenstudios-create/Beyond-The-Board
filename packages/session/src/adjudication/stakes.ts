@@ -6,7 +6,7 @@ import type { SessionWorld } from '../world';
 /**
  * What a check is about, as the world stands: one `aspect=value` line for each thing its bounds
  * let the result change (an NPC's attitude, an object's state, who holds an item, who knows a
- * secret or was told a topic, whether a creature has each effect the bound names, a name, a declared state value). Recorded when
+ * secret or was told a topic, whether a creature has each effect the bound names, a name, a declared state value, whom an NPC goes with). Recorded when
  * the check is committed, it tells a later check whether the circumstances that check was about
  * have changed since (ADR 0023, repeated checks). Revisions are not used: a creature's revision
  * also moves when it walks or picks something up, which does not make a failed request new.
@@ -72,6 +72,10 @@ export function checkStakes(
         break;
       case 'set-state':
         lines.add(`state:${bound.id}=${state.adventureState[bound.id]?.value ?? ''}`);
+        break;
+      case 'escort':
+      case 'end-escort':
+        lines.add(`escort:${bound.npcId}=${state.creatures[bound.npcId]?.escortedBy ?? ''}`);
         break;
       default:
         break;

@@ -2,9 +2,9 @@
 
 Status: **Accepted** (owner, 2026-12-15). R2 (PR 18), R3 (PR 20), R4a (PR 23) and R4b (room-scoped
 context, budget, primer, `contextRichness`, `authoringGap`, room lines, and four live playtest
-corrections; PR 25) are implemented; R5 (disguised creatures) is implemented and awaiting
-independent review; R6 to R8 are planned as phase 3 step 5 (`docs/ROADMAP.md`). Authoring
-standard: `docs/ADVENTURE_AUTHORING.md`.
+corrections; PR 25) and R5 (disguised creatures, PR 36) are implemented; R6 (escort) is
+implemented and awaiting independent review; R7 and R8 are planned as phase 3 step 5
+(`docs/ROADMAP.md`). Authoring standard: `docs/ADVENTURE_AUTHORING.md`.
 Date: 2026-12-15
 
 ## Context
@@ -667,3 +667,78 @@ narration, fallback and table, split from path C, kept after a party reveal in t
 neutralised for the table after a private reveal) and `packages/rendering/test/board-view.test.ts`
 (miniature replaced on reveal and on a disguising snapshot, kept on identical updates). Neutral
 fixture `disguiseAdventureData`.
+
+**R6 (implemented, awaiting independent review).** Escort and the simplified solo companion (§2,
+"Escort"; owner decision D4), with these choices made while building it:
+
+- **Vocabulary.** `{ category: 'escort', npcId, leaderId }` and `{ category: 'end-escort', npcId }`
+  join `ENGINE_CATEGORIES` (`packages/rules/src/adjudication.ts`): every GM may use them, whatever
+  its profile lists, as for `custody`. Bounds for a check: `{ category: 'escort', npcId,
+leaderIds }` and `{ category: 'end-escort', npcId }`. Purposes: a `question` or a `search` never
+  starts or ends an escort; a spoken request may (the aim is the NPC coming along).
+- **State.** The record is one optional field, `CreatureRecord.escortedBy` (the leader's id).
+  `EscortStarted` sets it, `EscortEnded { reason }` clears it, both party events that also write a
+  transcript line; `EscortLeftBehind` writes only the line. Saves from before escort have no field
+  and load with no one escorted; `SESSION_STATE_VERSION` stays 2. Invariants: only an NPC is
+  escorted, by a party character in its own location. The log replays to the same escorts and
+  positions. Protocol 12: the three events, `CreatureView.escortedBy` and the transcript item of
+  kind `escort` (ids only; the table names creatures as it knows them, a disguise included).
+- **Willingness and restraint come from content.** A placement may carry
+  `escort: { willingWhen?, restrainedWhen? }` (schema version 2, server-only, `strictObject`),
+  both ordinary conditions. `restrainedWhen` is an addition to the ADR's wording, which lists
+  "restrained by declared state (still tied up)" as a refusal but named no field for it: without
+  it the refusal could only say "unwilling". Without `willingWhen` the NPC is willing only while
+  friendly. A roll never makes anyone willing: a check's attitude outcome applies first, and the
+  escort then follows from the world as it stands, in the same batch.
+- **Starting refuses honestly** (ADR 0023 wording "Not possible now", the whole ruling with
+  nothing applied): not an NPC; a leader who is not a party character, or is knocked out; the NPC
+  knocked out, restrained, unwilling, or not someone the actor is dealing with (its room, or
+  addressed and within earshot); no walk to the leader's room on the map the party knows (a shut,
+  undiscovered or impassable way is a wall), or no free space there; the adventure's ending
+  reached. The same NPC with the same leader is "no change".
+- **Following.** After a party character's move (board click or "enter the room") that changes
+  its room, each NPC going with it walks, in id order, to the free space in the leader's new room
+  nearest the leader, by the same path finding as players' moves on the party's known map, past
+  creatures as movement allows: one `CreatureMoved` with its path, never a jump. It follows only if
+  it heard the leader go (same room, or within earshot before the move); otherwise it stays,
+  silently, as already left behind. With no way or no space it stays and the table reads "cannot
+  follow"; the escort goes on, and it catches up the next time the leader changes room within its
+  hearing and a way is open. Moves inside one room never move it.
+- **Ending.** After every accepted command (and inside a ruling's own batch, so narration hears
+  of it), an escort ends by itself, recorded with its reason, when the NPC is knocked out
+  (`unconscious`), restrained, no longer willing, or when the adventure's ending has been reached
+  (`adventure-ended`): escort ends with the adventure. `end-escort` ends it as `released`; the NPC
+  stays where it is.
+- **The solo companion** is the same record joined through an authored interaction: an
+  interaction's outcome `{ "category": "escort", "npcId": "scout", "leaderId": "actor" }` names
+  the acting character as leader, as `actor` already does for custody and effects. Nothing else:
+  no sheet, loyalty, tactics or inventory (phase 8), and it ends with the adventure.
+- **GM contexts.** Ruling contexts give an NPC going with someone `following` (the leader's id),
+  and, for an NPC whose placement has escort settings, `wouldGo` (whether it would go now). `wouldGo`
+  is adjudication only: authored willingness may rest on what the party does not know, so a
+  narration-safe copy drops it and a context carrying it is not narration-safe (path D). Narration
+  contexts give `following` by name and an `escort` outcome (started or ended, with the reason);
+  the fallback summary says "X goes with Y." or "X no longer goes with Y". The ruling prompt gains
+  the two consequences and bounds and one sentence under "Reach"; the input-side answer schema
+  grows by about 1,550 characters and stays smaller than the output side.
+- **Mock GM.** Asked in plain words to come along, a willing NPC (`wouldGo`, else friendly) comes
+  with no roll; one the adventure says will not go answers in dialogue; anyone else takes a
+  Persuasion check whose success makes them one step friendlier and, if that makes them friendly,
+  brings them along. Asked to wait, an NPC going with someone stops.
+- **Known limits.** Escort is within one location (no movement between locations until phase 4).
+  An escorted NPC does not follow on a GM ruling that moves a character, since no ruling moves
+  creatures yet. Following is not timed: it happens in the same batch as the leader's move.
+
+Regression tests: `packages/content/test/escort.test.ts` (loader rules: version 2, NPCs only,
+condition references, closed fields, escort outcomes with a party leader or `actor`),
+`packages/session/test/escort.test.ts` (refusals applied whole, friendly in the same ruling,
+projection and transcript for both players, following room to room by legal steps into free
+space, left behind with no space or through a shut gate, no start across a shut gate, restrained
+until an authored interaction frees them, the solo ally joined by an authored interaction with the
+actor as leader, ending when unwilling or knocked out, the rescue objective and ending ending the
+escort, release, non-party leaders, another party character leading, a GM profile that lists no
+escort, escort as a check's bound and refused under a question, save and restore, replay, legacy
+saves, broken saves rejected) and `packages/gm/test/escort.test.ts` (ask, follow and wait under all
+five GMs with the mock GM, a persuasion check bringing an indifferent NPC along, `wouldGo` kept
+from narration, the hiring interaction through the GM, the fallback summary). Neutral fixture
+`escortAdventureData`.

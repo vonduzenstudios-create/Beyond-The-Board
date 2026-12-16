@@ -39,8 +39,8 @@ export interface PlayDeps {
 
 export interface LogEntry {
   readonly key: string;
-  /** `roll` and `room` are written by the engine itself, never by the GM's prose. */
-  readonly kind: 'action' | 'roll' | 'room' | 'narration' | 'streaming';
+  /** `roll`, `room` and `notice` are written by the engine itself, never by the GM's prose. */
+  readonly kind: 'action' | 'roll' | 'room' | 'notice' | 'narration' | 'streaming';
   readonly text: string;
   readonly private?: boolean;
   /** For a room description: the room's name. */
@@ -493,6 +493,29 @@ export function rollText(item: Extract<TranscriptItem, { kind: 'roll' }>, actor:
   return `${actor} · ${check} · ${sum}${against}${verdict}${how}`;
 }
 
+/**
+ * An escort line as the table reads it, from engine data alone (ADR 0024, R6): who now goes with
+ * whom, who stopped and why, or who could not follow.
+ */
+export function escortText(
+  item: Extract<TranscriptItem, { kind: 'escort' }>,
+  npc: string,
+  leader: string,
+): string {
+  if (item.change === 'started') return `${npc} goes with ${leader}.`;
+  if (item.change === 'left-behind') {
+    return `${npc} cannot follow ${leader}: there is no open way.`;
+  }
+  const why: Record<NonNullable<typeof item.reason>, string> = {
+    released: '',
+    unwilling: ': no longer willing',
+    restrained: ': held fast',
+    unconscious: ': knocked out',
+    'adventure-ended': '',
+  };
+  return `${npc} no longer goes with ${leader}${why[item.reason ?? 'released']}.`;
+}
+
 export interface PlayModel {
   readonly draft: Signal<string>;
   /** Null: follow the suggestion. */
@@ -689,6 +712,14 @@ export function createPlayModel(deps: PlayDeps): PlayModel {
             kind: 'room',
             title: item.regionName,
             text: item.text,
+          });
+          break;
+        case 'escort':
+          entries.push({
+            ...shared,
+            key: `escort-${seq}`,
+            kind: 'notice',
+            text: escortText(item, nameOf(item.npcId), nameOf(item.leaderId)),
           });
           break;
       }

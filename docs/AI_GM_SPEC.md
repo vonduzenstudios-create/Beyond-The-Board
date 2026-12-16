@@ -395,7 +395,15 @@ that exists only to unlock what the actor's held key unlocks, whether in its com
 in its interpretation bounds, unless its purpose is `force` (the player chose to pick or force it);
 a check that also decides anything else stands.
 
-Planned for phase 3 step 5 (R5, R6). `escort` is an engine category like `custody`.
+Escort (implemented, R6). `escort` and `end-escort` are engine categories like `custody`: every
+GM may use them, within the adventure. The session refuses an escort as a whole when the NPC is
+unwilling (its placement's `willingWhen`, or friendly), held (`restrainedWhen`), knocked out, out
+of reach, or has no way the party knows to the leader's room. A ruling may make an NPC friendly
+and start the escort together. Scene creatures carry `following` (the leader) in every context;
+the adjudication context alone carries `wouldGo` (whether the NPC would go now, for placements
+with escort settings), and a context holding it is never narration-safe. The engine, not the GM,
+walks a following NPC after its leader, and ends the escort when the NPC stops being willing, is
+held or knocked out, or an ending is reached (ADR 0024, R6).
 
 ## Consequence vocabulary
 
@@ -412,7 +420,8 @@ concern. `custody` moves a portable object or a key
 between creatures (always allowed; it is a fact of the world, not a ruling style), and
 `environment` may name a helper (`by`) who acts for the actor. `set-state` sets one of the
 adventure's declared state values (ADR 0024); like `custody` every GM may use it, within the
-adventure's declarations. Facts have no mechanical effect yet; `recruit-companion` is not executable yet. A GM
+adventure's declarations. `escort` and `end-escort` (R6) make an NPC go with a party character
+and stop. Facts have no mechanical effect yet; `recruit-companion` is not executable yet. A GM
 command whose consequences the profile does not allow, or that exceed the bounds committed with the
 check, is rejected `out-of-bounds` with nothing changed. A consequence that no longer applies when
 the answer arrives (the door is already open, nobody here could reveal that secret) is recorded as

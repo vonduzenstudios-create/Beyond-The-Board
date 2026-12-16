@@ -1,6 +1,11 @@
 import { AdjudicationDecisionSchema, InterpretationDecisionSchema } from '@btb/gm';
 import { describe, expect, it } from 'vitest';
-import { OUTPUT_SCHEMAS, UNSUPPORTED_KEYWORDS } from '../../src/gm/output-schema';
+import {
+  AdjudicationEnvelope,
+  OUTPUT_SCHEMAS,
+  toApiSchema,
+  UNSUPPORTED_KEYWORDS,
+} from '../../src/gm/output-schema';
 
 /**
  * Schema simplification tier A (owner, 2026-12-16): the model-facing schema is generated from the
@@ -106,8 +111,12 @@ describe('model-facing schemas from the input side of validation', () => {
   it('stays within what the API accepts', () => {
     const text = JSON.stringify(OUTPUT_SCHEMAS);
     for (const keyword of UNSUPPORTED_KEYWORDS) expect(text).not.toContain(`"${keyword}"`);
-    // Measured 2026-12-16: 14,979 characters from the output side.
-    expect(JSON.stringify(adjudication).length).toBeLessThan(14_979);
+    // Measured 2026-12-16: 14,979 characters from the output side before escort, 14,770 from the
+    // input side. Escort (R6) added two consequences and two bounds to both; the input side stays
+    // the smaller of the two.
+    const outputSide = JSON.stringify(toApiSchema(AdjudicationEnvelope, 'output')).length;
+    expect(JSON.stringify(adjudication).length).toBeLessThan(outputSide);
+    expect(JSON.stringify(adjudication).length).toBeLessThan(16_400);
   });
 });
 

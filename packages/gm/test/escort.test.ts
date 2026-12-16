@@ -1,0 +1,169 @@
+import { loadContent, type ContentBundle } from '@btb/content';
+import { escortRawContent } from '@btb/content/testing';
+import { describe, expect, it } from 'vitest';
+import {
+  deterministicSummary,
+  isNarrationSafe,
+  narrationSafe,
+  Playtest,
+  type AdjudicationContext,
+  type InterpretationContext,
+  type NarrationContext,
+  type NarrationStream,
+  type ProviderAnswer,
+} from '../src';
+import { regionIdsOf } from '@btb/session';
+import { GM_IDS, realContent } from './content';
+import { answer, ScriptedProvider } from './scripted';
+
+/**
+ * ADR 0024 §2 R6 through the orchestrator with the mock GM and all five real GM profiles, on the
+ * neutral escort fixture (`escortAdventureData`): asking an NPC to come along, the session walking
+ * it after its leader, asking it to stay, and what the GM and the narration are told.
+ */
+function content(): ContentBundle {
+  const result = loadContent(escortRawContent());
+  if (!result.ok) throw new Error(result.problems.map((p) => p.message).join('\n'));
+  const real = realContent();
+  return {
+    ...result.bundle,
+    gameMasters: real.gameMasters,
+    comparisonScenarios: real.comparisonScenarios,
+  };
+}
+
+class Recording extends ScriptedProvider {
+  readonly ruled: AdjudicationContext[] = [];
+  readonly narrated: NarrationContext[] = [];
+  override adjudicate(context: AdjudicationContext): Promise<ProviderAnswer> {
+    this.ruled.push(context);
+    return super.adjudicate(context);
+  }
+  override narrate(context: NarrationContext): NarrationStream {
+    this.narrated.push(context);
+    return super.narrate(context);
+  }
+}
+
+function table(gameMasterId: string, bundle = content()) {
+  const provider = new Recording();
+  const t = new Playtest({
+    content: bundle,
+    gameMasterId,
+    adventureId: 'test-dungeon',
+    characterIds: ['hero-1', 'hero-2'],
+    provider,
+  });
+  return { t, provider };
+}
+
+function walk(t: Playtest, col: number, row: number) {
+  const moved = t.move(col, row, 'hero-1');
+  if (moved.outcome !== 'accepted') throw new Error(JSON.stringify(moved));
+}
+
+describe('escort through the GM (ADR 0024 R6)', () => {
+  it('asks, follows and stays under every GM, with the mock GM', async () => {
+    const bundle = content();
+    for (const gameMasterId of GM_IDS) {
+      const { t, provider } = table(gameMasterId, bundle);
+      // Make the guard friendly the way a ruling would, then ask him along in plain words.
+      provider.adjudicateOnce.push(
+        answer({
+          kind: 'resolve_without_roll',
+          purpose: 'converse',
+          consequences: [{ category: 'npc-attitude', npcId: 'guard', attitude: 'friendly' }],
+        }),
+      );
+      t.declare('Thank you for your help, friend.', 'talk', ['guard'], 'hero-1');
+      await t.settle();
+      const asked = t.declare('Come with me, please.', 'talk', ['guard'], 'hero-1');
+      await t.settle();
+      expect(t.state.creatures['guard']!.escortedBy, gameMasterId).toBe('hero-1');
+      expect(t.narrationFor(asked), gameMasterId).toBeTruthy();
+      const told = provider.narrated.at(-1)!;
+      expect(told.outcomes, gameMasterId).toContainEqual({
+        kind: 'escort',
+        name: 'hero',
+        leader: 'hero',
+        change: 'started',
+      });
+
+      walk(t, 5, 2);
+      walk(t, 6, 1);
+      // The engine walked him after hero-1, whatever the GM.
+      expect(regionIdsOf(t.session.world, t.state.creatures['guard']!), gameMasterId).toEqual([
+        'den',
+      ]);
+      t.declare('Wait here for me.', 'talk', ['guard'], 'hero-1');
+      await t.settle();
+      // The GM sees who follows whom before it rules.
+      expect(
+        provider.ruled.at(-1)!.scene.creatures.find((c) => c.id === 'guard')?.following,
+        gameMasterId,
+      ).toBe('hero-1');
+      expect(t.state.creatures['guard']!.escortedBy, gameMasterId).toBeUndefined();
+    }
+  });
+
+  it('asks an unwilling NPC for a check whose success may bring them along', async () => {
+    const { t, provider } = table(GM_IDS[0]);
+    const id = t.declare('Come with me, will you?', 'talk', ['guard'], 'hero-1');
+    await t.settle();
+    const ruled = provider.ruled.at(-1)!;
+    expect(ruled.scene.creatures.find((c) => c.id === 'guard')?.wouldGo).toBeUndefined();
+    const check = t.state.adjudications[String(id)]?.check;
+    expect(check?.permitted).toContainEqual({
+      category: 'escort',
+      npcId: 'guard',
+      leaderIds: ['hero-1'],
+    });
+    t.rollManual(id, 20);
+    await t.settle();
+    expect(t.state.creatures['guard']!.attitude).toBe('friendly');
+    expect(t.state.creatures['guard']!.escortedBy).toBe('hero-1');
+  });
+
+  it('tells the GM whether an NPC with authored willingness would go, and keeps it from narration', async () => {
+    const { t, provider } = table(GM_IDS[1]);
+    walk(t, 5, 2);
+    walk(t, 8, 1);
+    t.declare('Come with me.', 'talk', ['scout'], 'hero-1');
+    await t.settle();
+    const ruled = provider.ruled.at(-1)!;
+    const scout = ruled.scene.creatures.find((c) => c.id === 'scout');
+    expect(scout?.wouldGo).toBe(false);
+    // The scout said no in words: nothing changed.
+    expect(t.state.creatures['scout']!.escortedBy).toBeUndefined();
+    expect(isNarrationSafe(ruled)).toBe(false);
+    const safe = narrationSafe({
+      ...ruled,
+      stage: 'interpretation',
+      check: { permitted: [] },
+    } as unknown as InterpretationContext);
+    expect(JSON.stringify(safe.scene)).not.toContain('wouldGo');
+
+    // The authored interaction hires the scout and starts the escort with the actor.
+    t.declare('I hire the scout.', 'interact', ['scout'], 'hero-1');
+    await t.settle();
+    expect(t.state.creatures['scout']!.escortedBy).toBe('hero-1');
+  });
+
+  it('summarizes escort outcomes plainly when narration falls back', () => {
+    const lines = deterministicSummary({
+      adjudicationId: 1,
+      outcomes: [
+        { kind: 'escort', name: 'Guard', leader: 'Wren', change: 'started' },
+        { kind: 'escort', name: 'Scout', leader: 'Wren', change: 'ended', reason: 'unwilling' },
+      ],
+      ending: { status: 'resolved', reason: 'no-roll', notice: '' },
+      scene: { creatures: [], objects: [], locationName: 'Cave', room: null },
+      known: [],
+      objectivesCompleted: [],
+      adventureEnding: null,
+      unapplied: 0,
+    } as unknown as NarrationContext);
+    expect(lines).toContain('Guard goes with Wren.');
+    expect(lines).toContain('Scout no longer goes with Wren and stays behind.');
+  });
+});

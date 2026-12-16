@@ -56,6 +56,7 @@ import {
   roomOf,
   disguiseHolds,
   disguiseOf,
+  escortLapse,
   proseUnmasks,
   shownDescription,
   shownName,
@@ -171,6 +172,16 @@ export interface SceneCreature {
     readonly lookedLike?: string;
     readonly heldBy: readonly string[];
   }[];
+  /**
+   * The party character this NPC goes with now (escort, ADR 0024 R6): the engine walks it after
+   * them whenever they change room. An `end-escort` consequence lets it stay.
+   */
+  readonly following?: string;
+  /**
+   * Adjudication only, for an NPC whose adventure says when it will go along (`escort` settings):
+   * whether it would go now if asked. Without it, an NPC goes along only while friendly.
+   */
+  readonly wouldGo?: boolean;
   /** Whether the actor could hand something to this creature, or take it, without moving. */
   readonly withinReach: boolean;
   /** Whether this creature can hear the actor now (open ways, within earshot). */
@@ -788,6 +799,10 @@ export function retrieveContext(
         : {}),
       ...(carriesKeyTo.length > 0 ? { carriesKeyTo } : {}),
       ...possessionFields(world, state, creature.entityId),
+      ...(creature.escortedBy !== undefined ? { following: creature.escortedBy } : {}),
+      ...(placement?.escort && creature.faction !== 'party' && creature.escortedBy === undefined
+        ? { wouldGo: escortLapse(world, state, creature) === undefined }
+        : {}),
       memory: creature.memory,
     });
   }

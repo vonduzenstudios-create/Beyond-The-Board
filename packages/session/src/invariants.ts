@@ -39,6 +39,20 @@ export function checkInvariants(
       if (other) problems.push(`Creatures ${other} and ${creature.entityId} share ${key}`);
       occupied.set(key, creature.entityId);
     }
+    // Escort (ADR 0024, R6): an NPC goes with a party character in its own location.
+    if (creature.escortedBy !== undefined) {
+      const leader = state.creatures[creature.escortedBy];
+      if (creature.faction === 'party')
+        problems.push(`Party character ${creature.entityId} is escorted`);
+      if (!leader || leader.faction !== 'party')
+        problems.push(
+          `Creature ${creature.entityId} goes with ${creature.escortedBy}, who is not a party character`,
+        );
+      else if (leader.locationId !== creature.locationId)
+        problems.push(
+          `Creature ${creature.entityId} goes with ${leader.entityId} in another location`,
+        );
+    }
     // Control: controllers exist and agree with the players' character lists.
     if (creature.controlledBy !== null) {
       const controller = state.players[creature.controlledBy];

@@ -138,6 +138,9 @@ export function authoredOutcomes(
     if (consequence.category === 'temporary-effect') {
       return { ...consequence, targetId: actor(consequence.targetId) };
     }
+    if (consequence.category === 'escort') {
+      return { ...consequence, leaderId: actor(consequence.leaderId) };
+    }
     return consequence;
   });
 }
@@ -291,6 +294,10 @@ function effectKeys(consequence: Consequence): string[] {
       return [`state:${consequence.id}:${consequence.value}`];
     case 'tell':
       return [`tell:${consequence.npcId}:${consequence.topic}`];
+    case 'escort':
+      return [`escort:${consequence.npcId}:${consequence.leaderId}`];
+    case 'end-escort':
+      return [`end-escort:${consequence.npcId}`];
     default:
       return [];
   }
@@ -324,6 +331,10 @@ function boundKeys(state: SessionState, bound: ConsequenceBound): string[] {
       return bound.values.map((value) => `state:${bound.id}:${value}`);
     case 'tell':
       return bound.topics.map((topic) => `tell:${bound.npcId}:${topic}`);
+    case 'escort':
+      return bound.leaderIds.map((leader) => `escort:${bound.npcId}:${leader}`);
+    case 'end-escort':
+      return [`end-escort:${bound.npcId}`];
     default:
       return [];
   }

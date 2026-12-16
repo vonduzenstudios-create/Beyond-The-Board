@@ -98,6 +98,8 @@ export function projectForPlayer(
           controlledBy: creature.controlledBy,
           description: disguise.description,
           effects: [...creature.effects],
+          // Who it walks beside is plain to see, whatever it passes for (R6).
+          ...(creature.escortedBy !== undefined ? { escortedBy: creature.escortedBy } : {}),
         };
       }
       return {
@@ -112,6 +114,7 @@ export function projectForPlayer(
         ...(creature.attitude !== undefined ? { attitude: creature.attitude } : {}),
         ...(npc ? { description: npc.description } : {}),
         effects: [...creature.effects],
+        ...(creature.escortedBy !== undefined ? { escortedBy: creature.escortedBy } : {}),
         ...(creature.faction === 'party'
           ? {
               keys: world.adventure.objects

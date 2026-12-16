@@ -192,6 +192,23 @@ export const ConsequenceSchema = z.discriminatedUnion('category', [
     knownBy: KnownBySchema.default('party'),
     private: PrivateSchema,
   }),
+  /**
+   * A willing NPC goes with a party character, its leader (ADR 0024 §2, R6): the session walks it
+   * after the leader whenever the leader changes room, over ways the party knows and can use, into
+   * free space. Refused when the NPC is unwilling, unconscious, restrained, out of reach, or cannot
+   * get to the leader. Not recruitment: no sheet, loyalty or tactics, and it ends with the
+   * adventure.
+   */
+  z.object({
+    category: z.literal('escort'),
+    npcId: ContentIdSchema,
+    leaderId: ContentIdSchema,
+  }),
+  /** The NPC stops going with its leader and stays where it is (ADR 0024 §2, R6). */
+  z.object({
+    category: z.literal('end-escort'),
+    npcId: ContentIdSchema,
+  }),
   ...FACT_CATEGORIES.map((category) =>
     z.object({
       category: z.literal(category),
@@ -243,6 +260,12 @@ export const ConsequenceBoundSchema = z.discriminatedUnion('category', [
     npcId: ContentIdSchema,
     topics: z.array(z.string().trim().min(1).max(60)).min(1).max(8),
   }),
+  z.object({
+    category: z.literal('escort'),
+    npcId: ContentIdSchema,
+    leaderIds: z.array(ContentIdSchema).min(1).max(4),
+  }),
+  z.object({ category: z.literal('end-escort'), npcId: ContentIdSchema }),
   ...FACT_CATEGORIES.map((category) => z.object({ category: z.literal(category) })),
 ]);
 export type ConsequenceBound = z.infer<typeof ConsequenceBoundSchema>;
@@ -331,9 +354,17 @@ export function maxAttitudeSteps(leniency: RulesLeniency): number {
  * Categories every GM may use: physical facts of the shared world, not a matter of GM style
  * (ADR 0023), and the adventure's declared state, whose limits the adventure itself sets (ADR
  * 0024), and an NPC telling what the adventure says they know (ADR 0024, R4): what an NPC knows is
- * content, not GM style. A GM profile's allowed categories never need to list them.
+ * content, not GM style. Escorting a willing NPC is one too (ADR 0024 §2, R6): leaving a rescued
+ * NPC stranded is not a matter of GM style. A GM profile's allowed categories never need to list
+ * them.
  */
-export const ENGINE_CATEGORIES: ReadonlySet<string> = new Set(['custody', 'set-state', 'tell']);
+export const ENGINE_CATEGORIES: ReadonlySet<string> = new Set([
+  'custody',
+  'set-state',
+  'tell',
+  'escort',
+  'end-escort',
+]);
 
 /**
  * Which effects a purpose can produce (ADR 0023, provenance `implementation`). Conversation,
@@ -349,6 +380,16 @@ export function purposeProblem(
   },
 ): string | undefined {
   const physical = item.category === 'environment' || item.category === 'custody';
+  if (item.category === 'escort' || item.category === 'end-escort') {
+    // Asking whether someone would come is not their coming; a search moves no one. Anything
+    // else, a spoken request included, may start or end an escort the NPC agrees to.
+    if (purpose === 'question') {
+      return `A question about whether someone would come along does not set them going: no ${item.category} follows from asking. Answer it with no change; if the player actually asked them to come (or to stay), use "converse" or "other".`;
+    }
+    if (purpose === 'search')
+      return 'A search finds things; it never sets anyone going or stopping.';
+    return undefined;
+  }
   switch (purpose) {
     case 'converse':
     case 'question':
@@ -435,6 +476,14 @@ export function consequenceWithinBound(
       const b = bound as Extract<ConsequenceBound, { category: 'tell' }>;
       return b.npcId === consequence.npcId && b.topics.includes(consequence.topic);
     }
+    case 'escort': {
+      const b = bound as Extract<ConsequenceBound, { category: 'escort' }>;
+      return b.npcId === consequence.npcId && b.leaderIds.includes(consequence.leaderId);
+    }
+    case 'end-escort':
+      return (
+        (bound as Extract<ConsequenceBound, { category: 'end-escort' }>).npcId === consequence.npcId
+      );
     default:
       return true;
   }

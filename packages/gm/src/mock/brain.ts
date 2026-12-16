@@ -981,7 +981,7 @@ function takes(
  * (docs/AI_GM_SPEC.md): asking the NPC to do something is not asking for their key, and asking
  * what would change their mind changes nothing yet. The NPC keeps its discretion either way.
  */
-type DialogueRequest = 'operate' | 'item' | 'negotiate';
+type DialogueRequest = 'operate' | 'item' | 'negotiate' | 'come' | 'stay';
 
 const REQUEST = {
   negotiate: [
@@ -1008,10 +1008,34 @@ const REQUEST = {
     'let me have',
   ],
   ofYou: ['for me', 'for us', 'can you', 'could you', 'would you', 'will you', 'need you to'],
+  // Asking someone to go along, or to stop (escort, ADR 0024 R6).
+  come: [
+    'come with',
+    'come along',
+    'follow me',
+    'follow us',
+    'walk with me',
+    'walk with us',
+    'escort you',
+    'lead you',
+    'take you home',
+    'take you out',
+  ],
+  stay: [
+    'stay here',
+    'wait here',
+    'stay behind',
+    'stop following',
+    'wait for me',
+    'wait for us',
+    'go no further',
+  ],
 } as const;
 
 function dialogueRequest(a: Analysis): DialogueRequest | undefined {
   if (has(a.text, REQUEST.negotiate)) return 'negotiate';
+  if (has(a.text, REQUEST.stay)) return 'stay';
+  if (has(a.text, REQUEST.come)) return 'come';
   if (has(a.text, REQUEST.item)) return 'item';
   if ((has(a.text, W.open) || has(a.text, W.close)) && has(a.text, REQUEST.ofYou)) {
     return 'operate';
@@ -1102,6 +1126,50 @@ function requestOf(
   });
 }
 
+/**
+ * Asked to come along (escort, ADR 0024 R6). A willing NPC comes with no roll: one the adventure
+ * says would go (`wouldGo`), or else a friendly one. One the adventure says will not go now
+ * answers in dialogue. Otherwise it takes persuasion: success makes them one step friendlier,
+ * and if that makes them friendly they come. The engine refuses an unwilling escort either way.
+ */
+function comeAlong(
+  context: AdjudicationContext,
+  a: Analysis,
+  npc: SceneCreature,
+): AdjudicationDecision {
+  if (npc.following === a.actorId || npc.wouldGo === false) return resolve([], a, 'converse');
+  const escort: ConsequenceInput = { category: 'escort', npcId: npc.id, leaderId: a.actorId };
+  const attitude = npc.attitude ?? 'indifferent';
+  if (npc.wouldGo === true || attitude === 'friendly') return resolve([escort], a, 'other');
+  const next = shiftedAttitude(attitude, 1);
+  const base = attitude === 'hostile' ? DC.hard : DC.medium;
+  return check(context, a, {
+    skill: 'persuasion',
+    purpose: 'other',
+    dc: dcFor(context, base - coolDiscount(context, has(a.text, W.respect))),
+    success: [
+      { category: 'npc-attitude', npcId: npc.id, attitude: next },
+      ...(next === 'friendly' ? [escort] : []),
+    ],
+    failure: [
+      ...failureCost(context, a),
+      {
+        category: 'relationship',
+        subjectIds: [npc.id, a.actorId],
+        text: `${npc.name} would not go with ${a.actorName}.`,
+      },
+    ],
+    permitted: [
+      { category: 'npc-attitude', npcId: npc.id, maxSteps: 1 },
+      { category: 'escort', npcId: npc.id, leaderIds: [a.actorId] },
+      { category: 'relationship' },
+      ...effectBounds(a, [a.actorId]),
+    ],
+    successText: line(a, a.voice.success, 'request-success'),
+    failureText: line(a, a.voice.failure, 'request-failure'),
+  });
+}
+
 function dialogue(
   context: AdjudicationContext,
   a: Analysis,
@@ -1109,6 +1177,12 @@ function dialogue(
   request: DialogueRequest,
 ): AdjudicationDecision {
   if (request === 'negotiate') return resolve([], a, 'converse');
+  if (request === 'come') return comeAlong(context, a, npc);
+  if (request === 'stay') {
+    return npc.following
+      ? resolve([{ category: 'end-escort', npcId: npc.id }], a, 'other')
+      : resolve([], a, 'converse');
+  }
   if (request === 'item') {
     const wanted = requestedItem(context, a, npc);
     if (wanted === 'unclear') {
@@ -1130,8 +1204,8 @@ function dialogue(
   }
   const object = requestedObject(context, a, npc);
   const state = object && askedState(a.text, object);
-  // An NPC acts only on what it can reach from where it is: NPCs do not follow or run errands
-  // yet, so one who cannot reach it explains in dialogue and nothing changes.
+  // An NPC acts only on what it can reach from where it is: it does not run errands, so one who
+  // cannot reach it explains in dialogue and nothing changes.
   if (!object || !state || !object.reachableBy?.includes(npc.id)) {
     return resolve([], a, 'converse');
   }

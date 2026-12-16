@@ -948,3 +948,133 @@ export function disguiseRawContent(overrides: Record<string, unknown> = {}): Raw
     ],
   };
 }
+
+/**
+ * Escort on the fixture cave (ADR 0024 §2, R6), neutral and generic. The guard in the hall has no
+ * escort settings: he goes along only while friendly. In the den, a captive is friendly but tied
+ * up until someone cuts the bonds (an authored interaction), and a scout goes along only once
+ * hired (an authored interaction that also starts the escort, with the acting character as
+ * leader: the simplified solo companion). Bringing the captive back to the hall completes the
+ * objective and reaches the ending. The gate between the one-cell arch and the den is open.
+ *
+ *   0123456789A
+ * 0 ###########
+ * 1 #12..#CCCS#   1, 2: hero-1 and hero-2; S: the scout (9,1)
+ * 2 #....BCCCC#   B: the arch, one cell; the gate is on its den side
+ * 3 #...G#CCPC#   G: the guard (4,3); P: the captive (8,3)
+ */
+export function escortAdventureData(
+  overrides: Record<string, unknown> = {},
+): Record<string, unknown> {
+  const base = adventureData();
+  const keep = new Set(['hero-1', 'hero-2', 'guard']);
+  return adventureData({
+    schemaVersion: 2,
+    objective: undefined,
+    placements: [
+      ...(base['placements'] as Record<string, unknown>[]).filter((placement) =>
+        keep.has(placement['entityId'] as string),
+      ),
+      {
+        entityId: 'captive',
+        templateId: 'traveller',
+        locationId: 'cave',
+        cell: [8, 3],
+        faction: 'neutral',
+        npc: {
+          attitude: 'friendly',
+          description: 'A traveller with rope around their wrists.',
+          gmNotes: 'Grateful to anyone who frees them.',
+        },
+        escort: { restrainedWhen: { 'state-is': ['captive-bonds', 'tied'] } },
+      },
+      {
+        entityId: 'scout',
+        templateId: 'scout',
+        locationId: 'cave',
+        cell: [9, 1],
+        faction: 'neutral',
+        npc: {
+          attitude: 'indifferent',
+          description: 'A scout in a patched cloak, waiting for work.',
+          gmNotes: 'Will guide the party for pay.',
+        },
+        escort: { willingWhen: { 'state-is': ['scout-hired', 'yes'] } },
+      },
+    ],
+    objects: (base['objects'] as Record<string, unknown>[]).filter(
+      (object) => object['id'] === 'gate',
+    ),
+    state: [
+      {
+        id: 'captive-bonds',
+        label: 'Captive',
+        values: ['tied', 'free'],
+        initial: 'tied',
+        visibility: 'party',
+        setBy: 'authored',
+      },
+      {
+        id: 'scout-hired',
+        label: 'Scout hired',
+        values: ['no', 'yes'],
+        initial: 'no',
+        visibility: 'gm',
+        setBy: 'authored',
+      },
+    ],
+    interactions: [
+      {
+        id: 'cut-bonds',
+        on: { npc: 'captive' },
+        label: 'Cut the captive free',
+        words: ['cut', 'untie'],
+        requires: { 'state-is': ['captive-bonds', 'tied'] },
+        purpose: 'operate',
+        resolution: 'no-roll',
+        success: [{ category: 'set-state', id: 'captive-bonds', value: 'free' }],
+        text: { success: 'The rope parts and the captive rubs their wrists.' },
+        provenance: 'homebrew',
+      },
+      {
+        id: 'hire-scout',
+        on: { npc: 'scout' },
+        label: 'Hire the scout',
+        words: ['hire'],
+        requires: { 'state-is': ['scout-hired', 'no'] },
+        purpose: 'other',
+        resolution: 'no-roll',
+        success: [
+          { category: 'set-state', id: 'scout-hired', value: 'yes' },
+          { category: 'escort', npcId: 'scout', leaderId: 'actor' },
+        ],
+        text: { success: 'The scout shoulders a pack and falls in beside you.' },
+        provenance: 'homebrew',
+      },
+    ],
+    objectives: [
+      {
+        id: 'rescue',
+        text: 'Bring the captive back to the hall.',
+        completeWhen: {
+          'present-in-region': { who: 'captive', locationId: 'cave', regionId: 'hall' },
+        },
+      },
+    ],
+    endings: [{ id: 'home', when: { 'objective-done': 'rescue' }, text: 'The captive is safe.' }],
+    ...overrides,
+  });
+}
+
+export function escortRawContent(overrides: Record<string, unknown> = {}): RawContent {
+  const raw = rawContent();
+  return {
+    ...raw,
+    creatures: [
+      ...raw.creatures,
+      { path: 'creatures/traveller.json', data: creatureData('traveller', { name: 'Traveller' }) },
+      { path: 'creatures/scout.json', data: creatureData('scout', { name: 'Scout' }) },
+    ],
+    adventures: [{ path: 'adventures/test/adventure.json', data: escortAdventureData(overrides) }],
+  };
+}

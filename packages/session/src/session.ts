@@ -1,6 +1,7 @@
 import type { Command, GameEvent, PlayerView, Rejection } from '@btb/protocol';
 import { applyPending } from './adjudication/consequences';
 import { progressEvents } from './adventure-state';
+import { escortLapseEvents } from './escort';
 import type { RecordedEvent } from './audience';
 import { definitionFor, type PendingEvent } from './handlers';
 import { authorizeIssuer, playerIssuer, type Issuer } from './issuer';
@@ -431,20 +432,29 @@ function advanceQueue(world: SessionWorld, work: Work, at: number): void {
 }
 
 /**
- * A handler's events followed by the objectives and ending they make true (ADR 0024): checked
- * after every accepted command, so walking into a region or a ruling can complete one alike.
+ * A handler's events followed by the objectives and ending they make true (ADR 0024), and the
+ * escorts they end (R6): checked after every accepted command, so walking into a region or a
+ * ruling can complete one alike.
  */
 function withOutcomes(
   world: SessionWorld,
   state: SessionState,
   events: readonly PendingEvent[],
 ): readonly PendingEvent[] {
-  if (
-    events.length === 0 ||
-    (world.objectives.length === 0 && world.adventure.endings.length === 0)
-  )
-    return events;
-  return [...events, ...progressEvents(world, applyPending(state, events))];
+  if (events.length === 0) return events;
+  const progress =
+    world.objectives.length === 0 && world.adventure.endings.length === 0
+      ? []
+      : progressEvents(world, applyPending(state, events));
+  // Escorts the command made impossible end with it (ADR 0024 §2, R6), after any ending it
+  // reached, so a walk, a ruling or an authored outcome ends one the same way.
+  const escorting =
+    events.some((event) => event.type === 'EscortStarted') ||
+    Object.values(state.creatures).some((creature) => creature.escortedBy !== undefined);
+  const lapsed = escorting
+    ? escortLapseEvents(world, applyPending(state, [...events, ...progress]))
+    : [];
+  return [...events, ...progress, ...lapsed];
 }
 
 function rejection(code: Rejection['code'], message: string): Rejection {

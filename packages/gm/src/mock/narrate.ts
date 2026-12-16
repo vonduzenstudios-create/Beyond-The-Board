@@ -192,6 +192,25 @@ export function predictedNarrationContext(
       case 'tell':
         // Never combined: a told topic's text is not in a narration-safe context.
         break;
+      case 'escort':
+        outcomes.push({
+          kind: 'escort',
+          name: nameOf(consequence.npcId),
+          leader: nameOf(consequence.leaderId),
+          change: 'started',
+        });
+        break;
+      case 'end-escort': {
+        const leader = context.scene.creatures.find((c) => c.id === consequence.npcId)?.following;
+        outcomes.push({
+          kind: 'escort',
+          name: nameOf(consequence.npcId),
+          leader: leader ? nameOf(leader) : 'the party',
+          change: 'ended',
+          reason: 'released',
+        });
+        break;
+      }
       default:
         outcomes.push({
           kind: 'fact',
@@ -246,6 +265,7 @@ export function predictedNarrationContext(
           ...(c.handedOver
             ? { handedOver: c.handedOver.map((h) => ({ item: h.item, heldBy: [...h.heldBy] })) }
             : {}),
+          ...(c.following ? { following: nameOf(c.following) } : {}),
         })),
       objects: context.scene.objects
         .filter((o) => context.intent.targetIds.includes(o.id) || o.inRoom)

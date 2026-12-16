@@ -18,6 +18,7 @@ import {
   partyKnownMap,
   regionIdsOf,
 } from '../knowledge';
+import { followEvents } from '../escort';
 import { regionName, roomEntryEvents, roomOf } from '../rooms';
 import { knowledgeOf, type CreatureRecord, type SessionState } from '../state';
 import { requireTemplate, type SessionWorld } from '../world';
@@ -47,7 +48,7 @@ function obstacles(world: SessionWorld, state: SessionState, mover: CreatureReco
 /**
  * The events of one move along the shortest valid path on the map the party knows (SRD 5.2.1 grid
  * movement), shared by board clicks and "enter the room" in chat. A party character entering a
- * significant room hears it described in the same batch.
+ * significant room hears it described in the same batch, and any NPC going with it follows.
  */
 function moveEvents(
   world: SessionWorld,
@@ -109,6 +110,8 @@ function moveEvents(
     events.push(
       ...roomEntryEvents(world, applyPending(state, events), mover.entityId, fromRegions),
     );
+    // Whoever goes with this character follows it into the new room (escort, ADR 0024 R6).
+    events.push(...followEvents(world, state, applyPending(state, events), mover.entityId));
   }
   return accept(...events);
 }

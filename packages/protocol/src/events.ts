@@ -328,6 +328,40 @@ export const TopicToldEventSchema = event(
   }),
 );
 
+/**
+ * Escort (ADR 0024 §2, R6): a willing NPC goes with a party character, its leader, and the session
+ * walks it after the leader whenever the leader changes room. Party events: everyone at the table
+ * sees who is following whom.
+ */
+export const EscortStartedEventSchema = event(
+  'EscortStarted',
+  z.object({ npcId: ContentIdSchema, leaderId: ContentIdSchema }),
+);
+
+/**
+ * The escort is over and the NPC stays where it is: released by a ruling or an authored outcome,
+ * or because it can no longer go along (no longer willing, restrained, knocked out), or because
+ * the adventure reached its ending.
+ */
+export const EscortEndedEventSchema = event(
+  'EscortEnded',
+  z.object({
+    npcId: ContentIdSchema,
+    leaderId: ContentIdSchema,
+    reason: z.enum(['released', 'unwilling', 'restrained', 'unconscious', 'adventure-ended']),
+  }),
+);
+
+/**
+ * The leader changed room within the escorted NPC's hearing, but the NPC could not follow: no way
+ * the party knows and can use leads to free space by the leader. The escort goes on; the NPC stays
+ * where it is until the leader next changes room within its hearing and a way is open.
+ */
+export const EscortLeftBehindEventSchema = event(
+  'EscortLeftBehind',
+  z.object({ npcId: ContentIdSchema, leaderId: ContentIdSchema }),
+);
+
 /** Server-only: a consequence that could not be applied, and why. */
 export const ConsequenceNotAppliedEventSchema = event(
   'ConsequenceNotApplied',
@@ -457,6 +491,9 @@ export const GameEventSchema = z.discriminatedUnion('type', [
   EndingReachedEventSchema,
   InteractionResolvedEventSchema,
   TopicToldEventSchema,
+  EscortStartedEventSchema,
+  EscortEndedEventSchema,
+  EscortLeftBehindEventSchema,
   ConsequenceNotAppliedEventSchema,
   AdjudicationEndedEventSchema,
   RoomDescribedEventSchema,
