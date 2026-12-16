@@ -22,8 +22,8 @@ import { cite, citeCheck, close, content, rule, type Steps } from './table';
  * The module's own rules where play can go more than one way (review round 1 of PR #1): the
  * workshop pry bar, Oswald's departure, contact with the chest, the letter in the box, earned pay
  * and the closing images. Same harness and the same five GMs × two context settings as the
- * walkthroughs. Engine limitations at the pinned commit are reproduced at the end: each asserts its
- * setup, then the engine's present behaviour, so an engine fix turns it red and says to flip it.
+ * walkthroughs. The engine fixes the module needed (departure, access through containers,
+ * custody) are required at the end.
  */
 
 /** In the strongroom from the ordinary way in, past a found but still armed warning line. */
@@ -612,13 +612,14 @@ describe('Earned pay and closing images', () => {
 });
 
 /**
- * What the pinned engine (e54480b) still does where this module needs otherwise (review rounds 1
- * and 2; engine findings 3 to 5, held for the owner). Each test asserts its setup like any other
- * test, then asserts the engine's present behaviour under LIMITATION. An engine fix makes those
- * assertions fail: then flip them to the requirement written beside each one.
+ * The engine fixes this module needed (review rounds 1 and 2; engine findings 3 to 5), now required:
+ * a fled NPC is gone from the board, the views and the GM's context, also after a reload, and only
+ * an authored interaction sends him away (owner, 2026-12-16); a search
+ * finds nothing in a shut box (no knowledge, slip or objective); the reader reads a carried letter
+ * anywhere. Each test asserts its setup like any other test.
  */
-describe('Pin limitations at e54480b (current behaviour; flip when the engine is fixed)', () => {
-  every('a fled NPC stays on the board', async (s, where) => {
+describe('Engine fixes: departure, access through containers, custody', () => {
+  every('a fled NPC leaves the board for good, also after a reload', async (s, where) => {
     await intoTheStrongroomLeavingTheLineArmed(s);
     const threat = await s.act(
       'I tell Oswald to get out while he can.',
@@ -629,16 +630,54 @@ describe('Pin limitations at e54480b (current behaviour; flip when the engine is
     await s.roll(threat.id, 20);
     expect(s.value('oswald-whereabouts'), where).toBe('fled');
     expect(s.state.objects['strongroom-panel']!.state, where).toBe('open');
-    // LIMITATION. Required: Oswald is gone from the strongroom and from the player's view.
-    expect(s.regionOf('oswald'), where).toBe('strongroom');
+    expect(s.state.creatures['oswald'], where).toBeUndefined();
+    expect(s.state.departed?.['oswald'], where).toBeDefined();
+    const shown = (view: ReturnType<Steps['t']['session']['projectFor']>) =>
+      view.creatures.map((creature) => creature.entityId);
+    expect(shown(s.t.session.projectFor('player')), where).not.toContain('oswald');
+    // Nothing more is offered on him, and the GM's next context does not have him.
+    expect(available(s, 'offer-oswald-a-plan'), where).toBe(false);
+    const asked = s.gm.ruled.length;
+    await s.act(
+      'I look around the strongroom.',
+      'search',
+      [],
+      rule('search', [{ category: 'narrative-event', text: 'Dust and quiet.', subjectIds: [] }]),
+    );
+    const context = s.gm.ruled[asked]!;
     expect(
-      s.t.session.projectFor('player').creatures.some((creature) => creature.entityId === 'oswald'),
+      context.scene.creatures.map((creature) => creature.id),
       where,
-    ).toBe(true);
+    ).not.toContain('oswald');
+    expect(JSON.stringify(context.scene), where).not.toContain('"oswald"');
+    const back = restored(s);
+    expect(back.getState().creatures['oswald'], where).toBeUndefined();
+    expect(shown(back.projectFor('player')), where).not.toContain('oswald');
+    expect(back.projectFor('player'), where).toEqual(s.t.session.projectFor('player'));
   });
 
+  every(
+    'the GM cannot send Oswald away on its own, only through the authored threat',
+    async (s, where) => {
+      await intoTheStrongroomLeavingTheLineArmed(s);
+      const asked = s.gm.ruled.length;
+      await s.act(
+        'Go on, get out of here.',
+        'talk',
+        ['oswald'],
+        rule('other', [{ category: 'set-state', id: 'oswald-whereabouts', value: 'fled' }]),
+      );
+      // The ruling reached the GM and was refused: departure stays an authored consequence.
+      expect(s.gm.ruled.length, where).toBeGreaterThan(asked);
+      expect(s.unused, where).toBe(0);
+      expect(s.value('oswald-whereabouts'), where).toBe('home');
+      expect(s.state.creatures['oswald'], where).toBeDefined();
+      expect(s.state.departed?.['oswald'], where).toBeUndefined();
+    },
+  );
+
   for (const box of ['locked', 'unlocked but shut'] as const) {
-    every(`a GM search ruling finds the letter while the box is ${box}`, async (s, where) => {
+    every(`a GM search ruling finds nothing while the box is ${box}`, async (s, where) => {
       await takeTheJob(s);
       await downTheHatch(s);
       await throughTheCellar(s);
@@ -656,7 +695,6 @@ describe('Pin limitations at e54480b (current behaviour; flip when the engine is
         await s.roll(pick.id, 20);
       }
       expect(s.state.objects['floor-box']!.state, where).toBe(shut);
-      expect(s.knows('iven-letter-read'), where).toBe(false);
       const asked = s.gm.ruled.length;
       await s.act(
         'I search the counting room.',
@@ -664,21 +702,24 @@ describe('Pin limitations at e54480b (current behaviour; flip when the engine is
         [],
         rule('search', [{ category: 'discovery', secretId: 'iven-letter-read' }]),
       );
-      // The scripted search reached the GM's adjudication and was used, not settled locally.
-      expect(s.gm.ruled.length, where).toBe(asked + 1);
+      // The scripted search reached the GM, which was not told the letter could be found here.
+      expect(s.gm.ruled.length, where).toBeGreaterThan(asked);
       expect(s.unused, where).toBe(0);
+      expect(
+        s.gm.ruled[asked]!.scene.secrets.map((secret) => secret.id),
+        where,
+      ).not.toContain('iven-letter-read');
       expect(s.state.objects['floor-box']!.state, where).toBe(shut);
-      // LIMITATION. Required: no knowledge, no slip and no objective until the box is open.
-      expect(s.knows('iven-letter-read'), where).toBe(true);
+      expect(s.knows('iven-letter-read'), where).toBe(false);
       expect(
         s.t.session.projectFor('player').handouts.map((handout) => handout.id),
         where,
-      ).toContain('unsent-letter');
-      expect(s.state.objectivesCompleted, where).toContain('guild-betrayal');
+      ).not.toContain('unsent-letter');
+      expect(s.state.objectivesCompleted, where).not.toContain('guild-betrayal');
     });
   }
 
-  every('a letter carried out of the counting room cannot be read', async (s, where) => {
+  every('the reader reads a letter carried out of the counting room', async (s, where) => {
     await takeTheJob(s);
     await downTheHatch(s);
     await throughTheCellar(s);
@@ -703,22 +744,28 @@ describe('Pin limitations at e54480b (current behaviour; flip when the engine is
       ]),
     );
     expect(s.state.objects['iven-letter']!.carriedBy, where).toBe('hero');
+    expect(s.knows('iven-letter-read'), where).toBe(false);
     s.walk([19, 11], [17, 16]);
     expect(s.regionOf('hero'), where).toBe('receiving-hall');
-    let refused: unknown;
-    await s
-      .act('I read the letter.', 'interact', ['iven-letter'], cite('read-iven-letter', 'search'))
-      .catch((error: unknown) => (refused = error));
-    // LIMITATION. Required: the reader reads the letter wherever they carry it. At the pin the
-    // intent's reach is measured from the letter's place in the box, and the lore could only be
-    // found from the counting room anyway.
-    expect(String(refused), where).toMatch(
-      /Get closer first: Folded letter must be within 10 feet/,
+    await s.act(
+      'I read the letter.',
+      'interact',
+      ['iven-letter'],
+      cite('read-iven-letter', 'search'),
     );
-    expect(s.knows('iven-letter-read'), where).toBe(false);
+    expect(s.state.knowledge['character:hero']?.discoveredSecrets, where).toContain(
+      'iven-letter-read',
+    );
+    expect(s.state.knowledge['party']?.discoveredSecrets ?? [], where).not.toContain(
+      'iven-letter-read',
+    );
     expect(
       s.t.session.projectFor('player').handouts.map((handout) => handout.id),
       where,
-    ).not.toContain('unsent-letter');
+    ).toContain('unsent-letter');
+    expect(s.state.objectivesCompleted, where).toContain('guild-betrayal');
+    const back = restored(s);
+    expect(back.getState().knowledge, where).toEqual(s.state.knowledge);
+    expect(back.getState().objects['iven-letter']!.carriedBy, where).toBe('hero');
   });
 });

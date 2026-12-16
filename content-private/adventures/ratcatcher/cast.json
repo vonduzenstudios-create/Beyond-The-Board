@@ -171,6 +171,9 @@
       "locationId": "copper-hen",
       "cell": [30, 8],
       "faction": "neutral",
+      "departsWhen": {
+        "state-is": ["oswald-whereabouts", "fled"]
+      },
       "npc": {
         "attitude": "indifferent",
         "description": "A man-sized ratlike figure in a burgundy waistcoat and tiny spectacles, with impeccable manners.",

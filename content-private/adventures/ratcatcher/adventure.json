@@ -128,7 +128,7 @@
       "values": ["home", "fled", "surrendered"],
       "initial": "home",
       "visibility": "gm",
-      "setBy": "gm",
+      "setBy": "authored",
       "transitions": [
         ["home", "fled"],
         ["home", "surrendered"],

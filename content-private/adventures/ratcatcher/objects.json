@@ -665,7 +665,7 @@
       "name": "Iven's letter",
       "kind": "lore",
       "locationId": "copper-hen",
-      "discoverableFrom": ["counting-room"],
+      "foundOn": "iven-letter",
       "clue": "The letter is Iven Rusk's to his brother: he took the guild's fund out under the yard, one sack a night, and left eight coins behind in case he had to come back.",
       "gmNotes": "Player slip 4. Only by reading the letter once the box is open (interaction read-iven-letter); a search never finds this. The missing fortune is long gone and no new hoard lies under the inn."
     },

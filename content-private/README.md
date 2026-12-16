@@ -111,13 +111,22 @@ make it; everything else goes through the engine's own rules and the mock GM.
   not, truce, Oswald gone, panel open or shut), never which fee was collected; the truce morning
   is shown only if the party stays the night.
 
-### Engine findings and pin limitations (not fixed here)
+### Engine fixes and remaining findings
 
-Reproduced at the end of `tests/rulings.test.ts` where they touch this module. Each test asserts
-its setup like any other, then the engine's present behaviour under `LIMITATION`, with the module's
-requirement beside it; an engine fix turns the test red and says which assertions to flip. The
-search case checks both a locked and an unlocked but shut box, that the scripted search reached the
-GM's adjudication, and the knowledge, the slip and the objective.
+Three engine defects found here were fixed generically in the public engine (PR 50), and
+`tests/rulings.test.ts` ("Engine fixes: ...") now asserts the correct behaviour under every GM:
+
+- **Oswald's departure.** `cast.json` gives Oswald `departsWhen` on `oswald-whereabouts` = `fled`:
+  once driven off he is off the board, out of the player views, the GM's context and the interaction
+  targets, also after a reload. Departure stays an authored consequence (owner, 2026-12-16): the GM
+  may select the authored intimidation, but cannot remove him on its own, so `oswald-whereabouts`
+  is `setBy: authored`. Flight or surrender in a fight waits for combat (D4).
+- **The letter is found on the letter.** `iven-letter-read` is `foundOn: iven-letter`: a search
+  finds nothing while the box is shut (locked or not), and only the reader learns it.
+- **Reach to a carried object** is measured from its carrier, so the letter can be read in another
+  room by whoever carries it, and nobody else.
+
+Still open in the engine (not authorized for a fix):
 
 - **Escorted NPCs block narrow ways.** An escorted NPC is "neutral" on the board, so it cannot pass
   its leader in a one-square way and the leader cannot pass it (SRD 5.2.1 lets a creature move
@@ -125,9 +134,3 @@ GM's adjudication, and the knowledge, the slip and the objective.
   follow.
 - **Mechanism words.** The local mechanism ruling matches nearby objects' words before the object
   the player aimed at; the spur regions avoid it here.
-- **No NPC departure.** No consequence removes or moves an NPC, so a fled Oswald stays on the
-  board and in the GM's context; the module stops everything he could do (state, lines, notes).
-- **Lore is found by region, not by access.** A GM's search ruling in the counting room can reveal
-  the letter while the box is still locked (the authored read itself is guarded by the box).
-- **Reach to a carried object.** An intent's reach is measured from an object's authored place,
-  not from whoever carries it, so a letter carried away cannot be read elsewhere.
