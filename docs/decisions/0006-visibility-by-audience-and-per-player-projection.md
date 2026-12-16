@@ -33,5 +33,9 @@ current control in `src/audience.ts`. F9 is still planned.
   splitting, first person). Until then phase 3 AI context is keyed to the acting character and its
   location, never to the player's single projected location.
 
+Amendment (2026-12-16, ADR 0027): who hears a narration is separate from who holds knowledge.
+Narration goes to the whole table by default. Knowledge, its events and its journal entries stay
+scoped to their holder. Only outcomes marked `private` are narrated to their player alone.
+
 Visibility is region-level for now (you see the room you are in and rooms through open
 doorways). Line of sight is planned with the rules engine.

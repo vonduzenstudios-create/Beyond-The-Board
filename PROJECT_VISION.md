@@ -1918,6 +1918,23 @@ Adventures (amended 2026-12-15, ADR 0024)
   live in a separate private content repository, never in the
   public repository or public client bundles.
 
+Shared storytelling and character knowledge (approved 2026-12-16, ADR 0027)
+- Reproduce the social experience of a tabletop session. By
+  default the players hear the narration together, including
+  conversations and in-character whispers to one character.
+  Only the character it is addressed to acquires that knowledge.
+  Players are trusted to keep player and character knowledge
+  apart.
+- Authoritative world state, character knowledge and the
+  presentation audience are separate concepts and stay
+  independent.
+- Explicitly private communication remains supported for
+  exceptional cases: secret instructions, personal objectives
+  and deliberate GM discretion.
+- This refines "Private, player-specific knowledge and narration
+  are supported" under Secret information: private knowledge is
+  per character; private narration is the exception.
+
 Future human Game Master support (approved 2026-12-15)
 - The same adventure should support an AI GM or a human GM, with
   no separate version to write or maintain. A human GM can run

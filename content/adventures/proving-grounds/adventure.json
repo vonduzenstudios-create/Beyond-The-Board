@@ -131,8 +131,14 @@
       "faction": "neutral",
       "npc": {
         "attitude": "indifferent",
-        "description": "An old man with a lantern and a heavy ring of keys. He eyes visitors as if they were trouble.",
-        "gmNotes": "Tobin took silver from a grave robber called Marrow to keep people away from the shrine stairs, and he is ashamed of it. He carries the key to the iron door. He knows about the hidden vault door in the shrine (press the worn square of stone beside the seam to open it) but will only reveal it to someone he trusts (friendly). He stays in the entry hall unless someone leads him elsewhere. He fears the skeleton and believes it cannot be reasoned with. Flattery fails; honesty about the village's need, or respect for Saint Varra, moves him.",
+        "description": "An old man with a lantern. He eyes visitors as if they were trouble.",
+        "carrying": [
+          {
+            "item": { "kind": "key", "objectId": "iron-door" },
+            "looks": "a heavy ring of keys at his belt"
+          }
+        ],
+        "gmNotes": "Tobin took silver from a grave robber called Marrow to keep people away from the shrine stairs, and he is ashamed of it. He starts with the key to the iron door. He knows about the hidden vault door in the shrine (press the worn square of stone beside the seam to open it) but will only reveal it to someone he trusts (friendly). He stays in the entry hall unless someone leads him elsewhere. He fears the skeleton and believes it cannot be reasoned with. Flattery fails; honesty about the village's need, or respect for Saint Varra, moves him.",
         "knows": ["vault-door", "warden-bribe"]
       }
     },
@@ -144,13 +150,19 @@
       "faction": "hostile",
       "npc": {
         "attitude": "hostile",
-        "description": "A skeleton in rusted mail stands rigidly at attention, a cord with an old iron key around its neck.",
+        "description": "A skeleton in rusted mail stands rigidly at attention.",
+        "carrying": [
+          {
+            "item": { "kind": "key", "objectId": "reliquary" },
+            "looks": "a cord with an old iron key around its neck"
+          }
+        ],
         "gmNotes": "A guardian bound by an oath to the saint. It answers in creaks and gestures, not words, but understands speech. It will not let anyone take the key by force, yet it respects courtesy, prayer and anyone who honours the saint; if friendly it may hand over the key or even bow out of its oath. It is easily confused by things that look like orders from a superior.",
         "knows": ["vault-door"]
       }
     }
   ],
-  "gmBriefing": "Wren Ashford has come to the Old Crypt to recover Saint Varra's silver reliquary, which the village wants back for its shrine. The reliquary rests in a vault sealed behind a hidden door in the collapsed shrine below the entry hall. Old Tobin, the warden, keeps the keys and was paid by a grave robber to turn visitors away, but he is lonely, devout and frightened of the restless dead. The skeleton in the guard room is a bound guardian that wears the reliquary's key on a cord around its neck; it is not evil, only dutiful, and longs to be released from its oath. There is no combat in this playtest: violence should lead to complications, not fights. Reward creative, respectful and clever approaches; every obstacle has more than one solution.",
+  "gmBriefing": "Wren Ashford has come to the Old Crypt to recover Saint Varra's silver reliquary, which the village wants back for its shrine. The reliquary rests in a vault sealed behind a hidden door in the collapsed shrine below the entry hall. Old Tobin, the warden, starts with the keys and was paid by a grave robber to turn visitors away, but he is lonely, devout and frightened of the restless dead. The skeleton in the guard room is a bound guardian that starts with the reliquary's key on a cord around its neck; it is not evil, only dutiful, and longs to be released from its oath. There is no combat in this playtest: violence should lead to complications, not fights. Reward creative, respectful and clever approaches; every obstacle has more than one solution.",
   "objective": {
     "text": "Recover Saint Varra's silver reliquary from the sealed vault and open it.",
     "completeWhen": {
@@ -163,7 +175,7 @@
       "id": "iron-door",
       "name": "Iron-bound door",
       "description": "A heavy door banded with iron, between the passage and the guard room. It is locked.",
-      "gmNotes": "Tobin has the key. The lock is old (DC 15 to pick with Sleight of Hand); forcing it is loud (DC 17 Athletics) and wakes the guardian's attention.",
+      "gmNotes": "Tobin starts with the key. The lock is old (DC 15 to pick with Sleight of Hand); forcing it is loud (DC 17 Athletics) and wakes the guardian's attention.",
       "locationId": "old-crypt",
       "place": {
         "kind": "door",

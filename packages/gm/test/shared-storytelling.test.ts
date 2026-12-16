@@ -1,0 +1,216 @@
+import { loadContent, type ContentBundle } from '@btb/content';
+import { knowledgeRawContent } from '@btb/content/testing';
+import { createSaveFile, restoreSession } from '@btb/session';
+import { describe, expect, it } from 'vitest';
+import { knownThings } from '../src/context';
+import {
+  adjudicationContext,
+  isNarrationSafe,
+  narrationSafe,
+  Playtest,
+  type InterpretationContext,
+  type NarrationContext,
+} from '../src';
+import { GM_IDS, realContent } from './content';
+import { answer, says, ScriptedProvider } from './scripted';
+
+/**
+ * ADR 0027, shared storytelling: who hears a narration (the presentation audience) is kept apart
+ * from who learns what (character knowledge) and from what is true (world state). By default the
+ * whole table hears a whisper to one character; only that character learns it. Explicitly private
+ * outcomes reach their player alone. Neutral fixture (`knowledgeAdventureData`): two heroes, a
+ * guard and a keeper with authored topics.
+ */
+function fixture(): ContentBundle {
+  const result = loadContent(knowledgeRawContent());
+  if (!result.ok) throw new Error(result.problems.map((p) => p.message).join('\n'));
+  return result.bundle;
+}
+
+function withRealGms(): ContentBundle {
+  const real = realContent();
+  return { ...fixture(), gameMasters: real.gameMasters };
+}
+
+function playtest(gameMasterId = 'alpha', content = fixture()) {
+  const provider = new ScriptedProvider();
+  const t = new Playtest({
+    content,
+    gameMasterId,
+    adventureId: 'test-dungeon',
+    characterIds: ['hero-1', 'hero-2'],
+    provider,
+  });
+  return { t, provider };
+}
+
+const tell = (npcId: string, topic: string, knownBy: 'party' | 'actor', isPrivate = false) => ({
+  category: 'tell',
+  npcId,
+  topic,
+  knownBy,
+  private: isPrivate,
+});
+
+/** One no-roll conversation turn whose ruling is these consequences; returns what narration saw. */
+async function talk(
+  t: Playtest,
+  provider: ScriptedProvider,
+  actorId: string,
+  npcId: string,
+  text: string,
+  consequences: unknown[],
+): Promise<{ id: number; narration: NarrationContext }> {
+  let seen: NarrationContext | undefined;
+  provider.adjudicateOnce.push(
+    answer({ kind: 'resolve_without_roll', purpose: 'converse', consequences }),
+  );
+  provider.narrateOnce.push((context) => {
+    seen = context;
+    return says('The answer comes, low and quick.')();
+  });
+  const id = t.declare(text, 'talk', [npcId], actorId);
+  await t.settle();
+  if (!seen) throw new Error(`No narration for ${text}`);
+  return { id, narration: seen };
+}
+
+const MILLER = 'It was the miller who rang the bell, to warn us.';
+
+describe('shared storytelling: audience, character knowledge and world state (ADR 0027)', () => {
+  it('a whisper to one character is narrated to the table and learned by that character alone', async () => {
+    for (const gameMasterId of GM_IDS) {
+      const { t, provider } = playtest(gameMasterId, withRealGms());
+      const whisper = await talk(t, provider, 'hero-1', 'keeper', 'Quietly: who rang the bell?', [
+        tell('keeper', 'bell ringer', 'actor'),
+      ]);
+      // The table hears it ...
+      expect(whisper.narration.audience).toEqual({ kind: 'party' });
+      const told = whisper.narration.outcomes.find((o) => o.kind === 'told')!;
+      expect(told).toMatchObject({ text: MILLER, knownBy: 'hero', private: false });
+      const chronicle = t.state.chronicle.find((e) => e.adjudicationId === whisper.id)!;
+      expect(chronicle.holder).toEqual({ kind: 'party' });
+      // ... and only hero-1 learns it, mechanically and in the journal.
+      expect(t.state.knowledge['character:hero-1']?.told).toHaveLength(1);
+      expect(t.state.knowledge['character:hero-2']?.told ?? []).toEqual([]);
+      expect(t.state.knowledge['party']?.told ?? []).toEqual([]);
+      expect(t.state.adjudications[String(whisper.id)]?.confidedTo).toEqual(['hero-1']);
+
+      // Next, hero-2 acts. The GM sees that turn in the conversation, marked as known to hero-1
+      // alone; hero-2 does not know it, and the keeper has not told hero-2.
+      const next = t.declare('Who rang the bell?', 'talk', ['keeper'], 'hero-2');
+      const record = t.state.adjudications[String(next)]!;
+      const { context } = adjudicationContext(t.session.world, t.state, record, 1, 'A');
+      const exchange = context.recent.find((e) => e.heard.length > 0 && e.said.includes('Quietly'));
+      expect(exchange?.onlyKnownBy).toEqual(['hero']);
+      expect(context.known.some((thing) => thing.text === MILLER)).toBe(false);
+      const keeper = context.scene.creatures.find((c) => c.id === 'keeper')!;
+      expect(keeper.mind?.topics.find((topic) => topic.topic === 'bell ringer')?.heard).toBe(false);
+      // For hero-1 it is their own knowledge.
+      expect(knownThings(t.session.world, t.state, 'hero-1')).toContainEqual(
+        expect.objectContaining({ kind: 'told', text: MILLER, knownBy: 'actor' }),
+      );
+      await t.settle();
+    }
+  });
+
+  it('an explicitly private word reaches its player alone and stays out of the table conversation', async () => {
+    const { t, provider } = playtest();
+    const secret = await talk(t, provider, 'hero-1', 'keeper', 'Who rang the bell?', [
+      tell('keeper', 'bell ringer', 'actor', true),
+    ]);
+    expect(secret.narration.audience).toEqual({ kind: 'character', characterId: 'hero-1' });
+    expect(t.state.chronicle.find((e) => e.adjudicationId === secret.id)?.holder).toEqual({
+      kind: 'character',
+      characterId: 'hero-1',
+    });
+    expect(t.state.knowledge['character:hero-1']?.told[0]).toMatchObject({ private: true });
+    // A later table narration for hero-1 does not repeat it; hero-2's context never shows it.
+    const later = await talk(t, provider, 'hero-1', 'guard', 'Nice evening.', []);
+    expect(later.narration.audience).toEqual({ kind: 'party' });
+    expect(JSON.stringify(later.narration)).not.toContain('miller');
+    const next = t.declare('Anything new?', 'talk', ['keeper'], 'hero-2');
+    const record = t.state.adjudications[String(next)]!;
+    const { context } = adjudicationContext(t.session.world, t.state, record, 1, 'A');
+    expect(context.recent.some((e) => e.heard === 'The answer comes, low and quick.')).toBe(true);
+    expect(context.recent.some((e) => e.said === 'Who rang the bell?')).toBe(false);
+    await t.settle();
+  });
+
+  it('a turn mixing party knowledge and a private word is narrated privately', async () => {
+    const { t, provider } = playtest();
+    const mixed = await talk(t, provider, 'hero-1', 'keeper', 'Tell us everything.', [
+      tell('keeper', 'flood', 'party'),
+      tell('keeper', 'bell ringer', 'actor', true),
+    ]);
+    expect(mixed.narration.audience).toEqual({ kind: 'character', characterId: 'hero-1' });
+    // The party still learns the party topic, the character alone the private one.
+    expect(t.state.knowledge['party']?.told.map((e) => e.topic)).toEqual(['flood']);
+    expect(t.state.knowledge['character:hero-1']?.told.map((e) => e.topic)).toEqual([
+      'bell ringer',
+    ]);
+  });
+
+  it('a party topic and a whisper in one turn: the table hears both, each learned by its holder', async () => {
+    const { t, provider } = playtest();
+    const mixed = await talk(t, provider, 'hero-1', 'keeper', 'Tell us everything.', [
+      tell('keeper', 'flood', 'party'),
+      tell('keeper', 'bell ringer', 'actor'),
+    ]);
+    expect(mixed.narration.audience).toEqual({ kind: 'party' });
+    const told = mixed.narration.outcomes.filter((o) => o.kind === 'told');
+    expect(told.map((o) => ('knownBy' in o ? o.knownBy : undefined))).toEqual([undefined, 'hero']);
+  });
+
+  it('refuses private presentation of what the whole party learns', async () => {
+    const { t, provider } = playtest();
+    provider.adjudicateOnce.push(
+      answer({
+        kind: 'resolve_without_roll',
+        purpose: 'converse',
+        consequences: [tell('keeper', 'bell ringer', 'party', true)],
+      }),
+    );
+    t.declare('Who rang the bell?', 'talk', ['keeper'], 'hero-1');
+    await t.settle();
+    expect(t.state.knowledge['party']?.told ?? []).toEqual([]);
+    expect(
+      t.errors.some((error) => String(error).includes('narrated privately')) ||
+        t.metrics.some((metric) => metric.outcome === 'rejected'),
+    ).toBe(true);
+  });
+
+  it('a combined call never sees what the actor alone knows', async () => {
+    const { t, provider } = playtest();
+    await talk(t, provider, 'hero-1', 'keeper', 'Quietly: who rang the bell?', [
+      tell('keeper', 'bell ringer', 'actor'),
+    ]);
+    const id = t.declare('I look around.', 'improvise', [], 'hero-1');
+    const record = t.state.adjudications[String(id)]!;
+    const { context } = adjudicationContext(t.session.world, t.state, record, 1, 'A');
+    expect(context.known.some((thing) => thing.knownBy === 'actor')).toBe(true);
+    expect(isNarrationSafe(context)).toBe(false);
+    const safe = narrationSafe({
+      ...context,
+      check: { permitted: [] },
+    } as unknown as InterpretationContext);
+    expect(safe.known.every((thing) => thing.knownBy === 'party')).toBe(true);
+    await t.settle();
+  });
+
+  it('keeps who learned what, and who heard it, across save and restore', async () => {
+    const { t, provider } = playtest();
+    const whisper = await talk(t, provider, 'hero-1', 'keeper', 'Quietly: who rang the bell?', [
+      tell('keeper', 'bell ringer', 'actor'),
+    ]);
+    const save = createSaveFile(t.session);
+    const restored = restoreSession(JSON.parse(JSON.stringify(save)), fixture());
+    if (!restored.ok) throw new Error(restored.problems.join('\n'));
+    const state = restored.session.getState();
+    expect(state.adjudications[String(whisper.id)]?.confidedTo).toEqual(['hero-1']);
+    expect(state.knowledge['character:hero-1']?.told).toEqual(
+      t.state.knowledge['character:hero-1']?.told,
+    );
+    expect(state.chronicle).toEqual(t.state.chronicle);
+  });
+});

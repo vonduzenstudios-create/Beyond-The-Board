@@ -143,7 +143,8 @@ export function predictedNarrationContext(
             kind: 'discovery',
             name: secret.name,
             clue: secret.clue,
-            private: consequence.knownBy === 'actor',
+            ...(consequence.knownBy === 'actor' ? { knownBy: context.actor.name } : {}),
+            private: consequence.private,
           });
         }
         break;
@@ -188,12 +189,16 @@ export function predictedNarrationContext(
         }
         break;
       }
+      case 'tell':
+        // Never combined: a told topic's text is not in a narration-safe context.
+        break;
       default:
         outcomes.push({
           kind: 'fact',
           category: consequence.category,
           text: consequence.text,
-          private: consequence.knownBy === 'actor',
+          ...(consequence.knownBy === 'actor' ? { knownBy: context.actor.name } : {}),
+          private: consequence.private,
         });
     }
   }
@@ -234,8 +239,13 @@ export function predictedNarrationContext(
           id: c.id,
           name: c.name,
           description: c.description,
+          effects: [...c.effects],
           inRoom: c.inRoom,
           regionNames: [...c.regionNames],
+          ...(c.carrying ? { carrying: [...c.carrying] } : {}),
+          ...(c.handedOver
+            ? { handedOver: c.handedOver.map((h) => ({ item: h.item, heldBy: [...h.heldBy] })) }
+            : {}),
         })),
       objects: context.scene.objects
         .filter((o) => context.intent.targetIds.includes(o.id) || o.inRoom)
@@ -248,7 +258,7 @@ export function predictedNarrationContext(
         })),
     },
     known: context.known
-      .filter((thing) => thing.kind === 'discovery' && !thing.private)
+      .filter((thing) => thing.kind === 'discovery' && thing.knownBy === 'party')
       .map((thing) => ({ title: thing.title, text: thing.text })),
     // Announced only when the proposal provably completes it (see predictedComplete); the
     // engine records the real completion (ADR 0023, ADR 0024).
@@ -263,7 +273,7 @@ export function predictedNarrationContext(
       .map((objective) => objective.text),
     adventureEnding: null,
     recent: context.recent,
-    holder: { kind: 'party' },
+    audience: { kind: 'party' },
   };
 }
 

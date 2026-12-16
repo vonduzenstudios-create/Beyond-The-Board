@@ -68,6 +68,7 @@ export function applyEvent(state: SessionState, event: GameEvent): SessionState 
         capAt: p.capAt,
         terminal: null,
         narrated: false,
+        confidedTo: [],
       };
       return {
         ...withTranscript(putRecord(next, record), {
@@ -222,12 +223,36 @@ export function applyEvent(state: SessionState, event: GameEvent): SessionState 
         attitude: event.payload.to,
       }));
     case 'SecretDiscovered':
-      return updateKnowledge(next, event.payload.holder, (record) => ({
-        ...record,
-        discoveredSecrets: [
-          ...new Set([...record.discoveredSecrets, event.payload.secretId]),
-        ].sort(),
-      }));
+      return updateKnowledge(
+        confided(next, event.payload.holder),
+        event.payload.holder,
+        (record) => ({
+          ...record,
+          discoveredSecrets: [
+            ...new Set([...record.discoveredSecrets, event.payload.secretId]),
+          ].sort(),
+        }),
+      );
+    case 'TopicTold': {
+      const p = event.payload;
+      return updateKnowledge(confided(next, p.holder), p.holder, (record) =>
+        record.told.some((entry) => entry.npcId === p.npcId && entry.topic === p.topic)
+          ? record
+          : {
+              ...record,
+              told: [
+                ...record.told,
+                {
+                  seq: event.seq,
+                  npcId: p.npcId,
+                  topic: p.topic,
+                  text: p.text,
+                  private: p.private,
+                },
+              ],
+            },
+      );
+    }
     case 'ObjectStateChanged': {
       const object = state.objects[event.payload.objectId];
       if (!object)
@@ -254,7 +279,7 @@ export function applyEvent(state: SessionState, event: GameEvent): SessionState 
       }));
     case 'FactRecorded': {
       const p = event.payload;
-      let result = updateKnowledge(next, p.holder, (record) => ({
+      let result = updateKnowledge(confided(next, p.holder), p.holder, (record) => ({
         ...record,
         facts: [
           ...record.facts,
@@ -273,22 +298,41 @@ export function applyEvent(state: SessionState, event: GameEvent): SessionState 
     }
     case 'ItemTransferred': {
       const { item, from, to } = event.payload;
+      let moved: SessionState;
       if (item.kind === 'object') {
         const object = state.objects[item.objectId];
         if (!object) throw new Error(`ItemTransferred for unknown object ${item.objectId}`);
-        return {
+        moved = {
           ...next,
           objects: {
             ...state.objects,
             [object.id]: { ...object, carriedBy: to, rev: object.rev + 1 },
           },
         };
+      } else {
+        const holders = (state.keys?.[item.objectId] ?? []).filter((id) => id !== from);
+        moved = {
+          ...next,
+          keys: { ...state.keys, [item.objectId]: [...new Set([...holders, to])].sort() },
+        };
       }
-      const holders = (state.keys?.[item.objectId] ?? []).filter((id) => id !== from);
-      return {
-        ...next,
-        keys: { ...state.keys, [item.objectId]: [...new Set([...holders, to])].sort() },
-      };
+      // What a creature carries is part of it: a ruling read before the handover is stale after
+      // it (ADR 0016 revisions; found in the R4 live regression, where they stayed the same).
+      for (const id of new Set([from, to])) {
+        if (id !== null && moved.creatures[id]) moved = updateCreature(moved, id, (c) => c);
+      }
+      // The party remembers a handover it took part in; who holds the item now stays in objects
+      // and keys, the one record of ownership.
+      const witnessed = [from, to].some(
+        (id) => id !== null && moved.creatures[id]?.faction === 'party',
+      );
+      if (witnessed) {
+        moved = updateKnowledge(moved, { kind: 'party' }, (record) => ({
+          ...record,
+          handovers: [...record.handovers, { seq: event.seq, item: { ...item }, from, to }],
+        }));
+      }
+      return moved;
     }
     case 'ObjectiveCompleted': {
       const id = event.payload.objectiveId ?? SHORTHAND_OBJECTIVE_ID;
@@ -458,6 +502,19 @@ function updateKnowledge(
     ...state,
     knowledge: { ...state.knowledge, [key]: change(state.knowledge[key] ?? emptyKnowledge()) },
   };
+}
+
+/**
+ * Knowledge one character alone keeps, learned in the adjudication holding attention, is noted on
+ * its record (ADR 0027): the table may hear that narration, but later contexts know that only
+ * these characters learned it in the world.
+ */
+function confided(state: SessionState, holder: Holder): SessionState {
+  const adjudicationId = state.attention?.adjudicationId;
+  if (holder.kind !== 'character' || adjudicationId === undefined) return state;
+  const record = state.adjudications[String(adjudicationId)];
+  if (!record || record.confidedTo.includes(holder.characterId)) return state;
+  return putRecord(state, { ...record, confidedTo: [...record.confidedTo, holder.characterId] });
 }
 
 function putRecord(state: SessionState, record: AdjudicationRecord): SessionState {

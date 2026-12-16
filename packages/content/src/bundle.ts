@@ -11,6 +11,9 @@ import {
   ACTOR_PLACEHOLDER,
   AdventureSchema,
   adventureObjectives,
+  npcKnows,
+  npcTopic,
+  npcUsesV2,
   type Adventure,
 } from './adventure';
 import { conditionLeaves, type Condition } from './conditions';
@@ -192,11 +195,12 @@ function checkDeclaredState(
     adventure.state.length > 0 ||
     adventure.objectives.length > 0 ||
     adventure.endings.length > 0 ||
-    adventure.interactions.length > 0;
+    adventure.interactions.length > 0 ||
+    adventure.placements.some((placement) => placement.npc && npcUsesV2(placement.npc));
   if (usesV2 && adventure.schemaVersion < 2) {
     problems.push({
       path,
-      message: 'state, objectives, endings and interactions need schemaVersion 2',
+      message: 'state, objectives, endings, interactions and NPC knowledge need schemaVersion 2',
     });
   }
   if (adventure.objective && adventure.objectives.length > 0) {
@@ -352,6 +356,13 @@ function checkDeclaredState(
           if (!variable) problem(`unknown state "${consequence.id}"`);
           else if (!variable.values.includes(consequence.value))
             problem(`state "${consequence.id}" has no value "${consequence.value}"`);
+          break;
+        }
+        case 'tell': {
+          const placement = adventure.placements.find((p) => p.entityId === consequence.npcId);
+          if (!placement?.npc) problem(`"${consequence.npcId}" is not an NPC`);
+          else if (!npcTopic(placement.npc, consequence.topic))
+            problem(`"${consequence.npcId}" holds nothing on topic "${consequence.topic}"`);
           break;
         }
         default:
@@ -529,11 +540,47 @@ function checkAdventureExtras(
         message: `party character "${placement.entityId}" cannot have NPC data`,
       });
     }
-    for (const id of placement.npc.knows) {
-      if (!secretIds.has(id)) {
+    const npcPath = `NPC "${placement.entityId}"`;
+    for (const carried of placement.npc.carrying) {
+      const object = adventure.objects.find((o) => o.id === carried.item.objectId);
+      if (!object) {
         problems.push({
           path,
-          message: `NPC "${placement.entityId}" knows unknown secret "${id}"`,
+          message: `${npcPath} carries unknown object "${carried.item.objectId}"`,
+        });
+      } else if (carried.item.kind === 'key' && !object.keyHolders.includes(placement.entityId)) {
+        problems.push({
+          path,
+          message: `${npcPath} is described carrying the key to "${object.id}" but is not one of its keyHolders`,
+        });
+      } else if (carried.item.kind === 'object') {
+        problems.push({
+          path,
+          message: `${npcPath} cannot start carrying "${object.id}": objects start where they lie`,
+        });
+      }
+    }
+    const topics = new Set<string>();
+    for (const entry of npcKnows(placement.npc)) {
+      if (entry.secretId !== undefined && !secretIds.has(entry.secretId)) {
+        problems.push({ path, message: `${npcPath} knows unknown secret "${entry.secretId}"` });
+      }
+      if (topics.has(entry.topic)) {
+        problems.push({ path, message: `${npcPath} has topic "${entry.topic}" twice` });
+      }
+      topics.add(entry.topic);
+    }
+    for (const belief of placement.npc.believes) {
+      if (topics.has(belief.topic)) {
+        problems.push({ path, message: `${npcPath} has topic "${belief.topic}" twice` });
+      }
+      topics.add(belief.topic);
+    }
+    for (const topic of placement.npc.doesNotKnow) {
+      if (topics.has(topic)) {
+        problems.push({
+          path,
+          message: `${npcPath} both holds and does not know topic "${topic}"`,
         });
       }
     }

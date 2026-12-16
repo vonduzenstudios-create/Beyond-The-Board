@@ -159,6 +159,15 @@ export function projectForPlayer(
         private: key !== 'party',
       });
     }
+    for (const told of record.told) {
+      const npc = state.creatures[told.npcId];
+      journal.push({
+        kind: 'told',
+        title: npc?.name ?? world.content.creatures.get(npc?.templateId ?? '')?.name ?? told.npcId,
+        text: told.text,
+        private: key !== 'party',
+      });
+    }
   }
 
   return {

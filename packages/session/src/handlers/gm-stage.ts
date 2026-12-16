@@ -1,3 +1,4 @@
+import { npcTopic } from '@btb/content';
 import {
   consequenceWithinBound,
   ENGINE_CATEGORIES,
@@ -378,6 +379,14 @@ function boundProblem(
       return bound.entityIds.every((id) => state.creatures[id]) ? undefined : 'Unknown creature.';
     case 'set-state':
       return stateRulingProblem(world, bound.id, bound.values);
+    case 'tell': {
+      const placement = world.adventure.placements.find((p) => p.entityId === bound.npcId);
+      if (!placement?.npc) return `${bound.npcId} is not an NPC.`;
+      const unheld = bound.topics.find((topic) => !npcTopic(placement.npc, topic));
+      return unheld === undefined
+        ? undefined
+        : `${bound.npcId} holds nothing on topic "${unheld}": an NPC tells only their own topics.`;
+    }
     default:
       return undefined;
   }
@@ -400,6 +409,8 @@ function describeConsequence(consequence: Consequence): string {
       return `rename-entity ${consequence.entityId}`;
     case 'set-state':
       return `set-state ${consequence.id} -> ${consequence.value}`;
+    case 'tell':
+      return `tell ${consequence.npcId} "${consequence.topic}"`;
     default:
       return `a ${consequence.category} fact`;
   }
@@ -421,6 +432,7 @@ function boundAccessProblem(
     dealsWith(world, state, record.actorId, id, record.targetIds)?.reason;
   switch (bound.category) {
     case 'npc-attitude':
+    case 'tell':
       return deal(bound.npcId);
     case 'temporary-effect':
     case 'rename-entity': {
@@ -491,7 +503,9 @@ function repeatedCheckProblem(
                   ? `cus:${bound.items.map(itemKey).sort().join(',')}`
                   : bound.category === 'set-state'
                     ? `state:${bound.id}`
-                    : bound.category,
+                    : bound.category === 'tell'
+                      ? `tell:${bound.npcId}:${[...bound.topics].sort().join(',')}`
+                      : bound.category,
         )
         .sort(),
     ]);

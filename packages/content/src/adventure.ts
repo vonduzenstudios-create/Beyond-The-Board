@@ -4,6 +4,7 @@ import {
   ActionPurposeSchema,
   AttitudeSchema,
   ConsequenceSchema,
+  ItemRefSchema,
   ObjectStateSchema,
   ProvenanceSchema,
   SkillSchema,
@@ -24,6 +25,118 @@ export const LocationSchema = z.object({
 });
 export type LocationDefinition = z.infer<typeof LocationSchema>;
 
+/** What an NPC can be asked about, by a short topic name unique to that NPC (ADR 0024, R4). */
+export const NpcTopicNameSchema = z.string().trim().min(1).max(60);
+
+/**
+ * Something an NPC knows, true in the adventure (ADR 0024, R4). `text` is what they say when they
+ * tell it; `secretId` names the secret that telling it reveals. A version 1 entry is a bare secret
+ * id: the topic is that id and the secret's clue is what they say.
+ */
+export const NpcKnowsSchema = z
+  .strictObject({
+    topic: NpcTopicNameSchema,
+    text: z.string().trim().min(1).max(400).optional(),
+    secretId: ContentIdSchema.optional(),
+  })
+  .refine((entry) => entry.text !== undefined || entry.secretId !== undefined, {
+    message: 'a known topic needs text, a secretId or both',
+  });
+export type NpcKnows = z.infer<typeof NpcKnowsSchema>;
+
+/**
+ * Something an NPC holds to be so and would say (ADR 0024, R4). `sincere: false` marks deliberate
+ * misinformation: the NPC knows better and says it anyway. Either way the text is not true in the
+ * adventure; only the server knows that.
+ */
+export const NpcBeliefSchema = z.strictObject({
+  topic: NpcTopicNameSchema,
+  text: z.string().trim().min(1).max(400),
+  sincere: z.boolean().default(true),
+});
+export type NpcBelief = z.infer<typeof NpcBeliefSchema>;
+
+/**
+ * How something an NPC starts with looks while they still have it (ADR 0024, R4): "a heavy ring of
+ * keys at his belt". Shown only while the engine says they hold the item; once it changes hands
+ * it is no longer described on them, whatever the description or earlier narration said.
+ */
+export const NpcCarryingSchema = z.strictObject({
+  item: ItemRefSchema,
+  looks: z.string().trim().min(1).max(200),
+});
+export type NpcCarrying = z.infer<typeof NpcCarryingSchema>;
+
+export const NpcSchema = z.object({
+  attitude: AttitudeSchema,
+  /**
+   * What anyone meeting them can tell that does not change in play: build, face, clothes, manner.
+   * Not what they carry, their condition or where they are; those are game state (ADR 0024, R4).
+   */
+  description: NonEmptyTextSchema,
+  /** What they visibly carry at the start, described while they still hold it (R4). */
+  carrying: z.array(NpcCarryingSchema).max(6).default([]),
+  /** Server-only: motives, secrets and how they behave. Never sent to a client. */
+  gmNotes: NonEmptyTextSchema,
+  /**
+   * Server-only: what this NPC knows and could tell (version 1: secret ids; version 2 also
+   * `{ topic, text, secretId? }`). Anything not here or in `believes` they do not know.
+   */
+  knows: z.array(z.union([ContentIdSchema, NpcKnowsSchema])).default([]),
+  /** Server-only (R4): what they hold to be so, wrongly or as a deliberate lie. */
+  believes: z.array(NpcBeliefSchema).default([]),
+  /** Server-only (R4): topics they are asked about and honestly cannot answer. */
+  doesNotKnow: z.array(NpcTopicNameSchema).default([]),
+  /** Server-only (R4): what they want, most important first. */
+  goals: z.array(z.string().trim().min(1).max(200)).max(6).default([]),
+  /** Server-only (R4): what they will not do or say, and under what conditions. */
+  limits: z.string().trim().min(1).max(400).optional(),
+  /** Server-only (R4): what changes their mind. */
+  movedBy: z.string().trim().min(1).max(400).optional(),
+  /** Server-only (R4): sample lines in their own voice. */
+  voice: z.array(z.string().trim().min(1).max(200)).max(4).default([]),
+});
+export type Npc = z.infer<typeof NpcSchema>;
+
+/** An NPC's known topics, with version 1 secret ids read as topics named by the secret id. */
+export function npcKnows(npc: Npc | undefined): NpcKnows[] {
+  return (npc?.knows ?? []).map((entry) =>
+    typeof entry === 'string' ? { topic: entry, secretId: entry } : entry,
+  );
+}
+
+/** Whether an NPC knows a secret, and so can tell it. */
+export function npcKnowsSecret(npc: Npc | undefined, secretId: string): boolean {
+  return npcKnows(npc).some((entry) => entry.secretId === secretId);
+}
+
+/** What an NPC would say on a topic, true or not, if they hold anything on it. */
+export function npcTopic(
+  npc: Npc | undefined,
+  topic: string,
+):
+  | { readonly kind: 'knows'; readonly entry: NpcKnows }
+  | { readonly kind: 'believes'; readonly entry: NpcBelief }
+  | undefined {
+  const known = npcKnows(npc).find((entry) => entry.topic === topic);
+  if (known) return { kind: 'knows', entry: known };
+  const belief = npc?.believes.find((entry) => entry.topic === topic);
+  return belief ? { kind: 'believes', entry: belief } : undefined;
+}
+
+/** Whether an NPC placement uses any version 2 knowledge field. */
+export function npcUsesV2(npc: Npc): boolean {
+  return (
+    npc.knows.some((entry) => typeof entry !== 'string') ||
+    npc.believes.length > 0 ||
+    npc.doesNotKnow.length > 0 ||
+    npc.goals.length > 0 ||
+    npc.limits !== undefined ||
+    npc.movedBy !== undefined ||
+    npc.voice.length > 0
+  );
+}
+
 export const PlacementSchema = z.object({
   entityId: ContentIdSchema,
   templateId: ContentIdSchema,
@@ -32,17 +145,7 @@ export const PlacementSchema = z.object({
   cell: z.tuple([z.number().int().nonnegative(), z.number().int().nonnegative()]),
   faction: FactionSchema,
   /** Non-player characters the GM can talk for. Server-only fields are marked. */
-  npc: z
-    .object({
-      attitude: AttitudeSchema,
-      /** What anyone meeting them can tell. */
-      description: NonEmptyTextSchema,
-      /** Server-only: motives, secrets and how they behave. Never sent to a client. */
-      gmNotes: NonEmptyTextSchema,
-      /** Server-only: secrets this NPC knows and could reveal. */
-      knows: z.array(ContentIdSchema).default([]),
-    })
-    .optional(),
+  npc: NpcSchema.optional(),
 });
 export type Placement = z.infer<typeof PlacementSchema>;
 

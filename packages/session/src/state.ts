@@ -16,6 +16,7 @@ import {
   CheckSpecSchema,
   DiceRequestSchema,
   IntentTypeSchema,
+  ItemRefSchema,
   ObjectStateSchema,
   PreconditionSchema,
   RawDieSchema,
@@ -81,6 +82,36 @@ export const KnowledgeRecordSchema = z.object({
   revealedRegions: z.record(ContentIdSchema, z.array(ContentIdSchema)),
   discoveredSecrets: z.array(ContentIdSchema),
   facts: z.array(FactRecordSchema),
+  /**
+   * What NPCs told this holder (ADR 0024, R4): the authored text by NPC and topic, kept for good.
+   * True or not is never recorded here; content knows.
+   */
+  /**
+   * Handovers this holder saw (ADR 0024, R4): who gave what to whom. Knowledge of events, not an
+   * inventory: who holds an item now is always read from objects and keys.
+   */
+  handovers: z
+    .array(
+      z.object({
+        seq: z.number().int().nonnegative(),
+        item: ItemRefSchema,
+        from: ContentIdSchema.nullable(),
+        to: ContentIdSchema,
+      }),
+    )
+    .default([]),
+  told: z
+    .array(
+      z.object({
+        seq: z.number().int().nonnegative(),
+        npcId: ContentIdSchema,
+        topic: z.string(),
+        text: z.string(),
+        /** Narrated to the holder's player alone (ADR 0027). */
+        private: z.boolean().default(false),
+      }),
+    )
+    .default([]),
   /**
    * Rooms described to this holder (`location/region`), with the states of the objects described
    * then: a room is introduced once, and a return visit reports only what changed.
@@ -165,6 +196,11 @@ export const AdjudicationRecordSchema = z.object({
   capAt: z.number().int().nonnegative(),
   terminal: z.object({ reason: z.string() }).nullable(),
   narrated: z.boolean(),
+  /**
+   * Characters who alone learned something in this adjudication (ADR 0027). The table may have
+   * heard its narration; only they know it in the world.
+   */
+  confidedTo: z.array(ContentIdSchema).default([]),
 });
 export type AdjudicationRecord = z.infer<typeof AdjudicationRecordSchema>;
 
@@ -290,7 +326,14 @@ export const SessionStateSchema = z.object({
 export type SessionState = z.infer<typeof SessionStateSchema>;
 
 export function emptyKnowledge(): KnowledgeRecord {
-  return { revealedRegions: {}, discoveredSecrets: [], facts: [], describedRooms: {} };
+  return {
+    revealedRegions: {},
+    discoveredSecrets: [],
+    facts: [],
+    told: [],
+    handovers: [],
+    describedRooms: {},
+  };
 }
 
 export function knowledgeOf(state: SessionState, key: HolderKey): KnowledgeRecord {

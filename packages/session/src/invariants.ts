@@ -1,3 +1,4 @@
+import { npcTopic } from '@btb/content';
 import { cellKey, isFloor } from '@btb/spatial';
 import { TERMINAL_STATUSES } from '@btb/protocol';
 import { creatureFootprint } from './knowledge';
@@ -123,6 +124,13 @@ export function checkInvariants(
     for (const secretId of record.discoveredSecrets) {
       if (!world.adventure.secrets.some((secret) => secret.id === secretId)) {
         problems.push(`Knowledge ${key} names unknown secret ${secretId}`);
+      }
+    }
+    // Only what the adventure gives that NPC can have been told (ADR 0024, R4).
+    for (const told of record.told) {
+      const npc = world.adventure.placements.find((p) => p.entityId === told.npcId)?.npc;
+      if (!npcTopic(npc, told.topic)) {
+        problems.push(`Knowledge ${key} holds "${told.topic}", which ${told.npcId} does not hold`);
       }
     }
   }

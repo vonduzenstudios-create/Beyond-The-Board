@@ -214,6 +214,8 @@ export const SecretDiscoveredEventSchema = event(
     clue: z.string(),
     locationId: ContentIdSchema,
     holder: HolderSchema,
+    /** Narrated to the holder's player alone (ADR 0027); otherwise the table hears it. */
+    private: z.boolean().default(false),
   }),
 );
 
@@ -244,6 +246,8 @@ export const FactRecordedEventSchema = event(
     subjectIds: z.array(ContentIdSchema),
     text: z.string(),
     holder: HolderSchema,
+    /** Narrated to the holder's player alone (ADR 0027); otherwise the table hears it. */
+    private: z.boolean().default(false),
     /**
      * NPC subjects who remember it: those who could perceive the action (ADR 0023). Absent in
      * events from before it was recorded: then every NPC subject remembers it.
@@ -300,6 +304,22 @@ export const InteractionResolvedEventSchema = event(
     adjudicationId: AdjudicationIdSchema,
     interactionId: ContentIdSchema,
     result: z.enum(['success', 'failure']),
+  }),
+);
+
+/**
+ * An NPC told what they know or believe on an authored topic (ADR 0024, R4). `text` is the
+ * authored text, never the GM's; the holder keeps it. Whether it is true stays on the server.
+ */
+export const TopicToldEventSchema = event(
+  'TopicTold',
+  z.object({
+    npcId: ContentIdSchema,
+    topic: z.string(),
+    text: z.string(),
+    holder: HolderSchema,
+    /** Narrated to the holder's player alone (ADR 0027); otherwise the table hears it. */
+    private: z.boolean().default(false),
   }),
 );
 
@@ -429,6 +449,7 @@ export const GameEventSchema = z.discriminatedUnion('type', [
   AdventureStateChangedEventSchema,
   EndingReachedEventSchema,
   InteractionResolvedEventSchema,
+  TopicToldEventSchema,
   ConsequenceNotAppliedEventSchema,
   AdjudicationEndedEventSchema,
   RoomDescribedEventSchema,

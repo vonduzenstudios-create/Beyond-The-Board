@@ -67,7 +67,8 @@ validated, tested with a scripted GM. The orchestrator, prompts, providers and s
    cancellation and retries.
 7. **Narration** (streamed). The narration context is separate from the adjudication context and
    receives only confirmed outcomes, authorized discoveries, and knowledge appropriate for each
-   recipient. Private narration goes only to the player it concerns. Keyword checks for secret
+   recipient. Narration goes to the whole table by default, even for what one character alone learns
+   (ADR 0027); only outcomes marked `private` are narrated to their player alone. Keyword checks for secret
    terms are at most a backstop. Narration happens in a **presentation stage** that keeps the GM's
    attention, so the next queued action does not interrupt it. It ends when the stream finishes
    and a configurable pacing allowance has passed, when the host skips, or on timeout; no client
@@ -262,8 +263,23 @@ of the other result; a context listing interactions is not narration-safe (no pa
 narration, and path C contexts carry none). A discovery never opens, moves or operates what it
 reveals: a found container is closed and full until someone opens it.
 
-Planned for phase 3 step 5. `escort` is an engine category like `custody`. NPC
-knowledge reaches narration only through a `tell` consequence. Retrieval is scoped to the actor's
+NPC knowledge (implemented, R4a). An NPC's `mind` in the adjudication context lists the topics it
+can tell, each with what it says and whether it is a fact, a sincere belief or a lie, and whether
+the party already heard it, plus what it does not know, its goals, limits, what moves it and voice
+lines. The GM shares a topic with a `tell` consequence (an engine category): with no roll in
+ordinary conversation, behind a persuasion check when the NPC would not freely give it. The
+session refuses a topic the NPC does not hold; a heard topic is repeated with no roll. Narration
+receives only the authored text of what was told and what the recipients heard before, never the
+mind itself, and never which texts are false.
+
+Possessions and other mutable facts (implemented, R4a). Descriptions and GM notes say how things
+stood when the adventure began. Every adjudication and narration context lists, per creature,
+what it visibly carries now and what it was seen to hand over (with who has it), read from the one
+ownership record; narration also gets each creature's effects. These outrank descriptions and
+earlier prose; grounding refuses a narration that has a creature still holding what it handed
+over. See ADR 0024, R4a notes, for the live regression that led to it.
+
+Planned for phase 3 step 5 (R4b to R6). `escort` is an engine category like `custody`. Retrieval is scoped to the actor's
 room with a token budget; `contextRichness` (`full` or `lean`) varies descriptive content only,
 never the mechanical surface. GM answers may carry an `authoringGap` note for the author.
 

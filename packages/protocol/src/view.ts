@@ -200,10 +200,13 @@ export const PlayerViewSchema = z.object({
       command: CommandSchema.optional(),
     }),
   ),
-  /** What your characters know: discoveries and recorded facts (audit F8). */
+  /**
+   * What your characters know: discoveries, recorded facts and what NPCs told them (audit F8, ADR
+   * 0024 R4). A `told` entry's title is the NPC's name.
+   */
   journal: z.array(
     z.object({
-      kind: z.enum(['discovery', 'fact']),
+      kind: z.enum(['discovery', 'fact', 'told']),
       title: z.string(),
       text: z.string(),
       private: z.boolean(),

@@ -171,6 +171,11 @@ browser. The Claude provider, the durable spend ledger and the client's WebSocke
   `prepare`/`commit`, `replay` and `checkInvariants`). Each durable change (events, ledger change, or a ledger change alone) is
   appended to a journal at its own journal position and flushed before anything is acknowledged; recovery is snapshot plus journal replay through the
   reducers, followed by `checkInvariants`.
+- **Ownership and knowledge** (_implemented_, ADR 0023 and ADR 0024 R4a). Content is the
+  enduring definition; who holds what is session state (objects' `carriedBy`, `keys`), changed only
+  by `custody`; what someone saw or was told is knowledge (`KnowledgeRecord`: discoveries, facts,
+  `told` topics, witnessed `handovers`). GM and narration contexts read possessions from state,
+  never from descriptions (`packages/session/src/possessions.ts`).
 - **AI spend** (_implemented_, ADR 0021). A durable reservation precedes every billable request; a reservation with no
   recorded response after a crash is an unknown outcome, counted in full and not resent by default.
 

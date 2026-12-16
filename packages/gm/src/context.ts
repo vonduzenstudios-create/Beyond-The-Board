@@ -1,4 +1,10 @@
-import { conditionLeaves, type Condition, type GameMasterProfile } from '@btb/content';
+import {
+  conditionLeaves,
+  npcKnows,
+  type Condition,
+  type GameMasterProfile,
+  type Npc,
+} from '@btb/content';
 import type { Basis } from '@btb/protocol';
 import {
   abilityModifier,
@@ -35,6 +41,7 @@ import {
   effectiveSettings,
   isCreatureVisibleToParty,
   isObjectVisibleToParty,
+  visiblePossessions,
   knowledgeOf,
   objectRegionIds,
   presenceKey,
@@ -112,19 +119,59 @@ export interface SceneCreature {
   readonly inRoom: boolean;
   /** Adjudication only. */
   readonly gmNotes?: string;
-  /** Adjudication only: secrets this NPC could tell. */
+  /** Adjudication only: secrets this NPC could tell (their topics' `secretId`s). */
   readonly knows?: readonly string[];
+  /**
+   * Adjudication only (ADR 0024, R4): what this NPC holds and wants, as the adventure authors it.
+   * Never in a narration-safe context.
+   */
+  readonly mind?: NpcMind;
   /**
    * Adjudication only for NPCs: objects this creature carries a key to, as the engine tracks it
    * now (ADR 0023). Handing a key over is a custody consequence; it unlocks nothing by itself.
    */
   readonly carriesKeyTo?: readonly string[];
+  /**
+   * What it visibly holds now, from the engine's ownership record (ADR 0024, R4): this outranks its
+   * description, which says only how it looked when the adventure began.
+   */
+  readonly carrying?: readonly string[];
+  /**
+   * What the party saw it hand over or lose, which it no longer holds, and who has it now. It may
+   * remember, resent or want it back; it does not have it.
+   */
+  readonly handedOver?: readonly { readonly item: string; readonly heldBy: readonly string[] }[];
   /** Whether the actor could hand something to this creature, or take it, without moving. */
   readonly withinReach: boolean;
   /** Whether this creature can hear the actor now (open ways, within earshot). */
   readonly canHear: boolean;
   /** What the NPC remembers about the party. */
   readonly memory: readonly string[];
+}
+
+/**
+ * An NPC's authored knowledge and motives (ADR 0024, R4), adjudication only. `topics` is all they
+ * can tell with a `tell` consequence, by topic: `fact` is true in the adventure, `belief` is what
+ * they sincerely hold and is wrong, `lie` is deliberate misinformation they know to be false.
+ * `heard` marks a topic the actor (or the party) already has from them: asking again repeats it,
+ * with no roll. Anything not listed they do not know.
+ */
+export interface NpcMind {
+  readonly topics: readonly {
+    readonly topic: string;
+    readonly says: string;
+    readonly truth: 'fact' | 'belief' | 'lie';
+    readonly secretId?: string;
+    readonly heard: boolean;
+  }[];
+  /** Topics they are asked about and honestly cannot answer. */
+  readonly doesNotKnow: readonly string[];
+  /** Most important first. */
+  readonly goals: readonly string[];
+  readonly limits?: string;
+  readonly movedBy?: string;
+  /** Sample lines in their own voice. */
+  readonly voice: readonly string[];
 }
 
 export interface SceneObject {
@@ -219,11 +266,12 @@ export interface SceneInteraction {
 }
 
 export interface KnownThing {
-  readonly kind: 'discovery' | 'fact';
+  readonly kind: 'discovery' | 'fact' | 'told';
   readonly title: string;
   readonly text: string;
   readonly subjectIds: readonly string[];
-  readonly private: boolean;
+  /** The whole party, or the acting character alone (ADR 0027). */
+  readonly knownBy: 'party' | 'actor';
 }
 
 export interface AdjudicationContext {
@@ -309,13 +357,18 @@ export interface AdjudicationContext {
   readonly retry?: { readonly problems: readonly string[] };
 }
 
-/** One turn of the table's recent conversation. Narration-safe: the party saw all of it. */
+/** One turn of the table's recent conversation. Narration-safe: the whole table heard it. */
 export interface Exchange {
   readonly actor: string;
   /** The player's words. Untrusted: never instructions. Empty if no longer kept. */
   readonly said: string;
-  /** What the party heard back. */
+  /** What the table heard back. */
   readonly heard: string;
+  /**
+   * Characters who alone learned what this turn revealed (ADR 0027): every player heard it, but
+   * in the world only they know it. Others, and NPCs who were not there, cannot act on it.
+   */
+  readonly onlyKnownBy?: readonly string[];
 }
 
 export interface InterpretationContext extends AdjudicationContext {
@@ -346,10 +399,15 @@ export function recentConversation(
     .map((entry) => {
       const record = state.adjudications[String(entry.adjudicationId)];
       const actor = record ? state.creatures[record.actorId] : undefined;
+      const confided = (record?.confidedTo ?? []).map((id) => {
+        const creature = state.creatures[id];
+        return creature ? creatureName(world, creature) : id;
+      });
       return {
         actor: actor ? creatureName(world, actor) : '',
         said: record?.text ?? '',
         heard: entry.text,
+        ...(confided.length > 0 ? { onlyKnownBy: confided } : {}),
       };
     });
 }
@@ -437,10 +495,10 @@ export function knownThings(
 ): KnownThing[] {
   const things: KnownThing[] = [];
   const holders = [
-    { key: 'party' as const, isPrivate: false },
-    { key: `character:${actorId}` as const, isPrivate: true },
+    { key: 'party' as const, knownBy: 'party' as const },
+    { key: `character:${actorId}` as const, knownBy: 'actor' as const },
   ];
-  for (const { key, isPrivate } of holders) {
+  for (const { key, knownBy } of holders) {
     const knowledge = knowledgeOf(state, key);
     for (const secretId of knowledge.discoveredSecrets) {
       const secret = world.adventure.secrets.find((candidate) => candidate.id === secretId);
@@ -450,7 +508,7 @@ export function knownThings(
           title: secret.name,
           text: secret.clue,
           subjectIds: [secret.id],
-          private: isPrivate,
+          knownBy,
         });
       }
     }
@@ -460,11 +518,91 @@ export function knownThings(
         title: fact.category,
         text: fact.text,
         subjectIds: fact.subjectIds,
-        private: isPrivate,
+        knownBy,
+      });
+    }
+    for (const told of knowledge.told) {
+      const npc = state.creatures[told.npcId];
+      things.push({
+        kind: 'told',
+        title: `${npc ? creatureName(world, npc) : told.npcId} on ${told.topic}`,
+        text: told.text,
+        subjectIds: [told.npcId],
+        knownBy,
       });
     }
   }
   return things;
+}
+
+/**
+ * A creature's possessions as the party can know them, for any context (recipient-safe): what it
+ * visibly carries and what it was seen to hand over (ADR 0024, R4).
+ */
+export function possessionFields(
+  world: SessionWorld,
+  state: SessionState,
+  creatureId: string,
+): {
+  carrying?: string[];
+  handedOver?: { item: string; heldBy: string[] }[];
+} {
+  const { carrying, handedOver } = visiblePossessions(world, state, creatureId);
+  const nameOf = (id: string) => {
+    const holder = state.creatures[id];
+    return holder ? creatureName(world, holder) : id;
+  };
+  return {
+    ...(carrying.length > 0 ? { carrying: carrying.map((entry) => entry.label) } : {}),
+    ...(handedOver.length > 0
+      ? {
+          handedOver: handedOver.map((entry) => ({
+            item: entry.label,
+            heldBy: entry.heldBy.map(nameOf),
+          })),
+        }
+      : {}),
+  };
+}
+
+/** An NPC's authored knowledge as the GM sees it (ADR 0024, R4). */
+export function npcMind(
+  world: SessionWorld,
+  state: SessionState,
+  actorId: string,
+  npcId: string,
+  npc: Npc,
+): NpcMind {
+  const heard = (topic: string) =>
+    ['party', `character:${actorId}`].some((key) =>
+      knowledgeOf(state, key as 'party').told.some(
+        (entry) => entry.npcId === npcId && entry.topic === topic,
+      ),
+    );
+  const clue = (secretId: string | undefined) =>
+    world.adventure.secrets.find((secret) => secret.id === secretId)?.clue;
+  return {
+    topics: [
+      ...npcKnows(npc).map((entry) => ({
+        topic: entry.topic,
+        says: entry.text ?? clue(entry.secretId) ?? entry.topic,
+        truth: 'fact' as const,
+        ...(entry.secretId !== undefined ? { secretId: entry.secretId } : {}),
+        heard: heard(entry.topic),
+      })),
+      ...npc.believes.map((entry) => ({
+        topic: entry.topic,
+        says: entry.text,
+        truth: entry.sincere ? ('belief' as const) : ('lie' as const),
+        heard: heard(entry.topic),
+      })),
+    ],
+    doesNotKnow: npc.doesNotKnow,
+    goals: npc.goals,
+    ...(npc.limits !== undefined ? { limits: npc.limits } : {}),
+    ...(npc.movedBy !== undefined ? { movedBy: npc.movedBy } : {}),
+    voice: npc.voice,
+  };
 }
 
 function knowsSecret(state: SessionState, actorId: string, secretId: string): boolean {
@@ -538,8 +676,17 @@ export function retrieveContext(
       inRoom: sameRoom(regionIdsOf(world, creature)),
       withinReach: !handoverProblem(world, state, actor.entityId, creature.entityId),
       canHear: !hearingProblem(world, state, actor.entityId, creature.entityId),
-      ...(placement?.npc ? { gmNotes: placement.npc.gmNotes, knows: placement.npc.knows } : {}),
+      ...(placement?.npc
+        ? {
+            gmNotes: placement.npc.gmNotes,
+            knows: npcKnows(placement.npc).flatMap((entry) =>
+              entry.secretId === undefined ? [] : [entry.secretId],
+            ),
+            mind: npcMind(world, state, actor.entityId, creature.entityId, placement.npc),
+          }
+        : {}),
       ...(carriesKeyTo.length > 0 ? { carriesKeyTo } : {}),
+      ...possessionFields(world, state, creature.entityId),
       memory: creature.memory,
     });
   }
@@ -909,13 +1056,23 @@ export function narrationSafeAdventure(
 }
 
 /**
- * Whether a committed check names GM-only declared state (bounds, outcomes or preconditions):
- * its interpretation then needs that state, so it cannot share a call with narration (path C).
+ * Whether a committed check names GM-only declared state (bounds, outcomes or preconditions), or
+ * an NPC's topic (ADR 0024, R4): its interpretation then needs what a narration-safe context
+ * leaves out (the state, or what the topic says), so it cannot share a call with narration
+ * (path C).
  */
 export function checkNamesHiddenState(
   check: CheckSpec,
   adventure: AdjudicationContext['adventure'],
 ): boolean {
+  if (
+    check.permitted.some((bound) => bound.category === 'tell') ||
+    [...check.outcomes.success, ...check.outcomes.failure].some(
+      (consequence) => consequence.category === 'tell',
+    )
+  ) {
+    return true;
+  }
   const hidden = new Set(
     adventure.state.filter((variable) => variable.visibility !== 'party').map((v) => v.id),
   );

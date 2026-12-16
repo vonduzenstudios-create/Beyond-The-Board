@@ -163,10 +163,13 @@ export function narrationSafe(context: InterpretationContext): InterpretationCon
   return {
     ...context,
     adventure: narrationSafeAdventure(context.adventure, context.scene),
+    // A combined call writes narration before anyone knows who will hear it: what the actor alone
+    // knows stays out, so the table never hears it from that call (ADR 0027).
+    known: context.known.filter((thing) => thing.knownBy === 'party'),
     scene: {
       ...context.scene,
       creatures: context.scene.creatures.map(
-        ({ gmNotes: _notes, knows: _knows, carriesKeyTo: _keys, ...rest }) => rest,
+        ({ gmNotes: _notes, knows: _knows, mind: _mind, carriesKeyTo: _keys, ...rest }) => rest,
       ),
       objects: context.scene.objects.map(
         ({ gmNotes: _notes, keyHolders: _holders, ...rest }) => rest,
@@ -221,9 +224,11 @@ export function normalizePreconditions(
 /** Whether an adjudication context holds nothing the players may not know (path D). */
 export function isNarrationSafe(context: AdjudicationContext): boolean {
   return (
+    // What the actor alone knows may be private to their player (ADR 0027).
+    context.known.every((thing) => thing.knownBy === 'party') &&
     context.scene.secrets.length === 0 &&
     context.scene.creatures.every(
-      (c) => !c.gmNotes && !c.knows?.length && !c.carriesKeyTo?.length,
+      (c) => !c.gmNotes && !c.knows?.length && !c.mind && !c.carriesKeyTo?.length,
     ) &&
     context.scene.objects.every((o) => !o.gmNotes && !o.keyHolders?.length) &&
     context.scene.interactions.length === 0
@@ -893,7 +898,7 @@ export class GmOrchestrator {
       events,
       this.declineReasons.get(adjudicationId),
     );
-    const holder = context.holder;
+    const holder = context.audience;
     const held = this.held.get(adjudicationId);
     this.held.delete(adjudicationId);
     this.declineReasons.delete(adjudicationId);

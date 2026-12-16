@@ -31,3 +31,4 @@ Full reasoning for D1 to D14 is in `../ARCHITECTURE_REVIEW.md`.
 | [0024](0024-adventure-modules.md)                                      | Adventure modules: declared state, authored interactions | Accepted. Planned (phase 3 step 5).                         |
 | [0025](0025-physical-dice-prototype.md)                                | Physical dice prototype: pre-simulation and symmetry     | Proposed. Prototype implemented (dev only, D1).             |
 | [0026](0026-desktop-dice-throwing.md)                                  | Desktop dice throwing with a concealing cup              | Proposed. Prototype implemented (dev only, D2).             |
+| [0027](0027-shared-storytelling-and-character-knowledge.md)            | Shared storytelling: world state, knowledge and audience | Accepted. Implemented for knowledge outcomes.               |
