@@ -802,7 +802,14 @@
               {
                 "all": [
                   {
-                    "state-is": ["cellar-rats", "recalled"]
+                    "all": [
+                      {
+                        "state-is": ["cellar-rats", "recalled"]
+                      },
+                      {
+                        "state-is": ["oswald-terms", "truce"]
+                      }
+                    ]
                   },
                   {
                     "state-is": ["recall-witnessed", "yes"]
@@ -827,6 +834,47 @@
       ],
       "text": {
         "success": "Mabel takes five minutes to see for herself, then pays five gold more."
+      },
+      "provenance": "homebrew"
+    },
+    {
+      "id": "see-the-recall-demonstrated",
+      "on": {
+        "npc": "mabel"
+      },
+      "label": "Have Oswald show Mabel the recall with Bernard at the hatch",
+      "words": ["demonstrate", "show"],
+      "requires": {
+        "all": [
+          {
+            "all": [
+              {
+                "state-is": ["cellar-rats", "recalled"]
+              },
+              {
+                "state-is": ["oswald-terms", "truce"]
+              }
+            ]
+          },
+          {
+            "state-is": ["oswald-whereabouts", "home"]
+          },
+          {
+            "state-is": ["recall-witnessed", "no"]
+          }
+        ]
+      },
+      "purpose": "converse",
+      "resolution": "no-roll",
+      "success": [
+        {
+          "category": "set-state",
+          "id": "recall-witnessed",
+          "value": "yes"
+        }
+      ],
+      "text": {
+        "success": "Below the hatch Oswald gives a low whistle. Bernard scampers up two steps, looks at Mabel, and goes straight back down; nothing else stirs among the casks. Mabel watches for a long minute, then nods."
       },
       "provenance": "homebrew"
     },
@@ -1646,7 +1694,16 @@
             ]
           },
           {
-            "knows-secret": "chest-breathes"
+            "all": [
+              {
+                "knows-secret": "chest-breathes"
+              },
+              {
+                "not": {
+                  "state-is": ["chest-fed", "fed-twice"]
+                }
+              }
+            ]
           }
         ]
       },
@@ -1681,6 +1738,72 @@
       ],
       "text": {
         "success": "Oswald lets out a long breath, calls a sharp word into the dark, and somewhere the scratching stops. He loosens Edmund's knots, then nods at the chest. \"You've met, I see. Say the word and I'll keep it busy with a bit of supper while you go.\""
+      },
+      "provenance": "homebrew"
+    },
+    {
+      "id": "offer-oswald-a-plan-chest-fed",
+      "on": {
+        "npc": "oswald"
+      },
+      "label": "Offer Oswald a feasible plan for his privacy, the thefts and Edmund's release (the chest exposed and fed twice)",
+      "words": [],
+      "requires": {
+        "all": [
+          {
+            "state-is": ["oswald-whereabouts", "home"]
+          },
+          {
+            "any": [
+              {
+                "state-is": ["oswald-terms", "none"]
+              },
+              {
+                "state-is": ["oswald-terms", "counteroffer"]
+              },
+              {
+                "state-is": ["oswald-terms", "refused"]
+              }
+            ]
+          },
+          {
+            "all": [
+              {
+                "knows-secret": "chest-breathes"
+              },
+              {
+                "state-is": ["chest-fed", "fed-twice"]
+              }
+            ]
+          }
+        ]
+      },
+      "purpose": "converse",
+      "resolution": "no-roll",
+      "success": [
+        {
+          "category": "set-state",
+          "id": "oswald-terms",
+          "value": "truce"
+        },
+        {
+          "category": "set-state",
+          "id": "cellar-rats",
+          "value": "recalled"
+        },
+        {
+          "category": "set-state",
+          "id": "edmund-bonds",
+          "value": "untied"
+        },
+        {
+          "category": "npc-attitude",
+          "npcId": "oswald",
+          "attitude": "friendly"
+        }
+      ],
+      "text": {
+        "success": "Oswald lets out a long breath, calls a sharp word into the dark, and somewhere the scratching stops. He loosens Edmund's knots and glances at the chest, chewing contentedly against the wall. \"Well. It won't be hungry for a while.\""
       },
       "provenance": "homebrew"
     },
@@ -1770,7 +1893,16 @@
             "state-is": ["oswald-terms", "none"]
           },
           {
-            "knows-secret": "chest-breathes"
+            "all": [
+              {
+                "knows-secret": "chest-breathes"
+              },
+              {
+                "not": {
+                  "state-is": ["chest-fed", "fed-twice"]
+                }
+              }
+            ]
           }
         ]
       },
@@ -1818,6 +1950,76 @@
       ],
       "text": {
         "success": "Oswald lets out a long breath, calls a sharp word into the dark, and somewhere the scratching stops. He loosens Edmund's knots, then nods at the chest. \"You've met, I see. Say the word and I'll keep it busy with a bit of supper while you go.\"",
+        "failure": "Oswald shakes his head. \"Plug the cellar first. Then you lead him out through the yard, and I'll know you meant it.\""
+      },
+      "provenance": "homebrew"
+    },
+    {
+      "id": "bluff-oswald-chest-fed",
+      "on": {
+        "npc": "oswald"
+      },
+      "label": "Bluff Oswald into a deal (the chest exposed and fed twice)",
+      "words": ["bluff", "lie"],
+      "requires": {
+        "all": [
+          {
+            "state-is": ["oswald-whereabouts", "home"]
+          },
+          {
+            "state-is": ["oswald-terms", "none"]
+          },
+          {
+            "all": [
+              {
+                "knows-secret": "chest-breathes"
+              },
+              {
+                "state-is": ["chest-fed", "fed-twice"]
+              }
+            ]
+          }
+        ]
+      },
+      "purpose": "converse",
+      "resolution": {
+        "check": {
+          "ability": "charisma",
+          "dc": 13,
+          "skill": "deception"
+        }
+      },
+      "success": [
+        {
+          "category": "set-state",
+          "id": "oswald-terms",
+          "value": "truce"
+        },
+        {
+          "category": "set-state",
+          "id": "cellar-rats",
+          "value": "recalled"
+        },
+        {
+          "category": "set-state",
+          "id": "edmund-bonds",
+          "value": "untied"
+        },
+        {
+          "category": "npc-attitude",
+          "npcId": "oswald",
+          "attitude": "friendly"
+        }
+      ],
+      "failure": [
+        {
+          "category": "set-state",
+          "id": "oswald-terms",
+          "value": "counteroffer"
+        }
+      ],
+      "text": {
+        "success": "Oswald lets out a long breath, calls a sharp word into the dark, and somewhere the scratching stops. He loosens Edmund's knots and glances at the chest, chewing contentedly against the wall. \"Well. It won't be hungry for a while.\"",
         "failure": "Oswald shakes his head. \"Plug the cellar first. Then you lead him out through the yard, and I'll know you meant it.\""
       },
       "provenance": "homebrew"
@@ -1908,7 +2110,16 @@
             "state-is": ["oswald-terms", "none"]
           },
           {
-            "knows-secret": "chest-breathes"
+            "all": [
+              {
+                "knows-secret": "chest-breathes"
+              },
+              {
+                "not": {
+                  "state-is": ["chest-fed", "fed-twice"]
+                }
+              }
+            ]
           }
         ]
       },
@@ -1961,6 +2172,76 @@
       "provenance": "homebrew"
     },
     {
+      "id": "assure-oswald-chest-fed",
+      "on": {
+        "npc": "oswald"
+      },
+      "label": "Persuade Oswald with an uncertain assurance (the chest exposed and fed twice)",
+      "words": ["persuade", "assure", "promise"],
+      "requires": {
+        "all": [
+          {
+            "state-is": ["oswald-whereabouts", "home"]
+          },
+          {
+            "state-is": ["oswald-terms", "none"]
+          },
+          {
+            "all": [
+              {
+                "knows-secret": "chest-breathes"
+              },
+              {
+                "state-is": ["chest-fed", "fed-twice"]
+              }
+            ]
+          }
+        ]
+      },
+      "purpose": "converse",
+      "resolution": {
+        "check": {
+          "ability": "charisma",
+          "dc": 12,
+          "skill": "persuasion"
+        }
+      },
+      "success": [
+        {
+          "category": "set-state",
+          "id": "oswald-terms",
+          "value": "truce"
+        },
+        {
+          "category": "set-state",
+          "id": "cellar-rats",
+          "value": "recalled"
+        },
+        {
+          "category": "set-state",
+          "id": "edmund-bonds",
+          "value": "untied"
+        },
+        {
+          "category": "npc-attitude",
+          "npcId": "oswald",
+          "attitude": "friendly"
+        }
+      ],
+      "failure": [
+        {
+          "category": "set-state",
+          "id": "oswald-terms",
+          "value": "counteroffer"
+        }
+      ],
+      "text": {
+        "success": "Oswald lets out a long breath, calls a sharp word into the dark, and somewhere the scratching stops. He loosens Edmund's knots and glances at the chest, chewing contentedly against the wall. \"Well. It won't be hungry for a while.\"",
+        "failure": "Oswald shakes his head. \"Plug the cellar first. Then you lead him out through the yard, and I'll know you meant it.\""
+      },
+      "provenance": "homebrew"
+    },
+    {
       "id": "ask-oswald-to-distract-the-chest",
       "on": {
         "npc": "oswald"
@@ -2004,6 +2285,48 @@
       ],
       "text": {
         "success": "Oswald fetches the long spoon and a heel of his supper. The chest gapes for it, lets go of whatever it held, and the brass key clatters onto the flagstones."
+      },
+      "provenance": "homebrew"
+    },
+    {
+      "id": "ask-oswald-to-distract-the-fed-chest",
+      "on": {
+        "npc": "oswald"
+      },
+      "label": "Take Oswald up on his offer to keep the chest busy with a second portion",
+      "words": ["distract"],
+      "requires": {
+        "all": [
+          {
+            "state-is": ["oswald-whereabouts", "home"]
+          },
+          {
+            "state-is": ["oswald-terms", "truce"]
+          },
+          {
+            "knows-secret": "chest-breathes"
+          },
+          {
+            "state-is": ["chest-fed", "fed-once"]
+          }
+        ]
+      },
+      "purpose": "other",
+      "resolution": "no-roll",
+      "success": [
+        {
+          "category": "set-state",
+          "id": "chest-fed",
+          "value": "fed-twice"
+        },
+        {
+          "category": "set-state",
+          "id": "chest-grip",
+          "value": "none"
+        }
+      ],
+      "text": {
+        "success": "Oswald fetches the long spoon and a heel of his supper. The chest shuffles away from the wall after it, chewing."
       },
       "provenance": "homebrew"
     },

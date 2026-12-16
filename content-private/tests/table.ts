@@ -182,13 +182,16 @@ export class Steps {
     const id = this.t.declare(text, type, targets);
     await this.t.settle();
     // A ruling the GM was never asked for is dropped, so it cannot answer a later action.
-    this.gm.clear();
+    this.unused = this.gm.clear();
     return {
       id,
       adjudication: this.t.state.adjudications[String(id)],
       narration: this.t.narrationFor(id),
     };
   }
+
+  /** How many scripted rulings the last action left unasked (a local ruling settled it first). */
+  unused = 0;
 
   /** Rolls the pending check with every die showing `value` (manual entry). */
   async roll(id: number, value: number) {

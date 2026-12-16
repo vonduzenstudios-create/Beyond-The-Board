@@ -1,5 +1,5 @@
 import { createSaveFile, restoreSession } from '@btb/session';
-import { describe, expect, it } from 'vitest';
+import { describe, expect } from 'vitest';
 import { available, every } from './every';
 import {
   downTheHatch,
@@ -16,15 +16,14 @@ import {
   upToTheCountingRoom,
   workshopToCountingRoom,
 } from './route';
-import { cite, citeCheck, close, content, rule, Steps, table } from './table';
+import { cite, citeCheck, close, content, rule, type Steps } from './table';
 
 /**
  * The module's own rules where play can go more than one way (review round 1 of PR #1): the
  * workshop pry bar, Oswald's departure, contact with the chest, the letter in the box, earned pay
  * and the closing images. Same harness and the same five GMs × two context settings as the
- * walkthroughs. Engine limitations at the pinned commit are reproduced with `it.fails`: each
- * asserts what the module needs and fails on the pin, so CI stays green until the engine changes,
- * then turns red to say the reproduction can become an ordinary test.
+ * walkthroughs. Engine limitations at the pinned commit are reproduced at the end: each asserts its
+ * setup, then the engine's present behaviour, so an engine fix turns it red and says to flip it.
  */
 
 /** In the strongroom from the ordinary way in, past a found but still armed warning line. */
@@ -241,24 +240,6 @@ describe("Oswald's departure", () => {
       expect(s.state.endingId, where).toBe('oswald-gone-panel-shut');
     },
   );
-
-  it.fails(
-    'PIN LIMITATION: a fled NPC leaves the board (no consequence removes or moves an NPC)',
-    async () => {
-      const { t, gm } = table('aldric');
-      const s = new Steps(t, gm);
-      await intoTheStrongroomLeavingTheLineArmed(s);
-      const threat = await s.act(
-        'I tell Oswald to get out while he can.',
-        'talk',
-        ['oswald'],
-        citeCheck('intimidate-oswald'),
-      );
-      await s.roll(threat.id, 20);
-      expect(s.value('oswald-whereabouts')).toBe('fled');
-      expect(s.regionOf('oswald')).not.toBe('strongroom');
-    },
-  );
 });
 
 describe('Contact with the chest', () => {
@@ -308,8 +289,61 @@ describe('Contact with the chest', () => {
       ].map((entry) => entry.topic);
       expect(told, where).toContain('distracting the chest');
       expect(told, where).not.toContain('the chest');
-      // The offer feeds nothing by itself.
+      // The offer feeds nothing by itself, and declining it leaves the chest as it is.
       expect(s.value('chest-fed'), where).toBe('fed-once');
+      await s.act('No thanks, Oswald. Leave it be.', 'talk', ['oswald']);
+      expect(s.value('chest-fed'), where).toBe('fed-once');
+      // Accepted, his portion is the chest's second: it draws the chest off the wall, once.
+      expect(available(s, 'ask-oswald-to-distract-the-chest'), where).toBe(false);
+      await s.act(
+        'All right, Oswald, keep it busy.',
+        'talk',
+        ['oswald'],
+        cite('ask-oswald-to-distract-the-fed-chest'),
+      );
+      expect(s.value('chest-fed'), where).toBe('fed-twice');
+      expect(s.value('chest-grip'), where).toBe('none');
+      expect(s.state.keys?.['floor-box'], where).toEqual(['hero']);
+      expect(available(s, 'ask-oswald-to-distract-the-fed-chest'), where).toBe(false);
+      expect(available(s, 'ask-oswald-to-distract-the-chest'), where).toBe(false);
+    },
+  );
+
+  every(
+    'fed twice before any deal: the deal offers no distraction it could not give',
+    async (s, where) => {
+      await intoTheStrongroomLeavingTheLineArmed(s);
+      s.walk([33, 7]);
+      await s.act(
+        'I toss the chest a strip of dried fish.',
+        'interact',
+        ['strongroom-chest'],
+        cite('feed-the-chest'),
+      );
+      await s.act(
+        'And another strip.',
+        'interact',
+        ['strongroom-chest'],
+        cite('feed-the-chest-again'),
+      );
+      expect(s.value('chest-fed'), where).toBe('fed-twice');
+      expect(available(s, 'offer-oswald-a-plan'), where).toBe(false);
+      expect(available(s, 'offer-oswald-a-plan-chest-exposed'), where).toBe(false);
+      await s.act(
+        'Oswald, a fair deal: Edmund mortars the gap, we keep quiet, you let him go.',
+        'talk',
+        ['oswald'],
+        cite('offer-oswald-a-plan-chest-fed', 'converse'),
+      );
+      expect(s.value('oswald-terms'), where).toBe('truce');
+      const told = [
+        ...(s.state.knowledge['party']?.told ?? []),
+        ...(s.state.knowledge['character:hero']?.told ?? []),
+      ].map((entry) => entry.topic);
+      expect(told, where).not.toContain('distracting the chest');
+      expect(told, where).not.toContain('the chest');
+      expect(available(s, 'ask-oswald-to-distract-the-fed-chest'), where).toBe(false);
+      expect(available(s, 'ask-oswald-to-distract-the-chest'), where).toBe(false);
     },
   );
 
@@ -406,72 +440,82 @@ describe('The letter in the box', () => {
       );
     },
   );
-
-  it.fails(
-    'PIN LIMITATION: a GM search cannot find the letter while the box is still locked',
-    async () => {
-      const { t, gm } = table('aldric');
-      const s = new Steps(t, gm);
-      await takeTheJob(s);
-      await downTheHatch(s);
-      await throughTheCellar(s);
-      intoTheHall(s);
-      await upToTheCountingRoom(s);
-      await s.act(
-        'I search the counting room.',
-        'search',
-        [],
-        rule('search', [{ category: 'discovery', secretId: 'iven-letter-read' }]),
-      );
-      expect(s.state.objects['floor-box']!.state).toBe('locked');
-      // The module needs this; at the pin a lore secret is found from its region alone.
-      expect(s.knows('iven-letter-read')).toBe(false);
-    },
-  );
-
-  it.fails(
-    'PIN LIMITATION: a letter carried out of the counting room can still be read',
-    async () => {
-      const { t, gm } = table('aldric');
-      const s = new Steps(t, gm);
-      await takeTheJob(s);
-      await downTheHatch(s);
-      await throughTheCellar(s);
-      intoTheHall(s);
-      await upToTheCountingRoom(s);
-      await findTheBox(s);
-      const pick = await s.act(
-        'I pick the lock on the box.',
-        'interact',
-        ['floor-box'],
-        citeCheck('pick-the-box'),
-      );
-      await s.roll(pick.id, 20);
-      await s.act('I lift the lid.', 'interact', ['floor-box'], OPEN_THE_BOX);
-      await s.act(
-        'I take the folded letter.',
-        'interact',
-        ['iven-letter'],
-        rule('acquire', [
-          { category: 'custody', item: { kind: 'object', objectId: 'iven-letter' }, to: 'hero' },
-        ]),
-      );
-      expect(s.state.objects['iven-letter']!.carriedBy).toBe('hero');
-      s.walk([19, 11], [17, 16]);
-      // At the pin this is refused twice over: the intent's reach is measured from the letter's
-      // authored place in the box, not from the hero carrying it, and the lore can only be found
-      // from the counting room.
-      let refused: unknown;
-      await s
-        .act('I read the letter.', 'interact', ['iven-letter'], cite('read-iven-letter', 'search'))
-        .catch((error: unknown) => (refused = error));
-      expect(refused).toBeUndefined();
-      expect(s.knows('iven-letter-read')).toBe(true);
-    },
-  );
 });
 
+/** Scraps agreed, in by the yard and the culvert, a feasible deal, out the same way: no seal. */
+async function rescueByTheYardWithATruce(s: Steps) {
+  await takeTheJob(s);
+  await s.act(
+    'Mabel, would you leave kitchen scraps at the culvert, if it gets Edmund out?',
+    'talk',
+    ['mabel'],
+    cite('agree-scraps-for-oswald', 'converse'),
+  );
+  await s.act('I open the front door.', 'interact', ['front-door']);
+  s.walk([7, 29], [11, 28], [5, 22]);
+  await s.act('I examine the paw prints by the drain.', 'search', ['yard-drain']);
+  await s.act('I press the slab by its pivoting edge.', 'interact', ['yard-slab']);
+  s.walk([4, 20], [4, 3], [30, 2], [30, 4]);
+  await s.act('I examine the thumb bar on the back of the panel.', 'search', []);
+  await s.act('I press the thumb bar.', 'interact', ['strongroom-panel']);
+  s.walk([28, 6]);
+  await s.act(
+    'Oswald: scraps at the culvert for seven nights, the thefts stop, and you let him go now.',
+    'talk',
+    ['oswald'],
+    cite('offer-oswald-a-plan', 'converse'),
+  );
+  await s.act('Edmund, come with me. We are going home.', 'talk', ['edmund']);
+  outByTheCulvert(s);
+  await s.act('Mabel, here he is.', 'talk', ['mabel'], cite('collect-rescue-fee', 'converse'));
+}
+
 describe('Earned pay and closing images', () => {
+  every(
+    'an honored recall stops the thefts with the gap still open; without proof no 5 gp, and leaving shows no morning',
+    async (s, where) => {
+      await rescueByTheYardWithATruce(s);
+      expect(s.value('cellar-seal'), where).toBe('open');
+      expect(s.value('cellar-rats'), where).toBe('recalled');
+      expect(s.value('oswald-terms'), where).toBe('truce');
+      expect(s.value('rescue-fee'), where).toBe('paid');
+      expect(s.value('recall-witnessed'), where).toBe('no');
+      expect(s.state.objectivesCompleted, where).toContain('stop-the-thefts');
+      expect(available(s, 'collect-pest-fee'), where).toBe(false);
+      await s.act('Goodnight, Mabel. We are off home.', 'talk', ['mabel'], close('leaving'));
+      expect(s.value('pest-fee'), where).toBe('unpaid');
+      expect(s.state.endingId, where).toBe('safe-and-settled');
+    },
+  );
+
+  every(
+    'the same recall, shown to Mabel, earns the 5 gp once, also across a reload',
+    async (s, where) => {
+      await rescueByTheYardWithATruce(s);
+      await s.act(
+        'Mabel, come and see: he can call them off.',
+        'talk',
+        ['mabel'],
+        cite('see-the-recall-demonstrated', 'converse'),
+      );
+      expect(s.value('recall-witnessed'), where).toBe('yes');
+      expect(available(s, 'see-the-recall-demonstrated'), where).toBe(false);
+      await s.act(
+        'You saw it. The thefts have stopped.',
+        'talk',
+        ['mabel'],
+        cite('collect-pest-fee', 'converse'),
+      );
+      expect(s.value('pest-fee'), where).toBe('paid');
+      const back = restored(s);
+      expect(back.getState().adventureState, where).toEqual(s.state.adventureState);
+      for (const id of ['collect-pest-fee', 'collect-rescue-fee', 'see-the-recall-demonstrated']) {
+        expect(available(s, id), `${where}: ${id}`).toBe(false);
+      }
+      await s.act("We'll stay the night, Mabel.", 'talk', ['mabel'], close('staying'));
+      expect(s.state.endingId, where).toBe('a-truce');
+    },
+  );
   every(
     'pays for a rescue done without taking the job, and recruits nobody after the fact',
     async (s, where) => {
@@ -544,5 +588,117 @@ describe('Earned pay and closing images', () => {
     await s.act('Mabel, here he is.', 'talk', ['mabel'], cite('collect-rescue-fee', 'converse'));
     await s.act('Goodnight, Mabel. We are off home.', 'talk', ['mabel'], close('leaving'));
     expect(s.state.endingId, where).toBe('safe-and-settled');
+  });
+});
+
+/**
+ * What the pinned engine (e54480b) still does where this module needs otherwise (review rounds 1
+ * and 2; engine findings 3 to 5, held for the owner). Each test asserts its setup like any other
+ * test, then asserts the engine's present behaviour under LIMITATION. An engine fix makes those
+ * assertions fail: then flip them to the requirement written beside each one.
+ */
+describe('Pin limitations at e54480b (current behaviour; flip when the engine is fixed)', () => {
+  every('a fled NPC stays on the board', async (s, where) => {
+    await intoTheStrongroomLeavingTheLineArmed(s);
+    const threat = await s.act(
+      'I tell Oswald to get out while he can.',
+      'talk',
+      ['oswald'],
+      citeCheck('intimidate-oswald'),
+    );
+    await s.roll(threat.id, 20);
+    expect(s.value('oswald-whereabouts'), where).toBe('fled');
+    expect(s.state.objects['strongroom-panel']!.state, where).toBe('open');
+    // LIMITATION. Required: Oswald is gone from the strongroom and from the player's view.
+    expect(s.regionOf('oswald'), where).toBe('strongroom');
+    expect(
+      s.t.session.projectFor('player').creatures.some((creature) => creature.entityId === 'oswald'),
+      where,
+    ).toBe(true);
+  });
+
+  for (const box of ['locked', 'unlocked but shut'] as const) {
+    every(`a GM search ruling finds the letter while the box is ${box}`, async (s, where) => {
+      await takeTheJob(s);
+      await downTheHatch(s);
+      await throughTheCellar(s);
+      intoTheHall(s);
+      await upToTheCountingRoom(s);
+      await findTheBox(s);
+      const shut = box === 'locked' ? 'locked' : 'closed';
+      if (box === 'unlocked but shut') {
+        const pick = await s.act(
+          'I pick the lock on the box.',
+          'interact',
+          ['floor-box'],
+          citeCheck('pick-the-box'),
+        );
+        await s.roll(pick.id, 20);
+      }
+      expect(s.state.objects['floor-box']!.state, where).toBe(shut);
+      expect(s.knows('iven-letter-read'), where).toBe(false);
+      const asked = s.gm.ruled.length;
+      await s.act(
+        'I search the counting room.',
+        'search',
+        [],
+        rule('search', [{ category: 'discovery', secretId: 'iven-letter-read' }]),
+      );
+      // The scripted search reached the GM's adjudication and was used, not settled locally.
+      expect(s.gm.ruled.length, where).toBe(asked + 1);
+      expect(s.unused, where).toBe(0);
+      expect(s.state.objects['floor-box']!.state, where).toBe(shut);
+      // LIMITATION. Required: no knowledge, no slip and no objective until the box is open.
+      expect(s.knows('iven-letter-read'), where).toBe(true);
+      expect(
+        s.t.session.projectFor('player').handouts.map((handout) => handout.id),
+        where,
+      ).toContain('unsent-letter');
+      expect(s.state.objectivesCompleted, where).toContain('guild-betrayal');
+    });
+  }
+
+  every('a letter carried out of the counting room cannot be read', async (s, where) => {
+    await takeTheJob(s);
+    await downTheHatch(s);
+    await throughTheCellar(s);
+    intoTheHall(s);
+    await upToTheCountingRoom(s);
+    await findTheBox(s);
+    const pick = await s.act(
+      'I pick the lock on the box.',
+      'interact',
+      ['floor-box'],
+      citeCheck('pick-the-box'),
+    );
+    await s.roll(pick.id, 20);
+    await s.act('I lift the lid.', 'interact', ['floor-box'], OPEN_THE_BOX);
+    expect(s.state.objects['floor-box']!.state, where).toBe('open');
+    await s.act(
+      'I take the folded letter.',
+      'interact',
+      ['iven-letter'],
+      rule('acquire', [
+        { category: 'custody', item: { kind: 'object', objectId: 'iven-letter' }, to: 'hero' },
+      ]),
+    );
+    expect(s.state.objects['iven-letter']!.carriedBy, where).toBe('hero');
+    s.walk([19, 11], [17, 16]);
+    expect(s.regionOf('hero'), where).toBe('receiving-hall');
+    let refused: unknown;
+    await s
+      .act('I read the letter.', 'interact', ['iven-letter'], cite('read-iven-letter', 'search'))
+      .catch((error: unknown) => (refused = error));
+    // LIMITATION. Required: the reader reads the letter wherever they carry it. At the pin the
+    // intent's reach is measured from the letter's place in the box, and the lore could only be
+    // found from the counting room anyway.
+    expect(String(refused), where).toMatch(
+      /Get closer first: Folded letter must be within 10 feet/,
+    );
+    expect(s.knows('iven-letter-read'), where).toBe(false);
+    expect(
+      s.t.session.projectFor('player').handouts.map((handout) => handout.id),
+      where,
+    ).not.toContain('unsent-letter');
   });
 });

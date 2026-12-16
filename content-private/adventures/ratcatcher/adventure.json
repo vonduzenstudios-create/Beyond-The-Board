@@ -323,7 +323,7 @@
                 "state-is": ["cellar-rats", "recalled"]
               },
               {
-                "state-is": ["recall-witnessed", "yes"]
+                "state-is": ["oswald-terms", "truce"]
               }
             ]
           }
@@ -446,7 +446,7 @@
                     "state-is": ["cellar-rats", "recalled"]
                   },
                   {
-                    "state-is": ["recall-witnessed", "yes"]
+                    "state-is": ["oswald-terms", "truce"]
                   }
                 ]
               }
@@ -501,7 +501,7 @@
                       "state-is": ["cellar-rats", "recalled"]
                     },
                     {
-                      "state-is": ["recall-witnessed", "yes"]
+                      "state-is": ["oswald-terms", "truce"]
                     }
                   ]
                 }

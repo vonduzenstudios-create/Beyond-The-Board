@@ -87,7 +87,7 @@ make it; everything else goes through the engine's own rules and the mock GM.
 
 ### Rulings the tests pin down
 
-`tests/rulings.test.ts` covers the module's own rules where play branches (review round 1):
+`tests/rulings.test.ts` covers the module's own rules where play branches (review rounds 1 and 2):
 
 - **The workshop pry bar.** Forcing the box (even jammed) or breaking the counting room panel needs
   the party to hold the bar; both stay usable once Oswald is alerted, and the first noise warns him.
@@ -97,17 +97,26 @@ make it; everything else goes through the engine's own rules and the mock GM.
   to the bells).
 - **Contact with the chest.** Feeding releases its grip without a roll and drops the one key; the
   player takes it. A deal struck once the chest is exposed brings an offer of a distraction, not
-  the warning, and Oswald feeds it only when asked.
+  the warning, and Oswald feeds it only when asked: before any feeding his portion drops the key,
+  after one feeding it is the chest's second portion (it draws the chest off the wall once). Fed
+  twice before the deal, Oswald offers no distraction at all.
 - **The letter.** Read only from an open (or forced) box, by the reader alone; slip and record
   survive a reload.
 - **Pay and closing images.** Fees are earned by the work, whether or not the job was formally
-  accepted, and each is paid once (also across a reload). The closing image follows what happened
-  (thefts stopped or not, truce, Oswald gone, panel open or shut), never which fee was collected;
-  the truce morning is shown only if the party stays the night.
+  accepted, and each is paid once (also across a reload). Stopping the thefts (an honored recall,
+  or the gap sealed with no raiders left) is separate from proving it to Mabel: an honored recall
+  with the gap still open earns the 5 gp only once Oswald has shown her the recall at the hatch
+  (a homebrew step, labelled as such). The closing image follows what happened (thefts stopped or
+  not, truce, Oswald gone, panel open or shut), never which fee was collected; the truce morning
+  is shown only if the party stays the night.
 
 ### Engine findings and pin limitations (not fixed here)
 
-Reproduced in `tests/rulings.test.ts` with `it.fails` where they touch this module.
+Reproduced at the end of `tests/rulings.test.ts` where they touch this module. Each test asserts
+its setup like any other, then the engine's present behaviour under `LIMITATION`, with the module's
+requirement beside it; an engine fix turns the test red and says which assertions to flip. The
+search case checks both a locked and an unlocked but shut box, that the scripted search reached the
+GM's adjudication, and the knowledge, the slip and the objective.
 
 - **Escorted NPCs block narrow ways.** An escorted NPC is "neutral" on the board, so it cannot pass
   its leader in a one-square way and the leader cannot pass it (SRD 5.2.1 lets a creature move
