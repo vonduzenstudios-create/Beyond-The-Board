@@ -520,3 +520,46 @@ describe('a state said beside a name (review of PR 94)', () => {
     expect(doorState(t, 'door-b')).toBe('closed');
   });
 });
+
+describe('a door placed by a landmark (third review of PR 94)', () => {
+  const unsure = () =>
+    answer({
+      kind: 'resolve_without_roll',
+      purpose: 'other',
+      consequences: [],
+      narration: 'Which door is that?',
+    });
+
+  for (const variant of VARIANTS) {
+    for (const suggested of [[], ['door-b']]) {
+      it(`never walks to or opens the landmark ${JSON.stringify(variant)} ${suggested.join()}`, async () => {
+        const { t, provider } = table(variant);
+        provider.adjudicateOnce.push(unsure());
+        const start = heroCell(t);
+        const { events } = await act(t, 'I open the door beside the iron door', suggested);
+        expect(doorState(t, 'door-a')).toBe('closed');
+        expect(doorState(t, 'door-b')).toBe('closed');
+        expect(heroCell(t)).toEqual(start);
+        expect(events.map((event) => event.type)).not.toContain('CreatureMoved');
+        expect(events.map((event) => event.type)).not.toContain('ObjectStateChanged');
+      });
+    }
+  }
+
+  it('leaves it to the GM even when only one door is shut', async () => {
+    const { t, provider } = table({ doors: { a: 'open', b: 'closed' } });
+    provider.adjudicateOnce.push(unsure());
+    const start = heroCell(t);
+    await act(t, 'I open the door next to the iron door', ['door-b']);
+    expect(provider.calls).toContain('adjudicate');
+    expect(doorState(t, 'door-b')).toBe('closed');
+    expect(heroCell(t)).toEqual(start);
+  });
+
+  it('still opens "the iron door" named directly', async () => {
+    const { t, provider } = table();
+    await act(t, 'I open the iron door', ['door-b']);
+    expect(provider.calls).not.toContain('adjudicate');
+    expect(doorState(t, 'door-b')).toBe('open');
+  });
+});

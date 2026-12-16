@@ -573,6 +573,10 @@ describe('aiming at a door from the words (task #86)', () => {
       expect(aimed('I rattle the iron bars')).toEqual([]);
       // Ids are authoring terms the player never sees.
       expect(aimed('I open door-b')).toEqual([]);
+      // A landmark is not the target (review of PR 94).
+      expect(aimed('I open the door beside the iron door')).toEqual([]);
+      expect(aimed('I open the door next to the oak door')).toEqual([]);
+      expect(aimed('I open the iron door beside the window')).toEqual(['door-b']);
     });
   }
 });

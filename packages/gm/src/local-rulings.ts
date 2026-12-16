@@ -513,6 +513,13 @@ function withoutVerb(phrase: string): string {
   );
 }
 
+/**
+ * Words that place the door by another thing ("the door beside the iron door", "the one next to
+ * the stairs"): a landmark, not the door. Read only by the GM (review of PR 94).
+ */
+const RELATIONAL =
+  /\b(?:beside|by|near|next to|behind|beyond|under|past|opposite|across from|left of|right of|between|facing|nearest to|closest to)\b/;
+
 /** The words that would single a door out: anything not filler, a state or a position. */
 function qualifiers(phrase: string): string[] {
   return phrase
@@ -653,10 +660,17 @@ function doorRuling(
   const answerTargets = record.clarification?.answerTargetIds ?? [];
   const answerPicked = doors.filter((door) => answerTargets.includes(door.id));
   if (answerTargets.length > 0 && answerPicked.length === 0) return undefined;
+  // A door placed by a landmark is not settled here, even with a door suggested as the target:
+  // asked about when several fit, otherwise the GM's to read (review of PR 94).
+  const relational =
+    RELATIONAL.test(withoutVerb(lower(record.text))) ||
+    (answer !== undefined && RELATIONAL.test(lower(answer)));
   const aimed =
     answerPicked.length > 0
       ? answerPicked
-      : doors.filter((door) => record.targetIds.includes(door.id));
+      : relational
+        ? []
+        : doors.filter((door) => record.targetIds.includes(door.id));
   // Aimed at something else (a chest, the window): not about a door.
   const aimedElsewhere = record.targetIds.some(
     (id) =>
@@ -738,6 +752,7 @@ function doorRuling(
       },
     };
   }
+  if (relational) return undefined;
   const door = candidates[0]!;
   const current = stateOf(state, door);
   if (current === 'open' || current === 'broken') {

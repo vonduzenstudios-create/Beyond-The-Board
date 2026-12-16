@@ -178,6 +178,19 @@ function words(text: string): string[] {
     .filter((word) => word.length >= 4);
 }
 
+/**
+ * Words that place a thing by another ("the door beside the iron door"): what follows is a
+ * landmark, not what the action is aimed at (task #86).
+ */
+export const RELATIONAL =
+  /\b(?:beside|by|near|next to|behind|beyond|under|past|opposite|across from|left of|right of|between|facing|nearest to|closest to)\b/;
+
+/** The words before the first landmark: the things the action itself names. */
+function beforeLandmark(lower: string): string {
+  const match = RELATIONAL.exec(lower);
+  return match ? lower.slice(0, match.index) : lower;
+}
+
 /** Nouns too common to name one thing by themselves ("the door" when there are several). */
 const GENERIC_NOUNS = new Set(['door', 'doors', 'doorway', 'wall', 'walls', 'room', 'floor']);
 
@@ -418,7 +431,7 @@ export function suggestIntent(
   const targets = targetsIn(view).filter(
     (target) =>
       (target.kind === 'object'
-        ? namesObject(lower, target.name)
+        ? namesObject(beforeLandmark(lower), target.name)
         : words(`${target.id.replace(/-/g, ' ')} ${target.name}`).some(
             (word) => said.has(word) && !['door', 'wall', 'room'].includes(word),
           )) &&

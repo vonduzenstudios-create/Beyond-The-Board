@@ -437,6 +437,21 @@ describe('a door worked by a control on the actor’s side (review of PR 94)', (
     expect(cell(t)).toEqual(start);
   });
 
+  for (const state of ['locked'] as const) {
+    it(`refuses working the door itself (${state}) from the control side`, () => {
+      // The ring opens the door; it does not let hero-1 handle the door from beyond the wall.
+      const t = new Table({
+        content: content({ split: true, control: true, doors: { b: 'closed' }, hero: [3, 1] }),
+      });
+      const start = cell(t);
+      const result = rule(t, ['door-b'], [{ category: 'environment', objectId: 'door-b', state }]);
+      expect(result.outcome).toBe('rejected');
+      expect(JSON.stringify(result)).toMatch(/cannot reach|no clear way/);
+      expect(t.state.objects['door-b']!.state).toBe('closed');
+      expect(cell(t)).toEqual(start);
+    });
+  }
+
   it('still refuses a door with no reachable control', () => {
     const t = new Table({
       content: content({ split: true, doors: { b: 'closed' }, hero: [3, 1] }),
