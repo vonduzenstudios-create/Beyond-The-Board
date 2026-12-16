@@ -715,7 +715,12 @@ The front matter has exactly these three keys (one `key: value` per line; quotes
 file is `handouts/<id>.md`, `revealedBy` is a secret of the same adventure, and the text is plain
 (blank lines separate paragraphs; no Markdown formatting is rendered). A handout appears in the
 journal of whoever learns that secret: the whole table for a party discovery, one player for a
-private one. Images are not supported yet. To hand players something at the start, put it in the
+private one. The first time a player learns of a handout, its text opens beside the play panel
+(they can put it away and reopen it from Handouts); it does not open again on a reload, a
+reconnect or when a character's copy becomes the party's. Narration names a new handout rather
+than reading it out, and leaves out a secret's clue only when the NPC's answer that revealed it,
+or its handout, already says all of the clue; an answer that says less ("Try the shed.") is
+followed by the clue (task #87, implemented). Images are not supported yet. To hand players something at the start, put it in the
 room description or the objective instead.
 
 ### 4.13 Walkthrough tests

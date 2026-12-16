@@ -15,12 +15,14 @@ export default defineConfig({
     // three.js is large by design (~140 kB gzipped); split it so app changes don't bust its cache.
     chunkSizeWarningLimit: 650,
     rolldownOptions: {
-      // dice-lab.html is the development-only dice prototype (ADR 0025) and characters.html the
-      // development character gallery (C5a+); the game loads neither, nor the door preview.
+      // dice-lab.html is the development-only dice prototype (ADR 0025), characters.html the
+      // development character gallery (C5a+), handouts.html the handout demonstration (task #87)
+      // and door-preview.html the door preview (task #90); the game loads none of them.
       input: {
         index: page('./index.html'),
         'dice-lab': page('./dice-lab.html'),
         characters: page('./characters.html'),
+        handouts: page('./handouts.html'),
         // The door preview (task #90): the game on a neutral offline fixture, a playtest aid.
         'door-preview': page('./door-preview.html'),
       },

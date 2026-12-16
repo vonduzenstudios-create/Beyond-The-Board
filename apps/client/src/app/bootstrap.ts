@@ -18,8 +18,8 @@ import {
   characterSheet,
   createGmSelectionModel,
   createPlayModel,
+  createHandoutReader,
   createUiState,
-  newHandouts,
   ownTemplateId,
   type CharacterSheet,
 } from '@btb/ui';
@@ -30,7 +30,6 @@ import {
   type ContentBundle,
   type RawContentFile,
 } from '@btb/content';
-import type { PlayerView } from '@btb/protocol';
 import type { RollMethod } from '@btb/rules';
 import { computed, effect } from '@preact/signals';
 import { h, render } from 'preact';
@@ -272,14 +271,10 @@ export async function bootstrap({
     }
     return sheet.value;
   });
-  // A handout someone just learned of is worth a notice; the journal drawer holds the text.
-  let lastView: PlayerView | undefined;
-  effect(() => {
-    const view = ui.view.value;
-    if (!view) return;
-    for (const handout of newHandouts(lastView, view)) ui.notify(`New handout: ${handout.title}`);
-    lastView = view;
-  });
+  // A handout someone just learned of comes into view, once (task #87); the Handouts list
+  // reopens it.
+  const handouts = createHandoutReader();
+  effect(() => handouts.receive(ui.view.value));
   const gmSelection = createGmSelectionModel({
     profiles: [...content.gameMasters.values()],
     scenarios: [...content.comparisonScenarios.values()],
@@ -297,6 +292,7 @@ export async function bootstrap({
       character,
       newGame,
       voice: speech,
+      handouts,
       actions: {
         ...(serverUrl
           ? {

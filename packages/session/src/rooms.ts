@@ -110,11 +110,13 @@ function heading(from: { x: number; y: number }, to: { x: number; y: number }): 
 }
 
 /**
- * Open ways out the party knows, other than doors (each door describes itself). Each is placed
- * by where its opening actually is: from the observer when there is one ("north of you"),
- * otherwise from the middle of the room ("on the north side"). A way back to where the observer
- * just came from says so. Directions never come from a fixed heading, so they stay right on the
- * way back (playtest log 02, run 2, events 50 to 61).
+ * Open ways out the party knows, other than doors (each door describes itself), one plain
+ * sentence each (task #87). Each is placed by where its opening actually is: from the observer
+ * when there is one ("The Hall lies west of you."), otherwise from the middle of the room ("The
+ * Hall lies to the west."). A way back to where the observer just came from says so ("The way
+ * back to the Hall is west of you."). Only the region's name and a direction are said, so nothing
+ * about the terrain is invented. Directions never come from a fixed heading, so they stay right
+ * on the way back (playtest log 02, run 2, events 50 to 61).
  */
 function exitsOf(
   world: SessionWorld,
@@ -163,10 +165,13 @@ function exitsOf(
   return [...openings.entries()].map(([index, cells]) => {
     const region = map.regions[index]!;
     const back = observer?.cameFrom?.includes(region.id) ?? false;
-    const name = `${back ? 'back to ' : ''}the ${region.name}`;
     const way = heading(from, centre(cells));
-    if (!way) return `${name}, right beside you`;
-    return observer ? `${name}, ${way} of you` : `${name}, on the ${way} side`;
+    const where = !way ? 'right beside you' : observer ? `${way} of you` : `to the ${way}`;
+    // A name the author already gave its article ("The Old Mill") keeps it, said once.
+    const name = /^the\s/i.test(region.name) ? region.name.replace(/^the\s+/i, '') : region.name;
+    return back
+      ? `The way back to the ${name} is ${where}.`
+      : `The ${name} ${way ? 'lies' : 'is'} ${where}.`;
   });
 }
 
@@ -256,7 +261,7 @@ export function describeRoom(
     if (text) parts.push(text);
   }
   const exits = exitsOf(world, state, locationId, regionId, observer);
-  if (exits.length > 0) parts.push(`Ways on: ${listed(exits)}.`);
+  parts.push(...exits);
   const occupants = occupantsOf(world, state, locationId, regionId);
   if (occupants.length > 0) {
     parts.push(`${listed(occupants)} ${occupants.length === 1 ? 'is' : 'are'} here.`);
