@@ -19,6 +19,7 @@ import {
   partyKnownMap,
   regionIdsOf,
 } from '../knowledge';
+import { isDown } from '../combat';
 import { followEvents } from '../escort';
 import { regionName, roomEntryEvents, roomOf } from '../rooms';
 import { knowledgeOf, type CreatureRecord, type SessionState } from '../state';
@@ -33,12 +34,52 @@ import {
 } from './types';
 
 function obstacles(world: SessionWorld, state: SessionState, mover: CreatureRecord) {
-  return occupancyFor(
+  const here = Object.values(state.creatures).filter(
+    (other) => other.locationId === mover.locationId,
+  );
+  // A creature at 0 Hit Points can be moved through but not stopped on (ADR 0033).
+  const occupancy = occupancyFor(
     occupantOf(mover, []),
-    Object.values(state.creatures)
-      .filter((other) => other.locationId === mover.locationId)
+    here
+      .filter((other) => !isDown(world, other))
       .map((other) => occupantOf(other, creatureFootprint(world, other))),
   );
+  for (const other of here) {
+    if (other.entityId === mover.entityId || !isDown(world, other)) continue;
+    for (const cell of creatureFootprint(world, other)) occupancy.noStopping.add(cellKey(cell));
+  }
+  return occupancy;
+}
+
+/**
+ * In a fight, a combatant moves only on its turn, with nothing waiting to be rolled, and no
+ * farther than the movement it has left (ADR 0033). Undefined when the move may go ahead.
+ */
+function combatMoveProblem(
+  world: SessionWorld,
+  state: SessionState,
+  mover: CreatureRecord,
+  costFeet: number | undefined,
+): HandlerOutcome | undefined {
+  const encounter = state.encounter;
+  if (!encounter || encounter.locationId !== mover.locationId) return undefined;
+  const combatant = encounter.combatants.find((c) => c.creatureId === mover.entityId);
+  if (!combatant || combatant.fled) return undefined;
+  if (isDown(world, mover)) return reject('not-now', 'A character at 0 Hit Points cannot move.');
+  if (encounter.roll) return reject('not-now', 'A roll is waiting first.');
+  if (encounter.turn?.creatureId !== mover.entityId) {
+    return reject('not-your-turn', 'In a fight you move on your turn.');
+  }
+  const left = encounter.turn.movementLeftFeet;
+  if (costFeet !== undefined && costFeet > left) {
+    return reject(
+      'out-of-bounds',
+      left === 0
+        ? 'You have no movement left this turn.'
+        : `That is ${costFeet} ft; you have ${left} ft of movement left this turn.`,
+    );
+  }
+  return undefined;
 }
 
 /**
@@ -53,6 +94,8 @@ function moveEvents(
   destination: GridCell,
 ): HandlerOutcome {
   const size = footprintCells(requireTemplate(world, mover.templateId).size);
+  const notNow = combatMoveProblem(world, state, mover, undefined);
+  if (notNow) return notNow;
   const known = partyKnownMap(world, state, mover.locationId);
   if (!isFloor(known, destination)) {
     return reject('not-visible', 'That space is not explored floor.');
@@ -67,6 +110,8 @@ function moveEvents(
       : reject('unreachable', 'There is no path to that space.');
   }
   if (path.cells.length === 0) return reject('no-change', 'The character is already there.');
+  const tooFar = combatMoveProblem(world, state, mover, path.costFeet);
+  if (tooFar) return tooFar;
 
   const to = positionForAnchor(destination, size, mover.position.y);
   const fromRegions = regionIdsOf(world, mover);
@@ -106,8 +151,11 @@ function moveEvents(
     events.push(
       ...roomEntryEvents(world, applyPending(state, events), mover.entityId, fromRegions),
     );
-    // Whoever goes with this character follows it into the new room (escort, ADR 0024 R6).
-    events.push(...followEvents(world, state, applyPending(state, events), mover.entityId));
+    // Whoever goes with this character follows it into the new room (escort, ADR 0024 R6). In a
+    // fight everyone moves on their own turn instead.
+    if (!state.encounter) {
+      events.push(...followEvents(world, state, applyPending(state, events), mover.entityId));
+    }
   }
   return accept(...events);
 }

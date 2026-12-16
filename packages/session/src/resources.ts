@@ -8,13 +8,23 @@ import { requireTemplate, type SessionWorld } from './world';
  * limits. Players record and correct it themselves (honor system); nothing else writes it yet.
  */
 
-/** The derived limits of a party character with tracked resources; undefined otherwise. */
+/**
+ * The derived limits of a creature's tracked resources: a party character's from its character
+ * section; any creature's Hit Points from a stat block's combat numbers (ADR 0033), which combat
+ * damage records the same way. Undefined when it has none.
+ */
 export function resourceLimitsOf(
   world: SessionWorld,
   creature: CreatureRecord,
 ): ResourceLimits | undefined {
-  if (creature.faction !== 'party') return undefined;
-  return characterResourceLimits(requireTemplate(world, creature.templateId), world.content);
+  const template = requireTemplate(world, creature.templateId);
+  if (creature.faction === 'party') {
+    const limits = characterResourceLimits(template, world.content);
+    if (limits) return limits;
+  }
+  if (template.combat)
+    return { hitPointMaximum: template.combat.hitPoints, spellSlots: [], uses: [] };
+  return undefined;
 }
 
 /** The limit of one resource, or undefined when the character does not have it. */

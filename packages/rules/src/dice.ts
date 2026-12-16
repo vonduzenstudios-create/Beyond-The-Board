@@ -110,7 +110,8 @@ export function edgeOf(edges: readonly RollEdge[]): 'advantage' | 'disadvantage'
 }
 
 export const DiceRequestSchema = z.object({
-  purpose: z.enum(['ability-check']),
+  /** An ability check, an Initiative roll, an attack roll or a damage roll (combat, ADR 0033). */
+  purpose: z.enum(['ability-check', 'initiative', 'attack', 'damage']),
   terms: z.array(DiceTermSchema).min(1).max(6),
   modifiers: z.array(RollModifierSchema).max(ROLL_MODIFIERS_MAX),
   /**

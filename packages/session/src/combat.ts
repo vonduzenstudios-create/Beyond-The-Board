@@ -1,0 +1,902 @@
+import { combatProfile, type CombatProfile, type Encounter } from '@btb/content';
+import { createSeededRng } from '@btb/core';
+import type {
+  AttackOption,
+  CombatDice,
+  CombatSide,
+  EncounterOutcome,
+  PendingCombatRoll,
+  RollInput,
+} from '@btb/protocol';
+import {
+  attackOutcome,
+  attackRequest,
+  damageDealt,
+  damageRequest,
+  edgeOf,
+  footprintCells,
+  initiativeRequest,
+  manualDiceProblem,
+  resolveRoll,
+  rollVirtualDice,
+  type CombatAttack,
+  type DiceRequest,
+  type RawDie,
+  type RollEdge,
+} from '@btb/rules';
+import {
+  anchorCellAt,
+  canStep,
+  cellKey,
+  findPath,
+  occupancyFor,
+  occupantOf,
+  positionForAnchor,
+  regionIndexAt,
+  type GridCell,
+  type GridMap,
+} from '@btb/spatial';
+import { effectiveSettings } from './adjudication/common';
+import { applyPending } from './adjudication/consequences';
+import type { PendingEvent } from './handlers/types';
+import {
+  creatureFootprint,
+  currentMap,
+  distanceFeet,
+  isCreatureVisibleToParty,
+  regionIdsOf,
+} from './knowledge';
+import type { CreatureRecord, EncounterRecord, SessionState } from './state';
+import { requireTemplate, type SessionWorld } from './world';
+
+/**
+ * Minimal combat (ADR 0033): the session runs one authored encounter at a time. Players roll
+ * their own Initiative, attack and damage through the same roll stage as checks (Roll button or
+ * their own dice); everyone else is rolled virtually and acts by authored tactics in the same
+ * batch, so the fight only ever waits for a player. Hit Points are the C5b record.
+ *
+ * Not implemented yet, and labelled so: Death Saving Throws (a character at 0 Hit Points is out
+ * of the fight until healed), conditions, spells, reactions and Opportunity Attacks, Bonus
+ * Actions, cover and line of sight, surprise, actions other than Attack and Dash, class features
+ * such as Sneak Attack, ammunition, thrown weapons.
+ */
+
+/** The most turns one submission may run before it stops (a guard against a loop). */
+const MAX_STEPS = 400;
+
+export function profileOf(
+  world: SessionWorld,
+  creature: CreatureRecord,
+): CombatProfile | undefined {
+  return combatProfile(requireTemplate(world, creature.templateId), world.content);
+}
+
+/** Hit Points lost and the maximum, for a creature with combat numbers. */
+export function hitPointsOf(
+  world: SessionWorld,
+  creature: CreatureRecord,
+): { readonly lost: number; readonly maximum: number } | undefined {
+  const profile = profileOf(world, creature);
+  if (!profile) return undefined;
+  return { lost: creature.expended?.hitPointsLost ?? 0, maximum: profile.hitPointMaximum };
+}
+
+/** At 0 Hit Points: a monster is dead, anyone else Unconscious (SRD 5.2.1 p. 17). */
+export function isDown(world: SessionWorld, creature: CreatureRecord): boolean {
+  const hp = hitPointsOf(world, creature);
+  return hp !== undefined && hp.lost >= hp.maximum;
+}
+
+type Combatant = EncounterRecord['combatants'][number];
+
+/** A combatant still in the fight: present, not fled, not down. */
+function standing(world: SessionWorld, state: SessionState, combatant: Combatant): boolean {
+  const creature = state.creatures[combatant.creatureId];
+  return !combatant.fled && creature !== undefined && !isDown(world, creature);
+}
+
+/** Who fights on the party's side: party characters and the NPCs going with them (escort). */
+function partySide(creature: CreatureRecord): boolean {
+  return creature.faction === 'party' || creature.escortedBy !== undefined;
+}
+
+/** The encounter a player can start from where a character stands, or why not. */
+export function encounterToStart(
+  world: SessionWorld,
+  state: SessionState,
+  locationId: string,
+  encounterId: string | undefined,
+): Encounter | string {
+  const ended = new Set(state.encountersEnded.map((entry) => entry.encounterId));
+  const candidates = world.adventure.encounters.filter(
+    (encounter) =>
+      encounter.locationId === locationId &&
+      !ended.has(encounter.id) &&
+      (encounterId === undefined || encounter.id === encounterId) &&
+      encounter.foes.some((id) => {
+        const foe = state.creatures[id];
+        return (
+          foe !== undefined && !isDown(world, foe) && isCreatureVisibleToParty(world, state, foe)
+        );
+      }),
+  );
+  if (candidates.length === 0) return 'There is nobody here to fight.';
+  return candidates[0]!;
+}
+
+/** EncounterStarted and everything it sets going (Initiative), or why it cannot start. */
+export function startEncounterEvents(
+  world: SessionWorld,
+  state: SessionState,
+  encounter: Encounter,
+  startedBy: string | undefined,
+  at: number,
+): PendingEvent[] | string {
+  if (state.encounter) return 'A fight is already under way.';
+  const combatants: { creatureId: string; side: CombatSide }[] = [];
+  for (const creature of Object.values(state.creatures).sort((a, b) =>
+    a.entityId.localeCompare(b.entityId),
+  )) {
+    if (creature.locationId !== encounter.locationId) continue;
+    if (!profileOf(world, creature) || isDown(world, creature)) continue;
+    if (encounter.foes.includes(creature.entityId)) {
+      combatants.push({ creatureId: creature.entityId, side: 'foes' });
+    } else if (partySide(creature)) {
+      combatants.push({ creatureId: creature.entityId, side: 'party' });
+    }
+  }
+  if (!combatants.some((c) => c.side === 'foes')) return 'There is nobody here to fight.';
+  if (!combatants.some((c) => c.side === 'party')) {
+    return 'Nobody on your side can fight yet: no character here has combat numbers.';
+  }
+  const events: PendingEvent[] = [
+    {
+      type: 'EncounterStarted',
+      payload: {
+        encounterId: encounter.id,
+        name: encounter.name,
+        locationId: encounter.locationId,
+        combatants,
+        ...(startedBy !== undefined ? { startedBy } : {}),
+      },
+      audience: { kind: 'party' },
+    },
+  ];
+  return [...events, ...continueCombat(world, applyPending(state, events), at)];
+}
+
+/** Draws virtual dice for a request and records the new RNG state. */
+function virtualDice(state: SessionState, request: DiceRequest, events: PendingEvent[]): RawDie[] {
+  const rng = createSeededRng(state.rng);
+  const dice = rollVirtualDice(request, rng);
+  events.push({
+    type: 'RngAdvanced',
+    payload: { state: rng.getState() },
+    audience: { kind: 'server' },
+  });
+  return dice;
+}
+
+function diceOf(
+  request: DiceRequest,
+  rawDice: readonly RawDie[],
+  method: CombatDice['method'],
+  initiatedBy: CombatDice['initiatedBy'],
+): CombatDice & { readonly natural: number } {
+  const resolved = resolveRoll(request, rawDice);
+  return {
+    method,
+    initiatedBy,
+    rawDice: rawDice.map((die) => ({ ...die })),
+    kept: resolved.terms.flatMap((term) => [...term.kept]),
+    modifierTotal: resolved.modifierTotal,
+    total: resolved.total,
+    natural: resolved.terms[0]?.kept[0] ?? 0,
+  };
+}
+
+function rollDeadline(world: SessionWorld, state: SessionState, at: number): number | null {
+  const timeout = effectiveSettings(world, state).rollTimeoutSeconds;
+  return timeout > 0 ? at + timeout * 1000 : null;
+}
+
+/** Whether a creature acts by itself: nobody plays it. */
+function automated(state: SessionState, creatureId: string): boolean {
+  return (state.creatures[creatureId]?.controlledBy ?? null) === null;
+}
+
+/** How the fight ends now, if it does. */
+function outcomeOf(world: SessionWorld, state: SessionState): EncounterOutcome | undefined {
+  const encounter = state.encounter!;
+  const foes = encounter.combatants.filter((c) => c.side === 'foes');
+  const party = encounter.combatants.filter((c) => c.side === 'party');
+  if (party.every((c) => !standing(world, state, c))) return 'defeat';
+  if (foes.every((c) => !standing(world, state, c))) {
+    return foes.some((c) => c.fled) ? 'foes-fled' : 'victory';
+  }
+  return undefined;
+}
+
+export function endEncounterEvent(state: SessionState, outcome: EncounterOutcome): PendingEvent {
+  const encounter = state.encounter!;
+  return {
+    type: 'EncounterEnded',
+    payload: { encounterId: encounter.encounterId, name: encounter.name, outcome },
+    audience: { kind: 'party' },
+  };
+}
+
+/** Initiative order (SRD 5.2.1 p. 13): highest first; ties by Dexterity, party, then id. */
+function initiativeOrder(world: SessionWorld, state: SessionState): string[] {
+  const encounter = state.encounter!;
+  const dexterity = (id: string) => {
+    const creature = state.creatures[id];
+    return creature ? (profileOf(world, creature)?.dexterity ?? 10) : 10;
+  };
+  return [...encounter.combatants]
+    .sort(
+      (a, b) =>
+        (b.initiative ?? 0) - (a.initiative ?? 0) ||
+        dexterity(b.creatureId) - dexterity(a.creatureId) ||
+        (a.side === b.side ? 0 : a.side === 'party' ? -1 : 1) ||
+        a.creatureId.localeCompare(b.creatureId),
+    )
+    .map((c) => c.creatureId);
+}
+
+/**
+ * Moves the fight on until it waits for a player or ends: Initiative for everyone nobody plays,
+ * the order, then turns. Called after every combat change.
+ */
+export function continueCombat(
+  world: SessionWorld,
+  state: SessionState,
+  at: number,
+): PendingEvent[] {
+  const events: PendingEvent[] = [];
+  let current = state;
+  const push = (...more: PendingEvent[]) => {
+    events.push(...more);
+    current = applyPending(current, more);
+  };
+  for (let step = 0; step < MAX_STEPS; step += 1) {
+    const encounter = current.encounter;
+    if (!encounter || encounter.roll) return events;
+    const outcome = outcomeOf(world, current);
+    if (outcome) {
+      push(endEncounterEvent(current, outcome));
+      return events;
+    }
+    if (encounter.order.length === 0) {
+      const next = encounter.combatants.find((c) => c.initiative === null);
+      if (next) {
+        const creature = current.creatures[next.creatureId]!;
+        const request = initiativeRequest(profileOf(world, creature)!.initiative);
+        if (!automated(current, next.creatureId)) {
+          push({
+            type: 'CombatRollRequested',
+            payload: {
+              encounterId: encounter.encounterId,
+              kind: 'initiative',
+              creatureId: next.creatureId,
+              request,
+              deadlineAt: rollDeadline(world, current, at),
+            },
+            audience: { kind: 'party' },
+          });
+          return events;
+        }
+        const rolled: PendingEvent[] = [];
+        const dice = diceOf(request, virtualDice(current, request, rolled), 'virtual', 'system');
+        push(...rolled, initiativeEvent(encounter.encounterId, next.creatureId, dice));
+        continue;
+      }
+      push({
+        type: 'InitiativeOrderSet',
+        payload: { encounterId: encounter.encounterId, order: initiativeOrder(world, current) },
+        audience: { kind: 'party' },
+      });
+      push(...nextTurnEvents(world, current));
+      continue;
+    }
+    const turn = encounter.turn;
+    if (!turn) {
+      push(...nextTurnEvents(world, current));
+      continue;
+    }
+    // A player's turn waits for the player.
+    if (!automated(current, turn.creatureId)) return events;
+    push(...automatedTurnEvents(world, current, at));
+    if (!current.encounter) return events;
+    if (current.encounter.roll) return events;
+    if (!outcomeOf(world, current)) push(...nextTurnEvents(world, current));
+  }
+  throw new Error('Combat did not settle: too many automated turns in one submission');
+}
+
+function initiativeEvent(
+  encounterId: string,
+  creatureId: string,
+  dice: CombatDice & { natural?: number },
+): PendingEvent {
+  const { natural: _natural, ...rest } = dice;
+  return {
+    type: 'InitiativeRolled',
+    payload: { encounterId, creatureId, ...rest },
+    audience: { kind: 'party' },
+  };
+}
+
+/** The next turn in Initiative order, skipping combatants who are down or fled. */
+export function nextTurnEvents(world: SessionWorld, state: SessionState): PendingEvent[] {
+  const encounter = state.encounter!;
+  const order = encounter.order;
+  const turn = encounter.turn;
+  const start = turn ? order.indexOf(turn.creatureId) : -1;
+  for (let offset = 1; offset <= order.length; offset += 1) {
+    const position = start + offset;
+    const id = order[position % order.length]!;
+    const combatant = encounter.combatants.find((c) => c.creatureId === id)!;
+    if (!standing(world, state, combatant)) continue;
+    const round = turn === null ? 1 : encounter.round + (position >= order.length ? 1 : 0);
+    const creature = state.creatures[id]!;
+    return [
+      {
+        type: 'CombatTurnStarted',
+        payload: {
+          encounterId: encounter.encounterId,
+          creatureId: id,
+          round,
+          movementFeet: profileOf(world, creature)!.speedFeet,
+        },
+        audience: { kind: 'party' },
+      },
+    ];
+  }
+  return [];
+}
+
+// Reach, range and attack modifiers.
+
+function cellsOf(world: SessionWorld, creature: CreatureRecord): GridCell[] {
+  return creatureFootprint(world, creature);
+}
+
+/** Within 5 feet with no wall between (a diagonal never cuts a wall's corner). */
+function adjacentOpen(map: GridMap, a: readonly GridCell[], b: readonly GridCell[]): boolean {
+  return a.some((p) => b.some((q) => canStep(map, p, q)));
+}
+
+/** Why an attack cannot reach its target from where the attacker stands, if it cannot. */
+export function reachProblem(
+  world: SessionWorld,
+  state: SessionState,
+  attacker: CreatureRecord,
+  target: CreatureRecord,
+  attack: CombatAttack,
+): string | undefined {
+  if (target.locationId !== attacker.locationId) return 'That target is not here.';
+  const distance = distanceFeet(cellsOf(world, attacker), cellsOf(world, target));
+  if (attack.type === 'melee') {
+    const reach = attack.reachFeet ?? 5;
+    if (distance > reach)
+      return `${attack.name} reaches ${reach} ft; the target is ${distance} ft away.`;
+    if (reach === 5) {
+      const map = currentMap(world, state, attacker.locationId);
+      if (!adjacentOpen(map, cellsOf(world, attacker), cellsOf(world, target))) {
+        return 'A wall is in the way.';
+      }
+    }
+    return undefined;
+  }
+  const range = attack.range!;
+  if (distance > range.long)
+    return `${attack.name} reaches ${range.long} ft at most; the target is ${distance} ft away.`;
+  return undefined;
+}
+
+/** Opponents of a side that are still fighting. */
+function opponentsOf(world: SessionWorld, state: SessionState, side: CombatSide): CreatureRecord[] {
+  const encounter = state.encounter!;
+  return encounter.combatants
+    .filter((c) => c.side !== side && standing(world, state, c))
+    .map((c) => state.creatures[c.creatureId]!);
+}
+
+function sideOfCombatant(state: SessionState, creatureId: string): CombatSide | undefined {
+  return state.encounter?.combatants.find((c) => c.creatureId === creatureId)?.side;
+}
+
+/**
+ * Advantage and Disadvantage on an attack: the attack's own (a Heavy weapon), a ranged attack
+ * beyond normal range or with an enemy within 5 feet (SRD 5.2.1 p. 15), and a pack rule.
+ */
+export function attackEdges(
+  world: SessionWorld,
+  state: SessionState,
+  attacker: CreatureRecord,
+  target: CreatureRecord,
+  attack: CombatAttack,
+): RollEdge[] {
+  const edges: RollEdge[] = [...attack.edges];
+  const side = sideOfCombatant(state, attacker.entityId);
+  if (attack.type === 'ranged' && side) {
+    const distance = distanceFeet(cellsOf(world, attacker), cellsOf(world, target));
+    if (distance > attack.range!.normal) {
+      edges.push({ effect: 'disadvantage', label: 'Beyond normal range', provenance: 'srd-5.2.1' });
+    }
+    const close = opponentsOf(world, state, side).some(
+      (enemy) => distanceFeet(cellsOf(world, attacker), cellsOf(world, enemy)) <= 5,
+    );
+    if (close) {
+      edges.push({
+        effect: 'disadvantage',
+        label: 'Ranged attack with an enemy within 5 ft',
+        provenance: 'srd-5.2.1',
+      });
+    }
+  }
+  if (attack.allyAdjacentAdvantage && side) {
+    const ally = state.encounter!.combatants.some(
+      (c) =>
+        c.side === side &&
+        c.creatureId !== attacker.entityId &&
+        standing(world, state, c) &&
+        distanceFeet(cellsOf(world, state.creatures[c.creatureId]!), cellsOf(world, target)) <= 5,
+    );
+    if (ally) {
+      edges.push({
+        effect: 'advantage',
+        label: 'An ally is next to the target',
+        provenance: attack.provenance,
+      });
+    }
+  }
+  return edges;
+}
+
+export function findAttack(
+  world: SessionWorld,
+  creature: CreatureRecord,
+  attackId: string,
+): CombatAttack | undefined {
+  return profileOf(world, creature)?.attacks.find((attack) => attack.id === attackId);
+}
+
+/** The attack roll's request for an attacker, target and attack. */
+export function attackRollRequest(
+  world: SessionWorld,
+  state: SessionState,
+  attacker: CreatureRecord,
+  target: CreatureRecord,
+  attack: CombatAttack,
+): DiceRequest {
+  return attackRequest(
+    attack.attackBonus.parts,
+    attackEdges(world, state, attacker, target, attack),
+  );
+}
+
+// Resolving rolls.
+
+/** Resolves the roll waiting in the encounter, with the player's dice or virtual ones. */
+export function resolveCombatRoll(
+  world: SessionWorld,
+  state: SessionState,
+  input: RollInput,
+  initiatedBy: CombatDice['initiatedBy'],
+  at: number,
+): PendingEvent[] | { problem: string } {
+  const encounter = state.encounter!;
+  const roll = encounter.roll!;
+  const events: PendingEvent[] = [];
+  let rawDice: RawDie[];
+  if (input.method === 'manual') {
+    const problem = manualDiceProblem(roll.request, input.dice);
+    if (problem) return { problem };
+    rawDice = input.dice.map((die) => ({ ...die }));
+  } else {
+    rawDice = virtualDice(state, roll.request, events);
+  }
+  const dice = diceOf(roll.request, rawDice, input.method, initiatedBy);
+  const after = (more: PendingEvent[]) => applyPending(state, [...events, ...more]);
+  switch (roll.kind) {
+    case 'initiative':
+      events.push(initiativeEvent(encounter.encounterId, roll.creatureId, dice));
+      break;
+    case 'attack':
+      events.push(...attackResultEvents(world, after([]), roll, dice, at));
+      break;
+    case 'damage': {
+      const now = after([]);
+      const attack = findAttack(world, now.creatures[roll.creatureId]!, roll.attackId!)!;
+      if (now.creatures[roll.targetId!]) {
+        events.push(
+          damageEvent(
+            world,
+            now,
+            roll.creatureId,
+            roll.targetId!,
+            attack,
+            dice.total,
+            dice,
+            roll.critical ?? false,
+          ),
+        );
+      }
+      break;
+    }
+  }
+  return [...events, ...continueCombat(world, after([]), at)];
+}
+
+/** The AttackRolled event and, on a hit, the damage: rolled by the player or dealt at once. */
+function attackResultEvents(
+  world: SessionWorld,
+  state: SessionState,
+  roll: Pick<PendingCombatRoll, 'creatureId' | 'targetId' | 'attackId'> & { request: DiceRequest },
+  dice: CombatDice & { natural: number },
+  at: number,
+): PendingEvent[] {
+  const encounter = state.encounter!;
+  const attacker = state.creatures[roll.creatureId]!;
+  const target = state.creatures[roll.targetId!];
+  const attack = findAttack(world, attacker, roll.attackId!)!;
+  const events: PendingEvent[] = [];
+  if (!target) return events;
+  const profile = profileOf(world, target)!;
+  const { hit, critical } = attackOutcome(dice.natural, dice.total, profile.armorClass);
+  const { natural: _natural, ...shown } = dice;
+  events.push({
+    type: 'AttackRolled',
+    payload: {
+      encounterId: encounter.encounterId,
+      attackerId: attacker.entityId,
+      targetId: target.entityId,
+      attackId: attack.id,
+      attackName: attack.name,
+      ...shown,
+      modifiers: roll.request.modifiers.map((m) => ({ label: m.label, value: m.value })),
+      edge: edgeOf(roll.request.edges ?? []),
+      ...(sideOfCombatant(state, target.entityId) === 'party'
+        ? { armorClass: profile.armorClass }
+        : {}),
+      hit,
+      critical,
+    },
+    audience: { kind: 'party' },
+  });
+  if (!hit) return events;
+  const damage = attack.damage;
+  if (damage.kind === 'average') {
+    events.push(
+      damageEvent(
+        world,
+        applyPending(state, events),
+        attacker.entityId,
+        target.entityId,
+        attack,
+        damage.amount,
+        undefined,
+        critical,
+      ),
+    );
+    return events;
+  }
+  const request = damageRequest(damage.dice, damage.modifier, critical);
+  if (automated(state, attacker.entityId)) {
+    const rolled: PendingEvent[] = [];
+    const damageDice = diceOf(
+      request,
+      virtualDice(applyPending(state, events), request, rolled),
+      'virtual',
+      'system',
+    );
+    events.push(...rolled);
+    events.push(
+      damageEvent(
+        world,
+        applyPending(state, events),
+        attacker.entityId,
+        target.entityId,
+        attack,
+        damageDice.total,
+        damageDice,
+        critical,
+      ),
+    );
+    return events;
+  }
+  events.push({
+    type: 'CombatRollRequested',
+    payload: {
+      encounterId: encounter.encounterId,
+      kind: 'damage',
+      creatureId: attacker.entityId,
+      targetId: target.entityId,
+      attackId: attack.id,
+      attackName: attack.name,
+      critical,
+      request,
+      deadlineAt: rollDeadline(world, state, at),
+    },
+    audience: { kind: 'party' },
+  });
+  return events;
+}
+
+function damageEvent(
+  world: SessionWorld,
+  state: SessionState,
+  attackerId: string,
+  targetId: string,
+  attack: CombatAttack,
+  total: number,
+  dice: (CombatDice & { natural?: number }) | undefined,
+  critical: boolean,
+): PendingEvent {
+  const encounter = state.encounter!;
+  const target = state.creatures[targetId]!;
+  const hp = hitPointsOf(world, target)!;
+  const amount = damageDealt(total);
+  const lost = Math.min(hp.maximum, hp.lost + amount);
+  const party = sideOfCombatant(state, targetId) === 'party';
+  let shown: CombatDice | undefined;
+  if (dice) {
+    const { natural: _natural, ...rest } = dice;
+    shown = rest;
+  }
+  return {
+    type: 'DamageDealt',
+    payload: {
+      encounterId: encounter.encounterId,
+      attackerId,
+      targetId,
+      attackName: attack.name,
+      amount,
+      damageType: attack.damage.type,
+      ...(shown ? { dice: shown } : {}),
+      critical,
+      hitPointsLost: lost,
+      ...(party ? { maximum: hp.maximum } : {}),
+      down: lost >= hp.maximum,
+    },
+    audience: { kind: 'party' },
+  };
+}
+
+// Automated turns: authored tactics.
+
+/** Whether the foes' authored retreat is on: enough of them are down. */
+function retreating(world: SessionWorld, state: SessionState): Encounter['retreat'] | undefined {
+  const encounter = state.encounter!;
+  const authored = world.adventure.encounters.find((e) => e.id === encounter.encounterId)?.retreat;
+  if (!authored) return undefined;
+  const foes = encounter.combatants.filter((c) => c.side === 'foes');
+  const down = foes.filter((c) => {
+    const creature = state.creatures[c.creatureId];
+    return creature !== undefined && isDown(world, creature);
+  }).length;
+  return down * 100 >= authored.whenDownAtLeastPercent * foes.length ? authored : undefined;
+}
+
+/** Occupancy for an automated mover; creatures that are down can be passed but not stopped on. */
+function moverObstacles(world: SessionWorld, state: SessionState, mover: CreatureRecord) {
+  const here = Object.values(state.creatures).filter(
+    (other) => other.locationId === mover.locationId,
+  );
+  const standingOthers = here.filter((other) => !isDown(world, other));
+  const occupancy = occupancyFor(
+    occupantOf(moverSideOccupant(state, mover), []),
+    standingOthers.map((other) =>
+      occupantOf(moverSideOccupant(state, other), creatureFootprint(world, other)),
+    ),
+  );
+  for (const other of here) {
+    if (other.entityId === mover.entityId || !isDown(world, other)) continue;
+    for (const cell of creatureFootprint(world, other)) occupancy.noStopping.add(cellKey(cell));
+  }
+  return occupancy;
+}
+
+/** In combat, foes count as hostile to the party's side for movement, whatever their faction. */
+function moverSideOccupant(state: SessionState, creature: CreatureRecord) {
+  const side = sideOfCombatant(state, creature.entityId);
+  if (side === 'foes') return { entityId: creature.entityId, faction: 'hostile' as const };
+  if (side === 'party') return { entityId: creature.entityId, faction: 'party' as const };
+  return creature;
+}
+
+/** A path cut to what the mover can afford, ending on a cell it may stop in. */
+function affordable(
+  cells: readonly GridCell[],
+  budgetFeet: number,
+  noStopping: ReadonlySet<string>,
+): GridCell[] {
+  const steps = Math.min(cells.length, Math.floor(budgetFeet / 5));
+  for (let count = steps; count > 0; count -= 1) {
+    if (!noStopping.has(cellKey(cells[count - 1]!))) return cells.slice(0, count);
+  }
+  return [];
+}
+
+function moveEvent(
+  world: SessionWorld,
+  state: SessionState,
+  mover: CreatureRecord,
+  cells: readonly GridCell[],
+): PendingEvent {
+  const size = footprintCells(requireTemplate(world, mover.templateId).size);
+  const to = positionForAnchor(cells.at(-1)!, size, mover.position.y);
+  return {
+    type: 'CreatureMoved',
+    payload: {
+      entityId: mover.entityId,
+      locationId: mover.locationId,
+      from: mover.position,
+      to,
+      path: cells.map((cell) => ({ col: cell.col, row: cell.row })),
+      distanceFeet: cells.length * 5,
+      fromRegions: regionIdsOf(world, mover),
+      toRegions: regionIdsOf(world, { ...mover, position: to }),
+    },
+    audience: isCreatureVisibleToParty(world, state, mover)
+      ? { kind: 'party' }
+      : { kind: 'server' },
+  };
+}
+
+/** The best path for a mover to a cell from which `attack` reaches `target`, if any. */
+function approach(
+  world: SessionWorld,
+  state: SessionState,
+  map: GridMap,
+  mover: CreatureRecord,
+  target: CreatureRecord,
+  attack: CombatAttack,
+): GridCell[] | undefined {
+  const size = footprintCells(requireTemplate(world, mover.templateId).size);
+  const start = anchorCellAt(mover.position, size);
+  const { impassable, noStopping } = moverObstacles(world, state, mover);
+  const reachCells = Math.max(
+    1,
+    Math.floor((attack.type === 'melee' ? (attack.reachFeet ?? 5) : attack.range!.normal) / 5),
+  );
+  const targetCells = creatureFootprint(world, target);
+  let best: GridCell[] | undefined;
+  for (let row = 0; row < map.height; row += 1) {
+    for (let col = 0; col < map.width; col += 1) {
+      const anchor = { col, row };
+      const near = targetCells.some(
+        (t) => Math.max(Math.abs(t.col - col), Math.abs(t.row - row)) <= reachCells,
+      );
+      if (!near) continue;
+      const path = findPath(map, start, anchor, { footprint: size, impassable, noStopping });
+      if (!path) continue;
+      if (!best || path.cells.length < best.length) best = [...path.cells];
+    }
+  }
+  return best;
+}
+
+/** One automated combatant's turn: retreat if its side gives up, else close in and attack. */
+function automatedTurnEvents(world: SessionWorld, state: SessionState, at: number): PendingEvent[] {
+  const encounter = state.encounter!;
+  const turn = encounter.turn!;
+  const mover = state.creatures[turn.creatureId];
+  if (!mover) return [];
+  const side = sideOfCombatant(state, mover.entityId)!;
+  const profile = profileOf(world, mover)!;
+  const map = currentMap(world, state, mover.locationId);
+  const events: PendingEvent[] = [];
+  let current = state;
+  const push = (...more: PendingEvent[]) => {
+    events.push(...more);
+    current = applyPending(current, more);
+  };
+
+  const retreat = side === 'foes' ? retreating(world, state) : undefined;
+  if (retreat) {
+    const index = map.regions.findIndex((region) => region.id === retreat.toRegion);
+    const size = footprintCells(requireTemplate(world, mover.templateId).size);
+    const start = anchorCellAt(mover.position, size);
+    const { impassable, noStopping } = moverObstacles(world, current, mover);
+    let best: GridCell[] | undefined;
+    for (let row = 0; row < map.height; row += 1) {
+      for (let col = 0; col < map.width; col += 1) {
+        if (regionIndexAt(map, { col, row }) !== index) continue;
+        const path = findPath(
+          map,
+          start,
+          { col, row },
+          { footprint: size, impassable, noStopping },
+        );
+        if (path && (!best || path.cells.length < best.length)) best = [...path.cells];
+      }
+    }
+    if (best !== undefined) {
+      // Disengage, then move (the SRD's Disengage; Opportunity Attacks are not implemented).
+      const steps = affordable(best, turn.movementLeftFeet, noStopping);
+      if (steps.length > 0) push(moveEvent(world, current, mover, steps));
+      const moved = current.creatures[mover.entityId]!;
+      const arrived = best.length === 0 || steps.length === best.length;
+      if (arrived) {
+        push({
+          type: 'CombatantFled',
+          payload: { encounterId: encounter.encounterId, creatureId: mover.entityId },
+          audience: { kind: 'party' },
+        });
+        push({
+          type: 'NpcDeparted',
+          payload: { npcId: moved.entityId, locationId: moved.locationId },
+          audience: isCreatureVisibleToParty(world, current, moved)
+            ? { kind: 'party' }
+            : { kind: 'server' },
+        });
+      }
+      return events;
+    }
+    // Cornered: no way out, so it fights.
+  }
+
+  const opponents = opponentsOf(world, current, side);
+  if (opponents.length === 0) return events;
+  const attack = profile.attacks.find((a) => a.type === 'melee') ?? profile.attacks[0];
+  if (!attack) return events;
+  // The nearest opponent it can reach, by path; ties by id.
+  let choice: { target: CreatureRecord; path: GridCell[] } | undefined;
+  for (const target of opponents.sort((a, b) => a.entityId.localeCompare(b.entityId))) {
+    if (!reachProblem(world, current, mover, target, attack)) {
+      choice = { target, path: [] };
+      break;
+    }
+    const path = approach(world, current, map, mover, target, attack);
+    if (path && (!choice || path.length < choice.path.length)) choice = { target, path };
+  }
+  if (!choice) return events;
+  if (choice.path.length > 0) {
+    const { noStopping } = moverObstacles(world, current, mover);
+    const steps = affordable(choice.path, turn.movementLeftFeet, noStopping);
+    if (steps.length > 0) push(moveEvent(world, current, mover, steps));
+  }
+  const attacker = current.creatures[mover.entityId]!;
+  const target = current.creatures[choice.target.entityId]!;
+  if (reachProblem(world, current, attacker, target, attack)) return events;
+  const request = attackRollRequest(world, current, attacker, target, attack);
+  const rolled: PendingEvent[] = [];
+  const dice = diceOf(request, virtualDice(current, request, rolled), 'virtual', 'system');
+  push(...rolled);
+  push(
+    ...attackResultEvents(
+      world,
+      current,
+      { creatureId: attacker.entityId, targetId: target.entityId, attackId: attack.id, request },
+      dice,
+      at,
+    ),
+  );
+  return events;
+}
+
+// Views.
+
+function damageText(attack: CombatAttack): string {
+  const damage = attack.damage;
+  if (damage.kind === 'average') return `${damage.amount} ${damage.type}`;
+  const modifier = damage.modifier.reduce((sum, part) => sum + part.value, 0);
+  const sign = modifier === 0 ? '' : modifier > 0 ? ` + ${modifier}` : ` − ${-modifier}`;
+  return `${damage.dice.count}d${damage.dice.die}${sign} ${damage.type}`;
+}
+
+export function attackOptions(world: SessionWorld, creature: CreatureRecord): AttackOption[] {
+  return (profileOf(world, creature)?.attacks ?? []).map((attack) => ({
+    attackId: attack.id,
+    name: attack.name,
+    type: attack.type,
+    attackBonus: attack.attackBonus.total,
+    damage: damageText(attack),
+    damageType: attack.damage.type,
+    ...(attack.reachFeet !== undefined ? { reachFeet: attack.reachFeet } : {}),
+    ...(attack.range ? { range: { normal: attack.range.normal, long: attack.range.long } } : {}),
+  }));
+}

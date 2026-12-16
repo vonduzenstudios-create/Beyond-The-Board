@@ -4,9 +4,12 @@ import {
   AdjudicationStageSchema,
   AdjudicationStatusSchema,
   BasisSchema,
+  CombatSideSchema,
   CommandSchema,
+  EncounterOutcomeSchema,
   ExpendedResourcesSchema,
   HolderSchema,
+  PendingCombatRollSchema,
   QueueIdSchema,
   TranscriptItemSchema,
   type Holder,
@@ -271,6 +274,39 @@ export const TranscriptEntrySchema = z.object({
 });
 export type TranscriptEntry = z.infer<typeof TranscriptEntrySchema>;
 
+/**
+ * The fight under way (ADR 0033). Hit Points live on the creatures (`expended`, C5b); whether a
+ * combatant is down is always derived from them, so a correction that heals someone brings them
+ * back into the fight.
+ */
+export const EncounterRecordSchema = z.object({
+  encounterId: ContentIdSchema,
+  name: z.string(),
+  locationId: ContentIdSchema,
+  /** 0 while Initiative is rolled. */
+  round: z.number().int().nonnegative(),
+  combatants: z.array(
+    z.object({
+      creatureId: ContentIdSchema,
+      side: CombatSideSchema,
+      initiative: z.number().int().nullable(),
+      fled: z.boolean(),
+    }),
+  ),
+  /** Initiative order, set once every combatant has rolled. */
+  order: z.array(ContentIdSchema),
+  turn: z
+    .object({
+      creatureId: ContentIdSchema,
+      movementLeftFeet: z.number().int().nonnegative(),
+      actionUsed: z.boolean(),
+    })
+    .nullable(),
+  /** The roll waiting for a player, if any. Nothing else happens in the fight until it is made. */
+  roll: PendingCombatRollSchema.nullable(),
+});
+export type EncounterRecord = z.infer<typeof EncounterRecordSchema>;
+
 /** Terminal adjudication records kept after presentation ends; older ones are pruned. */
 export const TERMINAL_RECORDS_KEPT = 16;
 /** Narration entries kept in state for views; the event log keeps all of them. */
@@ -349,6 +385,12 @@ export const SessionStateSchema = z.object({
   /** Saves from before the transcript existed start with an empty one. */
   transcript: z.array(TranscriptEntrySchema).default([]),
   timing: AdjudicationTimingSchema,
+  /** The fight under way (ADR 0033). Absent in saves from before combat. */
+  encounter: EncounterRecordSchema.nullable().default(null),
+  /** Encounters that have ended, in order; an ended encounter never starts again. */
+  encountersEnded: z
+    .array(z.object({ encounterId: ContentIdSchema, outcome: EncounterOutcomeSchema }))
+    .default([]),
   /** Server-only. Never projected to any client. */
   rng: RngStateSchema,
 });

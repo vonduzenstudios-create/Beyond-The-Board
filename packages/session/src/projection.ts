@@ -1,6 +1,8 @@
+import { isBloodied } from '@btb/rules';
 import type {
   AdjudicationView,
   CreatureView,
+  EncounterView,
   GameEvent,
   ObjectView,
   PlayerSummary,
@@ -8,6 +10,7 @@ import type {
 } from '@btb/protocol';
 import { stateValue } from './adventure-state';
 import { canSee, type RecordedEvent } from './audience';
+import { attackOptions, hitPointsOf, isDown, profileOf } from './combat';
 import { effectiveSettings } from './adjudication/common';
 import { disguiseHolds, disguiseOf, shownName } from './disguise';
 import { keyHoldersOf } from './adjudication/consequences';
@@ -118,6 +121,7 @@ export function projectForPlayer(
         ...(npc ? { description: npc.description } : {}),
         effects: [...creature.effects],
         ...(creature.escortedBy !== undefined ? { escortedBy: creature.escortedBy } : {}),
+        ...(isDown(world, creature) ? { down: true } : {}),
         ...(creature.faction === 'party' && creature.expended
           ? {
               expended: {
@@ -261,6 +265,7 @@ export function projectForPlayer(
         }
       : null,
     adjudication: adjudicationView(state, playerId),
+    ...(state.encounter ? { encounter: encounterView(world, state, playerId) } : {}),
     queue: state.actionQueue.map((entry) =>
       entry.playerId === playerId
         ? { characterId: entry.characterId, queueId: entry.queueId, command: entry.command }
@@ -283,6 +288,67 @@ export function projectForPlayer(
         private: entry.holder.kind !== 'party',
         item: JSON.parse(JSON.stringify(entry.item)) as typeof entry.item,
       })),
+  };
+}
+
+/**
+ * The fight as one player sees it (ADR 0033): the party's side with exact Hit Points and Armor
+ * Class, foes only as hurt as they look (Bloodied is half or fewer, SRD 5.2.1 p. 16).
+ */
+function encounterView(world: SessionWorld, state: SessionState, playerId: string): EncounterView {
+  const encounter = state.encounter!;
+  const byId = new Map(encounter.combatants.map((c) => [c.creatureId, c]));
+  const ordered =
+    encounter.order.length > 0 ? encounter.order.map((id) => byId.get(id)!) : encounter.combatants;
+  const turn = encounter.turn;
+  const controls = (id: string) => state.creatures[id]?.controlledBy === playerId;
+  const turnCreature = turn ? state.creatures[turn.creatureId] : undefined;
+  return {
+    encounterId: encounter.encounterId,
+    name: encounter.name,
+    round: encounter.round,
+    combatants: ordered.map((c) => {
+      const creature = state.creatures[c.creatureId];
+      const hp = creature ? hitPointsOf(world, creature) : undefined;
+      const down = hp !== undefined && hp.lost >= hp.maximum;
+      const status = c.fled ? 'fled' : down ? 'down' : 'fighting';
+      const health = down
+        ? 'down'
+        : !hp || hp.lost === 0
+          ? 'unhurt'
+          : isBloodied(hp.lost, hp.maximum)
+            ? 'bloodied'
+            : 'hurt';
+      return {
+        creatureId: c.creatureId,
+        side: c.side,
+        ...(c.initiative !== null ? { initiative: c.initiative } : {}),
+        status,
+        health,
+        ...(c.side === 'party' && hp && creature
+          ? {
+              hitPoints: { current: hp.maximum - hp.lost, maximum: hp.maximum },
+              armorClass: profileOf(world, creature)!.armorClass,
+            }
+          : {}),
+      };
+    }),
+    turn: turn
+      ? {
+          creatureId: turn.creatureId,
+          movementLeftFeet: turn.movementLeftFeet,
+          actionUsed: turn.actionUsed,
+          yours: controls(turn.creatureId),
+        }
+      : null,
+    roll: encounter.roll
+      ? {
+          ...(JSON.parse(JSON.stringify(encounter.roll)) as typeof encounter.roll),
+          yours: controls(encounter.roll.creatureId),
+        }
+      : null,
+    attacks:
+      turnCreature && controls(turnCreature.entityId) ? attackOptions(world, turnCreature) : [],
   };
 }
 
