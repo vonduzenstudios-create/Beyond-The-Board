@@ -1,0 +1,9 @@
+{
+  "schemaVersion": 1,
+  "id": "portable-ram",
+  "name": "Ram, Portable",
+  "kind": "gear",
+  "provenance": "srd-5.2.1",
+  "weightLb": 35,
+  "costCp": 400
+}

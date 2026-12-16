@@ -1,0 +1,9 @@
+{
+  "schemaVersion": 1,
+  "id": "magnifying-glass",
+  "name": "Magnifying Glass",
+  "kind": "gear",
+  "provenance": "srd-5.2.1",
+  "weightLb": 0,
+  "costCp": 10000
+}

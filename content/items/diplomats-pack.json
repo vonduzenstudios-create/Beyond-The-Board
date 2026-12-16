@@ -1,0 +1,55 @@
+{
+  "schemaVersion": 1,
+  "id": "diplomats-pack",
+  "name": "Diplomat’s Pack",
+  "kind": "pack",
+  "provenance": "srd-5.2.1",
+  "weightLb": 39,
+  "costCp": 3900,
+  "contents": [
+    {
+      "item": "chest",
+      "quantity": 1
+    },
+    {
+      "item": "fine-clothes",
+      "quantity": 1
+    },
+    {
+      "item": "ink",
+      "quantity": 1
+    },
+    {
+      "item": "ink-pen",
+      "quantity": 5
+    },
+    {
+      "item": "lamp",
+      "quantity": 1
+    },
+    {
+      "item": "map-or-scroll-case",
+      "quantity": 2
+    },
+    {
+      "item": "oil",
+      "quantity": 4
+    },
+    {
+      "item": "paper",
+      "quantity": 5
+    },
+    {
+      "item": "parchment",
+      "quantity": 5
+    },
+    {
+      "item": "perfume",
+      "quantity": 1
+    },
+    {
+      "item": "tinderbox",
+      "quantity": 1
+    }
+  ]
+}

@@ -1,0 +1,9 @@
+{
+  "schemaVersion": 1,
+  "id": "hunting-trap",
+  "name": "Hunting Trap",
+  "kind": "gear",
+  "provenance": "srd-5.2.1",
+  "weightLb": 25,
+  "costCp": 500
+}

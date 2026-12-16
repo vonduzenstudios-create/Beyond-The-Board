@@ -1,0 +1,51 @@
+{
+  "schemaVersion": 1,
+  "id": "entertainers-pack",
+  "name": "Entertainer’s Pack",
+  "kind": "pack",
+  "provenance": "srd-5.2.1",
+  "weightLb": 58.5,
+  "costCp": 4000,
+  "contents": [
+    {
+      "item": "backpack",
+      "quantity": 1
+    },
+    {
+      "item": "bedroll",
+      "quantity": 1
+    },
+    {
+      "item": "bell",
+      "quantity": 1
+    },
+    {
+      "item": "bullseye-lantern",
+      "quantity": 1
+    },
+    {
+      "item": "costume",
+      "quantity": 3
+    },
+    {
+      "item": "mirror",
+      "quantity": 1
+    },
+    {
+      "item": "oil",
+      "quantity": 8
+    },
+    {
+      "item": "rations",
+      "quantity": 9
+    },
+    {
+      "item": "tinderbox",
+      "quantity": 1
+    },
+    {
+      "item": "waterskin",
+      "quantity": 1
+    }
+  ]
+}

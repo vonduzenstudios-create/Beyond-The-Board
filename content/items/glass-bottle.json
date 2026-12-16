@@ -1,0 +1,9 @@
+{
+  "schemaVersion": 1,
+  "id": "glass-bottle",
+  "name": "Bottle, Glass",
+  "kind": "gear",
+  "provenance": "srd-5.2.1",
+  "weightLb": 2,
+  "costCp": 200
+}

@@ -5,6 +5,10 @@ import {
   characterLevel,
   characterProficiencyBonus,
   classArmorTraining,
+  CoinsSchema,
+  load,
+  type CarriedEntry,
+  type Load,
   ClassIdSchema,
   classSavingThrows,
   CreatureSizeSchema,
@@ -44,15 +48,24 @@ export const CharacterSchema = z.object({
   /** Skills with Expertise ("Rules Glossary", Expertise): each must be a skill proficiency. */
   expertise: z.array(SkillSchema).default([]),
   /**
-   * Starting equipment (C2a, ADR 0029): item definition ids, each entry one item. Initial
+   * Starting equipment (C2a, C2b, ADR 0029): item definition ids with a quantity. Initial
    * conditions only: once the session records runtime equipment, that record is the truth and
-   * this list is never read again. `equipped` armour is worn and an `equipped` Shield is held; an
-   * item not equipped is only carried and gives no benefit.
+   * this list is never read again. `equipped` armour is worn and an `equipped` Shield is held
+   * (quantity 1); an item not equipped is only carried and gives no benefit. A pack stands for its
+   * contents. Entries are strict: a misspelled key (`qty`) is an error, never silently dropped.
    */
   equipment: z
-    .array(z.object({ item: ContentIdSchema, equipped: z.boolean().default(false) }))
+    .array(
+      z.strictObject({
+        item: ContentIdSchema,
+        quantity: z.number().int().min(1).max(1000).default(1),
+        equipped: z.boolean().default(false),
+      }),
+    )
     .max(100)
     .default([]),
+  /** Starting coins (C2b, SRD 5.2.1 p. 89). Initial conditions only, like `equipment`. */
+  coins: CoinsSchema.default({ cp: 0, sp: 0, ep: 0, gp: 0, pp: 0 }),
 });
 export type Character = z.infer<typeof CharacterSchema>;
 
@@ -170,9 +183,10 @@ export function characterHitPoints(template: CreatureTemplate) {
 }
 
 /**
- * Problems with a character's starting equipment against the item definitions (C2a): unknown
- * items, an equipped item that is neither armour nor a Shield, and more than one equipped suit of
- * armour or Shield ("One at a Time", SRD 5.2.1 p. 92).
+ * Problems with a character's starting equipment against the item definitions (C2a, C2b): unknown
+ * items, an equipped item that is neither armour nor a Shield or whose quantity is not 1, more
+ * than one equipped suit of armour or Shield ("One at a Time", SRD 5.2.1 p. 92), and a load over
+ * the character's carrying capacity (p. 178).
  */
 export function startingEquipmentProblems(
   template: CreatureTemplate,
@@ -188,10 +202,25 @@ export function startingEquipmentProblems(
       return;
     }
     if (!entry.equipped) return;
+    if (definition.kind !== 'armor' && definition.kind !== 'shield') {
+      problems.push(`${where}: only armor or a Shield can be equipped, not "${entry.item}"`);
+      return;
+    }
+    if (entry.quantity !== 1) {
+      problems.push(`${where}: an equipped item has quantity 1; list spares separately`);
+    }
     counts[definition.kind] += 1;
   });
   if (counts.armor > 1) problems.push('only one suit of armor can be equipped at a time');
   if (counts.shield > 1) problems.push('only one Shield can be equipped at a time');
+  if (problems.length === 0) {
+    const carried = characterLoad(template, items);
+    if (carried && !carried.withinCapacity) {
+      problems.push(
+        `starting equipment weighs ${carried.carried.totalLb} lb, more than the ${carried.capacity.carryLb} lb this character can carry`,
+      );
+    }
+  }
   return problems;
 }
 
@@ -215,15 +244,17 @@ export function startingWornEquipment(
               spec: definition.armor,
             },
           }
-        : {
-            ...worn,
-            shield: {
-              id: definition.id,
-              name: definition.name,
-              provenance: definition.provenance,
-              spec: definition.shield,
-            },
-          };
+        : definition.kind === 'shield'
+          ? {
+              ...worn,
+              shield: {
+                id: definition.id,
+                name: definition.name,
+                provenance: definition.provenance,
+                spec: definition.shield,
+              },
+            }
+          : worn;
   }
   return worn;
 }
@@ -249,4 +280,59 @@ export function characterDefenses(
     options.other,
     options.choose,
   );
+}
+
+/**
+ * What a character's starting equipment and coins add up to, line by line (C2b). A pack expands
+ * into its contents, each line with its own item's provenance, so a pack's weight is never counted
+ * besides its contents. Worn armour counts: it is carried too. Unknown items are skipped (the
+ * bundle reports them). Undefined for a stat block.
+ */
+export function startingCarriedEntries(
+  template: CreatureTemplate,
+  items: ReadonlyMap<string, ItemDefinition>,
+): CarriedEntry[] | undefined {
+  const character = template.character;
+  if (!character) return undefined;
+  const entries: CarriedEntry[] = [];
+  for (const entry of character.equipment) {
+    const definition = items.get(entry.item);
+    if (!definition) continue;
+    if (definition.kind !== 'pack') {
+      entries.push({
+        label: definition.name,
+        itemId: definition.id,
+        quantity: entry.quantity,
+        unitLb: definition.weightLb,
+        provenance: definition.provenance,
+      });
+      continue;
+    }
+    for (const content of definition.contents) {
+      const inner = items.get(content.item);
+      if (!inner || inner.kind === 'pack') continue;
+      entries.push({
+        label: `${inner.name} (${definition.name})`,
+        itemId: inner.id,
+        quantity: content.quantity * entry.quantity,
+        unitLb: inner.weightLb,
+        provenance: inner.provenance,
+      });
+    }
+  }
+  return entries;
+}
+
+/**
+ * A character's starting load: carried weight with its lines, against the carrying capacity from
+ * Strength and size (SRD 5.2.1 p. 178). Undefined for a stat block.
+ */
+export function characterLoad(
+  template: CreatureTemplate,
+  items: ReadonlyMap<string, ItemDefinition>,
+): Load | undefined {
+  const entries = startingCarriedEntries(template, items);
+  if (!entries || !template.character) return undefined;
+  const strength = template.abilities?.strength ?? 10;
+  return load(entries, template.character.coins, strength, template.size);
 }

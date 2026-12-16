@@ -1,0 +1,9 @@
+{
+  "schemaVersion": 1,
+  "id": "grappling-hook",
+  "name": "Grappling Hook",
+  "kind": "gear",
+  "provenance": "srd-5.2.1",
+  "weightLb": 4,
+  "costCp": 200
+}

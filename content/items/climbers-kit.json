@@ -1,0 +1,9 @@
+{
+  "schemaVersion": 1,
+  "id": "climbers-kit",
+  "name": "Climber’s Kit",
+  "kind": "gear",
+  "provenance": "srd-5.2.1",
+  "weightLb": 12,
+  "costCp": 2500
+}
