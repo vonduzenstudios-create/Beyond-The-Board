@@ -9,3 +9,4 @@ export * from './adjudication';
 export * from './statistics';
 export * from './classes';
 export * from './armor';
+export * from './carrying';

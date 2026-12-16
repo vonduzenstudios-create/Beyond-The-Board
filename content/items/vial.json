@@ -1,0 +1,9 @@
+{
+  "schemaVersion": 1,
+  "id": "vial",
+  "name": "Vial",
+  "kind": "gear",
+  "provenance": "srd-5.2.1",
+  "weightLb": 0,
+  "costCp": 100
+}

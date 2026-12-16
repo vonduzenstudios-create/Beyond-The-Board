@@ -1,0 +1,39 @@
+{
+  "schemaVersion": 1,
+  "id": "priests-pack",
+  "name": "Priest’s Pack",
+  "kind": "pack",
+  "provenance": "srd-5.2.1",
+  "weightLb": 29,
+  "costCp": 3300,
+  "contents": [
+    {
+      "item": "backpack",
+      "quantity": 1
+    },
+    {
+      "item": "blanket",
+      "quantity": 1
+    },
+    {
+      "item": "holy-water",
+      "quantity": 1
+    },
+    {
+      "item": "lamp",
+      "quantity": 1
+    },
+    {
+      "item": "rations",
+      "quantity": 7
+    },
+    {
+      "item": "robe",
+      "quantity": 1
+    },
+    {
+      "item": "tinderbox",
+      "quantity": 1
+    }
+  ]
+}

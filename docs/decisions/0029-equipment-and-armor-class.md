@@ -2,8 +2,9 @@
 
 Status: **Accepted** (owner decisions, 2026-12-16). Implemented for C2a: armour, Shields, starting
 equipment and derived Armor Class (`packages/rules/src/armor.ts`, `packages/content/src/item.ts`).
-Runtime item instances, weapons, coins, carrying capacity (C2b) and applying armour penalties to
-rolls (C2c) are planned.
+Implemented for C2b: adventuring gear, equipment packs, starting quantities and coins, carried
+weight and carrying capacity (`packages/rules/src/carrying.ts`). Runtime item instances, weapons,
+tools, ammunition, spellcasting foci and applying armour penalties to rolls (C2c) are planned.
 Date: 2026-12-16
 
 ## Context
@@ -56,6 +57,26 @@ second inventory beside it.
 8. **Penalties are data until C2c.** Untrained armour (Disadvantage on Strength and Dexterity D20
    Tests, no spellcasting), a missed Strength requirement (Speed −10 feet) and Stealth
    Disadvantage are derived and reported, but nothing in play applies them yet.
+
+## C2b: catalog, coins, weight and capacity
+
+9. **Gear and packs are definitions too.** Kind `gear` is a catalog entry (weight, cost,
+   provenance) whose uses are not modelled yet. Kind `pack` lists other definitions with
+   quantities. A pack is a purchase bundle, not a container: carrying one means carrying its
+   contents, so the pack is never weighed or counted beside them. Packs cannot nest or list an
+   item twice, and a pack's authored weight must equal its contents' (the SRD's all do), which
+   catches a mistyped table row.
+10. **Starting quantities and coins.** Each starting entry has a `quantity` (default 1); an
+    equipped entry has quantity 1 and must be armour or a Shield. Starting `coins` per
+    denomination sit beside the equipment, under the same initial-conditions rule.
+11. **Exact arithmetic.** Coins are valued in Copper Pieces (integers). Weights are summed in
+    hundredths of a pound, so ½ lb items, coins (50 to the pound) and a Tiny creature's
+    Strength × 7.5 are exact; content weights must be whole hundredths.
+12. **Load is derived with its lines.** `characterLoad()` lists every carried line (packs
+    expanded, each with its own item's provenance, worn armour included, coins last) against
+    standard SRD carrying capacity from Strength and size. Starting equipment over capacity is
+    rejected. No encumbrance penalties: the SRD defines none beyond the drag, lift or push limit,
+    and optional campaign rules wait for separate approval.
 
 ## Consequences
 

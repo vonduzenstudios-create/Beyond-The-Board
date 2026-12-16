@@ -45,8 +45,10 @@ an optional character section (one class and its level, Expertise) with a level-
 proficiency bonus, class saving throws, fixed Hit Points and Hit Point Dice: **implemented**, test
 fixtures only. C2a, reusable item definitions (the 12 SRD armours and the Shield), starting
 equipment and derived Armor Class with training, Dexterity limits and armour penalties as data:
-**implemented**, see ADR 0029. C2b (weapons, coins, carrying capacity) and C2c (armour penalties
-applied to rolls) are planned. C3 (species, backgrounds, feats, class
+**implemented**, see ADR 0029. C2b, SRD adventuring gear and equipment packs, starting
+quantities and coins, exact currency conversion, carried weight and standard carrying capacity by
+size: **implemented**, test fixtures only. C2c (armour penalties applied to rolls) is planned;
+weapons, tools and ammunition arrive with the systems that read them. C3 (species, backgrounds, feats, class
 features, resources), C4 (four level-five characters) and C5 (sheet integration) are planned.
 Phase 6 itself stays planned and in its place in the sequence.
 

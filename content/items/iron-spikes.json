@@ -1,0 +1,9 @@
+{
+  "schemaVersion": 1,
+  "id": "iron-spikes",
+  "name": "Spikes, Iron",
+  "kind": "gear",
+  "provenance": "srd-5.2.1",
+  "weightLb": 5,
+  "costCp": 100
+}

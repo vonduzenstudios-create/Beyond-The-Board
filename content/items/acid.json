@@ -1,0 +1,9 @@
+{
+  "schemaVersion": 1,
+  "id": "acid",
+  "name": "Acid",
+  "kind": "gear",
+  "provenance": "srd-5.2.1",
+  "weightLb": 1,
+  "costCp": 2500
+}

@@ -1,0 +1,9 @@
+{
+  "schemaVersion": 1,
+  "id": "basket",
+  "name": "Basket",
+  "kind": "gear",
+  "provenance": "srd-5.2.1",
+  "weightLb": 2,
+  "costCp": 40
+}

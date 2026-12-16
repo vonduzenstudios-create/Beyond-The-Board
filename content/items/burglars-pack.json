@@ -1,0 +1,55 @@
+{
+  "schemaVersion": 1,
+  "id": "burglars-pack",
+  "name": "Burglar’s Pack",
+  "kind": "pack",
+  "provenance": "srd-5.2.1",
+  "weightLb": 42,
+  "costCp": 1600,
+  "contents": [
+    {
+      "item": "backpack",
+      "quantity": 1
+    },
+    {
+      "item": "ball-bearings",
+      "quantity": 1
+    },
+    {
+      "item": "bell",
+      "quantity": 1
+    },
+    {
+      "item": "candle",
+      "quantity": 10
+    },
+    {
+      "item": "crowbar",
+      "quantity": 1
+    },
+    {
+      "item": "hooded-lantern",
+      "quantity": 1
+    },
+    {
+      "item": "oil",
+      "quantity": 7
+    },
+    {
+      "item": "rations",
+      "quantity": 5
+    },
+    {
+      "item": "rope",
+      "quantity": 1
+    },
+    {
+      "item": "tinderbox",
+      "quantity": 1
+    },
+    {
+      "item": "waterskin",
+      "quantity": 1
+    }
+  ]
+}

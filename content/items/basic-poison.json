@@ -1,0 +1,9 @@
+{
+  "schemaVersion": 1,
+  "id": "basic-poison",
+  "name": "Poison, Basic",
+  "kind": "gear",
+  "provenance": "srd-5.2.1",
+  "weightLb": 0,
+  "costCp": 10000
+}
