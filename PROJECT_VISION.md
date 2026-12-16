@@ -1918,6 +1918,23 @@ Adventures (amended 2026-12-15, ADR 0024)
   live in a separate private content repository, never in the
   public repository or public client bundles.
 
+Future human Game Master support (approved 2026-12-15)
+- The same adventure should support an AI GM or a human GM, with
+  no separate version to write or maintain. A human GM can run
+  the adventure with or without an AI copilot.
+- The human GM leads the story and chooses what to delegate. The
+  copilot can surface relevant facts, suggest rulings, draft NPC
+  dialogue and narration, help run encounters and keep campaign
+  notes. Suggestions stay private until the GM chooses to share
+  them. A suggestion alone never changes the world.
+- The GM can accept, revise or decline a proposed ruling before
+  committing it. The session validates every consequential action
+  against campaign settings and authored rules. Committed checks,
+  dice results and the bounds on consequences still apply.
+- Preserve this option as the game develops. Human GM support is
+  outside the initial demo. Defer implementation and avoid adding
+  infrastructure solely for this future mode.
+
 Audience, cost and hosting
 - Target Quest 3 and 3S. Initial audience: private development and
   friends; then invited testers; public release later. Basic
