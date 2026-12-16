@@ -34,6 +34,7 @@ import {
   type AffirmativeAction,
 } from '../affirmative';
 import { isQuestion } from '../local-rulings';
+import { namedTopic } from './topics';
 import { fill, pick, voiceFor, type Voice } from './voices';
 
 /**
@@ -483,30 +484,12 @@ function conversation(
   return resolve([], a, 'converse');
 }
 
-/** The words of a topic name that a question about it would use. */
-function topicWords(topic: string): string[] {
-  return lower(topic)
-    .split(/[^a-z']+/)
-    .filter((word) => word.length >= 3 && !['the', 'and', 'about', 'what', 'who'].includes(word));
-}
-
-/** The topic the words ask about, if they name exactly one of these (all of its words used). */
-function namedTopic(text: string, topics: readonly string[]): string | undefined {
-  const named = topics.filter((topic) => {
-    const words = topicWords(topic);
-    return words.length > 0 && words.every((word) => has(text, [word]));
-  });
-  if (named.length === 0) return undefined;
-  const longest = Math.max(...named.map((topic) => topicWords(topic).length));
-  const best = named.filter((topic) => topicWords(topic).length === longest);
-  return best.length === 1 ? best[0] : undefined;
-}
-
 /**
  * Asking an NPC about something (ADR 0024, R4). What they hold they tell with a `tell`, in their
  * own words: freely, with no roll, unless it is a guarded truth (one that reveals a secret) and
- * they are not yet friendly, which takes persuading (a check). Asked again, they repeat what the
- * party already heard, with no roll and nothing new. On a topic they do not know they say so, and
+ * they are not yet friendly, which takes persuading (a check). Asked again about what the actor or
+ * the party already heard from them, they repeat it: no roll, no consequence, no knowledge event
+ * (the narration reads the words back from what is known). On a topic they do not know they say so, and
  * nothing is told. A real GM reads `limits` and `movedBy`; this mock reads the structure only.
  */
 function askAbout(

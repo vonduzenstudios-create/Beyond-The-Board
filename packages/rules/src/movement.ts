@@ -13,6 +13,13 @@ export const GRID_STEP_COST_FEET = 5;
 export const DIFFICULT_TERRAIN_MULTIPLIER = 2;
 export const GRID_MOVEMENT_PROVENANCE: Provenance = 'srd-5.2.1';
 
+/**
+ * Who counts as an ally when moving around creatures: the SRD does not say. This project counts an
+ * NPC going with a party character (an escort, ADR 0024 R6, always willing, unrestrained and
+ * conscious while it lasts) as the party's ally, so either may pass the other (SRD 5.2.1 p. 14).
+ */
+export const ESCORT_ALLY_PROVENANCE: Provenance = 'implementation';
+
 export type Disposition = 'ally' | 'hostile' | 'neutral';
 
 /** Whether a mover may pass through a space occupied by a creature with this disposition. */

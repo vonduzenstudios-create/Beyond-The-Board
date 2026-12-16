@@ -164,11 +164,16 @@ Phase 3 order of work:
      client (titles in `server-info`, miniatures in creature views), the adventure picker under
      New game, and `pnpm check:bundle` (**done**, PR 43; protocol 13);
    - R8 the module content (manuscript v1.1) and walkthrough tests, kept in the private content
-     repository (**implemented**, in private review). Engine side: the level 3 test character
+     repository (**done**, private repository). Engine side: the level 3 test character
      Tamsin Reed (`content/creatures/test-rogue.json`, public template; **done**, PR 46) and three
-     fixes the module's review found (**implemented**, awaiting independent review; protocol 14):
+     fixes the module's review found (protocol 14):
      lore `foundOn` an object needs access to it (never through a shut container), reach and
-     discovery follow custody, and NPC departure (`departsWhen`) that persists;
+     discovery follow custody, and NPC departure (`departsWhen`) that persists (**done**, PR 50;
+     the module is merged in the private repository). Engine PR A, from the playtest readiness
+     review: an escorted NPC is its leader's ally for movement (SRD 5.2.1 p. 14), the same in the
+     client preview and session validation; mechanism rulings use the aimed object, or one that
+     the words name, within reach; the mock GM repeats a heard topic with no check or event
+     (**implemented**, awaiting independent review; the private engine pin is not yet moved);
    - R9 the probe set comparing `full` and `lean` context on identical mechanics, a separate
      evaluation from the playtests; it also measures the prompt simplification, the lighter
      check answers (tier A merged in PR 33; tier B proposed in ADR 0030) and the compact answer format experiment, per

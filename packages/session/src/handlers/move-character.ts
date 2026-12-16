@@ -7,6 +7,7 @@ import {
   isFloor,
   NO_REGION,
   occupancyFor,
+  occupantOf,
   positionForAnchor,
   regionIndexAt,
   type GridCell,
@@ -33,15 +34,10 @@ import {
 
 function obstacles(world: SessionWorld, state: SessionState, mover: CreatureRecord) {
   return occupancyFor(
-    mover.entityId,
-    mover.faction,
+    occupantOf(mover, []),
     Object.values(state.creatures)
       .filter((other) => other.locationId === mover.locationId)
-      .map((other) => ({
-        id: other.entityId,
-        faction: other.faction,
-        cells: creatureFootprint(world, other),
-      })),
+      .map((other) => occupantOf(other, creatureFootprint(world, other))),
   );
 }
 

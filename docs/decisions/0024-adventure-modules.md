@@ -130,7 +130,11 @@ Two smaller records complete the set:
   (a simplified solo companion, owner decision D4), joined by an authored interaction.
   **Escort is not recruitment.** `recruit-companion` stays a GM profile category for a permanent
   adventuring companion with its own sheet, loyalty and tactics, planned for phase 8; escort
-  carries none of that and ends with the adventure.
+  carries none of that and ends with the adventure. For movement an escort under way counts as
+  its leader's ally (Engine PR A, after SRD 5.2.1 p. 14): party characters pass through its space
+  and it through theirs, nobody ends a move on it, and the client's preview uses the same rule as
+  the session. A restrained, unwilling or unconscious NPC is never under escort (the escort lapses
+  first), so the restraint restrictions above are unchanged.
 
 Room records gain conditional lines (`lines: [{ when, text }]`), server-only `gmNotes`, and an
 authored `searchFinds` text for a general search. Portable objects gain an optional `valueCp`

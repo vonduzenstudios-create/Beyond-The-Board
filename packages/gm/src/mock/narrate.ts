@@ -2,6 +2,7 @@ import { attitudeRank, type Consequence } from '@btb/rules';
 import type { Condition } from '@btb/content';
 import type { InterpretationContext } from '../context';
 import { outcomeLine, type NarratedOutcome, type NarrationContext } from '../narration';
+import { namedTopic } from './topics';
 import { fill, pick, voiceFor, type Voice } from './voices';
 
 /**
@@ -71,7 +72,13 @@ export function mockNarration(context: NarrationContext): string {
   for (const outcome of context.outcomes) {
     changes.push(narrateOutcome(outcome, voice, say));
   }
-  if (!rolled && context.outcomes.length === 0 && context.interactionText === undefined) {
+  const repeated =
+    !rolled && context.outcomes.length === 0 && context.interactionText === undefined
+      ? repeatedTopic(context)
+      : undefined;
+  if (repeated) {
+    result.push(`${repeated.name}: "${repeated.text}"`);
+  } else if (!rolled && context.outcomes.length === 0 && context.interactionText === undefined) {
     result.push(
       context.intent.type === 'search'
         ? say(voice.nothingFound, 'nothing')
@@ -87,6 +94,25 @@ export function mockNarration(context: NarrationContext): string {
 }
 
 type Say = (bank: readonly string[], slot: string, extra?: Record<string, string>) => string;
+
+/**
+ * A question to an NPC about something it already told this audience: its words, read back from
+ * what is known (ADR 0024, R4). Only what this narration's audience knows is there (a private
+ * telling is not in a narration the whole table hears), so nothing reaches anyone it was not told
+ * to. Undefined unless the words name exactly one topic the aimed NPC told.
+ */
+function repeatedTopic(context: NarrationContext): { name: string; text: string } | undefined {
+  if (!['talk', 'persuade', 'insight', 'improvise'].includes(context.intent.type)) return undefined;
+  const npc = context.scene.creatures.find((c) => context.intent.targetIds.includes(c.id));
+  if (!npc) return undefined;
+  const fromNpc = context.known.filter((thing) => thing.told?.npcId === npc.id);
+  const topic = namedTopic(
+    context.intent.text,
+    fromNpc.map((thing) => thing.told!.topic),
+  );
+  const said = fromNpc.find((thing) => thing.told!.topic === topic);
+  return said ? { name: npc.name, text: said.text } : undefined;
+}
 
 /** One outcome in the GM's voice, followed by the plain fact so the result is never ambiguous. */
 function narrateOutcome(outcome: NarratedOutcome, voice: Voice, say: Say): string {

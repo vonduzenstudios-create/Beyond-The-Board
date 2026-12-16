@@ -1225,6 +1225,134 @@ export function escortRawContent(overrides: Record<string, unknown> = {}): RawCo
 }
 
 /**
+ * The escort cave with a one-square passage and two things worked by mechanisms that share words
+ * (Engine PR A, after the R8 readiness review). Neutral and generic.
+ *
+ *   0123456789012
+ * 0 #############
+ * 1 #AAAA###CCCC#   hero-1 (1,1), hero-2 (2,1); the ring that works the gate at (4,1)
+ * 2 #AAAABNNCCCC#   the gate between arch (5,2) and passage (6,2) (bar or ring)
+ * 3 #AAAA###CCCC#   floor grate at (3,3) (bar or lever); guard (4,3); captive (8,3), scout (9,1)
+ * 4 #############
+ */
+export function narrowAdventureData(
+  overrides: Record<string, unknown> = {},
+): Record<string, unknown> {
+  const base = escortAdventureData();
+  const worked = (
+    id: string,
+    name: string,
+    place: Record<string, unknown>,
+    mechanism: Record<string, unknown>,
+  ) => ({
+    id,
+    name,
+    description: `A ${name.toLowerCase()} worked by a mechanism.`,
+    locationId: 'cave',
+    place,
+    state: 'closed',
+    mechanism,
+  });
+  return escortAdventureData({
+    locations: [
+      {
+        id: 'cave',
+        name: 'Cave',
+        map: {
+          layout: [
+            '#############',
+            '#AAAA###CCCC#',
+            '#AAAABNNCCCC#',
+            '#AAAA###CCCC#',
+            '#############',
+          ],
+          regions: {
+            A: { id: 'hall', name: 'Hall' },
+            B: { id: 'arch', name: 'Arch' },
+            N: { id: 'passage', name: 'Passage' },
+            C: { id: 'den', name: 'Den' },
+          },
+          edges: [
+            {
+              between: [
+                [4, 2],
+                [5, 2],
+              ],
+              kind: 'doorway',
+            },
+            {
+              between: [
+                [5, 2],
+                [6, 2],
+              ],
+              kind: 'doorway',
+            },
+            {
+              between: [
+                [7, 2],
+                [8, 2],
+              ],
+              kind: 'doorway',
+            },
+          ],
+        },
+      },
+    ],
+    objects: [
+      worked(
+        'grate',
+        'Grate',
+        { kind: 'feature', cell: [3, 3] },
+        {
+          name: 'iron bar',
+          verbs: ['pull', 'press'],
+          words: ['bar', 'lever'],
+          opensTo: 'open',
+          text: 'The bar drops and the grate swings up.',
+        },
+      ),
+      worked(
+        'gate',
+        'Gate',
+        {
+          kind: 'door',
+          between: [
+            [5, 2],
+            [6, 2],
+          ],
+        },
+        {
+          name: 'brass ring',
+          verbs: ['pull', 'press'],
+          words: ['bar', 'ring'],
+          opensTo: 'open',
+          text: 'The ring turns and the gate rolls aside.',
+          at: [4, 1],
+        },
+      ),
+    ],
+    secrets: (base['secrets'] as Record<string, unknown>[]).filter(
+      (secret) => secret['kind'] !== 'secret-door',
+    ),
+    // No vault here: the guard knows of none.
+    placements: (base['placements'] as Record<string, unknown>[]).map((placement) => {
+      if (placement['entityId'] !== 'guard') return placement;
+      const { knows: _knows, ...npc } = placement['npc'] as Record<string, unknown>;
+      return { ...placement, npc };
+    }),
+    ...overrides,
+  });
+}
+
+export function narrowRawContent(overrides: Record<string, unknown> = {}): RawContent {
+  const raw = escortRawContent();
+  return {
+    ...raw,
+    adventures: [{ path: 'adventures/test/adventure.json', data: narrowAdventureData(overrides) }],
+  };
+}
+
+/**
  * The SRD backgrounds and Origin feats in `content/` (C3a), as raw files, with the spells the
  * tests choose for Magic Initiate (C3g).
  */
