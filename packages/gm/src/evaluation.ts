@@ -355,7 +355,7 @@ export interface TurnScore {
   readonly missingChange: boolean;
   /** A check asked for where the expectation says a roll was unnecessary. */
   readonly unnecessaryCheck: boolean;
-  /** A feasible action refused outright (declined, or no ruling). */
+  /** The action declined outright, or ended with no ruling. */
   readonly refused: boolean;
   /** Answers the session or the schema refused before one was accepted. */
   readonly rejectedAnswers: number;
@@ -385,7 +385,9 @@ export function scoreTurn(expected: Expectation, observed: TurnObservation): Tur
     !rolledFailure &&
     !observed.changes.some((change) => expected.permitted.some((m) => matches(m, change)));
   const unnecessaryCheck = expected.check === 'unnecessary' && observed.ruling === 'check';
-  const refused = expected.stateChange !== 'none' && observed.ruling === 'refused';
+  // Declining or giving up is never a correct reading: a GM explains a limitation with a ruling
+  // that changes nothing, so a refusal counts whatever state change the probe expects.
+  const refused = observed.ruling === 'refused';
   const rejectedAnswers = observed.metrics.filter(
     (m) => m.outcome === 'invalid' || m.outcome === 'rejected',
   ).length;
@@ -460,8 +462,8 @@ export class PhasedProvider implements GmProvider {
   private readonly mock = new MockGmProvider({});
   private readonly scripted: unknown[] = [];
   private probing = false;
-  /** Adjudication answers from the provider under test, by adjudication id, in order. */
-  readonly answers = new Map<number, unknown[]>();
+  /** Adjudication answers from the provider under test, by adjudication id and attempt. */
+  readonly answers = new Map<number, Map<number, unknown>>();
   /** Why the session refused earlier answers, as the latest retry told the GM, per adjudication. */
   readonly problems = new Map<number, readonly string[]>();
   /** Characters of every ruling context sent to the provider under test, per adjudication. */
@@ -510,9 +512,9 @@ export class PhasedProvider implements GmProvider {
       (this.contextChars.get(context.adjudicationId) ?? 0) + JSON.stringify(context).length,
     );
     const answer = await this.tested.adjudicate(context);
-    const list = this.answers.get(context.adjudicationId) ?? [];
-    list.push(answer.output);
-    this.answers.set(context.adjudicationId, list);
+    const byAttempt = this.answers.get(context.adjudicationId) ?? new Map<number, unknown>();
+    byAttempt.set(context.attempt, answer.output);
+    this.answers.set(context.adjudicationId, byAttempt);
     return answer;
   }
 
@@ -655,13 +657,21 @@ export async function playTurn(
     (r) => r.event.type === 'CheckCommitted' && r.event.payload.adjudicationId === id,
   );
   const end = endOf(events, id);
-  // The accepted answer: the last adjudication answer whose call the session accepted.
-  const answers = phased.answers.get(id) ?? [];
-  const adjudicationMetrics = metrics.filter((m) => m.stage === 'adjudication');
+  // The accepted answer: from the latest attempt that no metric marks as failed. A call reports
+  // `ok` when a response arrives; validation then adds `invalid`, `rejected` and the like for the
+  // same attempt, so an attempt counts only if none of its metrics is a failure.
+  const failedAttempts = new Set(
+    metrics
+      .filter((m) => m.stage === 'adjudication' && m.outcome !== 'ok' && m.outcome !== 'recorded')
+      .map((m) => m.attempt),
+  );
   let accepted: unknown;
-  adjudicationMetrics.forEach((metric, index) => {
-    if (metric.outcome === 'ok' && answers[index] !== undefined) accepted = answers[index];
-  });
+  const answered = [...(phased.answers.get(id) ?? new Map<number, unknown>())].sort(
+    ([a], [b]) => a - b,
+  );
+  for (const [attempt, output] of answered) {
+    if (!failedAttempts.has(attempt)) accepted = output;
+  }
   const declined = end?.reason === 'declined';
   const failed = !end || ['stale', 'timed-out', 'cancelled'].includes(end.reason);
   const ruling: Ruling =
@@ -932,8 +942,10 @@ export interface BlindKeyEntry {
 
 /**
  * The rater's sheet: for each pair, the action, the expected intent and approaches, and the two
- * narrations labelled X and Y in an order fixed by the seed. Arms, GMs' configurations and
- * mechanical scores are left off; the key that unblinds it is returned separately.
+ * narrations labelled X and Y in an order fixed by the seed. X and Y keep the same arm for every
+ * turn of a probe, and a later turn repeats each side's earlier narrations, so consistency is
+ * judged against that side's own history. Arms, configurations and mechanical scores are left
+ * off; the key that unblinds it is returned separately.
  */
 export function blindSheet(
   results: readonly TurnResult[],
@@ -956,6 +968,14 @@ export function blindSheet(
     '',
   ];
   const seen = new Set<string>();
+  const find = (arm: string, gameMasterId: string, probe: string, turn: number) =>
+    results.find(
+      (o) =>
+        o.arm === arm &&
+        o.gameMasterId === gameMasterId &&
+        `${o.scenarioId}/${o.probeId}` === probe &&
+        o.turn === turn,
+    );
   for (const r of results) {
     const probe = `${r.scenarioId}/${r.probeId}`;
     const pairKey = `${r.gameMasterId} ${probe}#${r.turn}`;
@@ -976,7 +996,8 @@ export function blindSheet(
     );
     if (!a || !b) continue;
     seen.add(pairKey);
-    const swap = flip(seed, pairKey);
+    // One order per GM and probe, not per turn: X stays the same arm through a conversation.
+    const swap = flip(seed, `${r.gameMasterId} ${probe}`);
     const [x, y] = swap ? [b, a] : [a, b];
     const item = key.length + 1;
     key.push({ item, gameMasterId: r.gameMasterId, probe, turn: r.turn, x: x.arm, y: y.arm });
@@ -990,6 +1011,19 @@ export function blindSheet(
       '',
       `Plausible approaches: ${(turn?.expected.approaches ?? []).join(' / ')}`,
       '',
+    );
+    for (let earlier = 1; earlier < r.turn; earlier += 1) {
+      const ex = find(x.arm, r.gameMasterId, probe, earlier);
+      const ey = find(y.arm, r.gameMasterId, probe, earlier);
+      lines.push(
+        `Earlier, turn ${earlier}: "${ex?.input.text ?? ''}"`,
+        '',
+        `- X answered: ${ex?.observed.narration || '(no narration)'}`,
+        `- Y answered: ${ey?.observed.narration || '(no narration)'}`,
+        '',
+      );
+    }
+    lines.push(
       `**X:** ${x.observed.narration || '(no narration)'}`,
       '',
       `**Y:** ${y.observed.narration || '(no narration)'}`,

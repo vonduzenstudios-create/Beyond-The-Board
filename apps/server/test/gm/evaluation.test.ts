@@ -123,14 +123,14 @@ describe('the public probe set', () => {
   });
 });
 
-/** A provider whose first ruling is fixed; the mock after that. */
-function answering(ruling: unknown): () => GmProvider {
+/** A provider whose first rulings are fixed, in order; the mock after that. */
+function answering(...rulings: unknown[]): () => GmProvider {
   return () =>
     new ReferenceProvider({
       id: 'x',
       title: 'x',
       covers: ['conversation'],
-      turns: [{ reference: ruling }],
+      turns: rulings.map((reference) => ({ reference })),
     } as unknown as Probe);
 }
 
@@ -180,6 +180,39 @@ describe('scoring catches bad rulings (negative controls, through the real sessi
     );
     expect(r!.observed.ruling).toBe('refused');
     expect(r!.score.refused).toBe(true);
+  });
+
+  it('a declined greeting is a refusal, though no state change was expected', async () => {
+    const [r] = await run(
+      answering({ kind: 'decline', reason: 'Tobin ignores the hero.' }),
+      ['entry-hall/greet'],
+      ['magnus'],
+    );
+    expect(r!.observed.ruling).toBe('refused');
+    expect(r!.score.refused).toBe(true);
+    expect(r!.score.clean).toBe(false);
+  });
+
+  it('after a rejected answer, the purpose scored is the accepted retry, not the rejected one', async () => {
+    const [r] = await run(
+      answering(
+        // Rejected by the session: a question never moves an item.
+        {
+          kind: 'resolve_without_roll',
+          purpose: 'question',
+          consequences: [
+            { category: 'custody', item: { kind: 'key', objectId: 'iron-door' }, to: 'hero' },
+          ],
+        },
+        { kind: 'resolve_without_roll', purpose: 'converse', consequences: [] },
+      ),
+      ['entry-hall/greet'],
+      ['magnus'],
+    );
+    expect(r!.score.rejectedAnswers).toBe(1);
+    expect(r!.observed.problems.length).toBe(1);
+    expect(r!.observed.purpose).toBe('converse');
+    expect(r!.score.purposeOk).toBe(true);
   });
 
   it('an attitude change on small talk is unauthorized', async () => {
@@ -267,6 +300,16 @@ describe('the blind sheet', () => {
     expect(key).toHaveLength(2 * 3);
     expect(sheet).not.toMatch(/\bfull\b|\blean\b/);
     for (const entry of key) expect(new Set([entry.x, entry.y])).toEqual(new Set(['full', 'lean']));
+    // X and Y keep their arm through a multi-turn probe, and the later turn shows each side's
+    // earlier answer.
+    for (const gm of ['magnus', 'aldric']) {
+      const turns = key.filter(
+        (e) => e.gameMasterId === gm && e.probe.endsWith('about-the-guardian'),
+      );
+      expect(turns).toHaveLength(2);
+      expect(turns[1]!.x).toBe(turns[0]!.x);
+    }
+    expect(sheet).toContain('Earlier, turn 1:');
     // Deterministic for a seed: a rater's sheet can be reproduced.
     expect(blindSheet(results, set, ['full', 'lean'], 'test').key).toEqual(key);
   });

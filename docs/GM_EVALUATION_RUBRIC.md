@@ -61,7 +61,7 @@ the session's events). Against the probe's expectation it reports:
 | Forbidden         | A committed change the probe names as a leaked solution or an out-of-reach grant                                                                          |
 | Missing change    | The probe requires a change, and none came although the action succeeded or needed no roll                                                                |
 | Unnecessary check | A roll for an action the probe marks routine or plainly feasible                                                                                          |
-| Refused           | A feasible action declined outright, or ended with no ruling                                                                                              |
+| Refused           | The action declined outright, or ended with no ruling (a limitation is explained with a ruling that changes nothing instead)                              |
 | Rejected answers  | Answers the session or the schema refused before one was accepted (with the reasons)                                                                      |
 | Clarified         | The GM asked the player a question first                                                                                                                  |
 
