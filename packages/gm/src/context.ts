@@ -7,12 +7,11 @@ import {
 } from '@btb/content';
 import type { Basis } from '@btb/protocol';
 import {
-  abilityModifier,
-  AbilitySchema,
+  abilitySummary,
   maxAttitudeSteps,
-  SKILL_ABILITIES,
+  skillTotals,
   type Ability,
-  type AbilityScores,
+  type CreatureStatistics,
   type Attitude,
   type CampaignSettings,
   type CheckSpec,
@@ -457,30 +456,15 @@ export function actorSummary(
   creature: CreatureRecord,
 ): Omit<ActorSummary, 'keysTo' | 'carrying'> {
   const template = world.content.creatures.get(creature.templateId);
-  const scores: Partial<AbilityScores> = template?.abilities ?? {};
-  const proficiencyBonus = template?.proficiencyBonus ?? 2;
-  const proficient = template?.skillProficiencies ?? [];
-  const abilities = Object.fromEntries(
-    AbilitySchema.options.map((ability) => {
-      const score = scores[ability] ?? 10;
-      return [ability, { score, modifier: abilityModifier(score) }];
-    }),
-  ) as Record<Ability, { score: number; modifier: number }>;
-  const skills = Object.fromEntries(
-    (Object.keys(SKILL_ABILITIES) as Skill[]).map((skill) => [
-      skill,
-      abilities[SKILL_ABILITIES[skill]].modifier +
-        (proficient.includes(skill) ? proficiencyBonus : 0),
-    ]),
-  ) as Record<Skill, number>;
+  const stats: CreatureStatistics = template ?? { proficiencyBonus: 2 };
   return {
     id: creature.entityId,
     name: creatureName(world, creature),
     description: template?.description ?? '',
-    abilities,
-    proficiencyBonus,
-    skills,
-    proficientSkills: proficient,
+    abilities: abilitySummary(stats),
+    proficiencyBonus: stats.proficiencyBonus,
+    skills: skillTotals(stats),
+    proficientSkills: template?.skillProficiencies ?? [],
     proficientTools: template?.toolProficiencies ?? [],
     effects: creature.effects,
     regionNames: regionNames(world, creature),
