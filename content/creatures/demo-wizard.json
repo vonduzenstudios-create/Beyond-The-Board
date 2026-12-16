@@ -1,12 +1,12 @@
 {
   "schemaVersion": 1,
   "id": "demo-wizard",
-  "name": "Ithriel Vael",
+  "name": "Eli Vale",
   "kind": "character",
   "provenance": "homebrew",
   "size": "medium",
   "speedFeet": 30,
-  "description": "Ithriel Vael, a level 5 High Elf Evoker and one of the four demonstration characters (C4). Built from SRD 5.2.1 options: Sage background, Wizard class with the Evoker subclass. Name, appearance and story are provisional until the owner approves them.",
+  "description": "Eli Vale, a level 5 High Elf Evoker and one of the four demonstration characters (C4). Built from SRD 5.2.1 options: Sage background, Wizard class with the Evoker subclass. A former mapmaker convinced the blank spots are the most interesting places to visit. Name and story approved by the owner 2026-12-16; appearance is provisional. Starts with 5 GP in total and the normal starting equipment.",
   "miniature": {
     "build": "slender",
     "heightMeters": 1.78,
@@ -45,7 +45,7 @@
       { "item": "book" },
       { "item": "parchment", "quantity": 8 }
     ],
-    "coins": { "gp": 513 },
+    "coins": { "gp": 5 },
     "choices": {
       "background.ability-scores": { "intelligence": 2, "constitution": 1 },
       "background.feat.ability": "intelligence",

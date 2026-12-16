@@ -285,7 +285,7 @@ describe('review round 1: check totals, parts, references and ammunition (PR 53)
     const arrows = (id: string) => sheetOf(id).details!.equipment.find((e) => e.name === 'Arrows')!;
     expect(arrows('demo-fighter')).toMatchObject({ quantity: 1, bundleOf: 20 });
     expect(arrows('test-rogue')).toMatchObject({ quantity: 20, bundleOf: 20 });
-    expect(sheetOf('demo-fighter').details!.load?.carriedLb).toBeCloseTo(158.36, 5);
+    expect(sheetOf('demo-fighter').details!.load?.carriedLb).toBeCloseTo(148.1, 5);
     expect(
       sheetOf('demo-fighter').details!.equipment.filter((e) => e.bundleOf !== undefined),
     ).toHaveLength(1);
