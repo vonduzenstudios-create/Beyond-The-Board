@@ -294,16 +294,17 @@ Evoker, features other than spells through level 5. Test fixtures only. Verified
 ## Class resources (C3f, ADR 0031)
 
 Uses by class level and recovery on rests, as definitions on the class. No counters, spending or
-rests exist yet (C5); the features that spend uses stay unavailable. Defined through level 5;
+rests exist yet; players record uses spent themselves (C5b, below); the features that spend uses stay unavailable. Defined through level 5;
 higher levels get a coverage note and no number.
 
-| Resource                                                                                                                                            | Provenance  | Status     | SRD 5.2.1 reference and notes                                                        |
-| --------------------------------------------------------------------------------------------------------------------------------------------------- | ----------- | ---------- | ------------------------------------------------------------------------------------ |
-| Second Wind: 2 uses at levels 1 to 3, 3 at 4 to 5; one back on a Short Rest, all on a Long Rest                                                     | `srd-5.2.1` | calculated | Fighter Features table (p. 47), Second Wind (p. 48). Tactical Mind spends a use.     |
-| Action Surge: 1 use from level 2; back on a Short or Long Rest                                                                                      | `srd-5.2.1` | calculated | Fighter Features table (p. 47), Action Surge (p. 48).                                |
-| Channel Divinity: 2 uses at levels 2 to 5; one back on a Short Rest, all on a Long Rest                                                             | `srd-5.2.1` | calculated | Cleric Features table (p. 36), Channel Divinity (p. 37). Preserve Life spends a use. |
-| Arcane Recovery: 1 use per Long Rest; slot levels recovered 1, 1, 2, 2, 3 at levels 1 to 5 (half the Wizard level, rounded up; no slot of level 6+) | `srd-5.2.1` | calculated | Arcane Recovery (p. 78). Used when finishing a Short Rest.                           |
-| Counters, spending uses, Short and Long Rests                                                                                                       | —           | planned    | C5 (runtime state).                                                                  |
+| Resource                                                                                                                                            | Provenance       | Status      | SRD 5.2.1 reference and notes                                                        |
+| --------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------- | ----------- | ------------------------------------------------------------------------------------ |
+| Second Wind: 2 uses at levels 1 to 3, 3 at 4 to 5; one back on a Short Rest, all on a Long Rest                                                     | `srd-5.2.1`      | calculated  | Fighter Features table (p. 47), Second Wind (p. 48). Tactical Mind spends a use.     |
+| Action Surge: 1 use from level 2; back on a Short or Long Rest                                                                                      | `srd-5.2.1`      | calculated  | Fighter Features table (p. 47), Action Surge (p. 48).                                |
+| Channel Divinity: 2 uses at levels 2 to 5; one back on a Short Rest, all on a Long Rest                                                             | `srd-5.2.1`      | calculated  | Cleric Features table (p. 36), Channel Divinity (p. 37). Preserve Life spends a use. |
+| Arcane Recovery: 1 use per Long Rest; slot levels recovered 1, 1, 2, 2, 3 at levels 1 to 5 (half the Wizard level, rounded up; no slot of level 6+) | `srd-5.2.1`      | calculated  | Arcane Recovery (p. 78). Used when finishing a Short Rest.                           |
+| Uses spent, recorded and corrected by the player (honor system)                                                                                     | `implementation` | implemented | C5b, ADR 0032. Checked against the uses above; nothing spends them automatically.    |
+| Spending uses through features, Short and Long Rests                                                                                                | —                | planned     | Phases 6 and 7.                                                                      |
 
 ## Spellcasting foundations (C3g, ADR 0031)
 
@@ -368,11 +369,27 @@ bonuses such as the Thaumaturge's), with the Advantage or Disadvantage that alwa
 (Remarkable Athlete, armour). Features cite their definition's SRD page. Ammunition is listed in
 the bundles it is sold in (Arrows: 20 per bundle, p. 96). Every feature, species trait and feat benefit shows its automation status
 (`applied` "In play", `calculated`, `described` "GM rules on it", `unavailable` "Not yet: needs
-…"). Hit Points, spell slots and resource uses are maxima: nothing is spent or tracked in play
-(C5b, on hold). A stat block, or a character read without the catalog, keeps the card it had
+…"). Hit Points, spell slots and resource uses on the sheet are maxima; current values are
+tracked separately (C5b, below). A stat block, or a character read without the catalog, keeps the card it had
 before (Wren's is unchanged, snapshot-tested). Characters above level 5 show their coverage note,
 never invented numbers. Tested against the C4 hand-calculated values in
 `apps/client/test/character-sheet.test.ts`.
+
+## Tracked resources (C5b, ADR 0032)
+
+Players record and correct their own character's current Hit Points, spent spell slots by level
+and spent uses of each limited-use resource, honor system, like manual dice
+(`CorrectCharacterResource`). The session checks only the derived limits: the Hit Point maximum
+(fixed Hit Points, pp. 22 to 23), the slots of the class's features table and the resource uses
+above. Hit Points stay between 0 and the maximum. Nothing is cast, rested or automated, and the GM
+gains no power over them. The table sees every correction in its log. Wren and NPC stat blocks
+have nothing tracked; Tamsin tracks Hit Points only (a level 3 Thief has no slots or uses).
+
+| Mechanic                                                                       | Provenance       | Status      | Notes                                                                                          |
+| ------------------------------------------------------------------------------ | ---------------- | ----------- | ---------------------------------------------------------------------------------------------- |
+| Current Hit Points (Hit Points lost, 0 to the maximum), recorded by the player | `implementation` | implemented | Honor system. Temporary Hit Points, Hit Point Dice spent, damage and healing effects: planned. |
+| Spell slots spent by level, recorded by the player                             | `implementation` | implemented | Honor system. Casting and Long Rest recovery: planned.                                         |
+| Limited uses spent, recorded by the player                                     | `implementation` | implemented | Honor system. Spending through features and rest recovery: planned.                            |
 
 ## Planned
 

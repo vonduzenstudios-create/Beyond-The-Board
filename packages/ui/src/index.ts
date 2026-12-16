@@ -27,6 +27,13 @@ export {
   type SheetFeature,
 } from './view-models/character';
 export { newHandouts, ownTemplateId, paragraphs } from './view-models/adventure';
+export {
+  expendedFor,
+  resourceCorrectionText,
+  resourceTracker,
+  type ResourceTracker,
+  type TrackedResource,
+} from './view-models/resources';
 export { App, type AppProps } from './components/App';
 export { CharacterGallery } from './components/CharacterGallery';
 export type { HudActions } from './components/Hud';

@@ -3,6 +3,7 @@ import { cellKey, isFloor } from '@btb/spatial';
 import { TERMINAL_STATUSES } from '@btb/protocol';
 import { creatureFootprint } from './knowledge';
 import { ledgerProblems, type CommandLedger } from './ledger';
+import { expendedProblems } from './resources';
 import type { SessionState } from './state';
 import { requireLocation, type SessionWorld } from './world';
 
@@ -39,6 +40,8 @@ export function checkInvariants(
       if (other) problems.push(`Creatures ${other} and ${creature.entityId} share ${key}`);
       occupied.set(key, creature.entityId);
     }
+    // Tracked resources (ADR 0032): within the derived limits of the current content.
+    problems.push(...expendedProblems(world, creature));
     // Escort (ADR 0024, R6): an NPC goes with a party character in its own location.
     if (creature.escortedBy !== undefined) {
       const leader = state.creatures[creature.escortedBy];

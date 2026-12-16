@@ -118,6 +118,15 @@ export function projectForPlayer(
         ...(npc ? { description: npc.description } : {}),
         effects: [...creature.effects],
         ...(creature.escortedBy !== undefined ? { escortedBy: creature.escortedBy } : {}),
+        ...(creature.faction === 'party' && creature.expended
+          ? {
+              expended: {
+                hitPointsLost: creature.expended.hitPointsLost,
+                spellSlots: { ...creature.expended.spellSlots },
+                uses: { ...creature.expended.uses },
+              },
+            }
+          : {}),
         ...(creature.faction === 'party'
           ? {
               keys: world.adventure.objects

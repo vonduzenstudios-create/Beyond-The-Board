@@ -78,7 +78,7 @@ export function CharacterSheetBody({ sheet }: { readonly sheet: CharacterSheet }
         Proficiency bonus {signed(sheet.proficiencyBonus)}. Highlighted skills are proficient. SRD
         5.2.1 arithmetic.
         {details &&
-          ' Hit Points, spell slots and uses are maximums: nothing is spent or tracked in play yet.'}
+          ' Hit Points, spell slots and uses shown here are maximums; in play, the tracker above the sheet records what is spent.'}
       </p>
     </div>
   );
@@ -268,7 +268,9 @@ function Rest({ details }: { readonly details: CharacterDetails }) {
               </li>
             ))}
           </ul>
-          <p class="play__small">Maximums only: uses are not spent or recovered in play yet.</p>
+          <p class="play__small">
+            Maximums. In play, record uses spent with the tracker; rests are not automated.
+          </p>
         </Section>
       )}
       <Section title="Proficiencies and languages">

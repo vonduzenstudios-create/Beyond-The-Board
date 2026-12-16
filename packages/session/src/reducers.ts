@@ -13,6 +13,7 @@ import {
   type KnowledgeRecord,
   type SessionState,
 } from './state';
+import { isEmptyExpended, withExpended } from './resources';
 
 /**
  * Applies a committed event to state. Pure and total: every event type has exactly one case, and
@@ -279,6 +280,37 @@ export function applyEvent(state: SessionState, event: GameEvent): SessionState 
         ...creature,
         name: event.payload.name,
       }));
+    case 'CharacterResourceCorrected': {
+      // Bookkeeping the GM does not read (ADR 0032): the creature's revision is left alone, so a
+      // correction never makes a ruling in progress stale.
+      const p = event.payload;
+      const creature = state.creatures[p.characterId];
+      if (!creature) throw new Error(`Event for unknown creature ${p.characterId}`);
+      const { expended: _old, ...rest } = creature;
+      const expended = withExpended(creature.expended, p.resource, p.to);
+      return withTranscript(
+        {
+          ...next,
+          creatures: {
+            ...state.creatures,
+            [creature.entityId]: isEmptyExpended(expended) ? rest : { ...rest, expended },
+          },
+        },
+        {
+          seq: event.seq,
+          holder: { kind: 'party' },
+          item: {
+            kind: 'resource',
+            characterId: p.characterId,
+            resource: p.resource,
+            label: p.label,
+            from: p.from,
+            to: p.to,
+            maximum: p.maximum,
+          },
+        },
+      );
+    }
     case 'FactRecorded': {
       const p = event.payload;
       let result = updateKnowledge(confided(next, p.holder), p.holder, (record) => ({
