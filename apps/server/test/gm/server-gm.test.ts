@@ -89,6 +89,78 @@ describe('GM on the game server', () => {
     );
   });
 
+  it('keeps the free mock GM playable under a paid-only round, spending nothing', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'btb-server-round-'));
+    dirs.push(root);
+    const spend = memorySpendStore();
+    const gm = new ServerGm({
+      config: {
+        ...config,
+        profiles: {
+          ...config.profiles,
+          mock: { provider: 'mock', label: 'Mock', latency: 'instant' },
+        },
+        limits: {
+          ...config.limits,
+          round: { usd: 2, since: '2026-01-01T00:00:00Z', models: ['claude-haiku-5-5'] },
+        },
+      },
+      spend,
+      unavailable: {},
+      initialProfile: 'mock',
+      clock: realClock,
+      paidProvider: (_id, profile) => new MockGmProvider({ pricing: modelPricing(profile) }),
+    });
+    const server = await startGameServer({
+      content,
+      sessionDir: join(root, 'sessions', 'default'),
+      newSession: () => ({ ...fixtureSetup(), sessionId: 'round-game' }),
+      port: 0,
+      tickMs: 20,
+      gm,
+      log: () => undefined,
+    });
+    servers.push(server);
+    const host = await TestClient.connect(server.port, 'host');
+    await host.next('welcome');
+    host.send(selectGm('alpha', 'gm-1'));
+    expect(await host.result('gm-1')).toMatchObject({ outcome: 'accepted' });
+    host.send({
+      id: 'listen',
+      type: 'DeclareIntent',
+      payload: { actorId: 'hero-1', intentType: 'improvise', targetIds: [], text: 'I listen.' },
+    });
+    expect(await host.result('listen')).toMatchObject({ outcome: 'accepted' });
+    // A real ruling and its narration, from the mock.
+    // The mock asks for a roll; a virtual roll from the session, then the narration.
+    const requested = await host.next('update', (m) =>
+      m.events.some((event) => event.type === 'RollRequested'),
+    );
+    const roll = requested.events.find((event) => event.type === 'RollRequested');
+    if (roll?.type !== 'RollRequested') throw new Error('No roll requested');
+    const adjudicationId = roll.payload.adjudicationId;
+    host.send({
+      id: 'roll',
+      type: 'RollCheck',
+      payload: { adjudicationId, input: { method: 'virtual' } },
+    });
+    expect(await host.result('roll')).toMatchObject({ outcome: 'accepted' });
+    const done = await host.next('narration', (m) => m.done);
+    expect(done.adjudicationId).toBeGreaterThan(0);
+    const reserved = spend.entries().filter((entry) => entry.kind === 'reserve');
+    expect(reserved.map((entry) => (entry.kind === 'reserve' ? entry.stage : ''))).toEqual([
+      'adjudication',
+      'interpret-and-narrate',
+    ]);
+    expect(reserved.every((entry) => entry.kind === 'reserve' && entry.maxUsd === 0)).toBe(true);
+    expect(gm.ledger.totals()).toMatchObject({ roundUsd: 0, monthUsd: 0, unknownUsd: 0 });
+    // Sonnet stays out of the round.
+    host.control({ type: 'select-gm-model', profile: 'sonnet' });
+    expect((await host.next('error')).message).toMatch(/cannot be used/);
+    expect(gm.profile).toBe('mock');
+    await host.close();
+  });
+
   it('lets the host switch models, and tells every player', async () => {
     const { server, gm } = await start();
     const host = await TestClient.connect(server.port, 'host');

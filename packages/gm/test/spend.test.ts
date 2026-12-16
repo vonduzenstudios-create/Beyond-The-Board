@@ -106,8 +106,8 @@ describe('AI spend ledger (ADR 0017)', () => {
 
     it('counts everything since the round began, across sessions, restarts, days and months', () => {
       const store = memorySpendStore();
-      // Spent before the round: not part of it.
-      const before = ledger(ROUND, store, SINCE - DAY);
+      // Spent before the round, when no round was configured: not part of it.
+      const before = ledger({ ...ROUND, round: undefined }, store, SINCE - DAY);
       const old = before.spend.reserve('old', 'haiku', 0.2);
       if (!old.ok) throw new Error('refused');
       before.spend.settle(old.id, 0.2, usage);
@@ -152,6 +152,73 @@ describe('AI spend ledger (ADR 0017)', () => {
         "The playtest round's AI budget has been reached.",
       );
       expect(restarted.warnings()).toContain('AI spend is at 100% of the playtest round limit.');
+    });
+
+    it('refuses paid requests before the round starts, also with the clock set back', () => {
+      const small = { ...ROUND, round: { ...ROUND.round, usd: 0.25 } };
+      const { spend, setNow } = ledger(small, memorySpendStore(), SINCE - 1000);
+      // One second early: two reservations that would both settle outside the round.
+      expect(refusal(spend.reserve('a', 'haiku', 0.2))).toBe('The playtest round has not started.');
+      expect(refusal(spend.reserve('b', 'haiku', 0.2))).toBe('The playtest round has not started.');
+      // At the exact start the first counts, and the second no longer fits.
+      setNow(SINCE);
+      const a = spend.reserve('a', 'haiku', 0.2);
+      if (!a.ok) throw new Error('refused');
+      spend.settle(a.id, 0.2, usage);
+      expect(spend.totals().roundUsd).toBeCloseTo(0.2);
+      expect(refusal(spend.reserve('b', 'haiku', 0.2))).toBe(
+        "The playtest round's AI budget has been reached.",
+      );
+      // The clock set back before the start: refused, not counted outside the round.
+      setNow(SINCE - 60_000);
+      expect(refusal(spend.reserve('c', 'haiku', 0.01))).toBe(
+        'The playtest round has not started.',
+      );
+      expect(spend.totals().roundUsd).toBeCloseTo(0.2);
+    });
+
+    it('fails closed on a start or clock time it cannot read', () => {
+      const broken = {
+        ...SpendLimitsSchema.parse(ROUND),
+        round: { usd: 1, since: 'not a time', models: ['haiku'] },
+      };
+      const spend = new SpendLedger(memorySpendStore(), broken, 'session-1', () => SINCE);
+      expect(refusal(spend.reserve('a', 'haiku', 0.01))).toBe(
+        "The playtest round's start time cannot be read.",
+      );
+      const lost = new SpendLedger(
+        memorySpendStore(),
+        SpendLimitsSchema.parse(ROUND),
+        'session-1',
+        () => Number.NaN,
+      );
+      expect(refusal(lost.reserve('a', 'haiku', 0.01))).toBe(
+        "The playtest round's start time cannot be read.",
+      );
+    });
+
+    it('leaves out spend recorded before the round, with no round configured then', () => {
+      const store = memorySpendStore();
+      // Earlier play, under the ordinary limits only.
+      const earlier = ledger({ monthlyUsd: 50, dailyUsd: 50, sessionUsd: 50 }, store, SINCE - 1000);
+      const old = earlier.spend.reserve('old', 'sonnet', 0.2);
+      if (!old.ok) throw new Error('refused');
+      earlier.spend.settle(old.id, 0.2, usage);
+      const round = ledger(ROUND, store, SINCE);
+      expect(round.spend.totals().monthUsd).toBeCloseTo(0.2);
+      expect(round.spend.totals().roundUsd).toBe(0);
+      expect(round.spend.reserve('a', 'haiku', 1).ok).toBe(true);
+    });
+
+    it('lets a request that cannot cost anything through, uncounted', () => {
+      const { spend } = ledger(ROUND, memorySpendStore(), SINCE - DAY);
+      // The free mock: worst case 0, any time, any model name.
+      const free = spend.reserve('free', 'mock', 0);
+      expect(free.ok).toBe(true);
+      expect(spend.totals().roundUsd).toBe(0);
+      expect(refusal(spend.reserve('paid', 'sonnet', 0.01))).toBe(
+        'The playtest round has not started.',
+      );
     });
 
     it('refuses any model the round does not name', () => {

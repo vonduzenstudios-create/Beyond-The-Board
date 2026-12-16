@@ -83,7 +83,9 @@ export const SpendLimitsSchema = z.object({
    * A fixed budget for one round of play (a playtest), on top of the limits above: every
    * language-model request reserved at or after `since` counts, whatever its game, session,
    * restart, day or month, and only `models` may be used. Reservations count at their worst case
-   * until settled, retries count separately, and an outcome never recorded counts in full.
+   * until settled, retries count separately, and an outcome never recorded counts in full. A
+   * paid request before `since` (or with the clock set back before it) is refused; a request that
+   * cannot cost anything (worst case 0, the free mock) is neither restricted nor counted.
    */
   round: z
     .strictObject({
@@ -325,7 +327,14 @@ export class SpendLedger {
       if (totals.sessionUsd + maxUsd > this.limits.sessionUsd)
         return { ok: false, reason: 'This session has reached its AI spending limit.' };
       const round = this.limits.round;
-      if (round) {
+      // A request whose worst case is zero (the free mock GM: paid profiles need positive prices)
+      // spends nothing, so the round neither restricts nor counts it.
+      if (round && maxUsd > 0) {
+        const since = Date.parse(round.since);
+        if (!Number.isFinite(since) || !Number.isFinite(at))
+          return { ok: false, reason: "The playtest round's start time cannot be read." };
+        // Before the round, or with the clock set back before it, nothing would count: refuse.
+        if (at < since) return { ok: false, reason: 'The playtest round has not started.' };
         if (round.models && !round.models.includes(model))
           return { ok: false, reason: 'This model is not part of the current playtest round.' };
         if (totals.roundUsd + maxUsd > round.usd)

@@ -116,7 +116,9 @@ the ISO time it began (`since`) and, optionally, the only `models` it may use. E
 request reserved since then counts against it, whatever the game, session, restart, day or month:
 open reservations and unrecorded outcomes at their worst case, each retry separately. A request
 whose worst case does not fit what is left is refused before it is sent, and profiles for other
-models are shown as unavailable. For example, Round 1 of the Ratcatcher playtests:
+models are shown as unavailable. A paid request reserved before `since` (for example with the
+clock set back) is refused, and so is any paid request when the start or clock time cannot be
+read. The free mock GM costs nothing, so the round neither restricts nor counts it. For example, Round 1 of the Ratcatcher playtests:
 
 ```json
 "round": { "usd": 2, "since": "2026-12-16T22:00:00Z", "models": ["claude-haiku-5-5"], "label": "Ratcatcher Round 1" }
