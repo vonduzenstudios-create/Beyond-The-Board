@@ -1,0 +1,261 @@
+{
+  "placements": [
+    {
+      "entityId": "hero",
+      "templateId": "test-rogue",
+      "locationId": "copper-hen",
+      "cell": [7, 28],
+      "faction": "party"
+    },
+    {
+      "entityId": "mabel",
+      "templateId": "mabel-hops",
+      "locationId": "copper-hen",
+      "cell": [10, 25],
+      "faction": "neutral",
+      "npc": {
+        "attitude": "friendly",
+        "description": "The innkeeper: flour on one sleeve, counts coins twice when worried.",
+        "gmNotes": "Feels responsible for Edmund; wants a live rescue and a usable cellar (page 3, 19). Saw him go down and later found the displaced bin. Has 25 gp reserved, no more: 20 for the rescue once she sees Edmund alive and safe after the party's help, 5 once she checks a continuous seal with no raiders left in the cellar or sees Oswald call the rats back. Each is paid once, for work actually done, whether or not the job was formally accepted first. She lends a hooded lantern, chalk, 30 ft of rope and two portions of hard cheese; she asks for missing loans back but never withholds earned pay. Meals and a safe rest are free. She will lend a pot of stew once Edmund is safe.",
+        "knows": [
+          {
+            "topic": "the job",
+            "text": "Twenty gold for bringing Edmund back alive, five more if the thefts stop. One purse for the company. I'll honor work already done.",
+            "secretId": "job-notice"
+          },
+          {
+            "topic": "Edmund",
+            "text": "He went down after the rats two days ago and never came up. I found the bin shoved over afterwards."
+          },
+          {
+            "topic": "the losses",
+            "text": "Flour, cheese, a ham. A sack goes missing every night now."
+          },
+          {
+            "topic": "the hatch",
+            "text": "I locked the cellar hatch twice. See how much good that did? It's unlocked now. Mind the bottom step."
+          },
+          {
+            "topic": "the cellar gap",
+            "text": "There's a hole in the east wall behind the flour bin. I'll show you."
+          },
+          {
+            "topic": "the five silver",
+            "text": "The five silver were Edmund's wages."
+          }
+        ],
+        "believes": [
+          {
+            "topic": "where the rats came from",
+            "text": "It's the brewer's malt. He delivered it infested, I'd swear to it."
+          }
+        ],
+        "doesNotKnow": [
+          "the guild",
+          "the yard stone",
+          "who took Edmund",
+          "the chest",
+          "the passage"
+        ],
+        "goals": ["Edmund home alive", "a clean cellar", "an open inn"],
+        "limits": "Will not harbor prisoners, pay for a killing or send staff into danger. Threats end extra favors, never earned pay. Asking her to lie fails. She has never seen the guild, the chest or Oswald.",
+        "movedBy": "A credible witness or direct evidence changes her mind about the malt. A promise of privacy for Oswald matters to her only if the food stays safe. She allows kitchen scraps at the culvert for seven nights for an immediate release and no more theft.",
+        "voice": [
+          "\"I locked the cellar hatch twice. See how much good that did?\"",
+          "\"Mind the bottom step.\""
+        ]
+      }
+    },
+    {
+      "entityId": "hilda",
+      "templateId": "hilda-pike",
+      "locationId": "copper-hen",
+      "cell": [7, 27],
+      "faction": "neutral",
+      "npc": {
+        "attitude": "friendly",
+        "description": "Square shoulders, a repaired breastplate and a spare pair of wool socks.",
+        "gmNotes": "Edmund's wife, a retired adventurer (page 3, 14, 19). Returned this afternoon from buying winter supplies upriver. Alone with one hero she joins on accepting the rescue (simplified solo companion, owner decision D4): she follows the player's aim, protects first, gives hints only when asked, and never takes over. Away from the hero she cannot report what she cannot perceive. She refuses to abandon Edmund for treasure; a bribe offends her. Card (homebrew): AC 18, HP 38, passive Perception 13, one strike +6 for 7 bludgeoning, once per adventure restores 10 HP, once per round reduces damage to an adjacent ally by 5. Combat is outside the text trial.",
+        "knows": [
+          {
+            "topic": "Edmund's chalk marks",
+            "text": "He always draws the tail of the arrow twice. Says it stops him following someone else's way home."
+          },
+          {
+            "topic": "the prints in the yard",
+            "text": "I saw tiny wet tracks in the rear yard on my way in, by the drain."
+          },
+          {
+            "topic": "Edmund's tools",
+            "text": "He never goes anywhere without his canvas tool roll."
+          }
+        ],
+        "believes": [
+          {
+            "topic": "where Edmund went",
+            "text": "He went after a bounty too big for one man. That's Edmund."
+          }
+        ],
+        "doesNotKnow": [
+          "where Edmund is",
+          "what took him",
+          "who lives below",
+          "where the passage leads"
+        ],
+        "goals": ["Edmund alive", "the rescuers safe", "an explanation"],
+        "limits": "Accepts any arrangement Edmund freely accepts; cannot promise anything for Mabel. A request for directions earns observations, never a puzzle answer.",
+        "movedBy": "She drops her bounty theory on hearing the facts. Danger to Edmund makes her shield him.",
+        "voice": ["\"He always draws the tail of the arrow twice.\""]
+      }
+    },
+    {
+      "entityId": "edmund",
+      "templateId": "edmund-pike",
+      "locationId": "copper-hen",
+      "cell": [27, 7],
+      "faction": "neutral",
+      "npc": {
+        "attitude": "indifferent",
+        "description": "A precise, indignant professional in stocking feet.",
+        "gmNotes": "The missing ratcatcher (page 3, 19). Faces south. Two days ago he followed the rats, widened the gap and set off the alarm; Oswald tied him to a chair to keep his home secret, and feeds him and lets him stretch under watch. He wants his freedom, then his kit, then his professional reputation, and the courtesy of being allowed to finish a sentence. He will bargain for privacy, never permanent silence about abuse. Once free, conscious and willing he accepts escort. Threats make him call for Hilda. He cannot bind Mabel to terms. His practiced bellow carries into the workshop.",
+        "knows": [
+          {
+            "topic": "the way in",
+            "text": "Through the gap in the cellar wall, the hall with the scales, and the workshop. Both doors are ordinary."
+          },
+          {
+            "topic": "the alarm",
+            "text": "There's a cord across the workshop floor before the north door, tied to bells. I found it with my ankle.",
+            "secretId": "warning-line-found"
+          },
+          {
+            "topic": "Oswald's errands",
+            "text": "He goes out through the workshop every time. Every errand."
+          },
+          {
+            "topic": "the terms",
+            "text": "I'll mortar that gap myself and keep his address private while the thefts stop. But I tell my wife the truth, and if he takes anyone else, I report it."
+          }
+        ],
+        "believes": [
+          {
+            "topic": "the chest",
+            "text": "He walks around that chest like it's full of stolen money. I'd wager it is."
+          }
+        ],
+        "doesNotKnow": [
+          "the secret passage",
+          "the forged ledger",
+          "what the chest really is",
+          "the copper ring"
+        ],
+        "goals": ["his freedom", "his tool roll", "his professional reputation"],
+        "limits": "Will not promise permanent silence about abuse. Cannot bind Mabel to anything.",
+        "movedBy": "Courtesy. Being allowed to finish a sentence. Seeing the north panel open changes what he thinks of Oswald's routes.",
+        "voice": [
+          "\"Two days I've been explaining that if he'd fed them properly in the first place, neither of us would be here.\""
+        ]
+      },
+      "escort": {
+        "willingWhen": {
+          "state-is": ["edmund-bonds", "untied"]
+        },
+        "restrainedWhen": {
+          "state-is": ["edmund-bonds", "tied"]
+        }
+      }
+    },
+    {
+      "entityId": "oswald",
+      "templateId": "oswald-crumb",
+      "locationId": "copper-hen",
+      "cell": [30, 8],
+      "faction": "neutral",
+      "departsWhen": {
+        "state-is": ["oswald-whereabouts", "fled"]
+      },
+      "npc": {
+        "attitude": "indifferent",
+        "description": "A man-sized ratlike figure in a burgundy waistcoat and tiny spectacles, with impeccable manners.",
+        "gmNotes": "A solitary wererat, reluctant host (page 2, 3, 12, 15, 19). Medium hybrid form, seated at the start. Last winter he followed the culvert into the empty guild and made the strongroom his home; when the mill got a terrier six days ago he sent his rats under the inn instead. He tied Edmund up to keep his home secret and will not harm him. He wants a credible way to stay undisturbed: he calls off the rats and releases Edmund for a sealed cellar and reasonable discretion. He will not give up Bernard or accept confinement. He admits the thefts if asked. Pointing out that each day of captivity brings more searchers makes him receptive. A feasible plan that addresses privacy, theft and release succeeds with no roll. Do not roll the same promise again. After an agreement he volunteers the warning about the chest at once; if the chest is already exposed he instead offers to distract it with food, and does so only if the party takes him up on it. Once fled he is gone: he no longer speaks, bargains or answers the bells. If anyone breaks terms, honor changes already made. Combat is outside the text trial: violence is a bounded complication (he backs toward the north panel, offers release at half strength, flees toward the yard if given space). Card (homebrew, adapted from SRD 5.2.1 Wererat): AC 13, solo HP 40, Stealth +5, two scratches +5 for 6 slashing, no infectious bite.",
+        "knows": [
+          {
+            "topic": "the chest",
+            "text": "Just leave the chest. It has a better set of teeth than I do. It bit my broom. I feed it scraps with a long spoon.",
+            "secretId": "chest-breathes"
+          },
+          {
+            "topic": "distracting the chest",
+            "text": "Say the word and I'll keep it busy with a bit of supper while you go."
+          },
+          {
+            "topic": "the hidden route",
+            "text": "There's a panel behind the mat. A pull on the copper ring opens it, and the passage runs out under the yard.",
+            "secretId": "strongroom-panel-found"
+          },
+          {
+            "topic": "the alarm",
+            "text": "There's a cord across the workshop floor tied to bells. Mind your ankles.",
+            "secretId": "warning-line-found"
+          },
+          {
+            "topic": "the thefts",
+            "text": "Yes, the food is mine. The mill got a dog. A fellow has to eat."
+          },
+          {
+            "topic": "his offer",
+            "text": "I let him go, he tells somebody, and tomorrow there's a man down here with a dog. Help me make this a good idea: seal the cellar, keep quiet, and I call off the rats and let him go."
+          }
+        ],
+        "believes": [
+          {
+            "topic": "what Edmund will do",
+            "text": "The moment he's loose he'll bring a dog and a posse down here."
+          }
+        ],
+        "doesNotKnow": [
+          "where the brass key fits",
+          "who forged the ledger",
+          "the box under the floor",
+          "the thieves' guild"
+        ],
+        "goals": ["protect his home", "protect his rats and Bernard", "his own skin"],
+        "limits": "Will not give up Bernard or accept confinement. Will not harm Edmund to keep his secret. A bribe of food buys time, never consent by itself.",
+        "movedBy": "A promise of privacy and a sealed gap address his fear. He corrects his story when shown proof. Risky bluff: DC 13 Charisma (Deception); uncertain assurance: DC 12 Charisma (Persuasion); a credible threat with a clear escape: DC 13 Charisma (Intimidation).",
+        "voice": [
+          "\"Please use the mat. I've only just finished the floor.\"",
+          "\"You're the third bad idea I've had this week. Help me make the fourth a good one.\""
+        ]
+      }
+    },
+    {
+      "entityId": "bernard",
+      "templateId": "bernard",
+      "locationId": "copper-hen",
+      "cell": [28, 7],
+      "faction": "neutral",
+      "npc": {
+        "attitude": "indifferent",
+        "description": "A rat chewing busily on a chair leg.",
+        "gmNotes": "Bernard, Oswald's pet: an ordinary rat. He flees from danger. Oswald will not give him up."
+      }
+    },
+    {
+      "entityId": "strongroom-chest",
+      "templateId": "young-mimic",
+      "locationId": "copper-hen",
+      "cell": [34, 8],
+      "faction": "neutral",
+      "npc": {
+        "attitude": "indifferent",
+        "description": "A Small mimic shaped like an iron-bound chest, breathing slowly.",
+        "gmNotes": "A young mimic (page 13, 15; homebrew local variant of SRD 5.2.1 Mimic). Oswald dragged it out of a drain last winter; he feeds it scraps with a long spoon. A brass key swallowed with an old money belt is wedged between its lips; it fits the box under the counting-room floor. Asleep but sensitive to touch. First deliberate contact sticks one loose object or grapples one touching creature (escape DC 11; an adjacent ally frees it with an action, no roll). If a tool touched it, the tool sticks and its owner can let go. A thrown ration makes it open wide and drop the key; two portions draw it from the wall; after being fed twice it coughs up its hoard for a full pot of stew. It has no allegiance and never pursues outside the strongroom. Swallowed: 17 gp, 34 sp, a silver hen signet (5 gp), a red garnet (10 gp). Combat is outside the text trial."
+      },
+      "disguise": {
+        "name": "Iron-bound chest",
+        "description": "An iron-bound chest standing in the far corner.",
+        "revealedBy": "chest-breathes"
+      }
+    }
+  ]
+}

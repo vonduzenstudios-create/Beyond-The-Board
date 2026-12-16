@@ -1,0 +1,34 @@
+{
+  "schemaVersion": 1,
+  "id": "mabel-hops",
+  "name": "Mabel Hops",
+  "kind": "npc",
+  "provenance": "homebrew",
+  "size": "medium",
+  "speedFeet": 30,
+  "description": "Mabel Hops, innkeeper of the Copper Hen.",
+  "miniature": {
+    "build": "average",
+    "heightMeters": 1.62,
+    "outfit": "tunic",
+    "ears": "round",
+    "palette": {
+      "primary": "#7a4a2a",
+      "secondary": "#e8dcc0",
+      "accent": "#b87333",
+      "skin": "#e0b090"
+    },
+    "accessories": [],
+    "effects": []
+  },
+  "abilities": {
+    "strength": 10,
+    "dexterity": 10,
+    "constitution": 10,
+    "intelligence": 10,
+    "wisdom": 10,
+    "charisma": 10
+  },
+  "proficiencyBonus": 2,
+  "skillProficiencies": []
+}
