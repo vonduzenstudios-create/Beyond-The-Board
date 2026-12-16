@@ -1,0 +1,48 @@
+{
+  "schemaVersion": 1,
+  "id": "halfling",
+  "name": "Halfling",
+  "provenance": "srd-5.2.1",
+  "reference": {
+    "document": "srd-5.2.1",
+    "page": 86
+  },
+  "summary": "Small Humanoid, Speed 30 feet, with Brave, Halfling Nimbleness, Luck and Naturally Stealthy.",
+  "description": "Creature Type: Humanoid\nSize: Small (about 2–3 feet tall)\nSpeed: 30 feet\nAs a Halfling, you have these special traits.\nBrave. You have Advantage on saving throws you make to avoid or end the Frightened condition.\nHalfling Nimbleness. You can move through the space of any creature that is a size larger than you, but you can’t stop in the same space.\nLuck. When you roll a 1 on the d20 of a D20 Test, you can reroll the die, and you must use the new roll.\nNaturally Stealthy. You can take the Hide action even when you are obscured only by a creature that is at least one size larger than you.",
+  "creatureType": "humanoid",
+  "sizes": ["small"],
+  "speedFeet": 30,
+  "traits": [
+    {
+      "name": "Brave",
+      "summary": "Advantage on saves to avoid or end the Frightened condition.",
+      "automation": {
+        "status": "unavailable",
+        "needs": ["saving-throws", "conditions"]
+      }
+    },
+    {
+      "name": "Halfling Nimbleness",
+      "summary": "Move through the space of a creature a size larger than you.",
+      "automation": {
+        "status": "unavailable",
+        "needs": ["combat"]
+      }
+    },
+    {
+      "name": "Luck",
+      "summary": "Reroll a 1 on the d20 of a D20 Test and use the new roll.",
+      "automation": {
+        "status": "unavailable",
+        "needs": ["rerolls"]
+      }
+    },
+    {
+      "name": "Naturally Stealthy",
+      "summary": "You can hide when obscured only by a creature at least one size larger.",
+      "automation": {
+        "status": "described"
+      }
+    }
+  ]
+}

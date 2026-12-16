@@ -130,6 +130,18 @@ describe('carrying capacity (p. 178)', () => {
     ]);
   });
 
+  it('counts a creature larger when a trait says so, never past Gargantuan', () => {
+    const powerfulBuild = { steps: 1, label: 'Powerful Build', provenance: 'srd-5.2.1' } as const;
+    const medium = carryingCapacity(15, 'medium', [powerfulBuild]);
+    expect([medium.size, medium.carryLb, medium.countedAs]).toEqual([
+      'medium',
+      450,
+      { size: 'large', reasons: [powerfulBuild] },
+    ]);
+    expect(carryingCapacity(15, 'gargantuan', [powerfulBuild]).carryLb).toBe(1800);
+    expect(carryingCapacity(15, 'medium').countedAs).toBeUndefined();
+  });
+
   it('is within capacity at exactly the limit, over it by a hundredth', () => {
     // Strength 1, Medium: 15 lb.
     expect(load([entry('Load', 15)], undefined, 1, 'medium').withinCapacity).toBe(true);

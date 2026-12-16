@@ -100,6 +100,12 @@ export const CharacterSchema = z.object({
    * flat proficiency lists and `expertise` must be empty.
    */
   background: ContentIdSchema.optional(),
+  /**
+   * The character's species (C3b, ADR 0031). Needs a background. The template's `size` and
+   * `speedFeet` stay authored, for the board, and must be what the species gives: a size it
+   * allows (Human and Tiefling choose Small or Medium) and its Speed after traits (Wood Elf: 35).
+   */
+  species: ContentIdSchema.optional(),
   /** How the base ability scores were generated (SRD 5.2.1 p. 21); checked when given. */
   abilityMethod: AbilityMethodSchema.optional(),
   /**
@@ -198,8 +204,16 @@ export const CreatureTemplateSchema = z
           ['character', 'expertise'],
         );
       }
-    } else if (Object.keys(character.choices).length > 0) {
-      problem('choices need a background to answer (C3a)', ['character', 'choices']);
+    } else {
+      if (Object.keys(character.choices).length > 0) {
+        problem('choices need a background to answer (C3a)', ['character', 'choices']);
+      }
+      if (character.species !== undefined) {
+        problem('a species is part of a character built from origins: give a background too', [
+          'character',
+          'species',
+        ]);
+      }
     }
     if (character.abilityMethod && template.abilities) {
       // A declared method is checked whether or not the character has origins.
@@ -293,15 +307,20 @@ export function characterInitiative(template: CreatureTemplate, catalog?: Origin
 
 /**
  * A character's Hit Point maximum (fixed Hit Points) and Hit Point Dice, derived from its final
- * Constitution; undefined for a template without a character section. Runtime Hit Points arrive
- * with C5.
+ * Constitution, plus increases such as Dwarven Toughness (C3b); undefined for a template without
+ * a character section. Runtime Hit Points arrive with C5.
  */
 export function characterHitPoints(template: CreatureTemplate, catalog?: OriginCatalog) {
   const character = template.character;
   if (!character || !template.abilities) return undefined;
   const constitution = creatureStatistics(template, catalog).abilities?.constitution ?? 10;
+  const bonuses = (templateBuild(template, catalog)?.contributions ?? []).flatMap((c) =>
+    c.target === 'hit-point-maximum'
+      ? [{ value: c.value, label: c.label, provenance: c.provenance }]
+      : [],
+  );
   return {
-    maximum: maximumHitPoints(character.classes, constitution),
+    maximum: maximumHitPoints(character.classes, constitution, bonuses),
     hitPointDice: hitPointDice(character.classes),
   };
 }
@@ -406,9 +425,11 @@ export function characterDefenses(
 ): Defenses | undefined {
   const character = template.character;
   if (!character) return undefined;
+  // A species names the source of its Speed (C3b); its value equals the authored `speedFeet`.
+  const species = templateBuild(template, catalog)?.species;
   return defenses(
     creatureStatistics(template, catalog),
-    template.speedFeet,
+    species ? species.speed : template.speedFeet,
     startingWornEquipment(template, catalog.items),
     classArmorTraining(character.classes),
     options.other,
@@ -469,5 +490,11 @@ export function characterLoad(
   if (!entries || !template.character) return undefined;
   // The final Strength: an increase from the character's origins raises its capacity (C3a).
   const strength = creatureStatistics(template, catalog).abilities?.strength ?? 10;
-  return load(entries, template.character.coins, strength, template.size);
+  // Powerful Build counts the character as larger (C3b).
+  const adjustments = (templateBuild(template, catalog)?.contributions ?? []).flatMap((c) =>
+    c.target === 'carrying-size'
+      ? [{ steps: c.steps, label: c.label, provenance: c.provenance }]
+      : [],
+  );
+  return load(entries, template.character.coins, strength, template.size, adjustments);
 }

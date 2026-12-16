@@ -1,0 +1,67 @@
+{
+  "schemaVersion": 1,
+  "id": "tiefling",
+  "name": "Tiefling",
+  "provenance": "srd-5.2.1",
+  "reference": {
+    "document": "srd-5.2.1",
+    "page": 86
+  },
+  "summary": "Medium or Small Humanoid (your choice), Speed 30 feet, with Darkvision, a Fiendish Legacy (Abyssal, Chthonic or Infernal) and Otherworldly Presence.",
+  "description": "Creature Type: Humanoid\nSize: Medium (about 4–7 feet tall) or Small (about 3–4 feet tall), chosen when you select this species\nSpeed: 30 feet\nAs a Tiefling, you have the following special traits.\nDarkvision. You have Darkvision with a range of 60 feet.\nFiendish Legacy. You are the recipient of a legacy that grants you supernatural abilities. Choose a legacy from the Fiendish Legacies table. You gain the level 1 benefit of the chosen legacy.\nWhen you reach character levels 3 and 5, you learn a higher-level spell, as shown on the table. You always have that spell prepared. You can cast it once without a spell slot, and you regain the ability to cast it in that way when you finish a Long Rest. You can also cast the spell using any spell slots you have of the appropriate level.\nIntelligence, Wisdom, or Charisma is your spellcasting ability for the spells you cast with this trait (choose the ability when you select the legacy).\nFiendish Legacies\nAbyssal. Level 1: You have Resistance to Poison damage. You also know the Poison Spray cantrip. Level 3: Ray of Sickness. Level 5: Hold Person.\nChthonic. Level 1: You have Resistance to Necrotic damage. You also know the Chill Touch cantrip. Level 3: False Life. Level 5: Ray of Enfeeblement.\nInfernal. Level 1: You have Resistance to Fire damage. You also know the Fire Bolt cantrip. Level 3: Hellish Rebuke. Level 5: Darkness.\nOtherworldly Presence. You know the Thaumaturgy cantrip. When you cast it with this trait, the spell uses the same spellcasting ability you use for your Fiendish Legacy trait.",
+  "creatureType": "humanoid",
+  "sizes": ["medium", "small"],
+  "speedFeet": 30,
+  "choices": [
+    {
+      "id": "legacy",
+      "kind": "option",
+      "options": [
+        {
+          "id": "abyssal",
+          "name": "Abyssal"
+        },
+        {
+          "id": "chthonic",
+          "name": "Chthonic"
+        },
+        {
+          "id": "infernal",
+          "name": "Infernal"
+        }
+      ]
+    },
+    {
+      "id": "spellcasting-ability",
+      "kind": "ability",
+      "from": ["intelligence", "wisdom", "charisma"]
+    }
+  ],
+  "traits": [
+    {
+      "name": "Darkvision",
+      "summary": "Darkvision with a range of 60 feet.",
+      "automation": {
+        "status": "described"
+      }
+    },
+    {
+      "name": "Fiendish Legacy",
+      "summary": "Your legacy's damage Resistance and cantrip, and its spells at levels 3 and 5, cast with your chosen spellcasting ability.",
+      "automation": {
+        "status": "unavailable",
+        "needs": ["damage", "spellcasting", "rests"]
+      },
+      "uses": ["legacy", "spellcasting-ability"]
+    },
+    {
+      "name": "Otherworldly Presence",
+      "summary": "You know Thaumaturgy, cast with your Fiendish Legacy's spellcasting ability.",
+      "automation": {
+        "status": "unavailable",
+        "needs": ["spellcasting"]
+      },
+      "uses": ["spellcasting-ability"]
+    }
+  ]
+}

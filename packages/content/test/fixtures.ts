@@ -7,6 +7,15 @@ import alert from '../../../content/feats/alert.json';
 import magicInitiate from '../../../content/feats/magic-initiate.json';
 import savageAttacker from '../../../content/feats/savage-attacker.json';
 import skilled from '../../../content/feats/skilled.json';
+import dragonborn from '../../../content/species/dragonborn.json';
+import dwarf from '../../../content/species/dwarf.json';
+import elf from '../../../content/species/elf.json';
+import gnome from '../../../content/species/gnome.json';
+import goliath from '../../../content/species/goliath.json';
+import halfling from '../../../content/species/halfling.json';
+import human from '../../../content/species/human.json';
+import orc from '../../../content/species/orc.json';
+import tiefling from '../../../content/species/tiefling.json';
 
 // Exposed as @btb/content/testing so other packages' tests share one fixture world.
 
@@ -958,8 +967,15 @@ export function disguiseRawContent(overrides: Record<string, unknown> = {}): Raw
 }
 
 /** The SRD backgrounds and Origin feats in `content/` (C3a), as raw files. */
-export function originFiles(): { backgrounds: RawContentFile[]; feats: RawContentFile[] } {
+export function originFiles(): {
+  backgrounds: RawContentFile[];
+  feats: RawContentFile[];
+  species: RawContentFile[];
+} {
   return {
+    species: [dragonborn, dwarf, elf, gnome, goliath, halfling, human, orc, tiefling].map(
+      (data) => ({ path: `species/${data.id}.json`, data }),
+    ),
     backgrounds: [acolyte, criminal, sage, soldier].map((data) => ({
       path: `backgrounds/${data.id}.json`,
       data,

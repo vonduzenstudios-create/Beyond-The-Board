@@ -54,9 +54,9 @@ Character statistics (ADR 0028) are derived, never stored: `rules/src/statistics
 ability modifiers, skill, tool and saving throw bonuses, Passive Perception and Initiative, each
 total with its labelled, provenance-tagged parts. Check resolution, the GM context and the desktop
 character card all call it, through `creatureStatistics()` in `content`. A character built from
-origins (ADR 0031: a background, later species, feats, class features) has base scores plus sourced
+origins (ADR 0031: a background, a species, feats; later class features) has base scores plus sourced
 grants: `content/src/build.ts` resolves its answers against the definitions in the content bundle
-(`backgrounds/`, `feats/`) into final scores and proficiencies, so every caller sees the same final
+(`backgrounds/`, `feats/`, `species/`) into final scores and proficiencies, so every caller sees the same final
 numbers.
 
 ## Data flow for a move

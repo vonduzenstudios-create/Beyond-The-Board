@@ -53,8 +53,9 @@ weapons, tools and ammunition arrive with the systems that read them. C3 (specie
 feats, class features, resources, spellcasting foundations; ADR 0031) is approved as C3a to C3g,
 with C3h optional. C3a, SRD backgrounds and Origin feats as content, base ability scores plus
 background increases with their parts, every proficiency and language with its source, validated
-choices, tool variants and the Alert Initiative bonus: **implemented**, test fixtures only. C3b to
-C3h, C4 (four level-five characters) and C5 (sheet integration) are planned.
+choices, tool variants and the Alert Initiative bonus: **implemented**, test fixtures only. C3b, the
+nine SRD species with validated choices, size and Speed checks, Dwarven Toughness, Powerful Build,
+Skillful, Keen Senses and Versatile: **implemented**, test fixtures only. C3c to C3h, C4 (four level-five characters) and C5 (sheet integration) are planned.
 Phase 6 itself stays planned and in its place in the sequence.
 
 Independent audit of phases 1 and 2 (2026-12-15): GO for phase 3 with conditions; see

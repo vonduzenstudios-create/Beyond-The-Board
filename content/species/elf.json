@@ -1,0 +1,101 @@
+{
+  "schemaVersion": 1,
+  "id": "elf",
+  "name": "Elf",
+  "provenance": "srd-5.2.1",
+  "reference": {
+    "document": "srd-5.2.1",
+    "page": 84
+  },
+  "summary": "Medium Humanoid, Speed 30 feet, with Darkvision, an Elven Lineage (Drow, High Elf or Wood Elf), Fey Ancestry, Keen Senses and Trance.",
+  "description": "Creature Type: Humanoid\nSize: Medium (about 5–6 feet tall)\nSpeed: 30 feet\nAs an Elf, you have these special traits.\nDarkvision. You have Darkvision with a range of 60 feet.\nElven Lineage. You are part of a lineage that grants you supernatural abilities. Choose a lineage from the Elven Lineages table. You gain the level 1 benefit of that lineage.\nWhen you reach character levels 3 and 5, you learn a higher-level spell, as shown on the table. You always have that spell prepared. You can cast it once without a spell slot, and you regain the ability to cast it in that way when you finish a Long Rest. You can also cast the spell using any spell slots you have of the appropriate level.\nIntelligence, Wisdom, or Charisma is your spellcasting ability for the spells you cast with this trait (choose the ability when you select the lineage).\nElven Lineages\nDrow. Level 1: The range of your Darkvision increases to 120 feet. You also know the Dancing Lights cantrip. Level 3: Faerie Fire. Level 5: Darkness.\nHigh Elf. Level 1: You know the Prestidigitation cantrip. Whenever you finish a Long Rest, you can replace that cantrip with a different cantrip from the Wizard spell list. Level 3: Detect Magic. Level 5: Misty Step.\nWood Elf. Level 1: Your Speed increases to 35 feet. You also know the Druidcraft cantrip. Level 3: Longstrider. Level 5: Pass without Trace.\nFey Ancestry. You have Advantage on saving throws you make to avoid or end the Charmed condition.\nKeen Senses. You have proficiency in the Insight, Perception, or Survival skill.\nTrance. You don’t need to sleep, and magic can’t put you to sleep. You can finish a Long Rest in 4 hours if you spend those hours in a trancelike meditation, during which you retain consciousness.",
+  "creatureType": "humanoid",
+  "sizes": ["medium"],
+  "speedFeet": 30,
+  "choices": [
+    {
+      "id": "lineage",
+      "kind": "option",
+      "options": [
+        {
+          "id": "drow",
+          "name": "Drow"
+        },
+        {
+          "id": "high-elf",
+          "name": "High Elf"
+        },
+        {
+          "id": "wood-elf",
+          "name": "Wood Elf",
+          "grants": [
+            {
+              "kind": "speed",
+              "feet": 35
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "spellcasting-ability",
+      "kind": "ability",
+      "from": ["intelligence", "wisdom", "charisma"]
+    },
+    {
+      "id": "keen-senses",
+      "kind": "skill",
+      "count": 1,
+      "from": ["insight", "perception", "survival"]
+    }
+  ],
+  "traits": [
+    {
+      "name": "Darkvision",
+      "summary": "Darkvision with a range of 60 feet (120 feet for a Drow).",
+      "automation": {
+        "status": "described"
+      }
+    },
+    {
+      "name": "Elven Lineage",
+      "summary": "Wood Elf: Speed 35 feet. Drow: Darkvision 120 feet (see Darkvision). High Elf: no change here.",
+      "automation": {
+        "status": "calculated"
+      },
+      "uses": ["lineage"]
+    },
+    {
+      "name": "Elven Lineage Spells",
+      "summary": "Your lineage's cantrip, and its spells at levels 3 and 5, cast with your chosen spellcasting ability.",
+      "automation": {
+        "status": "unavailable",
+        "needs": ["spellcasting", "rests"]
+      },
+      "uses": ["lineage", "spellcasting-ability"]
+    },
+    {
+      "name": "Fey Ancestry",
+      "summary": "Advantage on saves to avoid or end the Charmed condition.",
+      "automation": {
+        "status": "unavailable",
+        "needs": ["saving-throws", "conditions"]
+      }
+    },
+    {
+      "name": "Keen Senses",
+      "summary": "Proficiency in Insight, Perception or Survival.",
+      "automation": {
+        "status": "applied"
+      },
+      "uses": ["keen-senses"]
+    },
+    {
+      "name": "Trance",
+      "summary": "You don't need to sleep and magic can't put you to sleep; a Long Rest can take 4 hours of trance.",
+      "automation": {
+        "status": "described"
+      }
+    }
+  ]
+}

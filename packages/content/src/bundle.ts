@@ -30,8 +30,10 @@ import {
   BackgroundDefinitionSchema,
   backgroundProblems,
   FeatDefinitionSchema,
+  SpeciesDefinitionSchema,
   type BackgroundDefinition,
   type FeatDefinition,
+  type SpeciesDefinition,
 } from './origins';
 import {
   ComparisonScenarioSchema,
@@ -52,6 +54,8 @@ export interface ContentBundle {
   readonly backgrounds: ReadonlyMap<string, BackgroundDefinition>;
   /** Feats (C3a). */
   readonly feats: ReadonlyMap<string, FeatDefinition>;
+  /** Species (C3b). */
+  readonly species: ReadonlyMap<string, SpeciesDefinition>;
 }
 
 /** Raw files as loaded from disk or bundled by Vite: a source path and its parsed JSON. */
@@ -71,6 +75,8 @@ export interface RawContent {
   readonly backgrounds?: readonly RawContentFile[];
   /** `feats/*.json` (C3a). Omitted: none. */
   readonly feats?: readonly RawContentFile[];
+  /** `species/*.json` (C3b). Omitted: none. */
+  readonly species?: readonly RawContentFile[];
 }
 
 export interface ContentProblem {
@@ -118,6 +124,7 @@ export function loadContent(raw: RawContent): ContentLoadResult {
   const items = parseAll(raw.items ?? [], ItemDefinitionSchema, problems);
   const backgrounds = parseAll(raw.backgrounds ?? [], BackgroundDefinitionSchema, problems);
   const feats = parseAll(raw.feats ?? [], FeatDefinitionSchema, problems);
+  const species = parseAll(raw.species ?? [], SpeciesDefinitionSchema, problems);
 
   const defaults = [...gameMasters.values()].filter((gm) => gm.isDefault);
   if (gameMasters.size > 0 && defaults.length !== 1) {
@@ -145,7 +152,7 @@ export function loadContent(raw: RawContent): ContentLoadResult {
   for (const { id, message } of backgroundProblems(backgrounds, feats)) {
     problems.push({ path: `backgrounds/${id}`, message });
   }
-  const catalog = { items, backgrounds, feats };
+  const catalog = { items, backgrounds, feats, species };
   for (const template of creatures.values()) {
     const origins = characterBuildProblems(template, catalog);
     for (const message of origins) {
@@ -161,7 +168,16 @@ export function loadContent(raw: RawContent): ContentLoadResult {
   if (problems.length > 0) return { ok: false, problems };
   return {
     ok: true,
-    bundle: { gameMasters, comparisonScenarios, creatures, adventures, items, backgrounds, feats },
+    bundle: {
+      gameMasters,
+      comparisonScenarios,
+      creatures,
+      adventures,
+      items,
+      backgrounds,
+      feats,
+      species,
+    },
   };
 }
 

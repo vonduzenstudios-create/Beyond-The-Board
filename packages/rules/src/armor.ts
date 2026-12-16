@@ -265,15 +265,23 @@ export function armorClass(
 export const SPEED_FLOOR_LABEL = 'Speed cannot fall below 0';
 
 /**
+ * Where a creature's Speed comes from: a bare number is the creature's Speed as authored (the
+ * part reads "Speed"); a part names its source, such as a species or its Wood Elf lineage (C3b).
+ */
+export type SpeedBase = number | RollModifier;
+
+/**
  * Speed after contributions (the Strength requirement, p. 92), never below 0. The parts always
  * add up to the total: when reductions would make it negative, a final part labelled
  * `implementation` (the SRD states no floor for Speed) brings it back to 0.
  */
 export function derivedSpeed(
-  speedFeet: number,
+  speed: SpeedBase,
   contributions: readonly Contribution[],
 ): { readonly total: number; readonly parts: readonly RollModifier[] } {
-  const parts: RollModifier[] = [{ value: speedFeet, label: 'Speed', provenance: 'srd-5.2.1' }];
+  const parts: RollModifier[] = [
+    typeof speed === 'number' ? { value: speed, label: 'Speed', provenance: 'srd-5.2.1' } : speed,
+  ];
   for (const c of contributions) {
     if (c.target === 'speed')
       parts.push({ value: c.value, label: c.label, provenance: c.provenance });
@@ -304,7 +312,7 @@ export interface Defenses {
  */
 export function defenses(
   stats: CreatureStatistics,
-  speedFeet: number,
+  speedFeet: SpeedBase,
   worn: WornEquipment,
   training: ArmorTraining,
   other: readonly Contribution[] = [],
