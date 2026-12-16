@@ -4,11 +4,11 @@ import { cite, rule, type Steps } from './table';
  * Shared legs of the Ratcatcher walkthroughs, on the flattened map (engine cells [col, row]).
  * Each leg asserts nothing itself; the walkthroughs check state at the points that matter.
  *
- * The stairs, the gap and the passages are one square wide. An escorted NPC is not the party's
- * ally on the board, so it cannot pass a hero who stops in one of them (SRD 5.2.1 lets a creature
- * move through an ally's space only), and a hero can only move onto floor the party has seen. So
- * the hero steps to the far end of each narrow way (the NPC follows in behind) and then on into
- * the room it opens on; a way back through rooms already seen is one move.
+ * The stairs, the gap and the passages are one square wide. Since engine PR 52 an escorted NPC is
+ * the party's ally on the board (SRD 5.2.1 p. 14): it passes a hero who stops in a narrow way and
+ * the hero passes it, though neither ends a move on the other (tests/rulings.test.ts). The legs
+ * still step to the far end of each narrow way and on into the room it opens on, since a hero can
+ * only move onto floor the party has seen; a way back through rooms already seen is one move.
  */
 
 /** Read the notice, take the job: Hilda goes with the solo hero (owner decision D4). */

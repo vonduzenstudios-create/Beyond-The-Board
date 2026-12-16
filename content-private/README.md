@@ -130,11 +130,13 @@ Three engine defects found here were fixed generically in the public engine (PR 
   carrier can examine it in any room and gets the slip (kept across a reload), and nobody reads it
   in its original room while somebody else carries it. Examining either in place works as before.
 
-Still open in the engine (not authorized for a fix):
+Fixed in the engine by PR 52 (Engine PR A, pinned at d1b7437) and asserted in
+`tests/rulings.test.ts` ("Engine fixes (PR 52): ..."):
 
-- **Escorted NPCs block narrow ways.** An escorted NPC is "neutral" on the board, so it cannot pass
-  its leader in a one-square way and the leader cannot pass it (SRD 5.2.1 lets a creature move
-  through an ally's space). The tests step to the far end of each narrow way so followers can
-  follow.
-- **Mechanism words.** The local mechanism ruling matches nearby objects' words before the object
-  the player aimed at; the spur regions avoid it here.
+- **Escorted NPCs in narrow ways.** An escorted NPC is the party's ally for movement (SRD 5.2.1
+  p. 14): in the one-square gap Hilda passes the hero and the hero passes her, both ways, though
+  neither ends a move on the other. The walkthrough legs still step to the far end of each narrow
+  way because a hero moves only onto floor the party has seen.
+- **Mechanism targeting.** The local mechanism ruling acts only on one plain affirmative action on
+  the aimed mechanism (or one the words name, within reach). A negated or cued action, or one on
+  something else ("my ear to the panel"), goes to the GM. The spur regions remain as authored.
