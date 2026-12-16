@@ -1,12 +1,12 @@
 {
   "schemaVersion": 1,
   "id": "demo-rogue",
-  "name": "Nim Larkspur",
+  "name": "Finn Larkspur",
   "kind": "character",
   "provenance": "homebrew",
   "size": "small",
   "speedFeet": 30,
-  "description": "Nim Larkspur, a level 5 Halfling Thief and one of the four demonstration characters (C4). Built from SRD 5.2.1 options: Criminal background, Rogue class with the Thief subclass. Name, appearance and story are provisional until the owner approves them.",
+  "description": "Finn Larkspur, a level 5 Halfling Thief and one of the four demonstration characters (C4). Built from SRD 5.2.1 options: Criminal background, Rogue class with the Thief subclass. A charming former pickpocket saving up to buy back his mother's bakery. Name and story approved by the owner 2026-12-16; appearance is provisional. Starts with 5 GP in total and the normal starting equipment.",
   "miniature": {
     "build": "small",
     "heightMeters": 0.95,
@@ -47,7 +47,7 @@
       { "item": "pouch", "quantity": 2 },
       { "item": "travelers-clothes" }
     ],
-    "coins": { "gp": 524 },
+    "coins": { "gp": 5 },
     "choices": {
       "background.ability-scores": { "dexterity": 2, "intelligence": 1 },
       "origin.languages": ["halfling", "elvish"],
