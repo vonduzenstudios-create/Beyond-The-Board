@@ -421,3 +421,37 @@ describe('a ring-shaped room around another (review of PR 94)', () => {
     }
   });
 });
+
+describe('a door worked by a control on the actor’s side (review of PR 94)', () => {
+  it('accepts the door as a target when its control is reachable, and opens it from there', () => {
+    // A wall splits the hall; hero-1 (3,1) is in the western half with the ring at (4,1); the
+    // iron door is in the eastern half, out of reach.
+    const t = new Table({
+      content: content({ split: true, control: true, doors: { b: 'closed' }, hero: [3, 1] }),
+    });
+    const start = cell(t);
+    const result = t.ok(rule(t, ['door-b'], [open('door-b')]));
+    expect(t.state.objects['door-b']!.state).toBe('open');
+    // Beside the ring already: nobody walks.
+    expect(t.eventTypes(result)).not.toContain('CreatureMoved');
+    expect(cell(t)).toEqual(start);
+  });
+
+  it('still refuses a door with no reachable control', () => {
+    const t = new Table({
+      content: content({ split: true, doors: { b: 'closed' }, hero: [3, 1] }),
+    });
+    t.rejected(
+      t.player('host', {
+        type: 'DeclareIntent',
+        payload: {
+          actorId: 'hero-1',
+          intentType: 'interact',
+          targetIds: ['door-b'],
+          text: 'I open it.',
+        },
+      }),
+      'precondition-failed',
+    );
+  });
+});

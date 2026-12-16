@@ -228,8 +228,14 @@ export function enginePreconditions(
         // Within reach, or a walk away inside the actor's room (task #86): the session walks the
         // actor up to it when the action handles it. Not a straight line through walls: access as
         // the map is now (ADR 0023), the same answer the consequence check gives.
+        // A door worked by a control is handled at the control when the door itself is out of
+        // reach: which one the action uses is the GM's ruling, checked again on its answer.
         const approach = approachPlan(world, state, actor.entityId, object);
-        if (!approach.ok) return fail('precondition-failed', approach.problem);
+        const control =
+          !approach.ok && object.mechanism?.at !== undefined
+            ? approachPlan(world, state, actor.entityId, object, true)
+            : undefined;
+        if (!approach.ok && !control?.ok) return fail('precondition-failed', approach.problem);
       }
     } else {
       return fail('unknown-target', `Nothing called "${targetId}" is here.`);

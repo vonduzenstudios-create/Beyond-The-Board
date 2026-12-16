@@ -1599,6 +1599,8 @@ export interface DoorsFixture {
   readonly hidden?: boolean;
   /** A lever in the hall whose authored interaction opens the oak door across the room. */
   readonly lever?: boolean;
+  /** The iron door is worked by a ring at (4,1), on the western side of a split hall. */
+  readonly control?: boolean;
 }
 
 /**
@@ -1692,6 +1694,19 @@ export function doorsAdventureData(options: DoorsFixture = {}): Record<string, u
       state: 'closed',
     },
   );
+  if (options.control) {
+    const iron = objects.find((object) => object['id'] === 'door-b');
+    if (iron) {
+      iron['mechanism'] = {
+        name: 'brass ring',
+        verbs: ['pull'],
+        words: ['ring'],
+        opensTo: 'open',
+        text: 'The ring turns and the iron door swings open.',
+        at: turn([4, 1]),
+      };
+    }
+  }
   if (options.hidden) {
     objects.push(
       {
