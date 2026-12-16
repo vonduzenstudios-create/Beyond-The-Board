@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "id": "ray-of-frost",
+  "name": "Ray of Frost",
+  "level": 0,
+  "school": "evocation",
+  "classes": ["sorcerer", "wizard"],
+  "castingTime": "Action",
+  "ritual": false,
+  "range": "60 feet",
+  "components": {
+    "verbal": true,
+    "somatic": true
+  },
+  "duration": "Instantaneous",
+  "concentration": false,
+  "provenance": "srd-5.2.1",
+  "reference": {
+    "document": "srd-5.2.1",
+    "page": 157
+  },
+  "summary": "Ranged spell attack: 1d8 Cold damage and Speed reduced by 10 feet; more dice at levels 5, 11 and 17.",
+  "description": "A frigid beam of blue-white light streaks toward a creature within range. Make a ranged spell attack against the target. On a hit, it takes 1d8 Cold damage, and its Speed is reduced by 10 feet until the start of your next turn.\nCantrip Upgrade. The damage increases by 1d8 when you reach levels 5 (2d8), 11 (3d8), and 17 (4d8)."
+}

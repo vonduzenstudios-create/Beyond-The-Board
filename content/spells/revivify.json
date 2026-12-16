@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "id": "revivify",
+  "name": "Revivify",
+  "level": 3,
+  "school": "necromancy",
+  "classes": ["cleric", "druid", "paladin", "ranger"],
+  "castingTime": "Action",
+  "ritual": false,
+  "range": "Touch",
+  "components": {
+    "verbal": true,
+    "somatic": true,
+    "material": "a diamond worth 300+ GP, which the spell consumes"
+  },
+  "duration": "Instantaneous",
+  "concentration": false,
+  "provenance": "srd-5.2.1",
+  "reference": {
+    "document": "srd-5.2.1",
+    "page": 159
+  },
+  "summary": "A creature dead for no more than a minute returns to life with 1 Hit Point (diamonds worth 300+ GP consumed).",
+  "description": "You touch a creature that has died within the last minute. That creature revives with 1 Hit Point. This spell can’t revive a creature that has died of old age, nor does it restore any missing body parts."
+}

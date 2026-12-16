@@ -29,7 +29,7 @@ console.info(
   `Content OK: ${bundle.gameMasters.size} GMs, ${bundle.comparisonScenarios.size} comparison scenarios, ` +
     `${bundle.creatures.size} creatures, ${bundle.items.size} items, ${bundle.backgrounds.size} backgrounds, ` +
     `${bundle.feats.size} feats, ${bundle.species.size} species, ${bundle.classes.size} classes, ` +
-    `${bundle.subclasses.size} subclasses, ${bundle.adventures.size} adventures ` +
+    `${bundle.subclasses.size} subclasses, ${bundle.spells.size} spells, ${bundle.adventures.size} adventures ` +
     `(${bundle.privateAdventures?.size ?? 0} private), ${handouts} handouts.`,
 );
 if (privateRoot) console.info(`Private content root: ${privateRoot}`);

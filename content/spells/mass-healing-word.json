@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "id": "mass-healing-word",
+  "name": "Mass Healing Word",
+  "level": 3,
+  "school": "abjuration",
+  "classes": ["bard", "cleric"],
+  "castingTime": "Bonus Action",
+  "ritual": false,
+  "range": "60 feet",
+  "components": {
+    "verbal": true,
+    "somatic": false
+  },
+  "duration": "Instantaneous",
+  "concentration": false,
+  "provenance": "srd-5.2.1",
+  "reference": {
+    "document": "srd-5.2.1",
+    "page": 148
+  },
+  "summary": "Up to six creatures you can see regain 2d4 plus your spellcasting ability modifier Hit Points.",
+  "description": "Up to six creatures of your choice that you can see within range regain Hit Points equal to 2d4 plus your spellcasting ability modifier.\nUsing a Higher-Level Spell Slot. The healing increases by 1d4 for each spell slot level above 3."
+}

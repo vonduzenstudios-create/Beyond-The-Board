@@ -56,9 +56,10 @@ total with its labelled, provenance-tagged parts. Check resolution, the GM conte
 character card all call it, through `creatureStatistics()` in `content`. A character built from
 origins (ADR 0031: a background, a species, feats, class and subclass features) has base scores plus sourced
 grants: `content/src/build.ts` resolves its answers against the definitions in the content bundle
-(`backgrounds/`, `feats/`, `species/`, `classes/`, `subclasses/`) into final scores, proficiencies,
-Expertise and contributions, so every caller sees the same final
-numbers.
+(`backgrounds/`, `feats/`, `species/`, `classes/`, `subclasses/`, `spells/`) into final scores,
+proficiencies, Expertise, contributions, resources and the spells the character has by source,
+with spell save DCs and attack modifiers from `rules/src/spells.ts` (C3g), so every caller sees
+the same final numbers.
 
 ## Data flow for a move
 

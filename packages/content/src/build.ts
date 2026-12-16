@@ -32,11 +32,19 @@ import {
   type ToolProficiency,
   type WeaponProficiency,
   abilityModifier,
+  CLASS_CORE,
+  ClassIdSchema,
+  spellcastingNumbers,
+  type ClassId,
+  type SpellcastingNumbers,
 } from '@btb/rules';
 import type { ItemDefinition } from './item';
+import type { SpellDefinition } from './spell';
 import {
   backgroundAbilityChoice,
   choiceLevel,
+  highestSlotLevel,
+  SPELLCASTING_CHOICES,
   type BackgroundDefinition,
   type Benefit,
   type ChoicePoint,
@@ -44,6 +52,7 @@ import {
   type FeatDefinition,
   type Grant,
   type ResourceDefinition,
+  type SpellcastingDefinition,
   valueAtLevel,
   type SpeciesDefinition,
   type SubclassDefinition,
@@ -58,8 +67,9 @@ import {
  * Answer keys are the place a definition is taken plus the choice id: `background.ability-scores`,
  * `background.tool`, `background.feat.<choice>`, `species.<choice>` (C3b; a feat chosen there takes
  * its own answers under `species.<choice>.<feat choice>`), the character's own
- * `origin.languages`, and a class's `<class>.<choice>` (C3d; a feat or subclass chosen there takes
- * its own answers under `<class>.<choice>.<its choice>`).
+ * `origin.languages`, a class's `<class>.<choice>` (C3d; a feat or subclass chosen there takes
+ * its own answers under `<class>.<choice>.<its choice>`), and a class's spells,
+ * `<class>.cantrips`, `<class>.prepared` and `<class>.spellbook` (C3g).
  */
 
 /** The definitions a build reads. The content bundle provides them. */
@@ -72,6 +82,38 @@ export interface OriginCatalog {
   readonly subclasses?: ReadonlyMap<string, SubclassDefinition> | undefined;
   /** Item definitions, which Weapon Mastery choices name (C3d). */
   readonly items?: ReadonlyMap<string, ItemDefinition> | undefined;
+  /** Spell definitions, which spell choices and always-prepared spells name (C3g). */
+  readonly spells?: ReadonlyMap<string, SpellDefinition> | undefined;
+}
+
+/** A spell a character has from one source, and whether it is always prepared (C3g). */
+export interface KnownSpell {
+  readonly spell: SpellDefinition;
+  readonly source: GrantSource;
+  readonly alwaysPrepared: boolean;
+}
+
+/**
+ * The spells a character has from one source, with that source's spellcasting ability and the
+ * numbers derived from the final scores (C3g, ADR 0031 §15): a class's Spellcasting feature, or a
+ * feat (Magic Initiate) whose spells are its own. Definitions only: nothing is cast, and slots are
+ * not spent (C5).
+ */
+export interface SpellcastingSource {
+  /** The answer-key prefix: the class id, or where the feat was taken (`background.feat`). */
+  readonly key: string;
+  readonly label: string;
+  readonly provenance: Provenance;
+  /** The spell list the spells come from. */
+  readonly list: ClassId;
+  readonly numbers: SpellcastingNumbers;
+  readonly cantrips: readonly KnownSpell[];
+  /** Level 1+ spells prepared: the chosen ones, then those always prepared. */
+  readonly prepared: readonly KnownSpell[];
+  /** The Wizard's spellbook, with spells added free (Evocation Savant); absent without one. */
+  readonly spellbook?: readonly KnownSpell[] | undefined;
+  /** Spell slots by spell level (index 0 = level 1) for a class; empty for a feat. */
+  readonly slots: readonly number[];
 }
 
 /** Where one proficiency or language comes from. Overlapping fixed grants keep every source. */
@@ -154,6 +196,8 @@ export interface CharacterBuild {
         readonly answers: Readonly<Record<string, unknown>>;
       }
     | undefined;
+  /** The spells the character has, by source (C3g). */
+  readonly spellcasting: readonly SpellcastingSource[];
   /** Everything wrong with the authored answers; empty for valid content. */
   readonly problems: readonly string[];
 }
@@ -225,6 +269,19 @@ class Builder {
   }[] = [];
   /** Whether a class feature gives a Fighting Style feat (the prerequisite of those feats). */
   fightingStyle = false;
+  /** The class being taken, whose Spellcasting feature class spell grants add to (C3g). */
+  currentClass: ClassDefinition | undefined;
+  /** What class and subclass features add to each class's spells, by class id. */
+  readonly classSpells = new Map<
+    string,
+    { alwaysPrepared: KnownSpell[]; extraCantrips: number; spellbook: KnownSpell[] }
+  >();
+  /** Spellcasting sources in the order they are gained, without final numbers yet. */
+  readonly spellSources: (Omit<SpellcastingSource, 'numbers'> & {
+    ability: Ability;
+    cantrips: KnownSpell[];
+    prepared: KnownSpell[];
+  })[] = [];
 
   constructor(
     readonly answers: Readonly<Record<string, unknown>>,
@@ -445,12 +502,155 @@ class Builder {
         }
         return;
       }
-      case 'spell':
-        this.problems.push(
-          `${key}: spell choices need spell definitions, which arrive with spellcasting (C3g)`,
-        );
+      case 'spell': {
+        this.takeSpellChoice(key, choice, chosen, answers, value);
         return;
+      }
     }
+  }
+
+  /**
+   * A definition's spell choice (C3g): `count` different spells of the list, level and school it
+   * names. They become the source's own spells, with the spellcasting ability chosen for it
+   * (Magic Initiate: cantrips known, a level 1 spell always prepared), or go into the class's
+   * spellbook (Evocation Savant).
+   */
+  takeSpellChoice(
+    key: string,
+    choice: Extract<ChoicePoint, { kind: 'spell' }>,
+    source: GrantSource,
+    preset: Readonly<Record<string, unknown>>,
+    value: unknown,
+  ): void {
+    const prefix = key.slice(0, key.lastIndexOf('.'));
+    const answerOf = (id: string) => preset[id] ?? this.answers[`${prefix}.${id}`];
+    let list: ClassId | undefined = choice.list;
+    if (choice.listChoice !== undefined) {
+      // An invalid list answer is reported by its own choice.
+      const parsed = ClassIdSchema.safeParse(answerOf(choice.listChoice));
+      if (!parsed.success) return;
+      list = parsed.data;
+    }
+    if (!list) return;
+    const spells = this.spellPicks(key, value, choice.count, {
+      list,
+      level: choice.level,
+      minLevel: choice.level === undefined ? 1 : undefined,
+      maxLevel: choice.maxLevel,
+      school: choice.school,
+    });
+    if (!spells) return;
+    const known = spells.map((spell) => ({ spell, source, alwaysPrepared: spell.level > 0 }));
+    if (choice.into === 'spellbook') {
+      const owner = this.currentClass;
+      if (!owner?.spellcasting?.spellbook) {
+        this.problems.push(`${key}: ${owner?.name ?? 'this source'} has no spellbook`);
+        return;
+      }
+      // A free spell already added to the same book by an earlier free choice would be wasted
+      // (an implementation rule, as for the book's own spells): the later answer is rejected.
+      const book = this.spellsOf(owner.id).spellbook;
+      for (const entry of known) {
+        const earlier = book.find((added) => added.spell.id === entry.spell.id);
+        if (earlier) {
+          this.problems.push(
+            `${key}: ${entry.spell.name} is already added to the spellbook by ${earlier.source.label} (${earlier.source.choice}); choose another`,
+          );
+          continue;
+        }
+        book.push({ ...entry, alwaysPrepared: false });
+      }
+      return;
+    }
+    const ability = AbilitySchema.safeParse(answerOf(choice.abilityChoice!));
+    if (!ability.success) return;
+    let entry = this.spellSources.find((s) => s.key === prefix);
+    if (!entry) {
+      entry = {
+        key: prefix,
+        label: source.label,
+        provenance: source.provenance,
+        list,
+        ability: ability.data,
+        cantrips: [],
+        prepared: [],
+        slots: [],
+      };
+      this.spellSources.push(entry);
+    }
+    for (const spell of known)
+      (spell.spell.level === 0 ? entry.cantrips : entry.prepared).push(spell);
+  }
+
+  /** What class and subclass features add to a class's spells. */
+  spellsOf(classId: string): {
+    alwaysPrepared: KnownSpell[];
+    extraCantrips: number;
+    spellbook: KnownSpell[];
+  } {
+    let spells = this.classSpells.get(classId);
+    if (!spells) {
+      spells = { alwaysPrepared: [], extraCantrips: 0, spellbook: [] };
+      this.classSpells.set(classId, spells);
+    }
+    return spells;
+  }
+
+  /**
+   * Reads `count` different spells from an answer and checks each against the spell definitions:
+   * on the list, of the level (exact, or within `minLevel` to `maxLevel`) and school. Reports
+   * every problem; undefined unless all are valid.
+   */
+  spellPicks(
+    key: string,
+    value: unknown,
+    count: number,
+    filter: {
+      list: ClassId;
+      level?: number | undefined;
+      minLevel?: number | undefined;
+      maxLevel?: number | undefined;
+      school?: string | undefined;
+    },
+  ): SpellDefinition[] | undefined {
+    const picks = distinctList(value, count);
+    if (!picks) {
+      this.problems.push(
+        `${key}: give a list of ${count === 1 ? 'one spell id' : `${count} different spell ids`}`,
+      );
+      return undefined;
+    }
+    const listName = CLASS_CORE[filter.list].name;
+    const spells: SpellDefinition[] = [];
+    let valid = true;
+    for (const pick of picks) {
+      const spell = this.catalog.spells?.get(pick);
+      const fail = (message: string) => {
+        this.problems.push(`${key}: ${message}`);
+        valid = false;
+      };
+      if (!spell) {
+        fail(`"${pick}" is not a defined spell`);
+        continue;
+      }
+      if (!spell.classes.includes(filter.list)) {
+        fail(`${spell.name} is not on the ${listName} spell list`);
+      } else if (filter.level !== undefined && spell.level !== filter.level) {
+        fail(
+          `${spell.name} is ${spellLevelName(spell.level)}; choose ${filter.level === 0 ? 'cantrips' : `level ${filter.level} spells`}`,
+        );
+      } else if (filter.minLevel !== undefined && spell.level < filter.minLevel) {
+        fail(`${spell.name} is ${spellLevelName(spell.level)}; choose level 1+ spells`);
+      } else if (filter.maxLevel !== undefined && spell.level > filter.maxLevel) {
+        fail(
+          `${spell.name} is a level ${spell.level} spell; choose spells of level ${filter.maxLevel} or lower`,
+        );
+      } else if (filter.school !== undefined && spell.school !== filter.school) {
+        fail(`${spell.name} is not of the ${filter.school} school`);
+      }
+      spells.push(spell);
+    }
+    return valid ? spells : undefined;
   }
 
   /**
@@ -637,6 +837,32 @@ class Builder {
       case 'check-bonus':
         this.checkBonuses.push({ grant, label, provenance });
         return;
+      case 'always-prepared':
+      case 'extra-cantrips': {
+        const owner = this.currentClass;
+        if (!owner) {
+          this.problems.push(`${label}: only a class or subclass feature can grant ${grant.kind}`);
+          return;
+        }
+        const spells = this.spellsOf(owner.id);
+        if (grant.kind === 'extra-cantrips') {
+          spells.extraCantrips += grant.count;
+          return;
+        }
+        for (const id of grant.spells) {
+          const spell = this.catalog.spells?.get(id);
+          if (!spell) {
+            this.problems.push(`${label}: "${id}" is not a defined spell`);
+            continue;
+          }
+          spells.alwaysPrepared.push({
+            spell,
+            source: { label, provenance },
+            alwaysPrepared: true,
+          });
+        }
+        return;
+      }
       case 'ranged-attack-bonus':
         this.contributions.push({
           target: 'weapon-attack',
@@ -667,6 +893,10 @@ function distinctList(value: unknown, count: number): string[] | undefined {
   if (!Array.isArray(value) || value.length !== count) return undefined;
   if (!value.every((entry) => typeof entry === 'string')) return undefined;
   return new Set(value).size === value.length ? value : undefined;
+}
+
+function spellLevelName(level: number): string {
+  return level === 0 ? 'a cantrip' : `a level ${level} spell`;
 }
 
 function grantName(kind: 'skill' | 'tool' | 'language', id: string): string {
@@ -839,6 +1069,16 @@ export function characterBuild(
     }
   }
 
+  // Spellcasting numbers read the final scores, like every derived statistic (C3g).
+  const finalStatistics = {
+    abilities: abilities.scores,
+    proficiencyBonus: characterProficiencyBonus(character.classes),
+  };
+  const spellcasting: SpellcastingSource[] = builder.spellSources.map(({ ability, ...source }) => ({
+    ...source,
+    numbers: spellcastingNumbers(finalStatistics, ability),
+  }));
+
   return {
     abilities,
     skills: builder.skills,
@@ -854,6 +1094,7 @@ export function characterBuild(
     feats: builder.feats,
     contributions: builder.contributions,
     species,
+    spellcasting,
     problems,
   };
 }
@@ -958,6 +1199,7 @@ function takeClass(builder: Builder, id: string, level: number): void {
     }
   }
   let subclass: Part | undefined;
+  builder.currentClass = definition;
   for (let at = 1; at <= level; at += 1) {
     takePartLevel(builder, classPart, at);
     for (const choice of definition.choices) {
@@ -997,6 +1239,8 @@ function takeClass(builder: Builder, id: string, level: number): void {
     }
     if (subclass) takePartLevel(builder, subclass, at);
   }
+  builder.currentClass = undefined;
+  takeSpellcasting(builder, definition, level);
 
   // Resources at the class level, within the levels the definition covers (C3f).
   for (const resource of definition.resources) {
@@ -1017,6 +1261,159 @@ function takeClass(builder: Builder, id: string, level: number): void {
       ...(amount === undefined ? {} : { amount }),
     });
   }
+}
+
+/**
+ * A class's spells at its level (C3g, ADR 0031 §15): `<class>.cantrips` (the Cantrips column plus
+ * extra cantrips), `<class>.prepared` (the Prepared Spells column, of levels the class has slots
+ * for), and for a Wizard `<class>.spellbook` (six level 1 spells and two more each level, of a level
+ * with slots then), from which the prepared spells come. Always-prepared spells do not count
+ * against the number prepared and may not be chosen again. Above the levels the definition covers,
+ * the spells are not checked: a coverage note, and any answer to them is a problem.
+ */
+function takeSpellcasting(builder: Builder, definition: ClassDefinition, level: number): void {
+  const spellcasting = definition.spellcasting;
+  if (!spellcasting) return;
+  const id = definition.id;
+  const keys = SPELLCASTING_CHOICES.filter(
+    (choice) => choice !== 'spellbook' || spellcasting.spellbook,
+  ).map((choice) => `${id}.${choice}`);
+  if (level > definition.featuresThroughLevel) {
+    builder.coverage.push(
+      `${definition.name} spells: cantrips, prepared spells and slots are defined through level ${definition.featuresThroughLevel}; a level ${level} ${definition.name}'s spells are not checked yet`,
+    );
+    for (const key of keys) {
+      if (builder.answers[key] === undefined) continue;
+      builder.used.add(key);
+      builder.problems.push(
+        `${key}: the spells of a level ${level} ${definition.name} are not defined yet (Spellcasting is defined through level ${definition.featuresThroughLevel})`,
+      );
+    }
+    return;
+  }
+  const cantripCount = valueAtLevel(spellcasting.cantrips, level);
+  if (cantripCount === undefined) return;
+  const added = builder.spellsOf(id);
+  const highest = highestSlotLevel(spellcasting, level);
+  const source = { label: definition.name, provenance: definition.provenance };
+  const known = (key: string, spells: readonly SpellDefinition[] | undefined): KnownSpell[] =>
+    (spells ?? []).map((spell) => ({
+      spell,
+      source: { ...source, choice: key },
+      alwaysPrepared: false,
+    }));
+
+  const cantripsKey = `${id}.cantrips`;
+  const cantrips = known(
+    cantripsKey,
+    builder.spellPicks(
+      cantripsKey,
+      builder.answer(cantripsKey),
+      cantripCount + added.extraCantrips,
+      {
+        list: id,
+        level: 0,
+      },
+    ),
+  );
+
+  let spellbook: KnownSpell[] | undefined;
+  // Prepared spells are checked against a valid book only: an invalid one is reported once.
+  let bookValid = false;
+  if (spellcasting.spellbook) {
+    const key = `${id}.spellbook`;
+    const { initial, perLevel } = spellcasting.spellbook;
+    const picks = builder.spellPicks(key, builder.answer(key), initial + perLevel * (level - 1), {
+      list: id,
+      minLevel: 1,
+      maxLevel: Math.max(1, highest),
+    });
+    if (picks) {
+      bookValid = true;
+      for (const problem of spellbookLevelProblems(picks, spellcasting, level)) {
+        builder.problems.push(`${key}: ${problem}`);
+      }
+      for (const spell of picks) {
+        const free = added.spellbook.find((entry) => entry.spell.id === spell.id);
+        if (free) {
+          builder.problems.push(
+            `${key}: ${spell.name} is already added by ${free.source.label}; choose another`,
+          );
+        }
+      }
+    }
+    spellbook = [...known(key, picks), ...added.spellbook];
+  }
+
+  const preparedKey = `${id}.prepared`;
+  const preparedCount = valueAtLevel(spellcasting.prepared, level) ?? 0;
+  const preparedPicks = builder.spellPicks(
+    preparedKey,
+    builder.answer(preparedKey),
+    preparedCount,
+    { list: id, minLevel: 1, maxLevel: Math.max(1, highest) },
+  );
+  for (const spell of preparedPicks ?? []) {
+    if (bookValid && !spellbook!.some((entry) => entry.spell.id === spell.id)) {
+      builder.problems.push(`${preparedKey}: ${spell.name} is not in the spellbook`);
+    }
+    // An implementation rule, like chosen proficiencies: a spell always prepared would be wasted.
+    const always = added.alwaysPrepared.find((entry) => entry.spell.id === spell.id);
+    if (always) {
+      builder.problems.push(
+        `${preparedKey}: ${spell.name} is always prepared by ${always.source.label}; choose another`,
+      );
+    }
+  }
+
+  // One class only: the template rejects multiclassing, so the combined slots of p. 25 are not
+  // needed yet.
+  const slots = spellcasting.slots
+    .map((points) => valueAtLevel(points, level))
+    .filter((count): count is number => count !== undefined);
+
+  builder.spellSources.push({
+    key: id,
+    label: definition.name,
+    provenance: definition.provenance,
+    list: id,
+    ability: spellcasting.ability,
+    cantrips,
+    prepared: [...known(preparedKey, preparedPicks), ...added.alwaysPrepared],
+    spellbook,
+    slots,
+  });
+}
+
+/**
+ * Whether a spellbook's level 1+ spells could have been added level by level (p. 78): the first
+ * `initial` are level 1, and the `perLevel` added at each class level after 1 are of a level the
+ * class has slots for at that level. As the slot levels only grow, a book fits exactly when, for
+ * each spell level, the spells of that level or higher are no more than the additions made at
+ * class levels with such slots.
+ */
+export function spellbookLevelProblems(
+  spells: readonly SpellDefinition[],
+  spellcasting: SpellcastingDefinition,
+  level: number,
+): string[] {
+  const book = spellcasting.spellbook;
+  if (!book) return [];
+  const problems: string[] = [];
+  for (let spellLevel = 2; spellLevel <= 9; spellLevel += 1) {
+    const chosen = spells.filter((spell) => spell.level >= spellLevel).length;
+    if (chosen === 0) continue;
+    let additions = 0;
+    for (let at = 2; at <= level; at += 1) {
+      if (highestSlotLevel(spellcasting, at) >= spellLevel) additions += book.perLevel;
+    }
+    if (chosen > additions) {
+      problems.push(
+        `${chosen} spells of level ${spellLevel}+, but only ${additions} could be added at levels with level ${spellLevel} slots (the first ${book.initial} are level 1, then ${book.perLevel} a level)`,
+      );
+    }
+  }
+  return problems;
 }
 
 /**

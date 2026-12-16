@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "id": "hypnotic-pattern",
+  "name": "Hypnotic Pattern",
+  "level": 3,
+  "school": "illusion",
+  "classes": ["bard", "sorcerer", "warlock", "wizard"],
+  "castingTime": "Action",
+  "ritual": false,
+  "range": "120 feet",
+  "components": {
+    "verbal": false,
+    "somatic": true,
+    "material": "a pinch of confetti"
+  },
+  "duration": "Concentration, up to 1 minute",
+  "concentration": true,
+  "provenance": "srd-5.2.1",
+  "reference": {
+    "document": "srd-5.2.1",
+    "page": 141
+  },
+  "summary": "Creatures in a 30-foot Cube that see it and fail a Wisdom save are Charmed and Incapacitated.",
+  "description": "You create a twisting pattern of colors in a 30-foot Cube within range. The pattern appears for a moment and vanishes. Each creature in the area who can see the pattern must succeed on a Wisdom saving throw or have the Charmed condition for the duration. While Charmed, the creature has the Incapacitated condition and a Speed of 0.\nThe spell ends for an affected creature if it takes any damage or if someone else uses an action to shake the creature out of its stupor."
+}

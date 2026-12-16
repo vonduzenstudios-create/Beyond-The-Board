@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "id": "misty-step",
+  "name": "Misty Step",
+  "level": 2,
+  "school": "conjuration",
+  "classes": ["sorcerer", "warlock", "wizard"],
+  "castingTime": "Bonus Action",
+  "ritual": false,
+  "range": "Self",
+  "components": {
+    "verbal": true,
+    "somatic": false
+  },
+  "duration": "Instantaneous",
+  "concentration": false,
+  "provenance": "srd-5.2.1",
+  "reference": {
+    "document": "srd-5.2.1",
+    "page": 150
+  },
+  "summary": "Teleport up to 30 feet to an unoccupied space you can see.",
+  "description": "Briefly surrounded by silvery mist, you teleport up to 30 feet to an unoccupied space you can see."
+}

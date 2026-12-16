@@ -50,6 +50,7 @@ function load(
       ...(extra.feats ?? []).map((data) => ({ path: `feats/${String(data.id)}.json`, data })),
     ],
     items: [{ path: 'items/chain-mail.json', data: chainMail }],
+    spells: origins.spells,
     species: [
       ...origins.species,
       ...extraSpecies.map((data) => ({ path: `species/${String(data.id)}.json`, data })),
@@ -312,21 +313,19 @@ describe('automated traits', () => {
     expect(
       problemsOf(rogue('human', { 'species.skillful': ['arcana'], 'species.versatile': 'lucky' })),
     ).toEqual(['species.versatile: choose a feat by its id; "lucky" is unknown']);
-    // Magic Initiate stays gated until spells exist (C3g): exactly the two spell diagnostics.
-    expect(
-      problemsOf(
-        rogue('human', {
-          'species.skillful': ['arcana'],
-          'species.versatile': 'magic-initiate',
-          'species.versatile.list': 'wizard',
-          'species.versatile.ability': 'intelligence',
-          'species.versatile.cantrips': ['light', 'mage-hand'],
-          'species.versatile.spell': 'sleep',
-        }),
-      ),
-    ).toEqual([
-      'species.versatile.cantrips: spell choices need spell definitions, which arrive with spellcasting (C3g)',
-      'species.versatile.spell: spell choices need spell definitions, which arrive with spellcasting (C3g)',
+    // Magic Initiate through Versatile takes its spells under its own keys (C3g).
+    const initiate = (spell: unknown) =>
+      rogue('human', {
+        'species.skillful': ['arcana'],
+        'species.versatile': 'magic-initiate',
+        'species.versatile.list': 'wizard',
+        'species.versatile.ability': 'intelligence',
+        'species.versatile.cantrips': ['light', 'mage-hand'],
+        'species.versatile.spell': spell,
+      });
+    expect(problemsOf(initiate(['sleep']))).toEqual([]);
+    expect(problemsOf(initiate('sleep'))).toEqual([
+      'species.versatile.spell: give a list of one spell id',
     ]);
     // Alert from Versatile would add Initiative once; here, from the background only: +3 + 3.
     expect(characterInitiative(template, bundle).map((p) => p.value)).toEqual([3, 3]);

@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "id": "scorching-ray",
+  "name": "Scorching Ray",
+  "level": 2,
+  "school": "evocation",
+  "classes": ["sorcerer", "wizard"],
+  "castingTime": "Action",
+  "ritual": false,
+  "range": "120 feet",
+  "components": {
+    "verbal": true,
+    "somatic": true
+  },
+  "duration": "Instantaneous",
+  "concentration": false,
+  "provenance": "srd-5.2.1",
+  "reference": {
+    "document": "srd-5.2.1",
+    "page": 159
+  },
+  "summary": "Three rays, each a ranged spell attack for 2d6 Fire damage.",
+  "description": "You hurl three fiery rays. You can hurl them at one target within range or at several. Make a ranged spell attack for each ray. On a hit, the target takes 2d6 Fire damage.\nUsing a Higher-Level Spell Slot. You create one additional ray for each spell slot level above 2."
+}

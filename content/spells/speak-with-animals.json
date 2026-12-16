@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "id": "speak-with-animals",
+  "name": "Speak with Animals",
+  "level": 1,
+  "school": "divination",
+  "classes": ["bard", "druid", "ranger", "warlock"],
+  "castingTime": "Action or Ritual",
+  "ritual": true,
+  "range": "Self",
+  "components": {
+    "verbal": true,
+    "somatic": true
+  },
+  "duration": "10 minutes",
+  "concentration": false,
+  "provenance": "srd-5.2.1",
+  "reference": {
+    "document": "srd-5.2.1",
+    "page": 164
+  },
+  "summary": "Comprehend and talk with Beasts for 10 minutes.",
+  "description": "For the duration, you can comprehend and verbally communicate with Beasts, and you can use any of the Influence action’s skill options with them.\nMost Beasts have little to say about topics that don’t pertain to survival or companionship, but at minimum, a Beast can give you information about nearby locations and monsters, including whatever it has perceived within the past day."
+}

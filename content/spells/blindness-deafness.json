@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "id": "blindness-deafness",
+  "name": "Blindness/Deafness",
+  "level": 2,
+  "school": "transmutation",
+  "classes": ["bard", "cleric", "sorcerer", "wizard"],
+  "castingTime": "Action",
+  "ritual": false,
+  "range": "120 feet",
+  "components": {
+    "verbal": true,
+    "somatic": false
+  },
+  "duration": "1 minute",
+  "concentration": false,
+  "provenance": "srd-5.2.1",
+  "reference": {
+    "document": "srd-5.2.1",
+    "page": 113
+  },
+  "summary": "A creature that fails a Constitution save is Blinded or Deafened for 1 minute, repeating the save each turn.",
+  "description": "One creature that you can see within range must succeed on a Constitution saving throw, or it has the Blinded or Deafened condition (your choice) for the duration. At the end of each of its turns, the target repeats the save, ending the spell on itself on a success.\nUsing a Higher-Level Spell Slot. You can target one additional creature for each spell slot level above 2."
+}

@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "id": "protection-from-energy",
+  "name": "Protection from Energy",
+  "level": 3,
+  "school": "abjuration",
+  "classes": ["cleric", "druid", "ranger", "sorcerer", "wizard"],
+  "castingTime": "Action",
+  "ritual": false,
+  "range": "Touch",
+  "components": {
+    "verbal": true,
+    "somatic": true
+  },
+  "duration": "Concentration, up to 1 hour",
+  "concentration": true,
+  "provenance": "srd-5.2.1",
+  "reference": {
+    "document": "srd-5.2.1",
+    "page": 157
+  },
+  "summary": "A willing creature has Resistance to Acid, Cold, Fire, Lightning or Thunder damage (one type).",
+  "description": "For the duration, the willing creature you touch has Resistance to one damage type of your choice: Acid, Cold, Fire, Lightning, or Thunder."
+}

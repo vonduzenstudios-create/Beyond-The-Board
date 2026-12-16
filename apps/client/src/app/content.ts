@@ -53,6 +53,9 @@ export function loadBundledContent(): ContentBundle {
         import: 'default',
       }),
     ),
+    spells: files(
+      import.meta.glob('../../../../content/spells/*.json', { eager: true, import: 'default' }),
+    ),
     // The module layout (packages/content/src/module.ts): one folder per public adventure.
     adventures: files({
       ...import.meta.glob(

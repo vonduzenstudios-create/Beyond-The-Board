@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "id": "blur",
+  "name": "Blur",
+  "level": 2,
+  "school": "illusion",
+  "classes": ["sorcerer", "wizard"],
+  "castingTime": "Action",
+  "ritual": false,
+  "range": "Self",
+  "components": {
+    "verbal": true,
+    "somatic": false
+  },
+  "duration": "Concentration, up to 1 minute",
+  "concentration": true,
+  "provenance": "srd-5.2.1",
+  "reference": {
+    "document": "srd-5.2.1",
+    "page": 114
+  },
+  "summary": "Attackers have Disadvantage against you, unless they perceive you with Blindsight or Truesight.",
+  "description": "Your body becomes blurred. For the duration, any creature has Disadvantage on attack rolls against you. An attacker is immune to this effect if it perceives you with Blindsight or Truesight."
+}

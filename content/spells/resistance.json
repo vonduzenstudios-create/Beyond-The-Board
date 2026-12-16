@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "id": "resistance",
+  "name": "Resistance",
+  "level": 0,
+  "school": "abjuration",
+  "classes": ["cleric", "druid"],
+  "castingTime": "Action",
+  "ritual": false,
+  "range": "Touch",
+  "components": {
+    "verbal": true,
+    "somatic": true
+  },
+  "duration": "Concentration, up to 1 minute",
+  "concentration": true,
+  "provenance": "srd-5.2.1",
+  "reference": {
+    "document": "srd-5.2.1",
+    "page": 158
+  },
+  "summary": "A willing creature reduces damage of one chosen type by 1d4, once a turn.",
+  "description": "You touch a willing creature and choose a damage type: Acid, Bludgeoning, Cold, Fire, Lightning, Necrotic, Piercing, Poison, Radiant, Slashing, or Thunder. When the creature takes damage of the chosen type before the spell ends, the creature reduces the total damage taken by 1d4. A creature can benefit from this spell only once per turn."
+}

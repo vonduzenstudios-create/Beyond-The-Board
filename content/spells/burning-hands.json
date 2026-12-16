@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "id": "burning-hands",
+  "name": "Burning Hands",
+  "level": 1,
+  "school": "evocation",
+  "classes": ["sorcerer", "wizard"],
+  "castingTime": "Action",
+  "ritual": false,
+  "range": "Self",
+  "components": {
+    "verbal": true,
+    "somatic": true
+  },
+  "duration": "Instantaneous",
+  "concentration": false,
+  "provenance": "srd-5.2.1",
+  "reference": {
+    "document": "srd-5.2.1",
+    "page": 114
+  },
+  "summary": "A 15-foot Cone: Dexterity save, 3d6 Fire damage, half on a success; unattended flammables ignite.",
+  "description": "A thin sheet of flames shoots forth from you. Each creature in a 15-foot Cone makes a Dexterity saving throw, taking 3d6 Fire damage on a failed save or half as much damage on a successful one.\nFlammable objects in the Cone that aren’t being worn or carried start burning.\nUsing a Higher-Level Spell Slot. The damage increases by 1d6 for each spell slot level above 1."
+}

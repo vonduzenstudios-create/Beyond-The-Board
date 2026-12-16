@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "id": "mending",
+  "name": "Mending",
+  "level": 0,
+  "school": "transmutation",
+  "classes": ["bard", "cleric", "druid", "sorcerer", "wizard"],
+  "castingTime": "1 minute",
+  "ritual": false,
+  "range": "Touch",
+  "components": {
+    "verbal": true,
+    "somatic": true,
+    "material": "two lodestones"
+  },
+  "duration": "Instantaneous",
+  "concentration": false,
+  "provenance": "srd-5.2.1",
+  "reference": {
+    "document": "srd-5.2.1",
+    "page": 148
+  },
+  "summary": "Repair a single break or tear up to 1 foot in an object.",
+  "description": "This spell repairs a single break or tear in an object you touch, such as a broken chain link, two halves of a broken key, a torn cloak, or a leaking wineskin. As long as the break or tear is no larger than 1 foot in any dimension, you mend it, leaving no trace of the former damage.\nThis spell can physically repair a magic item, but it can’t restore magic to such an object."
+}

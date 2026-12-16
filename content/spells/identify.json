@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "id": "identify",
+  "name": "Identify",
+  "level": 1,
+  "school": "divination",
+  "classes": ["bard", "wizard"],
+  "castingTime": "1 minute or Ritual",
+  "ritual": true,
+  "range": "Touch",
+  "components": {
+    "verbal": true,
+    "somatic": true,
+    "material": "a pearl worth 100+ GP"
+  },
+  "duration": "Instantaneous",
+  "concentration": false,
+  "provenance": "srd-5.2.1",
+  "reference": {
+    "document": "srd-5.2.1",
+    "page": 142
+  },
+  "summary": "Learn a touched magic item's properties, Attunement and charges, and spells affecting it.",
+  "description": "You touch an object throughout the spell’s casting. If the object is a magic item or some other magical object, you learn its properties and how to use them, whether it requires Attunement, and how many charges it has, if any. You learn whether any ongoing spells are affecting the item and what they are. If the item was created by a spell, you learn that spell’s name.\nIf you instead touch a creature throughout the casting, you learn which ongoing spells, if any, are currently affecting it."
+}

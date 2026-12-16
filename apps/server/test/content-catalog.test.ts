@@ -318,6 +318,29 @@ function bundle(): ContentBundle {
   return loaded.bundle;
 }
 
+/**
+ * The Cleric (pp. 38-39), Wizard (pp. 79-81) and Druid (p. 44) Spell List tables as the SRD prints
+ * them, by spell level, through the levels C3g defines: what the four classes can choose through
+ * level 5 and Magic Initiate's lists. Two SRD inconsistencies are kept from the descriptions,
+ * which name a spell's lists and school ("Class Spell Lists", p. 105): Phantasmal Force names the
+ * Wizard but is missing from its table, and Flaming Sphere is Conjuration in its description but
+ * Evocation in the tables.
+ */
+const SRD_SPELL_LISTS = `
+cleric 0: Guidance, Light, Mending, Resistance, Sacred Flame, Spare the Dying, Thaumaturgy
+cleric 1: Bane, Bless, Command, Create or Destroy Water, Cure Wounds, Detect Evil and Good, Detect Magic, Detect Poison and Disease, Guiding Bolt, Healing Word, Inflict Wounds, Protection from Evil and Good, Purify Food and Drink, Sanctuary, Shield of Faith
+cleric 2: Aid, Augury, Blindness/Deafness, Calm Emotions, Continual Flame, Enhance Ability, Find Traps, Gentle Repose, Hold Person, Lesser Restoration, Locate Object, Prayer of Healing, Protection from Poison, Silence, Spiritual Weapon, Warding Bond, Zone of Truth
+cleric 3: Animate Dead, Beacon of Hope, Bestow Curse, Clairvoyance, Create Food and Water, Daylight, Dispel Magic, Glyph of Warding, Magic Circle, Mass Healing Word, Meld into Stone, Protection from Energy, Remove Curse, Revivify, Sending, Speak with Dead, Spirit Guardians, Tongues, Water Walk
+wizard 0: Acid Splash, Chill Touch, Dancing Lights, Elementalism, Fire Bolt, Light, Mage Hand, Mending, Message, Minor Illusion, Poison Spray, Prestidigitation, Ray of Frost, Shocking Grasp, True Strike
+wizard 1: Alarm, Burning Hands, Charm Person, Chromatic Orb, Color Spray, Comprehend Languages, Detect Magic, Disguise Self, Expeditious Retreat, False Life, Feather Fall, Find Familiar, Floating Disk, Fog Cloud, Grease, Hideous Laughter, Ice Knife, Identify, Illusory Script, Jump, Longstrider, Mage Armor, Magic Missile, Protection from Evil and Good, Ray of Sickness, Shield, Silent Image, Sleep, Thunderwave, Unseen Servant
+wizard 2: Acid Arrow, Alter Self, Arcane Lock, Arcanist’s Magic Aura, Augury, Blindness/Deafness, Blur, Continual Flame, Darkness, Darkvision, Detect Thoughts, Dragon’s Breath, Enhance Ability, Enlarge/Reduce, Flaming Sphere, Gentle Repose, Gust of Wind, Hold Person, Invisibility, Knock, Levitate, Locate Object, Magic Mouth, Magic Weapon, Mind Spike, Mirror Image, Misty Step, Ray of Enfeeblement, Rope Trick, Scorching Ray, See Invisibility, Shatter, Spider Climb, Suggestion, Web
+wizard 3: Animate Dead, Bestow Curse, Blink, Clairvoyance, Counterspell, Dispel Magic, Fear, Fireball, Fly, Gaseous Form, Glyph of Warding, Haste, Hypnotic Pattern, Lightning Bolt, Magic Circle, Major Image, Nondetection, Phantom Steed, Protection from Energy, Remove Curse, Sending, Sleet Storm, Slow, Speak with Dead, Stinking Cloud, Tiny Hut, Tongues, Vampiric Touch, Water Breathing
+druid 0: Druidcraft, Elementalism, Guidance, Mending, Message, Poison Spray, Produce Flame, Resistance, Shillelagh, Spare the Dying, Starry Wisp
+druid 1: Animal Friendship, Charm Person, Create or Destroy Water, Cure Wounds, Detect Magic, Detect Poison and Disease, Entangle, Faerie Fire, Fog Cloud, Goodberry, Healing Word, Ice Knife, Jump, Longstrider, Protection from Evil and Good, Purify Food and Drink, Speak with Animals, Thunderwave
+`
+  .trim()
+  .split('\n');
+
 describe('the content catalog matches SRD 5.2.1', () => {
   const items = bundle().items;
   const byName = new Map([...items.values()].map((item) => [item.name, item]));
@@ -502,6 +525,48 @@ describe('the content catalog matches SRD 5.2.1', () => {
         page: 'abilityScores' in definition ? 83 : page88.has(definition.id) ? 88 : 87,
       });
     }
+  });
+
+  it('loads the SRD spells of the Cleric, Wizard and Druid lists from disk (C3g)', () => {
+    const loaded = bundle();
+    expect(loaded.spells.size).toBe(155);
+    const byName = new Map([...loaded.spells.values()].map((spell) => [spell.name, spell]));
+    for (const row of SRD_SPELL_LISTS) {
+      const [head, names] = row.split(': ');
+      const [list, level] = head!.split(' ');
+      const expected = names!.split(', ');
+      if (list === 'wizard' && level === '2') expected.push('Phantasmal Force');
+      const actual = [...loaded.spells.values()]
+        .filter((spell) => spell.level === Number(level) && spell.classes.includes(list as never))
+        .map((spell) => spell.name);
+      expect(actual.sort(), row).toEqual(expected.sort());
+    }
+    expect(byName.get('Flaming Sphere')!.school).toBe('conjuration');
+    for (const spell of loaded.spells.values()) {
+      expect(spell.provenance, spell.id).toBe('srd-5.2.1');
+      expect(spell.reference?.page, spell.id).toBeGreaterThanOrEqual(107);
+      expect(spell.reference?.page, spell.id).toBeLessThanOrEqual(175);
+      expect(spell.summary.length, spell.id).toBeLessThanOrEqual(140);
+      // Verbatim descriptions keep the spell's own sections and nothing from another page.
+      expect(spell.description, spell.id).not.toContain('System Reference Document');
+    }
+    expect(byName.get('Fireball')!.description).not.toContain('Otherworldly Steed');
+    expect(byName.get('Bless')).toMatchObject({
+      level: 1,
+      school: 'enchantment',
+      classes: ['cleric', 'paladin'],
+      castingTime: 'Action',
+      ritual: false,
+      range: '30 feet',
+      components: { verbal: true, somatic: true, material: 'a Holy Symbol worth 5+ GP' },
+      duration: 'Concentration, up to 1 minute',
+      concentration: true,
+      reference: { document: 'srd-5.2.1', page: 113 },
+    });
+    expect(byName.get('Detect Magic')).toMatchObject({
+      ritual: true,
+      castingTime: 'Action or Ritual',
+    });
   });
 
   it('loads the SRD Fighter, Rogue, Cleric and Wizard with a subclass each from disk (C3d, C3e)', () => {

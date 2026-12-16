@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "id": "lesser-restoration",
+  "name": "Lesser Restoration",
+  "level": 2,
+  "school": "abjuration",
+  "classes": ["bard", "cleric", "druid", "paladin", "ranger"],
+  "castingTime": "Bonus Action",
+  "ritual": false,
+  "range": "Touch",
+  "components": {
+    "verbal": true,
+    "somatic": true
+  },
+  "duration": "Instantaneous",
+  "concentration": false,
+  "provenance": "srd-5.2.1",
+  "reference": {
+    "document": "srd-5.2.1",
+    "page": 144
+  },
+  "summary": "End the Blinded, Deafened, Paralyzed or Poisoned condition on a creature you touch.",
+  "description": "You touch a creature and end one condition on it: Blinded, Deafened, Paralyzed, or Poisoned."
+}

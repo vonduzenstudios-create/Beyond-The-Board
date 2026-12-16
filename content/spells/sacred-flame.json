@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "id": "sacred-flame",
+  "name": "Sacred Flame",
+  "level": 0,
+  "school": "evocation",
+  "classes": ["cleric"],
+  "castingTime": "Action",
+  "ritual": false,
+  "range": "60 feet",
+  "components": {
+    "verbal": true,
+    "somatic": true
+  },
+  "duration": "Instantaneous",
+  "concentration": false,
+  "provenance": "srd-5.2.1",
+  "reference": {
+    "document": "srd-5.2.1",
+    "page": 159
+  },
+  "summary": "Dexterity save against 1d8 Radiant damage, ignoring Half and Three-Quarters Cover; more dice at levels 5, 11 and 17.",
+  "description": "Flame-like radiance descends on a creature that you can see within range. The target must succeed on a Dexterity saving throw or take 1d8 Radiant damage. The target gains no benefit from Half Cover or Three-Quarters Cover for this save.\nCantrip Upgrade. The damage increases by 1d8 when you reach levels 5 (2d8), 11 (3d8), and 17 (4d8)."
+}

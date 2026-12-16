@@ -27,6 +27,7 @@ import {
 } from './creature';
 import { subclassLevelProblems } from './build';
 import { itemDefinitionProblems, ItemDefinitionSchema, type ItemDefinition } from './item';
+import { SpellDefinitionSchema, type SpellDefinition } from './spell';
 import {
   BackgroundDefinitionSchema,
   backgroundProblems,
@@ -36,6 +37,8 @@ import {
   SpeciesDefinitionSchema,
   SubclassDefinitionSchema,
   type BackgroundDefinition,
+  type Benefit,
+  type ChoicePoint,
   type ClassDefinition,
   type FeatDefinition,
   type SpeciesDefinition,
@@ -67,6 +70,8 @@ export interface ContentBundle {
   readonly classes: ReadonlyMap<string, ClassDefinition>;
   /** Subclasses (C3d). */
   readonly subclasses: ReadonlyMap<string, SubclassDefinition>;
+  /** Spells (C3g). */
+  readonly spells: ReadonlyMap<string, SpellDefinition>;
   /** Handouts by adventure id (ADR 0024, R7). Omitted: none. */
   readonly handouts?: ReadonlyMap<string, readonly Handout[]>;
   /**
@@ -107,6 +112,8 @@ export interface RawContent {
   readonly classes?: readonly RawContentFile[];
   /** `subclasses/*.json` (C3d). Omitted: none. */
   readonly subclasses?: readonly RawContentFile[];
+  /** `spells/*.json` (C3g). Omitted: none. */
+  readonly spells?: readonly RawContentFile[];
 }
 
 /** Content from two roots, public first: the private root is merged in on the server only. */
@@ -126,6 +133,7 @@ export function mergeRawContent(first: RawContent, second: RawContent): RawConte
     species: both(first.species, second.species),
     classes: both(first.classes, second.classes),
     subclasses: both(first.subclasses, second.subclasses),
+    spells: both(first.spells, second.spells),
   };
 }
 
@@ -216,6 +224,7 @@ export function loadContent(raw: RawContent): ContentLoadResult {
   const species = parseAll(raw.species ?? [], SpeciesDefinitionSchema, problems);
   const classes = parseAll(raw.classes ?? [], ClassDefinitionSchema, problems);
   const subclasses = parseAll(raw.subclasses ?? [], SubclassDefinitionSchema, problems);
+  const spells = parseAll(raw.spells ?? [], SpellDefinitionSchema, problems);
 
   const defaults = [...gameMasters.values()].filter((gm) => gm.isDefault);
   if (gameMasters.size > 0 && defaults.length !== 1) {
@@ -261,7 +270,51 @@ export function loadContent(raw: RawContent): ContentLoadResult {
       }
     }
   }
-  const catalog = { items, backgrounds, feats, species, classes, subclasses };
+  // Spells named by definitions exist; a spellbook choice belongs to a class with a spellbook.
+  const spellReferences = (
+    path: string,
+    choices: readonly ChoicePoint[],
+    benefits: readonly Benefit[],
+    owner?: ClassDefinition,
+  ) => {
+    for (const benefit of benefits) {
+      for (const grant of benefit.grants) {
+        if (grant.kind !== 'always-prepared') continue;
+        for (const id of grant.spells) {
+          if (!spells.has(id)) problems.push({ path, message: `unknown spell "${id}"` });
+        }
+      }
+    }
+    for (const choice of choices) {
+      if (
+        choice.kind === 'spell' &&
+        choice.into === 'spellbook' &&
+        !owner?.spellcasting?.spellbook
+      ) {
+        problems.push({
+          path,
+          message: `choice "${choice.id}" adds to a spellbook, which ${owner?.name ?? 'this'} does not have`,
+        });
+      }
+    }
+  };
+  for (const definition of classes.values()) {
+    spellReferences(
+      `classes/${definition.id}`,
+      definition.choices,
+      definition.features,
+      definition,
+    );
+  }
+  for (const subclass of subclasses.values()) {
+    spellReferences(
+      `subclasses/${subclass.id}`,
+      subclass.choices,
+      subclass.features,
+      classes.get(subclass.class),
+    );
+  }
+  const catalog = { items, backgrounds, feats, species, classes, subclasses, spells };
   for (const template of creatures.values()) {
     const origins = characterBuildProblems(template, catalog);
     for (const message of origins) {
@@ -288,6 +341,7 @@ export function loadContent(raw: RawContent): ContentLoadResult {
       species,
       classes,
       subclasses,
+      spells,
       handouts,
       privateAdventures,
     },

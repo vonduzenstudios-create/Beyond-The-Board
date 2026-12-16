@@ -18,6 +18,7 @@ export const CONVENTIONAL_PRIVATE_ROOT = fileURLToPath(
  * Reads a content folder from disk in the layout the client bundles with import.meta.glob:
  *   game-masters/*.json, game-masters/scenarios/*.json, creatures/*.json, items/*.json,
  *   backgrounds/*.json, feats/*.json, species/*.json, classes/*.json, subclasses/*.json,
+ *   spells/*.json,
  *   adventures/<id>/ in the module layout (adventure.json, cast.json, objects.json,
  *   locations/*.json, handouts/*.md; see packages/content/src/module.ts)
  * `private` marks every file as read from the private content root.
@@ -70,6 +71,7 @@ export function readContentFolder(
     species: read('species', isJson),
     classes: read('classes', isJson),
     subclasses: read('subclasses', isJson),
+    spells: read('spells', isJson),
     adventures: adventureDirs.sort().flatMap((dir) => {
       const folder = join('adventures', dir);
       return [

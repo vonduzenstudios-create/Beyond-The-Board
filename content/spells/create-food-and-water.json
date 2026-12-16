@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "id": "create-food-and-water",
+  "name": "Create Food and Water",
+  "level": 3,
+  "school": "conjuration",
+  "classes": ["cleric", "paladin"],
+  "castingTime": "Action",
+  "ritual": false,
+  "range": "30 feet",
+  "components": {
+    "verbal": true,
+    "somatic": true
+  },
+  "duration": "Instantaneous",
+  "concentration": false,
+  "provenance": "srd-5.2.1",
+  "reference": {
+    "document": "srd-5.2.1",
+    "page": 120
+  },
+  "summary": "Create 45 pounds of food and 30 gallons of fresh water, enough for fifteen creatures for a day.",
+  "description": "You create 45 pounds of food and 30 gallons of fresh water on the ground or in containers within range—both useful in fending off the hazards of malnutrition and dehydration. The food is bland but nourishing and looks like a food of your choice, and the water is clean. The food spoils after 24 hours if uneaten."
+}

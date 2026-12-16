@@ -14,3 +14,4 @@ export * from './contributions';
 export * from './ability-scores';
 export * from './languages';
 export * from './weapons';
+export * from './spells';

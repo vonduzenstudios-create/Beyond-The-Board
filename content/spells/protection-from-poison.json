@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "id": "protection-from-poison",
+  "name": "Protection from Poison",
+  "level": 2,
+  "school": "abjuration",
+  "classes": ["cleric", "druid", "paladin", "ranger"],
+  "castingTime": "Action",
+  "ritual": false,
+  "range": "Touch",
+  "components": {
+    "verbal": true,
+    "somatic": true
+  },
+  "duration": "1 hour",
+  "concentration": false,
+  "provenance": "srd-5.2.1",
+  "reference": {
+    "document": "srd-5.2.1",
+    "page": 157
+  },
+  "summary": "End the Poisoned condition; Advantage on saves against it and Resistance to Poison damage for 1 hour.",
+  "description": "You touch a creature and end the Poisoned condition on it. For the duration, the target has Advantage on saving throws to avoid or end the Poisoned condition, and it has Resistance to Poison damage."
+}
