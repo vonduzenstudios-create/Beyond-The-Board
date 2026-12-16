@@ -185,8 +185,9 @@ export interface WeaponAttack {
 
 /**
  * Attack bonus and damage modifier with a weapon (pp. 7, 16, 89): Strength for a Melee weapon
- * (also when thrown), Dexterity for a Ranged one, the higher of the two with Finesse; the
- * Proficiency Bonus only with proficiency. The weapon's columns carry its item's provenance, the
+ * (also when thrown), Dexterity for a Ranged one; the Proficiency Bonus only with proficiency.
+ * Finesse lets the player choose Strength or Dexterity (p. 89); until a player can choose, the
+ * higher is shown, Strength on a tie (an `implementation` default, like the highest Armor Class). The weapon's columns carry its item's provenance, the
  * universal rules the SRD's.
  */
 export function weaponAttack(

@@ -20,7 +20,32 @@ import { creatureData, criminalRogueData, originFiles } from './fixtures';
  * Dex 16, Proficiency Bonus +3) with SRD weapons. Expected numbers are worked out by hand.
  */
 
-const ITEMS = [arcaneFocusStaff, arrows, diceSet, longsword, quarterstaff, rapier, shortbow];
+/** A test-only pack: a Rapier, an Arcane Focus (Staff) and a Dice Set, 6 lb in all. */
+const armsPack = {
+  schemaVersion: 1,
+  id: 'test-arms-pack',
+  name: 'Test Arms Pack',
+  kind: 'pack',
+  provenance: 'homebrew',
+  weightLb: 6,
+  costCp: 1000,
+  contents: [
+    { item: 'rapier', quantity: 1 },
+    { item: 'arcane-focus-staff', quantity: 1 },
+    { item: 'dice-set', quantity: 1 },
+  ],
+};
+
+const ITEMS: Record<string, unknown>[] = [
+  arcaneFocusStaff,
+  arrows,
+  diceSet,
+  longsword,
+  quarterstaff,
+  rapier,
+  shortbow,
+  armsPack,
+];
 
 function load(creatures: Record<string, unknown>[], extraItems: Record<string, unknown>[] = []) {
   const origins = originFiles();
@@ -82,6 +107,45 @@ describe('character weapon attacks (C3c)', () => {
     expect(characterLoad(bundle.creatures.get('r')!, bundle)!.carried.totalLb).toBe(
       2 + 2 + 1 + 3 + 4 + 0,
     );
+  });
+
+  it('reads a pack as its contents, the same as listing them directly', () => {
+    const profile = (equipment: Record<string, unknown>[]) => {
+      const bundle = bundleOf(criminalRogueData('r', { equipment }));
+      const template = bundle.creatures.get('r')!;
+      return {
+        attacks: characterWeaponAttacks(template, bundle)!.map((a) => ({
+          weapon: a.weapon,
+          ability: a.ability,
+          proficient: a.proficient,
+          attack: a.attackBonus,
+          damage: a.damage,
+        })),
+        weightLb: characterLoad(template, bundle)!.carried.totalLb,
+      };
+    };
+    const direct = profile([
+      { item: 'rapier' },
+      { item: 'arcane-focus-staff' },
+      { item: 'dice-set' },
+    ]);
+    const packed = profile([{ item: 'test-arms-pack' }]);
+    expect(packed).toEqual(direct);
+    expect(packed.attacks.map((a) => [a.weapon.name, a.weapon.id, a.attack.total])).toEqual([
+      ['Rapier', 'rapier', 6],
+      ['Arcane Focus (Staff)', 'quarterstaff', 4],
+    ]);
+    expect(packed.weightLb).toBe(6);
+    // Mixed: a direct Shortbow before the pack keeps list order, each bonus counted once.
+    const mixed = profile([{ item: 'shortbow' }, { item: 'test-arms-pack' }]);
+    expect(
+      mixed.attacks.map((a) => [a.weapon.name, a.attack.total, a.damage.modifier.total]),
+    ).toEqual([
+      ['Shortbow', 6, 3],
+      ['Rapier', 6, 3],
+      ['Arcane Focus (Staff)', 4, 1],
+    ]);
+    expect(mixed.weightLb).toBe(2 + 6);
   });
 
   it('gives a stat block no weapon attacks', () => {

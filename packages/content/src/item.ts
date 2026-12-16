@@ -139,7 +139,7 @@ export const ItemDefinitionSchema = z.discriminatedUnion('kind', [
     }),
   }),
   /**
-   * A spellcasting focus (Arcane Focus, Druidic Focus, Holy Symbol; p. 96): who can use it is
+   * A spellcasting focus (Arcane Focus, p. 96; Druidic Focus and Holy Symbol, p. 97): who can use it is
    * the class's Spellcasting feature (C3g). A staff is also a Quarterstaff (`weapon`).
    */
   z.object({
@@ -147,7 +147,7 @@ export const ItemDefinitionSchema = z.discriminatedUnion('kind', [
     kind: z.literal('focus'),
     focus: z.strictObject({
       type: z.enum(['arcane', 'druidic', 'holy-symbol']),
-      /** How a Holy Symbol is used (p. 96); other foci are held. */
+      /** How a Holy Symbol is used (p. 97); other foci are held. */
       use: z.enum(['held', 'worn-or-held', 'borne']).default('held'),
       weapon: ContentIdSchema.optional(),
     }),

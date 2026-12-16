@@ -505,7 +505,8 @@ export function characterLoad(
 
 /**
  * Attack bonus and damage with each weapon in a character's starting equipment (C3c), in list
- * order: a weapon, or a focus that is also one (an Arcane Focus staff is a Quarterstaff). Weapon
+ * order with packs expanded into their contents: a weapon, or a focus that is also one (an Arcane
+ * Focus staff is a Quarterstaff). Weapon
  * proficiency comes from the initial class. Calculated only: there are no attacks in play yet.
  * Undefined for a stat block, whose attacks arrive with monster statistics.
  */
@@ -518,8 +519,9 @@ export function characterWeaponAttacks(
   const stats = creatureStatistics(template, catalog);
   const proficiencies = classWeaponProficiencies(character.classes);
   const attacks: WeaponAttack[] = [];
-  for (const entry of character.equipment) {
-    const definition = catalog.items.get(entry.item);
+  // A pack stands for its contents (ADR 0029): read the same expanded entries as carried weight.
+  for (const entry of startingCarriedEntries(template, catalog.items) ?? []) {
+    const definition = catalog.items.get(entry.itemId);
     const weapon =
       definition?.kind === 'focus' && definition.focus.weapon !== undefined
         ? catalog.items.get(definition.focus.weapon)

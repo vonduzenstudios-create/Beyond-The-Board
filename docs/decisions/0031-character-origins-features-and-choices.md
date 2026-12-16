@@ -101,7 +101,10 @@ system for phase 6; it does not exist yet.
     Light, or one weapon; classes carry theirs in `CLASS_CORE`, from the initial class as for
     armour training. `weaponAttack` derives the attack bonus and damage modifier with labelled
     parts, and Heavy's Disadvantage as an edge; it is `calculated`, read by no game system until
-    attacks exist. A tool item is one proficiency (a variant for Gaming Sets and Musical
+    attacks exist. Finesse lets the player choose Strength or Dexterity (p. 89); until a player
+    can choose, the higher is shown, Strength on a tie: an `implementation` default, like the
+    highest Armor Class (ADR 0029). The modifier arithmetic is the SRD's. Packs count as their
+    contents here too. A tool item is one proficiency (a variant for Gaming Sets and Musical
     Instruments). A focus records its type and how it is used; a staff names its Quarterstaff.
     Ammunition is the bundle as sold, because single pieces would not have exact weights.
 

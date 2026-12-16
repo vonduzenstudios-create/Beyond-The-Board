@@ -430,7 +430,7 @@ describe('the content catalog matches SRD 5.2.1', () => {
     ]);
   });
 
-  it('has the Arcane Focus, Druidic Focus and Holy Symbol forms (p. 96)', () => {
+  it('has the Arcane Focus (p. 96), Druidic Focus and Holy Symbol (p. 97) forms', () => {
     const rows = [
       ['Arcane Focus (Crystal)', 'arcane', 'held', 1, 1000, undefined],
       ['Arcane Focus (Orb)', 'arcane', 'held', 3, 2000, undefined],
