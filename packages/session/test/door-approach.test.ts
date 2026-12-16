@@ -1,5 +1,10 @@
 import { loadContent, type ContentBundle } from '@btb/content';
-import { doorsRawContent, type DoorsFixture } from '@btb/content/testing';
+import {
+  adventureData,
+  doorsRawContent,
+  rawContent,
+  type DoorsFixture,
+} from '@btb/content/testing';
 import type { ConsequenceInput } from '@btb/rules';
 import { describe, expect, it } from 'vitest';
 import {
@@ -303,5 +308,116 @@ describe('an authored effect elsewhere in the room (second review of PR 94)', ()
     const types = t.eventTypes(direct);
     expect(types.indexOf('CreatureMoved')).toBeGreaterThanOrEqual(0);
     expect(types.indexOf('CreatureMoved')).toBeLessThan(types.indexOf('ObjectStateChanged'));
+  });
+});
+
+describe('a ring-shaped room around another (review of PR 94)', () => {
+  /**
+   *   012345678
+   * 0 #########
+   * 1 #HHHHHHH#
+   * 2 #H#####H#
+   * 3 #H#####H#   hero-1 (1,4) on the west side of the ring; hero-2 (4,4) in the inner room
+   * 4 #HIIIIIH#   open ways (1,4)-(2,4) and (6,4)-(7,4) through the inner room
+   * 5 #H#####H#   a chest at (7,4), across the inner room
+   * 6 #H#####H#
+   * 7 #HHHHHHH#
+   * 8 #########
+   */
+  function ring(): ContentBundle {
+    const data = adventureData({
+      schemaVersion: 2,
+      objective: undefined,
+      locations: [
+        {
+          id: 'cave',
+          name: 'Ring',
+          map: {
+            layout: [
+              '#########',
+              '#HHHHHHH#',
+              '#H#####H#',
+              '#H#####H#',
+              '#HIIIIIH#',
+              '#H#####H#',
+              '#H#####H#',
+              '#HHHHHHH#',
+              '#########',
+            ],
+            regions: {
+              H: { id: 'ring', name: 'Ring hall' },
+              I: { id: 'inner', name: 'Inner room' },
+            },
+            edges: [
+              {
+                between: [
+                  [1, 4],
+                  [2, 4],
+                ],
+                kind: 'doorway',
+              },
+              {
+                between: [
+                  [6, 4],
+                  [7, 4],
+                ],
+                kind: 'doorway',
+              },
+            ],
+          },
+        },
+      ],
+      placements: [
+        {
+          entityId: 'hero-1',
+          templateId: 'hero',
+          locationId: 'cave',
+          cell: [1, 4],
+          faction: 'party',
+        },
+        {
+          entityId: 'hero-2',
+          templateId: 'hero',
+          locationId: 'cave',
+          cell: [4, 4],
+          faction: 'party',
+        },
+      ],
+      objects: [
+        {
+          id: 'chest',
+          name: 'Chest',
+          description: 'A plain chest.',
+          locationId: 'cave',
+          place: { kind: 'feature', cell: [7, 4] },
+          state: 'closed',
+        },
+      ],
+      secrets: [],
+      objectives: [],
+      endings: [],
+    });
+    const result = loadContent({
+      ...rawContent(),
+      adventures: [{ path: 'adventures/test/adventure.json', data }],
+    });
+    if (!result.ok) throw new Error(result.problems.map((p) => p.message).join('\n'));
+    return result.bundle;
+  }
+
+  it('walks the long way round inside the room rather than through the other', () => {
+    const t = new Table({ content: ring() });
+    const result = t.ok(rule(t, ['chest'], [open('chest')]));
+    expect(t.state.objects['chest']!.state).toBe('open');
+    const moved = result.batches
+      .flatMap((batch) => batch.events)
+      .find((recorded) => recorded.event.type === 'CreatureMoved')?.event;
+    expect(moved?.type).toBe('CreatureMoved');
+    if (moved?.type === 'CreatureMoved') {
+      // Never a square of the inner room.
+      expect(
+        moved.payload.path.some((step) => step.row === 4 && step.col >= 2 && step.col <= 6),
+      ).toBe(false);
+    }
   });
 });

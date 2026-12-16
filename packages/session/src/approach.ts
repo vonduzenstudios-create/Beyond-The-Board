@@ -2,6 +2,7 @@ import type { InteractiveObject } from '@btb/content';
 import { footprintCells } from '@btb/rules';
 import {
   anchorCellAt,
+  cellKey,
   findPath,
   footprintAt,
   isFloor,
@@ -105,7 +106,16 @@ export function approachPlan(
   const size = footprintCells(requireTemplate(world, actor.templateId).size);
   const known = partyKnownMap(world, state, actor.locationId);
   const walls = currentMap(world, state, actor.locationId);
-  const { impassable, noStopping } = obstacles(world, state, actor);
+  const occupied = obstacles(world, state, actor);
+  // The walk stays in the actor's room: every other square is off limits to the search itself,
+  // so a longer way round inside the room is found when the shortest crosses another room.
+  const impassable = new Set(occupied.impassable);
+  for (let row = 0; row < map.height; row += 1) {
+    for (let col = 0; col < map.width; col += 1) {
+      if (!rooms.has(regionIndexAt(map, { col, row }))) impassable.add(cellKey({ col, row }));
+    }
+  }
+  const { noStopping } = occupied;
   const start = anchorCellAt(actor.position, size);
 
   let best: { anchor: GridCell; cells: GridCell[]; feet: number } | undefined;
