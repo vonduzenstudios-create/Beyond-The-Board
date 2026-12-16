@@ -120,13 +120,15 @@ const recordedResults = await runEvaluation({
 });
 
 const baseline = baselineOf(requests);
+/** Kept in the pin for the record, not compared: they change with commits that change nothing. */
+const RECORD_ONLY = new Set(['recordedAt', 'engineCommit', 'contentCommit']);
 if (values['check-baseline']) {
   const pinned = JSON.parse(readFileSync(values['check-baseline'], 'utf8')) as Record<
     string,
     unknown
   >;
   const differs = Object.keys(pinned).filter(
-    (key) => key !== 'recordedAt' && JSON.stringify(pinned[key]) !== JSON.stringify(baseline[key]),
+    (key) => !RECORD_ONLY.has(key) && JSON.stringify(pinned[key]) !== JSON.stringify(baseline[key]),
   );
   if (differs.length > 0) fail(`Not the pinned baseline: ${differs.join(', ')} differ.`);
   console.info('Baseline matches the pin.');
@@ -209,10 +211,16 @@ function baselineOf(recordedRequests: readonly ProviderRequest[]): Record<string
   }
   return {
     recordedAt: new Date().toISOString(),
+    // For the record only: a merge commit differs while the code stays the same.
     engineCommit: git(repoRoot, 'rev-parse', 'HEAD'),
+    // What is compared: the git trees of everything that shapes play and prompts.
+    engineTree: git(repoRoot, 'rev-parse', 'HEAD:packages', 'HEAD:content', 'HEAD:apps/server/src'),
     engineDirty:
       (git(repoRoot, 'status', '--porcelain', '--', 'apps', 'packages', 'content') ?? '') !== '',
     contentCommit: privateRoot ? git(privateRoot, 'rev-parse', 'HEAD') : null,
+    contentTree: privateRoot
+      ? git(privateRoot, 'rev-parse', 'HEAD:adventures', 'HEAD:creatures')
+      : null,
     contentDirty: privateRoot
       ? (git(privateRoot, 'status', '--porcelain', '--', 'adventures', 'creatures') ?? '') !== ''
       : false,
