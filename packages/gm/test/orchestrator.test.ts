@@ -158,6 +158,91 @@ describe('failures and retries', () => {
     expect(provider.calls).toHaveLength(4);
   });
 
+  it('after the fallback question, the next attempt still sees what the engine refused', async () => {
+    const provider = new ScriptedProvider();
+    const usage = { inputTokens: 1, outputTokens: 1, cacheReadTokens: 0, cacheWriteTokens: 0 };
+    // A well-formed check the engine refuses: its success lies outside its own bounds.
+    const outOfBounds = (): Promise<ProviderAnswer> =>
+      Promise.resolve({
+        output: {
+          kind: 'request_check',
+          purpose: 'converse',
+          check: {
+            ability: 'charisma',
+            skill: 'persuasion',
+            dc: 13,
+            successText: 'He relents.',
+            failureText: 'He does not.',
+            permitted: [],
+            outcomes: {
+              success: [{ category: 'npc-attitude', npcId: 'warden', attitude: 'friendly' }],
+              failure: [],
+            },
+          },
+        },
+        usage,
+      });
+    provider.adjudicateOnce.push(outOfBounds, outOfBounds, outOfBounds);
+    const t = table(provider, { maxAttemptsPerStage: 3 });
+    const a1 = t.declare(PERSUADE, 'persuade', ['warden']);
+    await t.settle();
+    expect(t.state.adjudications[String(a1)]?.status).toBe('clarifying');
+    let seen: readonly string[] = [];
+    provider.adjudicateOnce.push((context) => {
+      seen = context.retry?.problems ?? [];
+      return Promise.resolve({
+        output: { kind: 'resolve_without_roll', purpose: 'converse', consequences: [] },
+        usage,
+      });
+    });
+    t.answer(a1, 'Just his help, please.');
+    await t.settle();
+    // No extra attempts: the session cap still holds (four adjudication calls, then narration).
+    expect(provider.calls).toEqual([
+      'adjudicate',
+      'adjudicate',
+      'adjudicate',
+      'adjudicate',
+      'narrate',
+    ]);
+    expect(seen.some((problem) => /outside "permitted"/.test(problem))).toBe(true);
+    expect(t.state.adjudications[String(a1)]?.terminal).toEqual({ reason: 'no-roll' });
+  });
+
+  it('after the fallback question, a proposal already refused is still known as refused', async () => {
+    const provider = new ScriptedProvider();
+    const usage = { inputTokens: 1, outputTokens: 1, cacheReadTokens: 0, cacheWriteTokens: 0 };
+    const outOfBounds = (): Promise<ProviderAnswer> =>
+      Promise.resolve({
+        output: {
+          kind: 'request_check',
+          purpose: 'converse',
+          check: {
+            ability: 'charisma',
+            skill: 'persuasion',
+            dc: 13,
+            successText: 'He relents.',
+            failureText: 'He does not.',
+            permitted: [],
+            outcomes: {
+              success: [{ category: 'npc-attitude', npcId: 'warden', attitude: 'friendly' }],
+              failure: [],
+            },
+          },
+        },
+        usage,
+      });
+    provider.adjudicateOnce.push(outOfBounds, outOfBounds, outOfBounds, outOfBounds);
+    const t = table(provider, { maxAttemptsPerStage: 3 });
+    const a1 = t.declare(PERSUADE, 'persuade', ['warden']);
+    await t.settle();
+    t.answer(a1, 'Just his help, please.');
+    await t.settle();
+    expect(provider.calls).toHaveLength(4);
+    expect(t.metrics.map((m) => m.outcome).at(-1)).toBe('repeated');
+    expect(t.state.adjudications[String(a1)]?.terminal).toEqual({ reason: 'declined' });
+  });
+
   it('a call that times out is abandoned; the late answer is still recorded and paid for', async () => {
     const provider = new ScriptedProvider();
     let lateAnswer: (answer: ProviderAnswer) => void = () => undefined;
