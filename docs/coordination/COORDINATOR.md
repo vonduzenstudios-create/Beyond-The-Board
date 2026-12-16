@@ -15,6 +15,26 @@ implementation record. Existing specialist chats keep their assignments until ha
    decisions and a stopping condition. Use the role instructions directly if named agents
    are unavailable. Collect evidence, resolve differences and release workers after reporting.
 
+## Recover missed reviews
+
+On every GitHub wake, handle all supplied events and make one pass over open PRs in
+this repository. Even a duplicate or delayed event can be the first successful run
+after another event was missed. Fetch event PRs directly as well as listing open PRs.
+Keep the existing ownership, approval limits and holds. Do not start another watcher.
+
+- Compare each live head with its reviews, inline threads, top-level findings, checks
+  and merge record. A bot receipt or a completed run alone does not establish approval.
+  Revisit unreviewed heads, fixes, interrupted checks and approved work awaiting merge.
+- Work on independent PRs while checks run. A blocked PR does not stop the others.
+  Follow pending checks to completion. Refresh the head, current base, holds, reviews,
+  required approvals and mergeability before acting. Reassess affected PRs after each merge.
+- Retry transient reads with bounded backoff. If a write times out, check GitHub for the
+  review or merge before retrying. Respect permission denials and branch protection.
+  Recheck for an existing decision immediately before posting, and merge only the
+  independently approved, passing head with its exact SHA. Verify the resulting merge.
+- If a run ends early, the next successful run uses live GitHub state to resume.
+  Keep corrections on the PR and preserve the owner's notification preferences.
+
 ## Assignments
 
 - Rules, equipment and character progression use `btb_rules`.
