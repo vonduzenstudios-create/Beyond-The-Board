@@ -5,6 +5,7 @@ import {
   abilityCheckModifiers,
   armorCheckEdges,
   edgeOf,
+  helpLabel,
   manualDiceProblem,
   resolveRoll,
   rollVirtualDice,
@@ -159,6 +160,8 @@ export function checkAdvantage(
       provenance: 'srd-5.2.1',
     });
   }
+  // Every proficient helper counts, as one source: Help gives Advantage once (SRD 5.2.1 p. 8).
+  const helpers: string[] = [];
   for (const participant of record.participants) {
     if (participant.kind !== 'assist' || !check.skill) continue;
     const helper = state.creatures[participant.characterId];
@@ -166,12 +169,11 @@ export function checkAdvantage(
       helper !== undefined &&
       skillProficiency(statisticsOf(world, helper.templateId), check.skill) !== 'none'
     ) {
-      edges.push({
-        effect: 'advantage',
-        label: `Help from ${requireTemplate(world, helper.templateId).name}`,
-        provenance: 'srd-5.2.1',
-      });
+      helpers.push(requireTemplate(world, helper.templateId).name);
     }
+  }
+  if (helpers.length > 0) {
+    edges.push({ effect: 'advantage', label: helpLabel(helpers), provenance: 'srd-5.2.1' });
   }
   // Armour penalties come from the shared derivation (rules + content), never recomputed here.
   // Until equipment can change in play, the authored starting equipment is what is worn.

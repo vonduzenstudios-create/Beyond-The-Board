@@ -38,12 +38,53 @@ export type RollModifier = z.infer<typeof RollModifierSchema>;
  * One source of Advantage or Disadvantage on a roll, for its breakdown (C2c): what it is and where
  * the rule comes from. The dice terms already say which applies; these say why.
  */
+export const ROLL_EDGE_LABEL_MAX = 120;
+/**
+ * The most sources a request lists. The session produces at most one per kind of source (GM
+ * ruling, inspired, hindered, tool and skill, Help from any number of helpers, untrained armour,
+ * the Stealth column): 7.
+ */
+export const ROLL_EDGES_MAX = 12;
+
 export const RollEdgeSchema = z.object({
   effect: z.enum(['advantage', 'disadvantage']),
-  label: z.string().min(1).max(120),
+  label: z.string().min(1).max(ROLL_EDGE_LABEL_MAX),
   provenance: ProvenanceSchema,
 });
 export type RollEdge = z.infer<typeof RollEdgeSchema>;
+
+/**
+ * A label of at most `max` characters made of a name and a fixed explanation: when too long, the
+ * name is shortened with "…" so the explanation ("without Heavy armor training") always survives.
+ * Names in content have no length limit; generated labels must still fit their schema.
+ */
+export function boundedLabel(name: string, suffix = '', max = ROLL_EDGE_LABEL_MAX): string {
+  const fixed = [...suffix];
+  const chars = [...name];
+  if (chars.length + fixed.length <= max) return name + suffix;
+  const room = max - fixed.length - 1;
+  if (room < 1) return [...(name + suffix)].slice(0, max - 1).join('') + '…';
+  return chars.slice(0, room).join('').trimEnd() + '…' + suffix;
+}
+
+/**
+ * One label for any number of helpers ("Help from Wren", "Help from Wren and Tam", "Help from
+ * Wren, Tam and 3 more"), within the label limit. Help gives Advantage once however many help
+ * (SRD 5.2.1 p. 8), so helpers share one source.
+ */
+export function helpLabel(names: readonly string[], max = ROLL_EDGE_LABEL_MAX): string {
+  const list = (shown: readonly string[], more: number): string => {
+    const items = more > 0 ? [...shown, `${more} more`] : [...shown];
+    if (items.length === 1) return `Help from ${items[0]}`;
+    return `Help from ${items.slice(0, -1).join(', ')} and ${items.at(-1)}`;
+  };
+  for (let shown = names.length; shown >= 1; shown -= 1) {
+    const label = list(names.slice(0, shown), names.length - shown);
+    if ([...label].length <= max) return label;
+  }
+  const more = names.length - 1;
+  return boundedLabel('Help from ' + names[0]!, more > 0 ? ` and ${more} more` : '', max);
+}
 
 /**
  * Whether a roll has Advantage, Disadvantage or neither from its sources (SRD 5.2.1, "They Don't
@@ -65,7 +106,7 @@ export const DiceRequestSchema = z.object({
    * Every source of Advantage or Disadvantage considered, cancelled ones included (C2c). Omitted
    * when there are none, and in requests recorded before C2c.
    */
-  edges: z.array(RollEdgeSchema).max(12).optional(),
+  edges: z.array(RollEdgeSchema).max(ROLL_EDGES_MAX).optional(),
 });
 export type DiceRequest = z.infer<typeof DiceRequestSchema>;
 

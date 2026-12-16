@@ -98,6 +98,12 @@ second inventory beside it.
     considered, cancelled ones included, each with its label and provenance, so the roll prompt
     can say why. The field is optional: omitted when empty and absent from requests recorded
     before C2c, so saves and the protocol version are unchanged (an older client ignores it).
+    Every generated request fits its schema whatever the content: a label longer than 120
+    characters shortens the name with "…" and keeps the explanation ("… without Heavy armor
+    training"), and all proficient helpers share one Help source ("Help from Wren, Tam and 3
+    more"), since Help gives Advantage once. The session makes at most one source of each kind
+    (GM ruling, inspired, hindered, tool and skill, Help, untrained armour, Stealth): 7, within
+    the schema's 12.
 16. **Until equipment changes in play, the authored starting equipment is what is worn.** When
     runtime item instances arrive, the session reads its own record instead (decision 3).
 

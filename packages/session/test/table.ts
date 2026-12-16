@@ -11,6 +11,7 @@ import {
   regionIdsOf,
   SYSTEM_ISSUER,
   type GameSession,
+  type SessionSetup,
   type SubmitResult,
 } from '../src';
 import { fixtureSession } from './helpers';
@@ -48,11 +49,18 @@ export class Table {
   readonly session: GameSession;
   now = 1_000_000;
 
-  constructor(options: { seed?: number; content?: ContentBundle; gm?: string } = {}) {
-    this.session = fixtureSession(
-      options.seed ?? 1,
-      options.content ? { content: options.content } : {},
-    );
+  constructor(
+    options: {
+      seed?: number;
+      content?: ContentBundle;
+      gm?: string;
+      players?: SessionSetup['players'];
+    } = {},
+  ) {
+    this.session = fixtureSession(options.seed ?? 1, {
+      ...(options.content ? { content: options.content } : {}),
+      ...(options.players ? { players: options.players } : {}),
+    });
     this.ok(
       this.player('host', {
         type: 'SelectGameMaster',

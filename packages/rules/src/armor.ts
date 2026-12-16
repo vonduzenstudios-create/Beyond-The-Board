@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { ABILITY_NAMES, abilityModifier, type Ability, type Skill } from './abilities';
-import type { RollEdge, RollModifier } from './dice';
+import { boundedLabel, type RollEdge, type RollModifier } from './dice';
 import type { Provenance } from './provenance';
 import { abilityScore, totalOf, type CreatureStatistics } from './statistics';
 
@@ -194,7 +194,10 @@ export function equipmentContributions(
   if (armor) {
     contributions.push({ target: 'armor-class-base', base: armorBase(armor) });
     if (!training[armor.spec.category]) {
-      const label = `${armor.name} without ${CATEGORY_NAMES[armor.spec.category]} armor training`;
+      const label = boundedLabel(
+        armor.name,
+        ` without ${CATEGORY_NAMES[armor.spec.category]} armor training`,
+      );
       contributions.push(
         {
           target: 'd20-tests',
@@ -221,7 +224,7 @@ export function equipmentContributions(
         effect: 'disadvantage',
         ability: 'dexterity',
         skill: 'stealth',
-        label: `${armor.name} (Stealth)`,
+        label: boundedLabel(armor.name, ' (Stealth)'),
         provenance: armor.provenance,
       });
     }

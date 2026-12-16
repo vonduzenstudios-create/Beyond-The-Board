@@ -4,6 +4,9 @@ import {
   CLASS_CORE,
   CLASS_IDS,
   armorCheckEdges,
+  boundedLabel,
+  helpLabel,
+  ROLL_EDGE_LABEL_MAX,
   defenses,
   derivedSpeed,
   edgeOf,
@@ -429,5 +432,27 @@ describe('Advantage and Disadvantage from many sources (SRD 5.2.1 p. 8)', () => 
     expect(edgeOf([dis, dis])).toBe('disadvantage');
     expect(edgeOf([adv, dis, dis, dis])).toBe('none');
     expect(edgeOf([adv, adv, adv, dis])).toBe('none');
+  });
+});
+
+describe('generated labels fit the edge schema', () => {
+  it('keeps short labels whole and shortens only the name of long ones', () => {
+    expect(boundedLabel('Chain Mail', ' (Stealth)')).toBe('Chain Mail (Stealth)');
+    const long = boundedLabel('x'.repeat(300), ' without Heavy armor training');
+    expect([...long].length).toBe(ROLL_EDGE_LABEL_MAX);
+    expect(long.endsWith('x… without Heavy armor training')).toBe(true);
+    expect([...boundedLabel('y'.repeat(300))].length).toBe(ROLL_EDGE_LABEL_MAX);
+  });
+
+  it('lists helpers in one label, counting the ones that do not fit', () => {
+    expect(helpLabel(['Wren'])).toBe('Help from Wren');
+    expect(helpLabel(['Wren', 'Tam'])).toBe('Help from Wren and Tam');
+    expect(helpLabel(['Wren', 'Tam', 'Ash'])).toBe('Help from Wren, Tam and Ash');
+    const many = helpLabel(Array.from({ length: 30 }, (_, i) => `Companion number ${i + 1}`));
+    expect([...many].length).toBeLessThanOrEqual(ROLL_EDGE_LABEL_MAX);
+    expect(many).toMatch(/^Help from Companion number 1, .* and \d+ more$/);
+    const giant = helpLabel(['z'.repeat(500), 'Tam']);
+    expect([...giant].length).toBeLessThanOrEqual(ROLL_EDGE_LABEL_MAX);
+    expect(giant.endsWith('… and 1 more')).toBe(true);
   });
 });

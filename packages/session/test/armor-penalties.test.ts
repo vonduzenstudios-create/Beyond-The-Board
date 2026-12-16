@@ -1,7 +1,14 @@
 import { loadContent, type ContentBundle } from '@btb/content';
 import { creatureData, rawContent } from '@btb/content/testing';
-import type { CheckSpecInput, DiceRequest } from '@btb/rules';
+import {
+  DiceRequestSchema,
+  ROLL_EDGE_LABEL_MAX,
+  type CheckSpecInput,
+  type DiceRequest,
+} from '@btb/rules';
+import { GameEventSchema, PlayerViewSchema } from '@btb/protocol';
 import { describe, expect, it } from 'vitest';
+import { createSaveFile, restoreSession } from '../src';
 import { Table } from './table';
 
 /**
@@ -40,15 +47,58 @@ const ITEMS = [
 ];
 
 /** The fixture heroes (hero-1, hero-2) as a level-1 character of a class, in some armour. */
-function content(classId: string, armorId: string | null, equipped = true): ContentBundle {
+function content(
+  classId: string,
+  armorId: string | null,
+  equipped = true,
+  extra: {
+    heroName?: string;
+    armorName?: string;
+    toolProficiencies?: string[];
+    /** More heroes (hero-3 onwards) on the hall's free cells, all within Help range. */
+    moreHeroes?: number;
+  } = {},
+): ContentBundle {
   const raw = rawContent();
+  const freeHallCells = [
+    [3, 1],
+    [4, 1],
+    [1, 2],
+    [2, 2],
+    [3, 2],
+    [4, 2],
+    [1, 3],
+    [2, 3],
+  ];
   const result = loadContent({
     ...raw,
+    adventures: raw.adventures.map((file) => {
+      const data = file.data as Record<string, unknown>;
+      const placements = data['placements'] as Record<string, unknown>[];
+      return {
+        ...file,
+        data: {
+          ...data,
+          placements: [
+            ...placements,
+            ...freeHallCells.slice(0, extra.moreHeroes ?? 0).map((cell, index) => ({
+              entityId: `hero-${index + 3}`,
+              templateId: 'hero',
+              locationId: 'cave',
+              cell,
+              faction: 'party',
+            })),
+          ],
+        },
+      };
+    }),
     creatures: raw.creatures.map((file) =>
       file.path === 'creatures/hero.json'
         ? {
             ...file,
             data: creatureData('hero', {
+              ...(extra.heroName ? { name: extra.heroName } : {}),
+              ...(extra.toolProficiencies ? { toolProficiencies: extra.toolProficiencies } : {}),
               abilities: {
                 strength: 14,
                 dexterity: 12,
@@ -66,7 +116,10 @@ function content(classId: string, armorId: string | null, equipped = true): Cont
           }
         : file,
     ),
-    items: ITEMS.map((data) => ({ path: `items/${data.id}.json`, data })),
+    items: ITEMS.map((data) => ({
+      path: `items/${data.id}.json`,
+      data: extra.armorName ? { ...data, name: extra.armorName } : data,
+    })),
   });
   if (!result.ok) throw new Error(result.problems.map((p) => p.message).join('\n'));
   return result.bundle;
@@ -333,5 +386,152 @@ describe('the reasons reach the table', () => {
       `disadvantage: ${UNTRAINED}`,
       `disadvantage: ${STEALTH}`,
     ]);
+  });
+});
+
+describe('generated requests always fit their schema', () => {
+  const LONG =
+    'The Ancestral Ceremonial Hauberk of the Seventh Iron Duke of Westmarch, Reforged Twice'.repeat(
+      3,
+    );
+
+  /** Every event, both projections and a save round-trip are schema-valid. */
+  function expectValid(table: Table, content: ContentBundle, id: number) {
+    const request = table.record(id).request!;
+    expect(DiceRequestSchema.safeParse(request).success).toBe(true);
+    for (const recorded of table.session.getEventLog()) {
+      expect(GameEventSchema.safeParse(recorded.event).success, recorded.event.type).toBe(true);
+    }
+    for (const playerId of ['host', 'guest']) {
+      expect(PlayerViewSchema.safeParse(table.session.projectFor(playerId)).success).toBe(true);
+    }
+    const restored = restoreSession(
+      JSON.parse(JSON.stringify(createSaveFile(table.session))),
+      content,
+    );
+    if (!restored.ok) throw new Error(restored.problems.join('\n'));
+    expect(restored.session.getState()).toEqual(table.session.getState());
+    expect(restored.session.getState().adjudications[String(id)]?.request).toEqual(request);
+  }
+
+  it('shortens a long armour name but keeps the explanation', () => {
+    const bundle = content('wizard', 'test-chain-mail', true, { armorName: LONG });
+    const table = new Table({ content: bundle });
+    const { id, request } = commit(table, { ability: 'dexterity', skill: 'stealth' });
+    const [untrained, stealth] = request.edges!;
+    expect([...untrained!.label].length).toBeLessThanOrEqual(ROLL_EDGE_LABEL_MAX);
+    expect(untrained!.label.startsWith('The Ancestral Ceremonial Hauberk')).toBe(true);
+    expect(untrained!.label.endsWith('… without Heavy armor training')).toBe(true);
+    expect(stealth!.label.endsWith('… (Stealth)')).toBe(true);
+    expect(d20(request)).toBe('disadvantage');
+    expectValid(table, bundle, id);
+  });
+
+  it('shortens a long helper name', () => {
+    const bundle = content('wizard', 'test-chain-mail', true, { heroName: LONG });
+    const table = new Table({ content: bundle });
+    const { id, request } = commit(table, { ability: 'strength', skill: 'athletics' }, true);
+    const help = request.edges!.find((edge) => edge.effect === 'advantage')!;
+    expect(help.label.startsWith('Help from The Ancestral')).toBe(true);
+    expect([...help.label].length).toBeLessThanOrEqual(ROLL_EDGE_LABEL_MAX);
+    expect(d20(request)).toBe('normal');
+    expectValid(table, bundle, id);
+  });
+
+  it('lists many helpers as one source, beside every other kind, and still cancels', () => {
+    // Nine proficient helpers, a GM ruling, inspired, hindered, tool and skill, untrained armour
+    // and the Stealth column: 15 sources before C2c review, 7 now (Help once).
+    const bundle = content('wizard', 'test-chain-mail', true, {
+      moreHeroes: 8,
+      heroName: 'Companion of the Long Road',
+      toolProficiencies: ['thieves-tools'],
+    });
+    const helpers = Array.from({ length: 9 }, (_, i) => `hero-${i + 2}`);
+    const table = new Table({
+      content: bundle,
+      players: [
+        { playerId: 'host', displayName: 'Host', isHost: true, characterIds: ['hero-1'] },
+        { playerId: 'guest', displayName: 'Guest', characterIds: helpers },
+      ],
+    });
+    for (const effect of ['inspired', 'hindered'] as const) {
+      const a = table.declare('host', 'hero-1', 'improvise', [])!;
+      const ref = table.start(a, 'adjudication');
+      table.ok(
+        table.gm({
+          type: 'ResolveWithoutRoll',
+          payload: {
+            ref,
+            consequences: [{ category: 'temporary-effect', targetId: 'hero-1', effect }],
+          },
+        }),
+      );
+      table.ok(table.player('host', { type: 'SkipPresentation', payload: {} }));
+    }
+    const id = table.declare('host', 'hero-1', 'persuade', ['guard'])!;
+    for (const characterId of helpers) {
+      table.ok(
+        table.player('guest', {
+          type: 'Assist',
+          payload: { adjudicationId: id, characterId, kind: 'assist', text: 'Together!' },
+        }),
+      );
+    }
+    table.ok(
+      table.commit(id, {
+        ...NO_OUTCOMES,
+        ability: 'dexterity',
+        skill: 'stealth',
+        tool: 'thieves-tools',
+        advantage: 'advantage',
+      }),
+    );
+    const request = table.record(id).request!;
+    expect(request.edges).toHaveLength(7);
+    expect(labels(request)).toEqual([
+      'advantage: Game Master ruling',
+      'advantage: Inspired',
+      'disadvantage: Hindered',
+      'advantage: Tool and skill proficiency',
+      expect.stringMatching(/^advantage: Help from Companion of the Long Road, .* more$/),
+      `disadvantage: ${UNTRAINED}`,
+      `disadvantage: ${STEALTH}`,
+    ]);
+    // Four sources of Advantage against three of Disadvantage: neither.
+    expect(request.terms).toEqual([{ count: 1, sides: 20 }]);
+    expectValid(table, bundle, id);
+    // Roll, then save and reload again with the roll recorded.
+    table.ok(table.roll('host', id));
+    expectValid(table, bundle, id);
+  });
+
+  it('restores a save whose requests were recorded before edges existed', () => {
+    const bundle = content('wizard', 'test-chain-mail');
+    const table = new Table({ content: bundle });
+    const { id } = commit(table, { ability: 'strength', skill: 'athletics' });
+    const save = JSON.parse(JSON.stringify(createSaveFile(table.session))) as {
+      state: { adjudications: Record<string, { request?: Record<string, unknown> }> };
+      events: { event: { type: string; payload: { request?: Record<string, unknown> } } }[];
+    };
+    // Strip every `edges`, as a pre-C2c save would have none.
+    delete save.state.adjudications[String(id)]!.request!['edges'];
+    for (const entry of save.events) delete entry.event.payload.request?.['edges'];
+    expect(JSON.stringify(save)).not.toContain('"edges"');
+    const restored = restoreSession(save, bundle);
+    if (!restored.ok) throw new Error(restored.problems.join('\n'));
+    const request = restored.session.getState().adjudications[String(id)]!.request!;
+    expect(request.edges).toBeUndefined();
+    expect(d20(request)).toBe('disadvantage');
+    // The restored session rolls the committed request as it stands.
+    const rolled = restored.session.submit(
+      { kind: 'player', playerId: 'host' },
+      {
+        id: 'roll-after-restore',
+        type: 'RollCheck',
+        payload: { adjudicationId: id, input: { method: 'virtual' } },
+      },
+      table.now,
+    );
+    expect(rolled.outcome).toBe('accepted');
   });
 });
