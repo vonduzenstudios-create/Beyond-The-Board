@@ -1,10 +1,17 @@
 {
-  "recordedAt": "2026-12-16T22:53:58.692Z",
-  "engineCommit": "e7d6b5f4e397c092c4b00297ce593af165f718b8",
-  "engineTree": "c7cc3207be6c39d2dc3439a1bb07bd01d7977c7d\nb82818983dc9fce481948450fbc174ab748907b0\n32fb641f932769631554808ede5785d33b0e5a7b",
+  "recordedAt": "2026-12-16T22:58:35.265Z",
+  "engineCommit": "6b954c23b27414105a3b3fbbe066ba17567b698e",
+  "engineTree": {
+    "packages": "c7cc3207be6c39d2dc3439a1bb07bd01d7977c7d",
+    "content": "b82818983dc9fce481948450fbc174ab748907b0",
+    "apps/server/src": "999e8c28363a5343b3f6f3e0750f55049a2c4692"
+  },
   "engineDirty": false,
-  "contentCommit": "8f7a2e0e74ba9fb9297464b51d1f6f734592a6a5",
-  "contentTree": "e61c8929253e34f4f30854419fe657b54d146b9d\n3ab5aeb86d75b6a62743b51dac8124895585881e",
+  "contentCommit": "54947c3d6bf50c29880d89e19512af5448e4caa8",
+  "contentTree": {
+    "adventures": "e61c8929253e34f4f30854419fe657b54d146b9d",
+    "creatures": "3ab5aeb86d75b6a62743b51dac8124895585881e"
+  },
   "contentDirty": false,
   "gmConfig": "7f120bbebe65e4b12630d87e22274ee2640a1e27f065460340d9d5c8a5902fa4",
   "probeSet": "da11635d849f0d886ae36d6c1d35b593947212eed588995bf275284c32d17407",
