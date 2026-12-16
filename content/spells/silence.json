@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "id": "silence",
+  "name": "Silence",
+  "level": 2,
+  "school": "illusion",
+  "classes": ["bard", "cleric", "ranger"],
+  "castingTime": "Action or Ritual",
+  "ritual": true,
+  "range": "120 feet",
+  "components": {
+    "verbal": true,
+    "somatic": true
+  },
+  "duration": "Concentration, up to 10 minutes",
+  "concentration": true,
+  "provenance": "srd-5.2.1",
+  "reference": {
+    "document": "srd-5.2.1",
+    "page": 162
+  },
+  "summary": "No sound in a 20-foot-radius Sphere: creatures inside are Deafened and cannot cast spells with Verbal components.",
+  "description": "For the duration, no sound can be created within or pass through a 20-foot-radius Sphere centered on a point you choose within range. Any creature or object entirely inside the Sphere has Immunity to Thunder damage, and creatures have the Deafened condition while entirely inside it. Casting a spell that includes a Verbal component is impossible there."
+}

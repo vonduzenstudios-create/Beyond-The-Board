@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "id": "protection-from-evil-and-good",
+  "name": "Protection from Evil and Good",
+  "level": 1,
+  "school": "abjuration",
+  "classes": ["cleric", "druid", "paladin", "warlock", "wizard"],
+  "castingTime": "Action",
+  "ritual": false,
+  "range": "Touch",
+  "components": {
+    "verbal": true,
+    "somatic": true,
+    "material": "a flask of Holy Water worth 25+ GP, which the spell consumes"
+  },
+  "duration": "Concentration up to 10 minutes",
+  "concentration": true,
+  "provenance": "srd-5.2.1",
+  "reference": {
+    "document": "srd-5.2.1",
+    "page": 157
+  },
+  "summary": "A willing creature is protected from Aberrations, Celestials, Elementals, Fey, Fiends and Undead.",
+  "description": "Until the spell ends, one willing creature you touch is protected against creatures that are Aberrations, Celestials, Elementals, Fey, Fiends, or Undead. The protection grants several benefits. Creatures of those types have Disadvantage on attack rolls against the target. The target also can’t be possessed by or gain the Charmed or Frightened conditions from them. If the target is already possessed, Charmed, or Frightened by such a creature, the target has Advantage on any new saving throw against the relevant effect."
+}

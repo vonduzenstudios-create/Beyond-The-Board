@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "id": "beacon-of-hope",
+  "name": "Beacon of Hope",
+  "level": 3,
+  "school": "abjuration",
+  "classes": ["cleric"],
+  "castingTime": "Action",
+  "ritual": false,
+  "range": "30 feet",
+  "components": {
+    "verbal": true,
+    "somatic": true
+  },
+  "duration": "Concentration, up to 1 minute",
+  "concentration": true,
+  "provenance": "srd-5.2.1",
+  "reference": {
+    "document": "srd-5.2.1",
+    "page": 112
+  },
+  "summary": "Chosen creatures have Advantage on Wisdom and Death Saving Throws and regain the maximum Hit Points from healing.",
+  "description": "Choose any number of creatures within range. For the duration, each target has Advantage on Wisdom saving throws and Death Saving Throws and regains the maximum number of Hit Points possible from any healing."
+}

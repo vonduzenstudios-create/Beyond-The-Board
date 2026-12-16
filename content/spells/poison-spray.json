@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "id": "poison-spray",
+  "name": "Poison Spray",
+  "level": 0,
+  "school": "necromancy",
+  "classes": ["druid", "sorcerer", "warlock", "wizard"],
+  "castingTime": "Action",
+  "ritual": false,
+  "range": "30 feet",
+  "components": {
+    "verbal": true,
+    "somatic": true
+  },
+  "duration": "Instantaneous",
+  "concentration": false,
+  "provenance": "srd-5.2.1",
+  "reference": {
+    "document": "srd-5.2.1",
+    "page": 153
+  },
+  "summary": "Ranged spell attack: 1d12 Poison damage; more dice at levels 5, 11 and 17.",
+  "description": "You spray toxic mist at a creature within range. Make a ranged spell attack against the target. On a hit, the target takes 1d12 Poison damage.\nCantrip Upgrade. The damage increases by 1d12 when you reach levels 5 (2d12), 11 (3d12), and 17 (4d12)."
+}

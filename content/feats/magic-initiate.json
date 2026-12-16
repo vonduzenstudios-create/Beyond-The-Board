@@ -41,14 +41,16 @@
       "kind": "spell",
       "count": 2,
       "level": 0,
-      "listChoice": "list"
+      "listChoice": "list",
+      "abilityChoice": "ability"
     },
     {
       "id": "spell",
       "kind": "spell",
       "count": 1,
       "level": 1,
-      "listChoice": "list"
+      "listChoice": "list",
+      "abilityChoice": "ability"
     }
   ],
   "benefits": [
@@ -56,8 +58,7 @@
       "name": "Two Cantrips",
       "summary": "Learn two cantrips from the chosen list, cast with the chosen ability.",
       "automation": {
-        "status": "unavailable",
-        "needs": ["spellcasting"]
+        "status": "calculated"
       },
       "uses": ["list", "ability", "cantrips"]
     },

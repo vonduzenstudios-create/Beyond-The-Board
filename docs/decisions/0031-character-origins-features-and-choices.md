@@ -10,7 +10,7 @@ class feature framework with the Fighter, Rogue, Champion and Thief through leve
 General and Fighting Style feats they take (§12). Implemented for C3e: the Cleric, Life Domain,
 Wizard and Evoker features other than spells through level 5 and the Wizard's spellbook (§13).
 Implemented for C3f: resource definitions for Second Wind, Action Surge, Channel Divinity and
-Arcane Recovery (§14). Spellcasting foundations (C3g) are planned.
+Arcane Recovery (§14). Implemented for C3g: spell definitions and spellcasting foundations (§15).
 Date: 2026-12-16
 
 ## Context
@@ -176,6 +176,50 @@ system for phase 6; it does not exist yet.
     spend uses stay `unavailable`. Features that spend another feature's uses (Tactical Mind,
     Preserve Life) name it in their text; linking them is left to the counters.
 
+15. **Spells are definitions; what a character has is resolved by the build (C3g).** A spell
+    definition (`content/spells`, `packages/content/src/spell.ts`) holds the entries of its
+    description as data (level, school, the classes whose lists include it, Casting Time with the
+    Ritual tag, range, components with the Material text, Duration with Concentration), a short
+    summary, the page and the verbatim description. A class's list is every spell whose
+    `classes` names it: the SRD names a spell's lists in its description ("Class Spell Lists",
+    p. 105), so the description wins where a class's table disagrees (Phantasmal Force is
+    missing from the Wizard table; Flaming Sphere is Conjuration in its description, Evocation in
+    the tables). C3g defines what the content needs: Cleric and Wizard spells of levels 0 to 3
+    (the spells the two classes can have through level 5) and Druid cantrips and level 1 spells
+    (Magic Initiate), 155 spells.
+    A class's Spellcasting feature is data on the class (`spellcasting`): the feature by name
+    (one feature every character of the class has, as for resources), the spellcasting ability,
+    and by class level the Cantrips, Prepared Spells and slot columns of its table, through
+    `featuresThroughLevel`; with `spellbook` (Wizard), the book's first level 1 spells and the
+    spells added each level. The character answers `<class>.cantrips`, `<class>.prepared` and
+    `<class>.spellbook` with spell ids. The build checks the counts at the class level (cantrips
+    plus extra cantrips), that each spell is defined and on the class's list, that cantrips are
+    level 0 and prepared and spellbook spells level 1 up to the highest slot level, that a
+    Wizard prepares only spells in the book, and that the book could have been written level by
+    level (each level's two spells of a level with slots then: for each spell level, the spells
+    of that level or higher are no more than the spells added at class levels with such slots).
+    Grants add to the Spellcasting feature of the class being taken: `always-prepared` spells
+    (Life Domain Spells), which do not count against the number prepared and may not be chosen
+    again (an implementation rule, like redundant proficiencies), and `extra-cantrips`
+    (Thaumaturge). Only class and subclass features may give them.
+    A definition's `spell` choice names its list (fixed, or an option choice whose option ids are
+    classes), an exact level or a highest level, an optional school, and either the `ability`
+    choice that is the spells' spellcasting ability (Magic Initiate: the source's own cantrips and
+    always-prepared level 1 spell) or `into: spellbook` (Evocation Savant, subclasses only). The
+    build reports spellcasting by source: the class or the place a feat was taken, the list, the
+    cantrips, the prepared spells (chosen, then always prepared), the spellbook, the slots at the
+    class level, and the spell save DC (8 + modifier + Proficiency Bonus) and spell attack
+    modifier (modifier + Proficiency Bonus, p. 106) from the final scores, with labelled parts
+    (`spellcastingNumbers` in `packages/rules/src/spells.ts`).
+    Above `featuresThroughLevel` the spells are not checked: a coverage note, and an answer to
+    `<class>.cantrips`, `prepared` or `spellbook` is a problem, as for any choice of levels not
+    defined yet. Nothing is cast: slots are not spent, spells have no effects, cantrips do not
+    scale, and lists change only by editing the character (replacing spells on a rest or a level
+    needs C5). So `spellcasting` stays in `MISSING_SYSTEMS` and the class Spellcasting features stay
+    `unavailable`; a feature whose whole effect is which spells the character has (Life Domain
+    Spells, Evocation Savant, the Thaumaturge cantrip, Magic Initiate's Two Cantrips) is
+    `calculated`.
+
 ## Consequences
 
 - No change to protocol, saves, session state, events or the GM prompt for existing content. Wren
@@ -187,8 +231,10 @@ system for phase 6; it does not exist yet.
   it).
 - The content bundle gains `species` (C3b). Species add no languages: SRD 5.2.1 gives languages
   only through the origin step (p. 20).
-- Acolyte and Sage load but their characters are rejected until spell definitions exist: Magic
-  Initiate's spell choices cannot be validated before C3g.
+- Acolyte and Sage characters were rejected until spell definitions existed; since C3g their
+  Magic Initiate spells are validated like any other answer.
+- The content bundle gains `spells` (C3g). A Cleric or Wizard character through level 5 must now
+  answer its spells; the client bundle carries the 155 spell definitions.
 - The content bundle gains `classes` and `subclasses` (C3d). `creatureStatistics` takes Expertise
   from the build, and `characterDefenses` and `characterWeaponAttacks` read the build's
   contributions (Defense, Second-Story Work, Archery). A template with a background but no

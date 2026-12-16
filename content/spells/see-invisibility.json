@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "id": "see-invisibility",
+  "name": "See Invisibility",
+  "level": 2,
+  "school": "divination",
+  "classes": ["bard", "sorcerer", "wizard"],
+  "castingTime": "Action",
+  "ritual": false,
+  "range": "Self",
+  "components": {
+    "verbal": true,
+    "somatic": true,
+    "material": "a pinch of talc"
+  },
+  "duration": "1 hour",
+  "concentration": false,
+  "provenance": "srd-5.2.1",
+  "reference": {
+    "document": "srd-5.2.1",
+    "page": 160
+  },
+  "summary": "See Invisible creatures and objects, and into the Ethereal Plane, for 1 hour.",
+  "description": "For the duration, you see creatures and objects that have the Invisible condition as if they were visible, and you can see into the Ethereal Plane. Creatures and objects there appear ghostly."
+}

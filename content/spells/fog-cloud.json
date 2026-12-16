@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "id": "fog-cloud",
+  "name": "Fog Cloud",
+  "level": 1,
+  "school": "conjuration",
+  "classes": ["druid", "ranger", "sorcerer", "wizard"],
+  "castingTime": "Action",
+  "ritual": false,
+  "range": "120 feet",
+  "components": {
+    "verbal": true,
+    "somatic": true
+  },
+  "duration": "Concentration, up to 1 hour",
+  "concentration": true,
+  "provenance": "srd-5.2.1",
+  "reference": {
+    "document": "srd-5.2.1",
+    "page": 133
+  },
+  "summary": "A 20-foot-radius Sphere of fog is Heavily Obscured until the spell ends or wind disperses it.",
+  "description": "You create a 20-foot-radius Sphere of fog centered on a point within range. The Sphere is Heavily Obscured. It lasts for the duration or until a strong wind (such as one created by Gust of Wind) disperses it.\nUsing a Higher-Level Spell Slot. The fog’s radius increases by 20 feet for each spell slot level above 1."
+}

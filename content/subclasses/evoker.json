@@ -11,15 +11,44 @@
   "summary": "Wizard subclass through level 5: Evocation Savant and Potent Cantrip.",
   "description": "Wizard Subclass: Evoker\nCreate Explosive Elemental Effects\nYour studies focus on magic that creates powerful elemental effects such as bitter cold, searing flame, rolling thunder, crackling lightning, and burning acid. Some Evokers find employment in military forces, serving as artillery to blast armies from afar. Others use their power to protect others, while some seek their own gain.\nLevel 3: Evocation Savant\nChoose two Wizard spells from the Evocation school, each of which must be no higher than level 2, and add them to your spellbook for free.\nIn addition, whenever you gain access to a new level of spell slots in this class, you can add one Wizard spell from the Evocation school to your spellbook for free. The chosen spell must be of a level for which you have spell slots.\nLevel 3: Potent Cantrip\nYour damaging cantrips affect even creatures that avoid the brunt of the effect. When you cast a cantrip at a creature and you miss with the attack roll or the target succeeds on a saving throw against the cantrip, the target takes half the cantrip’s damage (if any) but suffers no additional effect from the cantrip.",
   "featuresThroughLevel": 5,
+  "choices": [
+    {
+      "id": "savant",
+      "kind": "spell",
+      "count": 2,
+      "maxLevel": 2,
+      "list": "wizard",
+      "school": "evocation",
+      "into": "spellbook"
+    },
+    {
+      "id": "savant-5",
+      "kind": "spell",
+      "count": 1,
+      "maxLevel": 3,
+      "list": "wizard",
+      "school": "evocation",
+      "into": "spellbook"
+    }
+  ],
   "features": [
     {
       "name": "Evocation Savant",
-      "summary": "Two Evocation spells of level 2 or lower added to your spellbook free, and one more with each new level of spell slots.",
+      "summary": "Two Wizard Evocation spells of level 1 or 2 added to your spellbook free; one more with each new level of spell slots.",
       "automation": {
-        "status": "unavailable",
-        "needs": ["spellcasting"]
+        "status": "calculated"
       },
-      "level": 3
+      "level": 3,
+      "uses": ["savant"]
+    },
+    {
+      "name": "Evocation Savant",
+      "summary": "With level 3 spell slots, one more Wizard Evocation spell of level 3 or lower added to your spellbook free.",
+      "automation": {
+        "status": "calculated"
+      },
+      "uses": ["savant-5"],
+      "level": 5
     },
     {
       "name": "Potent Cantrip",

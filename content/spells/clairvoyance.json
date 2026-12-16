@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "id": "clairvoyance",
+  "name": "Clairvoyance",
+  "level": 3,
+  "school": "divination",
+  "classes": ["bard", "cleric", "sorcerer", "wizard"],
+  "castingTime": "10 minutes",
+  "ritual": false,
+  "range": "1 mile",
+  "components": {
+    "verbal": true,
+    "somatic": true,
+    "material": "a focus worth 100+ GP, either a jeweled horn for hearing or a glass eye for seeing"
+  },
+  "duration": "Concentration, up to 10 minutes",
+  "concentration": true,
+  "provenance": "srd-5.2.1",
+  "reference": {
+    "document": "srd-5.2.1",
+    "page": 115
+  },
+  "summary": "An Invisible sensor at a familiar or obvious place lets you see or hear there.",
+  "description": "You create an Invisible sensor within range in a location familiar to you (a place you have visited or seen before) or in an obvious location that is unfamiliar to you (such as behind a door, around a corner, or in a grove of trees). The intangible, invulnerable sensor remains in place for the duration.\nWhen you cast the spell, choose seeing or hearing. You can use the chosen sense through the sensor as if you were in its space. As a Bonus Action, you can switch between seeing and hearing.\nA creature that sees the sensor (such as a creature benefiting from See Invisibility or Truesight) sees a luminous orb about the size of your fist."
+}

@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "id": "shocking-grasp",
+  "name": "Shocking Grasp",
+  "level": 0,
+  "school": "evocation",
+  "classes": ["sorcerer", "wizard"],
+  "castingTime": "Action",
+  "ritual": false,
+  "range": "Touch",
+  "components": {
+    "verbal": true,
+    "somatic": true
+  },
+  "duration": "Instantaneous",
+  "concentration": false,
+  "provenance": "srd-5.2.1",
+  "reference": {
+    "document": "srd-5.2.1",
+    "page": 162
+  },
+  "summary": "Melee spell attack: 1d8 Lightning damage and no Opportunity Attacks for the target; more dice at levels 5, 11 and 17.",
+  "description": "Lightning springs from you to a creature that you try to touch. Make a melee spell attack against the target. On a hit, the target takes 1d8 Lightning damage, and it can’t make Opportunity Attacks until the start of its next turn.\nCantrip Upgrade. The damage increases by 1d8 when you reach levels 5 (2d8), 11 (3d8), and 17 (4d8)."
+}

@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "id": "remove-curse",
+  "name": "Remove Curse",
+  "level": 3,
+  "school": "abjuration",
+  "classes": ["cleric", "paladin", "warlock", "wizard"],
+  "castingTime": "Action",
+  "ritual": false,
+  "range": "Touch",
+  "components": {
+    "verbal": true,
+    "somatic": true
+  },
+  "duration": "Instantaneous",
+  "concentration": false,
+  "provenance": "srd-5.2.1",
+  "reference": {
+    "document": "srd-5.2.1",
+    "page": 158
+  },
+  "summary": "End all curses on a creature or object; a cursed item's Attunement is broken so it can be removed.",
+  "description": "At your touch, all curses affecting one creature or object end. If the object is a cursed magic item, its curse remains, but the spell breaks its owner’s Attunement to the object so it can be removed or discarded."
+}

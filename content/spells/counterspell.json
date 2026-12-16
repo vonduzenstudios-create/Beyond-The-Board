@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "id": "counterspell",
+  "name": "Counterspell",
+  "level": 3,
+  "school": "abjuration",
+  "classes": ["sorcerer", "warlock", "wizard"],
+  "castingTime": "Reaction, which you take when you see a creature within 60 feet of yourself casting a spell with Verbal, Somatic, or Material components",
+  "ritual": false,
+  "range": "60 feet",
+  "components": {
+    "verbal": false,
+    "somatic": true
+  },
+  "duration": "Instantaneous",
+  "concentration": false,
+  "provenance": "srd-5.2.1",
+  "reference": {
+    "document": "srd-5.2.1",
+    "page": 120
+  },
+  "summary": "A creature casting a spell makes a Constitution save or the spell fails; a slot it used is not expended.",
+  "description": "You attempt to interrupt a creature in the process of casting a spell. The creature makes a Constitution saving throw. On a failed save, the spell dissipates with no effect, and the action, Bonus Action, or Reaction used to cast it is wasted. If that spell was cast with a spell slot, the slot isn’t expended."
+}

@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "id": "spare-the-dying",
+  "name": "Spare the Dying",
+  "level": 0,
+  "school": "necromancy",
+  "classes": ["cleric", "druid"],
+  "castingTime": "Action",
+  "ritual": false,
+  "range": "15 feet",
+  "components": {
+    "verbal": true,
+    "somatic": true
+  },
+  "duration": "Instantaneous",
+  "concentration": false,
+  "provenance": "srd-5.2.1",
+  "reference": {
+    "document": "srd-5.2.1",
+    "page": 163
+  },
+  "summary": "A creature at 0 Hit Points becomes Stable; the range grows at levels 5, 11 and 17.",
+  "description": "Choose a creature within range that has 0 Hit Points and isn’t dead. The creature becomes Stable.\nCantrip Upgrade. The range doubles when you reach levels 5 (30 feet), 11 (60 feet), and 17 (120 feet)."
+}

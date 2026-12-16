@@ -46,6 +46,7 @@ function load(
     creatures: creatures.map(file),
     backgrounds: [...origins.backgrounds, ...(extra.backgrounds ?? [])],
     feats: [...origins.feats, ...(extra.feats ?? [])],
+    spells: origins.spells,
   });
 }
 
@@ -424,7 +425,7 @@ describe('validation of origins and answers', () => {
     expect(result.success).toBe(false);
   });
 
-  it('rejects Acolyte and Sage until spell definitions exist (Magic Initiate, C3g)', () => {
+  it('accepts Acolyte with Magic Initiate spells from the Cleric list (C3g)', () => {
     const acolyte = criminalRogueData('r', {
       background: 'acolyte',
       abilityMethod: 'unspecified',
@@ -436,10 +437,7 @@ describe('validation of origins and answers', () => {
         'origin.languages': ['elvish', 'halfling'],
       },
     });
-    expect(problemsOf(acolyte)).toEqual([
-      'background.feat.cantrips: spell choices need spell definitions, which arrive with spellcasting (C3g)',
-      'background.feat.spell: spell choices need spell definitions, which arrive with spellcasting (C3g)',
-    ]);
+    expect(problemsOf(acolyte)).toEqual([]);
     // The background fixes the spell list: answering it too is an error.
     const fixed = criminalRogueData('r', {
       background: 'acolyte',
@@ -582,12 +580,13 @@ describe('review round 1 (PR 38)', () => {
         'the skill-or-tool choice "proficiencies" is not used by an applied or calculated benefit',
       ]);
     }
-    // Controls: the SRD definitions parse, and Magic Initiate's spell choices stay pending.
+    // Controls: the SRD definitions parse. Magic Initiate's cantrips are known and checked (C3g);
+    // casting its level 1 spell without a slot needs rests.
     expect(FeatDefinitionSchema.safeParse(alert).success).toBe(true);
     expect(FeatDefinitionSchema.safeParse(skilled).success).toBe(true);
     const magic = FeatDefinitionSchema.parse(raw(origins.feats, 'magic-initiate'));
     expect(magic.benefits.map((b) => b.automation.status)).toEqual([
-      'unavailable',
+      'calculated',
       'unavailable',
       'unavailable',
     ]);

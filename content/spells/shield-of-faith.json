@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "id": "shield-of-faith",
+  "name": "Shield of Faith",
+  "level": 1,
+  "school": "abjuration",
+  "classes": ["cleric", "paladin"],
+  "castingTime": "Bonus Action",
+  "ritual": false,
+  "range": "60 feet",
+  "components": {
+    "verbal": true,
+    "somatic": true,
+    "material": "a prayer scroll"
+  },
+  "duration": "Concentration, up to 10 minutes",
+  "concentration": true,
+  "provenance": "srd-5.2.1",
+  "reference": {
+    "document": "srd-5.2.1",
+    "page": 162
+  },
+  "summary": "A creature gains a +2 bonus to AC.",
+  "description": "A shimmering field surrounds a creature of your choice within range, granting it a +2 bonus to AC for the duration."
+}

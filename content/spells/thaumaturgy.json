@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "id": "thaumaturgy",
+  "name": "Thaumaturgy",
+  "level": 0,
+  "school": "transmutation",
+  "classes": ["cleric"],
+  "castingTime": "Action",
+  "ritual": false,
+  "range": "30 feet",
+  "components": {
+    "verbal": true,
+    "somatic": false
+  },
+  "duration": "Up to 1 minute",
+  "concentration": false,
+  "provenance": "srd-5.2.1",
+  "reference": {
+    "document": "srd-5.2.1",
+    "page": 169
+  },
+  "summary": "A minor wonder: altered eyes, a booming voice, flickering flames, a door flung open, a sound, or tremors.",
+  "description": "You manifest a minor wonder within range. You create one of the effects below within range. If you cast this spell multiple times, you can have up to three of its 1-minute effects active at a time.\nAltered Eyes. You alter the appearance of your eyes for 1 minute.\nBooming Voice. Your voice booms up to three times as loud as normal for 1 minute. For the duration, you have Advantage on Charisma (Intimidation) checks.\nFire Play. You cause flames to flicker, brighten, dim, or change color for 1 minute.\nInvisible Hand. You instantaneously cause an unlocked door or window to fly open or slam shut.\nPhantom Sound. You create an instantaneous sound that originates from a point of your choice within range, such as a rumble of thunder, the cry of a raven, or ominous whispers.\nTremors. You cause harmless tremors in the ground for 1 minute."
+}

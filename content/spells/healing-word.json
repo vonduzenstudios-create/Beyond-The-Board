@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "id": "healing-word",
+  "name": "Healing Word",
+  "level": 1,
+  "school": "abjuration",
+  "classes": ["bard", "cleric", "druid"],
+  "castingTime": "Bonus Action",
+  "ritual": false,
+  "range": "60 feet",
+  "components": {
+    "verbal": true,
+    "somatic": false
+  },
+  "duration": "Instantaneous",
+  "concentration": false,
+  "provenance": "srd-5.2.1",
+  "reference": {
+    "document": "srd-5.2.1",
+    "page": 139
+  },
+  "summary": "A creature you can see regains 2d4 plus your spellcasting ability modifier Hit Points.",
+  "description": "A creature of your choice that you can see within range regains Hit Points equal to 2d4 plus your spellcasting ability modifier.\nUsing a Higher-Level Spell Slot. The healing increases by 2d4 for each spell slot level above 1."
+}

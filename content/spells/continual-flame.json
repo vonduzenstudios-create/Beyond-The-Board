@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "id": "continual-flame",
+  "name": "Continual Flame",
+  "level": 2,
+  "school": "evocation",
+  "classes": ["cleric", "druid", "wizard"],
+  "castingTime": "Action",
+  "ritual": false,
+  "range": "Touch",
+  "components": {
+    "verbal": true,
+    "somatic": true,
+    "material": "ruby dust worth 50+ GP, which the spell consumes"
+  },
+  "duration": "Until dispelled",
+  "concentration": false,
+  "provenance": "srd-5.2.1",
+  "reference": {
+    "document": "srd-5.2.1",
+    "page": 119
+  },
+  "summary": "A heatless, unquenchable flame gives Bright Light in a 20-foot radius until dispelled.",
+  "description": "A flame springs from an object that you touch. The effect casts Bright Light in a 20-foot radius and Dim Light for an additional 20 feet. It looks like a regular flame, but it creates no heat and consumes no fuel. The flame can be covered or hidden but not smothered or quenched."
+}

@@ -7,6 +7,7 @@ import {
   LanguageSchema,
   ProvenanceSchema,
   SkillSchema,
+  SpellSchoolSchema,
   ToolProficiencySchema,
   WeaponCategorySchema,
   type Ability,
@@ -135,7 +136,19 @@ export const GrantSchema = z.discriminatedUnion('kind', [
     kind: z.literal('ranged-attack-bonus'),
     value: z.number().int().min(1).max(5),
   }),
+  /**
+   * Spells the class's spellcaster always has prepared, outside the number it prepares (Life
+   * Domain Spells, C3g; "Always-Prepared Spells", p. 104). Class and subclass features only.
+   */
+  z.strictObject({
+    kind: z.literal('always-prepared'),
+    spells: z.array(ContentIdSchema).min(1).max(10),
+  }),
+  /** More cantrips of the class's list known (Thaumaturge, C3g). Class and subclass features only. */
+  z.strictObject({ kind: z.literal('extra-cantrips'), count: z.number().int().min(1).max(5) }),
 ]);
+/** Grants that add to a class's Spellcasting feature, so only class and subclass features give them. */
+export const CLASS_SPELL_GRANTS = new Set<Grant['kind']>(['always-prepared', 'extra-cantrips']);
 export type Grant = z.infer<typeof GrantSchema>;
 
 /** Kebab-case id of a choice point within its definition. */
@@ -229,13 +242,32 @@ export const ChoicePointSchema = z.discriminatedUnion('kind', [
     kind: z.literal('ability'),
     from: z.array(AbilitySchema).min(1),
   }),
+  /**
+   * Spells from a class's spell list (C3g): Magic Initiate's cantrips and level 1 spell, Evocation
+   * Savant's spellbook spells. Exactly one of `level` and `maxLevel`, of `listChoice` and `list`,
+   * and of `abilityChoice` and `into` (checked with the definition's other choices).
+   */
   z.strictObject({
     id: ChoiceIdSchema,
     kind: z.literal('spell'),
     count: Count,
-    level: z.number().int().min(0).max(9),
-    /** The `option` choice of this definition that names the spell list. */
-    listChoice: ChoiceIdSchema,
+    /** Spells of exactly this level; 0 for cantrips. */
+    level: z.number().int().min(0).max(9).optional(),
+    /** Or level 1+ spells up to this level (Evocation Savant: "no higher than level 2"). */
+    maxLevel: z.number().int().min(1).max(9).optional(),
+    /** The `option` choice of this definition whose option ids are class ids naming the list. */
+    listChoice: ChoiceIdSchema.optional(),
+    /** Or a fixed list. */
+    list: ClassIdSchema.optional(),
+    /** Only spells of this school (Evocation Savant: Evocation). */
+    school: SpellSchoolSchema.optional(),
+    /**
+     * The `ability` choice naming the spellcasting ability for these spells (Magic Initiate). The
+     * spells are then the source's own: cantrips known, level 1+ spells always prepared.
+     */
+    abilityChoice: ChoiceIdSchema.optional(),
+    /** Or the spells are added to the class's spellbook (Evocation Savant), for its ability. */
+    into: z.literal('spellbook').optional(),
   }),
 ]);
 export type ChoicePoint = z.infer<typeof ChoicePointSchema>;
@@ -323,6 +355,37 @@ function checkChoicesAndBenefits(
       });
     }
   });
+  choices.forEach((choice, index) => {
+    if (choice.kind !== 'spell') return;
+    const problem = (message: string) =>
+      context.addIssue({ code: 'custom', message, path: ['choices', index] });
+    if ((choice.level === undefined) === (choice.maxLevel === undefined)) {
+      problem('a spell choice gives exactly one of level and maxLevel');
+    }
+    if ((choice.listChoice === undefined) === (choice.list === undefined)) {
+      problem('a spell choice gives exactly one of listChoice and list');
+    }
+    if ((choice.abilityChoice === undefined) === (choice.into === undefined)) {
+      problem('a spell choice gives exactly one of abilityChoice and into');
+    }
+    if (choice.into === 'spellbook' && choice.level === 0) {
+      problem('a spellbook holds level 1+ spells, not cantrips');
+    }
+    if (choice.listChoice !== undefined) {
+      const list = choices.find((c) => c.id === choice.listChoice);
+      if (list?.kind !== 'option') {
+        problem(`spell list choice "${choice.listChoice}" is not an option choice`);
+      } else if (!list.options.every((o) => ClassIdSchema.safeParse(o.id).success)) {
+        problem(`the options of spell list choice "${choice.listChoice}" are class ids`);
+      }
+    }
+    if (choice.abilityChoice !== undefined) {
+      const ability = choices.find((c) => c.id === choice.abilityChoice);
+      if (ability?.kind !== 'ability') {
+        problem(`spellcasting ability choice "${choice.abilityChoice}" is not an ability choice`);
+      }
+    }
+  });
   benefits.forEach((benefit, index) => {
     if (benefit.when) {
       const choice = choices.find((c) => c.id === benefit.when!.choice);
@@ -403,6 +466,45 @@ function checkChoicesAndBenefits(
   });
 }
 
+/**
+ * A feat or species is not part of a class, so it cannot add to a class's Spellcasting feature:
+ * no always-prepared spells or extra cantrips, no spells into a spellbook (C3g).
+ */
+function classOnlyProblems(
+  choices: readonly ChoicePoint[],
+  benefits: readonly Benefit[],
+  benefitsKey: string,
+  context: z.RefinementCtx,
+): void {
+  benefits.forEach((benefit, index) => {
+    const grants = [
+      ...benefit.grants,
+      ...benefit.uses.flatMap((used) => {
+        const choice = choices.find((c) => c.id === used);
+        return choice?.kind === 'option' ? choice.options.flatMap((o) => o.grants) : [];
+      }),
+    ];
+    for (const grant of grants) {
+      if (CLASS_SPELL_GRANTS.has(grant.kind)) {
+        context.addIssue({
+          code: 'custom',
+          message: `only a class or subclass feature can grant ${grant.kind}`,
+          path: [benefitsKey, index, 'grants'],
+        });
+      }
+    }
+  });
+  choices.forEach((choice, index) => {
+    if (choice.kind === 'spell' && choice.into !== undefined) {
+      context.addIssue({
+        code: 'custom',
+        message: 'only a subclass can add spells to its class spellbook',
+        path: ['choices', index, 'into'],
+      });
+    }
+  });
+}
+
 export const FeatCategorySchema = z.enum(['origin', 'general', 'fighting-style', 'epic-boon']);
 
 /** A feat ("Feats", Parts of a Feat, SRD 5.2.1 p. 87). */
@@ -446,14 +548,8 @@ export const FeatDefinitionSchema = z
   .superRefine((feat, context) => {
     checkChoicesAndBenefits(feat.choices, feat.benefits, 'benefits', context);
     const options = new Set(feat.choices.filter((c) => c.kind === 'option').map((c) => c.id));
+    classOnlyProblems(feat.choices, feat.benefits, 'benefits', context);
     feat.choices.forEach((choice, index) => {
-      if (choice.kind === 'spell' && !options.has(choice.listChoice)) {
-        context.addIssue({
-          code: 'custom',
-          message: `spell list choice "${choice.listChoice}" is not an option choice of this feat`,
-          path: ['choices', index, 'listChoice'],
-        });
-      }
       if (choice.kind === 'feat') {
         // A feat that grants a feat would need nested answer keys and cycle checks: not in C3.
         context.addIssue({
@@ -607,9 +703,10 @@ export const SpeciesDefinitionSchema = z
       context.addIssue({ code: 'custom', message: 'a size is listed twice', path: ['sizes'] });
     }
     checkChoicesAndBenefits(species.choices, species.traits, 'traits', context);
+    classOnlyProblems(species.choices, species.traits, 'traits', context);
     species.choices.forEach((choice, index) => {
       if (choice.kind === 'spell' || choice.kind === 'ability-increase') {
-        // SRD species ask for neither; species spells arrive with spellcasting (C3g).
+        // SRD species ask for neither: their spells are fixed by level and stay unavailable (C3g).
         context.addIssue({
           code: 'custom',
           message: `a species cannot ask for a ${choice.kind} choice`,
@@ -678,6 +775,75 @@ export function valueAtLevel(
 }
 
 /**
+ * A class's Spellcasting feature as data (C3g, ADR 0031 §15): the spellcasting ability and, by
+ * class level, the cantrips known, the number of level 1+ spells prepared and the spell slots of
+ * each spell level, from the class's features table. The class's own spell list is every spell
+ * whose `classes` names the class. With `spellbook` (Wizard), prepared spells come from a
+ * spellbook that starts with `initial` level 1 spells and gains `perLevel` spells, each of a level
+ * the class has slots for, at every class level after 1. Definitions only: slots are not spent
+ * and spells are not cast yet, so the feature itself stays `unavailable`.
+ */
+export const SpellcastingDefinitionSchema = z.strictObject({
+  /** The class feature, by name: one feature every character of the class has. */
+  feature: NonEmptyTextSchema,
+  reference: RulesReferenceSchema,
+  ability: AbilitySchema,
+  cantrips: BreakpointsSchema,
+  prepared: BreakpointsSchema,
+  /** Spell slots by class level: the first entry for level 1 slots, the next for level 2, ... */
+  slots: z.array(BreakpointsSchema).min(1).max(9),
+  spellbook: z
+    .strictObject({
+      initial: z.number().int().min(1).max(20),
+      perLevel: z.number().int().min(1).max(5),
+    })
+    .optional(),
+});
+export type SpellcastingDefinition = z.infer<typeof SpellcastingDefinitionSchema>;
+
+/** The answer keys of a class's spells, under the class id: `cleric.cantrips` (C3g). */
+export const SPELLCASTING_CHOICES = ['cantrips', 'prepared', 'spellbook'] as const;
+
+/** The highest spell level a class has slots for at a class level; 0 with none. */
+export function highestSlotLevel(spellcasting: SpellcastingDefinition, level: number): number {
+  let highest = 0;
+  spellcasting.slots.forEach((points, index) => {
+    if (valueAtLevel(points, level) !== undefined) highest = index + 1;
+  });
+  return highest;
+}
+
+/**
+ * Why a class feature named by a resource or the Spellcasting definition is not one feature every
+ * character of the class has at `level` (C3f review), or undefined when it is.
+ */
+function namedFeatureProblem(
+  features: readonly Benefit[],
+  name: string,
+  level: number | undefined,
+): { message: string; key: 'feature' | 'level' } | undefined {
+  const named = features.filter((f) => f.name === name);
+  const feature = named[0];
+  if (named.length === 0) return { message: `no feature named "${name}"`, key: 'feature' };
+  if (named.length > 1) {
+    return { message: `${named.length} features are named "${name}"; name one`, key: 'feature' };
+  }
+  if (feature!.when) {
+    return {
+      message: `"${name}" applies only with one option; this needs a feature every character of the class has`,
+      key: 'feature',
+    };
+  }
+  if (level !== undefined && level !== (feature!.level ?? 1)) {
+    return {
+      message: `start at the feature's level ${feature!.level ?? 1}, not ${level}`,
+      key: 'level',
+    };
+  }
+  return undefined;
+}
+
+/**
  * A class's features and choices (C3d, ADR 0031 §12). Core traits (Hit Point Die, saving throws,
  * armour training, weapon proficiencies) stay in `rules/src/classes.ts`; this adds the skill
  * choice, fixed tools and the features by level, each with its automation status. Features are
@@ -699,6 +865,8 @@ export const ClassDefinitionSchema = z
     features: z.array(BenefitSchema).min(1).max(40),
     /** Limited-use resources of the features (C3f), defined through `featuresThroughLevel`. */
     resources: z.array(ResourceDefinitionSchema).max(10).default([]),
+    /** The Spellcasting feature's numbers (C3g), defined through `featuresThroughLevel`. */
+    spellcasting: SpellcastingDefinitionSchema.optional(),
   })
   .superRefine((definition, context) => {
     checkChoicesAndBenefits(definition.choices, definition.features, 'features', context);
@@ -712,23 +880,20 @@ export const ClassDefinitionSchema = z
       // One unconditional feature: a resource of a feature the character may not have (an
       // option's, through `when`) or of one of several same-named features would be granted
       // by level alone (C3f review).
-      const named = definition.features.filter((f) => f.name === resource.feature);
-      const feature = named[0];
       const firstUse = resource.uses[0];
       const firstAmount = resource.amount?.byLevel[0];
-      if (named.length === 0) {
-        problem(`no feature named "${resource.feature}"`, ['feature']);
-      } else if (named.length > 1) {
-        problem(`${named.length} features are named "${resource.feature}"; name one`, ['feature']);
-      } else if (feature!.when) {
+      const featureProblem = namedFeatureProblem(
+        definition.features,
+        resource.feature,
+        firstUse?.level,
+      );
+      if (featureProblem) {
         problem(
-          `"${resource.feature}" applies only with one option; a resource needs a feature every character of the class has`,
-          ['feature'],
+          featureProblem.key === 'level'
+            ? `uses ${featureProblem.message}`
+            : featureProblem.message,
+          [featureProblem.key === 'level' ? 'uses' : 'feature'],
         );
-      } else if (firstUse && firstUse.level !== (feature!.level ?? 1)) {
-        problem(`uses start at the feature's level ${feature!.level ?? 1}, not ${firstUse.level}`, [
-          'uses',
-        ]);
       }
       for (const [key, points] of [
         ['uses', resource.uses],
@@ -742,6 +907,59 @@ export const ClassDefinitionSchema = z
         problem('the amount starts at the same level as the uses', ['amount']);
       }
     });
+    const spellcasting = definition.spellcasting;
+    if (spellcasting) {
+      const problem = (message: string, path: (string | number)[]) =>
+        context.addIssue({ code: 'custom', message, path: ['spellcasting', ...path] });
+      const featureProblem = namedFeatureProblem(
+        definition.features,
+        spellcasting.feature,
+        spellcasting.cantrips[0]?.level,
+      );
+      if (featureProblem) {
+        problem(
+          featureProblem.key === 'level'
+            ? `cantrips ${featureProblem.message}`
+            : featureProblem.message,
+          [featureProblem.key === 'level' ? 'cantrips' : 'feature'],
+        );
+      }
+      const columns: [string, readonly { level: number }[]][] = [
+        ['cantrips', spellcasting.cantrips],
+        ['prepared', spellcasting.prepared],
+        ...spellcasting.slots.map((points, index): [string, readonly { level: number }[]] => [
+          `slots.${index}`,
+          points,
+        ]),
+      ];
+      for (const [key, points] of columns) {
+        if (points.some((p) => p.level > definition.featuresThroughLevel)) {
+          problem('a breakpoint is past featuresThroughLevel', key.split('.'));
+        }
+      }
+      // Every column starts with the feature; a higher slot level never comes before a lower one.
+      const start = spellcasting.cantrips[0]?.level;
+      for (const [key, points] of columns.slice(1, 3)) {
+        if (points[0] && points[0].level !== start) {
+          problem(`${key} start at level ${start}, like the cantrips`, key.split('.'));
+        }
+      }
+      spellcasting.slots.forEach((points, index) => {
+        const previous = spellcasting.slots[index - 1];
+        if (index > 0 && previous?.[0] && points[0] && points[0].level < previous[0].level) {
+          problem('slots of a spell level start no earlier than the level below', ['slots', index]);
+        }
+      });
+      definition.choices.forEach((choice, index) => {
+        if ((SPELLCASTING_CHOICES as readonly string[]).includes(choice.id)) {
+          context.addIssue({
+            code: 'custom',
+            message: `"${choice.id}" is the answer key of the class's spells`,
+            path: ['choices', index, 'id'],
+          });
+        }
+      });
+    }
     definition.features.forEach((feature, index) => {
       if (feature.level === undefined) {
         context.addIssue({

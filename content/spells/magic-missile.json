@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "id": "magic-missile",
+  "name": "Magic Missile",
+  "level": 1,
+  "school": "evocation",
+  "classes": ["sorcerer", "wizard"],
+  "castingTime": "Action",
+  "ritual": false,
+  "range": "120 feet",
+  "components": {
+    "verbal": true,
+    "somatic": true
+  },
+  "duration": "Instantaneous",
+  "concentration": false,
+  "provenance": "srd-5.2.1",
+  "reference": {
+    "document": "srd-5.2.1",
+    "page": 146
+  },
+  "summary": "Three darts each deal 1d4 + 1 Force damage to creatures you choose; they always hit.",
+  "description": "You create three glowing darts of magical force. Each dart strikes a creature of your choice that you can see within range. A dart deals 1d4 + 1 Force damage to its target. The darts all strike simultaneously, and you can direct them to hit one creature or several.\nUsing a Higher-Level Spell Slot. The spell creates one more dart for each spell slot level above 1."
+}

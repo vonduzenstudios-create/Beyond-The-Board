@@ -64,7 +64,11 @@ rejected): **implemented**, test fixtures only. C3e, the Cleric (Life Domain) an
 features other than spells through level 5, Divine Order training and the Thaumaturge bonus,
 Scholar, and the Wizard's spellbook item: **implemented**, test fixtures only. C3f, uses by level
 and rest recovery for Second Wind, Action Surge, Channel Divinity and Arcane Recovery (definitions,
-no counters): **implemented**. C3g, C3h, C4 (four level-five characters) and C5 (sheet integration) are planned.
+no counters): **implemented**. C3g, spellcasting foundations: 155 SRD spell definitions (Cleric and
+Wizard levels 0 to 3, Druid 0 and 1), validated cantrips, prepared spells and Wizard spellbook,
+always-prepared and extra cantrips, Magic Initiate and Evocation Savant spells, slots by level and
+spell save DC and attack modifier from the final scores (no casting): **implemented**, test
+fixtures only. C3h, C4 (four level-five characters) and C5 (sheet integration) are planned.
 Phase 6 itself stays planned and in its place in the sequence.
 
 Independent audit of phases 1 and 2 (2026-12-15): GO for phase 3 with conditions; see

@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "id": "augury",
+  "name": "Augury",
+  "level": 2,
+  "school": "divination",
+  "classes": ["cleric", "druid", "wizard"],
+  "castingTime": "1 minute or Ritual",
+  "ritual": true,
+  "range": "Self",
+  "components": {
+    "verbal": true,
+    "somatic": true,
+    "material": "specially marked sticks, bones, cards, or other divinatory tokens worth 25+ GP"
+  },
+  "duration": "Instantaneous",
+  "concentration": false,
+  "provenance": "srd-5.2.1",
+  "reference": {
+    "document": "srd-5.2.1",
+    "page": 111
+  },
+  "summary": "The GM gives an omen (weal, woe, both or neither) about a course of action within the next 30 minutes.",
+  "description": "You receive an omen from an otherworldly entity about the results of a course of action that you plan to take within the next 30 minutes. The GM chooses the omen from the Omens table.\nOmens\nOmen | For Results That Will Be …\nWeal | Good\nWoe | Bad\nWeal and woe | Good and bad\nIndifference | Neither good nor bad\nThe spell doesn’t account for circumstances, such as other spells, that might change the results.\nIf you cast the spell more than once before finishing a Long Rest, there is a cumulative 25 percent chance for each casting after the first that you get no answer."
+}

@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "id": "expeditious-retreat",
+  "name": "Expeditious Retreat",
+  "level": 1,
+  "school": "transmutation",
+  "classes": ["sorcerer", "warlock", "wizard"],
+  "castingTime": "Bonus Action",
+  "ritual": false,
+  "range": "Self",
+  "components": {
+    "verbal": true,
+    "somatic": true
+  },
+  "duration": "Concentration, up to 10 minutes",
+  "concentration": true,
+  "provenance": "srd-5.2.1",
+  "reference": {
+    "document": "srd-5.2.1",
+    "page": 129
+  },
+  "summary": "Take the Dash action, and Dash as a Bonus Action until the spell ends.",
+  "description": "You take the Dash action, and until the spell ends, you can take that action again as a Bonus Action."
+}

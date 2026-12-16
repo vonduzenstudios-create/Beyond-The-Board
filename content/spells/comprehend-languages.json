@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "id": "comprehend-languages",
+  "name": "Comprehend Languages",
+  "level": 1,
+  "school": "divination",
+  "classes": ["bard", "sorcerer", "warlock", "wizard"],
+  "castingTime": "Action or Ritual",
+  "ritual": true,
+  "range": "Self",
+  "components": {
+    "verbal": true,
+    "somatic": true,
+    "material": "a pinch of soot and salt"
+  },
+  "duration": "1 hour",
+  "concentration": false,
+  "provenance": "srd-5.2.1",
+  "reference": {
+    "document": "srd-5.2.1",
+    "page": 117
+  },
+  "summary": "For 1 hour, understand any spoken or signed language, and written language you touch.",
+  "description": "For the duration, you understand the literal meaning of any language that you hear or see signed. You also understand any written language that you see, but you must be touching the surface on which the words are written. It takes about 1 minute to read one page of text. This spell doesn’t decode symbols or secret messages."
+}

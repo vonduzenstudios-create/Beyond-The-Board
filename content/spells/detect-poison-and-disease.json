@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "id": "detect-poison-and-disease",
+  "name": "Detect Poison and Disease",
+  "level": 1,
+  "school": "divination",
+  "classes": ["cleric", "druid", "paladin", "ranger"],
+  "castingTime": "Action or Ritual",
+  "ritual": true,
+  "range": "Self",
+  "components": {
+    "verbal": true,
+    "somatic": true,
+    "material": "a yew leaf"
+  },
+  "duration": "Concentration, up to 10 minutes",
+  "concentration": true,
+  "provenance": "srd-5.2.1",
+  "reference": {
+    "document": "srd-5.2.1",
+    "page": 123
+  },
+  "summary": "Sense poisons, poisonous or venomous creatures and magical contagions within 30 feet, and their kind.",
+  "description": "For the duration, you sense the location of poisons, poisonous or venomous creatures, and magical contagions within 30 feet of yourself. You sense the kind of poison, creature, or contagion in each case.\nThe spell is blocked by 1 foot of stone, dirt, or wood; 1 inch of metal; or a thin sheet of lead."
+}

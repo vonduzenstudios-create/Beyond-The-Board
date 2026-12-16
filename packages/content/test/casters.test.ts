@@ -8,8 +8,11 @@ import {
   characterWeaponAttacks,
   ClassDefinitionSchema,
   creatureStatistics,
+  FeatDefinitionSchema,
   ItemDefinitionSchema,
   loadContent,
+  SpellDefinitionSchema,
+  type KnownSpell,
   type ContentBundle,
 } from '../src';
 import chainMail from '../../../content/items/chain-mail.json';
@@ -18,6 +21,8 @@ import longsword from '../../../content/items/longsword.json';
 import mace from '../../../content/items/mace.json';
 import spellbook from '../../../content/items/spellbook.json';
 import clericData from '../../../content/classes/cleric.json';
+import magicInitiateFeat from '../../../content/feats/magic-initiate.json';
+import blessSpell from '../../../content/spells/bless.json';
 import { classFiles, creatureData, criminalRogueData, originFiles } from './fixtures';
 
 /**
@@ -39,6 +44,7 @@ function load(creatures: Record<string, unknown>[]) {
     backgrounds: origins.backgrounds,
     feats: [...origins.feats, ...classes.feats],
     species: origins.species,
+    spells: origins.spells,
     items: ITEMS.map((data) => ({ path: `items/${data.id}.json`, data })),
     classes: classes.classes,
     subclasses: classes.subclasses,
@@ -67,7 +73,77 @@ function answers(base: Record<string, unknown>, changes: Record<string, unknown>
  * Int 10, Wis 15, Cha 12), +2 Con and +1 Str from Soldier, +2 Wis from Ability Score Improvement:
  * Wis 17 (+3). Chain Mail worn, a Longsword and a Mace carried.
  */
+/**
+ * Spell answers that fit a Cleric of `level` (C3g): the Cantrips and Prepared Spells columns
+ * (p. 37), level 2 spells from level 3 and level 3 spells from level 5, none of them a Life Domain
+ * spell (always prepared from level 3). A Thaumaturge knows one more cantrip.
+ */
+function clericSpells(level: number, thaumaturge = false): Record<string, unknown> {
+  const cantrips = ['guidance', 'sacred-flame', 'thaumaturgy', 'light', 'spare-the-dying'];
+  const prepared = [
+    'shield-of-faith',
+    'guiding-bolt',
+    'healing-word',
+    'command',
+    'sanctuary',
+    'spiritual-weapon',
+    'hold-person',
+    'spirit-guardians',
+    'dispel-magic',
+  ];
+  return {
+    'cleric.cantrips': cantrips.slice(0, (level >= 4 ? 4 : 3) + (thaumaturge ? 1 : 0)),
+    'cleric.prepared': prepared.slice(0, [4, 5, 6, 7, 9][Math.min(level, 5) - 1]),
+  };
+}
+
+/**
+ * Spell answers that fit an Evoker of `level` (C3g): a spellbook of six level 1 spells and two
+ * more each level, of levels with slots (p. 78); Evocation Savant's free spells at 3 and 5
+ * (p. 82); prepared spells from the book.
+ */
+function wizardSpells(level: number): Record<string, unknown> {
+  const book = [
+    'detect-magic',
+    'feather-fall',
+    'mage-armor',
+    'magic-missile',
+    'sleep',
+    'thunderwave',
+    'shield',
+    'burning-hands',
+    'misty-step',
+    'web',
+    'invisibility',
+    'mirror-image',
+    'counterspell',
+    'fly',
+  ];
+  const prepared = [
+    'magic-missile',
+    'mage-armor',
+    'sleep',
+    'thunderwave',
+    'detect-magic',
+    'misty-step',
+    'scorching-ray',
+    'fireball',
+    'counterspell',
+  ];
+  return {
+    'wizard.cantrips': ['light', 'mage-hand', 'ray-of-frost', 'fire-bolt'].slice(
+      0,
+      level >= 4 ? 4 : 3,
+    ),
+    'wizard.spellbook': book.slice(0, 6 + 2 * (Math.min(level, 5) - 1)),
+    'wizard.prepared': prepared.slice(0, [4, 5, 6, 7, 9][Math.min(level, 5) - 1]),
+    ...(level >= 3 ? { 'wizard.subclass.savant': ['scorching-ray', 'shatter'] } : {}),
+    ...(level >= 5 ? { 'wizard.subclass.savant-5': ['fireball'] } : {}),
+  };
+}
+
 function cleric(choices: Record<string, unknown> = {}, level = 5) {
+  const thaumaturge = choices['cleric.divine-order'] === 'thaumaturge';
   return creatureData('cleric', {
     abilities: {
       strength: 14,
@@ -93,6 +169,7 @@ function cleric(choices: Record<string, unknown> = {}, level = 5) {
           'cleric.subclass': 'life-domain',
           'cleric.feat-4': 'ability-score-improvement',
           'cleric.feat-4.increase': { wisdom: 2 },
+          ...(level <= 5 ? clericSpells(level, thaumaturge) : {}),
         },
         choices,
       ),
@@ -122,6 +199,7 @@ function wizard(choices: Record<string, unknown> = {}, level = 5) {
           'wizard.subclass': 'evoker',
           'wizard.feat-4': 'ability-score-improvement',
           'wizard.feat-4.increase': { intelligence: 2 },
+          ...(level <= 5 ? wizardSpells(level) : {}),
         },
         choices,
       ),
@@ -158,11 +236,11 @@ describe('Cleric and Life Domain (C3e)', () => {
       'Channel Divinity@2:unavailable',
       'Cleric Subclass@3:applied',
       'Disciple of Life@3:unavailable',
-      'Life Domain Spells@3:unavailable',
+      'Life Domain Spells@3:calculated',
       'Preserve Life@3:unavailable',
       'Ability Score Improvement@4:applied',
       'Sear Undead@5:unavailable',
-      'Life Domain Spells@5:unavailable',
+      'Life Domain Spells@5:calculated',
     ]);
     expect(build.features.filter((f) => f.source === 'Life Domain (Cleric)')).toHaveLength(4);
     // Wis 15 + 2 (Ability Score Improvement) = 17; Con 13 + 2 (Soldier) = 15.
@@ -262,7 +340,7 @@ describe('Cleric and Life Domain (C3e)', () => {
         } else {
           expect(divine, `${order} ${level}`).toEqual([
             'Divine Order: Thaumaturge:calculated:Cleric:srd-5.2.1',
-            'Divine Order: Thaumaturge cantrip:unavailable:Cleric:srd-5.2.1',
+            'Divine Order: Thaumaturge cantrip:calculated:Cleric:srd-5.2.1',
           ]);
           // Wisdom 15 (+2) at level 1; 17 (+3) after the level 4 increase.
           expect(bonuses.map((c) => (c.target === 'check-bonus' ? c.value : 0))).toEqual(
@@ -344,10 +422,11 @@ describe('Wizard and Evoker (C3e)', () => {
       'Arcane Recovery@1:unavailable',
       'Scholar@2:applied',
       'Wizard Subclass@3:applied',
-      'Evocation Savant@3:unavailable',
+      'Evocation Savant@3:calculated',
       'Potent Cantrip@3:unavailable',
       'Ability Score Improvement@4:applied',
       'Memorize Spell@5:unavailable',
+      'Evocation Savant@5:calculated',
     ]);
     const stats = creatureStatistics(evoker, bundle);
     expect(stats.abilities?.intelligence).toBe(18);
@@ -435,5 +514,427 @@ describe('the Wizard spellbook item (C3e)', () => {
     expect(parsed.kind === 'focus' && parsed.focus.type).toBe('spellbook');
     const { costCp: _cost, ...withoutPrice } = spellbook;
     expect(ItemDefinitionSchema.safeParse(withoutPrice).success).toBe(false);
+  });
+});
+
+describe('Spellcasting (C3g)', () => {
+  const ids = (spells: readonly KnownSpell[]) => spells.map((s) => s.spell.id);
+  const castingOf = (template: Record<string, unknown>) => {
+    const bundle = bundleOf(template);
+    return characterBuild(bundle.creatures.get(String(template.id))!, bundle)!.spellcasting;
+  };
+  /** A Cleric of `level` without the answers of later levels. */
+  const clericAt = (level: number, choices: Record<string, unknown> = {}) =>
+    cleric(
+      {
+        ...(level < 3 ? { 'cleric.subclass': undefined } : {}),
+        ...(level < 4 ? { 'cleric.feat-4': undefined, 'cleric.feat-4.increase': undefined } : {}),
+        ...choices,
+      },
+      level,
+    );
+  const wizardAt = (level: number, choices: Record<string, unknown> = {}) =>
+    wizard(
+      {
+        ...(level < 2 ? { 'wizard.scholar': undefined } : {}),
+        ...(level < 3 ? { 'wizard.subclass': undefined } : {}),
+        ...(level < 4 ? { 'wizard.feat-4': undefined, 'wizard.feat-4.increase': undefined } : {}),
+        ...choices,
+      },
+      level,
+    );
+  const PREPARED = ['shield-of-faith', 'guiding-bolt', 'healing-word', 'command', 'sanctuary'];
+  const BOOK = [
+    'detect-magic',
+    'feather-fall',
+    'mage-armor',
+    'magic-missile',
+    'sleep',
+    'thunderwave',
+  ];
+
+  it("derives a level-5 Life Domain Cleric's spells, slots and numbers from the final Wisdom", () => {
+    const [casting, ...others] = castingOf(cleric());
+    expect(others).toEqual([]);
+    expect(casting).toMatchObject({
+      key: 'cleric',
+      label: 'Cleric',
+      provenance: 'srd-5.2.1',
+      list: 'cleric',
+      // Cleric Features table, level 5 (p. 36): 4, 3 and 2 slots of levels 1 to 3.
+      slots: [4, 3, 2],
+    });
+    expect(casting!.spellbook).toBeUndefined();
+    expect(ids(casting!.cantrips)).toEqual(['guidance', 'sacred-flame', 'thaumaturgy', 'light']);
+    expect(casting!.cantrips[0]!.source).toEqual({
+      label: 'Cleric',
+      provenance: 'srd-5.2.1',
+      choice: 'cleric.cantrips',
+    });
+    // Nine chosen (the Prepared Spells column), then the Life Domain's six (p. 40), which do not
+    // count against them (p. 37).
+    expect(
+      casting!.prepared.map((s) => `${s.spell.id}:${s.alwaysPrepared}:${s.source.label}`),
+    ).toEqual([
+      'shield-of-faith:false:Cleric',
+      'guiding-bolt:false:Cleric',
+      'healing-word:false:Cleric',
+      'command:false:Cleric',
+      'sanctuary:false:Cleric',
+      'spiritual-weapon:false:Cleric',
+      'hold-person:false:Cleric',
+      'spirit-guardians:false:Cleric',
+      'dispel-magic:false:Cleric',
+      'aid:true:Life Domain Spells',
+      'bless:true:Life Domain Spells',
+      'cure-wounds:true:Life Domain Spells',
+      'lesser-restoration:true:Life Domain Spells',
+      'mass-healing-word:true:Life Domain Spells',
+      'revivify:true:Life Domain Spells',
+    ]);
+    expect(casting!.prepared.every((s) => s.spell.provenance === 'srd-5.2.1')).toBe(true);
+    // Wisdom 17 after the level 4 increase (+3) and Proficiency Bonus +3 (p. 106).
+    expect(casting!.numbers.saveDc).toEqual({
+      total: 14,
+      parts: [
+        { value: 8, label: 'Base spell save DC', provenance: 'srd-5.2.1' },
+        { value: 3, label: 'Wisdom modifier (spellcasting ability)', provenance: 'srd-5.2.1' },
+        { value: 3, label: 'Proficiency Bonus', provenance: 'srd-5.2.1' },
+      ],
+    });
+    expect(casting!.numbers.attackBonus.total).toBe(6);
+  });
+
+  it('follows the Cleric Features table level by level, with numbers from the scores then', () => {
+    // [cantrips, prepared chosen, slots, save DC, attack]: Wisdom 15 (+2) until the level 4
+    // increase makes it 17 (+3); Proficiency Bonus +2, then +3 at level 5.
+    const expected: Record<number, [number, number, number[], number, number]> = {
+      1: [3, 4, [2], 12, 4],
+      2: [3, 5, [3], 12, 4],
+      3: [3, 6, [4, 2], 12, 4],
+      4: [4, 7, [4, 3], 13, 5],
+      5: [4, 9, [4, 3, 2], 14, 6],
+    };
+    for (const level of [1, 2, 3, 4, 5]) {
+      const [casting] = castingOf(clericAt(level));
+      expect(
+        [
+          casting!.cantrips.length,
+          casting!.prepared.filter((s) => !s.alwaysPrepared).length,
+          casting!.slots,
+          casting!.numbers.saveDc.total,
+          casting!.numbers.attackBonus.total,
+        ],
+        `level ${level}`,
+      ).toEqual(expected[level]);
+    }
+  });
+
+  it('prepares Cleric spells of the list, of levels with slots, in the numbers of the table', () => {
+    const prepared = (last: string, count: number) => ({
+      'cleric.prepared': [...PREPARED, 'spiritual-weapon', 'hold-person']
+        .slice(0, count - 1)
+        .concat(last),
+    });
+    expect(problemsOf(clericAt(1, prepared('hold-person', 4)))).toEqual([
+      'cleric.prepared: Hold Person is a level 2 spell; choose spells of level 1 or lower',
+    ]);
+    expect(problemsOf(clericAt(3, prepared('hold-person', 6)))).toEqual([]);
+    expect(problemsOf(clericAt(4, prepared('spirit-guardians', 7)))).toEqual([
+      'cleric.prepared: Spirit Guardians is a level 3 spell; choose spells of level 2 or lower',
+    ]);
+    expect(problemsOf(clericAt(1, prepared('guidance', 4)))).toEqual([
+      'cleric.prepared: Guidance is a cantrip; choose level 1+ spells',
+    ]);
+    expect(problemsOf(clericAt(1, prepared('magic-missile', 4)))).toEqual([
+      'cleric.prepared: Magic Missile is not on the Cleric spell list',
+    ]);
+    expect(problemsOf(clericAt(1, prepared('wish', 4)))).toEqual([
+      'cleric.prepared: "wish" is not a defined spell',
+    ]);
+    expect(problemsOf(clericAt(1, prepared('shield-of-faith', 4)))).toEqual([
+      'cleric.prepared: give a list of 4 different spell ids',
+    ]);
+    expect(problemsOf(clericAt(2, { 'cleric.prepared': PREPARED.slice(0, 4) }))).toEqual([
+      'cleric.prepared: give a list of 5 different spell ids',
+    ]);
+    expect(
+      problemsOf(clericAt(1, { 'cleric.cantrips': ['guidance', 'sacred-flame', 'bless'] })),
+    ).toEqual(['cleric.cantrips: Bless is a level 1 spell; choose cantrips']);
+    expect(
+      problemsOf(clericAt(4, { 'cleric.cantrips': ['guidance', 'sacred-flame', 'thaumaturgy'] })),
+    ).toEqual(['cleric.cantrips: give a list of 4 different spell ids']);
+    expect(problemsOf(clericAt(1, { 'cleric.cantrips': undefined }))).toEqual([
+      'cleric.cantrips: give a list of 3 different spell ids',
+    ]);
+  });
+
+  it('keeps Life Domain spells always prepared from level 3, outside the number prepared', () => {
+    const withBless = (count: number) => ({
+      'cleric.prepared': ['bless', ...PREPARED, 'spiritual-weapon'].slice(0, count),
+    });
+    expect(problemsOf(clericAt(2, withBless(5)))).toEqual([]);
+    expect(problemsOf(clericAt(3, withBless(6)))).toEqual([
+      'cleric.prepared: Bless is always prepared by Life Domain Spells; choose another',
+    ]);
+    const always = (level: number) =>
+      ids(castingOf(clericAt(level))[0]!.prepared.filter((s) => s.alwaysPrepared));
+    expect(always(2)).toEqual([]);
+    expect(always(3)).toEqual(['aid', 'bless', 'cure-wounds', 'lesser-restoration']);
+    expect(always(5)).toHaveLength(6);
+  });
+
+  it('gives a Thaumaturge one more Cleric cantrip', () => {
+    const thaumaturge = { 'cleric.divine-order': 'thaumaturge' };
+    expect(ids(castingOf(clericAt(1, thaumaturge))[0]!.cantrips)).toEqual([
+      'guidance',
+      'sacred-flame',
+      'thaumaturgy',
+      'light',
+    ]);
+    expect(castingOf(clericAt(5, thaumaturge))[0]!.cantrips).toHaveLength(5);
+    expect(
+      problemsOf(
+        clericAt(1, {
+          ...thaumaturge,
+          'cleric.cantrips': ['guidance', 'sacred-flame', 'thaumaturgy'],
+        }),
+      ),
+    ).toEqual(['cleric.cantrips: give a list of 4 different spell ids']);
+    expect(
+      problemsOf(
+        clericAt(1, { 'cleric.cantrips': ['guidance', 'sacred-flame', 'thaumaturgy', 'light'] }),
+      ),
+    ).toEqual(['cleric.cantrips: give a list of 3 different spell ids']);
+  });
+
+  it('keeps levels 6 to 20 valid with a coverage note, and checks no spells there', () => {
+    for (const level of [6, 7, 20]) {
+      const template = clericAt(level);
+      expect(problemsOf(template), `level ${level}`).toEqual([]);
+      const bundle = bundleOf(template);
+      const build = characterBuild(bundle.creatures.get('cleric')!, bundle)!;
+      expect(build.spellcasting).toEqual([]);
+      expect(build.coverage).toContain(
+        `Cleric spells: cantrips, prepared spells and slots are defined through level 5; a level ${level} Cleric's spells are not checked yet`,
+      );
+    }
+    expect(problemsOf(clericAt(7, clericSpells(5)))).toEqual([
+      'cleric.cantrips: the spells of a level 7 Cleric are not defined yet (Spellcasting is defined through level 5)',
+      'cleric.prepared: the spells of a level 7 Cleric are not defined yet (Spellcasting is defined through level 5)',
+    ]);
+  });
+
+  it("derives a level-5 Evoker's spellbook, prepared spells and numbers from the final Intelligence", () => {
+    const [casting] = castingOf(wizard());
+    expect(casting).toMatchObject({
+      key: 'wizard',
+      label: 'Wizard',
+      list: 'wizard',
+      slots: [4, 3, 2],
+    });
+    expect(ids(casting!.cantrips)).toEqual(['light', 'mage-hand', 'ray-of-frost', 'fire-bolt']);
+    // Six level 1 spells and two at each of levels 2 to 5 (p. 78), then Evocation Savant's free
+    // spells (p. 82).
+    expect(casting!.spellbook!.map((s) => `${s.spell.id}:${s.source.label}`)).toEqual([
+      ...(wizardSpells(5)['wizard.spellbook'] as string[]).map((id) => `${id}:Wizard`),
+      'scorching-ray:Evoker (Wizard)',
+      'shatter:Evoker (Wizard)',
+      'fireball:Evoker (Wizard)',
+    ]);
+    expect(ids(casting!.prepared)).toEqual(wizardSpells(5)['wizard.prepared']);
+    expect(casting!.prepared.some((s) => s.alwaysPrepared)).toBe(false);
+    // Intelligence 18 (+4) and Proficiency Bonus +3: DC 15, attack +7.
+    expect([casting!.numbers.saveDc.total, casting!.numbers.attackBonus.total]).toEqual([15, 7]);
+    expect(casting!.numbers.ability).toBe('intelligence');
+  });
+
+  it('adds spellbook spells only of levels the Wizard had slots for when adding them', () => {
+    expect(
+      problemsOf(wizardAt(2, { 'wizard.spellbook': [...BOOK, 'shield', 'misty-step'] })),
+    ).toEqual([
+      'wizard.spellbook: Misty Step is a level 2 spell; choose spells of level 1 or lower',
+    ]);
+    // Only the two spells added at level 3 can be level 2.
+    expect(
+      problemsOf(
+        wizardAt(3, {
+          'wizard.spellbook': [...BOOK, 'shield', 'misty-step', 'web', 'invisibility'],
+        }),
+      ),
+    ).toEqual([
+      'wizard.spellbook: 3 spells of level 2+, but only 2 could be added at levels with level 2 slots (the first 6 are level 1, then 2 a level)',
+    ]);
+    // Only the two added at level 5 can be level 3.
+    const book = (wizardSpells(5)['wizard.spellbook'] as string[]).map((id) =>
+      id === 'web' ? 'lightning-bolt' : id,
+    );
+    expect(problemsOf(wizardAt(5, { 'wizard.spellbook': book }))).toEqual([
+      'wizard.spellbook: 3 spells of level 3+, but only 2 could be added at levels with level 3 slots (the first 6 are level 1, then 2 a level)',
+    ]);
+    expect(problemsOf(wizardAt(1, { 'wizard.spellbook': BOOK.slice(0, 5) }))).toEqual([
+      'wizard.spellbook: give a list of 6 different spell ids',
+    ]);
+  });
+
+  it('prepares Wizard spells from the spellbook, Evocation Savant spells included', () => {
+    expect(
+      problemsOf(
+        wizardAt(1, { 'wizard.prepared': ['magic-missile', 'mage-armor', 'sleep', 'shield'] }),
+      ),
+    ).toEqual(['wizard.prepared: Shield is not in the spellbook']);
+    const prepared = wizardSpells(3)['wizard.prepared'] as string[];
+    expect(
+      problemsOf(wizardAt(3, { 'wizard.prepared': [...prepared.slice(0, 5), 'scorching-ray'] })),
+    ).toEqual([]);
+  });
+
+  it("checks Evocation Savant's free spells: Evocation of level 2 or lower, one of level 3 at 5", () => {
+    const savant = (picks: string[]) =>
+      problemsOf(wizardAt(3, { 'wizard.subclass.savant': picks }));
+    expect(savant(['scorching-ray', 'misty-step'])).toEqual([
+      'wizard.subclass.savant: Misty Step is not of the evocation school',
+    ]);
+    // Conjuration in its description (p. 132), though the Wizard Spell List prints Evocation.
+    expect(savant(['scorching-ray', 'flaming-sphere'])).toEqual([
+      'wizard.subclass.savant: Flaming Sphere is not of the evocation school',
+    ]);
+    expect(savant(['scorching-ray', 'fireball'])).toEqual([
+      'wizard.subclass.savant: Fireball is a level 3 spell; choose spells of level 2 or lower',
+    ]);
+    expect(savant(['scorching-ray', 'fire-bolt'])).toEqual([
+      'wizard.subclass.savant: Fire Bolt is a cantrip; choose level 1+ spells',
+    ]);
+    // A free spell is not also one of the spellbook's own.
+    expect(savant(['magic-missile', 'shatter'])).toEqual([
+      'wizard.spellbook: Magic Missile is already added by Evoker (Wizard); choose another',
+    ]);
+    expect(problemsOf(wizardAt(4, { 'wizard.subclass.savant-5': ['fireball'] }))).toEqual([
+      'wizard.subclass.savant-5: Evoker (Wizard) asks for this choice from character level 5, not 4',
+    ]);
+    // Without the level 5 free spell, Fireball is not in the book to be prepared.
+    expect(problemsOf(wizardAt(5, { 'wizard.subclass.savant-5': undefined }))).toEqual([
+      'wizard.subclass.savant-5: no answer for Evoker (Wizard)',
+      'wizard.prepared: Fireball is not in the spellbook',
+    ]);
+    const prepared = (wizardSpells(5)['wizard.prepared'] as string[]).map((id) =>
+      id === 'fireball' ? 'lightning-bolt' : id,
+    );
+    expect(
+      problemsOf(
+        wizardAt(5, {
+          'wizard.subclass.savant-5': ['lightning-bolt'],
+          'wizard.prepared': prepared,
+        }),
+      ),
+    ).toEqual([]);
+  });
+
+  it('gives Magic Initiate its own cantrips and always-prepared spell, with its chosen ability', () => {
+    const acolyte = (choices: Record<string, unknown> = {}) => {
+      const template = clericAt(1, {
+        'background.ability-scores': { wisdom: 2, charisma: 1 },
+        'background.tool': undefined,
+        'background.feat.ability': 'charisma',
+        'background.feat.cantrips': ['light', 'spare-the-dying'],
+        'background.feat.spell': ['bless'],
+        'cleric.skills': ['history', 'medicine'],
+        ...choices,
+      });
+      (template.character as Record<string, unknown>).background = 'acolyte';
+      return template;
+    };
+    expect(problemsOf(acolyte())).toEqual([]);
+    const [initiate, clericCasting] = castingOf(acolyte());
+    expect(initiate).toMatchObject({
+      key: 'background.feat',
+      label: 'Magic Initiate (Acolyte background)',
+      provenance: 'srd-5.2.1',
+      list: 'cleric',
+      slots: [],
+    });
+    expect(ids(initiate!.cantrips)).toEqual(['light', 'spare-the-dying']);
+    expect(initiate!.prepared.map((s) => [s.spell.id, s.alwaysPrepared, s.source.choice])).toEqual([
+      ['bless', true, 'background.feat.spell'],
+    ]);
+    // Charisma 12 + 1 = 13 (+1) for the feat's spells; Wisdom 15 + 2 = 17 (+3) for the Cleric's.
+    expect([initiate!.numbers.ability, initiate!.numbers.saveDc.total]).toEqual(['charisma', 11]);
+    expect(initiate!.numbers.attackBonus.total).toBe(3);
+    expect(clericCasting!.numbers.saveDc.total).toBe(13);
+    expect(problemsOf(acolyte({ 'background.feat.cantrips': ['light', 'fire-bolt'] }))).toEqual([
+      'background.feat.cantrips: Fire Bolt is not on the Cleric spell list',
+    ]);
+    expect(problemsOf(acolyte({ 'background.feat.spell': ['spiritual-weapon'] }))).toEqual([
+      'background.feat.spell: Spiritual Weapon is a level 2 spell; choose level 1 spells',
+    ]);
+    expect(problemsOf(acolyte({ 'background.feat.spell': ['guidance'] }))).toEqual([
+      'background.feat.spell: Guidance is a cantrip; choose level 1 spells',
+    ]);
+  });
+
+  it('validates spell definitions, Spellcasting data and spell choices', () => {
+    const issues = (result: { success: boolean; error?: { issues: { message: string }[] } }) =>
+      result.success ? [] : result.error!.issues.map((i) => i.message);
+    expect(issues(SpellDefinitionSchema.safeParse(blessSpell))).toEqual([]);
+    expect(issues(SpellDefinitionSchema.safeParse({ ...blessSpell, ritual: true }))).toEqual([
+      'ritual must match the Ritual tag in the Casting Time entry',
+    ]);
+    expect(
+      issues(SpellDefinitionSchema.safeParse({ ...blessSpell, concentration: false })),
+    ).toEqual(['concentration must match the Duration entry']);
+    expect(
+      issues(SpellDefinitionSchema.safeParse({ ...blessSpell, classes: ['cleric', 'cleric'] })),
+    ).toEqual(['a class is listed twice']);
+
+    const withSpellcasting = (changes: Record<string, unknown>, choices?: unknown[]) =>
+      issues(
+        ClassDefinitionSchema.safeParse({
+          ...clericData,
+          ...(choices ? { choices } : {}),
+          spellcasting: { ...clericData.spellcasting, ...changes },
+        }),
+      );
+    expect(withSpellcasting({})).toEqual([]);
+    expect(withSpellcasting({ feature: 'Spellcraft' })).toEqual(['no feature named "Spellcraft"']);
+    expect(
+      withSpellcasting({
+        prepared: [...clericData.spellcasting.prepared, { level: 6, value: 10 }],
+      }),
+    ).toEqual(['a breakpoint is past featuresThroughLevel']);
+    expect(withSpellcasting({ slots: [...clericData.spellcasting.slots].reverse() })).toContain(
+      'slots of a spell level start no earlier than the level below',
+    );
+    expect(
+      withSpellcasting({}, [
+        ...clericData.choices,
+        { id: 'cantrips', kind: 'skill', count: 1, from: ['history', 'insight'] },
+      ]),
+    ).toContain('"cantrips" is the answer key of the class\'s spells');
+
+    const feat = (choices: unknown[], benefits = magicInitiateFeat.benefits) =>
+      issues(FeatDefinitionSchema.safeParse({ ...magicInitiateFeat, choices, benefits }));
+    const [list, ability, cantrips, spell] = magicInitiateFeat.choices;
+    expect(feat([list, ability, cantrips, spell])).toEqual([]);
+    const { abilityChoice: _ability, ...noAbility } = cantrips as Record<string, unknown>;
+    expect(feat([list, ability, noAbility, spell])).toEqual([
+      'a spell choice gives exactly one of abilityChoice and into',
+    ]);
+    expect(feat([list, ability, { ...cantrips, maxLevel: 2 }, spell])).toEqual([
+      'a spell choice gives exactly one of level and maxLevel',
+    ]);
+    expect(feat([list, ability, { ...cantrips, listChoice: 'ability' }, spell])).toEqual([
+      'spell list choice "ability" is not an option choice',
+    ]);
+    expect(
+      feat([list, ability, cantrips, { ...spell, abilityChoice: undefined, into: 'spellbook' }]),
+    ).toEqual(['only a subclass can add spells to its class spellbook']);
+    expect(
+      feat(
+        [list, ability, cantrips, spell],
+        magicInitiateFeat.benefits.map((b, i) =>
+          i === 0 ? { ...b, grants: [{ kind: 'always-prepared', spells: ['bless'] }] } : b,
+        ),
+      ),
+    ).toEqual(['only a class or subclass feature can grant always-prepared']);
   });
 });

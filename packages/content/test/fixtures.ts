@@ -30,6 +30,7 @@ import archery from '../../../content/feats/archery.json';
 import defense from '../../../content/feats/defense.json';
 import greatWeaponFighting from '../../../content/feats/great-weapon-fighting.json';
 import twoWeaponFighting from '../../../content/feats/two-weapon-fighting.json';
+import { spellFiles } from './spell-fixtures';
 
 // Exposed as @btb/content/testing so other packages' tests share one fixture world.
 
@@ -1110,13 +1111,18 @@ export function escortRawContent(overrides: Record<string, unknown> = {}): RawCo
   };
 }
 
-/** The SRD backgrounds and Origin feats in `content/` (C3a), as raw files. */
+/**
+ * The SRD backgrounds and Origin feats in `content/` (C3a), as raw files, with the spells the
+ * tests choose for Magic Initiate (C3g).
+ */
 export function originFiles(): {
   backgrounds: RawContentFile[];
   feats: RawContentFile[];
   species: RawContentFile[];
+  spells: RawContentFile[];
 } {
   return {
+    spells: spellFiles(),
     species: [dragonborn, dwarf, elf, gnome, goliath, halfling, human, orc, tiefling].map(
       (data) => ({ path: `species/${data.id}.json`, data }),
     ),
@@ -1134,15 +1140,17 @@ export function originFiles(): {
 /**
  * The SRD Fighter and Rogue with the Champion and Thief subclasses, the General and Fighting
  * Style feats they can take (C3d), and the Cleric and Wizard with the Life Domain and Evoker
- * (C3e), as raw files. Kept apart from `originFiles` so that origin
+ * (C3e) and the spells the tests choose (C3g), as raw files. Kept apart from `originFiles` so that origin
  * tests keep a class without features (core traits only).
  */
 export function classFiles(): {
   classes: RawContentFile[];
   subclasses: RawContentFile[];
   feats: RawContentFile[];
+  spells: RawContentFile[];
 } {
   return {
+    spells: spellFiles(),
     classes: [fighter, rogue, cleric, wizard].map((data) => ({
       path: `classes/${data.id}.json`,
       data,

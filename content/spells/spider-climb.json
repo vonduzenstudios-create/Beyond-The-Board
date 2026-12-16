@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "id": "spider-climb",
+  "name": "Spider Climb",
+  "level": 2,
+  "school": "transmutation",
+  "classes": ["sorcerer", "warlock", "wizard"],
+  "castingTime": "Action",
+  "ritual": false,
+  "range": "Touch",
+  "components": {
+    "verbal": true,
+    "somatic": true,
+    "material": "a drop of bitumen and a spider"
+  },
+  "duration": "Concentration, up to 1 hour",
+  "concentration": true,
+  "provenance": "srd-5.2.1",
+  "reference": {
+    "document": "srd-5.2.1",
+    "page": 164
+  },
+  "summary": "A willing creature can climb walls and ceilings hands-free and gains a Climb Speed equal to its Speed.",
+  "description": "Until the spell ends, one willing creature you touch gains the ability to move up, down, and across vertical surfaces and along ceilings, while leaving its hands free. The target also gains a Climb Speed equal to its Speed.\nUsing a Higher-Level Spell Slot. You can target one additional creature for each spell slot level above 2."
+}

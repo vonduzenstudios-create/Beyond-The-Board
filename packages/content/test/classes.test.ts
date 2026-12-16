@@ -56,6 +56,7 @@ function load(
     backgrounds: origins.backgrounds,
     feats: [...origins.feats, ...classes.feats],
     species: origins.species,
+    spells: origins.spells,
     items: ITEMS.map((data) => ({ path: `items/${data.id}.json`, data })),
     ...(withClasses ? { classes: classes.classes, subclasses: classes.subclasses } : {}),
   });
@@ -539,7 +540,7 @@ describe('class resources (C3f)', () => {
     copy.resources[0]!.feature = 'Divine Order: Protector';
     copy.resources[0]!.uses = [{ level: 1, value: 2 }];
     expect(ClassDefinitionSchema.safeParse(copy).error!.issues.map((i) => i.message)).toContain(
-      '"Divine Order: Protector" applies only with one option; a resource needs a feature every character of the class has',
+      '"Divine Order: Protector" applies only with one option; this needs a feature every character of the class has',
     );
   });
 });

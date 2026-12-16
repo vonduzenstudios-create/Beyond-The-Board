@@ -25,10 +25,15 @@
       "name": "Life Domain Spells",
       "summary": "Always prepared: Aid, Bless, Cure Wounds, Lesser Restoration.",
       "automation": {
-        "status": "unavailable",
-        "needs": ["spellcasting"]
+        "status": "calculated"
       },
-      "level": 3
+      "level": 3,
+      "grants": [
+        {
+          "kind": "always-prepared",
+          "spells": ["aid", "bless", "cure-wounds", "lesser-restoration"]
+        }
+      ]
     },
     {
       "name": "Preserve Life",
@@ -43,10 +48,15 @@
       "name": "Life Domain Spells",
       "summary": "Also always prepared: Mass Healing Word, Revivify.",
       "automation": {
-        "status": "unavailable",
-        "needs": ["spellcasting"]
+        "status": "calculated"
       },
-      "level": 5
+      "level": 5,
+      "grants": [
+        {
+          "kind": "always-prepared",
+          "spells": ["mass-healing-word", "revivify"]
+        }
+      ]
     }
   ]
 }

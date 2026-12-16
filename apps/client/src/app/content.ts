@@ -51,6 +51,9 @@ export function loadBundledContent(): ContentBundle {
         import: 'default',
       }),
     ),
+    spells: files(
+      import.meta.glob('../../../../content/spells/*.json', { eager: true, import: 'default' }),
+    ),
     adventures: files(
       import.meta.glob('../../../../content/adventures/*/adventure.json', {
         eager: true,
