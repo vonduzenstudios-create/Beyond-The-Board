@@ -1,4 +1,4 @@
-import { type Vec3, quatMultiply, randomQuat, vec } from './math';
+import { type Vec3, quatMultiply, randomQuat, randomUnit, vec } from './math';
 import type { ThrowParams } from './simulate';
 import type { TraySpec } from './table';
 
@@ -68,11 +68,4 @@ export function retriesOf(
     }
     return throws[attempt]!;
   };
-}
-
-function randomUnit(random: () => number): Vec3 {
-  const z = random() * 2 - 1;
-  const a = random() * Math.PI * 2;
-  const r = Math.sqrt(1 - z * z);
-  return vec(r * Math.cos(a), r * Math.sin(a), z);
 }

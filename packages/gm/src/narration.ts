@@ -42,7 +42,7 @@ import {
  * motives. Built from committed events, so narration describes what actually happened.
  */
 /**
- * Knowledge outcomes say who learns them apart from who hears the narration (ADR 0026):
+ * Knowledge outcomes say who learns them apart from who hears the narration (ADR 0027):
  * `knownBy` names the one character who alone learns it in the world (absent: the whole party);
  * `private` means it is narrated to that character's player alone.
  */
@@ -151,7 +151,7 @@ export interface NarrationContext {
   /** The GM's own words for a declined action (path E). */
   readonly declineReason?: string;
   /**
-   * Who hears this narration, apart from who learns what (ADR 0026): the party (the whole table)
+   * Who hears this narration, apart from who learns what (ADR 0027): the party (the whole table)
    * unless an outcome is to be narrated privately, then the acting character's player alone.
    */
   readonly audience: Holder;
@@ -365,7 +365,7 @@ export function narrationContext(
     (o) => o.kind === 'discovery' || o.kind === 'fact' || o.kind === 'told',
   );
   // The table hears everything unless an outcome is explicitly private; then the whole narration
-  // goes to the actor's player alone, so the private part cannot reach anyone else (ADR 0026).
+  // goes to the actor's player alone, so the private part cannot reach anyone else (ADR 0027).
   const isPrivate = knowledge.some((o) => 'private' in o && o.private);
   const audience: Holder = isPrivate
     ? { kind: 'character', characterId: record.actorId }

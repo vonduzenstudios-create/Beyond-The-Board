@@ -438,7 +438,7 @@ and `end-escort` (R6). Authors use the same vocabulary in interaction outcomes a
 ]
 ```
 
-Who learns something and who hears it are separate (ADR 0026). `knownBy: "actor"` means only the
+Who learns something and who hears it are separate (ADR 0027). `knownBy: "actor"` means only the
 acting character learns it, but the whole table still hears the narration, like a whisper at a real
 table. Add `"private": true` only for something that player alone should read, such as secret
 instructions or a personal objective. It is accepted only with `knownBy: "actor"`.

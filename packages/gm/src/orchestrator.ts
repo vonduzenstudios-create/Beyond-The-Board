@@ -164,7 +164,7 @@ export function narrationSafe(context: InterpretationContext): InterpretationCon
     ...context,
     adventure: narrationSafeAdventure(context.adventure, context.scene),
     // A combined call writes narration before anyone knows who will hear it: what the actor alone
-    // knows stays out, so the table never hears it from that call (ADR 0026).
+    // knows stays out, so the table never hears it from that call (ADR 0027).
     known: context.known.filter((thing) => thing.knownBy === 'party'),
     scene: {
       ...context.scene,
@@ -224,7 +224,7 @@ export function normalizePreconditions(
 /** Whether an adjudication context holds nothing the players may not know (path D). */
 export function isNarrationSafe(context: AdjudicationContext): boolean {
   return (
-    // What the actor alone knows may be private to their player (ADR 0026).
+    // What the actor alone knows may be private to their player (ADR 0027).
     context.known.every((thing) => thing.knownBy === 'party') &&
     context.scene.secrets.length === 0 &&
     context.scene.creatures.every(

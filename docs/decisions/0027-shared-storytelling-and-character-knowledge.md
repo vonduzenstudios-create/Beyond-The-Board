@@ -1,4 +1,4 @@
-# ADR 0026: Shared storytelling: world state, character knowledge and audience
+# ADR 0027: Shared storytelling: world state, character knowledge and audience
 
 Status: Accepted (owner, 2026-12-16). Implemented for knowledge outcomes (R4a review, PR 23).
 Date: 2026-12-16

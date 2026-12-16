@@ -191,7 +191,7 @@ export function narrationPrompt(context: NarrationContext): PromptParts {
   return {
     instructions: STAGE_INSTRUCTIONS.narration,
     persona: stableJson({ gm, tone, verbosity }),
-    // Who reads it (ADR 0026): the whole table, or the actor's player alone.
+    // Who reads it (ADR 0027): the whole table, or the actor's player alone.
     turn: stableJson({ ...turn, audience: audience.kind === 'party' ? 'table' : 'private' }),
   };
 }

@@ -506,7 +506,7 @@ function updateKnowledge(
 
 /**
  * Knowledge one character alone keeps, learned in the adjudication holding attention, is noted on
- * its record (ADR 0026): the table may hear that narration, but later contexts know that only
+ * its record (ADR 0027): the table may hear that narration, but later contexts know that only
  * these characters learned it in the world.
  */
 function confided(state: SessionState, holder: Holder): SessionState {

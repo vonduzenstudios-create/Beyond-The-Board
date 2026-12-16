@@ -392,7 +392,7 @@ R4b (room-scoped retrieval, budget, primer caching, `contextRichness`, `authorin
   narration-safe context.
 - Protocol 10: `TopicTold`, and journal entries of kind `told` (title: the NPC's name).
 - **Review corrections (2026-12-16).** Who learns a topic is apart from who hears the narration
-  (ADR 0026). A tell to the actor alone is narrated to the whole table by default, and only that
+  (ADR 0027). A tell to the actor alone is narrated to the whole table by default, and only that
   character learns it. `private: true` narrates it to its player alone, and is accepted only for
   knowledge the actor alone keeps.
 

@@ -108,7 +108,7 @@ export const KnownBySchema = z.enum(['party', 'actor']);
 export type KnownBy = z.infer<typeof KnownBySchema>;
 
 /**
- * Presentation, kept apart from who learns it (shared storytelling, ADR 0026): by default the
+ * Presentation, kept apart from who learns it (shared storytelling, ADR 0027): by default the
  * whole table hears the narration, even of a whisper to one character, while only the holder
  * learns it in character. `true` narrates it to the acting character's player alone: secret
  * instructions, personal objectives, deliberate GM discretion. Only knowledge the acting character

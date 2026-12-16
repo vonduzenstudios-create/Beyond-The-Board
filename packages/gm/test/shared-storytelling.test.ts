@@ -15,7 +15,7 @@ import { GM_IDS, realContent } from './content';
 import { answer, says, ScriptedProvider } from './scripted';
 
 /**
- * ADR 0026, shared storytelling: who hears a narration (the presentation audience) is kept apart
+ * ADR 0027, shared storytelling: who hears a narration (the presentation audience) is kept apart
  * from who learns what (character knowledge) and from what is true (world state). By default the
  * whole table hears a whisper to one character; only that character learns it. Explicitly private
  * outcomes reach their player alone. Neutral fixture (`knowledgeAdventureData`): two heroes, a
@@ -77,7 +77,7 @@ async function talk(
 
 const MILLER = 'It was the miller who rang the bell, to warn us.';
 
-describe('shared storytelling: audience, character knowledge and world state (ADR 0026)', () => {
+describe('shared storytelling: audience, character knowledge and world state (ADR 0027)', () => {
   it('a whisper to one character is narrated to the table and learned by that character alone', async () => {
     for (const gameMasterId of GM_IDS) {
       const { t, provider } = playtest(gameMasterId, withRealGms());

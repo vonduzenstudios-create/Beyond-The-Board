@@ -68,7 +68,7 @@ validated, tested with a scripted GM. The orchestrator, prompts, providers and s
 7. **Narration** (streamed). The narration context is separate from the adjudication context and
    receives only confirmed outcomes, authorized discoveries, and knowledge appropriate for each
    recipient. Narration goes to the whole table by default, even for what one character alone learns
-   (ADR 0026); only outcomes marked `private` are narrated to their player alone. Keyword checks for secret
+   (ADR 0027); only outcomes marked `private` are narrated to their player alone. Keyword checks for secret
    terms are at most a backstop. Narration happens in a **presentation stage** that keeps the GM's
    attention, so the next queued action does not interrupt it. It ends when the stream finishes
    and a configurable pacing allowance has passed, when the host skips, or on timeout; no client

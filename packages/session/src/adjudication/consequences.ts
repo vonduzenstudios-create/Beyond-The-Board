@@ -439,7 +439,7 @@ export function applicabilityProblem(
 }
 
 /**
- * Private presentation (ADR 0026) is for knowledge the acting character alone keeps: what the
+ * Private presentation (ADR 0027) is for knowledge the acting character alone keeps: what the
  * whole party learns is narrated to the whole table.
  */
 function presentationProblem(

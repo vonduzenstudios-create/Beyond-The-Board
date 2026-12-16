@@ -270,7 +270,7 @@ export interface KnownThing {
   readonly title: string;
   readonly text: string;
   readonly subjectIds: readonly string[];
-  /** The whole party, or the acting character alone (ADR 0026). */
+  /** The whole party, or the acting character alone (ADR 0027). */
   readonly knownBy: 'party' | 'actor';
 }
 
@@ -365,7 +365,7 @@ export interface Exchange {
   /** What the table heard back. */
   readonly heard: string;
   /**
-   * Characters who alone learned what this turn revealed (ADR 0026): every player heard it, but
+   * Characters who alone learned what this turn revealed (ADR 0027): every player heard it, but
    * in the world only they know it. Others, and NPCs who were not there, cannot act on it.
    */
   readonly onlyKnownBy?: readonly string[];

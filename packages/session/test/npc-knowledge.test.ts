@@ -140,7 +140,7 @@ describe('NPC knowledge and tell (ADR 0024 R4)', () => {
     expect(seenBy(t, 'guest')).toContain('miller');
   });
 
-  it('a whisper is narrated to the table, while only the character learns it (ADR 0026)', () => {
+  it('a whisper is narrated to the table, while only the character learns it (ADR 0027)', () => {
     const t = table();
     const a = t.declare('host', 'hero-1', 'talk', ['keeper'], 'Quietly: who rang the bell?')!;
     t.ok(say(t, a, [tell('keeper', 'bell ringer', 'actor')]));
@@ -158,7 +158,7 @@ describe('NPC knowledge and tell (ADR 0024 R4)', () => {
     expect(t.session.projectFor('guest').journal).toEqual([]);
   });
 
-  it('presents privately only what the acting character alone learns (ADR 0026)', () => {
+  it('presents privately only what the acting character alone learns (ADR 0027)', () => {
     const t = table();
     const a = t.declare('host', 'hero-1', 'talk', ['keeper'], 'Who rang the bell?')!;
     expect(

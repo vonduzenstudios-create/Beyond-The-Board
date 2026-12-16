@@ -1918,7 +1918,7 @@ Adventures (amended 2026-12-15, ADR 0024)
   live in a separate private content repository, never in the
   public repository or public client bundles.
 
-Shared storytelling and character knowledge (approved 2026-12-16, ADR 0026)
+Shared storytelling and character knowledge (approved 2026-12-16, ADR 0027)
 - Reproduce the social experience of a tabletop session. By
   default the players hear the narration together, including
   conversations and in-character whispers to one character.
