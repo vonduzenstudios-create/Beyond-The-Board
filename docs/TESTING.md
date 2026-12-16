@@ -27,6 +27,14 @@ production build, and the client-build guard. GitHub Actions runs the same comma
   each read back from the drawn orientation with independent maths, flat rest inside the tray,
   forced timeouts and a cocked pose handled by the guided settle, sliced pre-simulation, and the
   search strategy.
+- `dice` full set (D3 part A, ADR 0025 addendum, `dice-set.test.ts`): for the d4, d6, d8, d10,
+  d12, d20 and percentile tens die: flat convex faces at one distance from the centre, counter-
+  clockwise winding, Euler's formula, size, each value once, opposite sums, the 12/24/24/10/60/60
+  symmetry rotations and every face reachable from every face; reading a d4 at its top point
+  (the same number upright on all three visible faces); d10 and tens die printing; every
+  percentile result 1 to 100 split and read back (00 and 0 is 100); 25 physics throws per result
+  per die read back from the drawn orientation with independent maths (d4 from the number at the
+  highest point), flat inside the tray.
 - `dice` gestures (D2, ADR 0026): release velocity in 16 directions, jitter smoothing, still and
   sparse input, stopped flicks; gentle drops, flick strength and roll direction, absurd speeds
   capped and the release kept inside the tray; the same gesture gives the same path for any result;
@@ -171,9 +179,11 @@ Open a section to see its rows; hover a total (Armor Class, Hit Point maximum, I
 bonus, spell save DC) to see its parts and their provenance. The same sheet opens in play from the
 character drawer of the play panel.
 
-## Dice lab (development prototype, D1 and D2)
+## Dice lab (development prototype, D1 to D3)
 
-A development-only page for the physical d20 prototype (ADR 0025). It is not part of the game.
+A development-only page for the physical dice prototype (ADR 0025). It is not part of the game.
+The **Die** menu picks the d4, d6, d8, d10, d12, d20 or percentile tens die (between rolls only).
+A d4 is read at its top point; a d10's 0 is shown as "0 (10)"; the tens die is ivory.
 
 - Locally: `pnpm dev`, then open http://localhost:5173/dice-lab.html.
 - Hosted, once merged to `main`:
@@ -205,9 +215,11 @@ visible die never moves or turns before playback, that the die is hidden once co
 frame before playback, and that it first appears inside the cup. Still pickups with Escape, and
 throws, are repeated at six camera positions besides the default, including the nearest zoom at 45 degrees and at
 the flattest angle, and with the follow camera still converging at shallow angles. It needs Playwright (present in the cloud development environment, not a
-repository dependency) and is not part of `pnpm check`. 142 of 142 checks passed on 2026-12-16.
+repository dependency) and is not part of `pnpm check`. D3 adds every result of every other die
+thrown with the cup, with the same frame-by-frame concealment checks, plus a Throw button roll per
+die. 260 of 260 checks passed on 2026-12-16.
 
-`pnpm bench:dice` runs the same check in Node (10,000 throws by default; `--throws`, `--search`,
+`pnpm bench:dice` runs the same check in Node (10,000 d20 throws by default; `--die d4` and so on for another die; `--throws`, `--search`,
 `--resim` change the counts) and exits non-zero on any mismatch. On 2026-12-15 the lab was driven
 with Playwright and headless Chromium: 5,000 throws, 0 mismatches.
 

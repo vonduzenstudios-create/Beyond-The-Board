@@ -1,7 +1,10 @@
 import {
   DEFAULT_GESTURE,
   DEFAULT_TABLE,
+  DIE_KINDS,
   DiceTable,
+  type DieKind,
+  type DieShape,
   type GestureSample,
   type ReleasedGesture,
   type RollPlan,
@@ -9,7 +12,8 @@ import {
   UP,
   clampToTray,
   cosmeticRandom,
-  createD20,
+  createDie,
+  dieValues,
   initPhysics,
   planRoll,
   quatFromUnitVectors,
@@ -17,9 +21,16 @@ import {
   throwFromGesture,
   throwSequence,
 } from '@btb/dice';
-import { PerspectiveCamera, Quaternion, Raycaster, Vector2, Vector3 } from 'three';
+import {
+  type MeshStandardMaterial,
+  PerspectiveCamera,
+  Quaternion,
+  Raycaster,
+  Vector2,
+  Vector3,
+} from 'three';
 import { CUP, DiceCup } from './cup';
-import { createDieMesh } from './die-mesh';
+import { IVORY, createDieMesh } from './die-mesh';
 import { PlaybackClock } from './playback-clock';
 import {
   type CancelReason,
@@ -32,7 +43,7 @@ import { projectToTray } from './tray-projection';
 
 /**
  * Dice lab: a development-only page for the dice prototype (D1 planning and playback, D2 mouse
- * throwing). It stands in for the session by drawing the authoritative result itself (or taking
+ * throwing, D3 the full set of dice). It stands in for the session by drawing the authoritative result itself (or taking
  * the one picked in the menu) at the moment of release, then asks the dice package for a throw
  * that lands on it and plays the recording back. The gesture only shapes the throw.
  */
@@ -40,6 +51,7 @@ import { projectToTray } from './tray-projection';
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const ui = {
   canvas: $<HTMLCanvasElement>('scene'),
+  dieKind: $<HTMLSelectElement>('die'),
   target: $<HTMLSelectElement>('target'),
   strength: $<HTMLInputElement>('strength'),
   speed: $<HTMLSelectElement>('speed'),
@@ -56,20 +68,64 @@ const ui = {
   batchOut: $('batch-out'),
 };
 
-ui.target.add(new Option('Random (stand-in for the session RNG)', 'random'));
-for (let n = 1; n <= 20; n++) ui.target.add(new Option(String(n), String(n)));
+const DIE_NAMES: Record<DieKind, string> = {
+  d4: 'd4 (read the number at the top point)',
+  d6: 'd6',
+  d8: 'd8',
+  d10: 'd10 (0 counts as 10)',
+  d12: 'd12',
+  d20: 'd20',
+  'd%': 'Percentile tens die (00 to 90)',
+};
+for (const kind of DIE_KINDS) ui.dieKind.add(new Option(DIE_NAMES[kind], kind));
+ui.dieKind.value = 'd20';
 
 const toQuaternion = (q: { x: number; y: number; z: number; w: number }) =>
   new Quaternion(q.x, q.y, q.z, q.w);
 
-const shape = createD20();
+/** How a value reads on the die: "0 (10)" for a d10's 10, otherwise what is printed. */
+const glyphOf = (value: number): string => {
+  const glyph = shape.glyphs[shape.labels.indexOf(value)] ?? String(value);
+  return Number(glyph) === value ? glyph : `${glyph} (${value})`;
+};
+
 const stage = createStage(ui.canvas, DEFAULT_TABLE.tray);
-const die = createDieMesh(shape);
-die.position.set(0, shape.inradius, 0);
-// Start resting flat with 20 up, as a die put down by hand would.
-const twenty = shape.normals[shape.labels.indexOf(20)]!;
-die.quaternion.copy(toQuaternion(quatFromUnitVectors(twenty, UP)));
+let shape: DieShape = createDie('d20');
+let die = createDieMesh(shape);
 stage.scene.add(die);
+
+/**
+ * Swaps the die on the tray for another kind, resting flat at the same spot with its highest
+ * value showing, as a die put down by hand would. Only between rolls (the control is locked
+ * otherwise), so no die in play ever changes.
+ */
+function useDie(kind: DieKind): void {
+  const at = die.position.clone();
+  stage.scene.remove(die);
+  die.geometry.dispose();
+  const old = die.material as MeshStandardMaterial;
+  old.map?.dispose();
+  old.dispose();
+  shape = createDie(kind);
+  // The percentile tens die is ivory, so a tens and units pair is easy to tell apart.
+  die = createDieMesh(shape, kind === 'd%' ? IVORY : undefined);
+  die.position.set(at.x, shape.inradius, at.z);
+  const values = dieValues(shape);
+  const face = shape.labels.indexOf(values[values.length - 1]!);
+  const toward = shape.reading === 'bottom' ? new Vector3(0, -1, 0) : UP;
+  die.quaternion.copy(toQuaternion(quatFromUnitVectors(shape.normals[face]!, toward)));
+  stage.scene.add(die);
+  playback = undefined;
+  ui.requested.textContent = '–';
+  ui.detected.textContent = '–';
+  ui.verdict.textContent = 'Throw the die';
+  ui.verdict.className = '';
+  ui.stats.replaceChildren();
+  const previous = ui.target.value;
+  ui.target.replaceChildren(new Option('Random (stand-in for the session RNG)', 'random'));
+  for (const v of values) ui.target.add(new Option(glyphOf(v), String(v)));
+  ui.target.value = values.includes(Number(previous)) ? previous : 'random';
+}
 const cup = new DiceCup();
 stage.scene.add(cup.object);
 addEventListener('resize', () => stage.resize());
@@ -91,9 +147,10 @@ const strategy = (): Strategy => (ui.strategy.value === 'search' ? 'search' : 's
 /** The authoritative result. In the game this comes from the session, never from the client. */
 function authoritativeResult(): number {
   if (ui.target.value !== 'random') return Number(ui.target.value);
+  const values = dieValues(shape);
   const buf = new Uint32Array(1);
   crypto.getRandomValues(buf);
-  return (buf[0]! % 20) + 1;
+  return values[buf[0]! % values.length]!;
 }
 
 function cosmeticSeed(): number {
@@ -103,8 +160,9 @@ function cosmeticSeed(): number {
 }
 
 /**
- * Reads the face up from the mesh as drawn, using three.js maths and the mesh's own quaternion:
- * independent of the planner's bookkeeping.
+ * Reads the result from the mesh as drawn, using three.js maths and the mesh's own quaternion:
+ * independent of the planner's bookkeeping. The face pointing up, or for a d4 the face it rests on
+ * (whose value is the number at the top point).
  */
 const scratch = new Vector3();
 function detectTopFace(orientation: Quaternion): {
@@ -112,9 +170,10 @@ function detectTopFace(orientation: Quaternion): {
   label: number;
   alignment: number;
 } {
+  const sign = shape.reading === 'bottom' ? -1 : 1;
   let best = { face: 0, label: 0, alignment: -Infinity };
   shape.normals.forEach((n, i) => {
-    const y = scratch.set(n.x, n.y, n.z).applyQuaternion(orientation).y;
+    const y = sign * scratch.set(n.x, n.y, n.z).applyQuaternion(orientation).y;
     if (y > best.alignment) best = { face: i, label: shape.labels[i]!, alignment: y };
   });
   return best;
@@ -163,6 +222,7 @@ let checking = false;
 
 /** Controls that start a simulation or change its settings. */
 const simulationControls = () => [
+  ui.dieKind,
   ui.throwButton,
   ui.target,
   ui.strength,
@@ -205,7 +265,7 @@ function startRoll(
   // re-oriented. A gesture throw leaves it to the cup: it is hidden only once covered.
   if (source.kind === 'button') die.visible = false;
   lockControls(true);
-  ui.requested.textContent = String(target);
+  ui.requested.textContent = glyphOf(target);
   ui.detected.textContent = '…';
   ui.verdict.textContent = 'Preparing throw…';
   ui.verdict.className = '';
@@ -321,9 +381,13 @@ function renderViews(): void {
   renderer.setScissorTest(false);
   renderer.setViewport(0, 0, w, h);
   renderer.render(scene, camera);
-  if (playback?.done) {
-    // Straight down, turned so the top number reads upright (its face's apex points up-screen).
-    const top = shape.faces[detectTopFace(die.quaternion).face]![0];
+  if (playback?.done && shape.reading === 'bottom') {
+    // Straight down at the top point of a d4: its number reads upright on the faces below it.
+    closeup.up.set(0, 0, -1);
+    closeup.position.set(die.position.x, die.position.y + 0.09, die.position.z);
+  } else if (playback?.done) {
+    // Straight down, turned so the top number reads upright (its face's first vertex up-screen).
+    const top = shape.faces[detectTopFace(die.quaternion).face]![0]!;
     const apex = shape.vertices[top]!;
     closeup.up.set(apex.x, apex.y, apex.z).applyQuaternion(die.quaternion).setY(0).normalize();
     closeup.position.set(die.position.x, die.position.y + 0.09, die.position.z);
@@ -341,7 +405,7 @@ function renderViews(): void {
 
 function settle(pb: Playback): void {
   const shown = detectTopFace(die.quaternion);
-  ui.detected.textContent = String(shown.label);
+  ui.detected.textContent = glyphOf(shown.label);
   const ok = shown.label === pb.plan.target;
   ui.verdict.textContent = ok
     ? pb.plan.method === 'physics'
@@ -357,6 +421,7 @@ function showStats(alignment?: number): void {
   if (!pb) return;
   const { plan } = pb;
   const rows: [string, string][] = [
+    ['Die', shape.name],
     ['Thrown by', describeSource(pb.source)],
     ...(pb.latencyMs !== undefined
       ? ([['Release → first frame', `${pb.latencyMs.toFixed(1)} ms`]] as [string, string][])
@@ -372,7 +437,7 @@ function showStats(alignment?: number): void {
   ];
   if (alignment !== undefined)
     rows.push([
-      'Tilt of top face',
+      'Tilt of resting face',
       `${((Math.acos(Math.min(1, alignment)) * 180) / Math.PI).toFixed(2)}°`,
     ]);
   ui.stats.replaceChildren(
@@ -515,10 +580,12 @@ interface BatchSummary {
   rests: Record<string, number>;
   ms: { p50: number; p95: number; max: number; mean: number };
   rollSeconds: { p50: number; p95: number; max: number };
+  die: string;
+  /** Matches per result, in ascending result order. */
   perTarget: number[];
 }
 
-/** Plans `count` throws (targets 1..20 in turn), checking each final drawn face. */
+/** Plans `count` throws (every result of the current die in turn), checking each final drawn face. */
 async function runBatch(
   count: number,
   strategy: Strategy,
@@ -530,13 +597,14 @@ async function runBatch(
   const times: number[] = [];
   const durations: number[] = [];
   const rests: Record<string, number> = {};
-  const perTarget = new Array<number>(21).fill(0);
+  const values = dieValues(shape);
+  const perTarget = new Array<number>(values.length).fill(0);
   let mismatches = 0;
   let guided = 0;
   let nonFlat = 0;
   const q = new Quaternion();
   for (let i = 0; i < count; i++) {
-    const target = (i % 20) + 1;
+    const target = values[i % values.length]!;
     const seed = Math.floor(random() * 2 ** 32);
     const t0 = performance.now();
     const it = planRoll(
@@ -553,7 +621,7 @@ async function runBatch(
     const f = plan.trajectory.finalOrientation();
     q.set(f.x, f.y, f.z, f.w).multiply(toQuaternion(plan.symmetry));
     if (detectTopFace(q).label !== target) mismatches++;
-    else perTarget[target]!++;
+    else perTarget[i % values.length]!++;
     if (plan.method === 'guided') guided++;
     if (strategy === 'search' && plan.matchedBy !== 'search') searchFallbacks++;
     for (const a of plan.attempts) {
@@ -585,7 +653,8 @@ async function runBatch(
       mean: times.reduce((a, b) => a + b, 0) / times.length,
     },
     rollSeconds: { p50: pct(sd, 0.5), p95: pct(sd, 0.95), max: sd[sd.length - 1]! },
-    perTarget: perTarget.slice(1),
+    die: shape.name,
+    perTarget,
   };
 }
 
@@ -608,7 +677,7 @@ async function runCheck(): Promise<void> {
       (n) => (ui.batchOut.textContent = `Running… ${n} / ${count}`),
     );
     ui.batchOut.textContent = [
-      `${s.throws} throws, all 20 results, matching by ${s.strategy}`,
+      `${s.die}: ${s.throws} throws, all ${s.perTarget.length} results, matching by ${s.strategy}`,
       `matches: ${s.throws - s.mismatches} / ${s.throws}  (min per result ${Math.min(...s.perTarget)})`,
       `guided settle: ${s.guided} (${pct(s.guided, s.throws)}%)`,
       ...(s.strategy === 'search'
@@ -630,6 +699,9 @@ async function runCheck(): Promise<void> {
 }
 
 ui.throwButton.addEventListener('click', throwDie);
+ui.dieKind.addEventListener('change', () => {
+  if (!ui.dieKind.disabled) useDie(ui.dieKind.value as DieKind);
+});
 addEventListener('keydown', (e) => {
   if (e.code === 'Space' && !(e.target instanceof HTMLSelectElement)) {
     e.preventDefault();
@@ -682,6 +754,13 @@ Object.assign(globalThis, {
   diceLab: {
     runBatch,
     throwDie,
+    /** Switches the die on the tray (as the panel's Die menu), between rolls only. */
+    setDie: (kind: DieKind) => {
+      if (ui.dieKind.disabled || pointerThrow.holding) return false;
+      ui.dieKind.value = kind;
+      useDie(kind);
+      return true;
+    },
     detectTopFace,
     /** Snapshot for browser interaction tests. */
     state: () => ({
@@ -690,6 +769,7 @@ Object.assign(globalThis, {
       rolling: !!playback && !playback.done,
       dieVisible: die.visible,
       cupVisible: cup.object.visible,
+      kind: shape.name,
       requested: playback?.plan.target,
       shown: playback?.done ? detectTopFace(die.quaternion).label : undefined,
       source: playback ? describeSource(playback.source) : undefined,
@@ -762,13 +842,19 @@ Object.assign(globalThis, {
   },
 });
 
+useDie('d20');
 lockControls(true);
 requestAnimationFrame(frame);
 initPhysics()
   .then(() => {
     table = new DiceTable(DEFAULT_TABLE);
     // Warm up Rapier and the JIT so the first real throw is timed fairly.
-    const warm = planRoll(table, shape, 20, throwSequence(DEFAULT_TABLE.tray, cosmeticRandom(1)));
+    const warm = planRoll(
+      table,
+      shape,
+      dieValues(shape)[0]!,
+      throwSequence(DEFAULT_TABLE.tray, cosmeticRandom(1)),
+    );
     while (!warm.next().done);
     lockControls(false);
     ui.throwButton.textContent = 'Throw (Space)';

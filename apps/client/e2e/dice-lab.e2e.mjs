@@ -1,6 +1,6 @@
 /* global document, PointerEvent, dispatchEvent, requestAnimationFrame -- used inside page.evaluate, which runs in the browser */
 /**
- * Browser interaction check for the dice lab (D2) in headless Chromium.
+ * Browser interaction check for the dice lab (D2, D3) in headless Chromium.
  *
  * Grabbing, carrying, gentle drops, cancelling, camera orbit and the Throw button use Playwright's
  * real mouse. Flicks are dispatched as DOM PointerEvents from the page at fixed 8 ms spacing,
@@ -551,6 +551,43 @@ for (const [k, polar] of [Math.PI * 0.42, Math.PI * 0.48].entries()) {
   check(/gentle/.test((await state()).source), `${label}: still release is a gentle drop`);
 }
 await page.evaluate(() => globalThis.diceLab.setFollow(false));
+
+// 12. The rest of the set (D3): every result of every other die, thrown with the cup, with the same
+// frame-by-frame concealment checks. `shown` is read from the drawn mesh (for a d4, from the face it
+// rests on, whose value is printed at the top point).
+await idle();
+await page.evaluate(() => globalThis.diceLab.setCamera(0.5, Math.PI * 0.3, 0));
+for (const kind of ['d4', 'd6', 'd8', 'd10', 'd12', 'd%']) {
+  await idle();
+  check(await page.evaluate((k) => globalThis.diceLab.setDie(k), kind), `${kind}: die switched`);
+  check((await state()).kind === kind, `${kind}: on the tray`);
+  const values = await page.$$eval('#target option', (options) =>
+    options.map((o) => o.value).filter((v) => v !== 'random'),
+  );
+  for (const [k, value] of values.entries()) {
+    const angle = (k * 2 * Math.PI) / values.length;
+    await concealedRun(
+      `${kind} ${value}`,
+      Number(value),
+      async ({ d, dx, dy }) => {
+        globalThis.__fire('pointerdown', d.x, d.y);
+        for (let i = 1; i <= 5; i++) {
+          await globalThis.__frame();
+          globalThis.__fire('pointermove', d.x + dx * i, d.y + dy * i);
+        }
+        globalThis.__fire('pointerup', d.x + dx * 5, d.y + dy * 5);
+      },
+      { dx: 14 * Math.cos(angle), dy: 10 * Math.sin(angle) },
+    );
+  }
+  // The Throw button too.
+  await page.selectOption('#target', values[0]);
+  await page.click('#throw');
+  await settled();
+  check((await state()).shown === Number(values[0]), `${kind}: Throw button shows ${values[0]}`);
+}
+await idle();
+await page.evaluate(() => globalThis.diceLab.setDie('d20'));
 
 s = await state();
 const lat = [...s.latencies].sort((a, b) => a - b);
