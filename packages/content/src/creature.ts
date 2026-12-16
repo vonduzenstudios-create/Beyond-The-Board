@@ -521,7 +521,7 @@ export function characterWeaponAttacks(
   const attacks: WeaponAttack[] = [];
   // A pack stands for its contents (ADR 0029): read the same expanded entries as carried weight.
   for (const entry of startingCarriedEntries(template, catalog.items) ?? []) {
-    const definition = catalog.items.get(entry.itemId);
+    const definition = entry.itemId === undefined ? undefined : catalog.items.get(entry.itemId);
     const weapon =
       definition?.kind === 'focus' && definition.focus.weapon !== undefined
         ? catalog.items.get(definition.focus.weapon)
