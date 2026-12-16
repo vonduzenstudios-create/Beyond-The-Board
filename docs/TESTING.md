@@ -31,7 +31,10 @@ production build. GitHub Actions runs the same command on every push and pull re
   capped and the release kept inside the tray; the same gesture gives the same path for any result;
   480 gesture throws over all 20 results. `apps/client` `pointer-throw.test.ts`: grabbing only the
   die with the main button, camera events stopped only on a grab, capture, release samples,
-  other pointers ignored, coalesced and out-of-order events, history limit, and every cancellation.
+  the grab offset (a still grab moves nothing), other pointers ignored, coalesced and out-of-order
+  events, history limit, and every cancellation. `cup.test.ts`: the cup drops straight over the
+  die and is ready for release only once covered at the release point. `tray-projection.test.ts`:
+  a finite, smooth pointer mapping over the camera's whole permitted range.
 - `spatial`: map building and walls, pathfinding (walls, corners, occupancy, budgets), visibility.
 - `content`: bundle loading, duplicate ids, cross-references, bad placements, objects, secrets,
   NPC data and the objective.
@@ -180,8 +183,14 @@ Browser interaction check (D2): with `pnpm build` and `pnpm preview` running, `n
 apps/client/e2e/dice-lab.e2e.mjs` drives the lab in headless Chromium: gentle drop, flicks in eight
 directions, an extreme flick, all 20 results by mouse, a grab attempt on a rolling die, Escape and
 lost focus, camera orbit on empty space, no camera movement while carrying, and the Throw button
-and Space. It needs Playwright (present in the cloud development environment, not a repository
-dependency) and is not part of `pnpm check`. 60 of 60 checks passed on 2026-12-15.
+and Space. Concealment is checked frame by frame from a per-frame log of the cup and the die
+(`diceLab.startFrameLog`): immediate clicks, releases during pickup, fast flicks within one frame
+and across frames, releases between animation frames and slow carries, each checking that a
+visible die never moves or turns before playback, that the die is hidden once covered and on the
+frame before playback, and that it first appears inside the cup. Still pickups with Escape, and
+throws, are repeated at six camera positions besides the default, including the nearest zoom at 45 degrees and at
+the flattest angle. It needs Playwright (present in the cloud development environment, not a
+repository dependency) and is not part of `pnpm check`. 124 of 124 checks passed on 2026-12-16.
 
 `pnpm bench:dice` runs the same check in Node (10,000 throws by default; `--throws`, `--search`,
 `--resim` change the counts) and exits non-zero on any mismatch. On 2026-12-15 the lab was driven

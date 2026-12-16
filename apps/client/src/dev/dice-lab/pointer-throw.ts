@@ -17,7 +17,9 @@ export interface PointerThrowHost {
   canPickUp(): boolean;
   /** Whether the pointer is over the die (generous, so it is easy to grab). */
   hitsDie(clientX: number, clientY: number): boolean;
-  /** The pointer projected onto the hold plane and clamped inside the tray. */
+  /** Where the die rests now (centre, on the tray plane): the grab keeps its offset from it. */
+  dieAt(): TrayPoint;
+  /** The pointer projected onto the tray plane (unclamped); undefined if the ray misses it. */
   trayPoint(clientX: number, clientY: number): TrayPoint | undefined;
   pickUp(at: TrayPoint): void;
   move(at: TrayPoint): void;
@@ -54,6 +56,8 @@ const HISTORY_SECONDS = 0.25;
 export class PointerThrow {
   private pointerId: number | undefined;
   private samples: GestureSample[] = [];
+  /** Die centre minus the grab point: added to every sample so a still grab does not move it. */
+  private offset: TrayPoint = { x: 0, z: 0 };
   private releasing = false;
 
   constructor(
@@ -75,13 +79,15 @@ export class PointerThrow {
     e.stopImmediatePropagation();
     this.pointerId = e.pointerId;
     this.samples = [];
+    const die = this.host.dieAt();
+    this.offset = { x: die.x - at.x, z: die.z - at.z };
     this.record(e, at);
     try {
       this.target.setPointerCapture(e.pointerId);
     } catch {
       // A pointer that is already gone cannot be captured; the hold still works until it ends.
     }
-    this.host.pickUp(at);
+    this.host.pickUp(die);
     return true;
   }
 
@@ -137,7 +143,7 @@ export class PointerThrow {
     const t = e.timeStamp / 1000;
     const prev = this.samples[this.samples.length - 1];
     if (prev && t < prev.t) return; // out-of-order coalesced event
-    this.samples.push({ t, x: at.x, z: at.z });
+    this.samples.push({ t, x: at.x + this.offset.x, z: at.z + this.offset.z });
     while (this.samples.length > 2 && this.samples[0]!.t < t - HISTORY_SECONDS)
       this.samples.shift();
   }

@@ -1,4 +1,4 @@
-/* global document, PointerEvent, dispatchEvent -- used inside page.evaluate, which runs in the browser */
+/* global document, PointerEvent, dispatchEvent, requestAnimationFrame -- used inside page.evaluate, which runs in the browser */
 /**
  * Browser interaction check for the dice lab (D2) in headless Chromium.
  *
@@ -13,6 +13,10 @@
  * Needs the `playwright` package and a Chromium it can launch (present in the cloud development
  * environment; not a repository dependency, and not part of `pnpm check`). Exits non-zero on any
  * failure. Prints a JSON summary with release-to-playback latencies.
+ *
+ * Concealment and continuity (PR 21 review) are checked frame by frame: the lab logs the cup and
+ * the die on every animation frame, and the pointer events are dispatched with animation frames
+ * (or none) between them, so what was drawn between events is checked, not only the result.
  */
 import { createRequire } from 'node:module';
 
@@ -37,6 +41,163 @@ await page.waitForFunction(() => !document.getElementById('throw').disabled, nul
 });
 
 const state = () => page.evaluate(() => globalThis.diceLab.state());
+
+// In-page helpers: dispatch a pointer event on the canvas, wait for an animation frame, busy-wait.
+await page.evaluate(() => {
+  const canvas = document.getElementById('scene');
+  globalThis.__fire = (type, x, y) =>
+    canvas.dispatchEvent(
+      new PointerEvent(type, {
+        pointerId: 42,
+        pointerType: 'mouse',
+        isPrimary: true,
+        button: type === 'pointermove' ? -1 : 0,
+        buttons: type === 'pointerup' ? 0 : 1,
+        clientX: x,
+        clientY: y,
+        bubbles: true,
+        cancelable: true,
+      }),
+    );
+  globalThis.__frame = () => new Promise((resolve) => requestAnimationFrame(() => resolve()));
+  globalThis.__busy = (ms) => {
+    const until = performance.now() + ms;
+    while (performance.now() < until);
+  };
+});
+
+const CUP = await page.evaluate(() => globalThis.diceLab.cup);
+const separations = [];
+
+/**
+ * Runs `script` in the page (pointer events with or without frames between them) with the frame
+ * log on, waits for the roll, then checks every frame up to and including the first playback
+ * frame:
+ * - until playback, a visible die never moves or turns, and a visible cup is over it;
+ * - once the cup covers the die (phase 'held'), the die is hidden until playback;
+ * - the die is hidden on the frame before playback begins, so its new orientation is never seen
+ *   to change;
+ * - on the first playback frame the die is inside the cup: within its mouth horizontally and
+ *   between its mouth and top vertically; then the cup lifts away.
+ */
+async function concealedRun(label, target, script, arg) {
+  await idle();
+  await page.selectOption('#target', String(target));
+  await page.evaluate(() => globalThis.diceLab.startFrameLog());
+  await page.evaluate(() => globalThis.__frame().then(globalThis.__frame));
+  const d = await dieAt();
+  await page.evaluate(script, { d, ...arg });
+  await settled();
+  const frames = await page.evaluate(() => globalThis.diceLab.stopFrameLog());
+  const s = await state();
+  check(s.shown === target, `${label}: shows the requested ${target} (shown ${s.shown})`);
+  const dts = frames
+    .slice(1)
+    .map((f, i) => f.t - frames[i].t)
+    .sort((a, b) => a - b);
+  console.info(
+    `     ${label}: release to first frame ${s.latencies.at(-1)?.toFixed(0)} ms (frame time p50 ${dts[Math.floor(dts.length / 2)]?.toFixed(0)} ms)`,
+  );
+  const first = frames.findIndex((f) => f.rolling);
+  if (first < 1) {
+    check(false, `${label}: playback frame logged after a resting frame`);
+    return;
+  }
+  const rest = frames[0];
+  const same = (a, b, eps) => a.every((v, i) => Math.abs(v - b[i]) <= eps);
+  let bad = [];
+  for (let i = 0; i < first; i++) {
+    const f = frames[i];
+    if (
+      f.dieVisible &&
+      !(same(f.die, rest.die, 1e-9) && same(f.dieQuaternion, rest.dieQuaternion, 1e-9))
+    )
+      bad.push(`frame ${i}: visible die moved or turned before playback`);
+    if (f.dieVisible && f.cupVisible && Math.hypot(f.cup[0] - f.die[0], f.cup[2] - f.die[2]) > 1e-6)
+      bad.push(
+        `frame ${i}: cup off the visible die by ${Math.hypot(f.cup[0] - f.die[0], f.cup[2] - f.die[2])} m`,
+      );
+    if (f.cupPhase === 'held' && f.dieVisible) bad.push(`frame ${i}: die visible through the cup`);
+  }
+  const before = frames[first - 1];
+  if (before.dieVisible) bad.push('die visible on the frame before playback');
+  const f = frames[first];
+  const sep = Math.hypot(f.cup[0] - f.die[0], f.cup[2] - f.die[2]);
+  separations.push(sep);
+  if (!f.dieVisible || !f.cupVisible)
+    bad.push('die and cup not both visible on the first playback frame');
+  if (sep > 0.002)
+    bad.push(`first playback frame: die ${(sep * 1000).toFixed(1)} mm from the cup's axis`);
+  if (!(f.die[1] > f.cup[1] && f.die[1] < f.cup[1] + CUP.height))
+    bad.push(
+      `first playback frame: die height ${f.die[1]} outside the cup (${f.cup[1]}..${f.cup[1] + CUP.height})`,
+    );
+  const lifted = frames
+    .slice(first + 1, first + 4)
+    .every((g) => g.cupPhase === 'lifting' || !g.cupVisible);
+  if (!lifted) bad.push('cup does not lift after the first playback frame');
+  check(
+    bad.length === 0,
+    `${label}: concealed until playback, die emerges inside the cup (${frames.length} frames, ${first} before playback, separation ${(sep * 1000).toFixed(2)} mm)`,
+  );
+  if (bad.length > 0) console.info(bad.slice(0, 6).join('\n'));
+}
+
+/** Click on the die (optionally off-centre), hold still across frames, press Escape. */
+async function stationaryPickup(label, offPx = { x: 0, y: 0 }) {
+  await idle();
+  await page.evaluate(() => globalThis.diceLab.startFrameLog());
+  await page.evaluate(() => globalThis.__frame());
+  const d = await dieAt();
+  const onCanvas = await page.evaluate(({ x, y }) => {
+    const r = document.getElementById('scene').getBoundingClientRect();
+    return x > r.left && x < r.right && y > r.top && y < r.bottom;
+  }, d);
+  check(onCanvas, `${label}: die on screen`);
+  await page.evaluate(
+    async ({ x, y }) => {
+      globalThis.__fire('pointerdown', x, y);
+      for (let i = 0; i < 4; i++) {
+        await globalThis.__frame();
+        globalThis.__fire('pointermove', x, y);
+      }
+      const until = performance.now() + 250;
+      while (performance.now() < until) await globalThis.__frame();
+    },
+    { x: d.x + offPx.x, y: d.y + offPx.y },
+  );
+  const held = await state();
+  check(held.holding, `${label}: picked up`);
+  await page.keyboard.press('Escape');
+  await page.evaluate(() => globalThis.__fire('pointerup', 0, 0));
+  await page.waitForTimeout(450);
+  const frames = await page.evaluate(() => globalThis.diceLab.stopFrameLog());
+  const rest = frames[0];
+  const last = frames.at(-1);
+  const moved = Math.hypot(
+    last.die[0] - rest.die[0],
+    last.die[1] - rest.die[1],
+    last.die[2] - rest.die[2],
+  );
+  const turned = Math.max(...last.dieQuaternion.map((v, i) => Math.abs(v - rest.dieQuaternion[i])));
+  const cupOff = Math.max(
+    ...frames
+      .filter((f) => f.cupVisible)
+      .map((f) => Math.hypot(f.cup[0] - rest.die[0], f.cup[2] - rest.die[2])),
+  );
+  check(
+    moved < 1e-7 && turned < 1e-9 && last.dieVisible,
+    `${label}: Escape leaves the die exactly where and as it was (moved ${moved.toExponential(1)} m)`,
+  );
+  check(cupOff < 1e-6, `${label}: cup stays over the die (max ${(cupOff * 1000).toFixed(3)} mm)`);
+  check(!(await state()).holding, `${label}: released`);
+}
+
+/** Pixel position `dx`, `dz` metres from the die on the felt (steep views only). */
+const nearDie = async (dx, dz) => {
+  const p = await page.evaluate(() => globalThis.diceLab.state().die);
+  return trayAt(p[0] + dx, p[2] + dz);
+};
 const dieAt = () => page.evaluate(() => globalThis.diceLab.dieOnScreen());
 const trayAt = (x, z) => page.evaluate(([a, b]) => globalThis.diceLab.trayOnScreen(a, b), [x, z]);
 const settled = () =>
@@ -134,6 +295,77 @@ check(
   `gentle drop shows the requested 13 (shown ${s.shown})`,
 );
 check(s.latencies.length === 1, 'release-to-playback latency recorded');
+
+// 1b. Stationary pickups at the default camera (PR 21 review, finding 2): picking the die up and
+// putting it down without moving the mouse leaves it exactly as it was.
+await stationaryPickup('default camera, centre click');
+await stationaryPickup('default camera, off-centre click', { x: 7, y: -5 });
+
+// 1c. Concealment and release continuity (finding 1), with and without frames between events.
+await concealedRun('immediate click (down and up, no frame between)', 5, ({ d }) => {
+  globalThis.__fire('pointerdown', d.x, d.y);
+  globalThis.__fire('pointerup', d.x, d.y);
+});
+await concealedRun('release during pickup (one frame after down)', 6, async ({ d }) => {
+  globalThis.__fire('pointerdown', d.x, d.y);
+  await globalThis.__frame();
+  globalThis.__fire('pointerup', d.x, d.y);
+});
+await concealedRun(
+  'fast flick within one frame',
+  7,
+  ({ d, e }) => {
+    globalThis.__fire('pointerdown', d.x, d.y);
+    for (let i = 1; i <= 6; i++) {
+      globalThis.__busy(8);
+      globalThis.__fire('pointermove', d.x + ((e.x - d.x) * i) / 6, d.y + ((e.y - d.y) * i) / 6);
+    }
+    globalThis.__fire('pointerup', e.x, e.y);
+  },
+  { e: await nearDie(0.09, -0.04) },
+);
+await concealedRun(
+  'fast flick across frames, released before the cup has covered',
+  8,
+  async ({ d, e }) => {
+    globalThis.__fire('pointerdown', d.x, d.y);
+    for (let i = 1; i <= 3; i++) {
+      await globalThis.__frame();
+      globalThis.__fire('pointermove', d.x + ((e.x - d.x) * i) / 3, d.y + ((e.y - d.y) * i) / 3);
+    }
+    globalThis.__fire('pointerup', e.x, e.y);
+  },
+  { e: await nearDie(-0.08, 0.05) },
+);
+await concealedRun(
+  'release between animation frames',
+  9,
+  async ({ d, e }) => {
+    globalThis.__fire('pointerdown', d.x, d.y);
+    for (let i = 1; i <= 8; i++) {
+      await globalThis.__frame();
+      globalThis.__fire('pointermove', d.x + ((e.x - d.x) * i) / 8, d.y + ((e.y - d.y) * i) / 8);
+    }
+    await globalThis.__frame();
+    await new Promise((resolve) => setTimeout(resolve, 6));
+    globalThis.__fire('pointerup', e.x, e.y);
+  },
+  { e: await nearDie(0.06, 0.06) },
+);
+await concealedRun(
+  'slow carry, still, then release',
+  10,
+  async ({ d, e }) => {
+    globalThis.__fire('pointerdown', d.x, d.y);
+    for (let i = 1; i <= 15; i++) {
+      await globalThis.__frame();
+      globalThis.__fire('pointermove', d.x + ((e.x - d.x) * i) / 15, d.y + ((e.y - d.y) * i) / 15);
+    }
+    for (let i = 0; i < 10; i++) await globalThis.__frame();
+    globalThis.__fire('pointerup', e.x, e.y);
+  },
+  { e: await nearDie(-0.05, -0.06) },
+);
 
 // 2. Flicks in eight directions, any direction relative to the camera, targets 1..8.
 for (let k = 0; k < 8; k++) {
@@ -256,6 +488,35 @@ await page.keyboard.press('Space');
 await settled();
 check((await state()).shown === 17, 'Space still lands on the requested 17');
 
+// 10. Pickup, put-down and throws across the permitted camera range (finding 2): nearest zoom at
+// 45 degrees (where pickup used to fail) and at the flattest angle, the farthest zoom, overhead.
+const cameras = [
+  [0.08, Math.PI / 4, 0],
+  [0.08, Math.PI * 0.48, 0],
+  [0.08, Math.PI * 0.48, 2.2],
+  [1.5, 0, 0],
+  [1.5, Math.PI * 0.48, -1],
+  [0.5, Math.PI * 0.3, 1],
+];
+for (const [k, [distance, polar, azimuth]] of cameras.entries()) {
+  const label = `camera ${distance} m, polar ${((polar * 180) / Math.PI).toFixed(0)}°, azimuth ${azimuth}`;
+  await idle();
+  await page.evaluate(
+    ([a, b, c]) => globalThis.diceLab.setCamera(a, b, c),
+    [distance, polar, azimuth],
+  );
+  await page.waitForTimeout(100);
+  await stationaryPickup(label, { x: 3, y: 2 });
+  await concealedRun(`${label}: throw`, 11 + k, async ({ d }) => {
+    globalThis.__fire('pointerdown', d.x, d.y);
+    for (let i = 1; i <= 5; i++) {
+      await globalThis.__frame();
+      globalThis.__fire('pointermove', d.x + 12 * i, d.y - 8 * i);
+    }
+    globalThis.__fire('pointerup', d.x + 60, d.y - 40);
+  });
+}
+
 s = await state();
 const lat = [...s.latencies].sort((a, b) => a - b);
 console.info(
@@ -263,6 +524,7 @@ console.info(
     failures: failures.length,
     mouseThrows: lat.length,
     latencyMs: { p50: lat[Math.floor(lat.length / 2)], max: lat.at(-1) },
+    firstFrameSeparationMm: Math.max(...separations) * 1000,
     userAgent: await page.evaluate(() => navigator.userAgent),
   }),
 );

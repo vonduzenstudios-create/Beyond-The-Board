@@ -3,8 +3,14 @@ import { CylinderGeometry, Group, Mesh, MeshStandardMaterial, TorusGeometry, Vec
 /**
  * An opaque leather dice cup, held mouth-down over the tray. While the player carries the die it
  * hides it completely, so the die's orientation is never seen before release; at release the cup
- * whips up and away and the die is first seen at its first recorded pose. Presentation only: it
- * has no collider and never touches the physics.
+ * whips up and away and the die is first seen at its first recorded pose, inside the cup's mouth.
+ * Presentation only: it has no collider and never touches the physics.
+ *
+ * Phases: `covering` drops straight down over the resting die (it does not slide, so the visible
+ * die is always under it); `held` follows the hand, catching up quickly if the hand moved while
+ * it was covering; `lifting` whips away from wherever it is. `readyForRelease` is true only once
+ * the die is covered and the cup sits exactly at the release point, so a throw never starts
+ * outside the cup.
  */
 
 export const CUP = {
@@ -17,11 +23,14 @@ export const CUP = {
 
 type Phase =
   | { kind: 'hidden' }
-  | { kind: 'covering'; t: number; from: Vector3 }
+  | { kind: 'covering'; t: number; from: Vector3; over: Vector3 }
   | { kind: 'held' }
   | { kind: 'lifting'; t: number; from: Vector3; dir: Vector3 };
 
 const COVER_SECONDS = 0.12;
+/** Catch-up rate (1/s) while held, and the distance below which the cup snaps to the hand. */
+const CATCH_UP = 30;
+const SNAP = 0.002;
 const LIFT_SECONDS = 0.3;
 
 export class DiceCup {
@@ -57,7 +66,7 @@ export class DiceCup {
     return this.phase.kind === 'covering' || this.phase.kind === 'lifting';
   }
 
-  /** The cup drops over the die at `x, z` (the die is hidden once covered). */
+  /** The cup drops straight down over the die at `x, z` (the die is hidden once covered). */
   cover(x: number, z: number): void {
     this.goal.set(x, CUP.hover, z);
     this.velocity.set(0, 0, 0);
@@ -65,14 +74,35 @@ export class DiceCup {
     this.object.position.set(x, CUP.hover + 0.06, z);
     this.object.rotation.set(0, 0, 0);
     this.object.visible = true;
-    this.phase = { kind: 'covering', t: 0, from: this.object.position.clone() };
+    this.phase = {
+      kind: 'covering',
+      t: 0,
+      from: this.object.position.clone(),
+      over: new Vector3(x, CUP.hover, z),
+    };
+  }
+
+  /** The current phase, for diagnostics. */
+  get phaseName(): Phase['kind'] {
+    return this.phase.kind;
   }
 
   get covered(): boolean {
     return this.phase.kind === 'held';
   }
 
-  /** Where the carried cup should be (it follows directly: no lag between hand and cup). */
+  /** Covered, and exactly at the hand's (release) point. */
+  get readyForRelease(): boolean {
+    const o = this.object.position;
+    return this.phase.kind === 'held' && o.x === this.goal.x && o.z === this.goal.z;
+  }
+
+  /** Horizontal distance from the cup's axis to a point. */
+  distanceTo(x: number, z: number): number {
+    return Math.hypot(this.object.position.x - x, this.object.position.z - z);
+  }
+
+  /** Where the carried cup should be. Takes effect once the die is covered. */
   moveTo(x: number, z: number): void {
     this.goal.set(x, CUP.hover, z);
   }
@@ -96,14 +126,15 @@ export class DiceCup {
     if (p.kind === 'covering') {
       p.t = Math.min(1, p.t + dt / COVER_SECONDS);
       const e = 1 - (1 - p.t) ** 3;
-      o.position.lerpVectors(p.from, this.goal, e);
+      o.position.lerpVectors(p.from, p.over, e);
       if (p.t >= 1) this.phase = { kind: 'held' };
       return;
     }
     if (p.kind === 'held') {
-      // Follow exactly; lean into the motion like a hand would.
+      // Follow the hand (catching up fast after covering); lean into the motion like a hand would.
       const prev = o.position.clone();
-      o.position.copy(this.goal);
+      if (o.position.distanceTo(this.goal) <= SNAP) o.position.copy(this.goal);
+      else o.position.lerp(this.goal, Math.min(1, dt * CATCH_UP));
       if (dt > 0) this.velocity.copy(o.position).sub(prev).divideScalar(dt);
       const k = Math.min(1, dt * 12);
       this.lean.lerp(this.velocity.clone().multiplyScalar(0.35), k);

@@ -40,9 +40,10 @@ budget. The optional search strategy costs p50 18 ms, p95 88 ms. **Quest: not me
 dice lab's Run check in the Quest Browser. The lab page draws one shadow map, which the game does
 not (ADR 0011).
 
-Mouse throwing (D2, ADR 0026), headless Chromium with software rendering: release to the first
-frame showing the die p50 3.7 ms, max 151 ms (one software-rendered frame). Not measured on a GPU
-browser or Quest.
+Mouse throwing (D2, ADR 0026), headless Chromium with software rendering (frames every 33 to
+117 ms): release to the first frame showing the die 3 to 101 ms when the cup already covered the
+die, 196 to 209 ms for an immediate click or flick, which waits for the cup's 0.12 s drop so the
+die is never seen to turn. Not measured on a GPU browser or Quest.
 
 ## How to measure
 

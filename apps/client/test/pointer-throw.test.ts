@@ -14,12 +14,21 @@ function setup(options: { canPickUp?: boolean } = {}) {
   const released: { samples: readonly GestureSample[]; t: number }[] = [];
   const cancelled: CancelReason[] = [];
   const captured = new Set<number>();
+  const pickedUpAt: TrayPoint[] = [];
+  const moves: TrayPoint[] = [];
   const host: PointerThrowHost = {
     canPickUp: () => options.canPickUp ?? true,
     hitsDie: (x, y) => Math.hypot(x - 100, y - 100) < 20,
     trayPoint: (x, y): TrayPoint => ({ x: x / 1000, z: y / 1000 }),
-    pickUp: () => calls.push('pickUp'),
-    move: () => calls.push('move'),
+    dieAt: () => ({ x: 0.1, z: 0.1 }),
+    pickUp: (at) => {
+      calls.push('pickUp');
+      pickedUpAt.push(at);
+    },
+    move: (at) => {
+      calls.push('move');
+      moves.push(at);
+    },
     release: (samples, t) => {
       calls.push('release');
       released.push({ samples, t });
@@ -35,7 +44,7 @@ function setup(options: { canPickUp?: boolean } = {}) {
     hasPointerCapture: (id: number) => captured.has(id),
   };
   const throws = new PointerThrow(target, host);
-  return { throws, calls, released, cancelled, captured };
+  return { throws, calls, released, cancelled, captured, pickedUpAt, moves };
 }
 
 let stopped = 0;
@@ -63,6 +72,32 @@ describe('mouse pick-up, carry and release', () => {
     expect(throws.holding).toBe(true);
     expect(captured.has(1)).toBe(true);
     expect(calls).toEqual(['pickUp']);
+  });
+
+  it('keeps the grab offset: a still grab off the die centre leaves the die where it rests', () => {
+    // Regression (PR 21 review): the pointer's projection was used as the die position, so a
+    // still click-and-hold moved the cup about 59 mm away from the die.
+    const { throws, released, pickedUpAt, moves } = setup();
+    throws.pointerDown(ev(112, 91, 0)); // 12 mm right of and 9 mm above the die's projection
+    expect(pickedUpAt).toEqual([{ x: 0.1, z: 0.1 }]);
+    throws.pointerMove(ev(112, 91, 30));
+    throws.pointerUp(ev(112, 91, 60));
+    for (const s of released[0]!.samples) {
+      expect(s.x).toBeCloseTo(0.1, 12);
+      expect(s.z).toBeCloseTo(0.1, 12);
+    }
+    expect(moves[0]!.x).toBeCloseTo(0.1, 12);
+    expect(moves[0]!.z).toBeCloseTo(0.1, 12);
+  });
+
+  it('moves the die by exactly the pointer movement from the grab point', () => {
+    const { throws, released } = setup();
+    throws.pointerDown(ev(110, 95, 0));
+    throws.pointerMove(ev(140, 75, 20));
+    throws.pointerUp(ev(150, 70, 40));
+    const last = released[0]!.samples.at(-1)!;
+    expect(last.x).toBeCloseTo(0.1 + 0.04, 12);
+    expect(last.z).toBeCloseTo(0.1 - 0.025, 12);
   });
 
   it('will not pick up while a roll is being prepared, rolled or checked', () => {
@@ -166,6 +201,7 @@ describe('interrupted gestures put the die down instead of throwing', () => {
         canPickUp: () => true,
         hitsDie: () => true,
         trayPoint: () => ({ x: 0, z: 0 }),
+        dieAt: () => ({ x: 0, z: 0 }),
         pickUp: () => undefined,
         move: () => undefined,
         release: () => void released.push({ samples: [], t: 0 }),

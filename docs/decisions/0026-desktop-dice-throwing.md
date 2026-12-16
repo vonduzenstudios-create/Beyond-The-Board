@@ -17,21 +17,43 @@ symmetry method and not adopting the experimental search strategy.
 
 ### 1. The die is carried in an opaque cup
 
-Pressing on the resting die drops a leather dice cup over it (0.12 s). From then on the die is
-hidden: the cup is opaque, mouth down, with a closed top. The cup follows the pointer exactly
-(clamped inside the tray) and leans into the motion. On release the cup whips up and back, away
-from the throw, and the die is first seen at its first recorded pose. Because no orientation was
-ever visible, any starting orientation, including the chosen symmetry, is as valid as any other.
-The cup is presentation only: no collider, no effect on the physics.
+Pressing on the resting die drops a leather dice cup straight down over it (0.12 s). The cup does
+not slide while it drops, so the visible die is always under it. Once it covers the die, the die
+is hidden: the cup is opaque, mouth down, with a closed top. The cup then follows the hand
+(clamped inside the tray), catching up quickly if the hand moved during the drop, and leans into
+the motion. Because no orientation was ever visible, any starting orientation, including the
+chosen symmetry, is as valid as any other. The cup is presentation only: no collider, no effect on
+the physics.
+
+**Release continuity.** The release gesture is captured and planned the moment the button is let
+go, so a quick click or flick still throws exactly as gestured. Playback, which is when the die's
+new orientation first appears, starts only when the plan is ready **and** the cup covers the die
+at the throw's release point. Until then the die is either visible, unmoved and unturned under the
+cup, or hidden inside it. On its first playback frame the die is inside the cup (on its axis,
+between mouth and top); the cup then whips up and back, away from the throw. A release before the
+cup has covered the die therefore waits for the drop to finish (up to 0.12 s plus the catch-up);
+that wait is included in the measured release latency.
+
+**Pickup.** The die keeps its offset from the grab point, so pressing anywhere on it and holding
+still moves nothing. The pointer is mapped to the felt (y = 0), not the 60 mm hold height: the
+camera can come within 6 cm of the felt, below the hold height, where pointer rays never meet that
+plane. Looking down at 30 degrees or more, the cup stays under the pointer (the ray meets the
+felt). Flatter views, down to the camera's limit of 3.6 degrees, move the die linearly in the
+camera's sideways and forward directions instead, since rays near the horizon meet the felt far
+away or not at all (`tray-projection.ts`). The mapping depends only on the camera, which cannot
+move while the die is held (a camera still coasting from an orbit is stopped at the grab), so one
+gesture always uses one mapping. The carried cup stays 36 mm clear of the walls, except that it
+can always return to the spot the die was picked up from.
 
 If the hold is interrupted (Escape, lost focus, a hidden tab, `pointercancel`, lost pointer
 capture), the cup lifts straight up and the die is put down where the cup is, with exactly the
-orientation it had when picked up: no throw, no new number.
+orientation it had when picked up: no throw, no new number. A pickup and put-down without moving
+the mouse leaves the die exactly where it was.
 
 ### 2. The gesture shapes the path, never the result
 
-`packages/dice/src/gesture.ts` (headless, device-independent) maps pointer samples on the tray's
-hold plane to a throw:
+`packages/dice/src/gesture.ts` (headless, device-independent) maps pointer samples on the tray to a
+throw:
 
 - **Release velocity**: a least-squares fit over the last 80 ms, including the release sample, so
   jitter is smoothed and a pointer that stopped before letting go gives a gentle drop. Sparse input
@@ -39,8 +61,7 @@ hold plane to a throw:
 - **Gentle drop** below 0.08 m/s: no push, a small random tumble.
 - **Flick**: horizontal speed capped at 2.2 m/s, a slight downward push, forward roll about the
   axis perpendicular to the motion (22 rad/s per m/s, capped at 45 rad/s) plus random tumble.
-- **Any direction**: samples are on the world tray plane, so direction is independent of the
-  camera.
+- **Any direction**: samples are on the world tray, so direction is independent of the camera.
 - **Containment**: samples are not clamped (a flick past the wall keeps its speed); the release
   point is clamped 36 mm inside the walls; the tray keeps its invisible walls and lid.
 
@@ -60,28 +81,37 @@ The die can be picked up only when nothing is being prepared, rolled or checked.
 
 ### 4. Latency
 
-The lab measures release to the first frame showing the die. Planning is still frame-sliced (or
+The lab measures release to the first frame showing the die, including any wait for the cup to
+cover it. Planning is still frame-sliced (or
 one-shot), and all D1 diagnostics remain.
 
-## Measurements (2026-12-15)
+## Measurements (2026-12-16, after the PR 21 review fixes)
 
 Headless Chromium 158 with software rendering on the cloud development container. **Desktop GPU
 browsers and Quest are not measured.**
 
 | Measure                                              | Value                                       |
 | ---------------------------------------------------- | ------------------------------------------- |
-| Browser interaction checks (`apps/client/e2e`)       | 60 of 60 passed                             |
-| Mouse throws in that run, all 20 results             | 24, every one showing the requested result  |
-| Release to first frame, p50 / max                    | 3.7 ms / 151 ms                             |
+| Browser interaction checks (`apps/client/e2e`)       | 124 of 124 passed                           |
+| Mouse throws in that run, all 20 results             | 36, every one showing the requested result  |
+| Die to cup axis on the first playback frame, max     | 0.000004 mm (12 frame-logged throws)        |
+| Still pickup and Escape, 8 at 7 camera positions     | die not moved (0 m) and never turned        |
+| Release to first frame, die already covered          | 3 to 101 ms (one software frame is ~100 ms) |
+| Release to first frame, immediate click or flick     | 196 to 209 ms (the cup's 0.12 s drop first) |
 | Headless gesture throws (unit test), 20 results × 24 | 480, 0 mismatches, all flat inside the tray |
 
-The maximum latency is one software-rendered frame (about 100 to 150 ms here); planning itself is
-about 2 ms (ADR 0025). On a real GPU the wait for the next frame is at most one display frame.
+Software rendering here draws a frame every 33 to 117 ms, so these latencies are mostly frame
+waits; planning itself is about 2 ms (ADR 0025). Not measured on a GPU: at 60 Hz a release with
+the die already covered should take one or two display frames, and an immediate click about the
+cup's 0.12 s drop plus a frame or two.
 
 ## Consequences and risks
 
 - **Feel is unverified by a person.** Speeds, spin and cup motion are first guesses tuned in a
   headless browser; the constants are in `DEFAULT_GESTURE` and `cup.ts`.
+- **A very quick click or flick waits for the cup.** It is thrown exactly as gestured, but the
+  die appears up to about 0.12 s later than it would without the cup. A faster drop would shorten
+  this; the feel has not been judged by a person.
 - **Flick tests use dispatched pointer events.** Headless software rendering delivers real mouse
   moves only about every 100 ms, too slowly to flick, so flicks in the browser check are DOM pointer
   events at 8 ms spacing through the same listeners; grabbing, gentle drops, cancelling and camera

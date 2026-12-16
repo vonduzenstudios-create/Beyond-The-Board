@@ -17,8 +17,8 @@ import {
   throwFromGesture,
   throwSequence,
 } from '@btb/dice';
-import { Plane, PerspectiveCamera, Quaternion, Raycaster, Vector2, Vector3 } from 'three';
-import { DiceCup } from './cup';
+import { PerspectiveCamera, Quaternion, Raycaster, Vector2, Vector3 } from 'three';
+import { CUP, DiceCup } from './cup';
 import { createDieMesh } from './die-mesh';
 import { PlaybackClock } from './playback-clock';
 import {
@@ -28,6 +28,7 @@ import {
   attachPointerThrow,
 } from './pointer-throw';
 import { createStage } from './scene';
+import { projectToTray } from './tray-projection';
 
 /**
  * Dice lab: a development-only page for the dice prototype (D1 planning and playback, D2 mouse
@@ -146,6 +147,11 @@ interface Playback {
   readonly source: Source;
   /** Milliseconds from mouse release to the first frame showing the die (gesture throws). */
   latencyMs?: number;
+  /**
+   * A gesture throw whose plan is ready but whose cup has not yet covered the die at the release
+   * point. Playback (and with it the die's new orientation) starts only once it has.
+   */
+  waiting: boolean;
   done: boolean;
 }
 
@@ -195,8 +201,9 @@ function startRoll(
 ): void {
   if (!table) return;
   playback = undefined;
-  // Hidden until release: the die is first seen at its first recorded pose, never re-oriented.
-  die.visible = false;
+  // A button throw hides the die at once: it is first seen at its first recorded pose, never
+  // re-oriented. A gesture throw leaves it to the cup: it is hidden only once covered.
+  if (source.kind === 'button') die.visible = false;
   lockControls(true);
   ui.requested.textContent = String(target);
   ui.detected.textContent = '…';
@@ -240,9 +247,22 @@ function advancePlanning(budgetMs: number): void {
     worstSliceMs: p.worstSliceMs,
     clock: new PlaybackClock(),
     source: p.source,
+    waiting: p.source.kind === 'gesture',
     done: false,
   };
-  if (p.source.kind === 'gesture') cup.lift(p.source.direction.x, p.source.direction.y);
+  if (!playback.waiting) beginPlayback();
+  else ui.verdict.textContent = 'Releasing…';
+}
+
+/** Gesture throws: the plan is ready; start once the cup covers the die at the release point. */
+function tryBeginPlayback(pb: Playback): void {
+  if (!pb.waiting || !cup.readyForRelease) return;
+  pb.waiting = false;
+  if (pb.source.kind === 'gesture') cup.lift(pb.source.direction.x, pb.source.direction.y);
+  beginPlayback();
+}
+
+function beginPlayback(): void {
   lockControls(false);
   ui.verdict.textContent = 'Rolling…';
   showStats();
@@ -254,11 +274,15 @@ function frame(now: number): void {
   const dt = (now - last) / 1000;
   last = now;
   if (planning) advancePlanning(SLICE_BUDGET_MS);
+  // Playback may begin only if the cup already covered the die on an earlier frame, so at least
+  // one frame shows the covered cup with the die hidden before the die's new orientation exists.
+  const coveredBefore = cup.covered;
   cup.update(dt);
   // Once the cup covers the die, the die is out of sight until its throw's first recorded pose.
-  if (pointerThrow.holding && cup.covered) die.visible = false;
+  if (cup.covered && (pointerThrow.holding || playback?.waiting || planning)) die.visible = false;
+  if (playback?.waiting && coveredBefore) tryBeginPlayback(playback);
   const pb = playback;
-  if (pb && !pb.done) {
+  if (pb && !pb.done && !pb.waiting) {
     const first = pb.latencyMs === undefined && pb.source.kind === 'gesture';
     const elapsed = pb.clock.tick(dt, Number(ui.speed.value));
     const pose = pb.plan.trajectory.sample(elapsed);
@@ -279,7 +303,10 @@ function frame(now: number): void {
   if (ui.follow.checked) {
     stage.controls.target.lerp(die.position, Math.min(1, dt * 4));
   }
-  stage.controls.update();
+  // The camera stays exactly still while the die is held, even if an orbit was still coasting
+  // (damping) when the die was grabbed: the pointer-to-tray mapping must not change mid-gesture.
+  if (!pointerThrow.holding) stage.controls.update();
+  frameLog.record(now);
   renderViews();
   requestAnimationFrame(frame);
 }
@@ -369,8 +396,6 @@ function describeSource(source: Source): string {
 const latencies: number[] = [];
 const raycaster = new Raycaster();
 const pointerNdc = new Vector2();
-const holdPlane = new Plane(new Vector3(0, 1, 0), -DEFAULT_GESTURE.holdHeight);
-const hit = new Vector3();
 
 function rayAt(clientX: number, clientY: number): void {
   const rect = ui.canvas.getBoundingClientRect();
@@ -381,9 +406,20 @@ function rayAt(clientX: number, clientY: number): void {
   raycaster.setFromCamera(pointerNdc, stage.camera);
 }
 
+/**
+ * The carried cup stays clear of the walls, except that it may always return to the spot the die
+ * was picked up from (a die resting near a wall), so a still pickup and put-down moves nothing.
+ */
 function moveCup(at: TrayPoint): void {
   const c = clampToTray(at.x, at.z, DEFAULT_TABLE.tray, DEFAULT_GESTURE.wallMargin);
-  cup.moveTo(c.x, c.z);
+  const o = pickedFrom?.position;
+  const within = (v: number, clamped: number, origin: number | undefined): number =>
+    origin === undefined || clamped === v
+      ? clamped
+      : v < clamped
+        ? Math.max(v, Math.min(clamped, origin))
+        : Math.min(v, Math.max(clamped, origin));
+  cup.moveTo(within(at.x, c.x, o?.x), within(at.z, c.z, o?.z));
 }
 
 let orbitStarts = 0;
@@ -401,16 +437,22 @@ const pointerThrow = new PointerThrow(ui.canvas, {
   },
   // Unclamped, so a flick that runs past the walls keeps its speed; the cup and the release point
   // are clamped inside the tray.
-  trayPoint: (x, y): TrayPoint | undefined => {
-    rayAt(x, y);
-    if (!raycaster.ray.intersectPlane(holdPlane, hit)) return undefined;
-    return { x: hit.x, z: hit.z };
+  // Works at every permitted camera angle and zoom (see tray-projection.ts).
+  trayPoint: (x, y): TrayPoint => {
+    const rect = ui.canvas.getBoundingClientRect();
+    return projectToTray(
+      stage.camera,
+      stage.controls.target,
+      ((x - rect.left) / rect.width) * 2 - 1,
+      -((y - rect.top) / rect.height) * 2 + 1,
+    );
   },
+  dieAt: () => ({ x: die.position.x, z: die.position.z }),
   pickUp: (at) => {
     stage.controls.enabled = false;
     pickedFrom = { position: die.position.clone(), quaternion: die.quaternion.clone() };
     lockControls(true);
-    cup.cover(die.position.x, die.position.z);
+    cup.cover(at.x, at.z);
     moveCup(at);
     ui.verdict.textContent = 'Holding: release to throw (Esc puts it down)';
     ui.verdict.className = '';
@@ -429,6 +471,9 @@ const pointerThrow = new PointerThrow(ui.canvas, {
     const direction = new Vector2(v.x, v.z);
     if (direction.lengthSq() > 0) direction.normalize();
     pickedFrom = undefined;
+    // The cup carries the die to the (clamped) release point before it lifts: the die's first
+    // recorded pose is there, inside the cup's mouth.
+    cup.moveTo(gesture.params.position.x, gesture.params.position.z);
     startRoll(target, seed, retriesOf(gesture.params, random), {
       kind: 'gesture',
       gesture,
@@ -443,7 +488,8 @@ const pointerThrow = new PointerThrow(ui.canvas, {
     pickedFrom = undefined;
     if (from) {
       die.quaternion.copy(from.quaternion);
-      die.position.set(cup.object.position.x, from.position.y, cup.object.position.z);
+      const at = cup.covered ? cup.object.position : from.position;
+      die.position.set(at.x, from.position.y, at.z);
     }
     die.visible = true;
     cup.liftStraight();
@@ -589,6 +635,46 @@ addEventListener('keydown', (e) => {
   }
 });
 
+/**
+ * Per-frame record of the cup and the die, for browser tests that check what was on screen
+ * between pointer events (not only the final result). Off unless a test starts it.
+ */
+interface FrameRecord {
+  t: number;
+  holding: boolean;
+  waiting: boolean;
+  rolling: boolean;
+  cupPhase: string;
+  cupVisible: boolean;
+  cup: [number, number, number];
+  dieVisible: boolean;
+  die: [number, number, number];
+  dieQuaternion: [number, number, number, number];
+}
+const frameLog = {
+  on: false,
+  frames: [] as FrameRecord[],
+  record(t: number): void {
+    if (!this.on) return;
+    const c = cup.object.position;
+    const d = die.position;
+    const q = die.quaternion;
+    this.frames.push({
+      t,
+      holding: pointerThrow.holding,
+      waiting: !!playback?.waiting,
+      rolling: !!playback && !playback.done && !playback.waiting,
+      cupPhase: cup.phaseName,
+      cupVisible: cup.object.visible,
+      cup: [c.x, c.y, c.z],
+      dieVisible: die.visible,
+      die: [d.x, d.y, d.z],
+      dieQuaternion: [q.x, q.y, q.z, q.w],
+    });
+    if (this.frames.length > 2000) this.frames.shift();
+  },
+};
+
 // Automation hook for the headless check in docs/TESTING.md.
 Object.assign(globalThis, {
   diceLab: {
@@ -625,7 +711,30 @@ Object.assign(globalThis, {
       orbitStarts,
       cancellations: [...cancellations],
       camera: stage.camera.position.toArray(),
+      die: die.position.toArray(),
     }),
+    /** Starts (and clears) the per-frame log. */
+    startFrameLog: () => {
+      frameLog.frames = [];
+      frameLog.on = true;
+    },
+    /** Stops the per-frame log and returns it. */
+    stopFrameLog: (): FrameRecord[] => {
+      frameLog.on = false;
+      return frameLog.frames;
+    },
+    /** The cup's geometry, for tests that check the die is inside it. */
+    cup: CUP,
+    /** Aims the camera at the die from `distance` and `polar` radians from straight above. */
+    setCamera: (distance: number, polar: number, azimuth = 0) => {
+      const c = stage.controls;
+      c.target.set(die.position.x, 0, die.position.z);
+      const d = Math.min(c.maxDistance, Math.max(c.minDistance, distance));
+      const p = Math.min(c.maxPolarAngle, Math.max(c.minPolarAngle, polar));
+      stage.camera.position.setFromSphericalCoords(d, p, azimuth).add(c.target);
+      c.update();
+      return { distance: d, polar: p };
+    },
     /** The die's centre in client pixels, for tests that grab it. */
     dieOnScreen: () => {
       const p = die.position.clone().project(stage.camera);
@@ -635,9 +744,9 @@ Object.assign(globalThis, {
         y: rect.top + ((1 - p.y) / 2) * rect.height,
       };
     },
-    /** Client pixels of a point on the hold plane, for tests that aim a throw. */
+    /** Client pixels of a point on the felt, for tests that aim a throw (steep views). */
     trayOnScreen: (x: number, z: number) => {
-      const p = new Vector3(x, DEFAULT_GESTURE.holdHeight, z).project(stage.camera);
+      const p = new Vector3(x, 0, z).project(stage.camera);
       const rect = ui.canvas.getBoundingClientRect();
       return {
         x: rect.left + ((p.x + 1) / 2) * rect.width,
