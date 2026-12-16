@@ -131,8 +131,9 @@ quality, latency or reliability.
 The mock's unclean turns are the mock's own simple rules (it hands over a key on a persuasion
 success, for example); they show that the scores flag such rulings. The five Ratcatcher pairs ruled
 differently are one probe under every GM: the mock matches the companion's authored topic text,
-which the `lean` arm leaves out, so in `lean` it records a fact instead. Ruling contexts in the
-Ratcatcher set average about 26,100 characters in `full` and 22,900 in `lean` (12 % less); in the
+which the `lean` arm leaves out, so in `lean` it records a fact instead. Under the mock, ruling
+contexts in the Ratcatcher set average about 26,100 characters in `full` and 22,900 in `lean` (12 %
+less; 23,200 and 20,300 with the reference rulings); in the
 Old Crypt, which has little descriptive NPC content, the arms barely differ, so the Old Crypt set
 only validates the harness. Negative controls in `apps/server/test/gm/evaluation.test.ts` play bad
 rulings through the real session and check each is flagged: a wrong purpose, an unnecessary check,
@@ -169,7 +170,8 @@ Not authorized by issue #72. A proposal for the owner to decide on scope and spe
 ### Known limitations
 
 - The Ratcatcher is solo (owner decision D4): cooperation is between the hero and NPCs (the
-  companion, the captor), not between two players.
+  companion and other NPCs), not between two players. Multi-player cooperation needs a module with
+  two player characters.
 - Setup acts the engine settles alone are not scripted; if a GM were asked, the mock answers. The
   fingerprints prove this stayed identical across arms for every pair.
 - Only the first turn of a probe starts from a state shared by both arms.
