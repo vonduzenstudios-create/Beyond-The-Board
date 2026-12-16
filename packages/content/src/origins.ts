@@ -709,14 +709,26 @@ export const ClassDefinitionSchema = z
       if (resourceIds.has(resource.id))
         problem(`resource "${resource.id}" is declared twice`, ['id']);
       resourceIds.add(resource.id);
-      const feature = definition.features.find((f) => f.name === resource.feature);
-      if (!feature) {
+      // One unconditional feature: a resource of a feature the character may not have (an
+      // option's, through `when`) or of one of several same-named features would be granted
+      // by level alone (C3f review).
+      const named = definition.features.filter((f) => f.name === resource.feature);
+      const feature = named[0];
+      const firstUse = resource.uses[0];
+      const firstAmount = resource.amount?.byLevel[0];
+      if (named.length === 0) {
         problem(`no feature named "${resource.feature}"`, ['feature']);
-      } else if (resource.uses[0]!.level !== (feature.level ?? 1)) {
+      } else if (named.length > 1) {
+        problem(`${named.length} features are named "${resource.feature}"; name one`, ['feature']);
+      } else if (feature!.when) {
         problem(
-          `uses start at the feature's level ${feature.level ?? 1}, not ${resource.uses[0]!.level}`,
-          ['uses'],
+          `"${resource.feature}" applies only with one option; a resource needs a feature every character of the class has`,
+          ['feature'],
         );
+      } else if (firstUse && firstUse.level !== (feature!.level ?? 1)) {
+        problem(`uses start at the feature's level ${feature!.level ?? 1}, not ${firstUse.level}`, [
+          'uses',
+        ]);
       }
       for (const [key, points] of [
         ['uses', resource.uses],
@@ -726,7 +738,7 @@ export const ClassDefinitionSchema = z
           problem(`a breakpoint is past featuresThroughLevel`, [key]);
         }
       }
-      if (resource.amount && resource.amount.byLevel[0]!.level !== resource.uses[0]!.level) {
+      if (firstUse && firstAmount && firstAmount.level !== firstUse.level) {
         problem('the amount starts at the same level as the uses', ['amount']);
       }
     });

@@ -165,7 +165,10 @@ system for phase 6; it does not exist yet.
     its features: the feature by name, uses by class level as breakpoints (from the feature's
     level, values never decreasing), what a Short Rest and a Long Rest restore (`none`, `one`
     expended use, `all`), an optional second value by level (Arcane Recovery's combined slot
-    levels), and the SRD page. Breakpoints stop at `featuresThroughLevel`: above it the build
+    levels), and the SRD page. The feature must be exactly one feature of the class that every
+    character of the class has: a feature with `when` (one option's) or a name shared by several
+    features is rejected, because the build grants a resource by class level alone; conditional
+    resources are not supported yet. Breakpoints stop at `featuresThroughLevel`: above it the build
     gives no number for the resource and adds a coverage note, so levels 1 to 20 stay valid and
     nothing is extrapolated. The build reports each resource the character has at its class
     level with its source and provenance. There are no counters, no spending and no rests: those

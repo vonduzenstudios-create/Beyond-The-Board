@@ -21,6 +21,8 @@ import longbow from '../../../content/items/longbow.json';
 import longsword from '../../../content/items/longsword.json';
 import shortbow from '../../../content/items/shortbow.json';
 import fighterData from '../../../content/classes/fighter.json';
+import clericData from '../../../content/classes/cleric.json';
+import wizardData from '../../../content/classes/wizard.json';
 import thiefData from '../../../content/subclasses/thief.json';
 import { classFiles, creatureData, criminalRogueData, originFiles } from './fixtures';
 
@@ -493,6 +495,52 @@ describe('class resources (C3f)', () => {
         r[1]!.id = 'second-wind';
       }),
     ).toContain('resource "second-wind" is declared twice');
+    // Two features named "Weapon Mastery" (levels 1 and 4): ambiguous.
+    expect(
+      issues((r) => {
+        r[0]!.feature = 'Weapon Mastery';
+      }),
+    ).toContain('2 features are named "Weapon Mastery"; name one');
+  });
+
+  it('reports empty breakpoint lists as issues on their paths, without throwing', () => {
+    const fighterCopy = JSON.parse(JSON.stringify(fighterData)) as {
+      resources: { uses: unknown[] }[];
+    };
+    fighterCopy.resources[0]!.uses = [];
+    const noUses = ClassDefinitionSchema.safeParse(fighterCopy);
+    expect(noUses.success).toBe(false);
+    expect(noUses.error!.issues.map((i) => i.path.join('.'))).toContain('resources.0.uses');
+
+    const wizardCopy = JSON.parse(JSON.stringify(wizardData)) as {
+      resources: { amount: { byLevel: unknown[] } }[];
+    };
+    wizardCopy.resources[0]!.amount.byLevel = [];
+    const noAmount = ClassDefinitionSchema.safeParse(wizardCopy);
+    expect(noAmount.success).toBe(false);
+    expect(noAmount.error!.issues.map((i) => i.path.join('.'))).toContain(
+      'resources.0.amount.byLevel',
+    );
+
+    // A non-empty amount still has to start with the uses.
+    const lateAmount = JSON.parse(JSON.stringify(wizardData)) as {
+      resources: { amount: { byLevel: { level: number; value: number }[] } }[];
+    };
+    lateAmount.resources[0]!.amount.byLevel = [{ level: 3, value: 2 }];
+    expect(
+      ClassDefinitionSchema.safeParse(lateAmount).error!.issues.map((i) => i.message),
+    ).toContain('the amount starts at the same level as the uses');
+  });
+
+  it('rejects a resource of a feature only one Divine Order has', () => {
+    const copy = JSON.parse(JSON.stringify(clericData)) as {
+      resources: { feature: string; uses: { level: number; value: number }[] }[];
+    };
+    copy.resources[0]!.feature = 'Divine Order: Protector';
+    copy.resources[0]!.uses = [{ level: 1, value: 2 }];
+    expect(ClassDefinitionSchema.safeParse(copy).error!.issues.map((i) => i.message)).toContain(
+      '"Divine Order: Protector" applies only with one option; a resource needs a feature every character of the class has',
+    );
   });
 });
 
