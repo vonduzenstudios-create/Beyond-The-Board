@@ -238,7 +238,8 @@ function baselineOf(recordedRequests: readonly ProviderRequest[]): Record<string
       ? (git(privateRoot, 'status', '--porcelain', '--', 'adventures', 'creatures') ?? '') !== ''
       : false,
     gmConfig: sha256(readFileSync(values['gm-config'], 'utf8')),
-    probeSet: sha256(setText),
+    // Parsed, so reformatting the file keeps the pin; any change to its content does not.
+    probeSet: sha256(JSON.stringify(JSON.parse(setText))),
     systemPrompts: sha256([...prompts].sort().join('\u0000')),
     arms: arms.map((arm) => ({ id: arm.id, config: arm.config })),
     gameMasterIds,
