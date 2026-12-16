@@ -259,6 +259,17 @@ function revealDc(context: AdjudicationContext): boolean {
  * winning someone over helps without solving the whole adventure in one roll. Asking again later
  * gets the next.
  */
+/**
+ * Whether an NPC would give up a secret unasked (task #74): every topic of theirs that reveals it
+ * is either without authored disclosure conditions or free now. A topic that takes a check, or is
+ * withheld, is never a gift.
+ */
+function freelyTold(npc: SceneCreature, secretId: string): boolean {
+  return (npc.mind?.topics ?? [])
+    .filter((topic) => topic.secretId === secretId)
+    .every((topic) => topic.disclosure === undefined || topic.disclosure === 'free');
+}
+
 function friendlyGifts(
   context: AdjudicationContext,
   a: Analysis,
@@ -281,7 +292,11 @@ function friendlyGifts(
     }
   }
   for (const secret of context.scene.secrets) {
-    if (secret.toldBy.includes(npc.id) && secret.kind === 'secret-door') {
+    if (
+      secret.toldBy.includes(npc.id) &&
+      secret.kind === 'secret-door' &&
+      freelyTold(npc, secret.id)
+    ) {
       gifts.push({ category: 'discovery', secretId: secret.id, knownBy: 'party' });
     }
   }

@@ -45,5 +45,8 @@ export function aboutTopic(
     text,
     withAbout.map((topic) => topic.about!),
   );
-  return about === undefined ? undefined : withAbout.find((topic) => topic.about === about)?.topic;
+  if (about === undefined) return undefined;
+  // Two topics with the same `about` are ambiguous: volunteer neither.
+  const matches = withAbout.filter((topic) => topic.about === about);
+  return matches.length === 1 ? matches[0]!.topic : undefined;
 }
