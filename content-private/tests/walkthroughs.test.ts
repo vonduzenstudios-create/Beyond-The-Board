@@ -1,5 +1,6 @@
 import { conditionHolds, createSaveFile, restoreSession } from '@btb/session';
-import { describe, expect, it } from 'vitest';
+import { describe, expect } from 'vitest';
+import { available, every } from './every';
 import {
   downTheHatch,
   feedTheChestForTheKey,
@@ -14,16 +15,7 @@ import {
   toTheWorkshop,
   upToTheCountingRoom,
 } from './route';
-import {
-  cite,
-  citeCheck,
-  content,
-  gameMasterIds,
-  rule,
-  Steps,
-  table,
-  type Richness,
-} from './table';
+import { cite, citeCheck, close, content, rule } from './table';
 
 /**
  * The Ratcatcher's paper walkthroughs (Start-Here packet, checked against manuscript v1.1) as
@@ -33,50 +25,6 @@ import {
  * Walkthroughs 4 (Oswald killed) and 6 (split group, alarm while another watches) need combat
  * and the clock, which are outside the R8 text trial (owner decision D4): see README.
  */
-const RICHNESS: Richness[] = ['full', 'lean'];
-
-/** What must not differ between GMs or context richness: every mechanical outcome. */
-function mechanics(s: Steps) {
-  const { adventureState, objectivesCompleted, endingId, interactionsSucceeded, objects, keys } =
-    s.state;
-  return {
-    adventureState,
-    objectivesCompleted,
-    endingId,
-    interactionsSucceeded,
-    objects: Object.fromEntries(
-      Object.entries(objects).map(([id, o]) => [id, [o.state, o.carriedBy]]),
-    ),
-    keys,
-  };
-}
-
-function every(name: string, body: (s: Steps, where: string) => Promise<void>) {
-  it(name, async () => {
-    let first: { where: string; mechanics: unknown } | undefined;
-    for (const gameMasterId of gameMasterIds()) {
-      for (const richness of RICHNESS) {
-        const { t, gm } = table(gameMasterId, richness);
-        const s = new Steps(t, gm);
-        const where = `${gameMasterId}/${richness}`;
-        await body(s, where);
-        const now = mechanics(s);
-        if (first) expect(now, `${where} differs from ${first.where}`).toEqual(first.mechanics);
-        else first = { where, mechanics: now };
-      }
-    }
-  });
-}
-
-/** Whether an authored interaction's requirement holds now (so citing it would be accepted). */
-function available(s: Steps, interactionId: string): boolean {
-  const interaction = s.world.adventure.interactions.find((entry) => entry.id === interactionId);
-  if (!interaction) throw new Error(`No interaction ${interactionId}`);
-  return (
-    interaction.requires === undefined || conditionHolds(s.world, s.state, interaction.requires)
-  );
-}
-
 describe('The Ratcatcher walkthroughs', () => {
   every(
     '1. solo direct: Hilda joins, bait the rats, follow the arrow, step past the alarm, bargain, exit with Edmund, paid once',
@@ -143,12 +91,7 @@ describe('The Ratcatcher walkthroughs', () => {
       expect(available(s, 'collect-rescue-fee'), where).toBe(false);
       expect(available(s, 'collect-pest-fee'), where).toBe(false);
 
-      await s.act(
-        'That settles it. Goodnight, Mabel.',
-        'talk',
-        ['mabel'],
-        rule('converse', [{ category: 'set-state', id: 'job-closed', value: 'yes' }]),
-      );
+      await s.act('That settles it. Goodnight, Mabel.', 'talk', ['mabel'], close('leaving'));
       expect(s.state.endingId, where).toBe('safe-and-settled');
     },
   );
@@ -239,12 +182,7 @@ describe('The Ratcatcher walkthroughs', () => {
       expect(available(s, 'collect-pest-fee'), where).toBe(false);
       expect(s.knows('guild-badge-face'), where).toBe(false);
       expect(s.knows('iven-letter-read'), where).toBe(false);
-      await s.act(
-        'That settles it. Goodnight, Mabel.',
-        'talk',
-        ['mabel'],
-        rule('converse', [{ category: 'set-state', id: 'job-closed', value: 'yes' }]),
-      );
+      await s.act('That settles it. Goodnight, Mabel.', 'talk', ['mabel'], close('leaving'));
       expect(s.state.endingId, where).toBe('saved-still-infested');
     },
   );
@@ -275,23 +213,6 @@ describe('The Ratcatcher walkthroughs', () => {
     await s.act('I unlock the box with the brass key.', 'interact', ['floor-box']);
     expect(s.state.objects['floor-box']!.state, where).not.toBe('locked');
     expect(s.value('oswald-alert'), where).toBe('unwarned');
-  });
-
-  every('5b. forcing the box makes noise that warns Oswald', async (s, where) => {
-    await takeTheJob(s);
-    await downTheHatch(s);
-    await throughTheCellar(s);
-    intoTheHall(s);
-    await upToTheCountingRoom(s);
-    await findTheBox(s);
-    await s.act(
-      'I lever the box open with my dagger.',
-      'interact',
-      ['floor-box'],
-      cite('pry-the-box', 'force'),
-    );
-    expect(s.state.objects['floor-box']!.state, where).toBe('broken');
-    expect(s.value('oswald-alert'), where).toBe('alerted');
   });
 
   every(
@@ -458,12 +379,7 @@ describe('The Ratcatcher walkthroughs', () => {
       s.walk([29, 16], [17, 16], [11, 18], [9, 24]);
       expect(s.regionOf('edmund'), where).toBe('common-room');
       await s.act('Mabel, here he is.', 'talk', ['mabel'], cite('collect-rescue-fee', 'converse'));
-      await s.act(
-        'That settles it. Goodnight, Mabel.',
-        'talk',
-        ['mabel'],
-        rule('converse', [{ category: 'set-state', id: 'job-closed', value: 'yes' }]),
-      );
+      await s.act('That settles it. Goodnight, Mabel.', 'talk', ['mabel'], close('leaving'));
       expect(s.state.endingId, where).toBe('oswald-gone');
     },
   );

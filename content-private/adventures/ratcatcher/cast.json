@@ -16,7 +16,7 @@
       "npc": {
         "attitude": "friendly",
         "description": "The innkeeper: flour on one sleeve, counts coins twice when worried.",
-        "gmNotes": "Feels responsible for Edmund; wants a live rescue and a usable cellar (page 3, 19). Saw him go down and later found the displaced bin. Has 25 gp reserved, no more: 20 for the rescue once she sees Edmund alive and safe after the party's help, 5 once she checks a continuous seal with no raiders left in the cellar or sees Oswald call the rats back. Each is paid once. She lends a hooded lantern, chalk, 30 ft of rope and two portions of hard cheese; she asks for missing loans back but never withholds earned pay. Meals and a safe rest are free. She will lend a pot of stew once Edmund is safe.",
+        "gmNotes": "Feels responsible for Edmund; wants a live rescue and a usable cellar (page 3, 19). Saw him go down and later found the displaced bin. Has 25 gp reserved, no more: 20 for the rescue once she sees Edmund alive and safe after the party's help, 5 once she checks a continuous seal with no raiders left in the cellar or sees Oswald call the rats back. Each is paid once, for work actually done, whether or not the job was formally accepted first. She lends a hooded lantern, chalk, 30 ft of rope and two portions of hard cheese; she asks for missing loans back but never withholds earned pay. Meals and a safe rest are free. She will lend a pot of stew once Edmund is safe.",
         "knows": [
           {
             "topic": "the job",
@@ -174,12 +174,16 @@
       "npc": {
         "attitude": "indifferent",
         "description": "A man-sized ratlike figure in a burgundy waistcoat and tiny spectacles, with impeccable manners.",
-        "gmNotes": "A solitary wererat, reluctant host (page 2, 3, 12, 15, 19). Medium hybrid form, seated at the start. Last winter he followed the culvert into the empty guild and made the strongroom his home; when the mill got a terrier six days ago he sent his rats under the inn instead. He tied Edmund up to keep his home secret and will not harm him. He wants a credible way to stay undisturbed: he calls off the rats and releases Edmund for a sealed cellar and reasonable discretion. He will not give up Bernard or accept confinement. He admits the thefts if asked. Pointing out that each day of captivity brings more searchers makes him receptive. A feasible plan that addresses privacy, theft and release succeeds with no roll. Do not roll the same promise again. After an agreement he volunteers the warning about the chest at once. If anyone breaks terms, honor changes already made. Combat is outside the text trial: violence is a bounded complication (he backs toward the north panel, offers release at half strength, flees toward the yard if given space). Card (homebrew, adapted from SRD 5.2.1 Wererat): AC 13, solo HP 40, Stealth +5, two scratches +5 for 6 slashing, no infectious bite.",
+        "gmNotes": "A solitary wererat, reluctant host (page 2, 3, 12, 15, 19). Medium hybrid form, seated at the start. Last winter he followed the culvert into the empty guild and made the strongroom his home; when the mill got a terrier six days ago he sent his rats under the inn instead. He tied Edmund up to keep his home secret and will not harm him. He wants a credible way to stay undisturbed: he calls off the rats and releases Edmund for a sealed cellar and reasonable discretion. He will not give up Bernard or accept confinement. He admits the thefts if asked. Pointing out that each day of captivity brings more searchers makes him receptive. A feasible plan that addresses privacy, theft and release succeeds with no roll. Do not roll the same promise again. After an agreement he volunteers the warning about the chest at once; if the chest is already exposed he instead offers to distract it with food, and does so only if the party takes him up on it. Once fled he is gone: he no longer speaks, bargains or answers the bells. If anyone breaks terms, honor changes already made. Combat is outside the text trial: violence is a bounded complication (he backs toward the north panel, offers release at half strength, flees toward the yard if given space). Card (homebrew, adapted from SRD 5.2.1 Wererat): AC 13, solo HP 40, Stealth +5, two scratches +5 for 6 slashing, no infectious bite.",
         "knows": [
           {
             "topic": "the chest",
             "text": "Just leave the chest. It has a better set of teeth than I do. It bit my broom. I feed it scraps with a long spoon.",
             "secretId": "chest-breathes"
+          },
+          {
+            "topic": "distracting the chest",
+            "text": "Say the word and I'll keep it busy with a bit of supper while you go."
           },
           {
             "topic": "the hidden route",

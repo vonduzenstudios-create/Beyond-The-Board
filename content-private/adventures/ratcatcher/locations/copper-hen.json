@@ -393,8 +393,8 @@
           "text": "A draught passes through the doorway, and somewhere ahead a little bell gives half a note."
         }
       ],
-      "gmNotes": "No fixed light (page 9). A taut ankle cord runs across the north door's approach (N24 to N26) to bells at N27. With light the bells are obvious: reveal the line on entry. Following the cord or feeling ahead with a pole finds it automatically. Only someone rushing in poor light who could still see it rolls DC 11 Wisdom (Perception). In darkness use touch. Crossing blindly rings the bells once (no damage) and alerts Oswald: set bells rung and Oswald alerted. Movement on the board does not ring them by itself: apply it at the next ruling. A shout from Edmund carries here through the north door; never through the further door to the receiving hall.",
-      "searchFinds": "Brass rings, a pry bar on the northwest bench, the empty strongbox, Edmund's canvas tool roll under the southeast workbench. No hidden gold."
+      "gmNotes": "No fixed light (page 9). A taut ankle cord runs across the north door's approach (N24 to N26) to bells at N27. With light the bells are obvious: reveal the line on entry. Following the cord or feeling ahead with a pole finds it automatically. Only someone rushing in poor light who could still see it rolls DC 11 Wisdom (Perception). In darkness use touch. Crossing blindly rings the bells once (no damage) and, while Oswald is home, alerts him: set bells rung and Oswald alerted. On the first full ring he calls once, \"Edmund, are we expecting anyone?\"; if he has fled, nobody answers. Movement on the board does not ring them by itself: apply it at the next ruling. A shout from Edmund carries here through the north door; never through the further door to the receiving hall.",
+      "searchFinds": "Brass rings, a pry bar on the northwest bench (the only tool here that forces the box or the counting room panel), the empty strongbox, Edmund's canvas tool roll under the southeast workbench. No hidden gold."
     },
     {
       "regionId": "strongroom",
@@ -440,9 +440,15 @@
             "state-is": ["edmund-bonds", "tied"]
           },
           "text": "A man is tied to a chair in his stocking feet."
+        },
+        {
+          "when": {
+            "state-is": ["oswald-whereabouts", "fled"]
+          },
+          "text": "Supper cools on the low table, and nobody sits opposite the chair."
         }
       ],
-      "gmNotes": "Edmund sits tied at G22 facing south; Oswald begins seated in Medium hybrid form at H25 watching the south door; the chest is at H29 (page 11). If warned, Oswald stands at F25, bedroll packed, looking south. If no one has interrupted, Edmund complains about Bernard and Oswald answers \"He's teething.\" On seeing the party Oswald asks how many more are coming: stop there. Untying Edmund takes an action next to him, no roll unless someone actively interferes. It takes no bargain to rescue him. Bernard is an ordinary pet rat who flees danger. Nothing here is treasure except what the chest swallowed.",
+      "gmNotes": "Edmund sits tied at G22 facing south; Oswald begins seated in Medium hybrid form at H25 watching the south door; the chest is at H29 (page 11). If warned, Oswald stands at F25, bedroll packed, looking south. If no one has interrupted, Edmund complains about Bernard and Oswald answers \"He's teething.\" On seeing the party Oswald asks how many more are coming: stop there. Untying Edmund takes an action next to him, no roll unless someone actively interferes. It takes no bargain to rescue him. If Oswald has fled he is gone: describe only those present; he no longer speaks, bargains or answers the bells. Bernard is an ordinary pet rat who flees danger. Nothing here is treasure except what the chest swallowed.",
       "searchFinds": "Oswald's cot and bedroll, supper on the low table, hard cheese and lamp oil, patched clothes and a spare pair of spectacles, the mat by the north wall. Nothing else of value."
     },
     {

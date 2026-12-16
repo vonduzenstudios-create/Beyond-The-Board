@@ -85,10 +85,39 @@ make it; everything else goes through the engine's own rules and the mock GM.
 | 9   | No deal (counteroffer, escape)            | Covered                                      |
 | 10  | Companion limits                          | Partly: what Hilda knows and does not        |
 
-### Engine findings (not fixed here)
+### Rulings the tests pin down
 
-- An escorted NPC is "neutral" on the board, so it cannot pass its leader in a one-square way and
-  the leader cannot pass it (SRD 5.2.1 lets a creature move through an ally's space). The
-  walkthroughs step to the far end of each narrow way so the companion can follow.
-- The local mechanism ruling matches an object's words before the object the player aimed at: two
-  panels that share "thumb bar" would collide if both were near. The spur regions avoid it here.
+`tests/rulings.test.ts` covers the module's own rules where play branches (review round 1):
+
+- **The workshop pry bar.** Forcing the box (even jammed) or breaking the counting room panel needs
+  the party to hold the bar; both stay usable once Oswald is alerted, and the first noise warns him.
+  Any other tool is the GM's own ruling, never these outcomes.
+- **Oswald's departure.** Driven off, he leaves through the strongroom panel in sight: the panel
+  is found and open, can be shut again, and nothing he says or does follows (no bargains, no answer
+  to the bells).
+- **Contact with the chest.** Feeding releases its grip without a roll and drops the one key; the
+  player takes it. A deal struck once the chest is exposed brings an offer of a distraction, not
+  the warning, and Oswald feeds it only when asked.
+- **The letter.** Read only from an open (or forced) box, by the reader alone; slip and record
+  survive a reload.
+- **Pay and closing images.** Fees are earned by the work, whether or not the job was formally
+  accepted, and each is paid once (also across a reload). The closing image follows what happened
+  (thefts stopped or not, truce, Oswald gone, panel open or shut), never which fee was collected;
+  the truce morning is shown only if the party stays the night.
+
+### Engine findings and pin limitations (not fixed here)
+
+Reproduced in `tests/rulings.test.ts` with `it.fails` where they touch this module.
+
+- **Escorted NPCs block narrow ways.** An escorted NPC is "neutral" on the board, so it cannot pass
+  its leader in a one-square way and the leader cannot pass it (SRD 5.2.1 lets a creature move
+  through an ally's space). The tests step to the far end of each narrow way so followers can
+  follow.
+- **Mechanism words.** The local mechanism ruling matches nearby objects' words before the object
+  the player aimed at; the spur regions avoid it here.
+- **No NPC departure.** No consequence removes or moves an NPC, so a fled Oswald stays on the
+  board and in the GM's context; the module stops everything he could do (state, lines, notes).
+- **Lore is found by region, not by access.** A GM's search ruling in the counting room can reveal
+  the letter while the box is still locked (the authored read itself is guarded by the box).
+- **Reach to a carried object.** An intent's reach is measured from an object's authored place,
+  not from whoever carries it, so a letter carried away cannot be read elsewhere.

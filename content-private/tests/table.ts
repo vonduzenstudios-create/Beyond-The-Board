@@ -121,6 +121,10 @@ export const rule = (purpose: string, consequences: unknown[]) => ({
   consequences,
 });
 
+/** The GM closes the evening: the party leaves, or explicitly stays the night (page 16). */
+export const close = (how: 'leaving' | 'staying') =>
+  rule('converse', [{ category: 'set-state', id: 'job-closed', value: how }]);
+
 export type Richness = 'full' | 'lean';
 
 /** A table for the Ratcatcher with the test character, under one GM profile and context richness. */

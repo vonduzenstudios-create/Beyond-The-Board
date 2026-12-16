@@ -136,3 +136,36 @@ export async function findTheBox(s: Steps) {
 export function outByTheCulvert(s: Steps) {
   s.walk([30, 4], [4, 19], [4, 22], [7, 29], [7, 26]);
 }
+
+/** In the workshop, by the northwest bench: take the pry bar. */
+export async function takeThePryBar(s: Steps) {
+  await s.act(
+    'I take the pry bar from the bench.',
+    'interact',
+    ['workshop-pry-bar'],
+    rule('acquire', [
+      {
+        category: 'custody',
+        item: { kind: 'object', objectId: 'workshop-pry-bar' },
+        to: 'hero',
+      },
+    ]),
+  );
+}
+
+/** From the workshop back through the hall and up into the counting room. */
+export async function workshopToCountingRoom(s: Steps) {
+  s.walk([17, 16]);
+  await upToTheCountingRoom(s);
+}
+
+/** Find the counting room panel by its seam, without the hens. */
+export async function findTheCountingRoomPanel(s: Steps) {
+  s.walk([19, 6]);
+  await s.act('I examine the north baseboard where the air moves.', 'search', []);
+}
+
+/** From the strongroom, out the ordinary way with Edmund, to the common room. */
+export function homeFromTheStrongroom(s: Steps) {
+  s.walk([29, 16], [17, 16], [11, 18], [9, 24]);
+}

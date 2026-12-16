@@ -263,7 +263,7 @@
         "opensTo": "open",
         "text": "The panel releases and swings open."
       },
-      "gmNotes": "A pull on the copper ring releases it (page 10). Oswald knows this route and uses it if he flees, leaving it swinging. He has not used it in Edmund's sight."
+      "gmNotes": "A pull on the copper ring releases it (page 10). Oswald knows this route and uses it if he flees, leaving it swinging (driven off by a threat, he goes in sight of the party: the panel is found and open). Anyone may shut it again later. He has not used it in Edmund's sight."
     },
     {
       "id": "job-board",
@@ -487,7 +487,8 @@
       },
       "state": "closed",
       "portable": true,
-      "aliases": ["pry bar", "crowbar", "bar"]
+      "aliases": ["pry bar", "crowbar", "bar"],
+      "gmNotes": "Ten noisy minutes with it force the box under the counting room floor (even jammed) or break the counting room panel (page 8, 22); the first such noise warns Oswald if he is home. Another tool or approach is a separate ruling, never these authored outcomes."
     },
     {
       "id": "edmunds-tool-roll",
@@ -746,9 +747,6 @@
           },
           {
             "state-is": ["rescue-fee", "unpaid"]
-          },
-          {
-            "state-is": ["job", "accepted"]
           }
         ]
       },
@@ -815,9 +813,6 @@
           },
           {
             "state-is": ["pest-fee", "unpaid"]
-          },
-          {
-            "state-is": ["job", "accepted"]
           }
         ]
       },
@@ -1295,7 +1290,13 @@
             "object-state": ["counting-room-panel", "closed"]
           },
           {
-            "state-is": ["oswald-alert", "unwarned"]
+            "holds-item": {
+              "holder": "party",
+              "item": {
+                "kind": "object",
+                "objectId": "workshop-pry-bar"
+              }
+            }
           }
         ]
       },
@@ -1314,7 +1315,7 @@
         }
       ],
       "text": {
-        "success": "Ten minutes of splintering, grinding work and the panel gives for good. The noise carries through the stonework."
+        "success": "Ten minutes of splintering, grinding work with the workshop's pry bar and the panel gives for good. The noise carries through the stonework."
       },
       "provenance": "homebrew"
     },
@@ -1376,7 +1377,13 @@
             "object-state": ["floor-box", "locked"]
           },
           {
-            "state-is": ["oswald-alert", "unwarned"]
+            "holds-item": {
+              "holder": "party",
+              "item": {
+                "kind": "object",
+                "objectId": "workshop-pry-bar"
+              }
+            }
           }
         ]
       },
@@ -1395,7 +1402,7 @@
         }
       ],
       "text": {
-        "success": "Ten noisy minutes of levering, and the box springs open. The racket carries through the stonework."
+        "success": "Ten noisy minutes with the workshop's pry bar, and the box springs open, jammed lock or not. The racket carries through the stonework."
       },
       "provenance": "homebrew"
     },
@@ -1411,7 +1418,8 @@
       "success": [
         {
           "category": "discovery",
-          "secretId": "iven-letter-read"
+          "secretId": "iven-letter-read",
+          "knownBy": "actor"
         }
       ],
       "text": {
@@ -1451,7 +1459,14 @@
       "label": "Cut the taut line",
       "words": ["cut", "snip", "slice"],
       "requires": {
-        "state-is": ["warning-line", "armed"]
+        "all": [
+          {
+            "state-is": ["warning-line", "armed"]
+          },
+          {
+            "state-is": ["oswald-whereabouts", "home"]
+          }
+        ]
       },
       "purpose": "force",
       "resolution": "no-roll",
@@ -1474,6 +1489,44 @@
       ],
       "text": {
         "success": "The cord parts with a twang and the bells jangle once, loud in the quiet. Beyond the north door a voice calls, \"Edmund, are we expecting anyone?\""
+      },
+      "provenance": "homebrew"
+    },
+    {
+      "id": "cut-the-line-nobody-home",
+      "on": {
+        "object": "warning-line"
+      },
+      "label": "Cut the taut line after Oswald has gone",
+      "words": ["cut", "snip", "slice"],
+      "requires": {
+        "all": [
+          {
+            "state-is": ["warning-line", "armed"]
+          },
+          {
+            "not": {
+              "state-is": ["oswald-whereabouts", "home"]
+            }
+          }
+        ]
+      },
+      "purpose": "force",
+      "resolution": "no-roll",
+      "success": [
+        {
+          "category": "set-state",
+          "id": "warning-line",
+          "value": "cut"
+        },
+        {
+          "category": "set-state",
+          "id": "bells",
+          "value": "rung"
+        }
+      ],
+      "text": {
+        "success": "The cord parts with a twang and the bells jangle once, loud in the quiet. Nobody answers."
       },
       "provenance": "homebrew"
     },
@@ -1525,6 +1578,11 @@
                 "state-is": ["oswald-terms", "refused"]
               }
             ]
+          },
+          {
+            "not": {
+              "knows-secret": "chest-breathes"
+            }
           }
         ]
       },
@@ -1563,6 +1621,70 @@
       "provenance": "homebrew"
     },
     {
+      "id": "offer-oswald-a-plan-chest-exposed",
+      "on": {
+        "npc": "oswald"
+      },
+      "label": "Offer Oswald a feasible plan for his privacy, the thefts and Edmund's release (the chest already exposed)",
+      "words": [],
+      "requires": {
+        "all": [
+          {
+            "state-is": ["oswald-whereabouts", "home"]
+          },
+          {
+            "any": [
+              {
+                "state-is": ["oswald-terms", "none"]
+              },
+              {
+                "state-is": ["oswald-terms", "counteroffer"]
+              },
+              {
+                "state-is": ["oswald-terms", "refused"]
+              }
+            ]
+          },
+          {
+            "knows-secret": "chest-breathes"
+          }
+        ]
+      },
+      "purpose": "converse",
+      "resolution": "no-roll",
+      "success": [
+        {
+          "category": "set-state",
+          "id": "oswald-terms",
+          "value": "truce"
+        },
+        {
+          "category": "set-state",
+          "id": "cellar-rats",
+          "value": "recalled"
+        },
+        {
+          "category": "set-state",
+          "id": "edmund-bonds",
+          "value": "untied"
+        },
+        {
+          "category": "npc-attitude",
+          "npcId": "oswald",
+          "attitude": "friendly"
+        },
+        {
+          "category": "tell",
+          "npcId": "oswald",
+          "topic": "distracting the chest"
+        }
+      ],
+      "text": {
+        "success": "Oswald lets out a long breath, calls a sharp word into the dark, and somewhere the scratching stops. He loosens Edmund's knots, then nods at the chest. \"You've met, I see. Say the word and I'll keep it busy with a bit of supper while you go.\""
+      },
+      "provenance": "homebrew"
+    },
+    {
       "id": "bluff-oswald",
       "on": {
         "npc": "oswald"
@@ -1576,6 +1698,11 @@
           },
           {
             "state-is": ["oswald-terms", "none"]
+          },
+          {
+            "not": {
+              "knows-secret": "chest-breathes"
+            }
           }
         ]
       },
@@ -1628,6 +1755,74 @@
       "provenance": "homebrew"
     },
     {
+      "id": "bluff-oswald-chest-exposed",
+      "on": {
+        "npc": "oswald"
+      },
+      "label": "Bluff Oswald into a deal (the chest already exposed)",
+      "words": ["bluff", "lie"],
+      "requires": {
+        "all": [
+          {
+            "state-is": ["oswald-whereabouts", "home"]
+          },
+          {
+            "state-is": ["oswald-terms", "none"]
+          },
+          {
+            "knows-secret": "chest-breathes"
+          }
+        ]
+      },
+      "purpose": "converse",
+      "resolution": {
+        "check": {
+          "ability": "charisma",
+          "dc": 13,
+          "skill": "deception"
+        }
+      },
+      "success": [
+        {
+          "category": "set-state",
+          "id": "oswald-terms",
+          "value": "truce"
+        },
+        {
+          "category": "set-state",
+          "id": "cellar-rats",
+          "value": "recalled"
+        },
+        {
+          "category": "set-state",
+          "id": "edmund-bonds",
+          "value": "untied"
+        },
+        {
+          "category": "npc-attitude",
+          "npcId": "oswald",
+          "attitude": "friendly"
+        },
+        {
+          "category": "tell",
+          "npcId": "oswald",
+          "topic": "distracting the chest"
+        }
+      ],
+      "failure": [
+        {
+          "category": "set-state",
+          "id": "oswald-terms",
+          "value": "counteroffer"
+        }
+      ],
+      "text": {
+        "success": "Oswald lets out a long breath, calls a sharp word into the dark, and somewhere the scratching stops. He loosens Edmund's knots, then nods at the chest. \"You've met, I see. Say the word and I'll keep it busy with a bit of supper while you go.\"",
+        "failure": "Oswald shakes his head. \"Plug the cellar first. Then you lead him out through the yard, and I'll know you meant it.\""
+      },
+      "provenance": "homebrew"
+    },
+    {
       "id": "assure-oswald",
       "on": {
         "npc": "oswald"
@@ -1641,6 +1836,11 @@
           },
           {
             "state-is": ["oswald-terms", "none"]
+          },
+          {
+            "not": {
+              "knows-secret": "chest-breathes"
+            }
           }
         ]
       },
@@ -1693,6 +1893,121 @@
       "provenance": "homebrew"
     },
     {
+      "id": "assure-oswald-chest-exposed",
+      "on": {
+        "npc": "oswald"
+      },
+      "label": "Persuade Oswald with an uncertain assurance (the chest already exposed)",
+      "words": ["persuade", "assure", "promise"],
+      "requires": {
+        "all": [
+          {
+            "state-is": ["oswald-whereabouts", "home"]
+          },
+          {
+            "state-is": ["oswald-terms", "none"]
+          },
+          {
+            "knows-secret": "chest-breathes"
+          }
+        ]
+      },
+      "purpose": "converse",
+      "resolution": {
+        "check": {
+          "ability": "charisma",
+          "dc": 12,
+          "skill": "persuasion"
+        }
+      },
+      "success": [
+        {
+          "category": "set-state",
+          "id": "oswald-terms",
+          "value": "truce"
+        },
+        {
+          "category": "set-state",
+          "id": "cellar-rats",
+          "value": "recalled"
+        },
+        {
+          "category": "set-state",
+          "id": "edmund-bonds",
+          "value": "untied"
+        },
+        {
+          "category": "npc-attitude",
+          "npcId": "oswald",
+          "attitude": "friendly"
+        },
+        {
+          "category": "tell",
+          "npcId": "oswald",
+          "topic": "distracting the chest"
+        }
+      ],
+      "failure": [
+        {
+          "category": "set-state",
+          "id": "oswald-terms",
+          "value": "counteroffer"
+        }
+      ],
+      "text": {
+        "success": "Oswald lets out a long breath, calls a sharp word into the dark, and somewhere the scratching stops. He loosens Edmund's knots, then nods at the chest. \"You've met, I see. Say the word and I'll keep it busy with a bit of supper while you go.\"",
+        "failure": "Oswald shakes his head. \"Plug the cellar first. Then you lead him out through the yard, and I'll know you meant it.\""
+      },
+      "provenance": "homebrew"
+    },
+    {
+      "id": "ask-oswald-to-distract-the-chest",
+      "on": {
+        "npc": "oswald"
+      },
+      "label": "Take Oswald up on his offer to keep the chest busy with food",
+      "words": ["distract"],
+      "requires": {
+        "all": [
+          {
+            "state-is": ["oswald-whereabouts", "home"]
+          },
+          {
+            "state-is": ["oswald-terms", "truce"]
+          },
+          {
+            "knows-secret": "chest-breathes"
+          },
+          {
+            "state-is": ["chest-fed", "hungry"]
+          }
+        ]
+      },
+      "purpose": "other",
+      "resolution": "no-roll",
+      "success": [
+        {
+          "category": "set-state",
+          "id": "chest-fed",
+          "value": "fed-once"
+        },
+        {
+          "category": "set-state",
+          "id": "chest-key",
+          "value": "dropped"
+        },
+        {
+          "category": "set-state",
+          "id": "chest-grip",
+          "value": "none"
+        }
+      ],
+      "text": {
+        "success": "Oswald fetches the long spoon and a heel of his supper. The chest gapes for it, lets go of whatever it held, and the brass key clatters onto the flagstones."
+      },
+      "provenance": "homebrew"
+    },
+    {
       "id": "intimidate-oswald",
       "on": {
         "npc": "oswald"
@@ -1711,7 +2026,7 @@
           }
         ]
       },
-      "purpose": "converse",
+      "purpose": "other",
       "resolution": {
         "check": {
           "ability": "charisma",
@@ -1734,6 +2049,15 @@
           "category": "npc-attitude",
           "npcId": "oswald",
           "attitude": "hostile"
+        },
+        {
+          "category": "discovery",
+          "secretId": "strongroom-panel-found"
+        },
+        {
+          "category": "environment",
+          "objectId": "strongroom-panel",
+          "state": "open"
         }
       ],
       "failure": [
@@ -1744,7 +2068,7 @@
         }
       ],
       "text": {
-        "success": "Oswald looks at the way out, then at you, and takes it.",
+        "success": "Oswald looks at the way out, then at you. He yanks a copper ring under the mat, part of the north wall swings open, and he is gone into the dark beyond, leaving the panel swinging.",
         "failure": "Oswald backs toward the north wall, bristling. \"Give me room. Give me room!\""
       },
       "provenance": "homebrew"
@@ -1773,12 +2097,17 @@
           "value": "dropped"
         },
         {
+          "category": "set-state",
+          "id": "chest-grip",
+          "value": "none"
+        },
+        {
           "category": "discovery",
           "secretId": "chest-breathes"
         }
       ],
       "text": {
-        "success": "The lid gapes wide for the food, a ring of little teeth flashing, and the brass key clatters onto the flagstones in front of it."
+        "success": "The lid gapes wide for the food, a ring of little teeth flashing, letting go of whatever it held, and the brass key clatters onto the flagstones in front of it."
       },
       "provenance": "homebrew"
     },
