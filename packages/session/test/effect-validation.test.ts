@@ -671,6 +671,66 @@ describe('repeated checks compare what the check is about', () => {
       expect(message(retry(t))).toMatch(/^Repeats a settled check/);
     });
 
+    /** The same check with other bounds, outcomes kept inside them. */
+    function variant(targetIds: string[], effects: ('distracted' | 'hindered')[]): typeof steady {
+      return {
+        ...steady,
+        permitted: [{ category: 'temporary-effect' as const, targetIds, effects }],
+        outcomes: {
+          success: [
+            {
+              category: 'temporary-effect' as const,
+              targetId: targetIds[0]!,
+              effect: effects[0]!,
+            },
+          ],
+          failure: [],
+        },
+      };
+    }
+
+    it('the same check against another target or with another effect is a new check', () => {
+      const t = table();
+      const first = t.declare('host', 'hero-1', 'improvise', ['guard'], 'I juggle for the guard.')!;
+      const onGuard = variant(['guard'], ['distracted']);
+      t.ok(t.commit(first, onGuard));
+      t.ok(t.roll('host', first, { method: 'manual', dice: [{ sides: 20, value: 1 }] }));
+      t.ok(t.interpret(first, []));
+      finish(t, first);
+      const next = t.declare('host', 'hero-1', 'improvise', ['hero-2'], 'I juggle for my friend.')!;
+      expect(message(t.commit(next, onGuard))).toMatch(/^Repeats a settled check/);
+      t.ok(t.commit(next, variant(['hero-2'], ['distracted'])));
+
+      const u = table();
+      const one = u.declare('host', 'hero-1', 'improvise', ['guard'], 'I juggle for the guard.')!;
+      u.ok(u.commit(one, onGuard));
+      u.ok(u.roll('host', one, { method: 'manual', dice: [{ sides: 20, value: 1 }] }));
+      u.ok(u.interpret(one, []));
+      finish(u, one);
+      const other = u.declare('host', 'hero-1', 'improvise', ['guard'], 'I trip the guard.')!;
+      u.ok(u.commit(other, variant(['guard'], ['hindered'])));
+    });
+
+    it('equivalent bounds in another order are still the same check', () => {
+      const t = table();
+      failSteady(t);
+      const reordered = {
+        ...steady,
+        permitted: [
+          {
+            category: 'temporary-effect' as const,
+            targetIds: ['hero-2', 'guard'],
+            effects: ['hindered' as const, 'distracted' as const],
+          },
+        ],
+      };
+      expect(
+        message(
+          t.commit(t.declare('host', 'hero-1', 'improvise', ['guard'], 'Again.')!, reordered),
+        ),
+      ).toMatch(/^Repeats a settled check/);
+    });
+
     it('save and restore keep the comparison', () => {
       const t = table();
       const failed = failSteady(t);
@@ -684,6 +744,29 @@ describe('repeated checks compare what the check is about', () => {
       expect(state.adjudications[String(failed)]?.stakes).toEqual(t.record(failed).stakes);
       expect(state.creatures['guard']?.effects).toEqual(['inspired']);
     });
+  });
+
+  it('a naming check about another creature is a new check', () => {
+    const naming = (entityId: string) => ({
+      ability: 'charisma' as const,
+      skill: 'persuasion' as const,
+      purpose: 'converse' as const,
+      dc: 12,
+      permitted: [{ category: 'rename-entity' as const, entityIds: [entityId] }],
+      outcomes: {
+        success: [{ category: 'rename-entity' as const, entityId, name: 'Old Friend' }],
+        failure: [],
+      },
+    });
+    const t = table();
+    const first = t.declare('host', 'hero-1', 'talk', ['guard'], 'Tell me your name.')!;
+    t.ok(t.commit(first, naming('guard')));
+    t.ok(t.roll('host', first, { method: 'manual', dice: [{ sides: 20, value: 1 }] }));
+    t.ok(t.interpret(first, []));
+    finish(t, first);
+    const next = t.declare('host', 'hero-1', 'talk', ['hero-2'], 'And you, friend?')!;
+    expect(message(t.commit(next, naming('guard')))).toMatch(/^Repeats a settled check/);
+    t.ok(t.commit(next, naming('hero-2')));
   });
 
   it('save and restore keep what the failed check was about', () => {

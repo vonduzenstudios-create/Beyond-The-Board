@@ -576,7 +576,11 @@ function repeatedCheckProblem(
                     ? `state:${bound.id}`
                     : bound.category === 'tell'
                       ? `tell:${bound.npcId}:${[...bound.topics].sort().join(',')}`
-                      : bound.category,
+                      : bound.category === 'temporary-effect'
+                        ? `eff:${[...bound.targetIds].sort().join(',')}:${[...bound.effects].sort().join(',')}`
+                        : bound.category === 'rename-entity'
+                          ? `ren:${[...bound.entityIds].sort().join(',')}`
+                          : bound.category,
         )
         .sort(),
     ]);
@@ -602,11 +606,12 @@ function repeatedCheckProblem(
   if (regionsThen.length > 0 && !regionsThen.some((id) => regionsNow.split(',').includes(id)))
     return undefined;
   if (signature(previous.check) !== signature(check)) return undefined;
-  // Saves from before stakes were recorded keep the earlier rule: the signature alone.
+  // What the proposed check is about, as the world stands now, against what the failed one was
+  // about when it was committed: other subjects or a changed state make it a new check. Saves from
+  // before stakes were recorded keep the earlier rule: the signature alone.
   if (
     previous.stakes !== null &&
-    JSON.stringify(previous.stakes) !==
-      JSON.stringify(checkStakes(world, state, previous.check.permitted))
+    JSON.stringify(previous.stakes) !== JSON.stringify(checkStakes(world, state, check.permitted))
   ) {
     return undefined;
   }
