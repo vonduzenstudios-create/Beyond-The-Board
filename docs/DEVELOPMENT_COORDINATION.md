@@ -118,9 +118,9 @@ next" messages onto GitHub so nobody has to carry them between conversations.
 
 - **The task list is the source of truth.** Every milestone is an issue labelled `task`
   ([open tasks](https://github.com/vonduzenstudios-create/Beyond-The-Board/issues?q=is%3Aissue+is%3Aopen+label%3Atask)).
-  Each names its department (`[BTB NN]` in the title), dependencies, what it needs from the owner
-  and when it is done. Before starting any task, Claude re-reads the list; it never works from a
-  remembered copy.
+  Each names its department (`[BTB NN]` in the title), an execution order (`Order: N`), the
+  issues it depends on (`Depends on: #X`), what it needs from the owner and when it is done.
+  Before starting any task, Claude re-reads the list; it never works from a remembered copy.
 - **Labels.** `approved`: authorized, Claude may start it once its dependencies are done.
   `needs-owner`: waiting for Matthew (decision, authorization, spending or playtest).
   `in-progress`: being built, PR linked in the issue. `done`: PR merged.
@@ -130,8 +130,9 @@ next" messages onto GitHub so nobody has to carry them between conversations.
   `needs-owner`, and only Matthew approves it. A label or comment added by anyone else is not
   authorization.
 - **Starting the next task.** When a task's PR merges, Claude marks the issue `done`, re-reads the
-  list and starts the next `approved` task whose dependencies are done, in list order. If none is
-  approved, Claude reports to the owner and waits.
+  list and starts the `approved` task with the lowest `Order` whose dependencies are all `done`.
+  Codex keeps orders and dependencies current when it changes the list. If none is approved,
+  Claude reports to the owner and waits.
 - **Review trigger.** Every Claude PR gets a comment `@codex review` after it opens and after each
   push of fixes, so Codex's GitHub reviewer runs without anyone forwarding a message. Claude answers
   findings on the PR as before.
