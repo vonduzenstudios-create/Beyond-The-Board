@@ -6,3 +6,4 @@ export * from './trajectory';
 export * from './simulate';
 export * from './plan';
 export * from './throws';
+export * from './gesture';

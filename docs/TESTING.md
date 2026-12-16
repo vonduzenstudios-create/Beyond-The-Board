@@ -26,6 +26,12 @@ production build. GitHub Actions runs the same command on every push and pull re
   each read back from the drawn orientation with independent maths, flat rest inside the tray,
   forced timeouts and a cocked pose handled by the guided settle, sliced pre-simulation, and the
   search strategy.
+- `dice` gestures (D2, ADR 0026): release velocity in 16 directions, jitter smoothing, still and
+  sparse input, stopped flicks; gentle drops, flick strength and roll direction, absurd speeds
+  capped and the release kept inside the tray; the same gesture gives the same path for any result;
+  480 gesture throws over all 20 results. `apps/client` `pointer-throw.test.ts`: grabbing only the
+  die with the main button, camera events stopped only on a grab, capture, release samples,
+  other pointers ignored, coalesced and out-of-order events, history limit, and every cancellation.
 - `spatial`: map building and walls, pathfinding (walls, corners, occupancy, budgets), visibility.
 - `content`: bundle loading, duplicate ids, cross-references, bad placements, objects, secrets,
   NPC data and the objective.
@@ -147,7 +153,7 @@ These are checked by the browser smoke test below.
 
 This flow was run with Playwright and headless Chromium on 2026-12-15 and passed.
 
-## Dice lab (development prototype, D1)
+## Dice lab (development prototype, D1 and D2)
 
 A development-only page for the physical d20 prototype (ADR 0025). It is not part of the game.
 
@@ -156,13 +162,26 @@ A development-only page for the physical d20 prototype (ADR 0025). It is not par
   https://vonduzenstudios-create.github.io/Beyond-The-Board/dice-lab.html (also opens in the Quest
   Browser, which is how to get the first headset timings).
 
-What to try: pick a target (or Random) and press **Throw** or Space. The panel shows the requested
+What to try: pick a target (or Random), then click and hold the die. A cup covers it; move the
+mouse to carry it and let go to throw. Hold still before letting go for a gentle drop, or flick for
+an energetic throw, in any direction. Esc (or switching away) puts the die down without a throw;
+dragging empty space still orbits the camera. **Throw** or Space throws a random throw. The panel shows the requested
 result, the face detected on top of the drawn die, and whether they match; the close-up in the
 corner shows the top face from above. Slow the playback to ¼× to watch the tumble. Switch
 **Matching** to "search nudged throws (experimental)" to see throws that land on the result with
 no rotation; Run check then also reports how often search fell back to a rotation.
 **Run check** plans 200 to 5,000 throws in the browser and reports matches, fallbacks and
 pre-simulation timing for that device.
+
+The panel also shows how each roll was thrown (button, gentle drop, or speed in m/s, "capped" when
+the flick was faster than the limit) and the time from release to the first frame showing the die.
+
+Browser interaction check (D2): with `pnpm build` and `pnpm preview` running, `node
+apps/client/e2e/dice-lab.e2e.mjs` drives the lab in headless Chromium: gentle drop, flicks in eight
+directions, an extreme flick, all 20 results by mouse, a grab attempt on a rolling die, Escape and
+lost focus, camera orbit on empty space, no camera movement while carrying, and the Throw button
+and Space. It needs Playwright (present in the cloud development environment, not a repository
+dependency) and is not part of `pnpm check`. 60 of 60 checks passed on 2026-12-15.
 
 `pnpm bench:dice` runs the same check in Node (10,000 throws by default; `--throws`, `--search`,
 `--resim` change the counts) and exits non-zero on any mismatch. On 2026-12-15 the lab was driven

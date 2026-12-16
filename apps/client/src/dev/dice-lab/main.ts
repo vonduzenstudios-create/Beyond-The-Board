@@ -1,22 +1,39 @@
 import {
+  DEFAULT_GESTURE,
   DEFAULT_TABLE,
   DiceTable,
+  type GestureSample,
+  type ReleasedGesture,
   type RollPlan,
+  type ThrowParams,
+  UP,
+  clampToTray,
   cosmeticRandom,
   createD20,
   initPhysics,
   planRoll,
+  quatFromUnitVectors,
+  retriesOf,
+  throwFromGesture,
   throwSequence,
 } from '@btb/dice';
-import { PerspectiveCamera, Quaternion, Vector3 } from 'three';
+import { Plane, PerspectiveCamera, Quaternion, Raycaster, Vector2, Vector3 } from 'three';
+import { DiceCup } from './cup';
 import { createDieMesh } from './die-mesh';
 import { PlaybackClock } from './playback-clock';
+import {
+  type CancelReason,
+  PointerThrow,
+  type TrayPoint,
+  attachPointerThrow,
+} from './pointer-throw';
 import { createStage } from './scene';
 
 /**
- * Dice lab: a development-only page for watching the D1 prototype. It stands in for the session by
- * drawing the authoritative result itself (or taking the one picked in the menu), then asks the
- * dice package for a throw that lands on it and plays the recording back.
+ * Dice lab: a development-only page for the dice prototype (D1 planning and playback, D2 mouse
+ * throwing). It stands in for the session by drawing the authoritative result itself (or taking
+ * the one picked in the menu) at the moment of release, then asks the dice package for a throw
+ * that lands on it and plays the recording back. The gesture only shapes the throw.
  */
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -41,11 +58,19 @@ const ui = {
 ui.target.add(new Option('Random (stand-in for the session RNG)', 'random'));
 for (let n = 1; n <= 20; n++) ui.target.add(new Option(String(n), String(n)));
 
+const toQuaternion = (q: { x: number; y: number; z: number; w: number }) =>
+  new Quaternion(q.x, q.y, q.z, q.w);
+
 const shape = createD20();
 const stage = createStage(ui.canvas, DEFAULT_TABLE.tray);
 const die = createDieMesh(shape);
 die.position.set(0, shape.inradius, 0);
+// Start resting flat with 20 up, as a die put down by hand would.
+const twenty = shape.normals[shape.labels.indexOf(20)]!;
+die.quaternion.copy(toQuaternion(quatFromUnitVectors(twenty, UP)));
 stage.scene.add(die);
+const cup = new DiceCup();
+stage.scene.add(cup.object);
 addEventListener('resize', () => stage.resize());
 
 /** A close-up from above the die, drawn in the corner, so the top number can be read. */
@@ -94,12 +119,15 @@ function detectTopFace(orientation: Quaternion): {
   return best;
 }
 
-const toQuaternion = (q: { x: number; y: number; z: number; w: number }) =>
-  new Quaternion(q.x, q.y, q.z, q.w);
+/** How a roll was started: the Throw button (random throw) or a mouse gesture with the cup. */
+type Source =
+  | { kind: 'button' }
+  | { kind: 'gesture'; gesture: ReleasedGesture; releasedAt: number; direction: Vector2 };
 
 interface Planning {
   readonly target: number;
   readonly seed: number;
+  readonly source: Source;
   readonly steps: Generator<void, RollPlan, void>;
   readonly started: number;
   busyMs: number;
@@ -115,6 +143,9 @@ interface Playback {
   readonly frames: number;
   readonly worstSliceMs: number;
   readonly clock: PlaybackClock;
+  readonly source: Source;
+  /** Milliseconds from mouse release to the first frame showing the die (gesture throws). */
+  latencyMs?: number;
   done: boolean;
 }
 
@@ -140,10 +171,29 @@ function lockControls(locked: boolean): void {
 const SLICE_BUDGET_MS = 4;
 
 function throwDie(): void {
-  if (!table || planning || checking || ui.throwButton.disabled) return;
-  const target = authoritativeResult();
+  if (!table || planning || checking || pointerThrow.holding || cup.busy) return;
+  if (ui.throwButton.disabled) return;
   const seed = cosmeticSeed();
   const strength = Number(ui.strength.value);
+  startRoll(
+    authoritativeResult(),
+    seed,
+    throwSequence(DEFAULT_TABLE.tray, cosmeticRandom(seed), strength),
+    { kind: 'button' },
+  );
+}
+
+/**
+ * Starts planning a roll. `target` is already decided (in the game, by the session) before this
+ * is called and nothing here can change it; the throw only decides the path.
+ */
+function startRoll(
+  target: number,
+  seed: number,
+  throwFor: (attempt: number) => ThrowParams,
+  source: Source,
+): void {
+  if (!table) return;
   playback = undefined;
   // Hidden until release: the die is first seen at its first recorded pose, never re-oriented.
   die.visible = false;
@@ -155,13 +205,8 @@ function throwDie(): void {
   planning = {
     target,
     seed,
-    steps: planRoll(
-      table,
-      shape,
-      target,
-      throwSequence(DEFAULT_TABLE.tray, cosmeticRandom(seed), strength),
-      { twist: seed % 3, strategy: strategy() },
-    ),
+    source,
+    steps: planRoll(table, shape, target, throwFor, { twist: seed % 3, strategy: strategy() }),
     started: performance.now(),
     busyMs: 0,
     frames: 0,
@@ -194,8 +239,10 @@ function advancePlanning(budgetMs: number): void {
     frames: p.frames,
     worstSliceMs: p.worstSliceMs,
     clock: new PlaybackClock(),
+    source: p.source,
     done: false,
   };
+  if (p.source.kind === 'gesture') cup.lift(p.source.direction.x, p.source.direction.y);
   lockControls(false);
   ui.verdict.textContent = 'Rolling…';
   showStats();
@@ -207,14 +254,23 @@ function frame(now: number): void {
   const dt = (now - last) / 1000;
   last = now;
   if (planning) advancePlanning(SLICE_BUDGET_MS);
+  cup.update(dt);
+  // Once the cup covers the die, the die is out of sight until its throw's first recorded pose.
+  if (pointerThrow.holding && cup.covered) die.visible = false;
   const pb = playback;
   if (pb && !pb.done) {
+    const first = pb.latencyMs === undefined && pb.source.kind === 'gesture';
     const elapsed = pb.clock.tick(dt, Number(ui.speed.value));
     const pose = pb.plan.trajectory.sample(elapsed);
     die.position.set(pose.position.x, pose.position.y, pose.position.z);
     body.set(pose.orientation.x, pose.orientation.y, pose.orientation.z, pose.orientation.w);
     die.quaternion.copy(body).multiply(pb.symmetry);
     die.visible = true;
+    if (first && pb.source.kind === 'gesture') {
+      pb.latencyMs = performance.now() - pb.source.releasedAt;
+      latencies.push(pb.latencyMs);
+      showStats();
+    }
     if (elapsed >= pb.plan.trajectory.duration) {
       pb.done = true;
       settle(pb);
@@ -272,6 +328,10 @@ function showStats(alignment?: number): void {
   if (!pb) return;
   const { plan } = pb;
   const rows: [string, string][] = [
+    ['Thrown by', describeSource(pb.source)],
+    ...(pb.latencyMs !== undefined
+      ? ([['Release → first frame', `${pb.latencyMs.toFixed(1)} ms`]] as [string, string][])
+      : []),
     ['Method', plan.method],
     ['Matched by', plan.matchedBy === 'search' ? 'search (no rotation)' : 'symmetry rotation'],
     ['Attempts', plan.attempts.map((a) => a.rest).join(', ')],
@@ -296,6 +356,105 @@ function showStats(alignment?: number): void {
     }),
   );
 }
+
+function describeSource(source: Source): string {
+  if (source.kind === 'button') return 'Throw button (random throw)';
+  const g = source.gesture;
+  if (g.gentle) return 'mouse: gentle drop';
+  return `mouse: ${g.speed.toFixed(2)} m/s${g.clamped ? ' (capped)' : ''}`;
+}
+
+// --- Mouse throwing (D2) ---------------------------------------------------------------------
+
+const latencies: number[] = [];
+const raycaster = new Raycaster();
+const pointerNdc = new Vector2();
+const holdPlane = new Plane(new Vector3(0, 1, 0), -DEFAULT_GESTURE.holdHeight);
+const hit = new Vector3();
+
+function rayAt(clientX: number, clientY: number): void {
+  const rect = ui.canvas.getBoundingClientRect();
+  pointerNdc.set(
+    ((clientX - rect.left) / rect.width) * 2 - 1,
+    -((clientY - rect.top) / rect.height) * 2 + 1,
+  );
+  raycaster.setFromCamera(pointerNdc, stage.camera);
+}
+
+function moveCup(at: TrayPoint): void {
+  const c = clampToTray(at.x, at.z, DEFAULT_TABLE.tray, DEFAULT_GESTURE.wallMargin);
+  cup.moveTo(c.x, c.z);
+}
+
+let orbitStarts = 0;
+stage.controls.addEventListener('start', () => orbitStarts++);
+
+let pickedFrom: { position: Vector3; quaternion: Quaternion } | undefined;
+
+const pointerThrow = new PointerThrow(ui.canvas, {
+  canPickUp: () => !!table && !planning && !checking && !cup.busy && (!playback || playback.done),
+  hitsDie: (x, y) => {
+    if (!die.visible) return false;
+    rayAt(x, y);
+    // Generous: within about two die widths of the die's centre.
+    return raycaster.ray.distanceToPoint(die.position) < 0.025;
+  },
+  // Unclamped, so a flick that runs past the walls keeps its speed; the cup and the release point
+  // are clamped inside the tray.
+  trayPoint: (x, y): TrayPoint | undefined => {
+    rayAt(x, y);
+    if (!raycaster.ray.intersectPlane(holdPlane, hit)) return undefined;
+    return { x: hit.x, z: hit.z };
+  },
+  pickUp: (at) => {
+    stage.controls.enabled = false;
+    pickedFrom = { position: die.position.clone(), quaternion: die.quaternion.clone() };
+    lockControls(true);
+    cup.cover(die.position.x, die.position.z);
+    moveCup(at);
+    ui.verdict.textContent = 'Holding: release to throw (Esc puts it down)';
+    ui.verdict.className = '';
+  },
+  move: (at) => moveCup(at),
+  release: (samples: readonly GestureSample[], releaseT: number) => {
+    stage.controls.enabled = true;
+    const releasedAt = performance.now();
+    // The result is decided first and independently of the gesture.
+    const target = authoritativeResult();
+    const seed = cosmeticSeed();
+    const random = cosmeticRandom(seed);
+    const gesture = throwFromGesture(samples, releaseT, DEFAULT_TABLE.tray, random);
+    lastGesture = { samples: [...samples], releaseT, speed: gesture.speed };
+    const v = gesture.params.linearVelocity;
+    const direction = new Vector2(v.x, v.z);
+    if (direction.lengthSq() > 0) direction.normalize();
+    pickedFrom = undefined;
+    startRoll(target, seed, retriesOf(gesture.params, random), {
+      kind: 'gesture',
+      gesture,
+      releasedAt,
+      direction,
+    });
+  },
+  cancel: (reason: CancelReason) => {
+    stage.controls.enabled = true;
+    // Put the die down under the cup, exactly as it was: no throw, no new number.
+    const from = pickedFrom;
+    pickedFrom = undefined;
+    if (from) {
+      die.quaternion.copy(from.quaternion);
+      die.position.set(cup.object.position.x, from.position.y, cup.object.position.z);
+    }
+    die.visible = true;
+    cup.liftStraight();
+    lockControls(false);
+    cancellations.push(reason);
+    ui.verdict.textContent = `Put down (${reason})`;
+  },
+});
+const cancellations: CancelReason[] = [];
+let lastGesture: { samples: GestureSample[]; releaseT: number; speed: number } | undefined;
+attachPointerThrow(ui.canvas, pointerThrow);
 
 interface BatchSummary {
   throws: number;
@@ -431,7 +590,62 @@ addEventListener('keydown', (e) => {
 });
 
 // Automation hook for the headless check in docs/TESTING.md.
-Object.assign(globalThis, { diceLab: { runBatch, throwDie, detectTopFace } });
+Object.assign(globalThis, {
+  diceLab: {
+    runBatch,
+    throwDie,
+    detectTopFace,
+    /** Snapshot for browser interaction tests. */
+    state: () => ({
+      holding: pointerThrow.holding,
+      planning: !!planning,
+      rolling: !!playback && !playback.done,
+      dieVisible: die.visible,
+      cupVisible: cup.object.visible,
+      requested: playback?.plan.target,
+      shown: playback?.done ? detectTopFace(die.quaternion).label : undefined,
+      source: playback ? describeSource(playback.source) : undefined,
+      startSpeed: playback
+        ? Math.hypot(
+            playback.plan.trajectory.pose(1).position.x -
+              playback.plan.trajectory.pose(0).position.x,
+            playback.plan.trajectory.pose(1).position.z -
+              playback.plan.trajectory.pose(0).position.z,
+          ) * playback.plan.trajectory.hz
+        : undefined,
+      startDirection: playback
+        ? (() => {
+            const a = playback.plan.trajectory.pose(0).position;
+            const b = playback.plan.trajectory.pose(3).position;
+            return Math.atan2(b.z - a.z, b.x - a.x);
+          })()
+        : undefined,
+      latencies: [...latencies],
+      lastGesture,
+      orbitStarts,
+      cancellations: [...cancellations],
+      camera: stage.camera.position.toArray(),
+    }),
+    /** The die's centre in client pixels, for tests that grab it. */
+    dieOnScreen: () => {
+      const p = die.position.clone().project(stage.camera);
+      const rect = ui.canvas.getBoundingClientRect();
+      return {
+        x: rect.left + ((p.x + 1) / 2) * rect.width,
+        y: rect.top + ((1 - p.y) / 2) * rect.height,
+      };
+    },
+    /** Client pixels of a point on the hold plane, for tests that aim a throw. */
+    trayOnScreen: (x: number, z: number) => {
+      const p = new Vector3(x, DEFAULT_GESTURE.holdHeight, z).project(stage.camera);
+      const rect = ui.canvas.getBoundingClientRect();
+      return {
+        x: rect.left + ((p.x + 1) / 2) * rect.width,
+        y: rect.top + ((1 - p.y) / 2) * rect.height,
+      };
+    },
+  },
+});
 
 lockControls(true);
 requestAnimationFrame(frame);
