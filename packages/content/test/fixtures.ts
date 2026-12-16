@@ -16,6 +16,16 @@ import halfling from '../../../content/species/halfling.json';
 import human from '../../../content/species/human.json';
 import orc from '../../../content/species/orc.json';
 import tiefling from '../../../content/species/tiefling.json';
+import fighter from '../../../content/classes/fighter.json';
+import rogue from '../../../content/classes/rogue.json';
+import champion from '../../../content/subclasses/champion.json';
+import thief from '../../../content/subclasses/thief.json';
+import abilityScoreImprovement from '../../../content/feats/ability-score-improvement.json';
+import grappler from '../../../content/feats/grappler.json';
+import archery from '../../../content/feats/archery.json';
+import defense from '../../../content/feats/defense.json';
+import greatWeaponFighting from '../../../content/feats/great-weapon-fighting.json';
+import twoWeaponFighting from '../../../content/feats/two-weapon-fighting.json';
 
 // Exposed as @btb/content/testing so other packages' tests share one fixture world.
 
@@ -1114,6 +1124,30 @@ export function originFiles(): {
       path: `feats/${data.id}.json`,
       data,
     })),
+  };
+}
+
+/**
+ * The SRD Fighter and Rogue with the Champion and Thief subclasses, and the General and Fighting
+ * Style feats they can take (C3d), as raw files. Kept apart from `originFiles` so that origin
+ * tests keep a class without features (core traits only).
+ */
+export function classFiles(): {
+  classes: RawContentFile[];
+  subclasses: RawContentFile[];
+  feats: RawContentFile[];
+} {
+  return {
+    classes: [fighter, rogue].map((data) => ({ path: `classes/${data.id}.json`, data })),
+    subclasses: [champion, thief].map((data) => ({ path: `subclasses/${data.id}.json`, data })),
+    feats: [
+      abilityScoreImprovement,
+      grappler,
+      archery,
+      defense,
+      greatWeaponFighting,
+      twoWeaponFighting,
+    ].map((data) => ({ path: `feats/${data.id}.json`, data })),
   };
 }
 

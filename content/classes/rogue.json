@@ -1,0 +1,179 @@
+{
+  "schemaVersion": 1,
+  "id": "rogue",
+  "name": "Rogue",
+  "provenance": "srd-5.2.1",
+  "reference": {
+    "document": "srd-5.2.1",
+    "page": 61
+  },
+  "summary": "Rogue skill choice, Thieves’ Tools and class features through level 5: Expertise, Sneak Attack, Thieves’ Cant, Weapon Mastery, Cunning Action, subclass, feat.",
+  "description": "Core Rogue Traits\nSkill Proficiencies: Choose 4: Acrobatics, Athletics, Deception, Insight, Intimidation, Investigation, Perception, Persuasion, Sleight of Hand, or Stealth\nTool Proficiencies: Thieves’ Tools\nRogue Class Features\nAs a Rogue, you gain the following class features when you reach the specified Rogue levels. These features are listed in the Rogue Features table.\nLevel 1: Expertise\nYou gain Expertise in two of your skill proficiencies of your choice. Sleight of Hand and Stealth are recommended if you have proficiency in them.\nAt Rogue level 6, you gain Expertise in two more of your skill proficiencies of your choice.\nLevel 1: Sneak Attack\nYou know how to strike subtly and exploit a foe’s distraction. Once per turn, you can deal an extra 1d6 damage to one creature you hit with an attack roll if you have Advantage on the roll and the attack uses a Finesse or a Ranged weapon. The extra damage’s type is the same as the weapon’s type.\nYou don’t need Advantage on the attack roll if at least one of your allies is within 5 feet of the target, the ally doesn’t have the Incapacitated condition, and you don’t have Disadvantage on the attack roll.\nThe extra damage increases as you gain Rogue levels, as shown in the Sneak Attack column of the Rogue Features table.\nLevel 1: Thieves’ Cant\nYou picked up various languages in the communities where you plied your roguish talents. You know Thieves’ Cant and one other language of your choice, which you choose from the language tables in “Character Creation.”\nLevel 1: Weapon Mastery\nYour training with weapons allows you to use the mastery properties of two kinds of weapons of your choice with which you have proficiency, such as Daggers and Shortbows.\nWhenever you finish a Long Rest, you can change the kinds of weapons you chose. For example, you could switch to using the mastery properties of Scimitars and Shortswords.\nLevel 2: Cunning Action\nYour quick thinking and agility allow you to move and act quickly. On your turn, you can take one of the following actions as a Bonus Action: Dash, Disengage, or Hide.\nLevel 3: Rogue Subclass\nYou gain a Rogue subclass of your choice. The Thief subclass is detailed after this class’s description. A subclass is a specialization that grants you features at certain Rogue levels. For the rest of your career, you gain each of your subclass’s features that are of your Rogue level or lower.\nLevel 3: Steady Aim\nAs a Bonus Action, you give yourself Advantage on your next attack roll on the current turn. You can use this feature only if you haven’t moved during this turn, and after you use it, your Speed is 0 until the end of the current turn.\nLevel 4: Ability Score Improvement\nYou gain the Ability Score Improvement feat (see “Feats”) or another feat of your choice for which you qualify. You gain this feature again at Rogue levels 8, 10, 12, and 16.\nLevel 5: Cunning Strike\nYou’ve developed cunning ways to use your Sneak Attack. When you deal Sneak Attack damage, you can add one of the following Cunning Strike effects. Each effect has a die cost, which is the number of Sneak Attack damage dice you must forgo to add the effect. You remove the die before rolling, and the effect occurs immediately after the attack’s damage is dealt. For example, if you add the Poison effect, remove 1d6 from the Sneak Attack’s damage before rolling.\nIf a Cunning Strike effect requires a saving throw, the DC equals 8 plus your Dexterity modifier and Proficiency Bonus.\nPoison (Cost: 1d6). You add a toxin to your strike, forcing the target to make a Constitution saving throw. On a failed save, the target has the Poisoned condition for 1 minute. At the end of each of its turns, the Poisoned target repeats the save, ending the effect on itself on a success.\nTo use this effect, you must have a Poisoner’s Kit on your person.\nTrip (Cost: 1d6). If the target is Large or smaller, it must succeed on a Dexterity saving throw or have the Prone condition.\nWithdraw (Cost: 1d6). Immediately after the attack, you move up to half your Speed without provoking Opportunity Attacks.\nLevel 5: Uncanny Dodge\nWhen an attacker that you can see hits you with an attack roll, you can take a Reaction to halve the attack’s damage against you (round down).",
+  "featuresThroughLevel": 5,
+  "choices": [
+    {
+      "id": "skills",
+      "kind": "skill",
+      "count": 4,
+      "from": [
+        "acrobatics",
+        "athletics",
+        "deception",
+        "insight",
+        "intimidation",
+        "investigation",
+        "perception",
+        "persuasion",
+        "sleight-of-hand",
+        "stealth"
+      ]
+    },
+    {
+      "id": "expertise",
+      "kind": "expertise",
+      "count": 2
+    },
+    {
+      "id": "language",
+      "kind": "language",
+      "count": 1,
+      "from": "any"
+    },
+    {
+      "id": "weapon-mastery",
+      "kind": "weapon-mastery",
+      "count": 2,
+      "proficientOnly": true
+    },
+    {
+      "id": "subclass",
+      "kind": "subclass"
+    },
+    {
+      "id": "feat-4",
+      "kind": "feat"
+    }
+  ],
+  "features": [
+    {
+      "name": "Skill Proficiencies",
+      "summary": "Proficiency in four skills from the Rogue list.",
+      "automation": {
+        "status": "applied"
+      },
+      "uses": ["skills"],
+      "level": 1
+    },
+    {
+      "name": "Tool Proficiencies",
+      "summary": "Proficiency with Thieves’ Tools.",
+      "automation": {
+        "status": "applied"
+      },
+      "grants": [
+        {
+          "kind": "tool-proficiency",
+          "tool": "thieves-tools"
+        }
+      ],
+      "level": 1
+    },
+    {
+      "name": "Expertise",
+      "summary": "Expertise in two of your skill proficiencies (two more at Rogue level 6).",
+      "automation": {
+        "status": "applied"
+      },
+      "uses": ["expertise"],
+      "level": 1
+    },
+    {
+      "name": "Sneak Attack",
+      "summary": "Once per turn, +1d6 damage with a Finesse or Ranged weapon when you have Advantage or an ally is next to the target.",
+      "automation": {
+        "status": "unavailable",
+        "needs": ["attacks", "damage"]
+      },
+      "level": 1
+    },
+    {
+      "name": "Thieves’ Cant",
+      "summary": "You know Thieves’ Cant and one other language from either language table.",
+      "automation": {
+        "status": "applied"
+      },
+      "grants": [
+        {
+          "kind": "language",
+          "language": "thieves-cant"
+        }
+      ],
+      "uses": ["language"],
+      "level": 1
+    },
+    {
+      "name": "Weapon Mastery",
+      "summary": "Use the mastery properties of two kinds of weapons you are proficient with; change them after a Long Rest.",
+      "automation": {
+        "status": "unavailable",
+        "needs": ["attacks"]
+      },
+      "uses": ["weapon-mastery"],
+      "level": 1
+    },
+    {
+      "name": "Cunning Action",
+      "summary": "Dash, Disengage or Hide as a Bonus Action.",
+      "automation": {
+        "status": "unavailable",
+        "needs": ["action-economy"]
+      },
+      "level": 2
+    },
+    {
+      "name": "Rogue Subclass",
+      "summary": "Choose a Rogue subclass; you gain its features at your Rogue level.",
+      "automation": {
+        "status": "applied"
+      },
+      "uses": ["subclass"],
+      "level": 3
+    },
+    {
+      "name": "Steady Aim",
+      "summary": "Bonus Action, if you haven't moved: Advantage on your next attack roll this turn, and your Speed is 0.",
+      "automation": {
+        "status": "unavailable",
+        "needs": ["attacks", "action-economy"]
+      },
+      "level": 3
+    },
+    {
+      "name": "Ability Score Improvement",
+      "summary": "The Ability Score Improvement feat or another feat for which you qualify.",
+      "automation": {
+        "status": "applied"
+      },
+      "uses": ["feat-4"],
+      "level": 4
+    },
+    {
+      "name": "Cunning Strike",
+      "summary": "Forgo Sneak Attack dice for Poison, Trip or Withdraw (save DC 8 + Dexterity modifier + Proficiency Bonus).",
+      "automation": {
+        "status": "unavailable",
+        "needs": ["attacks", "damage", "saving-throws", "conditions"]
+      },
+      "level": 5
+    },
+    {
+      "name": "Uncanny Dodge",
+      "summary": "Reaction: halve the damage of an attack that hits you from an attacker you can see.",
+      "automation": {
+        "status": "unavailable",
+        "needs": ["reactions", "attacks", "damage"]
+      },
+      "level": 5
+    }
+  ]
+}

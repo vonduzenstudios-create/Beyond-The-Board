@@ -1,0 +1,157 @@
+{
+  "schemaVersion": 1,
+  "id": "fighter",
+  "name": "Fighter",
+  "provenance": "srd-5.2.1",
+  "reference": {
+    "document": "srd-5.2.1",
+    "page": 47
+  },
+  "summary": "Fighter skill choice and class features through level 5: Fighting Style, Second Wind, Weapon Mastery, Action Surge, Tactical Mind, subclass, feat, Extra Attack.",
+  "description": "Core Fighter Traits\nSkill Proficiencies: Choose 2: Acrobatics, Animal Handling, Athletics, History, Insight, Intimidation, Persuasion, Perception, or Survival\nFighter Class Features\nAs a Fighter, you gain the following class features when you reach the specified Fighter levels. These features are listed on the Fighter Features table.\nLevel 1: Fighting Style\nYou have honed your martial prowess and gain a Fighting Style feat of your choice (see “Feats”). Defense is recommended.\nWhenever you gain a Fighter level, you can replace the feat you chose with a different Fighting Style feat.\nLevel 1: Second Wind\nYou have a limited well of physical and mental stamina that you can draw on. As a Bonus Action, you can use it to regain Hit Points equal to 1d10 plus your Fighter level.\nYou can use this feature twice. You regain one expended use when you finish a Short Rest, and you regain all expended uses when you finish a Long Rest.\nWhen you reach certain Fighter levels, you gain more uses of this feature, as shown in the Second Wind column of the Fighter Features table.\nLevel 1: Weapon Mastery\nYour training with weapons allows you to use the mastery properties of three kinds of Simple or Martial weapons of your choice. Whenever you finish a Long Rest, you can practice weapon drills and change one of those weapon choices.\nWhen you reach certain Fighter levels, you gain the ability to use the mastery properties of more kinds of weapons, as shown in the Weapon Mastery column of the Fighter Features table.\nLevel 2: Action Surge\nYou can push yourself beyond your normal limits for a moment. On your turn, you can take one additional action, except the Magic action.\nOnce you use this feature, you can’t do so again until you finish a Short or Long Rest. Starting at level 17, you can use it twice before a rest but only once on a turn.\nLevel 2: Tactical Mind\nYou have a mind for tactics on and off the battlefield. When you fail an ability check, you can expend a use of your Second Wind to push yourself toward success. Rather than regaining Hit Points, you roll 1d10 and add the number rolled to the ability check, potentially turning it into a success. If the check still fails, this use of Second Wind isn’t expended.\nLevel 3: Fighter Subclass\nYou gain a Fighter subclass of your choice. The Champion subclass is detailed after this class’s description. A subclass is a specialization that grants you features at certain Fighter levels. For the rest of your career, you gain each of your subclass’s features that are of your Fighter level or lower.\nLevel 4: Ability Score Improvement\nYou gain the Ability Score Improvement feat (see “Feats”) or another feat of your choice for which you qualify. You gain this feature again at Fighter levels 6, 8, 12, 14, and 16.\nLevel 5: Extra Attack\nYou can attack twice instead of once whenever you take the Attack action on your turn.\nLevel 5: Tactical Shift\nWhenever you activate your Second Wind with a Bonus Action, you can move up to half your Speed without provoking Opportunity Attacks.",
+  "featuresThroughLevel": 5,
+  "choices": [
+    {
+      "id": "skills",
+      "kind": "skill",
+      "count": 2,
+      "from": [
+        "acrobatics",
+        "animal-handling",
+        "athletics",
+        "history",
+        "insight",
+        "intimidation",
+        "persuasion",
+        "perception",
+        "survival"
+      ]
+    },
+    {
+      "id": "fighting-style",
+      "kind": "feat",
+      "category": "fighting-style"
+    },
+    {
+      "id": "weapon-mastery",
+      "kind": "weapon-mastery",
+      "count": 3
+    },
+    {
+      "id": "weapon-mastery-4",
+      "kind": "weapon-mastery",
+      "count": 1
+    },
+    {
+      "id": "subclass",
+      "kind": "subclass"
+    },
+    {
+      "id": "feat-4",
+      "kind": "feat"
+    }
+  ],
+  "features": [
+    {
+      "name": "Skill Proficiencies",
+      "summary": "Proficiency in two skills from the Fighter list.",
+      "automation": {
+        "status": "applied"
+      },
+      "uses": ["skills"],
+      "level": 1
+    },
+    {
+      "name": "Fighting Style",
+      "summary": "A Fighting Style feat of your choice (Defense is recommended).",
+      "automation": {
+        "status": "applied"
+      },
+      "uses": ["fighting-style"],
+      "level": 1
+    },
+    {
+      "name": "Second Wind",
+      "summary": "Bonus Action: regain 1d10 + Fighter level Hit Points; two uses, one back on a Short Rest, all on a Long Rest.",
+      "automation": {
+        "status": "unavailable",
+        "needs": ["hit-points", "action-economy", "rests", "resources"]
+      },
+      "level": 1
+    },
+    {
+      "name": "Weapon Mastery",
+      "summary": "Use the mastery properties of three kinds of Simple or Martial weapons; change one after a Long Rest.",
+      "automation": {
+        "status": "unavailable",
+        "needs": ["attacks"]
+      },
+      "uses": ["weapon-mastery"],
+      "level": 1
+    },
+    {
+      "name": "Action Surge",
+      "summary": "Once per Short or Long Rest, take one additional action on your turn (not Magic).",
+      "automation": {
+        "status": "unavailable",
+        "needs": ["action-economy", "rests", "resources"]
+      },
+      "level": 2
+    },
+    {
+      "name": "Tactical Mind",
+      "summary": "When you fail an ability check, expend a Second Wind use to add 1d10; the use is kept if the check still fails.",
+      "automation": {
+        "status": "unavailable",
+        "needs": ["post-roll-changes", "resources"]
+      },
+      "level": 2
+    },
+    {
+      "name": "Fighter Subclass",
+      "summary": "Choose a Fighter subclass; you gain its features at your Fighter level.",
+      "automation": {
+        "status": "applied"
+      },
+      "uses": ["subclass"],
+      "level": 3
+    },
+    {
+      "name": "Ability Score Improvement",
+      "summary": "The Ability Score Improvement feat or another feat for which you qualify.",
+      "automation": {
+        "status": "applied"
+      },
+      "uses": ["feat-4"],
+      "level": 4
+    },
+    {
+      "name": "Weapon Mastery",
+      "summary": "Use the mastery properties of one more kind of weapon (four in all).",
+      "automation": {
+        "status": "unavailable",
+        "needs": ["attacks"]
+      },
+      "uses": ["weapon-mastery-4"],
+      "level": 4
+    },
+    {
+      "name": "Extra Attack",
+      "summary": "Attack twice when you take the Attack action.",
+      "automation": {
+        "status": "unavailable",
+        "needs": ["attacks", "action-economy"]
+      },
+      "level": 5
+    },
+    {
+      "name": "Tactical Shift",
+      "summary": "When you use Second Wind, move up to half your Speed without provoking Opportunity Attacks.",
+      "automation": {
+        "status": "unavailable",
+        "needs": ["combat", "action-economy"]
+      },
+      "level": 5
+    }
+  ]
+}

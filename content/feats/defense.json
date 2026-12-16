@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "id": "defense",
+  "name": "Defense",
+  "category": "fighting-style",
+  "provenance": "srd-5.2.1",
+  "reference": {
+    "document": "srd-5.2.1",
+    "page": 88
+  },
+  "description": "Fighting Style Feat (Prerequisite: Fighting Style Feature)\nWhile you’re wearing Light, Medium, or Heavy armor, you gain a +1 bonus to Armor Class.",
+  "prerequisite": {
+    "feature": "fighting-style"
+  },
+  "benefits": [
+    {
+      "name": "Defense",
+      "summary": "+1 Armor Class while wearing Light, Medium or Heavy armor.",
+      "automation": {
+        "status": "calculated"
+      },
+      "grants": [
+        {
+          "kind": "armor-class-while-armored",
+          "value": 1
+        }
+      ]
+    }
+  ]
+}

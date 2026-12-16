@@ -462,7 +462,7 @@ describe('the content catalog matches SRD 5.2.1', () => {
     }
   });
 
-  it('loads the four SRD backgrounds and four Origin feats from disk (C3a)', () => {
+  it('loads the four SRD backgrounds and the SRD feats from disk (C3a, C3d)', () => {
     const loaded = bundle();
     expect([...loaded.backgrounds.keys()].sort()).toEqual([
       'acolyte',
@@ -470,19 +470,41 @@ describe('the content catalog matches SRD 5.2.1', () => {
       'sage',
       'soldier',
     ]);
-    expect([...loaded.feats.keys()].sort()).toEqual([
-      'alert',
-      'magic-initiate',
-      'savage-attacker',
-      'skilled',
+    expect([...loaded.feats.values()].map((f) => `${f.category}:${f.id}`).sort()).toEqual([
+      'fighting-style:archery',
+      'fighting-style:defense',
+      'fighting-style:great-weapon-fighting',
+      'fighting-style:two-weapon-fighting',
+      'general:ability-score-improvement',
+      'general:grappler',
+      'origin:alert',
+      'origin:magic-initiate',
+      'origin:savage-attacker',
+      'origin:skilled',
     ]);
+    // Defense and the two Fighting Style feats after it are on p. 88.
+    const page88 = new Set(['defense', 'great-weapon-fighting', 'two-weapon-fighting']);
     for (const definition of [...loaded.backgrounds.values(), ...loaded.feats.values()]) {
       expect(definition.provenance, definition.id).toBe('srd-5.2.1');
       expect(definition.reference, definition.id).toEqual({
         document: 'srd-5.2.1',
-        page: 'abilityScores' in definition ? 83 : 87,
+        page: 'abilityScores' in definition ? 83 : page88.has(definition.id) ? 88 : 87,
       });
     }
+  });
+
+  it('loads the SRD Fighter, Rogue, Champion and Thief from disk (C3d)', () => {
+    const loaded = bundle();
+    expect(
+      [...loaded.classes.values()].map((c) => [c.id, c.reference?.page, c.featuresThroughLevel]),
+    ).toEqual([
+      ['fighter', 47, 5],
+      ['rogue', 61, 5],
+    ]);
+    expect([...loaded.subclasses.values()].map((s) => [s.id, s.class, s.reference?.page])).toEqual([
+      ['champion', 'fighter', 49],
+      ['thief', 'rogue', 64],
+    ]);
   });
 
   it('loads the nine SRD species from disk (C3b)', () => {

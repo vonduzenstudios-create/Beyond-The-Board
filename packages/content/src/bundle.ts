@@ -29,11 +29,15 @@ import { itemDefinitionProblems, ItemDefinitionSchema, type ItemDefinition } fro
 import {
   BackgroundDefinitionSchema,
   backgroundProblems,
+  ClassDefinitionSchema,
   FeatDefinitionSchema,
   SpeciesDefinitionSchema,
+  SubclassDefinitionSchema,
   type BackgroundDefinition,
+  type ClassDefinition,
   type FeatDefinition,
   type SpeciesDefinition,
+  type SubclassDefinition,
 } from './origins';
 import {
   ComparisonScenarioSchema,
@@ -56,6 +60,10 @@ export interface ContentBundle {
   readonly feats: ReadonlyMap<string, FeatDefinition>;
   /** Species (C3b). */
   readonly species: ReadonlyMap<string, SpeciesDefinition>;
+  /** Class features (C3d); a class without a file has only its core traits. */
+  readonly classes: ReadonlyMap<string, ClassDefinition>;
+  /** Subclasses (C3d). */
+  readonly subclasses: ReadonlyMap<string, SubclassDefinition>;
 }
 
 /** Raw files as loaded from disk or bundled by Vite: a source path and its parsed JSON. */
@@ -77,6 +85,10 @@ export interface RawContent {
   readonly feats?: readonly RawContentFile[];
   /** `species/*.json` (C3b). Omitted: none. */
   readonly species?: readonly RawContentFile[];
+  /** `classes/*.json` (C3d). Omitted: none. */
+  readonly classes?: readonly RawContentFile[];
+  /** `subclasses/*.json` (C3d). Omitted: none. */
+  readonly subclasses?: readonly RawContentFile[];
 }
 
 export interface ContentProblem {
@@ -125,6 +137,8 @@ export function loadContent(raw: RawContent): ContentLoadResult {
   const backgrounds = parseAll(raw.backgrounds ?? [], BackgroundDefinitionSchema, problems);
   const feats = parseAll(raw.feats ?? [], FeatDefinitionSchema, problems);
   const species = parseAll(raw.species ?? [], SpeciesDefinitionSchema, problems);
+  const classes = parseAll(raw.classes ?? [], ClassDefinitionSchema, problems);
+  const subclasses = parseAll(raw.subclasses ?? [], SubclassDefinitionSchema, problems);
 
   const defaults = [...gameMasters.values()].filter((gm) => gm.isDefault);
   if (gameMasters.size > 0 && defaults.length !== 1) {
@@ -152,7 +166,16 @@ export function loadContent(raw: RawContent): ContentLoadResult {
   for (const { id, message } of backgroundProblems(backgrounds, feats)) {
     problems.push({ path: `backgrounds/${id}`, message });
   }
-  const catalog = { items, backgrounds, feats, species };
+  for (const subclass of subclasses.values()) {
+    const owner = classes.get(subclass.class);
+    if (!owner) {
+      problems.push({
+        path: `subclasses/${subclass.id}`,
+        message: `class "${subclass.class}" has no definition`,
+      });
+    }
+  }
+  const catalog = { items, backgrounds, feats, species, classes, subclasses };
   for (const template of creatures.values()) {
     const origins = characterBuildProblems(template, catalog);
     for (const message of origins) {
@@ -177,6 +200,8 @@ export function loadContent(raw: RawContent): ContentLoadResult {
       backgrounds,
       feats,
       species,
+      classes,
+      subclasses,
     },
   };
 }

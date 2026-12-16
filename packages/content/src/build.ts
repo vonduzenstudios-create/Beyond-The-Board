@@ -4,6 +4,7 @@ import {
   applyAbilityIncreases,
   characterLevel,
   characterProficiencyBonus,
+  classWeaponProficiencies,
   COMMON_LANGUAGE,
   hasVariants,
   isStandardLanguage,
@@ -15,6 +16,7 @@ import {
   TOOL_VARIANTS,
   ToolProficiencySchema,
   toolName,
+  weaponProficient,
   type Ability,
   type AbilityIncrease,
   type AbilityMethod,
@@ -29,15 +31,18 @@ import {
   type Skill,
   type ToolProficiency,
 } from '@btb/rules';
+import type { ItemDefinition } from './item';
 import {
   backgroundAbilityChoice,
   choiceLevel,
   type BackgroundDefinition,
   type Benefit,
   type ChoicePoint,
+  type ClassDefinition,
   type FeatDefinition,
   type Grant,
   type SpeciesDefinition,
+  type SubclassDefinition,
 } from './origins';
 
 /**
@@ -48,8 +53,9 @@ import {
  *
  * Answer keys are the place a definition is taken plus the choice id: `background.ability-scores`,
  * `background.tool`, `background.feat.<choice>`, `species.<choice>` (C3b; a feat chosen there takes
- * its own answers under `species.<choice>.<feat choice>`), and the character's own
- * `origin.languages`.
+ * its own answers under `species.<choice>.<feat choice>`), the character's own
+ * `origin.languages`, and a class's `<class>.<choice>` (C3d; a feat or subclass chosen there takes
+ * its own answers under `<class>.<choice>.<its choice>`).
  */
 
 /** The definitions a build reads. The content bundle provides them. */
@@ -57,6 +63,11 @@ export interface OriginCatalog {
   readonly backgrounds?: ReadonlyMap<string, BackgroundDefinition> | undefined;
   readonly feats?: ReadonlyMap<string, FeatDefinition> | undefined;
   readonly species?: ReadonlyMap<string, SpeciesDefinition> | undefined;
+  /** Class and subclass features (C3d); a class without a definition has only core traits. */
+  readonly classes?: ReadonlyMap<string, ClassDefinition> | undefined;
+  readonly subclasses?: ReadonlyMap<string, SubclassDefinition> | undefined;
+  /** Item definitions, which Weapon Mastery choices name (C3d). */
+  readonly items?: ReadonlyMap<string, ItemDefinition> | undefined;
 }
 
 /** Where one proficiency or language comes from. Overlapping fixed grants keep every source. */
@@ -72,6 +83,24 @@ export interface CharacterBuild {
   readonly skills: ReadonlyMap<Skill, readonly GrantSource[]>;
   readonly tools: ReadonlyMap<ToolProficiency, readonly GrantSource[]>;
   readonly languages: ReadonlyMap<Language, readonly GrantSource[]>;
+  /** Skills with Expertise (C3d), each with the feature that gave it. */
+  readonly expertise: ReadonlyMap<Skill, GrantSource>;
+  /** Weapon definition ids whose mastery properties the character can use (C3d), by answer key. */
+  readonly weaponMasteries: ReadonlyMap<string, GrantSource>;
+  /**
+   * The class features and subclass features that apply at the character's level, in level order,
+   * each with its class or subclass (C3d).
+   */
+  readonly features: readonly {
+    readonly feature: Benefit;
+    readonly source: string;
+    readonly provenance: Provenance;
+  }[];
+  /**
+   * Where features are not defined yet: a class without a definition, or levels past the ones its
+   * definition covers. Not problems: levels 1 to 20 stay valid (owner amendment to C3).
+   */
+  readonly coverage: readonly string[];
   /** Feats the character has, each with where it came from and the answers that apply to it. */
   readonly feats: readonly {
     readonly feat: FeatDefinition;
@@ -80,7 +109,8 @@ export interface CharacterBuild {
   }[];
   /**
    * Contributions to derived statistics: Alert's Initiative bonus, Dwarven Toughness's Hit Point
-   * maximum, Powerful Build's carrying size.
+   * maximum, Powerful Build's carrying size, Defense's Armor Class, Archery's attack bonus, Remarkable
+   * Athlete's Advantage, Second-Story Work's Climb Speed.
    */
   readonly contributions: readonly Contribution[];
   /**
@@ -142,13 +172,31 @@ class Builder {
   readonly used = new Set<string>();
   /** Every answer read for a choice point, by key, with fixed (preset) answers included. */
   readonly chosen = new Map<string, unknown>();
+  readonly expertise = new Map<Skill, GrantSource>();
+  readonly weaponMasteries = new Map<string, GrantSource>();
+  readonly features: CharacterBuild['features'][number][] = [];
+  readonly coverage: string[] = [];
+  /** Expertise answers, checked once every proficiency is granted. */
+  readonly expertisePicks: { key: string; skill: string }[] = [];
+  /** Whether a class feature gives a Fighting Style feat (the prerequisite of those feats). */
+  fightingStyle = false;
 
   constructor(
     readonly answers: Readonly<Record<string, unknown>>,
     readonly proficiencyBonus: number,
     readonly level: number,
     readonly catalog: OriginCatalog,
+    readonly template: BuildTemplate,
   ) {}
+
+  /** The ability scores so far: base plus the increases granted before now. */
+  scoresSoFar(): AbilityScores {
+    return applyAbilityIncreases(
+      this.template.abilities!,
+      [...this.increases],
+      this.template.provenance,
+    ).scores;
+  }
 
   answer(key: string): unknown {
     this.used.add(key);
@@ -167,6 +215,8 @@ class Builder {
     choice: ChoicePoint,
     source: { label: string; provenance: Provenance },
     answers: Readonly<Record<string, unknown>>,
+    /** The character level at which the choice is made; a feat's prerequisites are met by then. */
+    takenAt = 1,
   ): void {
     const value = answers[choice.id] !== undefined ? answers[choice.id] : this.answer(key);
     if (value === undefined) {
@@ -250,11 +300,79 @@ class Builder {
           );
           return;
         }
-        if (feat.category !== choice.category) {
+        if (choice.category !== undefined && feat.category !== choice.category) {
           this.problems.push(`${key}: choose a ${choice.category} feat, not "${feat.id}"`);
           return;
         }
+        const unmet = this.unmetPrerequisite(feat, takenAt);
+        if (unmet) {
+          this.problems.push(`${key}: ${feat.name} needs ${unmet}`);
+          return;
+        }
         this.takeFeat(feat, key, source.label, {});
+        return;
+      }
+      case 'expertise': {
+        const picks = distinctList(value, choice.count);
+        if (!picks || !picks.every((pick) => SkillSchema.safeParse(pick).success)) {
+          this.problems.push(`${key}: choose ${choice.count} different skills`);
+          return;
+        }
+        for (const skill of picks) this.expertisePicks.push({ key, skill });
+        for (const skill of picks) this.expertise.set(skill as Skill, chosen);
+        return;
+      }
+      case 'language': {
+        const picks = distinctList(value, choice.count);
+        const valid = picks?.every((pick) => {
+          const language = LanguageSchema.safeParse(pick);
+          return language.success && (choice.from === 'any' || isStandardLanguage(language.data));
+        });
+        if (!picks || !valid) {
+          this.problems.push(
+            `${key}: choose ${choice.count} different ${choice.from === 'any' ? '' : 'standard '}${choice.count === 1 ? 'language' : 'languages'}`,
+          );
+          return;
+        }
+        for (const pick of picks) this.grant(this.languages, pick as Language, chosen);
+        return;
+      }
+      case 'weapon-mastery': {
+        const picks = distinctList(value, choice.count);
+        if (!picks) {
+          this.problems.push(`${key}: choose ${choice.count} different kinds of weapons`);
+          return;
+        }
+        const proficiencies = classWeaponProficiencies(this.template.character!.classes);
+        for (const pick of picks) {
+          const item = this.catalog.items?.get(pick);
+          if (item?.kind !== 'weapon') {
+            this.problems.push(`${key}: "${pick}" is not a weapon`);
+            continue;
+          }
+          const ref = {
+            id: item.id,
+            name: item.name,
+            provenance: item.provenance,
+            spec: item.weapon,
+          };
+          if (choice.proficientOnly && !weaponProficient(proficiencies, ref)) {
+            this.problems.push(
+              `${key}: ${item.name} is not a weapon this character is proficient with`,
+            );
+            continue;
+          }
+          const earlier = this.weaponMasteries.get(pick);
+          if (earlier) {
+            this.problems.push(`${key}: ${item.name} is already chosen for ${earlier.label}`);
+            continue;
+          }
+          this.weaponMasteries.set(pick, chosen);
+        }
+        return;
+      }
+      case 'subclass': {
+        // Taken by `takeClass`, which knows the class.
         return;
       }
       case 'option': {
@@ -275,6 +393,30 @@ class Builder {
         );
         return;
     }
+  }
+
+  /**
+   * What a feat's prerequisite needs that the character lacks when taking it at `takenAt`
+   * ("Parts of a Feat", p. 87): the level, a score among the abilities (with the increases so
+   * far), the Fighting Style feature. Undefined when every part is met.
+   */
+  unmetPrerequisite(feat: FeatDefinition, takenAt: number): string | undefined {
+    const prerequisite = feat.prerequisite;
+    if (!prerequisite) return undefined;
+    if (prerequisite.level !== undefined && takenAt < prerequisite.level) {
+      return `level ${prerequisite.level}+, and it is taken at level ${takenAt}`;
+    }
+    const minimum = prerequisite.abilityAtLeast;
+    if (minimum) {
+      const scores = this.scoresSoFar();
+      if (!minimum.anyOf.some((ability) => scores[ability] >= minimum.score)) {
+        return `${minimum.anyOf.join(' or ')} ${minimum.score}+`;
+      }
+    }
+    if (prerequisite.feature === 'fighting-style' && !this.fightingStyle) {
+      return 'the Fighting Style feature';
+    }
+    return undefined;
   }
 
   /** A feat taken from `source`, with answers under `prefix` (fixed ones in `preset`). */
@@ -376,6 +518,49 @@ class Builder {
       case 'speed':
         this.speed = { feet: grant.feet, label, provenance };
         return;
+      case 'language':
+        this.grant(this.languages, grant.language, { label, provenance });
+        return;
+      case 'tool-proficiency':
+        this.grant(this.tools, grant.tool, { label, provenance });
+        return;
+      case 'armor-class-while-armored':
+        this.contributions.push({
+          target: 'armor-class',
+          value: grant.value,
+          label,
+          provenance,
+          requires: { armor: true },
+        });
+        return;
+      case 'advantage':
+        this.contributions.push({
+          target: 'advantage',
+          on: { roll: 'initiative' },
+          label,
+          provenance,
+        });
+        return;
+      case 'check-advantage':
+        this.contributions.push({
+          target: 'advantage',
+          on: { roll: 'ability-check', ability: grant.ability, skill: grant.skill },
+          label,
+          provenance,
+        });
+        return;
+      case 'climb-speed':
+        this.contributions.push({ target: 'climb-speed', label, provenance });
+        return;
+      case 'ranged-attack-bonus':
+        this.contributions.push({
+          target: 'weapon-attack',
+          weaponType: 'ranged',
+          value: grant.value,
+          label,
+          provenance,
+        });
+        return;
     }
   }
 
@@ -420,6 +605,7 @@ export function characterBuild(
     characterProficiencyBonus(character.classes),
     characterLevel(character.classes),
     catalog,
+    template,
   );
   const problems = builder.problems;
 
@@ -462,6 +648,8 @@ export function characterBuild(
   }
 
   const species = character.species === undefined ? undefined : takeSpecies(builder, template);
+
+  for (const { class: id, level } of character.classes) takeClass(builder, id, level);
 
   // Common plus two standard languages (p. 20).
   builder.grant(builder.languages, COMMON_LANGUAGE, EVERY_CHARACTER);
@@ -507,6 +695,19 @@ export function characterBuild(
   redundant('tool', builder.tools);
   redundant('language', builder.languages);
 
+  // Expertise is gained in a skill the character is proficient in ("Rules Glossary", Expertise,
+  // p. 182), from any source; checked once every proficiency is granted.
+  const expertiseSeen = new Set<string>();
+  for (const { key, skill } of builder.expertisePicks) {
+    if (!builder.skills.has(skill as Skill)) {
+      problems.push(`${key}: Expertise in ${skillName(skill as Skill)} needs proficiency in it`);
+    }
+    if (expertiseSeen.has(skill)) {
+      problems.push(`${key}: Expertise in ${skillName(skill as Skill)} is chosen twice`);
+    }
+    expertiseSeen.add(skill);
+  }
+
   const counts = new Map<string, number>();
   for (const { feat } of builder.feats) counts.set(feat.id, (counts.get(feat.id) ?? 0) + 1);
   for (const [id, count] of counts) {
@@ -536,6 +737,10 @@ export function characterBuild(
     skills: builder.skills,
     tools: builder.tools,
     languages: builder.languages,
+    expertise: builder.expertise,
+    weaponMasteries: builder.weaponMasteries,
+    features: builder.features,
+    coverage: builder.coverage,
     feats: builder.feats,
     contributions: builder.contributions,
     species,
@@ -601,4 +806,104 @@ function takeSpecies(builder: Builder, template: BuildTemplate): CharacterBuild[
         },
     answers,
   };
+}
+
+/**
+ * Takes a class's features at its level (C3d, ADR 0031 §12), in level order so that a feat's
+ * prerequisites see what came before (Fighting Style before the level 4 feat). Answers are keyed
+ * `<class>.<choice>`; a chosen subclass takes its features at the same class level. A class without
+ * a definition, and levels past those its definition covers, add a coverage note, never a problem.
+ */
+function takeClass(builder: Builder, id: string, level: number): void {
+  const definition = builder.catalog.classes?.get(id);
+  if (!definition) {
+    builder.coverage.push(
+      `${id}: class features are not defined yet; only core traits (Hit Point Die, saving throws, training) apply`,
+    );
+    return;
+  }
+  if (level > definition.featuresThroughLevel) {
+    builder.coverage.push(
+      `${definition.name}: features are defined through level ${definition.featuresThroughLevel}; levels ${definition.featuresThroughLevel + 1} to ${level} are not built yet`,
+    );
+  }
+  const source = { label: definition.name, provenance: definition.provenance };
+  const takeAt = (
+    benefits: readonly Benefit[],
+    choices: readonly ChoicePoint[],
+    prefix: string,
+    label: string,
+    provenance: Provenance,
+  ) => {
+    for (const choice of choices) {
+      const key = `${prefix}.${choice.id}`;
+      const at = choiceLevel(choice, benefits);
+      if (at > level) {
+        builder.choiceActive(key, choice, benefits, label);
+        continue;
+      }
+      if (choice.kind === 'subclass') continue;
+      builder.choose(key, choice, { label, provenance }, {}, at);
+    }
+  };
+  // Choices in level order: a feat at level 4 is checked after the Fighting Style at level 1.
+  const ordered = [...definition.choices].sort(
+    (a, b) => choiceLevel(a, definition.features) - choiceLevel(b, definition.features),
+  );
+  builder.fightingStyle ||= definition.features.some(
+    (feature) =>
+      (feature.level ?? 1) <= level &&
+      feature.uses.some((used) => {
+        const choice = definition.choices.find((c) => c.id === used);
+        return choice?.kind === 'feat' && choice.category === 'fighting-style';
+      }),
+  );
+  takeAt(definition.features, ordered, id, source.label, source.provenance);
+  builder.applyBenefits(
+    definition.features,
+    definition.choices,
+    id,
+    definition.provenance,
+    (f) => f.name,
+  );
+  for (const feature of definition.features) {
+    if ((feature.level ?? 1) <= level) builder.features.push({ feature, ...sourceOf(source) });
+  }
+
+  for (const choice of definition.choices) {
+    if (choice.kind !== 'subclass' || choiceLevel(choice, definition.features) > level) continue;
+    const key = `${id}.${choice.id}`;
+    const value = builder.answer(key);
+    const subclass = typeof value === 'string' ? builder.catalog.subclasses?.get(value) : undefined;
+    if (!subclass || subclass.class !== id) {
+      builder.problems.push(
+        `${key}: choose a ${definition.name} subclass by its id; ${JSON.stringify(value)} is not one`,
+      );
+      continue;
+    }
+    builder.chosen.set(key, value);
+    if (level > subclass.featuresThroughLevel) {
+      builder.coverage.push(
+        `${subclass.name}: features are defined through level ${subclass.featuresThroughLevel}; levels ${subclass.featuresThroughLevel + 1} to ${level} are not built yet`,
+      );
+    }
+    const label = `${subclass.name} (${definition.name})`;
+    takeAt(subclass.features, subclass.choices, key, label, subclass.provenance);
+    builder.applyBenefits(
+      subclass.features,
+      subclass.choices,
+      key,
+      subclass.provenance,
+      (f) => f.name,
+    );
+    for (const feature of subclass.features) {
+      if ((feature.level ?? 1) <= level) {
+        builder.features.push({ feature, source: label, provenance: subclass.provenance });
+      }
+    }
+  }
+}
+
+function sourceOf(source: { label: string; provenance: Provenance }) {
+  return { source: source.label, provenance: source.provenance };
 }

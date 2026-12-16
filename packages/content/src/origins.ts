@@ -1,8 +1,10 @@
 import { ContentIdSchema } from '@btb/core';
 import {
   AbilitySchema,
+  ClassIdSchema,
   CreatureSizeSchema,
   hasVariants,
+  LanguageSchema,
   ProvenanceSchema,
   SkillSchema,
   ToolProficiencySchema,
@@ -41,6 +43,10 @@ export const MISSING_SYSTEMS = [
   'spellcasting',
   'rerolls',
   'level-advancement',
+  /** Limited uses (Second Wind): definitions arrive with C3f, counters with C5. */
+  'resources',
+  /** Changing a check after its roll (Tactical Mind). */
+  'post-roll-changes',
 ] as const;
 export const MissingSystemSchema = z.enum(MISSING_SYSTEMS);
 export type MissingSystem = z.infer<typeof MissingSystemSchema>;
@@ -81,6 +87,34 @@ export const GrantSchema = z.discriminatedUnion('kind', [
   z.strictObject({
     kind: z.literal('speed'),
     feet: z.number().int().positive().multipleOf(5).max(120),
+  }),
+  /** A language (Thieves' Cant, C3d). */
+  z.strictObject({ kind: z.literal('language'), language: LanguageSchema }),
+  /** A tool proficiency (the Rogue's Thieves' Tools, C3d); one variant for a category. */
+  z.strictObject({
+    kind: z.literal('tool-proficiency'),
+    tool: ToolProficiencySchema.refine((tool) => !hasVariants(tool), {
+      message: 'a fixed tool names one variant',
+    }),
+  }),
+  /** +N Armor Class while wearing armour (Defense, C3d). */
+  z.strictObject({
+    kind: z.literal('armor-class-while-armored'),
+    value: z.number().int().min(1).max(5),
+  }),
+  /** Advantage on Initiative or on one kind of check (Remarkable Athlete, C3d). */
+  z.strictObject({ kind: z.literal('advantage'), on: z.literal('initiative') }),
+  z.strictObject({
+    kind: z.literal('check-advantage'),
+    ability: AbilitySchema,
+    skill: SkillSchema,
+  }),
+  /** A Climb Speed equal to the Speed (Second-Story Work, C3d). */
+  z.strictObject({ kind: z.literal('climb-speed'), value: z.literal('speed') }),
+  /** +N to attack rolls with Ranged weapons (Archery, C3d). */
+  z.strictObject({
+    kind: z.literal('ranged-attack-bonus'),
+    value: z.number().int().min(1).max(5),
   }),
 ]);
 export type Grant = z.infer<typeof GrantSchema>;
@@ -137,9 +171,34 @@ export const ChoicePointSchema = z.discriminatedUnion('kind', [
   z.strictObject({
     id: ChoiceIdSchema,
     kind: z.literal('feat'),
-    /** The kind of feat to choose (Versatile: an Origin feat, C3b). */
-    category: z.enum(['origin', 'general', 'fighting-style', 'epic-boon']),
+    /**
+     * The kind of feat to choose (Versatile: an Origin feat, C3b); omitted, any feat whose
+     * prerequisites the character meets (Ability Score Improvement, C3d).
+     */
+    category: z.enum(['origin', 'general', 'fighting-style', 'epic-boon']).optional(),
   }),
+  /** Expertise in skills the character is proficient in (Rogue, C3d). */
+  z.strictObject({ id: ChoiceIdSchema, kind: z.literal('expertise'), count: Count }),
+  /** Languages from the Standard table, or from either table (Thieves' Cant, C3d). */
+  z.strictObject({
+    id: ChoiceIdSchema,
+    kind: z.literal('language'),
+    count: Count,
+    from: z.enum(['standard', 'any']),
+  }),
+  /**
+   * Kinds of weapons whose mastery properties the character can use (Weapon Mastery, C3d):
+   * weapon definition ids, with proficiency required when `proficientOnly`. Different from every
+   * other Weapon Mastery choice of the character.
+   */
+  z.strictObject({
+    id: ChoiceIdSchema,
+    kind: z.literal('weapon-mastery'),
+    count: Count,
+    proficientOnly: z.boolean().default(false),
+  }),
+  /** The subclass of a class (C3d). */
+  z.strictObject({ id: ChoiceIdSchema, kind: z.literal('subclass') }),
   z.strictObject({
     id: ChoiceIdSchema,
     kind: z.literal('ability'),
@@ -178,6 +237,9 @@ const MECHANICAL_CHOICES = new Set<ChoicePoint['kind']>([
   'skill-or-tool',
   'skill',
   'feat',
+  'expertise',
+  'language',
+  'subclass',
 ]);
 
 function isAutomated(benefit: Benefit): boolean {
@@ -308,6 +370,23 @@ export const FeatDefinitionSchema = z
     repeatable: z
       .union([z.boolean(), z.strictObject({ differentOption: ChoiceIdSchema })])
       .default(false),
+    /**
+     * What a character needs to take the feat, checked at the level it is taken ("Parts of a
+     * Feat", Prerequisite, p. 87): a character level, a score of 13+ in one of some abilities,
+     * the Fighting Style feature.
+     */
+    prerequisite: z
+      .strictObject({
+        level: z.number().int().min(1).max(20).optional(),
+        abilityAtLeast: z
+          .strictObject({
+            anyOf: z.array(AbilitySchema).min(1).max(6),
+            score: z.number().int().min(1).max(30),
+          })
+          .optional(),
+        feature: z.enum(['fighting-style']).optional(),
+      })
+      .optional(),
     choices: z.array(ChoicePointSchema).max(10).default([]),
     benefits: z.array(BenefitSchema).min(1).max(10),
   })
@@ -487,3 +566,73 @@ export const SpeciesDefinitionSchema = z
     });
   });
 export type SpeciesDefinition = z.infer<typeof SpeciesDefinitionSchema>;
+
+/**
+ * A class's features and choices (C3d, ADR 0031 §12). Core traits (Hit Point Die, saving throws,
+ * armour training, weapon proficiencies) stay in `rules/src/classes.ts`; this adds the skill
+ * choice, fixed tools and the features by level, each with its automation status. Features are
+ * defined through `featuresThroughLevel`; a character above it is built with a coverage note,
+ * never rejected (owner amendment: levels 1 to 20 stay valid).
+ */
+export const ClassDefinitionSchema = z
+  .strictObject({
+    schemaVersion: z.literal(1),
+    id: ClassIdSchema,
+    name: NonEmptyTextSchema,
+    provenance: ProvenanceSchema,
+    reference: RulesReferenceSchema.optional(),
+    summary: z.string().trim().min(1).max(200),
+    /** The rules text of the features defined here (verbatim for SRD classes). */
+    description: NonEmptyTextSchema,
+    featuresThroughLevel: z.number().int().min(1).max(20),
+    choices: z.array(ChoicePointSchema).max(20).default([]),
+    features: z.array(BenefitSchema).min(1).max(40),
+  })
+  .superRefine((definition, context) => {
+    checkChoicesAndBenefits(definition.choices, definition.features, 'features', context);
+    definition.features.forEach((feature, index) => {
+      if (feature.level === undefined) {
+        context.addIssue({
+          code: 'custom',
+          message: 'a class feature names its level',
+          path: ['features', index, 'level'],
+        });
+      } else if (feature.level > definition.featuresThroughLevel) {
+        context.addIssue({
+          code: 'custom',
+          message: `a feature at level ${feature.level} is past featuresThroughLevel`,
+          path: ['features', index, 'level'],
+        });
+      }
+    });
+  });
+export type ClassDefinition = z.infer<typeof ClassDefinitionSchema>;
+
+/** A subclass (C3d): features by class level, defined through `featuresThroughLevel`. */
+export const SubclassDefinitionSchema = z
+  .strictObject({
+    schemaVersion: z.literal(1),
+    id: ContentIdSchema,
+    name: NonEmptyTextSchema,
+    class: ClassIdSchema,
+    provenance: ProvenanceSchema,
+    reference: RulesReferenceSchema.optional(),
+    summary: z.string().trim().min(1).max(200),
+    description: NonEmptyTextSchema,
+    featuresThroughLevel: z.number().int().min(1).max(20),
+    choices: z.array(ChoicePointSchema).max(10).default([]),
+    features: z.array(BenefitSchema).min(1).max(20),
+  })
+  .superRefine((definition, context) => {
+    checkChoicesAndBenefits(definition.choices, definition.features, 'features', context);
+    definition.features.forEach((feature, index) => {
+      if (feature.level === undefined || feature.level > definition.featuresThroughLevel) {
+        context.addIssue({
+          code: 'custom',
+          message: 'a subclass feature names a level within featuresThroughLevel',
+          path: ['features', index, 'level'],
+        });
+      }
+    });
+  });
+export type SubclassDefinition = z.infer<typeof SubclassDefinitionSchema>;
