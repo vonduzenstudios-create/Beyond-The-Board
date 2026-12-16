@@ -80,3 +80,23 @@ defaults (keys from `keyHolders`, nothing carried, objective from its condition)
   allows the whole room. Unifying them is future work.
 - This is not an inventory, scripting language or combat system. Carried objects have no weight,
   slots or use rules.
+
+## Addendum (proposed, 2026-12-16): completed check answers
+
+Status: **Proposed**, for review with ADR 0030. Not implemented.
+
+ADR 0030 proposes that the GM model may leave out a check's `permitted` bounds and its `ability`
+when a skill implies it, and that the orchestrator completes the check before validation. It
+amends this ADR's committed-bounds rule as follows, and changes nothing else here:
+
+- **Derived bounds are exact.** When `permitted` is absent, it is derived as one singleton bound
+  per outcome consequence, never merged across consequences. It admits nothing the outcomes did
+  not name together: no new items, recipients, subjects, states, values or pairings.
+- **Derived bounds mean a committed check.** Such a check has `interpretation: "committed"`: the
+  result applies exactly its committed outcome, as on path B. A GM that wants interpretation
+  writes `permitted` itself, which is validated as now.
+- **The session is unchanged.** It still receives one complete `CheckSpec` and runs every check
+  in this ADR (access, transitions, custody, purpose, whole-proposal simulation, repeated checks,
+  labelled rejections) on it.
+- **Recovery is deterministic.** The raw answer is recorded; completion depends only on that
+  answer and the NPC attitudes in the attempt's basis, so replay completes it identically.

@@ -28,7 +28,7 @@ causes are already fixed: null written for an absent optional field, and a mispl
 Routine dialogue is not the problem: a conversational reply is a three-field
 `resolve_without_roll`. Checks are.
 
-## Decision (proposed)
+## Decision (proposed; tier B)
 
 The model may leave out what validation can default or derive. The orchestrator completes the
 answer before it validates it. The session receives exactly the complete `CheckSpec` it receives
@@ -36,34 +36,61 @@ today. Nothing in the session, protocol, journal or save format changes.
 
 ### 1. What the model is shown
 
-The sent schema is generated from the input side (`io: "input"`), so defaulted fields are
-optional. The prompt stops asking for `interpretation` and `preconditions`, and says that
-`permitted` may be left out when interpretation should apply exactly the outcomes.
+Tier A, approved and implemented separately (PR 33): the sent schema is generated from the input
+side (`io: "input"`), so defaulted fields are optional, and the prompt no longer asks for
+`interpretation` or default `advantage`, `revealDc` and `preconditions`. `knownBy` stays required
+for the model. This ADR covers tier B, the fields that are derived rather than defaulted. The
+prompt would say that `permitted` may be left out when the result should apply exactly the
+committed outcome.
 
 ### 2. Fields, and who supplies each
 
-| Field                                  | Model must write                               | When left out      | Source of the value                                               |
-| -------------------------------------- | ---------------------------------------------- | ------------------ | ----------------------------------------------------------------- |
-| `dc`                                   | yes                                            | n/a                | the GM's ruling                                                   |
-| `successText`, `failureText`           | yes                                            | n/a                | the GM's ruling                                                   |
-| `outcomes.success`, `outcomes.failure` | yes                                            | n/a                | the GM's ruling (the committed stakes)                            |
-| `purpose`                              | yes (adjudication)                             | n/a                | the GM's reading of the player's words                            |
-| `skill`, `tool`                        | when one applies                               | absent, as today   | the GM's ruling                                                   |
-| `ability`                              | only if no skill, or a non-default ability     | derived            | the skill's SRD 5.2.1 ability (`SKILL_ABILITIES`)                 |
-| `advantage`                            | when not `none`                                | `none`             | existing Zod default                                              |
-| `situational`                          | when used                                      | absent             | existing optional                                                 |
-| `revealDc`                             | only under `gm-discretion`                     | `false`            | existing default; the session already decides from `dcVisibility` |
-| `interpretation`                       | never                                          | from configuration | the orchestrator already overwrites it                            |
-| `preconditions`                        | when narrower ones matter                      | `[]`               | existing default, then normalized as today                        |
-| `permitted`                            | when interpretation may go beyond the outcomes | derived            | the tightest bounds covering both outcome lists                   |
+| Field                                  | Model must write                           | When left out      | Source of the value                                                     |
+| -------------------------------------- | ------------------------------------------ | ------------------ | ----------------------------------------------------------------------- |
+| `dc`                                   | yes                                        | n/a                | the GM's ruling                                                         |
+| `successText`, `failureText`           | yes                                        | n/a                | the GM's ruling                                                         |
+| `outcomes.success`, `outcomes.failure` | yes                                        | n/a                | the GM's ruling (the committed stakes)                                  |
+| `purpose`                              | yes (adjudication)                         | n/a                | the GM's reading of the player's words                                  |
+| `skill`, `tool`                        | when one applies                           | absent, as today   | the GM's ruling                                                         |
+| `ability`                              | only if no skill, or a non-default ability | derived            | the skill's SRD 5.2.1 ability (`SKILL_ABILITIES`)                       |
+| `advantage`                            | when not `none`                            | `none`             | existing Zod default                                                    |
+| `situational`                          | when used                                  | absent             | existing optional                                                       |
+| `revealDc`                             | only under `gm-discretion`                 | `false`            | existing default; the session already decides from `dcVisibility`       |
+| `interpretation`                       | never                                      | from configuration | the orchestrator overwrites it; `committed` when `permitted` is derived |
+| `preconditions`                        | when narrower ones matter                  | `[]`               | existing default, then normalized as today                              |
+| `permitted`                            | when interpretation may vary the outcome   | derived            | one exact bound per outcome consequence; the check is then committed    |
 
-Derived `permitted`: one bound per consequence in `outcomes.success` and `outcomes.failure`,
-merged by category and subject. Environment becomes `{objectId, states}`, custody
-`{items, recipients}`, discovery `{secretIds}`, tell `{npcId, topics}`, temporary effect
-`{targetIds, effects}`, rename `{entityIds}`, set-state `{id, values}`, and facts their category.
-An attitude bound's `maxSteps` is the number of steps from the NPC's current attitude to the one
-named. A derived bound never covers anything not already in the outcomes. A `permitted` the
-model wrote is used as written and validated as today.
+Derived `permitted`, the part the owner asked to see demonstrated:
+
+1. **One bound per consequence, never merged.** Each consequence in `outcomes.success` and
+   `outcomes.failure` gets its own singleton bound. Environment: `{objectId, states: [state]}`.
+   Custody: `{items: [item], recipients: [to]}`. Discovery: `{secretIds: [id]}`. Tell:
+   `{npcId, topics: [topic]}`. Temporary effect: `{targetIds: [id], effects: [effect]}`. Rename:
+   `{entityIds: [id]}`. Set-state: `{id, values: [value]}`. An attitude bound's `maxSteps` is the
+   number of steps from the NPC's current attitude to the one named. Identical bounds are kept
+   once. Bounds are never merged across consequences, so two handovers (key A to the actor, key B
+   to a companion) do not become a bound that would also allow key A to the companion. No
+   combination of items, recipients, subjects, states or values arises that the outcomes did not
+   name together.
+2. **A check with derived bounds is committed.** It is sent with `interpretation: "committed"`:
+   the engine applies exactly the committed outcome for the result, in the roll's batch, as on
+   path B today. Interpretation is not called, so a success can never take a consequence that
+   was only in the failure list, or the reverse. The derived `permitted` exists only so the
+   check passes the same validation as every other check.
+3. **Interpretation within authorised bounds stays available.** A GM that wants room to vary
+   the result (a large margin earning more, a narrow one less) writes `permitted` itself. It is
+   then used as written and validated as today, and `interpretation` follows configuration as
+   now.
+4. **Limits.** `permitted` holds at most 8 bounds. If the singleton bounds would exceed that,
+   nothing is derived: the answer is invalid as today, and the retry feedback asks for
+   `permitted`. A fact's bound is its category alone (the vocabulary has no narrower shape);
+   that is harmless here because a committed check applies only the facts it committed.
+
+Why this cannot widen the outcomes: a derived bound is built from exactly one consequence and
+admits only consequences equal to it in every field the bound constrains. With interpretation
+off, the session applies the committed list for the result (`check.outcomes.success` or
+`.failure`), so what can happen after the roll is exactly what was committed before it. The
+pre-roll simulation (ADR 0023) checks both lists as today.
 
 No-roll answers: `consequences` defaults to `[]`. `purpose` defaults to `converse` only when
 `consequences` is empty, where purpose permits nothing.
@@ -79,9 +106,13 @@ is today.
 ### 4. What stays intact, and why
 
 - **Committed stakes.** The check is complete before `CommitCheck`, as today. Outcomes and DC
-  come only from the model; derivation adds no consequence. A derived `permitted` equals the
-  outcomes, so interpretation can apply less than or exactly the committed outcome, never more.
-  The pre-roll simulation of both outcome lists (ADR 0023) runs unchanged.
+  come only from the model; derivation adds no consequence. With derived bounds the check is
+  committed, so the result applies exactly its committed outcome. The pre-roll simulation of
+  both outcome lists (ADR 0023) runs unchanged.
+- **Alternative abilities and campaign DC visibility.** `ability` is derived only when absent, so
+  an ability the GM states (Strength for Intimidation, say) is kept. `revealDc` keeps its default
+  and only matters under `gm-discretion`; the session already shows or hides the DC from the
+  campaign's `dcVisibility` otherwise.
 - **Validation.** The session validates the complete `CheckSpec` with the same handlers:
   purpose, access, custody, locks, bounds and authored-interaction shadowing. Nothing the
   session checks becomes optional on its side.
@@ -97,7 +128,14 @@ is today.
 ### 5. Tests that must exist before it ships
 
 - Every derivation, and that a provided field is never overwritten.
-- A derived `permitted` never widens the outcomes; interpretation outside it is rejected.
+- Property test over generated outcome lists: every consequence a derived bound admits equals,
+  in every bounded field, the one consequence it was built from; and two consequences with
+  different items and recipients never yield a bound admitting a crossed pair.
+- A check with derived bounds is committed and applies exactly the committed outcome per result;
+  an interpretation answer is never requested for it.
+- A check with a `permitted` the model wrote keeps interpretation, validated as today.
+- More than 8 singleton bounds: nothing is derived and the answer is refused as today.
+- An explicitly supplied ability is never replaced.
 - The recorded live answer shapes, plus their short forms, through the real session validation:
   the same accept or reject results as the full forms.
 - A restart that replays a short recorded answer reaches the same committed check.
@@ -108,8 +146,9 @@ is today.
 - **Benefit:** the model writes 6 to 7 fields for a typical check instead of 11 or more, and the
   most mechanical source of rejections ("outside permitted") goes away for checks whose stakes
   are exactly their outcomes.
-- **Cost:** generous personas get no room beyond the committed outcomes unless the model writes
-  `permitted`. The prompt must say so. A wrong default ability is possible when a skill is used
+- **Cost:** a check whose bounds are derived is committed, so a generous persona gets no
+  flourish beyond the committed outcomes unless the model writes `permitted`. The prompt must say
+  so. Committed checks are already how path B works. A wrong default ability is possible when a skill is used
   with an unusual ability; the model can always state it.
 - **Not decided here:** a compact format description in place of the JSON Schema. It is a
   separate experiment (`docs/GM_EVALUATION_PLAN.md`), compared against the full schema on its
