@@ -1,4 +1,5 @@
-import { createSaveFile, restoreSession } from '@btb/session';
+import { adjudicationContext, DEFAULT_CONTEXT_OPTIONS } from '@btb/gm';
+import { availableInteractions, createSaveFile, playerIssuer, restoreSession } from '@btb/session';
 import { describe, expect } from 'vitest';
 import { available, every } from './every';
 import {
@@ -638,7 +639,7 @@ describe('Engine fixes: departure, access through containers, custody', () => {
     // Nothing more is offered on him, and the GM's next context does not have him.
     expect(available(s, 'offer-oswald-a-plan'), where).toBe(false);
     const asked = s.gm.ruled.length;
-    await s.act(
+    const look = await s.act(
       'I look around the strongroom.',
       'search',
       [],
@@ -652,8 +653,40 @@ describe('Engine fixes: departure, access through containers, custody', () => {
     expect(JSON.stringify(context.scene), where).not.toContain('"oswald"');
     const back = restored(s);
     expect(back.getState().creatures['oswald'], where).toBeUndefined();
+    expect(back.getState().departed?.['oswald'], where).toEqual(s.state.departed?.['oswald']);
     expect(shown(back.projectFor('player')), where).not.toContain('oswald');
     expect(back.projectFor('player'), where).toEqual(s.t.session.projectFor('player'));
+    // After the reload: no interaction targets him, he cannot be addressed, and the GM's context
+    // (rebuilt from the restored state at this table's richness) does not have him.
+    expect(
+      availableInteractions(back.world, back.getState(), 'hero', ['oswald'])
+        .filter((interaction) => 'npc' in interaction.on && interaction.on.npc === 'oswald')
+        .map((interaction) => interaction.id),
+      where,
+    ).toEqual([]);
+    expect(
+      back.submit(
+        playerIssuer('player'),
+        {
+          type: 'DeclareIntent',
+          id: 'talk-after-reload',
+          payload: { actorId: 'hero', intentType: 'talk', targetIds: ['oswald'], text: 'Wait!' },
+        },
+        Date.now(),
+      ),
+      where,
+    ).toMatchObject({ outcome: 'rejected', rejection: { code: 'unknown-target' } });
+    const record = back.getState().adjudications[String(look.id)]!;
+    const richness = where.split('/')[1] as 'full' | 'lean';
+    const { context: again } = adjudicationContext(back.world, back.getState(), record, 1, 'A', {
+      ...DEFAULT_CONTEXT_OPTIONS,
+      richness,
+    });
+    expect(
+      again.scene.creatures.map((creature) => creature.id),
+      where,
+    ).not.toContain('oswald');
+    expect(JSON.stringify(again.scene), where).not.toContain('"oswald"');
   });
 
   every(
