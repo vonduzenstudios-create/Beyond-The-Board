@@ -2,14 +2,16 @@ import { mkdtempSync, mkdirSync, readdirSync, rmSync, writeFileSync } from 'node
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { loadContent } from '@btb/content';
+import { loadContent, type ContentBundle } from '@btb/content';
 import { memorySpendStore } from '@btb/gm';
 import { findLeaks, PRIVATE_CANARY, privateNeedles } from '@btb/tools/bundle-secrecy';
 import { PUBLIC_CONTENT_ROOT, readAllContent, readContentFolder } from '@btb/tools/content-files';
-import { afterEach, describe, expect, it } from 'vitest';
+import type { PlayerSetup } from '@btb/session';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { realClock } from '../src/gm/clock';
 import { DEFAULT_GM_CONFIG_PATH, loadGmConfig } from '../src/gm/config';
 import { ServerGm } from '../src/gm/runtime';
+import { playersFor, unplayableReason } from '../src/players';
 import { startGameServer, type GameServer } from '../src/server';
 import { TestClient } from './helpers';
 
@@ -19,11 +21,53 @@ import { TestClient } from './helpers';
  */
 const FIXTURE = fileURLToPath(new URL('../../../tools/fixtures/private-content', import.meta.url));
 
-function merged() {
+function merged(): ContentBundle {
   const result = loadContent(readAllContent(PUBLIC_CONTENT_ROOT, FIXTURE));
   if (!result.ok) throw new Error(result.problems.map((p) => `${p.path}: ${p.message}`).join('\n'));
   return result.bundle;
 }
+
+/**
+ * The fixture root plus two variants of its vault: one whose only character is an NPC (nobody
+ * can play it) and one whose party character is not called "hero".
+ */
+function withVariants(): ContentBundle {
+  const raw = readAllContent(PUBLIC_CONTENT_ROOT, FIXTURE);
+  const vault = raw.adventures.filter((file) => file.path.includes('/canary-vault/'));
+  const variant = (id: string, title: string, party: (entityId: string) => object) =>
+    vault.map((file) => {
+      const path = file.path.replace('/canary-vault/', `/${id}/`);
+      const data = file.data as Record<string, unknown>;
+      if (path.endsWith('adventure.json')) return { ...file, path, data: { ...data, id, title } };
+      if (path.endsWith('cast.json')) {
+        const placements = (data['placements'] as Record<string, unknown>[]).map((placement) =>
+          placement['entityId'] === 'hero' ? { ...placement, ...party('hero') } : placement,
+        );
+        return { ...file, path, data: { placements } };
+      }
+      return { ...file, path };
+    });
+  const result = loadContent({
+    ...raw,
+    adventures: [
+      ...raw.adventures,
+      ...variant('npc-only', 'Nobody Home', () => ({ faction: 'neutral' })),
+      ...variant('scout-vault', 'The Canary Vault (scout)', () => ({ entityId: 'scout' })),
+    ],
+  });
+  if (!result.ok) throw new Error(result.problems.map((p) => `${p.path}: ${p.message}`).join('\n'));
+  return result.bundle;
+}
+
+const HOST: PlayerSetup = {
+  playerId: 'player-1',
+  displayName: 'Host',
+  isHost: true,
+  characterIds: [],
+};
+
+const REFUSAL =
+  'This server cannot start that adventure with its players. The reason is in the server console.';
 
 const servers: GameServer[] = [];
 const dirs: string[] = [];
@@ -38,26 +82,31 @@ function tempDir(): string {
   return dir;
 }
 
-async function start(characters: Record<string, string[]>) {
+/**
+ * A server as `pnpm game-server` sets it up: players from `--player` specs (a host with none
+ * plays the party), unless a test supplies its own players per adventure.
+ */
+async function start(
+  options: {
+    content?: ContentBundle;
+    first?: string;
+    players?: (adventureId: string) => PlayerSetup[];
+  } = {},
+) {
+  const content = options.content ?? withVariants();
   const gmConfig = loadGmConfig(DEFAULT_GM_CONFIG_PATH);
   if (!gmConfig.ok) throw new Error(gmConfig.problems.join('\n'));
   const sessionDir = join(tempDir(), 'sessions', 'default');
   let games = 0;
   const server = await startGameServer({
-    content: merged(),
+    content,
     sessionDir,
-    newSession: (adventureId = 'canary-vault') => ({
+    newSession: (adventureId = options.first ?? 'canary-vault') => ({
       adventureId,
       sessionId: `game-${(games += 1)}`,
       seed: 1,
-      players: [
-        {
-          playerId: 'player-1',
-          displayName: 'Host',
-          isHost: true,
-          characterIds: characters[adventureId] ?? [],
-        },
-      ],
+      players:
+        options.players?.(adventureId) ?? playersFor(content.adventures.get(adventureId)!, [HOST]),
     }),
     port: 0,
     tickMs: 60_000,
@@ -75,6 +124,19 @@ async function start(characters: Record<string, string[]>) {
   });
   servers.push(server);
   return { server, sessionDir };
+}
+
+/** After a refusal: no new welcome, the same session, nothing set aside. */
+async function expectGameKept(
+  host: TestClient,
+  server: GameServer,
+  sessionDir: string,
+  sessionId: string,
+): Promise<void> {
+  await new Promise((resolve) => setTimeout(resolve, 150));
+  expect(host.inbox.some((message) => message.type === 'welcome')).toBe(false);
+  expect(server.session.getState().sessionId).toBe(sessionId);
+  expect(readdirSync(dirname(sessionDir)).some((name) => name.includes('.ended-'))).toBe(false);
 }
 
 describe('the private content root', () => {
@@ -101,19 +163,17 @@ describe('the private content root', () => {
 });
 
 describe('the adventure picker on the server (R7)', () => {
-  it('lists every adventure by title only, and starts the one the host picks', async () => {
-    const { server, sessionDir } = await start({
-      'canary-vault': ['hero'],
-      'proving-grounds': ['hero'],
-    });
+  it('lists every playable adventure by title only, and starts the one the host picks', async () => {
+    const { server, sessionDir } = await start();
     const host = await TestClient.connect(server.port, 'player-1');
     const first = await host.next('welcome');
     expect(first.view.adventureId).toBe('canary-vault');
     const { info } = await host.next('server-info');
-    // By title.
+    // By title; the adventure nobody can play is left out.
     expect(info.adventures).toEqual([
       { id: 'proving-grounds', title: 'Proving Grounds' },
       { id: 'canary-vault', title: 'The Canary Vault' },
+      { id: 'scout-vault', title: 'The Canary Vault (scout)' },
     ]);
     // Nothing but the titles: no summary, primer, notes or handouts.
     expect(JSON.stringify(info)).not.toContain(PRIVATE_CANARY);
@@ -137,24 +197,99 @@ describe('the adventure picker on the server (R7)', () => {
     await host.close();
   });
 
-  it('refuses an unknown adventure, or one it cannot host, and keeps the game', async () => {
+  it('plays a party character whatever its id', async () => {
+    const { server } = await start();
+    const host = await TestClient.connect(server.port, 'player-1');
+    await host.next('welcome');
+    host.control({ type: 'new-game', adventureId: 'scout-vault' });
+    const view = (await host.next('welcome')).view;
+    expect(view.adventureId).toBe('scout-vault');
+    expect(view.you.characterIds).toEqual(['scout']);
+    await host.close();
+  });
+
+  it('refuses an unknown adventure, or one nobody can play, and keeps the game', async () => {
+    const { server, sessionDir } = await start();
+    const host = await TestClient.connect(server.port, 'player-1');
+    const first = await host.next('welcome');
+    for (const adventureId of ['no-such-thing', 'npc-only']) {
+      host.control({ type: 'new-game', adventureId });
+      expect((await host.next('error')).message).toBe('This server has no such adventure.');
+    }
+    await expectGameKept(host, server, sessionDir, first.view.sessionId);
+    await host.close();
+  });
+
+  it('refuses a setup that gives nobody a character, keeping observers valid otherwise', async () => {
+    const guest: PlayerSetup = { playerId: 'guest', displayName: 'Guest', characterIds: [] };
     const { server, sessionDir } = await start({
-      'canary-vault': ['hero'],
-      // Not a party character in the Old Crypt: this server cannot host it.
-      'proving-grounds': ['warden'],
+      first: 'proving-grounds',
+      // An observer beside the host is fine; a game where nobody plays is not.
+      players: (adventureId) =>
+        adventureId === 'canary-vault'
+          ? [HOST, guest]
+          : [{ ...HOST, characterIds: ['hero'] }, guest],
     });
     const host = await TestClient.connect(server.port, 'player-1');
     const first = await host.next('welcome');
-
-    host.control({ type: 'new-game', adventureId: 'no-such-thing' });
-    expect((await host.next('error')).message).toBe('This server has no such adventure.');
-    host.control({ type: 'new-game', adventureId: 'proving-grounds' });
-    expect((await host.next('error')).message).toMatch(
-      /^This server cannot start that adventure: .*warden/,
-    );
-    expect(server.session.getState().sessionId).toBe(first.view.sessionId);
-    expect(readdirSync(dirname(sessionDir)).some((name) => name.includes('.ended-'))).toBe(false);
+    expect(first.view.players.map((player) => player.playerId)).toEqual(['guest', 'player-1']);
+    host.control({ type: 'new-game', adventureId: 'canary-vault' });
+    expect((await host.next('error')).message).toBe(REFUSAL);
+    await expectGameKept(host, server, sessionDir, first.view.sessionId);
     await host.close();
+  });
+
+  it('never tells the host why setup failed: ids, factions and private text stay on the server', async () => {
+    const errors: unknown[][] = [];
+    const spy = vi.spyOn(console, 'error').mockImplementation((...args) => {
+      errors.push(args);
+    });
+    try {
+      const { server, sessionDir } = await start({
+        first: 'proving-grounds',
+        players: (adventureId) => {
+          if (adventureId === 'scout-vault') {
+            throw new Error(`setup failed near ${PRIVATE_CANARY}`);
+          }
+          // In the vault, "keeper" is an NPC the party has not met: setup names it and its faction.
+          return [
+            {
+              ...HOST,
+              characterIds: adventureId === 'canary-vault' ? ['hero', 'keeper'] : ['hero'],
+            },
+          ];
+        },
+      });
+      const host = await TestClient.connect(server.port, 'player-1');
+      const first = await host.next('welcome');
+      for (const adventureId of ['canary-vault', 'scout-vault']) {
+        host.control({ type: 'new-game', adventureId });
+        const refusal = await host.next('error');
+        expect(refusal.message).toBe(REFUSAL);
+        expect(JSON.stringify(refusal)).not.toMatch(/keeper|neutral|party character|CANARY/i);
+      }
+      await expectGameKept(host, server, sessionDir, first.view.sessionId);
+      await host.close();
+      // The owner still finds the reason in the server console.
+      const logged = errors.map((args) => args.map(String).join(' ')).join('\n');
+      expect(logged).toContain('keeper');
+      expect(logged).toContain(PRIVATE_CANARY);
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it('assigns players as the command line does', () => {
+    const content = withVariants();
+    const vault = content.adventures.get('canary-vault')!;
+    expect(playersFor(vault, [HOST])[0]?.characterIds).toEqual(['hero']);
+    expect(playersFor(content.adventures.get('scout-vault')!, [HOST])[0]?.characterIds).toEqual([
+      'scout',
+    ]);
+    const npcOnly = content.adventures.get('npc-only')!;
+    expect(unplayableReason(npcOnly, playersFor(npcOnly, [HOST]))).toMatch(/no party characters/);
+    expect(unplayableReason(vault, [HOST])).toMatch(/no player controls a party character/);
+    expect(unplayableReason(vault, playersFor(vault, [HOST]))).toBeUndefined();
   });
 });
 

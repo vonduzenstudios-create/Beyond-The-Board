@@ -2,7 +2,7 @@ import { existsSync, renameSync } from 'node:fs';
 import { createServer, type IncomingMessage } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import type { Duplex } from 'node:stream';
-import type { ContentBundle } from '@btb/content';
+import { partyCharacterIds, type ContentBundle } from '@btb/content';
 import {
   decodeControlMessage,
   encodeMessage,
@@ -21,6 +21,7 @@ import {
 } from '@btb/session';
 import { WebSocketServer, type WebSocket } from 'ws';
 import { durableSession, type DurableSession } from './durable-session';
+import { unplayableReason } from './players';
 import type { ServerGm } from './gm/runtime';
 import { diagnosticsWriter, openResponseStore, type DurableResponseStore } from './gm/stores';
 import type { AppendFile } from './journal';
@@ -145,7 +146,9 @@ export async function startGameServer(options: GameServerOptions): Promise<GameS
     message: 'The game is paused: the server could not save. The owner has been told.',
   });
   // Titles only: a client learns nothing else about an adventure until it plays it (ADR 0024 §6).
+  // An adventure with no party characters is not offered: nobody could play it.
   const adventures: AdventureChoice[] = [...options.content.adventures.values()]
+    .filter((adventure) => partyCharacterIds(adventure).length > 0)
     .map((adventure) => ({ id: adventure.id, title: adventure.title }))
     .sort((a, b) => a.title.localeCompare(b.title) || a.id.localeCompare(b.id));
   const sendInfo = (socket: WebSocket): void => {
@@ -157,10 +160,15 @@ export async function startGameServer(options: GameServerOptions): Promise<GameS
     }
   };
 
-  /** A fresh session, built in memory: nothing is written or set aside if this throws. */
+  /**
+   * A fresh session, built in memory: nothing is written or set aside if this throws. It must be
+   * playable: some player controls a party character (observers alone are not a game).
+   */
   const freshSession = (adventureId?: string): GameSession => {
     const setup = options.newSession(adventureId);
     const world = createWorld(options.content, setup.adventureId);
+    const problem = unplayableReason(world.adventure, setup.players);
+    if (problem) throw new Error(`Cannot start a game nobody can play: ${problem}`);
     return createGameSession(world, createInitialState(world, setup));
   };
 
@@ -258,7 +266,7 @@ export async function startGameServer(options: GameServerOptions): Promise<GameS
     }
     if (message.type === 'new-game') {
       const adventureId = message.adventureId ?? slot.session.getState().adventureId;
-      if (!options.content.adventures.has(adventureId)) {
+      if (!adventures.some((adventure) => adventure.id === adventureId)) {
         reply('This server has no such adventure.');
         return;
       }
@@ -268,9 +276,11 @@ export async function startGameServer(options: GameServerOptions): Promise<GameS
       try {
         fresh = freshSession(adventureId);
       } catch (error) {
+        // The reason can name characters and factions of an adventure nobody has played yet:
+        // it stays in the server console. The host gets a plain refusal.
         console.error('[btb] could not set up the adventure', adventureId, error);
         reply(
-          `This server cannot start that adventure: ${error instanceof Error ? error.message : 'see the server console'}.`,
+          'This server cannot start that adventure with its players. The reason is in the server console.',
         );
         return;
       }

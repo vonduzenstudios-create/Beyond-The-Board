@@ -23,7 +23,7 @@ import {
   ownTemplateId,
   type CharacterSheet,
 } from '@btb/ui';
-import type { ContentBundle } from '@btb/content';
+import { partyCharacterIds, type Adventure, type ContentBundle } from '@btb/content';
 import type { PlayerView } from '@btb/protocol';
 import type { RollMethod } from '@btb/rules';
 import { computed, effect } from '@preact/signals';
@@ -59,10 +59,19 @@ export interface BootstrapTargets {
 const DEFAULT_LOCAL_ADVENTURE = 'proving-grounds';
 const ROLL_METHOD_KEY = 'btb.rollMethod';
 
+/** Bundled adventures someone can play: those with at least one party character. */
+function playableAdventures(content: ContentBundle): Adventure[] {
+  return [...content.adventures.values()].filter(
+    (adventure) => partyCharacterIds(adventure).length > 0,
+  );
+}
+
 /** The bundled adventure that local play starts with: the one in the address, or the default. */
 function localAdventureId(content: ContentBundle, search: string): string {
   const asked = new URLSearchParams(search).get('adventure');
-  return asked !== null && content.adventures.has(asked) ? asked : DEFAULT_LOCAL_ADVENTURE;
+  return playableAdventures(content).some((adventure) => adventure.id === asked)
+    ? asked!
+    : DEFAULT_LOCAL_ADVENTURE;
 }
 
 /** The player's own default roll method, kept in this browser (ADR 0019). */
@@ -128,10 +137,8 @@ export async function bootstrap({ container, canvas, uiRoot }: BootstrapTargets)
     const voice = speech.settings.value;
     const adventureId = localAdventureId(content, window.location.search);
     // One player, playing the whole party.
-    const characters = (content.adventures.get(adventureId)?.placements ?? [])
-      .filter((placement) => placement.faction === 'party')
-      .map((placement) => placement.entityId);
-    ui.adventures.value = [...content.adventures.values()]
+    const characters = partyCharacterIds(content.adventures.get(adventureId)!);
+    ui.adventures.value = playableAdventures(content)
       .map(({ id, title }) => ({ id, title }))
       .sort((a, b) => a.title.localeCompare(b.title));
     const local = startLocalGame(content, adventureId, characters, {

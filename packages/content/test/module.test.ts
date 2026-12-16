@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { loadContent, mergeRawContent, modulePart, type RawContent } from '../src';
+import {
+  loadContent,
+  mergeRawContent,
+  modulePart,
+  partyCharacterIds,
+  type RawContent,
+} from '../src';
 import {
   adventureData,
   creatureData,
@@ -100,6 +106,12 @@ describe('the module layout (R7)', () => {
     expect(problems({ ...roomsRawContent(), adventures: moved }).join('\n')).toContain(
       'a room in this file is in location',
     );
+  });
+
+  it('lists party characters, so pickers can leave out an adventure nobody can play', () => {
+    const adventure = bundle(rawContent()).adventures.get('test-dungeon')!;
+    expect(partyCharacterIds(adventure)).toEqual(['hero-1', 'hero-2']);
+    expect(partyCharacterIds({ ...adventure, placements: [] })).toEqual([]);
   });
 
   it('needs an adventure.json in every folder', () => {

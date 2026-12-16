@@ -792,11 +792,16 @@ knowledge).
   while a disguise holds, like `templateId`), and the character card from the public template the
   view names. The figure schema moved from `content` to `core` so the protocol can carry it.
   Local play still bundles public adventures only, in the same module layout.
-- **Adventure picker.** New game offers the adventures by title when there is more than one. On
-  the server the host sends `new-game` with an `adventureId`; the server builds the new session in
-  memory first and refuses an unknown adventure, or one whose characters do not fit its players
-  (`--player` names them; a host given none plays every party character), leaving the current
-  game untouched. Locally the page reloads with `?adventure=<id>`.
+- **Adventure picker.** New game offers the playable adventures (at least one party character)
+  by title when there is more than one. On the server the host sends `new-game` with an
+  `adventureId`; the server builds the new session in memory first and refuses an unknown or
+  unplayable adventure, a setup in which no player controls a party character (observers beside
+  a player are fine), or one whose characters do not fit its players (`--player` names them; a
+  host given none plays every party character, whatever its id), leaving the current game
+  untouched: no new welcome, no session change, nothing set aside. The host gets a generic
+  refusal; the reason, which can name an unmet NPC and its faction, stays in the server console
+  (review of PR 43). Locally the page reloads with `?adventure=<id>`, and only playable bundled
+  adventures are offered or accepted.
 - **Guard.** `pnpm check:bundle` (last step of `pnpm check`, so also of the Pages build) fails if
   any file of the client build contains the canary `PRIVATE-CANARY-7Q4Z` from the neutral private
   fixture (`tools/fixtures/private-content`), any of its long texts, titles or adventure ids, or

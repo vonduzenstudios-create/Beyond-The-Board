@@ -18,6 +18,7 @@ import {
   setSessionAside,
   startGameServer,
 } from './server';
+import { playersFor, unplayableReason } from './players';
 import { sessionHolder } from './session-store';
 
 /**
@@ -162,7 +163,7 @@ const gm = new ServerGm({
   },
 });
 
-const playerSpecs = values.player.map((spec, index) => {
+const playerSpecs: PlayerSetup[] = values.player.map((spec, index) => {
   const [playerId = '', characters = ''] = spec.split(':');
   return {
     playerId,
@@ -172,16 +173,10 @@ const playerSpecs = values.player.map((spec, index) => {
   };
 });
 
-/** The players for an adventure: a host with no characters given plays the rest of the party. */
-function playersFor(adventureId: string): PlayerSetup[] {
-  const adventure = content.adventures.get(adventureId)!;
-  const given = new Set(playerSpecs.flatMap((player) => player.characterIds));
-  const rest = adventure.placements
-    .filter((placement) => placement.faction === 'party' && !given.has(placement.entityId))
-    .map((placement) => placement.entityId);
-  return playerSpecs.map((player) =>
-    player.isHost && player.characterIds.length === 0 ? { ...player, characterIds: rest } : player,
-  );
+{
+  const first = content.adventures.get(values.adventure)!;
+  const problem = unplayableReason(first, playersFor(first, playerSpecs));
+  if (problem) fail(`Cannot start "${values.adventure}": ${problem}.`);
 }
 
 const extraOrigins = new Set(values['allow-origin']);
@@ -194,7 +189,7 @@ try {
       // Unique per playthrough: spend records and recorded GM responses are keyed by it.
       sessionId: `${values.session}-${Date.now().toString(36)}`,
       seed: randomInt(1, 2 ** 31),
-      players: playersFor(adventureId),
+      players: playersFor(content.adventures.get(adventureId)!, playerSpecs),
     }),
     port: Number(values.port),
     hostname: values.hostname,
