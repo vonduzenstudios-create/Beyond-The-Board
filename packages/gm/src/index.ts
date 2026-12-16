@@ -30,7 +30,9 @@ export {
   AdjudicationDecisionSchema,
   InterpretAndNarrateDecisionSchema,
   InterpretationDecisionSchema,
+  parseDecision,
   type AdjudicationDecision,
+  type DecisionParse,
 } from './decisions';
 export {
   deterministicSummary,

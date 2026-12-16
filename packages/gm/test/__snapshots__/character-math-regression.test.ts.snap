@@ -238,7 +238,32 @@ exports[`GM context character statistics (C1a regression, recorded before the re
         "memory": []
       }
     ],
-    "objects": [],
+    "objects": [
+      {
+        "id": "iron-door",
+        "name": "Iron-bound door",
+        "kind": "door",
+        "description": "A heavy door banded with iron, between the passage and the guard room. It is locked.",
+        "state": "locked",
+        "looksLike": "An iron-bound door stands shut between the passage and the guard room, its old lock fastened.",
+        "distanceFeet": 60,
+        "regionNames": [
+          "Guard Room",
+          "Narrow Passage"
+        ],
+        "inRoom": false,
+        "withinReach": false,
+        "aliases": [
+          "iron door",
+          "iron-bound door",
+          "guard room door"
+        ],
+        "gmNotes": "Tobin starts with the key. The lock is old (DC 15 to pick with Sleight of Hand); forcing it is loud (DC 17 Athletics) and wakes the guardian's attention.",
+        "keyHolders": [
+          "warden"
+        ]
+      }
+    ],
     "secrets": [
       {
         "id": "vault-door",

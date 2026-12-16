@@ -352,8 +352,12 @@ export function purposeProblem(
   switch (purpose) {
     case 'converse':
     case 'question':
+      // The purpose is what the action is for, not how it is delivered: a spoken request is a
+      // request (R4b follow-up, live regression). Name the valid alternatives so a retry fixes it.
       return physical
-        ? `A ${purpose === 'question' ? 'question about an action' : 'conversation'} does not perform it: no ${item.category} change follows from words alone. Answer, or rule on an action the player actually takes.`
+        ? purpose === 'question'
+          ? `A question about whether something could happen does not make it happen: no ${item.category} change follows from asking about it. Answer the question with no change. If the player actually asked for the thing or for it to be done, the purpose is "acquire" (asking for or borrowing an item: custody), "give" (offering one) or "operate" (asking someone to open, unlock or work something: environment with "by" set to them).`
+          : `The purpose "converse" means talk with no physical result, so no ${item.category} change can follow. Purpose is what the action is for, not that it is spoken: if the player asked for an item (to have, borrow or be handed it), use "acquire" with the custody; if they offered one, "give"; if they asked someone to open, unlock or operate something, "operate" with an environment consequence whose "by" is that person, who must be able to reach it. If they only talked or asked about it, keep "converse" and change nothing.`
         : undefined;
     case 'search':
       return physical

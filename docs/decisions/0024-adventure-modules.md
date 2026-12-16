@@ -569,3 +569,9 @@ thing; an independent search finding it; a persuasion check carrying it; named m
 the GM and "with my key" not; a check refused through its bounds alone and one that also decides
 something else standing; primer canaries never in narration when a scene otherwise qualifies for
 path D, and path D kept with only the public summary.
+
+**After R4b (live regression, 2026-12-16).** Room-scoped retrieval also holds what a key held by
+the NPC the action addresses opens, wherever it is, marked `unseen` when out of the party's view
+and with `reachableBy` (the NPCs here who can reach it); narration-safe contexts drop such
+objects. Actions addressed to no key holder keep the room scope. See `docs/AI_GM_SPEC.md`,
+"Requests in dialogue and provider output".

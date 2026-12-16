@@ -49,20 +49,54 @@ function textOf(message: Anthropic.Message): string {
   return message.content.flatMap((block) => (block.type === 'text' ? [block.text] : [])).join('');
 }
 
-/** Parses a JSON answer; tolerates code fences and stray prose around one object. */
+/**
+ * The JSON objects a text holds at its top level, in order: balanced braces, outside strings.
+ * Prose, code fences and a second object around the answer do not hide it.
+ */
+function jsonObjectsIn(text: string): string[] {
+  const found: string[] = [];
+  let depth = 0;
+  let start = -1;
+  let inString = false;
+  let escaped = false;
+  for (let i = 0; i < text.length; i += 1) {
+    const char = text[i];
+    if (inString) {
+      if (escaped) escaped = false;
+      else if (char === '\\') escaped = true;
+      else if (char === '"') inString = false;
+      continue;
+    }
+    if (char === '"' && depth > 0) inString = true;
+    else if (char === '{') {
+      if (depth === 0) start = i;
+      depth += 1;
+    } else if (char === '}' && depth > 0) {
+      depth -= 1;
+      if (depth === 0) found.push(text.slice(start, i + 1));
+    }
+  }
+  return found;
+}
+
+/**
+ * Parses a JSON answer; tolerates code fences, stray prose and a second object around the answer
+ * (the first object that parses is the answer). `undefined` when there is none: the caller
+ * records the raw text as a diagnostic.
+ */
 export function parseJsonAnswer(text: string): unknown {
   const trimmed = text.trim();
   try {
     return JSON.parse(trimmed) as unknown;
   } catch {
-    const start = trimmed.indexOf('{');
-    const end = trimmed.lastIndexOf('}');
-    if (start < 0 || end <= start) return undefined;
-    try {
-      return JSON.parse(trimmed.slice(start, end + 1)) as unknown;
-    } catch {
-      return undefined;
+    for (const candidate of jsonObjectsIn(trimmed)) {
+      try {
+        return JSON.parse(candidate) as unknown;
+      } catch {
+        // try the next one
+      }
     }
+    return undefined;
   }
 }
 
@@ -209,12 +243,15 @@ export class AnthropicGmProvider implements GmProvider {
       }
       throw providerError(error);
     }
+    const text = textOf(message);
     const output =
       message.stop_reason === 'refusal'
         ? { refused: message.stop_details?.category ?? true }
-        : unwrap(stage, parseJsonAnswer(textOf(message)));
+        : unwrap(stage, parseJsonAnswer(text));
     return {
       output,
+      // Kept only when no answer could be read, for the server's diagnostics (never credentials).
+      ...(output === undefined ? { rawText: text.slice(0, 8000) } : {}),
       usage: usageOf(message.usage),
       ...(firstTokenMs !== undefined ? { firstTokenMs } : {}),
       ...(message.stop_reason ? { stopReason: message.stop_reason } : {}),

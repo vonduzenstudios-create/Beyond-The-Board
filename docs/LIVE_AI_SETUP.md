@@ -97,7 +97,9 @@ absent: `contextRichness` (`"full"` or `"lean"`; descriptive detail only, never 
 `contextBudgetTokens` (default 3000 estimated tokens for the per-turn part of a context). Each GM
 call's context, its size report, any `authoringGap` note and each narration with its source are
 appended to `<sessionDir>/gm-diagnostics.jsonl` on the server (never sent to players; no
-credentials). Delete it freely; nothing reads it back.
+credentials). `provider-output` entries record a model answer that had to be normalized (null
+read as absent), was invalid, or could not be read (with up to 8000 characters of its text and
+the stop reason); the server window prints one line for each. Delete it freely; nothing reads it back.
 
 Limits are in `apps/server/config/gm.json` (`limits`): USD 50 a month, 5 a day, 2 a session, 0.25
 a request, 30 requests a minute, 2 at once. Every request reserves its worst-case cost before it is

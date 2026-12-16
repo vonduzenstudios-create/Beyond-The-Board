@@ -126,13 +126,36 @@ describe('failures and retries', () => {
     const provider = new ScriptedProvider();
     provider.adjudicateOnce.push(garbage, garbage, garbage);
     const t = table(provider, { maxAttemptsPerStage: 3 });
-    const a1 = t.declare(PERSUADE, 'persuade', ['warden']);
+    const a1 = t.declare('I study the walls.', 'improvise');
     await t.settle();
     expect(t.state.adjudications[String(a1)]?.terminal).toEqual({ reason: 'declined' });
     // A technical failure is never blamed on the player's wording.
     expect(t.narrationFor(a1)).toMatch(/could not settle on a valid ruling/);
     expect(t.narrationFor(a1)).not.toMatch(/another way|rephrase/i);
     expect(t.state.attention).toBeNull();
+  });
+
+  it('asks once what the player wants from someone instead of giving up, changing nothing', async () => {
+    const provider = new ScriptedProvider();
+    provider.adjudicateOnce.push(garbage, garbage, garbage);
+    const t = table(provider, { maxAttemptsPerStage: 3 });
+    const before = JSON.stringify({ creatures: t.state.creatures, objects: t.state.objects });
+    const a1 = t.declare(PERSUADE, 'persuade', ['warden']);
+    await t.settle();
+    const record = t.state.adjudications[String(a1)]!;
+    expect(record.status).toBe('clarifying');
+    expect(record.clarification?.question).toMatch(
+      /^What would you like from .+: for them to tell you something, to hand you something, or to do something for you\?$/,
+    );
+    expect(provider.calls).toEqual(['adjudicate', 'adjudicate', 'adjudicate']);
+    expect(JSON.stringify({ creatures: t.state.creatures, objects: t.state.objects })).toBe(before);
+    // The answer gets the attempts the session still allows; failing again ends the action.
+    provider.adjudicateOnce.push(garbage);
+    t.answer(a1, 'To tell me about the crypt.');
+    await t.settle();
+    expect(t.state.adjudications[String(a1)]?.terminal).toEqual({ reason: 'declined' });
+    expect(t.narrationFor(a1)).toMatch(/could not settle on a valid ruling/);
+    expect(provider.calls).toHaveLength(4);
   });
 
   it('a call that times out is abandoned; the late answer is still recorded and paid for', async () => {

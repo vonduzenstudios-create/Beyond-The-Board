@@ -1,11 +1,12 @@
 import type { Basis, Command, Holder } from '@btb/protocol';
 import type { CheckSpec } from '@btb/rules';
-import type {
-  AdjudicationRecord,
-  RecordedEvent,
-  SessionState,
-  SessionWorld,
-  SubmitResult,
+import {
+  MAX_ATTEMPTS_PER_STAGE,
+  type AdjudicationRecord,
+  type RecordedEvent,
+  type SessionState,
+  type SessionWorld,
+  type SubmitResult,
 } from '@btb/session';
 import { sleep, type GmClock } from './clock';
 import { GmConfigSchema, type GmConfig, type GmConfigInput } from './config';
@@ -13,6 +14,7 @@ import {
   adjudicationContext,
   adventureNarrationSafe,
   checkNamesHiddenState,
+  creatureName,
   interpretationContext,
   narrationSafeAdventure,
   type AdjudicationContext,
@@ -24,6 +26,8 @@ import {
 } from './context';
 import {
   AdjudicationDecisionSchema,
+  parseDecision,
+  type DecisionParse,
   InterpretAndNarrateDecisionSchema,
   InterpretationDecisionSchema,
   type AdjudicationDecision,
@@ -114,6 +118,26 @@ export type GmDiagnostic =
       readonly text: string;
     }
   | {
+      /**
+       * A provider answer that was not a valid decision as sent (post-R4b live regression):
+       * `normalized` when absent optional fields written as null were read as absent and the
+       * answer then validated; `invalid` when it failed validation; `missing` when there was no
+       * readable answer at all. Carries the answer as parsed, never request headers or keys.
+       */
+      readonly kind: 'provider-output';
+      readonly adjudicationId: number;
+      readonly stage: CallStage;
+      readonly attempt: number;
+      readonly problem: 'normalized' | 'invalid' | 'missing';
+      readonly paths: readonly string[];
+      readonly issues: readonly string[];
+      readonly output: unknown;
+      /** Why the model stopped (`max_tokens` explains a cut-off answer). */
+      readonly stopReason?: string;
+      /** The model's text when nothing could be read from it. */
+      readonly rawText?: string;
+    }
+  | {
       readonly kind: 'authoring-gap';
       readonly adjudicationId: number;
       readonly stage: CallStage;
@@ -134,7 +158,12 @@ export interface OrchestratorOptions {
 }
 
 type Answer =
-  | { readonly kind: 'answer'; readonly output: unknown }
+  | {
+      readonly kind: 'answer';
+      readonly output: unknown;
+      readonly stopReason?: string;
+      readonly rawText?: string;
+    }
   | { readonly kind: 'failed' }
   | { readonly kind: 'unknown' }
   | { readonly kind: 'refused'; readonly reason: string };
@@ -150,6 +179,9 @@ const GIVE_UP_INVALID =
 const GIVE_UP_TECHNICAL =
   'The GM could not answer just now (a technical problem). Nothing happened; try the action again in a moment.';
 const REFUSED_REASON = 'The GM is unavailable right now';
+/** Asked once when no valid ruling came for words addressed to someone; {name} is who. */
+const FALLBACK_CLARIFICATION =
+  'What would you like from {name}: for them to tell you something, to hand you something, or to do something for you?';
 
 /** How many rejection reasons a retry carries; the newest are kept. */
 const RETRY_NOTES_KEPT = 4;
@@ -216,9 +248,9 @@ export function narrationSafe(context: InterpretationContext): InterpretationCon
       creatures: context.scene.creatures.map(
         ({ gmNotes: _notes, knows: _knows, mind: _mind, carriesKeyTo: _keys, ...rest }) => rest,
       ),
-      objects: context.scene.objects.map(
-        ({ gmNotes: _notes, keyHolders: _holders, ...rest }) => rest,
-      ),
+      objects: context.scene.objects
+        .filter((object) => object.unseen !== true)
+        .map(({ gmNotes: _notes, keyHolders: _holders, ...rest }) => rest),
       secrets: context.scene.secrets
         .filter((secret) => allowedSecrets.has(secret.id))
         .map(({ gmNotes: _notes, ...secret }) => secret),
@@ -277,7 +309,7 @@ export function isNarrationSafe(context: AdjudicationContext): boolean {
     context.scene.creatures.every(
       (c) => !c.gmNotes && !c.knows?.length && !c.mind && !c.carriesKeyTo?.length,
     ) &&
-    context.scene.objects.every((o) => !o.gmNotes && !o.keyHolders?.length) &&
+    context.scene.objects.every((o) => !o.gmNotes && !o.keyHolders?.length && !o.unseen) &&
     context.scene.interactions.length === 0
   );
 }
@@ -543,7 +575,12 @@ export class GmOrchestrator {
         usd: result.usd,
         outcome: 'ok',
       });
-      return { kind: 'answer', output: result.answer.output };
+      return {
+        kind: 'answer',
+        output: result.answer.output,
+        ...(result.answer.stopReason ? { stopReason: result.answer.stopReason } : {}),
+        ...(result.answer.rawText !== undefined ? { rawText: result.answer.rawText } : {}),
+      };
     } catch (error) {
       this.onError(error, key);
       this.onMetric({
@@ -594,6 +631,29 @@ export class GmOrchestrator {
   }
 
   /** An `authoringGap` note goes to the author's diagnostics only, never into the session. */
+  private reportOutput(
+    meta: { adjudicationId: number; stage: CallStage; attempt: number },
+    answer: { readonly output: unknown; readonly stopReason?: string; readonly rawText?: string },
+    parsed: DecisionParse<unknown>,
+  ): void {
+    if (parsed.success && parsed.normalized.length === 0) return;
+    const output = answer.output;
+    this.onDiagnostic({
+      kind: 'provider-output',
+      ...meta,
+      problem: parsed.success ? 'normalized' : output === undefined ? 'missing' : 'invalid',
+      paths: parsed.normalized,
+      issues: parsed.success
+        ? []
+        : parsed.error.issues
+            .slice(0, 8)
+            .map((issue) => `${issue.path.map(String).join('.') || 'answer'}: ${issue.message}`),
+      output: output ?? null,
+      ...(answer.stopReason ? { stopReason: answer.stopReason } : {}),
+      ...(answer.rawText !== undefined ? { rawText: answer.rawText } : {}),
+    });
+  }
+
   private reportGap(
     meta: { adjudicationId: number; stage: CallStage; attempt: number },
     note: string | undefined,
@@ -668,7 +728,8 @@ export class GmOrchestrator {
     if (answer.kind === 'refused') return this.decline(ref, `${REFUSED_REASON}: ${answer.reason}`);
     if (answer.kind === 'failed') return this.retryOrGiveUp(ref, 'adjudication', 'technical');
 
-    const parsed = AdjudicationDecisionSchema.safeParse(answer.output);
+    const parsed = parseDecision(AdjudicationDecisionSchema, answer.output);
+    this.reportOutput(meta, answer, parsed);
     if (!parsed.success) {
       this.metric(meta, 'invalid');
       this.note(adjudicationId, 'adjudication', schemaProblem(parsed.error));
@@ -836,12 +897,49 @@ export class GmOrchestrator {
     const failures = this.failed(ref.adjudicationId, stage);
     if (failures < this.config.maxAttemptsPerStage) return; // the next step starts a new attempt
     if (stage === 'adjudication') {
+      if (this.failureKinds.get(key) === 'invalid' && this.clarifyInstead(ref)) return;
       return this.decline(
         ref,
         this.failureKinds.get(key) === 'technical' ? GIVE_UP_TECHNICAL : GIVE_UP_INVALID,
       );
     }
     return this.defaultOutcome(ref);
+  }
+
+  /**
+   * When every answer to words addressed to someone was invalid, the safest next step is to ask
+   * what the player wants from them, once: it invents no outcome, grants no knowledge and changes
+   * no state, and the answer gives the GM a clearer action to rule on (post-R4b live regression).
+   * Anything else, or a second time, ends as before.
+   */
+  private clarifyInstead(ref: {
+    adjudicationId: number;
+    stage: 'adjudication' | 'interpretation';
+    attempt: number;
+  }): boolean {
+    const record = this.record(ref.adjudicationId);
+    if (!record || record.status !== 'pending' || record.clarification) return false;
+    // The session caps attempts per stage for good; the answer gets what is left of them.
+    const left = MAX_ATTEMPTS_PER_STAGE - record.attempt;
+    if (left <= 0) return false;
+    const state = this.port.state();
+    const addressed = record.targetIds
+      .map((id) => state.creatures[id])
+      .find((creature) => creature !== undefined && creature.faction !== 'party');
+    if (!addressed) return false;
+    const name = creatureName(this.port.world, addressed);
+    const result = this.submit({
+      id: `${requestKey(ref.adjudicationId, ref.stage, ref.attempt)}:fallback-clarify`,
+      type: 'RequestClarification',
+      payload: { ref, question: FALLBACK_CLARIFICATION.replace('{name}', name) },
+    });
+    if (!this.accepted(result)) return false;
+    const key = `${ref.adjudicationId}:adjudication`;
+    this.failures.set(key, Math.max(0, this.config.maxAttemptsPerStage - left));
+    this.failureKinds.delete(key);
+    this.retryNotes.delete(key);
+    this.rejectedAnswers.delete(key);
+    return true;
   }
 
   private async decline(
@@ -939,8 +1037,9 @@ export class GmOrchestrator {
     if (answer.kind === 'failed') return this.retryOrGiveUp(ref, 'interpretation', 'technical');
 
     const parsed = combined
-      ? InterpretAndNarrateDecisionSchema.safeParse(answer.output)
-      : InterpretationDecisionSchema.safeParse(answer.output);
+      ? parseDecision(InterpretAndNarrateDecisionSchema, answer.output)
+      : parseDecision(InterpretationDecisionSchema, answer.output);
+    this.reportOutput(meta, answer, parsed);
     if (!parsed.success) {
       this.metric(meta, 'invalid');
       this.note(adjudicationId, 'interpretation', schemaProblem(parsed.error));
