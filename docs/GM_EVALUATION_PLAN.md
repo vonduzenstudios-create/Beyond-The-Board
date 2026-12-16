@@ -1,6 +1,8 @@
 # GM evaluation plan (R9)
 
-Status: **planned**. Nothing here runs yet. Every paid run needs the owner's separate
+Status: **offline preparation implemented for the context richness arm** (issue #72): probe sets,
+the paired runner, mechanical scoring, the blind rubric (`docs/GM_EVALUATION_RUBRIC.md`) and cost
+estimates. **No live run has been made or is built.** Every paid run needs the owner's separate
 authorization and budget. The free parts (mock runs, token counts) need none.
 
 R9 compares GM configurations on the same mechanics and the same scripted actions. Each question
@@ -61,6 +63,116 @@ as accepted wrong ones.
   (structured outputs for adjudication). Whether it does is measured with the free token count
   and one unbilled request, not assumed.
 - **Not built** until the owner approves the experiment.
+
+## Context richness arm: offline preparation (issue #72)
+
+Implemented: `packages/gm/src/evaluation.ts` (probe set schema, runner, scoring, blind sheet),
+`pnpm eval:gm` (`apps/server/src/eval.ts`), the public harness set
+`apps/server/evaluation/proving-grounds.json`, and the Ratcatcher set
+`evaluations/ratcatcher-r9.json` in the private content repository (spoilers stay there, ADR 0024
+§6). Not built: any live mode. `pnpm eval:gm` has no flag that calls a model.
+
+### Probe sets
+
+A set is JSON, validated with Zod. Each **scenario** sets a scene with moves and setup acts whose
+GM rulings are scripted, so setup never depends on the GM under test. Each **probe** is one or more
+player turns. Every turn records, before any run:
+
+- the intent in plain words, the purposes that read it correctly, and several plausible narrative
+  approaches (raters judge against these, not one script);
+- whether state should change (`none`, `allowed`, `required`), which committed changes are
+  permitted and which are forbidden (leaked solutions, out-of-reach grants);
+- whether a check suits the stakes (`expected`, `either`, `unnecessary`), per the theater of the
+  mind guidance in `PROJECT_VISION.md` Appendix A;
+- a **reference ruling** that meets the expectation, used only by offline validation and never
+  sent to a model.
+
+Categories covered by both sets: conversation, questions, item requests, requests for an NPC to act
+in and out of reach, negotiation, a held key, a lock, force, search, an authored interaction,
+unconventional actions, cooperative problem-solving and consistency across turns. The Ratcatcher
+set has 15 probes and 19 turns (two of each for negotiation, unconventional, cooperative and
+consistency); the public set has 14 probes and 15 turns.
+
+### One factor, identical starts
+
+The arms are `richnessArms(config.orchestrator)`: the server's orchestrator settings with
+`contextRichness` set to `full` or `lean` and nothing else changed. Every probe is played on a fresh
+table per arm and GM, with the same session id, seed, setup and player input. Before the first turn
+the runner fingerprints the session state and every text said at the table; `checkPairs` fails the
+run if the two arms of any pair started apart or received different input. Later turns of a probe
+follow what the GM under test did, so they are paired by input only. The die value entered for any
+check is fixed per turn.
+
+### Baseline pin
+
+`pnpm eval:gm --out <dir>` writes `baseline.json`: engine commit and whether it has local changes,
+private content commit, a hash of `apps/server/config/gm.json`, of the probe set, and of every
+system prompt the GMs would be sent, plus the arms and GMs. A later run passes
+`--check-baseline <file>` and stops if anything differs. The Ratcatcher baseline is committed in
+the private repository beside its set. A change to the GM instructions on `main` (for example PR 83,
+issue #74, which adds a sentence to the system prompt) changes the prompt hash: re-pin on purpose
+before a live run, and compare only results taken at one pin.
+
+### Validation evidence (offline, 2026-12-16)
+
+All with no model call. Reference rulings show the probes are playable and the scoring accepts a
+good answer; the mock shows the harness and pairing work. Neither says anything about a live model's
+quality, latency or reliability.
+
+| Set            | Provider          | Turns (5 GMs x 2 arms) | Clean | Rejected answers | Pairs started apart | Pairs ruled differently |
+| -------------- | ----------------- | ---------------------: | ----: | ---------------: | ------------------: | ----------------------: |
+| Old Crypt      | reference rulings |                    150 |   150 |                0 |                   0 |                       0 |
+| Old Crypt      | mock GM           |                    150 |   106 |                0 |                   0 |                       0 |
+| The Ratcatcher | reference rulings |                    190 |   190 |                0 |                   0 |                       0 |
+| The Ratcatcher | mock GM           |                    190 |   150 |                0 |                   0 |                       5 |
+
+The mock's unclean turns are the mock's own simple rules (it hands over a key on a persuasion
+success, for example); they show that the scores flag such rulings. The five Ratcatcher pairs ruled
+differently are one probe under every GM: the mock matches the companion's authored topic text,
+which the `lean` arm leaves out, so in `lean` it records a fact instead. Ruling contexts in the
+Ratcatcher set average about 26,100 characters in `full` and 22,900 in `lean` (12 % less); in the
+Old Crypt, which has little descriptive NPC content, the arms barely differ, so the Old Crypt set
+only validates the harness. Negative controls in `apps/server/test/gm/evaluation.test.ts` play bad
+rulings through the real session and check each is flagged: a wrong purpose, an unnecessary check,
+an outright refusal and an unauthorized change.
+
+### Cost estimate (offline, not a measurement)
+
+`pnpm eval:gm --estimate` records every request with the mock and prices it as the Anthropic
+provider would build it (prices in `gm.json`, checked 2026-12-15). "Calibrated" scales the
+character-based estimate by 1.22, the ratio of the one real `count_tokens` result (14,123 input
+tokens, Old Crypt adjudication) to the estimator's figure for the same request today. Mock answers
+make no retries; the stage limit allows up to 3 attempts, so allow about 1.5 times for retries.
+
+| Run of one repetition, 5 GMs x 2 arms | Turns | Expected USD | Calibrated USD | With retry allowance | Worst case (reservations) |
+| ------------------------------------- | ----: | -----------: | -------------: | -------------------: | ------------------------: |
+| Ratcatcher set, Haiku 5.5             |   190 |        0.155 |          0.190 |                ~0.29 |                      1.68 |
+| Ratcatcher set, Sonnet 5.5            |   190 |        2.894 |          3.544 |                ~5.32 |                     33.62 |
+| Old Crypt set, Haiku 5.5              |   150 |        0.101 |          0.123 |                ~0.18 |                      1.17 |
+| Old Crypt set, Sonnet 5.5             |   150 |        1.859 |          2.277 |                ~3.42 |                     23.40 |
+
+### Proposed live comparison (needs the owner's decision)
+
+Not authorized by issue #72. A proposal for the owner to decide on scope and spending:
+
+1. Re-pin the baseline on the `main` commit chosen for the run (after any prompt change such as PR 83) and run `pnpm eval:gm --reference` and `--estimate` there.
+2. Build a live mode for `pnpm eval:gm` behind `--live --confirm-spend`, using the same spend
+   ledger and limits as `pnpm bench:gm`, a budget separate from the #71 playtest round.
+3. Run the Ratcatcher set on Haiku 5.5, three repetitions (about USD 0.6 to 0.9), then Sonnet 5.5,
+   one repetition (about USD 3.5 to 5.3): roughly USD 4 to 6.5 in all, with the ledger cap as the
+   hard limit.
+4. The owner rates the blind sheets (190 pairs per repetition is a lot; a random 40-pair sample per
+   model is a reasonable first pass), then the key is opened and the report written.
+
+### Known limitations
+
+- The Ratcatcher is solo (owner decision D4): cooperation is between the hero and NPCs (the
+  companion, the captor), not between two players.
+- Setup acts the engine settles alone are not scripted; if a GM were asked, the mock answers. The
+  fingerprints prove this stayed identical across arms for every pair.
+- Only the first turn of a probe starts from a state shared by both arms.
+- Mechanical scores read committed events, not prose: invented obstacles, unauthorized effects in
+  narration and leaked solutions in words are the rater's flags.
 
 ## Measurements, per arm and per GM profile
 
