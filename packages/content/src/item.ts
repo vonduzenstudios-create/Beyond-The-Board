@@ -1,5 +1,15 @@
 import { ContentIdSchema } from '@btb/core';
-import { ArmorSpecSchema, isExactWeight, ProvenanceSchema, ShieldSpecSchema } from '@btb/rules';
+import {
+  AbilitySchema,
+  AmmunitionTypeSchema,
+  ArmorSpecSchema,
+  hasVariants,
+  isExactWeight,
+  ProvenanceSchema,
+  ShieldSpecSchema,
+  ToolProficiencySchema,
+  WeaponSpecSchema,
+} from '@btb/rules';
 import { z } from 'zod';
 import { NonEmptyTextSchema } from './common';
 
@@ -7,8 +17,8 @@ import { NonEmptyTextSchema } from './common';
  * A reusable item definition (C2a, ADR 0029): what a kind of item is, never who holds one or
  * where it is. Creatures' starting equipment and, later, adventure objects and runtime item
  * instances refer to definitions by id. Kinds are added as a system first needs them: armour and
- * Shields (C2a), adventuring gear and equipment packs (C2b). Weapons, tools, ammunition and
- * spellcasting foci arrive when something reads them.
+ * Shields (C2a), adventuring gear and equipment packs (C2b), weapons, ammunition, tools and
+ * spellcasting foci (C3c).
  */
 const ItemDefinitionBase = {
   schemaVersion: z.literal(1),
@@ -44,6 +54,15 @@ export function itemDefinitionProblems(
 ): { readonly id: string; readonly message: string }[] {
   const problems: { id: string; message: string }[] = [];
   for (const item of items.values()) {
+    if (item.kind === 'focus' && item.focus.weapon !== undefined) {
+      const weapon = items.get(item.focus.weapon);
+      if (weapon?.kind !== 'weapon') {
+        problems.push({
+          id: item.id,
+          message: `focus.weapon: "${item.focus.weapon}" is not a weapon definition`,
+        });
+      }
+    }
     if (item.kind !== 'pack') continue;
     const seen = new Set<string>();
     let hundredths = 0;
@@ -87,6 +106,51 @@ export const ItemDefinitionSchema = z.discriminatedUnion('kind', [
     ...ItemDefinitionBase,
     kind: z.literal('pack'),
     contents: z.array(PackContentSchema).min(1).max(50),
+  }),
+  /** A weapon (Weapons table, p. 91). */
+  z.object({ ...ItemDefinitionBase, kind: z.literal('weapon'), weapon: WeaponSpecSchema }),
+  /** Ammunition as sold: a bundle of `count` pieces of one type (Ammunition table, p. 96). */
+  z.object({
+    ...ItemDefinitionBase,
+    kind: z.literal('ammunition'),
+    ammunition: z.strictObject({
+      type: AmmunitionTypeSchema,
+      count: z.number().int().min(1).max(100),
+    }),
+  }),
+  /**
+   * A tool (pp. 93 to 94): the proficiency it uses (one variant for a Gaming Set or Musical
+   * Instrument, which each need their own), its ability, its Utilize uses with their DCs and what
+   * it can craft, by name. Crafting and Utilize are not modelled; the GM reads them.
+   */
+  z.object({
+    ...ItemDefinitionBase,
+    kind: z.literal('tool'),
+    tool: z.strictObject({
+      proficiency: ToolProficiencySchema.refine((tool) => !hasVariants(tool), {
+        message: 'a tool item is one variant, such as "dice-set", not the category',
+      }),
+      ability: AbilitySchema,
+      utilize: z
+        .array(z.strictObject({ action: NonEmptyTextSchema, dc: z.number().int().min(5).max(30) }))
+        .min(1)
+        .max(4),
+      craft: z.array(NonEmptyTextSchema).max(30).default([]),
+    }),
+  }),
+  /**
+   * A spellcasting focus (Arcane Focus, Druidic Focus, Holy Symbol; p. 96): who can use it is
+   * the class's Spellcasting feature (C3g). A staff is also a Quarterstaff (`weapon`).
+   */
+  z.object({
+    ...ItemDefinitionBase,
+    kind: z.literal('focus'),
+    focus: z.strictObject({
+      type: z.enum(['arcane', 'druidic', 'holy-symbol']),
+      /** How a Holy Symbol is used (p. 96); other foci are held. */
+      use: z.enum(['held', 'worn-or-held', 'borne']).default('held'),
+      weapon: ContentIdSchema.optional(),
+    }),
   }),
 ]);
 export type ItemDefinition = z.infer<typeof ItemDefinitionSchema>;

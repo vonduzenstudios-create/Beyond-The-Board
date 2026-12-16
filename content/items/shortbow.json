@@ -1,0 +1,31 @@
+{
+  "schemaVersion": 1,
+  "id": "shortbow",
+  "name": "Shortbow",
+  "kind": "weapon",
+  "provenance": "srd-5.2.1",
+  "weightLb": 2,
+  "costCp": 2500,
+  "weapon": {
+    "category": "simple",
+    "type": "ranged",
+    "damage": {
+      "dice": {
+        "count": 1,
+        "die": 6
+      },
+      "type": "piercing"
+    },
+    "properties": {
+      "ammunition": {
+        "range": {
+          "normal": 80,
+          "long": 320
+        },
+        "type": "arrow"
+      },
+      "twoHanded": true
+    },
+    "mastery": "vex"
+  }
+}

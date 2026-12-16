@@ -1,0 +1,31 @@
+{
+  "schemaVersion": 1,
+  "id": "woodcarvers-tools",
+  "name": "Woodcarver’s Tools",
+  "kind": "tool",
+  "provenance": "srd-5.2.1",
+  "weightLb": 5,
+  "costCp": 100,
+  "tool": {
+    "proficiency": "woodcarvers-tools",
+    "ability": "dexterity",
+    "utilize": [
+      {
+        "action": "Carve a pattern in wood",
+        "dc": 10
+      }
+    ],
+    "craft": [
+      "Club",
+      "Greatclub",
+      "Quarterstaff",
+      "Ranged weapons (except Pistol, Musket, and Sling)",
+      "Arcane Focus",
+      "Arrows",
+      "Bolts",
+      "Druidic Focus",
+      "Ink Pen",
+      "Needles"
+    ]
+  }
+}

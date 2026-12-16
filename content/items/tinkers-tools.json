@@ -1,0 +1,34 @@
+{
+  "schemaVersion": 1,
+  "id": "tinkers-tools",
+  "name": "Tinker’s Tools",
+  "kind": "tool",
+  "provenance": "srd-5.2.1",
+  "weightLb": 10,
+  "costCp": 5000,
+  "tool": {
+    "proficiency": "tinkers-tools",
+    "ability": "dexterity",
+    "utilize": [
+      {
+        "action": "Assemble a Tiny item composed of scrap, which falls apart in 1 minute",
+        "dc": 20
+      }
+    ],
+    "craft": [
+      "Musket",
+      "Pistol",
+      "Bell",
+      "Bullseye Lantern",
+      "Flask",
+      "Hooded Lantern",
+      "Hunting Trap",
+      "Lock",
+      "Manacles",
+      "Mirror",
+      "Shovel",
+      "Signal Whistle",
+      "Tinderbox"
+    ]
+  }
+}

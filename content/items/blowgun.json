@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "id": "blowgun",
+  "name": "Blowgun",
+  "kind": "weapon",
+  "provenance": "srd-5.2.1",
+  "weightLb": 1,
+  "costCp": 1000,
+  "weapon": {
+    "category": "martial",
+    "type": "ranged",
+    "damage": {
+      "flat": 1,
+      "type": "piercing"
+    },
+    "properties": {
+      "ammunition": {
+        "range": {
+          "normal": 25,
+          "long": 100
+        },
+        "type": "needle"
+      },
+      "loading": true
+    },
+    "mastery": "vex"
+  }
+}

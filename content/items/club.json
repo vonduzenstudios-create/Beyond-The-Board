@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "id": "club",
+  "name": "Club",
+  "kind": "weapon",
+  "provenance": "srd-5.2.1",
+  "weightLb": 2,
+  "costCp": 10,
+  "weapon": {
+    "category": "simple",
+    "type": "melee",
+    "damage": {
+      "dice": {
+        "count": 1,
+        "die": 4
+      },
+      "type": "bludgeoning"
+    },
+    "properties": {
+      "light": true
+    },
+    "mastery": "slow"
+  }
+}

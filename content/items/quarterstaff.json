@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 1,
+  "id": "quarterstaff",
+  "name": "Quarterstaff",
+  "kind": "weapon",
+  "provenance": "srd-5.2.1",
+  "weightLb": 4,
+  "costCp": 20,
+  "weapon": {
+    "category": "simple",
+    "type": "melee",
+    "damage": {
+      "dice": {
+        "count": 1,
+        "die": 6
+      },
+      "type": "bludgeoning"
+    },
+    "properties": {
+      "versatile": {
+        "count": 1,
+        "die": 8
+      }
+    },
+    "mastery": "topple"
+  }
+}

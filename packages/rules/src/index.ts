@@ -13,3 +13,4 @@ export * from './carrying';
 export * from './contributions';
 export * from './ability-scores';
 export * from './languages';
+export * from './weapons';

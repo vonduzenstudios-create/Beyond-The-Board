@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 1,
+  "id": "weavers-tools",
+  "name": "Weaver’s Tools",
+  "kind": "tool",
+  "provenance": "srd-5.2.1",
+  "weightLb": 5,
+  "costCp": 100,
+  "tool": {
+    "proficiency": "weavers-tools",
+    "ability": "dexterity",
+    "utilize": [
+      {
+        "action": "Mend a tear in clothing",
+        "dc": 10
+      },
+      {
+        "action": "Sew a Tiny design",
+        "dc": 10
+      }
+    ],
+    "craft": [
+      "Padded Armor",
+      "Basket",
+      "Bedroll",
+      "Blanket",
+      "Fine Clothes",
+      "Net",
+      "Robe",
+      "Rope",
+      "Sack",
+      "String",
+      "Tent",
+      "Traveler’s Clothes"
+    ]
+  }
+}

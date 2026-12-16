@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "id": "glassblowers-tools",
+  "name": "Glassblower’s Tools",
+  "kind": "tool",
+  "provenance": "srd-5.2.1",
+  "weightLb": 5,
+  "costCp": 3000,
+  "tool": {
+    "proficiency": "glassblowers-tools",
+    "ability": "intelligence",
+    "utilize": [
+      {
+        "action": "Discern what a glass object held in the past 24 hours",
+        "dc": 15
+      }
+    ],
+    "craft": ["Glass Bottle", "Magnifying Glass", "Spyglass", "Vial"]
+  }
+}

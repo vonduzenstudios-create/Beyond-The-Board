@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "id": "holy-symbol-reliquary",
+  "name": "Holy Symbol (Reliquary)",
+  "kind": "focus",
+  "provenance": "srd-5.2.1",
+  "weightLb": 2,
+  "costCp": 500,
+  "focus": {
+    "type": "holy-symbol",
+    "use": "held"
+  }
+}

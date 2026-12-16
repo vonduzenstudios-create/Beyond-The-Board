@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "id": "poisoners-kit",
+  "name": "Poisoner’s Kit",
+  "kind": "tool",
+  "provenance": "srd-5.2.1",
+  "weightLb": 2,
+  "costCp": 5000,
+  "tool": {
+    "proficiency": "poisoners-kit",
+    "ability": "intelligence",
+    "utilize": [
+      {
+        "action": "Detect a poisoned object",
+        "dc": 10
+      }
+    ],
+    "craft": ["Basic Poison"]
+  }
+}

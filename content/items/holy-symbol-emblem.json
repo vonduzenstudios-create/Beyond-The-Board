@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "id": "holy-symbol-emblem",
+  "name": "Holy Symbol (Emblem)",
+  "kind": "focus",
+  "provenance": "srd-5.2.1",
+  "weightLb": 0,
+  "costCp": 500,
+  "focus": {
+    "type": "holy-symbol",
+    "use": "borne"
+  }
+}

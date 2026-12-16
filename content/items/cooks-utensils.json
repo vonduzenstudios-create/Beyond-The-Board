@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "id": "cooks-utensils",
+  "name": "Cook’s Utensils",
+  "kind": "tool",
+  "provenance": "srd-5.2.1",
+  "weightLb": 8,
+  "costCp": 100,
+  "tool": {
+    "proficiency": "cooks-utensils",
+    "ability": "wisdom",
+    "utilize": [
+      {
+        "action": "Improve food’s flavor",
+        "dc": 10
+      },
+      {
+        "action": "Detect spoiled or poisoned food",
+        "dc": 15
+      }
+    ],
+    "craft": ["Rations"]
+  }
+}

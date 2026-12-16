@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "id": "playing-card-set",
+  "name": "Playing Card Set",
+  "kind": "tool",
+  "provenance": "srd-5.2.1",
+  "weightLb": 0,
+  "costCp": 50,
+  "tool": {
+    "proficiency": "playing-card-set",
+    "ability": "wisdom",
+    "utilize": [
+      {
+        "action": "Discern whether someone is cheating",
+        "dc": 10
+      },
+      {
+        "action": "Win the game",
+        "dc": 20
+      }
+    ]
+  }
+}

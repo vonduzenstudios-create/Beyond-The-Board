@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "id": "druidic-focus-wooden-staff",
+  "name": "Druidic Focus (Wooden Staff)",
+  "kind": "focus",
+  "provenance": "srd-5.2.1",
+  "weightLb": 4,
+  "costCp": 500,
+  "focus": {
+    "type": "druidic",
+    "use": "held",
+    "weapon": "quarterstaff"
+  }
+}

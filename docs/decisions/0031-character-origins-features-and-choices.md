@@ -4,8 +4,8 @@ Status: **Accepted** (owner, 2026-12-16, after independent review of the C3 plan
 C3a: backgrounds, Origin feats, ability increases, sourced skill and tool proficiencies,
 languages and the Alert Initiative bonus (`packages/content/src/origins.ts`,
 `packages/content/src/build.ts`, `packages/rules/src/ability-scores.ts`). Implemented for C3b: the
-nine SRD species with their choices and trait statuses (§10). Weapons, tools and foci as items
-(C3c), class features and subclasses (C3d, C3e), resource definitions (C3f) and spellcasting
+nine SRD species with their choices and trait statuses (§10). Implemented for C3c: weapons,
+ammunition, tools and foci as items with derived attack numbers (§11). Class features and subclasses (C3d, C3e), resource definitions (C3f) and spellcasting
 foundations (C3g) are planned.
 Date: 2026-12-16
 
@@ -95,6 +95,15 @@ system for phase 6; it does not exist yet.
     nothing it would grant applies. Option ids are unique within a choice. The Speed part names
     its source (the species, or the trait and option that set it, with their provenance) in the
     defenses breakdown; the template's `speedFeet` is still checked against it.
+11. **Weapons, ammunition, tools and spellcasting foci are item kinds (C3c, ADR 0029).** Weapon
+    columns live in `rules/src/weapons.ts` (`WeaponSpecSchema`); properties are fields, not
+    strings. Weapon proficiency is a category, a category limited to weapons with Finesse or
+    Light, or one weapon; classes carry theirs in `CLASS_CORE`, from the initial class as for
+    armour training. `weaponAttack` derives the attack bonus and damage modifier with labelled
+    parts, and Heavy's Disadvantage as an edge; it is `calculated`, read by no game system until
+    attacks exist. A tool item is one proficiency (a variant for Gaming Sets and Musical
+    Instruments). A focus records its type and how it is used; a staff names its Quarterstaff.
+    Ammunition is the bundle as sold, because single pieces would not have exact weights.
 
 ## Consequences
 

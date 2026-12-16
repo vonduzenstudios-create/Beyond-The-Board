@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "id": "sling",
+  "name": "Sling",
+  "kind": "weapon",
+  "provenance": "srd-5.2.1",
+  "weightLb": 0,
+  "costCp": 10,
+  "weapon": {
+    "category": "simple",
+    "type": "ranged",
+    "damage": {
+      "dice": {
+        "count": 1,
+        "die": 4
+      },
+      "type": "bludgeoning"
+    },
+    "properties": {
+      "ammunition": {
+        "range": {
+          "normal": 30,
+          "long": 120
+        },
+        "type": "sling-bullet"
+      }
+    },
+    "mastery": "slow"
+  }
+}

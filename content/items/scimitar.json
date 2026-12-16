@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "id": "scimitar",
+  "name": "Scimitar",
+  "kind": "weapon",
+  "provenance": "srd-5.2.1",
+  "weightLb": 3,
+  "costCp": 2500,
+  "weapon": {
+    "category": "martial",
+    "type": "melee",
+    "damage": {
+      "dice": {
+        "count": 1,
+        "die": 6
+      },
+      "type": "slashing"
+    },
+    "properties": {
+      "finesse": true,
+      "light": true
+    },
+    "mastery": "nick"
+  }
+}

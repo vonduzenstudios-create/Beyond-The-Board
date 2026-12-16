@@ -1,0 +1,31 @@
+{
+  "schemaVersion": 1,
+  "id": "pistol",
+  "name": "Pistol",
+  "kind": "weapon",
+  "provenance": "srd-5.2.1",
+  "weightLb": 3,
+  "costCp": 25000,
+  "weapon": {
+    "category": "martial",
+    "type": "ranged",
+    "damage": {
+      "dice": {
+        "count": 1,
+        "die": 10
+      },
+      "type": "piercing"
+    },
+    "properties": {
+      "ammunition": {
+        "range": {
+          "normal": 30,
+          "long": 90
+        },
+        "type": "firearm-bullet"
+      },
+      "loading": true
+    },
+    "mastery": "vex"
+  }
+}

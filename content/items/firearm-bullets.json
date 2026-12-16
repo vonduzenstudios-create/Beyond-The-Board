@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "id": "firearm-bullets",
+  "name": "Bullets, Firearm",
+  "kind": "ammunition",
+  "provenance": "srd-5.2.1",
+  "weightLb": 2,
+  "costCp": 300,
+  "ammunition": {
+    "type": "firearm-bullet",
+    "count": 10
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 1,
+  "id": "longsword",
+  "name": "Longsword",
+  "kind": "weapon",
+  "provenance": "srd-5.2.1",
+  "weightLb": 3,
+  "costCp": 1500,
+  "weapon": {
+    "category": "martial",
+    "type": "melee",
+    "damage": {
+      "dice": {
+        "count": 1,
+        "die": 8
+      },
+      "type": "slashing"
+    },
+    "properties": {
+      "versatile": {
+        "count": 1,
+        "die": 10
+      }
+    },
+    "mastery": "sap"
+  }
+}

@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "id": "dart",
+  "name": "Dart",
+  "kind": "weapon",
+  "provenance": "srd-5.2.1",
+  "weightLb": 0.25,
+  "costCp": 5,
+  "weapon": {
+    "category": "simple",
+    "type": "ranged",
+    "damage": {
+      "dice": {
+        "count": 1,
+        "die": 4
+      },
+      "type": "piercing"
+    },
+    "properties": {
+      "finesse": true,
+      "thrown": {
+        "range": {
+          "normal": 20,
+          "long": 60
+        }
+      }
+    },
+    "mastery": "vex"
+  }
+}

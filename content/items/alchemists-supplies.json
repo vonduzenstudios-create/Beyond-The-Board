@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "id": "alchemists-supplies",
+  "name": "Alchemist’s Supplies",
+  "kind": "tool",
+  "provenance": "srd-5.2.1",
+  "weightLb": 8,
+  "costCp": 5000,
+  "tool": {
+    "proficiency": "alchemists-supplies",
+    "ability": "intelligence",
+    "utilize": [
+      {
+        "action": "Identify a substance",
+        "dc": 15
+      },
+      {
+        "action": "Start a fire",
+        "dc": 15
+      }
+    ],
+    "craft": ["Acid", "Alchemist’s Fire", "Component Pouch", "Oil", "Paper", "Perfume"]
+  }
+}

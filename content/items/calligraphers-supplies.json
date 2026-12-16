@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "id": "calligraphers-supplies",
+  "name": "Calligrapher’s Supplies",
+  "kind": "tool",
+  "provenance": "srd-5.2.1",
+  "weightLb": 5,
+  "costCp": 1000,
+  "tool": {
+    "proficiency": "calligraphers-supplies",
+    "ability": "dexterity",
+    "utilize": [
+      {
+        "action": "Write text with impressive flourishes that guard against forgery",
+        "dc": 15
+      }
+    ],
+    "craft": ["Ink", "Spell Scroll"]
+  }
+}

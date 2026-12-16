@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "id": "disguise-kit",
+  "name": "Disguise Kit",
+  "kind": "tool",
+  "provenance": "srd-5.2.1",
+  "weightLb": 3,
+  "costCp": 2500,
+  "tool": {
+    "proficiency": "disguise-kit",
+    "ability": "charisma",
+    "utilize": [
+      {
+        "action": "Apply makeup",
+        "dc": 10
+      }
+    ],
+    "craft": ["Costume"]
+  }
+}

@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "id": "handaxe",
+  "name": "Handaxe",
+  "kind": "weapon",
+  "provenance": "srd-5.2.1",
+  "weightLb": 2,
+  "costCp": 500,
+  "weapon": {
+    "category": "simple",
+    "type": "melee",
+    "damage": {
+      "dice": {
+        "count": 1,
+        "die": 6
+      },
+      "type": "slashing"
+    },
+    "properties": {
+      "light": true,
+      "thrown": {
+        "range": {
+          "normal": 20,
+          "long": 60
+        }
+      }
+    },
+    "mastery": "vex"
+  }
+}

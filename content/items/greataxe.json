@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "id": "greataxe",
+  "name": "Greataxe",
+  "kind": "weapon",
+  "provenance": "srd-5.2.1",
+  "weightLb": 7,
+  "costCp": 3000,
+  "weapon": {
+    "category": "martial",
+    "type": "melee",
+    "damage": {
+      "dice": {
+        "count": 1,
+        "die": 12
+      },
+      "type": "slashing"
+    },
+    "properties": {
+      "heavy": true,
+      "twoHanded": true
+    },
+    "mastery": "cleave"
+  }
+}

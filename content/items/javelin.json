@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "id": "javelin",
+  "name": "Javelin",
+  "kind": "weapon",
+  "provenance": "srd-5.2.1",
+  "weightLb": 2,
+  "costCp": 50,
+  "weapon": {
+    "category": "simple",
+    "type": "melee",
+    "damage": {
+      "dice": {
+        "count": 1,
+        "die": 6
+      },
+      "type": "piercing"
+    },
+    "properties": {
+      "thrown": {
+        "range": {
+          "normal": 30,
+          "long": 120
+        }
+      }
+    },
+    "mastery": "slow"
+  }
+}

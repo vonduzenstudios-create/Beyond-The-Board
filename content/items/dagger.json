@@ -1,0 +1,31 @@
+{
+  "schemaVersion": 1,
+  "id": "dagger",
+  "name": "Dagger",
+  "kind": "weapon",
+  "provenance": "srd-5.2.1",
+  "weightLb": 1,
+  "costCp": 200,
+  "weapon": {
+    "category": "simple",
+    "type": "melee",
+    "damage": {
+      "dice": {
+        "count": 1,
+        "die": 4
+      },
+      "type": "piercing"
+    },
+    "properties": {
+      "finesse": true,
+      "light": true,
+      "thrown": {
+        "range": {
+          "normal": 20,
+          "long": 60
+        }
+      }
+    },
+    "mastery": "nick"
+  }
+}

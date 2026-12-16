@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "id": "painters-supplies",
+  "name": "Painter’s Supplies",
+  "kind": "tool",
+  "provenance": "srd-5.2.1",
+  "weightLb": 5,
+  "costCp": 1000,
+  "tool": {
+    "proficiency": "painters-supplies",
+    "ability": "wisdom",
+    "utilize": [
+      {
+        "action": "Paint a recognizable image of something you’ve seen",
+        "dc": 10
+      }
+    ],
+    "craft": ["Druidic Focus", "Holy Symbol"]
+  }
+}

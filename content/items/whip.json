@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "id": "whip",
+  "name": "Whip",
+  "kind": "weapon",
+  "provenance": "srd-5.2.1",
+  "weightLb": 3,
+  "costCp": 200,
+  "weapon": {
+    "category": "martial",
+    "type": "melee",
+    "damage": {
+      "dice": {
+        "count": 1,
+        "die": 4
+      },
+      "type": "slashing"
+    },
+    "properties": {
+      "finesse": true,
+      "reach": true
+    },
+    "mastery": "slow"
+  }
+}

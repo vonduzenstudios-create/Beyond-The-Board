@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "id": "light-crossbow",
+  "name": "Light Crossbow",
+  "kind": "weapon",
+  "provenance": "srd-5.2.1",
+  "weightLb": 5,
+  "costCp": 2500,
+  "weapon": {
+    "category": "simple",
+    "type": "ranged",
+    "damage": {
+      "dice": {
+        "count": 1,
+        "die": 8
+      },
+      "type": "piercing"
+    },
+    "properties": {
+      "ammunition": {
+        "range": {
+          "normal": 80,
+          "long": 320
+        },
+        "type": "bolt"
+      },
+      "loading": true,
+      "twoHanded": true
+    },
+    "mastery": "slow"
+  }
+}

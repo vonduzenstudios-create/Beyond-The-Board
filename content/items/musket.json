@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "id": "musket",
+  "name": "Musket",
+  "kind": "weapon",
+  "provenance": "srd-5.2.1",
+  "weightLb": 10,
+  "costCp": 50000,
+  "weapon": {
+    "category": "martial",
+    "type": "ranged",
+    "damage": {
+      "dice": {
+        "count": 1,
+        "die": 12
+      },
+      "type": "piercing"
+    },
+    "properties": {
+      "ammunition": {
+        "range": {
+          "normal": 40,
+          "long": 120
+        },
+        "type": "firearm-bullet"
+      },
+      "loading": true,
+      "twoHanded": true
+    },
+    "mastery": "slow"
+  }
+}

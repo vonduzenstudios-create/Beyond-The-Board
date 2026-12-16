@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "id": "flail",
+  "name": "Flail",
+  "kind": "weapon",
+  "provenance": "srd-5.2.1",
+  "weightLb": 2,
+  "costCp": 1000,
+  "weapon": {
+    "category": "martial",
+    "type": "melee",
+    "damage": {
+      "dice": {
+        "count": 1,
+        "die": 8
+      },
+      "type": "bludgeoning"
+    },
+    "mastery": "sap"
+  }
+}

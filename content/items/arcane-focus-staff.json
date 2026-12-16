@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "id": "arcane-focus-staff",
+  "name": "Arcane Focus (Staff)",
+  "kind": "focus",
+  "provenance": "srd-5.2.1",
+  "weightLb": 4,
+  "costCp": 500,
+  "focus": {
+    "type": "arcane",
+    "use": "held",
+    "weapon": "quarterstaff"
+  }
+}

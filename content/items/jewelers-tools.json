@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "id": "jewelers-tools",
+  "name": "Jeweler’s Tools",
+  "kind": "tool",
+  "provenance": "srd-5.2.1",
+  "weightLb": 2,
+  "costCp": 2500,
+  "tool": {
+    "proficiency": "jewelers-tools",
+    "ability": "intelligence",
+    "utilize": [
+      {
+        "action": "Discern a gem’s value",
+        "dc": 15
+      }
+    ],
+    "craft": ["Arcane Focus", "Holy Symbol"]
+  }
+}

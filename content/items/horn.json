@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "id": "horn",
+  "name": "Horn",
+  "kind": "tool",
+  "provenance": "srd-5.2.1",
+  "weightLb": 2,
+  "costCp": 300,
+  "tool": {
+    "proficiency": "horn",
+    "ability": "charisma",
+    "utilize": [
+      {
+        "action": "Play a known tune",
+        "dc": 10
+      },
+      {
+        "action": "Improvise a song",
+        "dc": 15
+      }
+    ]
+  }
+}

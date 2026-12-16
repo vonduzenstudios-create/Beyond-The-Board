@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "id": "lyre",
+  "name": "Lyre",
+  "kind": "tool",
+  "provenance": "srd-5.2.1",
+  "weightLb": 2,
+  "costCp": 3000,
+  "tool": {
+    "proficiency": "lyre",
+    "ability": "charisma",
+    "utilize": [
+      {
+        "action": "Play a known tune",
+        "dc": 10
+      },
+      {
+        "action": "Improvise a song",
+        "dc": 15
+      }
+    ]
+  }
+}

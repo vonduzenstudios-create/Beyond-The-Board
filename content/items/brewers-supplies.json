@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "id": "brewers-supplies",
+  "name": "Brewer’s Supplies",
+  "kind": "tool",
+  "provenance": "srd-5.2.1",
+  "weightLb": 9,
+  "costCp": 2000,
+  "tool": {
+    "proficiency": "brewers-supplies",
+    "ability": "intelligence",
+    "utilize": [
+      {
+        "action": "Detect poisoned drink",
+        "dc": 15
+      },
+      {
+        "action": "Identify alcohol",
+        "dc": 10
+      }
+    ],
+    "craft": ["Antitoxin"]
+  }
+}
