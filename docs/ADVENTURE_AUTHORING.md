@@ -1,7 +1,7 @@
 # Adventure authoring standard
 
 How to write an adventure module that any of the five Game Masters (GMs) can run on any supported
-model, without adventure-specific engine code. The format is decided in ADR 0024 (accepted 2026-12-15; implemented step by step, R2 so far).
+model, without adventure-specific engine code. The format is decided in ADR 0024 (accepted 2026-12-15; implemented step by step, R2 to R7 so far).
 
 Status of what this guide describes:
 
@@ -10,9 +10,12 @@ Status of what this guide describes:
   mechanisms), secrets (secret doors and lore), NPC placements (attitude, public description, GM
   notes, secrets they can tell), custody, and (schema version 2, R2) declared state, conditions,
   the `set-state` consequence and `state-is` precondition, several objectives and endings.
-- **Implemented** since (phase 3 step 5, R3 to R6): authored interactions, NPC knowledge and
-  `tell`, concealed features, conditional room lines, disguises and escort.
-- **Planned** (R7): handouts, item values, the module loader and the private content repository.
+- **Implemented** since (phase 3 step 5, R3 to R7): authored interactions, NPC knowledge and
+  `tell`, concealed features, conditional room lines, disguises, escort, and (R7) the module
+  layout and loader, handouts and the server's private content root.
+- **Not scheduled**: item values (`valueCp`): nothing reads a value yet, so the field waits for a
+  system that does (phase 6 inventory and coin). Handout images wait for a way to serve files.
+- **Planned**: the private content repository itself (created with R8, see section 5).
 - **Later phases**: combat statistics (6, 7), an in-game clock (needs an ADR), movement between
   locations (4), companion tactics (8).
 
@@ -104,25 +107,26 @@ The first pilot review found each of these missing or contradictory. Check every
 
 ## 3. Converting the manuscript
 
-| Manuscript element                      | Structured content                                     | Status             |
-| --------------------------------------- | ------------------------------------------------------ | ------------------ |
-| Map sheet, grid, rooms                  | Location with `map.layout`, `regions`, `edges`         | Implemented        |
-| Read-aloud on first entry               | Room `description` plus conditional `lines`            | Implemented (R4b)  |
-| Room GM advice                          | Room `gmNotes`, `searchFinds`                          | Implemented (R4b)  |
-| Doors, furniture that changes, features | Objects with `state`, `stateDescriptions`, `mechanism` | Implemented        |
-| Hidden doors, clues                     | Secrets (`secret-door`, `lore`) with telltales         | Implemented        |
-| Things that can be carried              | Objects with `portable: true`, optional `valueCp`      | Value planned (R7) |
-| "If X then Y" rules                     | Declared state, conditions, authored interactions      | R2 done; R3 next   |
-| NPC voice, motives, knowledge           | Placement `npc` with knowledge lists                   | Implemented (R4a)  |
-| What an NPC carries at the start        | Object `keyHolders` (or custody later), `npc.carrying` | Implemented (R4a)  |
-| A creature that looks like an object    | Placement `disguise`                                   | Implemented (R5)   |
-| Rescue or escort                        | `escort` consequence, placement `escort` settings      | Implemented (R6)   |
-| Quests, rewards, endings                | `objectives`, `endings`, custody of reward items       | Implemented (R2)   |
-| Handouts                                | `handouts/<id>.md`                                     | Planned (R7)       |
-| Stat blocks, encounter rows             | GM notes with provenance until phases 6 and 7          | Later              |
-| Timelines, deadlines                    | GM notes until the clock exists                        | Later              |
+| Manuscript element                      | Structured content                                     | Status            |
+| --------------------------------------- | ------------------------------------------------------ | ----------------- |
+| Map sheet, grid, rooms                  | Location with `map.layout`, `regions`, `edges`         | Implemented       |
+| Read-aloud on first entry               | Room `description` plus conditional `lines`            | Implemented (R4b) |
+| Room GM advice                          | Room `gmNotes`, `searchFinds`                          | Implemented (R4b) |
+| Doors, furniture that changes, features | Objects with `state`, `stateDescriptions`, `mechanism` | Implemented       |
+| Hidden doors, clues                     | Secrets (`secret-door`, `lore`) with telltales         | Implemented       |
+| Things that can be carried              | Objects with `portable: true`                          | Implemented       |
+| "If X then Y" rules                     | Declared state, conditions, authored interactions      | R2 done; R3 next  |
+| NPC voice, motives, knowledge           | Placement `npc` with knowledge lists                   | Implemented (R4a) |
+| What an NPC carries at the start        | Object `keyHolders` (or custody later), `npc.carrying` | Implemented (R4a) |
+| A creature that looks like an object    | Placement `disguise`                                   | Implemented (R5)  |
+| Rescue or escort                        | `escort` consequence, placement `escort` settings      | Implemented (R6)  |
+| Quests, rewards, endings                | `objectives`, `endings`, custody of reward items       | Implemented (R2)  |
+| Handouts                                | `handouts/<id>.md`                                     | Implemented (R7)  |
+| Stat blocks, encounter rows             | GM notes with provenance until phases 6 and 7          | Later             |
+| Timelines, deadlines                    | GM notes until the clock exists                        | Later             |
 
-Files for one adventure (layout planned in R7; today everything is in `adventure.json`):
+Files for one adventure (implemented in R7; only `adventure.json` is required, and a single
+`adventure.json` holding everything still loads):
 
 ```text
 content/adventures/<id>/            (public adventures)
@@ -133,6 +137,11 @@ content/adventures/<id>/            (public adventures)
   objects.json        objects, secrets, interactions
   handouts/<id>.md    player-facing handouts
 ```
+
+Each key lives in exactly one file: once `cast.json` exists, `placements` may not also be in
+`adventure.json`, and so on. A location file is named after its location, and its `rooms` leave
+out `locationId` (they take the file's). The loader assembles the folder and validates it as one
+adventure; a problem names the file it is in.
 
 ## 4. Examples
 
@@ -616,7 +625,7 @@ module's own rules, variant creatures, authored DCs that replace an SRD default)
 (engine behaviour) and, for rulings made in play, `gm-ruling` or `rule-of-cool`. A module that
 adapts SRD creatures says so and keeps the SRD 5.2.1 attribution statement.
 
-### 4.12 Handouts (planned, R7)
+### 4.12 Handouts (implemented, R7)
 
 ```markdown
 ---
@@ -627,6 +636,13 @@ revealedBy: council-notice-found
 
 The clock is to be repaired by the feast day. The warden answers for it.
 ```
+
+The front matter has exactly these three keys (one `key: value` per line; quotes optional). The
+file is `handouts/<id>.md`, `revealedBy` is a secret of the same adventure, and the text is plain
+(blank lines separate paragraphs; no Markdown formatting is rendered). A handout appears in the
+journal of whoever learns that secret: the whole table for a party discovery, one player for a
+private one. Images are not supported yet. To hand players something at the start, put it in the
+room description or the objective instead.
 
 ### 4.13 Walkthrough tests
 
@@ -648,6 +664,11 @@ For a private adventure, these tests live with its content, not in the public re
 - Never put a secret in a room `description`, an object `description`, a `stateDescriptions` entry
   players can see, an objective's `text` or a public NPC `description`.
 - Unpublished modules live in the private content repository (ADR 0024 §6), never in `content/`.
+  The game server reads it as a second content root: clone it as `content-private/` in the engine
+  checkout (git ignores that folder), or start the server with `--content-private <dir>`. It holds
+  `adventures/<id>/` folders and a `creatures/` folder for the NPCs they place; party characters
+  must use public templates. Its adventures play only through the server (`?server=...`), never
+  in the browser alone, and `pnpm check:bundle` fails if their text reaches the client build.
 
 ## 6. Before you submit a module
 
@@ -657,4 +678,5 @@ For a private adventure, these tests live with its content, not in the public re
 - [ ] Every NPC has knowledge lists, goals and limits.
 - [ ] Every non-SRD mechanic is labelled.
 - [ ] Walkthroughs are written as tests and pass with the mock GM.
-- [ ] Content validation passes (`pnpm validate:content`; the private repository's CI runs it too).
+- [ ] Content validation passes (`pnpm validate:content`, which includes `content-private/` when
+      present, or `--content-private <dir>`; the private repository's CI runs it too).

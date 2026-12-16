@@ -45,9 +45,9 @@ const revealed: CreatureView = {
 function board() {
   const view = new BoardView(createSharedMaterials());
   const asked: (string | undefined)[] = [];
-  const figureFor = (templateId: string | undefined) => {
-    asked.push(templateId);
-    return templateId === undefined ? PLAIN : SENTINEL;
+  const figureFor = (creature: CreatureView) => {
+    asked.push(creature.templateId);
+    return creature.templateId === undefined ? PLAIN : SENTINEL;
   };
   const mini = () => (view as unknown as { minis: Map<string, MiniatureView> }).minis.get('figure');
   return { view, asked, figureFor, mini };

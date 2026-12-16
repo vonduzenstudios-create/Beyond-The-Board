@@ -41,6 +41,7 @@ import {
   type SpeciesDefinition,
   type SubclassDefinition,
 } from './origins';
+import { assembleAdventures, parseHandout, type Handout } from './module';
 import {
   ComparisonScenarioSchema,
   GameMasterProfileSchema,
@@ -66,12 +67,27 @@ export interface ContentBundle {
   readonly classes: ReadonlyMap<string, ClassDefinition>;
   /** Subclasses (C3d). */
   readonly subclasses: ReadonlyMap<string, SubclassDefinition>;
+  /** Handouts by adventure id (ADR 0024, R7). Omitted: none. */
+  readonly handouts?: ReadonlyMap<string, readonly Handout[]>;
+  /**
+   * Adventures read from the private content root (ADR 0024 §6): played only through the game
+   * server, never bundled into a client. Omitted: none.
+   */
+  readonly privateAdventures?: ReadonlySet<string>;
 }
 
-/** Raw files as loaded from disk or bundled by Vite: a source path and its parsed JSON. */
+/**
+ * Raw files as loaded from disk or bundled by Vite: a source path and its parsed JSON (a handout's
+ * Markdown text as a string).
+ */
 export interface RawContentFile {
   readonly path: string;
   readonly data: unknown;
+  /**
+   * `private`: read from the private content root (ADR 0024 §6), which holds adventures and the
+   * creatures they place, and which only the game server reads. Omitted: public.
+   */
+  readonly origin?: 'public' | 'private';
 }
 
 export interface RawContent {
@@ -93,6 +109,26 @@ export interface RawContent {
   readonly subclasses?: readonly RawContentFile[];
 }
 
+/** Content from two roots, public first: the private root is merged in on the server only. */
+export function mergeRawContent(first: RawContent, second: RawContent): RawContent {
+  const both = (a?: readonly RawContentFile[], b?: readonly RawContentFile[]) => [
+    ...(a ?? []),
+    ...(b ?? []),
+  ];
+  return {
+    gameMasters: both(first.gameMasters, second.gameMasters),
+    comparisonScenarios: both(first.comparisonScenarios, second.comparisonScenarios),
+    creatures: both(first.creatures, second.creatures),
+    adventures: both(first.adventures, second.adventures),
+    items: both(first.items, second.items),
+    backgrounds: both(first.backgrounds, second.backgrounds),
+    feats: both(first.feats, second.feats),
+    species: both(first.species, second.species),
+    classes: both(first.classes, second.classes),
+    subclasses: both(first.subclasses, second.subclasses),
+  };
+}
+
 export interface ContentProblem {
   readonly path: string;
   readonly message: string;
@@ -106,6 +142,7 @@ function parseAll<T extends { id: string }>(
   files: readonly RawContentFile[],
   schema: z.ZodType<T>,
   problems: ContentProblem[],
+  privateIds?: Set<string>,
 ): Map<string, T> {
   const records = new Map<string, T>();
   for (const file of files) {
@@ -124,6 +161,7 @@ function parseAll<T extends { id: string }>(
       continue;
     }
     records.set(parsed.data.id, parsed.data);
+    if (file.origin === 'private') privateIds?.add(parsed.data.id);
   }
   return records;
 }
@@ -133,8 +171,45 @@ export function loadContent(raw: RawContent): ContentLoadResult {
   const problems: ContentProblem[] = [];
   const gameMasters = parseAll(raw.gameMasters, GameMasterProfileSchema, problems);
   const comparisonScenarios = parseAll(raw.comparisonScenarios, ComparisonScenarioSchema, problems);
-  const creatures = parseAll(raw.creatures, CreatureTemplateSchema, problems);
-  const adventures = parseAll(raw.adventures, AdventureSchema, problems);
+  // The private root holds adventures and the creatures they place, nothing a client needs to
+  // bundle (GM profiles, the SRD catalog).
+  const shared = {
+    'game-masters': raw.gameMasters,
+    'comparison scenarios': raw.comparisonScenarios,
+    items: raw.items ?? [],
+    backgrounds: raw.backgrounds ?? [],
+    feats: raw.feats ?? [],
+    species: raw.species ?? [],
+    classes: raw.classes ?? [],
+    subclasses: raw.subclasses ?? [],
+  };
+  for (const [kind, files] of Object.entries(shared)) {
+    for (const file of files) {
+      if (file.origin === 'private') {
+        problems.push({
+          path: file.path,
+          message: `the private content root holds adventures and creatures only, not ${kind}`,
+        });
+      }
+    }
+  }
+  const privateCreatures = new Set<string>();
+  const creatures = parseAll(raw.creatures, CreatureTemplateSchema, problems, privateCreatures);
+  const privateAdventures = new Set<string>();
+  const assembled = assembleAdventures(raw.adventures, problems);
+  const adventureFiles = assembled.map(({ path, data, origin }) => ({
+    path,
+    data,
+    ...(origin ? { origin } : {}),
+  }));
+  const adventures = parseAll(adventureFiles, AdventureSchema, problems, privateAdventures);
+  const handouts = new Map<string, Handout[]>();
+  for (const entry of assembled) {
+    const id = (entry.data as { id?: unknown }).id;
+    const adventure = typeof id === 'string' ? adventures.get(id) : undefined;
+    if (!adventure || entry.handouts.length === 0) continue;
+    handouts.set(adventure.id, checkHandouts(adventure, entry.handouts, problems));
+  }
   const items = parseAll(raw.items ?? [], ItemDefinitionSchema, problems);
   const backgrounds = parseAll(raw.backgrounds ?? [], BackgroundDefinitionSchema, problems);
   const feats = parseAll(raw.feats ?? [], FeatDefinitionSchema, problems);
@@ -161,6 +236,7 @@ export function loadContent(raw: RawContent): ContentLoadResult {
   }
   for (const adventure of adventures.values()) {
     checkAdventure(adventure, creatures, problems);
+    checkTemplateOrigins(adventure, privateAdventures, privateCreatures, problems);
   }
   for (const { id, message } of itemDefinitionProblems(items)) {
     problems.push({ path: `items/${id}`, message });
@@ -212,8 +288,70 @@ export function loadContent(raw: RawContent): ContentLoadResult {
       species,
       classes,
       subclasses,
+      handouts,
+      privateAdventures,
     },
   };
+}
+
+/**
+ * A client bundles public content only (ADR 0024 §6), so a public adventure (playable in the
+ * browser) may place only public creatures, and every adventure's party characters use public
+ * templates: the client reads its own character's card from the template.
+ */
+function checkTemplateOrigins(
+  adventure: Adventure,
+  privateAdventures: ReadonlySet<string>,
+  privateCreatures: ReadonlySet<string>,
+  problems: ContentProblem[],
+): void {
+  const path = `adventures/${adventure.id}`;
+  for (const placement of adventure.placements) {
+    if (!privateCreatures.has(placement.templateId)) continue;
+    if (!privateAdventures.has(adventure.id)) {
+      problems.push({
+        path,
+        message: `public adventure places "${placement.entityId}" from private creature "${placement.templateId}"; clients cannot bundle it`,
+      });
+    } else if (placement.faction === 'party') {
+      problems.push({
+        path,
+        message: `party character "${placement.entityId}" uses private creature "${placement.templateId}"; party templates must be public so the client can show the character card`,
+      });
+    }
+  }
+}
+
+/** Handouts need schema version 2, a unique id and a secret of their own adventure. */
+function checkHandouts(
+  adventure: Adventure,
+  files: readonly RawContentFile[],
+  problems: ContentProblem[],
+): Handout[] {
+  const path = `adventures/${adventure.id}`;
+  if (adventure.schemaVersion < 2) {
+    problems.push({ path, message: 'handouts need schemaVersion 2' });
+    return [];
+  }
+  const secrets = new Set(adventure.secrets.map((secret) => secret.id));
+  const handouts: Handout[] = [];
+  for (const file of files) {
+    const handout = parseHandout(file, problems);
+    if (!handout) continue;
+    if (!secrets.has(handout.revealedBy)) {
+      problems.push({
+        path: file.path,
+        message: `handout "${handout.id}" is revealed by unknown secret "${handout.revealedBy}"`,
+      });
+      continue;
+    }
+    if (handouts.some((other) => other.id === handout.id)) {
+      problems.push({ path: file.path, message: `handout id "${handout.id}" is used twice` });
+      continue;
+    }
+    handouts.push(handout);
+  }
+  return handouts;
 }
 
 function checkAdventure(

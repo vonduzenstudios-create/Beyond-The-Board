@@ -1,9 +1,11 @@
 import { loadContent, type ContentBundle, type RawContentFile } from '@btb/content';
 
 /**
- * Bundles content/ into the client. Milestone 1 runs the session in the browser (offline/dev
- * mode), so the whole adventure, secrets included, is in this bundle. Once the Phase 3 server
- * exists, production builds will bundle public content only (see ADR 0005).
+ * Bundles the public content/ folder into the client, for local play in the browser (where the
+ * whole public adventure, secrets included, is in this bundle; ADR 0005) and for the GM profiles,
+ * the character card and the SRD catalog. The private content root (ADR 0024 §6) is never read
+ * here: its adventures play only through the game server, and `pnpm check:bundle` fails if any
+ * of the private fixture's text reaches a built chunk.
  */
 const files = (modules: Record<string, unknown>): RawContentFile[] =>
   Object.entries(modules)
@@ -51,12 +53,21 @@ export function loadBundledContent(): ContentBundle {
         import: 'default',
       }),
     ),
-    adventures: files(
-      import.meta.glob('../../../../content/adventures/*/adventure.json', {
+    // The module layout (packages/content/src/module.ts): one folder per public adventure.
+    adventures: files({
+      ...import.meta.glob(
+        [
+          '../../../../content/adventures/*/{adventure,cast,objects}.json',
+          '../../../../content/adventures/*/locations/*.json',
+        ],
+        { eager: true, import: 'default' },
+      ),
+      ...import.meta.glob('../../../../content/adventures/*/handouts/*.md', {
         eager: true,
+        query: '?raw',
         import: 'default',
       }),
-    ),
+    }),
   });
   if (!result.ok) {
     throw new Error(

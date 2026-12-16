@@ -564,3 +564,14 @@ export function adventureObjectives(adventure: Adventure): Objective[] {
     ...adventure.objectives,
   ];
 }
+
+/**
+ * The entity ids of the adventure's party characters, in authored order (R7). An adventure with
+ * none can be validated and inspected, but nobody can play it: the picker leaves it out and the
+ * server refuses to start it.
+ */
+export function partyCharacterIds(adventure: Adventure): string[] {
+  return adventure.placements
+    .filter((placement) => placement.faction === 'party')
+    .map((placement) => placement.entityId);
+}

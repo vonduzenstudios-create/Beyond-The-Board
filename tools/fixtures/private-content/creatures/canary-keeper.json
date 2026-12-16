@@ -1,0 +1,34 @@
+{
+  "schemaVersion": 1,
+  "id": "canary-keeper",
+  "name": "Vault Keeper",
+  "kind": "npc",
+  "provenance": "homebrew",
+  "size": "medium",
+  "speedFeet": 30,
+  "description": "A keeper with a ring of keys.",
+  "miniature": {
+    "build": "slender",
+    "heightMeters": 1.7,
+    "outfit": "tunic",
+    "ears": "pointed",
+    "palette": {
+      "primary": "#204060",
+      "secondary": "#305070",
+      "accent": "#d0a040",
+      "skin": "#b08060"
+    },
+    "accessories": ["hood"],
+    "effects": []
+  },
+  "abilities": {
+    "strength": 10,
+    "dexterity": 12,
+    "constitution": 10,
+    "intelligence": 11,
+    "wisdom": 13,
+    "charisma": 10
+  },
+  "proficiencyBonus": 2,
+  "skillProficiencies": ["insight"]
+}

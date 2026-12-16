@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 2,
+  "id": "canary-vault",
+  "title": "The Canary Vault",
+  "summary": "Fixture for the private content root. PRIVATE-CANARY-7Q4Z summary.",
+  "provenance": "homebrew",
+  "startLocationId": "vault",
+  "primer": {
+    "premise": "A test vault with one ledger. PRIVATE-CANARY-7Q4Z premise.",
+    "tone": "Plain."
+  },
+  "objectives": [
+    {
+      "id": "find-ledger",
+      "text": "Find out what the keeper is hiding.",
+      "visibility": "party",
+      "optional": false,
+      "completeWhen": { "knows-secret": "ledger-entry" }
+    }
+  ]
+}
