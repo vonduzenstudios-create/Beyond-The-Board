@@ -1,6 +1,6 @@
 import { loadContent, type ContentBundle } from '@btb/content';
 import { creatureData, rawContent } from '@btb/content/testing';
-import { CheckSpecSchema, type CheckSpecInput } from '@btb/rules';
+import { CheckSpecSchema, type CheckSpecInput, type DiceRequest, type RollEdge } from '@btb/rules';
 import { describe, expect, it } from 'vitest';
 import { createInitialState, createWorld, type AdjudicationRecord } from '../src';
 import { checkAdvantage, checkModifiers, diceRequestFor } from '../src/adjudication/resolution';
@@ -48,6 +48,24 @@ function content(): ContentBundle {
   });
   if (!result.ok) throw new Error(result.problems.map((p) => p.message).join('\n'));
   return result.bundle;
+}
+
+/**
+ * C2c replaced the advantage booleans with a list of sources (`edges`) and records them on the dice
+ * request. The snapshot keeps the pre-C2c shape: these project the new result back onto it, so
+ * any change in behaviour still shows as a snapshot change.
+ */
+function legacy(result: { edges: RollEdge[]; consumed: ('inspired' | 'hindered')[] }) {
+  return {
+    advantage: result.edges.some((edge) => edge.effect === 'advantage'),
+    disadvantage: result.edges.some((edge) => edge.effect === 'disadvantage'),
+    consumed: result.consumed,
+  };
+}
+
+function withoutEdges(request: DiceRequest): DiceRequest {
+  const { edges: _edges, ...rest } = request;
+  return rest;
 }
 
 const BASE = {
@@ -142,8 +160,8 @@ describe('ability check modifiers (C1a regression, recorded before the refactor)
             name,
             {
               modifiers,
-              advantage: adv,
-              request: diceRequestFor(modifiers, adv.advantage, adv.disadvantage),
+              advantage: legacy(adv),
+              request: withoutEdges(diceRequestFor(modifiers, adv.edges)),
             },
           ];
         }),
@@ -159,8 +177,8 @@ describe('ability check modifiers (C1a regression, recorded before the refactor)
         return [
           name,
           {
-            byLocksmith: checkAdvantage(world, state, record('hero-1', ['hero-2']), check),
-            byHero: checkAdvantage(world, state, record('hero-2', ['hero-1']), check),
+            byLocksmith: legacy(checkAdvantage(world, state, record('hero-1', ['hero-2']), check)),
+            byHero: legacy(checkAdvantage(world, state, record('hero-2', ['hero-1']), check)),
           },
         ];
       }),
@@ -173,8 +191,8 @@ describe('ability check modifiers (C1a regression, recorded before the refactor)
     const inspired = withEffect('hero-2', ['inspired']);
     const both = withEffect('hero-2', ['inspired', 'hindered']);
     expect({
-      inspired: checkAdvantage(world, inspired as never, record('hero-2'), check),
-      both: checkAdvantage(world, both as never, record('hero-2'), check),
+      inspired: legacy(checkAdvantage(world, inspired as never, record('hero-2'), check)),
+      both: legacy(checkAdvantage(world, both as never, record('hero-2'), check)),
     }).toMatchSnapshot();
   });
 });

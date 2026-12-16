@@ -71,6 +71,8 @@ export interface RollPrompt {
   readonly slots: readonly DieSides[];
   readonly modifiers: readonly { label: string; value: number }[];
   readonly advantage: 'advantage' | 'disadvantage' | 'none';
+  /** Why: every source of Advantage or Disadvantage the session counted, cancelled ones too. */
+  readonly edges: readonly { effect: 'advantage' | 'disadvantage'; label: string }[];
   readonly deadlineAt: number | null;
 }
 
@@ -623,6 +625,7 @@ export function createPlayModel(deps: PlayDeps): PlayModel {
       slots: diceSlots(roll.request),
       modifiers: roll.request.modifiers.map((m) => ({ label: m.label, value: m.value })),
       advantage: advantageOf(roll.request),
+      edges: (roll.request.edges ?? []).map((e) => ({ effect: e.effect, label: e.label })),
       deadlineAt: roll.deadlineAt,
     };
   });

@@ -275,6 +275,7 @@ function RollPanel({ play, prompt }: { readonly play: PlayModel; readonly prompt
             {prompt.advantage === 'advantage' ? 'Advantage' : 'Disadvantage'}
           </span>
         )}
+        {prompt.edges.length > 0 && <span class="roll__edges"> {edgeText(prompt)}</span>}
         {prompt.modifiers.length > 0 && (
           <span class="roll__mods">
             {' '}
@@ -433,4 +434,19 @@ function NewGame({ newGame }: { readonly newGame: () => void }) {
       )}
     </div>
   );
+}
+
+/** "Disadvantage: Chain Mail (Stealth)", or both sides and that they cancel (SRD 5.2.1 p. 8). */
+function edgeText(prompt: RollPrompt): string {
+  const side = (effect: 'advantage' | 'disadvantage'): string =>
+    prompt.edges
+      .filter((e) => e.effect === effect)
+      .map((e) => e.label)
+      .join(', ');
+  const advantage = side('advantage');
+  const disadvantage = side('disadvantage');
+  if (advantage && disadvantage) {
+    return `(Advantage: ${advantage}; Disadvantage: ${disadvantage}; they cancel)`;
+  }
+  return advantage ? `(${advantage})` : `(${disadvantage})`;
 }
