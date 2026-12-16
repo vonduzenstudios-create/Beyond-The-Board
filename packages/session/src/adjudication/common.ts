@@ -253,7 +253,8 @@ export const NOTICES = {
   stale: 'Things changed before the GM could answer. The moment passes.',
   'timed-out': 'The GM could not rule in time. The moment passes.',
   cancelled: 'The action was called off.',
-  declined: 'The GM rules that this cannot be done.',
+  // True whether the GM ruled it out or could not reach a ruling: the narration says which.
+  declined: 'The action does not go ahead, and nothing changes.',
   'default-outcome': 'The GM rules on the result as committed.',
   resolved: 'The GM has ruled.',
   'no-roll': 'The GM has ruled.',

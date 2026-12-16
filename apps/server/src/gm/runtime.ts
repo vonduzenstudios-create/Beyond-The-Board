@@ -136,6 +136,11 @@ export class ServerGm {
       },
       onDiagnostic: (entry) => {
         // Server-only (ADR 0024, R4b): written beside the session, never sent to a client.
+        if (entry.kind === 'provider-output') {
+          this.log(
+            `[gm] answer #${entry.adjudicationId} ${entry.stage} try ${entry.attempt}: ${entry.problem}${entry.paths.length > 0 ? ` (null read as absent: ${entry.paths.join(', ')})` : ''}${entry.issues.length > 0 ? ` (${entry.issues.join('; ')})` : ''}${entry.stopReason ? `, stop ${entry.stopReason}` : ''}`,
+          );
+        }
         if (entry.kind === 'authoring-gap') {
           this.log(`[gm] authoring gap #${entry.adjudicationId} ${entry.stage}: ${entry.note}`);
         }

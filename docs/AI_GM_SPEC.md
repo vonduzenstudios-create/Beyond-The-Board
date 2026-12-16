@@ -222,6 +222,9 @@ After playtest log 02, where schema-valid proposals opened locked doors from roo
 - Every check and no-roll ruling declares its **purpose** (`converse`, `question`, `acquire`,
   `give`, `operate`, `force`, `search`, `other`). A question, conversation or search changes no
   object and moves no item; acquiring or giving changes no object state; operating never breaks.
+  An item changes hands only under `acquire`, `give` or `force` (since the PR 28 review: a
+  handover labelled `operate` or `other` is refused, so a request to do something cannot become
+  an unrequested transfer). Authored interactions keep their own outcomes.
 - **Access**, **transitions** and **custody** are checked by the session (ADR 0023). The context
   tells the GM what is `withinReach`, who `canHear`, which keys the actor holds (`keysTo`), what
   it carries, and which objects are `portable`.
@@ -231,6 +234,53 @@ After playtest log 02, where schema-valid proposals opened locked doors from roo
   action", "Not possible now", "Repeats a settled check". Retries are compared without prose, so
   rewording the same proposal counts as a repeat. An identical failed check is refused until the
   approach or circumstance changes.
+
+## Requests in dialogue and provider output (implemented 2026-12-16, after R4b)
+
+From two recorded live adjudications in which every model answer was lost.
+
+- **Purpose is the aim, not the delivery.** Words spoken to an NPC can still ask for something.
+  "Where did you get the key?" is `converse`; "Could that key open the door?" is `question`;
+  "Please lend me the key" is `acquire`; "I'll give you this gold" is `give`; "Please unlock the
+  door for me" is `operate` with an environment consequence whose `by` is that NPC; "What would
+  convince you to lend me the key?" is negotiation (`converse`, no change). Asking an NPC to do
+  something is never answered by handing over their key instead; the NPC may offer it in
+  dialogue. The NPC keeps its discretion: it may refuse, bargain or need a check. The session's
+  rules are unchanged: `converse` and `question` still change nothing physical.
+- **Rejection feedback names the alternatives.** A `converse` or `question` proposal with a
+  custody or environment change is rejected with what the valid purposes would be, so the retry
+  can fix it. A `purpose` written beside a check instead of inside it is moved into the check.
+- **Null for an absent optional field** (`interactionId: null`, `tool: null`) is read as absent
+  at the provider boundary (`parseDecision`, `packages/gm/src/decisions.ts`), for every decision
+  type, without another model call. Only a null at a path the schema rejects, on an optional
+  property, is dropped, and the whole answer must then validate; a null where a value is
+  required, an unknown id, or a malformed consequence still fails. The session validates
+  everything as before. The prompted-JSON format also asks the model to leave such fields out.
+- **Unreadable answers are diagnosed.** The provider finds the first top-level JSON object among
+  prose; an answer it still cannot read keeps up to 8000 characters of its text and its stop
+  reason in a `provider-output` diagnostic (`missing`), as do invalid and normalized answers. The
+  diagnostic holds the model's output only, never credentials.
+- **A lock outside the room.** When the action addresses an NPC who holds a key, what that key
+  opens is in the adjudication context wherever it is (unless concealed), marked `unseen` if the
+  party cannot see it now, with `reachableBy` listing the NPCs here who can reach it. NPCs do not
+  follow the party or run errands yet, so one who cannot reach it explains, clarifies or offers
+  another way; nothing moves. `unseen` objects never reach a narration-safe context, and a context
+  holding one is not narration-safe.
+- **When every answer is invalid** for an action addressed to someone, the orchestrator asks the
+  player once, in plain words, what they hope that person will say or do, with the attempts the
+  session still allows (`MAX_ATTEMPTS_PER_STAGE`). It invents no outcome, grants no
+  knowledge and changes no state. Otherwise, or a second time, the action ends as before.
+- The mock GM follows the same reading: an item request must name something the NPC holds (a
+  carried object by name, a key by its lock, or "the key" when they hold only one; several keys
+  and none named gets a question), operate requests use `by` only when the NPC can reach the
+  object, and questions, negotiation and plain talk hand nothing over.
+- When the GM ends an action with no ruling, the session notice is neutral ("The action does not
+  go ahead, and nothing changes."); the narration says whether the GM ruled it out or could not
+  reach a ruling.
+- What the engine guarantees and what it cannot: the session checks that every change follows
+  from the stated purpose, the world and the rules (reach, keys, custody, bounds, purpose). Which
+  purpose the player's words express is the model's reading; the prompt and the rejection
+  feedback guide it, and no engine rule second-guesses it.
 
 ## Authored modules (ADR 0024: R2 to R4b implemented, the rest planned)
 

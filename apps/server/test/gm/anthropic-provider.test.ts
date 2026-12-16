@@ -236,6 +236,41 @@ describe('Anthropic GM provider', () => {
     expect(parseJsonAnswer('Here you go:\n```json\n{"a":1}\n```')).toEqual({ a: 1 });
     expect(parseJsonAnswer('no json')).toBeUndefined();
   });
+
+  // Post-R4b live regression: answers shaped as a model actually wrote them.
+  it('finds the answer object among prose, braces in strings and a second object', () => {
+    const decision = { kind: 'decline', reason: 'The lid {sealed} will not move.' };
+    expect(parseJsonAnswer(`Thinking it over.\n${JSON.stringify(decision)}\nDone.`)).toEqual(
+      decision,
+    );
+    expect(parseJsonAnswer(`${JSON.stringify({ decision })}\n{"note":"extra"}`)).toEqual({
+      decision,
+    });
+    expect(parseJsonAnswer('{"kind": "decline", "reason": "cut off')).toBeUndefined();
+  });
+
+  it('keeps the text of an answer it cannot read, for diagnostics', async () => {
+    const api = new FakeApi();
+    api.reply({
+      kind: 'stream',
+      text: 'I would rule that {"kind": "request_check", "check": {',
+      stopReason: 'max_tokens',
+    });
+    const answer = await provider(api).adjudicate(adjudication());
+    expect(answer.output).toBeUndefined();
+    expect(answer.rawText).toContain('"request_check"');
+    expect(answer.stopReason).toBe('max_tokens');
+  });
+
+  it('tells the GM that purpose is the aim, not the delivery, and to omit unused fields', () => {
+    const p = provider(new FakeApi());
+    const system = JSON.stringify(p.params(sample('adjudication')).system);
+    expect(system).toMatch(/Purpose is the aim, not the delivery/);
+    expect(system).toMatch(/A request to do something is not a request for an item/);
+    expect(system).toMatch(/reachableBy/);
+    expect(system).toMatch(/NPCs do not leave their place/);
+    expect(system).toMatch(/never write null for it/);
+  });
 });
 
 describe('recovery from a refused request (live Haiku, 2026-12-15)', () => {

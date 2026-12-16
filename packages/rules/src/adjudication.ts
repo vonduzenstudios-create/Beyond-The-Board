@@ -352,8 +352,12 @@ export function purposeProblem(
   switch (purpose) {
     case 'converse':
     case 'question':
+      // The purpose is what the action is for, not how it is delivered: a spoken request is a
+      // request (R4b follow-up, live regression). Name the valid alternatives so a retry fixes it.
       return physical
-        ? `A ${purpose === 'question' ? 'question about an action' : 'conversation'} does not perform it: no ${item.category} change follows from words alone. Answer, or rule on an action the player actually takes.`
+        ? purpose === 'question'
+          ? `A question about whether something could happen does not make it happen: no ${item.category} change follows from asking about it. Answer the question with no change. If the player actually asked for the thing or for it to be done, the purpose is "acquire" (asking for or borrowing an item: custody), "give" (offering one) or "operate" (asking someone to open, unlock or work something: environment with "by" set to them).`
+          : `The purpose "converse" means talk with no physical result, so no ${item.category} change can follow. Purpose is what the action is for, not that it is spoken: if the player asked for an item (to have, borrow or be handed it), use "acquire" with the custody; if they offered one, "give"; if they asked someone to open, unlock or operate something, "operate" with an environment consequence whose "by" is that person, who must be able to reach it. If they only talked or asked about it, keep "converse" and change nothing.`
         : undefined;
     case 'search':
       return physical
@@ -364,7 +368,15 @@ export function purposeProblem(
       return item.category === 'environment'
         ? `To ${purpose} something changes who holds it, never its state: use a custody consequence. Opening, unlocking or breaking it is a separate action the player has not taken.`
         : undefined;
-    case 'operate': {
+    case 'operate':
+    case 'other': {
+      // Moving an item is acquiring or giving it, whatever else happens (post-R4b review): an
+      // item changes hands only under a purpose that says so, so a request to do something
+      // cannot quietly become a handover.
+      if (item.category === 'custody') {
+        return `An item changes hands only when the purpose is "acquire" (the actor takes, receives or borrows it), "give" (the actor hands it over) or "force" (taken by force). If the player asked for the item, use one of those. If they asked someone to do something for them, rule on that: "operate" with an environment consequence whose "by" is that person, if they can reach it, or no change while they talk it over; offering the item instead belongs in the NPC's words, not in a custody change.`;
+      }
+      if (purpose === 'other') return undefined;
       const breaks =
         item.category === 'environment' &&
         (item.state === 'broken' || (item.states ?? []).includes('broken'));

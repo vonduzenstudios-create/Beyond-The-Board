@@ -32,6 +32,11 @@ export class ScriptedProvider implements GmProvider {
   interpretOnce: Override<InterpretationContext, Promise<ProviderAnswer>>[] = [];
   narrateOnce: Override<NarrationContext, NarrationStream>[] = [];
 
+  /** The mock GM's own answer, for a scripted step that inspects the context first. */
+  mockAnswer(context: AdjudicationContext): Promise<ProviderAnswer> {
+    return this.mock.adjudicate(context);
+  }
+
   adjudicate(context: AdjudicationContext): Promise<ProviderAnswer> {
     this.calls.push('adjudicate');
     return this.adjudicateOnce.shift()?.(context) ?? this.mock.adjudicate(context);

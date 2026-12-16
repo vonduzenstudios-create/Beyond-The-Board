@@ -11,6 +11,7 @@ import {
   type Consequence,
   type ConsequenceBound,
   type ConsequenceInput,
+  type ItemRef,
   type ActionPurpose,
   type RulingCategory,
   type Skill,
@@ -260,10 +261,11 @@ function friendlyGifts(
   context: AdjudicationContext,
   a: Analysis,
   npc: SceneCreature,
+  handsOver = true,
 ): ConsequenceInput[] {
   const gifts: ConsequenceInput[] = [];
   // A key changes hands only within reach; handing it over unlocks nothing (ADR 0023).
-  if (npc.withinReach) {
+  if (handsOver && npc.withinReach) {
     for (const objectId of npc.carriesKeyTo ?? []) {
       const object = context.scene.objects.find((o) => o.id === objectId);
       if (!object || object.state === 'locked') {
@@ -447,8 +449,11 @@ function friendlyAnswer(
   context: AdjudicationContext,
   a: Analysis,
   npc: SceneCreature,
+  handsOver = true,
 ): AdjudicationDecision {
-  const gifts = friendlyGifts(context, a, npc).filter((g) => g.category !== 'relationship');
+  const gifts = friendlyGifts(context, a, npc, handsOver).filter(
+    (g) => g.category !== 'relationship',
+  );
   if (gifts.length > 0) return resolve(gifts, a, socialPurpose(gifts));
   return resolve(
     [
@@ -472,7 +477,8 @@ function conversation(
   a: Analysis,
   npc: SceneCreature,
 ): AdjudicationDecision {
-  if ((npc.attitude ?? 'indifferent') === 'friendly') return friendlyAnswer(context, a, npc);
+  // Talk is not a request: a friendly NPC shares what they know, but hands nothing over unasked.
+  if ((npc.attitude ?? 'indifferent') === 'friendly') return friendlyAnswer(context, a, npc, false);
   return resolve([], a, 'converse');
 }
 
@@ -961,6 +967,175 @@ function takes(
   return plainlyTakes(action, verbs, interactionSubject(context, interaction));
 }
 
+/**
+ * What a player asks of an NPC in dialogue. The purpose is the aim, not the delivery
+ * (docs/AI_GM_SPEC.md): asking the NPC to do something is not asking for their key, and asking
+ * what would change their mind changes nothing yet. The NPC keeps its discretion either way.
+ */
+type DialogueRequest = 'operate' | 'item' | 'negotiate';
+
+const REQUEST = {
+  negotiate: [
+    'what would it take',
+    'what would convince',
+    'what would make you',
+    'what will it take',
+    'how can i convince',
+    'how can i persuade',
+    'what can i do to',
+    'what do you want for',
+  ],
+  item: [
+    'lend me',
+    'lend us',
+    'borrow',
+    'give me',
+    'give us',
+    'hand me',
+    'hand us',
+    'hand over',
+    'can i have',
+    'may i have',
+    'let me have',
+  ],
+  ofYou: ['for me', 'for us', 'can you', 'could you', 'would you', 'will you', 'need you to'],
+} as const;
+
+function dialogueRequest(a: Analysis): DialogueRequest | undefined {
+  if (has(a.text, REQUEST.negotiate)) return 'negotiate';
+  if (has(a.text, REQUEST.item)) return 'item';
+  if ((has(a.text, W.open) || has(a.text, W.close)) && has(a.text, REQUEST.ofYou)) {
+    return 'operate';
+  }
+  return undefined;
+}
+
+function names(text: string, thing: { name: string; aliases?: readonly string[] }): boolean {
+  return has(
+    text,
+    [thing.name, ...(thing.aliases ?? [])].map((n) => n.toLowerCase()),
+  );
+}
+
+/**
+ * Which of the NPC's things the player asked for: an item must be named before anything changes
+ * hands. A carried object by its name; a key by the lock it opens, or as "the key" when the NPC
+ * holds only one. Several keys and no lock named is unclear; anything else is not an item request.
+ */
+function requestedItem(
+  context: AdjudicationContext,
+  a: Analysis,
+  npc: SceneCreature,
+): ItemRef | 'unclear' | undefined {
+  const carried = context.scene.objects.find((o) => o.carriedBy === npc.id && names(a.text, o));
+  if (carried) return { kind: 'object', objectId: carried.id };
+  if (!has(a.text, ['key'])) return undefined;
+  const keys = npc.carriesKeyTo ?? [];
+  const named = keys.filter((objectId) => {
+    const lock = context.scene.objects.find((o) => o.id === objectId);
+    return lock !== undefined && names(a.text, lock);
+  });
+  if (named.length === 1) return { kind: 'key', objectId: named[0]! };
+  if (keys.length === 1 && named.length === 0) return { kind: 'key', objectId: keys[0]! };
+  return keys.length > 0 ? 'unclear' : undefined;
+}
+
+/** The object an operate request is about: the one named, else the one this NPC holds a key to. */
+function requestedObject(
+  context: AdjudicationContext,
+  a: Analysis,
+  npc: SceneCreature,
+): SceneObject | undefined {
+  if (a.object) return a.object;
+  const named = context.scene.objects.find((o) => names(a.text, o));
+  if (named) return named;
+  const keyed = context.scene.objects.filter((o) => npc.carriesKeyTo?.includes(o.id));
+  return keyed.length === 1 ? keyed[0] : undefined;
+}
+
+function askedState(text: string, object: SceneObject): 'open' | 'closed' | 'locked' | undefined {
+  if (has(text, ['lock it', 'lock the']) && !has(text, ['unlock'])) {
+    return object.state === 'locked' ? undefined : 'locked';
+  }
+  if (has(text, W.close)) return object.state === 'closed' ? undefined : 'closed';
+  if (has(text, ['unlock'])) return object.state === 'locked' ? 'closed' : undefined;
+  return object.state === 'open' ? undefined : 'open';
+}
+
+/** Words to the NPC asking for help: reluctance takes a check, a friend helps freely. */
+function requestOf(
+  context: AdjudicationContext,
+  a: Analysis,
+  npc: SceneCreature,
+  purpose: 'operate' | 'acquire',
+  outcome: ConsequenceInput[],
+  bounds: ConsequenceBound[],
+): AdjudicationDecision {
+  const attitude = npc.attitude ?? 'indifferent';
+  if (attitude === 'friendly') return resolve(outcome, a, purpose);
+  const base = attitude === 'hostile' ? DC.hard : DC.medium;
+  return check(context, a, {
+    skill: 'persuasion',
+    purpose,
+    dc: dcFor(context, base - coolDiscount(context, has(a.text, W.respect))),
+    success: outcome,
+    failure: [
+      ...failureCost(context, a),
+      {
+        category: 'relationship',
+        subjectIds: [npc.id, a.actorId],
+        text: `${npc.name} turned down ${a.actorName}'s request.`,
+      },
+    ],
+    permitted: [...bounds, { category: 'relationship' }, ...effectBounds(a, [a.actorId])],
+    successText: line(a, a.voice.success, 'request-success'),
+    failureText: line(a, a.voice.failure, 'request-failure'),
+  });
+}
+
+function dialogue(
+  context: AdjudicationContext,
+  a: Analysis,
+  npc: SceneCreature,
+  request: DialogueRequest,
+): AdjudicationDecision {
+  if (request === 'negotiate') return resolve([], a, 'converse');
+  if (request === 'item') {
+    const wanted = requestedItem(context, a, npc);
+    if (wanted === 'unclear') {
+      return context.intent.clarification
+        ? resolve([], a, 'converse')
+        : { kind: 'ask_clarification', question: `Which one do you mean?` };
+    }
+    // Nothing the NPC holds was named (advice, a moment, something they do not have): it is
+    // talk, and the NPC answers it in character.
+    if (!wanted || !npc.withinReach) return resolve([], a, 'converse');
+    return requestOf(
+      context,
+      a,
+      npc,
+      'acquire',
+      [{ category: 'custody', item: wanted, from: npc.id, to: a.actorId }],
+      [{ category: 'custody', items: [wanted], recipients: [a.actorId] }],
+    );
+  }
+  const object = requestedObject(context, a, npc);
+  const state = object && askedState(a.text, object);
+  // An NPC acts only on what it can reach from where it is: NPCs do not follow or run errands
+  // yet, so one who cannot reach it explains in dialogue and nothing changes.
+  if (!object || !state || !object.reachableBy?.includes(npc.id)) {
+    return resolve([], a, 'converse');
+  }
+  return requestOf(
+    context,
+    a,
+    npc,
+    'operate',
+    [{ category: 'environment', objectId: object.id, state, by: npc.id }],
+    [{ category: 'environment', objectId: object.id, states: [state] }],
+  );
+}
+
 /** The mock GM's adjudication answer (one of the tools in docs/AI_GM_SPEC.md). */
 export function mockAdjudicate(context: AdjudicationContext): AdjudicationDecision {
   const a = analyze(context);
@@ -982,6 +1157,10 @@ export function mockAdjudicate(context: AdjudicationContext): AdjudicationDecisi
 
   if (npc && has(a.text, W.violence)) return violence(context, a, npc);
   if (npc && has(a.text, W.steal)) return steal(context, a, npc);
+  if (npc) {
+    const request = dialogueRequest(a);
+    if (request) return dialogue(context, a, npc, request);
+  }
   if (
     npc &&
     (type === 'talk' || type === 'persuade' || type === 'insight' || type === 'improvise')

@@ -210,6 +210,13 @@ export interface SceneObject {
   readonly inside?: string;
   /** Whether the actor can put a hand on it now (or on its control); remote objects cannot change by the actor's hand. */
   readonly withinReach: boolean;
+  /** NPCs in the scene who could act on it for the actor now (a helper, `by`). */
+  readonly reachableBy?: readonly string[];
+  /**
+   * Adjudication only: the party has not seen it. It is here because a key in the scene opens it.
+   * Never in a narration-safe context.
+   */
+  readonly unseen?: true;
   /**
    * A known working control: using it sets the object to `opensTo` with no roll, every time.
    * Visible to the players once they know the object.
@@ -746,13 +753,26 @@ export function retrieveContext(
     const carried = objectState.carriedBy !== null;
     const where = objectCellsNow(world, state, object);
     if (where.locationId !== actor.locationId) continue;
-    const visible =
+    const seen =
       record.targetIds.includes(object.id) ||
       (carried
         ? objectState.carriedBy === actor.entityId ||
           inScene(state.creatures[objectState.carriedBy!]!)
         : isObjectVisibleToParty(world, state, object));
-    if (!visible) continue;
+    // What a key held by the creature the action addresses opens is part of any request to
+    // that creature, wherever the lock is: whether it can be reached, by whom, and what else
+    // could be done (post-R4b live regression). An unseen one is marked, and kept out of
+    // anything narration-safe. Actions addressed to no key holder keep the room scope.
+    const keyedHere =
+      !carried &&
+      keyHoldersOf(world, state, object.id).some(
+        (id) =>
+          id !== actor.entityId &&
+          record.targetIds.includes(id) &&
+          creatures.some((creature) => creature.id === id),
+      ) &&
+      !objectConcealed(world, state, object);
+    if (!seen && !keyedHere) continue;
     const regions = objectRegionIds(world, object);
     const reachable = !objectReachProblem(
       world,
@@ -768,8 +788,24 @@ export function retrieveContext(
       record.targetIds.includes(object.id) ||
       sameRoom(regions) ||
       reachable ||
+      keyedHere ||
       namedIn(words, [object.name, ...object.aliases]);
     if (!relevant) continue;
+    // Who here could act on it for the actor now (a helper, ADR 0023): NPCs do not walk with the
+    // party yet, so one out of reach can only say so, or offer another way.
+    const reachableBy = creatures
+      .filter(
+        (creature) =>
+          creature.kind === 'npc' &&
+          !objectReachProblem(
+            world,
+            state,
+            creature.id,
+            object,
+            object.mechanism?.at !== undefined,
+          ),
+      )
+      .map((creature) => creature.id);
     entities[object.id] = objectState.rev;
     const looksLike = object.stateDescriptions[objectState.state];
     objects.push({
@@ -783,6 +819,8 @@ export function retrieveContext(
       regionNames: regions.map((id) => regionName(world, object.locationId, id)),
       inRoom: carried ? true : sameRoom(regions),
       withinReach: reachable,
+      ...(reachableBy.length > 0 ? { reachableBy } : {}),
+      ...(seen ? {} : { unseen: true as const }),
       ...(object.aliases.length > 0 ? { aliases: object.aliases } : {}),
       ...(object.fixed ? { fixed: true as const } : {}),
       ...(object.portable ? { portable: true as const } : {}),

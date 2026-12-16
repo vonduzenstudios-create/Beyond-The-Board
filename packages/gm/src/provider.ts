@@ -12,6 +12,8 @@ export interface ProviderAnswer {
   readonly firstTokenMs?: number;
   /** Why the model stopped (`end_turn`, `max_tokens`, `refusal`, ...), for spend records. */
   readonly stopReason?: string;
+  /** The model's text when no answer could be read from it, for diagnostics only. */
+  readonly rawText?: string;
 }
 
 /** Streamed narration: text deltas, then the usage once the stream ends. */
