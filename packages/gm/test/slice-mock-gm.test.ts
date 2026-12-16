@@ -283,8 +283,8 @@ describe('combat narration hooks', () => {
     { kind: 'retreat', name: 'Wolf' },
     { kind: 'end', outcome: 'victory' },
     { kind: 'end', outcome: 'defeat' },
-    { kind: 'end', outcome: 'enemies-fled' },
-    { kind: 'end', outcome: 'party-fled' },
+    { kind: 'end', outcome: 'foes-fled' },
+    { kind: 'end', outcome: 'stopped' },
   ];
 
   it('gives every beat a line in every GM voice, with the engine numbers said plainly', () => {

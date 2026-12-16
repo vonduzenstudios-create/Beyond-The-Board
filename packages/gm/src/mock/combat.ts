@@ -32,14 +32,15 @@ export type CombatBeat =
   | { readonly kind: 'retreat'; readonly name: string }
   | {
       readonly kind: 'end';
-      readonly outcome: 'victory' | 'defeat' | 'enemies-fled' | 'party-fled';
+      /** As the session's EncounterEnded says it; `stopped` when the GM or host ended it. */
+      readonly outcome: 'victory' | 'defeat' | 'foes-fled' | 'stopped';
     };
 
 type CombatBank = Record<
   'start' | 'partyTurn' | 'enemyTurn' | 'hit' | 'critical' | 'miss' | 'downed' | 'retreat',
   readonly string[]
 > &
-  Record<'victory' | 'defeat' | 'enemiesFled' | 'partyFled', readonly string[]>;
+  Record<'victory' | 'defeat' | 'foesFled' | 'stopped', readonly string[]>;
 
 const BANKS: Readonly<Record<string, CombatBank>> = {
   magnus: {
@@ -53,8 +54,8 @@ const BANKS: Readonly<Record<string, CombatBank>> = {
     retreat: ['{name} breaks and scrambles for the shadows!'],
     victory: ['The last foe falls, and the battle is yours! Catch your breath, champions.'],
     defeat: ['Darkness takes the field... for now. Every legend has its low verse.'],
-    enemiesFled: ['They flee! The field is yours.'],
-    partyFled: ['You live to sing another day. Sometimes that is the victory.'],
+    foesFled: ['They flee! The field is yours.'],
+    stopped: ['Hold, all! The fight pauses here; the tale will pick it up anon.'],
   },
   seraphina: {
     start: ['Everything moves at once. Initiative decides it: {order}.'],
@@ -67,8 +68,8 @@ const BANKS: Readonly<Record<string, CombatBank>> = {
     retreat: ['{name} turns and flees.'],
     victory: ['It is over. The room is quiet again, and you are still standing.'],
     defeat: ['The world tilts and goes dark.'],
-    enemiesFled: ['The last of them are gone. Only your heartbeat remains.'],
-    partyFled: ['You get clear. For now, that is enough.'],
+    foesFled: ['The last of them are gone. Only your heartbeat remains.'],
+    stopped: ['Let us pause the fight here and take a breath.'],
   },
   aldric: {
     start: ['Combat begins. Initiative order: {order}.'],
@@ -81,8 +82,8 @@ const BANKS: Readonly<Record<string, CombatBank>> = {
     retreat: ['{name} withdraws.'],
     victory: ['Combat ends. No hostile creatures remain.'],
     defeat: ['Combat ends. The party is down.'],
-    enemiesFled: ['Combat ends. The remaining enemies have fled.'],
-    partyFled: ['Combat ends. The party has withdrawn.'],
+    foesFled: ['Combat ends. The remaining enemies have fled.'],
+    stopped: ['Combat is stopped. Initiative is cleared.'],
   },
   grimble: {
     start: ['Fight! Fight! Everyone roll! In order of who jumped highest: {order}.'],
@@ -95,8 +96,8 @@ const BANKS: Readonly<Record<string, CombatBank>> = {
     retreat: ['{name} decides this was all a terrible idea and runs!'],
     victory: ['You win! Nobody tell the rats’ mothers.'],
     defeat: ['Oof. Everybody take a nap. A long one.'],
-    enemiesFled: ['And they’re off! Cowards. Adorable cowards.'],
-    partyFled: ['Tactical running away! A classic.'],
+    foesFled: ['And they’re off! Cowards. Adorable cowards.'],
+    stopped: ['Time out! Everybody freeze. Yes, you too.'],
   },
   morvane: {
     start: ['Blood will decide this. Initiative: {order}.'],
@@ -109,8 +110,8 @@ const BANKS: Readonly<Record<string, CombatBank>> = {
     retreat: ['{name} slips away into the dark. It will remember you.'],
     victory: ['It is done. Count your wounds.'],
     defeat: ['You fall. The dark closes over.'],
-    enemiesFled: ['They run. Not far.'],
-    partyFled: ['You run. They watch you go.'],
+    foesFled: ['They run. Not far.'],
+    stopped: ['Enough. The fight ends here, for now.'],
   },
 };
 
@@ -168,9 +169,9 @@ export function mockCombatLine(gm: GmPersona, beat: CombatBeat, seed: string | n
           ? bank.victory
           : beat.outcome === 'defeat'
             ? bank.defeat
-            : beat.outcome === 'enemies-fled'
-              ? bank.enemiesFled
-              : bank.partyFled,
+            : beat.outcome === 'foes-fled'
+              ? bank.foesFled
+              : bank.stopped,
         {},
       );
   }
