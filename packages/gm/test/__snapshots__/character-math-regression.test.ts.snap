@@ -1,0 +1,507 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`GM context character statistics (C1a regression, recorded before the refactor) > serializes the adjudication and interpretation contexts the same way 1`] = `
+"{
+  "adjudicationId": 3,
+  "gm": {
+    "id": "magnus",
+    "name": "Magnus",
+    "personality": "Encouraging, dramatic and charismatic. Magnus loves player creativity and teamwork, and he plays every big moment like the finale of an epic, while keeping the danger real.",
+    "narrativeStyle": "Heroic fantasy, cinematic descriptions and dramatic moments.",
+    "temperament": "Exuberant and generous, with a showman's timing.",
+    "attitudeTowardPlayers": "Your biggest fan. He wants your characters to become legends and will help make bold plans possible.",
+    "preferredPacing": "Brisk through routine actions, slowing down for spectacle.",
+    "mannerisms": [
+      "Narrates big moments as if telling the story to a future crowd.",
+      "Celebrates exceptional rolls loudly.",
+      "Keeps routine narration short."
+    ],
+    "behavior": [
+      "Encourages spectacular and creative actions.",
+      "Rewards teamwork.",
+      "Supports elaborate player plans.",
+      "Finds reasonable ways to make unusual ideas possible.",
+      "Treats significant encounters as cinematic set pieces.",
+      "Celebrates exceptional successes.",
+      "Creates dramatic complications from failed checks.",
+      "Encourages memorable character moments.",
+      "Preserves meaningful danger and consequences.",
+      "Avoids excessive narration during routine actions."
+    ],
+    "successInterpretation": "Success is spectacular and heroic; exceptional successes are celebrated.",
+    "failureInterpretation": "Failure creates a dramatic complication that raises the stakes rather than ending the scene.",
+    "traits": {
+      "rulesStrictness": 35,
+      "ruleOfCool": 95,
+      "humor": 60,
+      "improvisation": 85,
+      "narrativeDetail": 75,
+      "dramaticIntensity": 95,
+      "playerGuidance": 70
+    },
+    "exampleDialogue": [
+      "You leap from the balcony, catch the chandelier and swing across the hall as every eye in the room turns toward you.",
+      "Now THAT is how legends are made!"
+    ]
+  },
+  "settings": {
+    "rulesLeniency": "cinematic",
+    "difficulty": "normal",
+    "narrativeTone": "balanced",
+    "verbosity": "descriptive",
+    "lethality": "standard",
+    "ruleTransparency": "partial",
+    "dcVisibility": "gm-discretion",
+    "rollTimeoutSeconds": 120
+  },
+  "allowedCategories": [
+    "npc-attitude",
+    "faction",
+    "recruit-companion",
+    "rename-entity",
+    "relationship",
+    "temporary-effect",
+    "distraction",
+    "quest-path",
+    "promise",
+    "narrative-event",
+    "discovery",
+    "environment"
+  ],
+  "maxAttitudeSteps": 2,
+  "adventure": {
+    "title": "Proving Grounds",
+    "briefing": "Wren Ashford has come to the Old Crypt to recover Saint Varra's silver reliquary, which the village wants back for its shrine. The reliquary rests in a vault sealed behind a hidden door in the collapsed shrine below the entry hall. Old Tobin, the warden, starts with the keys and was paid by a grave robber to turn visitors away, but he is lonely, devout and frightened of the restless dead. The skeleton in the guard room is a bound guardian that starts with the reliquary's key on a cord around its neck; it is not evil, only dutiful, and longs to be released from its oath. There is no combat in this playtest: violence should lead to complications, not fights. Reward creative, respectful and clever approaches; every obstacle has more than one solution.",
+    "objectives": [
+      {
+        "id": "objective",
+        "text": "Recover Saint Varra's silver reliquary from the sealed vault and open it.",
+        "visibility": "party",
+        "optional": false,
+        "completeWhen": {
+          "any": [
+            {
+              "object-state": [
+                "reliquary",
+                "open"
+              ]
+            },
+            {
+              "object-state": [
+                "reliquary",
+                "broken"
+              ]
+            }
+          ]
+        }
+      }
+    ],
+    "state": [],
+    "endings": [],
+    "progress": {
+      "objectivesCompleted": [],
+      "state": {},
+      "endingId": null
+    }
+  },
+  "actor": {
+    "id": "hero",
+    "name": "Wren Ashford",
+    "description": "Wren Ashford, a curious young relic-hunter and the predefined test character for the phase 3 playtest. Only ability scores and skill proficiencies exist so far; the full character system arrives with the rules engine.",
+    "abilities": {
+      "strength": {
+        "score": 13,
+        "modifier": 1
+      },
+      "dexterity": {
+        "score": 14,
+        "modifier": 2
+      },
+      "constitution": {
+        "score": 12,
+        "modifier": 1
+      },
+      "intelligence": {
+        "score": 12,
+        "modifier": 1
+      },
+      "wisdom": {
+        "score": 13,
+        "modifier": 1
+      },
+      "charisma": {
+        "score": 15,
+        "modifier": 2
+      }
+    },
+    "proficiencyBonus": 2,
+    "skills": {
+      "acrobatics": 2,
+      "animal-handling": 1,
+      "arcana": 1,
+      "athletics": 3,
+      "deception": 2,
+      "history": 1,
+      "insight": 1,
+      "intimidation": 2,
+      "investigation": 3,
+      "medicine": 1,
+      "nature": 1,
+      "perception": 1,
+      "performance": 2,
+      "persuasion": 4,
+      "religion": 1,
+      "sleight-of-hand": 4,
+      "stealth": 2,
+      "survival": 1
+    },
+    "proficientSkills": [
+      "athletics",
+      "investigation",
+      "persuasion",
+      "sleight-of-hand"
+    ],
+    "proficientTools": [],
+    "effects": [],
+    "regionNames": [
+      "Entry Hall"
+    ],
+    "keysTo": [],
+    "carrying": []
+  },
+  "intent": {
+    "type": "persuade",
+    "text": "I tell Old Tobin the village needs Saint Varra back, and ask for his help.",
+    "targetIds": [
+      "warden"
+    ]
+  },
+  "participants": [],
+  "scene": {
+    "locationId": "old-crypt",
+    "locationName": "The Old Crypt",
+    "room": {
+      "id": "entry-hall",
+      "name": "Entry Hall",
+      "description": "A low hall of worn flagstones. Stone benches line the walls, and the air smells of old lamp smoke. Ways on: the Narrow Passage, east of you and the Stair Down, south of you. Old Tobin is here."
+    },
+    "creatures": [
+      {
+        "id": "warden",
+        "name": "Old Tobin",
+        "kind": "npc",
+        "description": "An old man with a lantern. He eyes visitors as if they were trouble.",
+        "attitude": "indifferent",
+        "effects": [],
+        "distanceFeet": 15,
+        "regionNames": [
+          "Entry Hall"
+        ],
+        "inRoom": true,
+        "withinReach": true,
+        "canHear": true,
+        "gmNotes": "Tobin took silver from a grave robber called Marrow to keep people away from the shrine stairs, and he is ashamed of it. He starts with the key to the iron door. He knows about the hidden vault door in the shrine (press the worn square of stone beside the seam to open it) but will only reveal it to someone he trusts (friendly). He stays in the entry hall unless someone leads him elsewhere. He fears the skeleton and believes it cannot be reasoned with. Flattery fails; honesty about the village's need, or respect for Saint Varra, moves him.",
+        "knows": [
+          "vault-door",
+          "warden-bribe"
+        ],
+        "mind": {
+          "topics": [
+            {
+              "topic": "vault-door",
+              "says": "A narrow seam outlines a stone door flush with the shrine's east wall, where the dust is wiped clean. Beside it, a small square of stone sticks out, worn smooth in the middle.",
+              "truth": "fact",
+              "secretId": "vault-door",
+              "heard": false
+            },
+            {
+              "topic": "warden-bribe",
+              "says": "Old Tobin was paid by a grave robber called Marrow to keep visitors away from the shrine, and he is ashamed of it.",
+              "truth": "fact",
+              "secretId": "warden-bribe",
+              "heard": false
+            }
+          ],
+          "doesNotKnow": [],
+          "goals": [],
+          "voice": []
+        },
+        "carriesKeyTo": [
+          "iron-door"
+        ],
+        "carrying": [
+          "a heavy ring of keys at his belt"
+        ],
+        "memory": []
+      }
+    ],
+    "objects": [
+      {
+        "id": "iron-door",
+        "name": "Iron-bound door",
+        "kind": "door",
+        "description": "A heavy door banded with iron, between the passage and the guard room. It is locked.",
+        "state": "locked",
+        "looksLike": "An iron-bound door stands shut between the passage and the guard room, its old lock fastened.",
+        "distanceFeet": 60,
+        "regionNames": [
+          "Guard Room",
+          "Narrow Passage"
+        ],
+        "inRoom": false,
+        "withinReach": false,
+        "aliases": [
+          "iron door",
+          "iron-bound door",
+          "guard room door"
+        ],
+        "gmNotes": "Tobin starts with the key. The lock is old (DC 15 to pick with Sleight of Hand); forcing it is loud (DC 17 Athletics) and wakes the guardian's attention.",
+        "keyHolders": [
+          "warden"
+        ]
+      }
+    ],
+    "secrets": [
+      {
+        "id": "vault-door",
+        "name": "Hidden vault door",
+        "kind": "secret-door",
+        "clue": "A narrow seam outlines a stone door flush with the shrine's east wall, where the dust is wiped clean. Beside it, a small square of stone sticks out, worn smooth in the middle.",
+        "gmNotes": "Inspecting the clean strip of the east wall finds it with no roll. A general search of the shrine finds it with DC 14 Investigation (or Perception). Tobin or the skeleton can tell of it if friendly, and would say to press the worn square beside the seam. Finding it does not open it: the stone door stays shut until someone presses the worn square (no roll).",
+        "searchableHere": false,
+        "toldBy": [
+          "warden"
+        ]
+      },
+      {
+        "id": "warden-bribe",
+        "name": "The warden's secret",
+        "kind": "lore",
+        "clue": "Old Tobin was paid by a grave robber called Marrow to keep visitors away from the shrine, and he is ashamed of it.",
+        "gmNotes": "Insight (DC 13) on Tobin senses the guilt; pressing him with it can make him helpful or hostile.",
+        "searchableHere": true,
+        "toldBy": [
+          "warden"
+        ]
+      }
+    ],
+    "interactions": []
+  },
+  "known": [],
+  "recent": [],
+  "stage": "adjudication",
+  "attempt": 1,
+  "path": "A"
+}"
+`;
+
+exports[`GM context character statistics (C1a regression, recorded before the refactor) > serializes the adjudication and interpretation contexts the same way 2`] = `
+{
+  "modifiers": [
+    {
+      "label": "Charisma",
+      "provenance": "srd-5.2.1",
+      "value": 2,
+    },
+    {
+      "label": "Proficiency (Persuasion)",
+      "provenance": "srd-5.2.1",
+      "value": 2,
+    },
+  ],
+  "purpose": "ability-check",
+  "terms": [
+    {
+      "count": 1,
+      "sides": 20,
+    },
+  ],
+}
+`;
+
+exports[`GM context character statistics (C1a regression, recorded before the refactor) > summarises every creature in the playtest scenario the same way 1`] = `
+[
+  {
+    "abilities": {
+      "charisma": {
+        "modifier": 2,
+        "score": 15,
+      },
+      "constitution": {
+        "modifier": 1,
+        "score": 12,
+      },
+      "dexterity": {
+        "modifier": 2,
+        "score": 14,
+      },
+      "intelligence": {
+        "modifier": 1,
+        "score": 12,
+      },
+      "strength": {
+        "modifier": 1,
+        "score": 13,
+      },
+      "wisdom": {
+        "modifier": 1,
+        "score": 13,
+      },
+    },
+    "description": "Wren Ashford, a curious young relic-hunter and the predefined test character for the phase 3 playtest. Only ability scores and skill proficiencies exist so far; the full character system arrives with the rules engine.",
+    "effects": [],
+    "id": "hero",
+    "name": "Wren Ashford",
+    "proficiencyBonus": 2,
+    "proficientSkills": [
+      "athletics",
+      "investigation",
+      "persuasion",
+      "sleight-of-hand",
+    ],
+    "proficientTools": [],
+    "regionNames": [
+      "Entry Hall",
+    ],
+    "skills": {
+      "acrobatics": 2,
+      "animal-handling": 1,
+      "arcana": 1,
+      "athletics": 3,
+      "deception": 2,
+      "history": 1,
+      "insight": 1,
+      "intimidation": 2,
+      "investigation": 3,
+      "medicine": 1,
+      "nature": 1,
+      "perception": 1,
+      "performance": 2,
+      "persuasion": 4,
+      "religion": 1,
+      "sleight-of-hand": 4,
+      "stealth": 2,
+      "survival": 1,
+    },
+  },
+  {
+    "abilities": {
+      "charisma": {
+        "modifier": 0,
+        "score": 11,
+      },
+      "constitution": {
+        "modifier": 0,
+        "score": 11,
+      },
+      "dexterity": {
+        "modifier": 0,
+        "score": 10,
+      },
+      "intelligence": {
+        "modifier": 1,
+        "score": 12,
+      },
+      "strength": {
+        "modifier": -1,
+        "score": 9,
+      },
+      "wisdom": {
+        "modifier": 2,
+        "score": 14,
+      },
+    },
+    "description": "The crypt's elderly warden: lantern, worn robe, suspicious squint.",
+    "effects": [],
+    "id": "warden",
+    "name": "Old Tobin",
+    "proficiencyBonus": 2,
+    "proficientSkills": [
+      "insight",
+      "religion",
+    ],
+    "proficientTools": [],
+    "regionNames": [
+      "Entry Hall",
+    ],
+    "skills": {
+      "acrobatics": 0,
+      "animal-handling": 2,
+      "arcana": 1,
+      "athletics": -1,
+      "deception": 0,
+      "history": 1,
+      "insight": 4,
+      "intimidation": 0,
+      "investigation": 1,
+      "medicine": 2,
+      "nature": 1,
+      "perception": 2,
+      "performance": 0,
+      "persuasion": 0,
+      "religion": 3,
+      "sleight-of-hand": 0,
+      "stealth": 0,
+      "survival": 2,
+    },
+  },
+  {
+    "abilities": {
+      "charisma": {
+        "modifier": -3,
+        "score": 5,
+      },
+      "constitution": {
+        "modifier": 2,
+        "score": 15,
+      },
+      "dexterity": {
+        "modifier": 2,
+        "score": 14,
+      },
+      "intelligence": {
+        "modifier": -2,
+        "score": 6,
+      },
+      "strength": {
+        "modifier": 0,
+        "score": 10,
+      },
+      "wisdom": {
+        "modifier": -1,
+        "score": 8,
+      },
+    },
+    "description": "A skeleton in rusted mail, bound to stand guard long after its oath ended. It has no combat statistics yet; SRD monsters arrive with encounters.",
+    "effects": [],
+    "id": "bones",
+    "name": "Restless Bones",
+    "proficiencyBonus": 2,
+    "proficientSkills": [],
+    "proficientTools": [],
+    "regionNames": [
+      "Guard Room",
+    ],
+    "skills": {
+      "acrobatics": 2,
+      "animal-handling": -1,
+      "arcana": -2,
+      "athletics": 0,
+      "deception": -3,
+      "history": -2,
+      "insight": -1,
+      "intimidation": -3,
+      "investigation": -2,
+      "medicine": -1,
+      "nature": -2,
+      "perception": -1,
+      "performance": -3,
+      "persuasion": -3,
+      "religion": -2,
+      "sleight-of-hand": 2,
+      "stealth": 2,
+      "survival": -1,
+    },
+  },
+]
+`;
