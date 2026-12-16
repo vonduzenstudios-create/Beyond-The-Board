@@ -455,4 +455,68 @@ describe('disguised creatures through the GM (ADR 0024 R5)', () => {
       // The playtest's one player plays hero-1, so their own view already shows the truth.
     });
   });
+
+  describe('GM facts that name the truth (third review of PR 36)', () => {
+    const named = (knownBy: 'party' | 'actor' = 'party', isPrivate = false) =>
+      answer({
+        kind: 'resolve_without_roll',
+        purpose: 'other',
+        consequences: [
+          {
+            category: 'narrative-event',
+            subjectIds: ['figure'],
+            text: 'The Stone Watcher waits.',
+            knownBy,
+            private: isPrivate,
+          },
+        ],
+      });
+
+    it('is refused, so neither narration, the fallback nor the journal ever carries it', async () => {
+      for (const gameMasterId of GM_IDS) {
+        const { t, provider } = inTheDen(gameMasterId);
+        provider.adjudicateOnce.push(named(), named('actor'));
+        provider.narrateOnce.push(says('The Stone Watcher stirs.'));
+        const id = t.declare('I watch the statue.', 'improvise', ['figure'], 'hero-1');
+        await t.settle();
+        expect(
+          t.metrics.filter((m) => m.adjudicationId === id).map((m) => m.outcome),
+          gameMasterId,
+        ).toContain('rejected');
+        expect(t.state.knowledge['party']?.facts ?? [], gameMasterId).toEqual([]);
+        for (const context of provider.narrated) {
+          expect(JSON.stringify(context), gameMasterId).not.toMatch(TRUTH);
+        }
+        const narrated = provider.narrated.at(-1) as NarrationContext | undefined;
+        if (narrated) expect(deterministicSummary(narrated), gameMasterId).not.toMatch(TRUTH);
+        expect(t.narrationFor(id) ?? '', gameMasterId).not.toMatch(TRUTH);
+        expect(JSON.stringify(t.session.projectFor(PLAYTEST_PLAYER)), gameMasterId).not.toMatch(
+          TRUTH,
+        );
+      }
+    });
+
+    it('is recorded and narrated once the party has seen through it', async () => {
+      const { t, provider } = inTheDen(GM_IDS[0]);
+      provider.adjudicateOnce.push(
+        answer({
+          kind: 'resolve_without_roll',
+          purpose: 'search',
+          consequences: [{ category: 'discovery', secretId: 'figure-alive', knownBy: 'party' }],
+        }),
+      );
+      t.declare('I study the statue.', 'search', ['figure'], 'hero-1');
+      await t.settle();
+      provider.adjudicateOnce.push(named());
+      t.declare('I watch it.', 'improvise', ['figure'], 'hero-1');
+      await t.settle();
+      expect(t.state.knowledge['party']?.facts.map((f) => f.text)).toContain(
+        'The Stone Watcher waits.',
+      );
+      const narrated = provider.narrated.at(-1) as NarrationContext;
+      expect(narrated.outcomes).toContainEqual(
+        expect.objectContaining({ kind: 'fact', text: 'The Stone Watcher waits.' }),
+      );
+    });
+  });
 });

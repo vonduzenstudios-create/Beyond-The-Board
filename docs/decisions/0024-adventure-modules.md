@@ -647,9 +647,18 @@ work."; a decline reason that does is left out. A check with such prose is never
 combined narrating call (path C splits). Once the audience knows the secret, the GM's words pass
 unchanged.
 
+**Third review (PR 36, 2026-12-16): recorded facts.** A GM's recorded fact (`narrative-event`,
+`promise` and the other fact categories) is its own words, kept in the journal and narrated. The
+session now refuses, as not possible now and with the whole ruling, a fact whose text
+`proseUnmasks` for its readers: the party for a fact the table hears (shared, or the actor's but
+not private), the party and the actor for a private one. The refusal names the creature by its
+disguise. Neutral facts, a private fact for a character who has seen through it, and any fact
+after the party has, are recorded as before.
+
 Regression tests: `packages/content/test/disguise.test.ts` (loader rules),
 `packages/session/test/disguise.test.ts` (projection, room description, party and private reveal,
-hidden attitude, refused rename, board, save and restore) and `packages/gm/test/disguise.test.ts`
+hidden attitude, refused rename, board, save and restore; facts naming the truth refused whole,
+private against shared readers, neutral and post-reveal facts kept) and `packages/gm/test/disguise.test.ts`
 (contexts under five GMs, narration-safe copies, grounding for the table and for a private
 listener, a creature described anew when unmasked; attitude hidden before a reveal, from the
 table after a private one, and narrated normally after a party reveal; the fallback summary; a

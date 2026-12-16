@@ -184,4 +184,78 @@ describe('disguised creatures (ADR 0024 R5)', () => {
       after.session.projectFor('guest').creatures.find((c) => c.entityId === 'figure')?.name,
     ).toBe('Stone Watcher');
   });
+
+  describe('GM facts that name the truth (third review of PR 36)', () => {
+    const fact = (
+      text: string,
+      knownBy: 'party' | 'actor' = 'party',
+      isPrivate = false,
+    ): ConsequenceInput => ({
+      category: 'narrative-event',
+      subjectIds: ['figure'],
+      text,
+      knownBy,
+      private: isPrivate,
+    });
+    const NAMED = 'The Stone Watcher waits.';
+
+    function refused(t: Table, consequences: ConsequenceInput[]) {
+      const a = t.declare('host', 'hero-1', 'improvise', ['figure'], 'I watch the statue.')!;
+      const result = say(t, a, consequences);
+      expect(result.outcome).toBe('rejected');
+      if (result.outcome === 'rejected') expect(result.rejection.message).not.toMatch(TRUTH);
+      // The GM answers again, with nothing to record, and the turn ends.
+      t.ok(say(t, a, []));
+      t.narrateAndComplete(a);
+      return result;
+    }
+
+    it('refuses the whole ruling while the disguise holds, with no partial effect', () => {
+      const t = inTheDen();
+      refused(t, [
+        { category: 'npc-attitude', npcId: 'figure', attitude: 'indifferent' },
+        fact(NAMED),
+      ]);
+      expect(t.state.creatures['figure']?.attitude).toBe('hostile');
+      expect(t.state.knowledge['party']?.facts ?? []).toEqual([]);
+      for (const playerId of ['host', 'guest']) expect(seenBy(t, playerId)).not.toMatch(TRUTH);
+      // An actor-only fact is still heard by the table, and a private one needs its reader to know.
+      refused(t, [fact(NAMED, 'actor')]);
+      refused(t, [fact(NAMED, 'actor', true)]);
+    });
+
+    it('keeps neutral facts', () => {
+      const t = inTheDen();
+      const a = t.declare('host', 'hero-1', 'improvise', ['figure'], 'I watch the statue.')!;
+      t.ok(say(t, a, [fact('Moss grows thick in the joints of the statue.')]));
+      expect(t.state.knowledge['party']?.facts).toHaveLength(1);
+    });
+
+    it('lets a private fact name it for the character who saw through it, and nobody else', () => {
+      const t = inTheDen();
+      const a = t.declare('host', 'hero-1', 'search', ['figure'], 'Quietly, I study it.')!;
+      t.ok(say(t, a, [discover('actor', true)]));
+      t.narrateAndComplete(a);
+      // Heard by the table: still refused.
+      refused(t, [fact(NAMED, 'actor')]);
+      refused(t, [fact(NAMED)]);
+      // Kept and narrated for hero-1 alone: allowed.
+      const b = t.declare('host', 'hero-1', 'improvise', ['figure'], 'I watch it closely.')!;
+      t.ok(say(t, b, [fact(NAMED, 'actor', true)]));
+      t.narrateAndComplete(b);
+      expect(JSON.stringify(t.session.projectFor('host').journal)).toContain('Stone Watcher');
+      expect(seenBy(t, 'guest')).not.toMatch(TRUTH);
+    });
+
+    it('records it once the party has seen through the disguise', () => {
+      const t = inTheDen();
+      const a = t.declare('host', 'hero-1', 'search', ['figure'], 'I study the statue.')!;
+      t.ok(say(t, a, [discover()]));
+      t.narrateAndComplete(a);
+      const b = t.declare('host', 'hero-1', 'improvise', ['figure'], 'I watch it.')!;
+      t.ok(say(t, b, [fact(NAMED)]));
+      t.narrateAndComplete(b);
+      expect(JSON.stringify(t.session.projectFor('guest').journal)).toContain(NAMED);
+    });
+  });
 });

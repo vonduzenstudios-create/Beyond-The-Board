@@ -11,7 +11,7 @@ import {
   type ObjectState,
 } from '@btb/rules';
 import { handoverProblem, hearingProblem, objectReachProblem, shareRoom } from '../access';
-import { disguiseHolds, shownNameOf } from '../disguise';
+import { disguiseHolds, proseUnmasks, shownNameOf } from '../disguise';
 import type { PendingEvent } from '../handlers/types';
 import {
   concealedDoorOf,
@@ -26,7 +26,7 @@ import {
   stateChangeProblem,
   stateRulingProblem,
 } from '../adventure-state';
-import { holderKey, knowledgeOf, type SessionState } from '../state';
+import { holderKey, knowledgeOf, type HolderKey, type SessionState } from '../state';
 import { findGameMaster, type SessionWorld } from '../world';
 
 export interface NotApplied {
@@ -470,7 +470,20 @@ export function applicabilityProblem(
       const unknown = consequence.subjectIds.find(
         (id) => !state.creatures[id] && !state.objects[id],
       );
-      return unknown ? impossible(`Unknown subject ${unknown}.`) : undefined;
+      if (unknown) return impossible(`Unknown subject ${unknown}.`);
+      // A recorded fact is the GM's own words, kept in the journal and narrated. It may not name
+      // what a disguised creature really is before those who will read and hear it know (ADR 0024,
+      // R5): the table for a fact it hears, or the actor too for a private one.
+      const readers: HolderKey[] =
+        consequence.knownBy === 'actor' && consequence.private
+          ? ['party', `character:${actorId}`]
+          : ['party'];
+      const unmasked = proseUnmasks(world, state, consequence.text, readers);
+      return unmasked
+        ? impossible(
+            `The fact names what ${nameOf(world, state, unmasked)} really is, which those who would hear it have not discovered. Describe only what they can see.`,
+          )
+        : undefined;
     }
   }
 }
