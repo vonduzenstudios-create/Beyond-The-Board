@@ -96,6 +96,12 @@ production build, and the client-build guard. GitHub Actions runs the same comma
   and prints a table per path and GM. `--estimate` prices a live run offline. With
   `--profile <haiku|sonnet> --live --confirm-spend` (owner authorization needed) the same harness
   produces the Haiku versus Sonnet comparison (`docs/LIVE_AI_SETUP.md`).
+- `pnpm eval:gm` plays an R9 probe set under the `full` and `lean` context arms for every GM, with
+  the mock (default) or each probe's reference ruling (`--reference`), checks that every pair
+  started alike, and scores what the session committed; `--estimate` prices a live run offline and
+  `--out <dir>` writes results, the blind sheet and the baseline pin. It has no live mode
+  (`docs/GM_EVALUATION_PLAN.md`, `docs/GM_EVALUATION_RUBRIC.md`). Private sets need
+  `--content-private`.
 - Still missing: a two-player random-command property test checking invariants, replay equality
   and leaks; hidden blockers once line of sight lands (F11).
 - `server` (ADR 0017 journal and recovery):
@@ -206,6 +212,16 @@ frame before playback, and that it first appears inside the cup. Still pickups w
 throws, are repeated at six camera positions besides the default, including the nearest zoom at 45 degrees and at
 the flattest angle, and with the follow camera still converging at shallow angles. It needs Playwright (present in the cloud development environment, not a
 repository dependency) and is not part of `pnpm check`. 142 of 142 checks passed on 2026-12-16.
+
+Handout reader check (task #87): with `pnpm build` and `pnpm preview` running, `node
+apps/client/e2e/handouts.e2e.mjs` drives the development page `handouts.html` (made-up views, no
+adventure content) in headless Chromium: nothing opens on a first view or on a reload with a known
+handout; a first reveal brings the text into view while the focus stays in the field being typed
+in, and is announced politely; Escape while typing leaves it; a reconnect or a change of scope
+(a private note becoming the party's) does not reopen it; Escape inside the panel puts it away and
+gives the focus back; Read reopens a known handout with the focus, and Escape returns the focus to
+that button; several reveals queue with Next and Close all; on a 420 px wide screen the panel fits
+above the play panel. Like the dice check it needs Playwright and is not part of `pnpm check`.
 
 `pnpm bench:dice` runs the same check in Node (10,000 throws by default; `--throws`, `--search`,
 `--resim` change the counts) and exits non-zero on any mismatch. On 2026-12-15 the lab was driven

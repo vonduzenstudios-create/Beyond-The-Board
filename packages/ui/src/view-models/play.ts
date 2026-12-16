@@ -761,7 +761,9 @@ export function createPlayModel(deps: PlayDeps): PlayModel {
             ...shared,
             key: `room-${seq}`,
             kind: 'room',
-            title: item.regionName,
+            // The room's name as a heading only when the prose does not already open with or
+            // name it, so it is not read out twice (task #87).
+            ...(namesRoom(item.text, item.regionName) ? {} : { title: item.regionName }),
             text: item.text,
           });
           break;
@@ -977,3 +979,10 @@ export function secondsLeft(deadlineAt: number | null, hostNow: number): number 
 
 export { describeDice, INTENT_LABELS as intentLabels };
 export type { RollMethod };
+
+/** Whether prose names a room: its whole name, as words, in any case ("Hall" is not in "shallow"). */
+export function namesRoom(text: string, name: string): boolean {
+  const escaped = name.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  if (escaped.length === 0) return true;
+  return new RegExp(`(^|[^\\p{L}\\p{N}])${escaped}($|[^\\p{L}\\p{N}])`, 'iu').test(text);
+}

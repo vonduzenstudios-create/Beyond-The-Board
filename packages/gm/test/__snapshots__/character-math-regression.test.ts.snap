@@ -186,7 +186,7 @@ exports[`GM context character statistics (C1a regression, recorded before the re
     "room": {
       "id": "entry-hall",
       "name": "Entry Hall",
-      "description": "A low hall of worn flagstones. Stone benches line the walls, and the air smells of old lamp smoke. Ways on: the Narrow Passage, east of you and the Stair Down, south of you. Old Tobin is here."
+      "description": "A low hall of worn flagstones. Stone benches line the walls, and the air smells of old lamp smoke. The Narrow Passage lies east of you. The Stair Down lies south of you. Old Tobin is here."
     },
     "creatures": [
       {
