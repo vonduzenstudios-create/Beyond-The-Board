@@ -402,6 +402,10 @@ export function applyEvent(state: SessionState, event: GameEvent): SessionState 
           ...record.describedRooms,
           [`${p.locationId}/${p.regionId}`]: { ...p.objects },
         },
+        describedLines: {
+          ...record.describedLines,
+          [`${p.locationId}/${p.regionId}`]: [...p.lines],
+        },
       }));
       return withTranscript(described, {
         seq: event.seq,
@@ -416,8 +420,23 @@ export function applyEvent(state: SessionState, event: GameEvent): SessionState 
         },
       });
     }
-    case 'PresentationEnded':
-      return pruneRecords({ ...next, attention: null });
+    case 'PresentationEnded': {
+      // Creatures this turn dealt with are now introduced to the party (narration presentation).
+      const record = state.attention
+        ? state.adjudications[String(state.attention.adjudicationId)]
+        : undefined;
+      const met = (record?.targetIds ?? []).filter(
+        (id) => state.creatures[id] !== undefined && state.creatures[id].faction !== 'party',
+      );
+      const introduced =
+        met.length === 0
+          ? next
+          : updateKnowledge(next, { kind: 'party' }, (known) => ({
+              ...known,
+              introduced: [...new Set([...known.introduced, ...met])],
+            }));
+      return pruneRecords({ ...introduced, attention: null });
+    }
     case 'ActionQueued': {
       const p = event.payload;
       if (!p.command) throw new Error('ActionQueued without its command');

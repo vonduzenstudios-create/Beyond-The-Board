@@ -92,6 +92,13 @@ Without `?server=...` the Pages build plays in the browser with the mock GM, as 
 
 ## 3. Limits and records
 
+GM context settings (ADR 0024, R4b) go in the same file's `orchestrator` block and default when
+absent: `contextRichness` (`"full"` or `"lean"`; descriptive detail only, never mechanics) and
+`contextBudgetTokens` (default 3000 estimated tokens for the per-turn part of a context). Each GM
+call's context, its size report, any `authoringGap` note and each narration with its source are
+appended to `<sessionDir>/gm-diagnostics.jsonl` on the server (never sent to players; no
+credentials). Delete it freely; nothing reads it back.
+
 Limits are in `apps/server/config/gm.json` (`limits`): USD 50 a month, 5 a day, 2 a session, 0.25
 a request, 30 requests a minute, 2 at once. Every request reserves its worst-case cost before it is
 sent, and is settled with its real cost when it ends. The ledger is

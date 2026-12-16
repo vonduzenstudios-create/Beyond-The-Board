@@ -25,6 +25,7 @@ import {
 import {
   applyConsequences,
   dealsWith,
+  applicabilityProblem,
   engineLimitProblem,
   intentLimitProblem,
   type ApplyHow,
@@ -217,6 +218,13 @@ function worldProblem(
  * would give it needs no roll, and a door with a known working mechanism opens with no roll.
  * Checks are for real uncertainty with a meaningful failure.
  */
+function nameOfCreature(world: SessionWorld, state: SessionState, id: string): string {
+  const creature = state.creatures[id];
+  return creature
+    ? (creature.name ?? world.content.creatures.get(creature.templateId)?.name ?? id)
+    : id;
+}
+
 function redundantCheckProblem(
   world: SessionWorld,
   state: SessionState,
@@ -243,6 +251,18 @@ function redundantCheckProblem(
     const name = object.name.toLowerCase();
     if (current === consequence.state || (consequence.state === 'open' && current === 'broken')) {
       return `The ${name} (${object.id}) is already ${current}: that needs no check. Resolve without a roll.`;
+    }
+    if (
+      current === 'locked' &&
+      (consequence.state === 'closed' || consequence.state === 'open') &&
+      check.purpose !== 'force' &&
+      applicabilityProblem(world, state, record.actorId, consequence, {
+        targetIds: record.targetIds,
+        how: 'no-roll',
+      }) === undefined
+    ) {
+      // R4b playtest finding: the key the actor holds already settles an ordinary unlock.
+      return `${nameOfCreature(world, state, record.actorId)} holds the key to the ${name} (${object.id}) and can reach its lock: unlocking it needs no check. Resolve without a roll with the environment consequence ${object.id} -> closed (open only if the player also opens it). Picking or forcing the lock instead is a check only when the player chose to (purpose "force").`;
     }
     const mechanism = object.mechanism;
     if (

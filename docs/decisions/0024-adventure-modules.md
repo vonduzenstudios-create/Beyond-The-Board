@@ -1,8 +1,8 @@
 # ADR 0024: Adventure modules: structured content, declared state and authored interactions
 
-Status: **Accepted** (owner, 2026-12-15). R2 (PR 18) and R3 (PR 20) are implemented; R4 is split
-into R4a (NPC knowledge, `tell`, authoritative possessions; implemented, awaiting independent
-review) and R4b (room-scoped context, budget, primer, `contextRichness`, `authoringGap`; planned);
+Status: **Accepted** (owner, 2026-12-15). R2 (PR 18), R3 (PR 20) and R4a (PR 23) are
+implemented; R4b (room-scoped context, budget, primer, `contextRichness`, `authoringGap`, room
+lines, and four live playtest corrections) is implemented and awaiting independent review;
 R5 to R8 are planned as phase 3 step 5 (`docs/ROADMAP.md`). Authoring standard:
 `docs/ADVENTURE_AUTHORING.md`.
 Date: 2026-12-15
@@ -366,7 +366,7 @@ with these choices made while building it:
 - Protocol 9: the optional `interactionId` fields, `InteractionResolved`, and an optional `tool` on
   `RollRequested`, the roll prompt and the transcript's roll entry.
 
-**R4a (implemented, awaiting independent review).** NPC knowledge, `tell`, and possessions read
+**R4a (implemented, PR 23).** NPC knowledge, `tell`, and possessions read
 from the ownership record. R4 was split because it changes both game rules and what the GM sees;
 R4b (room-scoped retrieval, budget, primer caching, `contextRichness`, `authoringGap`, room
 `lines`, `gmNotes` and `searchFinds`) follows as its own PR. Choices made while building R4a:
@@ -441,3 +441,102 @@ could not be stale after it. The generic correction, for every adventure and cre
 - **Not yet.** Quantities, coins, equipment slots, encumbrance, item instances, loot tables and
   trading are not built. The record above is the base they extend (`docs/ROADMAP.md`, "Items and
   ownership").
+
+**R4b (implemented, awaiting independent review).** Room-scoped context, the budget, the primer,
+`contextRichness`, room lines, `authoringGap` and server diagnostics. Choices made while building
+it:
+
+- **Schema (version 2).** Rooms gain `lines: [{ when: Condition, text }]` (at most 8, read in
+  order while their condition holds), server-only `gmNotes` and `searchFinds`. Adventures gain an
+  optional `primer: { premise, tone?, rules[] (at most 8), offMap? }`, at most 2,400 characters
+  (about 600 tokens, checked by the loader); without one, `gmBriefing` (or the summary) is the
+  premise. Line conditions are validated like any other condition.
+- **Room lines and revisits.** A room is described on first entry: description, then the lines
+  that hold, then objects, exits and occupants. The party's knowledge keeps which lines held
+  (`describedLines`); a return visit reports only lines that newly hold and objects whose state
+  changed, so an authored description never repeats over a change the engine made. Lines say what
+  the room looks like now, never what it looked like once.
+- **Retrieval.** The adjudication context holds the actor's room, every door on its edges,
+  creatures the action targets or involves, creatures in the room, and visible creatures within
+  earshot or named in the player's words (whole-word match on names). Objects: carried, targeted,
+  in the room, within reach, or named, wherever the party found them. Known secrets, told topics
+  and facts stay in `known` whatever room they came from. Retrieval is deterministic: the same
+  state gives the same context byte for byte (tested).
+- **Budget (`contextBudgetTokens`, default 3000, server config).** Only the per-turn part is
+  measured (the cached part is the persona, settings and adventure without progress, ADR 0021).
+  Over budget, descriptive fields go in a fixed order: descriptions of the farthest creatures and
+  objects, then NPC manner (voice, goals, limits, `movedBy`, topic texts of untold topics), then
+  exchanges older than the last two, then nearer descriptions, farthest first and then by id.
+  Targets are never trimmed, nor is anything mechanical (ids, states, possessions, handovers,
+  effects, attitudes, topics with truth and `heard`, interactions, secrets, keys). A turn still
+  over budget is sent whole and reported `overBudget`. Each call's metric records richness,
+  estimated tokens, budget pressure and omissions.
+- **Richness (`contextRichness: full | lean`, default `full`).** `lean` drops the primer's tone,
+  room `gmNotes`, NPC `voice`, `goals`, `limits`, `movedBy`, `doesNotKnow` and topic texts, and the
+  narration persona's adventure tone. Everything the session validates is identical, and a full
+  and a lean playtest of the same actions produce the same events apart from narration text
+  (tested). This prepares R9's comparison; no paid evaluation has been run.
+- **`authoringGap`.** Optional on every GM answer (at most 280 characters): a consequential fact
+  the content did not supply. The orchestrator reports it as a diagnostic; the server logs it to
+  the session's `gm-diagnostics.jsonl` and the console. It never enters events, views or prose.
+- **Diagnostics.** `apps/server` appends one JSON line per GM call to
+  `<sessionDir>/gm-diagnostics.jsonl`: the exact context given to the provider with its report,
+  and for narration the narration context (outcomes, scene, knowledge, audience), the shown text
+  and its source (`model`, `held` or `template`). No credentials or request headers. Room
+  `gmNotes` and `searchFinds` are adjudication-only and stripped from narration-safe contexts.
+
+**Live playtest corrections (R4b, owner findings 2026-12-16).** Four systemic problems from a
+live session (adjudications 55, 62, 67 and 83), each fixed generically on neutral fixtures:
+
+1. **Repetitive dialogue.** Root cause: the narration prompt required every NPC reply to be
+   "framed by a line or two of narration", verbosity was stated as a sentence range (normal: 2 to
+   4), and every narration context carried the NPC's full description, so each reply re-described
+   the NPC, its possessions and the room, and `recent` gave the model its own earlier images to
+   echo. Correction: a dialogue presentation principle shared by every persona (an introduction
+   establishes appearance; an introduced NPC speaks and acts without re-description; dialogue
+   alone is a complete answer; gestures only when they mean something; no paraphrase of the
+   player; length follows significance and verbosity is a ceiling; atmosphere for room entry,
+   discoveries and drama). The party's knowledge records `introduced` creatures (those an ended
+   turn dealt with), and narration omits their description. Prompt wording effect needs live
+   evaluation.
+2. **Ownership contradiction.** The custody record was right (one handover, never reversed), but
+   (a) the NPC's authored `carrying.looks` described a ring of keys while `handedOver` named only
+   "the key to the …", so the model concluded a ring with other keys remained; (b) grounding
+   matched only sentences naming the NPC and only the item's own name, so "He tightens his grip on
+   the ring of keys" passed; (c) earlier narrations that had the NPC holding the keys stayed in
+   `recent`, and the model repeated them; (d) the GM briefing said the NPC "starts with the keys".
+   Corrections: `handedOver` carries `lookedLike` (the authored look, now known to be gone whole);
+   a shared check (`gm/src/possession-prose.ts`) reads creature names, pronouns referring back to
+   the last named creature, the item's name and the words of its authored look, and is used both
+   by grounding and to drop contradicted sentences from `recent`. No item, character or phrase
+   list beyond the existing holding verbs.
+3. **Unnecessary lock check.** The hero held the matching key and said "I attempt to unlock the
+   iron door"; the GM asked for a Sleight of Hand check with improvised tools. Corrections: a
+   local ruling unlocks (to `closed`, never opened) when one plainly affirmative action's verb is
+   "unlock", it names or aims at a reachable locked object, and the actor holds its key; no model
+   call. The session refuses a committed check whose success unlocks or opens a lock the actor
+   holds the key to and can reach, unless its purpose is `force` (the player chose to pick or
+   force it). Unlocking and opening stay separate. Provenance `implementation`, after SRD 5.2.1
+   (a lock yields to its key).
+4. **Disclosure.** "Do you remember what happened?" made a hostile NPC volunteer a guarded topic
+   with no roll, and the session accepted it. Corrections: prompts say an NPC shares a topic only
+   when it answers what was asked and the NPC is willing now; availability is never a reason to
+   disclose. The session refuses a no-roll `tell` of a topic that reveals a secret from a
+   **hostile** NPC (a check whose success permits it is still allowed). Provenance
+   `implementation`, after SRD 5.2.1 Influence. The module format has no disclosure conditions;
+   a schema proposal awaits owner approval (`docs/ADVENTURE_AUTHORING.md` §4.8, "Disclosure
+   conditions (proposed)").
+
+Regression tests: `packages/gm/test/room-context.test.ts` (scoping, named references, primer,
+determinism, budget, possessions under trimming, full and lean equivalence, revisits with changed
+lines, notes never narrated, save and restore, authoring gaps, diagnostics, five GMs) and
+`packages/gm/test/playtest-findings.test.ts` (pronouns and authored looks, stale lines in
+`recent`, introduced NPCs, unlock with possession, transfer, return, wrong key, missing key, out of
+reach, refused check, chosen force, hostile and willing disclosure, persuasion, five GMs).
+
+Needs live-model evaluation later (no paid calls made): whether the dialogue principle shortens
+replies without flattening personas; whether `lookedLike` and the filtered `recent` stop the
+ownership contradiction at the source (grounding is the safety net); how often the GM still
+proposes a redundant lock check (now refused and retried); disclosure behaviour for indifferent
+and unfriendly NPCs, which the engine leaves to GM judgement until disclosure conditions exist;
+and full versus lean quality (R9).

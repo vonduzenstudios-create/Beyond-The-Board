@@ -107,8 +107,8 @@ The first pilot review found each of these missing or contradictory. Check every
 | Manuscript element                      | Structured content                                     | Status             |
 | --------------------------------------- | ------------------------------------------------------ | ------------------ |
 | Map sheet, grid, rooms                  | Location with `map.layout`, `regions`, `edges`         | Implemented        |
-| Read-aloud on first entry               | Room `description` plus conditional `lines`            | Lines planned (R4) |
-| Room GM advice                          | Room `gmNotes`, `searchFinds`                          | Planned (R4)       |
+| Read-aloud on first entry               | Room `description` plus conditional `lines`            | Implemented (R4b)  |
+| Room GM advice                          | Room `gmNotes`, `searchFinds`                          | Implemented (R4b)  |
 | Doors, furniture that changes, features | Objects with `state`, `stateDescriptions`, `mechanism` | Implemented        |
 | Hidden doors, clues                     | Secrets (`secret-door`, `lore`) with telltales         | Implemented        |
 | Things that can be carried              | Objects with `portable: true`, optional `valueCp`      | Value planned (R7) |
@@ -145,18 +145,23 @@ content/adventures/<id>/            (public adventures)
   "title": "The Stopped Clock",
   "summary": "The town clock has stopped. The warden says the pendulum weight was stolen.",
   "provenance": "homebrew",
-  "level": 3,
-  "partySize": [1, 4],
-  "durationMinutes": [45, 75],
-  "gmBriefing": "Premise, tone, what matters, the module's GM rules and the off-map policy, in under 600 tokens. No secrets the GM would not need for most actions."
+  "primer": {
+    "premise": "The party is asked to get the town clock running before the market opens.",
+    "tone": "Wry small-town mystery; nobody is evil, several people are embarrassed.",
+    "rules": ["No one here wants a fight; threats make people clam up."],
+    "offMap": "The town beyond the square is busy and unhelpful; nothing there bears on the clock."
+  }
 }
 ```
 
-`gmBriefing` exists today; the other metadata fields are planned. The briefing is cached with the
-persona on every call, so keep it short and stable. Detail belongs to rooms, objects and NPCs,
-which are sent only when relevant.
+The `primer` (implemented, R4b) is cached with the persona on every GM call, so keep it short and
+stable: at most 2,400 characters (about 600 tokens; the loader checks), at most 8 module rules,
+and no secrets the GM would not need for most actions. `tone` is player-safe: it also reaches the
+narrator. Without a primer, `gmBriefing` is used as the premise. Detail belongs to rooms, objects
+and NPCs, which are sent only when the acting character's room or action makes them relevant.
+Other metadata (`level`, `partySize`, `durationMinutes`) is planned.
 
-### 4.2 A room (implemented, conditional lines planned)
+### 4.2 A room (implemented, R4b)
 
 ```json
 {
@@ -171,7 +176,13 @@ which are sent only when relevant.
 }
 ```
 
-Write `description` as lasting features only. Put changeable things in objects or state.
+Write `description` as lasting features only. Put changeable things in objects or state. A
+`lines` entry is read after the description while its condition (section 4.6) holds, in order, at
+most 8 per room: what the room looks like now, never what happened. On a return visit the party
+hears only lines that newly hold and objects whose state changed, never the description again.
+`gmNotes` and `searchFinds` are server-only advice for the GM about this room (what a general
+search turns up, and that there is nothing more); they are never read aloud and never reveal a
+secret, which keeps its own check.
 
 ### 4.3 An object (implemented)
 
@@ -381,7 +392,7 @@ the container is a feature that stays in place.
   "faction": "neutral",
   "npc": {
     "attitude": "indifferent",
-    "description": "A thin man in a council coat, jangling a ring of keys.",
+    "description": "A thin man in a council coat who frets with his cuffs.",
     "gmNotes": "He sold the weight to pay a debt and is ashamed of it.",
     "goals": ["keep his post", "pay off the debt quietly", "get the clock running"],
     "limits": "Will not name his creditor unless friendly.",
@@ -418,10 +429,35 @@ the NPC still holds it:
 "carrying": [{ "item": { "kind": "key", "objectId": "tower-door" }, "looks": "a ring of keys at his belt" }]
 ```
 
-Write GM notes the same way ("starts with the key", not "has the key"). You need nothing else:
+Write `looks` as the item itself: when it changes hands, everything `looks` described is gone
+from the NPC. If the NPC should keep other keys on the ring, the ring is not the item; describe
+the one key ("a long iron key on his ring"). Write GM notes the same way ("starts with the key",
+not "has the key"). You need nothing else:
 whatever you write, every GM and the narration read who holds what from the game state, and an
 NPC who handed something over is never described still holding it, though they may remember it
 and want it back.
+
+**Knowing is not telling.** A topic in `knows` is what the NPC could say, not what they volunteer.
+The GM shares one when it answers what was actually asked and the NPC is willing now (attitude,
+`goals`, `limits`, `movedBy`); otherwise the NPC deflects or needs persuading. A hostile NPC never
+gives up a topic that reveals a secret without a check (the engine refuses it). Write `limits` and
+`movedBy` to say what it takes.
+
+**Disclosure conditions (proposed, awaiting owner approval; not implemented).** Live play showed
+that an authored topic needs more than its text: when it is relevant and when the NPC shares it.
+Proposed optional fields on a `knows` or `believes` entry, all server-only:
+
+- `about`: a short phrase saying what questions it answers ("the night of the theft"), so relevance
+  does not hang on the topic's name;
+- `shareWhen`: a condition (section 4.6, for example `{ "attitude-at-least": ["warden",
+"friendly"] }` or a `state-is`) under which the NPC tells it freely, with no roll;
+- `guarded: true`: outside `shareWhen` it takes a check (persuasion, deception, intimidation or
+  insight-led leverage) whose success permits the `tell`; without `guarded`, it is simply not told
+  outside `shareWhen`.
+
+The session would enforce `shareWhen` and `guarded` like any other condition; the GM keeps judging
+relevance from `about` and the player's words. Until approved, the rule above (hostile NPCs and
+secret-revealing topics) and the GM's judgement apply.
 
 ### 4.9 Consequences
 

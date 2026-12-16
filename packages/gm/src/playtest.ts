@@ -13,7 +13,7 @@ import {
 } from '@btb/session';
 import { virtualClock, type GmClock, type VirtualClock } from './clock';
 import type { GmConfigInput } from './config';
-import { GmOrchestrator, type CallMetric, type GmPort } from './orchestrator';
+import { GmOrchestrator, type CallMetric, type GmDiagnostic, type GmPort } from './orchestrator';
 import { sessionPort, type NarrationChunk } from './port';
 import type { GmProvider } from './provider';
 import { memoryResponseStore, type ResponseStore } from './recorded';
@@ -75,6 +75,8 @@ export class Playtest {
   private readonly options: PlaytestOptions;
   readonly narration: NarrationChunk[] = [];
   readonly metrics: CallMetric[] = [];
+  /** Server-side diagnostics (ADR 0024, R4b): contexts, narration and authoring gaps. */
+  readonly diagnostics: GmDiagnostic[] = [];
   readonly errors: unknown[] = [];
 
   constructor(options: PlaytestOptions) {
@@ -124,6 +126,7 @@ export class Playtest {
       ...(this.options.config ? { config: this.options.config } : {}),
       onError: (error) => this.errors.push(error),
       onMetric: (metric) => this.metrics.push(metric),
+      onDiagnostic: (entry) => this.diagnostics.push(entry),
     });
   }
 

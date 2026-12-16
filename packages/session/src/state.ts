@@ -117,6 +117,13 @@ export const KnowledgeRecordSchema = z.object({
    * then: a room is introduced once, and a return visit reports only what changed.
    */
   describedRooms: z.record(z.string(), z.record(ContentIdSchema, ObjectStateSchema)).default({}),
+  /** Which conditional lines held when each room was last described (ADR 0024, R4b). */
+  describedLines: z.record(z.string(), z.array(z.number().int().nonnegative())).default({}),
+  /**
+   * Creatures the table has already dealt with in a narrated turn: their appearance is
+   * established, so later narration lets them speak and act without describing them again.
+   */
+  introduced: z.array(ContentIdSchema).default([]),
 });
 export type KnowledgeRecord = z.infer<typeof KnowledgeRecordSchema>;
 
@@ -333,6 +340,8 @@ export function emptyKnowledge(): KnowledgeRecord {
     told: [],
     handovers: [],
     describedRooms: {},
+    describedLines: {},
+    introduced: [],
   };
 }
 

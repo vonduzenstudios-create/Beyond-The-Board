@@ -1,5 +1,5 @@
 import type { GameEvent, Holder } from '@btb/protocol';
-import { SHORTHAND_OBJECTIVE_ID } from '@btb/content';
+import { adventurePrimer, SHORTHAND_OBJECTIVE_ID } from '@btb/content';
 import {
   ABILITY_NAMES,
   skillName,
@@ -24,6 +24,7 @@ import {
   type SessionWorld,
 } from '@btb/session';
 import type { Pacing } from './config';
+import { estimateTokens } from './tokens';
 import {
   creatureName,
   possessionFields,
@@ -31,6 +32,8 @@ import {
   recentConversation,
   requireProfile,
   sceneRoom,
+  type ContextReport,
+  type ContextRichness,
   type Exchange,
   type GmPersona,
   type SceneRoom,
@@ -111,8 +114,13 @@ export interface NarrationContext {
     readonly creatures: readonly {
       id: string;
       name: string;
-      /** How it looked when the adventure began; the fields below outrank it. */
-      description: string;
+      /**
+       * How it looked when the adventure began; the fields below outrank it. Left out once the
+       * table has met it (`introduced`): its appearance is established and is not described again.
+       */
+      description?: string;
+      /** The table already met it in an earlier turn: let it speak and act, do not re-describe it. */
+      introduced?: true;
       attitude?: Attitude;
       /** Conditions on it now ("knocked-out", "fleeing" and the like). */
       effects: string[];
@@ -121,7 +129,7 @@ export interface NarrationContext {
       /** What it visibly holds now, from the engine's ownership record (ADR 0024, R4). */
       carrying?: string[];
       /** What the party saw it hand over, which it no longer has, and who has it now. */
-      handedOver?: { item: string; heldBy: string[] }[];
+      handedOver?: { item: string; lookedLike?: string; heldBy: string[] }[];
     }[];
     /** What is in the room, and anything the action named, with its state now. */
     readonly objects: readonly {
@@ -150,6 +158,8 @@ export interface NarrationContext {
   readonly recent: readonly Exchange[];
   /** The GM's own words for a declined action (path E). */
   readonly declineReason?: string;
+  /** The adventure primer's tone (ADR 0024, R4b): player-safe, cached with the persona. */
+  readonly adventureTone?: string;
   /**
    * Who hears this narration, apart from who learns what (ADR 0027): the party (the whole table)
    * unless an outcome is to be narrated privately, then the acting character's player alone.
@@ -212,6 +222,7 @@ export function narrationContext(
   record: AdjudicationRecord,
   events: readonly GameEvent[],
   declineReason?: string,
+  richness: ContextRichness = 'full',
 ): NarrationContext {
   const profile = requireProfile(world, state);
   const settings = effectiveSettings(world, state);
@@ -409,6 +420,7 @@ export function narrationContext(
       })),
   ];
   const ruled = ending.reason !== 'declined' && ending.status === 'resolved';
+  const introduced = new Set(knowledgeOf(state, 'party').introduced);
   const carrierOf = (objectId: string): { carriedBy?: string } => {
     const carrier = state.objects[objectId]?.carriedBy;
     const creature = carrier ? state.creatures[carrier] : undefined;
@@ -419,6 +431,10 @@ export function narrationContext(
     gm: personaOf(profile),
     tone: settings.narrativeTone,
     verbosity: settings.verbosity,
+    // The adventure's own voice (primer tone, player-safe); `lean` leaves it out (ADR 0024, R4b).
+    ...(richness === 'full' && adventurePrimer(world.adventure).tone !== undefined
+      ? { adventureTone: adventurePrimer(world.adventure).tone! }
+      : {}),
     actor: { id: record.actorId, name: actor ? creatureName(world, actor) : record.actorId },
     intent: { type: record.intentType, text: record.text, targetIds: [...record.targetIds] },
     ending,
@@ -452,11 +468,15 @@ export function narrationContext(
       creatures: visibleCreatures.map((creature) => ({
         id: creature.entityId,
         name: creatureName(world, creature),
-        description:
-          world.adventure.placements.find((p) => p.entityId === creature.entityId)?.npc
-            ?.description ??
-          world.content.creatures.get(creature.templateId)?.description ??
-          '',
+        ...(introduced.has(creature.entityId)
+          ? { introduced: true as const }
+          : {
+              description:
+                world.adventure.placements.find((p) => p.entityId === creature.entityId)?.npc
+                  ?.description ??
+                world.content.creatures.get(creature.templateId)?.description ??
+                '',
+            }),
         ...(creature.attitude ? { attitude: creature.attitude } : {}),
         effects: [...creature.effects],
         inRoom: inRoom(regionIdsOf(world, creature)),
@@ -595,4 +615,27 @@ export function deterministicSummary(context: NarrationContext): string {
 export function readingTimeMs(text: string, pacing: Pacing): number {
   const ms = (text.length / pacing.charsPerSecond) * 1000;
   return Math.round(Math.min(pacing.maxMs, Math.max(pacing.minMs, ms)));
+}
+
+/**
+ * The size of a narration context against the same budget. Narration is already scoped to what
+ * the actor's room shows and to confirmed outcomes, so it is measured, never trimmed.
+ */
+export function narrationReport(
+  context: NarrationContext,
+  budgetTokens: number,
+  richness: ContextRichness,
+): ContextReport {
+  const { gm, tone, verbosity, adventureTone, ...turn } = context;
+  const tokens = estimateTokens(turn);
+  return {
+    richness,
+    estimatedTokens: tokens,
+    untrimmedTokens: tokens,
+    cachedTokens: estimateTokens({ gm, tone, verbosity, adventureTone }),
+    budgetTokens,
+    pressure: Math.round((tokens / budgetTokens) * 100) / 100,
+    overBudget: tokens > budgetTokens,
+    omitted: [],
+  };
 }

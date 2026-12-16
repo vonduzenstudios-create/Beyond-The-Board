@@ -51,7 +51,7 @@ describe('adventure schema version 2', () => {
 
   it('keeps version 1 files as they were', () => {
     expect(problems({ state: [bell] })).toEqual([
-      'state, objectives, endings, interactions and NPC knowledge need schemaVersion 2',
+      'state, objectives, endings, interactions, NPC knowledge, the primer and room lines, notes or finds need schemaVersion 2',
     ]);
   });
 

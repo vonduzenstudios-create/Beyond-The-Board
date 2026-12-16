@@ -372,6 +372,8 @@ export const RoomDescribedEventSchema = event(
     text: z.string(),
     /** States of the objects described, so a return visit reports only what changed. */
     objects: z.record(ContentIdSchema, ObjectStateSchema),
+    /** Which conditional room lines held (ADR 0024, R4b); absent in events from before them. */
+    lines: z.array(z.number().int().nonnegative()).default([]),
     holder: HolderSchema,
   }),
 );

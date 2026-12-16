@@ -12,6 +12,7 @@ import {
   regionIdsOf,
   revealedRegionIndices,
 } from './knowledge';
+import { conditionHolds } from './adventure-state';
 import { knowledgeOf, type SessionState } from './state';
 import { requireLocation, requireTemplate, type SessionWorld } from './world';
 
@@ -195,6 +196,21 @@ function occupantsOf(
 export interface RoomDescription {
   readonly text: string;
   readonly objects: Record<string, ObjectState>;
+  /** Which of the room's conditional lines held (ADR 0024, R4b). */
+  readonly lines: number[];
+}
+
+/** The indices of a room's conditional lines that hold now (ADR 0024, R4b). */
+export function roomLinesNow(
+  world: SessionWorld,
+  state: SessionState,
+  locationId: string,
+  regionId: string,
+): number[] {
+  const room = roomOf(world, locationId, regionId);
+  return (room?.lines ?? []).flatMap((line, index) =>
+    conditionHolds(world, state, line.when) ? [index] : [],
+  );
 }
 
 /**
@@ -209,19 +225,31 @@ export function describeRoom(
   mode: RoomMode,
   previous?: Readonly<Record<string, ObjectState>>,
   observer?: Observer,
+  previousLines?: readonly number[],
 ): RoomDescription | undefined {
   const objects = describedObjects(world, state, locationId, regionId);
   const states = Object.fromEntries(objects.map((object) => [object.id, stateOf(state, object)]));
   const line = (object: InteractiveObject) => object.stateDescriptions[stateOf(state, object)];
-  if (mode === 'changed') {
-    const lines = objects
-      .filter((object) => previous?.[object.id] !== stateOf(state, object))
-      .map(line)
-      .filter((text): text is string => text !== undefined);
-    return lines.length > 0 ? { text: lines.join(' '), objects: states } : undefined;
-  }
   const room = roomOf(world, locationId, regionId);
-  const parts: string[] = [room?.description ?? `${regionName(world, locationId, regionId)}.`];
+  const held = roomLinesNow(world, state, locationId, regionId);
+  const heldText = (indices: readonly number[]) => indices.map((index) => room!.lines[index]!.text);
+  if (mode === 'changed') {
+    // A return reports what is new since the party last had the room described: lines that hold
+    // now and did not then, and objects whose state changed.
+    const lines = [
+      ...heldText(held.filter((index) => !previousLines?.includes(index))),
+      ...objects
+        .filter((object) => previous?.[object.id] !== stateOf(state, object))
+        .map(line)
+        .filter((text): text is string => text !== undefined),
+    ];
+    return lines.length > 0 ? { text: lines.join(' '), objects: states, lines: held } : undefined;
+  }
+  // The lasting description, then the lines that hold now: never what the room looked like once.
+  const parts: string[] = [
+    room?.description ?? `${regionName(world, locationId, regionId)}.`,
+    ...heldText(held),
+  ];
   for (const object of objects) {
     const text = line(object);
     if (text) parts.push(text);
@@ -232,7 +260,7 @@ export function describeRoom(
   if (occupants.length > 0) {
     parts.push(`${listed(occupants)} ${occupants.length === 1 ? 'is' : 'are'} here.`);
   }
-  return { text: parts.join(' '), objects: states };
+  return { text: parts.join(' '), objects: states, lines: held };
 }
 
 export function roomDescribedEvent(
@@ -251,6 +279,7 @@ export function roomDescribedEvent(
       mode,
       text: description.text,
       objects: description.objects,
+      lines: description.lines,
       holder: { kind: 'party' },
     },
     audience: { kind: 'party' },
@@ -274,7 +303,8 @@ export function roomEntryEvents(
   for (const regionId of regionIdsOf(world, creature)) {
     if (fromRegions.includes(regionId)) continue;
     if (!roomOf(world, creature.locationId, regionId)) continue;
-    const previous = described[`${creature.locationId}/${regionId}`];
+    const key = `${creature.locationId}/${regionId}`;
+    const previous = described[key];
     const mode: RoomMode = previous ? 'changed' : 'first';
     const description = describeRoom(
       world,
@@ -284,6 +314,7 @@ export function roomEntryEvents(
       mode,
       previous,
       observerOf(world, state, characterId, fromRegions),
+      knowledgeOf(state, 'party').describedLines[key] ?? [],
     );
     if (description) {
       events.push(roomDescribedEvent(world, creature.locationId, regionId, mode, description));

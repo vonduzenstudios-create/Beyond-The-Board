@@ -428,7 +428,7 @@ export function applicabilityProblem(
     case 'set-state':
       return stateChangeProblem(world, state, consequence.id, consequence.value);
     case 'tell':
-      return tellProblem(world, state, actorId, consequence, targetIds);
+      return tellProblem(world, state, actorId, consequence, targetIds, scope.how);
     default: {
       const unknown = consequence.subjectIds.find(
         (id) => !state.creatures[id] && !state.objects[id],
@@ -503,6 +503,7 @@ function tellProblem(
   actorId: string,
   consequence: Tell,
   targetIds: readonly string[],
+  how: ApplyHow,
 ): Problem | undefined {
   const npc = state.creatures[consequence.npcId];
   const placement = world.adventure.placements.find((p) => p.entityId === consequence.npcId);
@@ -518,6 +519,20 @@ function tellProblem(
   if (dealt) return dealt;
   if (toldAlready(state, tellHolder(consequence, actorId), npc.entityId, consequence.topic)) {
     return noChange(`${name} already told this; it is known.`);
+  }
+  // Knowing something is no reason to say it (R4b playtest finding). A hostile NPC does not give
+  // up a truth that reveals a secret for the asking: that takes influence, a check whose success
+  // permits the tell (SRD 5.2.1 Influence; the mapping is provenance `implementation`).
+  const topic = npcTopic(placement.npc, consequence.topic);
+  if (
+    how === 'no-roll' &&
+    npc.attitude === 'hostile' &&
+    topic?.kind === 'knows' &&
+    topic.entry.secretId !== undefined
+  ) {
+    return impossible(
+      `${name} is hostile and would not give up "${consequence.topic}" for the asking: answer guardedly or not at all, or ask for a check (Influence) whose success permits the tell.`,
+    );
   }
   return undefined;
 }

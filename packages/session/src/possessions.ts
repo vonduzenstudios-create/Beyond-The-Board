@@ -113,6 +113,8 @@ export function visiblePossessions(
   readonly handedOver: {
     readonly item: ItemRef;
     readonly label: string;
+    /** How its authored `carrying` described it on this creature, if it did. */
+    readonly looks?: string;
     readonly heldBy: string[];
   }[];
 } {
@@ -133,6 +135,7 @@ export function visiblePossessions(
     .map((item) => ({
       item,
       label: itemLabel(world, item),
+      ...(described.has(itemKey(item)) ? { looks: described.get(itemKey(item))! } : {}),
       heldBy: holdersOfItem(world, state, item).filter((holder) =>
         holdingVisible(world, state, holder, item),
       ),

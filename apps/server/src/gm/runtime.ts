@@ -10,6 +10,7 @@ import {
   type GmProvider,
   type ResponseStore,
   type SpendStore,
+  type GmDiagnostic,
 } from '@btb/gm';
 import type { ServerInfo } from '@btb/protocol';
 import type { SessionHost } from '@btb/session';
@@ -47,6 +48,7 @@ export class ServerGm {
   private orchestrator: GmOrchestrator | undefined;
   private host: SessionHost | undefined;
   private responses: ResponseStore | undefined;
+  private diagnostics: ((entry: GmDiagnostic, profile: string) => void) | undefined;
   private unsubscribe: (() => void) | undefined;
   private readonly infoListeners = new Set<() => void>();
 
@@ -92,10 +94,17 @@ export class ServerGm {
    * Runs the GM for a session host. On a restart (`recover`), reservations left open become
    * unknown outcomes and are never resent (S22); recorded responses are reused (S21).
    */
-  attach(host: SessionHost, responses: ResponseStore, sessionId: string, recover: boolean): void {
+  attach(
+    host: SessionHost,
+    responses: ResponseStore,
+    sessionId: string,
+    recover: boolean,
+    diagnostics?: (entry: GmDiagnostic, profile: string) => void,
+  ): void {
     this.detach();
     this.host = host;
     this.responses = responses;
+    this.diagnostics = diagnostics;
     this.ledger.startSession(sessionId);
     this.orchestrator = this.createOrchestrator();
     this.unsubscribe = host.onCommitted(() => this.orchestrator?.notify());
@@ -124,6 +133,13 @@ export class ServerGm {
       onMetric: (metric) => {
         this.log(formatMetric(this.profileId, metric));
         this.emitInfo();
+      },
+      onDiagnostic: (entry) => {
+        // Server-only (ADR 0024, R4b): written beside the session, never sent to a client.
+        if (entry.kind === 'authoring-gap') {
+          this.log(`[gm] authoring gap #${entry.adjudicationId} ${entry.stage}: ${entry.note}`);
+        }
+        this.diagnostics?.(entry, this.profileId);
       },
     });
   }
@@ -225,6 +241,14 @@ export function formatMetric(profile: string, metric: CallMetric): string {
   ];
   if (metric.firstTokenMs !== undefined)
     parts.push(`first token ${Math.round(metric.firstTokenMs)} ms`);
+  if (metric.context) {
+    const c = metric.context;
+    parts.push(
+      `context ~${c.estimatedTokens}/${c.budgetTokens} tok ${c.richness}` +
+        (c.omitted > 0 ? `, ${c.omitted} trimmed` : '') +
+        (c.overBudget ? ', over budget' : ''),
+    );
+  }
   if (metric.outcome === 'ok' || metric.outcome === 'recorded') {
     parts.push(
       `tokens in ${u.inputTokens} cache-read ${u.cacheReadTokens} cache-write ${u.cacheWriteTokens} out ${u.outputTokens}`,

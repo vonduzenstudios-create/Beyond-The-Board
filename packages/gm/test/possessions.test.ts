@@ -116,14 +116,18 @@ describe('possessions follow the ownership record, not descriptions (ADR 0024 R4
     await t.settle();
     const guard = seen!.scene.creatures.find((creature) => creature.id === 'guard')!;
     expect(guard.carrying).toBeUndefined();
-    expect(guard.handedOver).toEqual([{ item: 'the key to the chest', heldBy: ['hero'] }]);
+    expect(guard.handedOver).toEqual([
+      { item: 'the key to the chest', lookedLike: 'a brass key on a chain', heldBy: ['hero'] },
+    ]);
     expect(t.narrationFor(talk)).not.toContain('clutches');
     // The adjudicating GM sees the same, with the authoritative key holders.
     const record = t.state.adjudications[String(talk)]!;
     const { context } = adjudicationContext(t.session.world, t.state, record, 1, 'A');
     const adjGuard = context.scene.creatures.find((creature) => creature.id === 'guard')!;
     expect(adjGuard.carriesKeyTo ?? []).not.toContain('chest');
-    expect(adjGuard.handedOver).toEqual([{ item: 'the key to the chest', heldBy: ['hero'] }]);
+    expect(adjGuard.handedOver).toEqual([
+      { item: 'the key to the chest', lookedLike: 'a brass key on a chain', heldBy: ['hero'] },
+    ]);
     expect(context.actor.keysTo).toContain('chest');
 
     // Turn 3: the key goes back. He carries it again, as authored, and has given nothing up.
@@ -227,7 +231,9 @@ describe('possessions follow the ownership record, not descriptions (ADR 0024 R4
     const guard = later!.scene.creatures.find((creature) => creature.id === 'guard')!;
     expect(guard).toMatchObject({
       attitude: 'hostile',
-      handedOver: [{ item: 'the key to the chest', heldBy: ['hero'] }],
+      handedOver: [
+        { item: 'the key to the chest', lookedLike: 'a brass key on a chain', heldBy: ['hero'] },
+      ],
     });
     expect(guard.carrying).toBeUndefined();
   });
@@ -246,7 +252,7 @@ describe('possessions follow the ownership record, not descriptions (ADR 0024 R4
       await t.settle();
       const guard = seen!.scene.creatures.find((creature) => creature.id === 'guard')!;
       expect(guard.handedOver, gameMasterId).toEqual([
-        { item: 'the key to the chest', heldBy: ['hero'] },
+        { item: 'the key to the chest', lookedLike: 'a brass key on a chain', heldBy: ['hero'] },
       ]);
       expect(guard.carrying, gameMasterId).toBeUndefined();
     }
@@ -263,7 +269,12 @@ describe('possessions follow the ownership record, not descriptions (ADR 0024 R4
     expect(t.state.keys?.['chest']?.slice().sort()).toEqual(['hero-1', 'keeper']);
     expect(keeperSees()).toEqual({ carrying: [], handedOver: [] });
     expect(visiblePossessions(t.session.world, t.state, 'guard').handedOver).toEqual([
-      { item: chestKey, label: 'the key to the chest', heldBy: ['hero-1'] },
+      {
+        item: chestKey,
+        label: 'the key to the chest',
+        looks: 'a brass key on a chain',
+        heldBy: ['hero-1'],
+      },
     ]);
     let seen: NarrationContext | undefined;
     provider.adjudicateOnce.push(
@@ -278,7 +289,7 @@ describe('possessions follow the ownership record, not descriptions (ADR 0024 R4
     const keeper = seen!.scene.creatures.find((creature) => creature.id === 'keeper')!;
     expect(keeper.carrying).toBeUndefined();
     expect(seen!.scene.creatures.find((c) => c.id === 'guard')!.handedOver).toEqual([
-      { item: 'the key to the chest', heldBy: ['hero'] },
+      { item: 'the key to the chest', lookedLike: 'a brass key on a chain', heldBy: ['hero'] },
     ]);
     // The adjudicating GM, which is authorized, still sees the keeper's copy.
     const record = t.state.adjudications[String(talk)]!;
@@ -297,7 +308,13 @@ describe('possessions follow the ownership record, not descriptions (ADR 0024 R4
     await t.settle();
     expect(keeperSees()).toEqual({
       carrying: [],
-      handedOver: [{ item: chestKey, label: 'the key to the chest', heldBy: ['hero-1', 'hero-2'] }],
+      handedOver: [
+        {
+          item: chestKey,
+          label: 'the key to the chest',
+          heldBy: ['hero-1', 'hero-2'],
+        },
+      ],
     });
 
     // Returned in view: the keeper visibly holds it again; the guard's loss is unchanged.
@@ -319,7 +336,12 @@ describe('possessions follow the ownership record, not descriptions (ADR 0024 R4
       handedOver: [],
     });
     expect(after.guard.handedOver).toEqual([
-      { item: chestKey, label: 'the key to the chest', heldBy: ['hero-1', 'keeper'] },
+      {
+        item: chestKey,
+        label: 'the key to the chest',
+        looks: 'a brass key on a chain',
+        heldBy: ['hero-1', 'keeper'],
+      },
     ]);
 
     // The same after save and restore.

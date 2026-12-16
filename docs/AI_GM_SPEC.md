@@ -232,7 +232,7 @@ After playtest log 02, where schema-valid proposals opened locked doors from roo
   rewording the same proposal counts as a repeat. An identical failed check is refused until the
   approach or circumstance changes.
 
-## Authored modules (ADR 0024: R2 implemented, the rest planned)
+## Authored modules (ADR 0024: R2 to R4b implemented, the rest planned)
 
 Implemented (R2): the ruling context lists the adventure's declared state (`setBy`, `visibility`,
 values, transitions), objectives and endings with the persona, and what is true now (`progress`)
@@ -279,9 +279,32 @@ ownership record; narration also gets each creature's effects. These outrank des
 earlier prose; grounding refuses a narration that has a creature still holding what it handed
 over. See ADR 0024, R4a notes, for the live regression that led to it.
 
-Planned for phase 3 step 5 (R4b to R6). `escort` is an engine category like `custody`. Retrieval is scoped to the actor's
-room with a token budget; `contextRichness` (`full` or `lean`) varies descriptive content only,
-never the mechanical surface. GM answers may carry an `authoringGap` note for the author.
+Room-scoped context, budget and richness (implemented, R4b). The adjudication context holds the
+acting character's room, the doors on its edges, who the action involves or names, who can hear it,
+and objects carried, in reach or named; known discoveries and told topics stay in `known` from any
+room. Retrieval is deterministic. The per-turn part is capped by `contextBudgetTokens` (server
+config, default 3000 estimated tokens): over budget, descriptive fields go farthest first and
+every omission is recorded in the call's metric; mechanical facts and the action's targets never
+go. `contextRichness` (`full` or `lean`) varies descriptive content only: the session validates
+both identically. The adventure `primer` (premise, tone, module rules, off-map policy) is cached
+with the persona. Rooms may add conditional `lines`; server-only room `gmNotes` and `searchFinds`
+reach adjudication only. GM answers may carry an `authoringGap` note: the server logs it with every
+context and narration in `<sessionDir>/gm-diagnostics.jsonl`; players never see it.
+
+Dialogue presentation (implemented, R4b, from live play). Every persona follows one principle: an
+introduction establishes how an NPC looks; once the party has dealt with it (`introduced`), the
+narration context omits its description and the NPC simply speaks; dialogue alone is a complete
+answer; gestures and details only when they mean something; never paraphrase the player; length
+follows significance, with verbosity as a ceiling; atmosphere is for room entry, discoveries and
+dramatic turns. Disclosure: an NPC shares a topic only when it answers what was asked and the NPC
+is willing now; the session refuses a no-roll `tell` of a secret-revealing topic from a hostile NPC.
+
+Locks and keys (implemented, R4b). "Unlock" plainly said, for a reachable lock whose key the actor
+holds, is a local ruling with no model call: the lock opens to `closed`. The session refuses a check
+whose success unlocks a lock the actor could unlock with a held key, unless its purpose is `force`
+(the player chose to pick or force it).
+
+Planned for phase 3 step 5 (R5, R6). `escort` is an engine category like `custody`.
 
 ## Consequence vocabulary
 

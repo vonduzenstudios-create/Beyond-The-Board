@@ -1,6 +1,9 @@
+import { withoutStalePossessions } from './possession-prose';
 import {
+  adventurePrimer,
   conditionLeaves,
   npcKnows,
+  type Primer,
   type Condition,
   type GameMasterProfile,
   type Npc,
@@ -55,6 +58,7 @@ import {
   type SessionWorld,
 } from '@btb/session';
 import type { ExecutionPath } from './config';
+import { estimateTokens } from './tokens';
 
 /**
  * Context retrieval (docs/AI_GM_SPEC.md, adjudication flow step 2). Deterministic, keyed to the
@@ -140,7 +144,11 @@ export interface SceneCreature {
    * What the party saw it hand over or lose, which it no longer holds, and who has it now. It may
    * remember, resent or want it back; it does not have it.
    */
-  readonly handedOver?: readonly { readonly item: string; readonly heldBy: readonly string[] }[];
+  readonly handedOver?: readonly {
+    readonly item: string;
+    readonly lookedLike?: string;
+    readonly heldBy: readonly string[];
+  }[];
   /** Whether the actor could hand something to this creature, or take it, without moving. */
   readonly withinReach: boolean;
   /** Whether this creature can hear the actor now (open ways, within earshot). */
@@ -159,7 +167,8 @@ export interface SceneCreature {
 export interface NpcMind {
   readonly topics: readonly {
     readonly topic: string;
-    readonly says: string;
+    /** What they say on it, as authored; absent in `lean` contexts (the engine supplies it). */
+    readonly says?: string;
     readonly truth: 'fact' | 'belief' | 'lie';
     readonly secretId?: string;
     readonly heard: boolean;
@@ -214,8 +223,18 @@ export interface SceneObject {
 export interface SceneRoom {
   readonly id: string;
   readonly name: string;
-  /** Narration-safe: built only from what the party can see. */
+  /**
+   * Narration-safe: built only from what the party can see now, with the authored lines whose
+   * conditions hold (ADR 0024, R4b).
+   */
   readonly description: string;
+  /** Adjudication only: the author's advice for this room. */
+  readonly gmNotes?: string;
+  /**
+   * Adjudication only: what a general search here turns up. It never reveals a secret; those
+   * keep their own checks.
+   */
+  readonly searchFinds?: string;
 }
 
 /** An undiscovered secret the GM may rule on here. Adjudication only. */
@@ -286,7 +305,11 @@ export interface AdjudicationContext {
   readonly maxAttitudeSteps: number;
   readonly adventure: {
     readonly title: string;
-    readonly briefing: string;
+    /**
+     * The adventure primer (ADR 0024, R4b): premise, tone, module rules and off-map policy, at most
+     * about 600 tokens. Fixed for the session, cached with the persona.
+     */
+    readonly primer: Primer;
     /** Authored objectives and what completes each (ADR 0024). Fixed for the session. */
     readonly objectives: readonly {
       readonly id: string;
@@ -406,7 +429,8 @@ export function recentConversation(
       return {
         actor: actor ? creatureName(world, actor) : '',
         said: record?.text ?? '',
-        heard: entry.text,
+        // A line the ownership record now contradicts is left out, so it is not repeated (R4b).
+        heard: withoutStalePossessions(world, state, entry.text),
         ...(confided.length > 0 ? { onlyKnownBy: confided } : {}),
       };
     });
@@ -545,7 +569,7 @@ export function possessionFields(
   creatureId: string,
 ): {
   carrying?: string[];
-  handedOver?: { item: string; heldBy: string[] }[];
+  handedOver?: { item: string; lookedLike?: string; heldBy: string[] }[];
 } {
   const { carrying, handedOver } = visiblePossessions(world, state, creatureId);
   const nameOf = (id: string) => {
@@ -558,6 +582,8 @@ export function possessionFields(
       ? {
           handedOver: handedOver.map((entry) => ({
             item: entry.label,
+            // How it looked on them at the start: that whole thing is gone, not just part of it.
+            ...(entry.looks !== undefined ? { lookedLike: entry.looks } : {}),
             heldBy: entry.heldBy.map(nameOf),
           })),
         }
@@ -612,9 +638,36 @@ function knowsSecret(state: SessionState, actorId: string, secretId: string): bo
   );
 }
 
+/** How a ruling context is built (ADR 0024 §3, R4b): server configuration, never content. */
+export interface ContextOptions {
+  readonly richness: ContextRichness;
+  /** The estimated tokens the per-turn part may take before descriptive fields are trimmed. */
+  readonly budgetTokens: number;
+}
+
+export const DEFAULT_CONTEXT_OPTIONS: ContextOptions = { richness: 'full', budgetTokens: 3000 };
+
+/**
+ * Whether the player's words name something: its name or one of its aliases, as whole words.
+ * Deterministic; it widens what is sent (an action about something discovered elsewhere keeps it
+ * in view) and never decides a ruling.
+ */
+function namedIn(text: string, names: readonly string[]): boolean {
+  const words = ` ${text.toLowerCase().replace(/[^a-z0-9']+/g, ' ')} `;
+  return names.some((name) => {
+    const wanted = name
+      .toLowerCase()
+      .replace(/[^a-z0-9']+/g, ' ')
+      .trim();
+    return wanted.length > 0 && words.includes(` ${wanted} `);
+  });
+}
+
 interface Retrieved {
   readonly context: Omit<AdjudicationContext, 'stage' | 'attempt' | 'path'>;
   readonly basis: Basis;
+  /** Size, budget and what was trimmed (ADR 0024, R4b): for metrics and diagnostics. */
+  readonly report: ContextReport;
 }
 
 /**
@@ -625,6 +678,7 @@ export function retrieveContext(
   world: SessionWorld,
   state: SessionState,
   record: AdjudicationRecord,
+  options: ContextOptions = DEFAULT_CONTEXT_OPTIONS,
 ): Retrieved {
   const actor = state.creatures[record.actorId];
   if (!actor) throw new Error(`Unknown actor ${record.actorId}`);
@@ -645,13 +699,18 @@ export function retrieveContext(
   readPresence(actor);
 
   const sameRoom = (ids: readonly string[]): boolean => ids.some((id) => actorRegions.has(id));
+  const words = [record.text, record.clarification?.answer ?? ''].join(' ');
+  // Room-scoped (ADR 0024 §3, R4b): the actor's room, who the action names or involves, and who
+  // can hear it. A creature seen earlier but far away and out of earshot is not part of this turn.
   const inScene = (creature: CreatureRecord): boolean =>
     creature.locationId === actor.locationId &&
     (creature.entityId === actor.entityId ||
       record.targetIds.includes(creature.entityId) ||
       record.participants.some((p) => p.characterId === creature.entityId) ||
-      isCreatureVisibleToParty(world, state, creature) ||
-      regionIdsOf(world, creature).some((id) => actorRegions.has(id)));
+      regionIdsOf(world, creature).some((id) => actorRegions.has(id)) ||
+      (isCreatureVisibleToParty(world, state, creature) &&
+        (!hearingProblem(world, state, actor.entityId, creature.entityId) ||
+          namedIn(words, [creatureName(world, creature)]))));
 
   const placements = new Map(world.adventure.placements.map((p) => [p.entityId, p]));
   const creatures: SceneCreature[] = [];
@@ -705,8 +764,24 @@ export function retrieveContext(
           inScene(state.creatures[objectState.carriedBy!]!)
         : isObjectVisibleToParty(world, state, object));
     if (!visible) continue;
-    entities[object.id] = objectState.rev;
     const regions = objectRegionIds(world, object);
+    const reachable = !objectReachProblem(
+      world,
+      state,
+      actor.entityId,
+      object,
+      object.mechanism?.at !== undefined,
+    );
+    // Room-scoped: in the actor's room (doors on its edges included), carried, within reach (a
+    // control here for a door elsewhere), or named by the action, wherever the party found it.
+    const relevant =
+      carried ||
+      record.targetIds.includes(object.id) ||
+      sameRoom(regions) ||
+      reachable ||
+      namedIn(words, [object.name, ...object.aliases]);
+    if (!relevant) continue;
+    entities[object.id] = objectState.rev;
     const looksLike = object.stateDescriptions[objectState.state];
     objects.push({
       id: object.id,
@@ -718,13 +793,7 @@ export function retrieveContext(
       distanceFeet: distanceFeet(actorCells, where.cells),
       regionNames: regions.map((id) => regionName(world, object.locationId, id)),
       inRoom: carried ? true : sameRoom(regions),
-      withinReach: !objectReachProblem(
-        world,
-        state,
-        actor.entityId,
-        object,
-        object.mechanism?.at !== undefined,
-      ),
+      withinReach: reachable,
       ...(object.aliases.length > 0 ? { aliases: object.aliases } : {}),
       ...(object.fixed ? { fixed: true as const } : {}),
       ...(object.portable ? { portable: true as const } : {}),
@@ -799,7 +868,7 @@ export function retrieveContext(
     maxAttitudeSteps: maxAttitudeSteps(settings.rulesLeniency),
     adventure: {
       title: world.adventure.title,
-      briefing: world.adventure.gmBriefing ?? world.adventure.summary,
+      primer: adventurePrimer(world.adventure),
       objectives: world.objectives.map((objective) => ({
         id: objective.id,
         text: objective.text,
@@ -851,7 +920,7 @@ export function retrieveContext(
     scene: {
       locationId: actor.locationId,
       locationName: location?.definition.name ?? actor.locationId,
-      room: sceneRoom(world, state, actor.entityId),
+      room: gmRoom(world, state, actor.entityId),
       creatures,
       objects,
       secrets,
@@ -864,13 +933,29 @@ export function retrieveContext(
   const stateBasis = Object.fromEntries(
     adventure.state.map((variable) => [variable.id, state.adventureState[variable.id]?.rev ?? 0]),
   );
+  const shaped = options.richness === 'lean' ? leanContext(context) : context;
+  const fitted = fitToBudget(shaped, options.budgetTokens, options.richness);
   return {
-    context,
+    context: fitted.context,
+    report: fitted.report,
     basis: {
       entities,
       presence,
       ...(adventure.state.length > 0 ? { state: stateBasis } : {}),
     },
+  };
+}
+
+/** The actor's room with the author's server-only notes and search finds (adjudication). */
+function gmRoom(world: SessionWorld, state: SessionState, actorId: string): SceneRoom | null {
+  const room = sceneRoom(world, state, actorId);
+  const actor = state.creatures[actorId];
+  if (!room || !actor) return room;
+  const authored = roomOf(world, actor.locationId, room.id);
+  return {
+    ...room,
+    ...(authored?.gmNotes !== undefined ? { gmNotes: authored.gmNotes } : {}),
+    ...(authored?.searchFinds !== undefined ? { searchFinds: authored.searchFinds } : {}),
   };
 }
 
@@ -908,9 +993,10 @@ export function adjudicationContext(
   record: AdjudicationRecord,
   attempt: number,
   path: ExecutionPath,
-): { context: AdjudicationContext; basis: Basis } {
-  const { context, basis } = retrieveContext(world, state, record);
-  return { context: { ...context, stage: 'adjudication', attempt, path }, basis };
+  options: ContextOptions = DEFAULT_CONTEXT_OPTIONS,
+): { context: AdjudicationContext; basis: Basis; report: ContextReport } {
+  const { context, basis, report } = retrieveContext(world, state, record, options);
+  return { context: { ...context, stage: 'adjudication', attempt, path }, basis, report };
 }
 
 export function interpretationContext(
@@ -919,10 +1005,12 @@ export function interpretationContext(
   record: AdjudicationRecord,
   attempt: number,
   path: ExecutionPath,
-): { context: InterpretationContext; basis: Basis } {
+  options: ContextOptions = DEFAULT_CONTEXT_OPTIONS,
+): { context: InterpretationContext; basis: Basis; report: ContextReport } {
   if (!record.check || !record.roll) throw new Error('Nothing to interpret yet.');
-  const { context, basis } = retrieveContext(world, state, record);
+  const { context, basis, report } = retrieveContext(world, state, record, options);
   return {
+    report,
     context: {
       ...context,
       stage: 'interpretation',
@@ -1025,7 +1113,12 @@ export function narrationSafeAdventure(
     );
   return {
     title: adventure.title,
-    briefing: '',
+    // Only the tone is player-safe; the premise, rules and off-map policy are the GM's.
+    primer: {
+      premise: '',
+      rules: [],
+      ...(adventure.primer.tone !== undefined ? { tone: adventure.primer.tone } : {}),
+    },
     objectives: objectives.map((objective) => ({
       id: objective.id,
       text: objective.text,
@@ -1087,3 +1180,271 @@ export function checkNamesHiddenState(
     )
   );
 }
+
+// ---------------------------------------------------------------------------------------------
+/** A ruling context before its stage is set. */
+type RulingBase = Omit<AdjudicationContext, 'stage' | 'attempt' | 'path'>;
+
+/**
+ * Context richness and the turn budget (ADR 0024 §3, R4b).
+ *
+ * `contextRichness` changes only **descriptive** content sent to the model: the primer's tone,
+ * room GM notes, NPC goals, limits, what moves them, voice, stated ignorance and the authored text
+ * of their topics. Everything mechanical is identical in `full` and `lean`: ids, states, maps,
+ * possessions and handovers, effects, attitudes, knowledge, interactions with their checks,
+ * secrets and who can find or tell them. The session validates both the same way.
+ *
+ * The budget caps the per-turn part of a context (what is not cached with the persona). When the
+ * turn is over budget, descriptive fields are dropped in a fixed order, farthest first, and each
+ * omission is reported. Nothing mechanical is ever dropped: a turn that is still over budget is
+ * sent as it is and reported as over. Sizes are the deterministic estimate (`estimateTokens`, about
+ * four characters a token); real counts come back per call in the provider's usage, logged beside.
+ */
+export type ContextRichness = 'full' | 'lean';
+
+export interface ContextOmission {
+  /** Why it could go: the trimming tier. */
+  readonly tier: 'distant-description' | 'npc-manner' | 'old-exchange' | 'near-description';
+  /** The creature, object or exchange it belonged to (`recent:<index>` for an exchange). */
+  readonly id: string;
+  readonly field: string;
+  /** Distance from the actor, or how many exchanges back. */
+  readonly distance: number;
+}
+
+export interface ContextReport {
+  readonly richness: ContextRichness;
+  /** The estimate for the turn part as sent. */
+  readonly estimatedTokens: number;
+  /** The estimate before trimming. */
+  readonly untrimmedTokens: number;
+  /** The estimate for the cached part (persona, settings, primer and fixed adventure data). */
+  readonly cachedTokens: number;
+  readonly budgetTokens: number;
+  /** untrimmed / budget: above 1 means trimming was needed. */
+  readonly pressure: number;
+  /** Still over budget once every descriptive field that may go has gone. */
+  readonly overBudget: boolean;
+  readonly omitted: readonly ContextOmission[];
+}
+
+/** The cached part of a ruling context: what the prompt puts beside the persona. */
+export function cachedPart(context: RulingBase): unknown {
+  const { progress: _progress, ...adventure } = context.adventure;
+  return {
+    gm: context.gm,
+    settings: context.settings,
+    allowedCategories: context.allowedCategories,
+    maxAttitudeSteps: context.maxAttitudeSteps,
+    adventure,
+  };
+}
+
+/** The per-turn part of a ruling context: everything the cached part leaves out. */
+export function turnPart(context: RulingBase): unknown {
+  const {
+    gm: _gm,
+    settings: _settings,
+    allowedCategories: _allowed,
+    maxAttitudeSteps: _steps,
+    adventure,
+    ...turn
+  } = context;
+  return { ...turn, progress: adventure.progress };
+}
+
+/** The `lean` profile: the same context without the descriptive fields listed above. */
+export function leanContext<T extends RulingBase>(context: T): T {
+  const { tone: _tone, ...primer } = context.adventure.primer;
+  const { gmNotes: _roomNotes, ...room } = context.scene.room ?? {
+    id: '',
+    name: '',
+    description: '',
+  };
+  return {
+    ...context,
+    adventure: { ...context.adventure, primer },
+    scene: {
+      ...context.scene,
+      room: context.scene.room ? room : null,
+      creatures: context.scene.creatures.map((creature) =>
+        creature.mind
+          ? {
+              ...creature,
+              mind: {
+                topics: creature.mind.topics.map(({ says: _says, ...topic }) => topic),
+                doesNotKnow: [],
+                goals: [],
+                voice: [],
+              },
+            }
+          : creature,
+      ),
+    },
+  };
+}
+
+interface Candidate {
+  readonly omission: ContextOmission;
+  readonly apply: (context: RulingBase) => RulingBase;
+}
+
+const TIER_ORDER: readonly ContextOmission['tier'][] = [
+  'distant-description',
+  'npc-manner',
+  'old-exchange',
+  'near-description',
+];
+
+/** Exchanges always kept: the conversation the action continues. */
+const RECENT_KEPT_UNDER_PRESSURE = 2;
+
+function replaceCreature(
+  context: RulingBase,
+  id: string,
+  change: (creature: SceneCreature) => SceneCreature,
+): RulingBase {
+  return {
+    ...context,
+    scene: {
+      ...context.scene,
+      creatures: context.scene.creatures.map((creature) =>
+        creature.id === id ? change(creature) : creature,
+      ),
+    },
+  };
+}
+
+function replaceObject(
+  context: RulingBase,
+  id: string,
+  change: (object: SceneObject) => SceneObject,
+): RulingBase {
+  return {
+    ...context,
+    scene: {
+      ...context.scene,
+      objects: context.scene.objects.map((object) => (object.id === id ? change(object) : object)),
+    },
+  };
+}
+
+/** What may go, in the order it goes: by tier, then farthest (or oldest) first, then by id. */
+function candidates(context: RulingBase): Candidate[] {
+  const targets = new Set(context.intent.targetIds);
+  const list: Candidate[] = [];
+  const describe = (kind: 'creature' | 'object', entry: SceneCreature | SceneObject): void => {
+    if (targets.has(entry.id)) return;
+    const tier = entry.inRoom ? 'near-description' : 'distant-description';
+    if (entry.description) {
+      list.push({
+        omission: { tier, id: entry.id, field: 'description', distance: entry.distanceFeet },
+        apply: (c) =>
+          kind === 'creature'
+            ? replaceCreature(c, entry.id, (creature) => ({ ...creature, description: '' }))
+            : replaceObject(c, entry.id, (object) => ({ ...object, description: '' })),
+      });
+    }
+  };
+  for (const creature of context.scene.creatures) {
+    describe('creature', creature);
+    const mind = creature.mind;
+    if (!mind || targets.has(creature.id)) continue;
+    if (mind.goals.length > 0 || mind.voice.length > 0 || mind.limits || mind.movedBy) {
+      list.push({
+        omission: {
+          tier: 'npc-manner',
+          id: creature.id,
+          field: 'mind.goals, voice, limits, movedBy',
+          distance: creature.distanceFeet,
+        },
+        apply: (c) =>
+          replaceCreature(c, creature.id, (current) => {
+            const { limits: _limits, movedBy: _moved, ...rest } = current.mind!;
+            return { ...current, mind: { ...rest, goals: [], voice: [] } };
+          }),
+      });
+    }
+  }
+  for (const object of context.scene.objects) describe('object', object);
+  const recent = context.recent;
+  for (let index = 0; index < recent.length - RECENT_KEPT_UNDER_PRESSURE; index += 1) {
+    list.push({
+      omission: {
+        tier: 'old-exchange',
+        id: `recent:${index}`,
+        field: 'recent',
+        distance: recent.length - index,
+      },
+      apply: (c) => ({
+        ...c,
+        recent: c.recent.map((exchange, at) =>
+          at === index ? { ...exchange, said: '', heard: '' } : exchange,
+        ),
+      }),
+    });
+  }
+  return list.sort(
+    (a, b) =>
+      TIER_ORDER.indexOf(a.omission.tier) - TIER_ORDER.indexOf(b.omission.tier) ||
+      b.omission.distance - a.omission.distance ||
+      a.omission.id.localeCompare(b.omission.id),
+  );
+}
+
+/** Drops descriptive fields until the turn fits the budget, and reports what went. */
+export function fitToBudget<T extends RulingBase>(
+  context: T,
+  budgetTokens: number,
+  richness: ContextRichness,
+): { readonly context: T; readonly report: ContextReport } {
+  const untrimmedTokens = estimateTokens(turnPart(context));
+  let current: RulingBase = context;
+  let tokens = untrimmedTokens;
+  const omitted: ContextOmission[] = [];
+  if (tokens > budgetTokens) {
+    for (const candidate of candidates(context)) {
+      current = candidate.apply(current);
+      omitted.push(candidate.omission);
+      tokens = estimateTokens(turnPart(current));
+      if (tokens <= budgetTokens) break;
+    }
+    // Emptied exchanges carry nothing: drop them rather than send blanks.
+    current = { ...current, recent: current.recent.filter((e) => e.said || e.heard) };
+    tokens = estimateTokens(turnPart(current));
+  }
+  return {
+    context: current as T,
+    report: {
+      richness,
+      estimatedTokens: tokens,
+      untrimmedTokens,
+      cachedTokens: estimateTokens(cachedPart(context)),
+      budgetTokens,
+      pressure: Math.round((untrimmedTokens / budgetTokens) * 100) / 100,
+      overBudget: tokens > budgetTokens,
+      omitted,
+    },
+  };
+}
+
+/** A short summary for metrics. */
+export function reportSummary(report: ContextReport): {
+  readonly richness: ContextRichness;
+  readonly estimatedTokens: number;
+  readonly budgetTokens: number;
+  readonly pressure: number;
+  readonly omitted: number;
+  readonly overBudget: boolean;
+} {
+  return {
+    richness: report.richness,
+    estimatedTokens: report.estimatedTokens,
+    budgetTokens: report.budgetTokens,
+    pressure: report.pressure,
+    omitted: report.omitted.length,
+    overBudget: report.overBudget,
+  };
+}
+
+export type ContextSummary = ReturnType<typeof reportSummary>;

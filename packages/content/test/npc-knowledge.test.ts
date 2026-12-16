@@ -38,7 +38,7 @@ describe('NPC knowledge in content (ADR 0024 R4)', () => {
   it('needs schemaVersion 2 for the new fields', () => {
     const raw = knowledgeRawContent({ schemaVersion: 1 });
     expect(problems(raw)).toContain(
-      'state, objectives, endings, interactions and NPC knowledge need schemaVersion 2',
+      'state, objectives, endings, interactions, NPC knowledge, the primer and room lines, notes or finds need schemaVersion 2',
     );
   });
 

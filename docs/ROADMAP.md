@@ -101,9 +101,12 @@ Phase 3 order of work:
    - R3 authored interactions, tool checks, concealed features and containers (**done**, PR 20;
      protocol 9);
    - R4a NPC knowledge, `tell`, and possessions read from the ownership record in every context
-     (**implemented**, awaiting independent review; protocol 10);
+     (**done**, PR 23; protocol 10);
    - R4b room-scoped GM context with a budget, the cached adventure primer, the `contextRichness`
-     setting, conditional room lines, room GM notes and `searchFinds`, `authoringGap` reporting;
+     setting, conditional room lines, room GM notes and `searchFinds`, `authoringGap` reporting
+     and server diagnostics, plus four live playtest corrections (dialogue presentation, ownership
+     in prose, keys settle locks, disclosure) (**implemented**, awaiting independent review;
+     protocol unchanged). Disclosure conditions for NPC topics are proposed, awaiting owner approval;
    - R5 disguised creatures;
    - R6 escort, an engine category for willing NPCs that also covers a simplified solo companion
      (permanent companions stay in phase 8);
