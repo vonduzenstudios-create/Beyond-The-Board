@@ -23,13 +23,22 @@ export function ResourceTrackerView({
     <section class="tracker" aria-label="Hit Points, spell slots and uses">
       <HitPoints tracked={tracker.hitPoints} set={set} />
       {[...tracker.spellSlots, ...tracker.uses].map((tracked) => (
-        <Counter key={tracked.label} tracked={tracked} set={set} />
+        <Counter key={resourceKey(tracked)} tracked={tracked} set={set} />
       ))}
       <p class="play__small">
         Honor system: record what you spend and fix mistakes here. The table sees every change.
       </p>
     </section>
   );
+}
+
+/** A stable key: the spell level or the resource id, never the display label. */
+function resourceKey({ resource }: TrackedResource): string {
+  return resource.kind === 'spell-slot'
+    ? `slot-${resource.level}`
+    : resource.kind === 'uses'
+      ? `uses-${resource.resourceId}`
+      : 'hit-points';
 }
 
 type Setter = (tracked: TrackedResource, remaining: number) => void;
@@ -96,6 +105,7 @@ function Counter({ tracked, set }: { readonly tracked: TrackedResource; readonly
       <button
         type="button"
         class="button button--small"
+        aria-label={`Spend one: ${tracked.label}`}
         disabled={tracked.remaining === 0}
         onClick={() => set(tracked, tracked.remaining - 1)}
       >
@@ -104,6 +114,7 @@ function Counter({ tracked, set }: { readonly tracked: TrackedResource; readonly
       <button
         type="button"
         class="button button--small button--ghost"
+        aria-label={`Restore one: ${tracked.label}`}
         disabled={tracked.remaining === tracked.maximum}
         onClick={() => set(tracked, tracked.remaining + 1)}
       >
