@@ -139,7 +139,7 @@ broke the altar while looking around.
   within the actor's reach, Engine PR A), "I open the door" (task #86: the door the player aimed
   at, else the doors of the actor's room narrowed by what the words say of their visible name,
   description, state or distance, else the one shut door among open ones; several still fitting
-  are asked about by visible name, then state or distance, before anything moves or changes; none
+  are asked about by visible name, then open or shut or distance (never whether one is locked), and a door picked on the board with the answer wins (optional `targetIds` on `AnswerClarification`, additive, no protocol bump); a negated, conditional or questioning answer goes to the model; before anything moves or changes; none
   is said so, never invented; one shut, unlocked, plain door is walked to and opened with no roll,
   while a locked one, another verb, a mechanism or authored interaction, scenery, a hostile
   creature in sight during the walk, or a second unclear answer goes to the model; a walk with no

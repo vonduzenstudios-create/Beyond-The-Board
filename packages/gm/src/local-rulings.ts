@@ -28,6 +28,7 @@ import {
 import {
   actsOnSubject,
   affirmativeAction,
+  NEGATION,
   phraseIsBare,
   phraseNames,
   plainlyTakes,
@@ -125,6 +126,7 @@ function nearbyObjects(
       object.locationId === actor.locationId &&
       isObjectVisibleToParty(world, state, object) &&
       (record.targetIds.includes(object.id) ||
+        record.clarification?.answerTargetIds?.includes(object.id) === true ||
         objectRegionIds(world, object).some((id) => here.has(id)) ||
         distanceFeet(cells, objectCells(object)) <= 15),
   );
@@ -395,6 +397,43 @@ function descriptiveWords(door: InteractiveObject): Set<string> {
   );
 }
 
+/** Whether a clarification answer only says which one: no negation, condition or question. */
+function plainSelection(answer: string): boolean {
+  const said = lower(answer).trim();
+  return (
+    !NEGATION.test(said) &&
+    !/\?/.test(said) &&
+    !/\b(?:if|unless|when|only|but|instead|wait|cancel|stop|nevermind|never mind|after|before|first)\b/.test(
+      said,
+    )
+  );
+}
+
+/** Whether a phrase begins with one of the names, after an article or a few describing words. */
+function phraseStartsWithName(phrase: string, names: readonly string[]): boolean {
+  const words = phrase.trim().split(/\s+/);
+  // The head of the phrase is before any "beside", "by", "near", "next to", "of", "on", "in"…
+  const cut = words.findIndex((word) =>
+    [
+      'beside',
+      'by',
+      'near',
+      'next',
+      'of',
+      'on',
+      'in',
+      'under',
+      'behind',
+      'at',
+      'with',
+      'from',
+      'to',
+    ].includes(word),
+  );
+  const head = (cut === -1 ? words : words.slice(0, cut)).join(' ');
+  return phraseNames(head, names);
+}
+
 /** Feet from the actor to the door, straight across the grid: for "the nearer one" only. */
 function feetTo(
   world: SessionWorld,
@@ -470,9 +509,10 @@ function doorLabels(
   return doors.map((door, i) => {
     const twins = doors.filter((other) => name(other) === name(door));
     if (twins.length === 1) return `the ${name(door)}`;
-    const own = stateOf(state, door);
-    if (twins.filter((other) => stateOf(state, other) === own).length === 1) {
-      return `the ${STATE_LABEL[own]} ${name(door)}`;
+    // Open or shut is plain to see; whether a shut door is locked is not.
+    const own = LOOKS[stateOf(state, door)];
+    if (twins.filter((other) => LOOKS[stateOf(state, other)] === own).length === 1) {
+      return `the ${own} ${name(door)}`;
     }
     const twinFeet = doors.flatMap((other, j) => (name(other) === name(door) ? [feet[j]!] : []));
     if (twins.length === 2 && twinFeet[0] !== twinFeet[1]) {
@@ -482,7 +522,7 @@ function doorLabels(
   });
 }
 
-const STATE_LABEL = { open: 'open', closed: 'closed', locked: 'locked', broken: 'broken' } as const;
+const LOOKS = { open: 'open', closed: 'shut', locked: 'shut', broken: 'broken' } as const;
 
 /** A creature the party can see that would make walking across the room more than routine. */
 function threatNearby(world: SessionWorld, state: SessionState, actorId: string): boolean {
@@ -518,8 +558,19 @@ function doorRuling(
   text: string,
 ): LocalRuling | undefined {
   const actor = state.creatures[record.actorId]!;
+  // An answer to "which door?" only picks one: a cancellation, a condition or another question is
+  // the GM's to read ("Do not open the iron door", "the iron one, if it isn't trapped").
+  const answer = record.clarification?.answer;
+  if (answer !== undefined && !plainSelection(answer)) return undefined;
   const doors = nearby.filter((object) => object.place.kind === 'door');
-  const aimed = doors.filter((door) => record.targetIds.includes(door.id));
+  // A door picked on the board with the answer wins over the one picked with the action.
+  const answerPicked = doors.filter((door) =>
+    record.clarification?.answerTargetIds?.includes(door.id),
+  );
+  const aimed =
+    answerPicked.length > 0
+      ? answerPicked
+      : doors.filter((door) => record.targetIds.includes(door.id));
   // Aimed at something else (a chest, the window): not about a door.
   const aimedElsewhere = record.targetIds.some(
     (id) =>
@@ -555,12 +606,23 @@ function doorRuling(
   let candidates =
     aimed.length > 0 ? aimed : narrowDoors(world, state, record.actorId, doors, text);
   const openOnes = candidates.filter((door) => ['open', 'broken'].includes(stateOf(state, door)));
+  // Opening a door, plainly: the verb is "open" and what it acts on is a door (a door word or a
+  // door's name, or "it" with a door aimed at), never something else said beside one ("my
+  // backpack beside the door").
   const opening = (() => {
     const action = affirmativeAction(record.text);
-    return action !== undefined && verbIs(action.verb, ['open']);
+    if (action === undefined || !verbIs(action.verb, ['open'])) return false;
+    const names = ['door', 'doorway', ...doors.flatMap((door) => [door.name, ...door.aliases])];
+    if (phraseIsBare(action.object)) return aimed.length > 0;
+    return phraseStartsWithName(action.object, names);
   })();
-  // "Open the door" with one shut among open ones: the shut one. Never the easier of two shut ones.
-  if (candidates.length > 1 && opening && openOnes.length === candidates.length - 1) {
+  // "Open the door" among open and shut ones: the shut ones. Never the easier of two shut ones.
+  if (
+    candidates.length > 1 &&
+    opening &&
+    openOnes.length > 0 &&
+    openOnes.length < candidates.length
+  ) {
     candidates = candidates.filter((door) => !openOnes.includes(door));
   }
   if (candidates.length > 1) {

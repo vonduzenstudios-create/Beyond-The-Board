@@ -120,7 +120,13 @@ export const ClarificationRequestedEventSchema = event(
 
 export const ClarificationAnsweredEventSchema = event(
   'ClarificationAnswered',
-  z.object({ adjudicationId: AdjudicationIdSchema, text: z.string(), deadlineAt: HostTime }),
+  z.object({
+    adjudicationId: AdjudicationIdSchema,
+    text: z.string(),
+    deadlineAt: HostTime,
+    /** What the player picked on the board with the answer (task #86). */
+    targetIds: z.array(ContentIdSchema).max(3).optional(),
+  }),
 );
 
 export const ParticipantJoinedEventSchema = event(

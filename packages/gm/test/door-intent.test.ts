@@ -340,3 +340,66 @@ describe('demonstration (task #86)', () => {
     `);
   });
 });
+
+describe('only an opening of the door itself, and only a plain answer (review of PR 94)', () => {
+  it('does not open the door for something else said beside it', async () => {
+    const { t } = table({ doors: { b: 'closed' } });
+    const start = heroCell(t);
+    await act(t, 'I open my backpack beside the door.');
+    expect(doorState(t, 'door-b')).toBe('closed');
+    expect(heroCell(t)).toEqual(start);
+  });
+
+  for (const reply of [
+    'Do not open the iron door.',
+    'The iron one, if it is not trapped.',
+    'The iron one?',
+  ]) {
+    it(`leaves "${reply}" to the GM rather than opening`, async () => {
+      const { t, provider } = table();
+      provider.adjudicateOnce.push(
+        answer({
+          kind: 'resolve_without_roll',
+          purpose: 'other',
+          consequences: [],
+          narration: 'You hold back.',
+        }),
+      );
+      const { id } = await act(t, 'I open the door.');
+      t.answer(id, reply);
+      await t.settle();
+      expect(provider.calls).toContain('adjudicate');
+      expect(doorState(t, 'door-a')).toBe('closed');
+      expect(doorState(t, 'door-b')).toBe('closed');
+    });
+  }
+});
+
+describe('look-alike doors and an open one behind (review from the doors-on-the-board thread)', () => {
+  it('takes the door picked on the board with the answer', async () => {
+    const { t, provider } = table({ sameNames: true });
+    const { id } = await act(t, 'I open the door');
+    expect(t.state.adjudications[String(id)]!.status).toBe('clarifying');
+    t.answer(id, 'This one.', ['door-a']);
+    await t.settle();
+    expect(doorState(t, 'door-a')).toBe('open');
+    expect(doorState(t, 'door-b')).toBe('closed');
+    expect(provider.calls).not.toContain('adjudicate');
+  });
+
+  it('asks only about the shut doors, and never says which one is locked', async () => {
+    // A third look-alike would need a bigger hall: here the open one is the oak door behind.
+    const { t, provider } = table({ doors: { a: 'open', b: 'locked' }, hero: [2, 3] });
+    // One shut door ahead: not asked which; it is locked, so the GM rules on it.
+    const { id } = await act(t, 'I open the door');
+    expect(t.state.adjudications[String(id)]!.clarification?.question ?? '').not.toMatch(
+      /which door/i,
+    );
+    expect(provider.calls).toContain('adjudicate');
+    const same = table({ sameNames: true, doors: { a: 'closed', b: 'locked' } });
+    const asked = await act(same.t, 'I open the door');
+    const question = same.t.state.adjudications[String(asked.id)]!.clarification?.question ?? '';
+    expect(question).not.toMatch(/locked/i);
+    expect(question).toMatch(/nearer|farther/i);
+  });
+});

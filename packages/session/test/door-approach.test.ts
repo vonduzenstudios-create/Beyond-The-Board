@@ -163,3 +163,38 @@ describe('a corridor with an open way in and a shut door on (task #86)', () => {
     }
   });
 });
+
+describe('a door picked on the board with an answer (task #86)', () => {
+  function asking(t: Table): number {
+    const a = t.declare('host', 'hero-1', 'interact', [], 'I open the door.')!;
+    const ref = t.start(a, 'adjudication');
+    t.ok(t.gm({ type: 'RequestClarification', payload: { ref, question: 'Which door?' } }));
+    return a;
+  }
+
+  it('is recorded with the answer, and checked like a declared target', () => {
+    const t = new Table({ content: content({ sameNames: true }) });
+    const a = asking(t);
+    t.ok(
+      t.player('host', {
+        type: 'AnswerClarification',
+        payload: { adjudicationId: a, text: 'This one.', targetIds: ['door-a'] },
+      }),
+    );
+    expect(t.record(a).clarification?.answerTargetIds).toEqual(['door-a']);
+  });
+
+  it('refuses a pick the actor could not handle', () => {
+    const t = new Table({
+      content: content({ split: true, doors: { b: 'closed' }, hero: [3, 1] }),
+    });
+    const a = asking(t);
+    t.rejected(
+      t.player('host', {
+        type: 'AnswerClarification',
+        payload: { adjudicationId: a, text: 'That one.', targetIds: ['door-b'] },
+      }),
+      'precondition-failed',
+    );
+  });
+});

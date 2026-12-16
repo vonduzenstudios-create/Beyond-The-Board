@@ -576,3 +576,30 @@ describe('aiming at a door from the words (task #86)', () => {
     });
   }
 });
+
+describe('answering a question with a pick on the board (task #86)', () => {
+  it('sends the picked door with the answer, then clears the pick', () => {
+    const { model, sent } = setup(
+      view({
+        objects: [
+          { id: 'door-a', name: 'Wooden door' },
+          { id: 'door-b', name: 'Wooden door' },
+        ],
+        adjudication: {
+          adjudicationId: 4,
+          actorId: 'hero',
+          status: 'clarifying',
+          clarification: { question: 'Which door do you mean?' },
+        },
+      } as unknown as Partial<PlayerView>),
+    );
+    model.toggleTarget('door-b');
+    model.draft.value = 'This one.';
+    model.answer();
+    expect(sent.at(-1)).toEqual({
+      type: 'AnswerClarification',
+      payload: { adjudicationId: 4, text: 'This one.', targetIds: ['door-b'] },
+    });
+    expect(model.chosenTargets.value).toBeNull();
+  });
+});

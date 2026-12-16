@@ -102,11 +102,33 @@ export const answerClarification: CommandDefinition<'AnswerClarification'> = {
     }
     if (record.status !== 'clarifying')
       return reject('not-now', 'The GM is not waiting for an answer.');
+    // Anything picked on the board with the answer is checked like a declared target (task #86).
+    const picked = command.payload.targetIds ?? [];
+    const actor = context.state.creatures[record.actorId];
+    if (picked.length > 0) {
+      if (!actor) return reject('unknown-target', 'The actor is not in play.');
+      const engine = enginePreconditions(
+        context.world,
+        actor,
+        record.intentType,
+        picked,
+        context.state,
+      );
+      if (!engine.ok) return { ok: false, rejection: engine.rejection };
+      const failed = failingPrecondition(context.world, context.state, engine.value);
+      if (failed) {
+        return reject(
+          'precondition-failed',
+          preconditionMessage(context.world, context.state, failed),
+        );
+      }
+    }
     return accept({
       type: 'ClarificationAnswered',
       payload: {
         adjudicationId: record.id,
         text: command.payload.text,
+        ...(picked.length > 0 ? { targetIds: [...picked] } : {}),
         deadlineAt: Math.min(context.at + context.state.timing.startMs, record.capAt),
       },
       audience: { kind: 'party' },

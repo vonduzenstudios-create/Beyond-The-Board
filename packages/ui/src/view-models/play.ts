@@ -897,11 +897,18 @@ export function createPlayModel(deps: PlayDeps): PlayModel {
       const question = clarification.value;
       const text = draft.value.trim();
       if (!question || !text) return;
+      // A door or anything else picked on the board goes with the answer ("this one", task #86).
+      const picked = chosenTargets.value ?? [];
       deps.submit({
         type: 'AnswerClarification',
-        payload: { adjudicationId: question.adjudicationId, text },
+        payload: {
+          adjudicationId: question.adjudicationId,
+          text,
+          ...(picked.length > 0 ? { targetIds: [...picked] } : {}),
+        },
       });
       draft.value = '';
+      chosenTargets.value = null;
     },
     rollVirtual() {
       const prompt = rollPrompt.value;
