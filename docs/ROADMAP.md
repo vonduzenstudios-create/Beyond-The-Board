@@ -33,6 +33,10 @@ development-only page with one d20 that lands on a supplied result by pre-simula
 symmetry, with automated checks and desktop measurements; **implemented, not integrated**, see
 ADR 0025. Phase 5 itself stays planned and in its place in the sequence.
 
+Desktop dice throwing D2 (2026-12-15, owner request): pick the die up in an opaque dice cup with
+the mouse, carry it and release to throw, with the gesture shaping only the path; **implemented in
+the dice lab, not integrated**, see ADR 0026.
+
 Independent audit of phases 1 and 2 (2026-12-15): GO for phase 3 with conditions; see
 `docs/audits/2026-12-15-phase-1-2-architecture-audit.md`.
 

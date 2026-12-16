@@ -150,3 +150,11 @@ export function randomQuat(random: () => number): Quat {
     b = Math.sqrt(u1);
   return { x: a * Math.sin(u2), y: a * Math.cos(u2), z: b * Math.sin(u3), w: b * Math.cos(u3) };
 }
+
+/** A uniformly distributed random unit vector. */
+export function randomUnit(random: () => number): Vec3 {
+  const z = random() * 2 - 1;
+  const a = random() * Math.PI * 2;
+  const r = Math.sqrt(1 - z * z);
+  return vec(r * Math.cos(a), r * Math.sin(a), z);
+}
