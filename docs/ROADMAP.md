@@ -30,6 +30,16 @@ its questions on 2026-12-16 (free first-person movement outside combat and grid-
 movement frozen while the GM decides, giant dice in first person). The phase 4 row above is
 unchanged until the owner decides the rest.
 
+Doors on the tabletop and the door preview (2026-12-16, task #90, a playtest aid): the board draws
+the doors and features in the player's view (frame, banded panel, threshold; closed and locked look
+alike; open leaves a gap; broken lies on the floor). No wall is drawn through a visible doorway, a
+concealed door stays plain wall until found, and a door swings only once the session has changed it
+and the figure walking up has arrived, away from that figure. Pointing at a door names it and a
+click toggles it as a target, like its chip. `door-preview.html` runs the game offline with the
+mock GM on a neutral fixture. **Implemented** on the existing cut-away walls with temporary
+geometry; the full-height walls, final art and first person remain phase 4 (task #77). Choosing,
+approaching and opening the intended door is task #86.
+
 Interim voice for playtesting (2026-12-15, owner request): the browser reads narration, character
 dialogue and room introductions with the device's own voices, a distinct voice per Game Master and
 character, with a settings panel, skip, replay and interrupt. Client only, no cost; **implemented**,
@@ -311,8 +321,8 @@ a server. Six headless packages hold all game logic; boundaries are enforced in 
 
 - No headset testing yet; nothing about comfort, scale or frame rate on Quest is known.
 - In VR the GM can't be chosen and the board can't be rotated, zoomed or moved.
-- Visibility is by room, not line of sight. Doors are open gaps; they can't be opened, closed or
-  locked. No difficult terrain, elevation or speed limit per turn.
+- Visibility is by room, not line of sight. (Doors have since become objects with states, ADR
+  0023, and are drawn on the board, task #90.) No difficult terrain, elevation or speed limit per turn.
 - Several Tiny creatures can't share a cell. The size-difference exception for moving through
   hostile creatures is missing.
 - Local mode bundles all content, secrets included, into the client. Map width and height reach

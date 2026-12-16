@@ -16,11 +16,13 @@ export default defineConfig({
     chunkSizeWarningLimit: 650,
     rolldownOptions: {
       // dice-lab.html is the development-only dice prototype (ADR 0025) and characters.html the
-      // development character gallery (C5a+); the game loads neither.
+      // development character gallery (C5a+); the game loads neither, nor the door preview.
       input: {
         index: page('./index.html'),
         'dice-lab': page('./dice-lab.html'),
         characters: page('./characters.html'),
+        // The door preview (task #90): the game on a neutral offline fixture, a playtest aid.
+        'door-preview': page('./door-preview.html'),
       },
       output: {
         codeSplitting: {

@@ -1,0 +1,288 @@
+{
+  "schemaVersion": 1,
+  "id": "door-preview",
+  "title": "Door preview",
+  "summary": "A neutral offline fixture for the 3D tabletop door preview: one clear door, two matching doors, a door behind fallen rubble and a hidden door. Not an adventure; used only by the door preview page.",
+  "provenance": "homebrew",
+  "startLocationId": "door-rooms",
+  "locations": [
+    {
+      "id": "door-rooms",
+      "name": "Door Rooms",
+      "map": {
+        "layout": [
+          "###################",
+          "######CCCC#DDDD####",
+          "##HH##CCCC#DDDD####",
+          "##HH##CCCC#DDDD####",
+          "#AAAAABBBBBBBBB####",
+          "#AAAAABBBBBBBBB####",
+          "#AAAAABBBBBBBBB####",
+          "#AAAAABBBBBBBBB####",
+          "#AAAAABBBBBBBBB####",
+          "######EEEEEEEEEFFF#",
+          "######EEEEEEEEEFFF#",
+          "######EEEEEEEEEFFF#",
+          "###################"
+        ],
+        "regions": {
+          "A": {
+            "id": "hall",
+            "name": "Hall"
+          },
+          "B": {
+            "id": "antechamber",
+            "name": "Antechamber"
+          },
+          "C": {
+            "id": "west-store",
+            "name": "West Store"
+          },
+          "D": {
+            "id": "east-store",
+            "name": "East Store"
+          },
+          "E": {
+            "id": "rubble-gallery",
+            "name": "Rubble Gallery"
+          },
+          "F": {
+            "id": "far-cell",
+            "name": "Far Cell"
+          },
+          "H": {
+            "id": "closet",
+            "name": "Closet",
+            "secret": true
+          }
+        },
+        "edges": [
+          {
+            "between": [
+              [5, 6],
+              [6, 6]
+            ],
+            "kind": "doorway"
+          },
+          {
+            "between": [
+              [7, 4],
+              [7, 3]
+            ],
+            "kind": "doorway"
+          },
+          {
+            "between": [
+              [12, 3],
+              [12, 4]
+            ],
+            "kind": "doorway"
+          },
+          {
+            "between": [
+              [10, 8],
+              [10, 9]
+            ],
+            "kind": "doorway"
+          },
+          {
+            "between": [
+              [14, 10],
+              [15, 10]
+            ],
+            "kind": "doorway"
+          },
+          {
+            "between": [
+              [2, 3],
+              [2, 4]
+            ],
+            "kind": "secret-door"
+          },
+          {
+            "between": [
+              [11, 9],
+              [12, 9]
+            ],
+            "kind": "wall"
+          },
+          {
+            "between": [
+              [11, 10],
+              [12, 10]
+            ],
+            "kind": "wall"
+          },
+          {
+            "between": [
+              [11, 11],
+              [12, 11]
+            ],
+            "kind": "wall"
+          }
+        ]
+      }
+    }
+  ],
+  "placements": [
+    {
+      "entityId": "hero",
+      "templateId": "test-adventurer",
+      "locationId": "door-rooms",
+      "cell": [2, 6],
+      "faction": "party"
+    }
+  ],
+  "gmBriefing": "A neutral test fixture with no story. Doors open when a character at the door tries; nothing is locked except the east store door, which the hero has no key for. The far door in the rubble gallery cannot be reached: fallen rubble fills the gallery between it and the archway.",
+  "objects": [
+    {
+      "id": "oak-door",
+      "name": "Oak door",
+      "description": "A sturdy oak door in the east wall of the hall.",
+      "locationId": "door-rooms",
+      "place": {
+        "kind": "door",
+        "between": [
+          [5, 6],
+          [6, 6]
+        ]
+      },
+      "state": "closed"
+    },
+    {
+      "id": "store-door-west",
+      "name": "Wooden door",
+      "description": "A plain wooden door in the north wall.",
+      "locationId": "door-rooms",
+      "place": {
+        "kind": "door",
+        "between": [
+          [7, 4],
+          [7, 3]
+        ]
+      },
+      "state": "closed"
+    },
+    {
+      "id": "store-door-east",
+      "name": "Wooden door",
+      "description": "A plain wooden door in the north wall.",
+      "locationId": "door-rooms",
+      "place": {
+        "kind": "door",
+        "between": [
+          [12, 3],
+          [12, 4]
+        ]
+      },
+      "state": "locked"
+    },
+    {
+      "id": "far-door",
+      "name": "Far door",
+      "description": "A narrow door beyond the fallen rubble.",
+      "locationId": "door-rooms",
+      "place": {
+        "kind": "door",
+        "between": [
+          [14, 10],
+          [15, 10]
+        ]
+      },
+      "state": "closed"
+    },
+    {
+      "id": "closet-panel",
+      "name": "Hidden panel",
+      "description": "A panel in the north wall of the hall that swings like a door.",
+      "locationId": "door-rooms",
+      "place": {
+        "kind": "door",
+        "between": [
+          [2, 3],
+          [2, 4]
+        ]
+      },
+      "state": "closed",
+      "concealedBy": "hall-panel"
+    },
+    {
+      "id": "brazier",
+      "name": "Iron brazier",
+      "description": "A cold iron brazier in the middle of the antechamber.",
+      "locationId": "door-rooms",
+      "place": {
+        "kind": "feature",
+        "cell": [10, 6]
+      },
+      "state": "closed",
+      "fixed": true
+    },
+    {
+      "id": "rubble",
+      "name": "Fallen rubble",
+      "description": "A heap of fallen stone that fills the gallery from wall to wall.",
+      "locationId": "door-rooms",
+      "place": {
+        "kind": "feature",
+        "cell": [11, 10]
+      },
+      "state": "closed",
+      "fixed": true
+    }
+  ],
+  "secrets": [
+    {
+      "id": "hall-panel",
+      "name": "Hidden panel",
+      "kind": "secret-door",
+      "locationId": "door-rooms",
+      "between": [
+        [2, 3],
+        [2, 4]
+      ],
+      "revealsRegions": ["closet"],
+      "discoverableFrom": ["hall"],
+      "clue": "Scuff marks on the floor end at a panel in the north wall of the hall: it is a hidden door.",
+      "gmNotes": "Searching the hall or inspecting the north wall or the scuff marks finds it with no roll.",
+      "revealedByInspecting": ["north wall", "scuff marks", "scuffs", "panel"]
+    }
+  ],
+  "rooms": [
+    {
+      "locationId": "door-rooms",
+      "regionId": "hall",
+      "description": "A bare stone hall. Scuff marks on the floor run toward the north wall."
+    },
+    {
+      "locationId": "door-rooms",
+      "regionId": "antechamber",
+      "description": "A wide room with a cold iron brazier in the middle. Two plain wooden doors stand in the north wall, and an open archway leads south."
+    },
+    {
+      "locationId": "door-rooms",
+      "regionId": "rubble-gallery",
+      "description": "A long gallery half filled with fallen rubble. Beyond the rubble, a narrow door stands in the east wall."
+    },
+    {
+      "locationId": "door-rooms",
+      "regionId": "west-store",
+      "description": "An empty store room."
+    },
+    {
+      "locationId": "door-rooms",
+      "regionId": "east-store",
+      "description": "An empty store room."
+    },
+    {
+      "locationId": "door-rooms",
+      "regionId": "far-cell",
+      "description": "A small empty cell."
+    },
+    {
+      "locationId": "door-rooms",
+      "regionId": "closet",
+      "description": "A narrow closet behind the panel, empty."
+    }
+  ]
+}

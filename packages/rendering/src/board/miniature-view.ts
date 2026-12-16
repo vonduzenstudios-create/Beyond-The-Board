@@ -101,6 +101,11 @@ export class MiniatureView {
     this.waypoints.push(positionToMeters(final.position));
   }
 
+  /** Whether a committed move is still being walked. */
+  get moving(): boolean {
+    return this.waypoints.length > 0;
+  }
+
   update(dt: number): void {
     this.figure.update(dt);
     let remaining = dt;
