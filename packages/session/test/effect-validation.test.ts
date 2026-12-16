@@ -1,6 +1,6 @@
 import { loadContent, type ContentBundle } from '@btb/content';
 import { adventureData, rawContent } from '@btb/content/testing';
-import type { ActionPurpose, ConsequenceInput } from '@btb/rules';
+import type { ActionPurpose, CheckSpecInput, ConsequenceInput } from '@btb/rules';
 import { describe, expect, it } from 'vitest';
 import { createSaveFile, restoreSession } from '../src';
 import { Table } from './table';
@@ -672,7 +672,10 @@ describe('repeated checks compare what the check is about', () => {
     });
 
     /** The same check with other bounds, outcomes kept inside them. */
-    function variant(targetIds: string[], effects: ('distracted' | 'hindered')[]): typeof steady {
+    function variant(
+      targetIds: string[],
+      effects: ('distracted' | 'hindered')[],
+    ): Partial<CheckSpecInput> {
       return {
         ...steady,
         permitted: [{ category: 'temporary-effect' as const, targetIds, effects }],
