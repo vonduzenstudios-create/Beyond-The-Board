@@ -9,6 +9,7 @@ import {
   gridMapFromView,
   isFloor,
   occupancyFor,
+  occupantOf,
   type GridCell,
   type GridMap,
 } from '@btb/spatial';
@@ -111,13 +112,8 @@ export class BoardInteraction implements PointerIntentHandlers {
     if (!isFloor(map, destination)) return null;
     const size = footprintCells(mover.size);
     const { impassable, noStopping } = occupancyFor(
-      mover.entityId,
-      mover.faction,
-      view.creatures.map((c) => ({
-        id: c.entityId,
-        faction: c.faction,
-        cells: footprintAt(c.position, footprintCells(c.size)),
-      })),
+      occupantOf(mover, []),
+      view.creatures.map((c) => occupantOf(c, footprintAt(c.position, footprintCells(c.size)))),
     );
     const path = findPath(map, anchorCellAt(mover.position, size), destination, {
       footprint: size,

@@ -12,9 +12,12 @@
 
 const lower = (text: string): string => text.toLowerCase().replace(/[’']/g, "'");
 
-/** Words that turn an action around; such sentences are the GM's to read. */
+/**
+ * Words that turn an action around, or take its object away ("I pull no lever", "I touch
+ * nothing"); such sentences are the GM's to read.
+ */
 export const NEGATION =
-  /\b(?:[a-z]+n't|do not|never|without|instead of|rather than|not|no longer)\b/;
+  /\b(?:[a-z]+n't|do not|never|without|instead of|rather than|not|no longer|no|none|nothing|nobody|no one|neither|nor|nowhere)\b/;
 
 /**
  * Words after a verb that make it a different verb ("pick up", "look around", "force out"): the
@@ -86,11 +89,13 @@ const RELATIONS = new Set([
 ]);
 
 /**
- * Words that join a second action, or make the action depend on something ("if the guard lets
- * me", "once it is dark", "in case"): those are the GM's to read, condition and all.
+ * Words that join a second action, make the action depend on something ("if the guard lets me",
+ * "once it is dark", "in case"), restrict it ("only"), wait for a cue, whoever gives it ("on your
+ * signal", "at my word", "on the guard's signal": up to three words between the preposition and
+ * the cue) or put it off ("later"): those are the GM's to read, condition and all.
  */
 const JOINS =
-  /\b(?:and|then|but|or|while|before|after|until|unless|once|so that|if|when|whenever|whether|provided|providing|assuming|supposing|in case|as long as|as soon as|only after|depending)\b/;
+  /\b(?:and|then|but|or|while|before|after|until|unless|once|so that|if|when|whenever|whether|provided|providing|assuming|supposing|in case|as long as|as soon as|only|depending|later|afterwards?|eventually|soon|(?:on|at|upon)(?: [a-z']+){0,3} (?:signal|cue|mark|word|command|order|count|nod|call|go|sign)s?)\b/;
 
 /** What leads the sentence before the main verb. */
 const SPEAKER =

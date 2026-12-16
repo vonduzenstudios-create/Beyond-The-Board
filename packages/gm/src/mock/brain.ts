@@ -34,6 +34,7 @@ import {
   type AffirmativeAction,
 } from '../affirmative';
 import { isQuestion } from '../local-rulings';
+import { namedTopic } from './topics';
 import { fill, pick, voiceFor, type Voice } from './voices';
 
 /**
@@ -483,43 +484,36 @@ function conversation(
   return resolve([], a, 'converse');
 }
 
-/** The words of a topic name that a question about it would use. */
-function topicWords(topic: string): string[] {
-  return lower(topic)
-    .split(/[^a-z']+/)
-    .filter((word) => word.length >= 3 && !['the', 'and', 'about', 'what', 'who'].includes(word));
-}
-
-/** The topic the words ask about, if they name exactly one of these (all of its words used). */
-function namedTopic(text: string, topics: readonly string[]): string | undefined {
-  const named = topics.filter((topic) => {
-    const words = topicWords(topic);
-    return words.length > 0 && words.every((word) => has(text, [word]));
-  });
-  if (named.length === 0) return undefined;
-  const longest = Math.max(...named.map((topic) => topicWords(topic).length));
-  const best = named.filter((topic) => topicWords(topic).length === longest);
-  return best.length === 1 ? best[0] : undefined;
-}
-
 /**
  * Asking an NPC about something (ADR 0024, R4). What they hold they tell with a `tell`, in their
  * own words: freely, with no roll, unless it is a guarded truth (one that reveals a secret) and
- * they are not yet friendly, which takes persuading (a check). Asked again, they repeat what the
- * party already heard, with no roll and nothing new. On a topic they do not know they say so, and
- * nothing is told. A real GM reads `limits` and `movedBy`; this mock reads the structure only.
+ * they are not yet friendly, which takes persuading (a check). Asked again about what the actor or
+ * the party already heard from them, they repeat it: no roll, no consequence, no knowledge event;
+ * the topic this ruling matched is noted (`notes.recall`) so the narration can read back the same
+ * words. On a topic they do not know they say so, and nothing is told. A real GM reads `limits`
+ * and `movedBy`; this mock reads the structure only.
  */
 function askAbout(
   context: AdjudicationContext,
   a: Analysis,
   npc: SceneCreature,
+  notes: MockNotes,
 ): AdjudicationDecision | undefined {
   const mind = npc.mind;
   if (!mind) return undefined;
   const topic = namedTopic(a.text, [...mind.topics.map((t) => t.topic), ...mind.doesNotKnow]);
   if (topic === undefined) return undefined;
   const held = mind.topics.find((t) => t.topic === topic);
-  if (!held || held.heard) return resolve([], a, 'converse');
+  if (!held) return resolve([], a, 'converse');
+  if (held.heard) {
+    notes.recall = {
+      npcId: npc.id,
+      topic,
+      ...(held.says !== undefined ? { says: held.says } : {}),
+      ...(held.heardInPrivate ? { inPrivate: true as const } : {}),
+    };
+    return resolve([], a, 'converse');
+  }
   const tell: ConsequenceInput = { category: 'tell', npcId: npc.id, topic, knownBy: 'party' };
   const guarded = held.truth === 'fact' && held.secretId !== undefined;
   if (!guarded || npc.attitude === 'friendly') return resolve([tell], a, 'converse');
@@ -1237,7 +1231,25 @@ function dialogue(
 }
 
 /** The mock GM's adjudication answer (one of the tools in docs/AI_GM_SPEC.md). */
-export function mockAdjudicate(context: AdjudicationContext): AdjudicationDecision {
+/**
+ * What the mock noted while it ruled, for its own narration of the same action: the topic a
+ * question matched when it asked again about something already heard (`askAbout`). Never sent to
+ * a model and never part of any context.
+ */
+export interface MockNotes {
+  recall?: {
+    readonly npcId: string;
+    readonly topic: string;
+    readonly says?: string;
+    /** The actor alone heard it, in private: repeated only in a private narration. */
+    readonly inPrivate?: true;
+  };
+}
+
+export function mockAdjudicate(
+  context: AdjudicationContext,
+  notes: MockNotes = {},
+): AdjudicationDecision {
   const a = analyze(context);
   const type = context.intent.type;
   const { npc, object } = a;
@@ -1265,7 +1277,7 @@ export function mockAdjudicate(context: AdjudicationContext): AdjudicationDecisi
     npc &&
     (type === 'talk' || type === 'persuade' || type === 'insight' || type === 'improvise')
   ) {
-    const asked = askAbout(context, a, npc);
+    const asked = askAbout(context, a, npc, notes);
     if (asked) return asked;
   }
   if (npc && type === 'insight') return insight(context, a, npc);

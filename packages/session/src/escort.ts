@@ -5,6 +5,7 @@ import {
   occupancyFor,
   positionForAnchor,
   regionIndexAt,
+  occupantOf,
   type GridCell,
 } from '@btb/spatial';
 import { hearingProblem, shareRoom } from './access';
@@ -113,15 +114,10 @@ export function followRoute(
       .filter((index) => index >= 0),
   );
   const { impassable, noStopping } = occupancyFor(
-    npc.entityId,
-    npc.faction,
+    occupantOf(npc, []),
     Object.values(state.creatures)
       .filter((other) => other.locationId === npc.locationId)
-      .map((other) => ({
-        id: other.entityId,
-        faction: other.faction,
-        cells: creatureFootprint(world, other),
-      })),
+      .map((other) => occupantOf(other, creatureFootprint(world, other))),
   );
   const near = anchorCellAt(
     leader.position,

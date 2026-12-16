@@ -22,7 +22,14 @@ import {
   type SessionState,
   type SessionWorld,
 } from '@btb/session';
-import { actsOnSubject, affirmativeAction, plainlyTakes, verbIs } from './affirmative';
+import {
+  actsOnSubject,
+  affirmativeAction,
+  phraseIsBare,
+  phraseNames,
+  plainlyTakes,
+  verbIs,
+} from './affirmative';
 import type { AdjudicationDecisionInput } from './decisions';
 
 /**
@@ -273,6 +280,60 @@ function alreadyOpen(
   return `The ${door.name.toLowerCase()} already stands ${current === 'open' ? 'open' : 'broken open'}; nothing blocks the way${side ? ` into the ${side}` : ''}. Walk through on the board, or say "enter the ${side ?? 'room'}".`;
 }
 
+/**
+ * The one mechanism this action works, if the ruling can tell (ADR 0024 R3, review of R8): the
+ * words take one plain affirmative action (`affirmativeAction`: one clause, no negation, condition
+ * or question) whose verb is one of its verbs, and the player aimed at it or the action names it.
+ * When the player aimed at objects, only those count, so another object's words in the sentence do
+ * not redirect it; otherwise exactly one named mechanism may fit. Anything else (a negated,
+ * conditional or compound action, ambiguity, force, or a control out of the actor's reach) leaves
+ * the action to the GM.
+ */
+function usedMechanism(
+  world: SessionWorld,
+  state: SessionState,
+  record: AdjudicationRecord,
+  nearby: readonly InteractiveObject[],
+  text: string,
+  aimsAtCreature: boolean,
+): InteractiveObject | undefined {
+  if (aimsAtCreature) return undefined;
+  if (hasWord(text, ['force', 'break', 'smash', 'kick', 'shoulder', 'ram', 'batter'])) {
+    return undefined;
+  }
+  const action = affirmativeAction(text);
+  if (!action) return undefined;
+  const withMechanism = nearby.filter(
+    (object) => object.mechanism !== undefined && verbIs(action.verb, object.mechanism.verbs),
+  );
+  const aimed = withMechanism.filter((object) => record.targetIds.includes(object.id));
+  // Aiming at any object, even one the ruling cannot use from here, settles which one is meant.
+  const aimedAtObject = record.targetIds.some((id) =>
+    world.adventure.objects.some((object) => object.id === id),
+  );
+  // What the verb acts on must be a mechanism, or nothing in particular ("I pull it"): pulling
+  // one's hand away from it, or anything else the words name, is the GM's to read.
+  const controls = (object: InteractiveObject) => [
+    ...object.mechanism!.words,
+    ...object.aliases,
+    object.name,
+    object.mechanism!.name,
+  ];
+  const onAMechanism =
+    phraseIsBare(action.object) ||
+    withMechanism.some((object) => phraseNames(action.object, controls(object)));
+  if (!onAMechanism) return undefined;
+  const fits = aimedAtObject
+    ? aimed
+    : withMechanism.filter((object) =>
+        phraseNames(action.object, [...object.mechanism!.words, ...object.aliases]),
+      );
+  const object = fits.length === 1 ? fits[0] : undefined;
+  if (!object) return undefined;
+  const control = stateOf(state, object) === 'closed';
+  return objectReachProblem(world, state, record.actorId, object, control) ? undefined : object;
+}
+
 /** The ruling the adventure and the engine already settle for this action, if any. */
 export function localRuling(
   world: SessionWorld,
@@ -308,24 +369,20 @@ export function localRuling(
   const named = (object: InteractiveObject): boolean =>
     record.targetIds.includes(object.id) || hasWord(text, doorWords(object));
 
-  // 2. A known working mechanism, used.
-  for (const object of nearby) {
-    const mechanism = object.mechanism;
-    if (!mechanism || aimsAtCreature) continue;
-    const meant =
-      record.targetIds.includes(object.id) ||
-      hasWord(text, mechanism.words) ||
-      hasWord(text, object.aliases);
-    if (!meant || !hasWord(text, mechanism.verbs)) continue;
-    if (hasWord(text, ['force', 'break', 'smash', 'kick', 'shoulder', 'ram', 'batter'])) continue;
-    const current = stateOf(state, object);
+  // 2. A known working mechanism, used. The object the player aimed at decides; without one, the
+  // words must name exactly one mechanism. Two that both fit, or one out of the actor's reach, go
+  // to the GM: this ruling never picks between objects or acts from afar.
+  const mechanismObject = usedMechanism(world, state, record, nearby, text, aimsAtCreature);
+  if (mechanismObject) {
+    const mechanism = mechanismObject.mechanism!;
+    const current = stateOf(state, mechanismObject);
     if (current === 'closed') {
       return noRoll(`mechanism`, `${mechanism.text}`, 'operate', [
-        { category: 'environment', objectId: object.id, state: mechanism.opensTo },
+        { category: 'environment', objectId: mechanismObject.id, state: mechanism.opensTo },
       ]);
     }
-    if (object.place.kind === 'door' && (current === 'open' || current === 'broken')) {
-      return noRoll('already-open', alreadyOpen(world, actor, object, current), 'operate');
+    if (mechanismObject.place.kind === 'door' && (current === 'open' || current === 'broken')) {
+      return noRoll('already-open', alreadyOpen(world, actor, mechanismObject, current), 'operate');
     }
   }
 

@@ -2,13 +2,14 @@ import { attitudeRank, type Consequence } from '@btb/rules';
 import type { Condition } from '@btb/content';
 import type { InterpretationContext } from '../context';
 import { outcomeLine, type NarratedOutcome, type NarrationContext } from '../narration';
+import type { MockNotes } from './brain';
 import { fill, pick, voiceFor, type Voice } from './voices';
 
 /**
  * The mock GM's narration: the GM's voice around the confirmed facts. Reads only the narration
  * context, so it can say nothing the recipients may not know.
  */
-export function mockNarration(context: NarrationContext): string {
+export function mockNarration(context: NarrationContext, recall?: MockRecall): string {
   const voice = voiceFor(context.gm);
   const seed = `${context.gm.id}:${context.adjudicationId}`;
   const aimed = new Set(context.intent.targetIds);
@@ -71,7 +72,13 @@ export function mockNarration(context: NarrationContext): string {
   for (const outcome of context.outcomes) {
     changes.push(narrateOutcome(outcome, voice, say));
   }
-  if (!rolled && context.outcomes.length === 0 && context.interactionText === undefined) {
+  const repeated =
+    !rolled && context.outcomes.length === 0 && context.interactionText === undefined
+      ? repeatedTopic(context, recall)
+      : undefined;
+  if (repeated) {
+    result.push(`${repeated.name}: "${repeated.text}"`);
+  } else if (!rolled && context.outcomes.length === 0 && context.interactionText === undefined) {
     result.push(
       context.intent.type === 'search'
         ? say(voice.nothingFound, 'nothing')
@@ -86,8 +93,31 @@ export function mockNarration(context: NarrationContext): string {
   return paragraphs();
 }
 
+type MockRecall = NonNullable<MockNotes['recall']>;
+
 type Say = (bank: readonly string[], slot: string, extra?: Record<string, string>) => string;
 
+/**
+ * A question to an NPC about something it already told (ADR 0024, R4): its words again, for the
+ * NPC and topic the adjudication matched (`recall`), never a second reading of the question, and
+ * whether the NPC was picked on the board or named in the words. Eligibility is that exact telling
+ * (ADR 0027): one the actor alone heard in private is repeated only in a private narration, never
+ * at the table, whoever else may have said the same words. The words must also be among what this
+ * narration's audience knows. In a `lean` context the adjudication has no authored words, and the
+ * generic lines are used.
+ */
+function repeatedTopic(
+  context: NarrationContext,
+  recall: MockRecall | undefined,
+): { name: string; text: string } | undefined {
+  if (!recall?.says) return undefined;
+  if (recall.inPrivate && context.audience.kind !== 'character') return undefined;
+  const npc = context.scene.creatures.find((c) => c.id === recall.npcId);
+  if (!npc) return undefined;
+  return context.known.some((thing) => thing.text === recall.says)
+    ? { name: npc.name, text: recall.says }
+    : undefined;
+}
 /** One outcome in the GM's voice, followed by the plain fact so the result is never ambiguous. */
 function narrateOutcome(outcome: NarratedOutcome, voice: Voice, say: Say): string {
   switch (outcome.kind) {
