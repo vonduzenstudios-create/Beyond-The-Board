@@ -236,7 +236,14 @@ system for phase 6; it does not exist yet.
     check resolution reads is `applied`; Remarkable Athlete's Advantage on Initiative is a
     separate benefit and stays `calculated` until Initiative is rolled in play. Characters without
     origins (Wren, stat blocks) have no contributions, so their checks are unchanged. Nothing new
-    reaches the protocol: a bonus is one more modifier and an Advantage one more edge.
+    reaches the protocol: a bonus is one more modifier and an Advantage one more edge. Feature
+    names have no length limit, so generated labels are shortened to the schema limits (80 code
+    points for a modifier, 120 for an edge) with `boundedLabel`, as for armour (C2c). Every source
+    is listed, never dropped, so the build rejects more than fits: at most
+    `CHECK_FEATURE_BONUSES_MAX` (5) feature bonuses to one kind of check, the 8 modifiers less the
+    ability, one proficiency and the GM's situational modifier, and at most
+    `CHECK_FEATURE_ADVANTAGES_MAX` (5) feature sources of Advantage, the 12 edges less the seven
+    other kinds of source. A `check-bonus` grant lists each skill once.
 
 ## Consequences
 

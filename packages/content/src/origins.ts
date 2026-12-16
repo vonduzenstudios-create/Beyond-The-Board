@@ -127,7 +127,13 @@ export const GrantSchema = z.discriminatedUnion('kind', [
   z.strictObject({
     kind: z.literal('check-bonus'),
     ability: AbilitySchema,
-    skills: z.array(SkillSchema).min(1).max(18),
+    skills: z
+      .array(SkillSchema)
+      .min(1)
+      .max(18)
+      .refine((skills) => new Set(skills).size === skills.length, {
+        message: 'a check bonus lists each skill once',
+      }),
     modifierOf: AbilitySchema,
     minimum: z.number().int().min(0).max(5),
   }),
