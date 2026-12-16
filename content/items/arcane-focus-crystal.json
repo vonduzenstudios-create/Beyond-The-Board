@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "id": "arcane-focus-crystal",
+  "name": "Arcane Focus (Crystal)",
+  "kind": "focus",
+  "provenance": "srd-5.2.1",
+  "weightLb": 1,
+  "costCp": 1000,
+  "focus": {
+    "type": "arcane",
+    "use": "held"
+  }
+}

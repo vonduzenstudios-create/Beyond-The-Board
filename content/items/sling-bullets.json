@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "id": "sling-bullets",
+  "name": "Bullets, Sling",
+  "kind": "ammunition",
+  "provenance": "srd-5.2.1",
+  "weightLb": 1.5,
+  "costCp": 4,
+  "ammunition": {
+    "type": "sling-bullet",
+    "count": 20
+  }
+}

@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "id": "shortsword",
+  "name": "Shortsword",
+  "kind": "weapon",
+  "provenance": "srd-5.2.1",
+  "weightLb": 2,
+  "costCp": 1000,
+  "weapon": {
+    "category": "martial",
+    "type": "melee",
+    "damage": {
+      "dice": {
+        "count": 1,
+        "die": 6
+      },
+      "type": "piercing"
+    },
+    "properties": {
+      "finesse": true,
+      "light": true
+    },
+    "mastery": "vex"
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "id": "morningstar",
+  "name": "Morningstar",
+  "kind": "weapon",
+  "provenance": "srd-5.2.1",
+  "weightLb": 4,
+  "costCp": 1500,
+  "weapon": {
+    "category": "martial",
+    "type": "melee",
+    "damage": {
+      "dice": {
+        "count": 1,
+        "die": 8
+      },
+      "type": "piercing"
+    },
+    "mastery": "sap"
+  }
+}

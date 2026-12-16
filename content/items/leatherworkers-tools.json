@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "id": "leatherworkers-tools",
+  "name": "Leatherworker’s Tools",
+  "kind": "tool",
+  "provenance": "srd-5.2.1",
+  "weightLb": 5,
+  "costCp": 500,
+  "tool": {
+    "proficiency": "leatherworkers-tools",
+    "ability": "dexterity",
+    "utilize": [
+      {
+        "action": "Add a design to a leather item",
+        "dc": 10
+      }
+    ],
+    "craft": [
+      "Sling",
+      "Whip",
+      "Hide Armor",
+      "Leather Armor",
+      "Studded Leather Armor",
+      "Backpack",
+      "Crossbow Bolt Case",
+      "Map or Scroll Case",
+      "Parchment",
+      "Pouch",
+      "Quiver",
+      "Waterskin"
+    ]
+  }
+}

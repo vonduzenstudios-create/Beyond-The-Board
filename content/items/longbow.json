@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "id": "longbow",
+  "name": "Longbow",
+  "kind": "weapon",
+  "provenance": "srd-5.2.1",
+  "weightLb": 2,
+  "costCp": 5000,
+  "weapon": {
+    "category": "martial",
+    "type": "ranged",
+    "damage": {
+      "dice": {
+        "count": 1,
+        "die": 8
+      },
+      "type": "piercing"
+    },
+    "properties": {
+      "ammunition": {
+        "range": {
+          "normal": 150,
+          "long": 600
+        },
+        "type": "arrow"
+      },
+      "heavy": true,
+      "twoHanded": true
+    },
+    "mastery": "slow"
+  }
+}

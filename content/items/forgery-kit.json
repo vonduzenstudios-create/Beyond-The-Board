@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "id": "forgery-kit",
+  "name": "Forgery Kit",
+  "kind": "tool",
+  "provenance": "srd-5.2.1",
+  "weightLb": 5,
+  "costCp": 1500,
+  "tool": {
+    "proficiency": "forgery-kit",
+    "ability": "dexterity",
+    "utilize": [
+      {
+        "action": "Mimic 10 or fewer words of someone else’s handwriting",
+        "dc": 15
+      },
+      {
+        "action": "Duplicate a wax seal",
+        "dc": 20
+      }
+    ]
+  }
+}

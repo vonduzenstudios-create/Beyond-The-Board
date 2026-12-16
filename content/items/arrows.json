@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "id": "arrows",
+  "name": "Arrows",
+  "kind": "ammunition",
+  "provenance": "srd-5.2.1",
+  "weightLb": 1,
+  "costCp": 100,
+  "ammunition": {
+    "type": "arrow",
+    "count": 20
+  }
+}

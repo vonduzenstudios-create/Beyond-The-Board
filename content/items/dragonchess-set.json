@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "id": "dragonchess-set",
+  "name": "Dragonchess Set",
+  "kind": "tool",
+  "provenance": "srd-5.2.1",
+  "weightLb": 0,
+  "costCp": 100,
+  "tool": {
+    "proficiency": "dragonchess-set",
+    "ability": "wisdom",
+    "utilize": [
+      {
+        "action": "Discern whether someone is cheating",
+        "dc": 10
+      },
+      {
+        "action": "Win the game",
+        "dc": 20
+      }
+    ]
+  }
+}

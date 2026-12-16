@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "id": "arcane-focus-rod",
+  "name": "Arcane Focus (Rod)",
+  "kind": "focus",
+  "provenance": "srd-5.2.1",
+  "weightLb": 2,
+  "costCp": 1000,
+  "focus": {
+    "type": "arcane",
+    "use": "held"
+  }
+}

@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "id": "pike",
+  "name": "Pike",
+  "kind": "weapon",
+  "provenance": "srd-5.2.1",
+  "weightLb": 18,
+  "costCp": 500,
+  "weapon": {
+    "category": "martial",
+    "type": "melee",
+    "damage": {
+      "dice": {
+        "count": 1,
+        "die": 10
+      },
+      "type": "piercing"
+    },
+    "properties": {
+      "heavy": true,
+      "reach": true,
+      "twoHanded": true
+    },
+    "mastery": "push"
+  }
+}

@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "id": "hand-crossbow",
+  "name": "Hand Crossbow",
+  "kind": "weapon",
+  "provenance": "srd-5.2.1",
+  "weightLb": 3,
+  "costCp": 7500,
+  "weapon": {
+    "category": "martial",
+    "type": "ranged",
+    "damage": {
+      "dice": {
+        "count": 1,
+        "die": 6
+      },
+      "type": "piercing"
+    },
+    "properties": {
+      "ammunition": {
+        "range": {
+          "normal": 30,
+          "long": 120
+        },
+        "type": "bolt"
+      },
+      "light": true,
+      "loading": true
+    },
+    "mastery": "vex"
+  }
+}

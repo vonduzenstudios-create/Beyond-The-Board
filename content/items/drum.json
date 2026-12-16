@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "id": "drum",
+  "name": "Drum",
+  "kind": "tool",
+  "provenance": "srd-5.2.1",
+  "weightLb": 3,
+  "costCp": 600,
+  "tool": {
+    "proficiency": "drum",
+    "ability": "charisma",
+    "utilize": [
+      {
+        "action": "Play a known tune",
+        "dc": 10
+      },
+      {
+        "action": "Improvise a song",
+        "dc": 15
+      }
+    ]
+  }
+}

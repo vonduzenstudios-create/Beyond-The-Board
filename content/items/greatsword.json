@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "id": "greatsword",
+  "name": "Greatsword",
+  "kind": "weapon",
+  "provenance": "srd-5.2.1",
+  "weightLb": 6,
+  "costCp": 5000,
+  "weapon": {
+    "category": "martial",
+    "type": "melee",
+    "damage": {
+      "dice": {
+        "count": 2,
+        "die": 6
+      },
+      "type": "slashing"
+    },
+    "properties": {
+      "heavy": true,
+      "twoHanded": true
+    },
+    "mastery": "graze"
+  }
+}

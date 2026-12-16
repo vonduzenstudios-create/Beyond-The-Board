@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "id": "navigators-tools",
+  "name": "Navigator’s Tools",
+  "kind": "tool",
+  "provenance": "srd-5.2.1",
+  "weightLb": 2,
+  "costCp": 2500,
+  "tool": {
+    "proficiency": "navigators-tools",
+    "ability": "wisdom",
+    "utilize": [
+      {
+        "action": "Plot a course",
+        "dc": 10
+      },
+      {
+        "action": "Determine position by stargazing",
+        "dc": 15
+      }
+    ]
+  }
+}

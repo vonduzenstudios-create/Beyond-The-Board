@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "id": "druidic-focus-sprig-of-mistletoe",
+  "name": "Druidic Focus (Sprig of Mistletoe)",
+  "kind": "focus",
+  "provenance": "srd-5.2.1",
+  "weightLb": 0,
+  "costCp": 100,
+  "focus": {
+    "type": "druidic",
+    "use": "held"
+  }
+}

@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "id": "trident",
+  "name": "Trident",
+  "kind": "weapon",
+  "provenance": "srd-5.2.1",
+  "weightLb": 4,
+  "costCp": 500,
+  "weapon": {
+    "category": "martial",
+    "type": "melee",
+    "damage": {
+      "dice": {
+        "count": 1,
+        "die": 8
+      },
+      "type": "piercing"
+    },
+    "properties": {
+      "thrown": {
+        "range": {
+          "normal": 20,
+          "long": 60
+        }
+      },
+      "versatile": {
+        "count": 1,
+        "die": 10
+      }
+    },
+    "mastery": "topple"
+  }
+}

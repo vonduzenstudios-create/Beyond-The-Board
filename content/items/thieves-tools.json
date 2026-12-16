@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "id": "thieves-tools",
+  "name": "Thieves’ Tools",
+  "kind": "tool",
+  "provenance": "srd-5.2.1",
+  "weightLb": 1,
+  "costCp": 2500,
+  "tool": {
+    "proficiency": "thieves-tools",
+    "ability": "dexterity",
+    "utilize": [
+      {
+        "action": "Pick a lock",
+        "dc": 15
+      },
+      {
+        "action": "Disarm a trap",
+        "dc": 15
+      }
+    ]
+  }
+}

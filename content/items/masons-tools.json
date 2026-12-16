@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "id": "masons-tools",
+  "name": "Mason’s Tools",
+  "kind": "tool",
+  "provenance": "srd-5.2.1",
+  "weightLb": 8,
+  "costCp": 1000,
+  "tool": {
+    "proficiency": "masons-tools",
+    "ability": "strength",
+    "utilize": [
+      {
+        "action": "Chisel a symbol or hole in stone",
+        "dc": 10
+      }
+    ],
+    "craft": ["Block and Tackle"]
+  }
+}

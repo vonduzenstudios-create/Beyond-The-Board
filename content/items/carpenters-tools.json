@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "id": "carpenters-tools",
+  "name": "Carpenter’s Tools",
+  "kind": "tool",
+  "provenance": "srd-5.2.1",
+  "weightLb": 6,
+  "costCp": 800,
+  "tool": {
+    "proficiency": "carpenters-tools",
+    "ability": "strength",
+    "utilize": [
+      {
+        "action": "Seal or pry open a door or container",
+        "dc": 20
+      }
+    ],
+    "craft": [
+      "Club",
+      "Greatclub",
+      "Quarterstaff",
+      "Barrel",
+      "Chest",
+      "Ladder",
+      "Pole",
+      "Portable Ram",
+      "Torch"
+    ]
+  }
+}

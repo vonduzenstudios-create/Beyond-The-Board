@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "id": "holy-symbol-amulet",
+  "name": "Holy Symbol (Amulet)",
+  "kind": "focus",
+  "provenance": "srd-5.2.1",
+  "weightLb": 1,
+  "costCp": 500,
+  "focus": {
+    "type": "holy-symbol",
+    "use": "worn-or-held"
+  }
+}

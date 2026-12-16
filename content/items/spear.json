@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "id": "spear",
+  "name": "Spear",
+  "kind": "weapon",
+  "provenance": "srd-5.2.1",
+  "weightLb": 3,
+  "costCp": 100,
+  "weapon": {
+    "category": "simple",
+    "type": "melee",
+    "damage": {
+      "dice": {
+        "count": 1,
+        "die": 6
+      },
+      "type": "piercing"
+    },
+    "properties": {
+      "thrown": {
+        "range": {
+          "normal": 20,
+          "long": 60
+        }
+      },
+      "versatile": {
+        "count": 1,
+        "die": 8
+      }
+    },
+    "mastery": "sap"
+  }
+}

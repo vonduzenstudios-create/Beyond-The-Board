@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "id": "heavy-crossbow",
+  "name": "Heavy Crossbow",
+  "kind": "weapon",
+  "provenance": "srd-5.2.1",
+  "weightLb": 18,
+  "costCp": 5000,
+  "weapon": {
+    "category": "martial",
+    "type": "ranged",
+    "damage": {
+      "dice": {
+        "count": 1,
+        "die": 10
+      },
+      "type": "piercing"
+    },
+    "properties": {
+      "ammunition": {
+        "range": {
+          "normal": 100,
+          "long": 400
+        },
+        "type": "bolt"
+      },
+      "heavy": true,
+      "loading": true,
+      "twoHanded": true
+    },
+    "mastery": "push"
+  }
+}

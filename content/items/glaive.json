@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "id": "glaive",
+  "name": "Glaive",
+  "kind": "weapon",
+  "provenance": "srd-5.2.1",
+  "weightLb": 6,
+  "costCp": 2000,
+  "weapon": {
+    "category": "martial",
+    "type": "melee",
+    "damage": {
+      "dice": {
+        "count": 1,
+        "die": 10
+      },
+      "type": "slashing"
+    },
+    "properties": {
+      "heavy": true,
+      "reach": true,
+      "twoHanded": true
+    },
+    "mastery": "graze"
+  }
+}

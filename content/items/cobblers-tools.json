@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "id": "cobblers-tools",
+  "name": "Cobbler’s Tools",
+  "kind": "tool",
+  "provenance": "srd-5.2.1",
+  "weightLb": 5,
+  "costCp": 500,
+  "tool": {
+    "proficiency": "cobblers-tools",
+    "ability": "dexterity",
+    "utilize": [
+      {
+        "action": "Modify footwear to give Advantage on the wearer’s next Dexterity (Acrobatics) check",
+        "dc": 10
+      }
+    ],
+    "craft": ["Climber’s Kit"]
+  }
+}

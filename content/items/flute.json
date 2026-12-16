@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "id": "flute",
+  "name": "Flute",
+  "kind": "tool",
+  "provenance": "srd-5.2.1",
+  "weightLb": 1,
+  "costCp": 200,
+  "tool": {
+    "proficiency": "flute",
+    "ability": "charisma",
+    "utilize": [
+      {
+        "action": "Play a known tune",
+        "dc": 10
+      },
+      {
+        "action": "Improvise a song",
+        "dc": 15
+      }
+    ]
+  }
+}

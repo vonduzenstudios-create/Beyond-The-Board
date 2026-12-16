@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "id": "dulcimer",
+  "name": "Dulcimer",
+  "kind": "tool",
+  "provenance": "srd-5.2.1",
+  "weightLb": 10,
+  "costCp": 2500,
+  "tool": {
+    "proficiency": "dulcimer",
+    "ability": "charisma",
+    "utilize": [
+      {
+        "action": "Play a known tune",
+        "dc": 10
+      },
+      {
+        "action": "Improvise a song",
+        "dc": 15
+      }
+    ]
+  }
+}

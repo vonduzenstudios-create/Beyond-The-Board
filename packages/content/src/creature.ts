@@ -13,6 +13,10 @@ import {
   type Load,
   ClassIdSchema,
   classSavingThrows,
+  classWeaponProficiencies,
+  weaponAttack,
+  weaponProficient,
+  type WeaponAttack,
   CreatureSizeSchema,
   hitPointDice,
   initiativeModifiers,
@@ -497,4 +501,39 @@ export function characterLoad(
       : [],
   );
   return load(entries, template.character.coins, strength, template.size, adjustments);
+}
+
+/**
+ * Attack bonus and damage with each weapon in a character's starting equipment (C3c), in list
+ * order with packs expanded into their contents: a weapon, or a focus that is also one (an Arcane
+ * Focus staff is a Quarterstaff). Weapon
+ * proficiency comes from the initial class. Calculated only: there are no attacks in play yet.
+ * Undefined for a stat block, whose attacks arrive with monster statistics.
+ */
+export function characterWeaponAttacks(
+  template: CreatureTemplate,
+  catalog: CharacterCatalog,
+): WeaponAttack[] | undefined {
+  const character = template.character;
+  if (!character) return undefined;
+  const stats = creatureStatistics(template, catalog);
+  const proficiencies = classWeaponProficiencies(character.classes);
+  const attacks: WeaponAttack[] = [];
+  // A pack stands for its contents (ADR 0029): read the same expanded entries as carried weight.
+  for (const entry of startingCarriedEntries(template, catalog.items) ?? []) {
+    const definition = entry.itemId === undefined ? undefined : catalog.items.get(entry.itemId);
+    const weapon =
+      definition?.kind === 'focus' && definition.focus.weapon !== undefined
+        ? catalog.items.get(definition.focus.weapon)
+        : definition;
+    if (!definition || weapon?.kind !== 'weapon') continue;
+    const ref = {
+      id: weapon.id,
+      name: definition.name,
+      provenance: weapon.provenance,
+      spec: weapon.weapon,
+    };
+    attacks.push(weaponAttack(stats, ref, weaponProficient(proficiencies, ref)));
+  }
+  return attacks;
 }

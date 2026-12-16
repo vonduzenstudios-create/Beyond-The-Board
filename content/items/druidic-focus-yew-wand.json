@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "id": "druidic-focus-yew-wand",
+  "name": "Druidic Focus (Yew Wand)",
+  "kind": "focus",
+  "provenance": "srd-5.2.1",
+  "weightLb": 1,
+  "costCp": 1000,
+  "focus": {
+    "type": "druidic",
+    "use": "held"
+  }
+}

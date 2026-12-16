@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "id": "bolts",
+  "name": "Bolts",
+  "kind": "ammunition",
+  "provenance": "srd-5.2.1",
+  "weightLb": 1.5,
+  "costCp": 100,
+  "ammunition": {
+    "type": "bolt",
+    "count": 20
+  }
+}

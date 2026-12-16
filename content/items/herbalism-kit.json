@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "id": "herbalism-kit",
+  "name": "Herbalism Kit",
+  "kind": "tool",
+  "provenance": "srd-5.2.1",
+  "weightLb": 3,
+  "costCp": 500,
+  "tool": {
+    "proficiency": "herbalism-kit",
+    "ability": "intelligence",
+    "utilize": [
+      {
+        "action": "Identify a plant",
+        "dc": 10
+      }
+    ],
+    "craft": ["Antitoxin", "Candle", "Healer’s Kit", "Potion of Healing"]
+  }
+}

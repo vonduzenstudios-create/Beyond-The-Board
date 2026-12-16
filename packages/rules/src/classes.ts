@@ -2,11 +2,12 @@ import { z } from 'zod';
 import { abilityModifier, type Ability } from './abilities';
 import type { ArmorTraining } from './armor';
 import type { RollModifier } from './dice';
+import type { WeaponProficiency } from './weapons';
 import { proficiencyBonusForLevel, totalOf } from './statistics';
 
 /**
  * The SRD 5.2.1 classes' core traits that character statistics need (C1b, ADR 0028): the Hit
- * Point Die, the saving throw proficiencies and (C2a) armour training ("Classes", each class's Core
+ * Point Die, the saving throw proficiencies, (C2a) armour training and (C3c) weapon proficiencies ("Classes", each class's Core
  * Traits table, pp. 28 to 77). Class features, subclasses and the rest of the Core Traits arrive with C3.
  */
 export const CLASS_IDS = [
@@ -31,7 +32,11 @@ export interface ClassCore {
   readonly hitPointDie: 6 | 8 | 10 | 12;
   readonly savingThrows: readonly [Ability, Ability];
   readonly armorTraining: ArmorTraining;
+  readonly weaponProficiencies: readonly WeaponProficiency[];
 }
+
+const SIMPLE: WeaponProficiency = { category: 'simple' };
+const MARTIAL: WeaponProficiency = { category: 'martial' };
 
 const training = (...kinds: (keyof ArmorTraining)[]): ArmorTraining => ({
   light: kinds.includes('light'),
@@ -46,72 +51,84 @@ export const CLASS_CORE: Readonly<Record<ClassId, ClassCore>> = {
     hitPointDie: 12,
     savingThrows: ['strength', 'constitution'],
     armorTraining: training('light', 'medium', 'shield'),
+    weaponProficiencies: [SIMPLE, MARTIAL],
   },
   bard: {
     name: 'Bard',
     hitPointDie: 8,
     savingThrows: ['dexterity', 'charisma'],
     armorTraining: training('light'),
+    weaponProficiencies: [SIMPLE],
   },
   cleric: {
     name: 'Cleric',
     hitPointDie: 8,
     savingThrows: ['wisdom', 'charisma'],
     armorTraining: training('light', 'medium', 'shield'),
+    weaponProficiencies: [SIMPLE],
   },
   druid: {
     name: 'Druid',
     hitPointDie: 8,
     savingThrows: ['intelligence', 'wisdom'],
     armorTraining: training('light', 'shield'),
+    weaponProficiencies: [SIMPLE],
   },
   fighter: {
     name: 'Fighter',
     hitPointDie: 10,
     savingThrows: ['strength', 'constitution'],
     armorTraining: training('light', 'medium', 'heavy', 'shield'),
+    weaponProficiencies: [SIMPLE, MARTIAL],
   },
   monk: {
     name: 'Monk',
     hitPointDie: 8,
     savingThrows: ['strength', 'dexterity'],
     armorTraining: training(),
+    weaponProficiencies: [SIMPLE, { category: 'martial', withAnyOf: ['light'] }],
   },
   paladin: {
     name: 'Paladin',
     hitPointDie: 10,
     savingThrows: ['wisdom', 'charisma'],
     armorTraining: training('light', 'medium', 'heavy', 'shield'),
+    weaponProficiencies: [SIMPLE, MARTIAL],
   },
   ranger: {
     name: 'Ranger',
     hitPointDie: 10,
     savingThrows: ['strength', 'dexterity'],
     armorTraining: training('light', 'medium', 'shield'),
+    weaponProficiencies: [SIMPLE, MARTIAL],
   },
   rogue: {
     name: 'Rogue',
     hitPointDie: 8,
     savingThrows: ['dexterity', 'intelligence'],
     armorTraining: training('light'),
+    weaponProficiencies: [SIMPLE, { category: 'martial', withAnyOf: ['finesse', 'light'] }],
   },
   sorcerer: {
     name: 'Sorcerer',
     hitPointDie: 6,
     savingThrows: ['constitution', 'charisma'],
     armorTraining: training(),
+    weaponProficiencies: [SIMPLE],
   },
   warlock: {
     name: 'Warlock',
     hitPointDie: 8,
     savingThrows: ['wisdom', 'charisma'],
     armorTraining: training('light'),
+    weaponProficiencies: [SIMPLE],
   },
   wizard: {
     name: 'Wizard',
     hitPointDie: 6,
     savingThrows: ['intelligence', 'wisdom'],
     armorTraining: training(),
+    weaponProficiencies: [SIMPLE],
   },
 };
 
@@ -143,6 +160,17 @@ export function characterProficiencyBonus(classes: readonly ClassLevel[]): numbe
 export function classSavingThrows(classes: readonly ClassLevel[]): readonly Ability[] {
   const initial = classes[0];
   return initial ? CLASS_CORE[initial.class].savingThrows : [];
+}
+
+/**
+ * Weapon proficiencies from the initial class (each class's Core Traits, pp. 28 to 77). What a
+ * later class grants when multiclassing is not modelled yet.
+ */
+export function classWeaponProficiencies(
+  classes: readonly ClassLevel[],
+): readonly WeaponProficiency[] {
+  const initial = classes[0];
+  return initial ? CLASS_CORE[initial.class].weaponProficiencies : [];
 }
 
 /**

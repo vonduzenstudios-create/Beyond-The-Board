@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 1,
+  "id": "war-pick",
+  "name": "War Pick",
+  "kind": "weapon",
+  "provenance": "srd-5.2.1",
+  "weightLb": 2,
+  "costCp": 500,
+  "weapon": {
+    "category": "martial",
+    "type": "melee",
+    "damage": {
+      "dice": {
+        "count": 1,
+        "die": 8
+      },
+      "type": "piercing"
+    },
+    "properties": {
+      "versatile": {
+        "count": 1,
+        "die": 10
+      }
+    },
+    "mastery": "sap"
+  }
+}

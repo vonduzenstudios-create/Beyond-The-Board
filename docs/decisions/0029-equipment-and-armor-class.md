@@ -5,8 +5,9 @@ equipment and derived Armor Class (`packages/rules/src/armor.ts`, `packages/cont
 Implemented for C2b: adventuring gear, equipment packs, starting quantities and coins, carried
 weight and carrying capacity (`packages/rules/src/carrying.ts`). Implemented for C2c: armour
 penalties on ability checks (`armorCheckEdges`, `session/src/adjudication/resolution.ts`). Runtime
-item instances, weapons, tools, ammunition, spellcasting foci, and armour penalties on attacks,
-saving throws, spellcasting and movement are planned with those systems.
+item instances and armour penalties on attacks, saving throws, spellcasting and movement are
+planned with those systems. Weapons, ammunition, tools and spellcasting foci are item kinds since
+C3c (ADR 0031 §11).
 Date: 2026-12-16
 
 ## Context
