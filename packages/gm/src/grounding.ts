@@ -177,17 +177,19 @@ function sentencesOf(text: string): string[] {
 }
 
 /**
- * A sentence as said, for comparing with what the audience knows: lower case, without a leading
- * "Name:" speaker tag, quotation marks or surrounding space.
+ * A sentence as said, split for comparing with what the audience knows: `body`, lower case and
+ * without a leading "Name:" tag, quotation marks or surrounding space, and `tag`, the text before
+ * that colon ('' if none). The tag is never exempt: it is grounded like any other prose, so
+ * "Behind the loose stone: <a known line>" still names the stone.
  */
-function bareSentence(sentence: string): string {
-  return sentence
-    .toLowerCase()
-    .replace(/[’']/g, "'")
-    .trim()
-    .replace(/^[a-z][a-z' -]{0,40}:\s*/, '')
+function splitSentence(sentence: string): { tag: string; body: string } {
+  const said = sentence.toLowerCase().replace(/[’']/g, "'").trim();
+  const tagged = /^([a-z][a-z' -]{0,40}):\s*/.exec(said);
+  const tag = tagged ? tagged[1]! : '';
+  const body = (tagged ? said.slice(tagged[0].length) : said)
     .replace(/^["“”']+|["“”']+$/g, '')
     .trim();
+  return { tag, body };
 }
 
 /**
@@ -209,10 +211,14 @@ function withoutKnownText(
   const known = new Set(
     knownThings(world, state, holder)
       .filter((thing) => audience.kind === 'character' || thing.knownBy === 'party')
-      .flatMap((thing) => sentencesOf(thing.text).map(bareSentence))
+      .flatMap((thing) => sentencesOf(thing.text).map((sentence) => splitSentence(sentence).body))
       .filter((sentence) => sentence.length > 0),
   );
   return sentencesOf(prose)
-    .filter((sentence) => !known.has(bareSentence(sentence)))
+    .map((sentence) => {
+      const { tag, body } = splitSentence(sentence);
+      // A known line is dropped; whatever tags it stays and is checked.
+      return known.has(body) ? tag : sentence;
+    })
     .join(' ');
 }

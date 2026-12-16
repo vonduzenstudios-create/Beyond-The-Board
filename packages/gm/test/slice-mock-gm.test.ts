@@ -266,6 +266,13 @@ describe('grounding lets known words and visible things through', () => {
     expect(check('The hidden switch is under a loose stone.')).toMatch(/loose-stone/);
     expect(check('A loose stone. The coin is under the loose stone.')).toMatch(/loose-stone/);
     expect(check('A loose stone, with the coin beneath.')).toMatch(/loose-stone/);
+    // A known line behind a made-up tag: the tag is still grounded (review of PR 98).
+    knows('party', 'Nobody has paid me in a month.');
+    expect(check('Hero: "Nobody has paid me in a month."')).toBeUndefined();
+    expect(check('Behind the loose stone: Nobody has paid me in a month.')).toMatch(/loose-stone/);
+    expect(check('Behind the loose stone: "Nobody has paid me in a month."')).toMatch(
+      /loose-stone/,
+    );
     // Known to one character alone: exempt only in a narration for that character.
     t.state.knowledge['party'] = blank;
     knows('character:hero-2', 'A loose stone.');
