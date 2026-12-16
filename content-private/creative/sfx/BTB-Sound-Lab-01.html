@@ -1,0 +1,196 @@
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Beyond the Board • Sound Lab 01</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;padding:0 4vw 30px;max-width:1420px;color:#eee9d9;background:radial-gradient(ellipse at 25% 30%,#10302f,transparent 54%),#090f12;font:14px system-ui;--gold:#edcb86;--mint:#8cdecd;--line:#30413f}
+header,nav,.row,label,footer{display:flex;align-items:center;justify-content:space-between;gap:10px}header{height:72px;border-bottom:1px solid var(--line)}b,small,output{font:600 11px monospace;letter-spacing:1.5px;color:var(--gold);text-transform:uppercase}h1,h2{font:normal 30px Georgia;margin:5px 0}h2{font-size:24px}button,select{cursor:pointer;font:inherit;color:inherit;background:#182527;border:1px solid #364542;padding:11px 14px;border-radius:7px}button:hover,button.active,select:hover{background:#25423f;border-color:var(--mint);color:#b8f9ea}button:active{transform:translateY(1px)}button:disabled{opacity:.5}main{display:grid;grid-template-columns:1.12fr 1fr;gap:20px;margin:14px 0}section,footer{background:#10191ce8;border:1px solid var(--line);border-radius:14px;overflow:hidden}.pad,footer{padding:20px}canvas{display:block;width:100%}#stage{height:346px;touch-action:none;cursor:grab;background:radial-gradient(ellipse,#21544e,#102e30 55%,#0b1b20)}.wide{flex:1}.primary{background:linear-gradient(#f5d999,#d9ad63);color:#241c10;font-weight:700;border-color:#e8c887}.controls{display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-top:18px}label{font-size:13px;color:#c6d0ca}input{accent-color:var(--mint);min-width:0;cursor:pointer;margin:8px 0 0;width:100%}nav button{flex:1}#pads{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:16px 0}#pads button{text-align:left;padding:10px 10px}#pads button:before{content:'▷';color:var(--gold);margin-right:9px}#pads button.active:before{content:'▶'}p,aside{color:#9eb4b1;line-height:1.55;font-size:13px}aside{text-align:center;margin:10px}#wave{height:54px;width:100%;min-width:0}footer{gap:20px;flex-wrap:wrap}#meter{flex:1;min-width:120px}.check{width:auto;margin:0}output{color:var(--mint)}#now{min-width:150px}#master{width:95px;margin:0}.top{padding:16px 20px;background:#102324}#hint{margin:0 0 14px}#scene{width:100%}
+@media(max-width:850px){main{grid-template-columns:1fr}header{height:96px}.row{flex-wrap:wrap}#stage{height:260px}header b{font-size:10px}h1{font-size:23px}#master{width:64px}.pad,footer{padding:14px}button,select{font-size:13px;padding:10px}#pads button{font-size:12px;padding:11px 6px}#pads button:before{margin-right:4px}}
+</style>
+<header><div><b>✧ &nbsp; Beyond the Board</b><h1>Sound Lab <span style="color:#73918c">/ 01</span></h1></div><label>Master<input id=master type=range value=65><output id=mv>65%</output></label></header>
+<main><section><div class="row top"><small>Throw table</small><select id=mat aria-label=Surface><option>Hardwood</option><option selected>Enchanted Glass</option><option>High Fantasy</option></select></div>
+<canvas id=stage aria-label="Drag and release to throw a d20"></canvas>
+<aside id=tip>Drag to throw or use the controls below.</aside>
+<div class=pad><div class=row><button class="wide primary" id=roll>Roll d20</button><button id=one>Natural 1</button><button id=twenty>Natural 20</button></div>
+<div class=controls><div><label for=power>Throw strength <output id=pv></output></label><input type=range id=power value=62 min=5></div><div><label for=ring>Resonance <output id=rv></output></label><input type=range id=ring value=34></div></div></div></section>
+<section class=pad><nav><button class=active id=dice>SFX-01 · Tabletop</button><button id=ui>SFX-02 · Interface</button></nav>
+<div class=row style="margin-top:20px"><h2 id=title>Dice & miniatures</h2><small id=count></small></div>
+<div id=pads></div><button id=scene></button><p id=hint style="margin-top:12px"></p>
+<label style="justify-content:start"><input type=checkbox id=hover class=check> Play hover ticks on cue buttons</label></section></main>
+<footer><div id=now><small id=take>Audition</small><h2 id=nameplate>Ready to listen</h2></div><div id=meter><canvas id=wave></canvas></div><div class=row><button id=replay disabled>Replay</button><button id=stop>Stop all</button><button id=save disabled>Save WAV</button></div></footer>
+<div class=row style="margin:13px 0"><small>Mix check</small><button id=bed>♫ &nbsp; Add music</button><button id=talk>GM narration</button><label><input class=check type=checkbox checked id=duck> Duck during speech</label><button id=reset>Reset mix</button></div>
+<aside>Music and narration are listening references. WAV exports contain only the selected effect at its original level.</aside>
+<script>
+const $=id=>document.getElementById(id),sr=48000,pi=Math.PI,T=2*pi
+const names=['Pickup','Hand rattle','Release','First impact','Bounce','Roll','Dice collision','Settle','Disappear','Natural 20','Natural 1','Mini pickup','Mini placement','Hover','Select','Confirm','Cancel','Open sheet','Close sheet','Change tab','Inventory','Journal','Equip','Spend resource','Invalid action','Notification','Turn begins','Level up','Sheet sequence','Two dice','Throw']
+const variants=[4,5,3,6,8,4,5,4,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,1,1,1]
+let ctx,fx,music,master,playing=new Set,last,stamp=0,mode=0,serial=0,face=20,seq={},speech=false
+function start(){
+ if(!ctx){ctx=new AudioContext();master=ctx.createGain();fx=ctx.createGain();music=ctx.createGain();fx.connect(master);music.connect(master);master.connect(ctx.destination);mix()}
+ ctx.resume()
+}
+function mix(){for(let [a,b] of [['master','mv'],['power','pv'],['ring','rv']])$(b).value=$(a).value+'%'
+ if(ctx){let d=speech&&$('duck').checked;for(let [node,v] of [[master,$('master').value/100],[fx,d?.72:1],[music,d?.3:1]])node.gain.setTargetAtTime(v,ctx.currentTime,d?.04:.13)}}
+for(let k of ['power','ring','master','duck'])$(k).oninput=mix
+mix()
+function render(id,n=1,m=$('mat').selectedIndex,p=$('power').value/100,r=$('ring').value/100,result=0){
+ let seed=1234567+id*9191+n*3199,R=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
+ let data=new Float32Array(sr*6),end=0,hits=[],pitch=.955+.09*R(),glass=[0,1,2.3][m]*r
+ function tone(t,f,d,a,attack=.0006,sweep=0,bow=false){
+ if(!a)return
+ let o=Math.round(t*sr),len=Math.round(d*sr),phase=0,l=0,z=0
+ end=Math.max(end,o+len)
+ let step=T*f*pitch/sr,k=Math.min(.96,step)
+ for(let i=0;i<len;i++){
+ let u=i/len,env=Math.min(1,i/(attack*sr))*Math.exp(-5.6*u)*(1-u*u)
+ phase+=step*(1+sweep*u)
+ let sample=Math.sin(phase)
+ if(bow){l+=k*(R()*2-1-l);z+=k*(l-z);sample=(l-z)*3}
+ data[o+i]+=a*sample*env
+ }}
+ function dust(t,f,d,a,at=.0004){tone(t,f,d,a,at,0,true)}
+ function bell(t,f,d,a,at=.003){[1,2.013,3.94,6.25].forEach((v,i)=>tone(t,f*v,d/(1+.45*i),a*[1,.28,.105,.04][i],at))}
+ function notes(t,arr,d=.09,a=.105,tail=.56){arr.forEach((f,i)=>bell(t+i*d,f,tail,a,.008))}
+ function tap(t,a=1,kind=0){
+ let q=.91+.18*R(),wood=m===0&&kind===0
+ dust(t,5900,.019,.32*a);dust(t,1200,.043,.24*a)
+ let modes=kind?[670,1470,2950,4830]:wood?[169,322,695,1150]:[268,716,1642,3550]
+ modes.forEach((f,i)=>tone(t,f*q,[.084,.048,.034,.019][i],a*[.21,.14,.105,.068][i],.00025,-.09))
+ if(!kind){tone(t,wood?105:145,.11,.115*a,.001,-.38);bell(t,1174,.49,glass*a*.087);tone(t,2793,.25,.054*glass*a);if(m===2)bell(t+.019,1760,.72,glass*a*.045,.012)}
+ }
+ function paper(t,f=1450){for(let j=0;j<24;j++)dust(t+j*.009,f*(.5+R()),.055+R()*.09,(.06+.12*R())*Math.sin(pi*j/24),.01)}
+ function cue(i,t){
+ switch(i){
+ case 0:dust(t,850,.13,.23);tap(t+.046,.52,1);break
+ case 1:for(let j=0;j<18;j++)tap(t+j*.037+R()*.021,.14+R()*.36,1);dust(t,600,.76,.14,.11);break
+ case 2:dust(t,1300,.24,.32,.044);tap(t,.29,1);break
+ case 3:tap(t,.45+.65*p);break
+ case 4:tap(t,.56);tap(t+.128,.31);break
+ case 5:for(let j=0;j<12;j++)tap(t+.028*j+.002*j*j,.36-j*.023);break
+ case 6:tap(t,.9,1);tap(t+.009,.52,1);break
+ case 7:tap(t,.34);tap(t+.054,.21);tap(t+.089,.13);break
+ case 8:dust(t,2900,.39,.14,.06);notes(t,[1568,1175,784],.047,.056);break
+ case 9:notes(t,[392,587,784,988,1175,1568],.068,.109,1.38);tone(t,196,1.65,.14,.09);dust(t,3200,.8,.12,.15);break
+ case 10:tone(t,149,1.2,.21,.012,-.48);tone(t,102,1.35,.16,.035,-.35);bell(t,311,.66,.075);bell(t+.17,233,.8,.074);break
+ case 11:dust(t,450,.2,.38);tone(t+.068,212,.16,.17,.003,.48);break
+ case 12:tap(t,.84);tone(t,96,.23,.27,.002,-.45);dust(t+.042,480,.15,.25);break
+ case 13:bell(t,1568,.067,.044);dust(t,4300,.015,.057);break
+ case 14:bell(t,987,.15,.104);tone(t,370,.08,.105);dust(t,3700,.017,.13);break
+ case 15:notes(t,[784,1175],.067);break
+ case 16:notes(t,[659,440],.057,.087,.27);break
+ case 17:dust(t,2350,.51,.19,.106);notes(t,[392,587,988,1175],.043,.071,.81);tone(t,245,.44,.075,.06,1.1);break
+ case 18:dust(t,1250,.33,.21,.05);notes(t,[880,587,392],.04,.064,.39);break
+ case 19:tone(t,690,.14,.079,.012,.65);dust(t,3200,.112,.146,.014);bell(t+.074,1175,.119,.065);break
+ case 20:paper(t,520);dust(t,280,.39,.36);tap(t+.205,.3,1);break
+ case 21:paper(t);dust(t+.178,2400,.102,.23);tone(t+.197,175,.078,.092);break
+ case 22:dust(t,900,.22,.34);tap(t+.124,.59,1);bell(t+.125,1382,.29,.083);tone(t+.125,2210,.36,.047);break
+ case 23:tone(t,990,.335,.132,.006,-.72);bell(t+.07,495,.4,.073);break
+ case 24:for(let j of [0,.088]){tone(t+j,172,.105,.19,.002,-.21);dust(t+j,690,.06,.24)}break
+ case 25:bell(t,659,1.05,.131);tone(t,1043,.49,.053);tone(t,1313,.62,.039);break
+ case 26:tone(t,147,.62,.218,.005,-.17);bell(t+.031,440,.81,.102);bell(t+.115,880,.56,.056);break
+ case 27:notes(t,[294,440,587,740,880,1175,1480,1760],.091,.105,1.6);[147,220,294].forEach(f=>tone(t+.32,f,1.78,.077,.19));dust(t,2100,1.4,.193,.28);break
+ case 28:[17,19,21,20,22,15,18].forEach((c,j)=>cue(c,t+[0,.72,1.07,1.64,2.18,2.66,3.22][j]));break
+ case 29:case 30:
+ cue(2,t);let time=.16+.23*p,dt=.093+.18*p
+ for(let j=0;j<7;j++){hits.push(time);tap(time,(.45+.62*p)*.69**j);if(i===29)tap(time+.04+R()*.044,.71*.67**j);time+=dt;dt*=.69}
+ if(i===29)cue(6,hits[1]+.03)
+ if(result===1||result===20)cue(result===1?10:9,time+.17);break
+ }}
+ cue(id,0);let pcm=data.slice(0,end+480);for(let i=0;i<pcm.length;i++)pcm[i]=.88*Math.tanh(pcm[i]*1.45)
+ return {pcm,hits,id,n,result,m,other:1+Math.floor(Math.random()*20)}
+}
+function send(pcm,bus=fx,loop=false){
+ let b=ctx.createBuffer(1,pcm.length,sr);b.copyToChannel(pcm,0)
+ let s=ctx.createBufferSource();s.buffer=b;s.connect(bus);s.loop=loop;s.start()
+ if(!loop){playing.add(s);s.onended=()=>playing.delete(s)}return s}
+function halt(){for(let s of playing)s.stop();playing.clear();serial++}
+function play(a){
+ start();halt();last=a;let {pcm,hits,id,n,result}=a
+ $('save').disabled=$('replay').disabled=false
+ $('take').textContent='Take '+n+'  /  '+(pcm.length/sr).toFixed(2)+' s'
+ $('nameplate').textContent=names[id]
+ document.querySelectorAll('#pads button').forEach(b=>b.classList.toggle('active',+b.dataset.id===id))
+ let gen=serial;stamp=ctx.currentTime;send(pcm)
+ function frame(){
+ if(gen!==serial)return
+ let t=ctx.currentTime-stamp
+ if(hits.length){
+ let j=hits.filter(h=>h<=t).length,l=hits[j-1]||0,u=j===hits.length?1:(t-l)/(hits[j]-l),progress=Math.min(1,t/hits.at(-1))
+ if(progress===1)face=result
+ draw(progress===1?0:Math.sin(pi*u)*64*.58**j,progress===1?0:(progress-1)*T*1.6,progress===1?face:1+Math.floor(t*21)%20,id===29,progress)
+ $('tip').textContent=progress===1?'Settled  ·  '+(id===29?result+' + '+a.other:result)+'  ·  '+$('mat').options[a.m].text:'Rolling…'
+ }else{draw(0,0,face);$('tip').textContent='Previewing  ·  '+names[id]}
+ wave(t*sr/pcm.length)
+ if(t<pcm.length/sr)requestAnimationFrame(frame)
+ }frame()
+}
+function audition(i,result=0){let n=seq[i]=((seq[i]||0)%variants[i])+1;play(render(i,n,undefined,undefined,undefined,result))}
+function roll(x){audition(30,x||Math.floor(Math.random()*20)+1)}
+$('roll').onclick=()=>roll();$('twenty').onclick=()=>roll(20);$('one').onclick=()=>roll(1)
+$('replay').onclick=()=>play(last)
+let hoverTime=0
+function tabs(ui){
+ mode=ui;$('dice').classList.toggle('active',!ui);$('ui').classList.toggle('active',!!ui)
+ $('title').textContent=ui?'Navigation & actions':'Dice & miniatures'
+ $('pads').replaceChildren()
+ let total=0
+ for(let i=ui?13:0;i<(ui?28:13);i++){
+ total+=variants[i];let b=document.createElement('button');b.dataset.id=i;b.textContent=names[i];b.onclick=()=>audition(i)
+ b.onpointerenter=e=>{if(e.pointerType==='mouse'&&$('hover').checked&&ctx&&performance.now()-hoverTime>130){send(render(13).pcm);hoverTime=performance.now()}}
+ $('pads').append(b)}
+ $('count').textContent=total+' takes'
+ $('scene').textContent=ui?'▷   Play character sheet sequence':'▷   Throw two dice'
+ $('hint').textContent=ui?'Open, switch tabs, turn a page, check inventory, equip, confirm and close.':'Click a cue again for another take. Replay repeats the exact sound.'
+}
+$('scene').onclick=()=>mode?audition(28):audition(29,1+Math.floor(Math.random()*20))
+$('dice').onclick=()=>tabs(0);$('ui').onclick=()=>tabs(1);tabs(0)
+function paint(id){let c=$(id),w=c.clientWidth,h=c.clientHeight,d=Math.min(2,devicePixelRatio);if(c.width!==Math.round(w*d)||c.height!==Math.round(h*d)){c.width=w*d;c.height=h*d}let g=c.getContext('2d');g.setTransform(d,0,0,d,0,0);g.clearRect(0,0,w,h);return [g,w,h]}
+function wave(x=0){let [g,w,h]=paint('wave'),buf=last?.pcm
+ for(let i=0;i<w;i+=3){let a=0;if(buf)for(let j=Math.floor(i/w*buf.length);j<Math.min(buf.length,(i+3)/w*buf.length);j+=2)a=Math.max(a,Math.abs(buf[j]))
+ g.fillStyle=i/w<x?'#edcb86':'#75bbad';let y=1+a**.65*24;g.fillRect(i,h/2-y,1.6,2*y)}}
+function draw(y=0,rot=0,num=face,pair=false,progress=1){
+ let [g,w,h]=paint('stage');g.translate(w/2,h/2);let scale=Math.min(h/300,w/355);g.scale(scale,scale)
+ function line(points,color,fill){g.beginPath();points.forEach(v=>g.lineTo(...v));g.closePath();if(fill){g.fillStyle=fill;g.fill()}g.strokeStyle=color;g.stroke()}
+ function polar(a,r){return [Math.cos(a)*r,Math.sin(a)*r]}
+ for(let i=0;i<150;i++){g.fillStyle='rgba(247,220,146,'+(.14+.38*Math.cos(i)**2)+')';g.fillRect(Math.sin(i*31)*330,Math.cos(i*13)*145,i%3?1:2,1.4)}
+ for(let r of [103,111,132,135,182,219]){g.beginPath();g.arc(0,0,r,0,T);g.strokeStyle=r===132?'#b99e626e':'#9edbcc33';g.stroke()}
+ for(let i=0;i<96;i++){let a=T*i/96;line([polar(a,114),polar(a,i%4?118:126)],'#d9c48b77');if(!(i%12))line([polar(a,126),polar(a+.035,134),polar(a,143),polar(a-.035,134)],'#dec386','#376455')}
+ function die(x,val,angle){
+ g.save();g.translate(x,8);if(pair)g.scale(.7,.7)
+ g.beginPath();g.ellipse(0,72,67,11,0,0,T);g.fillStyle='#04121388';g.fill()
+ g.translate(0,-y);g.rotate(angle)
+ let out=Array.from({length:6},(_,i)=>polar(i*pi/3-pi/2,84)),inn=[0,1,2].map(i=>polar(i*T/3+pi/2,53)),edge='#e7d499'
+ let colors=['#38877d','#19574f','#103534','#0d292b','#236258','#63aa93']
+ for(let i=0;i<3;i++){
+ let a=out[i*2],b=out[i*2+1],c=out[(i*2+2)%6],v=inn[(i+2)%3],u=inn[(i+1)%3]
+ line([u,a,v],edge,colors[i*2]);line([a,b,v],edge,colors[i*2+1]);line([b,c,v],edge,colors[(i*2+2)%6])
+ }
+ let grad=g.createLinearGradient(0,-26,0,53);grad.addColorStop(0,'#246358');grad.addColorStop(1,'#091e24');line(inn,edge,grad)
+ g.fillStyle='#ffedb6';g.textAlign='center';g.font='bold 34px Georgia';g.fillText(val,0,11)
+ g.font='16px Georgia';for(let i=0;i<3;i++){g.rotate(T/3);g.fillText([7,13,4,18].filter(x=>x!==val)[i],0,-41)}
+ g.restore()}
+ die((pair?-63:0)-(1-progress)*90,num,rot);if(pair)die(63+(1-progress)*60,last.other,-rot)
+}
+window.onresize=()=>{draw();wave()};draw();wave()
+let pos
+$('stage').onpointerdown=e=>{start();pos=[e.clientX,e.clientY];$('stage').setPointerCapture(e.pointerId);send(render(0).pcm)}
+$('stage').onpointerup=e=>{if(!pos)return;let d=Math.hypot(e.clientX-pos[0],e.clientY-pos[1]);if(d>4)$('power').value=Math.min(100,d*.6);pos=null;mix();roll()}
+$('stage').onpointercancel=()=>pos=null
+function wav(pcm){
+ let b=new ArrayBuffer(44+pcm.length*2),v=new DataView(b)
+ for(let [k,t] of [[0,'RIFF'],[8,'WAVEfmt '],[36,'data']])for(let i=0;i<t.length;i++)v.setUint8(k+i,t.charCodeAt(i))
+ for(let [k,a] of [[4,b.byteLength-8],[16,16],[20,1],[22,1],[24,sr],[28,sr*2],[32,2],[34,16],[40,b.byteLength-44]])(k===20||k===22||k===32||k===34)?v.setUint16(k,a,true):v.setUint32(k,a,true)
+ pcm.forEach((x,i)=>v.setInt16(44+i*2,x*32767,true));return new Uint8Array(b)}
+$('save').onclick=()=>{let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([wav(last.pcm)],{type:'audio/wav'}));a.download='BTB-'+names[last.id].replaceAll(' ','-')+'-'+last.n+'.wav';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)}
+let bed,voice
+$('bed').onclick=()=>{
+ start();if(bed){bed.stop();bed=null;$('bed').textContent='♫  Add music';return}
+ let b=new Float32Array(12*sr)
+ ;[146.83,110,130.81,98].forEach((f,j)=>[1,1.5,2.4,3,2,1.5].forEach((k,l)=>{
+ for(let i=0;i<2*sr;i++){let t=i/sr,x=T*t*k*f;b[((j*3+l*.5)*sr+i)%b.length]+=.057*Math.min(1,t*90)*Math.exp(-3*t)*(Math.sin(x)+.34*Math.sin(2.006*x)+.13*Math.sin(3*x))}}))
+ bed=send(b,music,true);$('bed').textContent='Ⅱ  Stop music'}
+function hush(){if(voice){voice=null;speechSynthesis.cancel()}speech=false;mix();$('talk').textContent='GM narration'}
+$('talk').onclick=()=>{start();if(voice)return hush()
+ if(!window.speechSynthesis){$('talk').textContent='Speech unavailable';return}
+ voice=new SpeechSynthesisUtterance('The innkeeper sets down his lantern. Beneath the floorboards, you hear a faint scratching. Then, from the far side of the cellar, three slow knocks. What do you do?')
+ let v=voice;v.lang='en-US';v.rate=.91;v.pitch=.9;v.volume=$('master').value/100;v.onstart=()=>{if(v===voice){speech=true;mix();$('talk').textContent='Stop narration'}};v.onend=v.onerror=e=>{if(v===voice){voice=null;hush();if(e.error)$('talk').textContent='Voice unavailable'}};speechSynthesis.speak(v)}
+$('stop').onclick=()=>{halt();if(bed)$('bed').click();hush();draw();wave();$('tip').textContent='Stopped · Drag to throw or select a cue.'}
+$('reset').onclick=()=>{$('stop').click();$('power').value=62;$('ring').value=34;$('master').value=65;$('mat').selectedIndex=1;$('duck').checked=true;$('hover').checked=false;mix()}
+</script></html>

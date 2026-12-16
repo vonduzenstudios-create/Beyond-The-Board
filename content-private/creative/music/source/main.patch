@@ -1,0 +1,20 @@
+--- a/apps/client/src/app/bootstrap.ts
++++ b/apps/client/src/app/bootstrap.ts
+@@ -32,6 +32,7 @@
+ import { installXrEmulatorIfRequested } from '../dev/xr-emulator';
+ import { startLocalGame } from '../local/local-game';
+ import { GameClient } from '../net/game-client';
++import { areaFor, installMusic } from '../audio/music';
+ import { SpeechDirector, spokenPacing } from '../speech/director';
+ import { browserEngine } from '../speech/engine';
+ import { localSettingsStore } from '../speech/settings';
+@@ -157,6 +158,9 @@
+     };
+   }
+   const client = new GameClient(transport, ui);
++  const music = installMusic(container, (cue) => import.meta.env.BASE_URL + 'music/' + cue + '.mp3');
++  client.onUpdate(({ view }) => music.setArea(areaFor(view.location.id)));
++  effect(() => music.setSpeaking(speech.speaking.value !== null));
+   client.onSessionChange(() => window.location.reload());
+   client.onUpdate((update) => speech.receiveUpdate(update));
+   client.onNarration((chunk) =>
