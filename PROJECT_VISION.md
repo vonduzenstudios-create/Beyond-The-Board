@@ -1,12 +1,11 @@
-> **Document status (updated 2026-12-15).** This is the original product vision, preserved as the
+> **Document status (updated 2026-12-16).** This is the original product vision, preserved as the
 > long-term source of intent. Two kinds of change have been made since it was written:
 >
 > 1. **Terminology.** "Dungeon Master" / "DM" now read "Game Master" / "GM" throughout, at the
 >    owner's direction. User-facing terms are centralized in code so branding can change later.
-> 2. **Approved amendments.** The owner approved an architecture review with adjustments. Those
->    amendments are summarized in the appendix at the end of this file and recorded in full in
->    `docs/ARCHITECTURE_REVIEW.md` and `docs/decisions/`. Where they differ from the body text,
->    the amendments win.
+> 2. **Approved amendments.** Appendix A records the owner's decisions and takes precedence
+>    over the original text. See `docs/ARCHITECTURE_REVIEW.md` and `docs/decisions/` for
+>    architectural reasoning.
 >
 > What is actually implemented is tracked in `docs/ROADMAP.md`, not here. Section 23 below
 > describes the first milestone only and is not a standing instruction to restart the project.
@@ -40,6 +39,10 @@ when discretionary checks are appropriate, improvises narrative
 outcomes, and responds to the evolving world.
 
 The game engine maintains authoritative mechanical state.
+
+Use theater of the mind for exploration and roleplay. Keep
+combat tactically precise. See Appendix A for how to judge
+when a detail matters to the players.
 
 The experience should capture the feeling of sitting around a real
 table with friends, playing a tabletop RPG with a talented human
@@ -1830,7 +1833,7 @@ large quantities of unfinished features.
 Begin.
 
 ============================================================
-APPENDIX A. APPROVED AMENDMENTS (2026-12-15)
+APPENDIX A. APPROVED AMENDMENTS (updated 2026-12-16)
 ============================================================
 
 Summary only. Full reasoning: docs/ARCHITECTURE_REVIEW.md. Decisions:
@@ -1869,6 +1872,56 @@ Adjudication and Rule of Cool
 - Degrees of success and failure only through labelled campaign
   settings or discretionary rulings. No automatic natural 20 or
   natural 1 results on ability checks under standard SRD rules.
+
+Theater of the mind and tactical combat (approved 2026-12-16)
+
+The fun of roleplay comes from imagining a plan together and
+discovering what happens. Start with what the players want to
+try. The 3D world helps the table picture the scene. It cannot
+show everything the characters could reasonably find or do.
+
+- In combat, apply the tactical rules consistently. Position,
+  range, occupancy, timing and action costs matter. Players can
+  still improvise within those rules.
+- In exploration and social play, default to theater of the
+  mind. Assume routine movement and cooperation. Use the scene
+  to judge what is close, visible or accessible. Ask for exact
+  placement or measure distance only when it could change a
+  meaningful choice, risk or outcome. Explain the stakes first.
+- Every GM, even a strict one, can supply ordinary details that
+  fit the setting. Respect established facts, secrets and real
+  obstacles. A missing prop, interaction button or animation
+  alone is never a reason to refuse a plausible attempt.
+- Let straightforward actions succeed. When the outcome is
+  uncertain and failure matters, roll for what is at stake.
+  Give a teammate's contribution a chance to change that risk.
+  Avoid making players roll through every step of a plan.
+- Rules still govern character abilities, costs and lasting
+  consequences. The GM judges the circumstances. The session
+  validates mechanical changes, including resources, movement
+  and effects. Honor committed checks and confirmed results.
+
+Use these examples to test the general principle across adventures.
+
+- A willing companion standing in a doorway steps aside as the
+  party passes. A guard deliberately barring the way is a
+  problem the players get to solve.
+- In a dusty dungeon a player can scoop up dirt even if the
+  floor model shows none. Let them try to distract or blind
+  someone with it. The dirt is easy to find. The attempt
+  does not automatically impose the Blinded condition.
+- One player dances to draw a merchant's attention while another
+  uses Misty Step to get behind the stall and take bread. If a
+  visible landing spot is plainly available nearby, skip the
+  measuring. The session still checks whether the character
+  can cast the spell and accounts for its cost. Consider who
+  might hear the spell or see the theft. If discovery is
+  the risk, the GM might call for Stealth. A solid screen that
+  hides the entire destination would change the plan.
+
+When designing or reviewing a feature, ask whether a GM at the
+table would stop play for this detail. If it changes nothing
+the players can decide or experience, keep the scene moving.
 
 Secret information
 - Adjudication context and narration context are separate. The
