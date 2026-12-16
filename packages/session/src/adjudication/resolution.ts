@@ -74,7 +74,11 @@ export function resolveWith(
   const outcome = applyConsequences(world, state, record.actorId, consequences, {
     targetIds: record.targetIds,
     how: record.roll || interaction ? 'roll' : 'no-roll',
-    ...(interaction ? { authored: true } : {}),
+    ...(interaction
+      ? { authored: true, result: interaction.result }
+      : record.roll
+        ? { result: record.roll.success ? ('success' as const) : ('failure' as const) }
+        : {}),
     ...(record.check ? { purpose: record.check.purpose } : {}),
   });
   const resolved: PendingEvent[] = interaction

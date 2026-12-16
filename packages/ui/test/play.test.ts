@@ -8,6 +8,7 @@ import {
   suggestRoute,
   type CommandInput,
 } from '../src/view-models/play';
+import { expendedFor, resourceCorrectionText } from '../src/view-models/resources';
 import { createUiState } from '../src/view-models/ui-state';
 
 const ADVANTAGE: DiceRequest = {
@@ -438,5 +439,142 @@ describe('the play view-model', () => {
     // A reconnect delivers the same view again: nothing doubles.
     ui.view.value = view({ transcript, chronicle });
     expect(kinds()).toEqual(['action', 'roll', 'narration']);
+  });
+});
+
+describe('tracked resources (C5b)', () => {
+  const limits = {
+    hitPointMaximum: 38,
+    spellSlots: [4, 3, 2],
+    uses: [{ id: 'channel-divinity', name: 'Channel Divinity', uses: 2 }],
+  };
+  const withHero = (expended?: unknown) =>
+    view({
+      creatures: [
+        {
+          entityId: 'hero',
+          templateId: 'demo-cleric',
+          name: 'Aveline Marsh',
+          position: { x: 360, y: 0, z: 360 },
+          ...(expended ? { expended } : {}),
+        },
+      ],
+    } as unknown as Partial<PlayerView>);
+
+  function tracked(current: PlayerView) {
+    const ui = createUiState();
+    ui.view.value = current;
+    const sent: CommandInput[] = [];
+    const model = createPlayModel({
+      ui,
+      submit: (command) => sent.push(command),
+      hostNow: () => 0,
+      resourceLimits: (templateId) => (templateId === 'demo-cleric' ? limits : undefined),
+    });
+    return { model, sent };
+  }
+
+  it('shows what is left from the derived limits and what the view says is spent', () => {
+    const { model } = tracked(
+      withHero({ hitPointsLost: 8, spellSlots: { '3': 1 }, uses: { 'channel-divinity': 2 } }),
+    );
+    const tracker = model.tracker.value!;
+    expect(tracker.hitPoints).toMatchObject({ remaining: 30, maximum: 38, expended: 8 });
+    expect(tracker.spellSlots.map((s) => [s.label, s.remaining, s.maximum])).toEqual([
+      ['Level 1 spell slots', 4, 4],
+      ['Level 2 spell slots', 3, 3],
+      ['Level 3 spell slots', 1, 2],
+    ]);
+    expect(tracker.uses.map((u) => [u.label, u.remaining])).toEqual([['Channel Divinity', 0]]);
+  });
+
+  it('tracks nothing for a stat block or without limits', () => {
+    expect(tracked(view()).model.tracker.value).toBeUndefined();
+    expect(setup(withHero()).model.tracker.value).toBeUndefined();
+  });
+
+  it('sends amounts spent, clamped, and nothing when nothing would change', () => {
+    const { model, sent } = tracked(withHero({ hitPointsLost: 8, spellSlots: {}, uses: {} }));
+    const tracker = model.tracker.value!;
+    expect(expendedFor(tracker.hitPoints, 30)).toBeUndefined();
+    expect(expendedFor(tracker.hitPoints, -5)).toBe(38);
+    expect(expendedFor(tracker.hitPoints, 100)).toBe(0);
+    expect(expendedFor(tracker.spellSlots[0]!, 3)).toBe(1);
+    model.correctResource({ kind: 'spell-slot', level: 1 }, 1);
+    expect(sent).toEqual([
+      {
+        type: 'CorrectCharacterResource',
+        payload: { characterId: 'hero', resource: { kind: 'spell-slot', level: 1 }, expended: 1 },
+      },
+    ]);
+  });
+
+  it('writes a correction into the log as a notice everyone reads the same way', () => {
+    const item: TranscriptItem = {
+      kind: 'resource',
+      characterId: 'hero',
+      resource: { kind: 'hit-points' },
+      label: 'Hit Points',
+      from: 0,
+      to: 8,
+      maximum: 38,
+    };
+    const { model } = tracked(withHero());
+    const current = withHero();
+    const { model: logged } = tracked({
+      ...current,
+      transcript: [{ seq: 2, private: false, item }],
+    });
+    expect(model.log.value).toEqual([]);
+    expect(logged.log.value).toEqual([
+      { key: 'resource-2', kind: 'notice', text: 'Aveline Marsh: Hit Points 30 of 38 (was 38).' },
+    ]);
+    expect(
+      resourceCorrectionText(
+        {
+          ...item,
+          resource: { kind: 'spell-slot', level: 1 },
+          label: 'Level 1 spell slots',
+          from: 1,
+          to: 2,
+          maximum: 4,
+        },
+        'Aveline Marsh',
+      ),
+    ).toBe('Aveline Marsh: Level 1 spell slots 2 of 4 left (was 3).');
+  });
+});
+
+describe('room descriptions in the log (task #87)', () => {
+  const room = (seq: number, regionName: string, text: string) => ({
+    seq,
+    private: false,
+    item: {
+      kind: 'room',
+      locationId: 'cave',
+      regionId: regionName.toLowerCase(),
+      regionName,
+      mode: 'first',
+      text,
+    },
+  });
+
+  it('heads a description with the room’s name only when the prose does not already say it', () => {
+    const transcript = [
+      room(1, 'Courtyard', 'The courtyard is paved with cracked flagstones.'),
+      room(2, 'Cellar', 'Damp walls close in. The Courtyard lies north of you.'),
+      // Part of a word is not the room's name.
+      room(3, 'Hall', 'A shallow pool fills the floor.'),
+      room(4, 'Great Hall', 'Banners hang in the great hall.'),
+      room(5, 'Hall', 'Hall.'),
+    ] as unknown as PlayerView['transcript'];
+    const { model } = setup(view({ transcript }));
+    expect(model.log.value.map((entry) => [entry.title, entry.text])).toEqual([
+      [undefined, 'The courtyard is paved with cracked flagstones.'],
+      ['Cellar', 'Damp walls close in. The Courtyard lies north of you.'],
+      ['Hall', 'A shallow pool fills the floor.'],
+      [undefined, 'Banners hang in the great hall.'],
+      [undefined, 'Hall.'],
+    ]);
   });
 });

@@ -483,21 +483,39 @@ The GM shares one when it answers what was actually asked and the NPC is willing
 gives up a topic that reveals a secret without a check (the engine refuses it). Write `limits` and
 `movedBy` to say what it takes.
 
-**Disclosure conditions (proposed, awaiting owner approval; not implemented).** Live play showed
-that an authored topic needs more than its text: when it is relevant and when the NPC shares it.
-Proposed optional fields on a `knows` or `believes` entry, all server-only:
+**Disclosure conditions (implemented, task #74; owner-approved 2026-12-16).** An authored topic
+can say when it is relevant and when the NPC shares it. Three optional fields on a `knows` or
+`believes` entry, all server-only (never in a client view, a handout or narration):
 
-- `about`: a short phrase saying what questions it answers ("the night of the theft"), so relevance
-  does not hang on the topic's name;
-- `shareWhen`: a condition (section 4.6, for example `{ "attitude-at-least": ["warden",
-"friendly"] }` or a `state-is`) under which the NPC tells it freely, with no roll;
-- `guarded: true`: outside `shareWhen` it takes a check (persuasion, deception, intimidation or
-  insight-led leverage) whose success permits the `tell`; without `guarded`, it is simply not told
-  outside `shareWhen`.
+```json
+{
+  "topic": "hidden stair",
+  "text": "There's a back stair behind the east gear.",
+  "secretId": "hidden-stair",
+  "about": "another way up the tower",
+  "shareWhen": { "attitude-at-least": ["warden", "friendly"] },
+  "guarded": true
+}
+```
 
-The session would enforce `shareWhen` and `guarded` like any other condition; the GM keeps judging
-relevance from `about` and the player's words. Until approved, the rule above (hostile NPCs and
-secret-revealing topics) and the GM's judgement apply.
+- `about`: a short phrase saying what questions the topic answers ("the night of the theft"), so
+  relevance does not hang on the topic's name. The GM judges it from the player's meaning and the
+  conversation; no exact words are needed.
+- `shareWhen`: a condition (section 4.6, for example `attitude-at-least` or a `state-is`) under
+  which the NPC tells the topic freely, with no roll. Ordinary conversation needs no check.
+- `guarded: true`: while `shareWhen` does not hold, a successful check (persuasion, deception,
+  intimidation or insight-led leverage) permits the `tell`; a failed check never does. Without
+  `guarded`, an unmet `shareWhen` keeps the topic untold, and no check changes that until the
+  circumstances do. `guarded` without `shareWhen` means the topic always takes a check.
+
+The session enforces `shareWhen` and `guarded` for a `tell` and for a secret discovered by talking
+to the NPC, and re-reads the condition every time, so players who change the circumstances (win
+the NPC over, set the state) open the topic up. The GM sees each topic's `about` and how it may be
+shared now (`free`, `check` or `withheld`) and keeps judging relevance and creative approaches.
+An authored interaction's own outcome is the author's decision and is not held back. A topic with
+none of these fields behaves as before, and a hostile NPC still never gives up a topic that
+reveals a secret without a check. Content validation rejects a `shareWhen` that names a state,
+NPC, object, secret, region or objective the adventure does not have.
 
 ### 4.8a A disguised creature (implemented, R5)
 
@@ -697,7 +715,12 @@ The front matter has exactly these three keys (one `key: value` per line; quotes
 file is `handouts/<id>.md`, `revealedBy` is a secret of the same adventure, and the text is plain
 (blank lines separate paragraphs; no Markdown formatting is rendered). A handout appears in the
 journal of whoever learns that secret: the whole table for a party discovery, one player for a
-private one. Images are not supported yet. To hand players something at the start, put it in the
+private one. The first time a player learns of a handout, its text opens beside the play panel
+(they can put it away and reopen it from Handouts); it does not open again on a reload, a
+reconnect or when a character's copy becomes the party's. Narration names a new handout rather
+than reading it out, and leaves out a secret's clue only when the NPC's answer that revealed it,
+or its handout, already says all of the clue; an answer that says less ("Try the shed.") is
+followed by the clue (task #87, implemented). Images are not supported yet. To hand players something at the start, put it in the
 room description or the objective instead.
 
 ### 4.13 Walkthrough tests

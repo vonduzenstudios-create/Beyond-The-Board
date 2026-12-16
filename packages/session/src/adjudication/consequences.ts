@@ -1,4 +1,11 @@
-import { npcKnowsSecret, npcTopic, type InteractiveObject } from '@btb/content';
+import {
+  npcKnows,
+  npcKnowsSecret,
+  npcTopic,
+  type InteractiveObject,
+  type TopicDisclosure,
+} from '@btb/content';
+import { topicDisclosure } from '../disclosure';
 import type { GameEvent, Holder } from '@btb/protocol';
 import {
   attitudeRank,
@@ -117,6 +124,11 @@ export interface ApplyScope {
    * someone who tells it; finding what is hidden in the room takes looking (R4b review).
    */
   readonly purpose?: ActionPurpose;
+  /**
+   * Which outcome of a rolled check this is, when known (task #74): a failed check never gets a
+   * guarded topic told.
+   */
+  readonly result?: 'success' | 'failure';
 }
 
 /**
@@ -373,12 +385,22 @@ export function applicabilityProblem(
       );
       const willing = tellers.filter(
         (placement) =>
-          scope.how !== 'no-roll' || state.creatures[placement.entityId]!.attitude !== 'hostile',
+          (scope.how !== 'no-roll' ||
+            state.creatures[placement.entityId]!.attitude !== 'hostile') &&
+          (scope.authored === true ||
+            npcKnows(placement.npc).some(
+              (entry) =>
+                entry.secretId === secret.id &&
+                disclosureProblem(world, state, '', entry.topic, entry, scope) === undefined,
+            )),
       );
       if (searchable || willing.length > 0) return undefined;
       const unwilling = tellers[0];
       if (unwilling) {
         const name = nameOf(world, state, unwilling.entityId);
+        const entry = npcKnows(unwilling.npc).find((known) => known.secretId === secret.id);
+        const held = entry && disclosureProblem(world, state, name, entry.topic, entry, scope);
+        if (held) return held;
         return impossible(
           `${name} is hostile and would not reveal ${secret.name} for the asking: answer guardedly or not at all, or ask for a check (Influence) whose success permits the discovery.`,
         );
@@ -479,7 +501,7 @@ export function applicabilityProblem(
     case 'set-state':
       return stateChangeProblem(world, state, consequence.id, consequence.value);
     case 'tell':
-      return tellProblem(world, state, actorId, consequence, targetIds, scope.how);
+      return tellProblem(world, state, actorId, consequence, targetIds, scope);
     case 'escort':
       return escortProblem(world, state, actorId, consequence, targetIds);
     case 'end-escort': {
@@ -639,8 +661,9 @@ function tellProblem(
   actorId: string,
   consequence: Tell,
   targetIds: readonly string[],
-  how: ApplyHow,
+  scope: ApplyScope,
 ): Problem | undefined {
+  const how = scope.how;
   const npc = state.creatures[consequence.npcId];
   const placement = world.adventure.placements.find((p) => p.entityId === consequence.npcId);
   if (!npc || !placement?.npc) return impossible(`${consequence.npcId} is not an NPC.`);
@@ -660,6 +683,12 @@ function tellProblem(
   // up a truth that reveals a secret for the asking: that takes influence, a check whose success
   // permits the tell (SRD 5.2.1 Influence; the mapping is provenance `implementation`).
   const topic = npcTopic(placement.npc, consequence.topic);
+  // The author's disclosure conditions (task #74). An authored interaction's outcome is the
+  // author's own decision, so it is not held back here.
+  if (topic && !scope.authored) {
+    const withheld = disclosureProblem(world, state, name, consequence.topic, topic.entry, scope);
+    if (withheld) return withheld;
+  }
   if (
     how === 'no-roll' &&
     npc.attitude === 'hostile' &&
@@ -668,6 +697,39 @@ function tellProblem(
   ) {
     return impossible(
       `${name} is hostile and would not give up "${consequence.topic}" for the asking: answer guardedly or not at all, or ask for a check (Influence) whose success permits the tell.`,
+    );
+  }
+  return undefined;
+}
+
+/**
+ * Why an NPC will not share a topic now, by its authored `shareWhen` and `guarded` (task #74):
+ * a guarded topic outside its condition takes a check whose success permits it; an unguarded one
+ * is not told at all until the circumstances change.
+ */
+function disclosureProblem(
+  world: SessionWorld,
+  state: SessionState,
+  name: string,
+  topic: string,
+  entry: TopicDisclosure,
+  scope: ApplyScope,
+): Problem | undefined {
+  const now = topicDisclosure(world, state, entry);
+  if (now === 'free') return undefined;
+  if (now === 'withheld') {
+    return impossible(
+      `${name} will not share "${topic}" as things stand, and no check changes that: answer guardedly or not at all. The circumstances have to change first.`,
+    );
+  }
+  if (scope.how === 'no-roll') {
+    return impossible(
+      `${name} would not share "${topic}" for the asking: answer guardedly, or ask for a check (Influence) whose success permits the tell.`,
+    );
+  }
+  if (scope.result === 'failure') {
+    return impossible(
+      `A failed check does not get "${topic}" out of ${name}: only the success outcome may tell it.`,
     );
   }
   return undefined;

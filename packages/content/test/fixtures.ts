@@ -1522,3 +1522,116 @@ export function handoutRawContent(overrides: Record<string, unknown> = {}): RawC
     ],
   };
 }
+
+/**
+ * The handout dungeon where the guard can tell what he knows (task #87). Neutral content.
+ * - `debt` reveals the lore secret `guard-debt` (handout: the IOU). It has no text of its own, so
+ *   the guard says the clue itself: an answer that already says all of it.
+ * - `shed` reveals `shed-key`, no handout. His answer ("Try the shed.") says less than the clue.
+ * - `old debt` reveals `old-debt`, which has the same name as `guard-debt`, its own clue and no
+ *   handout.
+ * - `ledger` (no topic) has a handout whose text already says its clue.
+ */
+export function handoutTellRawContent(): RawContent {
+  const base = adventureData();
+  const placements = (base['placements'] as Record<string, unknown>[]).map((placement) => {
+    if (placement['entityId'] !== 'guard') return placement;
+    const npc = placement['npc'] as Record<string, unknown>;
+    return {
+      ...placement,
+      npc: {
+        ...npc,
+        knows: [
+          { topic: 'debt', secretId: 'guard-debt' },
+          { topic: 'shed', text: 'Try the shed.', secretId: 'shed-key' },
+          { topic: 'old debt', text: 'Last winter I owed him more.', secretId: 'old-debt' },
+        ],
+      },
+    };
+  });
+  const lore = (id: string, name: string, clue: string) => ({
+    id,
+    name,
+    kind: 'lore',
+    locationId: 'cave',
+    discoverableFrom: ['hall'],
+    clue,
+    gmNotes: 'Insight DC 10.',
+  });
+  const secrets = [
+    ...(base['secrets'] as Record<string, unknown>[]),
+    lore('old-debt', 'Guard debt', 'The guard owed the goblin before, too.'),
+    lore('shed-key', 'Where the key is', 'The key is in the shed, under the loose board.'),
+    lore('ledger', 'The ledger', 'The ledger names the buyer.'),
+  ];
+  const raw = handoutRawContent({ placements, secrets });
+  return {
+    ...raw,
+    adventures: [
+      ...raw.adventures,
+      {
+        path: 'adventures/test/handouts/ledger-page.md',
+        data: handoutSource(
+          { id: 'ledger-page', title: 'A ledger page', revealedBy: 'ledger' },
+          'CANARY-HANDOUT-LEDGER. The ledger names the buyer: a tall stranger.',
+        ),
+      },
+    ],
+  };
+}
+
+/**
+ * The knowledge cave with the guard's topics given disclosure fields (task #74). Neutral content;
+ * the `about` phrases are server-only.
+ * - `flood`: no fields, so it keeps the R4 behaviour (compatibility);
+ * - `patrols`: free while he is at least indifferent (he is), with an `about` for paraphrase;
+ * - `vault door` (reveals a secret): free once friendly, `guarded` so a check gets it sooner;
+ * - `bell` (a belief): told only once friendly, with no check route.
+ */
+export function disclosureAdventureData(): Record<string, unknown> {
+  const base = knowledgeAdventureData();
+  const friendly = { 'attitude-at-least': ['guard', 'friendly'] };
+  const placements = (base['placements'] as Record<string, unknown>[]).map((placement) => {
+    if (placement['entityId'] !== 'guard') return placement;
+    const npc = placement['npc'] as Record<string, unknown>;
+    return {
+      ...placement,
+      npc: {
+        ...npc,
+        knows: [
+          { topic: 'flood', text: 'The river came over the wall at night and took the mill.' },
+          {
+            topic: 'patrols',
+            text: 'The watch walks the wall at dusk and again at dawn.',
+            about: 'watch rounds on the wall',
+            shareWhen: { 'attitude-at-least': ['guard', 'indifferent'] },
+          },
+          {
+            topic: 'vault door',
+            text: 'CANARY-GUARD-VAULT: there is a door under the den floor.',
+            secretId: 'vault-door',
+            about: 'another way down below the den',
+            shareWhen: friendly,
+            guarded: true,
+          },
+        ],
+        believes: [
+          {
+            topic: 'bell',
+            text: 'CANARY-GUARD-BELIEF: the bell rang by itself, a bad omen.',
+            shareWhen: friendly,
+          },
+        ],
+      },
+    };
+  });
+  return { ...base, placements };
+}
+
+export function disclosureRawContent(): RawContent {
+  const raw = knowledgeRawContent();
+  return {
+    ...raw,
+    adventures: [{ path: 'adventures/test/adventure.json', data: disclosureAdventureData() }],
+  };
+}

@@ -1,12 +1,12 @@
 {
   "schemaVersion": 1,
   "id": "demo-fighter",
-  "name": "Durra Flintmantle",
+  "name": "Nora Flintmantle",
   "kind": "character",
   "provenance": "homebrew",
   "size": "medium",
   "speedFeet": 30,
-  "description": "Durra Flintmantle, a level 5 Dwarf Champion and one of the four demonstration characters (C4). Built from SRD 5.2.1 options: Soldier background, Fighter class with the Champion subclass. Name, appearance and story are provisional until the owner approves them.",
+  "description": "Nora Flintmantle, a level 5 Dwarf Champion and one of the four demonstration characters (C4). Built from SRD 5.2.1 options: Soldier background, Fighter class with the Champion subclass. A former mountain guard who counts heads at every stop because she once left a friend behind. Name and story approved by the owner 2026-12-16; appearance is provisional. Starts with 5 GP in total and the normal starting equipment.",
   "miniature": {
     "build": "broad",
     "heightMeters": 1.35,
@@ -48,7 +48,7 @@
       { "item": "quiver" },
       { "item": "travelers-clothes" }
     ],
-    "coins": { "gp": 518 },
+    "coins": { "gp": 5 },
     "choices": {
       "background.ability-scores": { "strength": 2, "constitution": 1 },
       "background.tool": "playing-card-set",

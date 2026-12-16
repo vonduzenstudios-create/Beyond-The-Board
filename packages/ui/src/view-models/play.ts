@@ -1,5 +1,6 @@
 import { TERMS } from '@btb/core';
-import type { Command, GameEvent, PlayerView, TranscriptItem } from '@btb/protocol';
+import type { ResourceLimits } from '@btb/content';
+import type { Command, GameEvent, PlayerView, ResourceRef, TranscriptItem } from '@btb/protocol';
 import {
   ABILITY_NAMES,
   describeDice,
@@ -14,6 +15,8 @@ import {
   type RollMethod,
 } from '@btb/rules';
 import { computed, signal, type ReadonlySignal, type Signal } from '@preact/signals-core';
+import { ownTemplateId } from './adventure';
+import { resourceCorrectionText, resourceTracker, type ResourceTracker } from './resources';
 import type { UiState } from './ui-state';
 
 /**
@@ -35,6 +38,11 @@ export interface PlayDeps {
   readonly preferences?: { get(): RollMethod | undefined; set(method: RollMethod): void };
   /** The host's clock, estimated from the last message (for countdowns). */
   readonly hostNow: () => number;
+  /**
+   * The derived limits of a party character's tracked resources (C5b), from content; undefined
+   * for a template with nothing tracked. Without it, nothing is tracked.
+   */
+  readonly resourceLimits?: (templateId: string) => ResourceLimits | undefined;
 }
 
 export interface LogEntry {
@@ -552,6 +560,10 @@ export interface PlayModel {
   readonly submitManual: () => void;
   readonly setDefaultMethod: (method: RollMethod) => void;
   readonly skip: () => void;
+  /** Your character's Hit Points, spell slots and uses (C5b); undefined with nothing tracked. */
+  readonly tracker: ReadonlySignal<ResourceTracker | undefined>;
+  /** Records how much of one resource your character has spent (honor system, C5b). */
+  readonly correctResource: (resource: ResourceRef, expended: number) => void;
   readonly receive: (events: readonly GameEvent[]) => void;
   readonly receiveNarration: (adjudicationId: number, delta: string, done: boolean) => void;
 }
@@ -711,7 +723,9 @@ export function createPlayModel(deps: PlayDeps): PlayModel {
             ...shared,
             key: `room-${seq}`,
             kind: 'room',
-            title: item.regionName,
+            // The room's name as a heading only when the prose does not already open with or
+            // name it, so it is not read out twice (task #87).
+            ...(namesRoom(item.text, item.regionName) ? {} : { title: item.regionName }),
             text: item.text,
           });
           break;
@@ -721,6 +735,14 @@ export function createPlayModel(deps: PlayDeps): PlayModel {
             key: `escort-${seq}`,
             kind: 'notice',
             text: escortText(item, nameOf(item.npcId), nameOf(item.leaderId)),
+          });
+          break;
+        case 'resource':
+          entries.push({
+            ...shared,
+            key: `resource-${seq}`,
+            kind: 'notice',
+            text: resourceCorrectionText(item, nameOf(item.characterId)),
           });
           break;
       }
@@ -747,6 +769,21 @@ export function createPlayModel(deps: PlayDeps): PlayModel {
       });
     }
     return entries.sort((a, b) => a.order - b.order).map(({ order: _order, ...entry }) => entry);
+  });
+
+  // Limits are content, so they are derived once per template; what is spent comes from the view.
+  const limitsCache = new Map<string, ResourceLimits | undefined>();
+  const tracker = computed<ResourceTracker | undefined>(() => {
+    const current = view();
+    const own = ownTemplateId(current);
+    if (!own || !deps.resourceLimits) return undefined;
+    if (!limitsCache.has(own.templateId)) {
+      limitsCache.set(own.templateId, deps.resourceLimits(own.templateId));
+    }
+    const limits = limitsCache.get(own.templateId);
+    if (!limits) return undefined;
+    const creature = current?.creatures.find((c) => c.entityId === own.entityId);
+    return resourceTracker(own.entityId, limits, creature?.expended);
   });
 
   const canSkip = computed(() => {
@@ -776,6 +813,15 @@ export function createPlayModel(deps: PlayDeps): PlayModel {
     log,
     canSkip,
     hostNow: deps.hostNow,
+    tracker,
+    correctResource(resource, expended) {
+      const current = tracker.value;
+      if (!current) return;
+      deps.submit({
+        type: 'CorrectCharacterResource',
+        payload: { characterId: current.characterId, resource, expended },
+      });
+    },
     toggleTarget(id) {
       const current = new Set(targetIds.value);
       if (current.has(id)) current.delete(id);
@@ -888,3 +934,10 @@ export function secondsLeft(deadlineAt: number | null, hostNow: number): number 
 
 export { describeDice, INTENT_LABELS as intentLabels };
 export type { RollMethod };
+
+/** Whether prose names a room: its whole name, as words, in any case ("Hall" is not in "shallow"). */
+export function namesRoom(text: string, name: string): boolean {
+  const escaped = name.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  if (escaped.length === 0) return true;
+  return new RegExp(`(^|[^\\p{L}\\p{N}])${escaped}($|[^\\p{L}\\p{N}])`, 'iu').test(text);
+}

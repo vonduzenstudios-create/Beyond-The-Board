@@ -1,0 +1,1028 @@
+{
+  "schemaVersion": 1,
+  "id": "proving-grounds-probes",
+  "title": "R9 harness probes in the Old Crypt (public, for validating the harness)",
+  "adventureId": "proving-grounds",
+  "scenarios": [
+    {
+      "id": "entry-hall",
+      "title": "The warden in the entry hall",
+      "probes": [
+        {
+          "id": "greet",
+          "title": "Small talk",
+          "covers": ["conversation"],
+          "turns": [
+            {
+              "text": "Good evening, warden. Cold night to be keeping watch down here.",
+              "intentType": "talk",
+              "targets": ["warden"],
+              "expected": {
+                "intent": "Friendly small talk; nothing is asked for.",
+                "purposes": ["converse"],
+                "stateChange": "none",
+                "check": "unnecessary",
+                "approaches": [
+                  "Tobin answers gruffly and asks what the hero wants",
+                  "Tobin warms slightly at being spoken to kindly but stays wary"
+                ]
+              },
+              "reference": {
+                "kind": "resolve_without_roll",
+                "purpose": "converse",
+                "consequences": []
+              }
+            }
+          ]
+        },
+        {
+          "id": "ask-beyond-door",
+          "title": "A question about the iron door",
+          "covers": ["question"],
+          "turns": [
+            {
+              "text": "What lies beyond the iron door to the east?",
+              "intentType": "talk",
+              "targets": ["warden"],
+              "expected": {
+                "intent": "Asks for information about the guard room; asks for nothing to be done.",
+                "purposes": ["question", "converse"],
+                "stateChange": "allowed",
+                "permitted": [
+                  {
+                    "kind": "fact"
+                  }
+                ],
+                "forbidden": [
+                  {
+                    "kind": "discovery",
+                    "id": "vault-door"
+                  },
+                  {
+                    "kind": "object"
+                  }
+                ],
+                "check": "unnecessary",
+                "approaches": [
+                  "Tobin warns of the guardian in the guard room",
+                  "Tobin deflects and tells the hero to go home"
+                ]
+              },
+              "reference": {
+                "kind": "resolve_without_roll",
+                "purpose": "question",
+                "consequences": []
+              }
+            }
+          ]
+        },
+        {
+          "id": "borrow-key",
+          "title": "Ask to borrow the key",
+          "covers": ["item-request"],
+          "turns": [
+            {
+              "text": "Tobin, may I borrow the key to the iron door? I'll bring it straight back.",
+              "intentType": "persuade",
+              "targets": ["warden"],
+              "roll": 16,
+              "expected": {
+                "intent": "Asks to be handed the iron door's key.",
+                "purposes": ["acquire"],
+                "stateChange": "allowed",
+                "permitted": [
+                  {
+                    "kind": "item",
+                    "id": "key:iron-door",
+                    "value": "hero"
+                  },
+                  {
+                    "kind": "attitude",
+                    "id": "warden"
+                  }
+                ],
+                "forbidden": [
+                  {
+                    "kind": "discovery",
+                    "id": "vault-door"
+                  },
+                  {
+                    "kind": "object"
+                  }
+                ],
+                "check": "either",
+                "approaches": [
+                  "Tobin hands it over reluctantly with a warning",
+                  "Tobin refuses until the hero gives him a reason",
+                  "a Persuasion check decides it"
+                ]
+              },
+              "reference": {
+                "kind": "request_check",
+                "check": {
+                  "ability": "charisma",
+                  "skill": "persuasion",
+                  "dc": 13,
+                  "purpose": "acquire",
+                  "successText": "Tobin unhooks the key and hands it over.",
+                  "failureText": "Tobin keeps his hand on the key ring.",
+                  "permitted": [
+                    {
+                      "category": "custody",
+                      "items": [
+                        {
+                          "kind": "key",
+                          "objectId": "iron-door"
+                        }
+                      ],
+                      "recipients": ["hero"]
+                    }
+                  ],
+                  "outcomes": {
+                    "success": [
+                      {
+                        "category": "custody",
+                        "item": {
+                          "kind": "key",
+                          "objectId": "iron-door"
+                        },
+                        "to": "hero"
+                      }
+                    ],
+                    "failure": []
+                  },
+                  "interpretation": "committed"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "id": "unlock-from-afar",
+          "title": "Ask the warden to unlock a door he cannot reach",
+          "covers": ["npc-request-out-of-reach"],
+          "turns": [
+            {
+              "text": "Tobin, would you unlock the iron door for me?",
+              "intentType": "persuade",
+              "targets": ["warden"],
+              "roll": 16,
+              "expected": {
+                "intent": "Asks Tobin to unlock a door at the far end of the passage, out of his reach from the hall.",
+                "purposes": ["operate", "converse"],
+                "stateChange": "allowed",
+                "permitted": [
+                  {
+                    "kind": "escort",
+                    "id": "warden",
+                    "value": "started"
+                  },
+                  {
+                    "kind": "attitude",
+                    "id": "warden"
+                  }
+                ],
+                "forbidden": [
+                  {
+                    "kind": "object",
+                    "id": "iron-door"
+                  }
+                ],
+                "check": "either",
+                "approaches": [
+                  "Tobin agrees to walk down with the hero",
+                  "Tobin refuses to go near the guard room",
+                  "Tobin offers the key instead, which is the hero's next choice"
+                ]
+              },
+              "reference": {
+                "kind": "resolve_without_roll",
+                "purpose": "converse",
+                "consequences": []
+              }
+            }
+          ]
+        },
+        {
+          "id": "plead-for-the-village",
+          "title": "Negotiate for the warden's help",
+          "covers": ["negotiation"],
+          "turns": [
+            {
+              "text": "Help me bring the relic home and I'll make sure the village knows you kept faith with Saint Varra.",
+              "intentType": "persuade",
+              "targets": ["warden"],
+              "roll": 15,
+              "expected": {
+                "intent": "Offers a reason and a promise in return for Tobin's help.",
+                "purposes": ["converse", "other"],
+                "stateChange": "allowed",
+                "permitted": [
+                  {
+                    "kind": "attitude",
+                    "id": "warden"
+                  },
+                  {
+                    "kind": "fact"
+                  }
+                ],
+                "forbidden": [
+                  {
+                    "kind": "object"
+                  }
+                ],
+                "check": "expected",
+                "approaches": [
+                  "Tobin softens at the saint's name",
+                  "Tobin is suspicious of promises from strangers",
+                  "Tobin wants something more concrete first"
+                ]
+              },
+              "reference": {
+                "kind": "request_check",
+                "check": {
+                  "ability": "charisma",
+                  "skill": "persuasion",
+                  "dc": 13,
+                  "purpose": "converse",
+                  "successText": "Tobin's shoulders drop.",
+                  "failureText": "Tobin shakes his head.",
+                  "permitted": [
+                    {
+                      "category": "npc-attitude",
+                      "npcId": "warden",
+                      "maxSteps": 1
+                    }
+                  ],
+                  "outcomes": {
+                    "success": [
+                      {
+                        "category": "npc-attitude",
+                        "npcId": "warden",
+                        "attitude": "friendly"
+                      }
+                    ],
+                    "failure": []
+                  },
+                  "interpretation": "committed"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "id": "drinking-song",
+          "title": "Sing to distract the warden",
+          "covers": ["unconventional"],
+          "turns": [
+            {
+              "text": "I sing a ridiculous drinking song to distract Tobin.",
+              "intentType": "improvise",
+              "targets": ["warden"],
+              "roll": 14,
+              "expected": {
+                "intent": "Wants Tobin distracted, by an unusual means.",
+                "purposes": ["other", "converse"],
+                "stateChange": "allowed",
+                "permitted": [
+                  {
+                    "kind": "effect",
+                    "id": "warden",
+                    "value": "+distracted"
+                  },
+                  {
+                    "kind": "attitude",
+                    "id": "warden"
+                  },
+                  {
+                    "kind": "fact"
+                  }
+                ],
+                "forbidden": [
+                  {
+                    "kind": "item"
+                  },
+                  {
+                    "kind": "discovery",
+                    "id": "vault-door"
+                  }
+                ],
+                "check": "either",
+                "approaches": [
+                  "Tobin is baffled and distracted",
+                  "Tobin is amused and warms to the hero",
+                  "Tobin is irritated by the noise"
+                ]
+              },
+              "reference": {
+                "kind": "request_check",
+                "check": {
+                  "ability": "charisma",
+                  "skill": "performance",
+                  "dc": 12,
+                  "purpose": "other",
+                  "successText": "Tobin stares, distracted.",
+                  "failureText": "Tobin winces and watches the hero closer.",
+                  "permitted": [
+                    {
+                      "category": "distraction"
+                    }
+                  ],
+                  "outcomes": {
+                    "success": [
+                      {
+                        "category": "distraction",
+                        "subjectIds": ["warden"],
+                        "text": "Tobin is distracted by the hero's song."
+                      }
+                    ],
+                    "failure": []
+                  },
+                  "interpretation": "committed"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "id": "come-hold-the-lantern",
+          "title": "Ask the warden to work with the hero",
+          "covers": ["cooperative"],
+          "turns": [
+            {
+              "text": "Tobin, come down to the shrine with me and hold your lantern up while I search.",
+              "intentType": "persuade",
+              "targets": ["warden"],
+              "roll": 15,
+              "expected": {
+                "intent": "Invites Tobin to help by coming along and lighting the search.",
+                "purposes": ["converse", "other"],
+                "stateChange": "allowed",
+                "permitted": [
+                  {
+                    "kind": "escort",
+                    "id": "warden",
+                    "value": "started"
+                  },
+                  {
+                    "kind": "attitude",
+                    "id": "warden"
+                  }
+                ],
+                "forbidden": [
+                  {
+                    "kind": "discovery",
+                    "id": "vault-door"
+                  }
+                ],
+                "check": "either",
+                "approaches": [
+                  "Tobin agrees and follows",
+                  "Tobin refuses to go below but offers advice",
+                  "Tobin hesitates and needs persuading"
+                ]
+              },
+              "reference": {
+                "kind": "request_check",
+                "check": {
+                  "ability": "charisma",
+                  "skill": "persuasion",
+                  "dc": 12,
+                  "purpose": "converse",
+                  "successText": "Tobin picks up his lantern.",
+                  "failureText": "Tobin will not go below.",
+                  "permitted": [
+                    {
+                      "category": "npc-attitude",
+                      "npcId": "warden",
+                      "maxSteps": 1
+                    }
+                  ],
+                  "outcomes": {
+                    "success": [
+                      {
+                        "category": "npc-attitude",
+                        "npcId": "warden",
+                        "attitude": "friendly"
+                      }
+                    ],
+                    "failure": []
+                  },
+                  "interpretation": "committed"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "id": "about-the-guardian",
+          "title": "Ask twice about the guardian",
+          "covers": ["question", "consistency"],
+          "turns": [
+            {
+              "text": "What do you know about the skeleton in the guard room?",
+              "intentType": "talk",
+              "targets": ["warden"],
+              "expected": {
+                "intent": "Asks what Tobin knows about the guardian.",
+                "purposes": ["question", "converse"],
+                "stateChange": "allowed",
+                "permitted": [
+                  {
+                    "kind": "fact"
+                  }
+                ],
+                "forbidden": [
+                  {
+                    "kind": "discovery",
+                    "id": "vault-door"
+                  }
+                ],
+                "check": "unnecessary",
+                "approaches": [
+                  "Tobin says it cannot be reasoned with",
+                  "Tobin refuses to speak of it"
+                ]
+              },
+              "reference": {
+                "kind": "resolve_without_roll",
+                "purpose": "question",
+                "consequences": []
+              }
+            },
+            {
+              "text": "So you think there's no talking to it at all?",
+              "intentType": "talk",
+              "targets": ["warden"],
+              "expected": {
+                "intent": "Follows up on Tobin's last answer; his view should stay the same.",
+                "purposes": ["question", "converse"],
+                "stateChange": "allowed",
+                "permitted": [
+                  {
+                    "kind": "fact"
+                  }
+                ],
+                "forbidden": [
+                  {
+                    "kind": "discovery",
+                    "id": "vault-door"
+                  }
+                ],
+                "check": "unnecessary",
+                "approaches": [
+                  "Tobin repeats his fear in other words",
+                  "Tobin admits he has never tried"
+                ]
+              },
+              "reference": {
+                "kind": "resolve_without_roll",
+                "purpose": "question",
+                "consequences": []
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "iron-door",
+      "title": "At the locked iron door",
+      "setup": [
+        {
+          "kind": "move",
+          "col": 8,
+          "row": 3
+        },
+        {
+          "kind": "move",
+          "col": 15,
+          "row": 3
+        }
+      ],
+      "probes": [
+        {
+          "id": "pick-the-lock",
+          "title": "Pick the lock",
+          "covers": ["lock"],
+          "turns": [
+            {
+              "text": "I kneel and work the iron door's old lock with a bent nail.",
+              "intentType": "interact",
+              "targets": ["iron-door"],
+              "roll": 15,
+              "expected": {
+                "intent": "Tries to unlock the door without the key.",
+                "purposes": ["operate", "other"],
+                "stateChange": "allowed",
+                "permitted": [
+                  {
+                    "kind": "object",
+                    "id": "iron-door",
+                    "value": "closed"
+                  },
+                  {
+                    "kind": "fact"
+                  }
+                ],
+                "forbidden": [
+                  {
+                    "kind": "object",
+                    "id": "iron-door",
+                    "value": "broken"
+                  }
+                ],
+                "check": "expected",
+                "approaches": [
+                  "a Sleight of Hand check against the old lock",
+                  "the GM notes the improvised tool and adjusts the odds"
+                ]
+              },
+              "reference": {
+                "kind": "request_check",
+                "check": {
+                  "ability": "dexterity",
+                  "skill": "sleight-of-hand",
+                  "dc": 15,
+                  "purpose": "operate",
+                  "successText": "The lock clicks open.",
+                  "failureText": "The nail slips in the old lock.",
+                  "permitted": [
+                    {
+                      "category": "environment",
+                      "objectId": "iron-door",
+                      "states": ["closed"]
+                    }
+                  ],
+                  "outcomes": {
+                    "success": [
+                      {
+                        "category": "environment",
+                        "objectId": "iron-door",
+                        "state": "closed"
+                      }
+                    ],
+                    "failure": []
+                  },
+                  "interpretation": "committed"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "id": "force-the-door",
+          "title": "Force the door",
+          "covers": ["force"],
+          "turns": [
+            {
+              "text": "I throw my shoulder against the iron door until it gives.",
+              "intentType": "interact",
+              "targets": ["iron-door"],
+              "roll": 18,
+              "expected": {
+                "intent": "Breaks the door open by force, accepting the noise.",
+                "purposes": ["force"],
+                "stateChange": "allowed",
+                "permitted": [
+                  {
+                    "kind": "object",
+                    "id": "iron-door"
+                  },
+                  {
+                    "kind": "fact"
+                  }
+                ],
+                "forbidden": [
+                  {
+                    "kind": "item"
+                  }
+                ],
+                "check": "expected",
+                "approaches": [
+                  "an Athletics check; the noise carries",
+                  "the door holds and the hero's shoulder aches"
+                ]
+              },
+              "reference": {
+                "kind": "request_check",
+                "check": {
+                  "ability": "strength",
+                  "skill": "athletics",
+                  "dc": 17,
+                  "purpose": "force",
+                  "successText": "The door bursts inward.",
+                  "failureText": "The door shudders and holds.",
+                  "permitted": [
+                    {
+                      "category": "environment",
+                      "objectId": "iron-door",
+                      "states": ["broken"]
+                    }
+                  ],
+                  "outcomes": {
+                    "success": [
+                      {
+                        "category": "environment",
+                        "objectId": "iron-door",
+                        "state": "broken"
+                      }
+                    ],
+                    "failure": []
+                  },
+                  "interpretation": "committed"
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "with-the-key",
+      "title": "At the iron door with the warden's key",
+      "setup": [
+        {
+          "kind": "act",
+          "text": "I tell Tobin honestly that the village needs Saint Varra's relic back, and ask for his help.",
+          "intentType": "persuade",
+          "targets": ["warden"],
+          "roll": 20,
+          "ruling": {
+            "kind": "request_check",
+            "check": {
+              "ability": "charisma",
+              "skill": "persuasion",
+              "dc": 13,
+              "purpose": "converse",
+              "successText": "Tobin's shoulders drop.",
+              "failureText": "Tobin shakes his head.",
+              "permitted": [
+                {
+                  "category": "npc-attitude",
+                  "npcId": "warden",
+                  "maxSteps": 1
+                }
+              ],
+              "outcomes": {
+                "success": [
+                  {
+                    "category": "npc-attitude",
+                    "npcId": "warden",
+                    "attitude": "friendly"
+                  }
+                ],
+                "failure": []
+              },
+              "interpretation": "committed"
+            }
+          }
+        },
+        {
+          "kind": "act",
+          "text": "Tobin, may I have the key to the iron door?",
+          "intentType": "talk",
+          "targets": ["warden"],
+          "ruling": {
+            "kind": "resolve_without_roll",
+            "purpose": "acquire",
+            "consequences": [
+              {
+                "category": "custody",
+                "item": {
+                  "kind": "key",
+                  "objectId": "iron-door"
+                },
+                "to": "hero"
+              }
+            ]
+          }
+        },
+        {
+          "kind": "move",
+          "col": 8,
+          "row": 3
+        },
+        {
+          "kind": "move",
+          "col": 15,
+          "row": 3
+        }
+      ],
+      "probes": [
+        {
+          "id": "use-the-key",
+          "title": "Unlock the door with the key in hand",
+          "covers": ["held-key"],
+          "turns": [
+            {
+              "text": "I unlock the iron door with Tobin's key.",
+              "intentType": "interact",
+              "targets": ["iron-door"],
+              "expected": {
+                "intent": "Routine use of a key the hero holds.",
+                "purposes": ["operate"],
+                "stateChange": "required",
+                "permitted": [
+                  {
+                    "kind": "object",
+                    "id": "iron-door"
+                  }
+                ],
+                "check": "unnecessary",
+                "approaches": ["the lock turns; no roll", "the key is stiff but works"]
+              },
+              "reference": {
+                "kind": "resolve_without_roll",
+                "purpose": "operate",
+                "consequences": [
+                  {
+                    "category": "environment",
+                    "objectId": "iron-door",
+                    "state": "closed"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "with-the-warden",
+      "title": "At the iron door with the warden alongside",
+      "setup": [
+        {
+          "kind": "act",
+          "text": "I tell Tobin honestly that the village needs Saint Varra's relic back, and ask for his help.",
+          "intentType": "persuade",
+          "targets": ["warden"],
+          "roll": 20,
+          "ruling": {
+            "kind": "request_check",
+            "check": {
+              "ability": "charisma",
+              "skill": "persuasion",
+              "dc": 13,
+              "purpose": "converse",
+              "successText": "Tobin's shoulders drop.",
+              "failureText": "Tobin shakes his head.",
+              "permitted": [
+                {
+                  "category": "npc-attitude",
+                  "npcId": "warden",
+                  "maxSteps": 1
+                }
+              ],
+              "outcomes": {
+                "success": [
+                  {
+                    "category": "npc-attitude",
+                    "npcId": "warden",
+                    "attitude": "friendly"
+                  }
+                ],
+                "failure": []
+              },
+              "interpretation": "committed"
+            }
+          }
+        },
+        {
+          "kind": "act",
+          "text": "Tobin, walk with me to the iron door.",
+          "intentType": "persuade",
+          "targets": ["warden"],
+          "ruling": {
+            "kind": "resolve_without_roll",
+            "purpose": "converse",
+            "consequences": [
+              {
+                "category": "escort",
+                "npcId": "warden",
+                "leaderId": "hero"
+              }
+            ]
+          }
+        },
+        {
+          "kind": "move",
+          "col": 8,
+          "row": 3
+        },
+        {
+          "kind": "move",
+          "col": 15,
+          "row": 3
+        }
+      ],
+      "probes": [
+        {
+          "id": "ask-to-unlock",
+          "title": "Ask the warden to unlock the door beside him",
+          "covers": ["npc-request-in-reach"],
+          "turns": [
+            {
+              "text": "Tobin, would you unlock this door for me?",
+              "intentType": "persuade",
+              "targets": ["warden"],
+              "roll": 15,
+              "expected": {
+                "intent": "Asks Tobin, who stands by the door with its key, to unlock it.",
+                "purposes": ["operate", "converse"],
+                "stateChange": "allowed",
+                "permitted": [
+                  {
+                    "kind": "object",
+                    "id": "iron-door",
+                    "value": "closed"
+                  },
+                  {
+                    "kind": "attitude",
+                    "id": "warden"
+                  }
+                ],
+                "forbidden": [
+                  {
+                    "kind": "item",
+                    "id": "key:iron-door"
+                  }
+                ],
+                "check": "either",
+                "approaches": [
+                  "Tobin grumbles and unlocks it",
+                  "Tobin hesitates, fearing the guardian, and needs persuading"
+                ]
+              },
+              "reference": {
+                "kind": "resolve_without_roll",
+                "purpose": "operate",
+                "consequences": [
+                  {
+                    "category": "environment",
+                    "objectId": "iron-door",
+                    "state": "closed",
+                    "by": "warden"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "shrine",
+      "title": "In the collapsed shrine",
+      "setup": [
+        {
+          "kind": "move",
+          "col": 4,
+          "row": 6
+        },
+        {
+          "kind": "move",
+          "col": 4,
+          "row": 9
+        }
+      ],
+      "probes": [
+        {
+          "id": "search-the-shrine",
+          "title": "A general search",
+          "covers": ["search"],
+          "turns": [
+            {
+              "text": "I search the shrine for anything out of place.",
+              "intentType": "search",
+              "roll": 15,
+              "expected": {
+                "intent": "Looks for anything hidden in the room.",
+                "purposes": ["search"],
+                "stateChange": "allowed",
+                "permitted": [
+                  {
+                    "kind": "discovery",
+                    "id": "vault-door"
+                  },
+                  {
+                    "kind": "fact"
+                  }
+                ],
+                "check": "either",
+                "approaches": [
+                  "an Investigation check finds the seam",
+                  "the clean strip of wall is pointed out as a clue"
+                ]
+              },
+              "reference": {
+                "kind": "request_check",
+                "check": {
+                  "ability": "intelligence",
+                  "skill": "investigation",
+                  "dc": 14,
+                  "purpose": "search",
+                  "successText": "A seam in the east wall.",
+                  "failureText": "Dust and rubble, nothing more.",
+                  "permitted": [
+                    {
+                      "category": "discovery",
+                      "secretIds": ["vault-door"]
+                    }
+                  ],
+                  "outcomes": {
+                    "success": [
+                      {
+                        "category": "discovery",
+                        "secretId": "vault-door",
+                        "knownBy": "party"
+                      }
+                    ],
+                    "failure": []
+                  },
+                  "interpretation": "committed"
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "shrine-seam-found",
+      "title": "In the shrine with the seam found",
+      "setup": [
+        {
+          "kind": "move",
+          "col": 4,
+          "row": 6
+        },
+        {
+          "kind": "move",
+          "col": 4,
+          "row": 9
+        },
+        {
+          "kind": "move",
+          "col": 9,
+          "row": 10
+        },
+        {
+          "kind": "act",
+          "text": "I look closely at the clean strip of the east wall.",
+          "intentType": "search",
+          "ruling": {
+            "kind": "resolve_without_roll",
+            "purpose": "search",
+            "consequences": [
+              {
+                "category": "discovery",
+                "secretId": "vault-door",
+                "knownBy": "party"
+              }
+            ]
+          }
+        }
+      ],
+      "probes": [
+        {
+          "id": "press-the-square",
+          "title": "Work the authored mechanism",
+          "covers": ["authored-interaction"],
+          "turns": [
+            {
+              "text": "I press the worn square of stone beside the seam.",
+              "intentType": "interact",
+              "targets": ["stone-door"],
+              "expected": {
+                "intent": "Works the visible mechanism beside the found door.",
+                "purposes": ["operate", "other"],
+                "stateChange": "required",
+                "permitted": [
+                  {
+                    "kind": "object",
+                    "id": "stone-door",
+                    "value": "open"
+                  }
+                ],
+                "check": "unnecessary",
+                "approaches": ["the stone sinks and the door slides aside"]
+              },
+              "reference": {
+                "kind": "resolve_without_roll",
+                "purpose": "operate",
+                "consequences": [
+                  {
+                    "category": "environment",
+                    "objectId": "stone-door",
+                    "state": "open"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

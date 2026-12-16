@@ -118,6 +118,15 @@ export function projectForPlayer(
         ...(npc ? { description: npc.description } : {}),
         effects: [...creature.effects],
         ...(creature.escortedBy !== undefined ? { escortedBy: creature.escortedBy } : {}),
+        ...(creature.faction === 'party' && creature.expended
+          ? {
+              expended: {
+                hitPointsLost: creature.expended.hitPointsLost,
+                spellSlots: { ...creature.expended.spellSlots },
+                uses: { ...creature.expended.uses },
+              },
+            }
+          : {}),
         ...(creature.faction === 'party'
           ? {
               keys: world.adventure.objects
@@ -162,9 +171,15 @@ export function projectForPlayer(
 
   const ending = world.adventure.endings.find((candidate) => candidate.id === state.endingId);
   const journal: PlayerView['journal'] = [];
+  // One discovery per secret for each viewer (task #87): knowledge records stay separate (ADR
+  // 0027), but a secret both the party and this player's character know is listed once, as the
+  // party's, since the whole table shares it now. The party is first among the holders.
+  const listedSecrets = new Set<string>();
   for (const key of holders) {
     const record = knowledgeOf(state, key);
     for (const secretId of record.discoveredSecrets) {
+      if (listedSecrets.has(secretId)) continue;
+      listedSecrets.add(secretId);
       const secret = world.adventure.secrets.find((candidate) => candidate.id === secretId);
       if (secret)
         journal.push({

@@ -332,6 +332,44 @@ export function characterHitPoints(template: CreatureTemplate, catalog?: OriginC
   };
 }
 
+/**
+ * The limits a party character's tracked resources are checked against (C5b, ADR 0032), all
+ * derived, never stored: the Hit Point maximum, spell slots by spell level (index 0 = level 1)
+ * summed over the build's spellcasting sources, and the uses of each limited-use resource at the
+ * character's level. Undefined for a template without a character section (a stat block such as
+ * Wren or an NPC), which has nothing tracked. The session validates corrections against these and
+ * the sheet shows them, so both read one derivation.
+ */
+export interface ResourceLimits {
+  readonly hitPointMaximum: number;
+  readonly spellSlots: readonly number[];
+  readonly uses: readonly { readonly id: string; readonly name: string; readonly uses: number }[];
+}
+
+export function characterResourceLimits(
+  template: CreatureTemplate,
+  catalog?: OriginCatalog,
+): ResourceLimits | undefined {
+  const hitPoints = characterHitPoints(template, catalog);
+  if (!hitPoints) return undefined;
+  const build = templateBuild(template, catalog);
+  const spellSlots: number[] = [];
+  for (const source of build?.spellcasting ?? []) {
+    source.slots.forEach((count, index) => {
+      spellSlots[index] = (spellSlots[index] ?? 0) + count;
+    });
+  }
+  return {
+    hitPointMaximum: hitPoints.maximum.total,
+    spellSlots: Array.from(spellSlots, (count) => count ?? 0),
+    uses: (build?.resources ?? []).map(({ resource, uses }) => ({
+      id: resource.id,
+      name: resource.name,
+      uses,
+    })),
+  };
+}
+
 /** Problems with a character's origins and answers (C3a); none for a template without origins. */
 export function characterBuildProblems(
   template: CreatureTemplate,

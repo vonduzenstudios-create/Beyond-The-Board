@@ -18,7 +18,7 @@ import { MapViewSchema } from '@btb/spatial';
 import { z } from 'zod';
 import { AdjudicationIdSchema, AdjudicationStatusSchema, QueueIdSchema } from './adjudication';
 import { CommandSchema } from './commands';
-import { GridCellSchema } from './shared';
+import { EXPENDED_MAX, ExpendedResourcesSchema, GridCellSchema, ResourceRefSchema } from './shared';
 
 /**
  * Everything one player is allowed to know, built by the session's projection. Never contains
@@ -52,6 +52,11 @@ export const CreatureViewSchema = z.object({
   keys: z.array(ContentIdSchema).optional(),
   /** NPCs only: the party character this NPC is going with (escort, ADR 0024 R6). */
   escortedBy: ContentIdSchema.optional(),
+  /**
+   * Party characters with tracked resources only (C5b, ADR 0032): what they have spent. The whole
+   * table sees it (shared storytelling); the limits come from content.
+   */
+  expended: ExpendedResourcesSchema.optional(),
 });
 export type CreatureView = z.infer<typeof CreatureViewSchema>;
 
@@ -173,6 +178,17 @@ export const TranscriptItemSchema = z.discriminatedUnion('kind', [
     reason: z
       .enum(['released', 'unwilling', 'restrained', 'unconscious', 'adventure-ended', 'departed'])
       .optional(),
+  }),
+  /** A player corrected what their character has spent (C5b, ADR 0032). */
+  z.object({
+    kind: z.literal('resource'),
+    characterId: ContentIdSchema,
+    resource: ResourceRefSchema,
+    /** How the table names it: "Hit Points", "Level 2 spell slots", "Second Wind". */
+    label: z.string().min(1).max(80),
+    from: z.number().int().min(0).max(EXPENDED_MAX),
+    to: z.number().int().min(0).max(EXPENDED_MAX),
+    maximum: z.number().int().min(0).max(EXPENDED_MAX),
   }),
 ]);
 export type TranscriptItem = z.infer<typeof TranscriptItemSchema>;
