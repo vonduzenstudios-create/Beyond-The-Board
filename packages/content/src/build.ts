@@ -30,6 +30,8 @@ import {
   type Provenance,
   type Skill,
   type ToolProficiency,
+  type WeaponProficiency,
+  abilityModifier,
 } from '@btb/rules';
 import type { ItemDefinition } from './item';
 import {
@@ -85,6 +87,18 @@ export interface CharacterBuild {
   readonly languages: ReadonlyMap<Language, readonly GrantSource[]>;
   /** Skills with Expertise (C3d), each with the feature that gave it. */
   readonly expertise: ReadonlyMap<Skill, GrantSource>;
+  /**
+   * Weapon proficiencies and armour training from features (Protector Divine Order, C3e), each with
+   * its source; the initial class's core traits are added by `creature.ts`.
+   */
+  readonly weaponProficiencies: readonly {
+    readonly proficiency: WeaponProficiency;
+    readonly source: GrantSource;
+  }[];
+  readonly armorTraining: readonly {
+    readonly armor: 'light' | 'medium' | 'heavy' | 'shield';
+    readonly source: GrantSource;
+  }[];
   /** Weapon definition ids whose mastery properties the character can use (C3d), by answer key. */
   readonly weaponMasteries: ReadonlyMap<string, GrantSource>;
   /**
@@ -187,6 +201,14 @@ class Builder {
   readonly skillLevels = new Map<Skill, number>();
   /** Option choices whose grants are applied, by answer key: each applies once. */
   readonly optionsApplied = new Set<string>();
+  readonly weaponProficiencies: CharacterBuild['weaponProficiencies'][number][] = [];
+  readonly armorTraining: CharacterBuild['armorTraining'][number][] = [];
+  /** Check bonuses that read a final ability modifier, resolved once the scores are final. */
+  readonly checkBonuses: {
+    grant: Extract<Grant, { kind: 'check-bonus' }>;
+    label: string;
+    provenance: Provenance;
+  }[] = [];
   /** Whether a class feature gives a Fighting Style feat (the prerequisite of those feats). */
   fightingStyle = false;
 
@@ -330,8 +352,11 @@ class Builder {
       }
       case 'expertise': {
         const picks = distinctList(value, choice.count);
-        if (!picks || !picks.every((pick) => SkillSchema.safeParse(pick).success)) {
-          this.problems.push(`${key}: choose ${choice.count} different skills`);
+        const allowed: readonly string[] = choice.from ?? SkillSchema.options;
+        if (!picks || !picks.every((pick) => allowed.includes(pick))) {
+          this.problems.push(
+            `${key}: choose ${choice.count} different ${choice.count === 1 ? 'skill' : 'skills'}${choice.from ? ` from ${choice.from.join(', ')}` : ''}`,
+          );
           return;
         }
         for (const skill of picks) this.expertisePicks.push({ key, skill, level: this.atLevel });
@@ -359,7 +384,10 @@ class Builder {
           this.problems.push(`${key}: choose ${choice.count} different kinds of weapons`);
           return;
         }
-        const proficiencies = classWeaponProficiencies(this.template.character!.classes);
+        const proficiencies = [
+          ...classWeaponProficiencies(this.template.character!.classes),
+          ...this.weaponProficiencies.map((p) => p.proficiency),
+        ];
         for (const pick of picks) {
           const item = this.catalog.items?.get(pick);
           if (item?.kind !== 'weapon') {
@@ -575,6 +603,18 @@ class Builder {
       case 'climb-speed':
         this.contributions.push({ target: 'climb-speed', label, provenance });
         return;
+      case 'weapon-proficiency':
+        this.weaponProficiencies.push({
+          proficiency: { category: grant.category },
+          source: { label, provenance },
+        });
+        return;
+      case 'armor-training':
+        this.armorTraining.push({ armor: grant.armor, source: { label, provenance } });
+        return;
+      case 'check-bonus':
+        this.checkBonuses.push({ grant, label, provenance });
+        return;
       case 'ranged-attack-bonus':
         this.contributions.push({
           target: 'weapon-attack',
@@ -762,12 +802,29 @@ export function characterBuild(
   );
   problems.push(...abilities.problems);
 
+  // A bonus equal to an ability modifier reads the final score (Thaumaturge, C3e).
+  for (const { grant, label, provenance } of builder.checkBonuses) {
+    const value = Math.max(grant.minimum, abilityModifier(abilities.scores[grant.modifierOf]));
+    for (const skill of grant.skills) {
+      builder.contributions.push({
+        target: 'check-bonus',
+        ability: grant.ability,
+        skill,
+        value,
+        label,
+        provenance,
+      });
+    }
+  }
+
   return {
     abilities,
     skills: builder.skills,
     tools: builder.tools,
     languages: builder.languages,
     expertise: builder.expertise,
+    weaponProficiencies: builder.weaponProficiencies,
+    armorTraining: builder.armorTraining,
     weaponMasteries: builder.weaponMasteries,
     features: builder.features,
     coverage: builder.coverage,

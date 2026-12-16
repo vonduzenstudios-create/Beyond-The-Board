@@ -1,0 +1,326 @@
+import { describe, expect, it } from 'vitest';
+import { abilityCheckModifiers, totalOf } from '@btb/rules';
+import {
+  characterArmorTraining,
+  characterBuild,
+  characterDefenses,
+  characterLoad,
+  characterWeaponAttacks,
+  creatureStatistics,
+  ItemDefinitionSchema,
+  loadContent,
+  type ContentBundle,
+} from '../src';
+import chainMail from '../../../content/items/chain-mail.json';
+import dagger from '../../../content/items/dagger.json';
+import longsword from '../../../content/items/longsword.json';
+import mace from '../../../content/items/mace.json';
+import spellbook from '../../../content/items/spellbook.json';
+import { classFiles, creatureData, criminalRogueData, originFiles } from './fixtures';
+
+/**
+ * Cleric (SRD 5.2.1 pp. 36 to 38) with the Life Domain (p. 40) and Wizard (pp. 77 to 79) with the
+ * Evoker (p. 82), features other than spells through level 5 (C3e), and the Wizard's spellbook
+ * (p. 78). Expected numbers are worked out by hand from the SRD text.
+ */
+
+const ITEMS = [chainMail, dagger, longsword, mace, spellbook];
+
+function load(creatures: Record<string, unknown>[]) {
+  const origins = originFiles();
+  const classes = classFiles();
+  return loadContent({
+    gameMasters: [],
+    comparisonScenarios: [],
+    adventures: [],
+    creatures: creatures.map((data) => ({ path: `creatures/${String(data.id)}.json`, data })),
+    backgrounds: origins.backgrounds,
+    feats: [...origins.feats, ...classes.feats],
+    species: origins.species,
+    items: ITEMS.map((data) => ({ path: `items/${data.id}.json`, data })),
+    classes: classes.classes,
+    subclasses: classes.subclasses,
+  });
+}
+
+function problemsOf(creature: Record<string, unknown>): string[] {
+  const result = load([creature]);
+  return result.ok ? [] : result.problems.map((p) => p.message);
+}
+
+function bundleOf(creature: Record<string, unknown>): ContentBundle {
+  const result = load([creature]);
+  if (!result.ok) throw new Error(result.problems.map((p) => p.message).join('\n'));
+  return result.bundle;
+}
+
+function answers(base: Record<string, unknown>, changes: Record<string, unknown>) {
+  const merged = { ...base, ...changes };
+  for (const [key, value] of Object.entries(merged)) if (value === undefined) delete merged[key];
+  return merged;
+}
+
+/**
+ * A level-5 Soldier Dwarf Cleric of the Life Domain: Standard Array (Str 14, Dex 8, Con 13,
+ * Int 10, Wis 15, Cha 12), +2 Con and +1 Str from Soldier, +2 Wis from Ability Score Improvement:
+ * Wis 17 (+3). Chain Mail worn, a Longsword and a Mace carried.
+ */
+function cleric(choices: Record<string, unknown> = {}, level = 5) {
+  return creatureData('cleric', {
+    abilities: {
+      strength: 14,
+      dexterity: 8,
+      constitution: 13,
+      intelligence: 10,
+      wisdom: 15,
+      charisma: 12,
+    },
+    character: {
+      classes: [{ class: 'cleric', level }],
+      background: 'soldier',
+      species: 'dwarf',
+      abilityMethod: 'standard-array',
+      equipment: [{ item: 'chain-mail', equipped: true }, { item: 'longsword' }, { item: 'mace' }],
+      choices: answers(
+        {
+          'background.ability-scores': { constitution: 2, strength: 1 },
+          'background.tool': 'dice-set',
+          'origin.languages': ['dwarvish', 'giant'],
+          'cleric.skills': ['insight', 'medicine'],
+          'cleric.divine-order': 'protector',
+          'cleric.subclass': 'life-domain',
+          'cleric.feat-4': 'ability-score-improvement',
+          'cleric.feat-4.increase': { wisdom: 2 },
+        },
+        choices,
+      ),
+    },
+  });
+}
+
+/**
+ * A level-5 Criminal Halfling Wizard (Evoker): Standard Array (Str 8, Dex 14, Con 13, Int 15,
+ * Wis 12, Cha 10), +1 Dex, Con and Int from Criminal, +2 Int from Ability Score Improvement:
+ * Int 18 (+4). A Spellbook and a Dagger carried.
+ */
+function wizard(choices: Record<string, unknown> = {}, level = 5) {
+  const base = criminalRogueData('wizard');
+  const character = base.character as Record<string, unknown>;
+  return criminalRogueData(
+    'wizard',
+    {
+      classes: [{ class: 'wizard', level }],
+      species: 'halfling',
+      equipment: [{ item: 'spellbook' }, { item: 'dagger' }],
+      choices: answers(
+        {
+          ...(character.choices as Record<string, unknown>),
+          'wizard.skills': ['arcana', 'history'],
+          'wizard.scholar': ['arcana'],
+          'wizard.subclass': 'evoker',
+          'wizard.feat-4': 'ability-score-improvement',
+          'wizard.feat-4.increase': { intelligence: 2 },
+        },
+        choices,
+      ),
+    },
+    {
+      size: 'small',
+      abilities: {
+        strength: 8,
+        dexterity: 14,
+        constitution: 13,
+        intelligence: 15,
+        wisdom: 12,
+        charisma: 10,
+      },
+    },
+  );
+}
+
+describe('Cleric and Life Domain (C3e)', () => {
+  it('builds a level-5 Life Domain Cleric with every feature labelled in level order', () => {
+    const template = cleric();
+    expect(problemsOf(template)).toEqual([]);
+    const bundle = bundleOf(template);
+    const build = characterBuild(bundle.creatures.get('cleric')!, bundle)!;
+    expect(build.coverage).toEqual([]);
+    expect(
+      build.features.map(
+        (f) => `${f.feature.name}@${f.feature.level}:${f.feature.automation.status}`,
+      ),
+    ).toEqual([
+      'Skill Proficiencies@1:applied',
+      'Spellcasting@1:unavailable',
+      'Divine Order@1:applied',
+      'Divine Order: Thaumaturge cantrip@1:unavailable',
+      'Channel Divinity@2:unavailable',
+      'Cleric Subclass@3:applied',
+      'Disciple of Life@3:unavailable',
+      'Life Domain Spells@3:unavailable',
+      'Preserve Life@3:unavailable',
+      'Ability Score Improvement@4:applied',
+      'Sear Undead@5:unavailable',
+      'Life Domain Spells@5:unavailable',
+    ]);
+    expect(build.features.filter((f) => f.source === 'Life Domain (Cleric)')).toHaveLength(4);
+    // Wis 15 + 2 (Ability Score Improvement) = 17; Con 13 + 2 (Soldier) = 15.
+    const stats = creatureStatistics(bundle.creatures.get('cleric')!, bundle);
+    expect(stats.abilities).toMatchObject({ wisdom: 17, constitution: 15, strength: 15 });
+  });
+
+  it('gives a Protector Heavy armor training and Martial weapons', () => {
+    const bundle = bundleOf(cleric());
+    const protector = bundle.creatures.get('cleric')!;
+    expect(characterArmorTraining(protector, bundle)).toEqual({
+      light: true,
+      medium: true,
+      heavy: true,
+      shield: true,
+    });
+    const defenses = characterDefenses(protector, bundle)!;
+    // Chain Mail 16 with training: only its own Stealth Disadvantage (p. 92), no untrained
+    // penalties. Str 15 meets its Strength 13.
+    expect(defenses.armorClass.total).toBe(16);
+    expect(defenses.penalties.map((p) => p.label)).toEqual(['Chain Mail (Stealth)']);
+    const attacks = characterWeaponAttacks(protector, bundle)!;
+    // Longsword (Martial) and Mace: Strength 2 + Proficiency Bonus 3.
+    expect(attacks.map((a) => [a.weapon.name, a.proficient, a.attackBonus.total])).toEqual([
+      ['Longsword', true, 5],
+      ['Mace', true, 5],
+    ]);
+    expect(characterBuild(protector, bundle)!.armorTraining).toEqual([
+      { armor: 'heavy', source: { label: 'Divine Order (Protector)', provenance: 'srd-5.2.1' } },
+    ]);
+  });
+
+  it('gives a Thaumaturge a check bonus from the final Wisdom, and no Heavy armor training', () => {
+    const bundle = bundleOf(cleric({ 'cleric.divine-order': 'thaumaturge' }));
+    const thaumaturge = bundle.creatures.get('cleric')!;
+    const build = characterBuild(thaumaturge, bundle)!;
+    // Wisdom 17 after the level 4 increase: +3, not the +2 of the base 15.
+    expect(build.contributions.filter((c) => c.target === 'check-bonus')).toEqual([
+      {
+        target: 'check-bonus',
+        ability: 'intelligence',
+        skill: 'arcana',
+        value: 3,
+        label: 'Divine Order (Thaumaturge)',
+        provenance: 'srd-5.2.1',
+      },
+      {
+        target: 'check-bonus',
+        ability: 'intelligence',
+        skill: 'religion',
+        value: 3,
+        label: 'Divine Order (Thaumaturge)',
+        provenance: 'srd-5.2.1',
+      },
+    ]);
+    expect(characterArmorTraining(thaumaturge, bundle).heavy).toBe(false);
+    // Untrained Chain Mail: Disadvantage on Strength and Dexterity D20 Tests, no spellcasting.
+    expect(characterDefenses(thaumaturge, bundle)!.penalties.map((p) => p.target)).toEqual([
+      'd20-tests',
+      'spellcasting',
+      'ability-check',
+    ]);
+    const attacks = characterWeaponAttacks(thaumaturge, bundle)!;
+    expect(attacks.map((a) => [a.weapon.name, a.proficient, a.attackBonus.total])).toEqual([
+      ['Longsword', false, 2],
+      ['Mace', true, 5],
+    ]);
+  });
+
+  it('has the minimum of +1 for a low Wisdom', () => {
+    const template = cleric({
+      'cleric.divine-order': 'thaumaturge',
+      'cleric.feat-4.increase': { strength: 2 },
+    });
+    (template.abilities as Record<string, number>).wisdom = 10;
+    (template.abilities as Record<string, number>).intelligence = 15;
+    const bundle = bundleOf(template);
+    const bonuses = characterBuild(bundle.creatures.get('cleric')!, bundle)!.contributions.filter(
+      (c) => c.target === 'check-bonus',
+    );
+    expect(bonuses.map((c) => (c.target === 'check-bonus' ? c.value : undefined))).toEqual([1, 1]);
+  });
+
+  it('asks for a Divine Order from level 1 and the subclass from level 3', () => {
+    expect(problemsOf(cleric({ 'cleric.divine-order': 'priest' }))).toContain(
+      'cleric.divine-order: choose one of protector, thaumaturge',
+    );
+    expect(
+      problemsOf(cleric({ 'cleric.feat-4': undefined, 'cleric.feat-4.increase': undefined }, 2)),
+    ).toContain('cleric.subclass: Cleric asks for this choice from character level 3, not 2');
+  });
+});
+
+describe('Wizard and Evoker (C3e)', () => {
+  it('builds a level-5 Evoker with Scholar Expertise and every feature labelled', () => {
+    const template = wizard();
+    expect(problemsOf(template)).toEqual([]);
+    const bundle = bundleOf(template);
+    const evoker = bundle.creatures.get('wizard')!;
+    const build = characterBuild(evoker, bundle)!;
+    expect(
+      build.features.map(
+        (f) => `${f.feature.name}@${f.feature.level}:${f.feature.automation.status}`,
+      ),
+    ).toEqual([
+      'Skill Proficiencies@1:applied',
+      'Spellcasting@1:unavailable',
+      'Ritual Adept@1:unavailable',
+      'Arcane Recovery@1:unavailable',
+      'Scholar@2:applied',
+      'Wizard Subclass@3:applied',
+      'Evocation Savant@3:unavailable',
+      'Potent Cantrip@3:unavailable',
+      'Ability Score Improvement@4:applied',
+      'Memorize Spell@5:unavailable',
+    ]);
+    const stats = creatureStatistics(evoker, bundle);
+    expect(stats.abilities?.intelligence).toBe(18);
+    // Arcana with Expertise: Intelligence 4 + twice the Proficiency Bonus of 3.
+    expect(
+      totalOf(abilityCheckModifiers(stats, { ability: 'intelligence', skill: 'arcana' })),
+    ).toBe(10);
+    expect(
+      totalOf(abilityCheckModifiers(stats, { ability: 'intelligence', skill: 'history' })),
+    ).toBe(7);
+    // The 3 lb spellbook is carried weight.
+    const lines = characterLoad(evoker, bundle)!.carried.lines.map((l) => l.label);
+    expect(lines).toContain('Spellbook');
+  });
+
+  it('limits Scholar to its skills the Wizard is proficient in, from level 2', () => {
+    // Stealth is a proficiency (Criminal) but not on Scholar's list.
+    expect(problemsOf(wizard({ 'wizard.scholar': ['stealth'] }))).toContain(
+      'wizard.scholar: choose 1 different skill from arcana, history, investigation, medicine, nature, religion',
+    );
+    expect(problemsOf(wizard({ 'wizard.scholar': ['nature'] }))).toContain(
+      'wizard.scholar: Expertise in Nature needs proficiency in it',
+    );
+    expect(
+      problemsOf(
+        wizard(
+          {
+            'wizard.subclass': undefined,
+            'wizard.feat-4': undefined,
+            'wizard.feat-4.increase': undefined,
+          },
+          1,
+        ),
+      ),
+    ).toEqual(['wizard.scholar: Wizard asks for this choice from character level 2, not 1']);
+  });
+});
+
+describe('the Wizard spellbook item (C3e)', () => {
+  it('is a 3 lb Wizard focus with no SRD price, written as null', () => {
+    const parsed = ItemDefinitionSchema.parse(spellbook);
+    expect(parsed).toMatchObject({ kind: 'focus', weightLb: 3, costCp: null });
+    expect(parsed.kind === 'focus' && parsed.focus.type).toBe('spellbook');
+    const { costCp: _cost, ...withoutPrice } = spellbook;
+    expect(ItemDefinitionSchema.safeParse(withoutPrice).success).toBe(false);
+  });
+});

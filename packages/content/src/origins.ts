@@ -8,6 +8,7 @@ import {
   ProvenanceSchema,
   SkillSchema,
   ToolProficiencySchema,
+  WeaponCategorySchema,
   type Ability,
 } from '@btb/rules';
 import { z } from 'zod';
@@ -111,6 +112,24 @@ export const GrantSchema = z.discriminatedUnion('kind', [
   }),
   /** A Climb Speed equal to the Speed (Second-Story Work, C3d). */
   z.strictObject({ kind: z.literal('climb-speed'), value: z.literal('speed') }),
+  /** Proficiency with a category of weapons (Protector Divine Order: Martial, C3e). */
+  z.strictObject({ kind: z.literal('weapon-proficiency'), category: WeaponCategorySchema }),
+  /** Training with a kind of armour (Protector Divine Order: Heavy, C3e). */
+  z.strictObject({
+    kind: z.literal('armor-training'),
+    armor: z.enum(['light', 'medium', 'heavy', 'shield']),
+  }),
+  /**
+   * A bonus to checks of one ability with some skills, equal to another ability's modifier with a
+   * minimum (Thaumaturge: Intelligence (Arcana or Religion) + Wisdom modifier, at least 1; C3e).
+   */
+  z.strictObject({
+    kind: z.literal('check-bonus'),
+    ability: AbilitySchema,
+    skills: z.array(SkillSchema).min(1).max(18),
+    modifierOf: AbilitySchema,
+    minimum: z.number().int().min(0).max(5),
+  }),
   /** +N to attack rolls with Ranged weapons (Archery, C3d). */
   z.strictObject({
     kind: z.literal('ranged-attack-bonus'),
@@ -178,7 +197,13 @@ export const ChoicePointSchema = z.discriminatedUnion('kind', [
     category: z.enum(['origin', 'general', 'fighting-style', 'epic-boon']).optional(),
   }),
   /** Expertise in skills the character is proficient in (Rogue, C3d). */
-  z.strictObject({ id: ChoiceIdSchema, kind: z.literal('expertise'), count: Count }),
+  z.strictObject({
+    id: ChoiceIdSchema,
+    kind: z.literal('expertise'),
+    count: Count,
+    /** The skills it may be chosen from (Scholar, C3e); omitted, any skill proficiency. */
+    from: z.array(SkillSchema).min(2).optional(),
+  }),
   /** Languages from the Standard table, or from either table (Thieves' Cant, C3d). */
   z.strictObject({
     id: ChoiceIdSchema,

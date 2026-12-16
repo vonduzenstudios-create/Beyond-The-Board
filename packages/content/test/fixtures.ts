@@ -18,6 +18,10 @@ import orc from '../../../content/species/orc.json';
 import tiefling from '../../../content/species/tiefling.json';
 import fighter from '../../../content/classes/fighter.json';
 import rogue from '../../../content/classes/rogue.json';
+import cleric from '../../../content/classes/cleric.json';
+import wizard from '../../../content/classes/wizard.json';
+import lifeDomain from '../../../content/subclasses/life-domain.json';
+import evoker from '../../../content/subclasses/evoker.json';
 import champion from '../../../content/subclasses/champion.json';
 import thief from '../../../content/subclasses/thief.json';
 import abilityScoreImprovement from '../../../content/feats/ability-score-improvement.json';
@@ -1128,8 +1132,9 @@ export function originFiles(): {
 }
 
 /**
- * The SRD Fighter and Rogue with the Champion and Thief subclasses, and the General and Fighting
- * Style feats they can take (C3d), as raw files. Kept apart from `originFiles` so that origin
+ * The SRD Fighter and Rogue with the Champion and Thief subclasses, the General and Fighting
+ * Style feats they can take (C3d), and the Cleric and Wizard with the Life Domain and Evoker
+ * (C3e), as raw files. Kept apart from `originFiles` so that origin
  * tests keep a class without features (core traits only).
  */
 export function classFiles(): {
@@ -1138,8 +1143,14 @@ export function classFiles(): {
   feats: RawContentFile[];
 } {
   return {
-    classes: [fighter, rogue].map((data) => ({ path: `classes/${data.id}.json`, data })),
-    subclasses: [champion, thief].map((data) => ({ path: `subclasses/${data.id}.json`, data })),
+    classes: [fighter, rogue, cleric, wizard].map((data) => ({
+      path: `classes/${data.id}.json`,
+      data,
+    })),
+    subclasses: [champion, thief, lifeDomain, evoker].map((data) => ({
+      path: `subclasses/${data.id}.json`,
+      data,
+    })),
     feats: [
       abilityScoreImprovement,
       grappler,
