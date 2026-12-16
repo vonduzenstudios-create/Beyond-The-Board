@@ -1,12 +1,11 @@
 import type { RollInput } from '@btb/protocol';
 import {
-  abilityModifier,
-  ABILITY_NAMES,
+  abilityCheckModifiers,
   manualDiceProblem,
   resolveRoll,
   rollVirtualDice,
-  skillName,
-  toolName,
+  skillProficiency,
+  toolAndSkillAdvantage,
   type CheckSpec,
   type Consequence,
   type DiceRequest,
@@ -103,25 +102,7 @@ export function checkModifiers(
   actor: CreatureRecord,
   check: CheckSpec,
 ): RollModifier[] {
-  const template = requireTemplate(world, actor.templateId);
-  const score = template.abilities?.[check.ability] ?? 10;
-  const modifiers: RollModifier[] = [
-    { value: abilityModifier(score), label: ABILITY_NAMES[check.ability], provenance: 'srd-5.2.1' },
-  ];
-  // The proficiency bonus is added once, for the tool or the skill (SRD 5.2.1, "Tools").
-  if (check.tool && template.toolProficiencies.includes(check.tool)) {
-    modifiers.push({
-      value: template.proficiencyBonus,
-      label: `Proficiency (${toolName(check.tool)})`,
-      provenance: 'srd-5.2.1',
-    });
-  } else if (check.skill && template.skillProficiencies.includes(check.skill)) {
-    modifiers.push({
-      value: template.proficiencyBonus,
-      label: `Proficiency (${skillName(check.skill)})`,
-      provenance: 'srd-5.2.1',
-    });
-  }
+  const modifiers = abilityCheckModifiers(requireTemplate(world, actor.templateId), check);
   if (check.situational) {
     modifiers.push({ ...check.situational, provenance: 'gm-ruling' });
   }
@@ -152,13 +133,7 @@ export function checkAdvantage(
     consumed.push('hindered');
   }
   // Proficiency with both the tool and the check's skill gives advantage (SRD 5.2.1, "Tools").
-  const template = requireTemplate(world, actor.templateId);
-  if (
-    check.tool &&
-    check.skill &&
-    template.toolProficiencies.includes(check.tool) &&
-    template.skillProficiencies.includes(check.skill)
-  ) {
+  if (toolAndSkillAdvantage(requireTemplate(world, actor.templateId), check)) {
     advantage = true;
   }
   const helped = record.participants.some((participant) => {
@@ -166,7 +141,7 @@ export function checkAdvantage(
     const helper = state.creatures[participant.characterId];
     return (
       helper !== undefined &&
-      requireTemplate(world, helper.templateId).skillProficiencies.includes(check.skill)
+      skillProficiency(requireTemplate(world, helper.templateId), check.skill) !== 'none'
     );
   });
   if (helped) advantage = true;

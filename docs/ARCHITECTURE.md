@@ -50,6 +50,11 @@ The first six, `gm` and `dice` are headless: compiled with `lib: ["ES2023"]` and
 dependency-cruiser rejects Node built-ins, three.js and Preact there. `pnpm lint:boundaries`
 enforces the whole matrix; a planted forbidden import was verified to fail it.
 
+Character statistics (ADR 0028) are derived, never stored: `rules/src/statistics.ts` computes
+ability modifiers, skill, tool and saving throw bonuses, Passive Perception and Initiative, each
+total with its labelled, provenance-tagged parts. Check resolution, the GM context and the desktop
+character card all call it.
+
 ## Data flow for a move
 
 1. The player clicks a miniature, then a cell. `board-interaction` previews the path with the same

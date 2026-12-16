@@ -6,3 +6,4 @@ export * from './ruling-categories';
 export * from './abilities';
 export * from './dice';
 export * from './adjudication';
+export * from './statistics';
