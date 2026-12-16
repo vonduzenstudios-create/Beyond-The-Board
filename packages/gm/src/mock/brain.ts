@@ -1009,19 +1009,19 @@ const REQUEST = {
     'let me have',
   ],
   ofYou: ['for me', 'for us', 'can you', 'could you', 'would you', 'will you', 'need you to'],
-  // Asking someone to go along, or to stop (escort, ADR 0024 R6).
+  // Asking someone to go along, or to stop (escort, ADR 0024 R6). Each phrase names who leads:
+  // the person spoken to comes with the speaker ("come with me"), or the speaker offers to take
+  // them ("let me take you home").
   come: [
-    'come with',
+    'come with me',
+    'come with us',
     'come along',
     'follow me',
     'follow us',
     'walk with me',
     'walk with us',
-    'escort you',
-    'lead you',
-    'take you home',
-    'take you out',
   ],
+  offer: ['escort you', 'lead you', 'take you home', 'take you out', 'take you with me'],
   stay: [
     'stay here',
     'wait here',
@@ -1033,15 +1033,23 @@ const REQUEST = {
   ],
 } as const;
 
+/** Talk of going with someone, whoever leads: never acted on unless asked plainly. */
+const GOING_ALONG =
+  /\b(?:(?:follow|accompany|escort|guide)(?:s|ed|ing)?|(?:come|go|walk)(?:s|ing)? (?:along )?with|come along) (?:me|us|you|him|her|them|the|a|an|my|our|your|his|their)\b|\b(?:take|lead)(?:s|ing)? (?:me|us)\b/i;
+
 function dialogueRequest(a: Analysis): DialogueRequest | undefined {
   if (has(a.text, REQUEST.negotiate)) return 'negotiate';
   // Going along or staying is asked only in plain words (`plainRequest`): a negated, conditional
   // or merely asked-about "follow me" changes nothing and starts no check.
-  const come = plainRequest(a.text, REQUEST.come);
+  const asked = plainRequest(a.text, REQUEST.come);
+  const offered = plainRequest(a.text, REQUEST.offer, 'speaker');
+  const come = asked === undefined ? offered : offered === undefined ? asked : 'unclear';
   const stay = plainRequest(a.text, REQUEST.stay);
   if (come === 'request' && stay === undefined) return 'come';
   if (stay === 'request' && come === undefined) return 'stay';
-  if (come !== undefined || stay !== undefined) return 'unclear-escort';
+  // Any other talk of going along (the roles reversed, "Can I come with you?", "I will follow
+  // you", or another leader, "Could you come with the scout?") is answered in dialogue.
+  if (come !== undefined || stay !== undefined || GOING_ALONG.test(a.text)) return 'unclear-escort';
   if (has(a.text, REQUEST.item)) return 'item';
   if ((has(a.text, W.open) || has(a.text, W.close)) && has(a.text, REQUEST.ofYou)) {
     return 'operate';
@@ -1143,7 +1151,9 @@ function comeAlong(
   a: Analysis,
   npc: SceneCreature,
 ): AdjudicationDecision {
-  if (npc.following === a.actorId || npc.wouldGo === false) return resolve([], a, 'converse');
+  // Already with this leader, going with someone else (asking never reassigns an escort), or the
+  // adventure says not now: the NPC answers in dialogue.
+  if (npc.following !== undefined || npc.wouldGo === false) return resolve([], a, 'converse');
   const escort: ConsequenceInput = { category: 'escort', npcId: npc.id, leaderId: a.actorId };
   const attitude = npc.attitude ?? 'indifferent';
   if (npc.wouldGo === true || attitude === 'friendly') return resolve([escort], a, 'other');
@@ -1185,7 +1195,8 @@ function dialogue(
   if (request === 'negotiate' || request === 'unclear-escort') return resolve([], a, 'converse');
   if (request === 'come') return comeAlong(context, a, npc);
   if (request === 'stay') {
-    return npc.following
+    // Only its own leader releases an NPC; anyone else's word is answered in dialogue.
+    return npc.following === a.actorId
       ? resolve([{ category: 'end-escort', npcId: npc.id }], a, 'other')
       : resolve([], a, 'converse');
   }

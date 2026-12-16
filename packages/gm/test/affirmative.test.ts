@@ -120,6 +120,26 @@ describe('plainRequest', () => {
     }
   });
 
+  it('asks only the right person: the one spoken to comes, the speaker offers', () => {
+    const offer = ['escort you', 'lead you', 'take you home'];
+    for (const text of ['Let me take you home.', 'May I escort you?', "I'll lead you out."]) {
+      expect(plainRequest(text, offer, 'speaker'), text).toBe('request');
+    }
+    for (const text of ['Take you home.', 'Could you take you home?']) {
+      expect(plainRequest(text, offer, 'speaker'), text).toBe('unclear');
+    }
+    for (const text of ['Can I follow me?', 'I will wait here.', 'Let me wait here.']) {
+      expect(plainRequest(text, [...come, ...stay]), text).toBe('unclear');
+    }
+    expect(plainRequest('Come along.', ['come along'])).toBe('request');
+    expect(plainRequest('Come along with the scout.', ['come along'])).toBe('unclear');
+    expect(plainRequest('Come along with me.', ['come along'])).toBe('request');
+    // The phrase names its leader: other leaders are not the phrase at all.
+    for (const text of ['Can I come with you?', 'Could you come with the scout?']) {
+      expect(plainRequest(text, ['come with me', 'come with us']), text).toBeUndefined();
+    }
+  });
+
   it('says nothing about words that name no phrase', () => {
     expect(plainRequest('Thank you for your help.', come)).toBeUndefined();
     expect(plainRequest('I follow the corridor.', come)).toBeUndefined();

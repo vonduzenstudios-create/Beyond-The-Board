@@ -730,8 +730,12 @@ leaderIds }` and `{ category: 'end-escort', npcId }`. Purposes: a `question` or 
   me, will you?"), a report of asking ("I ask the guard to follow me"), a wish or an offer. A
   negated, conditional or asked-about phrase ("Please do not follow me", "Follow me if the way is
   clear", "What happens if you follow me?", "Don't stay here") changes nothing and starts no
-  check: the NPC answers in dialogue. Live models read meaning themselves; no prompt rule was
-  added.
+  check: the NPC answers in dialogue. Each phrase names who leads: the person spoken to comes
+  with the speaker ("come with me", "come along"), or the speaker offers ("let me take you home");
+  reversed roles ("Can I come with you?", "I will follow you", "I will wait here") and other
+  leaders ("Could you come with the scout?") are answered in dialogue too. Asking never hands an
+  NPC already going with someone to another leader, and only its own leader's "wait here"
+  releases it. Live models read meaning themselves; no prompt rule was added.
 - **Known limits.** Escort is within one location (no movement between locations until phase 4).
   An escorted NPC does not follow on a GM ruling that moves a character, since no ruling moves
   creatures yet. Following is not timed: it happens in the same batch as the leader's move.
@@ -746,8 +750,9 @@ actor as leader, ending when unwilling or knocked out, the rescue objective and 
 escort, release, non-party leaders, another party character leading, a GM profile that lists no
 escort, escort as a check's bound and refused under a question, save and restore, replay, legacy
 saves, broken saves rejected) and `packages/gm/test/escort.test.ts` (ask, follow and wait under all
-five GMs with the mock GM, negated, conditional and asked-about requests changing nothing for
-friendly and indifferent NPCs in both directions under all five GMs, a persuasion check bringing
+five GMs with the mock GM, negated, conditional, asked-about and role-reversed requests and other
+leaders changing nothing for friendly and indifferent NPCs in both directions under all five GMs,
+no reassignment of an escort by asking, a persuasion check bringing
 an indifferent NPC along, `wouldGo` kept
 from narration, the hiring interaction through the GM, the fallback summary). Neutral fixture
 `escortAdventureData`.

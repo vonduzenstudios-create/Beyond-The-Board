@@ -206,20 +206,30 @@ export function actsOnSubject(
 }
 
 /**
- * Whether the words plainly ask for one thing in dialogue, said as one of the given phrases
- * ("come with me", "wait here"): the escort requests of ADR 0024 R6, read as conservatively as
- * `affirmativeAction`. `'request'` when the phrase is said as a request: an imperative ("Come with
- * me.", "Please follow me, friend."), a polite question ("Could you come with me?", "Come with me,
- * will you?"), a report of asking ("I ask the guard to follow me"), a wish ("I want you to wait
- * here") or an offer ("Let me take you home"). `'unclear'` when the phrase is said some other way:
- * negated ("Please do not follow me"), under a condition ("Follow me if the way is clear"), asked
- * about ("What happens if you follow me?"), or beside a second action in its clause. `undefined`
- * when no phrase is said. Plain English grammar only, no adventure vocabulary; provenance
- * `implementation`.
+ * Who does what a dialogue phrase names: the person spoken to ("come with me", "wait here") or the
+ * speaker ("let me take you home"). The phrase itself names the leader ("me", "us", "you"), so a
+ * phrase said by the wrong person ("Can I come with you?") or naming someone else ("come with the
+ * scout") is not one of the phrases and never matches.
+ */
+export type RequestRole = 'addressee' | 'speaker';
+
+/**
+ * Whether the words plainly ask for one thing in dialogue, said as one of the given phrases: the
+ * escort requests of ADR 0024 R6, read as conservatively as `affirmativeAction`. `'request'` when
+ * the phrase is said as a request by the right person for its `role`. For the person spoken to:
+ * an imperative ("Come with me.", "Please follow me, friend."), a polite question ("Could you
+ * come with me?", "Come with me, will you?"), a report of asking ("I ask the guard to follow me")
+ * or a wish ("I want you to wait here"). For the speaker: an offer ("Let me take you home", "May
+ * I escort you?"). `'unclear'` when the phrase is said some other way: negated ("Please do not
+ * follow me"), under a condition ("Follow me if the way is clear"), asked about ("What happens if
+ * you follow me?"), by the wrong person ("I will wait here"), with a second action or another
+ * companion in its clause. `undefined` when no phrase is said. Plain English grammar only, no
+ * adventure vocabulary; provenance `implementation`.
  */
 export function plainRequest(
   raw: string,
   phrases: readonly string[],
+  role: RequestRole = 'addressee',
 ): 'request' | 'unclear' | undefined {
   const text = lower(raw).trim();
   const said = (sentence: string): RegExpExecArray | null => phraseIn(sentence, phrases);
@@ -229,6 +239,7 @@ export function plainRequest(
     w === "won't" ? 'will you' : 'would you',
   );
   if (NEGATION.test(polite) || CONDITION.test(polite)) return 'unclear';
+  const forms = role === 'addressee' ? ADDRESSEE : SPEAKER_FORMS;
   const sentences = polite.match(/[^.!?;]+[.!?;]*/g) ?? [];
   let found = false;
   for (const sentence of sentences) {
@@ -246,15 +257,17 @@ export function plainRequest(
     const match = said(clause)!;
     const prefix = trimFiller(clause.slice(0, match.index));
     const tail = clause.slice(match.index + match[0].length);
+    // A second action, or someone else to go with ("come along with the scout").
     if (/\b(?:and|then|but|or|also)\b/.test(tail)) return 'unclear';
+    if (/^\s*(?:with|beside|behind|after)\b(?!\s+(?:me|us)\b)/.test(tail)) return 'unclear';
     const others = clauses.filter((other) => other !== clause);
     if (question) {
-      const tagged = others.some((other) => TAG.test(other));
-      const plain = POLITE_QUESTION.test(prefix) || (prefix === '' && tagged);
+      const tagged = role === 'addressee' && others.some((other) => TAG.test(other));
+      const plain = forms.question.test(prefix) || (prefix === '' && tagged);
       if (!plain || others.some((other) => !TAG.test(other) && !isVocative(other))) {
         return 'unclear';
       }
-    } else if (!STATEMENT.test(prefix)) {
+    } else if (!forms.statement.test(prefix)) {
       return 'unclear';
     }
   }
@@ -268,23 +281,29 @@ const CONDITION =
 /** A question tag that keeps an imperative a request ("Come with me, will you?"). */
 const TAG = /^(?:please|will you|would you|can you|could you|okay|ok|yes|right)(?: please)?$/;
 
-/** What may lead a phrase asked as a question ("Could you", "Do you want to", "May I"). */
-const POLITE_QUESTION =
-  /^(?:(?:can|could|would|will) you|(?:do|would) you (?:want|like|wish|mind) to|would you be willing to|are you willing to|(?:can|could|may|shall) (?:i|we))$/;
+/** What may lead a phrase that the person spoken to would do, as a question or a statement. */
+const ADDRESSEE = {
+  question:
+    /^(?:(?:can|could|would|will) you|(?:do|would) you (?:want|like|wish|mind) to|would you be willing to|are you willing to)$/,
+  statement: new RegExp(
+    '^(?:' +
+      [
+        '',
+        "(?:i|we) (?:want|need|would like|'d like) you to",
+        "i'd like you to|we'd like you to",
+        'you (?:can|may|should|must)',
+        "(?:i|we) (?:[a-z]+ly )?(?:ask|asks|asked|tell|tells|told|beg|begs|urge|urges|invite|invites|bid|bids|beckon|beckons|order|orders|instruct|instructs)(?: [a-z'-]+){1,4} to",
+      ].join('|') +
+      ')$',
+  ),
+};
 
-/** What may lead a phrase said as a statement: nothing, a wish, a report of asking, an offer. */
-const STATEMENT = new RegExp(
-  '^(?:' +
-    [
-      '',
-      "(?:i|we) (?:want|need|would like|'d like) you to",
-      "i'd like you to|we'd like you to",
-      'you (?:can|may|should|must)',
-      "(?:i|we) (?:[a-z]+ly )?(?:ask|asks|asked|tell|tells|told|beg|begs|urge|urges|invite|invites|bid|bids|beckon|beckons|order|orders|instruct|instructs)(?: [a-z'-]+){1,4} to",
-      "let me|let us|let's|i'll|we'll|i will|we will|i can|we can|i'm going to|we're going to",
-    ].join('|') +
-    ')$',
-);
+/** What may lead a phrase that the speaker would do: an offer. */
+const SPEAKER_FORMS = {
+  question: /^(?:(?:can|could|may|shall) (?:i|we))$/,
+  statement:
+    /^(?:let me|let us|let's|i'll|we'll|i will|we will|i can|we can|i'm going to|we're going to)$/,
+};
 
 /** Leading and trailing courtesy and manner words around a phrase ("please", "now", "kindly"). */
 function trimFiller(prefix: string): string {

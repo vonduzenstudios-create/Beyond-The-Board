@@ -179,8 +179,20 @@ describe('escort requests are read conservatively (ADR 0024 R6 review)', () => {
     'What happens if you follow me?',
     'Follow me if the way is clear.',
     'Why would you come with me?',
+    // Roles reversed, or another leader named (R6 review round 2).
+    'Can I come with you?',
+    'I will follow you.',
+    'Could you come with the scout?',
+    'Come along with the scout.',
   ];
-  const NOT_STAY = ["Don't stay here.", 'What if you wait here?', 'Why did you stop following me?'];
+  const NOT_STAY = [
+    "Don't stay here.",
+    'What if you wait here?',
+    'Why did you stop following me?',
+    // Roles reversed: the speaker would stay, or would follow.
+    'I will wait here.',
+    'Can I come with you?',
+  ];
 
   function escortEvents(t: Playtest, from: number): string[] {
     return t.session
@@ -248,6 +260,43 @@ describe('escort requests are read conservatively (ADR 0024 R6 review)', () => {
             leaderIds: ['hero-1'],
           });
         }
+      }
+    }
+  });
+
+  it('keeps plain positive phrasings: come along, and an offer to take them home', async () => {
+    const bundle = content();
+    for (const gameMasterId of GM_IDS) {
+      for (const text of ['Come along.', 'Let me take you home.']) {
+        const { t, provider } = table(gameMasterId, bundle);
+        befriend(t, provider);
+        await t.settle();
+        t.declare(text, 'talk', ['guard'], 'hero-1');
+        await t.settle();
+        expect(t.state.creatures['guard']!.escortedBy, `${gameMasterId}: ${text}`).toBe('hero-1');
+      }
+    }
+  });
+
+  it('never hands an escort to another leader by asking, under every GM', async () => {
+    const bundle = content();
+    for (const gameMasterId of GM_IDS) {
+      const { t, provider } = table(gameMasterId, bundle);
+      befriend(t, provider);
+      await t.settle();
+      t.declare('Could you come with me?', 'talk', ['guard'], 'hero-2');
+      await t.settle();
+      expect(t.state.creatures['guard']!.escortedBy, gameMasterId).toBe('hero-2');
+      for (const text of [
+        'Could you come with me?',
+        'Come along.',
+        'Can I come with you?',
+        'Wait here.',
+      ]) {
+        await nothingChanges(t, text, `${gameMasterId}: ${text}`, {
+          attitude: 'friendly',
+          leader: 'hero-2',
+        });
       }
     }
   });
