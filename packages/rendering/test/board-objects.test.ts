@@ -249,6 +249,26 @@ describe('doors on the board', () => {
     expect(shown.panelAngle).toBeCloseTo(panelAngle('open', -1));
   });
 
+  it('shows the same swing after a reconnect as the live opening did', () => {
+    // Both rooms visible, the figure on the higher-cell side (B).
+    const inB = { ...hero, position: { x: 3 * 600 + 300, y: 0, z: 600 + 300 } };
+    const live = new BoardView(createSharedMaterials());
+    live.setMap(mapView());
+    live.syncCreatures([inB], () => FIGURE);
+    live.syncObjects([door()], false);
+    live.syncObjects([door({ state: 'open' })], true);
+    for (let i = 0; i < 30; i += 1) live.update(0.05);
+    const reconnected = new BoardView(createSharedMaterials());
+    reconnected.setMap(mapView());
+    reconnected.syncCreatures([inB], () => FIGURE);
+    reconnected.syncObjects([door({ state: 'open' })], false);
+    const a = live.objectView('oak-door') as DoorView;
+    const b = reconnected.objectView('oak-door') as DoorView;
+    expect(a.swing).toBe(-1);
+    expect(b.swing).toBe(a.swing);
+    expect(b.panelAngle).toBeCloseTo(a.panelAngle);
+  });
+
   it('swings away from the side the player knows when nobody is beside it', () => {
     const known: MapView = { ...mapView(), rows: ['AAA###', 'AAA###', 'AAA###', '######'] };
     const view = new BoardView(createSharedMaterials());
