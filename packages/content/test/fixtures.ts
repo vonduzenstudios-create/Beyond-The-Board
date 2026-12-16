@@ -1595,6 +1595,10 @@ export interface DoorsFixture {
   readonly rotate?: boolean;
   /** Objects listed in reverse order. */
   readonly reverse?: boolean;
+  /** A niche hidden in the hall wall (a hidden-object secret) and a crate in the far room. */
+  readonly hidden?: boolean;
+  /** A lever in the hall whose authored interaction opens the oak door across the room. */
+  readonly lever?: boolean;
 }
 
 /**
@@ -1688,6 +1692,38 @@ export function doorsAdventureData(options: DoorsFixture = {}): Record<string, u
       state: 'closed',
     },
   );
+  if (options.hidden) {
+    objects.push(
+      {
+        id: 'niche',
+        name: 'Wall niche',
+        description: 'A small niche behind a loose panel.',
+        locationId: 'cave',
+        place: { kind: 'feature', cell: turn([1, 2]) },
+        state: 'closed',
+        concealedBy: 'loose-panel',
+      },
+      {
+        id: 'crate',
+        name: 'Crate',
+        description: 'A plain wooden crate.',
+        locationId: 'cave',
+        place: { kind: 'feature', cell: turn([8, 6]) },
+        state: 'closed',
+      },
+    );
+  }
+  if (options.lever) {
+    objects.push({
+      id: 'lever',
+      name: 'Lever',
+      description: 'An iron lever set in the floor.',
+      locationId: 'cave',
+      place: { kind: 'feature', cell: turn([10, 2]) },
+      state: 'closed',
+      fixed: true,
+    });
+  }
   if (options.reverse) objects.reverse();
   const edge = (at: [number, number]) => ({
     between: [turn(at), turn([at[0], at[1] + 1])],
@@ -1739,7 +1775,34 @@ export function doorsAdventureData(options: DoorsFixture = {}): Record<string, u
         : []),
     ],
     objects,
-    secrets: [],
+    secrets: options.hidden
+      ? [
+          {
+            id: 'loose-panel',
+            name: 'Loose panel',
+            kind: 'hidden-object',
+            locationId: 'cave',
+            discoverableFrom: ['hall'],
+            clue: 'One wall panel is loose; a niche lies behind it.',
+            gmNotes: 'Found by searching the hall.',
+          },
+        ]
+      : [],
+    interactions: options.lever
+      ? [
+          {
+            id: 'pull-lever',
+            on: { object: 'lever' },
+            label: 'Pull the lever',
+            words: ['pull'],
+            purpose: 'operate',
+            resolution: 'no-roll',
+            success: [{ category: 'environment', objectId: 'door-a', state: 'open' }],
+            text: { success: 'Chains rattle and the oak door swings open.' },
+            provenance: 'homebrew',
+          },
+        ]
+      : [],
     objectives: [],
     endings: [],
   });

@@ -139,7 +139,7 @@ broke the altar while looking around.
   within the actor's reach, Engine PR A), "I open the door" (task #86: the door the player aimed
   at, else the doors of the actor's room narrowed by what the words say of their visible name,
   description, state or distance, else the one shut door among open ones; several still fitting
-  are asked about by visible name, then open or shut or distance (never whether one is locked), and a door picked on the board with the answer wins (optional `targetIds` on `AnswerClarification`, additive, no protocol bump); a negated, conditional or questioning answer goes to the model; before anything moves or changes; none
+  are asked about by visible name, then open or shut or distance (never whether one is locked), and a door picked on the board with the answer wins (optional `targetIds` on `AnswerClarification`, additive, no protocol bump); a cue that fits no door, an answer that changes the action or names anything else, a pick of something that is not a door, and words that contradict a board pick all go to the model, and only a request whose every word fits the door opens it on the spot; before anything moves or changes; none
   is said so, never invented; one shut, unlocked, plain door is walked to and opened with no roll,
   while a locked one, another verb, a mechanism or authored interaction, scenery, a hostile
   creature in sight during the walk, or a second unclear answer goes to the model; a walk with no
@@ -156,7 +156,10 @@ broke the altar while looking around.
   scenery, and no `environment` consequence from a plain search. An `environment` change the actor
   makes to something across its room walks the actor up to it first (`session/src/approach.ts`,
   task #86): grid movement within its own room, shown and saved as a move, and checked again after
-  the walk; with no clear way it does not apply and the actor does not move.
+  the walk; with no clear way it does not apply and the actor does not move. An authored outcome
+  (an interaction's effect with no `by`) never walks the actor. A target, declared or picked with
+  an answer, must be an object the party can see; anything else is refused exactly as an unknown
+  id, and access refusals name only rooms the party knows.
 - **Grounding check** (`grounding.ts`). Narration that names an undiscovered concealed object,
   says a door opened that did not, calls a known door hidden, moves an NPC from another room into
   this one, names what a disguised creature really is before its listeners have seen through it

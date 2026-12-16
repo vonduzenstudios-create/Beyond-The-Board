@@ -978,9 +978,13 @@ function approachFor(
   state: SessionState,
   actorId: string,
   consequence: Consequence,
+  scope: ApplyScope,
 ): PendingEvent | undefined {
   if (consequence.category !== 'environment') return undefined;
   if ((consequence.by ?? actorId) !== actorId) return undefined;
+  // An authored outcome with no "by" is the interaction's effect, not the actor's hands on the
+  // thing (ADR 0024): pulling a lever opens a door across the room without walking to the door.
+  if (scope.authored && consequence.by === undefined) return undefined;
   const object = world.adventure.objects.find((candidate) => candidate.id === consequence.objectId);
   const record = state.objects[consequence.objectId];
   if (!object || !record) return undefined;
@@ -1015,7 +1019,7 @@ export function applyConsequences(
     }
     // Handling something across the room: the actor walks up to it first, then the change is
     // checked again against the world as the walk left it (task #86).
-    const walk = approachFor(world, scratch, actorId, consequence);
+    const walk = approachFor(world, scratch, actorId, consequence, scope);
     if (walk) {
       scratch = applyPending(scratch, [walk]);
       events.push(walk);

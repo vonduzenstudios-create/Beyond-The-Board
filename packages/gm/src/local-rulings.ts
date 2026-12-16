@@ -390,48 +390,43 @@ const PLAIN_WORDS = new Set([
 
 function descriptiveWords(door: InteractiveObject): Set<string> {
   return new Set(
-    `${door.name} ${door.description}`
+    `${door.name} ${door.description} ${door.aliases.join(' ')}`
       .toLowerCase()
       .split(/[^a-z]+/)
       .filter((word) => word.length >= 3 && !PLAIN_WORDS.has(word)),
   );
 }
 
-/** Whether a clarification answer only says which one: no negation, condition or question. */
-function plainSelection(answer: string): boolean {
-  const said = lower(answer).trim();
-  return (
-    !NEGATION.test(said) &&
-    !/\?/.test(said) &&
-    !/\b(?:if|unless|when|only|but|instead|wait|cancel|stop|nevermind|never mind|after|before|first)\b/.test(
-      said,
-    )
-  );
-}
-
 /** Whether a phrase begins with one of the names, after an article or a few describing words. */
 function phraseStartsWithName(phrase: string, names: readonly string[]): boolean {
+  return phraseNames(headOf(phrase), names);
+}
+
+const PREPOSITIONS = [
+  'beside',
+  'by',
+  'near',
+  'next',
+  'of',
+  'on',
+  'in',
+  'under',
+  'behind',
+  'at',
+  'with',
+  'from',
+  'to',
+  'into',
+  'toward',
+  'towards',
+  'for',
+];
+
+/** A phrase up to its first preposition: "the oak door" of "the oak door by the stairs". */
+function headOf(phrase: string): string {
   const words = phrase.trim().split(/\s+/);
-  // The head of the phrase is before any "beside", "by", "near", "next to", "of", "on", "in"…
-  const cut = words.findIndex((word) =>
-    [
-      'beside',
-      'by',
-      'near',
-      'next',
-      'of',
-      'on',
-      'in',
-      'under',
-      'behind',
-      'at',
-      'with',
-      'from',
-      'to',
-    ].includes(word),
-  );
-  const head = (cut === -1 ? words : words.slice(0, cut)).join(' ');
-  return phraseNames(head, names);
+  const cut = words.findIndex((word) => PREPOSITIONS.includes(word));
+  return (cut === -1 ? words : words.slice(0, cut)).join(' ');
 }
 
 /** Feet from the actor to the door, straight across the grid: for "the nearer one" only. */
@@ -445,53 +440,133 @@ function feetTo(
   return distanceFeet(creatureFootprint(world, actor), objectCells(door));
 }
 
+/** Words that say nothing about which door: articles, pronouns, places, "one", "door". */
+const FILLER = new Set([
+  'the',
+  'a',
+  'an',
+  'this',
+  'that',
+  'these',
+  'those',
+  'it',
+  'its',
+  'my',
+  'our',
+  'one',
+  'ones',
+  'please',
+  'just',
+  'door',
+  'doors',
+  'doorway',
+  'doorways',
+  'i',
+  'mean',
+  'want',
+  'go',
+  'with',
+  'beside',
+  'by',
+  'near',
+  'next',
+  'of',
+  'on',
+  'in',
+  'under',
+  'behind',
+  'at',
+  'from',
+  'to',
+  'into',
+  'there',
+  'here',
+  'yes',
+  'ok',
+  'okay',
+]);
+const STATE_WORDS = new Set(['open', 'opened', 'closed', 'shut', 'locked', 'unlocked']);
+const POSITION_WORDS = new Set([
+  'nearer',
+  'nearest',
+  'closer',
+  'closest',
+  'farther',
+  'farthest',
+  'further',
+  'furthest',
+]);
+const STATE_CUE = /\b(open|opened|closed|shut|locked|unlocked)\s+(?:one|door|doorway)s?\b/;
+const CUE_STATES: Record<string, readonly string[]> = {
+  open: ['open', 'broken'],
+  opened: ['open', 'broken'],
+  closed: ['closed', 'locked'],
+  shut: ['closed', 'locked'],
+  locked: ['locked'],
+  unlocked: ['closed', 'open'],
+};
+
+/** The words that would single a door out: anything not filler, a state or a position. */
+function qualifiers(phrase: string): string[] {
+  return phrase
+    .split(/[^a-z]+/)
+    .filter(
+      (word) =>
+        word.length > 0 &&
+        !FILLER.has(word) &&
+        !STATE_WORDS.has(word) &&
+        !POSITION_WORDS.has(word) &&
+        !/^[a-z]+ly$/.test(word),
+    );
+}
+
 /**
- * Narrows doors by what the words say of them, each cue only when it leaves at least one: a name
- * or an alias said in full; words of a door's visible name or description that the others lack
- * ("the iron one"); a state ("the open door", "the locked one"); nearer or farther. Visible facts
- * only: never an id, a region beyond, or anything the party has not seen.
+ * Whether a clarification answer only says which door (review of PR 94): no negation, condition
+ * or question, and every word either says nothing about which, or is a state, a position, or a
+ * word of one of the doors' visible names or descriptions. "Close the iron door" changes the
+ * action; "the one to the cellar" names something unseen: both are the GM's to read.
  */
-function narrowDoors(
+function plainSelection(answer: string, doors: readonly InteractiveObject[]): boolean {
+  const said = lower(answer).trim();
+  if (NEGATION.test(said) || /\?/.test(said)) return false;
+  const known = new Set(doors.flatMap((door) => [...descriptiveWords(door)]));
+  const words = qualifiers(said.replace(/^(?:i\s+)?open\b/, ''));
+  return words.every((word) => known.has(word));
+}
+
+/**
+ * The doors the words can mean, or 'unmatched' when a cue they give fits none of them (review of
+ * PR 94: an explicit cue that matches nothing never becomes a default). Cues: words of a door's
+ * visible name, description or aliases ("the iron one", "the oak door"), every one of which must
+ * fit; a state ("the open door", "the shut one"); nearer or farther. Visible facts only: never an
+ * id, a room beyond, or anything the party has not seen.
+ */
+function matchDoors(
   world: SessionWorld,
   state: SessionState,
   actorId: string,
   doors: readonly InteractiveObject[],
-  text: string,
-): InteractiveObject[] {
+  phrases: readonly string[],
+): InteractiveObject[] | 'unmatched' {
   let left = [...doors];
-  const keep = (next: InteractiveObject[]) => {
-    if (next.length > 0 && next.length < left.length) left = next;
-  };
-  keep(left.filter((door) => phraseNames(text, [door.name, ...door.aliases])));
-  const said = new Set(text.split(/[^a-z]+/));
-  const words = left.map(descriptiveWords);
-  const scores = words.map(
-    (own) =>
-      [...own].filter((word) => said.has(word) && words.some((other) => !other.has(word))).length,
-  );
-  const top = Math.max(0, ...scores);
-  if (top > 0) keep(left.filter((_, i) => scores[i] === top));
-  const stated = /\b(open|opened|closed|shut|locked|unlocked)\s+(?:one|door|doorway)s?\b/.exec(
-    text,
-  );
-  if (stated) {
-    const states: Record<string, readonly string[]> = {
-      open: ['open', 'broken'],
-      opened: ['open', 'broken'],
-      closed: ['closed', 'locked'],
-      shut: ['closed', 'locked'],
-      locked: ['locked'],
-      unlocked: ['closed', 'open'],
-    };
-    keep(left.filter((door) => states[stated[1]!]!.includes(stateOf(state, door))));
+  for (const word of phrases.flatMap(qualifiers)) {
+    left = left.filter((door) => descriptiveWords(door).has(word));
+    if (left.length === 0) return 'unmatched';
   }
+  for (const phrase of phrases) {
+    const stated = STATE_CUE.exec(phrase);
+    if (!stated) continue;
+    left = left.filter((door) => CUE_STATES[stated[1]!]!.includes(stateOf(state, door)));
+    if (left.length === 0) return 'unmatched';
+  }
+  const text = phrases.join(' ');
   const near = /\b(?:nearer|nearest|closer|closest)\b/.test(text);
   const far = /\b(?:farther|farthest|further|furthest)\b/.test(text);
   if (near !== far && left.length > 1) {
     const feet = left.map((door) => feetTo(world, state, actorId, door));
     const best = near ? Math.min(...feet) : Math.max(...feet);
     if (feet.filter((value) => value === best).length === 1) {
-      keep(left.filter((_, i) => feet[i] === best));
+      left = left.filter((_, i) => feet[i] === best);
     }
   }
   return left;
@@ -561,12 +636,13 @@ function doorRuling(
   // An answer to "which door?" only picks one: a cancellation, a condition or another question is
   // the GM's to read ("Do not open the iron door", "the iron one, if it isn't trapped").
   const answer = record.clarification?.answer;
-  if (answer !== undefined && !plainSelection(answer)) return undefined;
   const doors = nearby.filter((object) => object.place.kind === 'door');
-  // A door picked on the board with the answer wins over the one picked with the action.
-  const answerPicked = doors.filter((door) =>
-    record.clarification?.answerTargetIds?.includes(door.id),
-  );
+  if (answer !== undefined && !plainSelection(answer, doors)) return undefined;
+  // A door picked on the board with the answer wins over the one picked with the action; a pick
+  // of something else is not "no pick": the GM reads it.
+  const answerTargets = record.clarification?.answerTargetIds ?? [];
+  const answerPicked = doors.filter((door) => answerTargets.includes(door.id));
+  if (answerTargets.length > 0 && answerPicked.length === 0) return undefined;
   const aimed =
     answerPicked.length > 0
       ? answerPicked
@@ -603,14 +679,29 @@ function doorRuling(
     );
   }
 
-  let candidates =
-    aimed.length > 0 ? aimed : narrowDoors(world, state, record.actorId, doors, text);
+  // What the words say of the door: the action's object (or all of it, when it is not one plain
+  // action) and the answer to any question. With a pick on the board they must agree with it.
+  const action = affirmativeAction(record.text);
+  const phrases = [
+    action ? action.object : lower(record.text).replace(/^\/me\s+/, ''),
+    ...(answer !== undefined ? [lower(answer).replace(/^(?:i\s+)?open\b/, '')] : []),
+  ];
+  // Which door is said by the head of the phrase ("the door" of "the door at any cost"); opening
+  // it on the spot below takes every word to fit.
+  const matched = matchDoors(
+    world,
+    state,
+    record.actorId,
+    aimed.length > 0 ? aimed : doors,
+    phrases.map(headOf),
+  );
+  if (matched === 'unmatched' || matched.length === 0) return undefined;
+  let candidates = matched;
   const openOnes = candidates.filter((door) => ['open', 'broken'].includes(stateOf(state, door)));
   // Opening a door, plainly: the verb is "open" and what it acts on is a door (a door word or a
   // door's name, or "it" with a door aimed at), never something else said beside one ("my
   // backpack beside the door").
   const opening = (() => {
-    const action = affirmativeAction(record.text);
     if (action === undefined || !verbIs(action.verb, ['open'])) return false;
     const names = ['door', 'doorway', ...doors.flatMap((door) => [door.name, ...door.aliases])];
     if (phraseIsBare(action.object)) return aimed.length > 0;
@@ -653,6 +744,16 @@ function doorRuling(
   // Locked: still the door meant. How it might open (its key, the lock, force) is the GM's to
   // tell from the adventure; the session never opens it without its key or a check.
   if (current === 'locked') return undefined;
+  // Every word of the request must fit the door before it is opened here: "the door to the
+  // cellar", "the door quietly, then wait" are the GM's to read.
+  const strict = matchDoors(
+    world,
+    state,
+    record.actorId,
+    [door],
+    [lower(record.text).replace(/^\/me\s+/, ''), ...phrases.slice(1)],
+  );
+  if (strict === 'unmatched' || strict.length !== 1) return undefined;
   const plan = approachPlan(world, state, record.actorId, door);
   const name = door.name.toLowerCase();
   if (!plan.ok) {

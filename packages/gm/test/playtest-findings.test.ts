@@ -188,7 +188,7 @@ describe('a lock its key settles (finding 3)', () => {
     await receiveKey(t, provider);
     // Aimed at the door, the session refuses it outright; said without aiming, it is the GM's.
     expect(() => t.declare('I unlock the cell door.', 'interact', ['cell-door'], 'hero-1')).toThrow(
-      /cannot reach the cell door/,
+      /cannot reach the cell door|unknown-target/,
     );
     const id = t.declare('I unlock the cell door.', 'improvise', [], 'hero-1');
     expect(

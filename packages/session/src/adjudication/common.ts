@@ -12,7 +12,13 @@ import type { PendingEvent } from '../handlers/types';
 import { stateRev, stateValue } from '../adventure-state';
 import { objectCellsNow } from '../access';
 import { approachPlan } from '../approach';
-import { creatureFootprint, distanceFeet, regionIdsOf } from '../knowledge';
+import {
+  creatureFootprint,
+  distanceFeet,
+  isCreatureVisibleToParty,
+  isObjectVisibleToParty,
+  regionIdsOf,
+} from '../knowledge';
 import {
   presenceKey,
   type AdjudicationRecord,
@@ -197,6 +203,12 @@ export function enginePreconditions(
       return fail('unknown-target', 'Choose someone or something else.');
     const creature = state.creatures[targetId];
     const object = world.adventure.objects.find((candidate) => candidate.id === targetId);
+    // Only an object the party can see can be picked (task #86): anything else is refused exactly
+    // as an id that does not exist, so a hidden thing's id is never confirmed. (Creatures keep
+    // their own rules: a voice may be called to someone heard but not seen.)
+    if (object && !targetVisible(world, state, targetId)) {
+      return fail('unknown-target', `Nothing called "${targetId}" is here.`);
+    }
     if (creature) {
       preconditions.push({ kind: 'present', entityId: targetId, locationId: actor.locationId });
       if (SOCIAL_INTENTS.has(intentType)) {
@@ -224,6 +236,27 @@ export function enginePreconditions(
     }
   }
   return { ok: true, value: preconditions };
+}
+
+/**
+ * Whether the party can see this creature or object now: the same rule the player view uses
+ * (`projection.ts`), so nothing a player cannot see is selectable. A party member always is.
+ */
+export function targetVisible(world: SessionWorld, state: SessionState, id: string): boolean {
+  const creature = state.creatures[id];
+  if (creature)
+    return creature.faction === 'party' || isCreatureVisibleToParty(world, state, creature);
+  const object = world.adventure.objects.find((candidate) => candidate.id === id);
+  if (!object) return false;
+  const carrier = state.objects[id]?.carriedBy;
+  if (carrier) {
+    const holder = state.creatures[carrier];
+    return (
+      holder !== undefined &&
+      (holder.faction === 'party' || isCreatureVisibleToParty(world, state, holder))
+    );
+  }
+  return isObjectVisibleToParty(world, state, object);
 }
 
 /** A message explaining a failed precondition in words the player already knows. */

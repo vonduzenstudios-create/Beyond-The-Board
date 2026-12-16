@@ -403,3 +403,83 @@ describe('look-alike doors and an open one behind (review from the doors-on-the-
     expect(question).toMatch(/nearer|farther/i);
   });
 });
+
+describe('a cue that fits no door, or an answer that changes the action (second review of PR 94)', () => {
+  for (const line of [
+    'I open the open door',
+    'I open the oak door',
+    'I open the door to the cellar',
+  ]) {
+    it(`never opens the one shut door for "${line}"`, async () => {
+      const { t } = table({ doors: { b: 'closed' } });
+      const start = heroCell(t);
+      const { events } = await act(t, line);
+      expect(doorState(t, 'door-b')).toBe('closed');
+      expect(heroCell(t)).toEqual(start);
+      expect(events.map((event) => event.type)).not.toContain('CreatureMoved');
+    });
+  }
+
+  it('leaves "Close the iron door." to the GM after asking which', async () => {
+    const { t, provider } = table();
+    provider.adjudicateOnce.push(
+      answer({
+        kind: 'resolve_without_roll',
+        purpose: 'other',
+        consequences: [],
+        narration: 'It stays shut.',
+      }),
+    );
+    const { id } = await act(t, 'I open the door.');
+    t.answer(id, 'Close the iron door.');
+    await t.settle();
+    expect(provider.calls).toContain('adjudicate');
+    expect(doorState(t, 'door-a')).toBe('closed');
+    expect(doorState(t, 'door-b')).toBe('closed');
+  });
+
+  it('does not take a pick of something else as no pick', async () => {
+    const { t, provider } = table();
+    provider.adjudicateOnce.push(
+      answer({
+        kind: 'resolve_without_roll',
+        purpose: 'other',
+        consequences: [],
+        narration: 'Hm.',
+      }),
+    );
+    const { id } = await act(t, 'I open the door.');
+    t.answer(id, 'This one.', ['window']);
+    await t.settle();
+    expect(provider.calls).toContain('adjudicate');
+    expect(doorState(t, 'door-a')).toBe('closed');
+    expect(doorState(t, 'door-b')).toBe('closed');
+  });
+
+  it('does not open a picked door the words contradict', async () => {
+    const { t, provider } = table();
+    provider.adjudicateOnce.push(
+      answer({
+        kind: 'resolve_without_roll',
+        purpose: 'other',
+        consequences: [],
+        narration: 'Which?',
+      }),
+    );
+    await act(t, 'I open the iron door', ['door-a']);
+    expect(provider.calls).toContain('adjudicate');
+    expect(doorState(t, 'door-a')).toBe('closed');
+    expect(doorState(t, 'door-b')).toBe('closed');
+  });
+});
+
+describe('an authored lever across the room (second review of PR 94)', () => {
+  it('opens the far door without walking the actor to it', async () => {
+    const { t } = table({ lever: true });
+    const start = heroCell(t);
+    const { events } = await act(t, 'I pull the lever.');
+    expect(doorState(t, 'door-a')).toBe('open');
+    expect(heroCell(t)).toEqual(start);
+    expect(events.map((event) => event.type)).not.toContain('CreatureMoved');
+  });
+});

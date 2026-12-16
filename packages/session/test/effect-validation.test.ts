@@ -284,22 +284,29 @@ describe('custody, condition and objectives stay distinct', () => {
 });
 
 describe('knowledge is not access', () => {
-  it('an object in another room is out of reach; the same change works from beside it', () => {
+  it('an object in a room the party has not seen cannot be picked: refused like an unknown id', () => {
     const t = table();
-    // The strongbox is known (the den is in view through the arch) but across the hall.
-    const far = t.declare('host', 'hero-1', 'improvise', ['strongbox'], 'Prise the lid.')!;
-    expect(
-      message(
-        direct(
-          t,
-          far,
-          [{ category: 'environment', objectId: 'strongbox', state: 'closed' }],
-          'operate',
-        ),
-      ),
-    ).toMatch(/^Not possible now: .*hero in the Hall cannot reach the strongbox in the Den/);
-    t.ok(direct(t, far, [], 'operate'));
-    finish(t, far);
+    // The strongbox is in the den, which the party has not seen from the hall (task #86).
+    const pick = (targetId: string) =>
+      t.player('host', {
+        type: 'DeclareIntent',
+        payload: {
+          actorId: 'hero-1',
+          intentType: 'improvise',
+          targetIds: [targetId],
+          text: 'Prise the lid.',
+        },
+      });
+    const hidden = pick('strongbox');
+    const unknown = pick('no-such-thing');
+    t.rejected(hidden, 'unknown-target');
+    t.rejected(unknown, 'unknown-target');
+    if (hidden.outcome === 'rejected' && unknown.outcome === 'rejected') {
+      expect(hidden.rejection.message.replace('strongbox', 'X')).toBe(
+        unknown.rejection.message.replace('no-such-thing', 'X'),
+      );
+      expect(hidden.rejection.message).not.toMatch(/Den|den/);
+    }
   });
 
   it('a control in this room works a door elsewhere: a supported remote interaction', () => {

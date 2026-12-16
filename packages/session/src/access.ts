@@ -17,7 +17,7 @@ import {
   partyKnowsSecret,
   regionIdsOf,
 } from './knowledge';
-import type { SessionState } from './state';
+import { knowledgeOf, type SessionState } from './state';
 import { requireLocation, type SessionWorld } from './world';
 import { shownNameOf } from './disguise';
 
@@ -158,11 +158,18 @@ function sameRoom(
   return [...regionsAt(world, locationId, b)].some((index) => first.has(index));
 }
 
-function regionNameAt(world: SessionWorld, locationId: string, cells: readonly GridCell[]) {
+/** The name of the room the cells are in, only if the party knows that room (task #86). */
+function regionNameAt(
+  world: SessionWorld,
+  state: SessionState,
+  locationId: string,
+  cells: readonly GridCell[],
+) {
   const { map } = requireLocation(world, locationId);
+  const known = new Set(knowledgeOf(state, 'party').revealedRegions[locationId] ?? []);
   for (const cell of cells) {
     const region = map.regions[regionIndexAt(map, cell)];
-    if (region) return region.name;
+    if (region && known.has(region.id)) return region.name;
   }
   return undefined;
 }
@@ -170,8 +177,13 @@ function regionNameAt(world: SessionWorld, locationId: string, cells: readonly G
 /** Names in reasons the table may read: a disguised creature by its disguise (ADR 0024, R5). */
 const nameOf = shownNameOf;
 
-function where(world: SessionWorld, locationId: string, cells: readonly GridCell[]): string {
-  const name = regionNameAt(world, locationId, cells);
+function where(
+  world: SessionWorld,
+  state: SessionState,
+  locationId: string,
+  cells: readonly GridCell[],
+): string {
+  const name = regionNameAt(world, state, locationId, cells);
   return name ? ` in the ${name}` : '';
 }
 
@@ -204,7 +216,7 @@ export function objectReachProblem(
   const map = currentMap(world, state, agent.locationId);
   const feet = pathFeet(map, agentCells, target.cells, REACH_FEET);
   if (feet !== undefined) return undefined;
-  return `${agentName}${where(world, agent.locationId, agentCells)} cannot reach ${what}${where(world, target.locationId, target.cells)}: handling it needs a way within ${REACH_FEET} feet.`;
+  return `${agentName}${where(world, state, agent.locationId, agentCells)} cannot reach ${what}${where(world, state, target.locationId, target.cells)}: handling it needs a way within ${REACH_FEET} feet.`;
 }
 
 /**
@@ -262,7 +274,7 @@ export function handoverProblem(
     const map = currentMap(world, state, from.locationId);
     if (pathFeet(map, fromCells, toCells, REACH_FEET) !== undefined) return undefined;
   }
-  return `${fromName}${where(world, from.locationId, fromCells)} and ${toName}${where(world, to.locationId, toCells)} are not within reach of each other: a handover needs them within ${REACH_FEET} feet, and nobody moves on their own here.`;
+  return `${fromName}${where(world, state, from.locationId, fromCells)} and ${toName}${where(world, state, to.locationId, toCells)} are not within reach of each other: a handover needs them within ${REACH_FEET} feet, and nobody moves on their own here.`;
 }
 
 /** Why `listenerId` cannot hear `speakerId`, if they cannot: earshot through open ways. */
@@ -282,7 +294,7 @@ export function hearingProblem(
     const feet = pathFeet(map, creatureFootprint(world, speaker), listenerCells, EARSHOT_FEET);
     if (feet !== undefined) return undefined;
   }
-  return `${name}${where(world, listener.locationId, listenerCells)} is out of earshot of ${nameOf(world, state, speakerId)}.`;
+  return `${name}${where(world, state, listener.locationId, listenerCells)} is out of earshot of ${nameOf(world, state, speakerId)}.`;
 }
 
 /** Whether two creatures share a room (a map region). */

@@ -198,3 +198,110 @@ describe('a door picked on the board with an answer (task #86)', () => {
     );
   });
 });
+
+describe('only what the party can see can be picked (second review of PR 94)', () => {
+  function asking(t: Table): number {
+    const a = t.declare('host', 'hero-1', 'improvise', [], 'I open the door.')!;
+    const ref = t.start(a, 'adjudication');
+    t.ok(t.gm({ type: 'RequestClarification', payload: { ref, question: 'Which door?' } }));
+    return a;
+  }
+  const pickWith = (t: Table, a: number, id: string) =>
+    t.player('host', {
+      type: 'AnswerClarification',
+      payload: { adjudicationId: a, text: 'This one.', targetIds: [id] },
+    });
+  const declare = (t: Table, id: string) =>
+    t.player('host', {
+      type: 'DeclareIntent',
+      payload: { actorId: 'hero-1', intentType: 'interact', targetIds: [id], text: 'This.' },
+    });
+  const message = (result: SubmitResult) =>
+    result.outcome === 'rejected' ? result.rejection.message : '';
+
+  it('refuses a concealed or unseen object exactly as an unknown id, in answers and actions', () => {
+    const t = new Table({ content: content({ hidden: true }) });
+    // As a declared target (checked before any adjudication holds the table).
+    const unknownDeclared = declare(t, 'no-such-thing');
+    for (const id of ['niche', 'crate']) {
+      const declared = declare(t, id);
+      t.rejected(declared, 'unknown-target');
+      expect(message(declared).replace(id, 'X')).toBe(
+        message(unknownDeclared).replace('no-such-thing', 'X'),
+      );
+    }
+    // And as a pick with an answer.
+    const a = asking(t);
+    const unknown = pickWith(t, a, 'no-such-thing');
+    for (const id of ['niche', 'crate']) {
+      const answered = pickWith(t, a, id);
+      t.rejected(answered, 'unknown-target');
+      expect(message(answered).replace(id, 'X')).toBe(
+        message(unknown).replace('no-such-thing', 'X'),
+      );
+      // Only the id the player sent comes back, as for any unknown id.
+      expect(message(answered).replace(id, 'X')).not.toMatch(/Wine cellar|niche|panel|crate/i);
+    }
+    // Nothing reached anyone's log about them.
+    for (const player of ['host', 'guest']) {
+      const seen = JSON.stringify(t.session.projectFor(player));
+      expect(seen).not.toMatch(/niche|crate|Wine cellar/i);
+    }
+  });
+
+  it('accepts the same pick once it is legitimately seen', () => {
+    const t = new Table({ content: content({ hidden: true }) });
+    // The party finds the panel: the niche is now in view.
+    const find = t.declare('host', 'hero-1', 'search', [], 'I search the walls.')!;
+    const ref = t.start(find, 'adjudication');
+    t.ok(
+      t.gm({
+        type: 'ResolveWithoutRoll',
+        payload: {
+          ref,
+          purpose: 'search',
+          consequences: [{ category: 'discovery', secretId: 'loose-panel', knownBy: 'party' }],
+        },
+      }),
+    );
+    t.narrateAndComplete(find);
+    const a = asking(t);
+    t.ok(pickWith(t, a, 'niche'));
+    for (const player of ['host', 'guest']) {
+      expect(t.session.projectFor(player).objects.map((object) => object.id)).toContain('niche');
+    }
+  });
+
+  it('names no unseen room when an object out of reach is refused', () => {
+    const t = new Table({ content: content({ hidden: true, doors: { b: 'open' }, hero: [1, 1] }) });
+    const declared = declare(t, 'crate');
+    // Whether it is visible yet or not, the refusal never names a room the party has not seen.
+    expect(declared.outcome).toBe('rejected');
+    const known = t.session.projectFor('host').location.map.regions.map((region) => region.name);
+    if (!known.includes('Wine cellar')) expect(message(declared)).not.toMatch(/Wine cellar/);
+  });
+});
+
+describe('an authored effect elsewhere in the room (second review of PR 94)', () => {
+  it('keeps the actor at the lever; a direct opening still walks first', () => {
+    const t = new Table({ content: content({ lever: true }) });
+    const start = cell(t);
+    const a = t.declare('host', 'hero-1', 'interact', ['lever'], 'I pull the lever.')!;
+    const ref = t.start(a, 'adjudication');
+    const pulled = t.ok(
+      t.gm({
+        type: 'ResolveWithoutRoll',
+        payload: { ref, purpose: 'operate', consequences: [], interactionId: 'pull-lever' },
+      }),
+    );
+    t.narrateAndComplete(a);
+    expect(t.state.objects['door-a']!.state).toBe('open');
+    expect(t.eventTypes(pulled)).not.toContain('CreatureMoved');
+    expect(cell(t)).toEqual(start);
+
+    const direct = t.ok(rule(t, ['door-b'], [open('door-b')]));
+    const types = t.eventTypes(direct);
+    expect(types.indexOf('CreatureMoved')).toBeGreaterThanOrEqual(0);
+    expect(types.indexOf('CreatureMoved')).toBeLessThan(types.indexOf('ObjectStateChanged'));
+  });
+});
