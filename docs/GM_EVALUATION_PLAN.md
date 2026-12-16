@@ -140,7 +140,8 @@ less; 23,200 and 20,300 with the reference rulings); in the
 Old Crypt, which has little descriptive NPC content, the arms barely differ, so the Old Crypt set
 only validates the harness. Negative controls in `apps/server/test/gm/evaluation.test.ts` play bad
 rulings through the real session and check each is flagged: a wrong purpose, an unnecessary check,
-an outright refusal and an unauthorized change.
+a missed check (an uncertain action granted without the expected roll), an outright refusal and an
+unauthorized change.
 
 ### Cost estimate (offline, not a measurement)
 

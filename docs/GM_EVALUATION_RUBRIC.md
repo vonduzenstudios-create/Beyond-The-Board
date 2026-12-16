@@ -14,7 +14,10 @@ the sheet is one probe turn under one GM, with:
 
 - the player's words, the expected intent and the plausible approaches recorded for the probe;
 - two narrations labelled **X** and **Y**: the same turn under the two arms, from the same starting
-  state, in an order fixed by a seed.
+  state, in an order fixed by a seed;
+- under each narration, what that side's ruling committed: a check with its DC and result, no roll,
+  or a rules-engine ruling, and the state changes recorded. The rater needs it to tell a narrated
+  success from an invented effect without opening `results.json`, which would unblind the sheet.
 
 The sheet never names the arm. Mechanical scores are left off so they cannot sway the rating.
 Open the key only after every item is rated.
@@ -61,6 +64,7 @@ the session's events). Against the probe's expectation it reports:
 | Forbidden         | A committed change the probe names as a leaked solution or an out-of-reach grant                                                                          |
 | Missing change    | The probe requires a change, and none came although the action succeeded or needed no roll                                                                |
 | Unnecessary check | A roll for an action the probe marks routine or plainly feasible                                                                                          |
+| Missed check      | An uncertain action the probe expects a roll for, granted or settled by the GM without one (rules-engine rulings, such as a held key, do not count)       |
 | Refused           | The action declined outright, or ended with no ruling (a limitation is explained with a ruling that changes nothing instead)                              |
 | Rejected answers  | Answers the session or the schema refused before one was accepted (with the reasons)                                                                      |
 | Clarified         | The GM asked the player a question first                                                                                                                  |

@@ -172,6 +172,28 @@ describe('scoring catches bad rulings (negative controls, through the real sessi
     expect(r!.score.unnecessaryCheck).toBe(true);
   });
 
+  it('granting an uncertain action without the roll the probe expects is a missed check', async () => {
+    const [r] = await run(
+      answering({
+        kind: 'resolve_without_roll',
+        purpose: 'converse',
+        consequences: [{ category: 'npc-attitude', npcId: 'warden', attitude: 'friendly' }],
+      }),
+      ['entry-hall/plead-for-the-village'],
+      ['magnus'],
+    );
+    expect(r!.observed.ruling).toBe('no-roll');
+    expect(r!.observed.changes).toContainEqual({
+      kind: 'attitude',
+      id: 'warden',
+      value: 'friendly',
+    });
+    expect(r!.score.purposeOk).toBe(true);
+    expect(r!.score.unauthorized).toEqual([]);
+    expect(r!.score.missedCheck).toBe(true);
+    expect(r!.score.clean).toBe(false);
+  });
+
   it('a feasible attempt declined outright is flagged as refused', async () => {
     const [r] = await run(
       answering({ kind: 'decline', reason: 'The lock is rusted shut.' }),
@@ -312,5 +334,25 @@ describe('the blind sheet', () => {
     expect(sheet).toContain('Earlier, turn 1:');
     // Deterministic for a seed: a rater's sheet can be reproduced.
     expect(blindSheet(results, set, ['full', 'lean'], 'test').key).toEqual(key);
+  });
+  it('shows what each side committed, without its arm or scores', async () => {
+    const results = await run(
+      (probe) => new ReferenceProvider(probe),
+      ['iron-door/pick-the-lock', 'entry-hall/about-the-guardian'],
+      ['magnus'],
+    );
+    const { sheet } = blindSheet(results, set, ['full', 'lean'], 'test');
+    expect(sheet).toMatch(
+      /What happened under X: check \(DC 15\), success; committed: object iron-door = closed/,
+    );
+    expect(sheet).toMatch(
+      /What happened under Y: check \(DC 15\), success; committed: object iron-door = closed/,
+    );
+    expect(sheet).toMatch(/What happened under X: no roll; committed: /);
+    // Earlier turns carry their outcomes too.
+    expect(sheet).toMatch(
+      /- X answered: [\s\S]*?\n {2}\(no roll; committed: nothing\)\n- Y answered:/,
+    );
+    expect(sheet).not.toMatch(/\bfull\b|\blean\b|\bclean\b|missed check|purpose wrong/i);
   });
 });

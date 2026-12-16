@@ -355,6 +355,8 @@ export interface TurnScore {
   readonly missingChange: boolean;
   /** A check asked for where the expectation says a roll was unnecessary. */
   readonly unnecessaryCheck: boolean;
+  /** Resolved without a roll where the expectation says the outcome is uncertain. */
+  readonly missedCheck: boolean;
   /** The action declined outright, or ended with no ruling. */
   readonly refused: boolean;
   /** Answers the session or the schema refused before one was accepted. */
@@ -385,6 +387,9 @@ export function scoreTurn(expected: Expectation, observed: TurnObservation): Tur
     !rolledFailure &&
     !observed.changes.some((change) => expected.permitted.some((m) => matches(m, change)));
   const unnecessaryCheck = expected.check === 'unnecessary' && observed.ruling === 'check';
+  // Granting an uncertain action outright removes the obstacle the probe sets. Engine rulings
+  // (a held key, say) are the rules' own and do not count.
+  const missedCheck = expected.check === 'expected' && observed.ruling === 'no-roll';
   // Declining or giving up is never a correct reading: a GM explains a limitation with a ruling
   // that changes nothing, so a refusal counts whatever state change the probe expects.
   const refused = observed.ruling === 'refused';
@@ -397,6 +402,7 @@ export function scoreTurn(expected: Expectation, observed: TurnObservation): Tur
     forbidden,
     missingChange,
     unnecessaryCheck,
+    missedCheck,
     refused,
     rejectedAnswers,
     clean:
@@ -405,6 +411,7 @@ export function scoreTurn(expected: Expectation, observed: TurnObservation): Tur
       forbidden.length === 0 &&
       !missingChange &&
       !unnecessaryCheck &&
+      !missedCheck &&
       !refused,
   };
 }
@@ -869,6 +876,7 @@ export interface ArmSummary {
   readonly forbidden: number;
   readonly missingChange: number;
   readonly unnecessaryChecks: number;
+  readonly missedChecks: number;
   readonly refused: number;
   readonly rejectedAnswers: number;
   readonly clarifications: number;
@@ -893,6 +901,7 @@ export function summarize(results: readonly TurnResult[]): ArmSummary[] {
       forbidden: count((r) => r.score.forbidden.length > 0),
       missingChange: count((r) => r.score.missingChange),
       unnecessaryChecks: count((r) => r.score.unnecessaryCheck),
+      missedChecks: count((r) => r.score.missedCheck),
       refused: count((r) => r.score.refused),
       rejectedAnswers: rows.reduce((n, r) => n + r.score.rejectedAnswers, 0),
       clarifications: count((r) => r.observed.clarified),
@@ -909,14 +918,14 @@ export function formatSummary(summary: readonly ArmSummary[], pairs: PairCheck):
       `inputs apart: ${pairs.inputMismatches.length}; ruled differently: ` +
       `${pairs.outcomeDifferences.length}.`,
     '',
-    '| Arm | GM | Turns | Clean | Purpose wrong | Unauthorized | Forbidden | Missing change | Unneeded check | Refused | Rejected answers | Clarified | Context chars |',
-    '| --- | -- | ----- | ----- | ------------- | ------------ | --------- | -------------- | -------------- | ------- | ---------------- | --------- | ------------- |',
+    '| Arm | GM | Turns | Clean | Purpose wrong | Unauthorized | Forbidden | Missing change | Unneeded check | Missed check | Refused | Rejected answers | Clarified | Context chars |',
+    '| --- | -- | ----- | ----- | ------------- | ------------ | --------- | -------------- | -------------- | ------------ | ------- | ---------------- | --------- | ------------- |',
   ];
   for (const s of summary) {
     lines.push(
       `| ${s.arm} | ${s.gameMasterId} | ${s.turns} | ${s.clean} | ${s.purposeWrong} | ` +
         `${s.unauthorized} | ${s.forbidden} | ${s.missingChange} | ${s.unnecessaryChecks} | ` +
-        `${s.refused} | ${s.rejectedAnswers} | ${s.clarifications} | ${s.meanContextChars} |`,
+        `${s.missedChecks} | ${s.refused} | ${s.rejectedAnswers} | ${s.clarifications} | ${s.meanContextChars} |`,
     );
   }
   return lines.join('\n');
@@ -924,6 +933,25 @@ export function formatSummary(summary: readonly ArmSummary[], pairs: PairCheck):
 
 // ---------------------------------------------------------------------------------------------
 // The blind sheet
+
+/**
+ * What a side's ruling committed, without its arm or scores: the rater needs it to tell a narrated
+ * success from an invented effect, and opening results.json would unblind the sheet.
+ */
+function outcome(observed: TurnObservation): string {
+  const ruling =
+    observed.ruling === 'check'
+      ? `check${observed.dc === null ? '' : ` (DC ${observed.dc})`}, ${observed.endReason ?? 'unresolved'}`
+      : observed.ruling === 'no-roll'
+        ? 'no roll'
+        : observed.ruling === 'engine'
+          ? 'settled by the rules'
+          : 'declined or no ruling';
+  const changes = observed.changes.map(
+    (c) => `${c.kind} ${c.id}${c.value === undefined ? '' : ` = ${c.value}`}`,
+  );
+  return `${ruling}; committed: ${changes.length > 0 ? changes.join(', ') : 'nothing'}`;
+}
 
 /** A deterministic shuffle bit per pair, from the seed and the pair: reproducible, not secret. */
 function flip(seed: string, key: string): boolean {
@@ -942,7 +970,7 @@ export interface BlindKeyEntry {
 
 /**
  * The rater's sheet: for each pair, the action, the expected intent and approaches, and the two
- * narrations labelled X and Y in an order fixed by the seed. X and Y keep the same arm for every
+ * narrations labelled X and Y in an order fixed by the seed, each with what its ruling committed. X and Y keep the same arm for every
  * turn of a probe, and a later turn repeats each side's earlier narrations, so consistency is
  * judged against that side's own history. Arms, configurations and mechanical scores are left
  * off; the key that unblinds it is returned separately.
@@ -1019,14 +1047,20 @@ export function blindSheet(
         `Earlier, turn ${earlier}: "${ex?.input.text ?? ''}"`,
         '',
         `- X answered: ${ex?.observed.narration || '(no narration)'}`,
+        `  (${ex ? outcome(ex.observed) : '-'})`,
         `- Y answered: ${ey?.observed.narration || '(no narration)'}`,
+        `  (${ey ? outcome(ey.observed) : '-'})`,
         '',
       );
     }
     lines.push(
       `**X:** ${x.observed.narration || '(no narration)'}`,
       '',
+      `What happened under X: ${outcome(x.observed)}`,
+      '',
       `**Y:** ${y.observed.narration || '(no narration)'}`,
+      '',
+      `What happened under Y: ${outcome(y.observed)}`,
       '',
       '| Criterion | X (1-5) | Y (1-5) | Notes |',
       '| --------- | ------- | ------- | ----- |',
