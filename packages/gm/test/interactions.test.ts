@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import {
   adjudicationContext,
   isNarrationSafe,
+  localRuling,
   MockGmProvider,
   narrationSafe,
   Playtest,
@@ -132,7 +133,12 @@ describe('authored interactions through the GM (ADR 0024 R3)', () => {
         },
       }),
     );
-    const id = t.declare('I work the lock with a bent nail.', 'interact', ['strongbox'], 'hero-1');
+    const id = t.declare(
+      'I work the strongbox lock with a bent nail.',
+      'interact',
+      ['strongbox'],
+      'hero-1',
+    );
     await t.settle();
     const outcomes = t.metrics.filter((m) => m.adjudicationId === id).map((m) => m.outcome);
     expect(outcomes.slice(0, 2)).toEqual(['ok', 'rejected']);
@@ -199,6 +205,14 @@ describe('authored interactions through the GM (ADR 0024 R3)', () => {
       ['I examine the winch.', ['winch'], ['search', 'interact']],
       ['I talk to the guard.', ['guard'], ['talk']],
       ['I look at the strongbox.', ['strongbox'], ['search', 'interact']],
+      // Conditional or contingent: the GM reads the condition, nothing runs by itself.
+      ['I oil the winch if the guard gives me permission.', ['winch'], ['interact']],
+      ['Once the guard looks away, I pick the strongbox lock.', ['strongbox'], ['interact']],
+      ['I heave on the winch when nobody is watching.', ['winch'], ['interact', 'improvise']],
+      ['I bribe the guard as long as he is alone.', ['guard'], ['persuade', 'interact']],
+      // The words name another object: the board target gives context, never overrides them.
+      ['I oil the hinges on the nearby cabinet.', ['winch'], ['interact']],
+      ['I pick the lock of the cellar door.', ['strongbox'], ['interact']],
     ];
     for (const gameMasterId of GM_IDS) {
       for (const [text, targets, types] of cases) {
@@ -228,13 +242,38 @@ describe('authored interactions through the GM (ADR 0024 R3)', () => {
     }
   });
 
+  it('never matches a conditional or explicitly different action in the local rulings', () => {
+    for (const [text, targets] of [
+      ['I oil the winch if the guard gives me permission.', ['winch']],
+      ['Once the guard looks away, I pick the strongbox lock.', ['strongbox']],
+      ['I oil the hinges on the nearby cabinet.', ['winch']],
+      ['I pick the lock of the cellar door.', ['strongbox']],
+      ['I bribe the guard as long as he is alone.', ['guard']],
+    ] as const) {
+      const { t } = playtest();
+      const id = t.declare(text, 'interact', [...targets], 'hero-1');
+      const record = t.state.adjudications[String(id)]!;
+      expect(localRuling(t.session.world, t.state, record)?.rule, text).not.toBe('interaction');
+    }
+    // The plain forms still match, with the target selected and the words naming nothing else.
+    for (const [text, targets] of [
+      ['I oil it.', ['winch']],
+      ['I oil the winch.', []],
+    ] as const) {
+      const fresh = playtest().t;
+      const id = fresh.declare(text, 'interact', [...targets], 'hero-1');
+      const record = fresh.state.adjudications[String(id)]!;
+      expect(localRuling(fresh.session.world, fresh.state, record)?.rule, text).toBe('interaction');
+    }
+  });
+
   it('keeps plain shortcuts local, in natural phrasing', async () => {
     for (const [text, targets, interactionId] of [
       ['I oil the winch.', ['winch'], 'oil-winch'],
       ['Carefully, I heave on the crank.', [], 'force-winch'],
       ['I pick the lock on the strongbox.', [], 'pick-strongbox'],
       ["Let me try to pick the strongbox's lock.", ['strongbox'], 'pick-strongbox'],
-      ['Bribe the guard with five silver.', ['guard'], 'bribe-guard'],
+      ['Bribe him with five silver.', ['guard'], 'bribe-guard'],
       ['I wrench it.', ['winch'], 'force-winch'],
     ] as const) {
       const { t, provider } = playtest();

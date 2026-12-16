@@ -26,7 +26,7 @@ import type { AdjudicationDecisionInput as AdjudicationDecision } from '../decis
 import {
   affirmativeAction,
   NEGATION,
-  phraseNames,
+  actsOnSubject,
   plainlyTakes,
   type AffirmativeAction,
 } from '../affirmative';
@@ -831,36 +831,22 @@ function improvise(context: AdjudicationContext, a: Analysis): AdjudicationDecis
 function interactionSubject(
   context: AdjudicationContext,
   interaction: SceneInteraction,
-):
-  | {
-      readonly names: readonly string[];
-      readonly aimed: boolean;
-      readonly others: readonly string[];
-    }
-  | 'room' {
+): { readonly names: readonly string[]; readonly aimed: boolean } | 'room' {
   if (interaction.on === 'room') return 'room';
   const object = context.scene.objects.find((candidate) => candidate.id === interaction.on);
   const creature = context.scene.creatures.find((candidate) => candidate.id === interaction.on);
   const names = object ? [object.name, ...(object.aliases ?? [])] : creature ? [creature.name] : [];
-  const others = [
-    ...context.scene.objects.flatMap((candidate) => [candidate.name, ...(candidate.aliases ?? [])]),
-    ...context.scene.creatures
-      .filter((candidate) => candidate.id !== context.actor.id)
-      .map((candidate) => candidate.name),
-  ]
-    .map(lower)
-    .filter((name) => !names.map(lower).includes(name));
-  return { names, aimed: context.intent.targetIds.includes(interaction.on), others };
+  return { names, aimed: context.intent.targetIds.includes(interaction.on) };
 }
 
-/** Whether the action's verb acts on the interaction's object or NPC: named there, or aimed at. */
+/** Whether the action's verb acts on the interaction's object or NPC: named, or bare and aimed. */
 function actsOn(
   context: AdjudicationContext,
   action: AffirmativeAction,
   interaction: SceneInteraction,
 ): boolean {
   const subject = interactionSubject(context, interaction);
-  return subject === 'room' || subject.aimed || phraseNames(action.object, subject.names);
+  return subject === 'room' || actsOnSubject(action, subject);
 }
 
 /**

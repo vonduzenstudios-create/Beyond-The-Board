@@ -178,17 +178,6 @@ function interactionRuling(
   const action = affirmativeAction(text);
   if (!action) return undefined;
   const aimsAtCreature = record.targetIds.some((id) => state.creatures[id] !== undefined);
-  const actor = state.creatures[record.actorId];
-  // What else is in view by name: words that name one of these are about it, not the target.
-  const inView = [
-    ...nearbyObjects(world, state, record).flatMap(doorWords),
-    ...Object.values(state.creatures)
-      .filter(
-        (creature) =>
-          creature.entityId !== record.actorId && creature.locationId === actor?.locationId,
-      )
-      .map((creature) => creatureName(world, creature).toLowerCase()),
-  ];
   const fits = availableInteractions(world, state, record.actorId, record.targetIds).filter(
     (interaction) => {
       if (interaction.words.length === 0) return false;
@@ -201,11 +190,9 @@ function interactionRuling(
       }
       const id = 'object' in on ? on.object : on.npc;
       if (aimsAtCreature && !('npc' in on && record.targetIds.includes(on.npc))) return false;
-      const names = subjectWords(world, state, interaction);
       return plainlyTakes(action, interaction.words, {
-        names,
+        names: subjectWords(world, state, interaction),
         aimed: record.targetIds.includes(id),
-        others: inView.filter((name) => !names.includes(name)),
       });
     },
   );

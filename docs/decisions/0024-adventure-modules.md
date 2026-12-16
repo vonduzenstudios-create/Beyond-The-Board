@@ -333,20 +333,24 @@ with these choices made while building it:
   requirement, the outcomes or the text. Narration-safe contexts carry none, and a context that
   lists any is not narration-safe, so path D's combined narration is not used there.
 - Local rulings (`packages/gm/src/local-rulings.ts`) run an available interaction only on an
-  unambiguous affirmative action (revised after the R3 review; `packages/gm/src/affirmative.ts`):
-  one clause, not a question, no negation, its main verb first after the speaker ("I", "let me", an
+  unambiguous affirmative action (revised after two R3 reviews; `packages/gm/src/affirmative.ts`):
+  one clause, not a question, no negation, no condition or contingency ("if", "when", "once",
+  "unless", "as long as" and the like), its main verb first after the speaker ("I", "let me", an
   adverb, "try to"), that verb one of the interaction's words (inflected), not a phrasal verb
-  ("pick up", "look around"), and what the verb acts on naming the object or NPC, or the target
-  aimed at on the board while that phrase is not the speaker's own thing or another thing in view
-  by name. A room's interaction needs the phrase bare or naming the room. Exactly one interaction
-  may fit. "I inspect the winch for traces of oil", "I consider whether to force the winch" and "I
-  pick up my belongings beside the strongbox" therefore go to the GM, while "I oil the winch",
-  "carefully, I heave on the crank" and "let me try to pick the strongbox's lock" stay local. Plain
-  grammar only, no adventure vocabulary. Anything uncertain reaches the GM, which may cite the
-  same interaction in any words. The mock GM uses the same reading (the interaction's words or its
+  ("pick up", "look around"), and what the verb acts on naming the object or NPC, or naming
+  nothing ("it", "them", nothing at all) while that target is selected on the board. A board
+  target gives context and never overrides words that name something else: "I oil the hinges on
+  the nearby cabinet" with the winch selected goes to the GM. A room's interaction needs the phrase
+  bare or naming the room. Exactly one interaction may fit. "I inspect the winch for traces of
+  oil", "I consider whether to force the winch", "I oil the winch if the guard gives me permission"
+  and "I pick up my belongings beside the strongbox" therefore go to the GM, while "I oil the
+  winch", "I oil it" (winch selected), "carefully, I heave on the crank" and "let me try to pick
+  the strongbox's lock" stay local. Plain grammar only, no adventure vocabulary and no full
+  parser: a reference like "the lock" with the strongbox selected also goes to the GM, which may
+  cite the same interaction in any words. The mock GM uses the same reading (the interaction's words or its
   label's verb) and never picks one by a shared object name; it takes up an interaction a shadow
-  rejection names only for a hands-on attempt whose verb acts on that object or NPC, never for
-  talk, insight or a search, and otherwise rules on something else.
+  rejection names only for a hands-on attempt whose verb acts on that object or NPC (named, or bare
+  and selected), never for talk, insight or a search, and otherwise rules on something else.
 - Tools (SRD 5.2.1): a closed list in `packages/rules`, `toolProficiencies` on creature templates
   and an optional `tool` on any check. Tool proficiency adds the proficiency bonus (once, not again
   for the skill); proficiency with both the tool and the check's skill also gives advantage.

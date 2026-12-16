@@ -85,8 +85,12 @@ const RELATIONS = new Set([
   'off',
 ]);
 
-/** Words that join a second action or a condition: two clauses are the GM's to read. */
-const JOINS = /\b(?:and|then|but|or|while|before|after|until|unless|once|so that)\b/;
+/**
+ * Words that join a second action, or make the action depend on something ("if the guard lets
+ * me", "once it is dark", "in case"): those are the GM's to read, condition and all.
+ */
+const JOINS =
+  /\b(?:and|then|but|or|while|before|after|until|unless|once|so that|if|when|whenever|whether|provided|providing|assuming|supposing|in case|as long as|as soon as|only after|depending)\b/;
 
 /** What leads the sentence before the main verb. */
 const SPEAKER =
@@ -171,37 +175,32 @@ export function phraseIsBare(phrase: string): boolean {
   return words.length === 0 || (words.length === 1 && PRONOUNS.has(words[0]!));
 }
 
-/** Possessives that make what the verb acts on the speaker's own thing, not what is aimed at. */
-const POSSESSIVE = /^(?:my|our|your|his|her|their|its)\s+\S/;
-
 /**
  * Whether the words plainly take this action on this subject: the main verb is one of the action's
- * words, and what it acts on names the subject, or the subject is aimed at on the board and what
- * the verb acts on is not plainly something else (the speaker's own thing, or another thing in
- * view by name). A room's action needs no subject, but what the verb acts on must be bare or name
- * the room.
+ * words, and what it acts on names the subject, or names nothing at all ("it", "them", nothing)
+ * while the subject is aimed at on the board. A target on the board gives context; it never
+ * overrides words that name something, so "I oil the hinges on the cabinet" with the winch
+ * selected is the GM's to read. A room's action needs the phrase bare or naming the room.
  */
 export function plainlyTakes(
   action: AffirmativeAction,
   verbs: readonly string[],
-  subject:
-    | {
-        readonly names: readonly string[];
-        readonly aimed: boolean;
-        /** Other things in view, by name: naming one of them means the action is about it. */
-        readonly others?: readonly string[];
-      }
-    | 'room',
+  subject: { readonly names: readonly string[]; readonly aimed: boolean } | 'room',
   roomNames: readonly string[] = [],
 ): boolean {
   if (!verbIs(action.verb, verbs)) return false;
   if (subject === 'room') {
     return phraseIsBare(action.object) || phraseNames(action.object, ['room', ...roomNames]);
   }
-  if (phraseNames(action.object, subject.names)) return true;
+  return actsOnSubject(action, subject);
+}
+
+/** Whether what the verb acts on names the subject, or is bare while the subject is aimed at. */
+export function actsOnSubject(
+  action: AffirmativeAction,
+  subject: { readonly names: readonly string[]; readonly aimed: boolean },
+): boolean {
   return (
-    subject.aimed &&
-    !POSSESSIVE.test(action.object) &&
-    !phraseNames(action.object, subject.others ?? [])
+    phraseNames(action.object, subject.names) || (subject.aimed && phraseIsBare(action.object))
   );
 }

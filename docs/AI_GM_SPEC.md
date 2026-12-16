@@ -253,9 +253,10 @@ improvised checks). A GM's own check that uses an available interaction's abilit
 or tool to bring about what that interaction's success brings about is rejected with the id to
 cite; the same skill on the same object for another purpose (climbing a winch rather than freeing
 it) stays the GM's ruling (limits in ADR 0024, R3 notes). Interaction `words` only speed up
-obvious matches in local rulings, and only for one plainly affirmative action whose verb is one of
-them; any other phrasing, a question, a negation, examining or discussing the thing, or more than
-one fit still reaches the GM.
+obvious matches in local rulings, and only for one plainly affirmative, unconditional action whose
+verb is one of them; any other phrasing, a question, a negation, a condition, examining or
+discussing the thing, words naming something other than the selected target, or more than one fit
+still reaches the GM.
 Narration receives `interactionText`, the authored text of the result that happened, and nothing
 of the other result; a context listing interactions is not narration-safe (no path D combined
 narration, and path C contexts carry none). A discovery never opens, moves or operates what it
