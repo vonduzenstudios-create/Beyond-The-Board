@@ -96,6 +96,12 @@ production build, and the client-build guard. GitHub Actions runs the same comma
   and prints a table per path and GM. `--estimate` prices a live run offline. With
   `--profile <haiku|sonnet> --live --confirm-spend` (owner authorization needed) the same harness
   produces the Haiku versus Sonnet comparison (`docs/LIVE_AI_SETUP.md`).
+- `pnpm eval:gm` plays an R9 probe set under the `full` and `lean` context arms for every GM, with
+  the mock (default) or each probe's reference ruling (`--reference`), checks that every pair
+  started alike, and scores what the session committed; `--estimate` prices a live run offline and
+  `--out <dir>` writes results, the blind sheet and the baseline pin. It has no live mode
+  (`docs/GM_EVALUATION_PLAN.md`, `docs/GM_EVALUATION_RUBRIC.md`). Private sets need
+  `--content-private`.
 - Still missing: a two-player random-command property test checking invariants, replay equality
   and leaks; hidden blockers once line of sight lands (F11).
 - `server` (ADR 0017 journal and recovery):
