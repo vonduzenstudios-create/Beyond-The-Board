@@ -396,7 +396,7 @@ export class BoardView {
     const minis = [...this.minis.values()].map((mini) => mini.pickables);
     const creatureHit = raycaster.intersectObjects(minis, true)[0];
     const objectHit = raycaster.intersectObjects(
-      [...this.objects.values()].map((entry) => entry.view.pickable),
+      [...this.objects.values()].flatMap((entry) => entry.view.pickables),
       false,
     )[0];
     const floor = this.map.floorMesh;

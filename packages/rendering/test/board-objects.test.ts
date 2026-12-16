@@ -328,6 +328,30 @@ describe('doors on the board', () => {
     }
   });
 
+  it('picks an open door by its swung panel, away from the doorway', () => {
+    const view = board();
+    view.syncCreatures(
+      [{ ...hero, position: { x: 2 * 600 + 300, y: 0, z: 600 + 300 } }],
+      () => FIGURE,
+    );
+    view.syncObjects([door({ state: 'open' })], false);
+    for (const transform of [
+      { yaw: 0, zoom: 1, offsetX: 0, offsetZ: 0 },
+      { yaw: 2.2, zoom: 1.6, offsetX: 0.1, offsetZ: 0.1 },
+    ]) {
+      view.setTransform(transform);
+      view.root.updateMatrixWorld(true);
+      const shown = view.objectView('oak-door') as DoorView;
+      // Near the free edge of the panel: well outside the doorway's own volume.
+      const tip = shown.panelPoint(0.9);
+      const doorway = view.worldPointForObject('oak-door')!;
+      expect(Math.hypot(tip.x - doorway.x, tip.z - doorway.z)).toBeGreaterThan(
+        0.02 * transform.zoom,
+      );
+      expect(view.pick(rayDownAt(tip))).toMatchObject({ kind: 'object', objectId: 'oak-door' });
+    }
+  });
+
   it('marks a pointed-at object faintly and a chosen target strongly', () => {
     const view = board([door(), brazier]);
     view.setObjectHover('oak-door');

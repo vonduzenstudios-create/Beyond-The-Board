@@ -9,6 +9,7 @@ import {
   Mesh,
   MeshBasicMaterial,
   PlaneGeometry,
+  Vector3,
   type BufferGeometry,
 } from 'three';
 import { cellCenterMeters } from '../coords';
@@ -62,6 +63,7 @@ export function panelAngle(state: ObjectState, swing: 1 | -1): number {
 const pickMaterial = new MeshBasicMaterial({ visible: false });
 const pickDoorGeometry = new BoxGeometry(C, FRAME_HEIGHT, 0.7);
 const pickFeatureGeometry = new BoxGeometry(0.9, 1, 0.9);
+const pickPanelGeometry = new BoxGeometry(PANEL_WIDTH, PANEL_HEIGHT, 0.3);
 const highlightGeometry = new PlaneGeometry(1, 1);
 
 /** Common to doors and features: highlight plate, pick volume, dispose. */
@@ -70,6 +72,8 @@ abstract class BoardObjectView {
   readonly objectId: string;
   /** The invisible volume the pointer hits; carries `objectId` in its userData. */
   readonly pickable: Mesh;
+  /** Every invisible volume that picks this object (a door adds one that swings with its panel). */
+  readonly pickables: Mesh[] = [];
   protected readonly geometries: BufferGeometry[] = [];
   private readonly highlightMaterial: MeshBasicMaterial;
   protected readonly plate: Mesh;
@@ -85,6 +89,7 @@ abstract class BoardObjectView {
     this.root.name = `object:${object.id}`;
     this.pickable = new Mesh(pickGeometry, pickMaterial);
     this.pickable.userData['objectId'] = object.id;
+    this.pickables.push(this.pickable);
     this.highlightMaterial = materials.overlay.clone();
     this.highlightMaterial.color.copy(HIGHLIGHT);
     this.plate = new Mesh(highlightGeometry, this.highlightMaterial);
@@ -227,6 +232,12 @@ export class DoorView extends BoardObjectView {
     );
     this.hinge.position.x = -OPENING / 2 + 0.02;
     this.hinge.add(panel);
+    // The panel picks the door wherever it has swung to, not only inside the doorway.
+    const panelPick = new Mesh(pickPanelGeometry, pickMaterial);
+    panelPick.position.set(PANEL_WIDTH / 2, PANEL_HEIGHT / 2, 0);
+    panelPick.userData['objectId'] = object.id;
+    this.hinge.add(panelPick);
+    this.pickables.push(panelPick);
 
     // A broken door: its planks on the floor on the far side, the doorway clear.
     const swing = this.swingSide;
@@ -278,6 +289,12 @@ export class DoorView extends BoardObjectView {
       this.angle = this.targetAngle;
       this.hinge.rotation.y = this.angle;
     }
+  }
+
+  /** A point on the panel's face, `along` 0 at the hinge to 1 at the free edge (tests, tooling). */
+  panelPoint(along: number, target = new Vector3()): Vector3 {
+    target.set(PANEL_WIDTH * along, PANEL_HEIGHT * 0.6, 0);
+    return this.hinge.localToWorld(target);
   }
 
   /** The panel's current swing, radians (for tests and tooling). */
