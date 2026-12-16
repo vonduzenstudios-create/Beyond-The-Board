@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { affirmativeAction, plainlyTakes } from '../src/affirmative';
+import { affirmativeAction, plainlyTakes, plainRequest } from '../src/affirmative';
 
 /**
  * The narrow reading that lets an authored interaction run without the GM (R3 review): one
@@ -59,5 +59,70 @@ describe('affirmativeAction', () => {
     expect(take('I oil my boots.', true)).toBe(false);
     expect(take('I oil the strongbox.', true)).toBe(false);
     expect(take('I oil the boots beside the winch.', false)).toBe(false);
+  });
+});
+
+/** Escort requests in dialogue (ADR 0024 R6 review): asked plainly, or not at all. */
+describe('plainRequest', () => {
+  const come = ['come with', 'follow me', 'follow us'];
+  const stay = ['wait here', 'stay here', 'stop following'];
+
+  it('reads imperatives, polite questions, reports, wishes and offers as requests', () => {
+    for (const text of [
+      'Come with me, please.',
+      'Please follow me.',
+      'Follow me, friend.',
+      'Could you come with me?',
+      'Would you please follow us?',
+      "Won't you come with me?",
+      'Come with me, will you?',
+      'Do you want to come with us?',
+      'I ask the guard to follow me.',
+      'I quietly beckon the old man to come with me.',
+      'I want you to come with me.',
+      'Thank you, friend. Come with me now.',
+      'Come with me. Follow me closely.',
+    ]) {
+      expect(plainRequest(text, come), text).toBe('request');
+    }
+    for (const text of [
+      'Wait here for me.',
+      'Would you wait here?',
+      'You can stop following me now.',
+      'I tell her to stay here until I return.',
+    ]) {
+      expect(plainRequest(text, stay), text).toBe('request');
+    }
+  });
+
+  it('leaves negated, conditional and asked-about phrases unclear', () => {
+    for (const text of [
+      'Please do not follow me.',
+      'Never follow me again.',
+      'What happens if you follow me?',
+      'Follow me if the way is clear.',
+      'Once the gate opens, come with me.',
+      'Why would you come with me?',
+      'Did you follow me here?',
+      'Follow me?',
+      'I wonder whether you would come with me.',
+      'Follow me and hand me the key.',
+      'Follow me. Why would you come with us?',
+    ]) {
+      expect(plainRequest(text, come), text).toBe('unclear');
+    }
+    for (const text of [
+      "Don't stay here.",
+      'Wait here when the bell rings.',
+      'Why did you stop following me?',
+    ]) {
+      expect(plainRequest(text, stay), text).toBe('unclear');
+    }
+  });
+
+  it('says nothing about words that name no phrase', () => {
+    expect(plainRequest('Thank you for your help.', come)).toBeUndefined();
+    expect(plainRequest('I follow the corridor.', come)).toBeUndefined();
+    expect(plainRequest('Follow meadow paths.', come)).toBeUndefined();
   });
 });

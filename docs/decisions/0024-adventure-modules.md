@@ -724,7 +724,14 @@ leaderIds }` and `{ category: 'end-escort', npcId }`. Purposes: a `question` or 
 - **Mock GM.** Asked in plain words to come along, a willing NPC (`wouldGo`, else friendly) comes
   with no roll; one the adventure says will not go answers in dialogue; anyone else takes a
   Persuasion check whose success makes them one step friendlier and, if that makes them friendly,
-  brings them along. Asked to wait, an NPC going with someone stops.
+  brings them along. Asked to wait, an NPC going with someone stops. "Plain words" is read as
+  conservatively as authored interactions (`plainRequest` in `packages/gm/src/affirmative.ts`,
+  grammar only): an imperative, a polite question or tag ("Could you come with me?", "Come with
+  me, will you?"), a report of asking ("I ask the guard to follow me"), a wish or an offer. A
+  negated, conditional or asked-about phrase ("Please do not follow me", "Follow me if the way is
+  clear", "What happens if you follow me?", "Don't stay here") changes nothing and starts no
+  check: the NPC answers in dialogue. Live models read meaning themselves; no prompt rule was
+  added.
 - **Known limits.** Escort is within one location (no movement between locations until phase 4).
   An escorted NPC does not follow on a GM ruling that moves a character, since no ruling moves
   creatures yet. Following is not timed: it happens in the same batch as the leader's move.
@@ -739,6 +746,8 @@ actor as leader, ending when unwilling or knocked out, the rescue objective and 
 escort, release, non-party leaders, another party character leading, a GM profile that lists no
 escort, escort as a check's bound and refused under a question, save and restore, replay, legacy
 saves, broken saves rejected) and `packages/gm/test/escort.test.ts` (ask, follow and wait under all
-five GMs with the mock GM, a persuasion check bringing an indifferent NPC along, `wouldGo` kept
+five GMs with the mock GM, negated, conditional and asked-about requests changing nothing for
+friendly and indifferent NPCs in both directions under all five GMs, a persuasion check bringing
+an indifferent NPC along, `wouldGo` kept
 from narration, the hiring interaction through the GM, the fallback summary). Neutral fixture
 `escortAdventureData`.

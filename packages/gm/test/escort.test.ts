@@ -167,3 +167,109 @@ describe('escort through the GM (ADR 0024 R6)', () => {
     expect(lines).toContain('Scout no longer goes with Wren and stays behind.');
   });
 });
+
+/**
+ * R6 review: only a plain request to come or to stay acts. Negated, conditional and asked-about
+ * phrases change nothing under every GM: no escort events, no change of leader, no check, no
+ * attitude change, whether the NPC is friendly or indifferent.
+ */
+describe('escort requests are read conservatively (ADR 0024 R6 review)', () => {
+  const NOT_COME = [
+    'Please do not follow me.',
+    'What happens if you follow me?',
+    'Follow me if the way is clear.',
+    'Why would you come with me?',
+  ];
+  const NOT_STAY = ["Don't stay here.", 'What if you wait here?', 'Why did you stop following me?'];
+
+  function escortEvents(t: Playtest, from: number): string[] {
+    return t.session
+      .getEventLog()
+      .slice(from)
+      .map((recorded) => recorded.event.type)
+      .filter((type) => type.startsWith('Escort'));
+  }
+
+  function befriend(t: Playtest, provider: Recording) {
+    provider.adjudicateOnce.push(
+      answer({
+        kind: 'resolve_without_roll',
+        purpose: 'converse',
+        consequences: [{ category: 'npc-attitude', npcId: 'guard', attitude: 'friendly' }],
+      }),
+    );
+    t.declare('Thank you for your help, friend.', 'talk', ['guard'], 'hero-1');
+  }
+
+  async function nothingChanges(
+    t: Playtest,
+    text: string,
+    label: string,
+    expected: { attitude: string; leader: string | undefined },
+  ) {
+    const from = t.session.getEventLog().length;
+    const id = t.declare(text, 'talk', ['guard'], 'hero-1');
+    await t.settle();
+    const guard = t.state.creatures['guard']!;
+    expect(escortEvents(t, from), label).toEqual([]);
+    expect(guard.escortedBy, label).toBe(expected.leader);
+    expect(guard.attitude, label).toBe(expected.attitude);
+    const record = t.state.adjudications[String(id)];
+    expect(record, label).toBeDefined();
+    expect(record!.check ?? null, label).toBeNull();
+    expect(record!.status, label).toBe('resolved');
+  }
+
+  it('starts no escort and no check for words that do not ask, under every GM', async () => {
+    const bundle = content();
+    for (const gameMasterId of GM_IDS) {
+      for (const attitude of ['indifferent', 'friendly'] as const) {
+        const { t, provider } = table(gameMasterId, bundle);
+        if (attitude === 'friendly') {
+          befriend(t, provider);
+          await t.settle();
+        }
+        for (const text of NOT_COME) {
+          await nothingChanges(t, text, `${gameMasterId} ${attitude}: ${text}`, {
+            attitude,
+            leader: undefined,
+          });
+        }
+        // A plain request still acts: a check for the indifferent guard, the escort for the
+        // friendly one.
+        const id = t.declare('Could you come with me?', 'talk', ['guard'], 'hero-1');
+        await t.settle();
+        if (attitude === 'friendly') {
+          expect(t.state.creatures['guard']!.escortedBy, gameMasterId).toBe('hero-1');
+        } else {
+          expect(t.state.adjudications[String(id)]?.check?.permitted, gameMasterId).toContainEqual({
+            category: 'escort',
+            npcId: 'guard',
+            leaderIds: ['hero-1'],
+          });
+        }
+      }
+    }
+  });
+
+  it('ends no escort for words that do not ask, under every GM', async () => {
+    const bundle = content();
+    for (const gameMasterId of GM_IDS) {
+      const { t, provider } = table(gameMasterId, bundle);
+      befriend(t, provider);
+      await t.settle();
+      t.declare('I ask the guard to follow me.', 'talk', ['guard'], 'hero-1');
+      await t.settle();
+      expect(t.state.creatures['guard']!.escortedBy, gameMasterId).toBe('hero-1');
+      for (const text of NOT_STAY) {
+        await nothingChanges(t, text, `${gameMasterId}: ${text}`, {
+          attitude: 'friendly',
+          leader: 'hero-1',
+        });
+      }
+      t.declare('You can stop following me now.', 'talk', ['guard'], 'hero-1');
+      await t.settle();
+      expect(t.state.creatures['guard']!.escortedBy, gameMasterId).toBeUndefined();
+    }
+  });
+});

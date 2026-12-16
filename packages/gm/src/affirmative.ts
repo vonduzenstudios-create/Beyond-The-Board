@@ -204,3 +204,110 @@ export function actsOnSubject(
     phraseNames(action.object, subject.names) || (subject.aimed && phraseIsBare(action.object))
   );
 }
+
+/**
+ * Whether the words plainly ask for one thing in dialogue, said as one of the given phrases
+ * ("come with me", "wait here"): the escort requests of ADR 0024 R6, read as conservatively as
+ * `affirmativeAction`. `'request'` when the phrase is said as a request: an imperative ("Come with
+ * me.", "Please follow me, friend."), a polite question ("Could you come with me?", "Come with me,
+ * will you?"), a report of asking ("I ask the guard to follow me"), a wish ("I want you to wait
+ * here") or an offer ("Let me take you home"). `'unclear'` when the phrase is said some other way:
+ * negated ("Please do not follow me"), under a condition ("Follow me if the way is clear"), asked
+ * about ("What happens if you follow me?"), or beside a second action in its clause. `undefined`
+ * when no phrase is said. Plain English grammar only, no adventure vocabulary; provenance
+ * `implementation`.
+ */
+export function plainRequest(
+  raw: string,
+  phrases: readonly string[],
+): 'request' | 'unclear' | undefined {
+  const text = lower(raw).trim();
+  const said = (sentence: string): RegExpExecArray | null => phraseIn(sentence, phrases);
+  if (!said(text)) return undefined;
+  // "Won't you come with me?" is a polite question, not a negation.
+  const polite = text.replace(/\b(won't|wouldn't) you\b/g, (_, w: string) =>
+    w === "won't" ? 'will you' : 'would you',
+  );
+  if (NEGATION.test(polite) || CONDITION.test(polite)) return 'unclear';
+  const sentences = polite.match(/[^.!?;]+[.!?;]*/g) ?? [];
+  let found = false;
+  for (const sentence of sentences) {
+    // Every sentence that says a phrase must ask it plainly ("Come with me. Follow me closely.").
+    if (!said(sentence)) continue;
+    found = true;
+    const question = sentence.trim().endsWith('?');
+    const clauses = sentence
+      .split(/[.!?;:,()"—–]+|\s-\s/)
+      .map((clause) => clause.trim())
+      .filter((clause) => clause.length > 0);
+    const asking = clauses.filter((clause) => said(clause));
+    if (asking.length !== 1) return 'unclear';
+    const clause = asking[0]!;
+    const match = said(clause)!;
+    const prefix = trimFiller(clause.slice(0, match.index));
+    const tail = clause.slice(match.index + match[0].length);
+    if (/\b(?:and|then|but|or|also)\b/.test(tail)) return 'unclear';
+    const others = clauses.filter((other) => other !== clause);
+    if (question) {
+      const tagged = others.some((other) => TAG.test(other));
+      const plain = POLITE_QUESTION.test(prefix) || (prefix === '' && tagged);
+      if (!plain || others.some((other) => !TAG.test(other) && !isVocative(other))) {
+        return 'unclear';
+      }
+    } else if (!STATEMENT.test(prefix)) {
+      return 'unclear';
+    }
+  }
+  return found ? 'request' : 'unclear';
+}
+
+/** Words that make what is asked depend on something not yet settled. */
+const CONDITION =
+  /\b(?:if|unless|when|whenever|once|whether|provided|providing|assuming|supposing|in case|as long as|as soon as|only after|depending|what if|suppose|would happen|happens)\b/;
+
+/** A question tag that keeps an imperative a request ("Come with me, will you?"). */
+const TAG = /^(?:please|will you|would you|can you|could you|okay|ok|yes|right)(?: please)?$/;
+
+/** What may lead a phrase asked as a question ("Could you", "Do you want to", "May I"). */
+const POLITE_QUESTION =
+  /^(?:(?:can|could|would|will) you|(?:do|would) you (?:want|like|wish|mind) to|would you be willing to|are you willing to|(?:can|could|may|shall) (?:i|we))$/;
+
+/** What may lead a phrase said as a statement: nothing, a wish, a report of asking, an offer. */
+const STATEMENT = new RegExp(
+  '^(?:' +
+    [
+      '',
+      "(?:i|we) (?:want|need|would like|'d like) you to",
+      "i'd like you to|we'd like you to",
+      'you (?:can|may|should|must)',
+      "(?:i|we) (?:[a-z]+ly )?(?:ask|asks|asked|tell|tells|told|beg|begs|urge|urges|invite|invites|bid|bids|beckon|beckons|order|orders|instruct|instructs)(?: [a-z'-]+){1,4} to",
+      "let me|let us|let's|i'll|we'll|i will|we will|i can|we can|i'm going to|we're going to",
+    ].join('|') +
+    ')$',
+);
+
+/** Leading and trailing courtesy and manner words around a phrase ("please", "now", "kindly"). */
+function trimFiller(prefix: string): string {
+  const words = prefix.split(/\s+/).filter((word) => word.length > 0);
+  const filler = (word: string) => /^(?:please|now|just|so|[a-z]+ly)$/.test(word);
+  while (words.length > 0 && filler(words[0]!)) words.shift();
+  while (words.length > 0 && filler(words.at(-1)!)) words.pop();
+  return words.join(' ');
+}
+
+/** A short address beside a request ("friend", "good sir"), not a second question. */
+function isVocative(clause: string): boolean {
+  const words = clause.split(/\s+/);
+  return words.length <= 3 && !/\b(?:what|why|how|where|who|which|whose|when)\b/.test(clause);
+}
+
+/** The first of the phrases said as whole words. */
+function phraseIn(text: string, phrases: readonly string[]): RegExpExecArray | null {
+  let first: RegExpExecArray | null = null;
+  for (const phrase of phrases) {
+    const escaped = lower(phrase).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const match = new RegExp(`\\b${escaped}\\b`).exec(text);
+    if (match && (!first || match.index < first.index)) first = match;
+  }
+  return first;
+}

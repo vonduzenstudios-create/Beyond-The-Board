@@ -27,6 +27,7 @@ import type {
 import type { AdjudicationDecisionInput as AdjudicationDecision } from '../decisions';
 import {
   affirmativeAction,
+  plainRequest,
   NEGATION,
   actsOnSubject,
   plainlyTakes,
@@ -981,7 +982,7 @@ function takes(
  * (docs/AI_GM_SPEC.md): asking the NPC to do something is not asking for their key, and asking
  * what would change their mind changes nothing yet. The NPC keeps its discretion either way.
  */
-type DialogueRequest = 'operate' | 'item' | 'negotiate' | 'come' | 'stay';
+type DialogueRequest = 'operate' | 'item' | 'negotiate' | 'come' | 'stay' | 'unclear-escort';
 
 const REQUEST = {
   negotiate: [
@@ -1034,8 +1035,13 @@ const REQUEST = {
 
 function dialogueRequest(a: Analysis): DialogueRequest | undefined {
   if (has(a.text, REQUEST.negotiate)) return 'negotiate';
-  if (has(a.text, REQUEST.stay)) return 'stay';
-  if (has(a.text, REQUEST.come)) return 'come';
+  // Going along or staying is asked only in plain words (`plainRequest`): a negated, conditional
+  // or merely asked-about "follow me" changes nothing and starts no check.
+  const come = plainRequest(a.text, REQUEST.come);
+  const stay = plainRequest(a.text, REQUEST.stay);
+  if (come === 'request' && stay === undefined) return 'come';
+  if (stay === 'request' && come === undefined) return 'stay';
+  if (come !== undefined || stay !== undefined) return 'unclear-escort';
   if (has(a.text, REQUEST.item)) return 'item';
   if ((has(a.text, W.open) || has(a.text, W.close)) && has(a.text, REQUEST.ofYou)) {
     return 'operate';
@@ -1176,7 +1182,7 @@ function dialogue(
   npc: SceneCreature,
   request: DialogueRequest,
 ): AdjudicationDecision {
-  if (request === 'negotiate') return resolve([], a, 'converse');
+  if (request === 'negotiate' || request === 'unclear-escort') return resolve([], a, 'converse');
   if (request === 'come') return comeAlong(context, a, npc);
   if (request === 'stay') {
     return npc.following
