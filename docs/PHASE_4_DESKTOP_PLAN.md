@@ -1,9 +1,10 @@
 # Phase 4 desktop plan: miniatures, movement and first person
 
 Status: **all owner decisions made** (task #77, 2026-12-16; section 5). Nothing here is
-implemented. Codex's existing 3D environments, map travel and eye height (decisions 5, 7 and 9)
-must be located and reviewed before the tasks are split, so the plan builds on them. Approving this plan does not start implementation; each task below needs its own
-approval, and Ratcatcher live playtesting (#71) stays a prerequisite for implementation.
+implemented, and approving the plan authorizes no implementation: each task needs its own approval
+and #71 stays a prerequisite. Codex's existing 3D environments, map travel and eye height
+(decisions 5, 7 and 9) must be located and reviewed before the tasks are split; their status is
+unverified until there is repository evidence.
 
 Scope: desktop only. New VR engineering, controller work, VR throwing, Quest packaging and headset
 testing are deferred (owner, 2026-12-16). No VR milestone is a prerequisite for anything here, and
@@ -84,8 +85,8 @@ state, like the board transform.
 - Full-height walls in first person: `map-mesh` takes a wall height (tabletop 1.1 m cut-away, first
   person about 3 m), rebuilt only on switch.
 - Your own figure is hidden in first person; other figures are already modelled at full scale.
-- Eye height comes from the creature's size (a Medium creature about 1.6 m); a configurable
-  setting, not a rule.
+- Eye height is the standard one set in Codex's existing 3D environment work (decision 9), taken
+  from that work once it is located and reviewed.
 
 ### 3.2 Several locations per player (F9)
 
@@ -227,7 +228,8 @@ P4.2 and P4.3 can run in parallel once P4.1 is merged; P4.6 is independent of P4
 VR first person, teleport, snap turn, smooth locomotion comfort settings in VR, controller
 interaction, VR dice throwing, Quest packaging and headset testing (deferred); line of sight
 (phase 6 or 7); combat movement budgets and opportunity attacks (phase 7); animated miniatures;
-new art assets (first person uses the procedural kit until the art track supplies one).
+new art assets. First person uses Codex's existing 3D environment work (decision 5) only after it
+is located in a repository and reviewed; its status is unverified until then.
 
 ## 5. Owner decisions
 
