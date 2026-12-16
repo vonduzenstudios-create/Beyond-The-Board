@@ -30,6 +30,15 @@ export function loadBundledContent(): ContentBundle {
     items: files(
       import.meta.glob('../../../../content/items/*.json', { eager: true, import: 'default' }),
     ),
+    backgrounds: files(
+      import.meta.glob('../../../../content/backgrounds/*.json', {
+        eager: true,
+        import: 'default',
+      }),
+    ),
+    feats: files(
+      import.meta.glob('../../../../content/feats/*.json', { eager: true, import: 'default' }),
+    ),
     adventures: files(
       import.meta.glob('../../../../content/adventures/*/adventure.json', {
         eager: true,

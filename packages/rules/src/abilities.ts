@@ -116,10 +116,72 @@ export const TOOLS = [
 export const ToolSchema = z.enum(TOOLS);
 export type Tool = z.infer<typeof ToolSchema>;
 
+/**
+ * Tools with variants (SRD 5.2.1, "Tools", p. 93: "Each requires a separate proficiency"): every
+ * kind of Gaming Set (p. 94) and Musical Instrument (p. 94) is its own proficiency. Checks still
+ * name the generic tool, which a proficiency in any of its variants satisfies (C3a).
+ */
+export const TOOL_VARIANTS = {
+  'gaming-set': ['dice-set', 'dragonchess-set', 'playing-card-set', 'three-dragon-ante-set'],
+  'musical-instrument': [
+    'bagpipes',
+    'drum',
+    'dulcimer',
+    'flute',
+    'horn',
+    'lute',
+    'lyre',
+    'pan-flute',
+    'shawm',
+    'viol',
+  ],
+} as const satisfies Partial<Record<Tool, readonly string[]>>;
+export type ToolVariant = (typeof TOOL_VARIANTS)[keyof typeof TOOL_VARIANTS][number];
+
+/** The Artisan's Tools category (p. 93): a background may let a character choose one. */
+export const ARTISANS_TOOLS = TOOLS.slice(
+  0,
+  TOOLS.indexOf('woodcarvers-tools') + 1,
+) as readonly Tool[];
+
+/**
+ * A tool a creature can be proficient with: a tool, or one variant of a tool with variants. A
+ * stat block may still name the generic tool (as before C3a); a character's choice names a variant.
+ */
+export const ToolProficiencySchema = z.enum([
+  ...TOOLS,
+  ...TOOL_VARIANTS['gaming-set'],
+  ...TOOL_VARIANTS['musical-instrument'],
+]);
+export type ToolProficiency = z.infer<typeof ToolProficiencySchema>;
+
+/** The generic tool a variant belongs to, or the tool itself. */
+export function toolOf(proficiency: ToolProficiency): Tool {
+  for (const [tool, variants] of Object.entries(TOOL_VARIANTS) as [Tool, readonly string[]][]) {
+    if (variants.includes(proficiency)) return tool;
+  }
+  return proficiency as Tool;
+}
+
+/** Whether a tool has variants, so that a choice must name one of them. */
+export function hasVariants(tool: ToolProficiency): boolean {
+  return tool in TOOL_VARIANTS;
+}
+
+const TOOL_DISPLAY: Partial<Record<ToolProficiency, string>> = {
+  'dice-set': 'Dice Set',
+  'dragonchess-set': 'Dragonchess Set',
+  'playing-card-set': 'Playing Card Set',
+  'three-dragon-ante-set': 'Three-Dragon Ante Set',
+  'pan-flute': 'Pan Flute',
+};
+
 const POSSESSIVE_TOOLS = new Set(['supplies', 'tools', 'utensils']);
 
 /** Display name of a tool: `thieves-tools` reads "Thieves' Tools". */
-export function toolName(tool: Tool): string {
+export function toolName(tool: ToolProficiency): string {
+  const display = TOOL_DISPLAY[tool];
+  if (display) return display;
   const words = tool.split('-');
   return words
     .map((word, index) => {

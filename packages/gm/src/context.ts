@@ -27,6 +27,7 @@ import {
   type Skill,
   type TemporaryEffect,
   type Tool,
+  type ToolProficiency,
 } from '@btb/rules';
 import {
   authoredDc,
@@ -109,7 +110,7 @@ export interface ActorSummary {
   readonly skills: Readonly<Record<Skill, number>>;
   readonly proficientSkills: readonly Skill[];
   /** Tools the actor is proficient with (SRD 5.2.1): a check with one adds the proficiency bonus. */
-  readonly proficientTools: readonly Tool[];
+  readonly proficientTools: readonly ToolProficiency[];
   readonly effects: readonly TemporaryEffect[];
   readonly regionNames: readonly string[];
   /** Objects whose keys the actor carries (ADR 0023). */
@@ -530,7 +531,7 @@ export function actorSummary(
 ): Omit<ActorSummary, 'keysTo' | 'carrying'> {
   const template = world.content.creatures.get(creature.templateId);
   const stats: CreatureStatistics = template
-    ? creatureStatistics(template)
+    ? creatureStatistics(template, world.content)
     : { proficiencyBonus: DEFAULT_PROFICIENCY_BONUS };
   return {
     id: creature.entityId,
@@ -540,8 +541,9 @@ export function actorSummary(
     abilities: abilitySummary(stats),
     proficiencyBonus: stats.proficiencyBonus,
     skills: skillTotals(stats),
-    proficientSkills: template?.skillProficiencies ?? [],
-    proficientTools: template?.toolProficiencies ?? [],
+    // From the shared derivation: a character built from origins has sourced proficiencies (C3a).
+    proficientSkills: stats.skillProficiencies ?? [],
+    proficientTools: stats.toolProficiencies ?? [],
     effects: creature.effects,
     regionNames: regionNames(world, creature),
   };

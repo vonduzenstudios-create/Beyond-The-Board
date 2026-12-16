@@ -233,7 +233,30 @@ describe('the content catalog matches SRD 5.2.1', () => {
     const loaded = bundle();
     for (const template of loaded.creatures.values()) {
       expect(template.character, template.id).toBeUndefined();
-      expect(characterLoad(template, loaded.items), template.id).toBeUndefined();
+      expect(characterLoad(template, loaded), template.id).toBeUndefined();
+    }
+  });
+
+  it('loads the four SRD backgrounds and four Origin feats from disk (C3a)', () => {
+    const loaded = bundle();
+    expect([...loaded.backgrounds.keys()].sort()).toEqual([
+      'acolyte',
+      'criminal',
+      'sage',
+      'soldier',
+    ]);
+    expect([...loaded.feats.keys()].sort()).toEqual([
+      'alert',
+      'magic-initiate',
+      'savage-attacker',
+      'skilled',
+    ]);
+    for (const definition of [...loaded.backgrounds.values(), ...loaded.feats.values()]) {
+      expect(definition.provenance, definition.id).toBe('srd-5.2.1');
+      expect(definition.reference, definition.id).toEqual({
+        document: 'srd-5.2.1',
+        page: 'abilityScores' in definition ? 83 : 87,
+      });
     }
   });
 });

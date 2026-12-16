@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "id": "soldier",
+  "name": "Soldier",
+  "provenance": "srd-5.2.1",
+  "reference": {
+    "document": "srd-5.2.1",
+    "page": 83
+  },
+  "summary": "Trained for war: Athletics, Intimidation, one kind of Gaming Set and the Savage Attacker feat.",
+  "description": "Ability Scores: Strength, Dexterity, Constitution\nFeat: Savage Attacker (see “Feats”)\nSkill Proficiencies: Athletics and Intimidation\nTool Proficiency: Choose one kind of Gaming Set (see “Equipment”)\nEquipment: Choose A or B: (A) Spear, Shortbow, 20 Arrows, Gaming Set (same as above), Healer’s Kit, Quiver, Traveler’s Clothes, 14 GP; or (B) 50 GP",
+  "abilityScores": ["strength", "dexterity", "constitution"],
+  "feat": {
+    "id": "savage-attacker"
+  },
+  "skillProficiencies": ["athletics", "intimidation"],
+  "tool": {
+    "choose": "gaming-set"
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "id": "acolyte",
+  "name": "Acolyte",
+  "provenance": "srd-5.2.1",
+  "reference": {
+    "document": "srd-5.2.1",
+    "page": 83
+  },
+  "summary": "Raised in service to a temple: Insight, Religion, Calligrapher's Supplies and the Magic Initiate (Cleric) feat.",
+  "description": "Ability Scores: Intelligence, Wisdom, Charisma\nFeat: Magic Initiate (Cleric) (see “Feats”)\nSkill Proficiencies: Insight and Religion\nTool Proficiency: Calligrapher’s Supplies\nEquipment: Choose A or B: (A) Calligrapher’s Supplies, Book (prayers), Holy Symbol, Parchment (10 sheets), Robe, 8 GP; or (B) 50 GP",
+  "abilityScores": ["intelligence", "wisdom", "charisma"],
+  "feat": {
+    "id": "magic-initiate",
+    "preset": {
+      "list": "cleric"
+    }
+  },
+  "skillProficiencies": ["insight", "religion"],
+  "tool": {
+    "tool": "calligraphers-supplies"
+  }
+}

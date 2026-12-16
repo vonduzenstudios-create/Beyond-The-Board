@@ -1,5 +1,7 @@
 import { ContentIdSchema } from '@btb/core';
 import {
+  abilityMethodProblems,
+  AbilityMethodSchema,
   AbilitySchema,
   AbilityScoresSchema,
   characterLevel,
@@ -13,11 +15,12 @@ import {
   classSavingThrows,
   CreatureSizeSchema,
   hitPointDice,
+  initiativeModifiers,
   MAX_CHARACTER_LEVEL,
   maximumHitPoints,
   ProvenanceSchema,
   SkillSchema,
-  ToolSchema,
+  ToolProficiencySchema,
   defenses,
   type Contribution,
   type CreatureStatistics,
@@ -25,9 +28,34 @@ import {
   type WornEquipment,
 } from '@btb/rules';
 import { z } from 'zod';
+import { characterBuild, hasOrigins, type CharacterBuild, type OriginCatalog } from './build';
 import { NonEmptyTextSchema } from './common';
 import { FigureSchema } from './figure';
 import type { ItemDefinition } from './item';
+
+/**
+ * The definitions a character's derivations read: item definitions (C2) and, for a character
+ * built from origins, backgrounds and feats (C3a). The content bundle is one.
+ */
+export interface CharacterCatalog extends OriginCatalog {
+  readonly items: ReadonlyMap<string, ItemDefinition>;
+}
+
+/**
+ * The key of an answer in a character's `choices`: where the definition is taken, then the
+ * choice's id, such as `background.ability-scores` (ADR 0031).
+ */
+export const ChoiceKeySchema = z
+  .string()
+  .max(80)
+  .regex(/^[a-z0-9]+(?:[.-][a-z0-9]+)*$/, 'choice keys look like "background.ability-scores"');
+
+/** An answer: one id, several ids, or ability increases such as { "strength": 2 }. */
+export const ChoiceAnswerSchema = z.union([
+  z.string().min(1).max(64),
+  z.array(z.string().min(1).max(64)).max(20),
+  z.partialRecord(AbilitySchema, z.number().int().min(1).max(2)),
+]);
 
 /**
  * A player character's authored mechanics (C1b, ADR 0028): what the player or author chose, never
@@ -66,6 +94,20 @@ export const CharacterSchema = z.object({
     .default([]),
   /** Starting coins (C2b, SRD 5.2.1 p. 89). Initial conditions only, like `equipment`. */
   coins: CoinsSchema.default({ cp: 0, sp: 0, ep: 0, gp: 0, pp: 0 }),
+  /**
+   * The character's background (C3a, ADR 0031). With it, the template's ability scores are the
+   * base scores before any increase, and every proficiency comes from a source: the template's
+   * flat proficiency lists and `expertise` must be empty.
+   */
+  background: ContentIdSchema.optional(),
+  /** How the base ability scores were generated (SRD 5.2.1 p. 21); checked when given. */
+  abilityMethod: AbilityMethodSchema.optional(),
+  /**
+   * Answers to the choice points of the definitions the character takes, keyed by
+   * `ChoiceKeySchema` (C3a). Initial conditions only: choices that can change in play (prepared
+   * spells, Weapon Mastery) will be session state once play can change them.
+   */
+  choices: z.record(ChoiceKeySchema, ChoiceAnswerSchema).default({}),
 });
 export type Character = z.infer<typeof CharacterSchema>;
 
@@ -99,8 +141,11 @@ export const CreatureTemplateSchema = z
      */
     proficiencyBonus: z.number().int().min(2).max(9).optional(),
     skillProficiencies: z.array(SkillSchema).default([]),
-    /** Tools the creature is proficient with (SRD 5.2.1, "Tools"). */
-    toolProficiencies: z.array(ToolSchema).default([]),
+    /**
+     * Tools the creature is proficient with (SRD 5.2.1, "Tools"); a stat block may name a tool
+     * with variants (Gaming Set), a variant (Dice Set) is one kind of it (C3a).
+     */
+    toolProficiencies: z.array(ToolProficiencySchema).default([]),
     /** A player character's level, class and Expertise (C1b). */
     character: CharacterSchema.optional(),
   })
@@ -133,6 +178,35 @@ export const CreatureTemplateSchema = z
         }
       }
     }
+    if (character.background !== undefined) {
+      // One source for each proficiency (ADR 0031): a built character's come from its options.
+      if (template.skillProficiencies.length > 0) {
+        problem(
+          'a character with a background takes its skills from its options: remove skillProficiencies',
+          ['skillProficiencies'],
+        );
+      }
+      if (template.toolProficiencies.length > 0) {
+        problem(
+          'a character with a background takes its tools from its options: remove toolProficiencies',
+          ['toolProficiencies'],
+        );
+      }
+      if (character.expertise.length > 0) {
+        problem(
+          'a character with a background gains Expertise from class features (C3d): remove expertise',
+          ['character', 'expertise'],
+        );
+      }
+    } else if (Object.keys(character.choices).length > 0) {
+      problem('choices need a background to answer (C3a)', ['character', 'choices']);
+    }
+    if (character.abilityMethod && template.abilities) {
+      // A declared method is checked whether or not the character has origins.
+      for (const message of abilityMethodProblems(character.abilityMethod, template.abilities)) {
+        problem(message, ['character', 'abilityMethod']);
+      }
+    }
     const seen = new Set<string>();
     character.expertise.forEach((skill, index) => {
       if (seen.has(skill))
@@ -150,36 +224,95 @@ export const CreatureTemplateSchema = z
 export type CreatureTemplate = z.infer<typeof CreatureTemplateSchema>;
 
 /**
+ * The build of a character with a background, or undefined. Throws when the template has origins
+ * but the catalog lacks backgrounds or feats, or when the build has any problem (a missing
+ * definition, an invalid answer): a partial build would silently use base scores or drop
+ * proficiencies and bonuses. `characterBuild` still collects every problem for content checks.
+ */
+export function templateBuild(
+  template: CreatureTemplate,
+  catalog: OriginCatalog | undefined,
+): CharacterBuild | undefined {
+  if (!hasOrigins(template)) return undefined;
+  if (!catalog?.backgrounds || !catalog.feats) {
+    throw new Error(
+      `${template.id} is built from origins: its statistics need the backgrounds and feats (pass the content bundle)`,
+    );
+  }
+  const build = characterBuild(template, catalog);
+  if (build && build.problems.length > 0) {
+    // A partial build would silently drop increases, proficiencies or bonuses.
+    throw new Error(`${template.id} has an invalid character build: ${build.problems.join('; ')}`);
+  }
+  return build;
+}
+
+/**
  * What the shared statistics (`rules/src/statistics.ts`) read for a template: a character's
  * proficiency bonus from its level and its saving throws from its initial class; a stat block's
- * values as written. The only way templates reach the derivations, so there is one source for each
- * number.
+ * values as written. A character with a background (C3a) has its final ability scores (base plus
+ * increases) and its sourced proficiencies, so every caller sees the same final numbers. The only
+ * way templates reach the derivations, so there is one source for each number.
  */
-export function creatureStatistics(template: CreatureTemplate): CreatureStatistics {
+export function creatureStatistics(
+  template: CreatureTemplate,
+  catalog?: OriginCatalog,
+): CreatureStatistics {
   const character = template.character;
+  const build = templateBuild(template, catalog);
   return {
-    abilities: template.abilities,
+    abilities: build ? build.abilities.scores : template.abilities,
     proficiencyBonus: character
       ? characterProficiencyBonus(character.classes)
       : (template.proficiencyBonus ?? DEFAULT_PROFICIENCY_BONUS),
-    skillProficiencies: template.skillProficiencies,
+    skillProficiencies: build ? [...build.skills.keys()] : template.skillProficiencies,
     expertise: character?.expertise ?? [],
-    toolProficiencies: template.toolProficiencies,
+    toolProficiencies: build ? [...build.tools.keys()] : template.toolProficiencies,
     savingThrowProficiencies: character ? classSavingThrows(character.classes) : [],
   };
 }
 
 /**
- * A character's Hit Point maximum (fixed Hit Points) and Hit Point Dice, derived; undefined for a
- * template without a character section. Runtime Hit Points arrive with C5.
+ * Each final ability score with its parts (C3a): the base, then every increase with its source.
+ * Undefined for a template without origins, whose scores are as written.
  */
-export function characterHitPoints(template: CreatureTemplate) {
+export function characterAbilityScores(template: CreatureTemplate, catalog: OriginCatalog) {
+  return templateBuild(template, catalog)?.abilities;
+}
+
+/**
+ * A character's Initiative modifier parts: Dexterity plus any contributions, such as the Alert
+ * feat's Proficiency Bonus (C3a). Calculated only: there is no Initiative in play yet.
+ */
+export function characterInitiative(template: CreatureTemplate, catalog?: OriginCatalog) {
+  return initiativeModifiers(
+    creatureStatistics(template, catalog),
+    templateBuild(template, catalog)?.contributions ?? [],
+  );
+}
+
+/**
+ * A character's Hit Point maximum (fixed Hit Points) and Hit Point Dice, derived from its final
+ * Constitution; undefined for a template without a character section. Runtime Hit Points arrive
+ * with C5.
+ */
+export function characterHitPoints(template: CreatureTemplate, catalog?: OriginCatalog) {
   const character = template.character;
   if (!character || !template.abilities) return undefined;
+  const constitution = creatureStatistics(template, catalog).abilities?.constitution ?? 10;
   return {
-    maximum: maximumHitPoints(character.classes, template.abilities.constitution),
+    maximum: maximumHitPoints(character.classes, constitution),
     hitPointDice: hitPointDice(character.classes),
   };
+}
+
+/** Problems with a character's origins and answers (C3a); none for a template without origins. */
+export function characterBuildProblems(
+  template: CreatureTemplate,
+  catalog: OriginCatalog,
+): readonly string[] {
+  if (!hasOrigins(template)) return [];
+  return characterBuild(template, catalog)?.problems ?? [];
 }
 
 /**
@@ -190,8 +323,9 @@ export function characterHitPoints(template: CreatureTemplate) {
  */
 export function startingEquipmentProblems(
   template: CreatureTemplate,
-  items: ReadonlyMap<string, ItemDefinition>,
+  catalog: CharacterCatalog,
 ): string[] {
+  const items = catalog.items;
   const problems: string[] = [];
   const counts = { armor: 0, shield: 0 };
   template.character?.equipment.forEach((entry, index) => {
@@ -214,7 +348,7 @@ export function startingEquipmentProblems(
   if (counts.armor > 1) problems.push('only one suit of armor can be equipped at a time');
   if (counts.shield > 1) problems.push('only one Shield can be equipped at a time');
   if (problems.length === 0) {
-    const carried = characterLoad(template, items);
+    const carried = characterLoad(template, catalog);
     if (carried && !carried.withinCapacity) {
       problems.push(
         `starting equipment weighs ${carried.carried.totalLb} lb, more than the ${carried.capacity.carryLb} lb this character can carry`,
@@ -267,15 +401,15 @@ export function startingWornEquipment(
  */
 export function characterDefenses(
   template: CreatureTemplate,
-  items: ReadonlyMap<string, ItemDefinition>,
+  catalog: CharacterCatalog,
   options: { readonly other?: readonly Contribution[]; readonly choose?: string } = {},
 ): Defenses | undefined {
   const character = template.character;
   if (!character) return undefined;
   return defenses(
-    creatureStatistics(template),
+    creatureStatistics(template, catalog),
     template.speedFeet,
-    startingWornEquipment(template, items),
+    startingWornEquipment(template, catalog.items),
     classArmorTraining(character.classes),
     options.other,
     options.choose,
@@ -329,10 +463,11 @@ export function startingCarriedEntries(
  */
 export function characterLoad(
   template: CreatureTemplate,
-  items: ReadonlyMap<string, ItemDefinition>,
+  catalog: CharacterCatalog,
 ): Load | undefined {
-  const entries = startingCarriedEntries(template, items);
+  const entries = startingCarriedEntries(template, catalog.items);
   if (!entries || !template.character) return undefined;
-  const strength = template.abilities?.strength ?? 10;
+  // The final Strength: an increase from the character's origins raises its capacity (C3a).
+  const strength = creatureStatistics(template, catalog).abilities?.strength ?? 10;
   return load(entries, template.character.coins, strength, template.size);
 }
