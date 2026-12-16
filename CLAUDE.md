@@ -16,7 +16,7 @@ Keep this file short. Read the linked docs only when your task touches them.
 | Writing or converting an adventure module                            | `docs/ADVENTURE_AUTHORING.md`                           |
 | Tests, headset testing                                               | `docs/TESTING.md`                                       |
 | Frame budgets and baselines                                          | `docs/PERFORMANCE_BUDGET.md`                            |
-| Routing reports to Codex departments (header format, handoffs)       | `docs/DEVELOPMENT_COORDINATION.md`                      |
+| Codex departments, task list, handoffs and merges                    | `docs/DEVELOPMENT_COORDINATION.md`                      |
 
 ## Commands
 

@@ -3,13 +3,13 @@
 Status: in effect from 2026-12-16 (owner instruction). Organizational only: it changes no
 architecture, gameplay, authorization or review rule.
 
-The owner runs Beyond the Board development through 11 Codex conversations, each overseeing
-one area. Claude sessions label every substantive development report with the conversation
-that should receive it, so the owner can forward it without rewriting.
+The owner runs Beyond the Board development with Codex conversations, each overseeing one
+area (the departments below), and Claude sessions that implement. They meet on GitHub: task
+issues carry assignments, handoffs and completion; PR reviews carry corrections. Nothing needs
+to be copied between conversations by the owner.
 
 Codex's own coordination procedure is in `docs/coordination/COORDINATOR.md`, and its review
-and merge workflow in `AGENTS.md`. This document covers how Claude routes reports to the
-departments below.
+and merge workflow in `AGENTS.md`.
 
 ## Department directory
 
@@ -27,67 +27,23 @@ departments below.
 | 10  | Audio: SFX       | Sound effects; dice impacts; spell and ability sounds; UI sounds; footsteps and movement; ambience; spatial audio; variation and triggering; SFX sourcing and licensing; SFX mixing and playback                                                                                                                                                              | Non-musical, non-dialogue audio                                                                                                                                      |
 | 11  | Audio: Music     | Musical direction; soundtrack selection and licensing; town, tavern, exploration, combat music; dynamic music; transitions, crossfades, looping; intensity and scene changes; ducking during speech; music mixing and playback                                                                                                                                | Musical composition, selection, behavior and integration                                                                                                             |
 
-## Report header
+## Handoffs
 
-Retired by the owner on 2026-12-16: reports no longer use these headers or status tags. The
-text below is kept for reference.
-
-Begin every substantive development report (a question, an authorization request, a
-milestone, a blocker, a PR for review, anything the owner must act on or forward) with:
-
-```text
-[BTB 03 - Rules Engine]
-[STATUS: READY FOR REVIEW]
-```
-
-Statuses: `IN PROGRESS`, `READY FOR REVIEW`, `DECISION REQUIRED`, `AUTHORIZATION REQUIRED`,
-`BLOCKED`, `CORRECTIONS COMPLETE`, `READY FOR PLAYTEST`, `MILESTONE COMPLETE`,
-`INFORMATION ONLY`.
-
-Then include whichever of these apply, and leave out empty ones: milestone or task id; PR
-number and link; what was completed; what was tested; what remains; recommendation; the exact
-action or decision needed; whether you are continuing or waiting. Keep routine updates short.
-
-## Waiting on the owner
-
-Whenever a report waits for the owner's authorization, decision or playtest, add these lines
-under the header:
-
-```text
-[BTB 05 - Playtest & QA]
-[STATUS: READY FOR PLAYTEST]
-[ACTION REQUIRED]
-[WORK CONTINUING: YES]
-```
-
-- `WORK CONTINUING: YES`: carry on with all authorized work that doesn't depend on the answer.
-- `WORK CONTINUING: NO`: say exactly what is blocked and give a copy-ready recommendation the
-  owner can forward to the responsible department as written.
-
-## Several departments
-
-Name one primary owner, who coordinates the response, and list the others:
-
-```text
-[BTB 09 - Voice]
-[STATUS: DECISION REQUIRED]
-[ALSO RELEVANT: BTB 11 - Audio: Music]
-```
-
-Don't ask several departments for the same approval. When unrelated decisions belong to
-different departments, write one labelled section per department so each can be forwarded on
-its own. Use BTB 01 - Coordinator only when ownership is genuinely unclear or the decision
-affects overall architecture, roadmap or priorities.
-
-## Self-contained handoffs
-
-Decisions, blockers, milestone completions and review requests must make sense to a Codex
-conversation that has none of your history. Include the context, repository references
-(files, PRs, ADRs, commits), existing decisions, constraints, your recommendation, the exact
-action needed and whether you continue or wait.
-
-Never include credentials, private keys or unpublished adventure secrets (content from the
-private content repository or `content-private/`) in a general-purpose handoff.
+- **Assignments, handoffs and completion** go in the task issue (see "Task loop"). A handoff
+  must make sense to a Codex conversation with none of your history: context, repository
+  references (files, PRs, ADRs, commits), existing decisions, constraints, recommendation,
+  the exact action needed and whether work continues or waits.
+- **Corrections** go in PR reviews, and Claude answers them on the PR.
+- **Departments** are named by number in task titles (`[BTB 03]`); use the directory above to
+  pick the one primary owner and list any others in the issue. When ownership is unclear, use
+  01 Coordinator.
+- **Retired 2026-12-16 by the owner:** report headers and status tags, reports for the owner
+  to forward, and the per-department inbox issues (#54 to #64, closed). Don't use them.
+- This repository is public: never put credentials, private keys or unpublished adventure
+  secrets (content from the private content repository or `content-private/`) in an issue, a
+  PR or a review. Adventure Design detail stays in the private content repository or generic.
+- A label, issue or comment is never authorization by itself; owner gates are in "Task loop"
+  and "Authority is unchanged".
 
 ## Task loop
 
