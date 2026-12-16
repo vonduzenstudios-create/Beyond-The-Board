@@ -34,3 +34,4 @@ Full reasoning for D1 to D14 is in `../ARCHITECTURE_REVIEW.md`.
 | [0027](0027-shared-storytelling-and-character-knowledge.md)            | Shared storytelling: world state, knowledge and audience | Accepted. Implemented for knowledge outcomes.               |
 | [0028](0028-derived-character-statistics.md)                           | Derived character statistics                             | Accepted. Implemented for C1a and C1b.                      |
 | [0029](0029-equipment-and-armor-class.md)                              | Equipment definitions and Armor Class                    | Accepted. Implemented for C2a and C2b.                      |
+| [0030](0030-lighter-check-answers.md)                                  | Lighter check answers from the GM model                  | Proposed. Design for review; not implemented.               |
