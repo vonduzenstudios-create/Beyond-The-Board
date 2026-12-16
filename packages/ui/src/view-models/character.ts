@@ -1,4 +1,4 @@
-import { creatureStatistics, type CreatureTemplate } from '@btb/content';
+import { creatureStatistics, type CreatureTemplate, type OriginCatalog } from '@btb/content';
 import {
   ABILITY_NAMES,
   abilitySummary,
@@ -35,8 +35,13 @@ export interface CharacterSheet {
   }[];
 }
 
-export function characterSheet(entityId: string, template: CreatureTemplate): CharacterSheet {
-  const stats = creatureStatistics(template);
+export function characterSheet(
+  entityId: string,
+  template: CreatureTemplate,
+  catalog?: OriginCatalog,
+): CharacterSheet {
+  // Final scores and sourced proficiencies for a character built from origins (C3a).
+  const stats = creatureStatistics(template, catalog);
   const abilities = abilitySummary(stats);
   const totals = skillTotals(stats);
   return {

@@ -87,7 +87,7 @@ function load(
 function heroLoad(characterSection: Record<string, unknown>, extra: Record<string, unknown> = {}) {
   const result = load(characterSection, extra);
   if (!result.ok) throw new Error(result.problems.map((p) => p.message).join('\n'));
-  return characterLoad(result.bundle.creatures.get('c2b-hero')!, result.bundle.items)!;
+  return characterLoad(result.bundle.creatures.get('c2b-hero')!, result.bundle)!;
 }
 
 function problems(
@@ -352,8 +352,8 @@ describe('C2a behaviour is unchanged', () => {
     );
     if (!result.ok) throw new Error(result.problems.map((p) => p.message).join('\n'));
     const hero = result.bundle.creatures.get('c2b-hero')!;
-    expect(characterDefenses(hero, result.bundle.items)?.armorClass.total).toBe(18);
-    expect(characterLoad(hero, result.bundle.items)?.carried.totalLb).toBe(86);
+    expect(characterDefenses(hero, result.bundle)?.armorClass.total).toBe(18);
+    expect(characterLoad(hero, result.bundle)?.carried.totalLb).toBe(86);
   });
 
   it('defaults a C2a character section to no coins and quantity 1', () => {

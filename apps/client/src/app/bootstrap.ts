@@ -183,7 +183,7 @@ export async function bootstrap({ container, canvas, uiRoot }: BootstrapTargets)
   const heroTemplate = heroPlacement && content.creatures.get(heroPlacement.templateId);
   const character =
     heroPlacement && heroTemplate
-      ? characterSheet(heroPlacement.entityId, heroTemplate)
+      ? characterSheet(heroPlacement.entityId, heroTemplate, content)
       : undefined;
   const gmSelection = createGmSelectionModel({
     profiles: [...content.gameMasters.values()],

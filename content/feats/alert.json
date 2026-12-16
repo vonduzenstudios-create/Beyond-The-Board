@@ -1,0 +1,35 @@
+{
+  "schemaVersion": 1,
+  "id": "alert",
+  "name": "Alert",
+  "category": "origin",
+  "provenance": "srd-5.2.1",
+  "reference": {
+    "document": "srd-5.2.1",
+    "page": 87
+  },
+  "description": "Origin Feat\nYou gain the following benefits.\nInitiative Proficiency. When you roll Initiative, you can add your Proficiency Bonus to the roll.\nInitiative Swap. Immediately after you roll Initiative, you can swap your Initiative with the Initiative of one willing ally in the same combat. You can’t make this swap if you or the ally has the Incapacitated condition.",
+  "benefits": [
+    {
+      "name": "Initiative Proficiency",
+      "summary": "Add your Proficiency Bonus to Initiative rolls.",
+      "automation": {
+        "status": "calculated"
+      },
+      "grants": [
+        {
+          "kind": "initiative-bonus",
+          "value": "proficiency-bonus"
+        }
+      ]
+    },
+    {
+      "name": "Initiative Swap",
+      "summary": "After rolling Initiative, swap Initiative with a willing ally.",
+      "automation": {
+        "status": "unavailable",
+        "needs": ["combat", "conditions"]
+      }
+    }
+  ]
+}

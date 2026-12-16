@@ -1,0 +1,360 @@
+import { ContentIdSchema } from '@btb/core';
+import {
+  AbilitySchema,
+  hasVariants,
+  ProvenanceSchema,
+  SkillSchema,
+  ToolProficiencySchema,
+  type Ability,
+} from '@btb/rules';
+import { z } from 'zod';
+import { NonEmptyTextSchema } from './common';
+
+/**
+ * Character origins and feats as reusable content (C3a, ADR 0031): what a background or a feat
+ * grants, which choices it asks for and how far the game automates it. A character never copies
+ * these; it names the definitions and records only its answers to their choice points.
+ */
+
+/** Where the full rules text is: the SRD 5.2.1 PDF page, for SRD content. */
+export const RulesReferenceSchema = z.strictObject({
+  document: z.literal('srd-5.2.1'),
+  page: z.number().int().min(1).max(400),
+});
+
+/**
+ * Systems the game does not have yet. A benefit that needs one says so, which is how the game
+ * tells players honestly what is not automated. When a system is built its id is removed from this
+ * list, so every benefit that named it fails validation until its status is revised.
+ */
+export const MISSING_SYSTEMS = [
+  'attacks',
+  'damage',
+  'combat',
+  'action-economy',
+  'reactions',
+  'saving-throws',
+  'conditions',
+  'rests',
+  'hit-points',
+  'spellcasting',
+  'rerolls',
+  'level-advancement',
+] as const;
+export const MissingSystemSchema = z.enum(MISSING_SYSTEMS);
+export type MissingSystem = z.infer<typeof MissingSystemSchema>;
+
+/**
+ * How far the game automates a benefit (ADR 0031): `applied` is used in play now; `calculated` is
+ * derived and shown but no game system reads it yet; `described` is text the GM rules on;
+ * `unavailable` needs a system that does not exist and names it.
+ */
+export const AutomationSchema = z
+  .strictObject({
+    status: z.enum(['applied', 'calculated', 'described', 'unavailable']),
+    needs: z.array(MissingSystemSchema).max(MISSING_SYSTEMS.length).default([]),
+  })
+  .refine((automation) => automation.status !== 'unavailable' || automation.needs.length > 0, {
+    message: 'an unavailable benefit names the systems it needs',
+  });
+export type Automation = z.infer<typeof AutomationSchema>;
+
+/** Kebab-case id of a choice point within its definition. */
+export const ChoiceIdSchema = ContentIdSchema;
+
+const Count = z.number().int().min(1).max(10);
+
+/**
+ * A choice a definition asks the player to make (ADR 0031). The answer is recorded in the
+ * character's `choices` under the key of the place the definition is taken, plus this id.
+ */
+export const ChoicePointSchema = z.discriminatedUnion('kind', [
+  z.strictObject({
+    id: ChoiceIdSchema,
+    kind: z.literal('ability-increase'),
+    from: z.union([z.array(AbilitySchema).min(1), z.literal('any')]),
+    /** Allowed distributions, largest first: [2, 1] is "+2 to one, +1 to another". */
+    patterns: z
+      .array(z.array(z.number().int().min(1).max(2)).min(1).max(6))
+      .min(1)
+      .max(4),
+    /** The score the increase cannot exceed (20; 30 for Epic Boons). */
+    maximum: z.number().int().min(20).max(30),
+  }),
+  z.strictObject({
+    id: ChoiceIdSchema,
+    kind: z.literal('skill-or-tool'),
+    count: Count,
+  }),
+  z.strictObject({
+    id: ChoiceIdSchema,
+    kind: z.literal('option'),
+    options: z
+      .array(z.strictObject({ id: ContentIdSchema, name: NonEmptyTextSchema }))
+      .min(2)
+      .max(20),
+  }),
+  z.strictObject({
+    id: ChoiceIdSchema,
+    kind: z.literal('ability'),
+    from: z.array(AbilitySchema).min(1),
+  }),
+  z.strictObject({
+    id: ChoiceIdSchema,
+    kind: z.literal('spell'),
+    count: Count,
+    level: z.number().int().min(0).max(9),
+    /** The `option` choice of this definition that names the spell list. */
+    listChoice: ChoiceIdSchema,
+  }),
+]);
+export type ChoicePoint = z.infer<typeof ChoicePointSchema>;
+
+/** A grant a benefit gives without a choice. C3a needs only the Initiative bonus. */
+export const GrantSchema = z.discriminatedUnion('kind', [
+  z.strictObject({
+    kind: z.literal('initiative-bonus'),
+    value: z.literal('proficiency-bonus'),
+  }),
+]);
+export type Grant = z.infer<typeof GrantSchema>;
+
+/**
+ * One named benefit of a feat: a short player-facing summary, how far it is automated, what it
+ * grants and which of the feat's choices it uses.
+ */
+export const BenefitSchema = z.strictObject({
+  name: NonEmptyTextSchema,
+  summary: z.string().trim().min(1).max(200),
+  automation: AutomationSchema,
+  grants: z.array(GrantSchema).max(10).default([]),
+  /** Ids of the feat's choice points this benefit uses. */
+  uses: z.array(ChoiceIdSchema).max(10).default([]),
+});
+export type Benefit = z.infer<typeof BenefitSchema>;
+
+/** Choice kinds whose answers change derived numbers when the build applies them. */
+const MECHANICAL_CHOICES = new Set<ChoicePoint['kind']>(['ability-increase', 'skill-or-tool']);
+
+export const FeatCategorySchema = z.enum(['origin', 'general', 'fighting-style', 'epic-boon']);
+
+/** A feat ("Feats", Parts of a Feat, SRD 5.2.1 p. 87). */
+export const FeatDefinitionSchema = z
+  .strictObject({
+    schemaVersion: z.literal(1),
+    id: ContentIdSchema,
+    name: NonEmptyTextSchema,
+    category: FeatCategorySchema,
+    provenance: ProvenanceSchema,
+    reference: RulesReferenceSchema.optional(),
+    /** The complete rules text (verbatim for SRD feats). */
+    description: NonEmptyTextSchema,
+    /**
+     * Whether the feat can be taken more than once. `different-option` names an `option` choice
+     * whose answer must differ each time (Magic Initiate's spell list, p. 87).
+     */
+    repeatable: z
+      .union([z.boolean(), z.strictObject({ differentOption: ChoiceIdSchema })])
+      .default(false),
+    choices: z.array(ChoicePointSchema).max(10).default([]),
+    benefits: z.array(BenefitSchema).min(1).max(10),
+  })
+  .superRefine((feat, context) => {
+    const ids = new Set<string>();
+    feat.choices.forEach((choice, index) => {
+      if (ids.has(choice.id)) {
+        context.addIssue({
+          code: 'custom',
+          message: `choice "${choice.id}" is declared twice`,
+          path: ['choices', index, 'id'],
+        });
+      }
+      ids.add(choice.id);
+    });
+    const options = new Set(feat.choices.filter((c) => c.kind === 'option').map((c) => c.id));
+    feat.choices.forEach((choice, index) => {
+      if (choice.kind === 'spell' && !options.has(choice.listChoice)) {
+        context.addIssue({
+          code: 'custom',
+          message: `spell list choice "${choice.listChoice}" is not an option choice of this feat`,
+          path: ['choices', index, 'listChoice'],
+        });
+      }
+    });
+    if (typeof feat.repeatable === 'object' && !options.has(feat.repeatable.differentOption)) {
+      context.addIssue({
+        code: 'custom',
+        message: `"${feat.repeatable.differentOption}" is not an option choice of this feat`,
+        path: ['repeatable'],
+      });
+    }
+    feat.benefits.forEach((benefit, index) => {
+      for (const used of benefit.uses) {
+        if (!ids.has(used)) {
+          context.addIssue({
+            code: 'custom',
+            message: `benefit uses unknown choice "${used}"`,
+            path: ['benefits', index, 'uses'],
+          });
+        }
+      }
+      const automated =
+        benefit.automation.status === 'applied' || benefit.automation.status === 'calculated';
+      if (automated && benefit.grants.length === 0 && benefit.uses.length === 0) {
+        context.addIssue({
+          code: 'custom',
+          message: `an ${benefit.automation.status} benefit grants something or uses a choice`,
+          path: ['benefits', index, 'automation'],
+        });
+      }
+      // A described or unavailable benefit changes no number: it may not grant a bonus or use a
+      // choice that grants one (an ability increase, proficiencies). Choices that only record
+      // what a missing system will need (a spell list, spells) are allowed.
+      if (!automated) {
+        if (benefit.grants.length > 0) {
+          context.addIssue({
+            code: 'custom',
+            message: `a ${benefit.automation.status} benefit cannot grant a mechanical bonus`,
+            path: ['benefits', index, 'grants'],
+          });
+        }
+        for (const used of benefit.uses) {
+          const choice = feat.choices.find((c) => c.id === used);
+          if (choice && MECHANICAL_CHOICES.has(choice.kind)) {
+            context.addIssue({
+              code: 'custom',
+              message: `a ${benefit.automation.status} benefit cannot use the ${choice.kind} choice "${used}"`,
+              path: ['benefits', index, 'uses'],
+            });
+          }
+        }
+      }
+    });
+    // The build applies every answer to a mechanical choice, so one must be what an applied or
+    // calculated benefit uses: otherwise a described or unavailable benefit could still grant
+    // proficiencies or increases by leaving `uses` out.
+    const automatedUses = new Set(
+      feat.benefits
+        .filter((b) => b.automation.status === 'applied' || b.automation.status === 'calculated')
+        .flatMap((b) => b.uses),
+    );
+    feat.choices.forEach((choice, index) => {
+      if (MECHANICAL_CHOICES.has(choice.kind) && !automatedUses.has(choice.id)) {
+        context.addIssue({
+          code: 'custom',
+          message: `the ${choice.kind} choice "${choice.id}" is not used by an applied or calculated benefit`,
+          path: ['choices', index, 'id'],
+        });
+      }
+    });
+  });
+export type FeatDefinition = z.infer<typeof FeatDefinitionSchema>;
+
+/**
+ * A background's tool: a specific tool, or one chosen from a category ("Character Origins",
+ * Parts of a Background, Tool Proficiency, p. 83). Categories with variants require a variant.
+ */
+export const BackgroundToolSchema = z.union([
+  z.strictObject({
+    tool: ToolProficiencySchema.refine((tool) => !hasVariants(tool), {
+      message: 'a fixed tool names one variant; use { "choose": ... } for a category',
+    }),
+  }),
+  z.strictObject({ choose: z.enum(['artisans-tools', 'gaming-set', 'musical-instrument']) }),
+]);
+
+/** An answer that a definition fixes for one of its feat's choices (Magic Initiate (Cleric)). */
+export const PresetAnswerSchema = z.union([ContentIdSchema, z.array(ContentIdSchema).max(10)]);
+
+/** A background ("Character Origins", Parts of a Background, SRD 5.2.1 p. 83). */
+export const BackgroundDefinitionSchema = z
+  .strictObject({
+    schemaVersion: z.literal(1),
+    id: ContentIdSchema,
+    name: NonEmptyTextSchema,
+    provenance: ProvenanceSchema,
+    reference: RulesReferenceSchema.optional(),
+    summary: z.string().trim().min(1).max(200),
+    /** The complete entry (verbatim for SRD backgrounds). */
+    description: NonEmptyTextSchema,
+    /** The three abilities the background may increase: +2 and +1, or +1 to all three. */
+    abilityScores: z.tuple([AbilitySchema, AbilitySchema, AbilitySchema]),
+    /** The Origin feat it gives, with any choice the background fixes. */
+    feat: z.strictObject({
+      id: ContentIdSchema,
+      preset: z.record(ChoiceIdSchema, PresetAnswerSchema).default({}),
+    }),
+    skillProficiencies: z.tuple([SkillSchema, SkillSchema]),
+    tool: BackgroundToolSchema,
+  })
+  .superRefine((background, context) => {
+    if (new Set<Ability>(background.abilityScores).size !== 3) {
+      context.addIssue({
+        code: 'custom',
+        message: 'a background lists three different abilities',
+        path: ['abilityScores'],
+      });
+    }
+    if (background.skillProficiencies[0] === background.skillProficiencies[1]) {
+      context.addIssue({
+        code: 'custom',
+        message: 'a background gives two different skills',
+        path: ['skillProficiencies'],
+      });
+    }
+  });
+export type BackgroundDefinition = z.infer<typeof BackgroundDefinitionSchema>;
+
+/** The background's ability increase as a choice point: +2/+1 or +1/+1/+1, at most 20 (p. 83). */
+export function backgroundAbilityChoice(background: BackgroundDefinition): ChoicePoint {
+  return {
+    id: 'ability-scores',
+    kind: 'ability-increase',
+    from: [...background.abilityScores],
+    patterns: [
+      [2, 1],
+      [1, 1, 1],
+    ],
+    maximum: 20,
+  };
+}
+
+/**
+ * Problems with backgrounds against the feats: the feat must exist and be an Origin feat ("A
+ * background gives your character a specified Origin feat", p. 83), and a preset must answer one
+ * of the feat's `option` choices with one of its options.
+ */
+export function backgroundProblems(
+  backgrounds: ReadonlyMap<string, BackgroundDefinition>,
+  feats: ReadonlyMap<string, FeatDefinition>,
+): { readonly id: string; readonly message: string }[] {
+  const problems: { id: string; message: string }[] = [];
+  for (const background of backgrounds.values()) {
+    const feat = feats.get(background.feat.id);
+    if (!feat) {
+      problems.push({ id: background.id, message: `unknown feat "${background.feat.id}"` });
+      continue;
+    }
+    if (feat.category !== 'origin') {
+      problems.push({
+        id: background.id,
+        message: `a background gives an Origin feat, not the ${feat.category} feat "${feat.id}"`,
+      });
+    }
+    for (const [choiceId, answer] of Object.entries(background.feat.preset)) {
+      const choice = feat.choices.find((c) => c.id === choiceId);
+      if (choice?.kind !== 'option') {
+        problems.push({
+          id: background.id,
+          message: `feat.preset.${choiceId}: "${feat.id}" has no option choice "${choiceId}"`,
+        });
+      } else if (typeof answer !== 'string' || !choice.options.some((o) => o.id === answer)) {
+        problems.push({
+          id: background.id,
+          message: `feat.preset.${choiceId}: not one of ${choice.options.map((o) => o.id).join(', ')}`,
+        });
+      }
+    }
+  }
+  return problems;
+}

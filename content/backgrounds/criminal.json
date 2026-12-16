@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "id": "criminal",
+  "name": "Criminal",
+  "provenance": "srd-5.2.1",
+  "reference": {
+    "document": "srd-5.2.1",
+    "page": 83
+  },
+  "summary": "A life outside the law: Sleight of Hand, Stealth, Thieves' Tools and the Alert feat.",
+  "description": "Ability Scores: Dexterity, Constitution, Intelligence\nFeat: Alert (see “Feats”)\nSkill Proficiencies: Sleight of Hand and Stealth\nTool Proficiency: Thieves’ Tools\nEquipment: Choose A or B: (A) 2 Daggers, Thieves’ Tools, Crowbar, 2 Pouches, Traveler’s Clothes, 16 GP; or (B) 50 GP",
+  "abilityScores": ["dexterity", "constitution", "intelligence"],
+  "feat": {
+    "id": "alert"
+  },
+  "skillProficiencies": ["sleight-of-hand", "stealth"],
+  "tool": {
+    "tool": "thieves-tools"
+  }
+}

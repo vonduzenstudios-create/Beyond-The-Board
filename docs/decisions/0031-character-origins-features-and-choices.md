@@ -1,0 +1,92 @@
+# ADR 0031: Character origins, features and choices
+
+Status: **Accepted** (owner, 2026-12-16, after independent review of the C3 plan). Implemented for
+C3a: backgrounds, Origin feats, ability increases, sourced skill and tool proficiencies,
+languages and the Alert Initiative bonus (`packages/content/src/origins.ts`,
+`packages/content/src/build.ts`, `packages/rules/src/ability-scores.ts`). Species (C3b), weapons,
+tools and foci as items (C3c), class features and subclasses (C3d, C3e), resource definitions
+(C3f) and spellcasting foundations (C3g) are planned.
+Date: 2026-12-16
+
+## Context
+
+C1 and C2 derive a character's numbers from authored data: ability scores, flat proficiency
+lists, a class and its level, equipment (ADR 0028, ADR 0029). C3 adds where those numbers come
+from in the SRD 5.2.1: a background, a species, feats, class features and a subclass, each giving
+fixed benefits and asking for choices. The C4 characters (four level-five characters) need them,
+and a future character creator will need the same model. ADR 0010 plans a data-driven effect
+system for phase 6; it does not exist yet.
+
+## Decision
+
+1. **A character is base data plus sourced grants, resolved in level order.** Definitions
+   (backgrounds, feats; later species, classes, subclasses) are reusable content. Each one grants
+   fixed benefits and declares choice points. The character section names the definitions it
+   takes and records only its answers, in `choices`, keyed by where the definition is taken plus
+   the choice's id (`background.ability-scores`, `background.tool`, `background.feat.<choice>`,
+   `origin.languages`; later `fighter.4.feat`). Ids carry the class and level, so multiclassing
+   and a choice made at a given level need no new shape. This is the static first slice of ADR
+   0010's effect system: phase 6 extends it rather than replacing it.
+2. **Authored abilities are base scores.** For a character with origins (a `background`, later a
+   species), `abilities` are the scores as generated, before any increase: the only authored
+   copy. Final scores are derived, base then each increase in order, each capped where its source
+   says (20; 30 for Epic Boons). An increase that would pass the cap is rejected, never clipped.
+   `creatureStatistics(template, catalog)` returns final scores, so check resolution, the GM
+   context, the desktop card, Hit Points, carrying capacity and Armor Class all read the same
+   numbers. A template with origins and no catalog throws rather than silently using base scores,
+   and so does a build with any problem (unknown background or feat, invalid answer): the error
+   names the template and its build problems. `characterBuild` still collects the diagnostics.
+   Templates without origins (stat blocks, Wren, C1b and C2 fixtures) are unchanged.
+3. **Every proficiency has a source.** A character with origins takes skills, tools and languages
+   only from its definitions and answers; its flat `skillProficiencies`, `toolProficiencies` and
+   `expertise` must be empty. Each grant keeps its source (label, provenance, the answer key if
+   chosen) for breakdowns. Overlapping fixed grants are kept with every source and count once:
+   the proficiency bonus never stacks (ADR 0028 §4). A _chosen_ proficiency that another source
+   already gives is rejected, because the choice would be wasted. SRD 5.2.1 has no replacement
+   rule for duplicates, so this is an `implementation` rule.
+4. **Choice points are validated, not trusted.** Every choice point the character's definitions
+   declare must be answered exactly once with the right count and kind; answers to choice points
+   that do not exist are errors; a choice a definition fixes (Magic Initiate's list for Acolyte)
+   may not be answered again; non-repeatable feats may not be taken twice and Magic Initiate only
+   with a different list. Prerequisites are checked at the level the feat is taken once feats can
+   be taken after level 1 (C3d). The validator reports problems with their answer keys; the
+   content bundle rejects any.
+5. **How far each benefit is automated is explicit.** Each benefit carries `automation`:
+   `applied` (used in play now), `calculated` (derived and shown, not yet read by a game system),
+   `described` (text the GM rules on) or `unavailable` (needs a missing system, which it names).
+   Only `applied` and `calculated` benefits may carry grants or use mechanical choices (ability
+   increases, skill or tool proficiencies); the schema rejects the contradiction. Every mechanical
+   choice must be used by an applied or calculated benefit, so leaving `uses` out cannot bypass this.
+   The names come from `MISSING_SYSTEMS`; when a system is built its id is removed, so every
+   benefit that named it fails validation until its status is revised. Player-facing wording and
+   presentation belong to C5 and the character sheet design track; GM use of described benefits is
+   decided in C5.
+6. **Definitions carry a short summary, a precise reference and the full text.** SRD content keeps
+   its rules text verbatim (CC-BY 4.0, attributed in `docs/RULES_COVERAGE.md`) with the SRD page,
+   so text and mechanics cannot drift.
+7. **Contributions stay the one input to derived totals.** `Contribution` moved from `armor.ts` to
+   `rules/src/contributions.ts` now that non-armour sources produce it. C3a adds `initiative`
+   (Alert's Proficiency Bonus); later targets are added only when a source needs them.
+8. **Tool variants are separate proficiencies.** Each Gaming Set and Musical Instrument variant
+   "requires a separate proficiency" (SRD 5.2.1 p. 93). A background's fixed tool must be one
+   variant (a category is offered through the choose form). Characters choose a variant; checks keep
+   naming the generic tool, which a proficiency in any of its variants satisfies. The check schema,
+   the protocol and the GM prompt are unchanged.
+9. **Definitions are not mutable state.** Choices that can change in play (prepared spells, Weapon
+   Mastery, Fighting Style on level-up) are initial conditions like starting equipment; once play
+   can change them, a session record will be authoritative. Runtime Hit Points and resource
+   counters remain C5.
+
+## Consequences
+
+- No change to protocol, saves, session state, events or the GM prompt for existing content. Wren
+  and the adventures have no origins; their numbers, the regression snapshots and the GM context
+  are unchanged.
+- The content bundle gains `backgrounds` and `feats`. Functions that read final statistics take
+  the content catalog (`characterDefenses`, `characterLoad`, `startingEquipmentProblems` take it
+  instead of the item map; `creatureStatistics`, `characterHitPoints` and the desktop card accept
+  it).
+- Acolyte and Sage load but their characters are rejected until spell definitions exist: Magic
+  Initiate's spell choices cannot be validated before C3g.
+- Background equipment packages are not modelled: a level-five character's starting equipment is
+  the GM's call (SRD 5.2.1 p. 24) and stays authored per character (ADR 0029).

@@ -10,3 +10,6 @@ export * from './statistics';
 export * from './classes';
 export * from './armor';
 export * from './carrying';
+export * from './contributions';
+export * from './ability-scores';
+export * from './languages';

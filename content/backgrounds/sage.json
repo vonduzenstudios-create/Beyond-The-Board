@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "id": "sage",
+  "name": "Sage",
+  "provenance": "srd-5.2.1",
+  "reference": {
+    "document": "srd-5.2.1",
+    "page": 83
+  },
+  "summary": "Years of study: Arcana, History, Calligrapher's Supplies and the Magic Initiate (Wizard) feat.",
+  "description": "Ability Scores: Constitution, Intelligence, Wisdom\nFeat: Magic Initiate (Wizard) (see “Feats”)\nSkill Proficiencies: Arcana and History\nTool Proficiency: Calligrapher’s Supplies\nEquipment: Choose A or B: (A) Quarterstaff, Calligrapher’s Supplies, Book (history), Parchment (8 sheets), Robe, 8 GP; or (B) 50 GP",
+  "abilityScores": ["constitution", "intelligence", "wisdom"],
+  "feat": {
+    "id": "magic-initiate",
+    "preset": {
+      "list": "wizard"
+    }
+  },
+  "skillProficiencies": ["arcana", "history"],
+  "tool": {
+    "tool": "calligraphers-supplies"
+  }
+}

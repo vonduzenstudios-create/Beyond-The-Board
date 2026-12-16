@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "id": "savage-attacker",
+  "name": "Savage Attacker",
+  "category": "origin",
+  "provenance": "srd-5.2.1",
+  "reference": {
+    "document": "srd-5.2.1",
+    "page": 87
+  },
+  "description": "Origin Feat\nYou’ve trained to deal particularly damaging strikes. Once per turn when you hit a target with a weapon, you can roll the weapon’s damage dice twice and use either roll against the target.",
+  "benefits": [
+    {
+      "name": "Savage Attacker",
+      "summary": "Once per turn, roll a weapon's damage dice twice and use either roll.",
+      "automation": {
+        "status": "unavailable",
+        "needs": ["attacks", "damage"]
+      }
+    }
+  ]
+}
