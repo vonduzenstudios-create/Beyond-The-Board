@@ -10,6 +10,7 @@ import {
   intoTheHall,
   outByTheCulvert,
   pastTheAlarm,
+  solveTheHens,
   takeThePryBar,
   takeTheJob,
   throughTheCellar,
@@ -918,4 +919,69 @@ describe('Clues on portable objects travel with their carrier', () => {
     expect(s.knows('guild-badge-face'), where).toBe(true);
     expect(handouts(s), where).toContain('worn-brass-badge');
   });
+});
+
+describe('Engine fixes (PR 52): narrow ways and mechanisms', () => {
+  const cell = (s: Steps, id: string) => {
+    const at = s.state.creatures[id]!.position;
+    return [Math.floor(at.x / 600), Math.floor(at.z / 600)];
+  };
+  const refused = (s: Steps, col: number, row: number) => {
+    const moved = s.t.move(col, row);
+    return 'rejection' in moved ? moved.rejection.code : moved.outcome;
+  };
+
+  every('Hilda, escorted, passes the hero in the gap and the hero passes her', async (s, where) => {
+    await takeTheJob(s);
+    await downTheHatch(s);
+    await throughTheCellar(s);
+    // The hero stops in the first square of the one-square gap: Hilda follows on past.
+    s.walk([14, 17]);
+    expect(cell(s, 'hilda'), where).toEqual([15, 17]);
+    // Nobody ends a move on her (SRD 5.2.1 p. 14), but the hero walks through her.
+    expect(refused(s, 15, 17), where).toBe('occupied');
+    s.walk([17, 16]);
+    expect(s.regionOf('hilda'), where).toBe('receiving-hall');
+    // Back the other way: into the gap, then through her again to the cellar.
+    s.walk([15, 17]);
+    expect(cell(s, 'hilda'), where).toEqual([14, 17]);
+    expect(refused(s, 14, 17), where).toBe('occupied');
+    s.walk([12, 17]);
+    expect(s.regionOf('hilda'), where).toBe('cask-cellar');
+    expect(s.state.creatures['hilda']!.escortedBy, where).toBe('hero');
+  });
+
+  /** At the back of the strongroom panel, by the treasurer's passage. */
+  async function behindTheStrongroomPanel(s: Steps) {
+    await takeTheJob(s);
+    await downTheHatch(s);
+    await throughTheCellar(s);
+    intoTheHall(s);
+    await upToTheCountingRoom(s);
+    await solveTheHens(s);
+    s.walk([19, 3], [30, 2], [30, 4]);
+    await s.act('I examine the thumb bar on the back of the panel.', 'search', []);
+  }
+
+  every(
+    "the panel is worked only by a plain action on it; anything else is the GM's",
+    async (s, where) => {
+      await behindTheStrongroomPanel(s);
+      for (const text of [
+        "I don't press the thumb bar.",
+        "I press the thumb bar on Edmund's signal.",
+        'I press my ear to the panel.',
+      ]) {
+        // A GM that changes nothing: the shortcut would have used this ruling up front.
+        const ruled = await s.act(text, 'interact', ['strongroom-panel'], rule('operate', []));
+        expect(s.unused, `${where}: ${text}`).toBe(0);
+        expect(ruled.adjudication?.status, `${where}: ${text}`).toBe('resolved');
+        expect(s.state.objects['strongroom-panel']!.state, `${where}: ${text}`).toBe('closed');
+      }
+      // "I press it", aimed at the panel, works its thumb bar with no GM call.
+      await s.act('I press it.', 'interact', ['strongroom-panel'], rule('operate', []));
+      expect(s.unused, where).toBe(1);
+      expect(s.state.objects['strongroom-panel']!.state, where).toBe('open');
+    },
+  );
 });
