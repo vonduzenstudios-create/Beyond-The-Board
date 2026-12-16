@@ -31,7 +31,7 @@ import { describe, expect, it } from 'vitest';
  * C4: the four level-five demonstration characters, read from disk through the normal content
  * path. Every expected value below was worked out by hand from the SRD 5.2.1 text (pages cited),
  * not copied from the engine's output: a change to any derivation that moves one of these numbers
- * fails here. The characters' names and stories are provisional; their mechanics are SRD options.
+ * fails here. The characters' names and stories are approved (owner, 2026-12-16); their mechanics are SRD options.
  *
  * Shared rules: Standard Array 15, 14, 13, 12, 10, 8 (p. 21); background increases +2/+1 (p. 83);
  * Ability Score Improvement +1/+1 at level 4 (p. 87); Proficiency Bonus +3 at level 5 (p. 23);
@@ -84,19 +84,19 @@ interface Expected {
 const MODIFIER = (score: number) => Math.floor((score - 10) / 2);
 
 /**
- * Durra Flintmantle, Dwarf Soldier, Fighter 5 (Champion).
+ * Nora Flintmantle, Dwarf Soldier, Fighter 5 (Champion).
  * Scores: Str 15 +2 (Soldier) +1 (ASI) = 18; Con 14 +1 (Soldier) +1 (ASI) = 16; the rest base.
  * HP: d10 → 10 + 3, then 4 × (6 + 3) = 49; Dwarven Toughness +1 per level (p. 84) = 54.
  * AC: Chain Mail 16, no Dexterity (p. 92) + Defense +1 while wearing armour (p. 88) = 17.
  * Saves: Strength and Constitution (p. 47). Skills: Athletics and Intimidation (Soldier, p. 83),
  * Perception and Survival (Fighter choice). Equipment: Fighter option A and Soldier option A, the
- * Gaming Set being Playing Cards; 4 + 14 + 500 GP (Starting Equipment at Higher Levels, p. 24).
+ * Gaming Set being Playing Cards; 5 GP in total (owner choice, 2026-12-16; replaces the 500 GP of Starting Equipment at Higher Levels, p. 24, and the packages' own coins).
  * Weight: 55 + 6 + 2 + 8 × 2 + 55 + 3 + 2 + 1 + 0 + 3 + 1 + 4 = 148 (20 Arrows are one
- * bundle of 1 lb, p. 96), coins 518 / 50 = 10.36.
+ * bundle of 1 lb, p. 96), coins 5 / 50 = 0.1.
  */
 const FIGHTER: Expected = {
   id: 'demo-fighter',
-  name: 'Durra Flintmantle',
+  name: 'Nora Flintmantle',
   classId: 'fighter',
   subclass: 'champion',
   background: 'soldier',
@@ -137,7 +137,7 @@ const FIGHTER: Expected = {
     ['Shortbow', 4, '1d6', 1],
   ],
   masteries: ['flail', 'greatsword', 'javelin', 'shortbow'],
-  carriedLb: 158.36,
+  carriedLb: 148.1,
   capacityLb: 270,
   // Second Wind 3 at levels 4-9, Action Surge 1 (Fighter Features table, p. 47).
   resources: [
@@ -147,19 +147,19 @@ const FIGHTER: Expected = {
 };
 
 /**
- * Nim Larkspur, Halfling Criminal, Rogue 5 (Thief). Small, Speed 30 (p. 86).
+ * Finn Larkspur, Halfling Criminal, Rogue 5 (Thief). Small, Speed 30 (p. 86).
  * Scores: Dex 15 +2 (Criminal) +1 (ASI) = 18; Con 14 +1 (ASI) = 15; Int 12 +1 (Criminal) = 13.
  * HP: d8 → 8 + 2, then 4 × (5 + 2) = 38. AC: Leather Armor 11 + Dex 4 = 15 (p. 92).
  * Initiative: Dex +4 + Alert's Proficiency Bonus +3 (p. 87) = 7. Climb Speed 30 from
  * Second-Story Work (p. 64). Saves: Dexterity and Intelligence (p. 61). Skills: Sleight of Hand and
  * Stealth (Criminal), Acrobatics, Deception, Insight, Perception (Rogue); Expertise in Stealth and
  * Perception: 4 + 6 = 10 and 1 + 6 = 7. Languages: Common, two origin languages, Thieves' Cant and
- * one more (p. 62). Weight: 10 + 4 + 2 + 2 + 1 + 1 + 2 + 42 + 5 + 2 + 4 = 75, coins 524 / 50 =
- * 10.48. Capacity: Str 8 × 15 = 120.
+ * one more (p. 62). Weight: 10 + 4 + 2 + 2 + 1 + 1 + 2 + 42 + 5 + 2 + 4 = 75, coins 5 / 50 =
+ * 0.1. Capacity: Str 8 × 15 = 120.
  */
 const ROGUE: Expected = {
   id: 'demo-rogue',
-  name: 'Nim Larkspur',
+  name: 'Finn Larkspur',
   classId: 'rogue',
   subclass: 'thief',
   background: 'criminal',
@@ -207,22 +207,22 @@ const ROGUE: Expected = {
     ['Shortbow', 7, '1d6', 4],
   ],
   masteries: ['shortbow', 'shortsword'],
-  carriedLb: 85.48,
+  carriedLb: 75.1,
   capacityLb: 120,
   resources: [],
 };
 
 /**
- * Aveline Marsh, Human Acolyte, Cleric 5 (Life Domain), Thaumaturge.
+ * Ava Marsh, Human Acolyte, Cleric 5 (Life Domain), Thaumaturge.
  * Scores: Wis 15 +2 (Acolyte) +1 (ASI) = 18; Cha 12 +1 (Acolyte) = 13; Con 13 +1 (ASI) = 14.
  * HP: d8 → 8 + 2, then 4 × (5 + 2) = 38. AC: Chain Shirt 13 + Dex 0 (max 2) + Shield 2 = 15.
  * Saves: Wisdom and Charisma (p. 36). Skills: Insight and Religion (Acolyte), Medicine and
  * Persuasion (Cleric), Perception (Skillful), Arcana, Athletics and History (Skilled, by Versatile).
- * Weight: 20 + 6 + 4 + 0 + 29 + 5 + 5 + 1 + 0 + 4 = 74, coins 515 / 50 = 10.3. Capacity 14 × 15.
+ * Weight: 20 + 6 + 4 + 0 + 29 + 5 + 5 + 1 + 0 + 4 = 74, coins 5 / 50 = 0.1. Capacity 14 × 15.
  */
 const CLERIC: Expected = {
   id: 'demo-cleric',
-  name: 'Aveline Marsh',
+  name: 'Ava Marsh',
   classId: 'cleric',
   subclass: 'life-domain',
   background: 'acolyte',
@@ -266,26 +266,26 @@ const CLERIC: Expected = {
   languages: ['common', 'dwarvish', 'halfling'],
   attacks: [['Mace', 5, '1d6', 2]],
   masteries: [],
-  carriedLb: 84.3,
+  carriedLb: 74.1,
   capacityLb: 210,
   // Channel Divinity 2 at levels 2-5 (Cleric Features table, p. 37).
   resources: [['Channel Divinity', 2]],
 };
 
 /**
- * Ithriel Vael, High Elf Sage, Wizard 5 (Evoker).
+ * Eli Vale, High Elf Sage, Wizard 5 (Evoker).
  * Scores: Int 15 +2 (Sage) +1 (ASI) = 18; Con 13 +1 (Sage) +1 (ASI) = 15.
  * HP: d6 → 6 + 2, then 4 × (4 + 2) = 32. AC: unarmoured 10 + Dex 2 = 12 (p. 92).
  * Saves: Intelligence and Wisdom (p. 77). Skills: Arcana and History (Sage), Insight and
  * Investigation (Wizard), Perception (Keen Senses, p. 85); Scholar Expertise in Arcana (p. 78):
  * 4 + 6 = 10. Attacks: Daggers by Dexterity (Finesse), the Arcane Focus staff and the
  * Quarterstaff by Strength (-1 + 3). Weight: 2 + 4 + 2 × 4 + 3 + 22 + 4 + 5 + 5 + 0 = 53, coins
- * 513 / 50 = 10.26. Capacity 8 × 15 = 120. Arcane Recovery once per Long Rest, slot levels up to
+ * 5 / 50 = 0.1. Capacity 8 × 15 = 120. Arcane Recovery once per Long Rest, slot levels up to
  * half the Wizard level rounded up = 3 (p. 78).
  */
 const WIZARD: Expected = {
   id: 'demo-wizard',
-  name: 'Ithriel Vael',
+  name: 'Eli Vale',
   classId: 'wizard',
   subclass: 'evoker',
   background: 'sage',
@@ -324,7 +324,7 @@ const WIZARD: Expected = {
     ['Quarterstaff', 2, '1d6', -1],
   ],
   masteries: [],
-  carriedLb: 63.26,
+  carriedLb: 53.1,
   capacityLb: 120,
   resources: [['Arcane Recovery', 1, 3]],
 };
@@ -423,6 +423,7 @@ describe.each(CHARACTERS)('$name ($id), level 5', (expected) => {
 
   it('carries its starting equipment within capacity, weighed by hand', () => {
     const load = characterLoad(character, loaded)!;
+    expect(character.character?.coins).toMatchObject({ gp: 5, cp: 0, sp: 0, ep: 0, pp: 0 });
     expect(load.carried.totalLb).toBeCloseTo(expected.carriedLb, 5);
     expect(load.capacity.carryLb).toBe(expected.capacityLb);
     expect(load.withinCapacity).toBe(true);

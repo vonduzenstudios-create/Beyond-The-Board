@@ -1,12 +1,12 @@
 {
   "schemaVersion": 1,
   "id": "demo-cleric",
-  "name": "Aveline Marsh",
+  "name": "Ava Marsh",
   "kind": "character",
   "provenance": "homebrew",
   "size": "medium",
   "speedFeet": 30,
-  "description": "Aveline Marsh, a level 5 Human Cleric of the Life Domain and one of the four demonstration characters (C4). Built from SRD 5.2.1 options: Acolyte background, Cleric class with the Life Domain subclass and the Thaumaturge Divine Order. Name, appearance and story are provisional until the owner approves them.",
+  "description": "Ava Marsh, a level 5 Human Cleric of the Life Domain and one of the four demonstration characters (C4). Built from SRD 5.2.1 options: Acolyte background, Cleric class with the Life Domain subclass and the Thaumaturge Divine Order. A practical riverboat healer with little patience for ceremony. Name and story approved by the owner 2026-12-16; appearance is provisional. Starts with 5 GP in total and the normal starting equipment.",
   "miniature": {
     "build": "average",
     "heightMeters": 1.7,
@@ -46,7 +46,7 @@
       { "item": "parchment", "quantity": 10 },
       { "item": "robe" }
     ],
-    "coins": { "gp": 515 },
+    "coins": { "gp": 5 },
     "choices": {
       "background.ability-scores": { "wisdom": 2, "charisma": 1 },
       "background.feat.ability": "wisdom",
