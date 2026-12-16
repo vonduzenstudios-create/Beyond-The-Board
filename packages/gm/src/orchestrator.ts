@@ -920,7 +920,8 @@ export class GmOrchestrator {
    * When every answer to words addressed to someone was invalid, the safest next step is to ask
    * what the player wants from them, once: it invents no outcome, grants no knowledge and changes
    * no state, and the answer gives the GM a clearer action to rule on (post-R4b live regression).
-   * Anything else, or a second time, ends as before.
+   * Anything else, or a second time, ends as before. The rejection feedback gathered so far is kept for
+   * the attempts that follow the answer.
    */
   private clarifyInstead(ref: {
     adjudicationId: number;
@@ -947,8 +948,8 @@ export class GmOrchestrator {
     const key = `${ref.adjudicationId}:adjudication`;
     this.failures.set(key, Math.max(0, this.config.maxAttemptsPerStage - left));
     this.failureKinds.delete(key);
-    this.retryNotes.delete(key);
-    this.rejectedAnswers.delete(key);
+    // The rejection reasons and rejected proposals stay: the answer clarifies what the player
+    // wants, not what the engine already refused, so the next attempt must still know both.
     return true;
   }
 

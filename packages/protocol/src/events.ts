@@ -160,6 +160,11 @@ export const CheckCommittedEventSchema = event(
     rollDeadlineAt: HostTime.nullable(),
     /** The authored interaction the check is (ADR 0024, R3). */
     interactionId: ContentIdSchema.optional(),
+    /**
+     * What the check is about as the world stood when it was committed (ADR 0023, repeated
+     * checks). Absent in journals written before it existed.
+     */
+    stakes: z.array(z.string()).optional(),
   }),
 );
 

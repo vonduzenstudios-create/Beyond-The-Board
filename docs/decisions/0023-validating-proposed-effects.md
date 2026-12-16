@@ -53,7 +53,13 @@ adventure data.
    checked again at commit.
 6. **Repeated checks.** A check with the same actor, room, ability, skill, advantage, situational
    modifier and permitted effects as the last failed one is refused until the approach, cost or
-   circumstance changes.
+   circumstance changes. Amended 2026-12-16 after a live regression: the circumstances are what
+   the check is about, recorded when it is committed (`stakes`: the attitude, object state,
+   holders, knowers, the presence of each bounded effect on each bounded target, names and state
+   values its bounds can change, `checkStakes`). If
+   any of them differs now, for instance because the failure itself turned the NPC hostile, the
+   check is not a repeat. Entity revisions are not used, since walking about or an unrelated
+   handover also moves them. Saves from before this keep the earlier rule.
 7. **Objective once.** When the authored `completeWhen` (object state, and optionally
    `carriedByParty`) first holds, `ObjectiveCompleted` is recorded once in state.
 8. **Labelled rejections.** Each reason starts with its kind: "Not permitted" (the profile does
