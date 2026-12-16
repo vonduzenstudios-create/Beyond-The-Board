@@ -55,4 +55,7 @@ the GM narrates the confirmed outcome → the world remembers.
   vault behind a secret door. It exists to exercise movement and visibility, not as an adventure.
 - **Wren Ashford**, a test adventurer, and **restless bones**, a placeholder enemy. Both are
   labelled homebrew; neither has stats yet.
+- **Tamsin Reed** (`test-rogue`, added with R8), the level 3 test character for authored text
+  modules: a Criminal Human Rogue (Thief) built from SRD 5.2.1 options, with Thieves' Tools and no
+  Darkvision. Not placed in the Old Crypt, which keeps Wren.
 - Five GM profiles: Magnus (default), Seraphina, Aldric, Grimble and Morvane.

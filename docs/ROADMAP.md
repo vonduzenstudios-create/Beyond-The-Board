@@ -152,10 +152,12 @@ Phase 3 order of work:
      known, the server's private content root (`--content-private`, or `content-private/`; the
      private repository itself is documented, not yet created), no adventure content read by the
      client (titles in `server-info`, miniatures in creature views), the adventure picker under
-     New game, and `pnpm check:bundle` (**implemented**, awaiting independent review; protocol
-     13);
+     New game, and `pnpm check:bundle` (**done**, PR 43; protocol 13);
    - R8 the module content (manuscript v1.1, supplied at conversion) and walkthrough tests, kept in
-     the private content repository;
+     the private content repository. Engine side (**implemented**, awaiting independent review): the
+     level 3 test character Tamsin Reed (`content/creatures/test-rogue.json`, public template).
+     Planned: the private repository and the module itself, which wait for manuscript v1.1 (only
+     playtest edition 1.0 has been supplied);
    - R9 the probe set comparing `full` and `lean` context on identical mechanics, a separate
      evaluation from the playtests; it also measures the prompt simplification, the lighter
      check answers (tier A merged in PR 33; tier B proposed in ADR 0030) and the compact answer format experiment, per

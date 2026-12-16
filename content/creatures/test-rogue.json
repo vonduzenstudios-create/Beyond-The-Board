@@ -1,0 +1,61 @@
+{
+  "schemaVersion": 1,
+  "id": "test-rogue",
+  "name": "Tamsin Reed",
+  "kind": "character",
+  "provenance": "homebrew",
+  "size": "medium",
+  "speedFeet": 30,
+  "description": "Tamsin Reed, a level 3 Human Thief and the predefined test character for the text playtests of authored modules. She carries Thieves' Tools and has no Darkvision, so dark rooms and locks matter. Built from SRD 5.2.1 options; the character itself is original test content.",
+  "miniature": {
+    "build": "slender",
+    "heightMeters": 1.68,
+    "outfit": "tunic",
+    "ears": "round",
+    "palette": {
+      "primary": "#4a4a3a",
+      "secondary": "#6b4a2b",
+      "accent": "#b8a27a",
+      "skin": "#c68d6a"
+    },
+    "accessories": ["sword"],
+    "effects": []
+  },
+  "abilities": {
+    "strength": 12,
+    "dexterity": 15,
+    "constitution": 13,
+    "intelligence": 14,
+    "wisdom": 10,
+    "charisma": 8
+  },
+  "character": {
+    "classes": [{ "class": "rogue", "level": 3 }],
+    "background": "criminal",
+    "species": "human",
+    "abilityMethod": "standard-array",
+    "equipment": [
+      { "item": "leather-armor", "equipped": true },
+      { "item": "dagger", "quantity": 2 },
+      { "item": "shortsword" },
+      { "item": "shortbow" },
+      { "item": "arrows", "quantity": 20 },
+      { "item": "quiver" },
+      { "item": "thieves-tools" },
+      { "item": "burglars-pack" }
+    ],
+    "coins": { "gp": 58 },
+    "choices": {
+      "background.ability-scores": { "dexterity": 2, "intelligence": 1 },
+      "origin.languages": ["dwarvish", "halfling"],
+      "species.skillful": ["perception"],
+      "species.versatile": "skilled",
+      "species.versatile.proficiencies": ["athletics", "history", "survival"],
+      "rogue.skills": ["acrobatics", "deception", "insight", "investigation"],
+      "rogue.expertise": ["stealth", "sleight-of-hand"],
+      "rogue.language": ["elvish"],
+      "rogue.weapon-mastery": ["dagger", "shortbow"],
+      "rogue.subclass": "thief"
+    }
+  }
+}
