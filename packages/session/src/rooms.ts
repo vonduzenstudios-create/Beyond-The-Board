@@ -13,8 +13,9 @@ import {
   revealedRegionIndices,
 } from './knowledge';
 import { conditionHolds } from './adventure-state';
+import { shownName } from './disguise';
 import { knowledgeOf, type SessionState } from './state';
-import { requireLocation, requireTemplate, type SessionWorld } from './world';
+import { requireLocation, type SessionWorld } from './world';
 
 /**
  * Room descriptions (docs/AI_GM_SPEC.md, "Authored beats"): played locally from adventure data and
@@ -190,7 +191,7 @@ function occupantsOf(
         isCreatureVisibleToParty(world, state, creature),
     )
     .sort((a, b) => a.entityId.localeCompare(b.entityId))
-    .map((creature) => creature.name ?? requireTemplate(world, creature.templateId).name);
+    .map((creature) => shownName(world, state, creature));
 }
 
 export interface RoomDescription {

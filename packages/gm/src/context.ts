@@ -54,8 +54,16 @@ import {
   regionIdsOf,
   regionName,
   roomOf,
+  disguiseHolds,
+  disguiseOf,
+  proseUnmasks,
+  shownDescription,
+  shownName,
+  trueDescription,
+  trueName,
   type AdjudicationRecord,
   type CreatureRecord,
+  type HolderKey,
   type SessionState,
   type SessionWorld,
 } from '@btb/session';
@@ -123,6 +131,18 @@ export interface SceneCreature {
    * call within earshot, but it cannot see this room or what is in it.
    */
   readonly inRoom: boolean;
+  /**
+   * Adjudication only (ADR 0024, R5): present while the creature's disguise fools the party.
+   * `name` and `description` above are what the party takes it for; this is what it really is.
+   * The table learns the truth only through `revealedBy`, a secret found like any other.
+   * `actorKnows`: the acting character alone has seen through it.
+   */
+  readonly disguise?: {
+    readonly trueName: string;
+    readonly trueDescription: string;
+    readonly revealedBy: string;
+    readonly actorKnows?: true;
+  };
   /** Adjudication only. */
   readonly gmNotes?: string;
   /** Adjudication only: secrets this NPC could tell (their topics' `secretId`s). */
@@ -433,10 +453,10 @@ export function recentConversation(
       const actor = record ? state.creatures[record.actorId] : undefined;
       const confided = (record?.confidedTo ?? []).map((id) => {
         const creature = state.creatures[id];
-        return creature ? creatureName(world, creature) : id;
+        return creature ? creatureName(world, state, creature) : id;
       });
       return {
-        actor: actor ? creatureName(world, actor) : '',
+        actor: actor ? creatureName(world, state, actor) : '',
         said: record?.text ?? '',
         // A line the ownership record now contradicts is left out, so it is not repeated (R4b).
         heard: withoutStalePossessions(world, state, entry.text),
@@ -471,10 +491,18 @@ export function requireProfile(world: SessionWorld, state: SessionState): GameMa
   return profile;
 }
 
-export function creatureName(world: SessionWorld, creature: CreatureRecord): string {
-  return (
-    creature.name ?? world.content.creatures.get(creature.templateId)?.name ?? creature.entityId
-  );
+/**
+ * A creature's name as these holders know it: a disguised creature by its disguise until one of
+ * them knows the secret that reveals it (ADR 0024, R5). The default, the party, is what the whole
+ * table hears.
+ */
+export function creatureName(
+  world: SessionWorld,
+  state: SessionState,
+  creature: CreatureRecord,
+  holders: readonly HolderKey[] = ['party'],
+): string {
+  return shownName(world, state, creature, holders);
 }
 
 function regionNames(world: SessionWorld, creature: CreatureRecord): string[] {
@@ -495,7 +523,8 @@ export function actorSummary(
     : { proficiencyBonus: DEFAULT_PROFICIENCY_BONUS };
   return {
     id: creature.entityId,
-    name: creatureName(world, creature),
+    // The actor plays in the party, which is never disguised.
+    name: trueName(world, creature),
     description: template?.description ?? '',
     abilities: abilitySummary(stats),
     proficiencyBonus: stats.proficiencyBonus,
@@ -518,6 +547,7 @@ export function knownThings(
     { key: 'party' as const, knownBy: 'party' as const },
     { key: `character:${actorId}` as const, knownBy: 'actor' as const },
   ];
+  const holderKeys = holders.map((holder) => holder.key);
   for (const { key, knownBy } of holders) {
     const knowledge = knowledgeOf(state, key);
     for (const secretId of knowledge.discoveredSecrets) {
@@ -545,7 +575,7 @@ export function knownThings(
       const npc = state.creatures[told.npcId];
       things.push({
         kind: 'told',
-        title: `${npc ? creatureName(world, npc) : told.npcId} on ${told.topic}`,
+        title: `${npc ? creatureName(world, state, npc, holderKeys) : told.npcId} on ${told.topic}`,
         text: told.text,
         subjectIds: [told.npcId],
         knownBy,
@@ -570,7 +600,7 @@ export function possessionFields(
   const { carrying, handedOver } = visiblePossessions(world, state, creatureId);
   const nameOf = (id: string) => {
     const holder = state.creatures[id];
-    return holder ? creatureName(world, holder) : id;
+    return holder ? creatureName(world, state, holder) : id;
   };
   return {
     ...(carrying.length > 0 ? { carrying: carrying.map((entry) => entry.label) } : {}),
@@ -706,7 +736,7 @@ export function retrieveContext(
       regionIdsOf(world, creature).some((id) => actorRegions.has(id)) ||
       (isCreatureVisibleToParty(world, state, creature) &&
         (!hearingProblem(world, state, actor.entityId, creature.entityId) ||
-          namedIn(words, [creatureName(world, creature)]))));
+          namedIn(words, [creatureName(world, state, creature), trueName(world, creature)]))));
 
   const placements = new Map(world.adventure.placements.map((p) => [p.entityId, p]));
   const creatures: SceneCreature[] = [];
@@ -715,15 +745,31 @@ export function retrieveContext(
     entities[creature.entityId] = creature.rev;
     readPresence(creature);
     const placement = placements.get(creature.entityId);
-    const template = world.content.creatures.get(creature.templateId);
     const carriesKeyTo = world.adventure.objects
       .filter((object) => keyHoldersOf(world, state, object.id).includes(creature.entityId))
       .map((object) => object.id);
+    // What the party takes it for, and the truth for the GM alone while the disguise holds
+    // (ADR 0024, R5).
+    const disguise = disguiseHolds(world, state, creature.entityId)
+      ? disguiseOf(world, creature.entityId)
+      : undefined;
     creatures.push({
       id: creature.entityId,
-      name: creatureName(world, creature),
+      name: creatureName(world, state, creature),
       kind: creature.faction === 'party' ? 'party' : 'npc',
-      description: placement?.npc?.description ?? template?.description ?? '',
+      description: shownDescription(world, state, creature),
+      ...(disguise
+        ? {
+            disguise: {
+              trueName: trueName(world, creature),
+              trueDescription: trueDescription(world, creature),
+              revealedBy: disguise.revealedBy,
+              ...(knowsSecret(state, actor.entityId, disguise.revealedBy)
+                ? { actorKnows: true as const }
+                : {}),
+            },
+          }
+        : {}),
       ...(creature.attitude ? { attitude: creature.attitude } : {}),
       effects: creature.effects,
       distanceFeet: distanceFeet(actorCells, creatureFootprint(world, creature)),
@@ -939,7 +985,7 @@ export function retrieveContext(
       const creature = state.creatures[participant.characterId];
       return {
         characterId: participant.characterId,
-        name: creature ? creatureName(world, creature) : participant.characterId,
+        name: creature ? creatureName(world, state, creature) : participant.characterId,
         kind: participant.kind,
         text: participant.text,
       };
@@ -1183,6 +1229,45 @@ export function narrationSafeAdventure(
  * leaves out (the state, or what the topic says), so it cannot share a call with narration
  * (path C).
  */
+/**
+ * Whether a committed check is about the attitude of a creature whose disguise fools the party
+ * (ADR 0024, R5): its bounds, outcomes or preconditions name that attitude, which a narration-safe
+ * context leaves out. It is then interpreted alone and narrated separately (path C).
+ */
+export function checkNamesDisguisedAttitude(
+  check: CheckSpec,
+  scene: { readonly creatures: readonly Pick<SceneCreature, 'id' | 'disguise'>[] },
+): boolean {
+  const disguised = new Set(
+    scene.creatures.filter((creature) => creature.disguise).map((creature) => creature.id),
+  );
+  if (disguised.size === 0) return false;
+  return (
+    check.permitted.some(
+      (bound) => bound.category === 'npc-attitude' && disguised.has(bound.npcId),
+    ) ||
+    [...check.outcomes.success, ...check.outcomes.failure].some(
+      (consequence) => consequence.category === 'npc-attitude' && disguised.has(consequence.npcId),
+    ) ||
+    check.preconditions.some(
+      (precondition) =>
+        precondition.kind === 'attitude-at-least' && disguised.has(precondition.npcId),
+    )
+  );
+}
+
+/**
+ * Whether a check's own prose (its success or failure text) names what a disguised creature really
+ * is while the party is still fooled (ADR 0024, R5). The text is the GM's, valid for ruling, but a
+ * combined call would narrate from it: the check is then interpreted alone, and the narration
+ * receives a neutral line instead.
+ */
+export function checkProseUnmasks(world: SessionWorld, state: SessionState, check: CheckSpec) {
+  return [check.successText, check.failureText].some(
+    (text) => proseUnmasks(world, state, text) !== undefined,
+  );
+}
+
 export function checkNamesHiddenState(
   check: CheckSpec,
   adventure: AdjudicationContext['adventure'],

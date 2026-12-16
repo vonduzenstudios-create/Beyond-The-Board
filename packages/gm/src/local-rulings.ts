@@ -1,6 +1,7 @@
 import type { Interaction, InteractiveObject } from '@btb/content';
 import type { ActionPurpose, ConsequenceInput } from '@btb/rules';
 import {
+  shownName,
   availableInteractions,
   interactionSucceeded,
   keyHoldersOf,
@@ -55,12 +56,6 @@ export interface LocalRuling {
 }
 
 const lower = (text: string): string => text.toLowerCase().replace(/[’']/g, "'");
-
-function creatureName(world: SessionWorld, creature: SessionState['creatures'][string]): string {
-  return (
-    creature.name ?? world.content.creatures.get(creature.templateId)?.name ?? creature.entityId
-  );
-}
 
 function hasWord(text: string, words: readonly string[]): boolean {
   return words.some((word) => {
@@ -165,7 +160,8 @@ function subjectWords(
   }
   if ('npc' in on) {
     const creature = state.creatures[on.npc];
-    return creature ? [creatureName(world, creature).toLowerCase()] : [];
+    // Players call a disguised creature what it passes for (ADR 0024, R5).
+    return creature ? [shownName(world, state, creature).toLowerCase()] : [];
   }
   return [regionName(world, on.room.locationId, on.room.regionId).toLowerCase()];
 }

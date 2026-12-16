@@ -26,11 +26,16 @@ import { GridCellSchema } from './shared';
  */
 export const CreatureViewSchema = z.object({
   entityId: ContentIdSchema,
-  templateId: ContentIdSchema,
+  /**
+   * Absent while the creature is disguised from this player (ADR 0024, R5): the template would
+   * tell what it is. Its name and description are then the disguise, and its faction is neutral.
+   */
+  templateId: ContentIdSchema.optional(),
   name: z.string(),
   faction: z.enum(['party', 'hostile', 'neutral']),
   size: CreatureSizeSchema,
-  speedFeet: z.number().int().nonnegative(),
+  /** Absent while disguised, like `templateId`. */
+  speedFeet: z.number().int().nonnegative().optional(),
   position: PositionSchema,
   /** Player controlling this creature, if any. */
   controlledBy: RuntimeIdSchema.nullable(),

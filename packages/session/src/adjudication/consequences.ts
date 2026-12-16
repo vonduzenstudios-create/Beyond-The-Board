@@ -11,6 +11,7 @@ import {
   type ObjectState,
 } from '@btb/rules';
 import { handoverProblem, hearingProblem, objectReachProblem, shareRoom } from '../access';
+import { disguiseHolds, proseUnmasks, shownNameOf } from '../disguise';
 import type { PendingEvent } from '../handlers/types';
 import {
   concealedDoorOf,
@@ -25,7 +26,7 @@ import {
   stateChangeProblem,
   stateRulingProblem,
 } from '../adventure-state';
-import { holderKey, knowledgeOf, type SessionState } from '../state';
+import { holderKey, knowledgeOf, type HolderKey, type SessionState } from '../state';
 import { findGameMaster, type SessionWorld } from '../world';
 
 export interface NotApplied {
@@ -136,11 +137,12 @@ export function keyHoldersOf(world: SessionWorld, state: SessionState, objectId:
   );
 }
 
-function nameOf(world: SessionWorld, state: SessionState, id: string): string {
-  const creature = state.creatures[id];
-  if (creature)
-    return creature.name ?? world.content.creatures.get(creature.templateId)?.name ?? id;
-  return world.adventure.objects.find((object) => object.id === id)?.name ?? id;
+/** Names in reasons the table may read: a disguised creature by its disguise (ADR 0024, R5). */
+const nameOf = shownNameOf;
+
+/** An attitude in reasons the table may read: none for a disguised creature (ADR 0024, R5). */
+function shownAttitude(world: SessionWorld, state: SessionState, id: string) {
+  return disguiseHolds(world, state, id) ? undefined : state.creatures[id]?.attitude;
 }
 
 /**
@@ -301,7 +303,7 @@ function custodyProblem(
     giver.effects.includes('knocked-out');
   if (!willing && scope.how === 'no-roll') {
     return impossible(
-      `${nameOf(world, state, from)} is ${giver.attitude ?? 'unwilling'} and does not hand it over freely: with no roll, only a friendly or helpless holder gives something up. Otherwise it takes a check (persuading them, or taking it by sleight of hand), if the player tries.`,
+      `${nameOf(world, state, from)} is ${shownAttitude(world, state, from) ?? 'unwilling'} and does not hand it over freely: with no roll, only a friendly or helpless holder gives something up. Otherwise it takes a check (persuading them, or taking it by sleight of hand), if the player tries.`,
     );
   }
   return undefined;
@@ -328,7 +330,9 @@ export function applicabilityProblem(
       const dealt = dealsWith(world, state, actorId, npc.entityId, targetIds);
       if (dealt) return dealt;
       if (npc.attitude === consequence.attitude) {
-        return noChange(`${nameOf(world, state, npc.entityId)} is already ${npc.attitude}.`);
+        return noChange(
+          `${nameOf(world, state, npc.entityId)} is already ${shownAttitude(world, state, npc.entityId) ?? 'so disposed'}.`,
+        );
       }
       return undefined;
     }
@@ -402,7 +406,7 @@ export function applicabilityProblem(
         if (dealt) return dealt;
         if (agent.faction !== 'party' && agent.attitude !== 'friendly' && scope.how === 'no-roll') {
           return impossible(
-            `${nameOf(world, state, agentId)} is ${agent.attitude ?? 'unwilling'}: they do not do it for the actor with no roll.`,
+            `${nameOf(world, state, agentId)} is ${shownAttitude(world, state, agentId) ?? 'unwilling'}: they do not do it for the actor with no roll.`,
           );
         }
       }
@@ -449,6 +453,13 @@ export function applicabilityProblem(
     }
     case 'rename-entity': {
       if (!state.creatures[consequence.entityId]) return impossible('Unknown creature.');
+      // A disguised creature keeps the name it passes for until the party sees through it; a new
+      // name would tell the table what it is (ADR 0024, R5).
+      if (disguiseHolds(world, state, consequence.entityId)) {
+        return impossible(
+          `${nameOf(world, state, consequence.entityId)} is known to the party only as it appears; it cannot be renamed until they discover what it is.`,
+        );
+      }
       return dealsWith(world, state, actorId, consequence.entityId, targetIds);
     }
     case 'set-state':
@@ -459,7 +470,20 @@ export function applicabilityProblem(
       const unknown = consequence.subjectIds.find(
         (id) => !state.creatures[id] && !state.objects[id],
       );
-      return unknown ? impossible(`Unknown subject ${unknown}.`) : undefined;
+      if (unknown) return impossible(`Unknown subject ${unknown}.`);
+      // A recorded fact is the GM's own words, kept in the journal and narrated. It may not name
+      // what a disguised creature really is before those who will read and hear it know (ADR 0024,
+      // R5): the table for a fact it hears, or the actor too for a private one.
+      const readers: HolderKey[] =
+        consequence.knownBy === 'actor' && consequence.private
+          ? ['party', `character:${actorId}`]
+          : ['party'];
+      const unmasked = proseUnmasks(world, state, consequence.text, readers);
+      return unmasked
+        ? impossible(
+            `The fact names what ${nameOf(world, state, unmasked)} really is, which those who would hear it have not discovered. Describe only what they can see.`,
+          )
+        : undefined;
     }
   }
 }
@@ -652,7 +676,10 @@ function eventsFor(
             from: state.creatures[consequence.npcId]!.attitude!,
             to: consequence.attitude,
           },
-          audience: { kind: 'party' },
+          // A disguised creature's real attitude is part of what it hides (ADR 0024, R5).
+          audience: disguiseHolds(world, state, consequence.npcId)
+            ? { kind: 'server' }
+            : { kind: 'party' },
         },
       ];
     case 'discovery': {

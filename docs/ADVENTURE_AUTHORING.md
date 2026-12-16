@@ -115,7 +115,7 @@ The first pilot review found each of these missing or contradictory. Check every
 | "If X then Y" rules                     | Declared state, conditions, authored interactions      | R2 done; R3 next   |
 | NPC voice, motives, knowledge           | Placement `npc` with knowledge lists                   | Implemented (R4a)  |
 | What an NPC carries at the start        | Object `keyHolders` (or custody later), `npc.carrying` | Implemented (R4a)  |
-| A creature that looks like an object    | Placement `disguise`                                   | Planned (R5)       |
+| A creature that looks like an object    | Placement `disguise`                                   | Implemented (R5)   |
 | Rescue or escort                        | `escort` consequence, `escort.willingWhen`             | Planned (R6)       |
 | Quests, rewards, endings                | `objectives`, `endings`, custody of reward items       | Implemented (R2)   |
 | Handouts                                | `handouts/<id>.md`                                     | Planned (R7)       |
@@ -460,6 +460,58 @@ Proposed optional fields on a `knows` or `believes` entry, all server-only:
 The session would enforce `shareWhen` and `guarded` like any other condition; the GM keeps judging
 relevance from `about` and the player's words. Until approved, the rule above (hostile NPCs and
 secret-revealing topics) and the GM's judgement apply.
+
+### 4.8a A disguised creature (implemented, R5)
+
+A creature that passes for something else (a statue, a scarecrow, a harmless traveller) is an
+ordinary placement with a `disguise`, and a secret that sees through it:
+
+```json
+{
+  "entityId": "tower-figure",
+  "templateId": "clockwork-sentinel",
+  "locationId": "clock-tower",
+  "cell": [6, 3],
+  "faction": "hostile",
+  "npc": {
+    "attitude": "hostile",
+    "description": "Brass limbs, a face of dial glass, a ticking chest.",
+    "gmNotes": "Wakes and strikes anyone who touches the great wheel."
+  },
+  "disguise": {
+    "name": "Brass statue",
+    "description": "A brass statue of a bell ringer, green with age.",
+    "revealedBy": "figure-ticks"
+  }
+}
+```
+
+```json
+{
+  "id": "figure-ticks",
+  "name": "The statue ticks",
+  "kind": "lore",
+  "locationId": "clock-tower",
+  "discoverableFrom": ["bell-loft"],
+  "revealedByInspecting": ["ticking"],
+  "clue": "The statue is no statue: something inside it ticks, and its eyes follow you.",
+  "gmNotes": "Perception DC 13 to hear it over the wind."
+}
+```
+
+- Until someone knows the secret, everything players read uses only the disguise: the board, room
+  descriptions, the journal, narration and refusals. The creature shows no kind, allegiance,
+  attitude or speed, and a plain miniature. The GM knows the truth and rules with it.
+- `revealedBy` is a `lore` secret (one character may see through it alone, and only their player
+  then sees the truth) or a `hidden-object` secret (the whole party learns it). Unmasking is an
+  ordinary discovery: a search where the secret is `discoverableFrom`, a telltale in
+  `revealedByInspecting`, or an NPC who `knows` it. Write the clue as the moment of realisation.
+- Where it stands, its size and any effects on it are true for everyone, and it blocks movement
+  like any creature that is not an ally.
+- The GM cannot rename it, and its attitude changes stay hidden, until it is seen through.
+- **Give nothing away in ids.** Entity ids reach players' devices: call it `tower-figure`, not
+  `mimic`. Never put the truth in the disguise's own `description`.
+- Needs `"schemaVersion": 2`.
 
 ### 4.9 Consequences
 

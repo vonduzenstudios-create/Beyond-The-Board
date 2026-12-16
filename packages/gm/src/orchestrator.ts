@@ -13,6 +13,8 @@ import { GmConfigSchema, type GmConfig, type GmConfigInput } from './config';
 import {
   adjudicationContext,
   adventureNarrationSafe,
+  checkNamesDisguisedAttitude,
+  checkProseUnmasks,
   checkNamesHiddenState,
   creatureName,
   interpretationContext,
@@ -249,7 +251,17 @@ export function narrationSafe(context: InterpretationContext): InterpretationCon
         ? (({ gmNotes: _notes, searchFinds: _finds, ...room }) => room)(context.scene.room)
         : null,
       creatures: context.scene.creatures.map(
-        ({ gmNotes: _notes, knows: _knows, mind: _mind, carriesKeyTo: _keys, ...rest }) => rest,
+        ({
+          gmNotes: _notes,
+          knows: _knows,
+          mind: _mind,
+          carriesKeyTo: _keys,
+          disguise,
+          attitude,
+          ...rest
+        }) =>
+          // A disguised creature's attitude is part of what it hides (ADR 0024, R5).
+          disguise || attitude === undefined ? rest : { ...rest, attitude },
       ),
       objects: context.scene.objects
         .filter((object) => object.unseen !== true)
@@ -310,7 +322,7 @@ export function isNarrationSafe(context: AdjudicationContext): boolean {
     context.scene.room?.gmNotes === undefined &&
     context.scene.room?.searchFinds === undefined &&
     context.scene.creatures.every(
-      (c) => !c.gmNotes && !c.knows?.length && !c.mind && !c.carriesKeyTo?.length,
+      (c) => !c.gmNotes && !c.knows?.length && !c.mind && !c.carriesKeyTo?.length && !c.disguise,
     ) &&
     context.scene.objects.every((o) => !o.gmNotes && !o.keyHolders?.length && !o.unseen) &&
     context.scene.interactions.length === 0
@@ -931,7 +943,7 @@ export class GmOrchestrator {
       .map((id) => state.creatures[id])
       .find((creature) => creature !== undefined && creature.faction !== 'party');
     if (!addressed) return false;
-    const name = creatureName(this.port.world, addressed);
+    const name = creatureName(this.port.world, state, addressed);
     const result = this.submit({
       id: `${requestKey(ref.adjudicationId, ref.stage, ref.attempt)}:fallback-clarify`,
       type: 'RequestClarification',
@@ -1022,6 +1034,8 @@ export class GmOrchestrator {
     const combined =
       path === 'C' &&
       !checkNamesHiddenState(context.check, context.adventure) &&
+      !checkNamesDisguisedAttitude(context.check, context.scene) &&
+      !checkProseUnmasks(this.port.world, this.port.state(), context.check) &&
       !hiddenStateInNotes(context.adventure, notes);
     const safe = combined ? narrationSafe(context) : context;
     const meta = {
@@ -1108,7 +1122,7 @@ export class GmOrchestrator {
 
     const shownAt = this.clock.now();
     const ungrounded = (prose: string): string | undefined =>
-      groundingProblem(this.port.world, this.port.state(), record, prose, events);
+      groundingProblem(this.port.world, this.port.state(), record, prose, events, holder);
     const heldProblem = held ? ungrounded(held.text) : undefined;
     if (held && heldProblem) {
       // A combined reply that contradicts the engine is not shown (docs/AI_GM_SPEC.md).

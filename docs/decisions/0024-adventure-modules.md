@@ -1,10 +1,10 @@
 # ADR 0024: Adventure modules: structured content, declared state and authored interactions
 
-Status: **Accepted** (owner, 2026-12-15). R2 (PR 18), R3 (PR 20) and R4a (PR 23) are
-implemented; R4b (room-scoped context, budget, primer, `contextRichness`, `authoringGap`, room
-lines, and four live playtest corrections) is implemented and awaiting independent review;
-R5 to R8 are planned as phase 3 step 5 (`docs/ROADMAP.md`). Authoring standard:
-`docs/ADVENTURE_AUTHORING.md`.
+Status: **Accepted** (owner, 2026-12-15). R2 (PR 18), R3 (PR 20), R4a (PR 23) and R4b (room-scoped
+context, budget, primer, `contextRichness`, `authoringGap`, room lines, and four live playtest
+corrections; PR 25) are implemented; R5 (disguised creatures) is implemented and awaiting
+independent review; R6 to R8 are planned as phase 3 step 5 (`docs/ROADMAP.md`). Authoring
+standard: `docs/ADVENTURE_AUTHORING.md`.
 Date: 2026-12-15
 
 ## Context
@@ -575,3 +575,95 @@ the NPC the action addresses opens, wherever it is, marked `unseen` when out of 
 and with `reachableBy` (the NPCs here who can reach it); narration-safe contexts drop such
 objects. Actions addressed to no key holder keep the room scope. See `docs/AI_GM_SPEC.md`,
 "Requests in dialogue and provider output".
+
+**R5 (implemented, awaiting independent review).** Disguised creatures, with these choices made
+while building it:
+
+- **Schema.** A placement's optional `disguise: { name, description, revealedBy }`
+  (`DisguiseSchema`, strict, version 2 only). The loader requires `revealedBy` to be a `lore` or
+  `hidden-object` secret in the creature's own location (a secret door opens a wall, not a mask; a
+  `hidden-object` secret may now unmask a creature instead of concealing an object), and refuses a
+  disguise on a party character. Several creatures may share one secret.
+- **Who is fooled is knowledge.** The disguise holds for a set of knowledge holders until one of
+  them has discovered `revealedBy` (`packages/session/src/disguise.ts`: `disguiseHolds`,
+  `shownName`, `shownDescription`). No new state, event or save field: revealing is an ordinary
+  secret discovery (a search where the secret is `discoverableFrom`, a telltale in
+  `revealedByInspecting`, an NPC who `knows` it), so save, restore and replay need nothing new.
+  A `lore` secret may be one character's (`knownBy: actor`); then only that character's player
+  sees through it, and the table keeps the disguise.
+- **Projection** (per player: the party and the player's own characters). While disguised, a
+  creature view carries the disguise's name and description, faction `neutral`, its true size,
+  position and effects, and no `templateId`, `speedFeet` or `attitude` (protocol 11 makes
+  `templateId` and `speedFeet` optional). The client draws a plain grey miniature and keys the
+  voice by entity id. The journal titles told topics with the shown name.
+- **What stays true for everyone.** Where it stands, its size and the effects on it are physical
+  and shared. Movement is unchanged: only allies can be passed (SRD 5.2.1), so a disguised creature
+  blocks the board exactly as it does once revealed, and a refused path tells nothing.
+- **What it hides.** An attitude change of a disguised creature is a server event, and the
+  projection drops `NpcAttitudeChanged` and `EntityRenamed` for a player it still fools. A
+  `rename-entity` of a disguised creature is refused as not possible now, naming it by its
+  disguise: the new name would tell the table what it is. Every reason the table may read (access, consequences, stage rejections),
+  room descriptions and the fallback clarification name it by its disguise.
+- **GM contexts.** The adjudication context names the creature as the party knows it and adds,
+  adjudication only, `disguise: { trueName, trueDescription, revealedBy, actorKnows? }`. A context
+  with a disguise is not narration-safe (no path D), and `narrationSafe` drops it (path C).
+  Narration contexts use the narration audience's knowledge: the party, plus the actor for a
+  private narration. A creature seen through in the narrated turn is described anew, even if
+  already introduced. Local rulings match an NPC interaction on the shown name; retrieval also
+  widens to a creature named by its true name.
+- **Grounding.** Prose naming a disguised creature's true name or its template's name, as whole
+  words, while the disguise fools the narration's audience is not shown (the orchestrator falls
+  back to narration built from the facts). Words the disguise itself uses never count. Grounding
+  now takes the narration's audience.
+- **Known limits.** A disguised creature is still a creature in the view, not an object: a player
+  reading the network traffic can tell that the "chest" is in the creature list. Keeping that from
+  a client would need a creature projected as an object, a larger change left until a module needs
+  it. Entity ids reach clients, so an author must not give one away (`figure`, not `mimic`).
+
+**R5 review corrections (owner review of PR 36, 2026-12-16).**
+
+- **Miniatures follow identity.** The board built a miniature only for a new entity, so a revealed
+  creature kept its plain figure. A miniature now has an identity (template, faction, size); when
+  the view changes it, in either direction, the miniature is replaced in place, carrying its
+  position and any move in progress, and the old one is disposed. Identical updates rebuild
+  nothing; selection stays on the entity.
+- **Attitude is part of the disguise everywhere.** Narration contexts give a creature's attitude
+  only when the disguise no longer fools the narration audience, and a narration-safe copy of a
+  ruling context (path C) drops it for a disguised creature. A committed check whose bounds,
+  outcomes or preconditions name a disguised creature's attitude is interpreted alone and narrated
+  separately. Narration outcomes come from the server log, which keeps every attitude change: an
+  `NpcAttitudeChanged` the audience is still fooled about no longer becomes an outcome, so neither
+  the model nor the fallback summary can announce it. Refusal reasons the table may read name no
+  disguised attitude, and the mock GM's insight reads a disguised creature by trying to see
+  through it, never by stating its attitude.
+
+**Second review (PR 36, 2026-12-16): check prose.** A GM's committed check may name the truth
+in its own success or failure text ("the Stone Watcher stirs"). That stays valid for ruling and is
+kept on the record, but the narration context and the fallback summary read it. Now the session's
+`proseUnmasks` (the same name test grounding uses: the creature's true or template name as whole
+words, minus words of the disguise) decides per narration audience: a check text that unmasks for
+that audience reaches narration, and so the fallback, as a neutral "It works." or "It does not
+work."; a decline reason that does is left out. A check with such prose is never interpreted in a
+combined narrating call (path C splits). Once the audience knows the secret, the GM's words pass
+unchanged.
+
+**Third review (PR 36, 2026-12-16): recorded facts.** A GM's recorded fact (`narrative-event`,
+`promise` and the other fact categories) is its own words, kept in the journal and narrated. The
+session now refuses, as not possible now and with the whole ruling, a fact whose text
+`proseUnmasks` for its readers: the party for a fact the table hears (shared, or the actor's but
+not private), the party and the actor for a private one. The refusal names the creature by its
+disguise. Neutral facts, a private fact for a character who has seen through it, and any fact
+after the party has, are recorded as before.
+
+Regression tests: `packages/content/test/disguise.test.ts` (loader rules),
+`packages/session/test/disguise.test.ts` (projection, room description, party and private reveal,
+hidden attitude, refused rename, board, save and restore; facts naming the truth refused whole,
+private against shared readers, neutral and post-reveal facts kept) and `packages/gm/test/disguise.test.ts`
+(contexts under five GMs, narration-safe copies, grounding for the table and for a private
+listener, a creature described anew when unmasked; attitude hidden before a reveal, from the
+table after a private one, and narrated normally after a party reveal; the fallback summary; a
+check on a disguised attitude split from narration; check prose naming the truth neutralised for
+narration, fallback and table, split from path C, kept after a party reveal in the same roll, and
+neutralised for the table after a private reveal) and `packages/rendering/test/board-view.test.ts`
+(miniature replaced on reveal and on a disguising snapshot, kept on identical updates). Neutral
+fixture `disguiseAdventureData`.

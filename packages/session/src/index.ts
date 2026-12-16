@@ -34,6 +34,7 @@ export {
   type AdjudicationRecord,
   type AdjudicationTiming,
   type CreatureRecord,
+  type HolderKey,
   type KnowledgeRecord,
   type PlayerRecord,
   type SessionState,
@@ -106,6 +107,16 @@ export {
   REACH_FEET,
   shareRoom,
 } from './access';
+export {
+  disguiseHolds,
+  disguiseOf,
+  proseUnmasks,
+  shownDescription,
+  shownName,
+  shownNameOf,
+  trueDescription,
+  trueName,
+} from './disguise';
 export {
   holdersOfItem,
   itemLabel,

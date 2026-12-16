@@ -198,5 +198,6 @@ command). Implemented (R3): authored interactions, in `packages/session/src/inte
 (availability, the authored check and outcomes the session substitutes when the GM cites one by
 `interactionId` through `handlers/gm-stage.ts`), local recognition in
 `packages/gm/src/local-rulings.ts`, tool checks, and concealed features and containers in
-`packages/session/src/knowledge.ts`. Planned: NPC knowledge, disguises, escort, room-scoped GM
-context and a private content repository. Authoring standard: `docs/ADVENTURE_AUTHORING.md`.
+`packages/session/src/knowledge.ts`. Implemented (R5): disguised creatures, in
+`packages/session/src/disguise.ts` (who is fooled is knowledge of the `revealedBy` secret).
+Planned: escort and a private content repository. Authoring standard: `docs/ADVENTURE_AUTHORING.md`.

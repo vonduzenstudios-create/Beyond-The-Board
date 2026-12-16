@@ -1,0 +1,103 @@
+import type { Figure } from '@btb/content';
+import type { CreatureView } from '@btb/protocol';
+import { describe, expect, it } from 'vitest';
+import { BoardView } from '../src/board/board-view';
+import type { MiniatureView } from '../src/board/miniature-view';
+import { createSharedMaterials } from '../src/materials';
+
+/**
+ * Miniatures follow the projected identity of a creature (ADR 0024, R5): a disguised creature has
+ * no template in the view and is drawn with a plain figure; when it is seen through, or an older
+ * snapshot disguises it again, the miniature is replaced in place. Identical updates rebuild
+ * nothing.
+ */
+const figure = (primary: string): Figure => ({
+  build: 'average',
+  heightMeters: 1.6,
+  outfit: 'robe',
+  ears: 'round',
+  palette: { primary, secondary: '#222222', accent: '#333333', skin: '#444444' },
+  accessories: [],
+  effects: [],
+});
+const PLAIN = figure('#6b6b6b');
+const SENTINEL = figure('#aa0000');
+
+const disguised: CreatureView = {
+  entityId: 'figure',
+  name: 'Weathered statue',
+  faction: 'neutral',
+  size: 'medium',
+  position: { x: 120 * 3 + 60, y: 0, z: 120 * 2 + 60 },
+  controlledBy: null,
+  description: 'A weathered statue.',
+  effects: [],
+};
+const revealed: CreatureView = {
+  ...disguised,
+  templateId: 'stone-watcher',
+  name: 'Stone Watcher',
+  faction: 'hostile',
+  speedFeet: 30,
+  attitude: 'hostile',
+};
+
+function board() {
+  const view = new BoardView(createSharedMaterials());
+  const asked: (string | undefined)[] = [];
+  const figureFor = (templateId: string | undefined) => {
+    asked.push(templateId);
+    return templateId === undefined ? PLAIN : SENTINEL;
+  };
+  const mini = () => (view as unknown as { minis: Map<string, MiniatureView> }).minis.get('figure');
+  return { view, asked, figureFor, mini };
+}
+
+describe('board miniatures and disguises (ADR 0024 R5)', () => {
+  it('replaces the plain miniature when the creature is seen through, keeping place and selection', () => {
+    const { view, asked, figureFor, mini } = board();
+    view.syncCreatures([disguised], figureFor);
+    const first = mini()!;
+    view.setSelected('figure');
+    // Mid-move when the reveal arrives: the new miniature carries on from where the old one was.
+    view.playMove('figure', [{ col: 4, row: 2 }], {
+      ...disguised,
+      position: { x: 600, y: 0, z: 300 },
+    });
+    view.update(0.05);
+    const where = first.root.position.clone();
+
+    view.syncCreatures([revealed], figureFor);
+    const second = mini()!;
+    expect(second).not.toBe(first);
+    expect(second.identity).toBe('stone-watcher|hostile|medium');
+    expect(first.root.parent).toBeNull(); // the old one is disposed and removed
+    expect(second.root.position.equals(where)).toBe(true);
+    expect(asked).toEqual([undefined, 'stone-watcher']);
+    // Selection stays on the creature and follows the new miniature.
+    view.update(1);
+    expect(view.worldPointForCreature('figure')).toBeDefined();
+    expect((view as unknown as { selection: { visible: boolean } }).selection.visible).toBe(true);
+  });
+
+  it('rebuilds nothing on identical updates', () => {
+    const { view, asked, figureFor, mini } = board();
+    view.syncCreatures([revealed], figureFor);
+    const first = mini();
+    for (let i = 0; i < 3; i += 1) {
+      view.syncCreatures([{ ...revealed, effects: [] }], figureFor);
+    }
+    expect(mini()).toBe(first);
+    expect(asked).toEqual(['stone-watcher']);
+  });
+
+  it('goes back to the plain miniature when a snapshot disguises it again', () => {
+    const { view, asked, figureFor, mini } = board();
+    view.syncCreatures([revealed], figureFor);
+    const first = mini()!;
+    view.syncCreatures([disguised], figureFor);
+    expect(mini()).not.toBe(first);
+    expect(mini()!.identity).toBe('|neutral|medium');
+    expect(asked).toEqual(['stone-watcher', undefined]);
+  });
+});

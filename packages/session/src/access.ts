@@ -11,6 +11,7 @@ import {
 import { currentMap, creatureFootprint, edgeOf, objectCells, partyKnowsSecret } from './knowledge';
 import type { SessionState } from './state';
 import { requireLocation, type SessionWorld } from './world';
+import { shownNameOf } from './disguise';
 
 /**
  * Access (ADR 0023): whether a creature can physically reach something, or be heard by someone,
@@ -149,13 +150,8 @@ function regionNameAt(world: SessionWorld, locationId: string, cells: readonly G
   return undefined;
 }
 
-function nameOf(world: SessionWorld, state: SessionState, id: string): string {
-  const creature = state.creatures[id];
-  if (creature) {
-    return creature.name ?? world.content.creatures.get(creature.templateId)?.name ?? id;
-  }
-  return world.adventure.objects.find((object) => object.id === id)?.name ?? id;
-}
+/** Names in reasons the table may read: a disguised creature by its disguise (ADR 0024, R5). */
+const nameOf = shownNameOf;
 
 function where(world: SessionWorld, locationId: string, cells: readonly GridCell[]): string {
   const name = regionNameAt(world, locationId, cells);

@@ -137,6 +137,23 @@ export function npcUsesV2(npc: Npc): boolean {
   );
 }
 
+/**
+ * How a creature looks until the party sees through it (ADR 0024 §2, R5): a creature that passes
+ * for an object, an animal or someone else. Until a holder knows the secret `revealedBy`, every
+ * player-facing surface (projection, room descriptions, narration contexts, grounding, rejection
+ * messages) uses only `name` and `description`; the GM's ruling context keeps both. The secret is
+ * found like any other (search, telltale, an NPC telling it). Version 2.
+ */
+export const DisguiseSchema = z.strictObject({
+  /** What the party calls it while fooled: "an iron-bound chest". */
+  name: NonEmptyTextSchema,
+  /** What anyone looking at it sees while fooled. */
+  description: NonEmptyTextSchema,
+  /** A `lore` or `hidden-object` secret in the creature's location; knowing it lifts the disguise. */
+  revealedBy: ContentIdSchema,
+});
+export type Disguise = z.infer<typeof DisguiseSchema>;
+
 export const PlacementSchema = z.object({
   entityId: ContentIdSchema,
   templateId: ContentIdSchema,
@@ -146,6 +163,8 @@ export const PlacementSchema = z.object({
   faction: FactionSchema,
   /** Non-player characters the GM can talk for. Server-only fields are marked. */
   npc: NpcSchema.optional(),
+  /** Version 2 (R5): what it passes for until the party sees through it. Server-only. */
+  disguise: DisguiseSchema.optional(),
 });
 export type Placement = z.infer<typeof PlacementSchema>;
 
