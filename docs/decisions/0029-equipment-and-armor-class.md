@@ -1,0 +1,66 @@
+# ADR 0029: Equipment definitions and Armor Class
+
+Status: **Accepted** (owner decisions, 2026-12-16). Implemented for C2a: armour, Shields, starting
+equipment and derived Armor Class (`packages/rules/src/armor.ts`, `packages/content/src/item.ts`).
+Runtime item instances, weapons, coins, carrying capacity (C2b) and applying armour penalties to
+rolls (C2c) are planned.
+Date: 2026-12-16
+
+## Context
+
+The character track (ADR 0028) needs armour and Armor Class before it can describe a full
+character. The world already has one ownership system: objects carried by a creature
+(`carriedBy`), keys held by creatures (`state.keys`), one `custody` consequence and one
+`ItemTransferred` event, read through `session/src/possessions.ts`. Equipment must not become a
+second inventory beside it.
+
+## Decision
+
+1. **Item definitions are reusable content.** `content/items/*.json`, validated by
+   `ItemDefinitionSchema`, one entry per kind of item (Chain Mail, Shield), with provenance, weight
+   and cost. A definition is never owned; it describes. C2a has the kinds `armor` and `shield`;
+   other kinds arrive when something needs them.
+2. **Starting equipment is initial conditions only.** A character section lists
+   `equipment: [{ item, equipped }]`, references to definitions. It is read the way `keyHolders`
+   seeds keys: once equipment can change in play, the session's runtime record is authoritative
+   and the authored list never overwrites or duplicates it. Until then nothing in play changes
+   equipment, so the authored list is the whole truth.
+3. **Item instances are designed, not built.** When equipment first needs to change during play,
+   `ItemRef` gains a third kind, `{ kind: 'item', instanceId }`, held in an optional state field
+   defaulted from content (no save migration), moved by the existing `custody` consequence and read
+   through the existing possessions API: one authoritative ownership record. Keys and locks stay as
+   they are; a future physical key item references the existing lock relationship rather than
+   duplicating its ownership.
+4. **Carried is not equipped.** Only entries marked `equipped` give a benefit. At most one suit of
+   armour and one Shield may be equipped; content with two is rejected.
+5. **Armor Class is derived, never stored.** `defenses()` in `rules` takes the statistics, the
+   worn equipment, the creature's training and any other contributions, and returns Armor Class,
+   Speed and penalties, each total with its parts (value, label, provenance). Worn items carry their
+   definition's provenance: a value the item authors (its Armor Class, Shield bonus, Stealth
+   column) is attributed to the item, while a rule the SRD applies to any armour (Dexterity by
+   category, training penalties, the 10-foot Strength reduction) stays `srd-5.2.1`, so homebrew
+   armour is never credited to the SRD. Every total equals the sum of its parts; where Speed would
+   fall below 0, an explicit `implementation` part brings it back to 0.
+6. **Several base calculations, one in effect.** Unarmored (10 + Dexterity), worn armour and
+   feature bases (such as Unarmored Defense) are all candidates; each states when it is eligible
+   (no armour, no Shield). The highest eligible one is used by default; ties go to the first
+   listed. A caller may name another eligible base. Automatic selection is an implementation
+   convenience labelled `implementation`, not an SRD rule; the SRD lets the player choose. No
+   selection interface is built.
+7. **Contributions.** The single new input ADR 0028 §8 anticipated: a contribution names the
+   statistic it changes (`armor-class-base`, `armor-class`, `speed`, `d20-tests`, `ability-check`,
+   `spellcasting`) and carries its label and provenance. Equipment produces them now; class
+   features, spells, conditions and magic items will produce them later through the effect system
+   of ADR 0010. Only the targets a current source needs exist; this is not a general effects
+   engine.
+8. **Penalties are data until C2c.** Untrained armour (Disadvantage on Strength and Dexterity D20
+   Tests, no spellcasting), a missed Strength requirement (Speed −10 feet) and Stealth
+   Disadvantage are derived and reported, but nothing in play applies them yet.
+
+## Consequences
+
+- No change to protocol, saves, session state, GM context or existing adventure content. Wren and
+  the adventures have no character section, so they derive no defenses.
+- A new kind of content (`items`) joins the bundle; the client and the content tools load it.
+- Monsters keep their stat-block Armor Class (natural armour included, SRD p. 254); deriving it is
+  phase 7.

@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "id": "ring-mail",
+  "name": "Ring Mail",
+  "kind": "armor",
+  "provenance": "srd-5.2.1",
+  "weightLb": 40,
+  "costCp": 3000,
+  "armor": {
+    "category": "heavy",
+    "baseArmorClass": 14,
+    "stealthDisadvantage": true
+  }
+}

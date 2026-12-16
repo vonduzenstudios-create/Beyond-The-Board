@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "id": "studded-leather-armor",
+  "name": "Studded Leather Armor",
+  "kind": "armor",
+  "provenance": "srd-5.2.1",
+  "weightLb": 13,
+  "costCp": 4500,
+  "armor": {
+    "category": "light",
+    "baseArmorClass": 12,
+    "stealthDisadvantage": false
+  }
+}

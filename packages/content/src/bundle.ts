@@ -19,7 +19,12 @@ import {
   type Adventure,
 } from './adventure';
 import { conditionLeaves, type Condition } from './conditions';
-import { CreatureTemplateSchema, type CreatureTemplate } from './creature';
+import {
+  CreatureTemplateSchema,
+  startingEquipmentProblems,
+  type CreatureTemplate,
+} from './creature';
+import { ItemDefinitionSchema, type ItemDefinition } from './item';
 import {
   ComparisonScenarioSchema,
   GameMasterProfileSchema,
@@ -33,6 +38,8 @@ export interface ContentBundle {
   readonly comparisonScenarios: ReadonlyMap<string, ComparisonScenario>;
   readonly creatures: ReadonlyMap<string, CreatureTemplate>;
   readonly adventures: ReadonlyMap<string, Adventure>;
+  /** Item definitions (C2a). */
+  readonly items: ReadonlyMap<string, ItemDefinition>;
 }
 
 /** Raw files as loaded from disk or bundled by Vite: a source path and its parsed JSON. */
@@ -46,6 +53,8 @@ export interface RawContent {
   readonly comparisonScenarios: readonly RawContentFile[];
   readonly creatures: readonly RawContentFile[];
   readonly adventures: readonly RawContentFile[];
+  /** `items/*.json` (C2a). Omitted: none. */
+  readonly items?: readonly RawContentFile[];
 }
 
 export interface ContentProblem {
@@ -90,6 +99,7 @@ export function loadContent(raw: RawContent): ContentLoadResult {
   const comparisonScenarios = parseAll(raw.comparisonScenarios, ComparisonScenarioSchema, problems);
   const creatures = parseAll(raw.creatures, CreatureTemplateSchema, problems);
   const adventures = parseAll(raw.adventures, AdventureSchema, problems);
+  const items = parseAll(raw.items ?? [], ItemDefinitionSchema, problems);
 
   const defaults = [...gameMasters.values()].filter((gm) => gm.isDefault);
   if (gameMasters.size > 0 && defaults.length !== 1) {
@@ -111,9 +121,17 @@ export function loadContent(raw: RawContent): ContentLoadResult {
   for (const adventure of adventures.values()) {
     checkAdventure(adventure, creatures, problems);
   }
+  for (const template of creatures.values()) {
+    for (const message of startingEquipmentProblems(template, items)) {
+      problems.push({ path: `creatures/${template.id}`, message });
+    }
+  }
 
   if (problems.length > 0) return { ok: false, problems };
-  return { ok: true, bundle: { gameMasters, comparisonScenarios, creatures, adventures } };
+  return {
+    ok: true,
+    bundle: { gameMasters, comparisonScenarios, creatures, adventures, items },
+  };
 }
 
 function checkAdventure(

@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "id": "chain-mail",
+  "name": "Chain Mail",
+  "kind": "armor",
+  "provenance": "srd-5.2.1",
+  "weightLb": 55,
+  "costCp": 7500,
+  "armor": {
+    "category": "heavy",
+    "baseArmorClass": 16,
+    "strengthRequirement": 13,
+    "stealthDisadvantage": true
+  }
+}

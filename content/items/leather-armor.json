@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "id": "leather-armor",
+  "name": "Leather Armor",
+  "kind": "armor",
+  "provenance": "srd-5.2.1",
+  "weightLb": 10,
+  "costCp": 1000,
+  "armor": {
+    "category": "light",
+    "baseArmorClass": 11,
+    "stealthDisadvantage": false
+  }
+}

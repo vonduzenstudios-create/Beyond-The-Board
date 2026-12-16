@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "id": "hide-armor",
+  "name": "Hide Armor",
+  "kind": "armor",
+  "provenance": "srd-5.2.1",
+  "weightLb": 12,
+  "costCp": 1000,
+  "armor": {
+    "category": "medium",
+    "baseArmorClass": 12,
+    "stealthDisadvantage": false
+  }
+}

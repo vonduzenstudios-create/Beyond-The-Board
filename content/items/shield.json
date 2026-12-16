@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "id": "shield",
+  "name": "Shield",
+  "kind": "shield",
+  "provenance": "srd-5.2.1",
+  "weightLb": 6,
+  "costCp": 1000,
+  "shield": {
+    "armorClassBonus": 2
+  }
+}
