@@ -10,3 +10,6 @@ test-results/
 playwright-report/
 .DS_Store
 .data/
+
+# A clone of the private content repository (ADR 0024 §6). Never commit it.
+content-private/

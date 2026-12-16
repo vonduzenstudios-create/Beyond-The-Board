@@ -23,3 +23,8 @@ read secrets in devtools. Acceptable for development; not for distribution.
 separate private content repository that only the server loads, and the client stops reading adventure content
 (it already renders the map from the projected view). The field-level public/secret split for
 shipping builds stays planned here.
+
+2026-12-16 (R7, implemented): the server reads a private content root that no client bundles;
+the client takes adventure titles, miniatures and the character card from the server's messages
+and public templates, and `pnpm check:bundle` fails the build if private fixture text reaches it.
+Public adventures are still bundled whole for local play.

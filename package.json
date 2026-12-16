@@ -21,9 +21,10 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "validate:content": "tsx tools/validate-content.ts",
+    "check:bundle": "tsx tools/check-bundle.ts",
     "bench:gm": "tsx apps/server/src/bench.ts",
     "bench:dice": "tsx tools/dice-bench.ts",
-    "check": "pnpm typecheck && pnpm lint && pnpm format:check && pnpm validate:content && pnpm test && pnpm build",
+    "check": "pnpm typecheck && pnpm lint && pnpm format:check && pnpm validate:content && pnpm test && pnpm build && pnpm check:bundle",
     "format": "prettier --write .",
     "format:check": "prettier --check ."
   },

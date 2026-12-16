@@ -1,0 +1,19 @@
+{
+  "id": "vault",
+  "name": "Vault",
+  "map": {
+    "layout": ["########", "#AAABBB#", "#AAABBB#", "########"],
+    "regions": {
+      "A": { "id": "front", "name": "Front Room" },
+      "B": { "id": "back", "name": "Back Room" }
+    },
+    "edges": []
+  },
+  "rooms": [
+    {
+      "regionId": "front",
+      "description": "A bare front room with a desk.",
+      "gmNotes": "PRIVATE-CANARY-7Q4Z room notes."
+    }
+  ]
+}

@@ -661,6 +661,9 @@ summary:focus-visible {
   gap: 0.4rem;
   font-size: 0.85rem;
 }
+.play__adventure {
+  flex-basis: 100%;
+}
 .roll {
   padding: 0.6rem;
   border: 1px solid var(--accent);

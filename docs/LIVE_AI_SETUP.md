@@ -71,6 +71,9 @@ Then open **http://localhost:5173/?server=ws://127.0.0.1:8787**.
   at 80% of a limit; at a limit the GM declines further actions until the next day, session or
   month.
 - **New game** starts a fresh scenario on the server for everyone; pick another GM and play again.
+  When the server has more than one adventure, New game also offers a choice of adventure (by
+  title). Adventures in the private content root (`content-private/` in the repository folder,
+  or `--content-private <dir>`) appear there too; they are played only through the server.
 - The server window prints one line per Claude request: stage, time, time to first token, tokens
   (input, cache read, cache write, output) and cost.
 - Stop with Ctrl+C. Restarting resumes the game where it was.

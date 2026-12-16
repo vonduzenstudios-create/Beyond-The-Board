@@ -5,7 +5,8 @@
   "description": "Node scripts: content validation, the mock GM benchmark, the dice benchmark and repository checks.",
   "type": "module",
   "exports": {
-    "./content-files": "./content-files.ts"
+    "./content-files": "./content-files.ts",
+    "./bundle-secrecy": "./bundle-secrecy.ts"
   },
   "dependencies": {
     "@btb/content": "workspace:*",

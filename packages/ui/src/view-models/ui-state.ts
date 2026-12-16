@@ -1,4 +1,4 @@
-import type { PlayerView, ServerInfo } from '@btb/protocol';
+import type { AdventureChoice, PlayerView, ServerInfo } from '@btb/protocol';
 import { signal, type Signal } from '@preact/signals-core';
 
 /**
@@ -36,6 +36,8 @@ export interface UiState {
   readonly connection: Signal<'connecting' | 'connected' | 'error'>;
   /** The game server's GM model and spend, when playing on a server (ADR 0021). */
   readonly server: Signal<ServerInfo | undefined>;
+  /** Adventures a new game can start with: the server's list, or the bundled public ones (R7). */
+  readonly adventures: Signal<readonly AdventureChoice[]>;
   readonly gridVisible: Signal<boolean>;
   readonly perfVisible: Signal<boolean>;
   readonly perf: Signal<PerfStats | undefined>;
@@ -62,6 +64,7 @@ export function createUiState(): UiState {
     view: signal(undefined),
     connection: signal('connecting'),
     server: signal(undefined),
+    adventures: signal([]),
     gridVisible: signal(false),
     perfVisible: signal(false),
     perf: signal(undefined),

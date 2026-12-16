@@ -3,12 +3,18 @@ import { createServer, type IncomingMessage } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import type { Duplex } from 'node:stream';
 import type { ContentBundle } from '@btb/content';
-import { decodeControlMessage, encodeMessage, type ControlMessage } from '@btb/protocol';
+import {
+  decodeControlMessage,
+  encodeMessage,
+  type AdventureChoice,
+  type ControlMessage,
+} from '@btb/protocol';
 import {
   createGameSession,
   createInitialState,
   createSessionHost,
   createWorld,
+  type GameSession,
   type HostConnection,
   type SessionHost,
   type SessionSetup,
@@ -39,10 +45,12 @@ export interface GameServerOptions {
   /** The session's own directory (journal, snapshots, recorded GM responses, lock). */
   readonly sessionDir: string;
   /**
-   * Used when `sessionDir` holds no session yet, and for every new game. Each call should give
-   * a new session id: spend records and recorded responses are keyed by it.
+   * Used when `sessionDir` holds no session yet (with no adventure id: the server's default), and
+   * for every new game (with the adventure picked, or the current one). Each call should give a
+   * new session id: spend records and recorded responses are keyed by it. Throws when the
+   * adventure cannot be hosted with this server's players.
    */
-  readonly newSession: () => NewSessionSetup;
+  readonly newSession: (adventureId?: string) => NewSessionSetup;
   readonly port: number;
   /** Interface to listen on. Defaults to loopback: there is no player authentication yet. */
   readonly hostname?: string;
@@ -136,19 +144,31 @@ export async function startGameServer(options: GameServerOptions): Promise<GameS
     type: 'error',
     message: 'The game is paused: the server could not save. The owner has been told.',
   });
+  // Titles only: a client learns nothing else about an adventure until it plays it (ADR 0024 §6).
+  const adventures: AdventureChoice[] = [...options.content.adventures.values()]
+    .map((adventure) => ({ id: adventure.id, title: adventure.title }))
+    .sort((a, b) => a.title.localeCompare(b.title) || a.id.localeCompare(b.id));
   const sendInfo = (socket: WebSocket): void => {
-    if (options.gm)
-      sendRaw(socket, encodeMessage({ type: 'server-info', info: options.gm.info() }));
+    if (options.gm) {
+      sendRaw(
+        socket,
+        encodeMessage({ type: 'server-info', info: { ...options.gm.info(), adventures } }),
+      );
+    }
   };
 
-  const openSlot = (): { slot: Slot; opened: GameServer['opened'] } => {
+  /** A fresh session, built in memory: nothing is written or set aside if this throws. */
+  const freshSession = (adventureId?: string): GameSession => {
+    const setup = options.newSession(adventureId);
+    const world = createWorld(options.content, setup.adventureId);
+    return createGameSession(world, createInitialState(world, setup));
+  };
+
+  const openSlot = (fresh?: GameSession): { slot: Slot; opened: GameServer['opened'] } => {
     const created = !sessionExists(options.sessionDir);
     let result: OpenResult;
     if (created) {
-      const setup = options.newSession();
-      const world = createWorld(options.content, setup.adventureId);
-      const fresh = createGameSession(world, createInitialState(world, setup));
-      result = createStoredSession(options.sessionDir, fresh, storeOptions);
+      result = createStoredSession(options.sessionDir, fresh ?? freshSession(), storeOptions);
     } else {
       result = openStoredSession(options.sessionDir, storeOptions);
     }
@@ -213,11 +233,11 @@ export async function startGameServer(options: GameServerOptions): Promise<GameS
     sendInfo(socket);
   };
 
-  const newGame = (): void => {
+  const newGame = (fresh: GameSession): void => {
     closeSlot(slot);
     const aside = setSessionAside(options.sessionDir, 'ended');
     if (aside) log(`Previous session moved to ${aside}`);
-    ({ slot } = openSlot());
+    ({ slot } = openSlot(fresh));
     log(`New game: session "${slot.session.getState().sessionId}"`);
     for (const [socket, { playerId, connection }] of [...sockets]) {
       connection.close();
@@ -237,8 +257,25 @@ export async function startGameServer(options: GameServerOptions): Promise<GameS
       return;
     }
     if (message.type === 'new-game') {
+      const adventureId = message.adventureId ?? slot.session.getState().adventureId;
+      if (!options.content.adventures.has(adventureId)) {
+        reply('This server has no such adventure.');
+        return;
+      }
+      // Built before anything is closed or moved: an adventure this server cannot host (its
+      // players' characters are not in it) leaves the current game as it was.
+      let fresh: GameSession;
       try {
-        newGame();
+        fresh = freshSession(adventureId);
+      } catch (error) {
+        console.error('[btb] could not set up the adventure', adventureId, error);
+        reply(
+          `This server cannot start that adventure: ${error instanceof Error ? error.message : 'see the server console'}.`,
+        );
+        return;
+      }
+      try {
+        newGame(fresh);
       } catch (error) {
         console.error('[btb] could not start a new game', error);
         reply('The server could not start a new game. See the server console.');

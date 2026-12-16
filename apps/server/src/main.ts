@@ -1,10 +1,9 @@
 import { randomInt } from 'node:crypto';
-import { join, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { loadContent } from '@btb/content';
 import type { PlayerSetup } from '@btb/session';
-import { readContentFolder } from '@btb/tools/content-files';
+import { privateContentRoot, PUBLIC_CONTENT_ROOT, readAllContent } from '@btb/tools/content-files';
 import { AnthropicGmProvider, createAnthropicClient } from './gm/anthropic-provider';
 import { realClock } from './gm/clock';
 import { DEFAULT_GM_CONFIG_PATH, loadGmConfig, type AnthropicProfile } from './gm/config';
@@ -29,9 +28,16 @@ import { sessionHolder } from './session-store';
  *   --hostname <addr>     default 127.0.0.1 (there is no player authentication yet)
  *   --data-dir <path>     default .data/server (sessions, and the spend ledger in spend/)
  *   --session <id>        default "default"
- *   --adventure <id>      for a new session, default "proving-grounds"
- *   --player <id:chars>   for a new session, repeatable; the first is the host.
- *                         default "player-1:hero"
+ *   --adventure <id>      for a new session, default "proving-grounds"; the host may pick
+ *                         another of the loaded adventures for each new game (R7)
+ *   --player <id[:chars]> for a new session, repeatable; the first is the host. Without
+ *                         characters, the host plays every party character of the adventure
+ *                         that no other player was given. default "player-1"
+ *   --content-dir <path>  the public content folder (default content/)
+ *   --content-private <path>
+ *                         the private content root (ADR 0024 §6; default content-private/
+ *                         when it exists). Its adventures play only through this server.
+ *   --public-only         ignore any private content root
  *   --allow-origin <url>  browser origin allowed besides loopback, repeatable
  *   --reset               set the session's directory aside and start the scenario afresh
  *   --gm <profile>        GM model profile from the GM config (default: its defaultProfile)
@@ -48,9 +54,11 @@ const { values } = parseArgs({
     'data-dir': { type: 'string', default: '.data/server' },
     session: { type: 'string', default: 'default' },
     adventure: { type: 'string', default: 'proving-grounds' },
-    player: { type: 'string', multiple: true, default: ['player-1:hero'] },
+    player: { type: 'string', multiple: true, default: ['player-1'] },
     'allow-origin': { type: 'string', multiple: true, default: [] },
     'content-dir': { type: 'string' },
+    'content-private': { type: 'string' },
+    'public-only': { type: 'boolean', default: false },
     reset: { type: 'boolean', default: false },
     gm: { type: 'string' },
     'gm-config': { type: 'string', default: DEFAULT_GM_CONFIG_PATH },
@@ -62,11 +70,22 @@ if (!/^[A-Za-z0-9_-]{1,64}$/.test(values.session)) {
   fail(`Session ids are letters, digits, "-" and "_": "${values.session}"`);
 }
 
-const contentRoot =
-  values['content-dir'] ?? join(fileURLToPath(new URL('.', import.meta.url)), '../../../content');
-const loaded = loadContent(readContentFolder(contentRoot));
+const contentRoot = values['content-dir'] ?? PUBLIC_CONTENT_ROOT;
+const privateRoot = privateContentRoot(values['public-only'] ? false : values['content-private']);
+const loaded = loadContent(readAllContent(contentRoot, privateRoot));
 if (!loaded.ok) {
   fail(`Invalid content:\n  ${loaded.problems.map((p) => `${p.path}: ${p.message}`).join('\n  ')}`);
+}
+const content = loaded.bundle;
+if (privateRoot) {
+  console.info(
+    `Private content root ${privateRoot}: ${loaded.bundle.privateAdventures?.size ?? 0} adventure(s).`,
+  );
+}
+if (!loaded.bundle.adventures.has(values.adventure)) {
+  fail(
+    `No adventure "${values.adventure}". Loaded: ${[...loaded.bundle.adventures.keys()].join(', ')}`,
+  );
 }
 
 const gmConfig = loadGmConfig(values['gm-config']);
@@ -143,7 +162,7 @@ const gm = new ServerGm({
   },
 });
 
-const players: PlayerSetup[] = values.player.map((spec, index) => {
+const playerSpecs = values.player.map((spec, index) => {
   const [playerId = '', characters = ''] = spec.split(':');
   return {
     playerId,
@@ -153,17 +172,29 @@ const players: PlayerSetup[] = values.player.map((spec, index) => {
   };
 });
 
+/** The players for an adventure: a host with no characters given plays the rest of the party. */
+function playersFor(adventureId: string): PlayerSetup[] {
+  const adventure = content.adventures.get(adventureId)!;
+  const given = new Set(playerSpecs.flatMap((player) => player.characterIds));
+  const rest = adventure.placements
+    .filter((placement) => placement.faction === 'party' && !given.has(placement.entityId))
+    .map((placement) => placement.entityId);
+  return playerSpecs.map((player) =>
+    player.isHost && player.characterIds.length === 0 ? { ...player, characterIds: rest } : player,
+  );
+}
+
 const extraOrigins = new Set(values['allow-origin']);
 try {
   const server = await startGameServer({
     content: loaded.bundle,
     sessionDir,
-    newSession: () => ({
-      adventureId: values.adventure,
+    newSession: (adventureId = values.adventure) => ({
+      adventureId,
       // Unique per playthrough: spend records and recorded GM responses are keyed by it.
       sessionId: `${values.session}-${Date.now().toString(36)}`,
       seed: randomInt(1, 2 ** 31),
-      players,
+      players: playersFor(adventureId),
     }),
     port: Number(values.port),
     hostname: values.hostname,

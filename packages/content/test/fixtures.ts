@@ -1149,3 +1149,82 @@ export function criminalRogueData(
     ...overrides,
   });
 }
+
+/**
+ * An adventure split into the module layout (ADR 0024 §6, R7): adventure.json, cast.json,
+ * objects.json and one locations/<id>.json per location, its rooms inside it.
+ */
+export function moduleFiles(
+  data: Record<string, unknown>,
+  folder = 'adventures/test',
+): RawContentFile[] {
+  const {
+    locations = [],
+    rooms = [],
+    placements,
+    objects,
+    secrets,
+    interactions,
+    ...main
+  } = data as Record<string, unknown> & {
+    locations?: Record<string, unknown>[];
+    rooms?: Record<string, unknown>[];
+  };
+  const files: RawContentFile[] = [
+    { path: `${folder}/adventure.json`, data: main },
+    { path: `${folder}/cast.json`, data: { placements } },
+    {
+      path: `${folder}/objects.json`,
+      data: {
+        ...(objects !== undefined ? { objects } : {}),
+        ...(secrets !== undefined ? { secrets } : {}),
+        ...(interactions !== undefined ? { interactions } : {}),
+      },
+    },
+  ];
+  for (const location of locations) {
+    const own = rooms
+      .filter((room) => room['locationId'] === location['id'])
+      .map(({ locationId: _omit, ...room }) => room);
+    files.push({
+      path: `${folder}/locations/${String(location['id'])}.json`,
+      data: { ...location, ...(own.length > 0 ? { rooms: own } : {}) },
+    });
+  }
+  return files;
+}
+
+/** A handout file's Markdown (R7). */
+export function handoutSource(fields: Record<string, string>, text: string): string {
+  const lines = Object.entries(fields).map(([key, value]) => `${key}: ${value}`);
+  return ['---', ...lines, '---', '', text, ''].join('\n');
+}
+
+/**
+ * The test dungeon at schema version 2 in the module layout, with two handouts: a map revealed
+ * by the vault door (a party discovery) and a note revealed by the guard's debt (lore a single
+ * character can learn privately). Neutral; every handout text carries a canary.
+ */
+export function handoutRawContent(overrides: Record<string, unknown> = {}): RawContent {
+  const raw = rawContent();
+  return {
+    ...raw,
+    adventures: [
+      ...moduleFiles(adventureData({ schemaVersion: 2, ...overrides })),
+      {
+        path: 'adventures/test/handouts/vault-map.md',
+        data: handoutSource(
+          { id: 'vault-map', title: 'A map of the vault', revealedBy: 'vault-door' },
+          'A rough sketch of the den.\n\nCANARY-HANDOUT-MAP: the vault lies under the den floor.',
+        ),
+      },
+      {
+        path: 'adventures/test/handouts/debt-note.md',
+        data: handoutSource(
+          { id: 'debt-note', title: 'An IOU', revealedBy: 'guard-debt' },
+          'CANARY-HANDOUT-NOTE: the guard owes three silver.',
+        ),
+      },
+    ],
+  };
+}

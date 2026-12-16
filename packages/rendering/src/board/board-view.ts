@@ -114,7 +114,8 @@ export class BoardView {
   /** Adds, updates and removes miniatures to match the view. Moves are animated separately. */
   syncCreatures(
     creatures: readonly CreatureView[],
-    figureFor: (templateId: string | undefined) => Figure | undefined,
+    /** Its look: from the view's miniature, or a plain figure for one the view does not identify. */
+    figureFor: (creature: CreatureView) => Figure | undefined,
   ): void {
     const seen = new Set<string>();
     for (const creature of creatures) {
@@ -123,7 +124,7 @@ export class BoardView {
       // Same creature, same look: nothing to rebuild. A changed template, faction or size (a
       // disguise seen through, or restored by an older snapshot) replaces the miniature in place.
       if (current?.identity === miniatureIdentity(creature)) continue;
-      const figure = figureFor(creature.templateId);
+      const figure = figureFor(creature);
       if (!figure) continue;
       const mini = new MiniatureView(creature, figure, this.materials);
       if (current) {

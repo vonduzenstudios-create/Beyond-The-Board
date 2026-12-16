@@ -2,9 +2,9 @@
 
 Status: **Accepted** (owner, 2026-12-15). R2 (PR 18), R3 (PR 20), R4a (PR 23) and R4b (room-scoped
 context, budget, primer, `contextRichness`, `authoringGap`, room lines, and four live playtest
-corrections; PR 25) and R5 (disguised creatures, PR 36) are implemented; R6 (escort) is
-implemented and awaiting independent review; R7 and R8 are planned as phase 3 step 5
-(`docs/ROADMAP.md`). Authoring standard: `docs/ADVENTURE_AUTHORING.md`.
+corrections; PR 25), R5 (disguised creatures, PR 36) and R6 (escort, PR 39) are implemented; R7
+(the module loader, handouts, the private content root and the adventure picker) is implemented
+and awaiting independent review; R8 is planned as phase 3 step 5 (`docs/ROADMAP.md`). Authoring standard: `docs/ADVENTURE_AUTHORING.md`.
 Date: 2026-12-15
 
 ## Context
@@ -229,7 +229,9 @@ root covers development until then.
    a revised premise; `PROJECT_VISION.md` §16 and Appendix A are amended. Unpublished details stay
    in the private content repository.
 3. **Private content repository.** A separate private GitHub repository holds authored adventures
-   (§6). It is documented here and will be created when R7 needs it.
+   (§6). R7 implements the engine side (the server's private content root) and documents the
+   repository; the repository itself is not created yet (it holds content, so it is created with
+   R8 or when the owner asks).
 4. **Phase placement.** Minimal escort and the simplified solo companion are in phase 3 step 5
    (owner decision D4); permanent companions and their behaviour stay in phase 8.
 5. **Interaction words** help recognize obvious actions and never limit what players may say
@@ -668,7 +670,7 @@ neutralised for the table after a private reveal) and `packages/rendering/test/b
 (miniature replaced on reveal and on a disguising snapshot, kept on identical updates). Neutral
 fixture `disguiseAdventureData`.
 
-**R6 (implemented, awaiting independent review).** Escort and the simplified solo companion (§2,
+**R6 (implemented, PR 39).** Escort and the simplified solo companion (§2,
 "Escort"; owner decision D4), with these choices made while building it:
 
 - **Vocabulary.** `{ category: 'escort', npcId, leaderId }` and `{ category: 'end-escort', npcId }`
@@ -756,3 +758,60 @@ no reassignment of an escort by asking, a persuasion check bringing
 an indifferent NPC along, `wouldGo` kept
 from narration, the hiring interaction through the GM, the fallback summary). Neutral fixture
 `escortAdventureData`.
+
+**R7 (implemented, awaiting independent review).** The module loader, handouts, the private content
+root (§6) and the adventure picker. Protocol version 13; saves unchanged (handouts derive from
+knowledge).
+
+- **Module layout.** One folder per adventure: `adventure.json` (required), `cast.json`
+  (`placements`), `objects.json` (`objects`, `secrets`, `interactions`), `locations/<id>.json` (a
+  location and its `rooms`, which take the location's id) and `handouts/<id>.md`
+  (`packages/content/src/module.ts`). Each key lives in exactly one file, each part is checked
+  against its own strict schema so a problem names the file it is in, and the assembled document
+  is validated by `AdventureSchema` as before. A single `adventure.json` (the Old Crypt) loads
+  unchanged. A file id must match its file name.
+- **Handouts.** Front matter `id`, `title`, `revealedBy` (a secret of the same adventure), then
+  plain text (paragraphs split at blank lines). Schema version 2 only. A handout reaches a player
+  once a knowledge holder whose knowledge reaches them (the party, or their own character) knows
+  that secret: the party's discovery shows it to the table, a character's private discovery to
+  its player alone (`private: true`), the same rule as the journal (ADR 0027). Text only (owner
+  decision D4): the optional **image** that §2 mentions is deferred until something can serve
+  files to a client; the loader rejects an `image` field rather than ignore it. GM contexts are
+  unchanged: a handout is player-facing text that adds nothing the secret's clue does not.
+- **Private content root.** The server (`pnpm game-server`, `serve`, `serve:live`) and
+  `pnpm validate:content` read a second root with `--content-private <dir>`, or the conventional
+  in-tree clone `content-private/` when it exists (git-ignored); `--public-only` turns it off.
+  It holds `adventures/` and `creatures/` only (GM profiles and the SRD catalog stay public, since
+  the client bundles them). Its files are marked private; problems name them `[private]/...`. Ids
+  must be unique across both roots. Two loader rules keep the client working without private
+  content: a public adventure places only public creatures, and every party character uses a
+  public template (the client reads the character card from it).
+- **No adventure content in the client.** `apps/client/src/app/bootstrap.ts` no longer reads the
+  adventure: in server play the adventure list comes from `server-info` (`adventures`: id and
+  title only, sorted by title), miniatures from creature views (`CreatureView.miniature`, absent
+  while a disguise holds, like `templateId`), and the character card from the public template the
+  view names. The figure schema moved from `content` to `core` so the protocol can carry it.
+  Local play still bundles public adventures only, in the same module layout.
+- **Adventure picker.** New game offers the adventures by title when there is more than one. On
+  the server the host sends `new-game` with an `adventureId`; the server builds the new session in
+  memory first and refuses an unknown adventure, or one whose characters do not fit its players
+  (`--player` names them; a host given none plays every party character), leaving the current
+  game untouched. Locally the page reloads with `?adventure=<id>`.
+- **Guard.** `pnpm check:bundle` (last step of `pnpm check`, so also of the Pages build) fails if
+  any file of the client build contains the canary `PRIVATE-CANARY-7Q4Z` from the neutral private
+  fixture (`tools/fixtures/private-content`), any of its long texts, titles or adventure ids, or
+  those of a private content root present on the machine. It names files, never the text found.
+- **Private repository (documented, not created).** Layout: `adventures/<id>/` in the module
+  layout, `creatures/` for the NPCs they place, and walkthrough tests. Its CI checks out the
+  engine at a pinned commit and runs `pnpm validate:content --content-private <checkout>` and its
+  tests. On the owner's PC it is cloned as `content-private/` beside the engine.
+
+Regression tests: `packages/content/test/module.test.ts` (layout, split equals single file, one
+key one file, problems named by part file, location file names and room locations, handouts and
+their front matter, version 2, the private root's limits, template origins, ids unique across
+roots), `packages/session/test/handouts.test.ts` (nothing before the secret, a party discovery to
+the table, a private discovery to its player only, miniatures and disguises),
+`apps/server/test/private-content.test.ts` (merging the fixture root, the adventure list without
+any private text, picking an adventure, refusing an unknown one or one the server cannot host
+with the game kept, the build guard's matching) and `packages/ui/test/adventure.test.ts`
+(handout notices, the card's template, paragraphs).

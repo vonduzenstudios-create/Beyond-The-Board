@@ -1,6 +1,8 @@
 import { TERMS } from '@btb/core';
 import type { IntentType } from '@btb/rules';
 import { useEffect, useRef, useState } from 'preact/hooks';
+import type { AdventureChoice } from '@btb/protocol';
+import { paragraphs } from '../view-models/adventure';
 import { signed, type CharacterSheet } from '../view-models/character';
 import { INTENT_LABELS, secondsLeft, type PlayModel, type RollPrompt } from '../view-models/play';
 import type { UiState } from '../view-models/ui-state';
@@ -9,8 +11,8 @@ export interface PlayPanelProps {
   readonly ui: UiState;
   readonly play: PlayModel;
   readonly character: CharacterSheet | undefined;
-  /** Starts over from the beginning, back to choosing a GM. */
-  readonly newGame: () => void;
+  /** Starts over from the beginning, back to choosing a GM: the adventure picked, or this one. */
+  readonly newGame: (adventureId?: string) => void;
 }
 
 const INTENTS = Object.keys(INTENT_LABELS) as IntentType[];
@@ -81,8 +83,28 @@ export function PlayPanel({ ui, play, character, newGame }: PlayPanelProps) {
           </ul>
         )}
       </details>
+      {view.handouts.length > 0 && (
+        <details class="play__drawer">
+          <summary>Handouts ({view.handouts.length})</summary>
+          <ul class="play__journal">
+            {view.handouts.map((handout) => (
+              <li key={handout.id}>
+                <strong>{handout.title}</strong>
+                {handout.private && <span class="badge">Only you</span>}
+                {paragraphs(handout.text).map((paragraph, index) => (
+                  <p key={index}>{paragraph}</p>
+                ))}
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
       {character && <CharacterCard sheet={character} />}
-      <NewGame newGame={newGame} />
+      <NewGame
+        newGame={newGame}
+        adventures={ui.adventures.value}
+        currentAdventureId={view.adventureId}
+      />
     </aside>
   );
 }
@@ -405,14 +427,48 @@ function CharacterCard({ sheet }: { readonly sheet: CharacterSheet }) {
   );
 }
 
-function NewGame({ newGame }: { readonly newGame: () => void }) {
+/**
+ * Starts a new game, with a picker when there is more than one adventure (ADR 0024, R7): the
+ * server's list (private adventures included, by title only) or the bundled public ones.
+ */
+function NewGame({
+  newGame,
+  adventures,
+  currentAdventureId,
+}: {
+  readonly newGame: (adventureId?: string) => void;
+  readonly adventures: readonly AdventureChoice[];
+  readonly currentAdventureId: string;
+}) {
   const [confirming, setConfirming] = useState(false);
+  const [picked, setPicked] = useState(currentAdventureId);
+  const choosing = adventures.length > 1;
   return (
     <div class="play__new-game">
       {confirming ? (
         <>
+          {choosing && (
+            <label class="play__adventure">
+              Adventure{' '}
+              <select
+                class="hud__select"
+                value={picked}
+                onChange={(event) => setPicked((event.target as HTMLSelectElement).value)}
+              >
+                {adventures.map((adventure) => (
+                  <option key={adventure.id} value={adventure.id}>
+                    {adventure.title}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
           <span>Start over? This adventure’s progress is lost.</span>
-          <button type="button" class="button button--small" onClick={newGame}>
+          <button
+            type="button"
+            class="button button--small"
+            onClick={() => newGame(choosing ? picked : undefined)}
+          >
             Start over
           </button>
           <button

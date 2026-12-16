@@ -19,9 +19,14 @@ import {
   createGmSelectionModel,
   createPlayModel,
   createUiState,
+  newHandouts,
+  ownTemplateId,
+  type CharacterSheet,
 } from '@btb/ui';
+import type { ContentBundle } from '@btb/content';
+import type { PlayerView } from '@btb/protocol';
 import type { RollMethod } from '@btb/rules';
-import { effect } from '@preact/signals';
+import { computed, effect } from '@preact/signals';
 import { h, render } from 'preact';
 import { Timer, type Vector3 } from 'three';
 import { installXrEmulatorIfRequested } from '../dev/xr-emulator';
@@ -45,12 +50,20 @@ export interface BootstrapTargets {
 }
 
 /**
- * Phase 3 plays the test dungeon with a single player: in this browser with the mock GM, or on the
- * game server (`?server=ws://127.0.0.1:8787`), where the GM can run on Claude (ADR 0021).
+ * Phase 3 plays with a single player: in this browser with the mock GM and a bundled public
+ * adventure (`?adventure=<id>`, the test dungeon by default), or on the game server
+ * (`?server=ws://127.0.0.1:8787`), where the GM can run on Claude (ADR 0021) and the adventure,
+ * public or private, comes from the server (ADR 0024 §6): the client then reads no adventure
+ * content at all.
  */
-const ADVENTURE_ID = 'proving-grounds';
-const PLAYER_CHARACTERS = ['hero'];
+const DEFAULT_LOCAL_ADVENTURE = 'proving-grounds';
 const ROLL_METHOD_KEY = 'btb.rollMethod';
+
+/** The bundled adventure that local play starts with: the one in the address, or the default. */
+function localAdventureId(content: ContentBundle, search: string): string {
+  const asked = new URLSearchParams(search).get('adventure');
+  return asked !== null && content.adventures.has(asked) ? asked : DEFAULT_LOCAL_ADVENTURE;
+}
 
 /** The player's own default roll method, kept in this browser (ADR 0019). */
 const rollPreference = {
@@ -90,7 +103,7 @@ export async function bootstrap({ container, canvas, uiRoot }: BootstrapTargets)
   // Game session (on the server, or in this browser) and the client end of the protocol.
   const serverUrl = serverUrlFromLocation(window.location.search);
   let transport: Transport;
-  let newGame: () => void;
+  let newGame: (adventureId?: string) => void;
   if (serverUrl) {
     let dropped = false;
     transport = new WebSocketTransport(serverUrl, {
@@ -105,20 +118,35 @@ export async function bootstrap({ container, canvas, uiRoot }: BootstrapTargets)
     });
     // The server sets the old session aside and welcomes everyone to the new one; the page then
     // reloads (below) so nothing of the old playthrough is carried over.
-    newGame = () => client.control({ type: 'new-game' });
+    newGame = (adventureId) =>
+      client.control({ type: 'new-game', ...(adventureId ? { adventureId } : {}) });
+    effect(() => {
+      ui.adventures.value = ui.server.value?.adventures ?? [];
+    });
   } else {
     // With speech on, narration holds the table's attention for as long as it takes to say.
     const voice = speech.settings.value;
-    const local = startLocalGame(content, ADVENTURE_ID, PLAYER_CHARACTERS, {
+    const adventureId = localAdventureId(content, window.location.search);
+    // One player, playing the whole party.
+    const characters = (content.adventures.get(adventureId)?.placements ?? [])
+      .filter((placement) => placement.faction === 'party')
+      .map((placement) => placement.entityId);
+    ui.adventures.value = [...content.adventures.values()]
+      .map(({ id, title }) => ({ id, title }))
+      .sort((a, b) => a.title.localeCompare(b.title));
+    const local = startLocalGame(content, adventureId, characters, {
       ...(voice.enabled && speech.availability.value !== 'unsupported'
         ? { pacing: spokenPacing(voice) }
         : {}),
     });
     transport = local.transport;
     // A fresh page is a fresh session: back to choosing a GM, nothing carried over.
-    newGame = () => {
+    newGame = (picked) => {
       local.stop();
-      window.location.reload();
+      const next = new URL(window.location.href);
+      if (picked !== undefined) next.searchParams.set('adventure', picked);
+      if (next.href === window.location.href) window.location.reload();
+      else window.location.assign(next.href);
     };
   }
   const client = new GameClient(transport, ui);
@@ -132,7 +160,7 @@ export async function bootstrap({ container, canvas, uiRoot }: BootstrapTargets)
   const renderer = createRenderer(canvas);
   const materials = createSharedMaterials();
   const scene = new TabletopScene(materials);
-  syncSceneWithView(scene, client, content);
+  syncSceneWithView(scene, client, content.gameMasters);
 
   // Input.
   const interaction = new BoardInteraction(scene.board, ui, client);
@@ -177,14 +205,29 @@ export async function bootstrap({ container, canvas, uiRoot }: BootstrapTargets)
   client.onNarration((chunk) =>
     play.receiveNarration(chunk.adjudicationId, chunk.delta, chunk.done),
   );
-  const heroPlacement = content.adventures
-    .get(ADVENTURE_ID)
-    ?.placements.find((placement) => placement.entityId === PLAYER_CHARACTERS[0]);
-  const heroTemplate = heroPlacement && content.creatures.get(heroPlacement.templateId);
-  const character =
-    heroPlacement && heroTemplate
-      ? characterSheet(heroPlacement.entityId, heroTemplate, content)
-      : undefined;
+  // Your character's card, from the template the view names: party templates are public content
+  // (the loader insists), so this works for private adventures too.
+  let sheet: { key: string; value: CharacterSheet | undefined } | undefined;
+  const character = computed(() => {
+    const own = ownTemplateId(ui.view.value);
+    const key = own ? `${own.entityId}|${own.templateId}` : '';
+    if (sheet?.key !== key) {
+      const template = own && content.creatures.get(own.templateId);
+      sheet = {
+        key,
+        value: own && template ? characterSheet(own.entityId, template, content) : undefined,
+      };
+    }
+    return sheet.value;
+  });
+  // A handout someone just learned of is worth a notice; the journal drawer holds the text.
+  let lastView: PlayerView | undefined;
+  effect(() => {
+    const view = ui.view.value;
+    if (!view) return;
+    for (const handout of newHandouts(lastView, view)) ui.notify(`New handout: ${handout.title}`);
+    lastView = view;
+  });
   const gmSelection = createGmSelectionModel({
     profiles: [...content.gameMasters.values()],
     scenarios: [...content.comparisonScenarios.values()],

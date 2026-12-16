@@ -5,6 +5,7 @@ import {
   type Objective,
   type CreatureTemplate,
   type GameMasterProfile,
+  type Handout,
   type LocationDefinition,
 } from '@btb/content';
 import { buildGridMap, type GridMap } from '@btb/spatial';
@@ -18,6 +19,8 @@ export interface SessionWorld {
   readonly adventure: Adventure;
   /** The adventure's objectives, the single `objective` shorthand included (ADR 0024). */
   readonly objectives: readonly Objective[];
+  /** The adventure's handouts (R7). Player-facing text, shown once their secret is known. */
+  readonly handouts: readonly Handout[];
   readonly locations: ReadonlyMap<
     string,
     { readonly definition: LocationDefinition; readonly map: GridMap }
@@ -33,7 +36,13 @@ export function createWorld(content: ContentBundle, adventureId: string): Sessio
       { definition, map: buildGridMap(definition.map) },
     ]),
   );
-  return { content, adventure, objectives: adventureObjectives(adventure), locations };
+  return {
+    content,
+    adventure,
+    objectives: adventureObjectives(adventure),
+    handouts: content.handouts?.get(adventure.id) ?? [],
+    locations,
+  };
 }
 
 export function requireLocation(
