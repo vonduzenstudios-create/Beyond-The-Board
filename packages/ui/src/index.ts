@@ -26,7 +26,14 @@ export {
   type CharacterSheet,
   type SheetFeature,
 } from './view-models/character';
-export { newHandouts, ownTemplateId, paragraphs } from './view-models/adventure';
+export {
+  createHandoutReader,
+  newHandouts,
+  ownTemplateId,
+  paragraphs,
+  type HandoutReader,
+  type HandoutView,
+} from './view-models/adventure';
 export {
   expendedFor,
   resourceCorrectionText,

@@ -1524,6 +1524,43 @@ export function handoutRawContent(overrides: Record<string, unknown> = {}): RawC
 }
 
 /**
+ * The handout dungeon where the guard can tell of his debt (task #87): the `debt` topic reveals
+ * the lore secret `guard-debt`, whose handout is the IOU, so a character who already knows it
+ * can hear the party learn it too. A second lore secret, `old-debt`, has the same name, its own
+ * clue and no handout. Neutral content.
+ */
+export function handoutTellRawContent(): RawContent {
+  const base = adventureData();
+  const placements = (base['placements'] as Record<string, unknown>[]).map((placement) => {
+    if (placement['entityId'] !== 'guard') return placement;
+    const npc = placement['npc'] as Record<string, unknown>;
+    return {
+      ...placement,
+      npc: {
+        ...npc,
+        knows: [
+          { topic: 'debt', text: 'I owe the goblin three silver.', secretId: 'guard-debt' },
+          { topic: 'old debt', text: 'Last winter I owed him more.', secretId: 'old-debt' },
+        ],
+      },
+    };
+  });
+  const secrets = [
+    ...(base['secrets'] as Record<string, unknown>[]),
+    {
+      id: 'old-debt',
+      name: 'Guard debt',
+      kind: 'lore',
+      locationId: 'cave',
+      discoverableFrom: ['hall'],
+      clue: 'The guard owed the goblin before, too.',
+      gmNotes: 'Insight DC 10.',
+    },
+  ];
+  return handoutRawContent({ placements, secrets });
+}
+
+/**
  * The knowledge cave with the guard's topics given disclosure fields (task #74). Neutral content;
  * the `about` phrases are server-only.
  * - `flood`: no fields, so it keeps the R4 behaviour (compatibility);

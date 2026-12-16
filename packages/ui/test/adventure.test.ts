@@ -1,6 +1,6 @@
 import type { PlayerView } from '@btb/protocol';
 import { describe, expect, it } from 'vitest';
-import { newHandouts, ownTemplateId, paragraphs } from '../src';
+import { createHandoutReader, newHandouts, ownTemplateId, paragraphs } from '../src';
 
 /** R7 view helpers: handout notices, the character card's template and handout paragraphs. */
 function view(overrides: Partial<PlayerView>): PlayerView {
@@ -39,5 +39,70 @@ describe('adventure helpers (R7)', () => {
       'One line\nsame paragraph.',
       'Two.',
     ]);
+  });
+});
+
+describe('handout reader (task #87)', () => {
+  const party = (handout: typeof note) => ({ ...handout, private: false });
+  const ids = (reader: ReturnType<typeof createHandoutReader>) => [
+    reader.current.value?.id,
+    reader.waiting.value,
+  ];
+
+  it('shows a handout the first time this viewer learns of it, and only then', () => {
+    const reader = createHandoutReader();
+    reader.receive(view({ handouts: [] }));
+    expect(ids(reader)).toEqual([undefined, 0]);
+    reader.receive(view({ handouts: [note] }));
+    expect(reader.current.value).toEqual(note);
+    reader.next();
+    expect(ids(reader)).toEqual([undefined, 0]);
+    // A view refresh or a reconnect delivers the same handouts: nothing comes back.
+    reader.receive(view({ handouts: [note] }));
+    // The note becomes the party's (a change of scope): same handout, not new.
+    reader.receive(view({ handouts: [party(note)] }));
+    expect(ids(reader)).toEqual([undefined, 0]);
+  });
+
+  it('shows nothing on a first view: a reload or a join is not a reveal', () => {
+    const reader = createHandoutReader();
+    reader.receive(view({ handouts: [map, note] }));
+    expect(ids(reader)).toEqual([undefined, 0]);
+  });
+
+  it('queues several new handouts, one at a time, and can put them all away', () => {
+    const reader = createHandoutReader();
+    reader.receive(view({ handouts: [] }));
+    reader.receive(view({ handouts: [map, note] }));
+    expect(ids(reader)).toEqual(['map', 1]);
+    reader.next();
+    expect(ids(reader)).toEqual(['note', 0]);
+    reader.receive(view({ handouts: [] }));
+    reader.receive(view({ handouts: [map, note] }));
+    reader.close();
+    expect(ids(reader)).toEqual([undefined, 0]);
+  });
+
+  it('reopens a known handout from the list, with its latest text', () => {
+    const reader = createHandoutReader();
+    reader.receive(view({ handouts: [note] }));
+    reader.show('note');
+    expect(reader.current.value).toEqual(note);
+    reader.receive(view({ handouts: [party(note)] }));
+    expect(reader.current.value).toEqual(party(note));
+    reader.next();
+    expect(ids(reader)).toEqual([undefined, 0]);
+  });
+
+  it('drops what waited when the game changes or the handout is gone', () => {
+    const reader = createHandoutReader();
+    reader.receive(view({ handouts: [] }));
+    reader.receive(view({ handouts: [map, note] }));
+    reader.receive(view({ sessionId: 's-2', handouts: [] }));
+    expect(ids(reader)).toEqual([undefined, 0]);
+    reader.receive(view({ sessionId: 's-2', handouts: [map] }));
+    expect(ids(reader)).toEqual(['map', 0]);
+    reader.receive(view({ sessionId: 's-2', handouts: [] }));
+    expect(ids(reader)).toEqual([undefined, 0]);
   });
 });

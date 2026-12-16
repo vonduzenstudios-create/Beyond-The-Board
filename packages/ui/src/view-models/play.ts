@@ -723,7 +723,11 @@ export function createPlayModel(deps: PlayDeps): PlayModel {
             ...shared,
             key: `room-${seq}`,
             kind: 'room',
-            title: item.regionName,
+            // The room's name as a heading only when the prose does not already open with or
+            // name it, so it is not read out twice (task #87).
+            ...(item.text.toLowerCase().includes(item.regionName.toLowerCase())
+              ? {}
+              : { title: item.regionName }),
             text: item.text,
           });
           break;
