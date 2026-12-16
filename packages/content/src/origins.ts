@@ -230,6 +230,23 @@ export const FeatDefinitionSchema = z
         }
       }
     });
+    // The build applies every answer to a mechanical choice, so one must be what an applied or
+    // calculated benefit uses: otherwise a described or unavailable benefit could still grant
+    // proficiencies or increases by leaving `uses` out.
+    const automatedUses = new Set(
+      feat.benefits
+        .filter((b) => b.automation.status === 'applied' || b.automation.status === 'calculated')
+        .flatMap((b) => b.uses),
+    );
+    feat.choices.forEach((choice, index) => {
+      if (MECHANICAL_CHOICES.has(choice.kind) && !automatedUses.has(choice.id)) {
+        context.addIssue({
+          code: 'custom',
+          message: `the ${choice.kind} choice "${choice.id}" is not used by an applied or calculated benefit`,
+          path: ['choices', index, 'id'],
+        });
+      }
+    });
   });
 export type FeatDefinition = z.infer<typeof FeatDefinitionSchema>;
 

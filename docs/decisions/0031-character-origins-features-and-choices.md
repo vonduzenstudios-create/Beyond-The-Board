@@ -55,7 +55,8 @@ system for phase 6; it does not exist yet.
    `applied` (used in play now), `calculated` (derived and shown, not yet read by a game system),
    `described` (text the GM rules on) or `unavailable` (needs a missing system, which it names).
    Only `applied` and `calculated` benefits may carry grants or use mechanical choices (ability
-   increases, skill or tool proficiencies); the schema rejects the contradiction.
+   increases, skill or tool proficiencies); the schema rejects the contradiction. Every mechanical
+   choice must be used by an applied or calculated benefit, so leaving `uses` out cannot bypass this.
    The names come from `MISSING_SYSTEMS`; when a system is built its id is removed, so every
    benefit that named it fails validation until its status is revised. Player-facing wording and
    presentation belong to C5 and the character sheet design track; GM use of described benefits is

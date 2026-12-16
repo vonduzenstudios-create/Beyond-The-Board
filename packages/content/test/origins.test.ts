@@ -579,6 +579,7 @@ describe('review round 1 (PR 38)', () => {
     if (!skilledResult.success) {
       expect(skilledResult.error.issues.map((i) => i.message)).toEqual([
         'a described benefit cannot use the skill-or-tool choice "proficiencies"',
+        'the skill-or-tool choice "proficiencies" is not used by an applied or calculated benefit',
       ]);
     }
     // Controls: the SRD definitions parse, and Magic Initiate's spell choices stay pending.
@@ -639,5 +640,99 @@ describe('review round 1 (PR 38)', () => {
     // Controls: no method declared, or `unspecified`, stays valid.
     expect(CreatureTemplateSchema.safeParse(plain()).success).toBe(true);
     expect(CreatureTemplateSchema.safeParse(plain('unspecified')).success).toBe(true);
+  });
+});
+
+describe('review round 2 (PR 38): unreferenced mechanical choices', () => {
+  const skilled = originFiles().feats.find((f) => f.path.endsWith('/skilled.json'))!.data as Record<
+    string,
+    unknown
+  >;
+  const benefit = (skilled.benefits as Record<string, unknown>[])[0]!;
+  const withoutUses = (status: Record<string, unknown>, uses?: string[]) => {
+    const { uses: _ignored, ...rest } = benefit;
+    return { ...rest, automation: status, ...(uses ? { uses } : {}) };
+  };
+  const unavailable = { status: 'unavailable', needs: ['combat'] };
+  const described = { status: 'described' };
+  const issues = (feat: Record<string, unknown>) => {
+    const result = FeatDefinitionSchema.safeParse(feat);
+    return result.success ? [] : result.error.issues.map((i) => i.message);
+  };
+  const skillMessage =
+    'the skill-or-tool choice "proficiencies" is not used by an applied or calculated benefit';
+
+  it('rejects a skill-or-tool choice no automated benefit uses (omitted or empty uses)', () => {
+    for (const [status, uses] of [
+      [unavailable, undefined],
+      [unavailable, []],
+      [described, undefined],
+      [described, []],
+    ] as const) {
+      expect(
+        issues({ ...skilled, benefits: [withoutUses(status, uses as string[] | undefined)] }),
+      ).toEqual([skillMessage]);
+    }
+  });
+
+  it('rejects an ability-increase choice no automated benefit uses', () => {
+    const feat = {
+      ...skilled,
+      id: 'test-boost',
+      name: 'Test Boost',
+      provenance: 'homebrew',
+      choices: [
+        {
+          id: 'boost',
+          kind: 'ability-increase',
+          from: ['strength', 'dexterity'],
+          patterns: [[1]],
+          maximum: 20,
+        },
+      ],
+    };
+    const message =
+      'the ability-increase choice "boost" is not used by an applied or calculated benefit';
+    expect(issues({ ...feat, benefits: [withoutUses(unavailable)] })).toEqual([message]);
+    expect(issues({ ...feat, benefits: [withoutUses(described, [])] })).toEqual([message]);
+    // Control: the same choice used by an applied benefit is valid.
+    expect(issues({ ...feat, benefits: [withoutUses({ status: 'applied' }, ['boost'])] })).toEqual(
+      [],
+    );
+  });
+
+  it('keeps the linked Skilled definition, which grants each selection once', () => {
+    expect(issues(skilled)).toEqual([]);
+    const criminal = originFiles().backgrounds.find((f) => f.path.endsWith('/criminal.json'))!;
+    const scholar = {
+      path: 'backgrounds/test-scholar.json',
+      data: {
+        ...(criminal.data as object),
+        id: 'test-scholar',
+        name: 'Test Scholar',
+        provenance: 'homebrew',
+        feat: { id: 'skilled' },
+      },
+    };
+    const result = load(
+      [
+        criminalRogueData('r', {
+          background: 'test-scholar',
+          choices: {
+            'background.ability-scores': { dexterity: 2, intelligence: 1 },
+            'background.feat.proficiencies': ['arcana', 'lute', 'history'],
+            'origin.languages': ['elvish', 'halfling'],
+          },
+        }),
+      ],
+      { backgrounds: [scholar] },
+    );
+    if (!result.ok) throw new Error(result.problems.map((p) => p.message).join('\n'));
+    const stats = creatureStatistics(result.bundle.creatures.get('r')!, result.bundle);
+    expect(stats.skillProficiencies).toEqual(['sleight-of-hand', 'stealth', 'arcana', 'history']);
+    expect(stats.toolProficiencies).toEqual(['thieves-tools', 'lute']);
+    // Magic Initiate's spell, list and ability choices stay on unavailable benefits.
+    const magic = originFiles().feats.find((f) => f.path.endsWith('/magic-initiate.json'))!;
+    expect(issues(magic.data as Record<string, unknown>)).toEqual([]);
   });
 });
