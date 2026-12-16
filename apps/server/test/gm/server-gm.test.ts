@@ -61,6 +61,34 @@ describe('GM on the game server', () => {
     await host.close();
   });
 
+  it('offers only the models a playtest round names, and refuses to start on another', () => {
+    const round = {
+      ...config,
+      limits: {
+        ...config.limits,
+        round: { usd: 2, since: '2026-12-16T22:00:00Z', models: ['claude-haiku-5-5'] },
+      },
+    };
+    const options = {
+      config: round,
+      spend: memorySpendStore(),
+      unavailable: {},
+      clock: realClock,
+      paidProvider: (_id: string, profile: Parameters<typeof modelPricing>[0]) =>
+        new MockGmProvider({ pricing: modelPricing(profile) }),
+    };
+    const gm = new ServerGm({ ...options, initialProfile: 'haiku' });
+    const choices = gm.info().gm.choices;
+    expect(choices.find((c) => c.profile === 'haiku')?.unavailable).toBeUndefined();
+    expect(choices.find((c) => c.profile === 'mock')?.unavailable).toBeUndefined();
+    expect(choices.find((c) => c.profile === 'sonnet')?.unavailable).toBe(
+      'not part of the current playtest round',
+    );
+    expect(() => new ServerGm({ ...options, initialProfile: 'sonnet' })).toThrow(
+      /not part of the current playtest round/,
+    );
+  });
+
   it('lets the host switch models, and tells every player', async () => {
     const { server, gm } = await start();
     const host = await TestClient.connect(server.port, 'host');

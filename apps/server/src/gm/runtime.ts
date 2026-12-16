@@ -75,6 +75,17 @@ export class ServerGm {
 
   private problemWith(profileId: string): string | undefined {
     if (!Object.hasOwn(this.options.config.profiles, profileId)) return 'not configured';
+    const profile = this.options.config.profiles[profileId]!;
+    const round = this.options.config.limits.round;
+    // A playtest round names the models it may use; any other paid profile waits (the ledger
+    // refuses its requests too).
+    if (
+      profile.provider === 'anthropic' &&
+      round?.models &&
+      !round.models.includes(profile.model)
+    ) {
+      return 'not part of the current playtest round';
+    }
     return this.options.unavailable[profileId];
   }
 

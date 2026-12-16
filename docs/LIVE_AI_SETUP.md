@@ -111,6 +111,17 @@ sent, and is settled with its real cost when it ends. The ledger is
 limits use. A request that was in flight when the server stopped is counted at its reserved cost
 and never resent.
 
+A playtest round can have its own fixed budget (`limits.round`, implemented for task #71): `usd`,
+the ISO time it began (`since`) and, optionally, the only `models` it may use. Every language-model
+request reserved since then counts against it, whatever the game, session, restart, day or month:
+open reservations and unrecorded outcomes at their worst case, each retry separately. A request
+whose worst case does not fit what is left is refused before it is sent, and profiles for other
+models are shown as unavailable. For example, Round 1 of the Ratcatcher playtests:
+
+```json
+"round": { "usd": 2, "since": "2026-12-16T22:00:00Z", "models": ["claude-haiku-5-5"], "label": "Ratcatcher Round 1" }
+```
+
 Prices are in the same file, with the date they were checked. If Anthropic changes its prices,
 update them there (the server refuses to start with a missing or zero price).
 

@@ -92,4 +92,85 @@ describe('AI spend ledger (ADR 0017)', () => {
     expect(tts.ok).toBe(true);
     expect(spend.totals()).toMatchObject({ sessionUsd: 0, speechUsd: 5 });
   });
+
+  describe('a playtest round budget (task #71)', () => {
+    const SINCE = Date.UTC(2026, 11, 31, 22, 0);
+    const ROUND = {
+      // Generous ordinary limits, so only the round can refuse.
+      monthlyUsd: 50,
+      dailyUsd: 50,
+      sessionUsd: 50,
+      requestUsd: 1,
+      round: { usd: 1, since: new Date(SINCE).toISOString(), models: ['haiku'] },
+    };
+
+    it('counts everything since the round began, across sessions, restarts, days and months', () => {
+      const store = memorySpendStore();
+      // Spent before the round: not part of it.
+      const before = ledger(ROUND, store, SINCE - DAY);
+      const old = before.spend.reserve('old', 'haiku', 0.2);
+      if (!old.ok) throw new Error('refused');
+      before.spend.settle(old.id, 0.2, usage);
+
+      const first = ledger(ROUND, store, SINCE + 1000);
+      const a = first.spend.reserve('a', 'haiku', 0.25);
+      if (!a.ok) throw new Error('refused');
+      first.spend.settle(a.id, 0.25, usage);
+      // A new game, then a retry of the same request: each reservation counts.
+      first.spend.startSession('session-2');
+      const b = first.spend.reserve('b', 'haiku', 0.2);
+      const retry = first.spend.reserve('b', 'haiku', 0.2);
+      if (!b.ok || !retry.ok) throw new Error('refused');
+      first.spend.release(b.id);
+      first.spend.settle(retry.id, 0.2, usage);
+      // Open when the server stopped: counted in full after the restart.
+      const c = first.spend.reserve('c', 'haiku', 0.25);
+      expect(c.ok).toBe(true);
+      expect(first.spend.totals().roundUsd).toBeCloseTo(0.7);
+
+      // Restarted after midnight on New Year's Eve, in a new month and a new session.
+      const later = SINCE + DAY;
+      const restarted = new SpendLedger(
+        store,
+        SpendLimitsSchema.parse(ROUND),
+        'session-3',
+        () => later,
+      );
+      restarted.recover();
+      const totals = restarted.totals();
+      expect(totals.monthUsd).toBe(0);
+      expect(totals.dayUsd).toBe(0);
+      expect(totals.sessionUsd).toBe(0);
+      expect(totals.roundUsd).toBeCloseTo(0.7);
+      // The worst case must fit what is left of 1.00: 0.31 does not, 0.30 does, then nothing more.
+      expect(refusal(restarted.reserve('d', 'haiku', 0.31))).toBe(
+        "The playtest round's AI budget has been reached.",
+      );
+      const d = restarted.reserve('d', 'haiku', 0.3);
+      expect(d.ok).toBe(true);
+      expect(refusal(restarted.reserve('e', 'haiku', 0.01))).toBe(
+        "The playtest round's AI budget has been reached.",
+      );
+      expect(restarted.warnings()).toContain('AI spend is at 100% of the playtest round limit.');
+    });
+
+    it('refuses any model the round does not name', () => {
+      const { spend } = ledger(ROUND, memorySpendStore(), SINCE + 1000);
+      expect(refusal(spend.reserve('a', 'sonnet', 0.01))).toBe(
+        'This model is not part of the current playtest round.',
+      );
+      expect(spend.reserve('a', 'haiku', 0.01).ok).toBe(true);
+    });
+
+    it('rejects a round without a valid start time', () => {
+      expect(SpendLimitsSchema.safeParse({ round: { usd: 2, since: 'tomorrow' } }).success).toBe(
+        false,
+      );
+      expect(
+        SpendLimitsSchema.safeParse({
+          round: { usd: 2, since: new Date(SINCE).toISOString(), extra: 1 },
+        }).success,
+      ).toBe(false);
+    });
+  });
 });

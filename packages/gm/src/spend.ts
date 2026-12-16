@@ -79,6 +79,20 @@ export const SpendLimitsSchema = z.object({
   concurrentRequests: z.number().int().positive().default(2),
   /** A warning fires when a total passes this share of its limit. */
   warnAt: z.number().min(0).max(1).default(0.8),
+  /**
+   * A fixed budget for one round of play (a playtest), on top of the limits above: every
+   * language-model request reserved at or after `since` counts, whatever its game, session,
+   * restart, day or month, and only `models` may be used. Reservations count at their worst case
+   * until settled, retries count separately, and an outcome never recorded counts in full.
+   */
+  round: z
+    .strictObject({
+      usd: z.number().nonnegative(),
+      since: z.iso.datetime({ offset: true }),
+      models: z.array(z.string().min(1)).min(1).optional(),
+      label: z.string().min(1).max(80).optional(),
+    })
+    .optional(),
 });
 export type SpendLimits = z.infer<typeof SpendLimitsSchema>;
 
@@ -151,6 +165,8 @@ export interface SpendTotals {
   readonly monthUsd: number;
   readonly dayUsd: number;
   readonly sessionUsd: number;
+  /** Spend since the round began (`limits.round`); 0 without a round. */
+  readonly roundUsd: number;
   readonly openUsd: number;
   readonly unknownUsd: number;
   readonly openRequests: number;
@@ -227,6 +243,8 @@ export class SpendLedger {
     let monthUsd = 0;
     let dayUsd = 0;
     let sessionUsd = 0;
+    let roundUsd = 0;
+    const roundSince = this.limits.round ? Date.parse(this.limits.round.since) : undefined;
     let openUsd = 0;
     let unknownUsd = 0;
     let openRequests = 0;
@@ -239,13 +257,23 @@ export class SpendLedger {
       if (monthOf(entry.at) === monthOf(at)) monthUsd += usd;
       if (dayOf(entry.at) === dayOf(at)) dayUsd += usd;
       if (entry.sessionId === this.sessionId) sessionUsd += usd;
+      if (roundSince !== undefined && entry.at >= roundSince) roundUsd += usd;
       if (status === 'open') {
         openUsd += usd;
         openRequests += 1;
       }
       if (status === 'unknown') unknownUsd += usd;
     }
-    return { monthUsd, dayUsd, sessionUsd, openUsd, unknownUsd, openRequests, speechUsd };
+    return {
+      monthUsd,
+      dayUsd,
+      sessionUsd,
+      roundUsd,
+      openUsd,
+      unknownUsd,
+      openRequests,
+      speechUsd,
+    };
   }
 
   /** Limits that have passed their warning threshold. */
@@ -256,6 +284,9 @@ export class SpendLedger {
       ['monthly', totals.monthUsd, this.limits.monthlyUsd],
       ['daily', totals.dayUsd, this.limits.dailyUsd],
       ['session', totals.sessionUsd, this.limits.sessionUsd],
+      ...(this.limits.round
+        ? [['playtest round', totals.roundUsd, this.limits.round.usd] as [string, number, number]]
+        : []),
     ];
     return checks
       .filter(([, used, limit]) => limit > 0 && used >= limit * warn)
@@ -293,6 +324,13 @@ export class SpendLedger {
         return { ok: false, reason: 'The daily AI spending limit has been reached.' };
       if (totals.sessionUsd + maxUsd > this.limits.sessionUsd)
         return { ok: false, reason: 'This session has reached its AI spending limit.' };
+      const round = this.limits.round;
+      if (round) {
+        if (round.models && !round.models.includes(model))
+          return { ok: false, reason: 'This model is not part of the current playtest round.' };
+        if (totals.roundUsd + maxUsd > round.usd)
+          return { ok: false, reason: "The playtest round's AI budget has been reached." };
+      }
     }
     this.counter += 1;
     const id = `${this.sessionId}:spend:${this.counter}:${at}`;
