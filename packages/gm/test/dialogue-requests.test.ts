@@ -436,3 +436,48 @@ describe('the recorded live proposals, replayed through the real validation', ()
     expect(t.state.adjudications[String(id)]?.status).toBe('awaiting-roll');
   });
 });
+
+describe('abbreviated check answers (schema simplification tier A)', () => {
+  const abbreviated = {
+    kind: 'request_check',
+    check: {
+      ability: 'charisma',
+      skill: 'persuasion',
+      purpose: 'acquire',
+      dc: 12,
+      successText: 'He hands it over.',
+      failureText: 'He keeps it.',
+      permitted: [{ category: 'custody', items: [cellKey], recipients: ['hero-1'] }],
+      outcomes: {
+        success: [{ category: 'custody', item: cellKey, from: 'porter', to: 'hero-1' }],
+        failure: [],
+      },
+    },
+  };
+  const full = {
+    ...abbreviated,
+    check: {
+      ...abbreviated.check,
+      advantage: 'none',
+      revealDc: false,
+      interpretation: 'gm',
+      preconditions: [],
+    },
+  };
+
+  it.each(GM_IDS)('%s: commits the same check from either form', async (gm) => {
+    const committed = [];
+    for (const form of [abbreviated, full]) {
+      const { t, provider } = playtest(gm);
+      provider.adjudicateOnce.push(answer(form));
+      const id = t.declare('Please lend me the key to the cell.', 'talk', ['porter'], 'hero-1');
+      await t.settle();
+      const record = t.state.adjudications[String(id)]!;
+      expect(record.status).toBe('awaiting-roll');
+      expect(provider.calls.filter((c) => c === 'adjudicate')).toHaveLength(1);
+      committed.push(record.check);
+    }
+    expect(committed[0]).toEqual(committed[1]);
+    expect(committed[0]).toMatchObject({ advantage: 'none', revealDc: false, preconditions: [] });
+  });
+});
