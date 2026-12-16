@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "id": "breastplate",
+  "name": "Breastplate",
+  "kind": "armor",
+  "provenance": "srd-5.2.1",
+  "weightLb": 20,
+  "costCp": 40000,
+  "armor": {
+    "category": "medium",
+    "baseArmorClass": 14,
+    "stealthDisadvantage": false
+  }
+}

@@ -27,6 +27,9 @@ export function loadBundledContent(): ContentBundle {
     creatures: files(
       import.meta.glob('../../../../content/creatures/*.json', { eager: true, import: 'default' }),
     ),
+    items: files(
+      import.meta.glob('../../../../content/items/*.json', { eager: true, import: 'default' }),
+    ),
     adventures: files(
       import.meta.glob('../../../../content/adventures/*/adventure.json', {
         eager: true,

@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "id": "chain-shirt",
+  "name": "Chain Shirt",
+  "kind": "armor",
+  "provenance": "srd-5.2.1",
+  "weightLb": 20,
+  "costCp": 5000,
+  "armor": {
+    "category": "medium",
+    "baseArmorClass": 13,
+    "stealthDisadvantage": false
+  }
+}

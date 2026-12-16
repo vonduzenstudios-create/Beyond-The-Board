@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "id": "half-plate-armor",
+  "name": "Half Plate Armor",
+  "kind": "armor",
+  "provenance": "srd-5.2.1",
+  "weightLb": 40,
+  "costCp": 75000,
+  "armor": {
+    "category": "medium",
+    "baseArmorClass": 15,
+    "stealthDisadvantage": true
+  }
+}

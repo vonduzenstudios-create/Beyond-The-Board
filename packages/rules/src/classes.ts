@@ -1,12 +1,13 @@
 import { z } from 'zod';
 import { abilityModifier, type Ability } from './abilities';
+import type { ArmorTraining } from './armor';
 import type { RollModifier } from './dice';
 import { proficiencyBonusForLevel, totalOf } from './statistics';
 
 /**
  * The SRD 5.2.1 classes' core traits that character statistics need (C1b, ADR 0028): the Hit
- * Point Die and the saving throw proficiencies ("Classes", each class's Core Traits table,
- * pp. 28 to 77). Class features, subclasses and the rest of the Core Traits arrive with C3.
+ * Point Die, the saving throw proficiencies and (C2a) armour training ("Classes", each class's Core
+ * Traits table, pp. 28 to 77). Class features, subclasses and the rest of the Core Traits arrive with C3.
  */
 export const CLASS_IDS = [
   'barbarian',
@@ -29,21 +30,89 @@ export interface ClassCore {
   readonly name: string;
   readonly hitPointDie: 6 | 8 | 10 | 12;
   readonly savingThrows: readonly [Ability, Ability];
+  readonly armorTraining: ArmorTraining;
 }
 
+const training = (...kinds: (keyof ArmorTraining)[]): ArmorTraining => ({
+  light: kinds.includes('light'),
+  medium: kinds.includes('medium'),
+  heavy: kinds.includes('heavy'),
+  shield: kinds.includes('shield'),
+});
+
 export const CLASS_CORE: Readonly<Record<ClassId, ClassCore>> = {
-  barbarian: { name: 'Barbarian', hitPointDie: 12, savingThrows: ['strength', 'constitution'] },
-  bard: { name: 'Bard', hitPointDie: 8, savingThrows: ['dexterity', 'charisma'] },
-  cleric: { name: 'Cleric', hitPointDie: 8, savingThrows: ['wisdom', 'charisma'] },
-  druid: { name: 'Druid', hitPointDie: 8, savingThrows: ['intelligence', 'wisdom'] },
-  fighter: { name: 'Fighter', hitPointDie: 10, savingThrows: ['strength', 'constitution'] },
-  monk: { name: 'Monk', hitPointDie: 8, savingThrows: ['strength', 'dexterity'] },
-  paladin: { name: 'Paladin', hitPointDie: 10, savingThrows: ['wisdom', 'charisma'] },
-  ranger: { name: 'Ranger', hitPointDie: 10, savingThrows: ['strength', 'dexterity'] },
-  rogue: { name: 'Rogue', hitPointDie: 8, savingThrows: ['dexterity', 'intelligence'] },
-  sorcerer: { name: 'Sorcerer', hitPointDie: 6, savingThrows: ['constitution', 'charisma'] },
-  warlock: { name: 'Warlock', hitPointDie: 8, savingThrows: ['wisdom', 'charisma'] },
-  wizard: { name: 'Wizard', hitPointDie: 6, savingThrows: ['intelligence', 'wisdom'] },
+  barbarian: {
+    name: 'Barbarian',
+    hitPointDie: 12,
+    savingThrows: ['strength', 'constitution'],
+    armorTraining: training('light', 'medium', 'shield'),
+  },
+  bard: {
+    name: 'Bard',
+    hitPointDie: 8,
+    savingThrows: ['dexterity', 'charisma'],
+    armorTraining: training('light'),
+  },
+  cleric: {
+    name: 'Cleric',
+    hitPointDie: 8,
+    savingThrows: ['wisdom', 'charisma'],
+    armorTraining: training('light', 'medium', 'shield'),
+  },
+  druid: {
+    name: 'Druid',
+    hitPointDie: 8,
+    savingThrows: ['intelligence', 'wisdom'],
+    armorTraining: training('light', 'shield'),
+  },
+  fighter: {
+    name: 'Fighter',
+    hitPointDie: 10,
+    savingThrows: ['strength', 'constitution'],
+    armorTraining: training('light', 'medium', 'heavy', 'shield'),
+  },
+  monk: {
+    name: 'Monk',
+    hitPointDie: 8,
+    savingThrows: ['strength', 'dexterity'],
+    armorTraining: training(),
+  },
+  paladin: {
+    name: 'Paladin',
+    hitPointDie: 10,
+    savingThrows: ['wisdom', 'charisma'],
+    armorTraining: training('light', 'medium', 'heavy', 'shield'),
+  },
+  ranger: {
+    name: 'Ranger',
+    hitPointDie: 10,
+    savingThrows: ['strength', 'dexterity'],
+    armorTraining: training('light', 'medium', 'shield'),
+  },
+  rogue: {
+    name: 'Rogue',
+    hitPointDie: 8,
+    savingThrows: ['dexterity', 'intelligence'],
+    armorTraining: training('light'),
+  },
+  sorcerer: {
+    name: 'Sorcerer',
+    hitPointDie: 6,
+    savingThrows: ['constitution', 'charisma'],
+    armorTraining: training(),
+  },
+  warlock: {
+    name: 'Warlock',
+    hitPointDie: 8,
+    savingThrows: ['wisdom', 'charisma'],
+    armorTraining: training('light'),
+  },
+  wizard: {
+    name: 'Wizard',
+    hitPointDie: 6,
+    savingThrows: ['intelligence', 'wisdom'],
+    armorTraining: training(),
+  },
 };
 
 export const MAX_CHARACTER_LEVEL = 20;
@@ -74,6 +143,15 @@ export function characterProficiencyBonus(classes: readonly ClassLevel[]): numbe
 export function classSavingThrows(classes: readonly ClassLevel[]): readonly Ability[] {
   const initial = classes[0];
   return initial ? CLASS_CORE[initial.class].savingThrows : [];
+}
+
+/**
+ * Armour and Shield training from the initial class. Training a later class grants when
+ * multiclassing is not modelled yet (each class's "As a Multiclass Character" list).
+ */
+export function classArmorTraining(classes: readonly ClassLevel[]): ArmorTraining {
+  const initial = classes[0];
+  return initial ? CLASS_CORE[initial.class].armorTraining : training();
 }
 
 /**

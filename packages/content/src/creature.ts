@@ -4,6 +4,7 @@ import {
   AbilityScoresSchema,
   characterLevel,
   characterProficiencyBonus,
+  classArmorTraining,
   ClassIdSchema,
   classSavingThrows,
   CreatureSizeSchema,
@@ -13,11 +14,16 @@ import {
   ProvenanceSchema,
   SkillSchema,
   ToolSchema,
+  defenses,
+  type Contribution,
   type CreatureStatistics,
+  type Defenses,
+  type WornEquipment,
 } from '@btb/rules';
 import { z } from 'zod';
 import { NonEmptyTextSchema } from './common';
 import { FigureSchema } from './figure';
+import type { ItemDefinition } from './item';
 
 /**
  * A player character's authored mechanics (C1b, ADR 0028): what the player or author chose, never
@@ -37,6 +43,16 @@ export const CharacterSchema = z.object({
     .max(1, { message: 'multiclassing is not supported yet: give one class' }),
   /** Skills with Expertise ("Rules Glossary", Expertise): each must be a skill proficiency. */
   expertise: z.array(SkillSchema).default([]),
+  /**
+   * Starting equipment (C2a, ADR 0029): item definition ids, each entry one item. Initial
+   * conditions only: once the session records runtime equipment, that record is the truth and
+   * this list is never read again. `equipped` armour is worn and an `equipped` Shield is held; an
+   * item not equipped is only carried and gives no benefit.
+   */
+  equipment: z
+    .array(z.object({ item: ContentIdSchema, equipped: z.boolean().default(false) }))
+    .max(100)
+    .default([]),
 });
 export type Character = z.infer<typeof CharacterSchema>;
 
@@ -151,4 +167,73 @@ export function characterHitPoints(template: CreatureTemplate) {
     maximum: maximumHitPoints(character.classes, template.abilities.constitution),
     hitPointDice: hitPointDice(character.classes),
   };
+}
+
+/**
+ * Problems with a character's starting equipment against the item definitions (C2a): unknown
+ * items, an equipped item that is neither armour nor a Shield, and more than one equipped suit of
+ * armour or Shield ("One at a Time", SRD 5.2.1 p. 92).
+ */
+export function startingEquipmentProblems(
+  template: CreatureTemplate,
+  items: ReadonlyMap<string, ItemDefinition>,
+): string[] {
+  const problems: string[] = [];
+  const counts = { armor: 0, shield: 0 };
+  template.character?.equipment.forEach((entry, index) => {
+    const where = `character.equipment.${index}`;
+    const definition = items.get(entry.item);
+    if (!definition) {
+      problems.push(`${where}: unknown item "${entry.item}"`);
+      return;
+    }
+    if (!entry.equipped) return;
+    counts[definition.kind] += 1;
+  });
+  if (counts.armor > 1) problems.push('only one suit of armor can be equipped at a time');
+  if (counts.shield > 1) problems.push('only one Shield can be equipped at a time');
+  return problems;
+}
+
+/** The armour and Shield a character starts with equipped; carried items are left out. */
+export function startingWornEquipment(
+  template: CreatureTemplate,
+  items: ReadonlyMap<string, ItemDefinition>,
+): WornEquipment {
+  let worn: WornEquipment = {};
+  for (const entry of template.character?.equipment ?? []) {
+    const definition = items.get(entry.item);
+    if (!entry.equipped || !definition) continue;
+    worn =
+      definition.kind === 'armor'
+        ? { ...worn, armor: { id: definition.id, name: definition.name, spec: definition.armor } }
+        : {
+            ...worn,
+            shield: { id: definition.id, name: definition.name, spec: definition.shield },
+          };
+  }
+  return worn;
+}
+
+/**
+ * A character's Armor Class, Speed and armour penalties from its starting equipment and class
+ * training (C2a), with any further contributions (class features, spells: later). `choose` picks
+ * another eligible Armor Class calculation than the highest. Undefined for a stat block, whose AC
+ * arrives with monster statistics.
+ */
+export function characterDefenses(
+  template: CreatureTemplate,
+  items: ReadonlyMap<string, ItemDefinition>,
+  options: { readonly other?: readonly Contribution[]; readonly choose?: string } = {},
+): Defenses | undefined {
+  const character = template.character;
+  if (!character) return undefined;
+  return defenses(
+    creatureStatistics(template),
+    template.speedFeet,
+    startingWornEquipment(template, items),
+    classArmorTraining(character.classes),
+    options.other,
+    options.choose,
+  );
 }

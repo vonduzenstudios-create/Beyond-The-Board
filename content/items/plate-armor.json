@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "id": "plate-armor",
+  "name": "Plate Armor",
+  "kind": "armor",
+  "provenance": "srd-5.2.1",
+  "weightLb": 65,
+  "costCp": 150000,
+  "armor": {
+    "category": "heavy",
+    "baseArmorClass": 18,
+    "strengthRequirement": 15,
+    "stealthDisadvantage": true
+  }
+}

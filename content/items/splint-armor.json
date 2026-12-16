@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "id": "splint-armor",
+  "name": "Splint Armor",
+  "kind": "armor",
+  "provenance": "srd-5.2.1",
+  "weightLb": 60,
+  "costCp": 20000,
+  "armor": {
+    "category": "heavy",
+    "baseArmorClass": 17,
+    "strengthRequirement": 15,
+    "stealthDisadvantage": true
+  }
+}

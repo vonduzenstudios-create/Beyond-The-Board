@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "id": "padded-armor",
+  "name": "Padded Armor",
+  "kind": "armor",
+  "provenance": "srd-5.2.1",
+  "weightLb": 8,
+  "costCp": 500,
+  "armor": {
+    "category": "light",
+    "baseArmorClass": 11,
+    "stealthDisadvantage": true
+  }
+}
