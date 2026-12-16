@@ -67,7 +67,8 @@ const { values } = parseArgs({
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
 const privateRoot = privateContentRoot(values['content-private']);
-const loaded = loadContent(readAllContent(PUBLIC_CONTENT_ROOT, privateRoot));
+const rawContent = readAllContent(PUBLIC_CONTENT_ROOT, privateRoot);
+const loaded = loadContent(rawContent);
 if (!loaded.ok) fail(loaded.problems.map((p) => `${p.path}: ${p.message}`).join('\n'));
 const content = loaded.bundle;
 
@@ -122,6 +123,7 @@ const baseline = baselineOf({
   engineRoot: repoRoot,
   contentRoot: privateRoot ?? null,
   gmConfigText: readFileSync(values['gm-config'], 'utf8'),
+  rawContent,
   probeSetText: setText,
   systemPrompts: systemPrompts(requests),
   arms: arms.map((arm) => ({ id: arm.id, config: arm.config })),

@@ -18,8 +18,18 @@ export const RECORD_ONLY: ReadonlySet<string> = new Set([
   'contentCommit',
 ]);
 
-/** Engine folders whose trees shape play and prompts. */
-const ENGINE_TREES = ['packages', 'content', 'apps/server/src'];
+/**
+ * Engine paths whose trees shape play and prompts: the packages, public content, the server (which
+ * runs the GMs), the content loader the server imports from tools, and the lockfile (dependency
+ * versions). Folders or single files.
+ */
+const ENGINE_TREES = [
+  'packages',
+  'content',
+  'apps/server/src',
+  'tools/content-files.ts',
+  'pnpm-lock.yaml',
+];
 /** Private content folders the game reads. */
 const CONTENT_TREES = ['adventures', 'creatures'];
 
@@ -69,13 +79,13 @@ function trees(
   if (top === null || realpathSync(top) !== real) return UNREADABLE;
   const result: Record<string, string> = {};
   for (const folder of folders) {
-    const line = git(root, 'ls-tree', '-d', 'HEAD', '--', folder);
+    const line = git(root, 'ls-tree', 'HEAD', '--', folder);
     if (line === null) return UNREADABLE;
     if (line === '') {
       result[folder] = ABSENT;
       continue;
     }
-    const match = /^040000 tree ([0-9a-f]{40,64})\t(.+)$/.exec(line);
+    const match = /^(?:040000 tree|100644 blob|100755 blob) ([0-9a-f]{40,64})\t(.+)$/.exec(line);
     if (!match || match[2] !== folder) return UNREADABLE;
     result[folder] = match[1]!;
   }
@@ -111,6 +121,11 @@ export interface BaselineInputs {
   readonly systemPrompts: Iterable<string>;
   readonly arms: readonly unknown[];
   readonly gameMasterIds: readonly string[];
+  /**
+   * The raw content as the loader read it (public and private), so a change to what is loaded
+   * shows even where no compared tree changed.
+   */
+  readonly rawContent: unknown;
   readonly now?: Date;
 }
 
@@ -125,6 +140,7 @@ export function baselineOf(inputs: BaselineInputs): Baseline {
     contentTree: contentRoot ? trees(contentRoot, CONTENT_TREES) : null,
     contentDirty: contentRoot ? dirty(contentRoot, CONTENT_TREES) : false,
     gmConfig: sha256(inputs.gmConfigText),
+    rawContent: sha256(JSON.stringify(inputs.rawContent)),
     // Parsed, so reformatting the file keeps the pin; any change to its content does not.
     probeSet: sha256(JSON.stringify(JSON.parse(inputs.probeSetText))),
     systemPrompts: sha256([...inputs.systemPrompts].sort().join('\u0000')),

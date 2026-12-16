@@ -45,6 +45,9 @@ function setup() {
     'packages/gm/a.ts': 'a',
     'content/x.json': '{}',
     'apps/server/src/s.ts': 's',
+    'tools/content-files.ts': 'loader',
+    'tools/other.ts': 'unrelated',
+    'pnpm-lock.yaml': 'lock',
     'docs/readme.md': 'd',
   });
   const content = repo({ 'adventures/m/a.json': '{}', 'creatures/c.json': '{}' });
@@ -56,6 +59,7 @@ function setup() {
     systemPrompts: ['prompt'],
     arms: [{ id: 'full' }, { id: 'lean' }],
     gameMasterIds: ['a'],
+    rawContent: { adventures: [{ id: 'm' }] },
     ...over,
   });
   return { engine, content, inputs, pin: baselineOf(inputs()) };
@@ -170,5 +174,30 @@ describe('the baseline pin', () => {
     expect(baselineProblems(pin, baselineOf(inputs({ contentRoot: null })))).toEqual([]);
     // A private run never matches a public-only pin.
     expect(baselineProblems(pin, baselineOf(inputs())).join()).toMatch(/contentTree/);
+  });
+
+  it('pins the content loader and the lockfile, not the rest of tools', () => {
+    const { engine, inputs, pin } = setup();
+    write(engine, { 'tools/other.ts': 'changed' });
+    commit(engine);
+    expect(baselineProblems(pin, baselineOf(inputs()))).toEqual([]);
+
+    write(engine, { 'tools/content-files.ts': 'loader, edited' });
+    const uncommitted = baselineOf(inputs());
+    expect(pinnable(uncommitted)).toBe(false);
+    expect(baselineProblems(pin, uncommitted).join()).toMatch(/engine checkout .* local changes/);
+    commit(engine);
+    expect(baselineProblems(pin, baselineOf(inputs())).join()).toMatch(/engineTree/);
+
+    const second = setup();
+    write(second.engine, { 'pnpm-lock.yaml': 'lock, upgraded' });
+    commit(second.engine);
+    expect(baselineProblems(second.pin, baselineOf(second.inputs())).join()).toMatch(/engineTree/);
+  });
+
+  it('fails when the loaded content differs, whatever the trees say', () => {
+    const { inputs, pin } = setup();
+    const current = baselineOf(inputs({ rawContent: { adventures: [{ id: 'm', extra: true }] } }));
+    expect(baselineProblems(pin, current).join()).toMatch(/rawContent/);
   });
 });

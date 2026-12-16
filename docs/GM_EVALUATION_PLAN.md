@@ -106,7 +106,9 @@ check is fixed per turn.
 ### Baseline pin
 
 `pnpm eval:gm --out <dir>` writes `baseline.json`: the git trees of the engine's `packages`,
-`content` and `apps/server/src` and of the private `adventures` and `creatures`, whether either
+`content` and `apps/server/src`, of the content loader `tools/content-files.ts` and of
+`pnpm-lock.yaml`, and of the private `adventures` and `creatures`, a hash of the raw content as
+loaded, whether either
 checkout has local changes, a hash of `apps/server/config/gm.json`, of the probe set, and of every
 system prompt the GMs would be sent, plus the arms and GMs (commits are kept for the record). A
 later run passes `--check-baseline <file>` and stops if anything compared differs; trees rather
