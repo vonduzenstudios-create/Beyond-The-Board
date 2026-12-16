@@ -43,6 +43,8 @@ import {
   type ClassDefinition,
   type FeatDefinition,
   type Grant,
+  type ResourceDefinition,
+  valueAtLevel,
   type SpeciesDefinition,
   type SubclassDefinition,
 } from './origins';
@@ -109,6 +111,17 @@ export interface CharacterBuild {
     readonly feature: Benefit;
     readonly source: string;
     readonly provenance: Provenance;
+  }[];
+  /**
+   * Limited-use resources at the character's class level (C3f): uses, recovery and any amount,
+   * from the class definition. Definitions only: no counters are kept yet (C5).
+   */
+  readonly resources: readonly {
+    readonly resource: ResourceDefinition;
+    readonly source: string;
+    readonly provenance: Provenance;
+    readonly uses: number;
+    readonly amount?: number | undefined;
   }[];
   /**
    * Where features are not defined yet: a class without a definition, or levels past the ones its
@@ -190,6 +203,7 @@ class Builder {
   readonly weaponMasteries = new Map<string, GrantSource>();
   readonly features: CharacterBuild['features'][number][] = [];
   readonly coverage: string[] = [];
+  readonly resources: CharacterBuild['resources'][number][] = [];
   /** Expertise answers, checked once every proficiency is granted. */
   readonly expertisePicks: { key: string; skill: string; level: number }[] = [];
   /**
@@ -835,6 +849,7 @@ export function characterBuild(
     armorTraining: builder.armorTraining,
     weaponMasteries: builder.weaponMasteries,
     features: builder.features,
+    resources: builder.resources,
     coverage: builder.coverage,
     feats: builder.feats,
     contributions: builder.contributions,
@@ -981,6 +996,26 @@ function takeClass(builder: Builder, id: string, level: number): void {
       }
     }
     if (subclass) takePartLevel(builder, subclass, at);
+  }
+
+  // Resources at the class level, within the levels the definition covers (C3f).
+  for (const resource of definition.resources) {
+    if (level > definition.featuresThroughLevel) {
+      builder.coverage.push(
+        `${resource.name}: uses are defined through level ${definition.featuresThroughLevel}, not ${level}`,
+      );
+      continue;
+    }
+    const uses = valueAtLevel(resource.uses, level);
+    if (uses === undefined) continue;
+    const amount = resource.amount ? valueAtLevel(resource.amount.byLevel, level) : undefined;
+    builder.resources.push({
+      resource,
+      source: definition.name,
+      provenance: definition.provenance,
+      uses,
+      ...(amount === undefined ? {} : { amount }),
+    });
   }
 }
 

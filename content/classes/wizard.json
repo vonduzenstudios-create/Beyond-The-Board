@@ -105,5 +105,43 @@
       },
       "level": 5
     }
+  ],
+  "resources": [
+    {
+      "id": "arcane-recovery",
+      "name": "Arcane Recovery",
+      "feature": "Arcane Recovery",
+      "reference": {
+        "document": "srd-5.2.1",
+        "page": 78
+      },
+      "uses": [
+        {
+          "level": 1,
+          "value": 1
+        }
+      ],
+      "recovery": {
+        "shortRest": "none",
+        "longRest": "all"
+      },
+      "amount": {
+        "label": "Combined level of spell slots recovered (none level 6+)",
+        "byLevel": [
+          {
+            "level": 1,
+            "value": 1
+          },
+          {
+            "level": 3,
+            "value": 2
+          },
+          {
+            "level": 5,
+            "value": 3
+          }
+        ]
+      }
+    }
   ]
 }

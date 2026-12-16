@@ -162,5 +162,26 @@
       },
       "level": 5
     }
+  ],
+  "resources": [
+    {
+      "id": "channel-divinity",
+      "name": "Channel Divinity",
+      "feature": "Channel Divinity",
+      "reference": {
+        "document": "srd-5.2.1",
+        "page": 37
+      },
+      "uses": [
+        {
+          "level": 2,
+          "value": 2
+        }
+      ],
+      "recovery": {
+        "shortRest": "one",
+        "longRest": "all"
+      }
+    }
   ]
 }

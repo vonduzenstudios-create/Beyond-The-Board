@@ -386,6 +386,48 @@ describe('Wizard and Evoker (C3e)', () => {
   });
 });
 
+describe('Channel Divinity and Arcane Recovery (C3f)', () => {
+  it('gives Channel Divinity 2 uses from level 2 (Cleric Features, p. 36)', () => {
+    for (const level of [1, 2, 3, 4, 5]) {
+      const later: Record<string, unknown> = {};
+      if (level < 3) later['cleric.subclass'] = undefined;
+      if (level < 4) {
+        later['cleric.feat-4'] = undefined;
+        later['cleric.feat-4.increase'] = undefined;
+      }
+      const bundle = bundleOf(cleric(later, level));
+      const resources = characterBuild(bundle.creatures.get('cleric')!, bundle)!.resources;
+      expect(
+        resources.map((r) => [r.resource.id, r.uses]),
+        `level ${level}`,
+      ).toEqual(level < 2 ? [] : [['channel-divinity', 2]]);
+      if (level >= 2) {
+        // One use back on a Short Rest, all on a Long Rest (p. 37).
+        expect(resources[0]!.resource.recovery).toEqual({ shortRest: 'one', longRest: 'all' });
+      }
+    }
+  });
+
+  it('gives Arcane Recovery one use per Long Rest and half the Wizard level in slot levels', () => {
+    // Half the Wizard level, rounded up (p. 78): 1, 1, 2, 2, 3.
+    const expected: Record<number, number> = { 1: 1, 2: 1, 3: 2, 4: 2, 5: 3 };
+    for (const level of [1, 2, 3, 4, 5]) {
+      const later: Record<string, unknown> = {};
+      if (level < 2) later['wizard.scholar'] = undefined;
+      if (level < 3) later['wizard.subclass'] = undefined;
+      if (level < 4) {
+        later['wizard.feat-4'] = undefined;
+        later['wizard.feat-4.increase'] = undefined;
+      }
+      const bundle = bundleOf(wizard(later, level));
+      const [recovery] = characterBuild(bundle.creatures.get('wizard')!, bundle)!.resources;
+      expect(recovery!.resource.id).toBe('arcane-recovery');
+      expect([recovery!.uses, recovery!.amount], `level ${level}`).toEqual([1, expected[level]]);
+      expect(recovery!.resource.recovery).toEqual({ shortRest: 'none', longRest: 'all' });
+    }
+  });
+});
+
 describe('the Wizard spellbook item (C3e)', () => {
   it('is a 3 lb Wizard focus with no SRD price, written as null', () => {
     const parsed = ItemDefinitionSchema.parse(spellbook);

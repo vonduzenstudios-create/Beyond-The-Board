@@ -620,6 +620,63 @@ export const SpeciesDefinitionSchema = z
   });
 export type SpeciesDefinition = z.infer<typeof SpeciesDefinitionSchema>;
 
+/** A value by level: each entry applies from its level until the next (C3f). */
+const BreakpointsSchema = z
+  .array(
+    z.strictObject({
+      level: z.number().int().min(1).max(20),
+      value: z.number().int().min(1).max(20),
+    }),
+  )
+  .min(1)
+  .max(20)
+  .refine(
+    (points) =>
+      points.every(
+        (point, i) =>
+          i === 0 || (point.level > points[i - 1]!.level && point.value >= points[i - 1]!.value),
+      ),
+    { message: 'breakpoints go up in level, and their values never go down' },
+  );
+
+/**
+ * A limited-use resource of a class feature (C3f, ADR 0031 §14): how many uses it has at each
+ * level and what a rest restores. Definitions only: the session keeps no counters and runs no
+ * rests yet (C5), so the features that spend uses stay `unavailable`.
+ */
+export const ResourceDefinitionSchema = z.strictObject({
+  id: ChoiceIdSchema,
+  name: NonEmptyTextSchema,
+  /** The class feature the resource belongs to, by name; its level is the first breakpoint's. */
+  feature: NonEmptyTextSchema,
+  reference: RulesReferenceSchema,
+  /** Uses by class level (the class's features table). */
+  uses: BreakpointsSchema,
+  /** What finishing a rest restores: `one` expended use, `all` of them, or `none`. */
+  recovery: z.strictObject({
+    shortRest: z.enum(['none', 'one', 'all']),
+    longRest: z.enum(['all']),
+  }),
+  /**
+   * A second value by level that a use gives (Arcane Recovery: the combined level of the spell
+   * slots recovered, half the Wizard level rounded up).
+   */
+  amount: z
+    .strictObject({ label: z.string().trim().min(1).max(80), byLevel: BreakpointsSchema })
+    .optional(),
+});
+export type ResourceDefinition = z.infer<typeof ResourceDefinitionSchema>;
+
+/** The value of breakpoints at a level; undefined below the first. */
+export function valueAtLevel(
+  points: readonly { readonly level: number; readonly value: number }[],
+  level: number,
+): number | undefined {
+  let value: number | undefined;
+  for (const point of points) if (point.level <= level) value = point.value;
+  return value;
+}
+
 /**
  * A class's features and choices (C3d, ADR 0031 §12). Core traits (Hit Point Die, saving throws,
  * armour training, weapon proficiencies) stay in `rules/src/classes.ts`; this adds the skill
@@ -640,9 +697,51 @@ export const ClassDefinitionSchema = z
     featuresThroughLevel: z.number().int().min(1).max(20),
     choices: z.array(ChoicePointSchema).max(20).default([]),
     features: z.array(BenefitSchema).min(1).max(40),
+    /** Limited-use resources of the features (C3f), defined through `featuresThroughLevel`. */
+    resources: z.array(ResourceDefinitionSchema).max(10).default([]),
   })
   .superRefine((definition, context) => {
     checkChoicesAndBenefits(definition.choices, definition.features, 'features', context);
+    const resourceIds = new Set<string>();
+    definition.resources.forEach((resource, index) => {
+      const problem = (message: string, path: (string | number)[]) =>
+        context.addIssue({ code: 'custom', message, path: ['resources', index, ...path] });
+      if (resourceIds.has(resource.id))
+        problem(`resource "${resource.id}" is declared twice`, ['id']);
+      resourceIds.add(resource.id);
+      // One unconditional feature: a resource of a feature the character may not have (an
+      // option's, through `when`) or of one of several same-named features would be granted
+      // by level alone (C3f review).
+      const named = definition.features.filter((f) => f.name === resource.feature);
+      const feature = named[0];
+      const firstUse = resource.uses[0];
+      const firstAmount = resource.amount?.byLevel[0];
+      if (named.length === 0) {
+        problem(`no feature named "${resource.feature}"`, ['feature']);
+      } else if (named.length > 1) {
+        problem(`${named.length} features are named "${resource.feature}"; name one`, ['feature']);
+      } else if (feature!.when) {
+        problem(
+          `"${resource.feature}" applies only with one option; a resource needs a feature every character of the class has`,
+          ['feature'],
+        );
+      } else if (firstUse && firstUse.level !== (feature!.level ?? 1)) {
+        problem(`uses start at the feature's level ${feature!.level ?? 1}, not ${firstUse.level}`, [
+          'uses',
+        ]);
+      }
+      for (const [key, points] of [
+        ['uses', resource.uses],
+        ['amount', resource.amount?.byLevel ?? []],
+      ] as const) {
+        if (points.some((p) => p.level > definition.featuresThroughLevel)) {
+          problem(`a breakpoint is past featuresThroughLevel`, [key]);
+        }
+      }
+      if (firstUse && firstAmount && firstAmount.level !== firstUse.level) {
+        problem('the amount starts at the same level as the uses', ['amount']);
+      }
+    });
     definition.features.forEach((feature, index) => {
       if (feature.level === undefined) {
         context.addIssue({
