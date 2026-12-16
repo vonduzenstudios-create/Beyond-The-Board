@@ -1,5 +1,14 @@
 import { join } from 'node:path';
-import { characterLoad, loadContent, type ContentBundle, type ItemDefinition } from '@btb/content';
+import {
+  characterBuild,
+  characterDefenses,
+  characterHitPoints,
+  characterLoad,
+  creatureStatistics,
+  loadContent,
+  type ContentBundle,
+  type ItemDefinition,
+} from '@btb/content';
 import { readContentFolder } from '@btb/tools/content-files';
 import { describe, expect, it } from 'vitest';
 
@@ -454,9 +463,11 @@ describe('the content catalog matches SRD 5.2.1', () => {
     }
   });
 
-  it('leaves existing creatures without a starting load', () => {
+  it('leaves the Old Crypt creatures without a starting load', () => {
     const loaded = bundle();
+    // Wren and the Old Crypt's creatures stay as they were; only the R8 test character is built.
     for (const template of loaded.creatures.values()) {
+      if (template.id === 'test-rogue') continue;
       expect(template.character, template.id).toBeUndefined();
       expect(characterLoad(template, loaded), template.id).toBeUndefined();
     }
@@ -559,5 +570,47 @@ describe('the content catalog matches SRD 5.2.1', () => {
       expect(species.reference?.page, species.id).toBeGreaterThanOrEqual(84);
       expect(species.reference?.page, species.id).toBeLessThanOrEqual(86);
     }
+  });
+});
+
+/**
+ * The level 3 test character for authored text modules (owner decision D7, R8): Thieves' Tools and
+ * no Darkvision. Built from SRD 5.2.1 options (Criminal, Human, Rogue, Thief), so every number here
+ * is derived; Wren stays with the Old Crypt.
+ */
+describe('the level 3 test character', () => {
+  it('is a level 3 Human Thief with Thieves’ Tools and no Darkvision', () => {
+    const loaded = bundle();
+    const template = loaded.creatures.get('test-rogue')!;
+    expect(template.kind).toBe('character');
+    expect(template.character?.classes).toEqual([{ class: 'rogue', level: 3 }]);
+    expect(template.character?.choices['rogue.subclass']).toBe('thief');
+
+    const build = characterBuild(template, loaded)!;
+    expect(build.problems).toEqual([]);
+    expect([...build.tools.keys()]).toEqual(['thieves-tools']);
+    expect([...build.expertise.keys()].sort()).toEqual(['sleight-of-hand', 'stealth']);
+
+    const species = loaded.species.get(template.character!.species!)!;
+    expect(species.traits.map((trait) => trait.name)).not.toContain('Darkvision');
+
+    const stats = creatureStatistics(template, loaded);
+    expect(stats.proficiencyBonus).toBe(2);
+    expect(stats.abilities?.dexterity).toBe(17);
+    expect(stats.toolProficiencies).toEqual(['thieves-tools']);
+
+    // Rogue d8: 8 at level 1, 5 for each of two more levels, Con +1 for each of three levels.
+    expect(characterHitPoints(template, loaded)?.maximum.total).toBe(21);
+    // Leather Armor 11 + Dex +3.
+    expect(characterDefenses(template, loaded)?.armorClass.total).toBe(14);
+    const load = characterLoad(template, loaded)!;
+    expect(load.carried.totalLb).toBeLessThanOrEqual(load.capacity.carryLb);
+  });
+
+  it('is not placed in the Old Crypt, which keeps Wren', () => {
+    const crypt = bundle().adventures.get('proving-grounds')!;
+    const placed = JSON.stringify(crypt);
+    expect(placed).toContain('test-adventurer');
+    expect(placed).not.toContain('test-rogue');
   });
 });
