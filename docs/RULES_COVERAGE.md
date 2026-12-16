@@ -358,8 +358,13 @@ appearance and stories are provisional until the owner approves them.
 
 The play panel's character drawer and the development gallery (`characters.html`, C5a+) show a
 read-only sheet (`packages/ui/src/view-models/character.ts`) arranged from the existing
-derivations only: no rule is computed there. Every total keeps its labelled parts and provenance
-(shown on hover), and every feature, species trait and feat benefit shows its automation status
+derivations only: no rule is computed there. Every total keeps its labelled parts and provenance:
+ability scores (base and each increase), saves, skills, Passive Perception, Speed, Armor Class,
+Hit Point maximum and Initiative, shown in the rows and in a "How totals add up" section. Skill
+totals are the check totals the session resolves (ability, proficiency or Expertise, and feature
+bonuses such as the Thaumaturge's), with the Advantage or Disadvantage that always applies
+(Remarkable Athlete, armour). Features cite their definition's SRD page. Ammunition is listed in
+the bundles it is sold in (Arrows: 20 per bundle, p. 96). Every feature, species trait and feat benefit shows its automation status
 (`applied` "In play", `calculated`, `described` "GM rules on it", `unavailable` "Not yet: needs
 …"). Hit Points, spell slots and resource uses are maxima: nothing is spent or tracked in play
 (C5b, on hold). A stat block, or a character read without the catalog, keeps the card it had

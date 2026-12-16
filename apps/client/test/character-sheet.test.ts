@@ -105,10 +105,19 @@ describe.each(EXPECTED)('the sheet of $id', (expected) => {
     expect(details.hitPointMaximum.total).toBe(expected.hp);
     expect(details.hitPointDice).toBe(expected.dice);
     expect(details.initiative.total).toBe(expected.initiative);
-    expect(details.passivePerception).toBe(expected.passive);
+    expect(details.passivePerception.total).toBe(expected.passive);
     expect(details.speedFeet).toBe(expected.speed);
     expect(details.penalties).toHaveLength(expected.penalties);
-    for (const total of [details.armorClass, details.hitPointMaximum, details.initiative]) {
+    for (const total of [
+      details.armorClass,
+      details.hitPointMaximum,
+      details.initiative,
+      details.passivePerception,
+      details.speed,
+      ...details.abilityScores.map((a) => a.score),
+      ...details.savingThrows,
+      ...details.skillChecks,
+    ]) {
       expect(total.parts.reduce((sum, part) => sum + part.value, 0)).toBe(total.total);
       for (const part of total.parts) expect(part.label.length).toBeGreaterThan(0);
     }
@@ -193,11 +202,104 @@ describe('feature statuses that matter at the table', () => {
   });
 });
 
+describe('review round 1: check totals, parts, references and ammunition (PR 53)', () => {
+  const check = (id: string, skill: string) =>
+    sheetOf(id).details!.skillChecks.find((c) => c.skill === skill)!;
+  const labels = (parts: readonly { label: string; value: number }[]) =>
+    parts.map((p) => `${p.label} ${p.value}`);
+
+  it('adds the Thaumaturge bonus to Intelligence (Arcana and Religion), as checks do', () => {
+    // Int 8 (−1), proficiency +3, Thaumaturge = Wisdom modifier +4 (SRD 5.2.1 p. 37).
+    for (const skill of ['arcana', 'religion']) {
+      expect(check('demo-cleric', skill).total, skill).toBe(6);
+      expect(labels(check('demo-cleric', skill).parts), skill).toContain(
+        'Divine Order: Thaumaturge 4',
+      );
+      expect(sheetOf('demo-cleric').skills.find((s) => s.skill === skill)!.total).toBe(6);
+    }
+    // History is an Intelligence skill without the bonus.
+    expect(check('demo-cleric', 'history').total).toBe(2);
+    expect(check('demo-cleric', 'history').parts).toHaveLength(2);
+  });
+
+  it('shows Expertise totals: Rogue Stealth +10 and Wizard Arcana +10', () => {
+    expect(check('demo-rogue', 'stealth')).toMatchObject({ total: 10, proficiency: 'expertise' });
+    expect(check('demo-wizard', 'arcana')).toMatchObject({ total: 10, proficiency: 'expertise' });
+    expect(labels(check('demo-wizard', 'arcana').parts)).toEqual([
+      'Intelligence 4',
+      'Expertise (Arcana) 6',
+    ]);
+  });
+
+  it('lists the Advantage and Disadvantage that always apply to a skill', () => {
+    expect(check('demo-fighter', 'athletics').edges).toEqual(['Advantage (Remarkable Athlete)']);
+    expect(check('demo-fighter', 'stealth').edges).toHaveLength(1);
+    expect(check('demo-fighter', 'stealth').edges[0]).toMatch(/^Disadvantage/);
+    expect(check('demo-rogue', 'stealth').edges).toEqual([]);
+  });
+
+  it('keeps the parts of ability scores, saves, Passive Perception and Speed', () => {
+    const fighter = sheetOf('demo-fighter').details!;
+    const strength = fighter.abilityScores.find((a) => a.ability === 'strength')!.score;
+    expect(strength.total).toBe(18);
+    expect(strength.parts.map((p) => p.value)).toEqual([15, 2, 1]);
+    expect(strength.parts[0]!.label).toBe('Base score');
+    const save = fighter.savingThrows.find((s) => s.ability === 'strength')!;
+    expect(labels(save.parts)).toEqual(['Strength 4', 'Proficiency (Strength saves) 3']);
+    const rogue = sheetOf('demo-rogue').details!;
+    expect(rogue.passivePerception.total).toBe(17);
+    expect(labels(rogue.passivePerception.parts)).toEqual([
+      'Passive base 10',
+      'Wisdom 1',
+      'Expertise (Perception) 6',
+    ]);
+    expect(rogue.speed.total).toBe(30);
+    expect(rogue.speed.parts.length).toBeGreaterThan(0);
+    for (const part of rogue.speed.parts) expect(part.provenance).toBeDefined();
+  });
+
+  it('shows feature provenance and definition references, never invented pages', () => {
+    const feature = (id: string, name: string) =>
+      sheetOf(id).details!.features.find((f) => f.name === name)!;
+    // Class features cite their class's page and subclass features their subclass's.
+    expect(feature('demo-fighter', 'Second Wind')).toMatchObject({
+      provenanceLabel: 'SRD 5.2.1',
+      reference: 'SRD 5.2.1 p. 47',
+    });
+    expect(feature('demo-fighter', 'Remarkable Athlete').reference).toBe('SRD 5.2.1 p. 49');
+    expect(feature('demo-wizard', 'Darkvision').reference).toBe('SRD 5.2.1 p. 84');
+    const alert = sheetOf('demo-rogue').details!.features.filter((f) =>
+      f.source.startsWith('Alert feat'),
+    );
+    expect(alert.length).toBeGreaterThan(0);
+    for (const f of alert) expect(f.reference).toBe('SRD 5.2.1 p. 87');
+    for (const id of ['demo-fighter', 'demo-rogue', 'demo-cleric', 'demo-wizard']) {
+      for (const f of sheetOf(id).details!.features) {
+        expect(f.provenanceLabel, f.name).toBe('SRD 5.2.1');
+        expect(f.reference, f.name).toMatch(/^SRD 5\.2\.1 p\. \d+$/);
+      }
+    }
+  });
+
+  it('lists ammunition as bundles from the catalog without changing quantities or load', () => {
+    const arrows = (id: string) => sheetOf(id).details!.equipment.find((e) => e.name === 'Arrows')!;
+    expect(arrows('demo-fighter')).toMatchObject({ quantity: 1, bundleOf: 20 });
+    expect(arrows('test-rogue')).toMatchObject({ quantity: 20, bundleOf: 20 });
+    expect(sheetOf('demo-fighter').details!.load?.carriedLb).toBeCloseTo(158.36, 5);
+    expect(
+      sheetOf('demo-fighter').details!.equipment.filter((e) => e.bundleOf !== undefined),
+    ).toHaveLength(1);
+  });
+});
+
 describe('characters outside C4', () => {
   it('gives Wren (no character section) the card she always had, with no details', () => {
     const sheet = sheetOf('test-adventurer');
     expect(sheet.details).toBeUndefined();
     expect('details' in sheet).toBe(false);
+    const template = content.creatures.get('test-adventurer')!;
+    // With or without the catalog: the plain card, the same as before C5a.
+    expect(sheet).toEqual(characterSheet('test-adventurer', template));
   });
 
   it('gives Tamsin (level 3) a full sheet', () => {

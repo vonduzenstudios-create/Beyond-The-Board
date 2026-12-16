@@ -1,4 +1,6 @@
+import { TERMS } from '@btb/core';
 import {
+  characterAbilityScores,
   characterArmorTraining,
   characterBuild,
   characterDefenses,
@@ -8,6 +10,7 @@ import {
   characterWeaponAttacks,
   characterWeaponProficiencies,
   creatureStatistics,
+  templateBuild,
   type Automation,
   type CharacterCatalog,
   type CreatureTemplate,
@@ -18,18 +21,23 @@ import {
   ABILITY_NAMES,
   abilitySummary,
   AbilitySchema,
+  armorCheckEdges,
+  checkAdvantageEdges,
+  checkBonusModifiers,
   COIN_DENOMINATIONS,
   languageName,
   passivePerception,
+  savingThrowModifiers,
   savingThrowProficiency,
-  savingThrowTotals,
   SKILL_ABILITIES,
+  skillModifiers,
   skillName,
   skillProficiency,
   skillTotals,
   toolName,
   totalOf,
   type Ability,
+  type Contribution,
   type DamageDice,
   type Provenance,
   type RollModifier,
@@ -88,6 +96,10 @@ export interface SheetFeature {
   readonly name: string;
   /** The class, subclass, species or feat it comes from. */
   readonly source: string;
+  /** The source definition's reference, "SRD 5.2.1 p. 49", where the definition gives one. */
+  readonly reference?: string;
+  /** "SRD 5.2.1", "Homebrew". */
+  readonly provenanceLabel: string;
   /** The character level it is gained at, where the definition gives one. */
   readonly level?: number;
   readonly summary: string;
@@ -109,15 +121,38 @@ export interface CharacterDetails {
   readonly level: number;
   readonly species?: string;
   readonly background?: string;
+  /** Each final ability score with its parts: the base, then each increase with its source. */
+  readonly abilityScores: readonly {
+    readonly ability: Ability;
+    readonly name: string;
+    readonly score: SheetTotal;
+  }[];
   readonly savingThrows: readonly {
     readonly ability: Ability;
     readonly name: string;
     readonly total: number;
+    readonly parts: readonly RollModifier[];
     readonly proficient: boolean;
+  }[];
+  /**
+   * Each skill check with its usual ability, as check resolution adds it up (ability, proficiency
+   * or Expertise, and feature bonuses such as the Thaumaturge's), and the Advantage or
+   * Disadvantage that always applies to it (Remarkable Athlete, armour). The same numbers as
+   * `skills` above, with their parts.
+   */
+  readonly skillChecks: readonly {
+    readonly skill: Skill;
+    readonly name: string;
+    readonly ability: string;
+    readonly total: number;
+    readonly parts: readonly RollModifier[];
+    readonly proficiency: 'none' | 'proficient' | 'expertise';
+    /** "Advantage (Remarkable Athlete)". */
+    readonly edges: readonly string[];
   }[];
   /** Skills with Expertise, by display name. */
   readonly expertise: readonly string[];
-  readonly passivePerception: number;
+  readonly passivePerception: SheetTotal;
   readonly initiative: SheetTotal;
   /** The Hit Point maximum (fixed Hit Points); current Hit Points are not tracked yet. */
   readonly hitPointMaximum: SheetTotal;
@@ -125,6 +160,8 @@ export interface CharacterDetails {
   readonly hitPointDice: string;
   readonly armorClass: SheetTotal & { readonly base: string };
   readonly speedFeet: number;
+  /** The Speed with its parts (the species, an armour reduction, the floor). */
+  readonly speed: SheetTotal;
   readonly climbSpeedFeet?: number;
   /** Armour penalties in words, such as "Disadvantage on Dexterity (Stealth) checks (Chain Mail)". */
   readonly penalties: readonly string[];
@@ -147,8 +184,11 @@ export interface CharacterDetails {
   }[];
   readonly equipment: readonly {
     readonly name: string;
+    /** As authored: for ammunition, the number of bundles. */
     readonly quantity: number;
     readonly equipped: boolean;
+    /** Ammunition is sold and listed in bundles: pieces per bundle (Arrows: 20, p. 96). */
+    readonly bundleOf?: number;
   }[];
   /** "518 GP". */
   readonly coins: string;
@@ -190,8 +230,15 @@ export function characterSheet(
   // Final scores and sourced proficiencies for a character built from origins (C3a).
   const stats = creatureStatistics(template, catalog);
   const abilities = abilitySummary(stats);
-  const totals = skillTotals(stats);
   const details = isCharacterCatalog(catalog) ? characterDetails(template, catalog) : undefined;
+  // A built character's skill totals include feature bonuses (Thaumaturge), as checks resolve them;
+  // a stat block's are the plain totals, exactly as before.
+  const totals: Record<Skill, number> = details
+    ? (Object.fromEntries(details.skillChecks.map((c) => [c.skill, c.total])) as Record<
+        Skill,
+        number
+      >)
+    : skillTotals(stats);
   return {
     entityId,
     name: template.name,
@@ -246,7 +293,9 @@ function characterDetails(
   const defenses = characterDefenses(template, catalog);
   if (!hitPoints || !defenses) return undefined;
   const level = character.classes.reduce((sum, entry) => sum + entry.level, 0);
-  const saves = savingThrowTotals(stats);
+  const contributions: readonly Contribution[] =
+    templateBuild(template, catalog)?.contributions ?? [];
+  const scoreParts = characterAbilityScores(template, catalog)?.parts;
   const load = characterLoad(template, catalog);
   const masteries = new Set(build?.weaponMasteries.keys() ?? []);
   const initiative = characterInitiative(template, catalog);
@@ -266,6 +315,8 @@ function characterDetails(
     ...(build?.features ?? []).map(({ feature, source, provenance }) => ({
       name: feature.name,
       source,
+      ...referenceOf(classReference(catalog, feature)),
+      provenanceLabel: provenanceLabel(provenance),
       ...(feature.level !== undefined ? { level: feature.level } : {}),
       summary: feature.summary,
       provenance,
@@ -275,6 +326,8 @@ function characterDetails(
       ? build.species.traits.map((trait) => ({
           name: trait.name,
           source: `${build.species!.definition.name} species`,
+          ...referenceOf(build.species!.definition.reference),
+          provenanceLabel: provenanceLabel(build.species!.definition.provenance),
           ...(trait.level !== undefined ? { level: trait.level } : {}),
           summary: trait.summary,
           provenance: build.species!.definition.provenance,
@@ -287,6 +340,8 @@ function characterDetails(
         .map((benefit) => ({
           name: benefit.name === feat.name ? feat.name : `${feat.name}: ${benefit.name}`,
           source: `${feat.name} feat (${source})`,
+          ...referenceOf(feat.reference),
+          provenanceLabel: provenanceLabel(feat.provenance),
           summary: benefit.summary,
           provenance: feat.provenance,
           automation: automation(benefit.automation),
@@ -307,14 +362,46 @@ function characterDetails(
           background: catalog.backgrounds?.get(character.background)?.name ?? character.background,
         }
       : {}),
-    savingThrows: AbilitySchema.options.map((ability) => ({
-      ability,
-      name: ABILITY_NAMES[ability],
-      total: saves[ability],
-      proficient: savingThrowProficiency(stats, ability) !== 'none',
-    })),
+    abilityScores: AbilitySchema.options.map((ability) => {
+      const parts = scoreParts?.[ability] ?? [
+        {
+          value: stats.abilities?.[ability] ?? 10,
+          label: 'Score',
+          provenance: template.provenance,
+        },
+      ];
+      return { ability, name: ABILITY_NAMES[ability], score: { total: totalOf(parts), parts } };
+    }),
+    savingThrows: AbilitySchema.options.map((ability) => {
+      const parts = savingThrowModifiers(stats, ability);
+      return {
+        ability,
+        name: ABILITY_NAMES[ability],
+        total: totalOf(parts),
+        parts,
+        proficient: savingThrowProficiency(stats, ability) !== 'none',
+      };
+    }),
+    skillChecks: (Object.keys(SKILL_ABILITIES) as Skill[]).map((skill) => {
+      // The same parts as check resolution (session/src/adjudication/resolution.ts).
+      const check = { ability: SKILL_ABILITIES[skill], skill };
+      const parts = [...skillModifiers(stats, skill), ...checkBonusModifiers(contributions, check)];
+      const edges = [
+        ...checkAdvantageEdges(contributions, check),
+        ...armorCheckEdges(defenses.penalties, check),
+      ];
+      return {
+        skill,
+        name: skillName(skill),
+        ability: ABILITY_NAMES[SKILL_ABILITIES[skill]].slice(0, 3),
+        total: totalOf(parts),
+        parts,
+        proficiency: skillProficiency(stats, skill),
+        edges: edges.map((edge) => `${capitalize(edge.effect)} (${edge.label})`),
+      };
+    }),
     expertise: (stats.expertise ?? []).map(skillName),
-    passivePerception: passivePerception(stats).total,
+    passivePerception: passivePerception(stats),
     initiative: { total: totalOf(initiative), parts: initiative },
     hitPointMaximum: hitPoints.maximum,
     hitPointDice: hitPoints.hitPointDice.map((pool) => `${pool.count}d${pool.die}`).join(' + '),
@@ -324,6 +411,7 @@ function characterDetails(
       base: defenses.armorClass.base,
     },
     speedFeet: defenses.speed.total,
+    speed: defenses.speed,
     ...(defenses.climbSpeed ? { climbSpeedFeet: defenses.climbSpeed.total } : {}),
     penalties: defenses.penalties.map(penaltyText),
     armorTraining: (['light', 'medium', 'heavy', 'shield'] as const)
@@ -360,11 +448,15 @@ function characterDetails(
         edges: attack.edges.map((edge) => `${capitalize(edge.effect)} (${edge.label})`),
       };
     }),
-    equipment: character.equipment.map((entry) => ({
-      name: catalog.items.get(entry.item)?.name ?? entry.item,
-      quantity: entry.quantity,
-      equipped: entry.equipped,
-    })),
+    equipment: character.equipment.map((entry) => {
+      const definition = catalog.items.get(entry.item);
+      return {
+        name: definition?.name ?? entry.item,
+        quantity: entry.quantity,
+        equipped: entry.equipped,
+        ...(definition?.kind === 'ammunition' ? { bundleOf: definition.ammunition.count } : {}),
+      };
+    }),
     coins: coinsText(character.coins),
     ...(load
       ? {
@@ -396,6 +488,43 @@ function characterDetails(
     })),
     coverage: build?.coverage ?? [],
   };
+}
+
+/** Display names of provenance tags (PROJECT_VISION.md §5). */
+export const PROVENANCE_LABELS: Readonly<Record<Provenance, string>> = {
+  'srd-5.2.1': 'SRD 5.2.1',
+  'srd-optional': 'SRD optional rule',
+  campaign: 'Campaign setting',
+  'gm-ruling': `${TERMS.gameMasterShort} ruling`,
+  homebrew: 'Homebrew',
+  'rule-of-cool': TERMS.ruleOfCool,
+  implementation: 'Implementation',
+};
+
+export function provenanceLabel(provenance: Provenance): string {
+  return PROVENANCE_LABELS[provenance];
+}
+
+/** The reference of the class or subclass that defines this feature object, if any. */
+function classReference(
+  catalog: CharacterCatalog,
+  feature: unknown,
+): { readonly document: 'srd-5.2.1'; readonly page: number } | undefined {
+  for (const definition of [
+    ...(catalog.classes?.values() ?? []),
+    ...(catalog.subclasses?.values() ?? []),
+  ]) {
+    if ((definition.features as readonly unknown[]).includes(feature)) return definition.reference;
+  }
+  return undefined;
+}
+
+function referenceOf(
+  reference: { readonly document: 'srd-5.2.1'; readonly page: number } | undefined,
+): { reference?: string } {
+  return reference
+    ? { reference: `${provenanceLabel(reference.document)} p. ${reference.page}` }
+    : {};
 }
 
 function sheetSpell(known: KnownSpell): SheetSpell {

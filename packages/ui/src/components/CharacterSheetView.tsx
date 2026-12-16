@@ -1,5 +1,7 @@
 import type { ComponentChildren } from 'preact';
+import type { RollModifier } from '@btb/rules';
 import {
+  provenanceLabel,
   signed,
   type CharacterDetails,
   type CharacterSheet,
@@ -24,35 +26,49 @@ export function CharacterSheetBody({ sheet }: { readonly sheet: CharacterSheet }
       )}
       <p class="play__small">{sheet.description}</p>
       <dl class="sheet__abilities">
-        {sheet.abilities.map((a) => (
-          <div key={a.ability}>
-            <dt>{a.name.slice(0, 3)}</dt>
-            <dd>
-              {a.score} <span>({signed(a.modifier)})</span>
-            </dd>
-          </div>
-        ))}
+        {sheet.abilities.map((a) => {
+          const parts = details?.abilityScores.find((s) => s.ability === a.ability)?.score.parts;
+          return (
+            <div key={a.ability}>
+              <dt>{a.name.slice(0, 3)}</dt>
+              <dd title={parts ? partsTitle(parts) : undefined}>
+                {a.score} <span>({signed(a.modifier)})</span>
+              </dd>
+            </div>
+          );
+        })}
       </dl>
       {details && <Vitals details={details} proficiencyBonus={sheet.proficiencyBonus} />}
       {details && (
         <Section title="Saving throws">
-          <ul class="sheet__skills">
+          <ul class="sheet__list sheet__rows">
             {details.savingThrows.map((s) => (
               <li key={s.ability} class={s.proficient ? 'sheet__skill--proficient' : ''}>
-                {s.name} <span>{signed(s.total)}</span>
+                {s.name} {signed(s.total)} <Parts parts={s.parts} />
               </li>
             ))}
           </ul>
         </Section>
       )}
       <Section title="Skills" open={!details}>
-        <ul class="sheet__skills">
-          {sheet.skills.map((s) => (
-            <li key={s.skill} class={s.proficient ? 'sheet__skill--proficient' : ''}>
-              {s.name} <span>{signed(s.total)}</span>
-            </li>
-          ))}
-        </ul>
+        {details ? (
+          <ul class="sheet__list sheet__rows">
+            {details.skillChecks.map((c) => (
+              <li key={c.skill} class={c.proficiency !== 'none' ? 'sheet__skill--proficient' : ''}>
+                {c.name} ({c.ability}) {signed(c.total)} <Parts parts={c.parts} />
+                {c.edges.length > 0 && <span class="sheet__edges"> · {c.edges.join(', ')}</span>}
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <ul class="sheet__skills">
+            {sheet.skills.map((s) => (
+              <li key={s.skill} class={s.proficient ? 'sheet__skill--proficient' : ''}>
+                {s.name} <span>{signed(s.total)}</span>
+              </li>
+            ))}
+          </ul>
+        )}
         {details && details.expertise.length > 0 && (
           <p class="play__small">Expertise: {details.expertise.join(', ')}.</p>
         )}
@@ -87,10 +103,46 @@ function Section({
 
 /** A total with its parts in a tooltip: "17" titled "Chain Mail 16 + Defense 1". */
 function Total({ value, sign = false }: { readonly value: SheetTotal; readonly sign?: boolean }) {
-  const title = value.parts
-    .map((p) => `${p.label} ${signed(p.value)} (${p.provenance})`)
+  return <span title={partsTitle(value.parts)}>{sign ? signed(value.total) : value.total}</span>;
+}
+
+function partsTitle(parts: readonly RollModifier[]): string {
+  return parts
+    .map((p) => `${p.label} ${signed(p.value)} (${provenanceLabel(p.provenance)})`)
     .join('\n');
-  return <span title={title}>{sign ? signed(value.total) : value.total}</span>;
+}
+
+/** The parts of a total, visible: "(Intelligence −1, Proficiency (Arcana) +3, Thaumaturge +4)". */
+function Parts({ parts }: { readonly parts: readonly RollModifier[] }) {
+  return (
+    <span class="sheet__parts" title={partsTitle(parts)}>
+      ({parts.map((p) => `${p.label} ${signed(p.value)}`).join(', ')})
+    </span>
+  );
+}
+
+/** A total written out with its parts and their provenance, for the "How totals add up" list. */
+function Breakdown({
+  name,
+  value,
+  sign = false,
+}: {
+  readonly name: string;
+  readonly value: SheetTotal;
+  readonly sign?: boolean;
+}) {
+  return (
+    <li>
+      <strong>{name}</strong> {sign ? signed(value.total) : value.total} ={' '}
+      {value.parts.map((p, index) => (
+        <span key={`${p.label}-${index}`}>
+          {index > 0 && ' '}
+          {index > 0 || p.value < 0 ? signed(p.value) : p.value} {p.label}{' '}
+          <span class="sheet__parts">[{provenanceLabel(p.provenance)}]</span>
+        </span>
+      ))}
+    </li>
+  );
 }
 
 function Vitals({
@@ -127,13 +179,15 @@ function Vitals({
       <div>
         <dt>Speed</dt>
         <dd>
-          {details.speedFeet} ft
+          <Total value={details.speed} /> ft
           {details.climbSpeedFeet !== undefined && `, climb ${details.climbSpeedFeet} ft`}
         </dd>
       </div>
       <div>
         <dt>Passive Perception</dt>
-        <dd>{details.passivePerception}</dd>
+        <dd>
+          <Total value={details.passivePerception} />
+        </dd>
       </div>
       <div>
         <dt>Proficiency</dt>
@@ -150,6 +204,18 @@ function Vitals({
 function Rest({ details }: { readonly details: CharacterDetails }) {
   return (
     <>
+      <Section title="How totals add up">
+        <ul class="sheet__list">
+          {details.abilityScores.map((a) => (
+            <Breakdown key={a.ability} name={a.name} value={a.score} />
+          ))}
+          <Breakdown name="Armor Class" value={details.armorClass} />
+          <Breakdown name="Hit Point maximum" value={details.hitPointMaximum} />
+          <Breakdown name="Initiative" value={details.initiative} sign />
+          <Breakdown name="Passive Perception" value={details.passivePerception} />
+          <Breakdown name="Speed (feet)" value={details.speed} />
+        </ul>
+      </Section>
       {details.penalties.length > 0 && (
         <ul class="sheet__list sheet__warnings">
           {details.penalties.map((p) => (
@@ -225,6 +291,10 @@ function Rest({ details }: { readonly details: CharacterDetails }) {
             <li key={`${e.name}-${index}`}>
               {e.quantity > 1 ? `${e.quantity} × ` : ''}
               {e.name}
+              {e.bundleOf !== undefined &&
+                (e.quantity > 1
+                  ? ` (bundles of ${e.bundleOf}: ${e.quantity * e.bundleOf} in all)`
+                  : ` (bundle of ${e.bundleOf})`)}
               {e.equipped && ' (equipped)'}
             </li>
           ))}
@@ -257,7 +327,9 @@ function Feature({ feature }: { readonly feature: SheetFeature }) {
       <br />
       <span class="play__small">
         {feature.source}
-        {feature.level !== undefined && `, level ${feature.level}`}. {feature.summary}
+        {feature.level !== undefined && `, level ${feature.level}`} ·{' '}
+        {/* The reference names the document; without one, the provenance alone. */}
+        {feature.reference ?? feature.provenanceLabel}. {feature.summary}
       </span>
     </li>
   );
