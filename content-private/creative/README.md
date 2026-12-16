@@ -1,20 +1,20 @@
-# Private creative references • 16 December 2026
+# Beyond the Board · private desktop references
 
-Start with [Hearth 11 and Glass 06](world/BTB-Glass-06-Hearth-11.html). Download or check out this branch and open the HTML locally. GitHub preview cannot run it. See [controls](world/Changes.md). This is a private reference build with simulated outcomes and unrevealed content. Never serve these pages, source scenes or shortcuts to players or copy them into the public engine.
+Open [Glass 06 with Hearth 11](world/BTB-Glass-06-Hearth-11.html) locally. These prototypes contain spoilers and simulated outcomes. Keep them out of public builds. See [controls](world/Changes.md) and [department decisions and holds](HANDOFF.md).
 
-## Before planning, assigning or implementing
+| Part | How it connects to the engine |
+| --- | --- |
+| [World](world), [source](world/Source) and [3D studies](world/studies) | Use the town, interiors, underground map and portal as visual references. The client scene synchronizer draws only what the player projection reveals. |
+| Travel and doors | Try **4 → F → E → W** to enter the inn and **M** for travel. Keep the street and inn continuous. Send consequential moves and interactions through session validation and render committed changes. |
+| Camera and eye height | Preserve Hearth 11’s standing eye height and per-player framing. Switch between table and first person without moving the character or resetting doors. |
+| [Glass UI](ui) and dice | Bind sheets to the selected projected character. The engine dice lab presents the existing roll once across view changes. |
+| [Voice](voice), [effects](sfx) and [music](music) | Pair Kokoro or the 54 recorded prompts with subtitles. Play effects once per visible event, crossfade tracks and lower music during speech. |
+| [Earlier builds](archive) | Portal 04–08, Village 09/09B and Glass 03/04b preserve earlier framing, maps and interface behavior for comparison. |
+| [Tests and notes](qa) | Historical playtest logs and two proposed regression plans. Compare against current fixes. World browser checks live in route.cjs, cross.cjs and tour.cjs under world. Voice tests live in voice/kokoro. |
+| [Coordination board](board) | Local Windows progress display and approval alerts, independent of gameplay. Live reports stay local. |
 
-BTB 01 checks the latest owning department notes and files against this index, the live task, approved decisions and current engine. Update the private reference when work advances. Include the relevant version, behavior to preserve, missing integration, tests and holds in the issue. Use generic descriptions publicly. The implementer should confirm which files they opened and report any access gap on the task. Resolve access before replacing existing work. Verify the integrated behavior against the reference before calling it done. An issue acknowledgment alone proves neither access nor integration.
+Run `node creative/verify.cjs` from the repository root to check file integrity. This does not run gameplay tests.
 
-## What to reuse
+**Pending transfer** · Hearth 12 [desktop preview](https://chatgpt.com/library?file_id=libfile_58deda8efe0c8191a6e8bb7cc228a767&account_id=personal) and [Quest kit](https://chatgpt.com/library?file_id=libfile_7f9fac8f4ed48191b77a114245a156b3&account_id=personal) require the owner's Library access. The [scene audit](world/BTB-06-Scene-Audit.md) records the experiment.
 
-- **06 • #77 and #90** — [Art direction](world/BTB-Art-Direction-Guide.md), [scene audit](world/BTB-06-Scene-Audit.md), [readiness](world/BTB-Hearth-11-Readiness.md), world/Source and earlier Blender and GLB studies. Preserve the octagon, framing, fog, standard eye height, movement, continuous town interiors, doors, roof lift and travel to distinct maps. Try 4, F, E and W, then switch views and return. Confirm position and door continuity. Test a round trip to another map. Keep session authority, per-player visibility and discovery. Use neutral fixtures for public tests. Production integration is pending. Hearth 12 is a separate performance experiment.
-- **07 • #87 and #77** — [Glass 06](world/BTB-Glass-06.html), [walkthrough](ui/BTB-Glass-06-Playtest.md), [audit](ui/BTB-07-Skills-Audit.md). The edition 02 guide is historical. Use the combined build to compare interactions, typography, focus, contrast and panel state. Match the selected miniature to its projected sheet. Mock controls do not authorize rules. Keep #87 scoped to its playtest fixes.
-- **08 • #76 and #77** — Use the engine's apps/client/src/dev/dice-lab and its current issue for scope. Check the octagon with 06 and Glass controls with 07. A view change may miss the animation. Preserve the single outcome and chat entry. Never reroll, replay or require a replacement display.
-- **09** — [Kokoro Voice Lab 03](voice/kokoro/README.md) for real-time generation until the owner changes direction. Use the 54 existing Aldric MP3s for the matching 18 skill prompts, three takes each. No paid one-off lines or regeneration. Adventure narration remains on hold. Keep subtitles, cancellation and speech ducking coherent. No paid calls in tests.
-- **10** — [Sound Lab 01](sfx/BTB-Sound-Lab-01.html), manifest and [audit](sfx/README.txt). Enchanted Glass direction approved. 54 tabletop and 45 interface WAV candidates. Individual takes pending. Test one sound per visible event, no hidden or replayed effects.
-- **11** — [Music 02](music/BTB-Music-02.html), [integration notes](music/source/README.md), [credits](music/source/apps/client/public/music/CREDITS.md) and [loop checks](music/BTB-Music-02-Check.html). Compare crossfades and speech ducking with both recorded and live voice. Combat choice provisional. Recheck seams. Do not blindly apply the historical patch.
-
-Phase 4 is desktop only. Include travel. Use the existing eye height. A short fade is fine and optional. No new settings or VR work required. Preserve the other recorded decisions and the #71 and owner approval gates. This snapshot authorizes no implementation, spending, public redistribution or change to the fixed playtest.
-
-Run node verify.cjs in this directory after checkout. Run rebuilds and historical lab scripts in disposable copies. They may write files and require additional dependencies.
+**Ongoing handoff** · Push new private work as it develops to Beyond-The-Board-Content on `coordination/creative-references-20261216`. Update this index and SHA256SUMS, verify the remote commit and record any missing files. Keep credentials, live saves and machine settings local.
