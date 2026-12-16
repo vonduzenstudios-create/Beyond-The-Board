@@ -14,6 +14,7 @@ import {
   type SimulationResult,
   type ThrowParams,
   simulateThrow,
+  simulateThrows,
 } from './simulate';
 import type { DiceTable } from './table';
 import type { Pose, Trajectory } from './trajectory';
@@ -205,4 +206,122 @@ export function guidedSettle(
     });
   }
   return trajectory.extend(poses);
+}
+
+// --- Several dice at once (D3 part B) ---------------------------------------------------------
+
+/** One die of a group roll and the result it must show, decided before the throw. */
+export interface DieRequest {
+  readonly shape: DieShape;
+  readonly target: number;
+}
+
+export interface GroupDiePlan {
+  readonly shape: DieShape;
+  readonly target: number;
+  /** Body poses to play back. Draw at `visualOrientation(pose.orientation, symmetry)`. */
+  readonly trajectory: Trajectory;
+  readonly symmetry: Quat;
+  /** `guided` when this die needed the guided settle. */
+  readonly method: 'physics' | 'guided';
+}
+
+export interface GroupAttemptRecord {
+  readonly rests: readonly RestKind[];
+  readonly steps: number;
+}
+
+export interface GroupRollPlan {
+  readonly dice: readonly GroupDiePlan[];
+  /** `guided` if any die used the guided settle. */
+  readonly method: 'physics' | 'guided';
+  readonly attempts: readonly GroupAttemptRecord[];
+  readonly totalSteps: number;
+}
+
+export interface GroupPlanOptions {
+  readonly limits?: SettleLimits;
+  readonly maxAttempts?: number;
+  readonly guidedSeconds?: number;
+  readonly twist?: number;
+}
+
+/**
+ * Plans several dice thrown together (advantage, disadvantage, a percentile pair). They are
+ * simulated in one world so they knock into each other; then each die independently gets the
+ * symmetry rotation that carries its own target onto the face it landed on. A die's symmetry maps
+ * its own volume onto itself, so the collisions between the dice are the same with or without
+ * the rotations: each die is drawn exactly where its collider was at every step. Every result is
+ * decided before the throw; the throw decides only the paths. If any die ends cocked or still
+ * moving, the whole group is thrown again with nudged throws (nothing has been shown yet); after
+ * `maxAttempts` each unsettled die gets the guided settle.
+ */
+export function* planGroupRoll(
+  table: DiceTable,
+  requests: readonly DieRequest[],
+  throwFor: (attempt: number) => readonly ThrowParams[],
+  options: GroupPlanOptions = {},
+): Generator<void, GroupRollPlan, void> {
+  if (requests.length === 0) throw new Error('a group roll needs at least one die');
+  const targetFaces = requests.map((r) => faceWithLabel(r.shape, r.target));
+  const limits = options.limits ?? DEFAULT_LIMITS;
+  const maxAttempts = Math.max(1, options.maxAttempts ?? 4);
+  const attempts: GroupAttemptRecord[] = [];
+  let totalSteps = 0;
+  let results: SimulationResult[] | undefined;
+  for (let attempt = 0; attempt < maxAttempts; attempt++) {
+    const params = throwFor(attempt);
+    if (params.length !== requests.length) {
+      throw new Error(`${requests.length} dice but ${params.length} throws`);
+    }
+    results = yield* simulateThrows(
+      table,
+      requests.map((r, i) => ({ shape: r.shape, params: params[i]! })),
+      limits,
+    );
+    attempts.push({ rests: results.map((r) => r.rest), steps: results[0]!.steps });
+    totalSteps += results[0]!.steps;
+    if (results.every((r) => r.rest === 'flat')) break;
+  }
+  if (!results) throw new Error('no attempt was simulated');
+  const dice = requests.map((request, i): GroupDiePlan => {
+    const result = results[i]!;
+    let trajectory = result.trajectory;
+    let method: GroupDiePlan['method'] = 'physics';
+    if (result.rest !== 'flat') {
+      trajectory = guidedSettle(table, request.shape, trajectory, options.guidedSeconds ?? 0.4);
+      method = 'guided';
+    }
+    const landed = resultFace(request.shape, trajectory.finalOrientation()).face;
+    const symmetry = symmetryTaking(
+      request.shape,
+      targetFaces[i]!,
+      landed,
+      (options.twist ?? 0) + i,
+    );
+    const plan = { shape: request.shape, target: request.target, trajectory, symmetry, method };
+    const shown = resultFace(
+      request.shape,
+      visualOrientation(trajectory.finalOrientation(), symmetry),
+    );
+    if (shown.label !== request.target) {
+      throw new Error(`dice plan would show ${shown.label}, not ${request.target}`);
+    }
+    return plan;
+  });
+  return {
+    dice,
+    method: dice.some((d) => d.method === 'guided') ? 'guided' : 'physics',
+    attempts,
+    totalSteps,
+  };
+}
+
+/** Runs `planGroupRoll` to completion synchronously. */
+export function planGroupRollNow(...args: Parameters<typeof planGroupRoll>): GroupRollPlan {
+  const it = planGroupRoll(...args);
+  for (;;) {
+    const r = it.next();
+    if (r.done) return r.value;
+  }
 }

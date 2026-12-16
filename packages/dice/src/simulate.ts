@@ -1,7 +1,7 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import { type Quat, type Vec3, length, quatNormalize, vec } from './math';
 import { type DieShape, type UpFace, restingFace, resultFace } from './polyhedron';
-import type { DiceTable } from './table';
+import { type DiceTable, WORLD_SCALE } from './table';
 import { type Trajectory, TrajectoryRecorder } from './trajectory';
 
 /** Everything needed to reproduce a throw. Throw strength is cosmetic: it never changes a result. */
@@ -64,83 +64,136 @@ export function* simulateThrow(
   params: ThrowParams,
   limits: SettleLimits = DEFAULT_LIMITS,
 ): Generator<void, SimulationResult, void> {
+  const [one] = yield* simulateThrows(table, [{ shape, params }], limits);
+  return one!;
+}
+
+/** One die of a simultaneous throw. */
+export interface DieThrow {
+  readonly shape: DieShape;
+  readonly params: ThrowParams;
+}
+
+/**
+ * Simulates several dice thrown together in one world, so they knock into each other, and records
+ * every die's pose at every step. The throw ends when every die has been still for `holdSeconds`,
+ * one leaves the tray, or `maxSeconds` pass. Each die's `rest` says how that die ended: `flat`
+ * only if it is lying flat once all are still. Same claiming rules as `simulateThrow`.
+ */
+export function* simulateThrows(
+  table: DiceTable,
+  dice: readonly DieThrow[],
+  limits: SettleLimits = DEFAULT_LIMITS,
+): Generator<void, SimulationResult[], void> {
+  if (dice.length === 0) throw new Error('no dice to throw');
   table.claim();
   try {
-    return yield* runThrow(table, shape, params, limits);
+    return yield* runThrows(table, dice, limits);
   } finally {
     table.release();
   }
 }
 
-function* runThrow(
+function* runThrows(
   table: DiceTable,
-  shape: DieShape,
-  params: ThrowParams,
+  dice: readonly DieThrow[],
   limits: SettleLimits,
-): Generator<void, SimulationResult, void> {
+): Generator<void, SimulationResult[], void> {
   const { world, settings } = table;
   const { die } = settings;
-  const q = quatNormalize(params.orientation);
-  const body = world.createRigidBody(
-    RAPIER.RigidBodyDesc.dynamic()
-      .setTranslation(params.position.x, params.position.y, params.position.z)
-      .setRotation(q)
-      .setLinvel(params.linearVelocity.x, params.linearVelocity.y, params.linearVelocity.z)
-      .setAngvel(params.angularVelocity)
-      .setLinearDamping(die.linearDamping)
-      .setAngularDamping(die.angularDamping)
-      .setCcdEnabled(true)
-      .setCanSleep(false),
-  );
-  // Shrink the hull by the edge radius so the rounded collider keeps the die's outer size.
-  const shrink = (shape.inradius - die.edgeRadius) / shape.inradius;
-  const points = new Float32Array(
-    shape.vertices.flatMap((v) => [v.x * shrink, v.y * shrink, v.z * shrink]),
-  );
-  const hull =
-    die.edgeRadius > 0
-      ? RAPIER.ColliderDesc.roundConvexHull(points, die.edgeRadius)
-      : RAPIER.ColliderDesc.convexHull(points);
-  if (!hull) throw new Error(`could not build a convex hull for ${shape.name}`);
-  world.createCollider(
-    hull.setDensity(die.density).setFriction(die.friction).setRestitution(die.restitution),
-    body,
-  );
-
-  const recorder = new TrajectoryRecorder(settings.hz);
-  const maxSteps = Math.ceil(limits.maxSeconds * settings.hz);
-  const holdSteps = Math.ceil(limits.holdSeconds * settings.hz);
-  let still = 0;
-  let steps = 0;
-  let rest: RestKind = 'timeout';
+  // Into the world's scaled units (see WORLD_SCALE) and back: positions, speeds and sizes.
+  const k = WORLD_SCALE;
+  const metres = (p: { x: number; y: number; z: number }) => vec(p.x / k, p.y / k, p.z / k);
+  const bodies: RAPIER.RigidBody[] = [];
   try {
-    recorder.push(body.translation(), body.rotation());
+    for (const { shape, params } of dice) {
+      const q = quatNormalize(params.orientation);
+      const p = params.position;
+      const v = params.linearVelocity;
+      const body = world.createRigidBody(
+        RAPIER.RigidBodyDesc.dynamic()
+          .setTranslation(p.x * k, p.y * k, p.z * k)
+          .setRotation(q)
+          .setLinvel(v.x * k, v.y * k, v.z * k)
+          .setAngvel(params.angularVelocity)
+          .setLinearDamping(die.linearDamping)
+          .setAngularDamping(die.angularDamping)
+          .setCcdEnabled(true)
+          .setCanSleep(false),
+      );
+      bodies.push(body);
+      // Shrink the hull by the edge radius and the contact skin so the rounded collider, as
+      // contacts see it, keeps the die's outer size.
+      const shrink = (shape.inradius - die.edgeRadius - die.contactSkin) / shape.inradius;
+      const points = new Float32Array(
+        shape.vertices.flatMap((u) => [u.x * shrink * k, u.y * shrink * k, u.z * shrink * k]),
+      );
+      const hull =
+        die.edgeRadius > 0
+          ? RAPIER.ColliderDesc.roundConvexHull(points, die.edgeRadius * k)
+          : RAPIER.ColliderDesc.convexHull(points);
+      if (!hull) throw new Error(`could not build a convex hull for ${shape.name}`);
+      world.createCollider(
+        hull
+          .setDensity(die.density)
+          .setFriction(die.friction)
+          .setRestitution(die.restitution)
+          .setContactSkin(die.contactSkin * k),
+        body,
+      );
+    }
+
+    const recorders = bodies.map((body) => {
+      const r = new TrajectoryRecorder(settings.hz);
+      r.push(metres(body.translation()), body.rotation());
+      return r;
+    });
+    const maxSteps = Math.ceil(limits.maxSeconds * settings.hz);
+    const holdSteps = Math.ceil(limits.holdSeconds * settings.hz);
+    let still = 0;
+    let steps = 0;
+    let outcome: 'timeout' | 'out-of-bounds' | 'still' = 'timeout';
+    const left = new Set<number>();
     while (steps < maxSteps) {
       world.step();
       steps++;
-      const p = body.translation();
-      recorder.push(p, body.rotation());
-      if (!table.contains(p, -shape.circumradius)) {
-        rest = 'out-of-bounds';
+      let allStill = true;
+      bodies.forEach((body, i) => {
+        const p = metres(body.translation());
+        recorders[i]!.push(p, body.rotation());
+        if (!table.contains(p, -dice[i]!.shape.circumradius)) left.add(i);
+        const v = metres(body.linvel());
+        const w = body.angvel();
+        if (length(v) >= limits.linearSpeed || length(vec(w.x, w.y, w.z)) >= limits.angularSpeed)
+          allStill = false;
+      });
+      if (left.size > 0) {
+        outcome = 'out-of-bounds';
         break;
       }
-      const v = body.linvel();
-      const w = body.angvel();
-      still =
-        length(vec(v.x, v.y, v.z)) < limits.linearSpeed &&
-        length(vec(w.x, w.y, w.z)) < limits.angularSpeed
-          ? still + 1
-          : 0;
+      still = allStill ? still + 1 : 0;
       if (still >= holdSteps) {
-        rest =
-          restingFace(shape, body.rotation()).alignment >= limits.flatAlignment ? 'flat' : 'cocked';
+        outcome = 'still';
         break;
       }
       if (steps % limits.stepsPerSlice === 0) yield;
     }
-    const trajectory = recorder.finish();
-    return { rest, trajectory, up: resultFace(shape, trajectory.finalOrientation()), steps };
+    return bodies.map((body, i) => {
+      const { shape } = dice[i]!;
+      const trajectory = recorders[i]!.finish();
+      const rest: RestKind =
+        outcome === 'still'
+          ? restingFace(shape, body.rotation()).alignment >= limits.flatAlignment
+            ? 'flat'
+            : 'cocked'
+          : outcome === 'out-of-bounds'
+            ? left.has(i)
+              ? 'out-of-bounds'
+              : 'timeout'
+            : 'timeout';
+      return { rest, trajectory, up: resultFace(shape, trajectory.finalOrientation()), steps };
+    });
   } finally {
-    world.removeRigidBody(body);
+    for (const body of bodies) world.removeRigidBody(body);
   }
 }

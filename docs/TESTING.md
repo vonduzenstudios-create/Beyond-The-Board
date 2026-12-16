@@ -36,6 +36,12 @@ production build, and the client-build guard. GitHub Actions runs the same comma
   per die read back from the drawn orientation with independent maths (d4 from the number at the
   highest point), flat inside the tray; a forced timeout for every result of every die, where the
   guided settle must lay the die flat on a face (a d4 on its resting face, never its point).
+- `dice` group throws (D3 part B, `group.test.ts`): two d20s for every tie and 80 random pairs,
+  the percentile pair for every result 1 to 100, and a d4 with a d6 for every pair; each die read
+  back from its drawn orientation, flat inside the tray, and the dice never overlapping (their
+  inscribed spheres stay apart at every step); dice start apart, from their thrown poses.
+  `apps/client` `group-roll.test.ts`: Advantage keeps the higher and Disadvantage the lower for
+  every pair (through the rules package), ties count either die, percentile 00 and 0 is 100.
 - `dice` gestures (D2, ADR 0026): release velocity in 16 directions, jitter smoothing, still and
   sparse input, stopped flicks; gentle drops, flick strength and roll direction, absurd speeds
   capped and the release kept inside the tray; the same gesture gives the same path for any result;
@@ -211,7 +217,9 @@ approach: before that merges the walking and opening checks fail by design.
 ## Dice lab (development prototype, D1 to D3)
 
 A development-only page for the physical dice prototype (ADR 0025). It is not part of the game.
-The **Die** menu picks the d4, d6, d8, d10, d12, d20 or percentile tens die (between rolls only).
+The **Roll** menu picks one die, two d20s with Advantage or Disadvantage, or the percentile pair;
+for one die the **Die** menu picks the d4, d6, d8, d10, d12, d20 or percentile tens die (between
+rolls only). With two d20s a gold ring marks the die that counts (both on a tie).
 A d4 is read at its top point; a d10's 0 is shown as "0 (10)"; the tens die is ivory.
 
 - Locally: `pnpm dev`, then open http://localhost:5173/dice-lab.html.
@@ -246,8 +254,11 @@ throws, are repeated at six camera positions besides the default, including the 
 the flattest angle, and with the follow camera still converging at shallow angles. It needs Playwright (present in the cloud development environment, not a
 repository dependency) and is not part of `pnpm check`. D3 adds every result of every other die
 thrown with the cup, with the same frame-by-frame concealment checks, plus a Throw button roll per
-die, with the Die menu locked while a roll plays and while a check runs (also a check started
-mid-roll). 289 of 289 checks passed on 2026-12-16.
+die, with the Die menu locked while a roll plays. D3 part B adds two d20s with Advantage and
+Disadvantage (ties included) and the percentile pair by cup and button, checking frame by frame
+that the other die fades out without moving and first appears inside the cup, the kept-die
+marker, and Run check for each (200 rolls, 0 mismatches); the controls stay locked while a check runs,
+also one started mid-roll. 366 of 366 checks passed on 2026-12-17.
 
 Handout reader check (task #87): with `pnpm build` and `pnpm preview` running, `node
 apps/client/e2e/handouts.e2e.mjs` drives the development page `handouts.html` (made-up views, no
