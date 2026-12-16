@@ -1,5 +1,6 @@
 import type { GameMasterProfile } from '@btb/content';
 import type { ReadonlySignal } from '@preact/signals-core';
+import type { HandoutReader } from '../view-models/adventure';
 import type { CharacterSheet } from '../view-models/character';
 import type { CharacterChoiceModel } from '../view-models/character-choice';
 import type { GmSelectionModel } from '../view-models/gm-selection';
@@ -8,6 +9,7 @@ import type { UiState } from '../view-models/ui-state';
 import type { VoiceModel } from '../view-models/voice';
 import { CharacterChoiceScreen } from './CharacterChoiceScreen';
 import { GmSelectionScreen } from './GmSelectionScreen';
+import { HandoutReaderPanel } from './HandoutReader';
 import { HelpPanel, type KeyBinding } from './HelpPanel';
 import { Hud, type HudActions } from './Hud';
 import { Notices } from './Notices';
@@ -30,6 +32,8 @@ export interface AppProps {
   /** Starts over with the adventure picked (R7), or the current one. */
   readonly newGame: (adventureId?: string) => void;
   readonly voice: VoiceModel;
+  /** Newly revealed and reopened handouts (task #87). */
+  readonly handouts: HandoutReader;
 }
 
 /** Root of the desktop interface. Pure presentation: state comes in through signals. */
@@ -44,6 +48,7 @@ export function App({
   character,
   newGame,
   voice,
+  handouts,
 }: AppProps) {
   const view = ui.view.value;
   const gm = view?.gameMasterId ? profiles.get(view.gameMasterId) : undefined;
@@ -61,9 +66,16 @@ export function App({
     <>
       <Hud ui={ui} gm={gm} actions={{ ...actions, changeGameMaster: () => gmSelection.reopen() }} />
       {!gmSelection.open.value && !choosingCharacter && (
-        <PlayPanel ui={ui} play={play} character={character.value} newGame={newGame} />
+        <PlayPanel
+          ui={ui}
+          play={play}
+          character={character.value}
+          newGame={newGame}
+          handouts={handouts}
+        />
       )}
       {!gmSelection.open.value && !choosingCharacter && <VoicePanel voice={voice} />}
+      {!gmSelection.open.value && !choosingCharacter && <HandoutReaderPanel reader={handouts} />}
       {choosingCharacter && characterChoice && <CharacterChoiceScreen model={characterChoice} />}
       {choosingGm && <GmSelectionScreen model={gmSelection} />}
       {ui.perfVisible.value && <PerfOverlay ui={ui} />}

@@ -544,3 +544,37 @@ describe('tracked resources (C5b)', () => {
     ).toBe('Aveline Marsh: Level 1 spell slots 2 of 4 left (was 3).');
   });
 });
+
+describe('room descriptions in the log (task #87)', () => {
+  const room = (seq: number, regionName: string, text: string) => ({
+    seq,
+    private: false,
+    item: {
+      kind: 'room',
+      locationId: 'cave',
+      regionId: regionName.toLowerCase(),
+      regionName,
+      mode: 'first',
+      text,
+    },
+  });
+
+  it('heads a description with the room’s name only when the prose does not already say it', () => {
+    const transcript = [
+      room(1, 'Courtyard', 'The courtyard is paved with cracked flagstones.'),
+      room(2, 'Cellar', 'Damp walls close in. The Courtyard lies north of you.'),
+      // Part of a word is not the room's name.
+      room(3, 'Hall', 'A shallow pool fills the floor.'),
+      room(4, 'Great Hall', 'Banners hang in the great hall.'),
+      room(5, 'Hall', 'Hall.'),
+    ] as unknown as PlayerView['transcript'];
+    const { model } = setup(view({ transcript }));
+    expect(model.log.value.map((entry) => [entry.title, entry.text])).toEqual([
+      [undefined, 'The courtyard is paved with cracked flagstones.'],
+      ['Cellar', 'Damp walls close in. The Courtyard lies north of you.'],
+      ['Hall', 'A shallow pool fills the floor.'],
+      [undefined, 'Banners hang in the great hall.'],
+      [undefined, 'Hall.'],
+    ]);
+  });
+});

@@ -12,7 +12,7 @@ with multiplayer in phase 12. These are design checkpoints. Implementation remai
 | 1     | Foundation: monorepo, tooling, CI, docs, core, protocol, session, content schemas, five GM profiles | **done**                          |
 | 2     | First playable tabletop                                                                             | **done** (headset unverified)     |
 | 3     | Text-only AI GM slice with server, mock and real providers, cost limits, Haiku vs Sonnet benchmark  | **in progress** (steps 1, 2 done) |
-| 4     | Miniatures, movement, first person, early Quest packaging smoke test                                | planned                           |
+| 4     | Desktop: miniatures, movement, first person, travel between locations                               | planned                           |
 | 5     | Physical dice                                                                                       | planned                           |
 | 6     | Rules engine core, effect system, four characters                                                   | planned                           |
 | 7     | Encounters, initiative, enemy tactics, interaction system, six more characters                      | planned                           |
@@ -25,10 +25,16 @@ with multiplayer in phase 12. These are design checkpoints. Implementation remai
 
 Phase 4 desktop plan (2026-12-16, task #77): a draft for the owner's review in
 `docs/PHASE_4_DESKTOP_PLAN.md` covering miniatures, movement, first person, F9 and the dice
-surface on desktop, with VR work deferred. **Planned, not approved**; the owner decided four of
-its questions on 2026-12-16 (free first-person movement outside combat and grid-based combat,
-movement frozen while the GM decides, giant dice in first person). The phase 4 row above is
-unchanged until the owner decides the rest.
+surface on desktop, with VR work deferred. The owner answered all its questions on 2026-12-16:
+phase 4 is desktop only (the Quest smoke test moves to the deferred VR work), free first-person
+movement outside combat and grid-based combat, movement frozen while the GM decides, giant dice in
+first person, and travel between maps in scope. The existing private world and interface
+references are the baseline (opened and checksum-verified 2026-12-16; not yet integrated). Phase 4 implementation stays gated by the Ratcatcher live playtests (#71) and by a
+separate approval for each task.
+
+Deferred VR work (owner, 2026-12-16): new VR engineering, controller work, VR first person and
+throwing, the early Quest packaging smoke test (formerly in phase 4) and headset testing. Not
+scheduled; no desktop phase depends on it.
 
 Interim voice for playtesting (2026-12-15, owner request): the browser reads narration, character
 dialogue and room introductions with the device's own voices, a distinct voice per Game Master and
@@ -182,7 +188,10 @@ Phase 3 order of work:
      known, the server's private content root (`--content-private`, or `content-private/`; the
      private repository itself is documented, not yet created), no adventure content read by the
      client (titles in `server-info`, miniatures in creature views), the adventure picker under
-     New game, and `pnpm check:bundle` (**done**, PR 43; protocol 13);
+     New game, and `pnpm check:bundle` (**done**, PR 43; protocol 13). Task #87 (playtest
+     corrections): a handout's text opens on first reveal, each viewer's journal lists a secret
+     once, narration does not repeat a clue an NPC just said, and exits are plain sentences
+     (**done**, task #87; no protocol change);
    - R8 the module content (manuscript v1.1) and walkthrough tests, kept in the private content
      repository (**done**, private repository). Engine side: the level 3 test character
      Tamsin Reed (`content/creatures/test-rogue.json`, public template; **done**, PR 46) and three
