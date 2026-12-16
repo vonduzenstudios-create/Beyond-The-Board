@@ -40,8 +40,10 @@ the dice lab, not integrated**, see ADR 0026.
 Character mechanics C1 to C5 (2026-12-16, owner request, part of phase 6 brought forward): a
 parallel rules track toward character sheets. C1a, one shared derivation of ability, skill, tool
 and saving throw bonuses, Passive Perception and Initiative used by check resolution, the GM
-context and the desktop card, with no change in behaviour: **implemented**, see ADR 0028. C1b
-(authored level, class and Hit Points), C2 (equipment), C3 (species, backgrounds, feats, class
+context and the desktop card, with no change in behaviour: **implemented**, see ADR 0028. C1b,
+an optional character section (one class and its level, Expertise) with a level-derived
+proficiency bonus, class saving throws, fixed Hit Points and Hit Point Dice: **implemented**, test
+fixtures only. C2 (equipment), C3 (species, backgrounds, feats, class
 features, resources), C4 (four level-five characters) and C5 (sheet integration) are planned.
 Phase 6 itself stays planned and in its place in the sequence.
 

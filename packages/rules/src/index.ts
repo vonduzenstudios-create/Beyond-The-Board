@@ -7,3 +7,4 @@ export * from './abilities';
 export * from './dice';
 export * from './adjudication';
 export * from './statistics';
+export * from './classes';

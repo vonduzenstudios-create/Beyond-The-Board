@@ -1,3 +1,4 @@
+import { creatureStatistics } from '@btb/content';
 import type { RollInput } from '@btb/protocol';
 import {
   abilityCheckModifiers,
@@ -7,6 +8,7 @@ import {
   skillProficiency,
   toolAndSkillAdvantage,
   type CheckSpec,
+  type CreatureStatistics,
   type Consequence,
   type DiceRequest,
   type RollModifier,
@@ -96,13 +98,18 @@ function rolledInteraction(record: AdjudicationRecord, success: boolean) {
     : undefined;
 }
 
+/** The statistics a creature's template gives, for the shared derivations (ADR 0028). */
+function statisticsOf(world: SessionWorld, templateId: string): CreatureStatistics {
+  return creatureStatistics(requireTemplate(world, templateId));
+}
+
 /** Ability, proficiency and situational modifiers for a check (SRD 5.2.1). */
 export function checkModifiers(
   world: SessionWorld,
   actor: CreatureRecord,
   check: CheckSpec,
 ): RollModifier[] {
-  const modifiers = abilityCheckModifiers(requireTemplate(world, actor.templateId), check);
+  const modifiers = abilityCheckModifiers(statisticsOf(world, actor.templateId), check);
   if (check.situational) {
     modifiers.push({ ...check.situational, provenance: 'gm-ruling' });
   }
@@ -133,7 +140,7 @@ export function checkAdvantage(
     consumed.push('hindered');
   }
   // Proficiency with both the tool and the check's skill gives advantage (SRD 5.2.1, "Tools").
-  if (toolAndSkillAdvantage(requireTemplate(world, actor.templateId), check)) {
+  if (toolAndSkillAdvantage(statisticsOf(world, actor.templateId), check)) {
     advantage = true;
   }
   const helped = record.participants.some((participant) => {
@@ -141,7 +148,7 @@ export function checkAdvantage(
     const helper = state.creatures[participant.characterId];
     return (
       helper !== undefined &&
-      skillProficiency(requireTemplate(world, helper.templateId), check.skill) !== 'none'
+      skillProficiency(statisticsOf(world, helper.templateId), check.skill) !== 'none'
     );
   });
   if (helped) advantage = true;
