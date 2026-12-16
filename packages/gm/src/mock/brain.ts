@@ -2,6 +2,7 @@ import {
   ATTITUDES,
   attitudeRank,
   consequenceWithinBound,
+  objectBlocksPassage,
   DIFFICULTY_DC_SHIFT,
   ENGINE_CATEGORIES,
   SKILL_ABILITIES,
@@ -1466,8 +1467,15 @@ function surroundingsAnswer(context: AdjudicationContext, a: Analysis): string {
   const aimed = new Set(context.intent.targetIds);
   const named = inView.find((object) => aimed.has(object.id)) ?? mentioned(a.text, inView);
   if (named) {
+    // The committed state, as the rules read passage: open and broken let people through.
     const state =
-      named.kind === 'door' ? (named.state === 'open' ? ' It stands open.' : ' It is shut.') : '';
+      named.kind !== 'door'
+        ? ''
+        : named.state === 'broken'
+          ? ' It has been broken open.'
+          : objectBlocksPassage(named.state)
+            ? ' It is shut.'
+            : ' It stands open.';
     return `The ${named.name.toLowerCase()}: ${named.looksLike ?? named.description}${state}`;
   }
   const doors = inView.filter((object) => object.kind === 'door');

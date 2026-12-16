@@ -170,6 +170,23 @@ describe('questions about the surroundings', () => {
     }
   });
 
+  it('describes a door by its committed state: open, broken open or shut (review of PR 98)', async () => {
+    for (const [state, said] of [
+      ['open', 'It stands open.'],
+      ['broken', 'It has been broken open.'],
+      ['closed', 'It is shut.'],
+      ['locked', 'It is shut.'],
+    ] as const) {
+      const t = table();
+      // To the arch, where the gate is in view.
+      expect(t.move(5, 2, 'hero-1').outcome).toBe('accepted');
+      t.state.objects['gate'] = { ...t.state.objects['gate']!, state };
+      const { narration } = await say(t, 'What is that gate?', 'improvise', ['gate']);
+      expect(narration, state).toContain('An iron gate between the arch and the den.');
+      expect(narration, state).toContain(said);
+    }
+  });
+
   it('leaves "can I ..." to the usual rulings', async () => {
     const t = table();
     const { narration } = await say(t, 'Can I see the winch from here?', 'improvise');
