@@ -77,7 +77,10 @@ const UsageSchema = z.object({
 
 const RecordedResponseSchema = z.object({
   requestKey: z.string().min(1),
-  output: z.unknown(),
+  // Absent when the model's answer could not be read (it was still billed): JSON drops an
+  // undefined field, so a recorded unreadable answer must load back as one, or the session cannot
+  // restart (live regression, 2026-12-16).
+  output: z.unknown().optional(),
   usage: UsageSchema,
 });
 
@@ -102,7 +105,11 @@ export function openResponseStore(
   const { log } = opened;
   const byKey = new Map<string, RecordedResponse>();
   for (const entry of log.entries) {
-    byKey.set(entry.requestKey, { ...entry, usage: { ...NO_USAGE, ...entry.usage } });
+    byKey.set(entry.requestKey, {
+      requestKey: entry.requestKey,
+      output: entry.output,
+      usage: { ...NO_USAGE, ...entry.usage },
+    });
   }
   return {
     ok: true,
