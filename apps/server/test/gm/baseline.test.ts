@@ -126,4 +126,49 @@ describe('the baseline pin', () => {
     expect(pinnable(current)).toBe(false);
     expect(baselineProblems(pin, current).length).toBeGreaterThan(0);
   });
+
+  it('fingerprints each content folder alone, so a missing creatures folder hides nothing', () => {
+    const { inputs } = setup();
+    const content = repo({ 'adventures/demo/adventure.json': '{"v":1}' });
+    const pin = baselineOf(inputs({ contentRoot: content }));
+    expect(pinnable(pin)).toBe(true);
+    expect(pin['contentTree']).toMatchObject({ creatures: 'absent' });
+    write(content, { 'adventures/demo/adventure.json': '{"v":2}' });
+    commit(content);
+    const current = baselineOf(inputs({ contentRoot: content }));
+    expect(baselineProblems(pin, current).join()).toMatch(/contentTree/);
+  });
+
+  it('rejects unreadable tree data when making or checking a pin', () => {
+    const { content, inputs, pin } = setup();
+    // HEAD names a commit that does not exist: git answers, but no tree can be read.
+    const branch = git(content, 'symbolic-ref', 'HEAD');
+    writeFileSync(join(content, '.git', branch), `${'0'.repeat(40)}\n`);
+    const broken = baselineOf(inputs());
+    expect(broken['contentTree']).toBe('unreadable');
+    expect(pinnable(broken)).toBe(false);
+    expect(baselineProblems(pin, broken).join()).toMatch(/private content is not a readable/);
+    expect(baselineProblems(broken, broken).length).toBeGreaterThan(0);
+  });
+
+  it('never reads trees from an enclosing repository for a plain content folder', () => {
+    const { engine, inputs } = setup();
+    const plain = join(engine, 'content-private');
+    write(plain, { 'adventures/demo/adventure.json': '{}' });
+    git(engine, 'add', '-A');
+    commit(engine);
+    const current = baselineOf(inputs({ contentRoot: plain }));
+    expect(current['contentTree']).toBe('unreadable');
+    expect(pinnable(current)).toBe(false);
+  });
+
+  it('pins and matches a public-only run', () => {
+    const { inputs } = setup();
+    const pin = baselineOf(inputs({ contentRoot: null }));
+    expect(pin['contentTree']).toBeNull();
+    expect(pinnable(pin)).toBe(true);
+    expect(baselineProblems(pin, baselineOf(inputs({ contentRoot: null })))).toEqual([]);
+    // A private run never matches a public-only pin.
+    expect(baselineProblems(pin, baselineOf(inputs())).join()).toMatch(/contentTree/);
+  });
 });

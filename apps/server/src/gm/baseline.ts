@@ -1,5 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
+import { realpathSync } from 'node:fs';
 
 /**
  * The R9 baseline pin (docs/GM_EVALUATION_PLAN.md): what a comparison depends on, so a later run
@@ -44,8 +45,60 @@ function dirty(root: string, folders: readonly string[]): boolean {
   return status === null || status !== '';
 }
 
-function trees(root: string, folders: readonly string[]): string | null {
-  return git(root, 'rev-parse', ...folders.map((folder) => `HEAD:${folder}`));
+/** A folder's tree, or its recorded absence from the commit. */
+export const ABSENT = 'absent';
+/** Git could not give the trees: such a checkout can neither make nor match a pin. */
+export const UNREADABLE = 'unreadable';
+
+/**
+ * Each folder's git tree at HEAD, one read per folder, so a missing folder never hides the
+ * others. The root must be its own checkout: a plain folder inside another repository (such as
+ * an uncloned content-private) would otherwise read that repository's trees.
+ */
+function trees(
+  root: string,
+  folders: readonly string[],
+): Record<string, string> | typeof UNREADABLE {
+  const top = git(root, 'rev-parse', '--show-toplevel');
+  let real: string;
+  try {
+    real = realpathSync(root);
+  } catch {
+    return UNREADABLE;
+  }
+  if (top === null || realpathSync(top) !== real) return UNREADABLE;
+  const result: Record<string, string> = {};
+  for (const folder of folders) {
+    const line = git(root, 'ls-tree', '-d', 'HEAD', '--', folder);
+    if (line === null) return UNREADABLE;
+    if (line === '') {
+      result[folder] = ABSENT;
+      continue;
+    }
+    const match = /^040000 tree ([0-9a-f]{40,64})\t(.+)$/.exec(line);
+    if (!match || match[2] !== folder) return UNREADABLE;
+    result[folder] = match[1]!;
+  }
+  return result;
+}
+
+/** Why a baseline's trees cannot be trusted; empty when they can. */
+function treeProblems(baseline: Baseline): string[] {
+  const problems: string[] = [];
+  const engine = baseline['engineTree'];
+  if (typeof engine !== 'object' || engine === null) {
+    problems.push('The engine is not a readable git checkout: there is no tree to pin.');
+  } else if (Object.values(engine).includes(ABSENT)) {
+    problems.push('The engine checkout lacks a folder the pin compares.');
+  }
+  const content = baseline['contentTree'];
+  if (content === null) return problems; // a public-only run
+  if (typeof content !== 'object') {
+    problems.push('The private content is not a readable git checkout: there is no tree to pin.');
+  } else if (Object.values(content).every((tree) => tree === ABSENT)) {
+    problems.push('The private content checkout holds none of the folders the pin compares.');
+  }
+  return problems;
 }
 
 export interface BaselineInputs {
@@ -98,8 +151,10 @@ export function baselineProblems(pinned: Baseline, current: Baseline): string[] 
       );
     }
   }
-  if (pinned['engineTree'] === null || current['engineTree'] === null) {
-    problems.push('The engine is not a git checkout: there is no tree to pin.');
+  for (const side of [pinned, current]) {
+    for (const problem of treeProblems(side)) {
+      if (!problems.includes(problem)) problems.push(problem);
+    }
   }
   return problems;
 }
@@ -109,6 +164,6 @@ export function pinnable(baseline: Baseline): boolean {
   return (
     baseline['engineDirty'] === false &&
     baseline['contentDirty'] === false &&
-    baseline['engineTree'] !== null
+    treeProblems(baseline).length === 0
   );
 }
