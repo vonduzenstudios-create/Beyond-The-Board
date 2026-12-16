@@ -16,7 +16,7 @@ Keep this file short. Read the linked docs only when your task touches them.
 | Writing or converting an adventure module                            | `docs/ADVENTURE_AUTHORING.md`                           |
 | Tests, headset testing                                               | `docs/TESTING.md`                                       |
 | Frame budgets and baselines                                          | `docs/PERFORMANCE_BUDGET.md`                            |
-| Routing reports to Codex departments (header format, handoffs)       | `docs/DEVELOPMENT_COORDINATION.md`                      |
+| Codex departments, task list, handoffs and merges                    | `docs/DEVELOPMENT_COORDINATION.md`                      |
 
 ## Commands
 
@@ -42,8 +42,6 @@ Keep this file short. Read the linked docs only when your task touches them.
 - Don't claim headset verification or performance gains without having measured them.
 - Packages and abstractions must earn their place. No placeholder infrastructure.
 - Update the docs your change affects; mark planned versus implemented.
-- Start every substantive development report with the `[BTB NN - Department]` and `[STATUS: …]`
-  header from `docs/DEVELOPMENT_COORDINATION.md`. A routing label is never authorization.
 
 ## Session settings (owner's guidance)
 
