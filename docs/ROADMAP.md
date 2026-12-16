@@ -70,8 +70,11 @@ always-prepared and extra cantrips, Magic Initiate and Evocation Savant spells, 
 spell save DC and attack modifier from the final scores (no casting): **implemented**, test
 fixtures only. C3h, check-time features: check resolution applies the Thaumaturge bonus and
 Remarkable Athlete's Advantage on Strength (Athletics) from the build, as labelled modifiers and
-Advantage sources: **implemented**. C4 (four level-five characters) and C5 (sheet integration)
-are planned.
+Advantage sources: **implemented**. C4, the four level-five demonstration characters (Champion
+Fighter, Thief Rogue, Life Domain Cleric, Evoker Wizard) as content built from SRD options and
+checked against hand-calculated values: **implemented**, content only (not placed in an adventure
+or selectable in play; names and stories provisional until the owner approves them). C5 (sheet
+integration, runtime counters) is planned.
 Phase 6 itself stays planned and in its place in the sequence.
 
 Independent audit of phases 1 and 2 (2026-12-15): GO for phase 3 with conditions; see

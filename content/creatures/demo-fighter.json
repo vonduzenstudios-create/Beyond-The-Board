@@ -1,0 +1,65 @@
+{
+  "schemaVersion": 1,
+  "id": "demo-fighter",
+  "name": "Durra Flintmantle",
+  "kind": "character",
+  "provenance": "homebrew",
+  "size": "medium",
+  "speedFeet": 30,
+  "description": "Durra Flintmantle, a level 5 Dwarf Champion and one of the four demonstration characters (C4). Built from SRD 5.2.1 options: Soldier background, Fighter class with the Champion subclass. Name, appearance and story are provisional until the owner approves them.",
+  "miniature": {
+    "build": "broad",
+    "heightMeters": 1.35,
+    "outfit": "armor",
+    "ears": "round",
+    "palette": {
+      "primary": "#6b6f75",
+      "secondary": "#7a3b2e",
+      "accent": "#c9a646",
+      "skin": "#b98463"
+    },
+    "accessories": ["sword"],
+    "effects": []
+  },
+  "abilities": {
+    "strength": 15,
+    "dexterity": 12,
+    "constitution": 14,
+    "intelligence": 8,
+    "wisdom": 13,
+    "charisma": 10
+  },
+  "character": {
+    "classes": [{ "class": "fighter", "level": 5 }],
+    "background": "soldier",
+    "species": "dwarf",
+    "abilityMethod": "standard-array",
+    "equipment": [
+      { "item": "chain-mail", "equipped": true },
+      { "item": "greatsword" },
+      { "item": "flail" },
+      { "item": "javelin", "quantity": 8 },
+      { "item": "dungeoneers-pack" },
+      { "item": "spear" },
+      { "item": "shortbow" },
+      { "item": "arrows" },
+      { "item": "playing-card-set" },
+      { "item": "healers-kit" },
+      { "item": "quiver" },
+      { "item": "travelers-clothes" }
+    ],
+    "coins": { "gp": 518 },
+    "choices": {
+      "background.ability-scores": { "strength": 2, "constitution": 1 },
+      "background.tool": "playing-card-set",
+      "origin.languages": ["dwarvish", "giant"],
+      "fighter.skills": ["perception", "survival"],
+      "fighter.fighting-style": "defense",
+      "fighter.weapon-mastery": ["greatsword", "flail", "javelin"],
+      "fighter.weapon-mastery-4": ["shortbow"],
+      "fighter.subclass": "champion",
+      "fighter.feat-4": "ability-score-improvement",
+      "fighter.feat-4.increase": { "strength": 1, "constitution": 1 }
+    }
+  }
+}

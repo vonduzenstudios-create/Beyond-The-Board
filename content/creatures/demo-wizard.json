@@ -1,0 +1,95 @@
+{
+  "schemaVersion": 1,
+  "id": "demo-wizard",
+  "name": "Ithriel Vael",
+  "kind": "character",
+  "provenance": "homebrew",
+  "size": "medium",
+  "speedFeet": 30,
+  "description": "Ithriel Vael, a level 5 High Elf Evoker and one of the four demonstration characters (C4). Built from SRD 5.2.1 options: Sage background, Wizard class with the Evoker subclass. Name, appearance and story are provisional until the owner approves them.",
+  "miniature": {
+    "build": "slender",
+    "heightMeters": 1.78,
+    "outfit": "robe",
+    "ears": "pointed",
+    "palette": {
+      "primary": "#2c3e73",
+      "secondary": "#b8c4d6",
+      "accent": "#e8833a",
+      "skin": "#f0d2b8"
+    },
+    "accessories": ["staff"],
+    "effects": ["glowing-runes"]
+  },
+  "abilities": {
+    "strength": 8,
+    "dexterity": 14,
+    "constitution": 13,
+    "intelligence": 15,
+    "wisdom": 12,
+    "charisma": 10
+  },
+  "character": {
+    "classes": [{ "class": "wizard", "level": 5 }],
+    "background": "sage",
+    "species": "elf",
+    "abilityMethod": "standard-array",
+    "equipment": [
+      { "item": "dagger", "quantity": 2 },
+      { "item": "arcane-focus-staff" },
+      { "item": "robe", "quantity": 2 },
+      { "item": "spellbook" },
+      { "item": "scholars-pack" },
+      { "item": "quarterstaff" },
+      { "item": "calligraphers-supplies" },
+      { "item": "book" },
+      { "item": "parchment", "quantity": 8 }
+    ],
+    "coins": { "gp": 513 },
+    "choices": {
+      "background.ability-scores": { "intelligence": 2, "constitution": 1 },
+      "background.feat.ability": "intelligence",
+      "background.feat.cantrips": ["light", "minor-illusion"],
+      "background.feat.spell": ["find-familiar"],
+      "origin.languages": ["elvish", "draconic"],
+      "species.lineage": "high-elf",
+      "species.spellcasting-ability": "intelligence",
+      "species.keen-senses": ["perception"],
+      "wizard.skills": ["insight", "investigation"],
+      "wizard.scholar": ["arcana"],
+      "wizard.cantrips": ["fire-bolt", "mage-hand", "ray-of-frost", "shocking-grasp"],
+      "wizard.spellbook": [
+        "detect-magic",
+        "mage-armor",
+        "magic-missile",
+        "shield",
+        "sleep",
+        "thunderwave",
+        "feather-fall",
+        "burning-hands",
+        "misty-step",
+        "web",
+        "mirror-image",
+        "invisibility",
+        "fireball",
+        "counterspell"
+      ],
+      "wizard.prepared": [
+        "detect-magic",
+        "mage-armor",
+        "magic-missile",
+        "shield",
+        "thunderwave",
+        "misty-step",
+        "scorching-ray",
+        "fireball",
+        "counterspell"
+      ],
+      "wizard.subclass": "evoker",
+      "wizard.subclass.savant": ["scorching-ray", "shatter"],
+      "wizard.subclass.savant-5": ["lightning-bolt"],
+      "wizard.feat-4": "ability-score-improvement",
+      "wizard.feat-4.increase": { "intelligence": 1, "constitution": 1 }
+    }
+  }
+}

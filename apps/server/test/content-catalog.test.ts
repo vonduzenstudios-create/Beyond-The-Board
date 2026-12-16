@@ -488,9 +488,17 @@ describe('the content catalog matches SRD 5.2.1', () => {
 
   it('leaves the Old Crypt creatures without a starting load', () => {
     const loaded = bundle();
-    // Wren and the Old Crypt's creatures stay as they were; only the R8 test character is built.
+    // Wren and the Old Crypt's creatures stay as they were; only the R8 test character and the
+    // four C4 demonstration characters are built.
+    const built = new Set([
+      'test-rogue',
+      'demo-fighter',
+      'demo-rogue',
+      'demo-cleric',
+      'demo-wizard',
+    ]);
     for (const template of loaded.creatures.values()) {
-      if (template.id === 'test-rogue') continue;
+      if (built.has(template.id)) continue;
       expect(template.character, template.id).toBeUndefined();
       expect(characterLoad(template, loaded), template.id).toBeUndefined();
     }

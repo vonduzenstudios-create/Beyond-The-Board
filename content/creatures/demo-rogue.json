@@ -1,0 +1,63 @@
+{
+  "schemaVersion": 1,
+  "id": "demo-rogue",
+  "name": "Nim Larkspur",
+  "kind": "character",
+  "provenance": "homebrew",
+  "size": "small",
+  "speedFeet": 30,
+  "description": "Nim Larkspur, a level 5 Halfling Thief and one of the four demonstration characters (C4). Built from SRD 5.2.1 options: Criminal background, Rogue class with the Thief subclass. Name, appearance and story are provisional until the owner approves them.",
+  "miniature": {
+    "build": "small",
+    "heightMeters": 0.95,
+    "outfit": "tunic",
+    "ears": "round",
+    "palette": {
+      "primary": "#3d4a3a",
+      "secondary": "#5b3f2a",
+      "accent": "#a8b0b5",
+      "skin": "#d7a37f"
+    },
+    "accessories": ["hood"],
+    "effects": []
+  },
+  "abilities": {
+    "strength": 8,
+    "dexterity": 15,
+    "constitution": 14,
+    "intelligence": 12,
+    "wisdom": 13,
+    "charisma": 10
+  },
+  "character": {
+    "classes": [{ "class": "rogue", "level": 5 }],
+    "background": "criminal",
+    "species": "halfling",
+    "abilityMethod": "standard-array",
+    "equipment": [
+      { "item": "leather-armor", "equipped": true },
+      { "item": "dagger", "quantity": 4 },
+      { "item": "shortsword" },
+      { "item": "shortbow" },
+      { "item": "arrows" },
+      { "item": "quiver" },
+      { "item": "thieves-tools", "quantity": 2 },
+      { "item": "burglars-pack" },
+      { "item": "crowbar" },
+      { "item": "pouch", "quantity": 2 },
+      { "item": "travelers-clothes" }
+    ],
+    "coins": { "gp": 524 },
+    "choices": {
+      "background.ability-scores": { "dexterity": 2, "intelligence": 1 },
+      "origin.languages": ["halfling", "elvish"],
+      "rogue.skills": ["acrobatics", "deception", "insight", "perception"],
+      "rogue.expertise": ["stealth", "perception"],
+      "rogue.language": ["goblin"],
+      "rogue.weapon-mastery": ["shortsword", "shortbow"],
+      "rogue.subclass": "thief",
+      "rogue.feat-4": "ability-score-improvement",
+      "rogue.feat-4.increase": { "dexterity": 1, "constitution": 1 }
+    }
+  }
+}
