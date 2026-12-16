@@ -162,15 +162,8 @@ export interface NarrationContext {
       carriedBy?: string;
     }[];
   };
-  /**
-   * What the party already knows. A failed attempt never undoes any of it. What an NPC told names
-   * the NPC and the topic (`told`), so a question asked again is answered with the same words.
-   */
-  readonly known: readonly {
-    readonly title: string;
-    readonly text: string;
-    readonly told?: { readonly npcId: string; readonly topic: string };
-  }[];
+  /** What the party already knows. A failed attempt never undoes any of it. */
+  readonly known: readonly { readonly title: string; readonly text: string }[];
   /** Party objectives this action completed, recorded by the engine (ADR 0023, ADR 0024). */
   readonly objectivesCompleted: readonly string[];
   /** The authored ending this action reached, if it reached one (ADR 0024). */
@@ -475,14 +468,12 @@ export function narrationContext(
     ...knowledgeOf(state, 'party').told.map((told) => ({
       title: `${nameOf(told.npcId)} said`,
       text: told.text,
-      told: { npcId: told.npcId, topic: told.topic },
     })),
     ...knowledgeOf(state, `character:${record.actorId}`)
       .told.filter((told) => audience.kind === 'character' || !told.private)
       .map((told) => ({
         title: `${nameOf(told.npcId)} said to ${actor ? nameOf(actor.entityId) : record.actorId}`,
         text: told.text,
-        told: { npcId: told.npcId, topic: told.topic },
       })),
   ];
   const ruled = ending.reason !== 'declined' && ending.status === 'resolved';

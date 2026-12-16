@@ -11,7 +11,7 @@ import {
   type ProviderUsage,
 } from '../provider';
 import { FREE_PRICING, type ModelPricing } from '../spend';
-import { mockAdjudicate, mockInterpret } from './brain';
+import { mockAdjudicate, mockInterpret, type MockNotes } from './brain';
 import { mockNarration, predictedNarrationContext } from './narrate';
 
 /** Simulated latency, so pacing, streaming and timeouts behave as they would with a model. */
@@ -71,6 +71,11 @@ export class MockGmProvider implements GmProvider {
   readonly pricing: ModelPricing;
   private readonly latency: MockLatency;
   private readonly delay: (ms: number) => Promise<void>;
+  /**
+   * The topic each adjudication matched when it repeated something already heard, by adjudication
+   * id, for the narration of that action (the adjudicated match, not a second reading).
+   */
+  private readonly recalls = new Map<number, NonNullable<MockNotes['recall']>>();
 
   constructor(options: MockProviderOptions = {}) {
     this.latency = options.latency ?? INSTANT;
@@ -84,7 +89,10 @@ export class MockGmProvider implements GmProvider {
 
   async adjudicate(context: AdjudicationContext): Promise<ProviderAnswer> {
     await this.delay(this.latency.adjudicateMs);
-    const output = mockAdjudicate(context);
+    const notes: MockNotes = {};
+    const output = mockAdjudicate(context, notes);
+    if (notes.recall) this.recalls.set(context.adjudicationId, notes.recall);
+    else this.recalls.delete(context.adjudicationId);
     return { output, usage: usage(context, output), firstTokenMs: this.latency.adjudicateMs };
   }
 
@@ -103,7 +111,9 @@ export class MockGmProvider implements GmProvider {
   }
 
   narrate(context: NarrationContext): NarrationStream {
-    const text = mockNarration(context);
+    const recall = this.recalls.get(context.adjudicationId);
+    this.recalls.delete(context.adjudicationId);
+    const text = mockNarration(context, recall);
     const latency = this.latency;
     const delay = this.delay;
     let resolveUsage: (value: ProviderUsage) => void = () => undefined;

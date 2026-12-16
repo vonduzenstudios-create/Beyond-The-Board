@@ -22,7 +22,7 @@ import {
   type SessionState,
   type SessionWorld,
 } from '@btb/session';
-import { actsOnSubject, affirmativeAction, plainlyTakes, verbIs } from './affirmative';
+import { actsOnSubject, affirmativeAction, phraseNames, plainlyTakes, verbIs } from './affirmative';
 import type { AdjudicationDecisionInput } from './decisions';
 
 /**
@@ -275,10 +275,12 @@ function alreadyOpen(
 
 /**
  * The one mechanism this action works, if the ruling can tell (ADR 0024 R3, review of R8): the
- * player's words use one of its verbs and name it, or the player aimed at it. When the player aimed
- * at objects, only those count, so another object's words in the sentence do not redirect it;
- * otherwise exactly one named mechanism may fit. Ambiguity, force, or a mechanism out of the
- * actor's reach leave the action to the GM.
+ * words take one plain affirmative action (`affirmativeAction`: one clause, no negation, condition
+ * or question) whose verb is one of its verbs, and the player aimed at it or the action names it.
+ * When the player aimed at objects, only those count, so another object's words in the sentence do
+ * not redirect it; otherwise exactly one named mechanism may fit. Anything else (a negated,
+ * conditional or compound action, ambiguity, force, or a control out of the actor's reach) leaves
+ * the action to the GM.
  */
 function usedMechanism(
   world: SessionWorld,
@@ -292,8 +294,10 @@ function usedMechanism(
   if (hasWord(text, ['force', 'break', 'smash', 'kick', 'shoulder', 'ram', 'batter'])) {
     return undefined;
   }
+  const action = affirmativeAction(text);
+  if (!action) return undefined;
   const withMechanism = nearby.filter(
-    (object) => object.mechanism !== undefined && hasWord(text, object.mechanism.verbs),
+    (object) => object.mechanism !== undefined && verbIs(action.verb, object.mechanism.verbs),
   );
   const aimed = withMechanism.filter((object) => record.targetIds.includes(object.id));
   // Aiming at any object, even one the ruling cannot use from here, settles which one is meant.
@@ -302,8 +306,8 @@ function usedMechanism(
   );
   const fits = aimedAtObject
     ? aimed
-    : withMechanism.filter(
-        (object) => hasWord(text, object.mechanism!.words) || hasWord(text, object.aliases),
+    : withMechanism.filter((object) =>
+        phraseNames(action.object, [...object.mechanism!.words, ...object.aliases]),
       );
   const object = fits.length === 1 ? fits[0] : undefined;
   if (!object) return undefined;

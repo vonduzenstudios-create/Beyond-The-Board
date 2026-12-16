@@ -157,6 +157,35 @@ describe('a mechanism among others that share its words, under every GM (Engine 
     }
   });
 
+  it('leaves negated, conditional and compound actions to the GM, aimed or not', async () => {
+    const bundle = withRealGms(narrowRawContent());
+    const sentences = [
+      'I do not pull the ring.',
+      "I don't pull the lever.",
+      'If everyone agrees, I pull the ring.',
+      'Once the guard looks away I pull the ring.',
+      'I pull the ring and run.',
+      'Should I pull the ring?',
+    ];
+    for (const gameMasterId of GM_IDS) {
+      for (const text of sentences) {
+        for (const targets of [['gate'], ['grate'], []]) {
+          const { t, provider } = setUp(gameMasterId, bundle);
+          // A GM that changes nothing: whatever changes would be the shortcut's.
+          provider.adjudicateOnce.push(NOTHING);
+          const where = `${gameMasterId}: ${text} [${targets.join()}]`;
+          const events = await eventsDuring(t, async () => {
+            t.declare(text, 'interact', targets, 'hero-1');
+            await t.settle();
+          });
+          expect(provider.calls, where).toContain('adjudicate');
+          expect(doors(t), where).toEqual(['closed', 'closed']);
+          expect(events, where).not.toContain('ObjectStateChanged');
+        }
+      }
+    }
+  });
+
   it('leaves a mechanism out of reach to the GM, with nothing refused', async () => {
     // hero-1 starts in the passage, beside the gate, with the ring that works it beyond the gate.
     const raw = narrowRawContent();
@@ -224,6 +253,45 @@ describe('the mock GM asked again about what an NPC told, under every GM (Engine
         JSON.stringify([t.state.adventureState, t.state.creatures, t.state.objects]),
         gameMasterId,
       ).toBe(world);
+    }
+  });
+
+  it('repeats only the topic the ruling matched, never a near one it heard', async () => {
+    const bundle = withRealGms(knowledgeRawContent());
+    for (const gameMasterId of GM_IDS) {
+      const { t } = table(gameMasterId, bundle);
+      t.declare('What about the bell?', 'talk', ['guard'], 'hero-1');
+      await t.settle();
+      expect(
+        (t.state.knowledge['party']?.told ?? []).map((e) => e.topic),
+        gameMasterId,
+      ).toEqual(['bell']);
+      const knowledge = told(t);
+      // The guard does not know who rang it: that is not the bell answer again.
+      let unknown = 0;
+      const notKnown = await eventsDuring(t, async () => {
+        unknown = t.declare('Who was the bell ringer?', 'talk', ['guard'], 'hero-1');
+        await t.settle();
+      });
+      expect(t.state.adjudications[String(unknown)]?.check, gameMasterId).toBeNull();
+      expect(
+        notKnown.filter((type) => CHANGES.includes(type)),
+        gameMasterId,
+      ).toEqual([]);
+      expect(t.narrationFor(unknown), gameMasterId).not.toContain('CANARY-GUARD-BELIEF');
+      // A real repeat still gives the same words, once, with nothing new.
+      let again = 0;
+      const repeated = await eventsDuring(t, async () => {
+        again = t.declare('Tell me about the bell again.', 'talk', ['guard'], 'hero-1');
+        await t.settle();
+      });
+      expect(t.state.adjudications[String(again)]?.check, gameMasterId).toBeNull();
+      expect(
+        repeated.filter((type) => CHANGES.includes(type)),
+        gameMasterId,
+      ).toEqual([]);
+      expect(t.narrationFor(again), gameMasterId).toContain('CANARY-GUARD-BELIEF');
+      expect(told(t), gameMasterId).toBe(knowledge);
     }
   });
 

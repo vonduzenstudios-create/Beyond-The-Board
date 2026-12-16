@@ -1,7 +1,7 @@
 /**
- * Which topic a question names, for the mock GM: the same reading when it decides an NPC tells
- * something (adjudication) and when it repeats what was told (narration). Structure only, no
- * adventure vocabulary.
+ * Which topic a question names, for the mock GM's adjudication. Its narration repeats the topic
+ * the adjudication matched; it never reads the question again. Structure only, no adventure
+ * vocabulary.
  */
 
 const IGNORED = ['the', 'and', 'about', 'what', 'who'];

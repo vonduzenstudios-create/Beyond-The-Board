@@ -488,21 +488,31 @@ function conversation(
  * Asking an NPC about something (ADR 0024, R4). What they hold they tell with a `tell`, in their
  * own words: freely, with no roll, unless it is a guarded truth (one that reveals a secret) and
  * they are not yet friendly, which takes persuading (a check). Asked again about what the actor or
- * the party already heard from them, they repeat it: no roll, no consequence, no knowledge event
- * (the narration reads the words back from what is known). On a topic they do not know they say so, and
- * nothing is told. A real GM reads `limits` and `movedBy`; this mock reads the structure only.
+ * the party already heard from them, they repeat it: no roll, no consequence, no knowledge event;
+ * the topic this ruling matched is noted (`notes.recall`) so the narration can read back the same
+ * words. On a topic they do not know they say so, and nothing is told. A real GM reads `limits`
+ * and `movedBy`; this mock reads the structure only.
  */
 function askAbout(
   context: AdjudicationContext,
   a: Analysis,
   npc: SceneCreature,
+  notes: MockNotes,
 ): AdjudicationDecision | undefined {
   const mind = npc.mind;
   if (!mind) return undefined;
   const topic = namedTopic(a.text, [...mind.topics.map((t) => t.topic), ...mind.doesNotKnow]);
   if (topic === undefined) return undefined;
   const held = mind.topics.find((t) => t.topic === topic);
-  if (!held || held.heard) return resolve([], a, 'converse');
+  if (!held) return resolve([], a, 'converse');
+  if (held.heard) {
+    notes.recall = {
+      npcId: npc.id,
+      topic,
+      ...(held.says !== undefined ? { says: held.says } : {}),
+    };
+    return resolve([], a, 'converse');
+  }
   const tell: ConsequenceInput = { category: 'tell', npcId: npc.id, topic, knownBy: 'party' };
   const guarded = held.truth === 'fact' && held.secretId !== undefined;
   if (!guarded || npc.attitude === 'friendly') return resolve([tell], a, 'converse');
@@ -1220,7 +1230,19 @@ function dialogue(
 }
 
 /** The mock GM's adjudication answer (one of the tools in docs/AI_GM_SPEC.md). */
-export function mockAdjudicate(context: AdjudicationContext): AdjudicationDecision {
+/**
+ * What the mock noted while it ruled, for its own narration of the same action: the topic a
+ * question matched when it asked again about something already heard (`askAbout`). Never sent to
+ * a model and never part of any context.
+ */
+export interface MockNotes {
+  recall?: { readonly npcId: string; readonly topic: string; readonly says?: string };
+}
+
+export function mockAdjudicate(
+  context: AdjudicationContext,
+  notes: MockNotes = {},
+): AdjudicationDecision {
   const a = analyze(context);
   const type = context.intent.type;
   const { npc, object } = a;
@@ -1248,7 +1270,7 @@ export function mockAdjudicate(context: AdjudicationContext): AdjudicationDecisi
     npc &&
     (type === 'talk' || type === 'persuade' || type === 'insight' || type === 'improvise')
   ) {
-    const asked = askAbout(context, a, npc);
+    const asked = askAbout(context, a, npc, notes);
     if (asked) return asked;
   }
   if (npc && type === 'insight') return insight(context, a, npc);

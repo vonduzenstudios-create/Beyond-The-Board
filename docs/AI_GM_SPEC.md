@@ -107,9 +107,13 @@ Owner direction after the first live playtest: talk should flow like talk at a r
 - The mock GM follows the same rules: talk resolves without dice, a friendly NPC shares one thing
   per ruling, and its narration gives the NPC a line in each GM's voice. Asked again about a topic
   the asker already heard, it repeats the NPC's authored words with no check, no `tell`, no
-  knowledge event and no state change (Engine PR A). What was told to one character in private is
-  repeated only to that character, never read back to the table, and another character's question
-  is an ordinary first telling.
+  knowledge event and no state change (Engine PR A). The narration repeats the topic the
+  adjudication matched, kept by the mock provider itself; it never rereads the question, so a
+  question about something the NPC does not know is not answered with a near topic. The words are
+  read back only when the narration's audience already knows them: a private telling never reaches
+  the table, and another character's question is an ordinary first telling. In `lean` contexts the
+  mock has no authored words and uses its generic lines. Narration contexts carry spoken words
+  only, never the topic keys they are filed under.
 
 ## Grounding, authored interactions and retries (implemented 2026-12-15)
 
@@ -125,9 +129,10 @@ broke the altar while looking around.
 - **Local rulings** (`local-rulings.ts`). Before any model call, the orchestrator checks whether
   adventure data and engine state already settle the action, and if so rules with no call and no
   roll: a question about the surroundings (the room description), using a known authored
-  `mechanism` ("press the worn square": the door opens, every time; only when the ruling can tell
-  which: the object the player aimed at, or else exactly one whose words are used, and only within
-  the actor's reach, Engine PR A), opening or forcing a door that
+  `mechanism` ("press the worn square": the door opens, every time; only for one plain affirmative
+  action using its verb, never a negated, conditional or compound one, and only when the ruling can
+  tell which: the object the player aimed at, or else exactly one that the action names, within the
+  actor's reach, Engine PR A), opening or forcing a door that
   already stands open, which door when several fit, inspecting a secret's telltale named in
   `revealedByInspecting` (found, with its clue, no roll), and walking into a room (movement
   advice), and an authored interaction plainly taken (ADR 0024 R3: one affirmative action whose
