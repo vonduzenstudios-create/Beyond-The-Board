@@ -50,6 +50,11 @@ export interface HandoutReader {
   readonly current: ReadonlySignal<HandoutView | undefined>;
   /** How many more newly revealed handouts wait after this one. */
   readonly waiting: ReadonlySignal<number>;
+  /**
+   * Whether the player asked for the current one (Read): then it takes the keyboard focus. One
+   * that opens by itself never does, so nobody typing or reading is interrupted.
+   */
+  readonly requested: ReadonlySignal<boolean>;
   /** Feeds the latest view: queues handouts that are new since the last one. */
   receive(view: PlayerView | undefined): void;
   /** Opens a known handout now (from the Handouts list). */
@@ -63,6 +68,7 @@ export interface HandoutReader {
 export function createHandoutReader(): HandoutReader {
   const queue = signal<readonly string[]>([]);
   const latest = signal<PlayerView | undefined>(undefined);
+  const asked = signal<string | undefined>(undefined);
   const current = computed(() => {
     const id = queue.value[0];
     return id === undefined
@@ -72,6 +78,7 @@ export function createHandoutReader(): HandoutReader {
   return {
     current,
     waiting: computed(() => Math.max(0, queue.value.length - 1)),
+    requested: computed(() => asked.value !== undefined && asked.value === queue.value[0]),
     receive(view) {
       const previous = latest.value;
       latest.value = view;
@@ -86,6 +93,7 @@ export function createHandoutReader(): HandoutReader {
       if (fresh.length > 0 || kept.length !== queue.value.length) queue.value = [...kept, ...fresh];
     },
     show(id) {
+      asked.value = id;
       queue.value = [id, ...queue.value.filter((queued) => queued !== id)];
     },
     next() {

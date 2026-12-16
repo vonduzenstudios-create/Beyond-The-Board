@@ -75,6 +75,7 @@ describe('handout reader (task #87)', () => {
     reader.receive(view({ handouts: [] }));
     reader.receive(view({ handouts: [map, note] }));
     expect(ids(reader)).toEqual(['map', 1]);
+    expect(reader.requested.value).toBe(false);
     reader.next();
     expect(ids(reader)).toEqual(['note', 0]);
     reader.receive(view({ handouts: [] }));
@@ -88,6 +89,8 @@ describe('handout reader (task #87)', () => {
     reader.receive(view({ handouts: [note] }));
     reader.show('note');
     expect(reader.current.value).toEqual(note);
+    // Asked for, so it may take the focus; one that opens by itself never does.
+    expect(reader.requested.value).toBe(true);
     reader.receive(view({ handouts: [party(note)] }));
     expect(reader.current.value).toEqual(party(note));
     reader.next();

@@ -43,6 +43,8 @@ export {
 } from './view-models/resources';
 export { App, type AppProps } from './components/App';
 export { CharacterGallery } from './components/CharacterGallery';
+export { HandoutReaderPanel } from './components/HandoutReader';
+export { PlayPanel } from './components/PlayPanel';
 export type { HudActions } from './components/Hud';
 export type { KeyBinding } from './components/HelpPanel';
 export type {

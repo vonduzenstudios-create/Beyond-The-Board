@@ -718,7 +718,9 @@ journal of whoever learns that secret: the whole table for a party discovery, on
 private one. The first time a player learns of a handout, its text opens beside the play panel
 (they can put it away and reopen it from Handouts); it does not open again on a reload, a
 reconnect or when a character's copy becomes the party's. Narration names a new handout rather
-than reading it out (task #87, implemented). Images are not supported yet. To hand players something at the start, put it in the
+than reading it out, and leaves out a secret's clue only when the NPC's answer that revealed it,
+or its handout, already says all of the clue; an answer that says less ("Try the shed.") is
+followed by the clue (task #87, implemented). Images are not supported yet. To hand players something at the start, put it in the
 room description or the objective instead.
 
 ### 4.13 Walkthrough tests

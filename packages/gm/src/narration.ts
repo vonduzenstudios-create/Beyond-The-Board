@@ -61,9 +61,9 @@ interface Learned {
 export type NarratedOutcome =
   | { kind: 'attitude'; name: string; from: Attitude; to: Attitude }
   /**
-   * A secret found (task #87): `clue` is left out when an NPC's words in the same narration
-   * already said it, and `handouts` names the adventure's handouts it reveals, which the table
-   * reads for itself, so narration points to them rather than reciting them.
+   * A secret found (task #87): `clue` is left out only when an NPC's answer in the same narration,
+   * or a handout it reveals, already says all of it; `handouts` names the handouts it reveals,
+   * which the table reads for itself, so narration points to them rather than reciting them.
    */
   | ({ kind: 'discovery'; name: string; clue?: string; handouts?: string[] } & Learned)
   | { kind: 'object'; name: string; to: ObjectState }
@@ -292,16 +292,18 @@ export function narrationContext(
     payload.holder.kind === 'character'
       ? { knownBy: nameOf(payload.holder.characterId), private: payload.private }
       : { private: false };
-  // Secrets an NPC's answer reveals in this adjudication: the answer already says what was found.
-  const toldSecrets = new Set(
-    events.flatMap((event) => {
-      if (event.type !== 'TopicTold') return [];
-      const placement = world.adventure.placements.find((p) => p.entityId === event.payload.npcId);
-      const held = npcTopic(placement?.npc, event.payload.topic);
-      const secretId = held?.kind === 'knows' ? held.entry.secretId : undefined;
-      return secretId === undefined ? [] : [secretId];
-    }),
-  );
+  // What this adjudication already puts before the table for a secret (task #87): an NPC's answer
+  // that reveals it. A clue that answer already says is not repeated; a clue it does not cover
+  // ("Try the shed." against "The key is in the shed, under the loose board.") still is.
+  const toldOf = new Map<string, string[]>();
+  for (const event of events) {
+    if (event.type !== 'TopicTold') continue;
+    const placement = world.adventure.placements.find((p) => p.entityId === event.payload.npcId);
+    const held = npcTopic(placement?.npc, event.payload.topic);
+    const secretId = held?.kind === 'knows' ? held.entry.secretId : undefined;
+    if (secretId !== undefined)
+      toldOf.set(secretId, [...(toldOf.get(secretId) ?? []), event.payload.text]);
+  }
   for (const event of events) {
     switch (event.type) {
       case 'NpcAttitudeChanged':
@@ -317,13 +319,17 @@ export function narrationContext(
       case 'SecretDiscovered': {
         const secret = world.adventure.secrets.find((s) => s.id === event.payload.secretId);
         if (secret) {
-          const handouts = world.handouts
-            .filter((handout) => handout.revealedBy === secret.id)
-            .map((handout) => handout.title);
+          const revealed = world.handouts.filter((handout) => handout.revealedBy === secret.id);
+          const handouts = revealed.map((handout) => handout.title);
+          // The handout's text is compared here only; it never enters narration.
+          const already = [
+            ...(toldOf.get(secret.id) ?? []),
+            ...revealed.map((handout) => handout.text),
+          ];
           outcomes.push({
             kind: 'discovery',
             name: secret.name,
-            ...(toldSecrets.has(secret.id) ? {} : { clue: secret.clue }),
+            ...(already.some((text) => says(text, secret.clue)) ? {} : { clue: secret.clue }),
             ...(handouts.length > 0 ? { handouts } : {}),
             ...learned(event.payload),
           });
@@ -606,6 +612,17 @@ export function checkLabel(check: { ability: Ability; skill?: Skill }): string {
   return check.skill
     ? `${ABILITY_NAMES[check.ability]} (${skillName(check.skill)})`
     : ABILITY_NAMES[check.ability];
+}
+
+/** Whether `text` already says all of `clue`: the same words, ignoring case and punctuation. */
+function says(text: string, clue: string): boolean {
+  const plain = (value: string) =>
+    value
+      .toLowerCase()
+      .replace(/[^\p{L}\p{N}]+/gu, ' ')
+      .trim();
+  const wanted = plain(clue);
+  return wanted.length > 0 && ` ${plain(text)} `.includes(` ${wanted} `);
 }
 
 /**

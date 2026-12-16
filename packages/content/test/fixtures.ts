@@ -1524,10 +1524,13 @@ export function handoutRawContent(overrides: Record<string, unknown> = {}): RawC
 }
 
 /**
- * The handout dungeon where the guard can tell of his debt (task #87): the `debt` topic reveals
- * the lore secret `guard-debt`, whose handout is the IOU, so a character who already knows it
- * can hear the party learn it too. A second lore secret, `old-debt`, has the same name, its own
- * clue and no handout. Neutral content.
+ * The handout dungeon where the guard can tell what he knows (task #87). Neutral content.
+ * - `debt` reveals the lore secret `guard-debt` (handout: the IOU). It has no text of its own, so
+ *   the guard says the clue itself: an answer that already says all of it.
+ * - `shed` reveals `shed-key`, no handout. His answer ("Try the shed.") says less than the clue.
+ * - `old debt` reveals `old-debt`, which has the same name as `guard-debt`, its own clue and no
+ *   handout.
+ * - `ledger` (no topic) has a handout whose text already says its clue.
  */
 export function handoutTellRawContent(): RawContent {
   const base = adventureData();
@@ -1539,25 +1542,42 @@ export function handoutTellRawContent(): RawContent {
       npc: {
         ...npc,
         knows: [
-          { topic: 'debt', text: 'I owe the goblin three silver.', secretId: 'guard-debt' },
+          { topic: 'debt', secretId: 'guard-debt' },
+          { topic: 'shed', text: 'Try the shed.', secretId: 'shed-key' },
           { topic: 'old debt', text: 'Last winter I owed him more.', secretId: 'old-debt' },
         ],
       },
     };
   });
+  const lore = (id: string, name: string, clue: string) => ({
+    id,
+    name,
+    kind: 'lore',
+    locationId: 'cave',
+    discoverableFrom: ['hall'],
+    clue,
+    gmNotes: 'Insight DC 10.',
+  });
   const secrets = [
     ...(base['secrets'] as Record<string, unknown>[]),
-    {
-      id: 'old-debt',
-      name: 'Guard debt',
-      kind: 'lore',
-      locationId: 'cave',
-      discoverableFrom: ['hall'],
-      clue: 'The guard owed the goblin before, too.',
-      gmNotes: 'Insight DC 10.',
-    },
+    lore('old-debt', 'Guard debt', 'The guard owed the goblin before, too.'),
+    lore('shed-key', 'Where the key is', 'The key is in the shed, under the loose board.'),
+    lore('ledger', 'The ledger', 'The ledger names the buyer.'),
   ];
-  return handoutRawContent({ placements, secrets });
+  const raw = handoutRawContent({ placements, secrets });
+  return {
+    ...raw,
+    adventures: [
+      ...raw.adventures,
+      {
+        path: 'adventures/test/handouts/ledger-page.md',
+        data: handoutSource(
+          { id: 'ledger-page', title: 'A ledger page', revealedBy: 'ledger' },
+          'CANARY-HANDOUT-LEDGER. The ledger names the buyer: a tall stranger.',
+        ),
+      },
+    ],
+  };
 }
 
 /**
