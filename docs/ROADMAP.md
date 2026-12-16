@@ -2,6 +2,11 @@
 
 Phases follow `docs/ARCHITECTURE_REVIEW.md` section 7, as approved on 2026-12-15.
 
+**Future human GM support** (approved direction, see `PROJECT_VISION.md` Appendix A). Keep the
+current AI GM demo and its acceptance criteria unchanged. Revisit private copilot suggestions and
+human approval when planning phase 8. Review GM permissions, private information and disconnects
+with multiplayer in phase 12. These are design checkpoints. Implementation remains unscheduled.
+
 | Phase | Scope                                                                                               | Status                            |
 | ----- | --------------------------------------------------------------------------------------------------- | --------------------------------- |
 | 1     | Foundation: monorepo, tooling, CI, docs, core, protocol, session, content schemas, five GM profiles | **done**                          |
