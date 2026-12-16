@@ -496,7 +496,6 @@ const POSITION_WORDS = new Set([
   'further',
   'furthest',
 ]);
-const STATE_CUE = /\b(open|opened|closed|shut|locked|unlocked)\s+(?:one|door|doorway)s?\b/;
 const CUE_STATES: Record<string, readonly string[]> = {
   open: ['open', 'broken'],
   opened: ['open', 'broken'],
@@ -505,6 +504,14 @@ const CUE_STATES: Record<string, readonly string[]> = {
   locked: ['locked'],
   unlocked: ['closed', 'open'],
 };
+
+/** A phrase without the action's own leading verbs: "the open door" of "I force open the open door". */
+function withoutVerb(phrase: string): string {
+  return phrase.replace(
+    /^\s*(?:\/me\s+)?(?:i\s+)?(?:(?:try|want|need)\s+to\s+)?(?:(?:open|push|pull|force|shove|kick|break|pry|heave)\s+)+/,
+    '',
+  );
+}
 
 /** The words that would single a door out: anything not filler, a state or a position. */
 function qualifiers(phrase: string): string[] {
@@ -553,11 +560,14 @@ function matchDoors(
     left = left.filter((door) => descriptiveWords(door).has(word));
     if (left.length === 0) return 'unmatched';
   }
+  // Any state word said of the door is a cue, wherever it stands ("the open iron door", "the
+  // open iron one"): only the verb itself ("open the door", "force open") is not.
   for (const phrase of phrases) {
-    const stated = STATE_CUE.exec(phrase);
-    if (!stated) continue;
-    left = left.filter((door) => CUE_STATES[stated[1]!]!.includes(stateOf(state, door)));
-    if (left.length === 0) return 'unmatched';
+    for (const word of withoutVerb(phrase).split(/[^a-z]+/)) {
+      if (!STATE_WORDS.has(word)) continue;
+      left = left.filter((door) => CUE_STATES[word]!.includes(stateOf(state, door)));
+      if (left.length === 0) return 'unmatched';
+    }
   }
   const text = phrases.join(' ');
   const near = /\b(?:nearer|nearest|closer|closest)\b/.test(text);

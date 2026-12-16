@@ -483,3 +483,40 @@ describe('an authored lever across the room (second review of PR 94)', () => {
     expect(events.map((event) => event.type)).not.toContain('CreatureMoved');
   });
 });
+
+describe('a state said beside a name (review of PR 94)', () => {
+  it('does not open the shut iron door for "the open iron door"', async () => {
+    const { t, provider } = table({ doors: { b: 'closed' } });
+    provider.adjudicateOnce.push(
+      answer({
+        kind: 'resolve_without_roll',
+        purpose: 'other',
+        consequences: [],
+        narration: 'Hm.',
+      }),
+    );
+    const start = heroCell(t);
+    await act(t, 'I open the open iron door');
+    // Not opened here: the contradiction is the GM's to read.
+    expect(provider.calls).toContain('adjudicate');
+    expect(doorState(t, 'door-b')).toBe('closed');
+    expect(heroCell(t)).toEqual(start);
+  });
+
+  it('does not take "The open iron one." as the shut iron door', async () => {
+    const { t, provider } = table();
+    provider.adjudicateOnce.push(
+      answer({
+        kind: 'resolve_without_roll',
+        purpose: 'other',
+        consequences: [],
+        narration: 'Hm.',
+      }),
+    );
+    const { id } = await act(t, 'I open the door.');
+    t.answer(id, 'The open iron one.');
+    await t.settle();
+    expect(doorState(t, 'door-a')).toBe('closed');
+    expect(doorState(t, 'door-b')).toBe('closed');
+  });
+});
