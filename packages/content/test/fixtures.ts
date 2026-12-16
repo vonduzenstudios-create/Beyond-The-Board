@@ -1522,3 +1522,59 @@ export function handoutRawContent(overrides: Record<string, unknown> = {}): RawC
     ],
   };
 }
+
+/**
+ * The knowledge cave with the guard's topics given disclosure fields (task #74). Neutral content;
+ * the `about` phrases are server-only.
+ * - `flood`: no fields, so it keeps the R4 behaviour (compatibility);
+ * - `patrols`: free while he is at least indifferent (he is), with an `about` for paraphrase;
+ * - `vault door` (reveals a secret): free once friendly, `guarded` so a check gets it sooner;
+ * - `bell` (a belief): told only once friendly, with no check route.
+ */
+export function disclosureAdventureData(): Record<string, unknown> {
+  const base = knowledgeAdventureData();
+  const friendly = { 'attitude-at-least': ['guard', 'friendly'] };
+  const placements = (base['placements'] as Record<string, unknown>[]).map((placement) => {
+    if (placement['entityId'] !== 'guard') return placement;
+    const npc = placement['npc'] as Record<string, unknown>;
+    return {
+      ...placement,
+      npc: {
+        ...npc,
+        knows: [
+          { topic: 'flood', text: 'The river came over the wall at night and took the mill.' },
+          {
+            topic: 'patrols',
+            text: 'The watch walks the wall at dusk and again at dawn.',
+            about: 'watch rounds on the wall',
+            shareWhen: { 'attitude-at-least': ['guard', 'indifferent'] },
+          },
+          {
+            topic: 'vault door',
+            text: 'CANARY-GUARD-VAULT: there is a door under the den floor.',
+            secretId: 'vault-door',
+            about: 'another way down below the den',
+            shareWhen: friendly,
+            guarded: true,
+          },
+        ],
+        believes: [
+          {
+            topic: 'bell',
+            text: 'CANARY-GUARD-BELIEF: the bell rang by itself, a bad omen.',
+            shareWhen: friendly,
+          },
+        ],
+      },
+    };
+  });
+  return { ...base, placements };
+}
+
+export function disclosureRawContent(): RawContent {
+  const raw = knowledgeRawContent();
+  return {
+    ...raw,
+    adventures: [{ path: 'adventures/test/adventure.json', data: disclosureAdventureData() }],
+  };
+}

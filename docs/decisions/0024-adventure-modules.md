@@ -530,9 +530,9 @@ live session (adjudications 55, 62, 67 and 83), each fixed generically on neutra
    when it answers what was asked and the NPC is willing now; availability is never a reason to
    disclose. The session refuses a no-roll `tell` of a topic that reveals a secret from a
    **hostile** NPC (a check whose success permits it is still allowed). Provenance
-   `implementation`, after SRD 5.2.1 Influence. The module format has no disclosure conditions;
-   a schema proposal awaits owner approval (`docs/ADVENTURE_AUTHORING.md` §4.8, "Disclosure
-   conditions (proposed)").
+   `implementation`, after SRD 5.2.1 Influence. Disclosure conditions were later approved by
+   the owner (2026-12-16) and implemented in task #74: optional server-only `about`, `shareWhen`
+   and `guarded` on a topic (`docs/ADVENTURE_AUTHORING.md` §4.8, "Disclosure conditions").
 
 Regression tests: `packages/gm/test/room-context.test.ts` (scoping, named references, primer,
 determinism, budget, possessions under trimming, full and lean equivalence, revisits with changed

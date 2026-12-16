@@ -10,6 +10,7 @@ import {
   type Condition,
   type GameMasterProfile,
   type Npc,
+  type TopicDisclosure,
 } from '@btb/content';
 import type { Basis } from '@btb/protocol';
 import {
@@ -64,6 +65,7 @@ import {
   shownName,
   trueDescription,
   trueName,
+  topicDisclosure,
   type AdjudicationRecord,
   type CreatureRecord,
   type HolderKey,
@@ -212,6 +214,14 @@ export interface NpcMind {
      * never in front of the table. Absent otherwise.
      */
     readonly heardInPrivate?: true;
+    /** What questions it answers, as authored (task #74); judge relevance by meaning, not words. */
+    readonly about?: string;
+    /**
+     * How the NPC would share it now, by the author's conditions (task #74), when the adventure
+     * sets any: `free` (no roll), `check` (only a successful check permits the tell) or
+     * `withheld` (not told until the circumstances change). Absent: the usual judgement applies.
+     */
+    readonly disclosure?: 'free' | 'check' | 'withheld';
   }[];
   /** Topics they are asked about and honestly cannot answer. */
   readonly doesNotKnow: readonly string[];
@@ -660,6 +670,14 @@ export function npcMind(
   };
   const clue = (secretId: string | undefined) =>
     world.adventure.secrets.find((secret) => secret.id === secretId)?.clue;
+  // Authored disclosure fields (task #74), only where the adventure sets them, so a topic without
+  // them reads exactly as before.
+  const disclosure = (entry: TopicDisclosure) => ({
+    ...(entry.about !== undefined ? { about: entry.about } : {}),
+    ...(entry.shareWhen !== undefined || entry.guarded !== undefined
+      ? { disclosure: topicDisclosure(world, state, entry) }
+      : {}),
+  });
   return {
     topics: [
       ...npcKnows(npc).map((entry) => ({
@@ -669,6 +687,7 @@ export function npcMind(
         ...(entry.secretId !== undefined ? { secretId: entry.secretId } : {}),
         heard: heard(entry.topic),
         ...inPrivate(entry.topic),
+        ...disclosure(entry),
       })),
       ...npc.believes.map((entry) => ({
         topic: entry.topic,
@@ -676,6 +695,7 @@ export function npcMind(
         truth: entry.sincere ? ('belief' as const) : ('lie' as const),
         heard: heard(entry.topic),
         ...inPrivate(entry.topic),
+        ...disclosure(entry),
       })),
     ],
     doesNotKnow: npc.doesNotKnow,

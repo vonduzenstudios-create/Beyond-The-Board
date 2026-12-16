@@ -403,6 +403,13 @@ is willing now; the session refuses a no-roll `tell` of a secret-revealing topic
 and the same disclosure as a `discovery`. A discovery has two sources, kept apart: looking (a
 secret findable from the actor's room, never through conversation) and a willing NPC the action
 is aimed at, within earshot. A hostile NPC reveals only through a check.
+Authored disclosure conditions (implemented, task #74): a topic may carry server-only `about`,
+`shareWhen` and `guarded`. The adjudicating GM sees `about` and the topic's `disclosure` now
+(`free`, `check` or `withheld`, in full and lean contexts alike; absent when the author set
+neither condition field). The session refuses a no-roll `tell` (or a discovery by talking) of a
+topic that is not `free`, any `tell` of a `withheld` one, and a `tell` in a failed check's outcome
+or interpretation; an authored interaction's outcome is not held back. Narration never sees the
+fields.
 
 Locks and keys (implemented, R4b). "Unlock" plainly said, for a reachable lock whose key the actor
 holds, is a local ruling with no model call: the lock opens to `closed`. A method the player names

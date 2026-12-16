@@ -34,7 +34,7 @@ import {
   type AffirmativeAction,
 } from '../affirmative';
 import { isQuestion } from '../local-rulings';
-import { namedTopic } from './topics';
+import { aboutTopic, namedTopic } from './topics';
 import { fill, pick, voiceFor, type Voice } from './voices';
 
 /**
@@ -259,6 +259,17 @@ function revealDc(context: AdjudicationContext): boolean {
  * winning someone over helps without solving the whole adventure in one roll. Asking again later
  * gets the next.
  */
+/**
+ * Whether an NPC would give up a secret unasked (task #74): every topic of theirs that reveals it
+ * is either without authored disclosure conditions or free now. A topic that takes a check, or is
+ * withheld, is never a gift.
+ */
+function freelyTold(npc: SceneCreature, secretId: string): boolean {
+  return (npc.mind?.topics ?? [])
+    .filter((topic) => topic.secretId === secretId)
+    .every((topic) => topic.disclosure === undefined || topic.disclosure === 'free');
+}
+
 function friendlyGifts(
   context: AdjudicationContext,
   a: Analysis,
@@ -281,7 +292,11 @@ function friendlyGifts(
     }
   }
   for (const secret of context.scene.secrets) {
-    if (secret.toldBy.includes(npc.id) && secret.kind === 'secret-door') {
+    if (
+      secret.toldBy.includes(npc.id) &&
+      secret.kind === 'secret-door' &&
+      freelyTold(npc, secret.id)
+    ) {
       gifts.push({ category: 'discovery', secretId: secret.id, knownBy: 'party' });
     }
   }
@@ -501,7 +516,12 @@ function askAbout(
 ): AdjudicationDecision | undefined {
   const mind = npc.mind;
   if (!mind) return undefined;
-  const topic = namedTopic(a.text, [...mind.topics.map((t) => t.topic), ...mind.doesNotKnow]);
+  const named = namedTopic(a.text, [...mind.topics.map((t) => t.topic), ...mind.doesNotKnow]);
+  const about = named === undefined ? aboutTopic(a.text, mind.topics) : undefined;
+  // Several topics answer the question equally well: the NPC asks which is meant, and nothing is
+  // volunteered, not even a friendly NPC's usual gift (task #74, review of PR 83).
+  if (about === 'ambiguous') return resolve([], a, 'converse');
+  const topic = named ?? about?.topic;
   if (topic === undefined) return undefined;
   const held = mind.topics.find((t) => t.topic === topic);
   if (!held) return resolve([], a, 'converse');
@@ -515,8 +535,17 @@ function askAbout(
     return resolve([], a, 'converse');
   }
   const tell: ConsequenceInput = { category: 'tell', npcId: npc.id, topic, knownBy: 'party' };
-  const guarded = held.truth === 'fact' && held.secretId !== undefined;
-  if (!guarded || npc.attitude === 'friendly') return resolve([tell], a, 'converse');
+  // The author's disclosure conditions, where set (task #74): free is told, withheld is not.
+  // A hostile NPC still guards a secret (R4b), whatever the topic's condition says.
+  if (held.disclosure === 'withheld') return resolve([], a, 'converse');
+  const hostileSecret =
+    npc.attitude === 'hostile' && held.truth === 'fact' && held.secretId !== undefined;
+  if (held.disclosure === 'free' && !hostileSecret) return resolve([tell], a, 'converse');
+  const guarded =
+    held.disclosure === 'check' || (held.truth === 'fact' && held.secretId !== undefined);
+  if (!guarded || (held.disclosure === undefined && npc.attitude === 'friendly')) {
+    return resolve([tell], a, 'converse');
+  }
   const attitude = npc.attitude ?? 'indifferent';
   const dc = dcFor(context, attitude === 'hostile' ? DC.hard : DC.medium);
   return check(context, a, {

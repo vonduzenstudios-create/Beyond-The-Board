@@ -90,6 +90,7 @@ export { MAX_ATTEMPTS_PER_STAGE } from './handlers/gm-stage';
 export { PROBLEM_LABELS } from './handlers/gm-stage';
 export { keyHoldersOf } from './adjudication/consequences';
 export { conditionHolds, stateValue, stateVariable, progressEvents } from './adventure-state';
+export { topicDisclosure, type TopicDisclosureNow } from './disclosure';
 export {
   authoredDc,
   availableInteractions,

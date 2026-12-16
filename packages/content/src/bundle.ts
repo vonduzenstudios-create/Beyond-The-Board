@@ -668,6 +668,14 @@ function checkDeclaredState(
       check(`${where} restrainedWhen`, placement.escort.restrainedWhen);
     }
   }
+  for (const placement of adventure.placements) {
+    if (!placement.npc) continue;
+    for (const entry of [...npcKnows(placement.npc), ...placement.npc.believes]) {
+      if (entry.shareWhen) {
+        check(`NPC "${placement.entityId}" topic "${entry.topic}" shareWhen`, entry.shareWhen);
+      }
+    }
+  }
   for (const room of adventure.rooms) {
     room.lines.forEach((line, index) =>
       check(`room "${room.locationId}/${room.regionId}" line ${index + 1}`, line.when),
