@@ -33,20 +33,23 @@ export function namedTopic(text: string, topics: readonly string[]): string | un
 
 /**
  * The topic whose authored `about` the words ask about (task #74), when they name none by its
- * topic name: all of the `about` phrase's words used, and only one topic matches best. A live GM
- * judges paraphrase by meaning; this stand-in reads words only.
+ * topic name: all of the `about` phrase's words used, and only one topic matches best. Two or more
+ * topics matching equally well (the same phrase, or phrases as long) are `ambiguous`, which is not
+ * the same as no match: the NPC asks which is meant and volunteers nothing. A live GM judges
+ * paraphrase by meaning; this stand-in reads words only.
  */
 export function aboutTopic(
   text: string,
   topics: readonly { readonly topic: string; readonly about?: string }[],
-): string | undefined {
-  const withAbout = topics.filter((topic) => topic.about !== undefined);
-  const about = namedTopic(
-    text,
-    withAbout.map((topic) => topic.about!),
-  );
-  if (about === undefined) return undefined;
-  // Two topics with the same `about` are ambiguous: volunteer neither.
-  const matches = withAbout.filter((topic) => topic.about === about);
-  return matches.length === 1 ? matches[0]!.topic : undefined;
+): { readonly topic: string } | 'ambiguous' | undefined {
+  const matched = topics.filter((topic) => {
+    if (topic.about === undefined) return false;
+    const words = topicWords(topic.about);
+    return words.length > 0 && words.every((word) => hasWord(text, word));
+  });
+  if (matched.length === 0) return undefined;
+  const length = (topic: { readonly about?: string }) => topicWords(topic.about!).length;
+  const longest = Math.max(...matched.map(length));
+  const best = matched.filter((topic) => length(topic) === longest);
+  return best.length === 1 ? { topic: best[0]!.topic } : 'ambiguous';
 }

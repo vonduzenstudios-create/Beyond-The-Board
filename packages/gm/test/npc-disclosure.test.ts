@@ -247,4 +247,33 @@ describe('NPC disclosure fields through the GM (task #74)', () => {
     await t.settle();
     expect(told(t)).toEqual(['tide']);
   });
+
+  it('volunteers no secret when a friendly NPC’s topics tie on about (review of PR 83)', async () => {
+    const vault = {
+      topic: 'vault door',
+      text: 'CANARY-GUARD-VAULT: there is a door under the den floor.',
+      secretId: 'vault-door',
+      about: 'river water levels',
+    };
+    const sluice = { topic: 'sluice', text: 'Opened at dusk.', about: 'river water levels' };
+    for (const knows of [
+      [vault, sluice],
+      [sluice, vault],
+    ]) {
+      await nothingVolunteered(
+        content({ attitude: 'friendly', knows, believes: [] }),
+        'What about the river water levels?',
+        `friendly tie, ${knows[0]!.topic} first`,
+      );
+    }
+    // A unique match on the same secret topic is still told, with its secret.
+    const { t } = playtest(
+      'magnus',
+      content({ attitude: 'friendly', knows: [vault], believes: [] }),
+    );
+    t.declare('What about the river water levels?', 'talk', ['guard'], 'hero-1');
+    await t.settle();
+    expect(told(t)).toEqual(['vault door']);
+    expect(t.state.knowledge['party']?.discoveredSecrets).toContain('vault-door');
+  });
 });

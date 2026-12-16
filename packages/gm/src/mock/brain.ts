@@ -516,9 +516,12 @@ function askAbout(
 ): AdjudicationDecision | undefined {
   const mind = npc.mind;
   if (!mind) return undefined;
-  const topic =
-    namedTopic(a.text, [...mind.topics.map((t) => t.topic), ...mind.doesNotKnow]) ??
-    aboutTopic(a.text, mind.topics);
+  const named = namedTopic(a.text, [...mind.topics.map((t) => t.topic), ...mind.doesNotKnow]);
+  const about = named === undefined ? aboutTopic(a.text, mind.topics) : undefined;
+  // Several topics answer the question equally well: the NPC asks which is meant, and nothing is
+  // volunteered, not even a friendly NPC's usual gift (task #74, review of PR 83).
+  if (about === 'ambiguous') return resolve([], a, 'converse');
+  const topic = named ?? about?.topic;
   if (topic === undefined) return undefined;
   const held = mind.topics.find((t) => t.topic === topic);
   if (!held) return resolve([], a, 'converse');
