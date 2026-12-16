@@ -300,7 +300,9 @@ function frame(now: number): void {
       settle(pb);
     }
   }
-  if (ui.follow.checked) {
+  // Not while holding: the target is part of the pointer-to-tray mapping, which must not change
+  // mid-gesture (a converging follow camera would drag the cup off a still hand).
+  if (ui.follow.checked && !pointerThrow.holding) {
     stage.controls.target.lerp(die.position, Math.min(1, dt * 4));
   }
   // The camera stays exactly still while the die is held, even if an orbit was still coasting
@@ -725,10 +727,14 @@ Object.assign(globalThis, {
     },
     /** The cup's geometry, for tests that check the die is inside it. */
     cup: CUP,
-    /** Aims the camera at the die from `distance` and `polar` radians from straight above. */
-    setCamera: (distance: number, polar: number, azimuth = 0) => {
+    /** Follow camera on or off (as the panel's checkbox). */
+    setFollow: (on: boolean) => {
+      ui.follow.checked = on;
+    },
+    /** Aims the camera at the die (or `aimOffset` metres from it) from `distance` and `polar` radians from straight above. */
+    setCamera: (distance: number, polar: number, azimuth = 0, aimOffset = [0, 0]) => {
       const c = stage.controls;
-      c.target.set(die.position.x, 0, die.position.z);
+      c.target.set(die.position.x + aimOffset[0]!, 0, die.position.z + aimOffset[1]!);
       const d = Math.min(c.maxDistance, Math.max(c.minDistance, distance));
       const p = Math.min(c.maxPolarAngle, Math.max(c.minPolarAngle, polar));
       stage.camera.position.setFromSphericalCoords(d, p, azimuth).add(c.target);

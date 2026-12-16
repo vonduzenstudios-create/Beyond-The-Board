@@ -517,6 +517,41 @@ for (const [k, [distance, polar, azimuth]] of cameras.entries()) {
   });
 }
 
+// 11. Follow camera still converging at a shallow angle (PR 21 review): aim 6 cm off the die,
+// turn Follow on and grab at once. The target (part of the pointer mapping in flat views) must not
+// move while the die is held, so a still pickup and put-down, and a still release, move nothing.
+for (const [k, polar] of [Math.PI * 0.42, Math.PI * 0.48].entries()) {
+  const label = `follow converging, polar ${((polar * 180) / Math.PI).toFixed(0)}°`;
+  await idle();
+  await page.evaluate((p) => {
+    globalThis.diceLab.setCamera(0.25, p, 0.6, [0.06, -0.04]);
+    globalThis.diceLab.setFollow(true);
+  }, polar);
+  await page.evaluate(() => globalThis.__frame());
+  await stationaryPickup(`${label}: pickup and Escape`);
+  await page.evaluate((p) => globalThis.diceLab.setCamera(0.25, p, 0.6, [0.06, -0.04]), polar);
+  await page.evaluate(() => globalThis.__frame());
+  const restBefore = (await state()).die;
+  await concealedRun(`${label}: still release`, 3 + k, async ({ d }) => {
+    globalThis.__fire('pointerdown', d.x, d.y);
+    for (let i = 0; i < 6; i++) {
+      await globalThis.__frame();
+      globalThis.__fire('pointermove', d.x, d.y);
+    }
+    globalThis.__fire('pointerup', d.x, d.y);
+  });
+  const gesture = (await state()).lastGesture;
+  const drift = Math.max(
+    ...gesture.samples.map((g) => Math.hypot(g.x - restBefore[0], g.z - restBefore[2])),
+  );
+  check(
+    drift < 1e-9,
+    `${label}: still release keeps the die where it was (drift ${drift.toExponential(1)} m)`,
+  );
+  check(/gentle/.test((await state()).source), `${label}: still release is a gentle drop`);
+}
+await page.evaluate(() => globalThis.diceLab.setFollow(false));
+
 s = await state();
 const lat = [...s.latencies].sort((a, b) => a - b);
 console.info(

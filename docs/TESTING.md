@@ -189,8 +189,8 @@ and across frames, releases between animation frames and slow carries, each chec
 visible die never moves or turns before playback, that the die is hidden once covered and on the
 frame before playback, and that it first appears inside the cup. Still pickups with Escape, and
 throws, are repeated at six camera positions besides the default, including the nearest zoom at 45 degrees and at
-the flattest angle. It needs Playwright (present in the cloud development environment, not a
-repository dependency) and is not part of `pnpm check`. 124 of 124 checks passed on 2026-12-16.
+the flattest angle, and with the follow camera still converging at shallow angles. It needs Playwright (present in the cloud development environment, not a
+repository dependency) and is not part of `pnpm check`. 142 of 142 checks passed on 2026-12-16.
 
 `pnpm bench:dice` runs the same check in Node (10,000 throws by default; `--throws`, `--search`,
 `--resim` change the counts) and exits non-zero on any mismatch. On 2026-12-15 the lab was driven

@@ -41,7 +41,8 @@ plane. Looking down at 30 degrees or more, the cup stays under the pointer (the 
 felt). Flatter views, down to the camera's limit of 3.6 degrees, move the die linearly in the
 camera's sideways and forward directions instead, since rays near the horizon meet the felt far
 away or not at all (`tray-projection.ts`). The mapping depends only on the camera, which cannot
-move while the die is held (a camera still coasting from an orbit is stopped at the grab), so one
+move while the die is held (a camera still coasting from an orbit is stopped at the grab, and the follow camera does not
+move its target), so one
 gesture always uses one mapping. The carried cup stays 36 mm clear of the walls, except that it
 can always return to the spot the die was picked up from.
 
@@ -92,9 +93,9 @@ browsers and Quest are not measured.**
 
 | Measure                                              | Value                                       |
 | ---------------------------------------------------- | ------------------------------------------- |
-| Browser interaction checks (`apps/client/e2e`)       | 124 of 124 passed                           |
-| Mouse throws in that run, all 20 results             | 36, every one showing the requested result  |
-| Die to cup axis on the first playback frame, max     | 0.000004 mm (12 frame-logged throws)        |
+| Browser interaction checks (`apps/client/e2e`)       | 142 of 142 passed                           |
+| Mouse throws in that run, all 20 results             | 38, every one showing the requested result  |
+| Die to cup axis on the first playback frame, max     | 0.000004 mm (14 frame-logged throws)        |
 | Still pickup and Escape, 8 at 7 camera positions     | die not moved (0 m) and never turned        |
 | Release to first frame, die already covered          | 3 to 101 ms (one software frame is ~100 ms) |
 | Release to first frame, immediate click or flick     | 196 to 209 ms (the cup's 0.12 s drop first) |
