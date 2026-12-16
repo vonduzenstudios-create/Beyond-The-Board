@@ -80,3 +80,32 @@ defaults (keys from `keyHolders`, nothing carried, objective from its condition)
   allows the whole room. Unifying them is future work.
 - This is not an inventory, scripting language or combat system. Carried objects have no weight,
   slots or use rules.
+
+## Addendum (proposed, 2026-12-16): completed check answers
+
+Status: **Proposed**, for review with ADR 0030. Not implemented.
+
+ADR 0030 proposes that the GM model may leave out a check's `permitted` bounds and its `ability`
+when a skill implies it, and that the orchestrator completes the check before validation. It
+amends this ADR's committed-bounds rule as follows, and changes nothing else here:
+
+- **Exactness comes from the committed outcome, not the bounds.** When `permitted` is absent, the
+  check is committed (`interpretation: "committed"`): after the roll the session applies exactly
+  the committed success or failure list, every field as written, as on path B. Interpretation
+  never runs for it.
+- **The derived bounds are only for validation.** One bound per outcome consequence, never merged,
+  so the check passes the same "every outcome inside `permitted`" rule as any other. A bound
+  cannot express everything a consequence holds (an attitude bound admits either direction; most
+  bounds leave out `knownBy`, `private`, `apply`, `from` or `by`; ADR 0030 section 3 lists them).
+  That is why exactness must not rest on them.
+- **Configuration cannot reopen interpretation.** The derived flag comes from the raw answer and
+  forces `committed` after configuration is applied; the session already refuses interpretation
+  of a committed check, and journal replay restores the committed spec without consulting
+  configuration.
+- **Written bounds are unchanged.** A GM that wants room to interpret writes `permitted`, which is
+  validated, and interpreted under configuration, as now.
+- **The session is unchanged.** It still receives one complete `CheckSpec` and runs every check
+  in this ADR (access, transitions, custody, purpose, whole-proposal simulation, repeated checks,
+  labelled rejections) on it.
+- **Recovery is deterministic.** The raw answer is recorded; completion depends only on that
+  answer and the NPC attitudes in the attempt's basis, so replay completes it identically.

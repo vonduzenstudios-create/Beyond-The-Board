@@ -135,7 +135,9 @@ Phase 3 order of work:
    - R8 the module content (manuscript v1.1, supplied at conversion) and walkthrough tests, kept in
      the private content repository;
    - R9 the probe set comparing `full` and `lean` context on identical mechanics, a separate
-     evaluation from the playtests.
+     evaluation from the playtests; it also measures the prompt simplification, the lighter
+     check answers (tier A merged in PR 33; tier B proposed in ADR 0030) and the compact answer format experiment, per
+     `docs/GM_EVALUATION_PLAN.md` (planned; paid runs need separate authorization).
 
    Scope (owner decision D4): one player with a new level 3 test character (thieves' tools, no
    darkvision; Wren stays with the Old Crypt), no combat (violence is ruled as a bounded
