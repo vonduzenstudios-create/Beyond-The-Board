@@ -2,13 +2,12 @@ import type { InteractiveObject } from '@btb/content';
 import type { GameEvent, Holder } from '@btb/protocol';
 import { objectBlocksPassage } from '@btb/rules';
 import {
-  disguiseHolds,
-  disguiseOf,
   isObjectVisibleToParty,
-  trueName,
+  proseUnmasks,
   objectConcealed,
   regionIdsOf,
   type AdjudicationRecord,
+  type HolderKey,
   type SessionState,
   type SessionWorld,
 } from '@btb/session';
@@ -139,9 +138,7 @@ export function groundingProblem(
 
 /**
  * Prose that names what a disguised creature really is while the disguise still fools the audience
- * (ADR 0024, R5): its true name, or the name of its kind, as whole words. A word the disguise itself
- * uses never counts ("the old woman" may be both what it seems and part of what it is). The truth
- * reaches the table only when the secret that reveals it is found.
+ * (ADR 0024, R5). The truth reaches the table only when the secret that reveals it is found.
  */
 function disguiseProblem(
   world: SessionWorld,
@@ -149,24 +146,11 @@ function disguiseProblem(
   prose: string,
   audience: Holder,
 ): string | undefined {
-  const holders =
-    audience.kind === 'party'
-      ? (['party'] as const)
-      : (['party', `character:${audience.characterId}`] as const);
-  for (const creature of Object.values(state.creatures)) {
-    if (!disguiseHolds(world, state, creature.entityId, holders)) continue;
-    const disguise = disguiseOf(world, creature.entityId)!;
-    const cover = `${disguise.name} ${disguise.description}`.toLowerCase();
-    const names = [
-      trueName(world, creature),
-      world.content.creatures.get(creature.templateId)?.name,
-    ]
-      .filter((name): name is string => name !== undefined)
-      .map((name) => name.toLowerCase().replace(/[’']/g, "'"))
-      .filter((name) => name.length >= 3 && !new RegExp(`\\b${esc(name)}\\b`).test(cover));
-    if (names.length > 0 && new RegExp(`\\b${anyOf(names)}\\b`).test(prose)) {
-      return `It names what ${creature.entityId} really is, which the audience has not discovered.`;
-    }
-  }
-  return undefined;
+  const id = proseUnmasks(world, state, prose, holdersFor(audience));
+  return id ? `It names what ${id} really is, which the audience has not discovered.` : undefined;
+}
+
+/** Whose knowledge counts for a narration heard by this audience. */
+export function holdersFor(audience: Holder): HolderKey[] {
+  return audience.kind === 'party' ? ['party'] : ['party', `character:${audience.characterId}`];
 }

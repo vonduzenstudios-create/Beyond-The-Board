@@ -110,6 +110,7 @@ export {
 export {
   disguiseHolds,
   disguiseOf,
+  proseUnmasks,
   shownDescription,
   shownName,
   shownNameOf,

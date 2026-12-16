@@ -7,6 +7,7 @@ import {
   isNarrationSafe,
   narrationSafe,
   Playtest,
+  PLAYTEST_PLAYER,
   type AdjudicationContext,
   type InterpretationContext,
   type NarrationContext,
@@ -348,6 +349,110 @@ describe('disguised creatures through the GM (ADR 0024 R5)', () => {
         check: { permitted: [] },
       } as unknown as InterpretationContext);
       expect(safe.scene.creatures.find((c) => c.id === 'figure')?.attitude).toBeUndefined();
+    });
+  });
+
+  describe('check prose names the truth (second review of PR 36)', () => {
+    /** A check the GM may well write: its texts name what the statue really is. */
+    const telling = (interpretation: 'committed' | 'gm', permitted: unknown[] = []) =>
+      answer({
+        kind: 'request_check',
+        check: {
+          ability: 'wisdom',
+          skill: 'perception',
+          dc: 10,
+          purpose: 'search',
+          successText: 'You realise the Stone Watcher is watching you back.',
+          failureText: 'The Stone Watcher keeps perfectly still.',
+          permitted,
+          outcomes: { success: [], failure: [] },
+          interpretation,
+          preconditions: [],
+        },
+      });
+    const reveal = [{ category: 'discovery', secretIds: ['figure-alive'] }];
+
+    async function rolled(
+      t: ReturnType<typeof inTheDen>['t'],
+      text: string,
+      value = 20,
+    ): Promise<number> {
+      const id = t.declare(text, 'search', ['figure'], 'hero-1');
+      await t.settle();
+      expect(t.state.adjudications[String(id)]?.status).toBe('awaiting-roll');
+      t.rollManual(id, value);
+      await t.settle();
+      return id;
+    }
+
+    it('keeps it from the narration, the fallback and the table while the disguise holds', async () => {
+      for (const value of [20, 1]) {
+        const { t, provider } = inTheDen(GM_IDS[0]);
+        provider.adjudicateOnce.push(telling('committed'));
+        // The narrator answers with the very name grounding refuses: the fallback is shown.
+        provider.narrateOnce.push(says('The Stone Watcher stirs.'));
+        const id = await rolled(t, 'I look the statue over.', value);
+        const narrated = provider.narrated.at(-1) as NarrationContext;
+        expect(JSON.stringify(narrated), String(value)).not.toMatch(TRUTH);
+        expect(narrated.check?.successText).toBe('It works.');
+        expect(deterministicSummary(narrated)).not.toMatch(TRUTH);
+        expect(t.narrationFor(id) ?? '', String(value)).not.toMatch(TRUTH);
+        expect(JSON.stringify(t.session.projectFor(PLAYTEST_PLAYER)), String(value)).not.toMatch(
+          TRUTH,
+        );
+        // The ruling itself is untouched: the committed check keeps the GM's words.
+        expect(t.state.adjudications[String(id)]?.check?.successText).toContain('Stone Watcher');
+      }
+    });
+
+    it('interprets such a check alone instead of in a combined narrating call', async () => {
+      const { t, provider } = inTheDen(GM_IDS[0]);
+      provider.adjudicateOnce.push(telling('gm', reveal));
+      provider.interpretOnce.push(answer({ consequences: [] }));
+      const id = await rolled(t, 'I look the statue over.');
+      expect(provider.calls).toContain('interpret');
+      expect(provider.calls).not.toContain('interpretAndNarrate');
+      for (const context of provider.narrated) expect(JSON.stringify(context)).not.toMatch(TRUTH);
+      expect(t.narrationFor(id) ?? '').not.toMatch(TRUTH);
+    });
+
+    it('keeps the GM words once the party sees through it in that very roll', async () => {
+      const { t, provider } = inTheDen(GM_IDS[0]);
+      provider.adjudicateOnce.push(telling('gm', reveal));
+      provider.interpretOnce.push(
+        answer({
+          consequences: [{ category: 'discovery', secretId: 'figure-alive', knownBy: 'party' }],
+        }),
+      );
+      await rolled(t, 'I look the statue over.');
+      expect(t.state.knowledge['party']?.discoveredSecrets).toContain('figure-alive');
+      const narrated = provider.narrated.at(-1) as NarrationContext;
+      expect(narrated.check?.successText).toBe(
+        'You realise the Stone Watcher is watching you back.',
+      );
+    });
+
+    it('neutralises it for the table after a private reveal, as for a fooled party', async () => {
+      const { t, provider } = inTheDen(GM_IDS[0]);
+      provider.adjudicateOnce.push(
+        answer({
+          kind: 'resolve_without_roll',
+          purpose: 'search',
+          consequences: [
+            { category: 'discovery', secretId: 'figure-alive', knownBy: 'actor', private: true },
+          ],
+        }),
+      );
+      t.declare('Quietly, I study the statue.', 'search', ['figure'], 'hero-1');
+      await t.settle();
+      provider.adjudicateOnce.push(telling('committed'));
+      provider.narrateOnce.push(says('The Stone Watcher stirs.'));
+      const id = await rolled(t, 'I look it over again.');
+      const narrated = provider.narrated.at(-1) as NarrationContext;
+      expect(narrated.audience).toEqual({ kind: 'party' });
+      expect(JSON.stringify(narrated)).not.toMatch(TRUTH);
+      expect(t.narrationFor(id) ?? '').not.toMatch(TRUTH);
+      // The playtest's one player plays hero-1, so their own view already shows the truth.
     });
   });
 });

@@ -56,6 +56,7 @@ import {
   roomOf,
   disguiseHolds,
   disguiseOf,
+  proseUnmasks,
   shownDescription,
   shownName,
   trueDescription,
@@ -1252,6 +1253,18 @@ export function checkNamesDisguisedAttitude(
       (precondition) =>
         precondition.kind === 'attitude-at-least' && disguised.has(precondition.npcId),
     )
+  );
+}
+
+/**
+ * Whether a check's own prose (its success or failure text) names what a disguised creature really
+ * is while the party is still fooled (ADR 0024, R5). The text is the GM's, valid for ruling, but a
+ * combined call would narrate from it: the check is then interpreted alone, and the narration
+ * receives a neutral line instead.
+ */
+export function checkProseUnmasks(world: SessionWorld, state: SessionState, check: CheckSpec) {
+  return [check.successText, check.failureText].some(
+    (text) => proseUnmasks(world, state, text) !== undefined,
   );
 }
 

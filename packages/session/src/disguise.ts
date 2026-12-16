@@ -79,3 +79,36 @@ export function shownNameOf(world: SessionWorld, state: SessionState, id: string
   if (creature) return shownName(world, state, creature);
   return world.adventure.objects.find((object) => object.id === id)?.name ?? id;
 }
+
+const escape = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/**
+ * The creature whose true identity a piece of prose names while its disguise still fools these
+ * holders, if any: its true name or its template's name, as whole words. A word the disguise
+ * itself uses never counts ("the old woman" may be both what it seems and part of what it is).
+ * Generic: it reads only the adventure's own names, never a word list.
+ */
+export function proseUnmasks(
+  world: SessionWorld,
+  state: SessionState,
+  text: string,
+  holders: readonly HolderKey[] = ['party'],
+): string | undefined {
+  const prose = text.toLowerCase().replace(/[’']/g, "'");
+  for (const creature of Object.values(state.creatures)) {
+    if (!disguiseHolds(world, state, creature.entityId, holders)) continue;
+    const disguise = disguiseOf(world, creature.entityId)!;
+    const cover = `${disguise.name} ${disguise.description}`.toLowerCase();
+    const names = [
+      trueName(world, creature),
+      world.content.creatures.get(creature.templateId)?.name,
+    ]
+      .filter((name): name is string => name !== undefined)
+      .map((name) => name.toLowerCase().replace(/[’']/g, "'"))
+      .filter((name) => name.length >= 3 && !new RegExp(`\\b${escape(name)}\\b`).test(cover));
+    if (names.some((name) => new RegExp(`\\b${escape(name)}\\b`).test(prose))) {
+      return creature.entityId;
+    }
+  }
+  return undefined;
+}

@@ -14,6 +14,7 @@ import {
   adjudicationContext,
   adventureNarrationSafe,
   checkNamesDisguisedAttitude,
+  checkProseUnmasks,
   checkNamesHiddenState,
   creatureName,
   interpretationContext,
@@ -1034,6 +1035,7 @@ export class GmOrchestrator {
       path === 'C' &&
       !checkNamesHiddenState(context.check, context.adventure) &&
       !checkNamesDisguisedAttitude(context.check, context.scene) &&
+      !checkProseUnmasks(this.port.world, this.port.state(), context.check) &&
       !hiddenStateInNotes(context.adventure, notes);
     const safe = combined ? narrationSafe(context) : context;
     const meta = {

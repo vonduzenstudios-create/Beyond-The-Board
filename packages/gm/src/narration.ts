@@ -16,6 +16,7 @@ import {
   isCreatureVisibleToParty,
   isObjectVisibleToParty,
   knowledgeOf,
+  proseUnmasks,
   objectRegionIds,
   regionIdsOf,
   regionName as regionNameOf,
@@ -245,6 +246,8 @@ export function narrationContext(
   // Whose knowledge names things in this narration: a disguised creature keeps its disguise until
   // the audience has seen through it (ADR 0024, R5).
   const holders: HolderKey[] = isPrivate ? ['party', `character:${record.actorId}`] : ['party'];
+  const unmasksTruth = (text: string): boolean =>
+    proseUnmasks(world, state, text, holders) !== undefined;
   const nameOf = (id: string): string => {
     const creature = state.creatures[id];
     if (creature) return creatureName(world, state, creature, holders);
@@ -467,8 +470,14 @@ export function narrationContext(
             ability: record.check.ability,
             ...(record.check.skill ? { skill: record.check.skill } : {}),
             ...(record.shownDc !== null ? { dc: record.shownDc } : {}),
-            successText: record.check.successText,
-            failureText: record.check.failureText,
+            // The GM's own words for the result, unless they name what a disguised creature
+            // really is before this audience knows it (ADR 0024, R5): then a neutral line.
+            successText: unmasksTruth(record.check.successText)
+              ? 'It works.'
+              : record.check.successText,
+            failureText: unmasksTruth(record.check.failureText)
+              ? 'It does not work.'
+              : record.check.failureText,
           },
         }
       : {}),
@@ -523,7 +532,8 @@ export function narrationContext(
     adventureEnding,
     ...(interactionText !== undefined ? { interactionText } : {}),
     recent: recentConversation(world, state, record.id),
-    ...(declineReason ? { declineReason } : {}),
+    // The GM's reason for declining, unless it names what a disguised creature really is (R5).
+    ...(declineReason && !unmasksTruth(declineReason) ? { declineReason } : {}),
     audience,
   };
 }

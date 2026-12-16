@@ -637,12 +637,24 @@ while building it:
   disguised attitude, and the mock GM's insight reads a disguised creature by trying to see
   through it, never by stating its attitude.
 
+**Second review (PR 36, 2026-12-16): check prose.** A GM's committed check may name the truth
+in its own success or failure text ("the Stone Watcher stirs"). That stays valid for ruling and is
+kept on the record, but the narration context and the fallback summary read it. Now the session's
+`proseUnmasks` (the same name test grounding uses: the creature's true or template name as whole
+words, minus words of the disguise) decides per narration audience: a check text that unmasks for
+that audience reaches narration, and so the fallback, as a neutral "It works." or "It does not
+work."; a decline reason that does is left out. A check with such prose is never interpreted in a
+combined narrating call (path C splits). Once the audience knows the secret, the GM's words pass
+unchanged.
+
 Regression tests: `packages/content/test/disguise.test.ts` (loader rules),
 `packages/session/test/disguise.test.ts` (projection, room description, party and private reveal,
 hidden attitude, refused rename, board, save and restore) and `packages/gm/test/disguise.test.ts`
 (contexts under five GMs, narration-safe copies, grounding for the table and for a private
 listener, a creature described anew when unmasked; attitude hidden before a reveal, from the
 table after a private one, and narrated normally after a party reveal; the fallback summary; a
-check on a disguised attitude split from narration) and `packages/rendering/test/board-view.test.ts`
+check on a disguised attitude split from narration; check prose naming the truth neutralised for
+narration, fallback and table, split from path C, kept after a party reveal in the same roll, and
+neutralised for the table after a private reveal) and `packages/rendering/test/board-view.test.ts`
 (miniature replaced on reveal and on a disguising snapshot, kept on identical updates). Neutral
 fixture `disguiseAdventureData`.
