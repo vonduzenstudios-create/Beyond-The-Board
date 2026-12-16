@@ -1,6 +1,6 @@
 import { loadContent, type ContentBundle } from '@btb/content';
 import { adventureData, rawContent } from '@btb/content/testing';
-import type { ActionPurpose, ConsequenceInput } from '@btb/rules';
+import type { ActionPurpose, CheckSpecInput, ConsequenceInput } from '@btb/rules';
 import { describe, expect, it } from 'vitest';
 import { createSaveFile, restoreSession } from '../src';
 import { Table } from './table';
@@ -432,5 +432,374 @@ describe('rolls need a changed approach to repeat', () => {
       /^Repeats a settled check: hero-1 already tried this check/,
     );
     t.ok(t.commit(second, { ...check, advantage: 'advantage' }));
+  });
+});
+
+/**
+ * Post-R4b live regression: a failed check may be tried again only when something changed that
+ * the check is about (the owner's review). The engine reads that from the world, never from words;
+ * the GM shows a changed approach or cost through the check itself.
+ */
+describe('repeated checks compare what the check is about', () => {
+  const plea = (failure: ConsequenceInput[] = []) => ({
+    ability: 'charisma' as const,
+    skill: 'persuasion' as const,
+    purpose: 'converse' as const,
+    dc: 13,
+    permitted: [{ category: 'npc-attitude' as const, npcId: 'guard', maxSteps: 2 }],
+    outcomes: {
+      success: [
+        { category: 'npc-attitude' as const, npcId: 'guard', attitude: 'friendly' as const },
+      ],
+      failure,
+    },
+  });
+
+  /** Declares a plea to the guard, commits it, rolls a 1 and applies the failure outcome. */
+  function failPlea(t: Table, failure: ConsequenceInput[] = []): number {
+    const a = t.declare('host', 'hero-1', 'persuade', ['guard'], 'Please help me.')!;
+    t.ok(t.commit(a, plea(failure)));
+    t.ok(t.roll('host', a, { method: 'manual', dice: [{ sides: 20, value: 1 }] }));
+    t.ok(t.interpret(a, failure));
+    finish(t, a);
+    return a;
+  }
+
+  const again = (t: Table) =>
+    t.declare('host', 'hero-1', 'persuade', ['guard'], 'Please, I mean no harm.')!;
+
+  it('the same plea right after it failed, with nothing changed, is refused', () => {
+    const t = table();
+    failPlea(t);
+    expect(message(t.commit(again(t), plea()))).toMatch(/^Repeats a settled check/);
+  });
+
+  it('a different offer the GM rules as one (a modifier, another skill) is a new check', () => {
+    const t = table();
+    failPlea(t);
+    const next = again(t);
+    // A new label with the same modifier is the same check.
+    expect(
+      message(t.commit(next, { ...plea(), situational: { value: 0, label: 'a new plea' } })),
+    ).toMatch(/^Repeats a settled check/);
+    t.ok(t.commit(next, { ...plea(), situational: { value: 2, label: 'offers to be escorted' } }));
+    expect(t.record(next).status).toBe('awaiting-roll');
+  });
+
+  it('a relevant change, the NPC turned hostile by the failure, allows a new attempt', () => {
+    const t = table();
+    failPlea(t, [{ category: 'npc-attitude', npcId: 'guard', attitude: 'hostile' }]);
+    expect(t.state.creatures['guard']?.attitude).toBe('hostile');
+    const next = again(t);
+    t.ok(t.commit(next, { ...plea(), dc: 15 }));
+    expect(t.record(next).status).toBe('awaiting-roll');
+  });
+
+  it('an unrelated change (the actor moves, an item changes hands) does not', () => {
+    const t = table();
+    failPlea(t);
+    const guardRev = t.state.creatures['guard']!.rev;
+    move(t, 'hero-1', 3, 2);
+    const take = t.declare('host', 'hero-1', 'interact', [], 'I pick up the idol.')!;
+    t.ok(
+      direct(
+        t,
+        take,
+        [{ category: 'custody', item: { kind: 'object', objectId: 'idol' }, to: 'hero-1' }],
+        'acquire',
+      ),
+    );
+    finish(t, take);
+    // Handing the guard something bumps the guard's revision, but not what the plea is about.
+    const give = t.declare('host', 'hero-1', 'interact', ['guard'], 'I give the guard the idol.')!;
+    t.ok(
+      direct(
+        t,
+        give,
+        [{ category: 'custody', item: { kind: 'object', objectId: 'idol' }, to: 'guard' }],
+        'give',
+      ),
+    );
+    finish(t, give);
+    expect(t.state.objects['idol']?.carriedBy).toBe('guard');
+    expect(t.state.creatures['guard']!.rev).toBeGreaterThan(guardRev);
+    expect(t.state.creatures['guard']?.attitude).toBe('indifferent');
+    expect(message(t.commit(again(t), plea()))).toMatch(/^Repeats a settled check/);
+  });
+
+  it('an unchanged search and an unchanged lock stay refused, even after moving about', () => {
+    const t = table();
+    const search = {
+      ability: 'wisdom' as const,
+      skill: 'perception' as const,
+      purpose: 'search' as const,
+      permitted: [{ category: 'discovery' as const, secretIds: ['guard-debt'] }],
+      outcomes: {
+        success: [{ category: 'discovery' as const, secretId: 'guard-debt' }],
+        failure: [],
+      },
+    };
+    const look = t.declare('host', 'hero-1', 'search', [], 'I search the hall.')!;
+    t.ok(t.commit(look, search));
+    t.ok(t.roll('host', look, { method: 'manual', dice: [{ sides: 20, value: 1 }] }));
+    t.ok(t.interpret(look, []));
+    finish(t, look);
+    move(t, 'hero-1', 2, 2);
+    const lookAgain = t.declare('host', 'hero-1', 'search', [], 'I search the hall again.')!;
+    expect(message(t.commit(lookAgain, search))).toMatch(/^Repeats a settled check/);
+    t.ok(direct(t, lookAgain, [], 'search'));
+    finish(t, lookAgain);
+
+    openGate(t);
+    move(t, 'hero-1', 5, 2);
+    move(t, 'hero-1', 8, 1);
+    const pick = {
+      ability: 'dexterity' as const,
+      skill: 'sleight-of-hand' as const,
+      purpose: 'operate' as const,
+      dc: 15,
+      permitted: [
+        { category: 'environment' as const, objectId: 'strongbox', states: ['closed' as const] },
+      ],
+      outcomes: {
+        success: [
+          { category: 'environment' as const, objectId: 'strongbox', state: 'closed' as const },
+        ],
+        failure: [],
+      },
+    };
+    const first = t.declare('host', 'hero-1', 'interact', [], 'I pick the strongbox lock.')!;
+    t.ok(t.commit(first, pick));
+    t.ok(t.roll('host', first, { method: 'manual', dice: [{ sides: 20, value: 1 }] }));
+    t.ok(t.interpret(first, []));
+    finish(t, first);
+    move(t, 'hero-1', 9, 2);
+    const second = t.declare('host', 'hero-1', 'interact', [], 'I try the lock again.')!;
+    expect(message(t.commit(second, pick))).toMatch(/^Repeats a settled check/);
+  });
+
+  describe('temporary effects: only the effects a bound names count', () => {
+    // A check whose stakes are effects on two creatures: the guard and the second hero.
+    const steady = {
+      ability: 'charisma' as const,
+      skill: 'performance' as const,
+      purpose: 'other' as const,
+      dc: 13,
+      permitted: [
+        {
+          category: 'temporary-effect' as const,
+          targetIds: ['guard', 'hero-2'],
+          effects: ['distracted' as const, 'hindered' as const],
+        },
+      ],
+      outcomes: {
+        success: [
+          {
+            category: 'temporary-effect' as const,
+            targetId: 'guard',
+            effect: 'distracted' as const,
+          },
+        ],
+        failure: [],
+      },
+    };
+
+    /** Puts an effect on (or takes it off) a creature with a no-roll ruling. */
+    function setEffect(t: Table, targetId: string, effect: string, apply = true): void {
+      const a = t.declare('host', 'hero-1', 'improvise', [targetId], 'A moment passes.')!;
+      t.ok(
+        direct(
+          t,
+          a,
+          [{ category: 'temporary-effect', targetId, effect, apply } as ConsequenceInput],
+          'other',
+        ),
+      );
+      finish(t, a);
+    }
+
+    function failSteady(t: Table): number {
+      const a = t.declare('host', 'hero-1', 'improvise', ['guard'], 'I juggle for the guard.')!;
+      t.ok(t.commit(a, steady));
+      t.ok(t.roll('host', a, { method: 'manual', dice: [{ sides: 20, value: 1 }] }));
+      t.ok(t.interpret(a, []));
+      finish(t, a);
+      return a;
+    }
+
+    const retry = (t: Table) =>
+      t.commit(t.declare('host', 'hero-1', 'improvise', ['guard'], 'I juggle again.')!, steady);
+
+    it('records each bounded effect on each bounded target, present or absent, in order', () => {
+      const t = table();
+      const failed = failSteady(t);
+      expect(t.record(failed).stakes).toEqual([
+        'effect:guard:distracted=off',
+        'effect:guard:hindered=off',
+        'effect:hero-2:distracted=off',
+        'effect:hero-2:hindered=off',
+      ]);
+    });
+
+    it('an unrelated effect coming and going on a bounded target does not reopen the check', () => {
+      const t = table();
+      failSteady(t);
+      setEffect(t, 'guard', 'inspired');
+      setEffect(t, 'hero-2', 'inspired');
+      expect(t.state.creatures['guard']?.effects).toEqual(['inspired']);
+      expect(message(retry(t))).toMatch(/^Repeats a settled check/);
+    });
+
+    it('the bounded effect changing on either bounded target reopens it', () => {
+      const first = table();
+      failSteady(first);
+      setEffect(first, 'guard', 'hindered');
+      first.ok(retry(first));
+
+      const second = table();
+      failSteady(second);
+      setEffect(second, 'hero-2', 'hindered');
+      second.ok(retry(second));
+    });
+
+    it('an effect that came and went again leaves the stakes as they were', () => {
+      const t = table();
+      failSteady(t);
+      setEffect(t, 'hero-2', 'hindered');
+      setEffect(t, 'hero-2', 'hindered', false);
+      expect(t.state.creatures['hero-2']?.effects).toEqual([]);
+      expect(message(retry(t))).toMatch(/^Repeats a settled check/);
+    });
+
+    /** The same check with other bounds, outcomes kept inside them. */
+    function variant(
+      targetIds: string[],
+      effects: ('distracted' | 'hindered')[],
+    ): Partial<CheckSpecInput> {
+      return {
+        ...steady,
+        permitted: [{ category: 'temporary-effect' as const, targetIds, effects }],
+        outcomes: {
+          success: [
+            {
+              category: 'temporary-effect' as const,
+              targetId: targetIds[0]!,
+              effect: effects[0]!,
+            },
+          ],
+          failure: [],
+        },
+      };
+    }
+
+    it('the same check against another target or with another effect is a new check', () => {
+      const t = table();
+      const first = t.declare('host', 'hero-1', 'improvise', ['guard'], 'I juggle for the guard.')!;
+      const onGuard = variant(['guard'], ['distracted']);
+      t.ok(t.commit(first, onGuard));
+      t.ok(t.roll('host', first, { method: 'manual', dice: [{ sides: 20, value: 1 }] }));
+      t.ok(t.interpret(first, []));
+      finish(t, first);
+      const next = t.declare('host', 'hero-1', 'improvise', ['hero-2'], 'I juggle for my friend.')!;
+      expect(message(t.commit(next, onGuard))).toMatch(/^Repeats a settled check/);
+      t.ok(t.commit(next, variant(['hero-2'], ['distracted'])));
+
+      const u = table();
+      const one = u.declare('host', 'hero-1', 'improvise', ['guard'], 'I juggle for the guard.')!;
+      u.ok(u.commit(one, onGuard));
+      u.ok(u.roll('host', one, { method: 'manual', dice: [{ sides: 20, value: 1 }] }));
+      u.ok(u.interpret(one, []));
+      finish(u, one);
+      const other = u.declare('host', 'hero-1', 'improvise', ['guard'], 'I trip the guard.')!;
+      u.ok(u.commit(other, variant(['guard'], ['hindered'])));
+    });
+
+    it('equivalent bounds in another order are still the same check', () => {
+      const t = table();
+      failSteady(t);
+      const reordered = {
+        ...steady,
+        permitted: [
+          {
+            category: 'temporary-effect' as const,
+            targetIds: ['hero-2', 'guard'],
+            effects: ['hindered' as const, 'distracted' as const],
+          },
+        ],
+      };
+      expect(
+        message(
+          t.commit(t.declare('host', 'hero-1', 'improvise', ['guard'], 'Again.')!, reordered),
+        ),
+      ).toMatch(/^Repeats a settled check/);
+    });
+
+    it('save and restore keep the comparison', () => {
+      const t = table();
+      const failed = failSteady(t);
+      setEffect(t, 'guard', 'inspired');
+      const restored = restoreSession(
+        JSON.parse(JSON.stringify(createSaveFile(t.session))),
+        caveContent(),
+      );
+      if (!restored.ok) throw new Error(restored.problems.join('\n'));
+      const state = restored.session.getState();
+      expect(state.adjudications[String(failed)]?.stakes).toEqual(t.record(failed).stakes);
+      expect(state.creatures['guard']?.effects).toEqual(['inspired']);
+    });
+  });
+
+  it('a naming check about another creature is a new check', () => {
+    const naming = (entityId: string) => ({
+      ability: 'charisma' as const,
+      skill: 'persuasion' as const,
+      purpose: 'converse' as const,
+      dc: 12,
+      permitted: [{ category: 'rename-entity' as const, entityIds: [entityId] }],
+      outcomes: {
+        success: [{ category: 'rename-entity' as const, entityId, name: 'Old Friend' }],
+        failure: [],
+      },
+    });
+    const t = table();
+    const first = t.declare('host', 'hero-1', 'talk', ['guard'], 'Tell me your name.')!;
+    t.ok(t.commit(first, naming('guard')));
+    t.ok(t.roll('host', first, { method: 'manual', dice: [{ sides: 20, value: 1 }] }));
+    t.ok(t.interpret(first, []));
+    finish(t, first);
+    const next = t.declare('host', 'hero-1', 'talk', ['hero-2'], 'And you, friend?')!;
+    expect(message(t.commit(next, naming('guard')))).toMatch(/^Repeats a settled check/);
+    t.ok(t.commit(next, naming('hero-2')));
+  });
+
+  it('save and restore keep what the failed check was about', () => {
+    const t = table();
+    failPlea(t);
+    const failed = Object.values(t.state.adjudications).find((record) => record.roll !== null)!;
+    expect(failed.stakes).toEqual(['attitude:guard=indifferent']);
+    const restored = restoreSession(
+      JSON.parse(JSON.stringify(createSaveFile(t.session))),
+      caveContent(),
+    );
+    if (!restored.ok) throw new Error(restored.problems.join('\n'));
+    const after = Object.values(restored.session.getState().adjudications).find(
+      (record) => record.id === failed.id,
+    );
+    expect(after?.stakes).toEqual(['attitude:guard=indifferent']);
+  });
+
+  it('a save from before stakes were recorded keeps the earlier rule', () => {
+    const t = table();
+    failPlea(t, [{ category: 'npc-attitude', npcId: 'guard', attitude: 'hostile' }]);
+    const save = JSON.parse(JSON.stringify(createSaveFile(t.session))) as {
+      state: { adjudications: Record<string, { stakes?: unknown }> };
+    };
+    for (const record of Object.values(save.state.adjudications)) delete record.stakes;
+    const restored = restoreSession(save, caveContent());
+    if (!restored.ok) throw new Error(restored.problems.join('\n'));
+    const failed = Object.values(restored.session.getState().adjudications).find(
+      (record) => record.roll !== null,
+    );
+    expect(failed?.stakes).toBeNull();
   });
 });

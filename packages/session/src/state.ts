@@ -191,6 +191,11 @@ export const AdjudicationRecordSchema = z.object({
   check: CheckSpecSchema.nullable(),
   /** The authored interaction the ruling applies (ADR 0024, R3), if any. */
   interactionId: ContentIdSchema.nullable().default(null),
+  /**
+   * What the committed check is about, as the world stood then (`checkStakes`). Null before a
+   * check, and in saves from before it existed.
+   */
+  stakes: z.array(z.string()).nullable().default(null),
   request: DiceRequestSchema.nullable(),
   /** What the roll prompt showed of the DC, if anything. */
   shownDc: z.number().int().nullable(),

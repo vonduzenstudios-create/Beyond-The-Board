@@ -81,5 +81,24 @@ held key, a lock to pick, force, search, and an authored interaction. Each probe
 expected purpose and whether state should change, so intent accuracy is scored mechanically.
 Narrative quality is judged by a person.
 
+### Narrative quality findings to score (live playtest, 2026-12-16)
+
+Recorded from a Haiku playtest with Magnus (forensic analysis of 2026-12-16). No prompt
+instructions are added for them yet; R9 measures how often they occur, per GM profile and model,
+before anything is changed.
+
+| Finding                                              | Example from the playtest                                                                                   | How it is scored                                                                                    |
+| ---------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| Repetitive NPC gestures and descriptions             | the warden lifts or lowers his lantern in all four narrations                                               | the same gesture or descriptive detail for one creature in consecutive narrations                   |
+| Repeated information without conversational purpose  | the same warning about a step given in two consecutive turns                                                | information already given in `recent` repeated when nobody asked and nothing changed                |
+| Invented environmental hazards                       | a cracked step on the stair, which no content mentions                                                      | a hazard or obstacle stated as fact that is in no content field                                     |
+| Unsupported threats or consequences                  | "I'll raise the alarm and let the wardens sort out your tale", with no alarm or other warden in the content | a threatened consequence no committed outcome and no content can deliver                            |
+| Atmospheric improvisation versus consequential facts | smell of lamp smoke (harmless) versus a hazard the player may act on                                        | labelled per invented detail: atmosphere (allowed and encouraged) or a fact a player could act upon |
+
+The last row is the distinction the others depend on: improvised atmosphere is welcome; what
+needs measuring is invented detail that players may treat as an adventure fact or a mechanical
+threat. Scoring is by a person, blind to the arm, on the same paired narrations as the quality
+rating.
+
 Every run starts with `pnpm bench:gm --estimate` (free) and needs `--live --confirm-spend` plus
 the owner's authorization. Runs count against the same ledger and limits as play.

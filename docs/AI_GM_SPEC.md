@@ -233,7 +233,10 @@ After playtest log 02, where schema-valid proposals opened locked doors from roo
 - Rejections are labelled: "Not permitted", "Exceeds a bound", "Does not follow from the
   action", "Not possible now", "Repeats a settled check". Retries are compared without prose, so
   rewording the same proposal counts as a repeat. An identical failed check is refused until the
-  approach or circumstance changes.
+  approach or circumstance changes. A changed approach or cost is shown in the check itself
+  (another skill, a situational modifier, advantage, other stakes); a changed circumstance is read
+  from the world: what the check is about (an NPC's attitude, an object's state, who holds or
+  knows what) differs from when the failed check was committed. Unrelated changes do not count.
 
 ## Requests in dialogue and provider output (implemented 2026-12-16, after R4b)
 
@@ -269,7 +272,10 @@ From two recorded live adjudications in which every model answer was lost.
 - **When every answer is invalid** for an action addressed to someone, the orchestrator asks the
   player once, in plain words, what they hope that person will say or do, with the attempts the
   session still allows (`MAX_ATTEMPTS_PER_STAGE`). It invents no outcome, grants no
-  knowledge and changes no state. Otherwise, or a second time, the action ends as before.
+  knowledge and changes no state. Otherwise, or a second time, the action ends as before. The
+  rejection reasons and the proposals already refused are kept for the attempts after the
+  answer (live regression of 2026-12-16): the answer says what the player wants, not what the
+  engine allows, so the model must still know what was refused.
 - The mock GM follows the same reading: an item request must name something the NPC holds (a
   carried object by name, a key by its lock, or "the key" when they hold only one; several keys
   and none named gets a question), operate requests use `by` only when the NPC can reach the

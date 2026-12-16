@@ -1,3 +1,4 @@
+import { checkStakes } from '../adjudication/stakes';
 import { npcTopic } from '@btb/content';
 import {
   consequenceWithinBound,
@@ -538,8 +539,12 @@ function boundAccessProblem(
 /**
  * A check that repeats one that just failed, with nothing changed (ADR 0023, provenance
  * `implementation`): same actor, same room, same ability and skill, same stakes, same advantage
- * and modifier. A changed approach, cost or circumstance makes a new check; the same one again is
- * not a fresh chance.
+ * and modifier, and what the check is about still as it was when the failed check was committed.
+ * A changed approach, cost or circumstance makes a new check; the same one again is not a fresh
+ * chance. The GM shows a changed approach or cost through the check itself (another skill, a
+ * situational modifier, advantage, other stakes); a changed circumstance is read from the world:
+ * an NPC's attitude, an object's state, who holds or knows what (`checkStakes`). Unrelated
+ * changes (someone moved, an item changed hands that the check is not about) do not count.
  */
 function repeatedCheckProblem(
   world: SessionWorld,
@@ -571,7 +576,11 @@ function repeatedCheckProblem(
                     ? `state:${bound.id}`
                     : bound.category === 'tell'
                       ? `tell:${bound.npcId}:${[...bound.topics].sort().join(',')}`
-                      : bound.category,
+                      : bound.category === 'temporary-effect'
+                        ? `eff:${[...bound.targetIds].sort().join(',')}:${[...bound.effects].sort().join(',')}`
+                        : bound.category === 'rename-entity'
+                          ? `ren:${[...bound.entityIds].sort().join(',')}`
+                          : bound.category,
         )
         .sort(),
     ]);
@@ -597,6 +606,15 @@ function repeatedCheckProblem(
   if (regionsThen.length > 0 && !regionsThen.some((id) => regionsNow.split(',').includes(id)))
     return undefined;
   if (signature(previous.check) !== signature(check)) return undefined;
+  // What the proposed check is about, as the world stands now, against what the failed one was
+  // about when it was committed: other subjects or a changed state make it a new check. Saves from
+  // before stakes were recorded keep the earlier rule: the signature alone.
+  if (
+    previous.stakes !== null &&
+    JSON.stringify(previous.stakes) !== JSON.stringify(checkStakes(world, state, check.permitted))
+  ) {
+    return undefined;
+  }
   return labelled(
     'repeat',
     `${record.actorId} already tried this check (adjudication ${previous.id}) and failed (total ${previous.roll.total}), and nothing about the approach, cost or circumstances has changed. Do not roll it again: resolve without a roll from that result. A failed attempt proves nothing is there only if the earlier check could not have missed it; say what the character notices, not that nothing exists.`,
@@ -770,6 +788,7 @@ function commitEvents(
         request,
         rollDeadlineAt,
         ...(interactionId !== undefined ? { interactionId } : {}),
+        stakes: checkStakes(world, state, check.permitted),
       },
       audience: { kind: 'server' },
     },
