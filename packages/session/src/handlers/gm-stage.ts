@@ -768,8 +768,8 @@ function commitEvents(
   interactionId: string | undefined,
 ): PendingEvent[] {
   const actor = state.creatures[record.actorId]!;
-  const { advantage, disadvantage, consumed } = checkAdvantage(world, state, record, check);
-  const request = diceRequestFor(checkModifiers(world, actor, check), advantage, disadvantage);
+  const { edges, consumed } = checkAdvantage(world, state, record, check);
+  const request = diceRequestFor(checkModifiers(world, actor, check), edges);
   const timeout = effectiveSettings(world, state).rollTimeoutSeconds;
   const rollDeadlineAt = timeout > 0 ? Math.min(at + timeout * 1000, record.capAt) : null;
   const dc = shownDc(world, state, check);

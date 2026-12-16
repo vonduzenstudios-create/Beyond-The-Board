@@ -21,14 +21,18 @@ export function fixtureContent(): ContentBundle {
  */
 export function fixtureSession(
   seed = 1,
-  options: { content?: ContentBundle; timing?: SessionSetup['timing'] } = {},
+  options: {
+    content?: ContentBundle;
+    timing?: SessionSetup['timing'];
+    players?: SessionSetup['players'];
+  } = {},
 ): GameSession {
   const world = createWorld(options.content ?? fixtureContent(), 'test-dungeon');
   const state = createInitialState(world, {
     sessionId: 'session-1',
     seed,
     ...(options.timing ? { timing: options.timing } : {}),
-    players: [
+    players: options.players ?? [
       { playerId: 'host', displayName: 'Host', isHost: true, characterIds: ['hero-1'] },
       { playerId: 'guest', displayName: 'Guest', characterIds: ['hero-2'] },
     ],
