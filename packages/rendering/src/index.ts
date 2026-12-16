@@ -15,3 +15,5 @@ export { buildFigure, type BuiltFigure, type FigurePose } from './figures/figure
 export { PerfMonitor, type PerfSnapshot } from './perf/perf-monitor';
 export { XrSessionController, type XrAvailability } from './xr/xr-session';
 export { cellCenterMeters, metersToCell, positionToMeters } from './coords';
+export { WorldPresentation, type LoadedWorldPack } from './world/world-presentation';
+export { loadWorldPack, worldPackBase } from './world/world-pack-loader';

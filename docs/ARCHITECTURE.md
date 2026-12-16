@@ -148,6 +148,15 @@ the same final numbers.
 - XR: `XrSessionController` requests `immersive-vr` with `local-floor`, optional `bounded-floor`
   and `hand-tracking`. Entering VR seats the player at the foot of the table facing the GM.
 
+World packs (ADR 0034, _implemented_ for the slice, task #95). A host with a private content root
+serves `worlds/<location>/pack/` (manifest `world.json`, schema in `packages/content`, plus GLB
+files) at `/world/<location>/`. When connected to a server, the client loads the pack for the
+location in its view; `WorldPresentation` (`packages/rendering/src/world`) replaces the
+procedural tavern with the pack's hall, hangs the board under the table's octagonal portal
+(stencil masked), draws the pack's scene for the region your character is in, reveals region
+nodes as the projected map grows and swings doors from projected object state. Without a pack
+the procedural scene is unchanged. Planned: arrival, walk mode and portal introduction.
+
 ## Phase 3: adjudication and durability
 
 Decisions: ADR 0016, 0017 and 0020. The session side below is **implemented** (phase 3 step 1)

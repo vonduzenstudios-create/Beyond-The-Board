@@ -17,6 +17,7 @@ export class GameMasterSeat {
   private runes: Mesh | undefined;
   private figure: FigureView | undefined;
   private time = 0;
+  private chairShown = true;
 
   constructor(private readonly materials: SharedMaterials) {
     this.root.name = 'gm-seat';
@@ -95,6 +96,7 @@ export class GameMasterSeat {
     }
     this.chair = new Mesh(mergeParts(lit), this.materials.lit);
     this.runes = new Mesh(mergeParts(glow), this.materials.glow);
+    this.chair.visible = this.runes.visible = this.chairShown;
     this.root.add(this.chair, this.runes);
 
     if (figure) {
@@ -102,6 +104,13 @@ export class GameMasterSeat {
       this.figure.root.position.set(0, seatHeight + 0.03, 0.05);
       this.root.add(this.figure.root);
     }
+  }
+
+  /** Hides the chair and its runes when the GM sits in a chair of the world pack's hall. */
+  setChairVisible(visible: boolean): void {
+    this.chairShown = visible;
+    if (this.chair) this.chair.visible = visible;
+    if (this.runes) this.runes.visible = visible;
   }
 
   update(dt: number): void {

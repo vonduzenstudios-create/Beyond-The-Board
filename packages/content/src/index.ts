@@ -10,3 +10,4 @@ export * from './conditions';
 export * from './adventure';
 export * from './bundle';
 export * from './module';
+export * from './world-pack';

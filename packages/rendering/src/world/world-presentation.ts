@@ -1,0 +1,274 @@
+import { METERS_PER_CELL, METERS_PER_UNIT } from '@btb/core';
+import type { WorldPackManifest, WorldPackScene } from '@btb/content';
+import type { PlayerView } from '@btb/protocol';
+import {
+  AlwaysStencilFunc,
+  PropertyBinding,
+  CircleGeometry,
+  DirectionalLight,
+  HemisphereLight,
+  EqualStencilFunc,
+  Group,
+  KeepStencilOp,
+  type Material,
+  Mesh,
+  Object3D,
+  ReplaceStencilOp,
+  ShaderMaterial,
+  Vector3,
+} from 'three';
+import type { BoardView } from '../board/board-view';
+
+/** A pack's manifest and its loaded scenes, one root per file. */
+export interface LoadedWorldPack {
+  readonly manifest: WorldPackManifest;
+  readonly hall: Group;
+  readonly scenes: ReadonlyMap<string, Group>;
+}
+
+const STENCIL_REF = 1;
+/** GLTFLoader turns spaces and other characters in node names into underscores. */
+const nodeName = (name: string): string => PropertyBinding.sanitizeNodeName(name);
+/** Draw order: the hall, then the portal mask, then the map seen through it, then overlays. */
+const ORDER = { hall: -20, mask: -10, map: 0, overlay: 50 } as const;
+
+/**
+ * Draws a location with its world pack (ADR 0034): the hall around an octagonal table and the
+ * map's scenes seen through the table's portal, on the same board frame as the miniatures. Only
+ * the projected view decides what is shown: which scene (where your character stands), which
+ * pieces (revealed regions) and which doors stand open. Nothing here changes the game.
+ */
+export class WorldPresentation {
+  readonly hall = new Group();
+  /** The board attaches here: at the portal's centre, `depth` below the glass. */
+  readonly boardAnchor = new Object3D();
+  private readonly mask: Mesh;
+  private readonly scenes = new Map<string, { def: WorldPackScene; root: Group }>();
+  private readonly doors = new Map<
+    string,
+    { pivot: Object3D; axis: 'x' | 'y' | 'z'; open: number; current: number; target: number }
+  >();
+  private activeScene: string | undefined;
+  private stencilled = new WeakSet<Material>();
+  private readonly copies = new Map<Material, Material>();
+  private stencilCount = -1;
+  private gameMasterNode: Object3D | undefined;
+
+  constructor(
+    private readonly pack: LoadedWorldPack,
+    private readonly board: BoardView,
+  ) {
+    const { hall } = pack.manifest;
+    this.hall.name = 'world-hall';
+    this.hall.add(pack.hall);
+    pack.hall.traverse((object) => {
+      if (object instanceof Mesh) {
+        const overlay = hall.overlayNodes.map(nodeName).includes(object.name);
+        object.renderOrder = overlay ? ORDER.overlay : ORDER.hall;
+      }
+      if (hall.hiddenNodes.map(nodeName).includes(object.name)) object.visible = false;
+    });
+    if (hall.gameMaster)
+      this.gameMasterNode = pack.hall.getObjectByName(nodeName(hall.gameMaster.node));
+
+    // The pack is lit in its vertex colours; miniatures and the procedural GM need real lights.
+    const fill = new HemisphereLight(0xffe7c4, 0x2a1c12, 2.2);
+    const key = new DirectionalLight(0xffd7a0, 1.6);
+    key.position.set(-2, 5, 3);
+    this.hall.add(fill, key);
+
+    const [cx, cy, cz] = hall.portal.center;
+    this.boardAnchor.position.set(cx, cy - hall.portal.depth, cz);
+    this.hall.add(this.boardAnchor);
+
+    // The portal: an octagon on the glass that marks where the map may be drawn. The table's well
+    // is not drawn (the pack lists it as hidden), so the map below the glass shows through.
+    const radius = hall.portal.apothem / Math.cos(Math.PI / 8);
+    const octagon = new CircleGeometry(radius, 8, Math.PI / 8);
+    octagon.rotateX(-Math.PI / 2);
+    const maskMaterial = new ShaderMaterial({
+      vertexShader: 'void main(){gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+      fragmentShader: 'void main(){gl_FragColor=vec4(.012,.016,.03,1.);}',
+      depthTest: false,
+      depthWrite: false,
+      stencilWrite: true,
+      stencilRef: STENCIL_REF,
+      stencilFunc: AlwaysStencilFunc,
+      stencilZPass: ReplaceStencilOp,
+    });
+    this.mask = new Mesh(octagon, maskMaterial);
+    this.mask.position.set(cx, cy, cz);
+    this.mask.renderOrder = ORDER.mask;
+    this.hall.add(this.mask);
+
+    for (const def of pack.manifest.scenes) {
+      const root = pack.scenes.get(def.id);
+      if (!root) continue;
+      root.position.set(def.offset[0], 0, def.offset[1]);
+      root.visible = false;
+      for (const name of def.tableHidden) {
+        const node = root.getObjectByName(nodeName(name));
+        if (node) node.visible = false;
+      }
+      this.scenes.set(def.id, { def, root });
+      board.mapFrame.add(root);
+    }
+    for (const [id, def] of Object.entries(pack.manifest.objects)) {
+      const scene = this.scenes.get(def.scene);
+      if (!scene) continue;
+      const pivot = new Object3D();
+      pivot.name = `door:${id}`;
+      pivot.position.set(...def.pivot);
+      scene.root.add(pivot);
+      for (const name of def.nodes) {
+        const node = scene.root.getObjectByName(nodeName(name));
+        if (!node) continue;
+        // Re-parent around the hinge, keeping where it is drawn.
+        node.position.sub(pivot.position);
+        pivot.add(node);
+      }
+      this.doors.set(id, { pivot, axis: def.axis, open: def.openAngle, current: 0, target: 0 });
+    }
+    board.setTerrainVisible(false);
+  }
+
+  get manifest(): WorldPackManifest {
+    return this.pack.manifest;
+  }
+
+  /** Shows the pack's own GM figure only for the GMs it stands for. */
+  showsGameMaster(gameMasterId: string | null | undefined): boolean {
+    const gm = this.pack.manifest.hall.gameMaster;
+    const shown = !!gameMasterId && !!gm?.stands.includes(gameMasterId);
+    if (this.gameMasterNode) this.gameMasterNode.visible = shown;
+    return shown;
+  }
+
+  /** Brings the scenes, revealed pieces and doors in line with the player's view. */
+  sync(view: PlayerView, focusEntityId?: string): void {
+    const known = new Set(view.location.map.regions.map((region) => region.id));
+    const focusRegion = this.focusRegion(view, focusEntityId);
+    const sceneId =
+      this.sceneOf(focusRegion) ?? this.activeScene ?? this.scenes.keys().next().value;
+    if (sceneId !== this.activeScene) {
+      this.activeScene = sceneId;
+      const active = sceneId ? this.scenes.get(sceneId) : undefined;
+      for (const [id, { root }] of this.scenes) root.visible = id === sceneId;
+      if (active) this.fitTo(active.def, view);
+    }
+    for (const { def, root } of this.scenes.values()) {
+      for (const [name, regionId] of Object.entries(def.revealedWith)) {
+        const node = root.getObjectByName(nodeName(name));
+        if (node) node.visible = known.has(regionId);
+      }
+      for (const [name, regions] of Object.entries(def.hiddenWhileIn)) {
+        const node = root.getObjectByName(nodeName(name));
+        if (node) node.visible = !focusRegion || !regions.includes(focusRegion);
+      }
+    }
+    for (const object of view.objects) {
+      const door = this.doors.get(object.id);
+      if (door) door.target = object.state === 'open' ? door.open : 0;
+    }
+  }
+
+  update(dt: number): void {
+    for (const door of this.doors.values()) {
+      const step = Math.min(1, dt * 3.5);
+      door.current += (door.target - door.current) * step;
+      door.pivot.rotation[door.axis] = door.current;
+    }
+    // Everything on the board (the map, miniatures, overlays) is drawn only inside the portal.
+    // Board pieces share materials with things outside it (the GM's figure), so they get their
+    // own stencilled copies.
+    let count = 0;
+    this.board.root.traverse(() => (count += 1));
+    if (count !== this.stencilCount) {
+      this.stencilCount = count;
+      this.board.root.traverse((object) => {
+        const drawable = object as Mesh;
+        if (!drawable.material) return;
+        const stencilled = (material: Material): Material => {
+          if (this.stencilled.has(material)) return material;
+          let copy = this.copies.get(material);
+          if (!copy) {
+            copy = material.clone();
+            copy.stencilWrite = true;
+            copy.stencilRef = STENCIL_REF;
+            copy.stencilFunc = EqualStencilFunc;
+            copy.stencilWriteMask = 0;
+            copy.stencilZPass = KeepStencilOp;
+            this.copies.set(material, copy);
+            this.stencilled.add(copy);
+          }
+          return copy;
+        };
+        drawable.material = Array.isArray(drawable.material)
+          ? drawable.material.map(stencilled)
+          : stencilled(drawable.material);
+      });
+    }
+  }
+
+  dispose(): void {
+    for (const { root } of this.scenes.values()) root.removeFromParent();
+    this.hall.removeFromParent();
+    this.board.setTerrainVisible(true);
+    this.board.setFitArea(undefined);
+  }
+
+  private sceneOf(regionId: string | undefined): string | undefined {
+    if (!regionId) return undefined;
+    for (const [id, { def }] of this.scenes) if (def.regions.includes(regionId)) return id;
+    return undefined;
+  }
+
+  /** The region your character stands in. */
+  private focusRegion(view: PlayerView, focusEntityId?: string): string | undefined {
+    const focus =
+      view.creatures.find((creature) => creature.entityId === focusEntityId) ??
+      view.creatures.find(
+        (creature) => creature.controlledBy !== null && creature.faction === 'party',
+      );
+    if (!focus) return undefined;
+    const col = Math.floor((focus.position.x * METERS_PER_UNIT) / METERS_PER_CELL);
+    const row = Math.floor((focus.position.z * METERS_PER_UNIT) / METERS_PER_CELL);
+    const key = view.location.map.rows[row]?.[col];
+    return view.location.map.regions.find((region) => region.key === key)?.id;
+  }
+
+  /** Centres the board on the scene's revealed regions, sized to fit the portal. */
+  private fitTo(def: WorldPackScene, view: PlayerView): void {
+    const map = view.location.map;
+    const keys = new Set(
+      map.regions.filter((region) => def.regions.includes(region.id)).map((region) => region.key),
+    );
+    let minC = Infinity;
+    let minR = Infinity;
+    let maxC = -Infinity;
+    let maxR = -Infinity;
+    map.rows.forEach((line, row) => {
+      for (let col = 0; col < line.length; col += 1) {
+        if (!keys.has(line[col] ?? '')) continue;
+        minC = Math.min(minC, col);
+        maxC = Math.max(maxC, col + 1);
+        minR = Math.min(minR, row);
+        maxR = Math.max(maxR, row + 1);
+      }
+    });
+    if (!Number.isFinite(minC)) return;
+    const { span } = this.pack.manifest.hall.portal;
+    const center = new Vector3(
+      ((minC + maxC) / 2) * METERS_PER_CELL,
+      0,
+      ((minR + maxR) / 2) * METERS_PER_CELL,
+    );
+    this.board.setFitArea({
+      centerX: center.x,
+      centerZ: center.z,
+      width: Math.max(span, (maxC - minC + 2) * METERS_PER_CELL),
+      depth: Math.max(span, (maxR - minR + 2) * METERS_PER_CELL),
+      surface: this.pack.manifest.hall.portal.apothem * 2,
+    });
+  }
+}

@@ -9,6 +9,9 @@ import {
   createRenderer,
   createSharedMaterials,
   DESKTOP_VIEW,
+  loadWorldPack,
+  worldPackBase,
+  WorldPresentation,
   PerfMonitor,
   TabletopScene,
   XrSessionController,
@@ -33,7 +36,7 @@ import type { PlayerView } from '@btb/protocol';
 import type { RollMethod } from '@btb/rules';
 import { computed, effect } from '@preact/signals';
 import { h, render } from 'preact';
-import { Timer, type Vector3 } from 'three';
+import { Timer, Vector3 } from 'three';
 import { installXrEmulatorIfRequested } from '../dev/xr-emulator';
 import { startLocalGame } from '../local/local-game';
 import { GameClient } from '../net/game-client';
@@ -181,6 +184,35 @@ export async function bootstrap({ container, canvas, uiRoot }: BootstrapTargets)
   const controllers = new XrControllers(renderer, scene.rig, interaction);
   const xr = new XrSessionController(renderer);
   wireXrMode({ xr, scene, ui, orbit, pointer, controllers });
+
+  // The location's world pack, when the game host serves one (ADR 0034): the hall, the portal and
+  // the place itself. Without one the procedural tavern and map stay.
+  if (serverUrl) {
+    let asked: string | undefined;
+    effect(() => {
+      const view = ui.view.value;
+      if (!view || asked === view.location.id) return;
+      asked = view.location.id;
+      loadWorldPack(worldPackBase(serverUrl, view.location.id))
+        .then((pack) => {
+          if (!pack || scene.worldPresentation) return;
+          const world = new WorldPresentation(pack, scene.board);
+          scene.useWorld(world);
+          const latest = ui.view.value;
+          if (latest) world.sync(latest);
+          const { seat } = pack.manifest.hall;
+          orbit.setView(new Vector3(...seat.eye), new Vector3(...seat.target));
+          orbit.setDistanceLimits(0.4, 4.5);
+        })
+        .catch((error: unknown) => {
+          console.error('[world] could not load the world pack', error);
+          ui.notify(
+            'Could not load the 3D world for this place. Showing the plain board.',
+            'warning',
+          );
+        });
+    });
+  }
 
   const toggleGrid = (): void => {
     ui.gridVisible.value = !ui.gridVisible.value;
@@ -334,6 +366,7 @@ function exposeDevScreenHelpers(scene: TabletopScene, canvas: HTMLCanvasElement)
   Object.assign(window, {
     btbDev: {
       ...existing,
+      scene,
       screenOfCell: (col: number, row: number) =>
         toScreen(scene.board.worldPointForCell({ col, row })),
       screenOfCreature: (entityId: string) => toScreen(scene.board.worldPointForCreature(entityId)),

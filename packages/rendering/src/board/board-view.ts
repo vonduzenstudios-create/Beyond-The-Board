@@ -55,6 +55,10 @@ export class BoardView {
   private readonly hoverMaterial;
   private transform: BoardTransform = DEFAULT_BOARD_TRANSFORM;
   private fitScale = 1 / 60;
+  private mapView: MapView | undefined;
+  /** Set by a world pack: the area to fit and centre instead of the whole map (ADR 0034). */
+  private fitArea:
+    { centerX: number; centerZ: number; width: number; depth: number; surface: number } | undefined;
   private selected: string | null = null;
   private time = 0;
 
@@ -97,17 +101,52 @@ export class BoardView {
 
   setMap(view: MapView): void {
     this.map.setView(view);
-    this.frame.position.set(
-      (-view.width * METERS_PER_CELL) / 2,
-      0,
-      (-view.height * METERS_PER_CELL) / 2,
-    );
-    this.fitScale = fitToTableScale(
-      view.width * METERS_PER_CELL,
-      view.height * METERS_PER_CELL,
-      TABLE.length - TABLE.rim * 2,
-      TABLE.width - TABLE.rim * 2,
-    );
+    this.mapView = view;
+    this.applyFit();
+  }
+
+  /** The map frame (full-scale meters, cell (0, 0) at the origin), for a world pack's scenes. */
+  get mapFrame(): Group {
+    return this.frame;
+  }
+
+  /** Hides the procedural floor and walls while a world pack draws the place. */
+  setTerrainVisible(visible: boolean): void {
+    this.map.setSolidVisible(visible);
+  }
+
+  /**
+   * Fits and centres an area of the map frame (meters) on a playing surface `surface` meters
+   * across, instead of the whole map on the rectangular table. `undefined` restores the default.
+   */
+  setFitArea(
+    area:
+      | { centerX: number; centerZ: number; width: number; depth: number; surface: number }
+      | undefined,
+  ): void {
+    this.fitArea = area;
+    this.applyFit();
+  }
+
+  private applyFit(): void {
+    const area = this.fitArea;
+    if (area) {
+      this.frame.position.set(-area.centerX, 0, -area.centerZ);
+      this.fitScale = fitToTableScale(area.width, area.depth, area.surface, area.surface, 0.95);
+    } else if (this.mapView) {
+      const view = this.mapView;
+      this.frame.position.set(
+        (-view.width * METERS_PER_CELL) / 2,
+        0,
+        (-view.height * METERS_PER_CELL) / 2,
+      );
+      this.fitScale = fitToTableScale(
+        view.width * METERS_PER_CELL,
+        view.height * METERS_PER_CELL,
+        TABLE.length - TABLE.rim * 2,
+        TABLE.width - TABLE.rim * 2,
+      );
+    }
     this.applyTransform();
   }
 
@@ -205,9 +244,10 @@ export class BoardView {
   }
 
   setTransform(transform: BoardTransform): void {
+    const half = this.fitArea ? this.fitArea.surface / 2 : undefined;
     this.transform = clampBoardTransform(transform, {
-      halfLength: TABLE.length / 2 - 0.3,
-      halfWidth: TABLE.width / 2 - 0.2,
+      halfLength: half ?? TABLE.length / 2 - 0.3,
+      halfWidth: half ?? TABLE.width / 2 - 0.2,
     });
     this.applyTransform();
   }

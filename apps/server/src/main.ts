@@ -1,5 +1,5 @@
 import { randomInt } from 'node:crypto';
-import { resolve } from 'node:path';
+import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { loadContent } from '@btb/content';
 import type { PlayerSetup } from '@btb/session';
@@ -187,6 +187,7 @@ try {
     port: Number(values.port),
     hostname: values.hostname,
     allowOrigin: (origin) => isLoopbackOrigin(origin) || extraOrigins.has(origin),
+    ...(privateRoot ? { worldsRoot: join(privateRoot, 'worlds') } : {}),
     gm,
   });
   const { created, replayedEntries, tornBytes } = server.opened;

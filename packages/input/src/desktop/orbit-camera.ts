@@ -21,6 +21,19 @@ export class OrbitCamera {
     this.controls.update();
   }
 
+  /** Moves the camera to `eye`, orbiting around `target` from then on. */
+  setView(eye: Vector3, target: Vector3): void {
+    this.controls.object.position.copy(eye);
+    this.controls.target.copy(target);
+    this.controls.update();
+  }
+
+  /** Limits on the distance to the target, meters. */
+  setDistanceLimits(min: number, max: number): void {
+    this.controls.minDistance = min;
+    this.controls.maxDistance = max;
+  }
+
   setEnabled(enabled: boolean): void {
     this.controls.enabled = enabled;
   }

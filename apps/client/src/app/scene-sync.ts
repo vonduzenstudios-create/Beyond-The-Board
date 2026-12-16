@@ -41,9 +41,13 @@ export function syncSceneWithView(
     }
     if (view.gameMasterId !== gmId) {
       gmId = view.gameMasterId;
-      scene.gmSeat.setFigure(gmId ? (gameMasters.get(gmId)?.presentation.figure ?? null) : null);
+      scene.setGameMaster(
+        gmId ?? null,
+        gmId ? (gameMasters.get(gmId)?.presentation.figure ?? null) : null,
+      );
     }
     scene.board.syncCreatures(view.creatures, figureFor);
+    scene.worldPresentation?.sync(view);
     if (snapshot) {
       for (const creature of view.creatures) scene.board.snapCreature(creature);
       return;

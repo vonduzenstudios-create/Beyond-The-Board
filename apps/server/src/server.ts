@@ -22,6 +22,7 @@ import {
 import { WebSocketServer, type WebSocket } from 'ws';
 import { durableSession, type DurableSession } from './durable-session';
 import { unplayableReason } from './players';
+import { worldFileHandler } from './world-files';
 import type { ServerGm } from './gm/runtime';
 import { diagnosticsWriter, openResponseStore, type DurableResponseStore } from './gm/stores';
 import type { AppendFile } from './journal';
@@ -66,6 +67,8 @@ export interface GameServerOptions {
    * server on this machine. Requests without an Origin header (non-browser clients) are allowed.
    */
   readonly allowOrigin?: (origin: string) => boolean;
+  /** Directory of world packs (`<private content root>/worlds`), served at /world/ (ADR 0034). */
+  readonly worldsRoot?: string;
   /** The GM. Without one the session is hosted with no GM (tests of the transport alone). */
   readonly gm?: ServerGm;
   /** How often due timers and disconnects are checked. */
@@ -340,7 +343,9 @@ export async function startGameServer(options: GameServerOptions): Promise<GameS
 
   const allowOrigin = options.allowOrigin ?? isLoopbackOrigin;
   const wss = new WebSocketServer({ noServer: true, maxPayload: MAX_MESSAGE_BYTES });
-  const http = createServer((_request, response) => {
+  const serveWorldFile = worldFileHandler(options.worldsRoot, allowOrigin);
+  const http = createServer((request, response) => {
+    if (serveWorldFile(request, response)) return;
     response.writeHead(426, { 'content-type': 'text/plain' });
     response.end(`Connect with a WebSocket to ${PLAY_PATH}?player=<id>\n`);
   });

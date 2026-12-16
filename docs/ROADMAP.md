@@ -23,6 +23,13 @@ with multiplayer in phase 12. These are design checkpoints. Implementation remai
 | 12    | Multiplayer networking                                                                              | planned                           |
 | 13    | Store packaging                                                                                     | planned                           |
 
+First playable slice (2026-12-16, task #95, approved by the owner): one milestone covering the
+whole desktop flow from arrival at the table to a mock combat. Implemented: world packs (ADR
+0034), so the hall, table and the pilot module's places from Codex's private references render in the
+game.
+Planned in the same milestone: arrival and greeting, character then GM choice, the portal
+introduction, walk mode, NPC talk, the job, mock combat and a recorded browser run.
+
 Phase 4 desktop plan (2026-12-16, task #77): a draft for the owner's review in
 `docs/PHASE_4_DESKTOP_PLAN.md` covering miniatures, movement, first person, F9 and the dice
 surface on desktop, with VR work deferred. **Planned, not approved**; the owner decided four of

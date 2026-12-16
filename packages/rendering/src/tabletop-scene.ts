@@ -1,3 +1,4 @@
+import type { Figure } from '@btb/content';
 import { Color, Group, PerspectiveCamera, Scene, Vector3 } from 'three';
 import { BoardView } from './board/board-view';
 import type { SharedMaterials } from './materials';
@@ -5,6 +6,7 @@ import { VrPerfPanel } from './perf/vr-perf-panel';
 import { GameMasterSeat } from './scene/gm-seat';
 import { buildGamingTable, TABLE } from './scene/table';
 import { buildTavern } from './scene/tavern';
+import type { WorldPresentation } from './world/world-presentation';
 
 /** Where a player's head is placed on entering VR: seated at the foot of the table, facing the GM. */
 export const PLAYER_SEAT = { x: TABLE.length / 2 + 0.55, yaw: Math.PI / 2 } as const;
@@ -27,6 +29,8 @@ export class TabletopScene {
   readonly gmSeat: GameMasterSeat;
   readonly perfPanel = new VrPerfPanel();
   private readonly tavern;
+  private world: WorldPresentation | undefined;
+  private gameMaster: { id: string | null; figure: Figure | null } = { id: null, figure: null };
   private readonly table;
   private savedDesktopCamera:
     { position: Vector3; quaternion: { x: number; y: number; z: number; w: number } } | undefined;
@@ -54,6 +58,38 @@ export class TabletopScene {
       this.rig,
       this.perfPanel.mesh,
     );
+  }
+
+  /** The world pack's presentation, when the location has one (ADR 0034). */
+  get worldPresentation(): WorldPresentation | undefined {
+    return this.world;
+  }
+
+  /**
+   * Draws the location with a world pack: its hall replaces the procedural tavern, table and GM
+   * chair, and the board moves into the hall's portal. The board, miniatures and picking are the
+   * same objects as before.
+   */
+  useWorld(world: WorldPresentation): void {
+    this.world = world;
+    this.tavern.root.visible = false;
+    this.table.root.visible = false;
+    this.perfPanel.mesh.visible = false;
+    this.scene.add(world.hall);
+    world.boardAnchor.add(this.board.root);
+    const seat = world.manifest.hall.gameMaster?.seat ?? [0, 0, -1.95];
+    this.gmSeat.root.position.set(seat[0], seat[1] + 0.1, seat[2]);
+    this.gmSeat.root.rotation.y = 0;
+    this.gmSeat.setChairVisible(false);
+    this.setGameMaster(this.gameMaster.id, this.gameMaster.figure);
+  }
+
+  /** Seats the chosen GM: the pack's own figure when it stands for that GM, else the procedural one. */
+  setGameMaster(id: string | null, figure: Figure | null): void {
+    this.gameMaster = { id, figure };
+    const packFigure = this.world?.showsGameMaster(id) ?? false;
+    this.gmSeat.setFigure(packFigure ? null : figure);
+    this.gmSeat.root.visible = !this.world || !packFigure;
   }
 
   /** Seats the player for VR (head pose then comes from the headset) or restores the desktop view. */
@@ -85,6 +121,7 @@ export class TabletopScene {
     this.tavern.update(dt);
     this.gmSeat.update(dt);
     this.board.update(dt);
+    this.world?.update(dt);
   }
 
   dispose(): void {
