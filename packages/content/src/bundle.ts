@@ -374,6 +374,16 @@ function checkTemplateOrigins(
       });
     }
   }
+  for (const placement of adventure.placements) {
+    for (const option of placement.characterOptions ?? []) {
+      if (privateCreatures.has(option)) {
+        problems.push({
+          path,
+          message: `party character "${placement.entityId}" offers private creature "${option}"; character options must be public so the client can show the character card`,
+        });
+      }
+    }
+  }
 }
 
 /** Handouts need schema version 2, a unique id and a secret of their own adventure. */
@@ -470,9 +480,53 @@ function checkAdventure(
         });
       occupied.set(key, placement.entityId);
     }
+    checkCharacterOptions(placement, template, creatures, path, problems);
   }
   checkAdventureExtras(adventure, entityIds, maps, problems);
   checkDeclaredState(adventure, entityIds, problems);
+}
+
+/**
+ * Character options (slice S3): only on party slots; each a known `character` template, listed
+ * once, not the default again, and with the default's footprint so it stands where the slot is
+ * authored. Whether it is public is checked with the template origins.
+ */
+function checkCharacterOptions(
+  placement: Adventure['placements'][number],
+  template: CreatureTemplate,
+  creatures: ReadonlyMap<string, CreatureTemplate>,
+  path: string,
+  problems: ContentProblem[],
+): void {
+  const options = placement.characterOptions;
+  if (!options) return;
+  const where = `character options of "${placement.entityId}"`;
+  if (placement.faction !== 'party') {
+    problems.push({ path, message: `${where}: only party characters can be chosen` });
+    return;
+  }
+  const seen = new Set<string>([placement.templateId]);
+  for (const option of options) {
+    if (seen.has(option)) {
+      problems.push({ path, message: `${where}: "${option}" is offered twice` });
+      continue;
+    }
+    seen.add(option);
+    const optionTemplate = creatures.get(option);
+    if (!optionTemplate) {
+      problems.push({ path, message: `${where}: unknown template "${option}"` });
+    } else if (optionTemplate.kind !== 'character') {
+      problems.push({
+        path,
+        message: `${where}: "${option}" is a ${optionTemplate.kind}, not a character`,
+      });
+    } else if (footprintCells(optionTemplate.size) !== footprintCells(template.size)) {
+      problems.push({
+        path,
+        message: `${where}: "${option}" is ${optionTemplate.size} and does not fit the slot of a ${template.size} character`,
+      });
+    }
+  }
 }
 
 /**
@@ -554,6 +608,12 @@ function checkDeclaredState(
     adventure.placements.some((placement) => placement.departsWhen !== undefined)
   ) {
     problems.push({ path, message: 'departures need schemaVersion 2' });
+  }
+  if (
+    adventure.schemaVersion < 2 &&
+    adventure.placements.some((placement) => placement.characterOptions !== undefined)
+  ) {
+    problems.push({ path, message: 'character options need schemaVersion 2' });
   }
   if (adventure.primer) {
     const { premise, tone, rules, offMap } = adventure.primer;

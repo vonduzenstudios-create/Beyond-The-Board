@@ -1,0 +1,106 @@
+{
+  "schemaVersion": 1,
+  "id": "demo-cleric-3",
+  "name": "Ava Marsh",
+  "kind": "character",
+  "provenance": "homebrew",
+  "size": "medium",
+  "speedFeet": 30,
+  "description": "Ava Marsh, a level 3 Human Cleric of the Life Domain. The level 3 build of the demonstration character `demo-cleric` (C4), for adventures written for level 3 heroes that let players choose their character. Built from SRD 5.2.1 options: Acolyte background, Cleric class with the Life Domain subclass and the Thaumaturge Divine Order. A practical riverboat healer with little patience for ceremony. Name and story approved by the owner 2026-12-16; appearance is provisional. Starts with 5 GP in total and the normal starting equipment.",
+  "miniature": {
+    "build": "average",
+    "heightMeters": 1.7,
+    "outfit": "armor",
+    "ears": "round",
+    "palette": {
+      "primary": "#e3dcc8",
+      "secondary": "#8a6d3b",
+      "accent": "#f2c94c",
+      "skin": "#8d5a3b"
+    },
+    "accessories": ["shield"],
+    "effects": []
+  },
+  "abilities": {
+    "strength": 14,
+    "dexterity": 10,
+    "constitution": 13,
+    "intelligence": 8,
+    "wisdom": 15,
+    "charisma": 12
+  },
+  "character": {
+    "classes": [
+      {
+        "class": "cleric",
+        "level": 3
+      }
+    ],
+    "background": "acolyte",
+    "species": "human",
+    "abilityMethod": "standard-array",
+    "equipment": [
+      {
+        "item": "chain-shirt",
+        "equipped": true
+      },
+      {
+        "item": "shield",
+        "equipped": true
+      },
+      {
+        "item": "mace"
+      },
+      {
+        "item": "holy-symbol-emblem"
+      },
+      {
+        "item": "priests-pack"
+      },
+      {
+        "item": "calligraphers-supplies"
+      },
+      {
+        "item": "book"
+      },
+      {
+        "item": "holy-symbol-amulet"
+      },
+      {
+        "item": "parchment",
+        "quantity": 10
+      },
+      {
+        "item": "robe"
+      }
+    ],
+    "coins": {
+      "gp": 5
+    },
+    "choices": {
+      "background.ability-scores": {
+        "wisdom": 2,
+        "charisma": 1
+      },
+      "background.feat.ability": "wisdom",
+      "background.feat.cantrips": ["mending", "resistance"],
+      "background.feat.spell": ["protection-from-evil-and-good"],
+      "origin.languages": ["dwarvish", "halfling"],
+      "species.skillful": ["perception"],
+      "species.versatile": "skilled",
+      "species.versatile.proficiencies": ["arcana", "athletics", "history"],
+      "cleric.skills": ["medicine", "persuasion"],
+      "cleric.divine-order": "thaumaturge",
+      "cleric.cantrips": ["guidance", "light", "sacred-flame", "thaumaturgy"],
+      "cleric.prepared": [
+        "command",
+        "guiding-bolt",
+        "healing-word",
+        "sanctuary",
+        "prayer-of-healing",
+        "spiritual-weapon"
+      ],
+      "cleric.subclass": "life-domain"
+    }
+  }
+}

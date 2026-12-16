@@ -12,6 +12,12 @@ export {
   type GmSelectionDeps,
 } from './view-models/gm-selection';
 export {
+  createCharacterChoiceModel,
+  type CharacterChoiceModel,
+  type CharacterChoiceDeps,
+  type CharacterOption,
+} from './view-models/character-choice';
+export {
   createPlayModel,
   suggestIntent,
   targetsIn,

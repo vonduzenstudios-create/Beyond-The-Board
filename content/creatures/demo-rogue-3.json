@@ -1,0 +1,97 @@
+{
+  "schemaVersion": 1,
+  "id": "demo-rogue-3",
+  "name": "Finn Larkspur",
+  "kind": "character",
+  "provenance": "homebrew",
+  "size": "small",
+  "speedFeet": 30,
+  "description": "Finn Larkspur, a level 3 Halfling Thief. The level 3 build of the demonstration character `demo-rogue` (C4), for adventures written for level 3 heroes that let players choose their character. Built from SRD 5.2.1 options: Criminal background, Rogue class with the Thief subclass. A charming former pickpocket saving up to buy back his mother's bakery. Name and story approved by the owner 2026-12-16; appearance is provisional. Starts with 5 GP in total and the normal starting equipment.",
+  "miniature": {
+    "build": "small",
+    "heightMeters": 0.95,
+    "outfit": "tunic",
+    "ears": "round",
+    "palette": {
+      "primary": "#3d4a3a",
+      "secondary": "#5b3f2a",
+      "accent": "#a8b0b5",
+      "skin": "#d7a37f"
+    },
+    "accessories": ["hood"],
+    "effects": []
+  },
+  "abilities": {
+    "strength": 8,
+    "dexterity": 15,
+    "constitution": 14,
+    "intelligence": 12,
+    "wisdom": 13,
+    "charisma": 10
+  },
+  "character": {
+    "classes": [
+      {
+        "class": "rogue",
+        "level": 3
+      }
+    ],
+    "background": "criminal",
+    "species": "halfling",
+    "abilityMethod": "standard-array",
+    "equipment": [
+      {
+        "item": "leather-armor",
+        "equipped": true
+      },
+      {
+        "item": "dagger",
+        "quantity": 4
+      },
+      {
+        "item": "shortsword"
+      },
+      {
+        "item": "shortbow"
+      },
+      {
+        "item": "arrows"
+      },
+      {
+        "item": "quiver"
+      },
+      {
+        "item": "thieves-tools",
+        "quantity": 2
+      },
+      {
+        "item": "burglars-pack"
+      },
+      {
+        "item": "crowbar"
+      },
+      {
+        "item": "pouch",
+        "quantity": 2
+      },
+      {
+        "item": "travelers-clothes"
+      }
+    ],
+    "coins": {
+      "gp": 5
+    },
+    "choices": {
+      "background.ability-scores": {
+        "dexterity": 2,
+        "intelligence": 1
+      },
+      "origin.languages": ["halfling", "elvish"],
+      "rogue.skills": ["acrobatics", "deception", "insight", "perception"],
+      "rogue.expertise": ["stealth", "perception"],
+      "rogue.language": ["goblin"],
+      "rogue.weapon-mastery": ["shortsword", "shortbow"],
+      "rogue.subclass": "thief"
+    }
+  }
+}

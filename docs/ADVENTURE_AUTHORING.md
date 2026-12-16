@@ -645,6 +645,25 @@ condition on its placement, usually on declared state that an interaction or rul
 - NPCs only. Needs `"schemaVersion": 2`. A GM ruling cannot remove an NPC by itself; author the
   departure as state the ruling or interaction sets.
 
+### 4.8d Letting players choose their character (implemented, slice S3)
+
+A party slot may offer other characters besides its authored default (schema version 2, ADR
+0033). The player picks before the GM begins; the default plays if nobody picks.
+
+```json
+{
+  "entityId": "hero",
+  "templateId": "test-rogue",
+  "locationId": "copper-hen",
+  "cell": [7, 28],
+  "faction": "party",
+  "characterOptions": ["demo-fighter-3", "demo-rogue-3", "demo-cleric-3", "demo-wizard-3"]
+}
+```
+
+Options must be public `character` templates of the same footprint as the default. Write the
+module for any of them: check DCs and NPC lines should not assume the default's skills or name.
+
 ### 4.9 Consequences
 
 Existing vocabulary (implemented): `npc-attitude`, `discovery`, `environment`, `custody`,

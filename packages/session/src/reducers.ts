@@ -25,6 +25,13 @@ export function applyEvent(state: SessionState, event: GameEvent): SessionState 
   switch (event.type) {
     case 'GameMasterSelected':
       return { ...next, gameMasterId: event.payload.gameMasterId };
+    case 'CharacterChosen':
+      // Same entity in the same place (options share the slot's footprint). Anything tracked for
+      // the previous character no longer applies.
+      return updateCreature(next, event.payload.characterId, (creature) => {
+        const { expended: _cleared, ...rest } = creature;
+        return { ...rest, templateId: event.payload.templateId };
+      });
     case 'CampaignSettingsChanged':
       return { ...next, campaignOverrides: { ...event.payload.overrides } };
     case 'CreatureMoved':

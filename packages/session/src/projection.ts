@@ -1,3 +1,4 @@
+import { eligibleCharacterTemplates } from '@btb/content';
 import type {
   AdjudicationView,
   CreatureView,
@@ -228,6 +229,7 @@ export function projectForPlayer(
       .sort((a, b) => a.playerId.localeCompare(b.playerId))
       .map(summarize),
     gameMasterId: state.gameMasterId,
+    characterChoices: characterChoicesOf(world, state, player.characterIds),
     campaignSettings: { effective: settings, overrides: { ...state.campaignOverrides } },
     location: {
       id: locationId,
@@ -412,4 +414,20 @@ export function eventsVisibleTo(
     if (projected) visible.push(projected);
   }
   return visible;
+}
+
+/** Your own party slots that can still be played as another character (slice S3). */
+function characterChoicesOf(
+  world: SessionWorld,
+  state: SessionState,
+  characterIds: readonly string[],
+): PlayerView['characterChoices'] {
+  if (state.gameMasterId !== null) return [];
+  return characterIds.flatMap((characterId) => {
+    const creature = state.creatures[characterId];
+    const placement = world.adventure.placements.find((p) => p.entityId === characterId);
+    if (!creature || !placement) return [];
+    const options = eligibleCharacterTemplates(placement);
+    return options.length < 2 ? [] : [{ characterId, templateId: creature.templateId, options }];
+  });
 }

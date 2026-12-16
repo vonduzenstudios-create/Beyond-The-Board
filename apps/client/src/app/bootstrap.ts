@@ -16,6 +16,7 @@ import {
 import {
   App,
   characterSheet,
+  createCharacterChoiceModel,
   createGmSelectionModel,
   createPlayModel,
   createUiState,
@@ -245,6 +246,33 @@ export async function bootstrap({ container, canvas, uiRoot }: BootstrapTargets)
     for (const handout of newHandouts(lastView, view)) ui.notify(`New handout: ${handout.title}`);
     lastView = view;
   });
+  // Who you play, where the adventure offers a choice (slice S3). Options are public templates, so
+  // the cards come from bundled content, private adventures included.
+  const characterChoice = createCharacterChoiceModel({
+    view: ui.view,
+    describe: (templateId) => {
+      const template = content.creatures.get(templateId);
+      if (!template) return undefined;
+      const details = characterSheet(templateId, template, content).details;
+      return {
+        templateId,
+        name: template.name,
+        line: details
+          ? [details.classLine, details.species, details.background]
+              .filter((part) => part !== undefined)
+              .join(' · ')
+          : '',
+        ...(details
+          ? {
+              hitPoints: details.hitPointMaximum.total,
+              armorClass: details.armorClass.total,
+            }
+          : {}),
+      };
+    },
+    chooseCharacter: (characterId, templateId) =>
+      client.submit({ type: 'ChooseCharacter', payload: { characterId, templateId } }),
+  });
   const gmSelection = createGmSelectionModel({
     profiles: [...content.gameMasters.values()],
     scenarios: [...content.comparisonScenarios.values()],
@@ -256,6 +284,7 @@ export async function bootstrap({ container, canvas, uiRoot }: BootstrapTargets)
     h(App, {
       ui,
       gmSelection,
+      characterChoice,
       profiles: content.gameMasters,
       keyBindings: KEY_BINDINGS,
       play,
