@@ -86,6 +86,31 @@ action needed and whether you continue or wait.
 Never include credentials, private keys or unpublished adventure secrets (content from the
 private content repository or `content-private/`) in a general-purpose handoff.
 
+## Inboxes
+
+Each department has one open GitHub issue as its inbox. Claude posts routed handoffs there as
+comments, and the department's Codex conversation replies in the same issue. PR reviews stay on
+the PR. The ChatGPT conversation for 03 is named "BTB 03 - Rules and Characters".
+
+| No. | Department       | Inbox                                                                       |
+| --- | ---------------- | --------------------------------------------------------------------------- |
+| 01  | Coordinator      | [#54](https://github.com/vonduzenstudios-create/Beyond-The-Board/issues/54) |
+| 02  | Game Master AI   | [#55](https://github.com/vonduzenstudios-create/Beyond-The-Board/issues/55) |
+| 03  | Rules Engine     | [#56](https://github.com/vonduzenstudios-create/Beyond-The-Board/issues/56) |
+| 04  | Adventure Design | [#57](https://github.com/vonduzenstudios-create/Beyond-The-Board/issues/57) |
+| 05  | Playtest & QA    | [#58](https://github.com/vonduzenstudios-create/Beyond-The-Board/issues/58) |
+| 06  | Art: 3D          | [#59](https://github.com/vonduzenstudios-create/Beyond-The-Board/issues/59) |
+| 07  | Art: UI          | [#60](https://github.com/vonduzenstudios-create/Beyond-The-Board/issues/60) |
+| 08  | Dice             | [#61](https://github.com/vonduzenstudios-create/Beyond-The-Board/issues/61) |
+| 09  | Voice            | [#62](https://github.com/vonduzenstudios-create/Beyond-The-Board/issues/62) |
+| 10  | Audio: SFX       | [#63](https://github.com/vonduzenstudios-create/Beyond-The-Board/issues/63) |
+| 11  | Audio: Music     | [#64](https://github.com/vonduzenstudios-create/Beyond-The-Board/issues/64) |
+
+This repository is public: inbox comments follow the same rule as any handoff (no credentials,
+no unpublished adventure secrets; Adventure Design detail stays in the private content
+repository or generic). A post in an inbox is not authorization and does not mean the
+department has read it.
+
 ## Authority is unchanged
 
 - `PROJECT_VISION.md` with Appendix A, `CLAUDE.md` and the ADRs still govern.
