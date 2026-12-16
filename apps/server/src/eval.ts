@@ -131,6 +131,16 @@ if (values['check-baseline']) {
     (key) => !RECORD_ONLY.has(key) && JSON.stringify(pinned[key]) !== JSON.stringify(baseline[key]),
   );
   if (differs.length > 0) fail(`Not the pinned baseline: ${differs.join(', ')} differ.`);
+  // Trees say nothing about uncommitted edits, so a dirty checkout can match while playing
+  // different mechanics: neither the pin nor the run may have local changes.
+  for (const [key, side] of [
+    ['engineDirty', 'engine'],
+    ['contentDirty', 'private content'],
+  ] as const) {
+    if (pinned[key] !== false || baseline[key] !== false) {
+      fail(`The ${side} checkout of the pin or of this run has local changes: commit them first.`);
+    }
+  }
   console.info('Baseline matches the pin.');
 }
 
@@ -164,6 +174,9 @@ if (values.out) {
   writeFileSync(join(out, 'blind-sheet.md'), `${blind.sheet}\n`);
   writeFileSync(join(out, 'blind-key.json'), `${JSON.stringify(blind.key, null, 2)}\n`);
   writeFileSync(join(out, 'baseline.json'), `${JSON.stringify(baseline, null, 2)}\n`);
+  if (baseline['engineDirty'] !== false || baseline['contentDirty'] !== false) {
+    console.warn('\nThis baseline has local changes and cannot serve as a pin: commit them first.');
+  }
   console.info(`\nWritten to ${out}.`);
 }
 if (pairs.startMismatches.length > 0 || pairs.inputMismatches.length > 0) {

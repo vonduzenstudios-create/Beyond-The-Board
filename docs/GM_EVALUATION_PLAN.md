@@ -110,7 +110,8 @@ check is fixed per turn.
 checkout has local changes, a hash of `apps/server/config/gm.json`, of the probe set, and of every
 system prompt the GMs would be sent, plus the arms and GMs (commits are kept for the record). A
 later run passes `--check-baseline <file>` and stops if anything compared differs; trees rather
-than commits, so a merge that changes no code keeps the pin. The Ratcatcher baseline is committed in
+than commits, so a merge that changes no code keeps the pin. A checkout with local changes can neither make
+nor match a pin, since trees do not show uncommitted edits. The Ratcatcher baseline is committed in
 the private repository beside its set. A change to the GM instructions on `main` (for example PR 83,
 issue #74, which adds a sentence to the system prompt) changes the prompt hash: re-pin on purpose
 before a live run, and compare only results taken at one pin.
