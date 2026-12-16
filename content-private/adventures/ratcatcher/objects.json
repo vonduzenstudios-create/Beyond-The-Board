@@ -1803,7 +1803,7 @@
         }
       ],
       "text": {
-        "success": "Oswald lets out a long breath, calls a sharp word into the dark, and somewhere the scratching stops. He loosens Edmund's knots and glances at the chest, chewing contentedly against the wall. \"Well. It won't be hungry for a while.\""
+        "success": "Oswald lets out a long breath, calls a sharp word into the dark, and somewhere the scratching stops. He loosens Edmund's knots and glances at the chest, still busy with its second portion where it shuffled off to. \"Well. It won't be hungry for a while.\""
       },
       "provenance": "homebrew"
     },
@@ -2019,7 +2019,7 @@
         }
       ],
       "text": {
-        "success": "Oswald lets out a long breath, calls a sharp word into the dark, and somewhere the scratching stops. He loosens Edmund's knots and glances at the chest, chewing contentedly against the wall. \"Well. It won't be hungry for a while.\"",
+        "success": "Oswald lets out a long breath, calls a sharp word into the dark, and somewhere the scratching stops. He loosens Edmund's knots and glances at the chest, still busy with its second portion where it shuffled off to. \"Well. It won't be hungry for a while.\"",
         "failure": "Oswald shakes his head. \"Plug the cellar first. Then you lead him out through the yard, and I'll know you meant it.\""
       },
       "provenance": "homebrew"
@@ -2236,7 +2236,7 @@
         }
       ],
       "text": {
-        "success": "Oswald lets out a long breath, calls a sharp word into the dark, and somewhere the scratching stops. He loosens Edmund's knots and glances at the chest, chewing contentedly against the wall. \"Well. It won't be hungry for a while.\"",
+        "success": "Oswald lets out a long breath, calls a sharp word into the dark, and somewhere the scratching stops. He loosens Edmund's knots and glances at the chest, still busy with its second portion where it shuffled off to. \"Well. It won't be hungry for a while.\"",
         "failure": "Oswald shakes his head. \"Plug the cellar first. Then you lead him out through the yard, and I'll know you meant it.\""
       },
       "provenance": "homebrew"

@@ -309,43 +309,63 @@ describe('Contact with the chest', () => {
     },
   );
 
-  every(
-    'fed twice before any deal: the deal offers no distraction it could not give',
-    async (s, where) => {
-      await intoTheStrongroomLeavingTheLineArmed(s);
-      s.walk([33, 7]);
-      await s.act(
-        'I toss the chest a strip of dried fish.',
-        'interact',
-        ['strongroom-chest'],
-        cite('feed-the-chest'),
-      );
-      await s.act(
-        'And another strip.',
-        'interact',
-        ['strongroom-chest'],
-        cite('feed-the-chest-again'),
-      );
-      expect(s.value('chest-fed'), where).toBe('fed-twice');
-      expect(available(s, 'offer-oswald-a-plan'), where).toBe(false);
-      expect(available(s, 'offer-oswald-a-plan-chest-exposed'), where).toBe(false);
-      await s.act(
-        'Oswald, a fair deal: Edmund mortars the gap, we keep quiet, you let him go.',
-        'talk',
-        ['oswald'],
-        cite('offer-oswald-a-plan-chest-fed', 'converse'),
-      );
-      expect(s.value('oswald-terms'), where).toBe('truce');
-      const told = [
-        ...(s.state.knowledge['party']?.told ?? []),
-        ...(s.state.knowledge['character:hero']?.told ?? []),
-      ].map((entry) => entry.topic);
-      expect(told, where).not.toContain('distracting the chest');
-      expect(told, where).not.toContain('the chest');
-      expect(available(s, 'ask-oswald-to-distract-the-fed-chest'), where).toBe(false);
-      expect(available(s, 'ask-oswald-to-distract-the-chest'), where).toBe(false);
-    },
-  );
+  const FED_TWICE_DEALS = [
+    ['plan', 'offer-oswald-a-plan-chest-fed'],
+    ['bluff', 'bluff-oswald-chest-fed'],
+    ['assurance', 'assure-oswald-chest-fed'],
+  ] as const;
+
+  for (const [deal, interactionId] of FED_TWICE_DEALS) {
+    every(
+      `fed twice before a ${deal}: no distraction on offer, the chest stays off the wall, the key stays where it fell`,
+      async (s, where) => {
+        await intoTheStrongroomLeavingTheLineArmed(s);
+        s.walk([33, 7]);
+        await s.act(
+          'I toss the chest a strip of dried fish.',
+          'interact',
+          ['strongroom-chest'],
+          cite('feed-the-chest'),
+        );
+        await s.act(
+          'And another strip.',
+          'interact',
+          ['strongroom-chest'],
+          cite('feed-the-chest-again'),
+        );
+        expect(s.value('chest-fed'), where).toBe('fed-twice');
+        expect(s.value('chest-key'), where).toBe('dropped');
+        expect(s.state.keys?.['floor-box'], where).toEqual(['strongroom-chest']);
+        expect(available(s, 'offer-oswald-a-plan'), where).toBe(false);
+        expect(available(s, 'offer-oswald-a-plan-chest-exposed'), where).toBe(false);
+        expect(available(s, interactionId), where).toBe(true);
+        const text = 'Oswald, a fair deal: Edmund mortars the gap, we keep quiet, you let him go.';
+        if (deal === 'plan') {
+          await s.act(text, 'talk', ['oswald'], cite(interactionId, 'converse'));
+        } else {
+          const check = await s.act(text, 'talk', ['oswald'], citeCheck(interactionId));
+          await s.roll(check.id, 20);
+        }
+        expect(s.value('oswald-terms'), where).toBe('truce');
+        // The authored result keeps the chest where the second portion drew it (page 13).
+        const narrated = s.gm.narrated.at(-1)?.interactionText ?? '';
+        expect(narrated, where).toContain('second portion');
+        expect(narrated, where).not.toContain('against the wall');
+        // No offer is made, so none can be taken, and nobody moves the key.
+        const told = [
+          ...(s.state.knowledge['party']?.told ?? []),
+          ...(s.state.knowledge['character:hero']?.told ?? []),
+        ].map((entry) => entry.topic);
+        expect(told, where).not.toContain('distracting the chest');
+        expect(told, where).not.toContain('the chest');
+        expect(available(s, 'ask-oswald-to-distract-the-fed-chest'), where).toBe(false);
+        expect(available(s, 'ask-oswald-to-distract-the-chest'), where).toBe(false);
+        expect(s.value('chest-fed'), where).toBe('fed-twice');
+        expect(s.value('chest-key'), where).toBe('dropped');
+        expect(s.state.keys?.['floor-box'], where).toEqual(['strongroom-chest']);
+      },
+    );
+  }
 
   every(
     'deal first: the warning, then a distraction only when asked; the key is not taken for the player',

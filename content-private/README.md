@@ -98,15 +98,16 @@ make it; everything else goes through the engine's own rules and the mock GM.
 - **Contact with the chest.** Feeding releases its grip without a roll and drops the one key; the
   player takes it. A deal struck once the chest is exposed brings an offer of a distraction, not
   the warning, and Oswald feeds it only when asked: before any feeding his portion drops the key,
-  after one feeding it is the chest's second portion (it draws the chest off the wall once). Fed
-  twice before the deal, Oswald offers no distraction at all.
+  after one feeding it is the chest's second portion, which draws the chest away from the wall
+  (pages 12 and 13). Fed twice before the deal, Oswald offers no distraction at all, and no deal's
+  text puts the chest back against the wall.
 - **The letter.** Read only from an open (or forced) box, by the reader alone; slip and record
   survive a reload.
 - **Pay and closing images.** Fees are earned by the work, whether or not the job was formally
   accepted, and each is paid once (also across a reload). Stopping the thefts (an honored recall,
   or the gap sealed with no raiders left) is separate from proving it to Mabel: an honored recall
   with the gap still open earns the 5 gp only once Oswald has shown her the recall at the hatch
-  (a homebrew step, labelled as such). The closing image follows what happened (thefts stopped or
+  (page 16). The closing image follows what happened (thefts stopped or
   not, truce, Oswald gone, panel open or shut), never which fee was collected; the truce morning
   is shown only if the party stays the night.
 
