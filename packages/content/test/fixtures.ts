@@ -493,3 +493,121 @@ export function interactionRawContent(overrides: Record<string, unknown> = {}): 
     ],
   };
 }
+
+/**
+ * NPC knowledge on the fixture cave (ADR 0024, R4), neutral and generic: two NPCs who saw the same
+ * event differently. The guard knows the truth about the flood and, guarded, the vault door; he
+ * sincerely believes a wrong thing about the bell and honestly does not know who rang it. The
+ * keeper, in the same hall, knows who rang the bell, lies about the flood on purpose and never
+ * heard of the vault. Every server-only text carries a canary so secrecy tests can find leaks.
+ *
+ *   0123456789A
+ * 0 ###########
+ * 1 #12K.#CCCC#   1, 2: hero-1 and hero-2; K: the keeper (3,1)
+ * 2 #.L..BCCCC#   L: a lantern anyone can pick up (2,2)
+ * 3 #...G#CCCC#   G: the guard (4,3), who starts with the key to the chest
+ */
+export function knowledgeAdventureData(
+  overrides: Record<string, unknown> = {},
+): Record<string, unknown> {
+  const base = adventureData();
+  const placements = (base['placements'] as Record<string, unknown>[]).filter(
+    (placement) => placement['entityId'] !== 'guard',
+  );
+  const objects = (base['objects'] as Record<string, unknown>[]).map((object) =>
+    object['id'] === 'chest' ? { ...object, keyHolders: ['guard'] } : object,
+  );
+  return adventureData({
+    schemaVersion: 2,
+    objects: [
+      ...objects,
+      {
+        id: 'lantern',
+        name: 'Lantern',
+        description: 'A dented tin lantern.',
+        locationId: 'cave',
+        place: { kind: 'feature', cell: [2, 2] },
+        state: 'closed',
+        portable: true,
+      },
+    ],
+    placements: [
+      ...placements,
+      {
+        entityId: 'guard',
+        templateId: 'gate-guard',
+        locationId: 'cave',
+        cell: [4, 3],
+        faction: 'neutral',
+        npc: {
+          attitude: 'indifferent',
+          description: 'A bored guard.',
+          carrying: [{ item: { kind: 'key', objectId: 'chest' }, looks: 'a brass key on a chain' }],
+          gmNotes: 'CANARY-GUARD-NOTES: owes the goblin money.',
+          knows: [
+            { topic: 'flood', text: 'The river came over the wall at night and took the mill.' },
+            {
+              topic: 'vault door',
+              text: 'CANARY-GUARD-VAULT: there is a door under the den floor.',
+              secretId: 'vault-door',
+            },
+          ],
+          believes: [
+            { topic: 'bell', text: 'CANARY-GUARD-BELIEF: the bell rang by itself, a bad omen.' },
+          ],
+          doesNotKnow: ['bell ringer'],
+          goals: ['CANARY-GUARD-GOAL: keep his post', 'pay the goblin back'],
+          limits: 'CANARY-GUARD-LIMITS: will not speak of the vault unless friendly.',
+          movedBy: 'CANARY-GUARD-MOVED: honest talk about his debt.',
+          voice: ['CANARY-GUARD-VOICE: "Move along, now."'],
+        },
+      },
+      {
+        entityId: 'keeper',
+        templateId: 'keeper',
+        locationId: 'cave',
+        cell: [3, 1],
+        faction: 'neutral',
+        npc: {
+          attitude: 'friendly',
+          description: 'An old keeper with a lantern.',
+          gmNotes: 'CANARY-KEEPER-NOTES: blames the guard for the flood.',
+          knows: [
+            { topic: 'bell ringer', text: 'It was the miller who rang the bell, to warn us.' },
+          ],
+          believes: [
+            {
+              topic: 'flood',
+              text: 'CANARY-KEEPER-LIE: the guard opened the sluice and drowned the mill.',
+              sincere: false,
+            },
+          ],
+          doesNotKnow: ['vault door'],
+          voice: ['"Mind the step, young one."'],
+        },
+      },
+    ],
+    ...overrides,
+  });
+}
+
+export function knowledgeRawContent(overrides: Record<string, unknown> = {}): RawContent {
+  const raw = rawContent();
+  return {
+    ...raw,
+    creatures: [
+      ...raw.creatures,
+      {
+        path: 'creatures/gate-guard.json',
+        data: creatureData('gate-guard', { name: 'Guard', kind: 'npc' }),
+      },
+      {
+        path: 'creatures/keeper.json',
+        data: creatureData('keeper', { name: 'Keeper', kind: 'npc' }),
+      },
+    ],
+    adventures: [
+      { path: 'adventures/test/adventure.json', data: knowledgeAdventureData(overrides) },
+    ],
+  };
+}

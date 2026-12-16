@@ -27,6 +27,7 @@ export {
   activeAdjudication,
   AdjudicationTimingSchema,
   DEFAULT_TIMING,
+  holderKey,
   knowledgeOf,
   presenceKey,
   SessionStateSchema,
@@ -104,3 +105,10 @@ export {
   REACH_FEET,
   shareRoom,
 } from './access';
+export {
+  holdersOfItem,
+  itemLabel,
+  itemsHeldBy,
+  visiblePossessions,
+  witnessedHandovers,
+} from './possessions';

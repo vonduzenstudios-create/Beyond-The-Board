@@ -289,6 +289,8 @@ function effectKeys(consequence: Consequence): string[] {
       return [`rename:${consequence.entityId}`];
     case 'set-state':
       return [`state:${consequence.id}:${consequence.value}`];
+    case 'tell':
+      return [`tell:${consequence.npcId}:${consequence.topic}`];
     default:
       return [];
   }
@@ -320,6 +322,8 @@ function boundKeys(state: SessionState, bound: ConsequenceBound): string[] {
       return bound.entityIds.map((id) => `rename:${id}`);
     case 'set-state':
       return bound.values.map((value) => `state:${bound.id}:${value}`);
+    case 'tell':
+      return bound.topics.map((topic) => `tell:${bound.npcId}:${topic}`);
     default:
       return [];
   }

@@ -113,7 +113,8 @@ The first pilot review found each of these missing or contradictory. Check every
 | Hidden doors, clues                     | Secrets (`secret-door`, `lore`) with telltales         | Implemented        |
 | Things that can be carried              | Objects with `portable: true`, optional `valueCp`      | Value planned (R7) |
 | "If X then Y" rules                     | Declared state, conditions, authored interactions      | R2 done; R3 next   |
-| NPC voice, motives, knowledge           | Placement `npc` with knowledge lists                   | Lists planned (R4) |
+| NPC voice, motives, knowledge           | Placement `npc` with knowledge lists                   | Implemented (R4a)  |
+| What an NPC carries at the start        | Object `keyHolders` (or custody later), `npc.carrying` | Implemented (R4a)  |
 | A creature that looks like an object    | Placement `disguise`                                   | Planned (R5)       |
 | Rescue or escort                        | `escort` consequence, `escort.willingWhen`             | Planned (R6)       |
 | Quests, rewards, endings                | `objectives`, `endings`, custody of reward items       | Implemented (R2)   |
@@ -369,7 +370,7 @@ board, closed; the key stays inside, unseen, until someone opens the board as a 
 and taking the key is another. A contained object shares its container's cell, is portable, and
 the container is a feature that stays in place.
 
-### 4.8 NPC knowledge (planned, R4; the placement itself is implemented)
+### 4.8 NPC knowledge and possessions (implemented, R4a)
 
 ```json
 {
@@ -401,13 +402,32 @@ the container is a feature that stays in place.
 ```
 
 Anything not in `knows` or `believes` is unknown to that NPC, and the GM says so in character. The
-engine refuses a `tell` or a `discovery` the NPC does not hold, so a model cannot leak it.
+engine refuses a `tell` or a `discovery` the NPC does not hold, so a model cannot leak it. A
+`knows` entry's `text` is what the NPC says when they tell it, in their own words; a `secretId`
+also reveals that secret. A `believes` entry with `"sincere": false` is a deliberate lie. Topics
+are unique per NPC. These fields need `"schemaVersion": 2`; a version 1 `knows` list of secret ids
+still loads.
+
+**Describe what lasts, not what changes.** `description` is how the NPC looks and behaves when you
+meet them: build, face, clothes, manner. Leave out what they carry, their condition and where they
+are: those change in play and the engine tracks them. Give a key to an NPC with the object's
+`keyHolders`; if players can see it, describe it with `carrying`, which the game shows only while
+the NPC still holds it:
+
+```json
+"carrying": [{ "item": { "kind": "key", "objectId": "tower-door" }, "looks": "a ring of keys at his belt" }]
+```
+
+Write GM notes the same way ("starts with the key", not "has the key"). You need nothing else:
+whatever you write, every GM and the narration read who holds what from the game state, and an
+NPC who handed something over is never described still holding it, though they may remember it
+and want it back.
 
 ### 4.9 Consequences
 
 Existing vocabulary (implemented): `npc-attitude`, `discovery`, `environment`, `custody`,
 `temporary-effect`, `rename-entity`, and the recorded facts (`promise`, `relationship`, `faction`,
-`quest-path`, `narrative-event`, `distraction`), and `set-state` (R2). Planned: `tell` (R4), `escort`
+`quest-path`, `narrative-event`, `distraction`), `set-state` (R2) and `tell` (R4a). Planned: `escort`
 and `end-escort` (R6). Authors use the same vocabulary in interaction outcomes as GMs use in rulings.
 
 ```json

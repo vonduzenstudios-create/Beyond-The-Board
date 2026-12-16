@@ -94,10 +94,12 @@ Phase 3 order of work:
    in ADR 0024 order, one independently reviewed PR each, every one tested on neutral fixtures:
    - R1 the module format ADR and `docs/ADVENTURE_AUTHORING.md` (**done**, PR 16);
    - R2 declared state, conditions, several objectives and endings (**done**, PR 18; protocol 8);
-   - R3 authored interactions, tool checks, concealed features and containers (**implemented**,
-     awaiting independent review; protocol 9);
-   - R4 NPC knowledge, `tell`, room-scoped GM context with a budget, the `contextRichness`
-     setting, conditional room lines;
+   - R3 authored interactions, tool checks, concealed features and containers (**done**, PR 20;
+     protocol 9);
+   - R4a NPC knowledge, `tell`, and possessions read from the ownership record in every context
+     (**implemented**, awaiting independent review; protocol 10);
+   - R4b room-scoped GM context with a budget, the cached adventure primer, the `contextRichness`
+     setting, conditional room lines, room GM notes and `searchFinds`, `authoringGap` reporting;
    - R5 disguised creatures;
    - R6 escort, an engine category for willing NPCs that also covers a simplified solo companion
      (permanent companions stay in phase 8);
@@ -256,3 +258,25 @@ a server. Six headless packages hold all game logic; boundaries are enforced in 
    provider behind owner-supplied credentials, configurable spending limits; plain (non-3D) rolls;
    the Haiku versus Sonnet benchmark across all five GMs. No paid calls until the owner authorizes
    them.
+
+## Items and ownership (recommendation, 2026-12-16)
+
+The project vision gives every character an inventory and equipment, owned by the server. What
+exists now (ADR 0023, ADR 0024 R4a): one ownership record for authored items, objects' `carriedBy`
+and key holders, changed only by `custody` consequences, read by every GM and narration context
+and remembered by the party as handovers. Player characters, NPCs and monsters already share it.
+Missing, with where each belongs:
+
+- **Phase 6, rules engine core:** item definitions in content (SRD 5.2.1 equipment with weight,
+  cost and properties), item instances with ids and quantities (coins, arrows), equipped slots and
+  attunement, encumbrance, and a character's starting equipment. Instances extend the record above
+  rather than replace it: an authored object becomes one kind of instance.
+- **Phase 7, encounters:** loot on defeated creatures, dropping and picking up in combat, ammunition
+  use. Monsters hold items through the same record.
+- **Phase 8, full GM:** trading and prices as consequences (custody plus coins), gifts and
+  rewards with NPC memory, companions' own inventories.
+- **Phase 11, polish:** the inventory and equipment panels in the vision's interface list.
+
+Decisions for the owner when phase 6 is planned: whether item instances replace `carriedBy` and
+`keys` in saves (with a migration) or sit beside them; whether keys become ordinary items; and how
+much of an NPC's unseen inventory a GM context may list.

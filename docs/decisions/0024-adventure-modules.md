@@ -1,7 +1,9 @@
 # ADR 0024: Adventure modules: structured content, declared state and authored interactions
 
-Status: **Accepted** (owner, 2026-12-15). R2 is implemented (PR 18) and R3 is implemented, awaiting
-independent review; R4 to R8 are planned as phase 3 step 5 (`docs/ROADMAP.md`). Authoring standard:
+Status: **Accepted** (owner, 2026-12-15). R2 (PR 18) and R3 (PR 20) are implemented; R4 is split
+into R4a (NPC knowledge, `tell`, authoritative possessions; implemented, awaiting independent
+review) and R4b (room-scoped context, budget, primer, `contextRichness`, `authoringGap`; planned);
+R5 to R8 are planned as phase 3 step 5 (`docs/ROADMAP.md`). Authoring standard:
 `docs/ADVENTURE_AUTHORING.md`.
 Date: 2026-12-15
 
@@ -276,7 +278,7 @@ endings, with these choices made while building it:
   narration is a separate call. The mock narrator previews a completion only when it can prove it (three-valued
   conditions); the engine's recorded events stay the authority.
 
-**R3 (implemented, awaiting independent review).** Authored interactions and concealed features,
+**R3 (implemented, PR 20).** Authored interactions and concealed features,
 with these choices made while building it:
 
 - Interactions are a version 2 top-level list (`packages/content/src/adventure.ts`):
@@ -363,3 +365,71 @@ with these choices made while building it:
   migration that opened found secret doors applies to doors only.
 - Protocol 9: the optional `interactionId` fields, `InteractionResolved`, and an optional `tool` on
   `RollRequested`, the roll prompt and the transcript's roll entry.
+
+**R4a (implemented, awaiting independent review).** NPC knowledge, `tell`, and possessions read
+from the ownership record. R4 was split because it changes both game rules and what the GM sees;
+R4b (room-scoped retrieval, budget, primer caching, `contextRichness`, `authoringGap`, room
+`lines`, `gmNotes` and `searchFinds`) follows as its own PR. Choices made while building R4a:
+
+- NPC placements gain `knows` entries `{ topic, text?, secretId? }` (a version 1 bare secret id
+  still loads and reads as a topic named by that id, whose text is the secret's clue), `believes`
+  `{ topic, text, sincere }` (`sincere: false` is deliberate misinformation), `doesNotKnow`,
+  `goals` (most important first), `limits`, `movedBy` and `voice`. A topic is unique per NPC and
+  cannot be both held and unknown. These fields need `schemaVersion: 2`; all are server-only.
+- `{ category: 'tell', npcId, topic, knownBy }` is an engine category (every GM may use it, like
+  `custody`): what an NPC knows is content, not GM style. The session refuses a topic the NPC does
+  not hold (another NPC's, the GM's, one in `doesNotKnow`), an NPC the actor is not dealing with,
+  and a knocked-out NPC. It records `TopicTold` with the authored text for the holder (`party`, or
+  the actor for a private word) in `KnowledgeRecord.told`; a topic with a `secretId` also
+  discovers that secret. A topic the holder already heard is "no change", so asking again needs
+  no roll. The bound `{ category: 'tell', npcId, topics }` lets a persuasion check commit what
+  success may reveal. Whether a told text is true never leaves the server.
+- The adjudication context gives each NPC a `mind` (topics with `truth`: `fact`, `belief` or
+  `lie`, and `heard`; `doesNotKnow`, goals, limits, `movedBy`, voice). Narration receives only
+  told texts (a `told` outcome from `TopicTold`, and what the recipients heard before in `known`).
+  A context with any NPC mind is not narration-safe, and a check whose bounds or outcomes name a
+  `tell` is interpreted and narrated separately (path C), since the topic's text is not in a
+  narration-safe context.
+- Protocol 10: `TopicTold`, and journal entries of kind `told` (title: the NPC's name).
+
+**Possessions and other mutable facts (R4a, from a live regression, 2026-12-16).** In the Old
+Crypt a character took a key from an NPC; a later narration had the NPC still clutching it. Root
+cause, from the session journal on the owner's PC: the custody was applied correctly (the session
+refused a second transfer), but neither the adjudication nor the narration context said who held
+the key afterwards. Both still read the NPC's static description ("a heavy ring of keys") and GM
+notes ("He carries the key"), so both models described a possession the ownership record no longer
+held. A transfer also did not bump the creatures' revisions, so a ruling read before a handover
+could not be stale after it. The generic correction, for every adventure and creature:
+
+- **One ownership record.** Who holds what is only objects' `carriedBy` and the key holders in
+  `keys` (`packages/session/src/possessions.ts` reads it: `itemsHeldBy`, `holdersOfItem`,
+  `visiblePossessions`). No second inventory, and no description decides possession.
+- **Enduring definition, mutable state, knowledge.** Content describes how someone looks when the
+  adventure begins; state holds what changes (possessions, attitude, effects, position, object
+  states); knowledge holds what someone saw or was told. The party's knowledge gains `handovers`
+  (who gave what to whom, for transfers a party character took part in): a memory of events, not
+  an inventory, from which an NPC's `handedOver` items are derived. An NPC may remember a theft,
+  stay angry (its attitude is state) and demand the item back, while never being described holding
+  it.
+- **Every context carries the facts.** Adjudication and narration contexts list, per creature,
+  `carrying` (what it holds now that the party can know: a party character's items, an NPC's items
+  the party saw change hands, or that its authored `carrying` describes) and `handedOver` (what it
+  was seen to give up, with who has it now); narration also gets each creature's `effects`.
+  Unseen NPC holdings stay adjudication-only (`carriesKeyTo`). Prompts state that these facts
+  outrank descriptions, GM notes and earlier prose, with no named items or characters.
+- **Authoring convention.** An NPC's `description` is enduring appearance and manner, never
+  possessions or condition. An optional `carrying: [{ item, looks }]` describes what it visibly
+  starts with ("a heavy ring of keys at his belt") and is shown only while the record says it still
+  holds the item; the loader checks a described key is one the NPC holds. Authors who write
+  nothing get the same behaviour: possessions come from the record either way. The Old Crypt was
+  brought in line (descriptions and notes say "starts with"), as an example of the convention.
+- **Checks.** `ItemTransferred` bumps the revisions of both creatures. Grounding refuses a
+  narration that has a creature still holding an item the party saw it hand over (a narrow
+  safety net; the context is the fix).
+- **For R4b.** `carrying`, `handedOver`, effects, attitudes and told topics are authoritative
+  facts: the budget never trims them and `lean` keeps them, like the rest of the mechanical
+  surface. The server should also log the narration context per call (the regression could not
+  be replayed exactly because only adjudication answers are logged).
+- **Not yet.** Quantities, coins, equipment slots, encumbrance, item instances, loot tables and
+  trading are not built. The record above is the base they extend (`docs/ROADMAP.md`, "Items and
+  ownership").

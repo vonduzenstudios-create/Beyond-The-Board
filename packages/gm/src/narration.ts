@@ -15,6 +15,7 @@ import {
   isCreatureVisibleToParty,
   isObjectVisibleToParty,
   knowledgeOf,
+  holderKey,
   objectRegionIds,
   regionIdsOf,
   regionName as regionNameOf,
@@ -26,6 +27,7 @@ import {
 import type { Pacing } from './config';
 import {
   creatureName,
+  possessionFields,
   personaOf,
   recentConversation,
   requireProfile,
@@ -48,6 +50,8 @@ export type NarratedOutcome =
   | { kind: 'renamed'; from: string; to: string }
   | { kind: 'custody'; item: string; from: string | null; to: string }
   | { kind: 'fact'; category: string; text: string; private: boolean }
+  /** What an NPC was ruled to tell (ADR 0024, R4): the authored text, true or not, nothing more. */
+  | { kind: 'told'; name: string; text: string; private: boolean }
   | { kind: 'revealed'; regionNames: string[] }
   /** A party-visible declared state value changed (ADR 0024); GM-only state never appears. */
   | { kind: 'state'; label: string; value: string };
@@ -98,10 +102,17 @@ export interface NarrationContext {
     readonly creatures: readonly {
       id: string;
       name: string;
+      /** How it looked when the adventure began; the fields below outrank it. */
       description: string;
       attitude?: Attitude;
+      /** Conditions on it now ("knocked-out", "fleeing" and the like). */
+      effects: string[];
       inRoom: boolean;
       regionNames: string[];
+      /** What it visibly holds now, from the engine's ownership record (ADR 0024, R4). */
+      carrying?: string[];
+      /** What the party saw it hand over, which it no longer has, and who has it now. */
+      handedOver?: { item: string; heldBy: string[] }[];
     }[];
     /** What is in the room, and anything the action named, with its state now. */
     readonly objects: readonly {
@@ -147,6 +158,7 @@ const OUTCOME_EVENTS: ReadonlySet<GameEvent['type']> = new Set([
   'AdventureStateChanged',
   'EndingReached',
   'InteractionResolved',
+  'TopicTold',
   'ConsequenceNotApplied',
   'RegionsRevealed',
 ]);
@@ -255,6 +267,14 @@ export function narrationContext(
         });
         break;
       }
+      case 'TopicTold':
+        outcomes.push({
+          kind: 'told',
+          name: nameOf(event.payload.npcId),
+          text: event.payload.text,
+          private: event.payload.holder.kind !== 'party',
+        });
+        break;
       case 'FactRecorded':
         outcomes.push({
           kind: 'fact',
@@ -324,7 +344,9 @@ export function narrationContext(
     }
   }
 
-  const knowledge = outcomes.filter((o) => o.kind === 'discovery' || o.kind === 'fact');
+  const knowledge = outcomes.filter(
+    (o) => o.kind === 'discovery' || o.kind === 'fact' || o.kind === 'told',
+  );
   const isPrivate = knowledge.length > 0 && knowledge.every((o) => 'private' in o && o.private);
   const holder: Holder = isPrivate
     ? { kind: 'character', characterId: record.actorId }
@@ -349,10 +371,20 @@ export function narrationContext(
         inRoom(objectRegionIds(world, object)) ||
         (state.objects[object.id]?.carriedBy ?? null) !== null),
   );
-  const known = knowledgeOf(state, 'party').discoveredSecrets.flatMap((secretId) => {
-    const secret = world.adventure.secrets.find((candidate) => candidate.id === secretId);
-    return secret ? [{ title: secret.name, text: secret.clue }] : [];
-  });
+  const known = [
+    ...knowledgeOf(state, 'party').discoveredSecrets.flatMap((secretId) => {
+      const secret = world.adventure.secrets.find((candidate) => candidate.id === secretId);
+      return secret ? [{ title: secret.name, text: secret.clue }] : [];
+    }),
+    // What NPCs already told the recipients, so a repeated question is answered the same way
+    // (ADR 0024, R4). Only what the holder heard: the party's, and the actor's own when private.
+    ...[
+      knowledgeOf(state, 'party'),
+      ...(holder.kind === 'character' ? [knowledgeOf(state, holderKey(holder))] : []),
+    ].flatMap((record) =>
+      record.told.map((told) => ({ title: `${nameOf(told.npcId)} said`, text: told.text })),
+    ),
+  ];
   const ruled = ending.reason !== 'declined' && ending.status === 'resolved';
   const carrierOf = (objectId: string): { carriedBy?: string } => {
     const carrier = state.objects[objectId]?.carriedBy;
@@ -403,10 +435,12 @@ export function narrationContext(
           world.content.creatures.get(creature.templateId)?.description ??
           '',
         ...(creature.attitude ? { attitude: creature.attitude } : {}),
+        effects: [...creature.effects],
         inRoom: inRoom(regionIdsOf(world, creature)),
         regionNames: regionIdsOf(world, creature).map((id) =>
           regionNameOf(world, creature.locationId, id),
         ),
+        ...possessionFields(world, state, creature.entityId),
       })),
       objects: visibleObjects.map((object) => ({
         id: object.id,
@@ -472,6 +506,8 @@ export function outcomeLine(outcome: NarratedOutcome): string {
         : `${outcome.to} picks up ${outcome.item}.`;
     case 'fact':
       return outcome.text;
+    case 'told':
+      return `${outcome.name}: "${outcome.text}"`;
     case 'revealed':
       return `Now in view: ${outcome.regionNames.join(', ')}.`;
     case 'state':

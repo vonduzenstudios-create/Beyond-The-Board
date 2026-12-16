@@ -188,6 +188,9 @@ export function predictedNarrationContext(
         }
         break;
       }
+      case 'tell':
+        // Never combined: a told topic's text is not in a narration-safe context.
+        break;
       default:
         outcomes.push({
           kind: 'fact',
@@ -234,8 +237,13 @@ export function predictedNarrationContext(
           id: c.id,
           name: c.name,
           description: c.description,
+          effects: [...c.effects],
           inRoom: c.inRoom,
           regionNames: [...c.regionNames],
+          ...(c.carrying ? { carrying: [...c.carrying] } : {}),
+          ...(c.handedOver
+            ? { handedOver: c.handedOver.map((h) => ({ item: h.item, heldBy: [...h.heldBy] })) }
+            : {}),
         })),
       objects: context.scene.objects
         .filter((o) => context.intent.targetIds.includes(o.id) || o.inRoom)

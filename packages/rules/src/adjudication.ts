@@ -170,6 +170,17 @@ export const ConsequenceSchema = z.discriminatedUnion('category', [
     id: ContentIdSchema,
     value: ContentIdSchema,
   }),
+  /**
+   * An NPC tells what they know or believe on an authored topic (ADR 0024, R4). The session checks
+   * that this NPC holds the topic and can be heard; the authored text, never the GM's, is what the
+   * holder learns and what narration may repeat.
+   */
+  z.object({
+    category: z.literal('tell'),
+    npcId: ContentIdSchema,
+    topic: z.string().trim().min(1).max(60),
+    knownBy: KnownBySchema.default('party'),
+  }),
   ...FACT_CATEGORIES.map((category) =>
     z.object({
       category: z.literal(category),
@@ -214,6 +225,11 @@ export const ConsequenceBoundSchema = z.discriminatedUnion('category', [
     category: z.literal('set-state'),
     id: ContentIdSchema,
     values: z.array(ContentIdSchema).min(1).max(8),
+  }),
+  z.object({
+    category: z.literal('tell'),
+    npcId: ContentIdSchema,
+    topics: z.array(z.string().trim().min(1).max(60)).min(1).max(8),
   }),
   ...FACT_CATEGORIES.map((category) => z.object({ category: z.literal(category) })),
 ]);
@@ -302,9 +318,10 @@ export function maxAttitudeSteps(leniency: RulesLeniency): number {
 /**
  * Categories every GM may use: physical facts of the shared world, not a matter of GM style
  * (ADR 0023), and the adventure's declared state, whose limits the adventure itself sets (ADR
- * 0024). A GM profile's allowed categories never need to list them.
+ * 0024), and an NPC telling what the adventure says they know (ADR 0024, R4): what an NPC knows is
+ * content, not GM style. A GM profile's allowed categories never need to list them.
  */
-export const ENGINE_CATEGORIES: ReadonlySet<string> = new Set(['custody', 'set-state']);
+export const ENGINE_CATEGORIES: ReadonlySet<string> = new Set(['custody', 'set-state', 'tell']);
 
 /**
  * Which effects a purpose can produce (ADR 0023, provenance `implementation`). Conversation,
@@ -389,6 +406,10 @@ export function consequenceWithinBound(
     case 'set-state': {
       const b = bound as Extract<ConsequenceBound, { category: 'set-state' }>;
       return b.id === consequence.id && b.values.includes(consequence.value);
+    }
+    case 'tell': {
+      const b = bound as Extract<ConsequenceBound, { category: 'tell' }>;
+      return b.npcId === consequence.npcId && b.topics.includes(consequence.topic);
     }
     default:
       return true;

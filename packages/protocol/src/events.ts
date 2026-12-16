@@ -303,6 +303,20 @@ export const InteractionResolvedEventSchema = event(
   }),
 );
 
+/**
+ * An NPC told what they know or believe on an authored topic (ADR 0024, R4). `text` is the
+ * authored text, never the GM's; the holder keeps it. Whether it is true stays on the server.
+ */
+export const TopicToldEventSchema = event(
+  'TopicTold',
+  z.object({
+    npcId: ContentIdSchema,
+    topic: z.string(),
+    text: z.string(),
+    holder: HolderSchema,
+  }),
+);
+
 /** Server-only: a consequence that could not be applied, and why. */
 export const ConsequenceNotAppliedEventSchema = event(
   'ConsequenceNotApplied',
@@ -429,6 +443,7 @@ export const GameEventSchema = z.discriminatedUnion('type', [
   AdventureStateChangedEventSchema,
   EndingReachedEventSchema,
   InteractionResolvedEventSchema,
+  TopicToldEventSchema,
   ConsequenceNotAppliedEventSchema,
   AdjudicationEndedEventSchema,
   RoomDescribedEventSchema,

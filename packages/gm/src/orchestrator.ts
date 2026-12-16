@@ -166,7 +166,7 @@ export function narrationSafe(context: InterpretationContext): InterpretationCon
     scene: {
       ...context.scene,
       creatures: context.scene.creatures.map(
-        ({ gmNotes: _notes, knows: _knows, carriesKeyTo: _keys, ...rest }) => rest,
+        ({ gmNotes: _notes, knows: _knows, mind: _mind, carriesKeyTo: _keys, ...rest }) => rest,
       ),
       objects: context.scene.objects.map(
         ({ gmNotes: _notes, keyHolders: _holders, ...rest }) => rest,
@@ -223,7 +223,7 @@ export function isNarrationSafe(context: AdjudicationContext): boolean {
   return (
     context.scene.secrets.length === 0 &&
     context.scene.creatures.every(
-      (c) => !c.gmNotes && !c.knows?.length && !c.carriesKeyTo?.length,
+      (c) => !c.gmNotes && !c.knows?.length && !c.mind && !c.carriesKeyTo?.length,
     ) &&
     context.scene.objects.every((o) => !o.gmNotes && !o.keyHolders?.length) &&
     context.scene.interactions.length === 0

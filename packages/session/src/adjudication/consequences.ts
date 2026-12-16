@@ -1,4 +1,4 @@
-import type { InteractiveObject } from '@btb/content';
+import { npcKnowsSecret, npcTopic, type InteractiveObject } from '@btb/content';
 import type { GameEvent, Holder } from '@btb/protocol';
 import {
   attitudeRank,
@@ -339,7 +339,7 @@ export function applicabilityProblem(
       // An NPC can tell what they know, but only one the action is aimed at, within earshot.
       const toldBy = world.adventure.placements.some(
         (placement) =>
-          placement.npc?.knows.includes(secret.id) &&
+          npcKnowsSecret(placement.npc, secret.id) &&
           targetIds.includes(placement.entityId) &&
           state.creatures[placement.entityId] !== undefined &&
           !state.creatures[placement.entityId]!.effects.includes('knocked-out') &&
@@ -425,6 +425,8 @@ export function applicabilityProblem(
     }
     case 'set-state':
       return stateChangeProblem(world, state, consequence.id, consequence.value);
+    case 'tell':
+      return tellProblem(world, state, actorId, consequence, targetIds);
     default: {
       const unknown = consequence.subjectIds.find(
         (id) => !state.creatures[id] && !state.objects[id],
@@ -432,6 +434,107 @@ export function applicabilityProblem(
       return unknown ? impossible(`Unknown subject ${unknown}.`) : undefined;
     }
   }
+}
+
+type Tell = Extract<Consequence, { category: 'tell' }>;
+
+function tellHolder(consequence: Tell, actorId: string): Holder {
+  return consequence.knownBy === 'actor'
+    ? { kind: 'character', characterId: actorId }
+    : { kind: 'party' };
+}
+
+/** Whether a holder already has what this NPC said on this topic (the party's covers everyone). */
+export function toldAlready(
+  state: SessionState,
+  holder: Holder,
+  npcId: string,
+  topic: string,
+): boolean {
+  const keys =
+    holder.kind === 'party' ? (['party'] as const) : (['party', holderKey(holder)] as const);
+  return keys.some((key) =>
+    knowledgeOf(state, key).told.some((entry) => entry.npcId === npcId && entry.topic === topic),
+  );
+}
+
+/**
+ * Why an NPC cannot tell this now (ADR 0024, R4): only what the adventure says this NPC knows or
+ * believes, never another NPC's knowledge or the GM's, and only while they can speak to the actor.
+ * What the holder already heard is no change: asking again needs no new roll.
+ */
+function tellProblem(
+  world: SessionWorld,
+  state: SessionState,
+  actorId: string,
+  consequence: Tell,
+  targetIds: readonly string[],
+): Problem | undefined {
+  const npc = state.creatures[consequence.npcId];
+  const placement = world.adventure.placements.find((p) => p.entityId === consequence.npcId);
+  if (!npc || !placement?.npc) return impossible(`${consequence.npcId} is not an NPC.`);
+  const name = nameOf(world, state, npc.entityId);
+  if (!npcTopic(placement.npc, consequence.topic)) {
+    return impossible(
+      `${name} knows nothing about "${consequence.topic}": an NPC tells only a topic the adventure gives them. Have them say they do not know, or tell one of their own topics.`,
+    );
+  }
+  if (npc.effects.includes('knocked-out')) return impossible(`${name} is knocked out.`);
+  const dealt = dealsWith(world, state, actorId, npc.entityId, targetIds);
+  if (dealt) return dealt;
+  if (toldAlready(state, tellHolder(consequence, actorId), npc.entityId, consequence.topic)) {
+    return noChange(`${name} already told this; it is known.`);
+  }
+  return undefined;
+}
+
+function tellEvents(
+  world: SessionWorld,
+  state: SessionState,
+  actorId: string,
+  consequence: Tell,
+): PendingEvent[] {
+  const placement = world.adventure.placements.find((p) => p.entityId === consequence.npcId)!;
+  const held = npcTopic(placement.npc, consequence.topic)!;
+  const secretId = held.kind === 'knows' ? held.entry.secretId : undefined;
+  const secret = world.adventure.secrets.find((candidate) => candidate.id === secretId);
+  const text = held.entry.text ?? secret?.clue ?? consequence.topic;
+  const holder = tellHolder(consequence, actorId);
+  const events: PendingEvent[] = [
+    {
+      type: 'TopicTold',
+      payload: { npcId: consequence.npcId, topic: consequence.topic, text, holder },
+      audience: { kind: 'holders', holders: [holder] },
+    },
+  ];
+  if (secret) {
+    const secretHolder = discoveryHolder(secret.kind, consequence.knownBy, actorId);
+    if (!knowledgeOf(state, holderKey(secretHolder)).discoveredSecrets.includes(secret.id)) {
+      events.push({
+        type: 'SecretDiscovered',
+        payload: {
+          secretId: secret.id,
+          name: secret.name,
+          clue: secret.clue,
+          locationId: secret.locationId,
+          holder: secretHolder,
+        },
+        audience: { kind: 'holders', holders: [secretHolder] },
+      });
+    }
+  }
+  return events;
+}
+
+/** The secret a told topic reveals, as a discovery, for what finding it reveals on the map. */
+function toldDiscovery(world: SessionWorld, consequence: Consequence): Consequence | undefined {
+  if (consequence.category !== 'tell') return undefined;
+  const placement = world.adventure.placements.find((p) => p.entityId === consequence.npcId);
+  const held = npcTopic(placement?.npc, consequence.topic);
+  const secretId = held?.kind === 'knows' ? held.entry.secretId : undefined;
+  return secretId === undefined
+    ? undefined
+    : { category: 'discovery', secretId, knownBy: consequence.knownBy };
 }
 
 function discoveryHolder(
@@ -542,6 +645,8 @@ function eventsFor(
       ];
     case 'set-state':
       return [stateChangedEvent(world, state, consequence.id, consequence.value)];
+    case 'tell':
+      return tellEvents(world, state, actorId, consequence);
     default: {
       const holder: Holder =
         consequence.knownBy === 'actor'
@@ -601,8 +706,9 @@ export function applyConsequences(
     const produced = eventsFor(world, scratch, actorId, consequence);
     scratch = applyPending(scratch, produced);
     events.push(...produced);
-    if (consequence.category === 'environment' || consequence.category === 'discovery') {
-      const revealed = revealedBy(world, scratch, actorId, consequence);
+    const reveals = toldDiscovery(world, consequence) ?? consequence;
+    if (reveals.category === 'environment' || reveals.category === 'discovery') {
+      const revealed = revealedBy(world, scratch, actorId, reveals);
       if (revealed) {
         scratch = applyPending(scratch, [revealed]);
         events.push(revealed);

@@ -3,6 +3,7 @@ import {
   attitudeRank,
   consequenceWithinBound,
   DIFFICULTY_DC_SHIFT,
+  ENGINE_CATEGORIES,
   SKILL_ABILITIES,
   skillName,
   type Attitude,
@@ -229,7 +230,8 @@ function shiftedAttitude(current: Attitude, steps: number): Attitude {
 /** Keeps only consequences and bounds whose category this GM may use (custody is the engine's). */
 function allowedOnly<T extends { category: string }>(a: Analysis, items: readonly T[]): T[] {
   return items.filter(
-    (item) => item.category === 'custody' || a.allowed.has(item.category as RulingCategory),
+    (item) =>
+      ENGINE_CATEGORIES.has(item.category) || a.allowed.has(item.category as RulingCategory),
   );
 }
 
@@ -472,6 +474,66 @@ function conversation(
 ): AdjudicationDecision {
   if ((npc.attitude ?? 'indifferent') === 'friendly') return friendlyAnswer(context, a, npc);
   return resolve([], a, 'converse');
+}
+
+/** The words of a topic name that a question about it would use. */
+function topicWords(topic: string): string[] {
+  return lower(topic)
+    .split(/[^a-z']+/)
+    .filter((word) => word.length >= 3 && !['the', 'and', 'about', 'what', 'who'].includes(word));
+}
+
+/** The topic the words ask about, if they name exactly one of these (all of its words used). */
+function namedTopic(text: string, topics: readonly string[]): string | undefined {
+  const named = topics.filter((topic) => {
+    const words = topicWords(topic);
+    return words.length > 0 && words.every((word) => has(text, [word]));
+  });
+  if (named.length === 0) return undefined;
+  const longest = Math.max(...named.map((topic) => topicWords(topic).length));
+  const best = named.filter((topic) => topicWords(topic).length === longest);
+  return best.length === 1 ? best[0] : undefined;
+}
+
+/**
+ * Asking an NPC about something (ADR 0024, R4). What they hold they tell with a `tell`, in their
+ * own words: freely, with no roll, unless it is a guarded truth (one that reveals a secret) and
+ * they are not yet friendly, which takes persuading (a check). Asked again, they repeat what the
+ * party already heard, with no roll and nothing new. On a topic they do not know they say so, and
+ * nothing is told. A real GM reads `limits` and `movedBy`; this mock reads the structure only.
+ */
+function askAbout(
+  context: AdjudicationContext,
+  a: Analysis,
+  npc: SceneCreature,
+): AdjudicationDecision | undefined {
+  const mind = npc.mind;
+  if (!mind) return undefined;
+  const topic = namedTopic(a.text, [...mind.topics.map((t) => t.topic), ...mind.doesNotKnow]);
+  if (topic === undefined) return undefined;
+  const held = mind.topics.find((t) => t.topic === topic);
+  if (!held || held.heard) return resolve([], a, 'converse');
+  const tell: ConsequenceInput = { category: 'tell', npcId: npc.id, topic, knownBy: 'party' };
+  const guarded = held.truth === 'fact' && held.secretId !== undefined;
+  if (!guarded || npc.attitude === 'friendly') return resolve([tell], a, 'converse');
+  const attitude = npc.attitude ?? 'indifferent';
+  const dc = dcFor(context, attitude === 'hostile' ? DC.hard : DC.medium);
+  return check(context, a, {
+    skill: 'persuasion',
+    purpose: 'converse',
+    dc,
+    success: [tell],
+    failure: [
+      {
+        category: 'relationship',
+        subjectIds: [npc.id, a.actorId],
+        text: `${npc.name} would not say more to ${a.actorName}.`,
+      },
+    ],
+    permitted: [{ category: 'tell', npcId: npc.id, topics: [topic] }, { category: 'relationship' }],
+    successText: `${npc.name} weighs you up, and talks.`,
+    failureText: `${npc.name} keeps it to themselves.`,
+  });
 }
 
 function insight(
@@ -920,6 +982,13 @@ export function mockAdjudicate(context: AdjudicationContext): AdjudicationDecisi
 
   if (npc && has(a.text, W.violence)) return violence(context, a, npc);
   if (npc && has(a.text, W.steal)) return steal(context, a, npc);
+  if (
+    npc &&
+    (type === 'talk' || type === 'persuade' || type === 'insight' || type === 'improvise')
+  ) {
+    const asked = askAbout(context, a, npc);
+    if (asked) return asked;
+  }
   if (npc && type === 'insight') return insight(context, a, npc);
   if (npc && type === 'talk') return conversation(context, a, npc);
   if (npc && (type === 'persuade' || type === 'deceive' || type === 'intimidate')) {
