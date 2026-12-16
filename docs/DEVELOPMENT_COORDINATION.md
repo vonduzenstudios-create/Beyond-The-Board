@@ -152,7 +152,9 @@ next" messages onto GitHub so nobody has to carry them between conversations.
   them with Matthew. A **Needs owner review:** item goes to Matthew before the merge.
 - **Merging** is unchanged and follows `AGENTS.md`: the assigned Codex reviewer merges, after
   independent approval of the exact head, with every check passing, pinned to the reviewed SHA.
-  Claude never merges its own PR. A clean report from Codex's GitHub reviewer is one input to
+  Claude never merges its own PR. A PR with no assigned reviewer, even with a clean automated
+  review and passing checks, goes to the Codex coordinator (BTB 01) for independent review. If
+  the head changes after approval, the new head needs review and checks again. A clean report from Codex's GitHub reviewer is one input to
   that review; it never clears another reviewer's open findings or a `hold`. Changing who merges
   needs Matthew's explicit policy change recorded in `AGENTS.md`.
 - **Next task.** The merge is the signal. When a PR merges, its Claude thread checks the issue's
