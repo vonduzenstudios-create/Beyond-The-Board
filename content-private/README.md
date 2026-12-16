@@ -1,0 +1,94 @@
+# Beyond the Board: private content
+
+Unpublished adventure content for [Beyond the Board](https://github.com/vonduzenstudios-create/Beyond-The-Board).
+**This repository is private.** Nothing here may be copied into the public engine repository, a
+client bundle, an issue, a pull request comment or any other public place (owner decision D1,
+ADR 0024 §6). The engine reads it only on the game server, as its private content root.
+
+| Path                     | What                                                                     |
+| ------------------------ | ------------------------------------------------------------------------ |
+| `manuscripts/`           | Source manuscripts, as supplied (Ratcatcher playtest edition 1.1)        |
+| `adventures/ratcatcher/` | The Ratcatcher, converted to the engine's module layout (schema v2, R7)  |
+| `creatures/`             | The module's NPC and creature templates                                  |
+| `tests/`                 | Offline walkthroughs and module checks (mock Game Master, no paid calls) |
+| `ENGINE_COMMIT`          | The public engine commit this content is validated against               |
+| `.github/workflows/`     | Private CI: the checks below, against the pinned engine                  |
+
+## Running the checks locally
+
+The engine expects its private content root at `content-private/` inside an engine checkout (it is
+git-ignored there).
+
+```sh
+git clone https://github.com/vonduzenstudios-create/Beyond-The-Board engine
+git -C engine checkout "$(cat ENGINE_COMMIT)"   # run from this repository
+git clone <this repository> engine/content-private
+cd engine && pnpm install
+pnpm validate:content --content-private content-private
+pnpm exec vitest run --config content-private/vitest.config.ts
+```
+
+To play it, start the engine's server in that checkout (`pnpm play` with the mock GM); the
+adventure picker lists "The Ratcatcher". Live models need the owner's credentials and
+authorization as usual; nothing in this repository calls a paid API.
+
+`pnpm build && pnpm check:bundle --content-private content-private` proves the client build
+carries none of this repository's text. CI runs all of the above plus typecheck, lint and format
+of the tests.
+
+## Moving the engine pin
+
+Change `ENGINE_COMMIT` to a merged engine `main` commit and let CI run. A schema or behaviour
+change in the engine shows up here as a validation or walkthrough failure.
+
+## The Ratcatcher (R8)
+
+Converted from manuscript v1.1 ("Complete playtest edition 1.1", 15 December 2026) within the
+owner's R8 scope: text play only, simplified solo Hilda and a generic escort, no combat, clock or
+3D (D4). Manuscript errata are the owner's and design partner's to fix (D5): where v1.1 is unclear
+the conversion keeps its words and records the gap in `gmNotes`. Authored DCs are as written; only
+campaign difficulty shifts them (D6). The solo hero in the tests is the engine's level 3 test
+character, Tamsin Reed (D7), not the manuscript's own preset on page 23.
+
+### Conversion choices
+
+- **One flattened map.** The inn sheet and the dungeon sheet are one location (`copper-hen`),
+  joined by the cellar stairs; the culvert is laid out as a run beside the vaults. Cells are
+  derived from the manuscript's grid references (dungeon `L+n` → `[n+5, L]`, inn `L+n` →
+  `[n, 21+L]`); the 1.0 "DRAFT 01" map was used only as a layout reference.
+- **The passage spurs are their own regions** (page 10: C14–D14 and C25–D25), so each concealed
+  panel is found and worked from its own spur.
+- **Declared state for what the engine does not simulate**: the fees, the rats, the chest's
+  hoard, the warning line and Oswald's terms are state variables with authored interactions.
+  Payments are one-way (`unpaid` → `paid`), so nothing is paid twice.
+- **Rats are not figures.** The swarm lives in state and room lines; combat is out of scope.
+- **The alarm cord does not fire from board movement.** Stepping on it is a matter for the GM's
+  next ruling (no trap triggers in the engine yet).
+
+### Walkthroughs
+
+`tests/walkthroughs.test.ts` plays the Start-Here packet's paper walkthroughs (adapted to v1.1)
+under all five GM profiles and both context richness settings (D2), and requires the same
+mechanical outcome in all ten runs. The GM's choice of interaction is scripted where a model would
+make it; everything else goes through the engine's own rules and the mock GM.
+
+| #   | Walkthrough                               | Status                                       |
+| --- | ----------------------------------------- | -------------------------------------------- |
+| 1   | Solo direct                               | Covered                                      |
+| 2   | Optional loop (badge, hens, key, box)     | Covered                                      |
+| 3   | Outside first (yard, culvert)             | Covered                                      |
+| 4   | Lost informant (Oswald killed)            | Out of scope: needs combat (D4)              |
+| 5   | Failed puzzle or lock                     | Covered (failed pick; forcing warns Oswald)  |
+| 6   | Split group (alarm while another watches) | Out of scope: needs the clock and two heroes |
+| 7   | Save and return                           | Covered (save file round trip, no replays)   |
+| 8   | Early seal                                | Covered                                      |
+| 9   | No deal (counteroffer, escape)            | Covered                                      |
+| 10  | Companion limits                          | Partly: what Hilda knows and does not        |
+
+### Engine findings (not fixed here)
+
+- An escorted NPC is "neutral" on the board, so it cannot pass its leader in a one-square way and
+  the leader cannot pass it (SRD 5.2.1 lets a creature move through an ally's space). The
+  walkthroughs step to the far end of each narrow way so the companion can follow.
+- The local mechanism ruling matches an object's words before the object the player aimed at: two
+  panels that share "thumb bar" would collide if both were near. The spur regions avoid it here.

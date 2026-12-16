@@ -1,0 +1,2009 @@
+{
+  "objects": [
+    {
+      "id": "cellar-hatch",
+      "name": "Cellar hatch",
+      "description": "A square hatch in the floor behind the bar, with stairs down to the cask cellar.",
+      "locationId": "copper-hen",
+      "place": {
+        "kind": "door",
+        "between": [
+          [10, 22],
+          [10, 23]
+        ]
+      },
+      "state": "closed",
+      "keyHolders": ["mabel"],
+      "aliases": ["hatch", "trapdoor", "trap door"],
+      "stateDescriptions": {
+        "open": "The cellar hatch behind the bar stands open.",
+        "locked": "The cellar hatch is locked."
+      },
+      "gmNotes": "Closed and unlocked at the start (page 20). Mabel locked it twice between searches and unlocked it before the party arrived; only Mabel has its key, and it locks from above."
+    },
+    {
+      "id": "front-door",
+      "name": "Street door",
+      "description": "The inn's street door.",
+      "locationId": "copper-hen",
+      "place": {
+        "kind": "door",
+        "between": [
+          [7, 28],
+          [7, 29]
+        ]
+      },
+      "state": "closed",
+      "aliases": ["door", "front door"],
+      "stateDescriptions": {
+        "open": "The street door stands open."
+      }
+    },
+    {
+      "id": "west-window",
+      "name": "West front window",
+      "description": "A front window of the common room.",
+      "locationId": "copper-hen",
+      "place": {
+        "kind": "door",
+        "between": [
+          [4, 28],
+          [4, 29]
+        ]
+      },
+      "state": "closed",
+      "aliases": ["window"],
+      "stateDescriptions": {
+        "open": "The west front window stands open."
+      }
+    },
+    {
+      "id": "east-window",
+      "name": "East front window",
+      "description": "A front window of the common room.",
+      "locationId": "copper-hen",
+      "place": {
+        "kind": "door",
+        "between": [
+          [9, 28],
+          [9, 29]
+        ]
+      },
+      "state": "closed",
+      "aliases": ["window"],
+      "stateDescriptions": {
+        "open": "The east front window stands open."
+      }
+    },
+    {
+      "id": "brick-gap",
+      "name": "Gap in the brickwork",
+      "description": "A hole in the cellar's east wall, widened just enough for one adult at a time.",
+      "locationId": "copper-hen",
+      "place": {
+        "kind": "door",
+        "between": [
+          [13, 17],
+          [14, 17]
+        ]
+      },
+      "state": "open",
+      "aliases": ["gap", "hole", "brickwork", "rubble", "broken brick"],
+      "stateDescriptions": {
+        "closed": "The gap in the east wall is blocked with brick."
+      },
+      "gmNotes": "Starts open (page 20). Crossing the rubble costs 5 extra feet. Plugged or mortared, it blocks the rats' only way to the inn's food. Once mortared it stays shut unless someone breaks it out with real work."
+    },
+    {
+      "id": "receiving-hall-north-door",
+      "name": "North door",
+      "description": "A plain wooden door in the north wall of the receiving hall.",
+      "locationId": "copper-hen",
+      "place": {
+        "kind": "door",
+        "between": [
+          [19, 13],
+          [19, 14]
+        ]
+      },
+      "state": "closed",
+      "aliases": ["north door"],
+      "stateDescriptions": {
+        "open": "The receiving hall's north door stands open."
+      }
+    },
+    {
+      "id": "counting-room-door",
+      "name": "Counting room door",
+      "description": "A plain wooden door into the counting room.",
+      "locationId": "copper-hen",
+      "place": {
+        "kind": "door",
+        "between": [
+          [19, 10],
+          [19, 11]
+        ]
+      },
+      "state": "closed",
+      "aliases": ["south door", "office door"],
+      "stateDescriptions": {
+        "open": "The counting room's south door stands open."
+      }
+    },
+    {
+      "id": "receiving-hall-east-door",
+      "name": "East door",
+      "description": "A plain wooden door in the east wall of the receiving hall, with a chalk arrow beside it.",
+      "locationId": "copper-hen",
+      "place": {
+        "kind": "door",
+        "between": [
+          [22, 17],
+          [23, 17]
+        ]
+      },
+      "state": "closed",
+      "aliases": ["east door"],
+      "stateDescriptions": {
+        "open": "The receiving hall's east door stands open."
+      }
+    },
+    {
+      "id": "workshop-north-door",
+      "name": "Workshop north door",
+      "description": "A wooden door in the workshop's north wall, an iron bracket above it.",
+      "locationId": "copper-hen",
+      "place": {
+        "kind": "door",
+        "between": [
+          [30, 13],
+          [30, 14]
+        ]
+      },
+      "state": "closed",
+      "aliases": ["north door"],
+      "stateDescriptions": {
+        "open": "The workshop's north door stands open."
+      }
+    },
+    {
+      "id": "strongroom-door",
+      "name": "Strongroom door",
+      "description": "A heavy wooden door into the strongroom.",
+      "locationId": "copper-hen",
+      "place": {
+        "kind": "door",
+        "between": [
+          [30, 11],
+          [30, 12]
+        ]
+      },
+      "state": "closed",
+      "aliases": ["south door"],
+      "stateDescriptions": {
+        "open": "The strongroom's south door stands open."
+      }
+    },
+    {
+      "id": "yard-slab",
+      "name": "Pivoting slab",
+      "description": "A slab of stone in the drain's bank whose lower edge pivots.",
+      "locationId": "copper-hen",
+      "place": {
+        "kind": "door",
+        "between": [
+          [4, 20],
+          [4, 21]
+        ]
+      },
+      "state": "closed",
+      "concealedBy": "yard-slab-found",
+      "aliases": ["slab", "stone", "dry stone", "lever"],
+      "stateDescriptions": {
+        "open": "The slab in the bank stands swung clear, a stair running down into the dark."
+      },
+      "mechanism": {
+        "name": "the slab's pivoting edge",
+        "verbs": ["press", "pull", "push", "swing", "open"],
+        "words": ["slab", "stone", "edge", "lever"],
+        "opensTo": "open",
+        "text": "The slab swings clear on a hidden pivot. A five-foot-wide stair descends into the dark."
+      },
+      "gmNotes": "No strength check (page 10): pressing the right side or pulling the left swings it clear; from inside a worn lever opens it. It can be closed from either side."
+    },
+    {
+      "id": "counting-room-panel",
+      "name": "Counting room panel",
+      "description": "A section of the counting room's north wall that turns on a pivot.",
+      "locationId": "copper-hen",
+      "place": {
+        "kind": "door",
+        "between": [
+          [19, 4],
+          [19, 5]
+        ]
+      },
+      "state": "closed",
+      "concealedBy": "counting-panel-found",
+      "aliases": ["panel", "seam", "baseboard", "latch", "thumb bar"],
+      "stateDescriptions": {
+        "open": "A panel in the north wall of the counting room stands open onto a dark passage."
+      },
+      "mechanism": {
+        "name": "a plain thumb bar on the passage side",
+        "verbs": ["press", "push", "pull", "lift"],
+        "words": ["thumb bar", "bar"],
+        "opensTo": "open",
+        "text": "The thumb bar lifts and the panel swings inward."
+      },
+      "gmNotes": "Opened by the hens (middle, left, right), by sliding the badge or any thin blade into the exposed seam to lift the latch, or from the passage by its thumb bar (page 8, 10). A shove is audible in the counting room. Breaking it with a pry bar takes ten noisy minutes and leaves a permanent open route."
+    },
+    {
+      "id": "strongroom-panel",
+      "name": "Strongroom panel",
+      "description": "A section of the strongroom's north wall that turns on a pivot.",
+      "locationId": "copper-hen",
+      "place": {
+        "kind": "door",
+        "between": [
+          [30, 4],
+          [30, 5]
+        ]
+      },
+      "state": "closed",
+      "concealedBy": "strongroom-panel-found",
+      "aliases": ["panel", "copper ring", "ring", "thumb bar"],
+      "stateDescriptions": {
+        "open": "A panel in the strongroom's north wall stands open onto a dark passage."
+      },
+      "mechanism": {
+        "name": "a copper finger ring under the mat, and a thumb bar on the passage side",
+        "verbs": ["pull", "tug", "press", "lift"],
+        "words": ["ring", "copper ring", "thumb bar", "bar"],
+        "opensTo": "open",
+        "text": "The panel releases and swings open."
+      },
+      "gmNotes": "A pull on the copper ring releases it (page 10). Oswald knows this route and uses it if he flees, leaving it swinging. He has not used it in Edmund's sight."
+    },
+    {
+      "id": "job-board",
+      "name": "Job notice",
+      "description": "A notice pinned on the board beside the street door.",
+      "locationId": "copper-hen",
+      "place": {
+        "kind": "feature",
+        "cell": [8, 28]
+      },
+      "state": "closed",
+      "fixed": true,
+      "aliases": ["notice", "board", "job notice"]
+    },
+    {
+      "id": "yard-drain",
+      "name": "Stone drain",
+      "description": "A stone drain cut into the bank behind the inn.",
+      "locationId": "copper-hen",
+      "place": {
+        "kind": "feature",
+        "cell": [4, 21]
+      },
+      "state": "closed",
+      "fixed": true,
+      "aliases": ["drain", "bank", "paw prints", "prints"]
+    },
+    {
+      "id": "flour-bin",
+      "name": "Flour bin",
+      "description": "A flour bin shoved hard against the east wall.",
+      "locationId": "copper-hen",
+      "place": {
+        "kind": "feature",
+        "cell": [13, 16]
+      },
+      "state": "closed",
+      "fixed": true,
+      "aliases": ["bin"]
+    },
+    {
+      "id": "edmunds-cap",
+      "name": "Flat cap",
+      "description": "A flat cap snagged on the broken brick.",
+      "locationId": "copper-hen",
+      "place": {
+        "kind": "feature",
+        "cell": [13, 17]
+      },
+      "state": "closed",
+      "portable": true,
+      "aliases": ["cap"],
+      "gmNotes": "Edmund's cap. Hilda can identify it. Returning it earns thanks, never rescue pay; it proves only that it is his."
+    },
+    {
+      "id": "brass-scales",
+      "name": "Brass scales",
+      "description": "A row of little brass scales on a long bench, fixed in place.",
+      "locationId": "copper-hen",
+      "place": {
+        "kind": "feature",
+        "cell": [17, 14]
+      },
+      "state": "closed",
+      "fixed": true,
+      "aliases": ["scales", "bench"]
+    },
+    {
+      "id": "bess-remains",
+      "name": "Skeleton",
+      "description": "A human skeleton propped against the bench's leg, one hand inside an empty money bag.",
+      "locationId": "copper-hen",
+      "place": {
+        "kind": "feature",
+        "cell": [17, 15]
+      },
+      "state": "closed",
+      "fixed": true,
+      "aliases": ["skeleton", "bones", "remains", "money bag"],
+      "gmNotes": "Bess, one of the thieves, who died by the scales insisting the money was still here. Inert."
+    },
+    {
+      "id": "guild-badge",
+      "name": "Bent guild badge",
+      "description": "A bent brass badge lying among worthless brass counters on the table.",
+      "locationId": "copper-hen",
+      "place": {
+        "kind": "feature",
+        "cell": [21, 19]
+      },
+      "state": "closed",
+      "portable": true,
+      "aliases": ["badge", "counters", "brass counters"],
+      "gmNotes": "Fits the counting-room panel's latch as a shim; any similarly thin tool also works. No buyer."
+    },
+    {
+      "id": "oak-desk",
+      "name": "Oak desk",
+      "description": "A heavy oak desk, wiped clean down to the grain, bolted to the floor.",
+      "locationId": "copper-hen",
+      "place": {
+        "kind": "feature",
+        "cell": [17, 6]
+      },
+      "state": "closed",
+      "fixed": true,
+      "aliases": ["desk", "cheese list", "list of cheeses"]
+    },
+    {
+      "id": "guild-ledger",
+      "name": "Old ledger",
+      "description": "An old guild ledger lying on the desk.",
+      "locationId": "copper-hen",
+      "place": {
+        "kind": "feature",
+        "cell": [17, 6]
+      },
+      "state": "closed",
+      "portable": true,
+      "aliases": ["ledger"],
+      "gmNotes": "Iven forged every signature on the last page. The dates in the ledger and the wage claim differ on purpose."
+    },
+    {
+      "id": "brass-hens",
+      "name": "Three brass hens",
+      "description": "Three little brass hens on a wooden plinth on the desk's back edge.",
+      "locationId": "copper-hen",
+      "place": {
+        "kind": "feature",
+        "cell": [18, 6]
+      },
+      "state": "closed",
+      "fixed": true,
+      "aliases": ["hens", "hen", "plinth", "nests", "middle hen", "left hen", "right hen"],
+      "gmNotes": "Left to right the spring catches bear one, two and three eggs. The plinth reads \"Second out of bed, first at table, last to work.\" Press middle, left, right."
+    },
+    {
+      "id": "southwest-cabinet",
+      "name": "Cabinet",
+      "description": "A cabinet in the southwest corner.",
+      "locationId": "copper-hen",
+      "place": {
+        "kind": "feature",
+        "cell": [16, 10]
+      },
+      "state": "closed",
+      "fixed": true,
+      "aliases": ["cabinet", "receipt book"]
+    },
+    {
+      "id": "floor-box",
+      "name": "Locked box",
+      "description": "A small locked box under a short, loose floorboard.",
+      "locationId": "copper-hen",
+      "place": {
+        "kind": "feature",
+        "cell": [20, 9]
+      },
+      "state": "locked",
+      "keyHolders": ["strongroom-chest"],
+      "concealedBy": "loose-board",
+      "aliases": ["box", "lockbox", "floorboard", "board"],
+      "stateDescriptions": {
+        "open": "The little box under the floorboard stands open.",
+        "broken": "The little box under the floorboard has been forced open."
+      },
+      "gmNotes": "Opens with the brass key the chest swallowed, or a DC 12 Dexterity check with thieves' tools; a failed pick jams the pick route but the key still works. Ten noisy minutes with a pry bar force it and warn Oswald. It weighs 12 lb and can be carried."
+    },
+    {
+      "id": "reserve-coins",
+      "name": "Eight gold coins",
+      "description": "Eight gold coins, tarnished.",
+      "locationId": "copper-hen",
+      "place": {
+        "kind": "feature",
+        "cell": [20, 9]
+      },
+      "state": "closed",
+      "portable": true,
+      "inside": "floor-box",
+      "aliases": ["coins", "gold"],
+      "gmNotes": "Iven's small reserve: 8 gp."
+    },
+    {
+      "id": "iven-letter",
+      "name": "Folded letter",
+      "description": "A letter folded twice, specked with tarnish where coins lay against it.",
+      "locationId": "copper-hen",
+      "place": {
+        "kind": "feature",
+        "cell": [20, 9]
+      },
+      "state": "closed",
+      "portable": true,
+      "inside": "floor-box",
+      "aliases": ["letter", "paper"],
+      "gmNotes": "Iven's unsent letter. It explains the guild's betrayal and never gates the rescue. A destroyed letter is lost to anyone who never read it."
+    },
+    {
+      "id": "warning-line",
+      "name": "Warning line",
+      "description": "A taut ankle cord across the approach to the north door, running to a cluster of small bells.",
+      "locationId": "copper-hen",
+      "place": {
+        "kind": "feature",
+        "cell": [30, 14]
+      },
+      "state": "closed",
+      "concealedBy": "warning-line-found",
+      "aliases": ["cord", "line", "bells", "ankle cord", "tripwire"],
+      "gmNotes": "Stepping over a located cord, holding the bells or packing them with cloth works. Cutting the taut line without securing it rings the bells once. A cut line stays cut."
+    },
+    {
+      "id": "workshop-pry-bar",
+      "name": "Pry bar",
+      "description": "A pry bar on the northwest bench.",
+      "locationId": "copper-hen",
+      "place": {
+        "kind": "feature",
+        "cell": [27, 15]
+      },
+      "state": "closed",
+      "portable": true,
+      "aliases": ["pry bar", "crowbar", "bar"]
+    },
+    {
+      "id": "edmunds-tool-roll",
+      "name": "Canvas tool roll",
+      "description": "A canvas tool roll under the southeast workbench, initials inked on the flap.",
+      "locationId": "copper-hen",
+      "place": {
+        "kind": "feature",
+        "cell": [33, 19]
+      },
+      "state": "closed",
+      "portable": true,
+      "aliases": ["tool roll", "tools", "roll"],
+      "gmNotes": "Edmund's: chalk, pliers and a small mirror inside. He asks for it back. Optional even if lost."
+    },
+    {
+      "id": "strongroom-mat",
+      "name": "Mat",
+      "description": "A mat by the north wall, curled against a curved scrape in the floor.",
+      "locationId": "copper-hen",
+      "place": {
+        "kind": "feature",
+        "cell": [30, 5]
+      },
+      "state": "closed",
+      "fixed": true,
+      "aliases": ["mat", "scrape"]
+    }
+  ],
+  "secrets": [
+    {
+      "id": "job-notice",
+      "name": "The job notice",
+      "kind": "lore",
+      "locationId": "copper-hen",
+      "discoverableFrom": ["common-room"],
+      "clue": "The notice offers twenty gold for bringing Edmund Pike home alive, and five more once the way in is sealed or the rats are called off.",
+      "revealedByInspecting": ["notice", "job notice", "board"],
+      "gmNotes": "Public: player slip 0. Give it to anyone who reads the board or asks Mabel about the job."
+    },
+    {
+      "id": "edmunds-trail",
+      "name": "Edmund's trail",
+      "kind": "lore",
+      "locationId": "copper-hen",
+      "discoverableFrom": ["cask-cellar"],
+      "clue": "Two parallel heel marks follow the white streak to the broken brick, where a chalk arrow with a doubled tail points east.",
+      "revealedByInspecting": ["streak", "flour", "heel marks", "marks", "arrow", "chalk"],
+      "gmNotes": "Easy to find, no check (page 6). Hilda knows the doubled tail as Edmund's mark."
+    },
+    {
+      "id": "yard-slab-found",
+      "name": "The pivoting slab",
+      "kind": "secret-door",
+      "locationId": "copper-hen",
+      "between": [
+        [4, 20],
+        [4, 21]
+      ],
+      "revealsRegions": ["treasurers-passage", "culvert", "counting-room-spur", "strongroom-spur"],
+      "discoverableFrom": ["rear-yard", "culvert"],
+      "clue": "The paw prints end at a dry stone whose lower edge pivots: a slab, not part of the bank.",
+      "revealedByInspecting": [
+        "drain",
+        "paw prints",
+        "prints",
+        "bare earth",
+        "crescent",
+        "dry stone",
+        "lever"
+      ],
+      "gmNotes": "Looking closely reveals the pivot: no check (page 10). From inside, the worn lever is plain to see."
+    },
+    {
+      "id": "counting-panel-found",
+      "name": "The counting room panel",
+      "kind": "secret-door",
+      "locationId": "copper-hen",
+      "between": [
+        [19, 4],
+        [19, 5]
+      ],
+      "revealsRegions": ["treasurers-passage", "culvert", "counting-room-spur", "strongroom-spur"],
+      "discoverableFrom": ["counting-room", "counting-room-spur"],
+      "clue": "Air moves at the counting room's north baseboard, where scuffs run along a seam: part of the wall is a panel with a latch in the gap, and a plain thumb bar on the passage side.",
+      "revealedByInspecting": [
+        "moving air",
+        "air",
+        "draught",
+        "baseboard",
+        "scuffs",
+        "seam",
+        "thumb bar"
+      ],
+      "gmNotes": "Looking for moving air or inspecting the north baseboard reveals the seam without pressing anything (page 8). From the passage the thumb bar is plain to see. A general search: DC 12 Wisdom (Perception) or Intelligence (Investigation) is a reasonable new check; prefer the no-roll routes."
+    },
+    {
+      "id": "strongroom-panel-found",
+      "name": "The strongroom panel",
+      "kind": "secret-door",
+      "locationId": "copper-hen",
+      "between": [
+        [30, 4],
+        [30, 5]
+      ],
+      "revealsRegions": ["treasurers-passage", "culvert", "counting-room-spur", "strongroom-spur"],
+      "discoverableFrom": ["strongroom", "strongroom-spur"],
+      "clue": "A curved scrape marks where part of the strongroom's north wall swings on a pivot. Under the curled mat a copper finger ring releases it from the strongroom side; a plain thumb bar opens it from the passage.",
+      "revealedByInspecting": ["mat", "scrape", "curved scrape", "copper ring", "thumb bar"],
+      "gmNotes": "Inspecting the mat exposes the ring (page 10). Oswald knows it. Edmund has never seen it used."
+    },
+    {
+      "id": "scales-maker-mark",
+      "name": "The scales' maker's mark",
+      "kind": "lore",
+      "locationId": "copper-hen",
+      "discoverableFrom": ["receiving-hall"],
+      "clue": "Under each scale is the maker's mark: a small brass hen.",
+      "revealedByInspecting": ["underside", "maker's mark", "mark"],
+      "gmNotes": "Flavour linking the hall to the hens in the counting room (page 7)."
+    },
+    {
+      "id": "guild-badge-face",
+      "name": "The guild badge",
+      "kind": "lore",
+      "locationId": "copper-hen",
+      "discoverableFrom": ["receiving-hall"],
+      "clue": "The bent badge shows a hen above three nests holding two, one and three eggs.",
+      "revealedByInspecting": ["badge", "table", "counters", "brass counters"],
+      "gmNotes": "Player slip 1. Show it only when somebody examines the table (page 7)."
+    },
+    {
+      "id": "hen-plinth",
+      "name": "The plinth inscription",
+      "kind": "lore",
+      "locationId": "copper-hen",
+      "discoverableFrom": ["counting-room"],
+      "clue": "The plinth under the brass hens reads: Second out of bed, first at table, last to work.",
+      "revealedByInspecting": ["hens", "hen", "plinth", "inscription", "nests"],
+      "gmNotes": "Player slip 2 (page 8)."
+    },
+    {
+      "id": "ledger-last-page",
+      "name": "The ledger's last page",
+      "kind": "lore",
+      "locationId": "copper-hen",
+      "discoverableFrom": ["counting-room"],
+      "clue": "On the ledger's last page all six names share one steep slant and one curled stroke, certified by Iven Rusk, treasurer.",
+      "revealedByInspecting": ["ledger", "signatures", "last page"],
+      "gmNotes": "Player slip 3. Iven forged every signature (page 8)."
+    },
+    {
+      "id": "wage-claim",
+      "name": "A folded wage claim",
+      "kind": "lore",
+      "locationId": "copper-hen",
+      "discoverableFrom": ["counting-room"],
+      "clue": "Tucked in a receipt book in the cabinet is a folded wage claim: six weeks without pay.",
+      "revealedByInspecting": ["cabinet", "receipt book", "receipts"],
+      "gmNotes": "Player slip 5. Give it separately, only if they search the southwest cabinet (page 8). Its date differs from the ledger's on purpose."
+    },
+    {
+      "id": "loose-board",
+      "name": "The loose floorboard",
+      "kind": "hidden-object",
+      "locationId": "copper-hen",
+      "discoverableFrom": ["counting-room"],
+      "clue": "A short floorboard squeaks underfoot; under its loose end sits a small locked box.",
+      "revealedByInspecting": ["squeak", "floorboard", "loose board", "floor"],
+      "gmNotes": "Finding it shows the box, closed and locked (page 8). Discovering it does not take or open it."
+    },
+    {
+      "id": "iven-letter-read",
+      "name": "Iven's letter",
+      "kind": "lore",
+      "locationId": "copper-hen",
+      "discoverableFrom": ["counting-room"],
+      "clue": "The letter is Iven Rusk's to his brother: he took the guild's fund out under the yard, one sack a night, and left eight coins behind in case he had to come back.",
+      "gmNotes": "Player slip 4. Only by reading the letter once the box is open (interaction read-iven-letter); a search never finds this. The missing fortune is long gone and no new hoard lies under the inn."
+    },
+    {
+      "id": "warning-line-found",
+      "name": "The warning line",
+      "kind": "hidden-object",
+      "locationId": "copper-hen",
+      "discoverableFrom": ["workshop"],
+      "clue": "A taut ankle cord runs across the approach to the north door, to a cluster of small bells.",
+      "revealedByInspecting": ["cord", "line", "bells", "bracket", "draught", "floor"],
+      "gmNotes": "With light the bells are obvious: reveal on entry or any look. Following the cord or feeling ahead with a pole finds it. Only rushing in poor light rolls DC 11 Wisdom (Perception) (page 9)."
+    },
+    {
+      "id": "chest-breathes",
+      "name": "The chest is alive",
+      "kind": "lore",
+      "locationId": "copper-hen",
+      "discoverableFrom": ["strongroom"],
+      "clue": "The little key tilts down a fraction, rises again, then settles, and the iron bands widen and narrow with it: the chest is breathing.",
+      "revealedByInspecting": ["key", "brass key", "bands", "iron bands", "breathing"],
+      "gmNotes": "Give this to anyone watching the key or examining the chest at a safe distance: no roll (page 13). Declaring a look is safe. Oswald knows it; Edmund only knows Oswald walks around it."
+    }
+  ],
+  "interactions": [
+    {
+      "id": "accept-the-job",
+      "on": {
+        "npc": "mabel"
+      },
+      "label": "Take Mabel's job",
+      "words": ["accept", "agree", "take"],
+      "requires": {
+        "not": {
+          "state-is": ["job", "accepted"]
+        }
+      },
+      "purpose": "converse",
+      "resolution": "no-roll",
+      "success": [
+        {
+          "category": "set-state",
+          "id": "job",
+          "value": "accepted"
+        },
+        {
+          "category": "escort",
+          "npcId": "hilda",
+          "leaderId": "actor"
+        }
+      ],
+      "text": {
+        "success": "Mabel lets out a breath and sets out a hooded lantern with four hours of oil, chalk, thirty feet of rope and two portions of hard cheese for you to take. Hilda finishes buckling her breastplate. \"Then I'm coming with you.\""
+      },
+      "provenance": "homebrew"
+    },
+    {
+      "id": "collect-rescue-fee",
+      "on": {
+        "npc": "mabel"
+      },
+      "label": "Collect the rescue fee from Mabel",
+      "words": ["collect", "pay", "fee", "reward"],
+      "requires": {
+        "all": [
+          {
+            "all": [
+              {
+                "present-in-region": {
+                  "who": "edmund",
+                  "locationId": "copper-hen",
+                  "regionId": "common-room"
+                }
+              },
+              {
+                "state-is": ["edmund-bonds", "untied"]
+              }
+            ]
+          },
+          {
+            "state-is": ["rescue-fee", "unpaid"]
+          },
+          {
+            "state-is": ["job", "accepted"]
+          }
+        ]
+      },
+      "purpose": "converse",
+      "resolution": "no-roll",
+      "success": [
+        {
+          "category": "set-state",
+          "id": "rescue-fee",
+          "value": "paid"
+        }
+      ],
+      "text": {
+        "success": "Mabel counts twenty gold onto the counter, twice."
+      },
+      "provenance": "homebrew"
+    },
+    {
+      "id": "collect-pest-fee",
+      "on": {
+        "npc": "mabel"
+      },
+      "label": "Collect the pest control fee from Mabel",
+      "words": ["collect", "pay", "fee"],
+      "requires": {
+        "all": [
+          {
+            "any": [
+              {
+                "all": [
+                  {
+                    "any": [
+                      {
+                        "state-is": ["cellar-seal", "plugged"]
+                      },
+                      {
+                        "state-is": ["cellar-seal", "mortared"]
+                      }
+                    ]
+                  },
+                  {
+                    "any": [
+                      {
+                        "state-is": ["cellar-rats", "fled"]
+                      },
+                      {
+                        "state-is": ["cellar-rats", "recalled"]
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "all": [
+                  {
+                    "state-is": ["cellar-rats", "recalled"]
+                  },
+                  {
+                    "state-is": ["recall-witnessed", "yes"]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "state-is": ["pest-fee", "unpaid"]
+          },
+          {
+            "state-is": ["job", "accepted"]
+          }
+        ]
+      },
+      "purpose": "converse",
+      "resolution": "no-roll",
+      "success": [
+        {
+          "category": "set-state",
+          "id": "pest-fee",
+          "value": "paid"
+        }
+      ],
+      "text": {
+        "success": "Mabel takes five minutes to see for herself, then pays five gold more."
+      },
+      "provenance": "homebrew"
+    },
+    {
+      "id": "borrow-stew-pot",
+      "on": {
+        "npc": "mabel"
+      },
+      "label": "Borrow a full pot of stew from Mabel",
+      "words": ["borrow", "stew", "pot"],
+      "requires": {
+        "all": [
+          {
+            "all": [
+              {
+                "present-in-region": {
+                  "who": "edmund",
+                  "locationId": "copper-hen",
+                  "regionId": "common-room"
+                }
+              },
+              {
+                "state-is": ["edmund-bonds", "untied"]
+              }
+            ]
+          },
+          {
+            "state-is": ["stew-pot", "in-kitchen"]
+          }
+        ]
+      },
+      "purpose": "converse",
+      "resolution": "no-roll",
+      "success": [
+        {
+          "category": "set-state",
+          "id": "stew-pot",
+          "value": "lent"
+        }
+      ],
+      "text": {
+        "success": "Mabel fetches a full pot of stew from the kitchen and hands it over with a cloth for the handle."
+      },
+      "provenance": "homebrew"
+    },
+    {
+      "id": "agree-scraps-for-oswald",
+      "on": {
+        "npc": "mabel"
+      },
+      "label": "Ask Mabel to leave kitchen scraps at the culvert for Oswald",
+      "words": ["scraps"],
+      "requires": {
+        "all": [
+          {
+            "state-is": ["scraps-deal", "none"]
+          },
+          {
+            "not": {
+              "state-is": ["oswald-terms", "broken"]
+            }
+          }
+        ]
+      },
+      "purpose": "converse",
+      "resolution": "no-roll",
+      "success": [
+        {
+          "category": "set-state",
+          "id": "scraps-deal",
+          "value": "agreed"
+        }
+      ],
+      "text": {
+        "success": "Mabel purses her lips, then nods. \"Kitchen scraps at the culvert, seven nights, if he lets Edmund go now and the thieving stops.\""
+      },
+      "provenance": "homebrew"
+    },
+    {
+      "id": "untie-edmund",
+      "on": {
+        "npc": "edmund"
+      },
+      "label": "Untie Edmund",
+      "words": ["untie", "free", "release", "cut loose"],
+      "requires": {
+        "state-is": ["edmund-bonds", "tied"]
+      },
+      "purpose": "other",
+      "resolution": "no-roll",
+      "success": [
+        {
+          "category": "set-state",
+          "id": "edmund-bonds",
+          "value": "untied"
+        },
+        {
+          "category": "npc-attitude",
+          "npcId": "edmund",
+          "attitude": "friendly"
+        }
+      ],
+      "text": {
+        "success": "The knots give. Edmund rubs his sore wrists. \"Thank you. Now, about my tools.\""
+      },
+      "provenance": "homebrew"
+    },
+    {
+      "id": "plug-the-gap",
+      "on": {
+        "object": "brick-gap"
+      },
+      "label": "Plug the gap with the loose bricks",
+      "words": ["plug", "block", "seal", "stack"],
+      "requires": {
+        "state-is": ["cellar-seal", "open"]
+      },
+      "purpose": "operate",
+      "resolution": "no-roll",
+      "success": [
+        {
+          "category": "set-state",
+          "id": "cellar-seal",
+          "value": "plugged"
+        },
+        {
+          "category": "environment",
+          "objectId": "brick-gap",
+          "state": "closed"
+        }
+      ],
+      "text": {
+        "success": "With the mallet and the loose bricks you stack a plug into the gap. It takes ten minutes and it will hold."
+      },
+      "provenance": "homebrew"
+    },
+    {
+      "id": "unplug-the-gap",
+      "on": {
+        "object": "brick-gap"
+      },
+      "label": "Pull the loose bricks out of the gap",
+      "words": ["unplug", "unblock"],
+      "requires": {
+        "state-is": ["cellar-seal", "plugged"]
+      },
+      "purpose": "operate",
+      "resolution": "no-roll",
+      "success": [
+        {
+          "category": "set-state",
+          "id": "cellar-seal",
+          "value": "open"
+        },
+        {
+          "category": "environment",
+          "objectId": "brick-gap",
+          "state": "open"
+        }
+      ],
+      "text": {
+        "success": "The loose bricks come out one by one, and the gap is open again."
+      },
+      "provenance": "homebrew"
+    },
+    {
+      "id": "mortar-the-gap",
+      "on": {
+        "object": "brick-gap"
+      },
+      "label": "Have Edmund mortar the gap with Mabel's supplies",
+      "words": ["mortar"],
+      "requires": {
+        "all": [
+          {
+            "present-in-region": {
+              "who": "edmund",
+              "locationId": "copper-hen",
+              "regionId": "cask-cellar"
+            }
+          },
+          {
+            "state-is": ["edmund-bonds", "untied"]
+          },
+          {
+            "not": {
+              "state-is": ["cellar-seal", "mortared"]
+            }
+          }
+        ]
+      },
+      "purpose": "operate",
+      "resolution": "no-roll",
+      "success": [
+        {
+          "category": "set-state",
+          "id": "cellar-seal",
+          "value": "mortared"
+        },
+        {
+          "category": "environment",
+          "objectId": "brick-gap",
+          "state": "closed"
+        }
+      ],
+      "text": {
+        "success": "Edmund rolls up his sleeves and mortars the gap properly, muttering about amateurs."
+      },
+      "provenance": "homebrew"
+    },
+    {
+      "id": "lure-the-rats",
+      "on": {
+        "room": {
+          "locationId": "copper-hen",
+          "regionId": "cask-cellar"
+        }
+      },
+      "label": "Drop food to draw the rats off the path",
+      "words": ["lure", "bait"],
+      "requires": {
+        "state-is": ["cellar-rats", "raiding"]
+      },
+      "purpose": "other",
+      "resolution": "no-roll",
+      "success": [
+        {
+          "category": "set-state",
+          "id": "cellar-rats",
+          "value": "lured"
+        }
+      ],
+      "text": {
+        "success": "The rats forget you at once and crowd round the food among the casks. The path is clear for a minute."
+      },
+      "provenance": "homebrew"
+    },
+    {
+      "id": "press-middle-hen",
+      "on": {
+        "object": "brass-hens"
+      },
+      "label": "Press the middle hen first",
+      "words": [],
+      "requires": {
+        "state-is": ["hens", "raised"]
+      },
+      "purpose": "operate",
+      "resolution": "no-roll",
+      "success": [
+        {
+          "category": "set-state",
+          "id": "hens",
+          "value": "middle"
+        }
+      ],
+      "text": {
+        "success": "The middle hen dips and stays down."
+      },
+      "provenance": "homebrew"
+    },
+    {
+      "id": "press-left-hen",
+      "on": {
+        "object": "brass-hens"
+      },
+      "label": "Press the left hen after the middle one",
+      "words": [],
+      "requires": {
+        "state-is": ["hens", "middle"]
+      },
+      "purpose": "operate",
+      "resolution": "no-roll",
+      "success": [
+        {
+          "category": "set-state",
+          "id": "hens",
+          "value": "middle-left"
+        }
+      ],
+      "text": {
+        "success": "The left hen dips and stays down."
+      },
+      "provenance": "homebrew"
+    },
+    {
+      "id": "press-right-hen",
+      "on": {
+        "object": "brass-hens"
+      },
+      "label": "Press the right hen after the middle and left ones",
+      "words": [],
+      "requires": {
+        "state-is": ["hens", "middle-left"]
+      },
+      "purpose": "operate",
+      "resolution": "no-roll",
+      "success": [
+        {
+          "category": "set-state",
+          "id": "hens",
+          "value": "released"
+        },
+        {
+          "category": "discovery",
+          "secretId": "counting-panel-found"
+        },
+        {
+          "category": "environment",
+          "objectId": "counting-room-panel",
+          "state": "open"
+        }
+      ],
+      "text": {
+        "success": "The right hen dips. Something clicks inside the north wall, and a panel swings inward onto a dark passage."
+      },
+      "provenance": "homebrew"
+    },
+    {
+      "id": "press-hens-in-order",
+      "on": {
+        "object": "brass-hens"
+      },
+      "label": "Press the hens middle, left, right",
+      "words": [],
+      "requires": {
+        "state-is": ["hens", "raised"]
+      },
+      "purpose": "operate",
+      "resolution": "no-roll",
+      "success": [
+        {
+          "category": "set-state",
+          "id": "hens",
+          "value": "released"
+        },
+        {
+          "category": "discovery",
+          "secretId": "counting-panel-found"
+        },
+        {
+          "category": "environment",
+          "objectId": "counting-room-panel",
+          "state": "open"
+        }
+      ],
+      "text": {
+        "success": "Middle, left, right: each hen dips and stays down. Something clicks inside the north wall, and a panel swings inward onto a dark passage."
+      },
+      "provenance": "homebrew"
+    },
+    {
+      "id": "press-hens-wrong",
+      "on": {
+        "object": "brass-hens"
+      },
+      "label": "Press the hens in a wrong order",
+      "words": [],
+      "requires": {
+        "any": [
+          {
+            "state-is": ["hens", "middle"]
+          },
+          {
+            "state-is": ["hens", "middle-left"]
+          }
+        ]
+      },
+      "purpose": "operate",
+      "resolution": "no-roll",
+      "success": [
+        {
+          "category": "set-state",
+          "id": "hens",
+          "value": "raised"
+        }
+      ],
+      "text": {
+        "success": "Cluck. All three hens spring back up."
+      },
+      "provenance": "homebrew"
+    },
+    {
+      "id": "break-the-hens",
+      "on": {
+        "object": "brass-hens"
+      },
+      "label": "Break the hens off their catches",
+      "words": ["break", "smash", "wrench"],
+      "requires": {
+        "any": [
+          {
+            "state-is": ["hens", "raised"]
+          },
+          {
+            "state-is": ["hens", "middle"]
+          },
+          {
+            "state-is": ["hens", "middle-left"]
+          }
+        ]
+      },
+      "purpose": "force",
+      "resolution": "no-roll",
+      "success": [
+        {
+          "category": "set-state",
+          "id": "hens",
+          "value": "broken"
+        }
+      ],
+      "text": {
+        "success": "The catches snap with a clatter. Whatever the hens once did, they will not do it now."
+      },
+      "provenance": "homebrew"
+    },
+    {
+      "id": "lift-the-panel-latch",
+      "on": {
+        "object": "counting-room-panel"
+      },
+      "label": "Slide a thin blade or the badge into the seam to lift the latch",
+      "words": ["shim", "slide", "lift"],
+      "requires": {
+        "all": [
+          {
+            "knows-secret": "counting-panel-found"
+          },
+          {
+            "object-state": ["counting-room-panel", "closed"]
+          }
+        ]
+      },
+      "purpose": "operate",
+      "resolution": "no-roll",
+      "success": [
+        {
+          "category": "environment",
+          "objectId": "counting-room-panel",
+          "state": "open"
+        }
+      ],
+      "text": {
+        "success": "The thin edge finds the latch and lifts it. The panel swings inward."
+      },
+      "provenance": "homebrew"
+    },
+    {
+      "id": "pry-the-panel",
+      "on": {
+        "object": "counting-room-panel"
+      },
+      "label": "Break the panel open with a pry bar",
+      "words": ["pry", "lever", "smash"],
+      "requires": {
+        "all": [
+          {
+            "knows-secret": "counting-panel-found"
+          },
+          {
+            "object-state": ["counting-room-panel", "closed"]
+          },
+          {
+            "state-is": ["oswald-alert", "unwarned"]
+          }
+        ]
+      },
+      "purpose": "force",
+      "resolution": "no-roll",
+      "success": [
+        {
+          "category": "environment",
+          "objectId": "counting-room-panel",
+          "state": "broken"
+        },
+        {
+          "category": "set-state",
+          "id": "oswald-alert",
+          "value": "alerted"
+        }
+      ],
+      "text": {
+        "success": "Ten minutes of splintering, grinding work and the panel gives for good. The noise carries through the stonework."
+      },
+      "provenance": "homebrew"
+    },
+    {
+      "id": "pick-the-box",
+      "on": {
+        "object": "floor-box"
+      },
+      "label": "Pick the box's lock with thieves' tools",
+      "words": ["pick"],
+      "requires": {
+        "all": [
+          {
+            "object-state": ["floor-box", "locked"]
+          },
+          {
+            "state-is": ["box-lock", "intact"]
+          }
+        ]
+      },
+      "purpose": "operate",
+      "resolution": {
+        "check": {
+          "ability": "dexterity",
+          "dc": 12,
+          "tool": "thieves-tools"
+        }
+      },
+      "success": [
+        {
+          "category": "environment",
+          "objectId": "floor-box",
+          "state": "closed"
+        }
+      ],
+      "failure": [
+        {
+          "category": "set-state",
+          "id": "box-lock",
+          "value": "jammed"
+        }
+      ],
+      "text": {
+        "success": "The little lock gives with a click.",
+        "failure": "Something inside the lock bends and jams. No pick will turn it now, though a key might."
+      },
+      "provenance": "homebrew"
+    },
+    {
+      "id": "pry-the-box",
+      "on": {
+        "object": "floor-box"
+      },
+      "label": "Force the box with a pry bar",
+      "words": ["pry", "force"],
+      "requires": {
+        "all": [
+          {
+            "object-state": ["floor-box", "locked"]
+          },
+          {
+            "state-is": ["oswald-alert", "unwarned"]
+          }
+        ]
+      },
+      "purpose": "force",
+      "resolution": "no-roll",
+      "success": [
+        {
+          "category": "environment",
+          "objectId": "floor-box",
+          "state": "broken"
+        },
+        {
+          "category": "set-state",
+          "id": "oswald-alert",
+          "value": "alerted"
+        }
+      ],
+      "text": {
+        "success": "Ten noisy minutes of levering, and the box springs open. The racket carries through the stonework."
+      },
+      "provenance": "homebrew"
+    },
+    {
+      "id": "read-iven-letter",
+      "on": {
+        "object": "iven-letter"
+      },
+      "label": "Read the folded letter",
+      "words": ["read", "unfold"],
+      "purpose": "search",
+      "resolution": "no-roll",
+      "success": [
+        {
+          "category": "discovery",
+          "secretId": "iven-letter-read"
+        }
+      ],
+      "text": {
+        "success": "You unfold the letter and read it."
+      },
+      "provenance": "homebrew"
+    },
+    {
+      "id": "muffle-the-bells",
+      "on": {
+        "object": "warning-line"
+      },
+      "label": "Hold the bells or pack them with cloth",
+      "words": ["muffle", "pack", "hold", "wrap"],
+      "requires": {
+        "state-is": ["warning-line", "armed"]
+      },
+      "purpose": "operate",
+      "resolution": "no-roll",
+      "success": [
+        {
+          "category": "set-state",
+          "id": "warning-line",
+          "value": "silenced"
+        }
+      ],
+      "text": {
+        "success": "The bells are packed tight. They will not ring now."
+      },
+      "provenance": "homebrew"
+    },
+    {
+      "id": "cut-the-line",
+      "on": {
+        "object": "warning-line"
+      },
+      "label": "Cut the taut line",
+      "words": ["cut", "snip", "slice"],
+      "requires": {
+        "state-is": ["warning-line", "armed"]
+      },
+      "purpose": "force",
+      "resolution": "no-roll",
+      "success": [
+        {
+          "category": "set-state",
+          "id": "warning-line",
+          "value": "cut"
+        },
+        {
+          "category": "set-state",
+          "id": "bells",
+          "value": "rung"
+        },
+        {
+          "category": "set-state",
+          "id": "oswald-alert",
+          "value": "alerted"
+        }
+      ],
+      "text": {
+        "success": "The cord parts with a twang and the bells jangle once, loud in the quiet. Beyond the north door a voice calls, \"Edmund, are we expecting anyone?\""
+      },
+      "provenance": "homebrew"
+    },
+    {
+      "id": "cut-the-silenced-line",
+      "on": {
+        "object": "warning-line"
+      },
+      "label": "Cut the line once the bells are secured",
+      "words": ["cut", "snip"],
+      "requires": {
+        "state-is": ["warning-line", "silenced"]
+      },
+      "purpose": "force",
+      "resolution": "no-roll",
+      "success": [
+        {
+          "category": "set-state",
+          "id": "warning-line",
+          "value": "cut"
+        }
+      ],
+      "text": {
+        "success": "The cord parts. The packed bells stay silent."
+      },
+      "provenance": "homebrew"
+    },
+    {
+      "id": "offer-oswald-a-plan",
+      "on": {
+        "npc": "oswald"
+      },
+      "label": "Offer Oswald a feasible plan for his privacy, the thefts and Edmund's release",
+      "words": [],
+      "requires": {
+        "all": [
+          {
+            "state-is": ["oswald-whereabouts", "home"]
+          },
+          {
+            "any": [
+              {
+                "state-is": ["oswald-terms", "none"]
+              },
+              {
+                "state-is": ["oswald-terms", "counteroffer"]
+              },
+              {
+                "state-is": ["oswald-terms", "refused"]
+              }
+            ]
+          }
+        ]
+      },
+      "purpose": "converse",
+      "resolution": "no-roll",
+      "success": [
+        {
+          "category": "set-state",
+          "id": "oswald-terms",
+          "value": "truce"
+        },
+        {
+          "category": "set-state",
+          "id": "cellar-rats",
+          "value": "recalled"
+        },
+        {
+          "category": "set-state",
+          "id": "edmund-bonds",
+          "value": "untied"
+        },
+        {
+          "category": "npc-attitude",
+          "npcId": "oswald",
+          "attitude": "friendly"
+        },
+        {
+          "category": "tell",
+          "npcId": "oswald",
+          "topic": "the chest"
+        }
+      ],
+      "text": {
+        "success": "Oswald lets out a long breath, calls a sharp word into the dark, and somewhere the scratching stops. He loosens Edmund's knots. \"Take anything you agreed with the lady upstairs. Just leave the chest. It has a better set of teeth than I do.\""
+      },
+      "provenance": "homebrew"
+    },
+    {
+      "id": "bluff-oswald",
+      "on": {
+        "npc": "oswald"
+      },
+      "label": "Bluff Oswald into a deal",
+      "words": ["bluff", "lie"],
+      "requires": {
+        "all": [
+          {
+            "state-is": ["oswald-whereabouts", "home"]
+          },
+          {
+            "state-is": ["oswald-terms", "none"]
+          }
+        ]
+      },
+      "purpose": "converse",
+      "resolution": {
+        "check": {
+          "ability": "charisma",
+          "dc": 13,
+          "skill": "deception"
+        }
+      },
+      "success": [
+        {
+          "category": "set-state",
+          "id": "oswald-terms",
+          "value": "truce"
+        },
+        {
+          "category": "set-state",
+          "id": "cellar-rats",
+          "value": "recalled"
+        },
+        {
+          "category": "set-state",
+          "id": "edmund-bonds",
+          "value": "untied"
+        },
+        {
+          "category": "npc-attitude",
+          "npcId": "oswald",
+          "attitude": "friendly"
+        },
+        {
+          "category": "tell",
+          "npcId": "oswald",
+          "topic": "the chest"
+        }
+      ],
+      "failure": [
+        {
+          "category": "set-state",
+          "id": "oswald-terms",
+          "value": "counteroffer"
+        }
+      ],
+      "text": {
+        "success": "Oswald lets out a long breath, calls a sharp word into the dark, and somewhere the scratching stops. He loosens Edmund's knots. \"Take anything you agreed with the lady upstairs. Just leave the chest. It has a better set of teeth than I do.\"",
+        "failure": "Oswald shakes his head. \"Plug the cellar first. Then you lead him out through the yard, and I'll know you meant it.\""
+      },
+      "provenance": "homebrew"
+    },
+    {
+      "id": "assure-oswald",
+      "on": {
+        "npc": "oswald"
+      },
+      "label": "Persuade Oswald with an uncertain assurance",
+      "words": ["persuade", "assure", "promise"],
+      "requires": {
+        "all": [
+          {
+            "state-is": ["oswald-whereabouts", "home"]
+          },
+          {
+            "state-is": ["oswald-terms", "none"]
+          }
+        ]
+      },
+      "purpose": "converse",
+      "resolution": {
+        "check": {
+          "ability": "charisma",
+          "dc": 12,
+          "skill": "persuasion"
+        }
+      },
+      "success": [
+        {
+          "category": "set-state",
+          "id": "oswald-terms",
+          "value": "truce"
+        },
+        {
+          "category": "set-state",
+          "id": "cellar-rats",
+          "value": "recalled"
+        },
+        {
+          "category": "set-state",
+          "id": "edmund-bonds",
+          "value": "untied"
+        },
+        {
+          "category": "npc-attitude",
+          "npcId": "oswald",
+          "attitude": "friendly"
+        },
+        {
+          "category": "tell",
+          "npcId": "oswald",
+          "topic": "the chest"
+        }
+      ],
+      "failure": [
+        {
+          "category": "set-state",
+          "id": "oswald-terms",
+          "value": "counteroffer"
+        }
+      ],
+      "text": {
+        "success": "Oswald lets out a long breath, calls a sharp word into the dark, and somewhere the scratching stops. He loosens Edmund's knots. \"Take anything you agreed with the lady upstairs. Just leave the chest. It has a better set of teeth than I do.\"",
+        "failure": "Oswald shakes his head. \"Plug the cellar first. Then you lead him out through the yard, and I'll know you meant it.\""
+      },
+      "provenance": "homebrew"
+    },
+    {
+      "id": "intimidate-oswald",
+      "on": {
+        "npc": "oswald"
+      },
+      "label": "Drive Oswald off with a credible threat and a clear escape",
+      "words": ["threaten", "intimidate", "scare"],
+      "requires": {
+        "all": [
+          {
+            "state-is": ["oswald-whereabouts", "home"]
+          },
+          {
+            "not": {
+              "state-is": ["oswald-terms", "truce"]
+            }
+          }
+        ]
+      },
+      "purpose": "converse",
+      "resolution": {
+        "check": {
+          "ability": "charisma",
+          "dc": 13,
+          "skill": "intimidation"
+        }
+      },
+      "success": [
+        {
+          "category": "set-state",
+          "id": "oswald-whereabouts",
+          "value": "fled"
+        },
+        {
+          "category": "set-state",
+          "id": "oswald-alert",
+          "value": "alerted"
+        },
+        {
+          "category": "npc-attitude",
+          "npcId": "oswald",
+          "attitude": "hostile"
+        }
+      ],
+      "failure": [
+        {
+          "category": "set-state",
+          "id": "oswald-alert",
+          "value": "alerted"
+        }
+      ],
+      "text": {
+        "success": "Oswald looks at the way out, then at you, and takes it.",
+        "failure": "Oswald backs toward the north wall, bristling. \"Give me room. Give me room!\""
+      },
+      "provenance": "homebrew"
+    },
+    {
+      "id": "feed-the-chest",
+      "on": {
+        "npc": "strongroom-chest"
+      },
+      "label": "Toss food to the chest",
+      "words": ["feed", "toss", "throw"],
+      "requires": {
+        "state-is": ["chest-fed", "hungry"]
+      },
+      "purpose": "other",
+      "resolution": "no-roll",
+      "success": [
+        {
+          "category": "set-state",
+          "id": "chest-fed",
+          "value": "fed-once"
+        },
+        {
+          "category": "set-state",
+          "id": "chest-key",
+          "value": "dropped"
+        },
+        {
+          "category": "discovery",
+          "secretId": "chest-breathes"
+        }
+      ],
+      "text": {
+        "success": "The lid gapes wide for the food, a ring of little teeth flashing, and the brass key clatters onto the flagstones in front of it."
+      },
+      "provenance": "homebrew"
+    },
+    {
+      "id": "feed-the-chest-again",
+      "on": {
+        "npc": "strongroom-chest"
+      },
+      "label": "Toss the chest a second portion",
+      "words": ["feed", "toss", "throw"],
+      "requires": {
+        "state-is": ["chest-fed", "fed-once"]
+      },
+      "purpose": "other",
+      "resolution": "no-roll",
+      "success": [
+        {
+          "category": "set-state",
+          "id": "chest-fed",
+          "value": "fed-twice"
+        }
+      ],
+      "text": {
+        "success": "The chest shuffles away from the wall after the second portion, chewing."
+      },
+      "provenance": "homebrew"
+    },
+    {
+      "id": "take-the-dropped-key",
+      "on": {
+        "npc": "strongroom-chest"
+      },
+      "label": "Pick up the brass key the chest dropped",
+      "words": ["take", "pick up", "grab"],
+      "requires": {
+        "all": [
+          {
+            "state-is": ["chest-key", "dropped"]
+          },
+          {
+            "holds-item": {
+              "holder": "strongroom-chest",
+              "item": {
+                "kind": "key",
+                "objectId": "floor-box"
+              }
+            }
+          }
+        ]
+      },
+      "purpose": "acquire",
+      "resolution": "no-roll",
+      "success": [
+        {
+          "category": "custody",
+          "item": {
+            "kind": "key",
+            "objectId": "floor-box"
+          },
+          "to": "actor",
+          "from": "strongroom-chest"
+        }
+      ],
+      "text": {
+        "success": "You pick up the small brass key while the chest is busy eating."
+      },
+      "provenance": "homebrew"
+    },
+    {
+      "id": "trade-stew-for-hoard",
+      "on": {
+        "npc": "strongroom-chest"
+      },
+      "label": "Trade the chest a full pot of stew",
+      "words": ["stew"],
+      "requires": {
+        "all": [
+          {
+            "state-is": ["chest-fed", "fed-twice"]
+          },
+          {
+            "state-is": ["stew-pot", "lent"]
+          },
+          {
+            "state-is": ["chest-hoard", "swallowed"]
+          }
+        ]
+      },
+      "purpose": "give",
+      "resolution": "no-roll",
+      "success": [
+        {
+          "category": "set-state",
+          "id": "chest-hoard",
+          "value": "coughed-up"
+        }
+      ],
+      "text": {
+        "success": "The chest empties the pot with a sound like a drain clearing, then coughs. Coins, a silver signet and a red stone spill out in a wet heap."
+      },
+      "provenance": "homebrew"
+    },
+    {
+      "id": "grab-at-the-chest",
+      "on": {
+        "npc": "strongroom-chest"
+      },
+      "label": "Grab the key or try to open the chest",
+      "words": [],
+      "requires": {
+        "all": [
+          {
+            "state-is": ["chest-grip", "none"]
+          },
+          {
+            "state-is": ["chest-fed", "hungry"]
+          }
+        ]
+      },
+      "purpose": "force",
+      "resolution": "no-roll",
+      "success": [
+        {
+          "category": "set-state",
+          "id": "chest-grip",
+          "value": "holding"
+        },
+        {
+          "category": "discovery",
+          "secretId": "chest-breathes"
+        }
+      ],
+      "text": {
+        "success": "The chest clamps shut on what touched it and holds fast. It is breathing."
+      },
+      "provenance": "homebrew"
+    },
+    {
+      "id": "pull-free-athletics",
+      "on": {
+        "npc": "strongroom-chest"
+      },
+      "label": "Wrench free of the chest's grip",
+      "words": ["wrench", "pull free"],
+      "requires": {
+        "state-is": ["chest-grip", "holding"]
+      },
+      "purpose": "force",
+      "resolution": {
+        "check": {
+          "ability": "strength",
+          "dc": 11,
+          "skill": "athletics"
+        }
+      },
+      "success": [
+        {
+          "category": "set-state",
+          "id": "chest-grip",
+          "value": "none"
+        }
+      ],
+      "text": {
+        "success": "You wrench free.",
+        "failure": "It holds on."
+      },
+      "provenance": "homebrew"
+    },
+    {
+      "id": "slip-free-acrobatics",
+      "on": {
+        "npc": "strongroom-chest"
+      },
+      "label": "Twist free of the chest's grip",
+      "words": ["twist free", "slip free"],
+      "requires": {
+        "state-is": ["chest-grip", "holding"]
+      },
+      "purpose": "force",
+      "resolution": {
+        "check": {
+          "ability": "dexterity",
+          "dc": 11,
+          "skill": "acrobatics"
+        }
+      },
+      "success": [
+        {
+          "category": "set-state",
+          "id": "chest-grip",
+          "value": "none"
+        }
+      ],
+      "text": {
+        "success": "You twist free.",
+        "failure": "It holds on."
+      },
+      "provenance": "homebrew"
+    },
+    {
+      "id": "gather-the-hoard",
+      "on": {
+        "room": {
+          "locationId": "copper-hen",
+          "regionId": "strongroom"
+        }
+      },
+      "label": "Gather up what the chest coughed up",
+      "words": ["gather", "collect"],
+      "requires": {
+        "state-is": ["chest-hoard", "coughed-up"]
+      },
+      "purpose": "acquire",
+      "resolution": "no-roll",
+      "success": [
+        {
+          "category": "set-state",
+          "id": "chest-hoard",
+          "value": "collected"
+        }
+      ],
+      "text": {
+        "success": "You gather a money belt with 17 gold and 34 silver, a silver hen signet and a red garnet."
+      },
+      "provenance": "homebrew"
+    }
+  ]
+}
