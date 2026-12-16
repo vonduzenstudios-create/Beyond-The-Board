@@ -778,6 +778,95 @@ summary:focus-visible {
   color: var(--accent);
   font-weight: 600;
 }
+/* C5a+: the development character gallery page. */
+.gallery {
+  padding: 1rem;
+  color: var(--ink);
+  background: #1b1410;
+  /* The page body does not scroll (the game is full-screen), so the gallery scrolls itself. */
+  position: fixed;
+  inset: 0;
+  overflow: auto;
+}
+.gallery__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+  gap: 1rem;
+}
+.gallery__card {
+  border: 1px solid var(--panel-edge);
+  background: var(--panel);
+  border-radius: 8px;
+  padding: 0.6rem 0.8rem;
+}
+.gallery__card h2 {
+  margin: 0;
+  font-size: 1.1rem;
+}
+/* C5a: the rest of the read-only sheet. Plain sections; visual design belongs to the UI track. */
+.sheet__identity {
+  margin: 0.2rem 0;
+  font-weight: 600;
+}
+.sheet__vitals {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 0.3rem;
+  margin: 0.5rem 0;
+  text-align: center;
+}
+.sheet__vitals dt {
+  font-size: 0.7rem;
+  color: var(--ink-dim);
+}
+.sheet__vitals dd {
+  margin: 0;
+  font-weight: 600;
+}
+.sheet__section summary {
+  cursor: pointer;
+  font-weight: 600;
+  margin: 0.4rem 0 0.2rem;
+}
+.sheet__list {
+  margin: 0.2rem 0;
+  padding-left: 1rem;
+  font-size: 0.84rem;
+}
+.sheet__warnings {
+  color: var(--warn);
+}
+.sheet__pairs {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.2rem 0.6rem;
+  margin: 0.2rem 0;
+  font-size: 0.84rem;
+}
+.sheet__pairs dd {
+  margin: 0;
+}
+.sheet__spells {
+  margin: 0.2rem 0;
+  font-size: 0.84rem;
+}
+.sheet__parts,
+.sheet__edges {
+  color: var(--ink-dim);
+  font-size: 0.76rem;
+  font-weight: 400;
+}
+.sheet__rows {
+  list-style: none;
+  padding-left: 0;
+}
+.sheet__status {
+  font-size: 0.72rem;
+  color: var(--ink-dim);
+}
+.sheet__status--applied {
+  color: var(--accent);
+}
 
 @media (max-width: 760px) {
   .play {

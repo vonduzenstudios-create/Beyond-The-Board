@@ -19,9 +19,16 @@ export {
   type PlayDeps,
   type CommandInput,
 } from './view-models/play';
-export { characterSheet, type CharacterSheet } from './view-models/character';
+export {
+  AUTOMATION_LABELS,
+  characterSheet,
+  type CharacterDetails,
+  type CharacterSheet,
+  type SheetFeature,
+} from './view-models/character';
 export { newHandouts, ownTemplateId, paragraphs } from './view-models/adventure';
 export { App, type AppProps } from './components/App';
+export { CharacterGallery } from './components/CharacterGallery';
 export type { HudActions } from './components/Hud';
 export type { KeyBinding } from './components/HelpPanel';
 export type {

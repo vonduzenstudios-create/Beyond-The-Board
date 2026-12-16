@@ -356,6 +356,24 @@ appearance and stories are provisional until the owner approves them.
 | Starting equipment at level 5: the class's and the background's option A plus 500 GP                         | `implementation` | calculated | Starting Equipment at Higher Levels (p. 24) is a guide for the GM: 500 GP plus 1d10 × 25 GP plus normal starting equipment, and 1 Common and 1 Uncommon magic item. The 1d10 × 25 GP is not rolled (randomness belongs to the session) and no magic items are given (none are defined); both wait for the owner. Coins are not spent. One bundle of 20 Arrows weighs 1 lb (p. 96). |
 | Features above level 5, combat, casting, rests and resource counters                                         | —                | planned    | Listed with their status but not applied (C5 and phases 6 and 7).                                                                                                                                                                                                                                                                                                                  |
 
+## Character sheet (C5a)
+
+The play panel's character drawer and the development gallery (`characters.html`, C5a+) show a
+read-only sheet (`packages/ui/src/view-models/character.ts`) arranged from the existing
+derivations only: no rule is computed there. Every total keeps its labelled parts and provenance:
+ability scores (base and each increase), saves, skills, Passive Perception, Speed, Armor Class,
+Hit Point maximum and Initiative, shown in the rows and in a "How totals add up" section. Skill
+totals are the check totals the session resolves (ability, proficiency or Expertise, and feature
+bonuses such as the Thaumaturge's), with the Advantage or Disadvantage that always applies
+(Remarkable Athlete, armour). Features cite their definition's SRD page. Ammunition is listed in
+the bundles it is sold in (Arrows: 20 per bundle, p. 96). Every feature, species trait and feat benefit shows its automation status
+(`applied` "In play", `calculated`, `described` "GM rules on it", `unavailable` "Not yet: needs
+…"). Hit Points, spell slots and resource uses are maxima: nothing is spent or tracked in play
+(C5b, on hold). A stat block, or a character read without the catalog, keeps the card it had
+before (Wren's is unchanged, snapshot-tested). Characters above level 5 show their coverage note,
+never invented numbers. Tested against the C4 hand-calculated values in
+`apps/client/test/character-sheet.test.ts`.
+
 ## Planned
 
 | Area                                                                                     | Phase | Notes                                                                                                                                                                                                                                   |
