@@ -98,11 +98,16 @@ describe('the mock GM takes a job offered in plain words', () => {
     ["I won't take the errand.", ['guard'], 'refused'],
     ['Should I take the errand?', ['guard'], 'a question'],
     ['Deal, and then I attack the goblin.', ['guard'], 'more than assent'],
+    ["I'll bring lunch back.", ['guard'], 'an unrelated promise (review of PR 98)'],
+    ["I'll bring the goblin home.", ['guard'], 'a promise about something else'],
   ] as const) {
     it(`not "${text}" (${why})`, async () => {
-      const t = table();
-      await say(t, text, 'talk', [...targets]);
-      expect(t.state.adventureState['errand']?.value).toBe('open');
+      for (const gm of GM_IDS) {
+        const t = table(gm);
+        const { narration } = await say(t, text, 'talk', [...targets]);
+        expect(t.state.adventureState['errand']?.value, gm).toBe('open');
+        expect(narration, gm).not.toContain('The guard nods and points you at the den.');
+      }
     });
   }
 });
@@ -220,6 +225,38 @@ describe('grounding lets known words and visible things through', () => {
       ],
     } as never;
     expect(groundingProblem(t.session.world, t.state, record, prose)).toBeUndefined();
+  });
+
+  it('exempts only whole known sentences, never one that embeds or extends them (review of PR 98)', () => {
+    const t = table();
+    const record = { actorId: 'hero-1', targetIds: [] } as unknown as Parameters<
+      typeof groundingProblem
+    >[2];
+    const blank = { ...t.state.knowledge['party']!, told: [] };
+    const knows = (holder: string, text: string) => {
+      t.state.knowledge[holder] = {
+        ...blank,
+        told: [{ npcId: 'guard', topic: 'stones', text }],
+      } as never;
+    };
+    const check = (prose: string, audience?: Parameters<typeof groundingProblem>[5]) =>
+      groundingProblem(t.session.world, t.state, record, prose, [], audience);
+    knows('party', 'A loose stone.');
+    // An exact repeat, also as an NPC's quoted line, is not news.
+    expect(check('A loose stone.')).toBeUndefined();
+    expect(check('Hero: "A loose stone."')).toBeUndefined();
+    // Embedding or extending a known sentence still discloses the hidden thing.
+    expect(check('The hidden switch is under a loose stone.')).toMatch(/loose-stone/);
+    expect(check('A loose stone. The coin is under the loose stone.')).toMatch(/loose-stone/);
+    expect(check('A loose stone, with the coin beneath.')).toMatch(/loose-stone/);
+    // Known to one character alone: exempt only in a narration for that character.
+    t.state.knowledge['party'] = blank;
+    knows('character:hero-2', 'A loose stone.');
+    expect(check('A loose stone.')).toMatch(/loose-stone/);
+    expect(check('A loose stone.', { kind: 'character', characterId: 'hero-1' })).toMatch(
+      /loose-stone/,
+    );
+    expect(check('A loose stone.', { kind: 'character', characterId: 'hero-2' })).toBeUndefined();
   });
 });
 

@@ -171,10 +171,32 @@ export function holdersFor(audience: Holder): HolderKey[] {
   return audience.kind === 'party' ? ['party'] : ['party', `character:${audience.characterId}`];
 }
 
+/** A text's sentences, each with its closing punctuation and any closing quote. */
+function sentencesOf(text: string): string[] {
+  return text.match(/[^.!?]+(?:[.!?]+["”']?|$)/g) ?? [];
+}
+
 /**
- * The prose with every passage the audience already knows word for word taken out: what an NPC
- * told them and the clues they found (the slice, issue #95). Repeating an NPC's own line, which
- * may mention gold or a box in passing, reveals nothing new.
+ * A sentence as said, for comparing with what the audience knows: lower case, without a leading
+ * "Name:" speaker tag, quotation marks or surrounding space.
+ */
+function bareSentence(sentence: string): string {
+  return sentence
+    .toLowerCase()
+    .replace(/[’']/g, "'")
+    .trim()
+    .replace(/^[a-z][a-z' -]{0,40}:\s*/, '')
+    .replace(/^["“”']+|["“”']+$/g, '')
+    .trim();
+}
+
+/**
+ * The prose without the sentences the audience already knows word for word: a whole sentence of
+ * a line an NPC told them, or of a clue they found (the slice, issue #95). Repeating an NPC's own
+ * line, which may mention gold or a box in passing, reveals nothing new. Only whole sentences are
+ * exempt: a sentence that embeds or extends a known one ("The hidden switch is under a loose
+ * stone." when the party knows "A loose stone.") is still checked. Known means known to this
+ * narration's audience: the party, or the party and the one character a private narration is for.
  */
 function withoutKnownText(
   world: SessionWorld,
@@ -183,17 +205,14 @@ function withoutKnownText(
   prose: string,
   audience: Holder,
 ): string {
-  const things = knownThings(world, state, actorId).filter(
-    (thing) => audience.kind === 'character' || thing.knownBy === 'party',
+  const holder = audience.kind === 'character' ? audience.characterId : actorId;
+  const known = new Set(
+    knownThings(world, state, holder)
+      .filter((thing) => audience.kind === 'character' || thing.knownBy === 'party')
+      .flatMap((thing) => sentencesOf(thing.text).map(bareSentence))
+      .filter((sentence) => sentence.length > 0),
   );
-  let rest = prose;
-  for (const thing of things) {
-    // Sentence by sentence, since narration is checked as each sentence arrives.
-    const text = thing.text.toLowerCase().replace(/[’']/g, "'");
-    for (const sentence of text.match(/[^.!?]+[.!?]*/g) ?? []) {
-      const trimmed = sentence.trim();
-      if (trimmed.length >= 12) rest = rest.split(trimmed).join(' ');
-    }
-  }
-  return rest;
+  return sentencesOf(prose)
+    .filter((sentence) => !known.has(bareSentence(sentence)))
+    .join(' ');
 }

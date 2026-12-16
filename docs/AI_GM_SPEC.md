@@ -125,7 +125,7 @@ broke the altar while looking around.
 
 - **Known words and visible things** (2026-12-16, slice issue #95). A hidden object is not
   "named" by a word it shares with something the party can see (an alias "board" on a hidden box
-  while a notice board hangs in view), nor by a sentence the audience already knows word for word
+  while a notice board hangs in view), nor by a whole sentence the audience already knows word for word
   (an NPC's told line or a found clue that mentions gold in passing). Before this, any narration
   repeating such a line was cut and replaced by the deterministic summary.
 - **Room grounding.** Adjudication and narration contexts carry the acting character's room (its

@@ -1054,7 +1054,7 @@ const AGREEMENT = new RegExp(
     "(?:i'm|we're|i am|we are) in|count (?:me|us) in|consider it done|" +
     'leave it (?:to|with) (?:me|us)|' +
     "(?:i|we)(?:'ll| will| shall| can)\\s+(?:do it|do that|help(?: you)?|take it(?: on)?|" +
-    'find (?:him|her|them)|bring (?:him|her|them|[a-z]+) (?:home|back))' +
+    'find (?:him|her|them)|bring (?:him|her|them) (?:home|back))' +
     ')(?:\\s+for you)?[.!\\s]*$',
 );
 
