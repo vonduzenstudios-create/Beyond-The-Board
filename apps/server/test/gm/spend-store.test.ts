@@ -9,7 +9,7 @@ import {
   modelPricing,
   type AnthropicProfile,
 } from '../../src/gm/config';
-import { openSpendStore, spendLedgerPath } from '../../src/gm/stores';
+import { openResponseStore, openSpendStore, spendLedgerPath } from '../../src/gm/stores';
 import { realContent } from './fake-api';
 
 const dirs: string[] = [];
@@ -141,5 +141,33 @@ describe('durable spend ledger', () => {
     } finally {
       store.close();
     }
+  });
+});
+
+describe('durable response store', () => {
+  it('reopens after recording an answer that could not be read (no output)', () => {
+    const dir = tempDir();
+    const usage = { inputTokens: 900, outputTokens: 552, cacheReadTokens: 0, cacheWriteTokens: 0 };
+    const first = openResponseStore(dir);
+    if (!first.ok) throw new Error(first.problems.join('\n'));
+    first.store.put({ requestKey: 'adj:3:adjudication:2', output: undefined, usage });
+    first.store.put({
+      requestKey: 'adj:3:adjudication:3',
+      output: { kind: 'decline', reason: 'No.' },
+      usage,
+    });
+    first.store.close();
+    const again = openResponseStore(dir);
+    if (!again.ok) throw new Error(again.problems.join('\n'));
+    expect(again.store.get('adj:3:adjudication:2')).toEqual({
+      requestKey: 'adj:3:adjudication:2',
+      output: undefined,
+      usage,
+    });
+    expect(again.store.get('adj:3:adjudication:3')?.output).toEqual({
+      kind: 'decline',
+      reason: 'No.',
+    });
+    again.store.close();
   });
 });
