@@ -6,6 +6,7 @@ import {
   characterDefenses,
   characterLoad,
   characterWeaponAttacks,
+  ClassDefinitionSchema,
   creatureStatistics,
   ItemDefinitionSchema,
   loadContent,
@@ -16,6 +17,7 @@ import dagger from '../../../content/items/dagger.json';
 import longsword from '../../../content/items/longsword.json';
 import mace from '../../../content/items/mace.json';
 import spellbook from '../../../content/items/spellbook.json';
+import clericData from '../../../content/classes/cleric.json';
 import { classFiles, creatureData, criminalRogueData, originFiles } from './fixtures';
 
 /**
@@ -152,8 +154,7 @@ describe('Cleric and Life Domain (C3e)', () => {
     ).toEqual([
       'Skill Proficiencies@1:applied',
       'Spellcasting@1:unavailable',
-      'Divine Order@1:applied',
-      'Divine Order: Thaumaturge cantrip@1:unavailable',
+      'Divine Order: Protector@1:applied',
       'Channel Divinity@2:unavailable',
       'Cleric Subclass@3:applied',
       'Disciple of Life@3:unavailable',
@@ -190,7 +191,7 @@ describe('Cleric and Life Domain (C3e)', () => {
       ['Mace', true, 5],
     ]);
     expect(characterBuild(protector, bundle)!.armorTraining).toEqual([
-      { armor: 'heavy', source: { label: 'Divine Order (Protector)', provenance: 'srd-5.2.1' } },
+      { armor: 'heavy', source: { label: 'Divine Order: Protector', provenance: 'srd-5.2.1' } },
     ]);
   });
 
@@ -205,7 +206,7 @@ describe('Cleric and Life Domain (C3e)', () => {
         ability: 'intelligence',
         skill: 'arcana',
         value: 3,
-        label: 'Divine Order (Thaumaturge)',
+        label: 'Divine Order: Thaumaturge',
         provenance: 'srd-5.2.1',
       },
       {
@@ -213,7 +214,7 @@ describe('Cleric and Life Domain (C3e)', () => {
         ability: 'intelligence',
         skill: 'religion',
         value: 3,
-        label: 'Divine Order (Thaumaturge)',
+        label: 'Divine Order: Thaumaturge',
         provenance: 'srd-5.2.1',
       },
     ]);
@@ -229,6 +230,65 @@ describe('Cleric and Life Domain (C3e)', () => {
       ['Longsword', false, 2],
       ['Mace', true, 5],
     ]);
+  });
+
+  it('lists and applies only the chosen Divine Order, at level 1 and at level 5', () => {
+    const level1 = {
+      'cleric.subclass': undefined,
+      'cleric.feat-4': undefined,
+      'cleric.feat-4.increase': undefined,
+    };
+    for (const level of [1, 5]) {
+      const extra = level === 1 ? level1 : {};
+      for (const order of ['protector', 'thaumaturge'] as const) {
+        const bundle = bundleOf(cleric({ ...extra, 'cleric.divine-order': order }, level));
+        const template = bundle.creatures.get('cleric')!;
+        const build = characterBuild(template, bundle)!;
+        const divine = build.features
+          .filter((f) => f.feature.name.startsWith('Divine Order'))
+          .map(
+            (f) => `${f.feature.name}:${f.feature.automation.status}:${f.source}:${f.provenance}`,
+          );
+        const bonuses = build.contributions.filter((c) => c.target === 'check-bonus');
+        if (order === 'protector') {
+          expect(divine, `${order} ${level}`).toEqual([
+            'Divine Order: Protector:applied:Cleric:srd-5.2.1',
+          ]);
+          expect(bonuses).toEqual([]);
+          expect(build.armorTraining.map((t) => t.armor)).toEqual(['heavy']);
+          expect(build.weaponProficiencies.map((p) => p.proficiency)).toEqual([
+            { category: 'martial' },
+          ]);
+        } else {
+          expect(divine, `${order} ${level}`).toEqual([
+            'Divine Order: Thaumaturge:calculated:Cleric:srd-5.2.1',
+            'Divine Order: Thaumaturge cantrip:unavailable:Cleric:srd-5.2.1',
+          ]);
+          // Wisdom 15 (+2) at level 1; 17 (+3) after the level 4 increase.
+          expect(bonuses.map((c) => (c.target === 'check-bonus' ? c.value : 0))).toEqual(
+            level === 1 ? [2, 2] : [3, 3],
+          );
+          expect(build.armorTraining).toEqual([]);
+          expect(build.weaponProficiencies).toEqual([]);
+        }
+        // Features stay in level order.
+        const levels = build.features.map((f) => f.feature.level ?? 1);
+        expect(levels).toEqual([...levels].sort((a, b) => a - b));
+      }
+    }
+  });
+
+  it('rejects a "when" that names no option of a choice the benefit uses', () => {
+    const broken = JSON.parse(JSON.stringify(clericData)) as {
+      features: { name: string; when?: { option: string }; uses?: string[] }[];
+    };
+    broken.features.find((f) => f.name === 'Divine Order: Protector')!.when!.option = 'priest';
+    expect(ClassDefinitionSchema.safeParse(broken).error?.issues.map((i) => i.message)).toContain(
+      '"when" names an option of an option choice the benefit uses',
+    );
+    const unused = JSON.parse(JSON.stringify(clericData)) as typeof broken;
+    unused.features.find((f) => f.name === 'Divine Order: Protector')!.uses = [];
+    expect(ClassDefinitionSchema.safeParse(unused).success).toBe(false);
   });
 
   it('has the minimum of +1 for a low Wisdom', () => {

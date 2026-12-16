@@ -253,6 +253,11 @@ export const BenefitSchema = z.strictObject({
   uses: z.array(ChoiceIdSchema).max(10).default([]),
   /** The character level from which the benefit applies (Draconic Flight: 5); omitted, 1. */
   level: z.number().int().min(1).max(20).optional(),
+  /**
+   * The benefit is the character's only when this option of an `option` choice it uses is chosen
+   * (Divine Order's Protector or Thaumaturge, C3e): otherwise it is neither listed nor applied.
+   */
+  when: z.strictObject({ choice: ChoiceIdSchema, option: ChoiceIdSchema }).optional(),
 });
 export type Benefit = z.infer<typeof BenefitSchema>;
 
@@ -319,6 +324,20 @@ function checkChoicesAndBenefits(
     }
   });
   benefits.forEach((benefit, index) => {
+    if (benefit.when) {
+      const choice = choices.find((c) => c.id === benefit.when!.choice);
+      const valid =
+        choice?.kind === 'option' &&
+        choice.options.some((o) => o.id === benefit.when!.option) &&
+        benefit.uses.includes(choice.id);
+      if (!valid) {
+        context.addIssue({
+          code: 'custom',
+          message: `"when" names an option of an option choice the benefit uses`,
+          path: [benefitsKey, index, 'when'],
+        });
+      }
+    }
     for (const used of benefit.uses) {
       if (!ids.has(used)) {
         context.addIssue({

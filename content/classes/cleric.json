@@ -23,30 +23,11 @@
       "options": [
         {
           "id": "protector",
-          "name": "Protector",
-          "grants": [
-            {
-              "kind": "weapon-proficiency",
-              "category": "martial"
-            },
-            {
-              "kind": "armor-training",
-              "armor": "heavy"
-            }
-          ]
+          "name": "Protector"
         },
         {
           "id": "thaumaturge",
-          "name": "Thaumaturge",
-          "grants": [
-            {
-              "kind": "check-bonus",
-              "ability": "intelligence",
-              "skills": ["arcana", "religion"],
-              "modifierOf": "wisdom",
-              "minimum": 1
-            }
-          ]
+          "name": "Thaumaturge"
         }
       ]
     },
@@ -79,23 +60,63 @@
       "level": 1
     },
     {
-      "name": "Divine Order",
-      "summary": "Protector: Martial weapons and Heavy armor training. Thaumaturge: Intelligence (Arcana or Religion) checks + Wisdom modifier (min +1).",
+      "name": "Divine Order: Protector",
+      "summary": "Proficiency with Martial weapons and training with Heavy armor.",
       "automation": {
         "status": "applied"
       },
+      "grants": [
+        {
+          "kind": "weapon-proficiency",
+          "category": "martial"
+        },
+        {
+          "kind": "armor-training",
+          "armor": "heavy"
+        }
+      ],
       "uses": ["divine-order"],
-      "level": 1
+      "level": 1,
+      "when": {
+        "choice": "divine-order",
+        "option": "protector"
+      }
+    },
+    {
+      "name": "Divine Order: Thaumaturge",
+      "summary": "A bonus to Intelligence (Arcana or Religion) checks equal to your Wisdom modifier (minimum +1).",
+      "automation": {
+        "status": "calculated"
+      },
+      "grants": [
+        {
+          "kind": "check-bonus",
+          "ability": "intelligence",
+          "skills": ["arcana", "religion"],
+          "modifierOf": "wisdom",
+          "minimum": 1
+        }
+      ],
+      "uses": ["divine-order"],
+      "level": 1,
+      "when": {
+        "choice": "divine-order",
+        "option": "thaumaturge"
+      }
     },
     {
       "name": "Divine Order: Thaumaturge cantrip",
-      "summary": "A Thaumaturge knows one extra Cleric cantrip.",
+      "summary": "One extra cantrip from the Cleric spell list.",
       "automation": {
         "status": "unavailable",
         "needs": ["spellcasting"]
       },
       "uses": ["divine-order"],
-      "level": 1
+      "level": 1,
+      "when": {
+        "choice": "divine-order",
+        "option": "thaumaturge"
+      }
     },
     {
       "name": "Channel Divinity",

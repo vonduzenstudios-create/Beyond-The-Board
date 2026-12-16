@@ -143,6 +143,9 @@ system for phase 6; it does not exist yet.
     (Evoker) use the class model of §12 unchanged. Spellcasting, Ritual Adept, Arcane Recovery,
     Memorize Spell, Channel Divinity and the subclass features are `unavailable` (spellcasting,
     resources, rests): no cantrip or spell choices are asked before spell definitions exist (C3g).
+    A benefit may name the option it belongs to (`when`: an option of an `option` choice it
+    uses): it is listed and applied only when that option is chosen, so each Divine Order shows
+    its own features with their own statuses, and the one choice is answered once.
     Features can now grant weapon proficiency and armour training (Protector Divine Order:
     Martial weapons, Heavy armor); `characterWeaponProficiencies` and `characterArmorTraining`
     add them to the initial class's core traits, so Armor Class, attacks, Weapon Mastery choices

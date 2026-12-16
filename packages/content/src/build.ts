@@ -528,6 +528,7 @@ class Builder {
         benefit.automation.status === 'applied' || benefit.automation.status === 'calculated';
       if (!automated || (benefit.level ?? 1) > this.level) continue;
       if (onlyLevel !== undefined && (benefit.level ?? 1) !== onlyLevel) continue;
+      if (!this.benefitChosen(benefit, prefix)) continue;
       // A benefit without a level (a feat's) is gained when the feat is.
       this.atLevel = benefit.level ?? outer;
       for (const grant of benefit.grants) this.applyGrant(grant, labelOf(benefit), provenance);
@@ -543,6 +544,13 @@ class Builder {
       }
     }
     this.atLevel = outer;
+  }
+
+  /** Whether a benefit with `when` has its option chosen (always true without `when`). */
+  benefitChosen(benefit: Benefit, prefix: string): boolean {
+    return (
+      !benefit.when || this.chosen.get(`${prefix}.${benefit.when.choice}`) === benefit.when.option
+    );
   }
 
   applyGrant(grant: Grant, label: string, provenance: Provenance): void {
@@ -880,7 +888,9 @@ function takeSpecies(builder: Builder, template: BuildTemplate): CharacterBuild[
     answers[choice.id] = builder.chosen.get(`species.${choice.id}`);
   return {
     definition: species,
-    traits: species.traits.filter((trait) => (trait.level ?? 1) <= builder.level),
+    traits: species.traits.filter(
+      (trait) => (trait.level ?? 1) <= builder.level && builder.benefitChosen(trait, 'species'),
+    ),
     speedFeet,
     speed: builder.speed
       ? {
@@ -1033,7 +1043,7 @@ function takePartLevel(builder: Builder, part: Part, at: number): void {
     at,
   );
   for (const feature of part.features) {
-    if ((feature.level ?? 1) === at) {
+    if ((feature.level ?? 1) === at && builder.benefitChosen(feature, part.prefix)) {
       builder.features.push({ feature, source: part.label, provenance: part.provenance });
     }
   }
