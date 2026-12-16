@@ -10,7 +10,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { AnthropicGmProvider, parseJsonAnswer } from '../../src/gm/anthropic-provider';
 import { DEFAULT_GM_CONFIG_PATH, loadGmConfig, type AnthropicProfile } from '../../src/gm/config';
 import { preflight } from '../../src/gm/preflight';
-import { rulingPrompt } from '../../src/gm/prompts';
+import { rulingPrompt, STAGE_INSTRUCTIONS } from '../../src/gm/prompts';
 import { sampleRequests } from '../../src/gm/samples';
 import { FakeApi, realContent } from './fake-api';
 
@@ -265,11 +265,41 @@ describe('Anthropic GM provider', () => {
   it('tells the GM that purpose is the aim, not the delivery, and to omit unused fields', () => {
     const p = provider(new FakeApi());
     const system = JSON.stringify(p.params(sample('adjudication')).system);
-    expect(system).toMatch(/Purpose is the aim, not the delivery/);
+    expect(system).toMatch(/It is the aim, not the delivery/);
     expect(system).toMatch(/A request to do something is not a request for an item/);
     expect(system).toMatch(/reachableBy/);
-    expect(system).toMatch(/NPCs do not leave their place/);
+    expect(system).toMatch(/NPCs stay where they are/);
     expect(system).toMatch(/never write null for it/);
+  });
+
+  // Prompt simplification (owner, 2026-12-16): constrain consequences, encourage improvisation.
+  it('gives the GM room to improvise and keeps the engine reminders that save retries', () => {
+    const adjudication = STAGE_INSTRUCTIONS.adjudication;
+    expect(adjudication).toMatch(
+      /the engine constrains consequences; you improvise everything else/,
+    );
+    for (const freedom of [
+      'refuse',
+      'bargain',
+      'counteroffer',
+      'ask questions back',
+      'carry on the conversation',
+    ]) {
+      expect(adjudication).toContain(freedom);
+    }
+    // Short reminders of what the engine enforces, so rulings are not rejected needlessly.
+    expect(adjudication).toMatch(/items change hands only under "acquire", "give" or "force"/);
+    expect(adjudication).toMatch(/talk, questions and searches change nothing physical/);
+    expect(adjudication).toMatch(/cite it by id/);
+    expect(adjudication).toMatch(/Courtesy is expected, not rewarded/);
+    expect(STAGE_INSTRUCTIONS.narration).toMatch(/It may agree, refuse, bargain, ask back/);
+    // No gift-giving example that invites unrequested handovers.
+    expect(adjudication).not.toMatch(/offers one thing per ruling \(a key/);
+    // Sizes measured 2026-12-16 before simplification: 20,708 / 12,180 / 13,889 / 5,475 characters.
+    expect(adjudication.length).toBeLessThan(16_000);
+    expect(STAGE_INSTRUCTIONS.interpretation.length).toBeLessThan(10_000);
+    expect(STAGE_INSTRUCTIONS['interpret-and-narrate'].length).toBeLessThan(11_500);
+    expect(STAGE_INSTRUCTIONS.narration.length).toBeLessThan(4_800);
   });
 });
 
