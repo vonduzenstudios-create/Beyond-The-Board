@@ -268,6 +268,15 @@ settled when the tasks are split.
 
 ## 4. Proposed tasks
 
+**Relationship to the first playable slice (#95, owner request 2026-12-16).** The slice owns the
+first integration of the world references into the game: the private world pack and the public
+world-pack renderer with today's procedural scene as fallback (its S1), the arrival and table flow
+(S2) and a mock grid combat (S4). Phase 4 tasks build on whatever the slice merges and never
+duplicate it: P4.4 extends the slice's renderer and walk mode rather than mounting the reference
+separately, and the combat grid rules in section 3.3 follow the slice's encounter model. The
+slice is not gated by #71; the phase 4 tasks below still are, except where the slice already
+covers the work.
+
 Each is one reviewable PR with its own tests, in this order. Sessions per `CLAUDE.md`.
 
 | #    | Task                                                                                                                                                                                                                                                                                                                                                           | Depends on        | Session     |
