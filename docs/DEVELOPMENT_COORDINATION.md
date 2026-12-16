@@ -1,0 +1,100 @@
+# Development coordination
+
+Status: in effect from 2026-12-16 (owner instruction). Organizational only: it changes no
+architecture, gameplay, authorization or review rule.
+
+The owner runs Beyond the Board development through 11 Codex conversations, each overseeing
+one area. Claude sessions label every substantive development report with the conversation
+that should receive it, so the owner can forward it without rewriting.
+
+Codex's own coordination procedure is in `docs/coordination/COORDINATOR.md`, and its review
+and merge workflow in `AGENTS.md`. This document covers how Claude routes reports to the
+departments below.
+
+## Department directory
+
+| No. | Department       | Owns                                                                                                                                                                                                                                                                                                                                                          | Route here when                                                                                                                                                      |
+| --- | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 01  | Coordinator      | Overall coordination; sequencing and priorities; roadmap and milestones; cross-department dependencies; architectural decisions affecting several systems; conflicting instructions or ownership; project-wide readiness and integration                                                                                                                      | Responsibility spans departments with no clear primary owner, or the decision affects the project's overall direction                                                |
+| 02  | Game Master AI   | GM behavior; player intent interpretation; adjudication and consequence proposals; NPC dialogue; narration and storytelling delivery; GM personalities and profiles; AI context and memory; model selection, benchmarking, latency, cost; provider integration and safeguards                                                                                 | How the AI understands, interprets, responds to or narrates player actions                                                                                           |
+| 03  | Rules Engine     | SRD 5.2.1 mechanics; character mechanics and derived statistics; classes, species, backgrounds, feats; spellcasting and resources; inventory and equipment mechanics; checks, modifiers, saves; combat and conditions; authoritative calculations; rules coverage and regression tests                                                                        | How mechanics work, what is mechanically permitted, how results are calculated                                                                                       |
+| 04  | Adventure Design | Adventure manuscripts and structured content; The Ratcatcher and Traditions; worldbuilding and narrative structure; NPC identities, motivations and authored knowledge; objectives, quests, alternative outcomes; puzzles, clues, secrets; item locations and authored interactions; encounter composition and difficulty; authored checks, DCs, consequences | What exists in an adventure, what characters know, the intended narrative or authored outcome. Private-content protections still apply                               |
+| 05  | Playtest & QA    | Human playtesting; player experience; defect reproduction; acceptance criteria and verification; regression scenarios; usability; playtest reports and issue priority; integrated build readiness                                                                                                                                                             | A build needs human testing, a defect needs reproduction, or a milestone needs experiential validation. Implementation and PR review stay with the owning department |
+| 06  | Art: 3D          | Characters, NPCs, creatures; GM avatars; miniatures and bases; taverns, towns, interiors; terrain; furniture and props; materials, textures, lighting; Blender and GLB production; 3D art direction; optimization, LOD, rendering budgets                                                                                                                     | Appearance, creation, selection, preparation or performance of 3D assets                                                                                             |
+| 07  | Art: UI          | Interface design and visual language; the magical Glass interface; character sheets; inventory and equipment presentation; spell and action menus; journals and quest tracking; conversation history and subtitles; dice history and combat logs; settings and accessibility; desktop and VR UI; icons, typography, 2D assets                                 | How information is displayed and how players interact with interface elements                                                                                        |
+| 08  | Dice             | Physical virtual dice; geometry and appearance; throwing physics; grab, release, settle; dice cameras and interaction; desktop and VR dice controls; dice on the Glass surface; physical result presentation; dice performance and reliability                                                                                                                | The physical or visual dice experience. Authoritative random results and calculations stay with rules and session                                                    |
+| 09  | Voice            | Text-to-speech and speech-to-text; ElevenLabs and other providers; GM and NPC voice identities; voice profiles and casting; speech queues and playback; interruption and cancellation; speech latency, caching, cost; speech lifecycle events; browser voice fallback                                                                                         | Spoken dialogue, speech recognition, voice generation. Game Master AI owns the words; Voice owns their delivery                                                      |
+| 10  | Audio: SFX       | Sound effects; dice impacts; spell and ability sounds; UI sounds; footsteps and movement; ambience; spatial audio; variation and triggering; SFX sourcing and licensing; SFX mixing and playback                                                                                                                                                              | Non-musical, non-dialogue audio                                                                                                                                      |
+| 11  | Audio: Music     | Musical direction; soundtrack selection and licensing; town, tavern, exploration, combat music; dynamic music; transitions, crossfades, looping; intensity and scene changes; ducking during speech; music mixing and playback                                                                                                                                | Musical composition, selection, behavior and integration                                                                                                             |
+
+## Report header
+
+Begin every substantive development report (a question, an authorization request, a
+milestone, a blocker, a PR for review, anything the owner must act on or forward) with:
+
+```text
+[BTB 03 - Rules Engine]
+[STATUS: READY FOR REVIEW]
+```
+
+Statuses: `IN PROGRESS`, `READY FOR REVIEW`, `DECISION REQUIRED`, `AUTHORIZATION REQUIRED`,
+`BLOCKED`, `CORRECTIONS COMPLETE`, `READY FOR PLAYTEST`, `MILESTONE COMPLETE`,
+`INFORMATION ONLY`.
+
+Then include whichever of these apply, and leave out empty ones: milestone or task id; PR
+number and link; what was completed; what was tested; what remains; recommendation; the exact
+action or decision needed; whether you are continuing or waiting. Keep routine updates short.
+
+## Waiting on the owner
+
+Whenever a report waits for the owner's authorization, decision or playtest, add these lines
+under the header:
+
+```text
+[BTB 05 - Playtest & QA]
+[STATUS: READY FOR PLAYTEST]
+[ACTION REQUIRED]
+[WORK CONTINUING: YES]
+```
+
+- `WORK CONTINUING: YES`: carry on with all authorized work that doesn't depend on the answer.
+- `WORK CONTINUING: NO`: say exactly what is blocked and give a copy-ready recommendation the
+  owner can forward to the responsible department as written.
+
+## Several departments
+
+Name one primary owner, who coordinates the response, and list the others:
+
+```text
+[BTB 09 - Voice]
+[STATUS: DECISION REQUIRED]
+[ALSO RELEVANT: BTB 11 - Audio: Music]
+```
+
+Don't ask several departments for the same approval. When unrelated decisions belong to
+different departments, write one labelled section per department so each can be forwarded on
+its own. Use BTB 01 - Coordinator only when ownership is genuinely unclear or the decision
+affects overall architecture, roadmap or priorities.
+
+## Self-contained handoffs
+
+Decisions, blockers, milestone completions and review requests must make sense to a Codex
+conversation that has none of your history. Include the context, repository references
+(files, PRs, ADRs, commits), existing decisions, constraints, your recommendation, the exact
+action needed and whether you continue or wait.
+
+Never include credentials, private keys or unpublished adventure secrets (content from the
+private content repository or `content-private/`) in a general-purpose handoff.
+
+## Authority is unchanged
+
+- `PROJECT_VISION.md` with Appendix A, `CLAUDE.md` and the ADRs still govern.
+- Approved milestone boundaries, explicit holds and approval requirements still apply.
+  Continue authorized work without extra pauses; add no new approval checkpoints.
+- The GitHub PR workflow is unchanged: Codex reviews and merges, Claude never merges its own
+  PR, keeps PR monitoring active and answers review findings.
+- Major creative, architectural and vision decisions, new scope and spending stay with the
+  owner.
+- A routing label is never authorization, and labelling a message does not mean it reached
+  that conversation.
+- Avoid duplicate tasks and conflicting implementations across departments.
