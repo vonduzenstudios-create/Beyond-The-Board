@@ -136,17 +136,27 @@ broke the altar while looking around.
   action using its verb, never a negated, conditional, cued or compound one, acting on a mechanism
   or on nothing in particular ("I pull it", never "my hand away from the ring"), and only when the
   ruling can tell which: the object the player aimed at, or else exactly one that the action names,
-  within the actor's reach, Engine PR A), opening or forcing a door that
-  already stands open, which door when several fit, inspecting a secret's telltale named in
+  within the actor's reach, Engine PR A), "I open the door" (task #86: the door the player aimed
+  at, else the doors of the actor's room narrowed by what the words say of their visible name,
+  description, state or distance, else the one shut door among open ones; several still fitting
+  are asked about by visible name, then state or distance, before anything moves or changes; none
+  is said so, never invented; one shut, unlocked, plain door is walked to and opened with no roll,
+  while a locked one, another verb, a mechanism or authored interaction, scenery, a hostile
+  creature in sight during the walk, or a second unclear answer goes to the model; a walk with no
+  clear way is said so and nothing changes), opening or forcing a door that already stands open,
+  inspecting a secret's telltale named in
   `revealedByInspecting` (found, with its clue, no roll), and walking into a room (movement
-  advice), and an authored interaction plainly taken (ADR 0024 R3: one affirmative action whose
+  advice, naming only rooms the party already knows), and an authored interaction plainly taken (ADR 0024 R3: one affirmative action whose
   main verb is one of its words and acts on its object or NPC; examining, discussing, weighing,
   negating or asking about it goes to the model; cited by id). Everything else goes to the model as
   before.
 - **Engine guards** (session, so they hold for every GM and provider): no check to discover a
   secret the party already knows, no check whose success only repeats an object's current state,
   no check to open a door a known mechanism opens for free, no `environment` change to `fixed`
-  scenery, and no `environment` consequence from a plain search.
+  scenery, and no `environment` consequence from a plain search. An `environment` change the actor
+  makes to something across its room walks the actor up to it first (`session/src/approach.ts`,
+  task #86): grid movement within its own room, shown and saved as a move, and checked again after
+  the walk; with no clear way it does not apply and the actor does not move.
 - **Grounding check** (`grounding.ts`). Narration that names an undiscovered concealed object,
   says a door opened that did not, calls a known door hidden, moves an NPC from another room into
   this one, names what a disguised creature really is before its listeners have seen through it

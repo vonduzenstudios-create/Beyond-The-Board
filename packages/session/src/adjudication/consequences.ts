@@ -34,6 +34,7 @@ import {
   stateChangeProblem,
   stateRulingProblem,
 } from '../adventure-state';
+import { approachPlan } from '../approach';
 import { departureEvents } from '../departure';
 import { escortLapseEvents, escortRestrained, escortWilling, followRoute } from '../escort';
 import { holderKey, knowledgeOf, type HolderKey, type SessionState } from '../state';
@@ -464,6 +465,11 @@ export function applicabilityProblem(
         consequence.state === mechanism.opensTo;
       const reach = objectReachProblem(world, state, agentId, object, byControl);
       if (reach) return impossible(reach);
+      // The actor walks up to it first, if it can (task #86): blocked, nothing is handled.
+      if (agentId === actorId) {
+        const approach = approachPlan(world, state, actorId, object, byControl);
+        if (!approach.ok) return impossible(approach.problem);
+      }
       if (byControl) return undefined;
       return transitionProblem(
         world,
@@ -966,6 +972,26 @@ export function applyPending(state: SessionState, events: readonly PendingEvent[
   return next;
 }
 
+/** The walk an environment change by the actor needs first, if any (`approachPlan`). */
+function approachFor(
+  world: SessionWorld,
+  state: SessionState,
+  actorId: string,
+  consequence: Consequence,
+): PendingEvent | undefined {
+  if (consequence.category !== 'environment') return undefined;
+  if ((consequence.by ?? actorId) !== actorId) return undefined;
+  const object = world.adventure.objects.find((candidate) => candidate.id === consequence.objectId);
+  const record = state.objects[consequence.objectId];
+  if (!object || !record) return undefined;
+  const byControl =
+    object.mechanism !== undefined &&
+    record.state === 'closed' &&
+    consequence.state === object.mechanism.opensTo;
+  const plan = approachPlan(world, state, actorId, object, byControl);
+  return plan.ok ? plan.move : undefined;
+}
+
 /**
  * Applies consequences one by one against the world as it is now. A consequence that no longer
  * applies is recorded as not applied with its reason (ADR 0016 section 5); the rest apply. Opening
@@ -986,6 +1012,18 @@ export function applyConsequences(
     if (problem) {
       notApplied.push({ consequence, reason: problem.reason, kind: problem.kind });
       continue;
+    }
+    // Handling something across the room: the actor walks up to it first, then the change is
+    // checked again against the world as the walk left it (task #86).
+    const walk = approachFor(world, scratch, actorId, consequence);
+    if (walk) {
+      scratch = applyPending(scratch, [walk]);
+      events.push(walk);
+      const after = applicabilityProblem(world, scratch, actorId, consequence, scope);
+      if (after) {
+        notApplied.push({ consequence, reason: after.reason, kind: after.kind });
+        continue;
+      }
     }
     const produced = eventsFor(world, scratch, actorId, consequence);
     scratch = applyPending(scratch, produced);

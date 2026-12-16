@@ -110,6 +110,7 @@ export {
   REACH_FEET,
   shareRoom,
 } from './access';
+export { APPROACH_FEET, approachPlan, type ApproachPlan } from './approach';
 export {
   disguiseHolds,
   disguiseOf,

@@ -1,0 +1,165 @@
+import { loadContent, type ContentBundle } from '@btb/content';
+import { doorsRawContent, type DoorsFixture } from '@btb/content/testing';
+import type { ConsequenceInput } from '@btb/rules';
+import { describe, expect, it } from 'vitest';
+import {
+  checkInvariants,
+  createSaveFile,
+  creatureFootprint,
+  restoreSession,
+  type SubmitResult,
+} from '../src';
+import { Table } from './table';
+
+/**
+ * Walking up to a door before opening it (task #86), on the neutral doors hall
+ * (`doorsAdventureData`). The engine's reach for `interact` is access as the map is now (ADR 0023),
+ * not a straight ten feet: a door across the room is reached by walking to it, with the same grid
+ * movement as a click on the board, in the same batch as the change and before it. A door the
+ * actor cannot walk to from its own side is not handled at all.
+ */
+function content(options: DoorsFixture): ContentBundle {
+  const result = loadContent(doorsRawContent(options));
+  if (!result.ok) throw new Error(result.problems.map((p) => p.message).join('\n'));
+  return result.bundle;
+}
+
+const open = (objectId: string): ConsequenceInput => ({
+  category: 'environment',
+  objectId,
+  state: 'open',
+});
+
+/** One turn: declare, the GM rules with no roll, narrate. */
+function rule(
+  t: Table,
+  targetIds: string[],
+  consequences: ConsequenceInput[],
+  actorId = 'hero-1',
+): SubmitResult {
+  const a = t.declare(
+    actorId === 'hero-1' ? 'host' : 'guest',
+    actorId,
+    'interact',
+    targetIds,
+    'I open the door.',
+  )!;
+  const ref = t.start(a, 'adjudication');
+  const result = t.gm({
+    type: 'ResolveWithoutRoll',
+    payload: { ref, consequences, purpose: 'operate' },
+  });
+  if (result.outcome === 'accepted') t.narrateAndComplete(a);
+  return result;
+}
+
+const cell = (t: Table, id = 'hero-1') =>
+  creatureFootprint(t.session.world, t.state.creatures[id]!)[0]!;
+const nextTo = (t: Table, col: number, row: number) => {
+  const at = cell(t);
+  return Math.max(Math.abs(at.col - col), Math.abs(at.row - row)) <= 1;
+};
+
+describe('reach for handling a door (task #86)', () => {
+  it('accepts a door across the room that the actor can walk to, which ten feet refused', () => {
+    // hero-1 at (10,1); the oak door at (2,4)-(2,5) is forty feet away.
+    const t = new Table({ content: content({}) });
+    const result = t.ok(rule(t, ['door-a'], [open('door-a')]));
+    const types = t.eventTypes(result);
+    expect(types.indexOf('CreatureMoved')).toBeGreaterThanOrEqual(0);
+    expect(types.indexOf('CreatureMoved')).toBeLessThan(types.indexOf('ObjectStateChanged'));
+    expect(t.state.objects['door-a']!.state).toBe('open');
+    expect(nextTo(t, 2, 4)).toBe(true);
+    expect(checkInvariants(t.session.world, t.state, t.session.getCommandLedger())).toEqual([]);
+
+    // The walk is part of the record: it is restored with the save.
+    const back = restoreSession(
+      JSON.parse(JSON.stringify(createSaveFile(t.session))) as unknown,
+      t.session.world.content,
+    );
+    if (!back.ok) throw new Error(back.problems.join('\n'));
+    expect(back.session.getState().creatures['hero-1']!.position).toEqual(
+      t.state.creatures['hero-1']!.position,
+    );
+  });
+
+  it('refuses a door beyond a wall in the same room, however near in a straight line', () => {
+    // A wall splits the hall; hero-1 stands in its western half, the iron door is in the eastern.
+    const t = new Table({
+      content: content({ split: true, doors: { b: 'closed' }, hero: [5, 4] }),
+    });
+    const declared = t.player('host', {
+      type: 'DeclareIntent',
+      payload: {
+        actorId: 'hero-1',
+        intentType: 'interact',
+        targetIds: ['door-b'],
+        text: 'I open it.',
+      },
+    });
+    expect(declared).toMatchObject({
+      outcome: 'rejected',
+      rejection: { code: 'precondition-failed' },
+    });
+    if (declared.outcome === 'rejected') expect(declared.rejection.message).toMatch(/no clear way/);
+  });
+
+  it('never opens a door it cannot walk to, whoever rules it, and never moves for it', () => {
+    const t = new Table({
+      content: content({ split: true, doors: { b: 'closed' }, hero: [3, 1] }),
+    });
+    const start = cell(t);
+    const a = t.declare('host', 'hero-1', 'improvise', [], 'I open the door.')!;
+    const ref = t.start(a, 'adjudication');
+    const result = t.gm({
+      type: 'ResolveWithoutRoll',
+      payload: { ref, consequences: [open('door-b')], purpose: 'operate' },
+    });
+    expect(result.outcome).toBe('rejected');
+    if (result.outcome === 'rejected') expect(result.rejection.message).toMatch(/no clear way/);
+    expect(t.state.objects['door-b']!.state).toBe('closed');
+    expect(cell(t)).toEqual(start);
+  });
+
+  it('does not walk when the door has changed: already open, nothing happens', () => {
+    const t = new Table({ content: content({ doors: { b: 'closed' } }) });
+    // hero-2 (11,3) opens it first.
+    t.ok(rule(t, ['door-b'], [open('door-b')], 'hero-2'));
+    const start = cell(t);
+    const a = t.declare('host', 'hero-1', 'interact', ['door-b'], 'I open the door.')!;
+    const ref = t.start(a, 'adjudication');
+    const result = t.gm({
+      type: 'ResolveWithoutRoll',
+      payload: { ref, consequences: [open('door-b')], purpose: 'operate' },
+    });
+    expect(t.eventTypes(result)).not.toContain('CreatureMoved');
+    expect(cell(t)).toEqual(start);
+  });
+
+  it('does not walk to a locked door the actor cannot open', () => {
+    const t = new Table({ content: content({ doors: { b: 'locked' } }) });
+    const start = cell(t);
+    const result = rule(t, ['door-b'], [open('door-b')]);
+    expect(result.outcome).toBe('rejected');
+    expect(t.state.objects['door-b']!.state).toBe('locked');
+    expect(cell(t)).toEqual(start);
+  });
+});
+
+describe('a corridor with an open way in and a shut door on (task #86)', () => {
+  it('names nothing beyond the shut door to anyone until it opens, then to everyone', () => {
+    const t = new Table({
+      content: content({ doors: { a: 'open', b: 'closed' }, hero: [2, 3] }),
+    });
+    for (const player of ['host', 'guest']) {
+      expect(JSON.stringify(t.session.projectFor(player))).not.toMatch(/Wine cellar/);
+    }
+    t.ok(rule(t, ['door-b'], [open('door-b')]));
+    for (const player of ['host', 'guest']) {
+      const view = t.session.projectFor(player);
+      expect(view.location.map.regions.map((region) => region.name)).toContain('Wine cellar');
+      // The door keeps its id and name: a stable reference before and after.
+      expect(view.objects.find((object) => object.id === 'door-b')?.name).toBe('Iron door');
+    }
+  });
+});

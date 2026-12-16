@@ -11,6 +11,7 @@ import {
 import type { PendingEvent } from '../handlers/types';
 import { stateRev, stateValue } from '../adventure-state';
 import { objectCellsNow } from '../access';
+import { approachPlan } from '../approach';
 import { creatureFootprint, distanceFeet, regionIdsOf } from '../knowledge';
 import {
   presenceKey,
@@ -171,15 +172,14 @@ export function holds(
   }
 }
 
-/** Reach for handling an object and earshot for talking (`implementation`, ADR 0016). */
-export const INTERACT_RANGE_FEET = 10;
+/** Earshot for talking (`implementation`, ADR 0016). Reach for handling is `access.ts`. */
 export const SOCIAL_RANGE_FEET = 60;
 export const ASSIST_RANGE_FEET = 30;
 
 /**
  * The engine's preconditions for an intent: the actor is here and conscious, and each target is
  * in the same location (creatures conscious and within earshot for social intents; objects within
- * reach for `interact`). Checked when declared and again at every GM answer.
+ * reach, or a walk away in the actor's room, for `interact`). Checked when declared and again at every GM answer.
  */
 export function enginePreconditions(
   world: SessionWorld,
@@ -213,12 +213,11 @@ export function enginePreconditions(
         return fail('unknown-target', 'That is not here.');
       }
       if (intentType === 'interact') {
-        preconditions.push({
-          kind: 'within-range',
-          a: actor.entityId,
-          b: targetId,
-          feet: INTERACT_RANGE_FEET,
-        });
+        // Within reach, or a walk away inside the actor's room (task #86): the session walks the
+        // actor up to it when the action handles it. Not a straight line through walls: access as
+        // the map is now (ADR 0023), the same answer the consequence check gives.
+        const approach = approachPlan(world, state, actor.entityId, object);
+        if (!approach.ok) return fail('precondition-failed', approach.problem);
       }
     } else {
       return fail('unknown-target', `Nothing called "${targetId}" is here.`);

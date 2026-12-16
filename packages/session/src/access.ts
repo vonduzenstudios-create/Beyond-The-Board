@@ -27,7 +27,8 @@ import { shownNameOf } from './disguise';
  * proves nothing, and neither does a room boundary disprove it (a door is handled from either
  * side; a call carries up an open stair). Within the room a creature stands in, stepping up to
  * something is part of the action, as at a table ("I go to the wall and press the stone"), so
- * anything in that room is within reach. Beyond it, distances are walked through open edges, five
+ * anything in that room is within reach; an action that changes such a thing walks the actor up to
+ * it first, on the board (`approach.ts`, task #86). Beyond it, distances are walked through open edges, five
  * feet a step, diagonals allowed where a corner does not block them (SRD 5.2.1 grid). Provenance:
  * `implementation`.
  */

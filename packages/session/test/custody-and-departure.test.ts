@@ -268,7 +268,7 @@ describe('reach and discovery follow custody (R8 engine fixes)', () => {
     });
     expect(refused).toMatchObject({ outcome: 'rejected' });
     if (refused.outcome === 'rejected') {
-      expect(refused.rejection.message).toMatch(/Get closer first: Ledger page/);
+      expect(refused.rejection.message).toMatch(/cannot reach the ledger page/);
     }
   });
 });

@@ -544,3 +544,35 @@ describe('tracked resources (C5b)', () => {
     ).toBe('Aveline Marsh: Level 1 spell slots 2 of 4 left (was 3).');
   });
 });
+
+describe('aiming at a door from the words (task #86)', () => {
+  const hall = (reverse = false) => {
+    const objects = [
+      { id: 'door-a', name: 'Oak door' },
+      { id: 'door-b', name: 'Iron door' },
+      { id: 'window', name: 'Barred window' },
+      { id: 'table', name: 'Oak table' },
+    ];
+    return view({
+      creatures: [{ entityId: 'hero', name: 'Wren Ashford', position: { x: 360, y: 0, z: 360 } }],
+      objects: reverse ? [...objects].reverse() : objects,
+    } as unknown as Partial<PlayerView>);
+  };
+
+  for (const reverse of [false, true]) {
+    it(`selects only what the words name, never by a shared word ${reverse ? '(reversed)' : ''}`, () => {
+      const v = hall(reverse);
+      const aimed = (line: string) => suggestIntent(line, v).targetIds;
+      // Plain "the door": no guess; the GM's door ruling decides, or asks.
+      expect(aimed('I open the door')).toEqual([]);
+      expect(aimed('I open the oak door')).toEqual(['door-a']);
+      expect(aimed('I open the iron door')).toEqual(['door-b']);
+      expect(aimed('I open the window')).toEqual(['window']);
+      // "Oak" alone is not the oak door; "iron" alone is not the iron door.
+      expect(aimed('I open the drawer of the oak table')).toEqual(['table']);
+      expect(aimed('I rattle the iron bars')).toEqual([]);
+      // Ids are authoring terms the player never sees.
+      expect(aimed('I open door-b')).toEqual([]);
+    });
+  }
+});
