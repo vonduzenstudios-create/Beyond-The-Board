@@ -3,8 +3,15 @@ import {
   armorClass,
   CLASS_CORE,
   CLASS_IDS,
+  armorCheckEdges,
+  boundedLabel,
+  DiceRequestSchema,
+  RollEdgeSchema,
+  helpLabel,
+  ROLL_EDGE_LABEL_MAX,
   defenses,
   derivedSpeed,
+  edgeOf,
   NO_ARMOR_TRAINING,
   SPEED_FLOOR_LABEL,
   totalOf,
@@ -207,7 +214,7 @@ describe('Strength and Stealth columns', () => {
         effect: 'disadvantage',
         ability: 'dexterity',
         skill: 'stealth',
-        label: 'Chain Mail',
+        label: 'Chain Mail (Stealth)',
         provenance: 'srd-5.2.1',
       },
     ]);
@@ -378,5 +385,139 @@ describe('equipment provenance', () => {
       new Set(['srd-5.2.1']),
     );
     expect(new Set(result.penalties.map((p) => p.provenance))).toEqual(new Set(['srd-5.2.1']));
+  });
+});
+
+describe('armour penalties on an ability check (C2c)', () => {
+  const untrained = defenses(stats({ str: 8 }), 30, { armor: CHAIN_MAIL }, NO_ARMOR_TRAINING);
+  const trained = defenses(stats({ str: 16 }), 30, { armor: CHAIN_MAIL }, ALL);
+
+  it('matches untrained armour by the check’s ability alone', () => {
+    expect(
+      armorCheckEdges(untrained.penalties, { ability: 'strength', skill: 'persuasion' }),
+    ).toEqual([
+      {
+        effect: 'disadvantage',
+        label: 'Chain Mail without Heavy armor training',
+        provenance: 'srd-5.2.1',
+      },
+    ]);
+    expect(
+      armorCheckEdges(untrained.penalties, { ability: 'charisma', skill: 'athletics' }),
+    ).toEqual([]);
+  });
+
+  it('matches the Stealth column on Dexterity (Stealth) only', () => {
+    expect(armorCheckEdges(trained.penalties, { ability: 'dexterity', skill: 'stealth' })).toEqual([
+      { effect: 'disadvantage', label: 'Chain Mail (Stealth)', provenance: 'srd-5.2.1' },
+    ]);
+    expect(armorCheckEdges(trained.penalties, { ability: 'wisdom', skill: 'stealth' })).toEqual([]);
+    expect(armorCheckEdges(trained.penalties, { ability: 'dexterity' })).toEqual([]);
+  });
+
+  it('never counts spellcasting as a check penalty', () => {
+    const all = armorCheckEdges(untrained.penalties, { ability: 'dexterity', skill: 'stealth' });
+    expect(all.map((e) => e.label)).toEqual([
+      'Chain Mail without Heavy armor training',
+      'Chain Mail (Stealth)',
+    ]);
+  });
+});
+
+describe('Advantage and Disadvantage from many sources (SRD 5.2.1 p. 8)', () => {
+  const adv = { effect: 'advantage' as const, label: 'A', provenance: 'srd-5.2.1' as const };
+  const dis = { effect: 'disadvantage' as const, label: 'D', provenance: 'srd-5.2.1' as const };
+
+  it('never stacks and always cancels', () => {
+    expect(edgeOf([])).toBe('none');
+    expect(edgeOf([adv, adv, adv])).toBe('advantage');
+    expect(edgeOf([dis, dis])).toBe('disadvantage');
+    expect(edgeOf([adv, dis, dis, dis])).toBe('none');
+    expect(edgeOf([adv, adv, adv, dis])).toBe('none');
+  });
+});
+
+describe('generated labels fit the edge schema', () => {
+  it('keeps short labels whole and shortens only the name of long ones', () => {
+    expect(boundedLabel('Chain Mail', ' (Stealth)')).toBe('Chain Mail (Stealth)');
+    const long = boundedLabel('x'.repeat(300), ' without Heavy armor training');
+    expect([...long].length).toBe(ROLL_EDGE_LABEL_MAX);
+    expect(long.endsWith('x… without Heavy armor training')).toBe(true);
+    expect([...boundedLabel('y'.repeat(300))].length).toBe(ROLL_EDGE_LABEL_MAX);
+  });
+
+  it('lists helpers in one label, counting the ones that do not fit', () => {
+    expect(helpLabel(['Wren'])).toBe('Help from Wren');
+    expect(helpLabel(['Wren', 'Tam'])).toBe('Help from Wren and Tam');
+    expect(helpLabel(['Wren', 'Tam', 'Ash'])).toBe('Help from Wren, Tam and Ash');
+    const many = helpLabel(Array.from({ length: 30 }, (_, i) => `Companion number ${i + 1}`));
+    expect([...many].length).toBeLessThanOrEqual(ROLL_EDGE_LABEL_MAX);
+    expect(many).toMatch(/^Help from Companion number 1, .* and \d+ more$/);
+    const giant = helpLabel(['z'.repeat(500), 'Tam']);
+    expect([...giant].length).toBeLessThanOrEqual(ROLL_EDGE_LABEL_MAX);
+    expect(giant.endsWith('… and 1 more')).toBe(true);
+  });
+});
+
+describe('labels with astral Unicode characters (owner review of PR 34)', () => {
+  // The installed Zod measures `.max()` on strings in Unicode code points, as these functions do;
+  // a label of 120 code points can be more than 120 UTF-16 code units and still be valid.
+  const ASTRAL = '\u{1F6E1}'; // 🛡, two UTF-16 code units
+  const noLoneSurrogate = (text: string) =>
+    !/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/.test(text);
+  const valid = (label: string, effect: 'advantage' | 'disadvantage' = 'disadvantage') => {
+    const edge = { effect, label, provenance: 'srd-5.2.1' as const };
+    return (
+      RollEdgeSchema.safeParse(edge).success &&
+      DiceRequestSchema.safeParse({
+        purpose: 'ability-check',
+        terms: [{ count: 2, sides: 20, keep: { which: 'lowest', count: 1 } }],
+        modifiers: [],
+        edges: [edge],
+      }).success
+    );
+  };
+
+  it('an armour name with an astral character and 150 more', () => {
+    const name = ASTRAL + 'a'.repeat(150);
+    const untrained = boundedLabel(name, ' without Heavy armor training');
+    const stealth = boundedLabel(name, ' (Stealth)');
+    for (const label of [untrained, stealth]) {
+      expect([...label].length).toBe(ROLL_EDGE_LABEL_MAX);
+      expect(label.length).toBe(ROLL_EDGE_LABEL_MAX + 1);
+      expect(label.startsWith(ASTRAL)).toBe(true);
+      expect(noLoneSurrogate(label)).toBe(true);
+      expect(valid(label)).toBe(true);
+    }
+    expect(untrained.endsWith('… without Heavy armor training')).toBe(true);
+    expect(stealth.endsWith('… (Stealth)')).toBe(true);
+  });
+
+  it('a helper name with an astral character and 109 more', () => {
+    const one = helpLabel([ASTRAL + 'b'.repeat(109)]);
+    const two = helpLabel([ASTRAL + 'b'.repeat(109), 'Tam']);
+    for (const label of [one, two]) {
+      expect([...label].length).toBeLessThanOrEqual(ROLL_EDGE_LABEL_MAX);
+      expect(noLoneSurrogate(label)).toBe(true);
+      expect(valid(label, 'advantage')).toBe(true);
+    }
+    expect(one).toBe(`Help from ${ASTRAL}${'b'.repeat(109)}`);
+    expect(two.endsWith('… and 1 more')).toBe(true);
+  });
+
+  it('names made only of astral characters', () => {
+    const armor = ASTRAL.repeat(200);
+    const labels = [
+      boundedLabel(armor, ' without Medium armor training'),
+      boundedLabel(armor, ' (Stealth)'),
+      helpLabel([ASTRAL.repeat(200)]),
+      helpLabel([ASTRAL.repeat(60), ASTRAL.repeat(60), ASTRAL.repeat(60)]),
+    ];
+    for (const label of labels) {
+      expect([...label].length).toBeLessThanOrEqual(ROLL_EDGE_LABEL_MAX);
+      expect(noLoneSurrogate(label)).toBe(true);
+      expect(valid(label)).toBe(true);
+    }
+    expect(labels[0]!.endsWith(`${ASTRAL}… without Medium armor training`)).toBe(true);
   });
 });
