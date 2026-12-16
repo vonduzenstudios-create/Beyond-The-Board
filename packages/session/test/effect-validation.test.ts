@@ -578,6 +578,114 @@ describe('repeated checks compare what the check is about', () => {
     expect(message(t.commit(second, pick))).toMatch(/^Repeats a settled check/);
   });
 
+  describe('temporary effects: only the effects a bound names count', () => {
+    // A check whose stakes are effects on two creatures: the guard and the second hero.
+    const steady = {
+      ability: 'charisma' as const,
+      skill: 'performance' as const,
+      purpose: 'other' as const,
+      dc: 13,
+      permitted: [
+        {
+          category: 'temporary-effect' as const,
+          targetIds: ['guard', 'hero-2'],
+          effects: ['distracted' as const, 'hindered' as const],
+        },
+      ],
+      outcomes: {
+        success: [
+          {
+            category: 'temporary-effect' as const,
+            targetId: 'guard',
+            effect: 'distracted' as const,
+          },
+        ],
+        failure: [],
+      },
+    };
+
+    /** Puts an effect on (or takes it off) a creature with a no-roll ruling. */
+    function setEffect(t: Table, targetId: string, effect: string, apply = true): void {
+      const a = t.declare('host', 'hero-1', 'improvise', [targetId], 'A moment passes.')!;
+      t.ok(
+        direct(
+          t,
+          a,
+          [{ category: 'temporary-effect', targetId, effect, apply } as ConsequenceInput],
+          'other',
+        ),
+      );
+      finish(t, a);
+    }
+
+    function failSteady(t: Table): number {
+      const a = t.declare('host', 'hero-1', 'improvise', ['guard'], 'I juggle for the guard.')!;
+      t.ok(t.commit(a, steady));
+      t.ok(t.roll('host', a, { method: 'manual', dice: [{ sides: 20, value: 1 }] }));
+      t.ok(t.interpret(a, []));
+      finish(t, a);
+      return a;
+    }
+
+    const retry = (t: Table) =>
+      t.commit(t.declare('host', 'hero-1', 'improvise', ['guard'], 'I juggle again.')!, steady);
+
+    it('records each bounded effect on each bounded target, present or absent, in order', () => {
+      const t = table();
+      const failed = failSteady(t);
+      expect(t.record(failed).stakes).toEqual([
+        'effect:guard:distracted=off',
+        'effect:guard:hindered=off',
+        'effect:hero-2:distracted=off',
+        'effect:hero-2:hindered=off',
+      ]);
+    });
+
+    it('an unrelated effect coming and going on a bounded target does not reopen the check', () => {
+      const t = table();
+      failSteady(t);
+      setEffect(t, 'guard', 'inspired');
+      setEffect(t, 'hero-2', 'inspired');
+      expect(t.state.creatures['guard']?.effects).toEqual(['inspired']);
+      expect(message(retry(t))).toMatch(/^Repeats a settled check/);
+    });
+
+    it('the bounded effect changing on either bounded target reopens it', () => {
+      const first = table();
+      failSteady(first);
+      setEffect(first, 'guard', 'hindered');
+      first.ok(retry(first));
+
+      const second = table();
+      failSteady(second);
+      setEffect(second, 'hero-2', 'hindered');
+      second.ok(retry(second));
+    });
+
+    it('an effect that came and went again leaves the stakes as they were', () => {
+      const t = table();
+      failSteady(t);
+      setEffect(t, 'hero-2', 'hindered');
+      setEffect(t, 'hero-2', 'hindered', false);
+      expect(t.state.creatures['hero-2']?.effects).toEqual([]);
+      expect(message(retry(t))).toMatch(/^Repeats a settled check/);
+    });
+
+    it('save and restore keep the comparison', () => {
+      const t = table();
+      const failed = failSteady(t);
+      setEffect(t, 'guard', 'inspired');
+      const restored = restoreSession(
+        JSON.parse(JSON.stringify(createSaveFile(t.session))),
+        caveContent(),
+      );
+      if (!restored.ok) throw new Error(restored.problems.join('\n'));
+      const state = restored.session.getState();
+      expect(state.adjudications[String(failed)]?.stakes).toEqual(t.record(failed).stakes);
+      expect(state.creatures['guard']?.effects).toEqual(['inspired']);
+    });
+  });
+
   it('save and restore keep what the failed check was about', () => {
     const t = table();
     failPlea(t);
