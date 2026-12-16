@@ -25,15 +25,21 @@ import {
   startingEquipmentProblems,
   type CreatureTemplate,
 } from './creature';
+import { subclassLevelProblems } from './build';
 import { itemDefinitionProblems, ItemDefinitionSchema, type ItemDefinition } from './item';
 import {
   BackgroundDefinitionSchema,
   backgroundProblems,
+  choiceLevel,
+  ClassDefinitionSchema,
   FeatDefinitionSchema,
   SpeciesDefinitionSchema,
+  SubclassDefinitionSchema,
   type BackgroundDefinition,
+  type ClassDefinition,
   type FeatDefinition,
   type SpeciesDefinition,
+  type SubclassDefinition,
 } from './origins';
 import { assembleAdventures, parseHandout, type Handout } from './module';
 import {
@@ -57,6 +63,10 @@ export interface ContentBundle {
   readonly feats: ReadonlyMap<string, FeatDefinition>;
   /** Species (C3b). */
   readonly species: ReadonlyMap<string, SpeciesDefinition>;
+  /** Class features (C3d); a class without a file has only its core traits. */
+  readonly classes: ReadonlyMap<string, ClassDefinition>;
+  /** Subclasses (C3d). */
+  readonly subclasses: ReadonlyMap<string, SubclassDefinition>;
   /** Handouts by adventure id (ADR 0024, R7). Omitted: none. */
   readonly handouts?: ReadonlyMap<string, readonly Handout[]>;
   /**
@@ -93,6 +103,10 @@ export interface RawContent {
   readonly feats?: readonly RawContentFile[];
   /** `species/*.json` (C3b). Omitted: none. */
   readonly species?: readonly RawContentFile[];
+  /** `classes/*.json` (C3d). Omitted: none. */
+  readonly classes?: readonly RawContentFile[];
+  /** `subclasses/*.json` (C3d). Omitted: none. */
+  readonly subclasses?: readonly RawContentFile[];
 }
 
 /** Content from two roots, public first: the private root is merged in on the server only. */
@@ -110,6 +124,8 @@ export function mergeRawContent(first: RawContent, second: RawContent): RawConte
     backgrounds: both(first.backgrounds, second.backgrounds),
     feats: both(first.feats, second.feats),
     species: both(first.species, second.species),
+    classes: both(first.classes, second.classes),
+    subclasses: both(first.subclasses, second.subclasses),
   };
 }
 
@@ -164,6 +180,8 @@ export function loadContent(raw: RawContent): ContentLoadResult {
     backgrounds: raw.backgrounds ?? [],
     feats: raw.feats ?? [],
     species: raw.species ?? [],
+    classes: raw.classes ?? [],
+    subclasses: raw.subclasses ?? [],
   };
   for (const [kind, files] of Object.entries(shared)) {
     for (const file of files) {
@@ -196,6 +214,8 @@ export function loadContent(raw: RawContent): ContentLoadResult {
   const backgrounds = parseAll(raw.backgrounds ?? [], BackgroundDefinitionSchema, problems);
   const feats = parseAll(raw.feats ?? [], FeatDefinitionSchema, problems);
   const species = parseAll(raw.species ?? [], SpeciesDefinitionSchema, problems);
+  const classes = parseAll(raw.classes ?? [], ClassDefinitionSchema, problems);
+  const subclasses = parseAll(raw.subclasses ?? [], SubclassDefinitionSchema, problems);
 
   const defaults = [...gameMasters.values()].filter((gm) => gm.isDefault);
   if (gameMasters.size > 0 && defaults.length !== 1) {
@@ -224,7 +244,24 @@ export function loadContent(raw: RawContent): ContentLoadResult {
   for (const { id, message } of backgroundProblems(backgrounds, feats)) {
     problems.push({ path: `backgrounds/${id}`, message });
   }
-  const catalog = { items, backgrounds, feats, species };
+  for (const subclass of subclasses.values()) {
+    const owner = classes.get(subclass.class);
+    if (!owner) {
+      problems.push({
+        path: `subclasses/${subclass.id}`,
+        message: `class "${subclass.class}" has no definition`,
+      });
+      continue;
+    }
+    // Every subclass choice of the class is the level the subclass is gained at.
+    for (const choice of owner.choices) {
+      if (choice.kind !== 'subclass') continue;
+      for (const message of subclassLevelProblems(subclass, choiceLevel(choice, owner.features))) {
+        problems.push({ path: `subclasses/${subclass.id}`, message });
+      }
+    }
+  }
+  const catalog = { items, backgrounds, feats, species, classes, subclasses };
   for (const template of creatures.values()) {
     const origins = characterBuildProblems(template, catalog);
     for (const message of origins) {
@@ -249,6 +286,8 @@ export function loadContent(raw: RawContent): ContentLoadResult {
       backgrounds,
       feats,
       species,
+      classes,
+      subclasses,
       handouts,
       privateAdventures,
     },

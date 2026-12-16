@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "id": "archery",
+  "name": "Archery",
+  "category": "fighting-style",
+  "provenance": "srd-5.2.1",
+  "reference": {
+    "document": "srd-5.2.1",
+    "page": 87
+  },
+  "description": "Fighting Style Feat (Prerequisite: Fighting Style Feature)\nYou gain a +2 bonus to attack rolls you make with Ranged weapons.",
+  "prerequisite": {
+    "feature": "fighting-style"
+  },
+  "benefits": [
+    {
+      "name": "Archery",
+      "summary": "+2 to attack rolls with Ranged weapons.",
+      "automation": {
+        "status": "calculated"
+      },
+      "grants": [
+        {
+          "kind": "ranged-attack-bonus",
+          "value": 2
+        }
+      ]
+    }
+  ]
+}

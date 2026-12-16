@@ -233,7 +233,7 @@ export function armorClass(
     ...contributions.flatMap((c) => (c.target === 'armor-class-base' ? [c.base] : [])),
   ].filter((base) => baseEligible(base, worn));
   const bonuses = contributions.flatMap((c): RollModifier[] =>
-    c.target === 'armor-class'
+    c.target === 'armor-class' && (!c.requires?.armor || worn.armor)
       ? [{ value: c.value, label: c.label, provenance: c.provenance }]
       : [],
   );
@@ -300,6 +300,12 @@ export type Penalty = Extract<
 export interface Defenses {
   readonly armorClass: ArmorClassResult;
   readonly speed: ReturnType<typeof derivedSpeed>;
+  /** A Climb Speed equal to the Speed, with what gives it (Second-Story Work); usually absent. */
+  readonly climbSpeed?: {
+    readonly total: number;
+    readonly label: string;
+    readonly provenance: Provenance;
+  };
   readonly penalties: readonly Penalty[];
   /** Worn items that give nothing, and why (a Shield without Shield training). */
   readonly ignored: readonly string[];
@@ -319,9 +325,14 @@ export function defenses(
   choose?: string,
 ): Defenses {
   const contributions = [...equipmentContributions(stats, worn, training), ...other];
+  const speed = derivedSpeed(speedFeet, contributions);
+  const climb = contributions.find((c) => c.target === 'climb-speed');
   return {
     armorClass: armorClass(stats, worn, contributions, choose),
-    speed: derivedSpeed(speedFeet, contributions),
+    speed,
+    ...(climb
+      ? { climbSpeed: { total: speed.total, label: climb.label, provenance: climb.provenance } }
+      : {}),
     penalties: contributions.filter(
       (c): c is Penalty =>
         c.target === 'd20-tests' || c.target === 'ability-check' || c.target === 'spellcasting',

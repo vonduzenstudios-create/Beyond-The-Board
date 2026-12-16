@@ -1,0 +1,35 @@
+{
+  "schemaVersion": 1,
+  "id": "ability-score-improvement",
+  "name": "Ability Score Improvement",
+  "category": "general",
+  "provenance": "srd-5.2.1",
+  "reference": {
+    "document": "srd-5.2.1",
+    "page": 87
+  },
+  "description": "General Feat (Prerequisite: Level 4+)\nIncrease one ability score of your choice by 2, or increase two ability scores of your choice by 1. This feat can’t increase an ability score above 20.\nRepeatable. You can take this feat more than once.",
+  "repeatable": true,
+  "prerequisite": {
+    "level": 4
+  },
+  "choices": [
+    {
+      "id": "increase",
+      "kind": "ability-increase",
+      "from": "any",
+      "patterns": [[2], [1, 1]],
+      "maximum": 20
+    }
+  ],
+  "benefits": [
+    {
+      "name": "Ability Score Improvement",
+      "summary": "+2 to one ability score or +1 to two, to a maximum of 20.",
+      "automation": {
+        "status": "applied"
+      },
+      "uses": ["increase"]
+    }
+  ]
+}
