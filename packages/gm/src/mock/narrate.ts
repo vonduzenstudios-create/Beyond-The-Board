@@ -9,7 +9,8 @@ import { fill, pick, voiceFor, type Voice } from './voices';
  * The mock GM's narration: the GM's voice around the confirmed facts. Reads only the narration
  * context, so it can say nothing the recipients may not know.
  */
-export function mockNarration(context: NarrationContext, recall?: MockRecall): string {
+export function mockNarration(context: NarrationContext, notes: MockNotes = {}): string {
+  const recall = notes.recall;
   const voice = voiceFor(context.gm);
   const seed = `${context.gm.id}:${context.adjudicationId}`;
   const aimed = new Set(context.intent.targetIds);
@@ -78,6 +79,13 @@ export function mockNarration(context: NarrationContext, recall?: MockRecall): s
       : undefined;
   if (repeated) {
     result.push(`${repeated.name}: "${repeated.text}"`);
+  } else if (
+    notes.answer !== undefined &&
+    !rolled &&
+    context.outcomes.length === 0 &&
+    context.interactionText === undefined
+  ) {
+    result.push(notes.answer);
   } else if (!rolled && context.outcomes.length === 0 && context.interactionText === undefined) {
     result.push(
       context.intent.type === 'search'

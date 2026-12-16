@@ -11,7 +11,7 @@ import {
   type SessionState,
   type SessionWorld,
 } from '@btb/session';
-import { creatureName } from './context';
+import { creatureName, knownThings } from './context';
 import { possessionProblem } from './possession-prose';
 
 /**
@@ -74,14 +74,30 @@ export function groundingProblem(
     ),
   );
 
+  // What the audience already knows word for word (an NPC's told line, a found clue) is not news,
+  // and a word that also names something the party can see ("board", "gold") names that instead.
+  const unheard = withoutKnownText(world, state, record.actorId, prose, audience);
+  const seenWords = new Set(
+    world.adventure.objects
+      .filter(
+        (object) =>
+          object.locationId === actor.locationId &&
+          !objectConcealed(world, state, object) &&
+          isObjectVisibleToParty(world, state, object),
+      )
+      .flatMap(wordsFor),
+  );
+
   for (const object of world.adventure.objects) {
     if (object.locationId !== actor.locationId) continue;
     const words = wordsFor(object);
     if (words.length === 0) continue;
-    const named = new RegExp(`\\b${anyOf(words)}\\b`);
     const hidden = objectConcealed(world, state, object);
     if (hidden) {
-      if (named.test(prose)) return `It names ${object.id}, which the party has not found.`;
+      const own = words.filter((word) => !seenWords.has(word));
+      if (own.length > 0 && new RegExp(`\\b${anyOf(own)}\\b`).test(unheard)) {
+        return `It names ${object.id}, which the party has not found.`;
+      }
       continue;
     }
     if (!isObjectVisibleToParty(world, state, object) && !record.targetIds.includes(object.id)) {
@@ -153,4 +169,31 @@ function disguiseProblem(
 /** Whose knowledge counts for a narration heard by this audience. */
 export function holdersFor(audience: Holder): HolderKey[] {
   return audience.kind === 'party' ? ['party'] : ['party', `character:${audience.characterId}`];
+}
+
+/**
+ * The prose with every passage the audience already knows word for word taken out: what an NPC
+ * told them and the clues they found (the slice, issue #95). Repeating an NPC's own line, which
+ * may mention gold or a box in passing, reveals nothing new.
+ */
+function withoutKnownText(
+  world: SessionWorld,
+  state: SessionState,
+  actorId: string,
+  prose: string,
+  audience: Holder,
+): string {
+  const things = knownThings(world, state, actorId).filter(
+    (thing) => audience.kind === 'character' || thing.knownBy === 'party',
+  );
+  let rest = prose;
+  for (const thing of things) {
+    // Sentence by sentence, since narration is checked as each sentence arrives.
+    const text = thing.text.toLowerCase().replace(/[’']/g, "'");
+    for (const sentence of text.match(/[^.!?]+[.!?]*/g) ?? []) {
+      const trimmed = sentence.trim();
+      if (trimmed.length >= 12) rest = rest.split(trimmed).join(' ');
+    }
+  }
+  return rest;
 }
