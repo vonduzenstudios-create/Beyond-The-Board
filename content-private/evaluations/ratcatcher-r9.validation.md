@@ -1,6 +1,6 @@
 # R9 Ratcatcher probes: offline validation evidence
 
-Recorded 2026-12-16 at the pin in ratcatcher-r9.baseline.json (engine commit 415254d on the R9 PR branch, content bdbba74). No model was called. Mock answers say nothing about a live model's quality, latency or reliability.
+Recorded 2026-12-16 at the pin in ratcatcher-r9.baseline.json (engine commit e7d6b5f on the R9 PR branch, content bdbba74). No model was called. Mock answers say nothing about a live model's quality, latency or reliability.
 
 ## Reference rulings (`pnpm eval:gm --set content-private/evaluations/ratcatcher-r9.json --content-private content-private --reference`)
 
