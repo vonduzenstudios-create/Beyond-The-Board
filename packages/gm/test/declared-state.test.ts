@@ -157,7 +157,12 @@ describe('path D eligibility reads what the party has found (ADR 0024)', () => {
       adventures: [
         {
           path: 'adventures/test/adventure.json',
-          data: adventureData({ schemaVersion: 2, objective: undefined, objectives: [objective] }),
+          data: adventureData({
+            schemaVersion: 2,
+            objective: undefined,
+            objectives: [objective],
+            gmBriefing: undefined,
+          }),
         },
       ],
     });
@@ -198,7 +203,15 @@ describe('path D eligibility reads what the party has found (ADR 0024)', () => {
   it('the version 1 objective discloses its own object, as it always has', () => {
     // The fixture's shorthand objective is the same chest, unseen: it is the stated quest target.
     const raw = rawContent();
-    const result = loadContent(raw);
+    const result = loadContent({
+      ...raw,
+      adventures: [
+        {
+          path: 'adventures/test/adventure.json',
+          data: adventureData({ gmBriefing: undefined }),
+        },
+      ],
+    });
     if (!result.ok) throw new Error(result.problems.map((p) => p.message).join('\n'));
     const w = createWorld(result.bundle, 'test-dungeon');
     const state = createInitialState(w, {

@@ -78,6 +78,7 @@ export {
   observerOf,
   primaryRegionOf,
   regionName,
+  roomLinesNow,
   roomOf,
   type Observer,
   type RoomDescription,

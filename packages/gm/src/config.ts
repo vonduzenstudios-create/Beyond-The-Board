@@ -38,6 +38,17 @@ export const GmConfigSchema = z.object({
    * resent unless this is true (ADR 0017 section 6).
    */
   resendUnknownOutcomes: z.boolean().default(false),
+  /**
+   * How much descriptive content goes to the model (ADR 0024 §3, R4b). `lean` drops the primer's
+   * tone, room GM notes, NPC goals, limits, voice, stated ignorance and topic texts; everything
+   * mechanical is identical in both.
+   */
+  contextRichness: z.enum(['full', 'lean']).default('full'),
+  /**
+   * Estimated tokens the per-turn part of a ruling context may take before descriptive fields
+   * are trimmed, farthest first (ADR 0024 §3). Mechanical facts are never trimmed.
+   */
+  contextBudgetTokens: z.number().int().min(500).max(50_000).default(3000),
 });
 export type GmConfig = z.infer<typeof GmConfigSchema>;
 export type GmConfigInput = z.input<typeof GmConfigSchema>;

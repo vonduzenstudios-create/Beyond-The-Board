@@ -16,7 +16,11 @@ import {
   interpretationContext,
   narrationSafeAdventure,
   type AdjudicationContext,
+  type ContextOptions,
   type InterpretationContext,
+  reportSummary,
+  type ContextReport,
+  type ContextSummary,
 } from './context';
 import {
   AdjudicationDecisionSchema,
@@ -29,6 +33,7 @@ import { localRuling } from './local-rulings';
 import {
   deterministicSummary,
   narrationContext,
+  narrationReport,
   outcomeEvents,
   readingTimeMs,
   type NarrationContext,
@@ -78,9 +83,43 @@ export interface CallMetric {
   readonly firstShownMs?: number;
   readonly usage: ProviderUsage;
   readonly usd: number;
+  /** The context sent: estimated size, budget, richness and what was trimmed (ADR 0024, R4b). */
+  readonly context?: ContextSummary;
   readonly outcome:
     'ok' | 'invalid' | 'rejected' | 'repeated' | 'ungrounded' | 'timeout' | 'error' | 'recorded';
 }
+
+/**
+ * Server-only diagnostics (ADR 0024, R4b): what each model call received, the narration and its
+ * authoritative outcomes, and authoring gaps the GM noted. Never sent to players.
+ */
+export type GmDiagnostic =
+  | {
+      readonly kind: 'context';
+      readonly adjudicationId: number;
+      readonly stage: CallStage;
+      readonly attempt: number;
+      readonly report: ContextReport;
+      /** Exactly what the provider was given. */
+      readonly context: unknown;
+    }
+  | {
+      readonly kind: 'narration';
+      readonly adjudicationId: number;
+      /** Where the shown text came from. */
+      readonly source: 'model' | 'held' | 'template';
+      readonly report: ContextReport;
+      /** The narration context: outcomes, scene and knowledge as narration received them. */
+      readonly context: NarrationContext;
+      readonly text: string;
+    }
+  | {
+      readonly kind: 'authoring-gap';
+      readonly adjudicationId: number;
+      readonly stage: CallStage;
+      readonly attempt: number;
+      readonly note: string;
+    };
 
 export interface OrchestratorOptions {
   readonly provider: GmProvider;
@@ -90,6 +129,8 @@ export interface OrchestratorOptions {
   readonly responses?: ResponseStore;
   readonly onError?: (error: unknown, where: string) => void;
   readonly onMetric?: (metric: CallMetric) => void;
+  /** Server-only diagnostics; players never see them. */
+  readonly onDiagnostic?: (entry: GmDiagnostic) => void;
 }
 
 type Answer =
@@ -115,6 +156,7 @@ const RETRY_NOTES_KEPT = 4;
 
 /** Prose an answer carries that does not change what it proposes. */
 const PROSE_KEYS = new Set([
+  'authoringGap',
   'narration',
   'reason',
   'question',
@@ -168,6 +210,9 @@ export function narrationSafe(context: InterpretationContext): InterpretationCon
     known: context.known.filter((thing) => thing.knownBy === 'party'),
     scene: {
       ...context.scene,
+      room: context.scene.room
+        ? (({ gmNotes: _notes, searchFinds: _finds, ...room }) => room)(context.scene.room)
+        : null,
       creatures: context.scene.creatures.map(
         ({ gmNotes: _notes, knows: _knows, mind: _mind, carriesKeyTo: _keys, ...rest }) => rest,
       ),
@@ -227,6 +272,8 @@ export function isNarrationSafe(context: AdjudicationContext): boolean {
     // What the actor alone knows may be private to their player (ADR 0027).
     context.known.every((thing) => thing.knownBy === 'party') &&
     context.scene.secrets.length === 0 &&
+    context.scene.room?.gmNotes === undefined &&
+    context.scene.room?.searchFinds === undefined &&
     context.scene.creatures.every(
       (c) => !c.gmNotes && !c.knows?.length && !c.mind && !c.carriesKeyTo?.length,
     ) &&
@@ -243,6 +290,7 @@ export class GmOrchestrator {
   private readonly responses: ResponseStore;
   private readonly onError: (error: unknown, where: string) => void;
   private readonly onMetric: (metric: CallMetric) => void;
+  private readonly onDiagnostic: (entry: GmDiagnostic) => void;
 
   /** Stage tasks running now, by `adjudicationId:stage`. */
   private readonly running = new Map<string, Promise<void>>();
@@ -275,6 +323,7 @@ export class GmOrchestrator {
     this.responses = options.responses ?? memoryResponseStore();
     this.onError = options.onError ?? (() => undefined);
     this.onMetric = options.onMetric ?? (() => undefined);
+    this.onDiagnostic = options.onDiagnostic ?? (() => undefined);
   }
 
   /**
@@ -527,6 +576,31 @@ export class GmOrchestrator {
     });
   }
 
+  /** How ruling contexts are built, from configuration (ADR 0024, R4b). */
+  private get contextOptions(): ContextOptions {
+    return {
+      richness: this.config.contextRichness,
+      budgetTokens: this.config.contextBudgetTokens,
+    };
+  }
+
+  /** Logs a context sent to the model (server-only diagnostics). */
+  private logContext(
+    meta: { adjudicationId: number; stage: CallStage; attempt: number },
+    report: ContextReport,
+    context: unknown,
+  ): void {
+    this.onDiagnostic({ kind: 'context', ...meta, report, context });
+  }
+
+  /** An `authoringGap` note goes to the author's diagnostics only, never into the session. */
+  private reportGap(
+    meta: { adjudicationId: number; stage: CallStage; attempt: number },
+    note: string | undefined,
+  ): void {
+    if (note) this.onDiagnostic({ kind: 'authoring-gap', ...meta, note });
+  }
+
   // --- Adjudication stage -----------------------------------------------------------------------
 
   private async adjudicate(adjudicationId: number): Promise<void> {
@@ -544,7 +618,16 @@ export class GmOrchestrator {
     if (!current || current.status !== 'pending') return;
     const key = requestKey(adjudicationId, 'adjudication', attempt);
     const ref = { adjudicationId, stage: 'adjudication' as const, attempt };
-    const meta = { adjudicationId, stage: 'adjudication' as const, attempt };
+    let meta: {
+      adjudicationId: number;
+      stage: 'adjudication';
+      attempt: number;
+      context?: ContextSummary;
+    } = {
+      adjudicationId,
+      stage: 'adjudication' as const,
+      attempt,
+    };
 
     // Authored beats and engine facts first: no model call, no roll.
     if (!this.localTried.has(adjudicationId)) {
@@ -566,14 +649,17 @@ export class GmOrchestrator {
     }
 
     const notes = this.retryNotes.get(`${adjudicationId}:adjudication`);
-    const { context: retrieved } = adjudicationContext(
+    const { context: retrieved, report } = adjudicationContext(
       this.port.world,
       this.port.state(),
       current,
       attempt,
       path,
+      this.contextOptions,
     );
     const context = notes?.length ? { ...retrieved, retry: { problems: [...notes] } } : retrieved;
+    meta = { ...meta, context: reportSummary(report) };
+    this.logContext(meta, report, context);
     const answer = await this.call(key, meta, { stage: 'adjudication', context }, () =>
       this.provider.adjudicate(context),
     );
@@ -589,6 +675,7 @@ export class GmOrchestrator {
       return this.retryOrGiveUp(ref, 'adjudication', 'invalid');
     }
     const decision = parsed.data;
+    this.reportGap(meta, decision.authoringGap);
     if (decision.kind === 'ask_clarification' && current.clarification) {
       // One question per action: a second one would stall the table.
       this.note(
@@ -815,12 +902,13 @@ export class GmOrchestrator {
     }
     const current = this.record(adjudicationId);
     if (!current || current.status !== 'rolled') return;
-    const { context: retrieved } = interpretationContext(
+    const { context: retrieved, report } = interpretationContext(
       this.port.world,
       this.port.state(),
       current,
       attempt,
       path,
+      this.contextOptions,
     );
     const notes = this.retryNotes.get(`${adjudicationId}:interpretation`);
     const context = notes?.length ? { ...retrieved, retry: { problems: [...notes] } } : retrieved;
@@ -833,12 +921,14 @@ export class GmOrchestrator {
       path === 'C' &&
       !checkNamesHiddenState(context.check, context.adventure) &&
       !hiddenStateInNotes(context.adventure, notes);
+    const safe = combined ? narrationSafe(context) : context;
     const meta = {
       adjudicationId,
       stage: combined ? ('interpret-and-narrate' as const) : ('interpretation' as const),
       attempt,
+      context: reportSummary(report),
     };
-    const safe = combined ? narrationSafe(context) : context;
+    this.logContext(meta, report, safe);
     const request: ProviderRequest = combined
       ? { stage: 'interpret-and-narrate', context: safe }
       : { stage: 'interpretation', context: safe };
@@ -856,6 +946,7 @@ export class GmOrchestrator {
       this.note(adjudicationId, 'interpretation', schemaProblem(parsed.error));
       return this.retryOrGiveUp(ref, 'interpretation', 'invalid');
     }
+    this.reportGap(meta, parsed.data.authoringGap);
     const proposal = proposalKey(parsed.data.consequences);
     if (this.rejectedAnswers.get(`${adjudicationId}:interpretation`)?.has(proposal)) {
       this.metric(meta, 'repeated');
@@ -897,6 +988,12 @@ export class GmOrchestrator {
       record,
       events,
       this.declineReasons.get(adjudicationId),
+      this.config.contextRichness,
+    );
+    const report = narrationReport(
+      context,
+      this.config.contextBudgetTokens,
+      this.config.contextRichness,
     );
     const holder = context.audience;
     const held = this.held.get(adjudicationId);
@@ -916,17 +1013,22 @@ export class GmOrchestrator {
       this.metric({ adjudicationId, stage: 'narration', attempt: 0 }, 'ungrounded');
     }
     let text: string;
+    let source: 'model' | 'held' | 'template';
     if (held && !heldProblem && (!held.requireAllApplied || context.unapplied === 0)) {
       text = held.text;
+      source = 'held';
       this.port.streamNarration(adjudicationId, holder, text, false);
     } else if (templated) {
       text = deterministicSummary(context);
+      source = 'template';
       this.port.streamNarration(adjudicationId, holder, text, false);
     } else {
       // Streamed prose is checked sentence by sentence before anyone reads or hears it, so what
       // was shown is exactly what is committed (chat, replay and speech agree).
-      text = await this.streamFromProvider(context, holder, ungrounded);
+      source = 'model';
+      text = await this.streamFromProvider(context, holder, ungrounded, report);
     }
+    this.onDiagnostic({ kind: 'narration', adjudicationId, source, report, context, text });
     this.port.streamNarration(adjudicationId, holder, '', true);
     this.submit({
       id: `adj:${adjudicationId}:narration:deliver`,
@@ -952,10 +1054,16 @@ export class GmOrchestrator {
     context: NarrationContext,
     holder: Holder,
     ungrounded: (prose: string) => string | undefined,
+    report: ContextReport,
   ): Promise<string> {
     const adjudicationId = context.adjudicationId;
     const key = `adj:${adjudicationId}:narration:1`;
-    const meta = { adjudicationId, stage: 'narration' as const, attempt: 1 };
+    const meta = {
+      adjudicationId,
+      stage: 'narration' as const,
+      attempt: 1,
+      context: reportSummary(report),
+    };
     const fallback = deterministicSummary(context);
     if (this.spend.statusOf(key) === 'unknown' && !this.config.resendUnknownOutcomes)
       return fallback;

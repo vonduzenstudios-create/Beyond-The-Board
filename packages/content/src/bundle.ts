@@ -14,6 +14,8 @@ import {
   npcKnows,
   npcTopic,
   npcUsesV2,
+  PRIMER_MAX_CHARS,
+  roomUsesV2,
   type Adventure,
 } from './adventure';
 import { conditionLeaves, type Condition } from './conditions';
@@ -196,12 +198,25 @@ function checkDeclaredState(
     adventure.objectives.length > 0 ||
     adventure.endings.length > 0 ||
     adventure.interactions.length > 0 ||
+    adventure.primer !== undefined ||
+    adventure.rooms.some(roomUsesV2) ||
     adventure.placements.some((placement) => placement.npc && npcUsesV2(placement.npc));
   if (usesV2 && adventure.schemaVersion < 2) {
     problems.push({
       path,
-      message: 'state, objectives, endings, interactions and NPC knowledge need schemaVersion 2',
+      message:
+        'state, objectives, endings, interactions, NPC knowledge, the primer and room lines, notes or finds need schemaVersion 2',
     });
+  }
+  if (adventure.primer) {
+    const { premise, tone, rules, offMap } = adventure.primer;
+    const size = [premise, tone ?? '', ...rules, offMap ?? ''].join('').length;
+    if (size > PRIMER_MAX_CHARS) {
+      problems.push({
+        path,
+        message: `the primer is ${size} characters; keep it under ${PRIMER_MAX_CHARS} (about 600 tokens) and move detail to rooms, objects and NPCs`,
+      });
+    }
   }
   if (adventure.objective && adventure.objectives.length > 0) {
     problems.push({ path, message: 'use either "objective" or "objectives", not both' });
@@ -285,6 +300,11 @@ function checkDeclaredState(
     check(`objective "${objective.id}"`, objective.completeWhen, objective.id);
   }
   for (const ending of adventure.endings) check(`ending "${ending.id}"`, ending.when);
+  for (const room of adventure.rooms) {
+    room.lines.forEach((line, index) =>
+      check(`room "${room.locationId}/${room.regionId}" line ${index + 1}`, line.when),
+    );
+  }
 
   const usesActor = adventure.interactions.some((interaction) =>
     [...interaction.success, ...interaction.failure].some(

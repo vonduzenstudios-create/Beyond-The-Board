@@ -1,4 +1,4 @@
-import { mkdirSync } from 'node:fs';
+import { appendFileSync, mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import {
   NO_USAGE,
@@ -7,6 +7,7 @@ import {
   type ResponseStore,
   type SpendEntry,
   type SpendStore,
+  type GmDiagnostic,
 } from '@btb/gm';
 import { z } from 'zod';
 import type { AppendFile } from '../journal';
@@ -117,5 +118,34 @@ export function openResponseStore(
       },
       close: () => log.close(),
     },
+  };
+}
+
+/**
+ * GM diagnostics for one session (ADR 0024, R4b): every context a model call received, each
+ * narration with its authoritative outcomes, and authoring gaps. Server-only, beside the session's
+ * journal, so it moves aside with the session. No credentials ever enter a context. Best effort:
+ * a failed write is reported and never stops play.
+ */
+export function diagnosticsLogPath(sessionDir: string): string {
+  return join(sessionDir, 'gm-diagnostics.jsonl');
+}
+
+export function diagnosticsWriter(
+  sessionDir: string,
+  now: () => number = Date.now,
+  onError: (error: unknown) => void = (error) => console.error('[gm] diagnostics', error),
+): (entry: GmDiagnostic, profile: string) => void {
+  const path = diagnosticsLogPath(sessionDir);
+  return (entry, profile) => {
+    try {
+      mkdirSync(dirname(path), { recursive: true });
+      appendFileSync(
+        path,
+        `${JSON.stringify({ at: new Date(now()).toISOString(), profile, ...entry })}\n`,
+      );
+    } catch (error) {
+      onError(error);
+    }
   };
 }

@@ -1,16 +1,16 @@
 import type { InteractiveObject } from '@btb/content';
 import type { GameEvent } from '@btb/protocol';
-import { itemKey, objectBlocksPassage, type ItemRef } from '@btb/rules';
+import { objectBlocksPassage } from '@btb/rules';
 import {
   isObjectVisibleToParty,
   objectConcealed,
   regionIdsOf,
-  visiblePossessions,
   type AdjudicationRecord,
   type SessionState,
   type SessionWorld,
 } from '@btb/session';
 import { creatureName } from './context';
+import { possessionProblem } from './possession-prose';
 
 /**
  * A check of GM prose against engine facts, before the table reads it (docs/AI_GM_SPEC.md,
@@ -46,16 +46,6 @@ const HIDDEN =
   "(?:still hidden|remains? hidden|stays? hidden|no sign|nowhere to be|cannot find|can't find|could not find|couldn't find|is not there|isn't there|vanishe[sd]|hidden again|undiscovered)";
 const ARRIVES =
   '(?:walks|steps|comes|crosses|hurries|shuffles|kneels|crouches|joins you|stands beside you|is beside you|next to you|at your side|runs (?:his|her|their) hands?|presses|examines|studies the)';
-
-const HOLDS =
-  '(?:holds?|holding|clutch(?:es|ing)?|grips?|gripping|clasps?|clasping|carr(?:y|ies|ying)|cradles?|jangles?|jangling|wears?|wearing|keeps?|still has|has still|clings? to|clutched|gripped|clasped|held)';
-
-/** Words that name an item: its object's name and aliases, and "key" for a key. */
-function itemWords(world: SessionWorld, item: ItemRef): string[] {
-  const object = world.adventure.objects.find((candidate) => candidate.id === item.objectId);
-  if (item.kind === 'key') return ['key', 'keys'];
-  return object ? wordsFor(object) : [];
-}
 
 /** Words of the machinery, never of the world. Generic, not tied to any adventure. */
 const INTERNAL =
@@ -122,25 +112,8 @@ export function groundingProblem(
     }
   }
 
-  for (const creature of Object.values(state.creatures)) {
-    if (creature.locationId !== actor.locationId) continue;
-    const { handedOver } = visiblePossessions(world, state, creature.entityId);
-    if (handedOver.length === 0) continue;
-    const name = creatureName(world, creature).toLowerCase();
-    const first = name.split(/\s+/).filter((word) => !['old', 'the', 'a'].includes(word))[0];
-    const names = [name, ...(first && first.length >= 3 ? [first] : [])];
-    for (const { item } of handedOver) {
-      const words = itemWords(world, item);
-      if (words.length === 0) continue;
-      if (
-        new RegExp(
-          `\\b${anyOf(names)}\\b${SENTENCE}\\b${HOLDS}\\b${SENTENCE}\\b${anyOf(words)}\\b`,
-        ).test(prose)
-      ) {
-        return `It has ${creature.entityId} still holding ${itemKey(item)}, which it handed over.`;
-      }
-    }
-  }
+  const possession = possessionProblem(world, state, actor.locationId, text);
+  if (possession) return possession;
 
   const internal = INTERNAL.exec(prose);
   if (internal) return `It uses internal wording ("${internal[0]}").`;

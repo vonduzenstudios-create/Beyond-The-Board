@@ -8,6 +8,12 @@ import { z } from 'zod';
  */
 const Text = z.string().trim().min(1);
 
+/**
+ * A consequential fact the adventure did not supply (ADR 0024 §3): a note for the author, logged
+ * on the server and never shown to players. Incidental detail the GM invents needs none.
+ */
+const AuthoringGap = Text.max(280).optional();
+
 export const AdjudicationDecisionSchema = z.discriminatedUnion('kind', [
   z.object({
     kind: z.literal('resolve_without_roll'),
@@ -21,9 +27,14 @@ export const AdjudicationDecisionSchema = z.discriminatedUnion('kind', [
     interactionId: ContentIdSchema.optional(),
     /** Path D: narration written from the narration-safe part of the context. */
     narration: Text.max(4000).optional(),
+    authoringGap: AuthoringGap,
   }),
-  z.object({ kind: z.literal('decline'), reason: Text.max(500) }),
-  z.object({ kind: z.literal('ask_clarification'), question: Text.max(500) }),
+  z.object({ kind: z.literal('decline'), reason: Text.max(500), authoringGap: AuthoringGap }),
+  z.object({
+    kind: z.literal('ask_clarification'),
+    question: Text.max(500),
+    authoringGap: AuthoringGap,
+  }),
   z
     .object({
       kind: z.literal('request_check'),
@@ -34,6 +45,7 @@ export const AdjudicationDecisionSchema = z.discriminatedUnion('kind', [
        */
       interactionId: ContentIdSchema.optional(),
       check: CheckSpecSchema.extend({ purpose: ActionPurposeSchema }).optional(),
+      authoringGap: AuthoringGap,
     })
     .refine((decision) => decision.check !== undefined || decision.interactionId !== undefined, {
       message: 'request_check needs a check, an interactionId or both',
@@ -44,11 +56,13 @@ export type AdjudicationDecisionInput = z.input<typeof AdjudicationDecisionSchem
 
 export const InterpretationDecisionSchema = z.object({
   consequences: z.array(ConsequenceSchema).max(6),
+  authoringGap: AuthoringGap,
 });
 export type InterpretationDecision = z.infer<typeof InterpretationDecisionSchema>;
 
 export const InterpretAndNarrateDecisionSchema = z.object({
   consequences: z.array(ConsequenceSchema).max(6),
   narration: Text.max(4000),
+  authoringGap: AuthoringGap,
 });
 export type InterpretAndNarrateDecision = z.infer<typeof InterpretAndNarrateDecisionSchema>;

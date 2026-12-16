@@ -7,6 +7,7 @@ import {
   purposeProblem,
   type ActionPurpose,
   type CheckSpec,
+  type ObjectState,
   type Consequence,
   type ConsequenceBound,
 } from '@btb/rules';
@@ -25,6 +26,7 @@ import {
 import {
   applyConsequences,
   dealsWith,
+  applicabilityProblem,
   engineLimitProblem,
   intentLimitProblem,
   type ApplyHow,
@@ -197,11 +199,13 @@ function worldProblem(
   consequences: readonly Consequence[],
   how: ApplyHow,
   authored = false,
+  purpose?: ActionPurpose,
 ): string | undefined {
   const outcome = applyConsequences(world, state, actorId, consequences, {
     targetIds: record.targetIds,
     how,
     ...(authored ? { authored: true } : {}),
+    ...(purpose ? { purpose } : {}),
   });
   const failed = outcome.notApplied.find((item) => item.kind === 'impossible');
   if (!failed) return undefined;
@@ -217,6 +221,66 @@ function worldProblem(
  * would give it needs no roll, and a door with a known working mechanism opens with no roll.
  * Checks are for real uncertainty with a meaningful failure.
  */
+function nameOfCreature(world: SessionWorld, state: SessionState, id: string): string {
+  const creature = state.creatures[id];
+  return creature
+    ? (creature.name ?? world.content.creatures.get(creature.templateId)?.name ?? id)
+    : id;
+}
+
+/**
+ * A check that exists only to unlock what the actor's own key already unlocks (R4b playtest
+ * finding, provenance `implementation` after SRD 5.2.1: a lock yields to its key). It counts what
+ * the check commits to and what interpretation may choose (`permitted`), so a bound cannot carry
+ * the unlock either. A check with purpose "force" (the player chose to pick or force the lock),
+ * or one that also decides anything else, a genuine further obstacle, stands.
+ */
+function keyedUnlockProblem(
+  world: SessionWorld,
+  state: SessionState,
+  record: AdjudicationRecord,
+  check: CheckSpec,
+): string | undefined {
+  if (check.purpose === 'force') return undefined;
+  const settledByKey = (objectId: string, to: ObjectState): boolean =>
+    state.objects[objectId]?.state === 'locked' &&
+    (to === 'closed' || to === 'open') &&
+    applicabilityProblem(
+      world,
+      state,
+      record.actorId,
+      { category: 'environment', objectId, state: to },
+      { targetIds: record.targetIds, how: 'no-roll' },
+    ) === undefined;
+  const changes = [
+    ...check.outcomes.success.map((consequence) =>
+      consequence.category === 'environment'
+        ? { objectId: consequence.objectId, states: [consequence.state] }
+        : undefined,
+    ),
+    ...check.permitted.map((bound) =>
+      bound.category === 'environment'
+        ? { objectId: bound.objectId, states: bound.states }
+        : undefined,
+    ),
+  ];
+  if (changes.length === 0 || changes.some((change) => change === undefined)) return undefined;
+  const unlocks = changes.filter((change) =>
+    change!.states.some((to) => settledByKey(change!.objectId, to)),
+  );
+  // Every change the check could make is to a lock the actor's key settles, or leaves it locked.
+  const onlyThose = changes.every(
+    (change) =>
+      unlocks.some((unlock) => unlock!.objectId === change!.objectId) &&
+      change!.states.every((to) => to === 'locked' || settledByKey(change!.objectId, to)),
+  );
+  const first = unlocks[0];
+  if (!first || !onlyThose) return undefined;
+  const object = world.adventure.objects.find((o) => o.id === first.objectId);
+  const name = object?.name.toLowerCase() ?? first.objectId;
+  return `${nameOfCreature(world, state, record.actorId)} holds the key to the ${name} (${first.objectId}) and can reach its lock: unlocking it needs no check. Resolve without a roll with the environment consequence ${first.objectId} -> closed (open only if the player also opens it). Picking or forcing the lock instead is a check only when the player chose to (purpose "force").`;
+}
+
 function redundantCheckProblem(
   world: SessionWorld,
   state: SessionState,
@@ -235,6 +299,8 @@ function redundantCheckProblem(
       return `The party already knows ${name ?? repeated} (${repeated}); a check never finds it again. Rule on what the character does with it instead, usually with no roll.`;
     }
   }
+  const keyed = keyedUnlockProblem(world, state, record, check);
+  if (keyed) return keyed;
   for (const consequence of check.outcomes.success) {
     if (consequence.category !== 'environment') continue;
     const object = world.adventure.objects.find((o) => o.id === consequence.objectId);
@@ -654,6 +720,8 @@ export const commitCheck: CommandDefinition<'CommitCheck'> = {
         record,
         check.outcomes[result],
         'roll',
+        false,
+        check.purpose,
       );
       if (problem) return reject('precondition-failed', `The ${result} outcome: ${problem}`);
     }
@@ -807,6 +875,7 @@ function commitInteraction(
       check.outcomes[result],
       'roll',
       true,
+      check.purpose,
     );
     if (problem) return reject('precondition-failed', `The ${result} outcome: ${problem}`);
   }
@@ -836,7 +905,16 @@ export const resolveWithoutRoll: CommandDefinition<'ResolveWithoutRoll'> = {
     // A direct ruling is checked whole against the world now (ADR 0023): nothing partial applies.
     const stale = staleEnding(world, state, record, at);
     if (!stale) {
-      const problem = worldProblem(world, state, record.actorId, record, consequences, 'no-roll');
+      const problem = worldProblem(
+        world,
+        state,
+        record.actorId,
+        record,
+        consequences,
+        'no-roll',
+        false,
+        purpose,
+      );
       if (problem) return reject('precondition-failed', problem);
     }
     return accept(...resolveWith(world, state, record, consequences, 'no-roll', at));

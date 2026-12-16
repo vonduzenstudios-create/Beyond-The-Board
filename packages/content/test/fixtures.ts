@@ -611,3 +611,262 @@ export function knowledgeRawContent(overrides: Record<string, unknown> = {}): Ra
     ],
   };
 }
+
+/**
+ * Four connected rooms in a row (ADR 0024, R4b): room-scoped context, conditional room lines,
+ * server-only room notes and finds, the primer, and the playtest findings (a key that changes
+ * hands, a lock its key settles, a hostile NPC's guarded topic). Neutral and generic.
+ *
+ *   0123456789ABC D
+ * 0 ##############
+ * 1 #AAABBBCCCDDD#   porter (2,1) in the hall; scribe (8,1) in the gallery; hermit (11,2) in the cell
+ * 2 #1AA|BB:CC|DD#   1: hero-1 (1,2); | oak door (open) and cell door (locked); : open arch
+ * 3 #AAABBBCCCDDD#   bench (1,3), ledger (5,3) in the study, easel (8,3), cot (12,3)
+ * 4 ##############
+ */
+export function roomsAdventureData(
+  overrides: Record<string, unknown> = {},
+): Record<string, unknown> {
+  const doorway = (a: [number, number], b: [number, number]) => ({
+    between: [a, b],
+    kind: 'doorway',
+  });
+  return adventureData({
+    schemaVersion: 2,
+    id: 'test-rooms',
+    title: 'Test Rooms',
+    startLocationId: 'house',
+    locations: [
+      {
+        id: 'house',
+        name: 'House',
+        map: {
+          layout: [
+            '##############',
+            '#AAABBBCCCDDD#',
+            '#AAABBBCCCDDD#',
+            '#AAABBBCCCDDD#',
+            '##############',
+          ],
+          regions: {
+            A: { id: 'hall', name: 'Hall' },
+            B: { id: 'study', name: 'Study' },
+            C: { id: 'gallery', name: 'Gallery' },
+            D: { id: 'cell', name: 'Cell' },
+          },
+          edges: [doorway([3, 2], [4, 2]), doorway([6, 2], [7, 2]), doorway([9, 2], [10, 2])],
+        },
+      },
+    ],
+    placements: [
+      {
+        entityId: 'hero-1',
+        templateId: 'hero',
+        locationId: 'house',
+        cell: [1, 2],
+        faction: 'party',
+      },
+      {
+        entityId: 'porter',
+        templateId: 'porter',
+        locationId: 'house',
+        cell: [2, 1],
+        faction: 'neutral',
+        npc: {
+          attitude: 'friendly',
+          description: 'A stooped porter in a grey coat, CANARY-PORTER-LOOKS.',
+          carrying: [
+            {
+              item: { kind: 'key', objectId: 'cell-door' },
+              looks: 'a ring of iron keys on a cord',
+            },
+          ],
+          gmNotes: 'CANARY-PORTER-NOTES: tired of the job.',
+          knows: [{ topic: 'house', text: 'The house has four rooms in a row.' }],
+          voice: ['"Mind the step."'],
+        },
+      },
+      {
+        entityId: 'scribe',
+        templateId: 'scribe',
+        locationId: 'house',
+        cell: [8, 1],
+        faction: 'neutral',
+        npc: {
+          attitude: 'hostile',
+          description: 'A thin scribe with ink-stained cuffs.',
+          gmNotes: 'CANARY-SCRIBE-NOTES: forged the ledger.',
+          knows: [
+            { topic: 'weather', text: 'Rain all week, and no end to it.' },
+            {
+              topic: 'ledger',
+              text: 'CANARY-SCRIBE-LEDGER: I changed the figures myself.',
+              secretId: 'ledger-forgery',
+            },
+          ],
+          goals: ['keep the forgery hidden'],
+          limits: 'Never admits the forgery unless cornered or trusted.',
+        },
+      },
+      {
+        entityId: 'hermit',
+        templateId: 'hermit',
+        locationId: 'house',
+        cell: [11, 2],
+        faction: 'neutral',
+        npc: {
+          attitude: 'indifferent',
+          description: 'A hermit wrapped in blankets, CANARY-HERMIT-LOOKS.',
+          gmNotes: 'CANARY-HERMIT-NOTES: has not spoken in years.',
+        },
+      },
+    ],
+    objective: {
+      text: 'Reach the cell.',
+      completeWhen: { objectId: 'cell-door', states: ['open'] },
+    },
+    objects: [
+      {
+        id: 'oak-door',
+        name: 'Oak door',
+        description: 'A heavy oak door.',
+        locationId: 'house',
+        place: {
+          kind: 'door',
+          between: [
+            [3, 2],
+            [4, 2],
+          ],
+        },
+        state: 'open',
+      },
+      {
+        id: 'cell-door',
+        name: 'Cell door',
+        description: 'A barred iron door.',
+        locationId: 'house',
+        place: {
+          kind: 'door',
+          between: [
+            [9, 2],
+            [10, 2],
+          ],
+        },
+        state: 'locked',
+        keyHolders: ['porter'],
+      },
+      {
+        id: 'bench',
+        name: 'Bench',
+        description: 'A plain wooden bench, CANARY-BENCH.',
+        locationId: 'house',
+        place: { kind: 'feature', cell: [1, 3] },
+        state: 'closed',
+        fixed: true,
+      },
+      {
+        id: 'ledger',
+        name: 'Ledger',
+        description: 'A thick account book, CANARY-LEDGER-LOOKS.',
+        locationId: 'house',
+        place: { kind: 'feature', cell: [5, 3] },
+        state: 'closed',
+        portable: true,
+      },
+      {
+        id: 'easel',
+        name: 'Easel',
+        description: 'A painter’s easel, CANARY-EASEL.',
+        locationId: 'house',
+        place: { kind: 'feature', cell: [8, 3] },
+        state: 'closed',
+        fixed: true,
+      },
+      {
+        id: 'cot',
+        name: 'Cot',
+        description: 'A narrow cot, CANARY-COT.',
+        locationId: 'house',
+        place: { kind: 'feature', cell: [12, 3] },
+        state: 'closed',
+        fixed: true,
+      },
+    ],
+    secrets: [
+      {
+        id: 'ledger-forgery',
+        name: 'Ledger forgery',
+        kind: 'lore',
+        locationId: 'house',
+        discoverableFrom: ['study'],
+        clue: 'The ledger figures were changed by hand.',
+        gmNotes: 'DC 13 Investigation on the ledger.',
+      },
+    ],
+    rooms: [
+      {
+        locationId: 'house',
+        regionId: 'hall',
+        description: 'A bare hall with a flagstone floor.',
+        lines: [
+          {
+            when: { 'object-state': ['oak-door', 'open'] },
+            text: 'Lamplight spills in from the study.',
+          },
+          {
+            when: { 'object-state': ['oak-door', 'closed'] },
+            text: 'The oak door is shut; the hall is dim.',
+          },
+          {
+            when: { 'object-state': ['cell-door', 'open'] },
+            text: 'A cold draught blows in from the cell.',
+          },
+        ],
+      },
+      {
+        locationId: 'house',
+        regionId: 'study',
+        description: 'A cramped study lined with shelves.',
+        gmNotes: 'CANARY-STUDY-GMNOTES: the shelves hold nothing of value.',
+        searchFinds: 'CANARY-STUDY-FINDS: dust, quills, a dried inkpot.',
+      },
+      {
+        locationId: 'house',
+        regionId: 'cell',
+        description: 'A cold stone cell.',
+        lines: [
+          {
+            when: { 'object-state': ['cell-door', 'open'] },
+            text: 'Air moves through the open cell door.',
+          },
+        ],
+      },
+    ],
+    primer: {
+      premise: 'The party visits a quiet house to see its hermit.',
+      tone: 'Hushed and domestic, with a thread of unease.',
+      rules: ['Nobody here fights; trouble leads to complications.'],
+      offMap: 'Beyond the house is only rain and an empty lane.',
+    },
+    gmBriefing: 'CANARY-BRIEFING: the scribe forged the ledger.',
+    ...overrides,
+  });
+}
+
+export function roomsRawContent(overrides: Record<string, unknown> = {}): RawContent {
+  const raw = rawContent();
+  const npc = (id: string, name: string) => ({
+    path: `creatures/${id}.json`,
+    data: creatureData(id, { name, kind: 'npc' }),
+  });
+  return {
+    ...raw,
+    creatures: [
+      ...raw.creatures,
+      npc('porter', 'Porter'),
+      npc('scribe', 'Scribe'),
+      npc('hermit', 'Hermit'),
+    ],
+    adventures: [{ path: 'adventures/rooms/adventure.json', data: roomsAdventureData(overrides) }],
+  };
+}

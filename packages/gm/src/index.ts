@@ -12,11 +12,19 @@ export {
 export {
   actorSummary,
   adjudicationContext,
+  DEFAULT_CONTEXT_OPTIONS,
   interpretationContext,
   type AdjudicationContext,
+  type ContextOptions,
   type InterpretationContext,
   type Exchange,
   type GmPersona,
+  leanContext,
+  turnPart,
+  type ContextOmission,
+  type ContextReport,
+  type ContextRichness,
+  type ContextSummary,
 } from './context';
 export {
   AdjudicationDecisionSchema,
@@ -40,6 +48,7 @@ export {
   SentenceGate,
   type CallMetric,
   type CallStage,
+  type GmDiagnostic,
   type GmPort,
   type OrchestratorOptions,
 } from './orchestrator';

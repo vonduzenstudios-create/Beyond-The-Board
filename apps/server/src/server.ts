@@ -16,7 +16,7 @@ import {
 import { WebSocketServer, type WebSocket } from 'ws';
 import { durableSession, type DurableSession } from './durable-session';
 import type { ServerGm } from './gm/runtime';
-import { openResponseStore, type DurableResponseStore } from './gm/stores';
+import { diagnosticsWriter, openResponseStore, type DurableResponseStore } from './gm/stores';
 import type { AppendFile } from './journal';
 import {
   createStoredSession,
@@ -173,7 +173,13 @@ export async function startGameServer(options: GameServerOptions): Promise<GameS
       console.error('[btb] journal write failed; the session no longer accepts commands', error);
       for (const socket of sockets.keys()) sendRaw(socket, pausedNotice);
     });
-    options.gm?.attach(host, responses.store, session.getState().sessionId, !created);
+    options.gm?.attach(
+      host,
+      responses.store,
+      session.getState().sessionId,
+      !created,
+      diagnosticsWriter(options.sessionDir),
+    );
     return {
       slot: { session, store: result.store, host, responses: responses.store, ticker },
       opened: {

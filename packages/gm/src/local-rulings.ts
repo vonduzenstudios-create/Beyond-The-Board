@@ -3,6 +3,8 @@ import type { ActionPurpose, ConsequenceInput } from '@btb/rules';
 import {
   availableInteractions,
   interactionSucceeded,
+  keyHoldersOf,
+  objectReachProblem,
   creatureFootprint,
   describeRoom,
   observerOf,
@@ -18,7 +20,7 @@ import {
   type SessionState,
   type SessionWorld,
 } from '@btb/session';
-import { affirmativeAction, plainlyTakes } from './affirmative';
+import { actsOnSubject, affirmativeAction, plainlyTakes, verbIs } from './affirmative';
 import type { AdjudicationDecisionInput } from './decisions';
 
 /**
@@ -41,7 +43,14 @@ import type { AdjudicationDecisionInput } from './decisions';
 
 export interface LocalRuling {
   readonly rule:
-    'look' | 'mechanism' | 'interaction' | 'already-open' | 'which-door' | 'inspect' | 'move';
+    | 'look'
+    | 'mechanism'
+    | 'interaction'
+    | 'unlock'
+    | 'already-open'
+    | 'which-door'
+    | 'inspect'
+    | 'move';
   readonly decision: AdjudicationDecisionInput;
 }
 
@@ -217,6 +226,44 @@ function interactionRuling(
   };
 }
 
+/**
+ * Unlocking, plainly said, a lock whose key the actor holds and can reach ("I unlock the cellar
+ * door", "I try to unlock it" with the door aimed at): the key turns, with no roll (SRD 5.2.1: a
+ * lock yields to its key). It unlocks and nothing more; opening is the player's next choice.
+ * Picking, forcing or examining the lock is another verb and goes to the GM (R4b playtest finding).
+ */
+function keyedUnlock(
+  world: SessionWorld,
+  state: SessionState,
+  record: AdjudicationRecord,
+  nearby: readonly InteractiveObject[],
+  text: string,
+): LocalRuling | undefined {
+  const action = affirmativeAction(text);
+  if (!action || !verbIs(action.verb, ['unlock'])) return undefined;
+  // A method the player names is their choice ("with my lockpicks", "using a bent nail", "by
+  // force"): the GM rules on it. Only a bare unlock, or one with the key itself, is settled here.
+  const method = /\b(?:with|using|by|via|through)\b(.*)$/.exec(text);
+  if (method && !/\bkeys?\b/.test(method[1] ?? '')) return undefined;
+  const fits = nearby.filter(
+    (object) =>
+      stateOf(state, object) === 'locked' &&
+      keyHoldersOf(world, state, object.id).includes(record.actorId) &&
+      actsOnSubject(action, {
+        names: doorWords(object),
+        aimed: record.targetIds.includes(object.id),
+      }),
+  );
+  const object = fits.length === 1 ? fits[0] : undefined;
+  if (!object || objectReachProblem(world, state, record.actorId, object)) return undefined;
+  return noRoll(
+    'unlock',
+    `The key turns in the lock of the ${object.name.toLowerCase()}. It is unlocked, still closed.`,
+    'operate',
+    [{ category: 'environment', objectId: object.id, state: 'closed' }],
+  );
+}
+
 function alreadyOpen(
   world: SessionWorld,
   actor: NonNullable<SessionState['creatures'][string]>,
@@ -288,6 +335,12 @@ export function localRuling(
   // 2b. An authored interaction the words plainly name.
   const authored = interactionRuling(world, state, record, text);
   if (authored) return authored;
+
+  // 2c. Unlocking a lock with the key the actor holds.
+  if (!aimsAtCreature) {
+    const unlocked = keyedUnlock(world, state, record, nearby, text);
+    if (unlocked) return unlocked;
+  }
 
   // 3. A door that already stands open needs no force.
   const doors = nearby.filter((object) => object.place.kind === 'door');

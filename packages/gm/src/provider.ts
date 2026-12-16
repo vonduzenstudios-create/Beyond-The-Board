@@ -77,11 +77,7 @@ export interface GmProvider {
   narrate(context: NarrationContext): NarrationStream;
 }
 
-/** Rough token estimate for the mock: about four characters per token. Never used to reserve. */
-export function estimateTokens(value: unknown): number {
-  const text = typeof value === 'string' ? value : JSON.stringify(value);
-  return Math.ceil(text.length / 4);
-}
+export { estimateTokens } from './tokens';
 
 /**
  * A strict upper bound on the tokens a text can become: no tokenizer that works on UTF-8 bytes

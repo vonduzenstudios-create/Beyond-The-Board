@@ -26,7 +26,7 @@ describe('authored interactions in content (ADR 0024 R3)', () => {
 
   it('needs schemaVersion 2', () => {
     expect(problems({ schemaVersion: 1, state: [], interactions: [oil] })).toContain(
-      'state, objectives, endings, interactions and NPC knowledge need schemaVersion 2',
+      'state, objectives, endings, interactions, NPC knowledge, the primer and room lines, notes or finds need schemaVersion 2',
     );
   });
 

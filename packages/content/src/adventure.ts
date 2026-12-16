@@ -261,8 +261,28 @@ export const RoomSchema = z.object({
   regionId: ContentIdSchema,
   /** Read on first entry. Lasting features only: anything that can change belongs to an object. */
   description: NonEmptyTextSchema,
+  /**
+   * Version 2 (ADR 0024, R4b). Player-facing lines added to the description while their
+   * condition holds, in order: what the room looks like now, never what it looked like once.
+   */
+  lines: z
+    .array(z.strictObject({ when: ConditionSchema, text: NonEmptyTextSchema }))
+    .max(8)
+    .default([]),
+  /** Version 2. Server-only advice for the GM about this room. */
+  gmNotes: NonEmptyTextSchema.optional(),
+  /**
+   * Version 2. Server-only: what a general search of the room turns up (mundane finds, and that
+   * there is nothing more). Secrets keep their own checks; this never reveals one.
+   */
+  searchFinds: NonEmptyTextSchema.optional(),
 });
 export type Room = z.infer<typeof RoomSchema>;
+
+/** Whether a room uses version 2 fields. */
+export function roomUsesV2(room: Room): boolean {
+  return room.lines.length > 0 || room.gmNotes !== undefined || room.searchFinds !== undefined;
+}
 
 /** What an authored interaction is attached to (ADR 0024 §2): an object, an NPC or a room. */
 export const InteractionTargetSchema = z.union([
@@ -425,6 +445,24 @@ export const AdventureSchema = z.object({
   rooms: z.array(RoomSchema).default([]),
   /** Server-only briefing for the GM: premise, tone, what matters. */
   gmBriefing: NonEmptyTextSchema.optional(),
+  /**
+   * Version 2 (ADR 0024, R4b). The adventure primer, cached with the persona on every call: at
+   * most about 600 tokens in all. `premise`, `rules` and `offMap` are server-only; `tone` also
+   * guides narration, so it must give nothing away. Without it, `gmBriefing` (or the summary) is
+   * the premise.
+   */
+  primer: z
+    .strictObject({
+      /** What the adventure is about and what matters most, for the GM. */
+      premise: NonEmptyTextSchema,
+      /** The voice and mood to keep. Player-safe. */
+      tone: NonEmptyTextSchema.optional(),
+      /** Rules particular to this module, each one short. */
+      rules: z.array(NonEmptyTextSchema).max(8).default([]),
+      /** What happens when players go, or ask about, beyond the map. */
+      offMap: NonEmptyTextSchema.optional(),
+    })
+    .optional(),
   /** Version 2. Declared state; values marked `gm` are server-only. */
   state: z.array(StateVariableSchema).default([]),
   /** Version 2. Several objectives; not together with `objective`. */
@@ -435,6 +473,31 @@ export const AdventureSchema = z.object({
   interactions: z.array(InteractionSchema).default([]),
 });
 export type Adventure = z.infer<typeof AdventureSchema>;
+
+/** About 600 tokens at four characters a token (ADR 0024 §3): the primer's whole size. */
+export const PRIMER_MAX_CHARS = 2400;
+
+export interface Primer {
+  readonly premise: string;
+  readonly tone?: string | undefined;
+  readonly rules: readonly string[];
+  readonly offMap?: string | undefined;
+}
+
+/** The primer as the GM receives it: `primer`, or before version 2 the briefing as premise. */
+export function adventurePrimer(adventure: Adventure): Primer {
+  return adventure.primer ?? { premise: adventure.gmBriefing ?? adventure.summary, rules: [] };
+}
+
+/**
+ * Whether everything the primer tells the GM is already public (R4b review): only when the
+ * adventure authors no primer and no `gmBriefing`, so the premise is the player-facing summary.
+ * An authored premise, module rules and off-map policy are GM information, and a combined call
+ * that writes player-facing narration must not see them.
+ */
+export function primerIsPublic(adventure: Adventure): boolean {
+  return adventure.primer === undefined && adventure.gmBriefing === undefined;
+}
 
 /** The id the single `objective` shorthand takes as one of the adventure's objectives. */
 export const SHORTHAND_OBJECTIVE_ID = 'objective';
