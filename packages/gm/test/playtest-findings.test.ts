@@ -1,5 +1,5 @@
 import { loadContent, type ContentBundle } from '@btb/content';
-import { roomsRawContent } from '@btb/content/testing';
+import { roomsAdventureData, roomsRawContent } from '@btb/content/testing';
 import { describe, expect, it } from 'vitest';
 import {
   adjudicationContext,
@@ -306,5 +306,247 @@ describe('every GM profile', () => {
     await t.settle();
     expect(provider.calls.length).toBe(calls);
     expect(t.state.objects['cell-door']!.state).toBe('closed');
+  });
+});
+
+describe('review: a discovery cannot bypass willingness (PR 25 review, finding 1)', () => {
+  const discover = (purpose: string) =>
+    answer({
+      kind: 'resolve_without_roll',
+      purpose,
+      consequences: [{ category: 'discovery', secretId: 'ledger-forgery', knownBy: 'party' }],
+    });
+  const giveUp = (problems: string[]) => (context: { retry?: { problems: readonly string[] } }) => {
+    problems.push(...(context.retry?.problems ?? []));
+    return answer({ kind: 'resolve_without_roll', purpose: 'converse', consequences: [] })();
+  };
+  const knows = (t: Playtest) =>
+    t.state.knowledge['party']?.discoveredSecrets.includes('ledger-forgery') ?? false;
+
+  it('a hostile NPC does not reveal it as a discovery, even where it could be found', async () => {
+    const { t, provider } = playtest();
+    t.move(5, 2, 'hero-1');
+    await t.settle();
+    const problems: string[] = [];
+    provider.adjudicateOnce.push(discover('converse'), giveUp(problems));
+    t.declare('Do you remember anything?', 'talk', ['scribe'], 'hero-1');
+    await t.settle();
+    expect(knows(t)).toBe(false);
+    expect(problems.join('\n')).toContain('hostile');
+  });
+
+  it('talking to no one does not find what is hidden in the room', async () => {
+    const { t, provider } = playtest();
+    t.move(5, 2, 'hero-1');
+    await t.settle();
+    const problems: string[] = [];
+    provider.adjudicateOnce.push(discover('question'), giveUp(problems));
+    t.declare('Is anything odd about this place?', 'talk', [], 'hero-1');
+    await t.settle();
+    expect(knows(t)).toBe(false);
+    expect(problems.join('\n')).toContain('Talking does not find');
+  });
+
+  it('looking finds it independently, though an unwilling NPC also knows it', async () => {
+    const { t, provider } = playtest();
+    t.move(5, 2, 'hero-1');
+    await t.settle();
+    provider.adjudicateOnce.push(discover('search'));
+    t.declare('I study the ledger figures closely.', 'search', ['ledger'], 'hero-1');
+    await t.settle();
+    expect(knows(t)).toBe(true);
+  });
+
+  it('a persuasion check may still carry the discovery', async () => {
+    const { t, provider } = playtest();
+    await walkTo(t, 5);
+    t.move(7, 2, 'hero-1');
+    await t.settle();
+    provider.adjudicateOnce.push(
+      answer({
+        kind: 'request_check',
+        check: {
+          ability: 'charisma',
+          skill: 'persuasion',
+          dc: 15,
+          purpose: 'converse',
+          advantage: 'none',
+          revealDc: false,
+          successText: 'The scribe gives in.',
+          failureText: 'The scribe turns away.',
+          permitted: [{ category: 'discovery', secretIds: ['ledger-forgery'] }],
+          outcomes: {
+            success: [{ category: 'discovery', secretId: 'ledger-forgery', knownBy: 'party' }],
+            failure: [],
+          },
+          interpretation: 'committed',
+          preconditions: [],
+        },
+      }),
+    );
+    const id = t.declare('Tell me the truth.', 'talk', ['scribe'], 'hero-1');
+    await t.settle();
+    t.rollManual(id, 20);
+    await t.settle();
+    expect(knows(t)).toBe(true);
+  });
+});
+
+describe('review: a method the player names is kept (PR 25 review, finding 2)', () => {
+  async function atTheCell() {
+    const { t, provider } = playtest();
+    await receiveKey(t, provider);
+    await walkTo(t, 8);
+    return { t, provider };
+  }
+  const ruling = (t: Playtest, text: string) => {
+    const id = t.declare(text, 'interact', ['cell-door'], 'hero-1');
+    return localRuling(t.session.world, t.state, t.state.adjudications[String(id)]!);
+  };
+
+  it.each([
+    'I unlock the cell door using my lockpicks.',
+    'I unlock the cell door with an improvised tool.',
+    'I unlock the cell door by force.',
+  ])('"%s" goes to the GM', async (text) => {
+    const { t } = await atTheCell();
+    expect(ruling(t, text)).toBeUndefined();
+  });
+
+  it('"with the key" is still the ordinary unlock', async () => {
+    const { t } = await atTheCell();
+    expect(ruling(t, 'I unlock the cell door with my key.')?.rule).toBe('unlock');
+  });
+
+  const checkWith = (permitted: unknown[], purpose = 'operate') =>
+    answer({
+      kind: 'request_check',
+      check: {
+        ability: 'dexterity',
+        skill: 'sleight-of-hand',
+        dc: 15,
+        purpose,
+        advantage: 'none',
+        revealDc: true,
+        successText: 'It gives.',
+        failureText: 'It holds.',
+        permitted,
+        outcomes: { success: [], failure: [] },
+        interpretation: 'gm',
+        preconditions: [],
+      },
+    });
+
+  it('a check that would only unlock it through its bounds is refused too', async () => {
+    const { t, provider } = await atTheCell();
+    let retry: readonly string[] = [];
+    provider.adjudicateOnce.push(
+      checkWith([{ category: 'environment', objectId: 'cell-door', states: ['closed', 'open'] }]),
+      (context) => {
+        retry = context.retry?.problems ?? [];
+        return answer({ kind: 'resolve_without_roll', purpose: 'operate', consequences: [] })();
+      },
+    );
+    t.declare('I work at the cell door.', 'interact', ['cell-door'], 'hero-1');
+    await t.settle();
+    expect(retry.join('\n')).toContain('needs no check');
+  });
+
+  it('a check that also decides something else stands', async () => {
+    const { t, provider } = await atTheCell();
+    provider.adjudicateOnce.push(
+      checkWith([
+        { category: 'environment', objectId: 'cell-door', states: ['closed'] },
+        { category: 'narrative-event' },
+      ]),
+    );
+    const id = t.declare('I work at the cell door quietly.', 'interact', ['cell-door'], 'hero-1');
+    await t.settle();
+    expect(t.state.adjudications[String(id)]?.check).toBeDefined();
+  });
+});
+
+describe('review: the primer never reaches combined narration (PR 25 review, finding 3)', () => {
+  /**
+   * A quiet study with nothing GM-only in view (no NPC, no secret, no room notes), so the scene
+   * qualifies for path D apart from the primer.
+   */
+  function withPrimer(primer: Record<string, unknown> | undefined) {
+    const base = roomsAdventureData();
+    const result = loadContent({
+      ...roomsRawContent(),
+      adventures: [
+        {
+          path: 'adventures/rooms/adventure.json',
+          data: {
+            ...base,
+            primer,
+            gmBriefing: undefined,
+            secrets: [],
+            rooms: [],
+            placements: [
+              {
+                entityId: 'hero-1',
+                templateId: 'hero',
+                locationId: 'house',
+                cell: [5, 2],
+                faction: 'party',
+              },
+            ],
+            objects: (base['objects'] as Record<string, unknown>[]).map(
+              ({ keyHolders: _keys, ...object }) => object,
+            ),
+            objective: {
+              text: 'Look around.',
+              completeWhen: { objectId: 'ledger', states: ['closed'] },
+            },
+          },
+        },
+      ],
+    });
+    if (!result.ok) throw new Error(result.problems.map((p) => p.message).join('\n'));
+    return result.bundle;
+  }
+  const leaky = answer({
+    kind: 'resolve_without_roll',
+    purpose: 'other',
+    consequences: [],
+    narration: 'CANARY-PRIMER-LEAK: the hermit is the porter’s brother.',
+  });
+
+  it('a scene that would qualify for path D gets a separate, narration-safe narration', async () => {
+    const content = withPrimer({
+      premise: 'CANARY-PRIMER-PREMISE: the hermit is the porter’s brother.',
+      rules: ['CANARY-PRIMER-RULE'],
+      offMap: 'CANARY-PRIMER-OFFMAP',
+    });
+    const { t, provider } = playtest('alpha', content);
+    provider.adjudicateOnce.push(leaky);
+    const id = t.declare('I stretch my legs.', 'improvise', [], 'hero-1');
+    await t.settle();
+    expect(provider.calls).toContain('narrate');
+    expect(t.narrationFor(id)).not.toContain('CANARY');
+    const narration = t.diagnostics.find((d) => d.kind === 'narration');
+    expect(JSON.stringify(narration)).not.toContain('CANARY-PRIMER');
+    // The adjudicating GM still had it.
+    expect(JSON.stringify(t.diagnostics.find((d) => d.kind === 'context'))).toContain(
+      'CANARY-PRIMER-PREMISE',
+    );
+  });
+
+  it('with nothing but the public summary, the combined narration is used as before', async () => {
+    const { t, provider } = playtest('alpha', withPrimer(undefined));
+    provider.adjudicateOnce.push(
+      answer({
+        kind: 'resolve_without_roll',
+        purpose: 'other',
+        consequences: [],
+        narration: 'You stretch; the hall is quiet.',
+      }),
+    );
+    const id = t.declare('I stretch my legs.', 'improvise', [], 'hero-1');
+    await t.settle();
+    expect(provider.calls).not.toContain('narrate');
+    expect(t.narrationFor(id)).toContain('the hall is quiet');
   });
 });

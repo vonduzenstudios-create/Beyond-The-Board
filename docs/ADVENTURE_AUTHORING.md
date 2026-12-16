@@ -157,7 +157,9 @@ content/adventures/<id>/            (public adventures)
 The `primer` (implemented, R4b) is cached with the persona on every GM call, so keep it short and
 stable: at most 2,400 characters (about 600 tokens; the loader checks), at most 8 module rules,
 and no secrets the GM would not need for most actions. `tone` is player-safe: it also reaches the
-narrator. Without a primer, `gmBriefing` is used as the premise. Detail belongs to rooms, objects
+narrator. Without a primer, `gmBriefing` is used as the premise. An authored primer or briefing is
+GM information, so the GM's combined no-roll answer is never shown as narration; a separate,
+player-safe narration call writes it. Detail belongs to rooms, objects
 and NPCs, which are sent only when the acting character's room or action makes them relevant.
 Other metadata (`level`, `partySize`, `durationMinutes`) is planned.
 

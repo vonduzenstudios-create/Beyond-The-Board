@@ -241,6 +241,10 @@ function keyedUnlock(
 ): LocalRuling | undefined {
   const action = affirmativeAction(text);
   if (!action || !verbIs(action.verb, ['unlock'])) return undefined;
+  // A method the player names is their choice ("with my lockpicks", "using a bent nail", "by
+  // force"): the GM rules on it. Only a bare unlock, or one with the key itself, is settled here.
+  const method = /\b(?:with|using|by|via|through)\b(.*)$/.exec(text);
+  if (method && !/\bkeys?\b/.test(method[1] ?? '')) return undefined;
   const fits = nearby.filter(
     (object) =>
       stateOf(state, object) === 'locked' &&

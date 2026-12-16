@@ -489,6 +489,16 @@ export function adventurePrimer(adventure: Adventure): Primer {
   return adventure.primer ?? { premise: adventure.gmBriefing ?? adventure.summary, rules: [] };
 }
 
+/**
+ * Whether everything the primer tells the GM is already public (R4b review): only when the
+ * adventure authors no primer and no `gmBriefing`, so the premise is the player-facing summary.
+ * An authored premise, module rules and off-map policy are GM information, and a combined call
+ * that writes player-facing narration must not see them.
+ */
+export function primerIsPublic(adventure: Adventure): boolean {
+  return adventure.primer === undefined && adventure.gmBriefing === undefined;
+}
+
 /** The id the single `objective` shorthand takes as one of the adventure's objectives. */
 export const SHORTHAND_OBJECTIVE_ID = 'objective';
 

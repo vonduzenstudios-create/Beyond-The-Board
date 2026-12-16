@@ -225,13 +225,13 @@ describe('narration-safe contexts with declared state (ADR 0024)', () => {
     expect(t.narrationFor(a)).not.toContain('CANARY-HELD');
   });
 
-  it('the shipped Old Crypt keeps path D: its objective names only what players were told', () => {
+  it('the shipped Old Crypt has no path D: its GM briefing is GM information (R4b review)', () => {
     const t = new Playtest({
       content: realContent(),
       gameMasterId: 'seraphina',
       provider: new ScriptedProvider(),
     });
-    expect(adventureNarrationSafe(t.session.world, t.state)).toBe(true);
+    expect(adventureNarrationSafe(t.session.world, t.state)).toBe(false);
   });
 
   it('a check names hidden state in bounds, outcomes or preconditions', async () => {

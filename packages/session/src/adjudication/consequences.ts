@@ -6,6 +6,7 @@ import {
   maxAttitudeSteps,
   type CampaignSettings,
   type Consequence,
+  type ActionPurpose,
   type IntentType,
   type ObjectState,
 } from '@btb/rules';
@@ -107,6 +108,11 @@ export interface ApplyScope {
    * at the interaction's own target. Nothing broken mends, and a lock still needs a key to close.
    */
   readonly authored?: boolean;
+  /**
+   * What the actor is doing (ADR 0023), when known. A conversation can reveal a secret only from
+   * someone who tells it; finding what is hidden in the room takes looking (R4b review).
+   */
+  readonly purpose?: ActionPurpose;
 }
 
 /**
@@ -336,10 +342,15 @@ export function applicabilityProblem(
       if (knowledgeOf(state, holderKey(holder)).discoveredSecrets.includes(secret.id)) {
         return noChange('Already known.');
       }
+      // Two sources, kept apart (R4b review). The environment: the secret can be found from where
+      // the actor stands, by looking, never by talking. An NPC: one the action is aimed at, who
+      // knows it, can speak and hears the actor, and is willing. A hostile NPC gives it up only
+      // through a check (SRD 5.2.1 Influence), whatever else in the room could reveal it.
+      const conversation = scope.purpose === 'converse' || scope.purpose === 'question';
       const actorRegions = new Set(regionIdsOf(world, actor));
-      const searchable = secret.discoverableFrom.some((id) => actorRegions.has(id));
-      // An NPC can tell what they know, but only one the action is aimed at, within earshot.
-      const toldBy = world.adventure.placements.some(
+      const searchable =
+        !conversation && secret.discoverableFrom.some((id) => actorRegions.has(id));
+      const tellers = world.adventure.placements.filter(
         (placement) =>
           npcKnowsSecret(placement.npc, secret.id) &&
           targetIds.includes(placement.entityId) &&
@@ -347,11 +358,26 @@ export function applicabilityProblem(
           !state.creatures[placement.entityId]!.effects.includes('knocked-out') &&
           !hearingProblem(world, state, actorId, placement.entityId),
       );
-      return searchable || toldBy
-        ? undefined
-        : impossible(
-            `Nothing here could reveal ${secret.name}: it cannot be found from where ${nameOf(world, state, actorId)} stands, and no one the actor is dealing with tells it.`,
-          );
+      const willing = tellers.filter(
+        (placement) =>
+          scope.how !== 'no-roll' || state.creatures[placement.entityId]!.attitude !== 'hostile',
+      );
+      if (searchable || willing.length > 0) return undefined;
+      const unwilling = tellers[0];
+      if (unwilling) {
+        const name = nameOf(world, state, unwilling.entityId);
+        return impossible(
+          `${name} is hostile and would not reveal ${secret.name} for the asking: answer guardedly or not at all, or ask for a check (Influence) whose success permits the discovery.`,
+        );
+      }
+      if (conversation && secret.discoverableFrom.some((id) => actorRegions.has(id))) {
+        return impossible(
+          `Talking does not find ${secret.name}: it is found by looking (a search or an inspection), or told by someone who knows it and would say.`,
+        );
+      }
+      return impossible(
+        `Nothing here could reveal ${secret.name}: it cannot be found from where ${nameOf(world, state, actorId)} stands, and no one the actor is dealing with tells it.`,
+      );
     }
     case 'environment': {
       const object = world.adventure.objects.find(

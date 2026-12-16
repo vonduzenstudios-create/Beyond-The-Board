@@ -1,6 +1,7 @@
 import { withoutStalePossessions } from './possession-prose';
 import {
   adventurePrimer,
+  primerIsPublic,
   conditionLeaves,
   npcKnows,
   type Primer,
@@ -1042,6 +1043,8 @@ export function interpretationContext(
  */
 export function adventureNarrationSafe(world: SessionWorld, state: SessionState): boolean {
   const adventure = world.adventure;
+  // The primer's premise, module rules and off-map policy are GM information (R4b review).
+  if (!primerIsPublic(adventure)) return false;
   if (adventure.state.some((variable) => variable.visibility !== 'party')) return false;
   if (world.objectives.some((objective) => objective.visibility !== 'party')) return false;
   if (adventure.endings.length > 0) return false;

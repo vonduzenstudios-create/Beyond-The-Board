@@ -242,7 +242,8 @@ only party-visible state changes, completed party objectives and the ending reac
 calls stay narration-safe: path C strips GM-only state, hidden objectives, conditions naming
 anything out of view and all endings, and falls back to separate interpretation and narration when
 the check itself names GM-only state; path D keeps a combined narration only while the adventure
-declares nothing hidden (ADR 0024, implementation notes).
+declares nothing hidden, including an authored primer or GM briefing, which are GM information
+(ADR 0024, implementation notes).
 
 Authored interactions (implemented, R3). The adjudication context lists the interactions available
 to the actor now (`scene.interactions`: id, label, what it is on, no roll or the authored check with
@@ -297,12 +298,17 @@ narration context omits its description and the NPC simply speaks; dialogue alon
 answer; gestures and details only when they mean something; never paraphrase the player; length
 follows significance, with verbosity as a ceiling; atmosphere is for room entry, discoveries and
 dramatic turns. Disclosure: an NPC shares a topic only when it answers what was asked and the NPC
-is willing now; the session refuses a no-roll `tell` of a secret-revealing topic from a hostile NPC.
+is willing now; the session refuses a no-roll `tell` of a secret-revealing topic from a hostile NPC,
+and the same disclosure as a `discovery`. A discovery has two sources, kept apart: looking (a
+secret findable from the actor's room, never through conversation) and a willing NPC the action
+is aimed at, within earshot. A hostile NPC reveals only through a check.
 
 Locks and keys (implemented, R4b). "Unlock" plainly said, for a reachable lock whose key the actor
-holds, is a local ruling with no model call: the lock opens to `closed`. The session refuses a check
-whose success unlocks a lock the actor could unlock with a held key, unless its purpose is `force`
-(the player chose to pick or force it).
+holds, is a local ruling with no model call: the lock opens to `closed`. A method the player names
+("with my lockpicks", "using a bent nail", "by force") goes to the GM; "with the key" does not. The session refuses a check
+that exists only to unlock what the actor's held key unlocks, whether in its committed success or
+in its interpretation bounds, unless its purpose is `force` (the player chose to pick or force it);
+a check that also decides anything else stands.
 
 Planned for phase 3 step 5 (R5, R6). `escort` is an engine category like `custody`.
 

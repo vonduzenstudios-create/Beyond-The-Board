@@ -66,6 +66,7 @@ export function resolveWith(
     targetIds: record.targetIds,
     how: record.roll || interaction ? 'roll' : 'no-roll',
     ...(interaction ? { authored: true } : {}),
+    ...(record.check ? { purpose: record.check.purpose } : {}),
   });
   const resolved: PendingEvent[] = interaction
     ? [

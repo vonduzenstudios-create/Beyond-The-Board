@@ -540,3 +540,32 @@ ownership contradiction at the source (grounding is the safety net); how often t
 proposes a redundant lock check (now refused and retried); disclosure behaviour for indifferent
 and unfriendly NPCs, which the engine leaves to GM judgement until disclosure conditions exist;
 and full versus lean quality (R9).
+
+**R4b review corrections (owner review of PR 25, 2026-12-16).**
+
+- **Disclosure through `discovery`.** The `tell` restriction could be bypassed with a `discovery`
+  of the same secret, which the session accepted from any targeted NPC who knew it (`toldBy`) or
+  whenever the secret was findable from the room. A discovery now has two sources kept apart, and
+  the action's purpose (passed to validation and resolution) says which applies: **the
+  environment**, a secret findable from the actor's room, only for an action that looks (any
+  purpose but `converse` or `question`); and **an NPC**, aimed at, conscious, within earshot and
+  willing, where a hostile NPC reveals only through a check. An independent search still finds a
+  secret an unwilling NPC also knows.
+- **Named methods.** The local unlock ruling ignored a method phrase the recognizer drops ("using
+  my lockpicks", "with an improvised tool"). A named method other than the key now goes to the GM.
+  The session's refusal of a redundant lock check now also counts the check's `permitted` bounds,
+  so interpretation cannot carry the unlock, and refuses only a check that does nothing else.
+- **Primer and combined narration.** Path D's narration is written by the adjudication call, which
+  saw the primer (premise, module rules, off-map policy) or the GM briefing. Path D is therefore
+  used only when the adventure authors neither, so the premise is the public summary
+  (`primerIsPublic`); otherwise narration is a separate, narration-safe call. Adjudication keeps
+  the primer and its cached prefix. Cost: adventures with a primer or briefing, the Old Crypt
+  included, now make a separate narration call for no-roll rulings. A player-safe part of the
+  primer that could keep path D would be a schema change and needs owner approval.
+
+Regression tests (`packages/gm/test/playtest-findings.test.ts`, "review:"): a hostile NPC's
+discovery refused where the secret is also findable; conversation alone not finding a hidden
+thing; an independent search finding it; a persuasion check carrying it; named methods going to
+the GM and "with my key" not; a check refused through its bounds alone and one that also decides
+something else standing; primer canaries never in narration when a scene otherwise qualifies for
+path D, and path D kept with only the public summary.
