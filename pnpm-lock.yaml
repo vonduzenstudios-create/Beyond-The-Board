@@ -127,6 +127,9 @@ importers:
         specifier: 4.6.7
         version: 4.6.7
     devDependencies:
+      '@btb/rules':
+        specifier: workspace:*
+        version: link:../../packages/rules
       '@types/ws':
         specifier: 8.18.2
         version: 8.18.2

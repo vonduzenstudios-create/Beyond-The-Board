@@ -1,0 +1,78 @@
+{
+  "schemaVersion": 1,
+  "id": "demo-cleric",
+  "name": "Aveline Marsh",
+  "kind": "character",
+  "provenance": "homebrew",
+  "size": "medium",
+  "speedFeet": 30,
+  "description": "Aveline Marsh, a level 5 Human Cleric of the Life Domain and one of the four demonstration characters (C4). Built from SRD 5.2.1 options: Acolyte background, Cleric class with the Life Domain subclass and the Thaumaturge Divine Order. Name, appearance and story are provisional until the owner approves them.",
+  "miniature": {
+    "build": "average",
+    "heightMeters": 1.7,
+    "outfit": "armor",
+    "ears": "round",
+    "palette": {
+      "primary": "#e3dcc8",
+      "secondary": "#8a6d3b",
+      "accent": "#f2c94c",
+      "skin": "#8d5a3b"
+    },
+    "accessories": ["shield"],
+    "effects": []
+  },
+  "abilities": {
+    "strength": 14,
+    "dexterity": 10,
+    "constitution": 13,
+    "intelligence": 8,
+    "wisdom": 15,
+    "charisma": 12
+  },
+  "character": {
+    "classes": [{ "class": "cleric", "level": 5 }],
+    "background": "acolyte",
+    "species": "human",
+    "abilityMethod": "standard-array",
+    "equipment": [
+      { "item": "chain-shirt", "equipped": true },
+      { "item": "shield", "equipped": true },
+      { "item": "mace" },
+      { "item": "holy-symbol-emblem" },
+      { "item": "priests-pack" },
+      { "item": "calligraphers-supplies" },
+      { "item": "book" },
+      { "item": "holy-symbol-amulet" },
+      { "item": "parchment", "quantity": 10 },
+      { "item": "robe" }
+    ],
+    "coins": { "gp": 515 },
+    "choices": {
+      "background.ability-scores": { "wisdom": 2, "charisma": 1 },
+      "background.feat.ability": "wisdom",
+      "background.feat.cantrips": ["mending", "resistance"],
+      "background.feat.spell": ["protection-from-evil-and-good"],
+      "origin.languages": ["dwarvish", "halfling"],
+      "species.skillful": ["perception"],
+      "species.versatile": "skilled",
+      "species.versatile.proficiencies": ["arcana", "athletics", "history"],
+      "cleric.skills": ["medicine", "persuasion"],
+      "cleric.divine-order": "thaumaturge",
+      "cleric.cantrips": ["guidance", "light", "sacred-flame", "spare-the-dying", "thaumaturgy"],
+      "cleric.prepared": [
+        "command",
+        "guiding-bolt",
+        "healing-word",
+        "sanctuary",
+        "shield-of-faith",
+        "prayer-of-healing",
+        "spiritual-weapon",
+        "dispel-magic",
+        "spirit-guardians"
+      ],
+      "cleric.subclass": "life-domain",
+      "cleric.feat-4": "ability-score-improvement",
+      "cleric.feat-4.increase": { "wisdom": 1, "constitution": 1 }
+    }
+  }
+}

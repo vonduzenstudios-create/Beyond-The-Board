@@ -58,4 +58,10 @@ the GM narrates the confirmed outcome → the world remembers.
 - **Tamsin Reed** (`test-rogue`, added with R8), the level 3 test character for authored text
   modules: a Criminal Human Rogue (Thief) built from SRD 5.2.1 options, with Thieves' Tools and no
   Darkvision. Not placed in the Old Crypt, which keeps Wren.
+- **Four level 5 demonstration characters** (C4, `content/creatures/demo-*.json`): Durra
+  Flintmantle (Dwarf Soldier, Fighter, Champion), Nim Larkspur (Halfling Criminal, Rogue, Thief),
+  Aveline Marsh (Human Acolyte, Cleric, Life Domain) and Ithriel Vael (High Elf Sage, Wizard,
+  Evoker). Mechanics built and validated from SRD 5.2.1 options; names, looks and stories are
+  provisional until the owner approves them. Not placed in any adventure and not yet selectable in
+  play (character sheet integration is C5).
 - Five GM profiles: Magnus (default), Seraphina, Aldric, Grimble and Morvane.
