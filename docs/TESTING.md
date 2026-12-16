@@ -34,7 +34,8 @@ production build, and the client-build guard. GitHub Actions runs the same comma
   (the same number upright on all three visible faces); d10 and tens die printing; every
   percentile result 1 to 100 split and read back (00 and 0 is 100); 25 physics throws per result
   per die read back from the drawn orientation with independent maths (d4 from the number at the
-  highest point), flat inside the tray.
+  highest point), flat inside the tray; a forced timeout for every result of every die, where the
+  guided settle must lay the die flat on a face (a d4 on its resting face, never its point).
 - `dice` gestures (D2, ADR 0026): release velocity in 16 directions, jitter smoothing, still and
   sparse input, stopped flicks; gentle drops, flick strength and roll direction, absurd speeds
   capped and the release kept inside the tray; the same gesture gives the same path for any result;

@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
+  DEFAULT_LIMITS,
   DEFAULT_TABLE,
   DIE_KINDS,
   DiceTable,
@@ -305,6 +306,37 @@ describe('every result of every die lands showing that result', () => {
       const first = plan.trajectory.pose(0);
       const thrown = throwFor(plan.attempts.length - 1);
       expect(length(sub(first.position, thrown.position))).toBeLessThan(1e-6);
+    }
+  });
+});
+
+describe('the guided settle lays every die on a face', () => {
+  let table: DiceTable;
+  beforeAll(async () => {
+    await initPhysics();
+    table = new DiceTable(DEFAULT_TABLE);
+  });
+  afterAll(() => table.dispose());
+
+  // Forced timeouts: no attempt comes to rest, so the fallback must turn the face nearest the
+  // felt flat. On a d4 that is the face it rests on, never its point (PR 88 review).
+  it.each(DIE_KINDS)('%s: forced timeout, still the requested result, resting flat', (kind) => {
+    const shape = createDie(kind);
+    for (const target of dieValues(shape)) {
+      const plan = planRollNow(
+        table,
+        shape,
+        target,
+        throwSequence(table.settings.tray, cosmeticRandom(700 + target)),
+        { limits: { ...DEFAULT_LIMITS, maxSeconds: 0.15 }, maxAttempts: 2 },
+      );
+      expect(plan.method).toBe('guided');
+      expect(plan.attempts.map((a) => a.rest)).toEqual(['timeout', 'timeout']);
+      const s = shown(shape, plan);
+      expect(s.value).toBe(target);
+      expect(s.tiltDegrees).toBeLessThan(0.5);
+      const end = plan.trajectory.pose(plan.trajectory.frames - 1).position;
+      expect(end.y).toBeCloseTo(shape.inradius, 6);
     }
   });
 });
