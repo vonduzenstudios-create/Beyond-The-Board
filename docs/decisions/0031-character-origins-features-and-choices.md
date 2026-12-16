@@ -115,13 +115,16 @@ system for phase 6; it does not exist yet.
     Features are benefits with a required `level` and an automation status, defined through
     `featuresThroughLevel`. Answers are keyed `<class>.<choice>` (`fighter.skills`,
     `rogue.expertise`); a feat or subclass chosen there takes its own answers under the same key
-    (`fighter.feat-4.increase`). Class choices are answered in level order, so a feat's
-    prerequisite sees what came before: its level is the level of the feature that gives it, its
+    (`fighter.feat-4.increase`). A class and its subclass are resolved together one level at a
+    time: at each level the class's choices, grants and features, then the subclass's (chosen at
+    its class level), so features come in level order and a feat's prerequisite sees exactly
+    what came before: its level is the level of the feature that gives it, its
     ability minimum reads the scores with the increases so far, and the Fighting Style feature is
     any class feature that gives a Fighting Style feat (p. 87). A feat choice without a category
     takes any feat the character qualifies for (Ability Score Improvement feature). New choice
-    kinds: `expertise` (in a skill the character is proficient in from any source, checked once
-    every proficiency is granted; p. 182), `language` (Standard or either table), `weapon-mastery`
+    kinds: `expertise` (in a skill the character is proficient in, from any source, by the level
+    the Expertise is gained: every source of that level or earlier qualifies whatever its order,
+    and the level is carried through a feat taken by a class feature; pp. 61, 182), `language` (Standard or either table), `weapon-mastery`
     (weapon definition ids, different across every such choice, limited to proficient weapons
     when the feature says so) and `subclass`. New grants and contributions: a language, a tool
     proficiency, `armor-class` with `requires.armor` (Defense), `advantage` on Initiative or on a

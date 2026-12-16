@@ -89,7 +89,7 @@
     },
     {
       "name": "Sneak Attack",
-      "summary": "Once per turn, +1d6 damage with a Finesse or Ranged weapon when you have Advantage or an ally is next to the target.",
+      "summary": "Once per turn, extra damage with a Finesse or Ranged weapon: 1d6 at levels 1–2, 2d6 at 3–4, 3d6 at 5. Needs Advantage, or an ally within 5 feet of the target, not Incapacitated, and no Disadvantage.",
       "automation": {
         "status": "unavailable",
         "needs": ["attacks", "damage"]

@@ -505,6 +505,28 @@ describe('the content catalog matches SRD 5.2.1', () => {
       ['champion', 'fighter', 49],
       ['thief', 'rogue', 64],
     ]);
+    // Summaries name every value of a level 1 to 5 breakpoint (Fighter Features table p. 47,
+    // Rogue Features table p. 62); the descriptions stay verbatim.
+    const summary = (classId: string, name: string) =>
+      loaded.classes.get(classId)!.features.find((f) => f.name === name)!.summary;
+    const secondWind = summary('fighter', 'Second Wind');
+    expect(secondWind).toContain('2 at levels 1–3');
+    expect(secondWind).toContain('3 at levels 4–5');
+    const sneakAttack = summary('rogue', 'Sneak Attack');
+    for (const part of [
+      '1d6 at levels 1–2',
+      '2d6 at 3–4',
+      '3d6 at 5',
+      'Advantage',
+      'within 5 feet',
+      'not Incapacitated',
+      'no Disadvantage',
+    ]) {
+      expect(sneakAttack).toContain(part);
+    }
+    expect(
+      loaded.classes.get('rogue')!.features.find((f) => f.name === 'Sneak Attack')!.automation,
+    ).toEqual({ status: 'unavailable', needs: ['attacks', 'damage'] });
   });
 
   it('loads the nine SRD species from disk (C3b)', () => {

@@ -143,6 +143,25 @@ function rogue(choices: Record<string, unknown> = {}, level = 5) {
   );
 }
 
+/**
+ * Features come in level order, class and subclass together (C3d review): levels never decrease,
+ * at a tie the class's features come first in their declared order, and no subclass feature is
+ * below level 3, when the subclass is chosen.
+ */
+function expectLevelOrder(
+  features: readonly { feature: { level?: number | undefined }; source: string }[],
+  subclass: string,
+) {
+  const levels = features.map((f) => f.feature.level ?? 1);
+  expect(levels).toEqual([...levels].sort((a, b) => a - b));
+  const sub = features.filter((f) => f.source === subclass);
+  expect(sub).toHaveLength(3);
+  expect(sub.every((f) => (f.feature.level ?? 1) >= 3)).toBe(true);
+  const firstSub = features.findIndex((f) => f.source === subclass);
+  const classAtThree = features.filter((f) => f.source !== subclass && f.feature.level === 3);
+  expect(features.slice(firstSub - classAtThree.length, firstSub)).toEqual(classAtThree);
+}
+
 describe('Fighter and Champion (C3d)', () => {
   it('builds a level-5 Champion with every feature labelled and its choices applied once', () => {
     const template = fighter();
@@ -164,15 +183,15 @@ describe('Fighter and Champion (C3d)', () => {
       'Action Surge@2:unavailable',
       'Tactical Mind@2:unavailable',
       'Fighter Subclass@3:applied',
+      'Improved Critical@3:unavailable',
+      'Remarkable Athlete@3:calculated',
+      'Remarkable Athlete (after a Critical Hit)@3:unavailable',
       'Ability Score Improvement@4:applied',
       'Weapon Mastery@4:unavailable',
       'Extra Attack@5:unavailable',
       'Tactical Shift@5:unavailable',
-      'Improved Critical@3:unavailable',
-      'Remarkable Athlete@3:calculated',
-      'Remarkable Athlete (after a Critical Hit)@3:unavailable',
     ]);
-    expect(build.features.filter((f) => f.source === 'Champion (Fighter)')).toHaveLength(3);
+    expectLevelOrder(build.features, 'Champion (Fighter)');
     // Str 15 + 2 (Soldier) + 2 (Ability Score Improvement): each increase once.
     const stats = creatureStatistics(champion, bundle);
     expect(stats.abilities).toMatchObject({ strength: 19, dexterity: 14, constitution: 14 });
@@ -369,13 +388,14 @@ describe('Rogue and Thief (C3d)', () => {
       'Cunning Action:unavailable',
       'Rogue Subclass:applied',
       'Steady Aim:unavailable',
-      'Ability Score Improvement:applied',
-      'Cunning Strike:unavailable',
-      'Uncanny Dodge:unavailable',
       'Fast Hands:unavailable',
       'Second-Story Work: Climber:calculated',
       'Second-Story Work: Jumper:described',
+      'Ability Score Improvement:applied',
+      'Cunning Strike:unavailable',
+      'Uncanny Dodge:unavailable',
     ]);
+    expectLevelOrder(build.features, 'Thief (Rogue)');
     // Thieves' Tools from both Criminal and Rogue: overlapping fixed grants keep each source.
     expect(build.tools.get('thieves-tools')!.map((s) => s.label)).toEqual([
       'Criminal background',
@@ -411,6 +431,45 @@ describe('Rogue and Thief (C3d)', () => {
       ['Dagger', 7],
       ['Shortbow', 7],
     ]);
+  });
+
+  it('gives Expertise in proficiencies of its level, with their sources', () => {
+    const bundle = bundleOf(rogue({ 'rogue.expertise': ['stealth', 'perception'] }));
+    const build = characterBuild(bundle.creatures.get('thief')!, bundle)!;
+    expect([...build.expertise.keys()]).toEqual(['stealth', 'perception']);
+    expect(build.expertise.get('stealth')).toEqual({
+      label: 'Rogue',
+      provenance: 'srd-5.2.1',
+      choice: 'rogue.expertise',
+    });
+    // Each proficiency keeps where it came from: Criminal for Stealth, the Rogue's list for Perception.
+    expect(build.skills.get('stealth')!.map((s) => s.label)).toEqual(['Criminal background']);
+    expect(build.skills.get('perception')!.map((s) => s.choice)).toEqual(['rogue.skills']);
+  });
+
+  it('rejects Expertise in a proficiency gained only at a later level', () => {
+    // Arcana comes only from Skilled, taken with the level 4 feature: too late for level 1.
+    const problems = problemsOf(
+      rogue({
+        'rogue.expertise': ['stealth', 'arcana'],
+        'rogue.feat-4': 'skilled',
+        'rogue.feat-4.increase': undefined,
+        'rogue.feat-4.proficiencies': ['arcana', 'medicine', 'religion'],
+      }),
+    );
+    expect(problems).toEqual([
+      'rogue.expertise: Expertise in Arcana needs proficiency in it by level 1; it is gained at level 4',
+    ]);
+    // The same feat with Expertise in level 1 proficiencies is valid.
+    expect(
+      problemsOf(
+        rogue({
+          'rogue.feat-4': 'skilled',
+          'rogue.feat-4.increase': undefined,
+          'rogue.feat-4.proficiencies': ['arcana', 'medicine', 'religion'],
+        }),
+      ),
+    ).toEqual([]);
   });
 
   it('gives Expertise only in skills the character is proficient in', () => {

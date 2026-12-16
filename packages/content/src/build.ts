@@ -177,7 +177,16 @@ class Builder {
   readonly features: CharacterBuild['features'][number][] = [];
   readonly coverage: string[] = [];
   /** Expertise answers, checked once every proficiency is granted. */
-  readonly expertisePicks: { key: string; skill: string }[] = [];
+  readonly expertisePicks: { key: string; skill: string; level: number }[] = [];
+  /**
+   * The character level of what is being resolved now: 1 for origins, the feature's level for a
+   * class or subclass choice or grant, kept through a feat taken there (C3d review).
+   */
+  atLevel = 1;
+  /** The lowest character level at which each skill proficiency is gained. */
+  readonly skillLevels = new Map<Skill, number>();
+  /** Option choices whose grants are applied, by answer key: each applies once. */
+  readonly optionsApplied = new Set<string>();
   /** Whether a class feature gives a Fighting Style feat (the prerequisite of those feats). */
   fightingStyle = false;
 
@@ -207,6 +216,13 @@ class Builder {
     const sources = map.get(key) ?? [];
     sources.push(source);
     map.set(key, sources);
+    if ((map as Map<unknown, GrantSource[]>) === this.skills) {
+      const skill = key as Skill;
+      this.skillLevels.set(
+        skill,
+        Math.min(this.skillLevels.get(skill) ?? this.atLevel, this.atLevel),
+      );
+    }
   }
 
   /** Reads and checks one answer for a choice point, then grants what it chooses. */
@@ -318,7 +334,7 @@ class Builder {
           this.problems.push(`${key}: choose ${choice.count} different skills`);
           return;
         }
-        for (const skill of picks) this.expertisePicks.push({ key, skill });
+        for (const skill of picks) this.expertisePicks.push({ key, skill, level: this.atLevel });
         for (const skill of picks) this.expertise.set(skill as Skill, chosen);
         return;
       }
@@ -475,23 +491,30 @@ class Builder {
     prefix: string,
     provenance: Provenance,
     labelOf: (benefit: Benefit) => string,
+    /** Only the benefits of this level (class milestones, resolved one level at a time). */
+    onlyLevel?: number,
   ): void {
-    const optionsApplied = new Set<string>();
+    const outer = this.atLevel;
     for (const benefit of benefits) {
       const automated =
         benefit.automation.status === 'applied' || benefit.automation.status === 'calculated';
       if (!automated || (benefit.level ?? 1) > this.level) continue;
+      if (onlyLevel !== undefined && (benefit.level ?? 1) !== onlyLevel) continue;
+      // A benefit without a level (a feat's) is gained when the feat is.
+      this.atLevel = benefit.level ?? outer;
       for (const grant of benefit.grants) this.applyGrant(grant, labelOf(benefit), provenance);
       for (const used of benefit.uses) {
         const choice = choices.find((c) => c.id === used);
-        if (choice?.kind !== 'option' || optionsApplied.has(used)) continue;
-        optionsApplied.add(used);
-        const option = choice.options.find((o) => o.id === this.chosen.get(`${prefix}.${used}`));
+        const key = `${prefix}.${used}`;
+        if (choice?.kind !== 'option' || this.optionsApplied.has(key)) continue;
+        this.optionsApplied.add(key);
+        const option = choice.options.find((o) => o.id === this.chosen.get(key));
         for (const grant of option?.grants ?? []) {
           this.applyGrant(grant, `${labelOf(benefit)} (${option!.name})`, provenance);
         }
       }
     }
+    this.atLevel = outer;
   }
 
   applyGrant(grant: Grant, label: string, provenance: Provenance): void {
@@ -696,11 +719,18 @@ export function characterBuild(
   redundant('language', builder.languages);
 
   // Expertise is gained in a skill the character is proficient in ("Rules Glossary", Expertise,
-  // p. 182), from any source; checked once every proficiency is granted.
+  // p. 182; Rogue, p. 61) when the feature is gained: a proficiency from any source of the same
+  // or an earlier level qualifies, whatever order the sources are resolved in; a later one does
+  // not (C3d review).
   const expertiseSeen = new Set<string>();
-  for (const { key, skill } of builder.expertisePicks) {
-    if (!builder.skills.has(skill as Skill)) {
+  for (const { key, skill, level } of builder.expertisePicks) {
+    const gained = builder.skillLevels.get(skill as Skill);
+    if (gained === undefined) {
       problems.push(`${key}: Expertise in ${skillName(skill as Skill)} needs proficiency in it`);
+    } else if (gained > level) {
+      problems.push(
+        `${key}: Expertise in ${skillName(skill as Skill)} needs proficiency in it by level ${level}; it is gained at level ${gained}`,
+      );
     }
     if (expertiseSeen.has(skill)) {
       problems.push(`${key}: Expertise in ${skillName(skill as Skill)} is chosen twice`);
@@ -764,7 +794,9 @@ function takeSpecies(builder: Builder, template: BuildTemplate): CharacterBuild[
   for (const choice of species.choices) {
     const key = `species.${choice.id}`;
     if (builder.choiceActive(key, choice, species.traits, source.label)) {
-      builder.choose(key, choice, source, {});
+      builder.atLevel = choiceLevel(choice, species.traits);
+      builder.choose(key, choice, source, {}, builder.atLevel);
+      builder.atLevel = 1;
     }
   }
   builder.applyBenefits(
@@ -809,10 +841,12 @@ function takeSpecies(builder: Builder, template: BuildTemplate): CharacterBuild[
 }
 
 /**
- * Takes a class's features at its level (C3d, ADR 0031 §12), in level order so that a feat's
- * prerequisites see what came before (Fighting Style before the level 4 feat). Answers are keyed
- * `<class>.<choice>`; a chosen subclass takes its features at the same class level. A class without
- * a definition, and levels past those its definition covers, add a coverage note, never a problem.
+ * Takes a class's features at its level (C3d, ADR 0031 §12), one level at a time: at each level
+ * the class's choices and features, then the subclass's of that level (the subclass is chosen at
+ * its class level), so a later feat's prerequisites and a later Expertise see exactly what came
+ * before. Answers are keyed `<class>.<choice>`; a feat or subclass chosen there takes its own
+ * answers under `<class>.<choice>.<its choice>`. A class without a definition, and levels past
+ * those its definition covers, add a coverage note, never a problem.
  */
 function takeClass(builder: Builder, id: string, level: number): void {
   const definition = builder.catalog.classes?.get(id);
@@ -827,83 +861,104 @@ function takeClass(builder: Builder, id: string, level: number): void {
       `${definition.name}: features are defined through level ${definition.featuresThroughLevel}; levels ${definition.featuresThroughLevel + 1} to ${level} are not built yet`,
     );
   }
-  const source = { label: definition.name, provenance: definition.provenance };
-  const takeAt = (
-    benefits: readonly Benefit[],
-    choices: readonly ChoicePoint[],
-    prefix: string,
-    label: string,
-    provenance: Provenance,
-  ) => {
-    for (const choice of choices) {
-      const key = `${prefix}.${choice.id}`;
-      const at = choiceLevel(choice, benefits);
-      if (at > level) {
-        builder.choiceActive(key, choice, benefits, label);
+  const classPart: Part = {
+    choices: definition.choices,
+    features: definition.features,
+    prefix: id,
+    label: definition.name,
+    provenance: definition.provenance,
+  };
+  // Answers to choices of levels the character does not have yet are premature.
+  for (const choice of definition.choices) {
+    const key = `${id}.${choice.id}`;
+    if (choiceLevel(choice, definition.features) > level) {
+      builder.choiceActive(key, choice, definition.features, definition.name);
+    }
+  }
+  let subclass: Part | undefined;
+  for (let at = 1; at <= level; at += 1) {
+    takePartLevel(builder, classPart, at);
+    for (const choice of definition.choices) {
+      if (choice.kind !== 'subclass' || choiceLevel(choice, definition.features) !== at) continue;
+      const key = `${id}.${choice.id}`;
+      const value = builder.answer(key);
+      const chosen = typeof value === 'string' ? builder.catalog.subclasses?.get(value) : undefined;
+      if (!chosen || chosen.class !== id) {
+        builder.problems.push(
+          `${key}: choose a ${definition.name} subclass by its id; ${JSON.stringify(value)} is not one`,
+        );
         continue;
       }
-      if (choice.kind === 'subclass') continue;
-      builder.choose(key, choice, { label, provenance }, {}, at);
-    }
-  };
-  // Choices in level order: a feat at level 4 is checked after the Fighting Style at level 1.
-  const ordered = [...definition.choices].sort(
-    (a, b) => choiceLevel(a, definition.features) - choiceLevel(b, definition.features),
-  );
-  builder.fightingStyle ||= definition.features.some(
-    (feature) =>
-      (feature.level ?? 1) <= level &&
-      feature.uses.some((used) => {
-        const choice = definition.choices.find((c) => c.id === used);
-        return choice?.kind === 'feat' && choice.category === 'fighting-style';
-      }),
-  );
-  takeAt(definition.features, ordered, id, source.label, source.provenance);
-  builder.applyBenefits(
-    definition.features,
-    definition.choices,
-    id,
-    definition.provenance,
-    (f) => f.name,
-  );
-  for (const feature of definition.features) {
-    if ((feature.level ?? 1) <= level) builder.features.push({ feature, ...sourceOf(source) });
-  }
-
-  for (const choice of definition.choices) {
-    if (choice.kind !== 'subclass' || choiceLevel(choice, definition.features) > level) continue;
-    const key = `${id}.${choice.id}`;
-    const value = builder.answer(key);
-    const subclass = typeof value === 'string' ? builder.catalog.subclasses?.get(value) : undefined;
-    if (!subclass || subclass.class !== id) {
-      builder.problems.push(
-        `${key}: choose a ${definition.name} subclass by its id; ${JSON.stringify(value)} is not one`,
-      );
-      continue;
-    }
-    builder.chosen.set(key, value);
-    if (level > subclass.featuresThroughLevel) {
-      builder.coverage.push(
-        `${subclass.name}: features are defined through level ${subclass.featuresThroughLevel}; levels ${subclass.featuresThroughLevel + 1} to ${level} are not built yet`,
-      );
-    }
-    const label = `${subclass.name} (${definition.name})`;
-    takeAt(subclass.features, subclass.choices, key, label, subclass.provenance);
-    builder.applyBenefits(
-      subclass.features,
-      subclass.choices,
-      key,
-      subclass.provenance,
-      (f) => f.name,
-    );
-    for (const feature of subclass.features) {
-      if ((feature.level ?? 1) <= level) {
-        builder.features.push({ feature, source: label, provenance: subclass.provenance });
+      builder.chosen.set(key, value);
+      if (level > chosen.featuresThroughLevel) {
+        builder.coverage.push(
+          `${chosen.name}: features are defined through level ${chosen.featuresThroughLevel}; levels ${chosen.featuresThroughLevel + 1} to ${level} are not built yet`,
+        );
       }
+      subclass = {
+        choices: chosen.choices,
+        features: chosen.features,
+        prefix: key,
+        label: `${chosen.name} (${definition.name})`,
+        provenance: chosen.provenance,
+      };
+      for (const inner of chosen.choices) {
+        if (choiceLevel(inner, chosen.features) > level) {
+          builder.choiceActive(`${key}.${inner.id}`, inner, chosen.features, subclass.label);
+        }
+      }
+      // Features of the subclass below the level it is chosen at start then.
+      for (let earlier = 1; earlier < at; earlier += 1) takePartLevel(builder, subclass, earlier);
     }
+    if (subclass) takePartLevel(builder, subclass, at);
   }
 }
 
-function sourceOf(source: { label: string; provenance: Provenance }) {
-  return { source: source.label, provenance: source.provenance };
+/** A class or subclass, as resolved one level at a time. */
+interface Part {
+  readonly choices: readonly ChoicePoint[];
+  readonly features: readonly Benefit[];
+  readonly prefix: string;
+  readonly label: string;
+  readonly provenance: Provenance;
+}
+
+/** The choices, grants and features of one level of a class or subclass. */
+function takePartLevel(builder: Builder, part: Part, at: number): void {
+  const outer = builder.atLevel;
+  builder.atLevel = at;
+  // A feature that gives a Fighting Style feat is the Fighting Style feature (p. 87): it counts
+  // from its level on, for its own feat too.
+  builder.fightingStyle ||= part.features.some(
+    (feature) =>
+      (feature.level ?? 1) === at &&
+      feature.uses.some((used) => {
+        const choice = part.choices.find((c) => c.id === used);
+        return choice?.kind === 'feat' && choice.category === 'fighting-style';
+      }),
+  );
+  for (const choice of part.choices) {
+    if (choice.kind === 'subclass' || choiceLevel(choice, part.features) !== at) continue;
+    builder.choose(
+      `${part.prefix}.${choice.id}`,
+      choice,
+      { label: part.label, provenance: part.provenance },
+      {},
+      at,
+    );
+  }
+  builder.applyBenefits(
+    part.features,
+    part.choices,
+    part.prefix,
+    part.provenance,
+    (f) => f.name,
+    at,
+  );
+  for (const feature of part.features) {
+    if ((feature.level ?? 1) === at) {
+      builder.features.push({ feature, source: part.label, provenance: part.provenance });
+    }
+  }
+  builder.atLevel = outer;
 }
