@@ -28,9 +28,8 @@ Phase 4 desktop plan (2026-12-16, task #77): a draft for the owner's review in
 surface on desktop, with VR work deferred. The owner answered all its questions on 2026-12-16:
 phase 4 is desktop only (the Quest smoke test moves to the deferred VR work), free first-person
 movement outside combat and grid-based combat, movement frozen while the GM decides, giant dice in
-first person, and travel between maps in scope. Codex's existing 3D environments are to be located
-and reviewed before the plan is split into tasks; their status is unverified until they are in a
-repository. Phase 4 implementation stays gated by the Ratcatcher live playtests (#71) and by a
+first person, and travel between maps in scope. The existing private world and interface
+references are the baseline (opened and checksum-verified 2026-12-16; not yet integrated). Phase 4 implementation stays gated by the Ratcatcher live playtests (#71) and by a
 separate approval for each task.
 
 Deferred VR work (owner, 2026-12-16): new VR engineering, controller work, VR first person and
