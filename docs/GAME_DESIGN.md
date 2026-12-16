@@ -61,7 +61,7 @@ the GM narrates the confirmed outcome → the world remembers.
 - **Four level 5 demonstration characters** (C4, `content/creatures/demo-*.json`): Nora
   Flintmantle (Dwarf Soldier, Fighter, Champion), Finn Larkspur (Halfling Criminal, Rogue, Thief),
   Ava Marsh (Human Acolyte, Cleric, Life Domain) and Eli Vale (High Elf Sage, Wizard,
-  Evoker). Mechanics built and validated from SRD 5.2.1 options; names, looks and stories are
+  Evoker). Mechanics built and validated from SRD 5.2.1 options; names and short stories are
   approved by the owner (2026-12-16); appearance is provisional. Not placed in any adventure and not yet selectable in
   play (character sheet integration is C5).
 - Five GM profiles: Magnus (default), Seraphina, Aldric, Grimble and Morvane.

@@ -52,6 +52,8 @@ const loaded = bundle();
 interface Expected {
   readonly id: string;
   readonly name: string;
+  /** The approved one-sentence profile (owner, 2026-12-16); it must appear in the description. */
+  readonly profile: string;
   readonly classId: string;
   readonly subclass: string;
   readonly background: string;
@@ -97,6 +99,8 @@ const MODIFIER = (score: number) => Math.floor((score - 10) / 2);
 const FIGHTER: Expected = {
   id: 'demo-fighter',
   name: 'Nora Flintmantle',
+  profile:
+    'A former mountain guard who counts heads at every stop because she once left a friend behind.',
   classId: 'fighter',
   subclass: 'champion',
   background: 'soldier',
@@ -160,6 +164,7 @@ const FIGHTER: Expected = {
 const ROGUE: Expected = {
   id: 'demo-rogue',
   name: 'Finn Larkspur',
+  profile: "A charming former pickpocket saving up to buy back his mother's bakery.",
   classId: 'rogue',
   subclass: 'thief',
   background: 'criminal',
@@ -223,6 +228,7 @@ const ROGUE: Expected = {
 const CLERIC: Expected = {
   id: 'demo-cleric',
   name: 'Ava Marsh',
+  profile: 'A practical riverboat healer with little patience for ceremony.',
   classId: 'cleric',
   subclass: 'life-domain',
   background: 'acolyte',
@@ -286,6 +292,7 @@ const CLERIC: Expected = {
 const WIZARD: Expected = {
   id: 'demo-wizard',
   name: 'Eli Vale',
+  profile: 'A former mapmaker convinced the blank spots are the most interesting places to visit.',
   classId: 'wizard',
   subclass: 'evoker',
   background: 'sage',
@@ -350,6 +357,11 @@ describe.each(CHARACTERS)('$name ($id), level 5', (expected) => {
   const character = template(expected.id);
   const build = characterBuild(character, loaded)!;
   const stats = creatureStatistics(character, loaded);
+
+  it('has its approved name and profile', () => {
+    expect(character.name).toBe(expected.name);
+    expect(character.description).toContain(expected.profile);
+  });
 
   it('builds from SRD options with no problems and full level 5 coverage', () => {
     expect(character.kind).toBe('character');
