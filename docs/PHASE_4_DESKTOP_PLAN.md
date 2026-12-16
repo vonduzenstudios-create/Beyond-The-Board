@@ -1,7 +1,8 @@
 # Phase 4 desktop plan: miniatures, movement and first person
 
-Status: **draft for the owner's review** (task #77, 2026-12-16). Nothing here is approved or
-implemented. Approving this plan does not start implementation; each task below needs its own
+Status: **draft for the owner's review** (task #77, 2026-12-16). The owner decided four of the
+ten questions on 2026-12-16 (section 5: decisions 2, 3, 4 and 10); the rest are open. Nothing here
+is implemented. Approving this plan does not start implementation; each task below needs its own
 approval, and Ratcatcher live playtesting (#71) stays a prerequisite for implementation.
 
 Scope: desktop only. New VR engineering, controller work, VR throwing, Quest packaging and headset
@@ -39,7 +40,13 @@ F9 (`docs/audits/2026-12-15-phase-1-2-architecture-audit.md`); ADR 0004 (positio
    octagon from #76), never touching buildings or figures, and readable however the board is
    turned. In first person they bounce off the floor and walls in front of you. Either way the
    number is the session's one committed result, and switching views mid-roll keeps it.
-6. **Theater of the mind still leads.** Outside combat nobody has to walk anywhere precisely. "I
+6. **Movement stops while the GM decides.** While the GM is working on an action, nobody's
+   character moves, in either view: walking and moving miniatures pause and pick up again when
+   the GM is done. Moves are refused, not queued, so nothing piles up behind a ruling.
+7. **Combat is on the grid.** Outside combat you walk freely in first person. In combat (phase 7)
+   movement goes square by square so distances can be measured, and the grid is shown. First
+   person still works in combat, but the tabletop is the natural view for seeing the whole fight.
+8. **Theater of the mind still leads.** Outside combat nobody has to walk anywhere precisely. "I
    go to the bar and ask the keeper" works by text exactly as today (`EnterRegion`, assumed routine
    movement). First person is for being there, not a new obligation. Exact positions matter when
    the stakes depend on them, and in combat (phase 7).
@@ -109,6 +116,21 @@ not exist yet.
   never per frame. The session's answer is authoritative: on a rejection the camera eases back to
   the last accepted position. A rate limit on the host protects the journal.
 - Tabletop clicks keep snapping to cell centres through `MoveCharacter`.
+- **Combat is grid based (owner, 2026-12-16).** Free positions are for exploration and social
+  play. When an encounter starts (phase 7), each creature settles on its derived anchor cell,
+  `StepCharacter` is refused, and movement in both views is cell to cell through `MoveCharacter`
+  with the path preview measuring distance. The grid is visible in combat in both views. Phase 4
+  builds the free movement and leaves the encounter switch as the hook phase 7 fills.
+- **Movement is frozen while the GM decides (owner, 2026-12-16).** Today `MoveCharacter` and
+  `EnterRegion` are consequential and wait in the shared action queue while another action holds
+  the GM's attention (ADR 0016). That changes: while attention is held, every movement command
+  (`MoveCharacter`, `EnterRegion`, `StepCharacter`) is **rejected** with a typed reason
+  (`movement-frozen`), not queued, for every player including the one whose action is being
+  decided. The client shows the pause and disables walking and dragging until attention returns.
+  Attention covers both the adjudication and the narration that follows it, so the freeze lasts
+  until the queue would advance. Escort following and moves the session makes itself as part of a
+  ruling are unaffected. Other consequential commands (declaring an action) still queue as today.
+  ADR 0016 gets an amendment in P4.2.
 
 ### 3.4 Why first person cannot bypass anything
 
@@ -121,6 +143,8 @@ not exist yet.
   more than the tabletop does.
 - The switch itself is local and changes no state, so it cannot skip the queue, a roll or a
   presentation.
+- While the GM is deciding, movement is refused in the session, not just disabled in the client,
+  so a modified client cannot walk during a ruling either.
 
 ### 3.5 Dice surface, shared with #76
 
@@ -143,8 +167,14 @@ Agreed with the D3 thread on 2026-12-16:
 - **First person (this plan):** the dice frame sits on a flat patch of floor in front of the
   character. Colliders come only from walls and objects in the player's projected view near that
   patch, mapped into the dice frame, plus invisible containment so a die cannot roll into the
-  unknown. Cosmetic: it cannot move anything, reveal geometry or cause another roll. How large the
-  dice look in first person is decision 10.
+  unknown. Cosmetic: it cannot move anything, reveal geometry or cause another roll.
+- **Dice are human sized; you are a miniature (owner, 2026-12-16).** In first person you see
+  through a miniature's eyes, so the dice keep their real size relative to the table: drawn at the
+  board's tabletop scale they are giants (at the usual 1:60, a d20 stands about 1.2 m tall). The
+  simulation is the same real-size one; only the drawing scale changes. The throw lands on a clear
+  stretch of known floor in front of the character, with containment kept inside the room, so a
+  giant die never lands somewhere the party has not seen. Exact landing distance and how the
+  camera keeps the result readable are tuned in P4.5.
 - **The result rule.** The session's committed number is decided before the throw; physics only
   picks the path, then one rotational symmetry of the die is applied from the first recorded
   frame. A die is hidden (or under the cup) until that first pose, so nothing ever re-orients a
@@ -166,15 +196,15 @@ system.
 
 Each is one reviewable PR with its own tests, in this order. Sessions per `CLAUDE.md`.
 
-| #    | Task                                                                                                                                                                        | Depends on        | Session     |
-| ---- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------- | ----------- |
-| P4.1 | ADR and protocol: `PlayerView.locations[]` (F9), client focus, optional facing. Tests: two characters in two locations both visible, nothing extra leaks.                   | #71               | Opus high   |
-| P4.2 | Free-position movement in the session (`StepCharacter`): validation, reveals, escort, occupancy, rate limit, replay and invariant tests.                                    | P4.1              | Opus high   |
-| P4.3 | Miniature interaction on desktop: drag to move with path preview, hover card, inspection, facing marker, selection when several characters.                                 | P4.1              | Sonnet high |
-| P4.4 | First-person view on desktop: board root switch, full-height walls, eye height, pointer lock, `WASD` with local prediction and reconciliation, crosshair, HUD toggle, fade. | P4.2              | Opus high   |
-| P4.5 | First-person dice surface and view switch during a roll.                                                                                                                    | P4.4, #76 desktop | Opus high   |
-| P4.6 | Travel between locations (only if decision 7 says yes): authored exits in the module format and a command to use one.                                                       | P4.1              | Opus high   |
-| P4.7 | Desktop measurements and phase close: perf overlay numbers in both views, `docs/ROADMAP.md`, `docs/ARCHITECTURE.md`, `docs/PERFORMANCE_BUDGET.md`, independent review.      | all above         | Opus medium |
+| #    | Task                                                                                                                                                                                                                | Depends on        | Session     |
+| ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------- | ----------- |
+| P4.1 | ADR and protocol: `PlayerView.locations[]` (F9), client focus, optional facing. Tests: two characters in two locations both visible, nothing extra leaks.                                                           | #71               | Opus high   |
+| P4.2 | Free-position movement in the session (`StepCharacter`), movement frozen while the GM decides (ADR 0016 amendment), encounter hook; validation, reveals, escort, occupancy, rate limit, replay and invariant tests. | P4.1              | Opus high   |
+| P4.3 | Miniature interaction on desktop: drag to move with path preview, hover card, inspection, facing marker, selection when several characters.                                                                         | P4.1              | Sonnet high |
+| P4.4 | First-person view on desktop: board root switch, full-height walls, eye height, pointer lock, `WASD` with local prediction and reconciliation, crosshair, HUD toggle, fade.                                         | P4.2              | Opus high   |
+| P4.5 | First-person dice surface and view switch during a roll.                                                                                                                                                            | P4.4, #76 desktop | Opus high   |
+| P4.6 | Travel between locations (only if decision 7 says yes): authored exits in the module format and a command to use one.                                                                                               | P4.1              | Opus high   |
+| P4.7 | Desktop measurements and phase close: perf overlay numbers in both views, `docs/ROADMAP.md`, `docs/ARCHITECTURE.md`, `docs/PERFORMANCE_BUDGET.md`, independent review.                                              | all above         | Opus medium |
 
 P4.2 and P4.3 can run in parallel once P4.1 is merged; P4.6 is independent of P4.2 to P4.5.
 
@@ -206,17 +236,14 @@ These are design or architecture calls; the plan's recommendation is in bold.
 1. **Phase 4 becomes desktop first.** Move the Quest packaging smoke test out of the phase 4 row
    of the roadmap and into the deferred VR work. **Recommend yes**, matching the 2026-12-16
    deferral.
-2. **First-person movement on desktop.** **`WASD` plus mouse look with free positions**, or
-   click-to-move only (simpler, no free-position command yet), or both. Recommend `WASD` plus
-   click on the floor.
-3. **Where a first-person walk leaves you.** **Free positions stored as walked** (grid occupancy
-   derived), or snapped to the nearest cell centre when you stop. Free positions are what
-   Appendix A approved; snapping is simpler but looks jumpy.
-4. **Walking while the GM is busy.** Today every move waits in the queue while another action has
-   the GM's attention. In first person that would freeze you mid-room. **Recommend: outside
-   encounters, steps that stay inside rooms your party already knows are free and never queue**;
-   steps that would reveal a room, start an escort or enter an encounter still queue. This changes
-   ADR 0016's command classes, so it needs your yes.
+2. **First-person movement on desktop. Decided (owner, 2026-12-16):** free movement outside
+   combat (`WASD` plus mouse look); grid based in combat, where distances are measured and the
+   grid is visible. Most players are expected to fight from the tabletop view.
+3. **Where a first-person walk leaves you. Decided (owner, 2026-12-16):** free positions outside
+   combat; creatures settle on cells when combat starts.
+4. **Walking while the GM is busy. Decided (owner, 2026-12-16):** all movement is frozen while
+   the GM is deciding, so nothing stacks up in the queue. Movement commands are refused, not
+   queued (section 3.3). This amends ADR 0016.
 5. **First-person look for now.** **Procedural placeholder walls, floors and doors in the current
    style, torch-lit, darkness beyond what is known, no ceiling over unknown space**, or wait for
    an art kit from the 3D art track before building first person.
@@ -229,9 +256,9 @@ These are design or architecture calls; the plan's recommendation is in bold.
 8. **Perspective transition.** **A short fade (about 0.3 s) by default**, with an optional camera
    flight for those who like it; never on by surprise.
 9. **Eye height and figure scale.** **Eye height from creature size, adjustable in settings.**
-10. **Dice size in first person.** Real-size dice on the floor are about 2 cm across, hard to
-    read from standing height. **Show them enlarged (the real-size simulation drawn at several
-    times scale, landing in front of you)**, or keep true size and add a close-up of the result.
+10. **Dice size in first person. Decided (owner, 2026-12-16):** bigger than real size. You are
+    in first person as a miniature, and the dice are real human sized, so they appear as giants
+    (section 3.5).
 
 ## 6. Open questions for review (technical, no owner decision needed unless they grow)
 
