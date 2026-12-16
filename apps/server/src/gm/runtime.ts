@@ -188,7 +188,8 @@ export class ServerGm {
       : `${profile.label} (${profile.model}, paid)`;
   }
 
-  info(): ServerInfo {
+  /** The GM and spend part of the server info; the server adds its adventures. */
+  info(): Omit<ServerInfo, 'adventures'> {
     const profiles = this.options.config.profiles;
     const current = profiles[this.profileId]!;
     const totals = this.ledger.totals();

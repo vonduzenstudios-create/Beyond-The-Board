@@ -1,4 +1,5 @@
 import type { GameMasterProfile } from '@btb/content';
+import type { ReadonlySignal } from '@preact/signals-core';
 import type { CharacterSheet } from '../view-models/character';
 import type { GmSelectionModel } from '../view-models/gm-selection';
 import type { PlayModel } from '../view-models/play';
@@ -20,8 +21,10 @@ export interface AppProps {
   readonly actions: HudActions;
   readonly keyBindings: readonly KeyBinding[];
   readonly play: PlayModel;
-  readonly character: CharacterSheet | undefined;
-  readonly newGame: () => void;
+  /** Your character's card, once the view says which character is yours. */
+  readonly character: ReadonlySignal<CharacterSheet | undefined>;
+  /** Starts over with the adventure picked (R7), or the current one. */
+  readonly newGame: (adventureId?: string) => void;
   readonly voice: VoiceModel;
 }
 
@@ -50,7 +53,7 @@ export function App({
     <>
       <Hud ui={ui} gm={gm} actions={{ ...actions, changeGameMaster: () => gmSelection.reopen() }} />
       {!gmSelection.open.value && (
-        <PlayPanel ui={ui} play={play} character={character} newGame={newGame} />
+        <PlayPanel ui={ui} play={play} character={character.value} newGame={newGame} />
       )}
       {!gmSelection.open.value && <VoicePanel voice={voice} />}
       {gmSelection.open.value && <GmSelectionScreen model={gmSelection} />}

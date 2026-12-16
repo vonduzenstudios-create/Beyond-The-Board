@@ -42,7 +42,7 @@ schemas, exactly as a network hop would, so serialization and leakage bugs surfa
 | `ui`          | Preact components and shared view-models                                                    | content, core, protocol, rules, preact, signals      |
 | `dice`        | cosmetic physical dice: die shapes, symmetry, Rapier pre-simulation, recorded rolls (0025)  | rapier3d-compat                                      |
 | `apps/client` | composition root; the only place packages are wired together                                | everything; `session`, `gm` only from `src/local/`   |
-| `tools`       | Node scripts (content validation, GM benchmark, dice benchmark)                             | content, protocol, session, gm, dice                 |
+| `tools`       | Node scripts (content validation and roots, build guard, GM and dice benchmarks)            | content, protocol, session, gm, dice                 |
 | `gm`          | GM orchestrator: contexts, execution paths, mock provider, spend ledger, pacing (ADR 0020)  | content, core, protocol, rules, session, zod         |
 | `apps/server` | session hosting over WebSocket, journal, recovery, GM, Claude provider, spend (0017, 0021)  | content, core, gm, protocol, session, tools, ws, sdk |
 
@@ -207,4 +207,9 @@ command). Implemented (R3): authored interactions, in `packages/session/src/inte
 `packages/session/src/knowledge.ts`. Implemented (R5): disguised creatures, in
 `packages/session/src/disguise.ts` (who is fooled is knowledge of the `revealedBy` secret).
 Implemented (R6): escort, in `packages/session/src/escort.ts` (willingness, lapses, following
-after the leader by legal steps). Planned: a private content repository. Authoring standard: `docs/ADVENTURE_AUTHORING.md`.
+after the leader by legal steps). Implemented (R7): the module layout and loader
+(`packages/content/src/module.ts`), handouts projected from knowledge, and the server's private
+content root (`tools/content-files.ts`: `--content-private`, or `content-private/`), which no
+client bundles; the client takes adventure titles from `server-info` and miniatures from creature
+views, and `pnpm check:bundle` guards the build. Planned: the private content repository itself.
+Authoring standard: `docs/ADVENTURE_AUTHORING.md`.

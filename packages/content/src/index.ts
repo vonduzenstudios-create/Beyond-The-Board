@@ -9,3 +9,4 @@ export * from './build';
 export * from './conditions';
 export * from './adventure';
 export * from './bundle';
+export * from './module';

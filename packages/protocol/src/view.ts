@@ -1,4 +1,4 @@
-import { ContentIdSchema, PositionSchema, RuntimeIdSchema } from '@btb/core';
+import { ContentIdSchema, FigureSchema, PositionSchema, RuntimeIdSchema } from '@btb/core';
 import {
   AbilitySchema,
   AttitudeSchema,
@@ -32,6 +32,11 @@ export const CreatureViewSchema = z.object({
    */
   templateId: ContentIdSchema.optional(),
   name: z.string(),
+  /**
+   * Its miniature, sent by the host so a client needs no adventure content to draw it (ADR 0024
+   * §6, R7). Absent while disguised, like `templateId`.
+   */
+  miniature: FigureSchema.optional(),
   faction: z.enum(['party', 'hostile', 'neutral']),
   size: CreatureSizeSchema,
   /** Absent while disguised, like `templateId`. */
@@ -232,6 +237,13 @@ export const PlayerViewSchema = z.object({
       text: z.string(),
       private: z.boolean(),
     }),
+  ),
+  /**
+   * Handouts your characters hold (ADR 0024, R7): one appears once a holder whose knowledge reaches
+   * you knows the secret that reveals it. `private` when only one of your characters knows it.
+   */
+  handouts: z.array(
+    z.object({ id: ContentIdSchema, title: z.string(), text: z.string(), private: z.boolean() }),
   ),
   /** Recent GM narration you received, oldest first. `seq` orders it among the transcript. */
   chronicle: z.array(

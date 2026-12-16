@@ -1,0 +1,26 @@
+{
+  "objects": [
+    {
+      "id": "desk",
+      "name": "Desk",
+      "description": "A plain desk with a ledger on it.",
+      "gmNotes": "PRIVATE-CANARY-7Q4Z desk notes.",
+      "locationId": "vault",
+      "place": { "kind": "feature", "cell": [2, 1] },
+      "state": "closed",
+      "fixed": true
+    }
+  ],
+  "secrets": [
+    {
+      "id": "ledger-entry",
+      "name": "The last ledger entry",
+      "kind": "lore",
+      "locationId": "vault",
+      "discoverableFrom": ["front"],
+      "clue": "The last entry in the ledger is in a different hand.",
+      "revealedByInspecting": ["ledger"],
+      "gmNotes": "PRIVATE-CANARY-7Q4Z secret notes."
+    }
+  ]
+}

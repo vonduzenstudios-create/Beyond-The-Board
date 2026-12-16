@@ -1,0 +1,30 @@
+{
+  "placements": [
+    {
+      "entityId": "hero",
+      "templateId": "test-adventurer",
+      "locationId": "vault",
+      "cell": [1, 1],
+      "faction": "party"
+    },
+    {
+      "entityId": "keeper",
+      "templateId": "canary-keeper",
+      "locationId": "vault",
+      "cell": [3, 2],
+      "faction": "neutral",
+      "npc": {
+        "attitude": "friendly",
+        "description": "A keeper who keeps the books.",
+        "gmNotes": "PRIVATE-CANARY-7Q4Z keeper notes.",
+        "knows": [
+          {
+            "topic": "the ledger",
+            "text": "The last page of the ledger is in a different hand.",
+            "secretId": "ledger-entry"
+          }
+        ]
+      }
+    }
+  ]
+}

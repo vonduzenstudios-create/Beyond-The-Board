@@ -106,6 +106,9 @@ export function projectForPlayer(
         entityId: creature.entityId,
         templateId: creature.templateId,
         name: creature.name ?? template.name,
+        // Drawn from this, not from client content: a private adventure's creatures are not in
+        // any client bundle (ADR 0024 §6).
+        miniature: template.miniature,
         faction: creature.faction,
         size: template.size,
         speedFeet: template.speedFeet,
@@ -190,6 +193,22 @@ export function projectForPlayer(
     }
   }
 
+  // A handout reaches whoever knows its secret (R7): the party's copy for the table, a
+  // character's own copy for its player alone.
+  const handouts: PlayerView['handouts'] = [];
+  for (const handout of world.handouts) {
+    const holder = holders.find((key) =>
+      knowledgeOf(state, key).discoveredSecrets.includes(handout.revealedBy),
+    );
+    if (holder === undefined) continue;
+    handouts.push({
+      id: handout.id,
+      title: handout.title,
+      text: handout.text,
+      private: holder !== 'party',
+    });
+  }
+
   return {
     seq: state.lastSeq,
     sessionId: state.sessionId,
@@ -238,6 +257,7 @@ export function projectForPlayer(
         : { characterId: entry.characterId },
     ),
     journal,
+    handouts,
     chronicle: state.chronicle
       .filter((entry) => holders.includes(holderKey(entry.holder)))
       .map((entry) => ({

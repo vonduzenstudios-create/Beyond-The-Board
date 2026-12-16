@@ -3,17 +3,18 @@
 ## Automated checks
 
 `pnpm check` runs, in order: type checking for every package and the tools, ESLint, the package
-boundary check (dependency-cruiser), Prettier, content validation, the Vitest suite, and the
-production build. GitHub Actions runs the same command on every push and pull request.
+boundary check (dependency-cruiser), Prettier, content validation, the Vitest suite, the
+production build, and the client-build guard. GitHub Actions runs the same command on every push and pull request.
 
 | Command                 | What it covers                                                          |
 | ----------------------- | ----------------------------------------------------------------------- |
 | `pnpm typecheck`        | `tsc --noEmit` per package; headless packages have no DOM or Node types |
 | `pnpm lint`             | ESLint (type-aware) and `pnpm lint:boundaries`                          |
 | `pnpm format:check`     | Prettier                                                                |
-| `pnpm validate:content` | Every file in `content/` against its schema and cross-references        |
+| `pnpm validate:content` | `content/` (and `content-private/` if present) against schemas and refs |
 | `pnpm test`             | Vitest, all in Node                                                     |
 | `pnpm build`            | Vite production build of `apps/client`                                  |
+| `pnpm check:bundle`     | No private content in the build (ADR 0024 §6): canary and private texts |
 
 ### What the tests cover (228 tests, 30 files)
 

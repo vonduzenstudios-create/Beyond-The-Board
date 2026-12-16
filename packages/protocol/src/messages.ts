@@ -1,4 +1,4 @@
-import { RuntimeIdSchema } from '@btb/core';
+import { ContentIdSchema, RuntimeIdSchema } from '@btb/core';
 import { z } from 'zod';
 import { AdjudicationIdSchema } from './adjudication';
 import { CommandSchema, RejectionSchema } from './commands';
@@ -19,8 +19,11 @@ export type ClientMessage = z.infer<typeof ClientMessageSchema>;
  * play has no server). They never change game state through any path but a fresh session.
  */
 export const ControlMessageSchema = z.discriminatedUnion('type', [
-  /** Set the current session aside and start the adventure afresh. */
-  z.object({ type: z.literal('new-game') }),
+  /**
+   * Set the current session aside and start afresh: the adventure picked from the server's list
+   * (ADR 0024, R7), or the current one again.
+   */
+  z.object({ type: z.literal('new-game'), adventureId: ContentIdSchema.optional() }),
   /** Use another of the server's configured GM models for the next GM calls. */
   z.object({
     type: z.literal('select-gm-model'),
@@ -31,8 +34,17 @@ export type ControlMessage = z.infer<typeof ControlMessageSchema>;
 
 const UsdSchema = z.number().nonnegative();
 
-/** What a game server tells its players about how the GM is run. */
+/** An adventure a game can start with: public metadata only (ADR 0024 §6). */
+export const AdventureChoiceSchema = z.object({ id: ContentIdSchema, title: z.string() });
+export type AdventureChoice = z.infer<typeof AdventureChoiceSchema>;
+
+/** What a game server tells its players about how the GM is run, and what it can host. */
 export const ServerInfoSchema = z.object({
+  /**
+   * The adventures a new game can start with (R7), public and private alike: the server loads
+   * private ones from its private content root, and a client learns only their titles.
+   */
+  adventures: z.array(AdventureChoiceSchema),
   gm: z.object({
     /** The configured profile in use, and the model behind it. */
     profile: z.string(),

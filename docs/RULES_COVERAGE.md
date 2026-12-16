@@ -95,7 +95,8 @@ are the PDF's. "Not used in play" means computed and tested but not yet read by 
 
 A creature template of kind `character` may have a `character` section: its classes with levels
 (one class for now) and its Expertise. Everything below is derived from that section and the
-ability scores, never written. Test fixtures only; Wren and the adventure content have none.
+ability scores, never written. Wren and the adventure content have none; the R8 test character
+(`content/creatures/test-rogue.json`) is built from origins (below).
 
 | Mechanic                                                                  | Provenance       | Status      | SRD 5.2.1 reference and notes                                                                                                                                                                 |
 | ------------------------------------------------------------------------- | ---------------- | ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -170,8 +171,11 @@ A character with a `background` is built from origins: its authored `abilities` 
 and every proficiency and language comes from a definition (`content/backgrounds/`,
 `content/feats/`) and the answers in `character.choices`. `creatureStatistics()` returns the final
 scores and sourced proficiencies, so checks, saving throws, Passive Perception, Initiative, Hit
-Points, carrying capacity, Armor Class, the GM context and the desktop card all use them. Test
-fixtures only; Wren and the adventures have no origins. Verified against the SRD 5.2.1 PDF.
+Points, carrying capacity, Armor Class, the GM context and the desktop card all use them. Wren and
+the adventures have no origins. The one authored character built this way is the level 3 test
+character for text modules (owner decision D7, R8): Tamsin Reed, a Criminal Human Rogue 3 (Thief)
+with Thieves' Tools and no Darkvision (`content/creatures/test-rogue.json`, Standard Array, Rogue
+and Criminal equipment option A and B; HP 21, AC 14). Verified against the SRD 5.2.1 PDF.
 
 | Mechanic                                                                                              | Provenance       | Status      | SRD 5.2.1 reference and notes                                                                                                                           |
 | ----------------------------------------------------------------------------------------------------- | ---------------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |

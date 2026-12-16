@@ -1,10 +1,11 @@
 import type { ContentBundle, Figure } from '@btb/content';
+import type { CreatureView } from '@btb/protocol';
 import type { TabletopScene } from '@btb/rendering';
 import type { GameClient, ViewUpdate } from '../net/game-client';
 
 /**
  * A plain, featureless miniature for a creature the view does not identify: one that is disguised
- * from this player (ADR 0024, R5) carries no template, so its figure must not say what it is.
+ * from this player (ADR 0024, R5) carries no miniature, so its figure must not say what it is.
  */
 const UNKNOWN_FIGURE: Figure = {
   build: 'average',
@@ -18,19 +19,18 @@ const UNKNOWN_FIGURE: Figure = {
 
 /**
  * Keeps the 3D scene in step with the player's view: rebuilds the map only when discovery changes
- * it, adds and removes miniatures, animates committed moves, and seats the chosen GM.
+ * it, adds and removes miniatures, animates committed moves, and seats the chosen GM. Miniatures
+ * come from the view, never from bundled adventure content (ADR 0024 §6); `gameMasters` are the
+ * public GM profiles.
  */
 export function syncSceneWithView(
   scene: TabletopScene,
   client: GameClient,
-  content: ContentBundle,
+  gameMasters: ContentBundle['gameMasters'],
 ): () => void {
   let mapSignature = '';
   let gmId: string | null | undefined;
-  const figureFor = (templateId: string | undefined) =>
-    templateId === undefined
-      ? UNKNOWN_FIGURE
-      : (content.creatures.get(templateId)?.miniature ?? UNKNOWN_FIGURE);
+  const figureFor = (creature: CreatureView): Figure => creature.miniature ?? UNKNOWN_FIGURE;
 
   return client.onUpdate((update: ViewUpdate) => {
     const { view, events, snapshot } = update;
@@ -41,9 +41,7 @@ export function syncSceneWithView(
     }
     if (view.gameMasterId !== gmId) {
       gmId = view.gameMasterId;
-      scene.gmSeat.setFigure(
-        gmId ? (content.gameMasters.get(gmId)?.presentation.figure ?? null) : null,
-      );
+      scene.gmSeat.setFigure(gmId ? (gameMasters.get(gmId)?.presentation.figure ?? null) : null);
     }
     scene.board.syncCreatures(view.creatures, figureFor);
     if (snapshot) {
