@@ -22,7 +22,14 @@ import {
   type SessionState,
   type SessionWorld,
 } from '@btb/session';
-import { actsOnSubject, affirmativeAction, phraseNames, plainlyTakes, verbIs } from './affirmative';
+import {
+  actsOnSubject,
+  affirmativeAction,
+  phraseIsBare,
+  phraseNames,
+  plainlyTakes,
+  verbIs,
+} from './affirmative';
 import type { AdjudicationDecisionInput } from './decisions';
 
 /**
@@ -304,6 +311,18 @@ function usedMechanism(
   const aimedAtObject = record.targetIds.some((id) =>
     world.adventure.objects.some((object) => object.id === id),
   );
+  // What the verb acts on must be a mechanism, or nothing in particular ("I pull it"): pulling
+  // one's hand away from it, or anything else the words name, is the GM's to read.
+  const controls = (object: InteractiveObject) => [
+    ...object.mechanism!.words,
+    ...object.aliases,
+    object.name,
+    object.mechanism!.name,
+  ];
+  const onAMechanism =
+    phraseIsBare(action.object) ||
+    withMechanism.some((object) => phraseNames(action.object, controls(object)));
+  if (!onAMechanism) return undefined;
   const fits = aimedAtObject
     ? aimed
     : withMechanism.filter((object) =>

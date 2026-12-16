@@ -133,9 +133,10 @@ broke the altar while looking around.
   adventure data and engine state already settle the action, and if so rules with no call and no
   roll: a question about the surroundings (the room description), using a known authored
   `mechanism` ("press the worn square": the door opens, every time; only for one plain affirmative
-  action using its verb, never a negated, conditional or compound one, and only when the ruling can
-  tell which: the object the player aimed at, or else exactly one that the action names, within the
-  actor's reach, Engine PR A), opening or forcing a door that
+  action using its verb, never a negated, conditional, cued or compound one, acting on a mechanism
+  or on nothing in particular ("I pull it", never "my hand away from the ring"), and only when the
+  ruling can tell which: the object the player aimed at, or else exactly one that the action names,
+  within the actor's reach, Engine PR A), opening or forcing a door that
   already stands open, which door when several fit, inspecting a secret's telltale named in
   `revealedByInspecting` (found, with its clue, no roll), and walking into a room (movement
   advice), and an authored interaction plainly taken (ADR 0024 R3: one affirmative action whose

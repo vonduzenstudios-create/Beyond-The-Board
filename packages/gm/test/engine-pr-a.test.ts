@@ -139,6 +139,22 @@ describe('a mechanism among others that share its words, under every GM (Engine 
     }
   });
 
+  it('works the aimed mechanism for a bare "it"', async () => {
+    const bundle = withRealGms(narrowRawContent());
+    for (const gameMasterId of GM_IDS) {
+      for (const [target, expected] of [
+        ['gate', ['closed', 'open']],
+        ['grate', ['open', 'closed']],
+      ] as const) {
+        const { t, provider } = setUp(gameMasterId, bundle);
+        t.declare('I pull it.', 'interact', [target], 'hero-1');
+        await t.settle();
+        expect(provider.calls, `${gameMasterId} ${target}`).not.toContain('adjudicate');
+        expect(doors(t), `${gameMasterId} ${target}`).toEqual(expected);
+      }
+    }
+  });
+
   it('leaves words that fit both to the GM, and one that fits one to the engine', async () => {
     const bundle = withRealGms(narrowRawContent());
     for (const gameMasterId of GM_IDS) {
@@ -168,6 +184,10 @@ describe('a mechanism among others that share its words, under every GM (Engine 
       'Should I pull the ring?',
       'I pull no lever.',
       'I pull the ring only on your signal.',
+      "I pull the ring on the guard's signal.",
+      'I pull the ring at the signal from the arch.',
+      'I pull my hand away from the ring.',
+      'I press my ear to the gate.',
     ];
     for (const gameMasterId of GM_IDS) {
       for (const text of sentences) {
