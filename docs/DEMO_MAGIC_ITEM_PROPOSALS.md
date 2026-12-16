@@ -2,7 +2,7 @@
 
 Status: **proposal only**, for review (task #75). Nothing here is in any character's equipment, and
 no item system is added. Every item below was checked against the SRD 5.2.1 text (Magic Items A-Z,
-pp. 224-251): name, type and rarity match. A first draft named Lantern of Revealing, which is not in SRD
+pp. 224-251): name, type and rarity match. A first draft named Driftglobe, which is not in SRD
 5.2.1, so it was replaced. Provenance if adopted: `campaign` (SRD 5.2.1 p. 24 suggests one Common and
 one Uncommon item at level 5).
 
