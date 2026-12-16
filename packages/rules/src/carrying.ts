@@ -33,8 +33,11 @@ export const COIN_NAMES: Readonly<Record<CoinDenomination, string>> = {
 
 const coinCount = z.number().int().nonnegative().max(1_000_000).default(0);
 
-/** A purse: how many coins of each denomination. Omitted denominations are 0. */
-export const CoinsSchema = z.object({
+/**
+ * A purse: how many coins of each denomination. Omitted denominations are 0. Strict: an unknown
+ * key (`gold`, `GP`) is an error, never silently dropped.
+ */
+export const CoinsSchema = z.strictObject({
   cp: coinCount,
   sp: coinCount,
   ep: coinCount,

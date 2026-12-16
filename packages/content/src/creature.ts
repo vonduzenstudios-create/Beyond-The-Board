@@ -52,11 +52,11 @@ export const CharacterSchema = z.object({
    * conditions only: once the session records runtime equipment, that record is the truth and
    * this list is never read again. `equipped` armour is worn and an `equipped` Shield is held
    * (quantity 1); an item not equipped is only carried and gives no benefit. A pack stands for its
-   * contents.
+   * contents. Entries are strict: a misspelled key (`qty`) is an error, never silently dropped.
    */
   equipment: z
     .array(
-      z.object({
+      z.strictObject({
         item: ContentIdSchema,
         quantity: z.number().int().min(1).max(1000).default(1),
         equipped: z.boolean().default(false),

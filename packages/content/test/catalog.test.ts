@@ -300,6 +300,41 @@ describe('invalid configurations', () => {
   });
 });
 
+describe('malformed authored equipment is rejected, not silently altered', () => {
+  it('rejects unknown coin denominations in a character section', () => {
+    expect(problems({ coins: { gold: 100 } })).not.toEqual([]);
+    expect(problems({ coins: { gold: 100, sp: 5 } })).not.toEqual([]);
+  });
+
+  it('rejects a misspelled equipment quantity instead of defaulting it to 1', () => {
+    const result = problems({ equipment: [{ item: 'torch', qty: 10 }] });
+    expect(result).toHaveLength(1);
+    expect(result[0]).toContain('qty');
+  });
+
+  it('rejects misspelled pack content properties', () => {
+    const items = [...ITEMS, pack('typo', 5, [{ item: 'rope', quantity: 1 }])].map((item) =>
+      item['id'] === 'typo' ? { ...item, contents: [{ item: 'rope', quantity: 1, qty: 3 }] } : item,
+    );
+    expect(problems({}, {}, items).some((p) => p.includes('qty'))).toBe(true);
+    expect(
+      ItemDefinitionSchema.safeParse({
+        ...pack('typo2', 5, []),
+        contents: [{ itme: 'rope', quantity: 1 }],
+      }).success,
+    ).toBe(false);
+  });
+
+  it('still defaults quantity to 1 and coins to zero for valid entries', () => {
+    const l = heroLoad({
+      equipment: [{ item: 'rope' }, { item: 'torch', equipped: false }],
+      coins: { sp: 50 },
+    });
+    expect(l.carried.lines.map((x) => x.quantity)).toEqual([1, 1, 50]);
+    expect(l.carried.totalLb).toBe(7);
+  });
+});
+
 describe('C2a behaviour is unchanged', () => {
   it('still derives Armor Class with gear and packs carried beside the armour', () => {
     const result = load(

@@ -53,10 +53,20 @@ describe('coins (p. 89)', () => {
     expect(formatCost(0)).toBe('0 GP');
   });
 
-  it('rejects negative, fractional and unknown coin counts', () => {
+  it('rejects negative and fractional coin counts', () => {
     expect(CoinsSchema.safeParse({ gp: -1 }).success).toBe(false);
     expect(CoinsSchema.safeParse({ sp: 1.5 }).success).toBe(false);
-    expect(CoinsSchema.safeParse({ gp: 1 }).data).toEqual({ cp: 0, sp: 0, ep: 0, gp: 1, pp: 0 });
+  });
+
+  it('rejects an unknown denomination, alone or beside valid ones', () => {
+    expect(CoinsSchema.safeParse({ gold: 100 }).success).toBe(false);
+    expect(CoinsSchema.safeParse({ gold: 100, sp: 5 }).success).toBe(false);
+    expect(CoinsSchema.safeParse({ GP: 1 }).success).toBe(false);
+  });
+
+  it('still defaults omitted denominations to zero', () => {
+    expect(CoinsSchema.parse({ gp: 1 })).toEqual({ cp: 0, sp: 0, ep: 0, gp: 1, pp: 0 });
+    expect(CoinsSchema.parse({})).toEqual({ cp: 0, sp: 0, ep: 0, gp: 0, pp: 0 });
   });
 });
 

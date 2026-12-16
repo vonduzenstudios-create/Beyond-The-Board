@@ -28,7 +28,8 @@ const ItemDefinitionBase = {
   costCp: z.number().int().nonnegative(),
 };
 
-const PackContentSchema = z.object({
+/** Strict: a misspelled key is an error, never silently dropped. */
+const PackContentSchema = z.strictObject({
   item: ContentIdSchema,
   quantity: z.number().int().min(1).max(1000),
 });
