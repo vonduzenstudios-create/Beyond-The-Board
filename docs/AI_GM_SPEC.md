@@ -296,6 +296,20 @@ adjudication 20,708 to about 14,700, interpretation 12,180 to about 9,100, inter
 13,889 to about 10,500, narration 5,475 to about 4,200. A test keeps each under a ceiling. Token
 savings are estimates until the free preflight counts them.
 
+## Model-facing answer schema (tier A, implemented 2026-12-16)
+
+The JSON Schema the model sees (`toApiSchema`, `apps/server/src/gm/output-schema.ts`) is generated
+from the input side of the same Zod schemas that validate answers. A field with a default is
+optional for the model and filled in by validation: a check's `advantage` ("none"), `revealDc`
+(false), `interpretation` (set from configuration anyway) and `preconditions` ([]); a consequence's
+`private` (false), `apply` (true) and a fact's `subjectIds` ([]). `knownBy` stays required for the
+model: who learns something in the world is the GM's decision every time (ADR 0027). Required
+fields stay required, and validation, the session, the protocol and recovery are unchanged; full
+answers in the old form still validate to the same decision. The adjudication schema text shrank
+only slightly (14,979 to 14,770 characters): the gain is fewer fields the model must write. Deriving
+fields (tier B) is proposed in ADR 0030; a compact format description is a separate experiment
+(`docs/GM_EVALUATION_PLAN.md`).
+
 ## Authored modules (ADR 0024: R2 to R4b implemented, the rest planned)
 
 Implemented (R2): the ruling context lists the adventure's declared state (`setBy`, `visibility`,
