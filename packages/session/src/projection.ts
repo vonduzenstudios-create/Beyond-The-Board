@@ -249,6 +249,7 @@ function adjudicationView(state: SessionState, playerId: string): AdjudicationVi
     view.roll = {
       ability: record.check.ability,
       ...(record.check.skill ? { skill: record.check.skill } : {}),
+      ...(record.check.tool ? { tool: record.check.tool } : {}),
       ...(record.shownDc !== null ? { dc: record.shownDc } : {}),
       request: record.request,
       deadlineAt: record.rollDeadlineAt,

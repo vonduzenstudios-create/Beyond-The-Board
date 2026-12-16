@@ -184,18 +184,78 @@ export function objectCells(object: InteractiveObject): GridCell[] {
     : [cellOf(object.place.cell)];
 }
 
+/** The container an object still lies in (ADR 0024, R3): until someone takes it out. */
+export function containerOf(
+  world: SessionWorld,
+  state: SessionState,
+  object: InteractiveObject,
+): InteractiveObject | undefined {
+  if (object.inside === undefined) return undefined;
+  if ((state.objects[object.id]?.carriedBy ?? null) !== null) return undefined;
+  return world.adventure.objects.find((candidate) => candidate.id === object.inside);
+}
+
 /**
- * A door is visible once either side is revealed; a feature once its cell is. A concealed door is
- * invisible until the party discovers the secret hiding it.
+ * Whether the party has yet to find the object: a secret it has not discovered conceals it, or the
+ * container it lies in. Finding is knowledge only: a found object is as it was.
+ */
+export function objectConcealed(
+  world: SessionWorld,
+  state: SessionState,
+  object: InteractiveObject,
+): boolean {
+  const hidden = (candidate: InteractiveObject) =>
+    candidate.concealedBy !== undefined && !partyKnowsSecret(state, candidate.concealedBy);
+  if (hidden(object)) return true;
+  const container = containerOf(world, state, object);
+  return container !== undefined && hidden(container);
+}
+
+/** The shut container an object lies in, if it lies in one: it is out of sight and reach. */
+export function closedContainerOf(
+  world: SessionWorld,
+  state: SessionState,
+  object: InteractiveObject,
+): InteractiveObject | undefined {
+  const container = containerOf(world, state, object);
+  if (!container) return undefined;
+  return objectBlocksPassage(state.objects[container.id]?.state ?? container.state)
+    ? container
+    : undefined;
+}
+
+/**
+ * Why nobody can see or handle the object where it lies, if so: it has not been found, or it is in
+ * a shut container. Opening the container is a separate action (ADR 0024, "Discovering is not
+ * interacting").
+ */
+export function hiddenObjectProblem(
+  world: SessionWorld,
+  state: SessionState,
+  object: InteractiveObject,
+): string | undefined {
+  const name = object.name.toLowerCase();
+  if (objectConcealed(world, state, object))
+    return `The ${name} (${object.id}) has not been found.`;
+  const container = closedContainerOf(world, state, object);
+  if (container) {
+    const shut = state.objects[container.id]?.state ?? container.state;
+    return `The ${name} (${object.id}) is inside the ${container.name.toLowerCase()} (${container.id}), which is ${shut}: opening it is a separate action the player chooses.`;
+  }
+  return undefined;
+}
+
+/**
+ * A door is visible once either side is revealed; a feature once its cell is. A concealed object is
+ * invisible until the party discovers the secret hiding it, and an object in a container is seen
+ * only while the container is found and open.
  */
 export function isObjectVisibleToParty(
   world: SessionWorld,
   state: SessionState,
   object: InteractiveObject,
 ): boolean {
-  if (object.concealedBy !== undefined && !partyKnowsSecret(state, object.concealedBy)) {
-    return false;
-  }
+  if (hiddenObjectProblem(world, state, object) !== undefined) return false;
   return objectCells(object).some((cell) => cellRevealed(world, state, object.locationId, cell));
 }
 

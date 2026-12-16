@@ -93,9 +93,9 @@ Phase 3 order of work:
    automated regression scenario and technical reference (owner, 2026-12-15). Generic engine work
    in ADR 0024 order, one independently reviewed PR each, every one tested on neutral fixtures:
    - R1 the module format ADR and `docs/ADVENTURE_AUTHORING.md` (**done**, PR 16);
-   - R2 declared state, conditions, several objectives and endings (**implemented**, awaiting
-     independent review; protocol 8);
-   - R3 authored interactions and concealed features;
+   - R2 declared state, conditions, several objectives and endings (**done**, PR 18; protocol 8);
+   - R3 authored interactions, tool checks, concealed features and containers (**implemented**,
+     awaiting independent review; protocol 9);
    - R4 NPC knowledge, `tell`, room-scoped GM context with a budget, the `contextRichness`
      setting, conditional room lines;
    - R5 disguised creatures;

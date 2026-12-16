@@ -184,5 +184,9 @@ See `docs/ROADMAP.md`.
 Adventure modules (ADR 0024, accepted). Implemented (R2): declared state, closed conditions,
 several objectives and endings, in `packages/content` (schema and `conditions.ts`) and
 `packages/session/src/adventure-state.ts` (evaluation, recorded once after every accepted
-command). Planned: authored interactions, NPC knowledge, disguises, escort, room-scoped GM context
-and a private content repository. Authoring standard: `docs/ADVENTURE_AUTHORING.md`.
+command). Implemented (R3): authored interactions, in `packages/session/src/interactions.ts`
+(availability, the authored check and outcomes the session substitutes when the GM cites one by
+`interactionId` through `handlers/gm-stage.ts`), local recognition in
+`packages/gm/src/local-rulings.ts`, tool checks, and concealed features and containers in
+`packages/session/src/knowledge.ts`. Planned: NPC knowledge, disguises, escort, room-scoped GM
+context and a private content repository. Authoring standard: `docs/ADVENTURE_AUTHORING.md`.

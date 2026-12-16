@@ -163,7 +163,9 @@ function withContentDefaults(
     // before doors and discoveries were separate, finding it opened the way, so it stays open and
     // the route the party was using remains passable.
     const state =
-      object.concealedBy !== undefined && discovered.has(object.concealedBy)
+      object.place.kind === 'door' &&
+      object.concealedBy !== undefined &&
+      discovered.has(object.concealedBy)
         ? 'open'
         : object.state;
     objects[object.id] ??= { id: object.id, state, rev: 0, carriedBy: null };

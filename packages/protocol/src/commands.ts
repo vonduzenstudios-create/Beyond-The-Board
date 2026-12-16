@@ -154,9 +154,22 @@ export const RequestClarificationCommandSchema = command(
   z.object({ ref: StageRefSchema, question: z.string().trim().min(1).max(500) }),
 );
 
+/**
+ * Commits a check. With `interactionId`, the check is the authored interaction's (ADR 0024, R3):
+ * the session substitutes its ability, skill, tool, DC and outcomes, and rejects a `check` that
+ * differs from them; `check` may then be left out.
+ */
 export const CommitCheckCommandSchema = command(
   'CommitCheck',
-  z.object({ ref: StageRefSchema, check: CheckSpecSchema }),
+  z
+    .object({
+      ref: StageRefSchema,
+      check: CheckSpecSchema.optional(),
+      interactionId: ContentIdSchema.optional(),
+    })
+    .refine((payload) => payload.check !== undefined || payload.interactionId !== undefined, {
+      message: 'A check, an interaction or both.',
+    }),
 );
 
 export const ResolveWithoutRollCommandSchema = command(
@@ -166,6 +179,11 @@ export const ResolveWithoutRollCommandSchema = command(
     consequences: z.array(ConsequenceSchema).max(6),
     /** What the actor is doing (ADR 0023); every consequence must follow from it. */
     purpose: ActionPurposeSchema.default('other'),
+    /**
+     * An authored no-roll interaction (ADR 0024, R3): its outcomes apply, and `consequences` must
+     * be empty or exactly them.
+     */
+    interactionId: ContentIdSchema.optional(),
   }),
 );
 

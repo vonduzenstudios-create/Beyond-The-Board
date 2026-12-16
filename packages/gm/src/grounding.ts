@@ -3,7 +3,7 @@ import type { GameEvent } from '@btb/protocol';
 import { objectBlocksPassage } from '@btb/rules';
 import {
   isObjectVisibleToParty,
-  partyKnowsSecret,
+  objectConcealed,
   regionIdsOf,
   type AdjudicationRecord,
   type SessionState,
@@ -71,7 +71,7 @@ export function groundingProblem(
     const words = wordsFor(object);
     if (words.length === 0) continue;
     const named = new RegExp(`\\b${anyOf(words)}\\b`);
-    const hidden = object.concealedBy !== undefined && !partyKnowsSecret(state, object.concealedBy);
+    const hidden = objectConcealed(world, state, object);
     if (hidden) {
       if (named.test(prose)) return `It names ${object.id}, which the party has not found.`;
       continue;

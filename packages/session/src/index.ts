@@ -64,6 +64,9 @@ export {
   distanceFeet,
   isCreatureVisibleToParty,
   isObjectVisibleToParty,
+  containerOf,
+  hiddenObjectProblem,
+  objectConcealed,
   objectCells,
   objectRegionIds,
   partyKnowsSecret,
@@ -84,6 +87,13 @@ export { MAX_ATTEMPTS_PER_STAGE } from './handlers/gm-stage';
 export { PROBLEM_LABELS } from './handlers/gm-stage';
 export { keyHoldersOf } from './adjudication/consequences';
 export { conditionHolds, stateValue, stateVariable, progressEvents } from './adventure-state';
+export {
+  authoredDc,
+  availableInteractions,
+  findInteraction,
+  interactionSubject,
+  interactionSucceeded,
+} from './interactions';
 export {
   EARSHOT_FEET,
   handoverProblem,

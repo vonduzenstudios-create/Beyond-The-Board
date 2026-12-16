@@ -1,5 +1,14 @@
 import { ContentIdSchema } from '@btb/core';
-import { AttitudeSchema, ObjectStateSchema, ProvenanceSchema } from '@btb/rules';
+import {
+  AbilitySchema,
+  ActionPurposeSchema,
+  AttitudeSchema,
+  ConsequenceSchema,
+  ObjectStateSchema,
+  ProvenanceSchema,
+  SkillSchema,
+  ToolSchema,
+} from '@btb/rules';
 import { MapDefinitionSchema } from '@btb/spatial';
 import { z } from 'zod';
 import { NonEmptyTextSchema } from './common';
@@ -66,6 +75,9 @@ export type Mechanism = z.infer<typeof MechanismSchema>;
  * An interactive object. A door sits on a doorway edge and blocks movement and sight while it is
  * closed or locked; a feature sits in a cell. A door can also sit on a secret-door edge, concealed
  * by a secret: nobody sees it until the secret is discovered, and discovering it does not open it.
+ * A feature can be concealed the same way, by a `hidden-object` secret (ADR 0024, R3), and a
+ * portable feature can lie `inside` a container feature: it is seen and reached only while the
+ * container is found and open, until someone takes it.
  */
 export const InteractiveObjectSchema = z.object({
   id: ContentIdSchema,
@@ -95,21 +107,31 @@ export const InteractiveObjectSchema = z.object({
    * anything else stays where it is, whatever the prose says.
    */
   portable: z.boolean().default(false),
-  /** A secret-door secret that hides this door until the party discovers it. */
+  /**
+   * The secret that hides this object until the party discovers it: a `secret-door` secret for a
+   * door, a `hidden-object` secret for a feature. Discovering it reveals the object as it is
+   * (closed, with its contents inside); it never opens, moves or operates anything.
+   */
   concealedBy: ContentIdSchema.optional(),
+  /**
+   * The container feature this portable object lies in, on the same cell. Until someone takes it,
+   * it is seen and reached only while the container is visible and open (or broken).
+   */
+  inside: ContentIdSchema.optional(),
   mechanism: MechanismSchema.optional(),
 });
 export type InteractiveObject = z.infer<typeof InteractiveObjectSchema>;
 
 /**
  * Something the party can discover. A secret door opens a secret-door edge of the map once
- * discovered and reveals the regions behind it. Everything but the name and the clue is
- * server-only.
+ * discovered and reveals the regions behind it. A hidden object (R3) makes the features it
+ * conceals visible, as they are. Both are physical facts the whole party learns; lore can be one
+ * character's. Everything but the name and the clue is server-only.
  */
 export const SecretSchema = z.object({
   id: ContentIdSchema,
   name: NonEmptyTextSchema,
-  kind: z.enum(['secret-door', 'lore']),
+  kind: z.enum(['secret-door', 'hidden-object', 'lore']),
   locationId: ContentIdSchema,
   between: z.tuple([CellTuple, CellTuple]).optional(),
   revealsRegions: z.array(ContentIdSchema).default([]),
@@ -138,6 +160,67 @@ export const RoomSchema = z.object({
   description: NonEmptyTextSchema,
 });
 export type Room = z.infer<typeof RoomSchema>;
+
+/** What an authored interaction is attached to (ADR 0024 §2): an object, an NPC or a room. */
+export const InteractionTargetSchema = z.union([
+  z.strictObject({ object: ContentIdSchema }),
+  z.strictObject({ npc: ContentIdSchema }),
+  z.strictObject({
+    room: z.strictObject({ locationId: ContentIdSchema, regionId: ContentIdSchema }),
+  }),
+]);
+export type InteractionTarget = z.infer<typeof InteractionTargetSchema>;
+
+/**
+ * An authored check: ability, optional skill or tool, and the DC. Fixed: only the campaign
+ * difficulty adjusts the DC (ADR 0024, owner decision D6).
+ */
+export const AuthoredCheckSchema = z.strictObject({
+  ability: AbilitySchema,
+  skill: SkillSchema.optional(),
+  tool: ToolSchema.optional(),
+  dc: z.number().int().min(1).max(30),
+});
+export type AuthoredCheck = z.infer<typeof AuthoredCheckSchema>;
+
+/**
+ * Who an authored consequence names when it means the acting character, such as the one who takes
+ * what a check frees (`{ "category": "custody", "to": "actor", ... }`). Reserved in version 2.
+ */
+export const ACTOR_PLACEHOLDER = 'actor';
+
+/**
+ * An authored interaction (ADR 0024 §2, R3): something a character can do with an object, an NPC
+ * or a room, with its availability, its resolution and its outcomes written by the author. The GM
+ * cites it by id; the session checks it is available and applies exactly what is authored. Players
+ * never need its words: they only help recognize an obvious action without a model call.
+ */
+export const InteractionSchema = z.object({
+  id: ContentIdSchema,
+  on: InteractionTargetSchema,
+  /** What the action is, as the GM and the players would put it ("Free the jammed winch"). */
+  label: NonEmptyTextSchema,
+  /** Plain verbs and nouns that recognize an obvious action locally, lower case. Never required. */
+  words: z.array(NonEmptyTextSchema).default([]),
+  /** Server-only: when the interaction is available. Always, if omitted. */
+  requires: ConditionSchema.optional(),
+  /** What the actor is doing (ADR 0023), for the roll and the record. Never a question. */
+  purpose: ActionPurposeSchema.exclude(['question']).default('other'),
+  resolution: z.union([z.literal('no-roll'), z.strictObject({ check: AuthoredCheckSchema })]),
+  /** Applied on success, or always for a no-roll interaction. Server-only until it happens. */
+  success: z.array(ConsequenceSchema).max(6),
+  /** Applied on a failed check. Server-only until it happens. */
+  failure: z.array(ConsequenceSchema).max(6).default([]),
+  /** Read to the table for the result that happened; never shown otherwise. */
+  text: z
+    .strictObject({
+      success: NonEmptyTextSchema.optional(),
+      failure: NonEmptyTextSchema.optional(),
+    })
+    .default({}),
+  provenance: ProvenanceSchema,
+});
+export type Interaction = z.infer<typeof InteractionSchema>;
 
 /**
  * A declared state variable (ADR 0024 §2): a named fact of the adventure with a closed set of
@@ -207,7 +290,10 @@ export type Ending = z.infer<typeof EndingSchema>;
  * motives and clues later) are marked in the data so the server can withhold them from clients.
  */
 export const AdventureSchema = z.object({
-  /** 2 adds declared state, objectives and endings (ADR 0024); version 1 files load unchanged. */
+  /**
+   * 2 adds declared state, objectives, endings and authored interactions (ADR 0024); version 1
+   * files load unchanged.
+   */
   schemaVersion: z.union([z.literal(1), z.literal(2)]),
   id: ContentIdSchema,
   title: NonEmptyTextSchema,
@@ -242,6 +328,8 @@ export const AdventureSchema = z.object({
   objectives: z.array(ObjectiveSchema).default([]),
   /** Version 2. Server-only until one is reached. */
   endings: z.array(EndingSchema).default([]),
+  /** Version 2. Authored interactions (R3); everything but what happened is server-only. */
+  interactions: z.array(InteractionSchema).default([]),
 });
 export type Adventure = z.infer<typeof AdventureSchema>;
 

@@ -15,8 +15,13 @@ import {
   type RulingCategory,
   type Skill,
   type TemporaryEffect,
+  type Tool,
 } from '@btb/rules';
 import {
+  authoredDc,
+  availableInteractions,
+  interactionSucceeded,
+  objectConcealed,
   hearingProblem,
   handoverProblem,
   keyHoldersOf,
@@ -81,6 +86,8 @@ export interface ActorSummary {
   /** Total modifier for every skill; proficient skills listed separately. */
   readonly skills: Readonly<Record<Skill, number>>;
   readonly proficientSkills: readonly Skill[];
+  /** Tools the actor is proficient with (SRD 5.2.1): a check with one adds the proficiency bonus. */
+  readonly proficientTools: readonly Tool[];
   readonly effects: readonly TemporaryEffect[];
   readonly regionNames: readonly string[];
   /** Objects whose keys the actor carries (ADR 0023). */
@@ -141,6 +148,8 @@ export interface SceneObject {
   readonly portable?: true;
   /** Who carries it now, if anyone. */
   readonly carriedBy?: string;
+  /** The open container it lies in, until someone takes it out. */
+  readonly inside?: string;
   /** Whether the actor can put a hand on it now (or on its control); remote objects cannot change by the actor's hand. */
   readonly withinReach: boolean;
   /**
@@ -166,7 +175,7 @@ export interface SceneRoom {
 export interface SceneSecret {
   readonly id: string;
   readonly name: string;
-  readonly kind: 'secret-door' | 'lore';
+  readonly kind: 'secret-door' | 'hidden-object' | 'lore';
   readonly clue: string;
   /** Omitted from narration-safe contexts. */
   readonly gmNotes?: string;
@@ -179,6 +188,34 @@ export interface SceneSecret {
    * A general search uses the check in the GM notes.
    */
   readonly revealedByInspecting?: readonly string[];
+}
+
+/**
+ * An authored interaction available to the actor now (ADR 0024, R3). Adjudication only: an
+ * interaction that is out of reach, unfound or whose requirement does not hold is not listed, and
+ * its outcomes stay with the session, which applies exactly what is authored.
+ */
+export interface SceneInteraction {
+  readonly id: string;
+  readonly label: string;
+  /**
+   * The author's words that recognize it locally. An optimization only (ADR 0024): any phrasing
+   * that plainly takes the action may cite it, and these words alone never mean it is taken.
+   */
+  readonly words: readonly string[];
+  /** The object or NPC id it is attached to, or `room` for the actor's room. */
+  readonly on: string;
+  /** No roll, or the authored check with its DC as it stands (adjusted only by difficulty). */
+  readonly resolution:
+    | 'no-roll'
+    | {
+        readonly ability: Ability;
+        readonly skill?: Skill;
+        readonly tool?: Tool;
+        readonly dc: number;
+      };
+  /** It succeeded before and stays accomplished: never roll it again. */
+  readonly done: boolean;
 }
 
 export interface KnownThing {
@@ -256,6 +293,8 @@ export interface AdjudicationContext {
     readonly creatures: readonly SceneCreature[];
     readonly objects: readonly SceneObject[];
     readonly secrets: readonly SceneSecret[];
+    /** Authored interactions the actor could take up now. Adjudication only. */
+    readonly interactions: readonly SceneInteraction[];
   };
   readonly known: readonly KnownThing[];
   /**
@@ -384,6 +423,7 @@ export function actorSummary(
     proficiencyBonus,
     skills,
     proficientSkills: proficient,
+    proficientTools: template?.toolProficiencies ?? [],
     effects: creature.effects,
     regionNames: regionNames(world, creature),
   };
@@ -542,6 +582,7 @@ export function retrieveContext(
       ...(object.fixed ? { fixed: true as const } : {}),
       ...(object.portable ? { portable: true as const } : {}),
       ...(carried ? { carriedBy: objectState.carriedBy! } : {}),
+      ...(!carried && object.inside !== undefined ? { inside: object.inside } : {}),
       ...(object.mechanism
         ? { mechanism: { name: object.mechanism.name, opensTo: object.mechanism.opensTo } }
         : {}),
@@ -575,6 +616,31 @@ export function retrieveContext(
         : {}),
     });
   }
+
+  const interactions: SceneInteraction[] = availableInteractions(
+    world,
+    state,
+    actor.entityId,
+    record.targetIds,
+  ).map((interaction) => {
+    const { on, resolution } = interaction;
+    const check = resolution === 'no-roll' ? undefined : resolution.check;
+    return {
+      id: interaction.id,
+      label: interaction.label,
+      words: interaction.words,
+      on: 'object' in on ? on.object : 'npc' in on ? on.npc : 'room',
+      resolution: check
+        ? {
+            ability: check.ability,
+            ...(check.skill ? { skill: check.skill } : {}),
+            ...(check.tool ? { tool: check.tool } : {}),
+            dc: authoredDc(world, state, interaction)!,
+          }
+        : 'no-roll',
+      done: interactionSucceeded(state, interaction.id),
+    };
+  });
 
   const adventure = world.adventure;
   const location = world.locations.get(actor.locationId);
@@ -642,6 +708,7 @@ export function retrieveContext(
       creatures,
       objects,
       secrets,
+      interactions,
     },
     known: knownThings(world, state, actor.entityId),
     recent: recentConversation(world, state, record.id),
@@ -751,8 +818,7 @@ export function adventureNarrationSafe(world: SessionWorld, state: SessionState)
   const objectKnown = (objectId: string): boolean => {
     const object = adventure.objects.find((candidate) => candidate.id === objectId);
     if (!object) return false;
-    if (object.concealedBy !== undefined && !party.discoveredSecrets.includes(object.concealedBy))
-      return false;
+    if (objectConcealed(world, state, object)) return false;
     if (objectId === disclosed || isObjectVisibleToParty(world, state, object)) return true;
     const carrier = state.objects[objectId]?.carriedBy;
     return carrier !== null && carrier !== undefined && creatureSeen(carrier);

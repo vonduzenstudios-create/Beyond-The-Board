@@ -1,6 +1,8 @@
-import type { InteractiveObject } from '@btb/content';
+import type { Interaction, InteractiveObject } from '@btb/content';
 import type { ActionPurpose, ConsequenceInput } from '@btb/rules';
 import {
+  availableInteractions,
+  interactionSucceeded,
   creatureFootprint,
   describeRoom,
   observerOf,
@@ -16,6 +18,7 @@ import {
   type SessionState,
   type SessionWorld,
 } from '@btb/session';
+import { affirmativeAction, plainlyTakes } from './affirmative';
 import type { AdjudicationDecisionInput } from './decisions';
 
 /**
@@ -26,6 +29,9 @@ import type { AdjudicationDecisionInput } from './decisions';
  *
  * - "What do I see in here?": the room as the party sees it now.
  * - Using a known working mechanism ("press the worn square"): the door opens, every time.
+ * - An authored interaction plainly taken ("oil the winch"): its authored resolution, by id (ADR
+ *   0024, R3). Only one affirmative action whose verb is one of its words: anything less certain,
+ *   and phrasing the words miss, goes to the GM, who can cite it too.
  * - Opening, pushing or forcing a door that already stands open: it is open; walk through.
  * - Inspecting an authored telltale where a secret can be found ("the clean strip"): found.
  * - "Enter the vault" said as an action: the way is open; how to walk there.
@@ -34,11 +40,18 @@ import type { AdjudicationDecisionInput } from './decisions';
  */
 
 export interface LocalRuling {
-  readonly rule: 'look' | 'mechanism' | 'already-open' | 'which-door' | 'inspect' | 'move';
+  readonly rule:
+    'look' | 'mechanism' | 'interaction' | 'already-open' | 'which-door' | 'inspect' | 'move';
   readonly decision: AdjudicationDecisionInput;
 }
 
 const lower = (text: string): string => text.toLowerCase().replace(/[’']/g, "'");
+
+function creatureName(world: SessionWorld, creature: SessionState['creatures'][string]): string {
+  return (
+    creature.name ?? world.content.creatures.get(creature.templateId)?.name ?? creature.entityId
+  );
+}
 
 function hasWord(text: string, words: readonly string[]): boolean {
   return words.some((word) => {
@@ -130,6 +143,80 @@ export function isQuestion(text: string): boolean {
   );
 }
 
+/** What players call the thing an interaction is attached to. */
+function subjectWords(
+  world: SessionWorld,
+  state: SessionState,
+  interaction: Interaction,
+): string[] {
+  const { on } = interaction;
+  if ('object' in on) {
+    const object = world.adventure.objects.find((candidate) => candidate.id === on.object);
+    return object ? doorWords(object) : [];
+  }
+  if ('npc' in on) {
+    const creature = state.creatures[on.npc];
+    return creature ? [creatureName(world, creature).toLowerCase()] : [];
+  }
+  return [regionName(world, on.room.locationId, on.room.regionId).toLowerCase()];
+}
+
+/**
+ * The authored interaction the words plainly take (ADR 0024, R3): one affirmative action whose main
+ * verb is one of the interaction's words and which acts on its object or NPC, named or aimed at
+ * (a room's interaction acts on the room). Examining, searching, talking about or weighing the
+ * thing is another verb and goes to the GM, and so does a negation, a question, a second clause or
+ * a phrasal verb ("pick up"). Exactly one interaction may fit; more is the GM's to read. A check
+ * already accomplished is left to the GM, which says so.
+ */
+function interactionRuling(
+  world: SessionWorld,
+  state: SessionState,
+  record: AdjudicationRecord,
+  text: string,
+): LocalRuling | undefined {
+  const action = affirmativeAction(text);
+  if (!action) return undefined;
+  const aimsAtCreature = record.targetIds.some((id) => state.creatures[id] !== undefined);
+  const fits = availableInteractions(world, state, record.actorId, record.targetIds).filter(
+    (interaction) => {
+      if (interaction.words.length === 0) return false;
+      const { on } = interaction;
+      if ('room' in on) {
+        return (
+          !aimsAtCreature &&
+          plainlyTakes(action, interaction.words, 'room', subjectWords(world, state, interaction))
+        );
+      }
+      const id = 'object' in on ? on.object : on.npc;
+      if (aimsAtCreature && !('npc' in on && record.targetIds.includes(on.npc))) return false;
+      return plainlyTakes(action, interaction.words, {
+        names: subjectWords(world, state, interaction),
+        aimed: record.targetIds.includes(id),
+      });
+    },
+  );
+  const interaction = fits.length === 1 ? fits[0] : undefined;
+  if (!interaction) return undefined;
+  if (interaction.resolution !== 'no-roll') {
+    if (interactionSucceeded(state, interaction.id)) return undefined;
+    return {
+      rule: 'interaction',
+      decision: { kind: 'request_check', interactionId: interaction.id },
+    };
+  }
+  return {
+    rule: 'interaction',
+    decision: {
+      kind: 'resolve_without_roll',
+      purpose: interaction.purpose,
+      consequences: [],
+      interactionId: interaction.id,
+      ...(interaction.text.success ? { narration: interaction.text.success } : {}),
+    },
+  };
+}
+
 function alreadyOpen(
   world: SessionWorld,
   actor: NonNullable<SessionState['creatures'][string]>,
@@ -197,6 +284,10 @@ export function localRuling(
       return noRoll('already-open', alreadyOpen(world, actor, object, current), 'operate');
     }
   }
+
+  // 2b. An authored interaction the words plainly name.
+  const authored = interactionRuling(world, state, record, text);
+  if (authored) return authored;
 
   // 3. A door that already stands open needs no force.
   const doors = nearby.filter((object) => object.place.kind === 'door');

@@ -2,6 +2,7 @@ import {
   ATTITUDES,
   attitudeRank,
   consequenceWithinBound,
+  DIFFICULTY_DC_SHIFT,
   SKILL_ABILITIES,
   skillName,
   type Attitude,
@@ -17,10 +18,19 @@ import type {
   AdjudicationContext,
   InterpretationContext,
   SceneCreature,
+  SceneInteraction,
   SceneObject,
   SceneSecret,
 } from '../context';
 import type { AdjudicationDecisionInput as AdjudicationDecision } from '../decisions';
+import {
+  affirmativeAction,
+  NEGATION,
+  actsOnSubject,
+  plainlyTakes,
+  type AffirmativeAction,
+} from '../affirmative';
+import { isQuestion } from '../local-rulings';
 import { fill, pick, voiceFor, type Voice } from './voices';
 
 /**
@@ -34,8 +44,6 @@ import { fill, pick, voiceFor, type Voice } from './voices';
  */
 
 const DC = { easy: 10, medium: 15, hard: 20 } as const;
-
-const DIFFICULTY_SHIFT = { story: -3, normal: 0, hard: 2, brutal: 4 } as const;
 
 type Words = readonly string[];
 const W = {
@@ -226,7 +234,7 @@ function allowedOnly<T extends { category: string }>(a: Analysis, items: readonl
 }
 
 function dcFor(context: AdjudicationContext, base: number): number {
-  return clampDc(base + DIFFICULTY_SHIFT[context.settings.difficulty]);
+  return clampDc(base + DIFFICULTY_DC_SHIFT[context.settings.difficulty]);
 }
 
 /** Rule of cool: GMs who reward style lower the DC for a respectful or clever approach. */
@@ -559,6 +567,11 @@ function studyFeature(
   });
 }
 
+/** Lock-picking words, but not "pick up" or "pick it up", which is taking something. */
+function picksLock(text: string): boolean {
+  return has(text, W.pick) && !/\bpick(?:s|ed|ing)?\s+(?:[a-z']+\s+)?up\b/.test(text);
+}
+
 function lockedObject(
   context: AdjudicationContext,
   a: Analysis,
@@ -604,7 +617,7 @@ function lockedObject(
     });
   }
   if (
-    has(a.text, W.pick) ||
+    picksLock(a.text) ||
     (has(a.text, W.open) && has(a.text, ['tool', 'dagger', 'knife', 'hairpin']))
   ) {
     const dc = dcFor(context, authoredDc(object.gmNotes, 'sleight-of-hand') ?? DC.medium);
@@ -659,7 +672,7 @@ function objectInteraction(
       reason: `The ${object.name.toLowerCase()} is out of reach from where you stand; go to it first.`,
     };
   }
-  const opening = has(a.text, W.open) || has(a.text, W.force) || has(a.text, W.pick);
+  const opening = has(a.text, W.open) || has(a.text, W.force) || picksLock(a.text);
   if (has(a.text, W.take) && !opening) return acquire(a, object);
   if (object.fixed) {
     // Scenery: it can be studied, never changed.
@@ -814,11 +827,96 @@ function improvise(context: AdjudicationContext, a: Analysis): AdjudicationDecis
   });
 }
 
+/** What the party calls the thing an interaction is attached to, as the scene shows it. */
+function interactionSubject(
+  context: AdjudicationContext,
+  interaction: SceneInteraction,
+): { readonly names: readonly string[]; readonly aimed: boolean } | 'room' {
+  if (interaction.on === 'room') return 'room';
+  const object = context.scene.objects.find((candidate) => candidate.id === interaction.on);
+  const creature = context.scene.creatures.find((candidate) => candidate.id === interaction.on);
+  const names = object ? [object.name, ...(object.aliases ?? [])] : creature ? [creature.name] : [];
+  return { names, aimed: context.intent.targetIds.includes(interaction.on) };
+}
+
+/** Whether the action's verb acts on the interaction's object or NPC: named, or bare and aimed. */
+function actsOn(
+  context: AdjudicationContext,
+  action: AffirmativeAction,
+  interaction: SceneInteraction,
+): boolean {
+  const subject = interactionSubject(context, interaction);
+  return subject === 'room' || actsOnSubject(action, subject);
+}
+
+/**
+ * An authored interaction the action plainly takes (ADR 0024, R3): the same narrow reading as the
+ * local rulings (one affirmative action, not a question, no negation), with the verb one of its
+ * words or the label's own verb, acting on its object or NPC. Looking, searching, talking and
+ * weighing are other actions, and a shared object name is not a match; exactly one interaction
+ * may fit. A real GM reads meaning; this mock reads only what is unambiguous. A rejection that
+ * points at an interaction is taken up when the action still concerns its subject plainly, since
+ * that rejection said this GM's own check was the authored one. An accomplished check is not
+ * rolled again.
+ */
+function authoredInteraction(
+  context: AdjudicationContext,
+  a: Analysis,
+): SceneInteraction | 'other' | undefined {
+  if (isQuestion(context.intent.text) || NEGATION.test(a.text)) return undefined;
+  for (const problem of context.retry?.problems ?? []) {
+    const id = /interactionId ([a-z0-9-]+)/.exec(problem)?.[1];
+    const named = context.scene.interactions.find((interaction) => interaction.id === id);
+    if (!named) continue;
+    // The earlier check was this interaction's in disguise. Commit it by id when the action plainly
+    // takes it, or is a hands-on attempt at its object or NPC; talk, insight or a search is not
+    // that attempt, so rule on something else (talking to a guard never bribes him).
+    const action = affirmativeAction(a.text);
+    const attempt =
+      action !== undefined &&
+      (takes(context, action, named) ||
+        ((context.intent.type === 'interact' || context.intent.type === 'improvise') &&
+          actsOn(context, action, named)));
+    return attempt ? named : 'other';
+  }
+  const action = affirmativeAction(a.text);
+  if (!action) return undefined;
+  const fits = context.scene.interactions.filter(
+    (interaction) =>
+      !(interaction.done && interaction.resolution !== 'no-roll') &&
+      takes(context, action, interaction),
+  );
+  return fits.length === 1 ? fits[0] : undefined;
+}
+
+/** Whether the action's verb is the interaction's (its words or its label's verb), on its subject. */
+function takes(
+  context: AdjudicationContext,
+  action: AffirmativeAction,
+  interaction: SceneInteraction,
+): boolean {
+  const verbs = [...interaction.words, lower(interaction.label).split(/\s+/)[0] ?? ''];
+  return plainlyTakes(action, verbs, interactionSubject(context, interaction));
+}
+
 /** The mock GM's adjudication answer (one of the tools in docs/AI_GM_SPEC.md). */
 export function mockAdjudicate(context: AdjudicationContext): AdjudicationDecision {
   const a = analyze(context);
   const type = context.intent.type;
   const { npc, object } = a;
+
+  const authored = authoredInteraction(context, a);
+  if (authored === 'other') return resolve([], a, 'other');
+  if (authored) {
+    return authored.resolution === 'no-roll'
+      ? {
+          kind: 'resolve_without_roll',
+          purpose: 'other',
+          consequences: [],
+          interactionId: authored.id,
+        }
+      : { kind: 'request_check', interactionId: authored.id };
+  }
 
   if (npc && has(a.text, W.violence)) return violence(context, a, npc);
   if (npc && has(a.text, W.steal)) return steal(context, a, npc);

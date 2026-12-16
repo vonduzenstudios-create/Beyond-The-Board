@@ -1,6 +1,6 @@
 import { ContentIdSchema } from '@btb/core';
 import { z } from 'zod';
-import { AbilitySchema, SkillSchema } from './abilities';
+import { AbilitySchema, SkillSchema, ToolSchema } from './abilities';
 import type { Provenance } from './provenance';
 import type { RulesLeniency } from './campaign-settings';
 
@@ -260,6 +260,8 @@ export type Precondition = z.infer<typeof PreconditionSchema>;
 export const CheckSpecSchema = z.object({
   ability: AbilitySchema,
   skill: SkillSchema.optional(),
+  /** A tool the check is made with (SRD 5.2.1): proficiency with it adds the proficiency bonus. */
+  tool: ToolSchema.optional(),
   /** What the actor is doing (ADR 0023); every bound and outcome must follow from it. */
   purpose: ActionPurposeSchema.default('other'),
   dc: z.number().int().min(1).max(30),

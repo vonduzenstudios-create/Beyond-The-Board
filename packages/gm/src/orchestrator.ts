@@ -174,6 +174,9 @@ export function narrationSafe(context: InterpretationContext): InterpretationCon
       secrets: context.scene.secrets
         .filter((secret) => allowedSecrets.has(secret.id))
         .map(({ gmNotes: _notes, ...secret }) => secret),
+      // Authored interactions are the session's to apply; their labels and checks may describe
+      // what the party has not done or found (ADR 0024, R3).
+      interactions: [],
     },
   };
 }
@@ -222,7 +225,8 @@ export function isNarrationSafe(context: AdjudicationContext): boolean {
     context.scene.creatures.every(
       (c) => !c.gmNotes && !c.knows?.length && !c.carriesKeyTo?.length,
     ) &&
-    context.scene.objects.every((o) => !o.gmNotes && !o.keyHolders?.length)
+    context.scene.objects.every((o) => !o.gmNotes && !o.keyHolders?.length) &&
+    context.scene.interactions.length === 0
   );
 }
 
@@ -636,13 +640,26 @@ export class GmOrchestrator {
   ): Command {
     switch (decision.kind) {
       case 'request_check': {
+        if (decision.interactionId !== undefined) {
+          // The session substitutes the authored check; a check sent along must match it.
+          return {
+            id: `${key}:commit`,
+            type: 'CommitCheck',
+            payload: {
+              ref,
+              interactionId: decision.interactionId,
+              ...(decision.check ? { check: decision.check } : {}),
+            },
+          };
+        }
+        const proposed = decision.check!;
         const check: CheckSpec = {
-          ...decision.check,
+          ...proposed,
           preconditions: normalizePreconditions(
             this.port.world,
             record.actorId,
             this.port.state(),
-            decision.check.preconditions,
+            proposed.preconditions,
           ),
           interpretation: this.config.rollPath === 'B' ? 'committed' : 'gm',
         };
@@ -652,7 +669,14 @@ export class GmOrchestrator {
         return {
           id: `${key}:resolve`,
           type: 'ResolveWithoutRoll',
-          payload: { ref, consequences: decision.consequences, purpose: decision.purpose },
+          payload: {
+            ref,
+            consequences: decision.consequences,
+            purpose: decision.purpose,
+            ...(decision.interactionId !== undefined
+              ? { interactionId: decision.interactionId }
+              : {}),
+          },
         };
       case 'decline':
         return {

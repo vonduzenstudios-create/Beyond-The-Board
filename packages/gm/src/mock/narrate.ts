@@ -61,13 +61,17 @@ export function mockNarration(context: NarrationContext): string {
     if (descriptive) {
       lead.push(say(context.roll.success ? voice.diceSuccess : voice.diceFailure, 'dice'));
     }
-    result.push(context.roll.success ? context.check.successText : context.check.failureText);
+    if (context.interactionText === undefined) {
+      result.push(context.roll.success ? context.check.successText : context.check.failureText);
+    }
   }
+  // The author's words for what happened are read as written (ADR 0024, R3).
+  if (context.interactionText !== undefined) result.push(context.interactionText);
 
   for (const outcome of context.outcomes) {
     changes.push(narrateOutcome(outcome, voice, say));
   }
-  if (!rolled && context.outcomes.length === 0) {
+  if (!rolled && context.outcomes.length === 0 && context.interactionText === undefined) {
     result.push(
       context.intent.type === 'search'
         ? say(voice.nothingFound, 'nothing')

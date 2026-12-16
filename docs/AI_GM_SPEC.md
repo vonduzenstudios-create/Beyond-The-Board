@@ -123,7 +123,10 @@ broke the altar while looking around.
   `mechanism` ("press the worn square": the door opens, every time), opening or forcing a door that
   already stands open, which door when several fit, inspecting a secret's telltale named in
   `revealedByInspecting` (found, with its clue, no roll), and walking into a room (movement
-  advice). Everything else goes to the model as before.
+  advice), and an authored interaction plainly taken (ADR 0024 R3: one affirmative action whose
+  main verb is one of its words and acts on its object or NPC; examining, discussing, weighing,
+  negating or asking about it goes to the model; cited by id). Everything else goes to the model as
+  before.
 - **Engine guards** (session, so they hold for every GM and provider): no check to discover a
   secret the party already knows, no check whose success only repeats an object's current state,
   no check to open a door a known mechanism opens for free, no `environment` change to `fixed`
@@ -240,11 +243,26 @@ anything out of view and all endings, and falls back to separate interpretation 
 the check itself names GM-only state; path D keeps a combined narration only while the adventure
 declares nothing hidden (ADR 0024, implementation notes).
 
-Planned for phase 3 step 5. Interaction `words` only speed up obvious
-matches; any other phrasing still reaches the GM, which may cite the same interaction. A discovery
-never opens, moves or operates what it reveals. `escort` is an engine category like `custody`. The GM answers with the existing decisions
-carrying an `interactionId` when an authored interaction fits; the session substitutes the
-authored check and outcomes (authored DCs move only with the campaign `difficulty` setting). NPC
+Authored interactions (implemented, R3). The adjudication context lists the interactions available
+to the actor now (`scene.interactions`: id, label, what it is on, no roll or the authored check with
+its DC as it stands, and whether it is done), never their requirements, outcomes or texts. The GM
+answers with the existing decisions carrying an `interactionId` when one fits, in whatever words
+the player used; the session substitutes the authored check and outcomes and rejects any change
+to them (authored DCs move only with the campaign `difficulty` setting; rule of cool is for
+improvised checks). A GM's own check that uses an available interaction's ability with its skill
+or tool to bring about what that interaction's success brings about is rejected with the id to
+cite; the same skill on the same object for another purpose (climbing a winch rather than freeing
+it) stays the GM's ruling (limits in ADR 0024, R3 notes). Interaction `words` only speed up
+obvious matches in local rulings, and only for one plainly affirmative, unconditional action whose
+verb is one of them; any other phrasing, a question, a negation, a condition, examining or
+discussing the thing, words naming something other than the selected target, or more than one fit
+still reaches the GM.
+Narration receives `interactionText`, the authored text of the result that happened, and nothing
+of the other result; a context listing interactions is not narration-safe (no path D combined
+narration, and path C contexts carry none). A discovery never opens, moves or operates what it
+reveals: a found container is closed and full until someone opens it.
+
+Planned for phase 3 step 5. `escort` is an engine category like `custody`. NPC
 knowledge reaches narration only through a `tell` consequence. Retrieval is scoped to the actor's
 room with a token budget; `contextRichness` (`full` or `lean`) varies descriptive content only,
 never the mechanical surface. GM answers may carry an `authoringGap` note for the author.

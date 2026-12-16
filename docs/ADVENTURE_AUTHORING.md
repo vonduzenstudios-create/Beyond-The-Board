@@ -226,7 +226,7 @@ Finding a secret never opens it; opening is a mechanism or an interaction. A lor
 
 **Discovering is not interacting.** A discovery makes something known; it never opens it, moves
 what is inside or triggers an interaction. The same holds for a concealed feature or container
-(planned, R3): finding a compartment under a floorboard reveals a closed compartment with its
+(implemented, R3; §4.7a): finding a compartment under a floorboard reveals a closed compartment with its
 contents still inside. Opening it and taking the contents are separate actions the player
 chooses, each with its own mechanism, interaction or ruling. Write the discovery's `clue` as what
 is seen, not as what is done ("a loose board, with a box beneath it", not "you lift the board and
@@ -292,15 +292,16 @@ Each condition is an object with exactly one key:
 condition that names anything the adventure does not declare. If a rule cannot be written with
 these, raise it as an engine question; do not work around it in prose.
 
-### 4.7 An authored interaction (planned, R3)
+### 4.7 An authored interaction (implemented, R3)
 
 ```json
 {
-  "id": "free-winch",
+  "id": "force-winch",
   "on": { "object": "winch" },
-  "label": "Free the jammed winch",
-  "words": ["oil", "free", "loosen", "winch"],
+  "label": "Force the jammed winch",
+  "words": ["force", "heave", "wrench"],
   "requires": { "state-is": ["winch", "jammed"] },
+  "purpose": "force",
   "resolution": { "check": { "ability": "strength", "skill": "athletics", "dc": 12 } },
   "success": [{ "category": "set-state", "id": "winch", "value": "freed" }],
   "failure": [{ "category": "set-state", "id": "winch", "value": "broken" }],
@@ -309,16 +310,64 @@ these, raise it as an engine question; do not work around it in prose.
 }
 ```
 
-A no-roll interaction uses `"resolution": "no-roll"`. Offer several interactions for one goal
-(oil it: no roll; force it: a check) so creative routes stay authored. Players are never limited to
-the list: when nothing fits, the GM improvises within declared state and facts.
+`on` is `{ "object": id }`, `{ "npc": id }` or `{ "room": { "locationId", "regionId" } }`. An
+interaction is available when its object has been found and is within reach of the room the
+character stands in, its NPC is being dealt with (same room, or addressed within earshot) or the
+character is in its room, and `requires` holds. Nobody has to walk up to the exact square first.
+
+A no-roll interaction uses `"resolution": "no-roll"` and has no failure. Offer several
+interactions for one goal (oil it: no roll; force it: a check) so creative routes stay authored.
+Players are never limited to the list: when nothing fits, the GM improvises within declared state
+and facts. A check may name a `tool` instead of, or as well as, a skill (`"thieves-tools"`;
+SRD 5.2.1 tools). In an outcome, `"to": "actor"` (custody) or `"targetId": "actor"`
+(temporary effect) means whoever acts; no placement may then be called `actor`.
+
+What the session does with it:
+
+- The GM cites it by id, never by copying it. The session applies exactly the authored outcomes:
+  the GM cannot add, remove or change them, cannot change the check, and cannot lower the DC for
+  style. Only the campaign `difficulty` shifts the DC (story -3, hard +2, brutal +4).
+- A question about it ("could I force the winch?") is answered, never performed.
+- A check that succeeded stays accomplished and is never rolled again, also after a reload.
+  `requires` is how an author takes an interaction away once it no longer makes sense.
+- `text` is read to the table for the result that happened. The other result's text, `requires`,
+  and the outcomes are never shown to players or to narration.
 
 `words` are an optimization for recognizing obvious actions without a model call. They are never a
 password: players never have to guess wording. Phrasing the words do not catch goes to the GM as
 usual, and the GM can still choose the matching authored interaction ("I work some grease into the
-gears" is the same interaction as "oil the winch"). List the plain verbs and nouns a player is
-likely to use; do not try to list every synonym. Authored DCs are
-fixed apart from the campaign difficulty setting.
+gears" is the same interaction as "oil the winch"). List the plain verbs a player is likely to use;
+the object's or NPC's own name and aliases already count. Do not try to list every synonym.
+
+### 4.7a A concealed container (implemented, R3)
+
+```json
+{
+  "id": "loose-board",
+  "name": "Loose board",
+  "description": "A floorboard that sits a little proud.",
+  "locationId": "clock-tower",
+  "place": { "kind": "feature", "cell": [3, 7] },
+  "state": "closed",
+  "concealedBy": "board-cache"
+},
+{
+  "id": "brass-key",
+  "name": "Brass key",
+  "description": "A small brass key.",
+  "locationId": "clock-tower",
+  "place": { "kind": "feature", "cell": [3, 7] },
+  "state": "closed",
+  "portable": true,
+  "inside": "loose-board"
+}
+```
+
+The secret is `"kind": "hidden-object"`, with `discoverableFrom` regions and a clue. Until it is
+found, the board and the key are invisible and nothing can open or take them. Finding it shows the
+board, closed; the key stays inside, unseen, until someone opens the board as a separate action,
+and taking the key is another. A contained object shares its container's cell, is portable, and
+the container is a feature that stays in place.
 
 ### 4.8 NPC knowledge (planned, R4; the placement itself is implemented)
 

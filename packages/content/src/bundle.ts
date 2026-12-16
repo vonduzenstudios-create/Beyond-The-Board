@@ -7,7 +7,12 @@ import {
 } from '@btb/spatial';
 import { footprintCells } from '@btb/rules';
 import type { z } from 'zod';
-import { AdventureSchema, adventureObjectives, type Adventure } from './adventure';
+import {
+  ACTOR_PLACEHOLDER,
+  AdventureSchema,
+  adventureObjectives,
+  type Adventure,
+} from './adventure';
 import { conditionLeaves, type Condition } from './conditions';
 import { CreatureTemplateSchema, type CreatureTemplate } from './creature';
 import {
@@ -184,9 +189,15 @@ function checkDeclaredState(
 ): void {
   const path = `adventures/${adventure.id}`;
   const usesV2 =
-    adventure.state.length > 0 || adventure.objectives.length > 0 || adventure.endings.length > 0;
+    adventure.state.length > 0 ||
+    adventure.objectives.length > 0 ||
+    adventure.endings.length > 0 ||
+    adventure.interactions.length > 0;
   if (usesV2 && adventure.schemaVersion < 2) {
-    problems.push({ path, message: 'state, objectives and endings need schemaVersion 2' });
+    problems.push({
+      path,
+      message: 'state, objectives, endings and interactions need schemaVersion 2',
+    });
   }
   if (adventure.objective && adventure.objectives.length > 0) {
     problems.push({ path, message: 'use either "objective" or "objectives", not both' });
@@ -210,6 +221,10 @@ function checkDeclaredState(
   duplicates(
     'ending',
     adventure.endings.map((ending) => ending.id),
+  );
+  duplicates(
+    'interaction',
+    adventure.interactions.map((interaction) => interaction.id),
   );
 
   const state = new Map(adventure.state.map((variable) => [variable.id, variable]));
@@ -266,6 +281,86 @@ function checkDeclaredState(
     check(`objective "${objective.id}"`, objective.completeWhen, objective.id);
   }
   for (const ending of adventure.endings) check(`ending "${ending.id}"`, ending.when);
+
+  const usesActor = adventure.interactions.some((interaction) =>
+    [...interaction.success, ...interaction.failure].some(
+      (consequence) =>
+        (consequence.category === 'custody' && consequence.to === ACTOR_PLACEHOLDER) ||
+        (consequence.category === 'temporary-effect' && consequence.targetId === ACTOR_PLACEHOLDER),
+    ),
+  );
+  if (usesActor && entityIds.has(ACTOR_PLACEHOLDER)) {
+    problems.push({
+      path,
+      message: `"${ACTOR_PLACEHOLDER}" names the acting character in interactions; no placement may use it`,
+    });
+  }
+  for (const interaction of adventure.interactions) {
+    const where = `interaction "${interaction.id}"`;
+    const problem = (message: string) => problems.push({ path, message: `${where}: ${message}` });
+    const { on } = interaction;
+    if ('object' in on && !objectIds.has(on.object)) problem(`unknown object "${on.object}"`);
+    if ('npc' in on && !npcIds.has(on.npc)) problem(`"${on.npc}" is not an NPC`);
+    if ('room' in on && !regions.has(`${on.room.locationId}/${on.room.regionId}`)) {
+      problem(`unknown room "${on.room.locationId}/${on.room.regionId}"`);
+    }
+    if (interaction.requires) check(where, interaction.requires);
+    if (interaction.resolution === 'no-roll' && interaction.failure.length > 0) {
+      problem('a no-roll interaction cannot fail, so it has no failure outcomes');
+    }
+    if (interaction.resolution === 'no-roll' && interaction.text.failure !== undefined) {
+      problem('a no-roll interaction cannot fail, so it has no failure text');
+    }
+    const creature = (id: string) => id === ACTOR_PLACEHOLDER || entityIds.has(id);
+    for (const consequence of [...interaction.success, ...interaction.failure]) {
+      switch (consequence.category) {
+        case 'npc-attitude':
+          if (!npcIds.has(consequence.npcId)) problem(`"${consequence.npcId}" is not an NPC`);
+          break;
+        case 'discovery':
+          if (!secretIds.has(consequence.secretId))
+            problem(`unknown secret "${consequence.secretId}"`);
+          break;
+        case 'environment': {
+          const object = adventure.objects.find((o) => o.id === consequence.objectId);
+          if (!object) problem(`unknown object "${consequence.objectId}"`);
+          else if (object.fixed) problem(`"${object.id}" is fixed scenery and never changes`);
+          if (consequence.by !== undefined && !entityIds.has(consequence.by))
+            problem(`unknown creature "${consequence.by}"`);
+          break;
+        }
+        case 'custody': {
+          const object = adventure.objects.find((o) => o.id === consequence.item.objectId);
+          if (!object) problem(`unknown object "${consequence.item.objectId}"`);
+          else if (consequence.item.kind === 'object' && !object.portable)
+            problem(`"${object.id}" is not portable`);
+          if (!creature(consequence.to)) problem(`unknown recipient "${consequence.to}"`);
+          if (consequence.from !== undefined && !entityIds.has(consequence.from))
+            problem(`unknown holder "${consequence.from}"`);
+          break;
+        }
+        case 'temporary-effect':
+          if (!creature(consequence.targetId))
+            problem(`unknown creature "${consequence.targetId}"`);
+          break;
+        case 'rename-entity':
+          if (!entityIds.has(consequence.entityId))
+            problem(`unknown creature "${consequence.entityId}"`);
+          break;
+        case 'set-state': {
+          const variable = state.get(consequence.id);
+          if (!variable) problem(`unknown state "${consequence.id}"`);
+          else if (!variable.values.includes(consequence.value))
+            problem(`state "${consequence.id}" has no value "${consequence.value}"`);
+          break;
+        }
+        default:
+          for (const id of consequence.subjectIds) {
+            if (!entityIds.has(id) && !objectIds.has(id)) problem(`unknown subject "${id}"`);
+          }
+      }
+    }
+  }
 }
 
 /** Interactive objects, secrets, NPC data and the objective must all point at real things. */
@@ -331,7 +426,18 @@ function checkAdventureExtras(
       }
     } else {
       if (object.concealedBy) {
-        problems.push({ path, message: `only doors can be concealed ("${object.id}")` });
+        const secret = adventure.secrets.find((candidate) => candidate.id === object.concealedBy);
+        if (!secret || secret.kind !== 'hidden-object') {
+          problems.push({
+            path,
+            message: `feature "${object.id}" is concealed by "${object.concealedBy}", which is not a hidden-object secret`,
+          });
+        } else if (secret.locationId !== object.locationId) {
+          problems.push({
+            path,
+            message: `feature "${object.id}" and the secret concealing it are in different locations`,
+          });
+        }
       }
       const [col, row] = object.place.cell;
       if (!isFloor(map, { col, row })) {
@@ -340,6 +446,31 @@ function checkAdventureExtras(
     }
     if (object.portable && (object.place.kind !== 'feature' || object.fixed)) {
       problems.push({ path, message: `only movable features can be portable ("${object.id}")` });
+    }
+    if (object.inside !== undefined) {
+      const container = adventure.objects.find((candidate) => candidate.id === object.inside);
+      const cell = (o: typeof object) => (o.place.kind === 'feature' ? o.place.cell.join(',') : '');
+      if (!container || container.place.kind !== 'feature' || container.portable) {
+        problems.push({
+          path,
+          message: `"${object.id}" lies inside "${object.inside}", which is not a fixed-place feature`,
+        });
+      } else if (
+        container.locationId !== object.locationId ||
+        cell(container) !== cell(object) ||
+        container.inside !== undefined
+      ) {
+        problems.push({
+          path,
+          message: `"${object.id}" must share the cell of its container "${container.id}", which cannot itself lie inside another`,
+        });
+      }
+      if (!object.portable || object.concealedBy !== undefined) {
+        problems.push({
+          path,
+          message: `only portable, unconcealed objects lie inside a container ("${object.id}"); the container hides them`,
+        });
+      }
     }
     const control = object.mechanism?.at;
     if (control && !isFloor(map, { col: control[0], row: control[1] })) {
@@ -370,6 +501,17 @@ function checkAdventureExtras(
     if (secret.kind === 'secret-door') {
       if (!secret.between || edgeKind(secret.locationId, secret.between) !== 'secret-door') {
         problems.push({ path, message: `secret door "${secret.id}" is not on a secret-door edge` });
+      }
+    }
+    if (secret.kind === 'hidden-object') {
+      if (secret.between || secret.revealsRegions.length > 0) {
+        problems.push({
+          path,
+          message: `hidden object "${secret.id}" reveals features, not map edges or regions`,
+        });
+      }
+      if (!adventure.objects.some((object) => object.concealedBy === secret.id)) {
+        problems.push({ path, message: `hidden object "${secret.id}" conceals nothing` });
       }
     }
     const known = regionIds(secret.locationId);

@@ -305,3 +305,191 @@ export function rawContent(): RawContent {
     adventures: [{ path: 'adventures/test/adventure.json', data: adventureData() }],
   };
 }
+
+/**
+ * Authored interactions on the fixture cave (ADR 0024, R3), neutral and generic: a jammed winch
+ * with two authored ways to free it (oil it, no roll; force it, a Strength check that can break
+ * it), a strongbox picked with thieves' tools, a guard who can be bribed, something to hear in the
+ * den, and a loose stone (a hidden container) with a coin inside.
+ *
+ *   0123456789A
+ * 0 ###########
+ * 1 #12..#CCCC#   1, 2: hero-1 and hero-2
+ * 2 #..W.BCCCC#   W: winch (3,2)
+ * 3 #LX.G#CCCC#   L: loose stone with the coin (1,3), hidden; X: strongbox (2,3); G: the guard
+ */
+export function interactionAdventureData(
+  overrides: Record<string, unknown> = {},
+): Record<string, unknown> {
+  const base = adventureData();
+  return adventureData({
+    schemaVersion: 2,
+    objects: [
+      ...(base['objects'] as unknown[]),
+      {
+        id: 'winch',
+        name: 'Winch',
+        description: 'A rusted winch bolted to the floor.',
+        locationId: 'cave',
+        place: { kind: 'feature', cell: [3, 2] },
+        state: 'closed',
+        aliases: ['crank'],
+      },
+      {
+        id: 'strongbox',
+        name: 'Strongbox',
+        description: 'An iron strongbox with a stiff lock.',
+        locationId: 'cave',
+        place: { kind: 'feature', cell: [2, 3] },
+        state: 'locked',
+      },
+      {
+        id: 'loose-stone',
+        name: 'Loose stone',
+        description: 'A flagstone that sits a little proud of the others.',
+        locationId: 'cave',
+        place: { kind: 'feature', cell: [1, 3] },
+        state: 'closed',
+        concealedBy: 'stone-cache',
+      },
+      {
+        id: 'coin',
+        name: 'Old coin',
+        description: 'A tarnished coin.',
+        locationId: 'cave',
+        place: { kind: 'feature', cell: [1, 3] },
+        state: 'closed',
+        portable: true,
+        inside: 'loose-stone',
+      },
+    ],
+    secrets: [
+      ...(base['secrets'] as unknown[]),
+      {
+        id: 'stone-cache',
+        name: 'Loose stone',
+        kind: 'hidden-object',
+        locationId: 'cave',
+        discoverableFrom: ['hall'],
+        clue: 'One flagstone in the corner sits a little proud, with a gap beneath it.',
+        gmNotes: 'DC 13 Investigation finds it.',
+      },
+    ],
+    state: [
+      {
+        id: 'winch',
+        label: 'Winch',
+        values: ['jammed', 'freed', 'broken'],
+        initial: 'jammed',
+        visibility: 'party',
+        setBy: 'authored',
+      },
+    ],
+    interactions: [
+      {
+        id: 'oil-winch',
+        on: { object: 'winch' },
+        label: 'Oil the jammed winch',
+        words: ['oil'],
+        requires: { 'state-is': ['winch', 'jammed'] },
+        purpose: 'operate',
+        resolution: 'no-roll',
+        success: [{ category: 'set-state', id: 'winch', value: 'freed' }],
+        text: { success: 'The oil soaks in and the winch turns freely.' },
+        provenance: 'homebrew',
+      },
+      {
+        id: 'force-winch',
+        on: { object: 'winch' },
+        label: 'Force the jammed winch',
+        words: ['force', 'heave', 'wrench'],
+        requires: { 'state-is': ['winch', 'jammed'] },
+        purpose: 'force',
+        resolution: { check: { ability: 'strength', skill: 'athletics', dc: 14 } },
+        success: [{ category: 'set-state', id: 'winch', value: 'freed' }],
+        failure: [{ category: 'set-state', id: 'winch', value: 'broken' }],
+        text: {
+          success: 'The winch groans and gives way.',
+          failure: 'SECRET-FAILURE-TEXT: something inside the winch snaps.',
+        },
+        provenance: 'homebrew',
+      },
+      {
+        id: 'pick-strongbox',
+        on: { object: 'strongbox' },
+        label: 'Pick the strongbox lock',
+        words: ['pick'],
+        requires: { 'object-state': ['strongbox', 'locked'] },
+        purpose: 'operate',
+        resolution: {
+          check: { ability: 'dexterity', skill: 'sleight-of-hand', tool: 'thieves-tools', dc: 15 },
+        },
+        success: [{ category: 'environment', objectId: 'strongbox', state: 'closed' }],
+        text: { success: 'The lock clicks.' },
+        provenance: 'homebrew',
+      },
+      {
+        id: 'bribe-guard',
+        on: { npc: 'guard' },
+        label: 'Bribe the guard',
+        words: ['bribe'],
+        requires: { 'attitude-at-least': ['guard', 'indifferent'] },
+        purpose: 'converse',
+        resolution: { check: { ability: 'charisma', skill: 'persuasion', dc: 12 } },
+        success: [{ category: 'npc-attitude', npcId: 'guard', attitude: 'friendly' }],
+        provenance: 'homebrew',
+      },
+      {
+        id: 'open-cache',
+        on: { object: 'loose-stone' },
+        label: 'Lift the loose stone',
+        words: ['lift', 'prise'],
+        requires: { 'object-state': ['loose-stone', 'closed'] },
+        purpose: 'operate',
+        resolution: 'no-roll',
+        success: [{ category: 'environment', objectId: 'loose-stone', state: 'open' }],
+        text: { success: 'The stone comes up; something glints in the hollow beneath.' },
+        provenance: 'homebrew',
+      },
+      {
+        id: 'listen-den',
+        on: { room: { locationId: 'cave', regionId: 'den' } },
+        label: 'Listen at the den floor',
+        words: ['listen'],
+        resolution: 'no-roll',
+        success: [
+          {
+            category: 'narrative-event',
+            text: 'Water drips somewhere below the den.',
+            subjectIds: [],
+          },
+        ],
+        provenance: 'homebrew',
+      },
+    ],
+    ...overrides,
+  });
+}
+
+/** Fixture content with the interaction adventure, and a hero proficient with thieves' tools. */
+export function interactionRawContent(overrides: Record<string, unknown> = {}): RawContent {
+  const raw = rawContent();
+  return {
+    ...raw,
+    creatures: raw.creatures.map((file) =>
+      file.path === 'creatures/hero.json'
+        ? {
+            ...file,
+            data: {
+              ...(file.data as Record<string, unknown>),
+              skillProficiencies: ['persuasion', 'investigation', 'sleight-of-hand'],
+              toolProficiencies: ['thieves-tools'],
+            },
+          }
+        : file,
+    ),
+    adventures: [
+      { path: 'adventures/test/adventure.json', data: interactionAdventureData(overrides) },
+    ],
+  };
+}

@@ -38,6 +38,15 @@ import {
   resolveWith,
   shownDc,
 } from '../adjudication/resolution';
+import {
+  authoredCheckSpec,
+  authoredDc,
+  authoredOutcomes,
+  findInteraction,
+  interactionUseProblem,
+  sameOutcomes,
+  shadowedInteraction,
+} from '../interactions';
 import { knowledgeOf, type AdjudicationRecord, type SessionState } from '../state';
 import { findGameMaster, type SessionWorld } from '../world';
 import {
@@ -186,10 +195,12 @@ function worldProblem(
   record: AdjudicationRecord,
   consequences: readonly Consequence[],
   how: ApplyHow,
+  authored = false,
 ): string | undefined {
   const outcome = applyConsequences(world, state, actorId, consequences, {
     targetIds: record.targetIds,
     how,
+    ...(authored ? { authored: true } : {}),
   });
   const failed = outcome.notApplied.find((item) => item.kind === 'impossible');
   if (!failed) return undefined;
@@ -457,6 +468,7 @@ function repeatedCheckProblem(
   state: SessionState,
   record: AdjudicationRecord,
   check: CheckSpec,
+  interactionId: string | null,
 ): string | undefined {
   const actor = state.creatures[record.actorId];
   if (!actor) return undefined;
@@ -464,6 +476,7 @@ function repeatedCheckProblem(
     JSON.stringify([
       spec.ability,
       spec.skill ?? null,
+      spec.tool ?? null,
       spec.advantage,
       spec.situational?.value ?? 0,
       spec.permitted
@@ -493,6 +506,7 @@ function repeatedCheckProblem(
     )
     .sort((a, b) => b.id - a.id)[0];
   if (!previous?.check || !previous.roll || previous.roll.success) return undefined;
+  if ((previous.interactionId ?? null) !== interactionId) return undefined;
   if (previous.locationId !== actor.locationId) return undefined;
   const regionsNow = regionIdsOf(world, actor).join(',');
   const regionsThen = previous.basis?.presence
@@ -541,7 +555,11 @@ export const commitCheck: CommandDefinition<'CommitCheck'> = {
     const checked = checkStageRef(state, command.payload.ref, ['pending']);
     if (!checked.ok) return { ok: false, rejection: checked.rejection };
     const record = checked.value;
-    const { check } = command.payload;
+    const { interactionId } = command.payload;
+    if (interactionId !== undefined) {
+      return commitInteraction(world, state, record, interactionId, command.payload.check, at);
+    }
+    const check = command.payload.check!;
     const unknown = unknownReference(world, state, check.preconditions);
     if (unknown) {
       return reject(
@@ -627,48 +645,165 @@ export const commitCheck: CommandDefinition<'CommitCheck'> = {
     }
     const redundant = redundantCheckProblem(world, state, record, check);
     if (redundant) return reject('out-of-bounds', redundant);
-    const repeated = repeatedCheckProblem(world, state, record, check);
+    const repeated = repeatedCheckProblem(world, state, record, check, null);
     if (repeated) return reject('out-of-bounds', repeated);
-
-    const actor = state.creatures[record.actorId]!;
-    const { advantage, disadvantage, consumed } = checkAdvantage(world, state, record, check);
-    const request = diceRequestFor(checkModifiers(world, actor, check), advantage, disadvantage);
-    const timeout = settings.rollTimeoutSeconds;
-    const rollDeadlineAt = timeout > 0 ? Math.min(at + timeout * 1000, record.capAt) : null;
-    const dc = shownDc(world, state, check);
-    return accept(
-      {
-        type: 'CheckCommitted',
-        payload: {
-          adjudicationId: record.id,
-          check,
-          preconditions: check.preconditions,
-          request,
-          rollDeadlineAt,
-        },
-        audience: { kind: 'server' },
-      },
-      {
-        type: 'RollRequested',
-        payload: {
-          adjudicationId: record.id,
-          actorId: record.actorId,
-          ability: check.ability,
-          ...(check.skill ? { skill: check.skill } : {}),
-          ...(dc !== undefined ? { dc } : {}),
-          request,
-          rollDeadlineAt,
-        },
-        audience: { kind: 'party' },
-      },
-      ...consumed.map((effect): PendingEvent => ({
-        type: 'TemporaryEffectChanged',
-        payload: { entityId: record.actorId, effect, applied: false },
-        audience: { kind: 'party' },
-      })),
-    );
+    // An authored check is fixed (ADR 0024, owner decision D6): the GM commits it by id, never as
+    // its own check with another DC or other outcomes.
+    const shadowed = shadowedInteraction(world, state, record, check);
+    if (shadowed) {
+      return reject(
+        'out-of-bounds',
+        labelled(
+          'permission',
+          `This is the authored interaction ${shadowed.id} ("${shadowed.label}"), whose check and outcomes are fixed (DC ${authoredDc(world, state, shadowed)}). Request it with interactionId ${shadowed.id}, or rule on a different approach.`,
+        ),
+      );
+    }
+    return accept(...commitEvents(world, state, record, check, at, undefined));
   },
 };
+
+/** The events that commit a check and ask the actor to roll. */
+function commitEvents(
+  world: SessionWorld,
+  state: SessionState,
+  record: AdjudicationRecord,
+  check: CheckSpec,
+  at: number,
+  interactionId: string | undefined,
+): PendingEvent[] {
+  const actor = state.creatures[record.actorId]!;
+  const { advantage, disadvantage, consumed } = checkAdvantage(world, state, record, check);
+  const request = diceRequestFor(checkModifiers(world, actor, check), advantage, disadvantage);
+  const timeout = effectiveSettings(world, state).rollTimeoutSeconds;
+  const rollDeadlineAt = timeout > 0 ? Math.min(at + timeout * 1000, record.capAt) : null;
+  const dc = shownDc(world, state, check);
+  return [
+    {
+      type: 'CheckCommitted',
+      payload: {
+        adjudicationId: record.id,
+        check,
+        preconditions: check.preconditions,
+        request,
+        rollDeadlineAt,
+        ...(interactionId !== undefined ? { interactionId } : {}),
+      },
+      audience: { kind: 'server' },
+    },
+    {
+      type: 'RollRequested',
+      payload: {
+        adjudicationId: record.id,
+        actorId: record.actorId,
+        ability: check.ability,
+        ...(check.skill ? { skill: check.skill } : {}),
+        ...(check.tool ? { tool: check.tool } : {}),
+        ...(dc !== undefined ? { dc } : {}),
+        request,
+        rollDeadlineAt,
+      },
+      audience: { kind: 'party' },
+    },
+    ...consumed.map((effect): PendingEvent => ({
+      type: 'TemporaryEffectChanged',
+      payload: { entityId: record.actorId, effect, applied: false },
+      audience: { kind: 'party' },
+    })),
+  ];
+}
+
+/** A rejection for a misuse of an authored interaction, labelled by its kind (ADR 0023). */
+function interactionRejection(
+  problem: NonNullable<ReturnType<typeof interactionUseProblem>>,
+): HandlerOutcome {
+  if (problem.kind === 'unknown') return reject('unknown-target', problem.message);
+  const code = problem.kind === 'world' ? 'precondition-failed' : 'out-of-bounds';
+  return reject(code, labelled(problem.kind, problem.message));
+}
+
+/**
+ * Commits an authored interaction's check (ADR 0024, R3): the session substitutes the authored
+ * ability, skill or tool, DC (adjusted only by the campaign difficulty) and outcomes, which apply
+ * with the roll. A GM check sent with it must match; anything else is rejected, never adjusted.
+ */
+function commitInteraction(
+  world: SessionWorld,
+  state: SessionState,
+  record: AdjudicationRecord,
+  interactionId: string,
+  proposed: CheckSpec | undefined,
+  at: number,
+): HandlerOutcome {
+  const interaction = findInteraction(world, interactionId);
+  const misuse = interactionUseProblem(
+    world,
+    state,
+    record,
+    interaction,
+    interactionId,
+    'check',
+    proposed?.purpose,
+  );
+  if (misuse) return interactionRejection(misuse);
+  const check = authoredCheckSpec(
+    world,
+    state,
+    interaction!,
+    record.actorId,
+    proposed?.revealDc ?? false,
+  );
+  if (proposed) {
+    const differs = (
+      [
+        ['ability', proposed.ability, check.ability],
+        ['skill', proposed.skill, check.skill],
+        ['tool', proposed.tool, check.tool],
+        ['dc', proposed.dc, check.dc],
+        ['advantage', proposed.advantage, 'none'],
+        ['situational modifier', proposed.situational?.value, undefined],
+      ] as const
+    ).find(([, a, b]) => (a ?? null) !== (b ?? null));
+    const outcomes =
+      sameOutcomes(proposed.outcomes.success, check.outcomes.success) &&
+      sameOutcomes(proposed.outcomes.failure, check.outcomes.failure);
+    if (differs || !outcomes || proposed.preconditions.length > 0) {
+      const what = differs
+        ? `its ${differs[0]} (${String(differs[1] ?? 'none')}, authored ${String(differs[2] ?? 'none')})`
+        : outcomes
+          ? 'its preconditions'
+          : 'its outcomes';
+      return reject(
+        'out-of-bounds',
+        labelled(
+          'permission',
+          `The check proposed for ${interactionId} changes ${what}. An authored check is fixed: ${checkSummary(check)}, with its authored outcomes. Send interactionId alone, or the check exactly as authored.`,
+        ),
+      );
+    }
+  }
+  const stale = staleEnding(world, state, record, at);
+  if (stale) return accept(stale);
+  for (const result of ['success', 'failure'] as const) {
+    const problem = worldProblem(
+      world,
+      state,
+      record.actorId,
+      record,
+      check.outcomes[result],
+      'roll',
+      true,
+    );
+    if (problem) return reject('precondition-failed', `The ${result} outcome: ${problem}`);
+  }
+  const repeated = repeatedCheckProblem(world, state, record, check, interactionId);
+  if (repeated) return reject('out-of-bounds', repeated);
+  return accept(...commitEvents(world, state, record, check, at, interactionId));
+}
+
+function checkSummary(check: CheckSpec): string {
+  return `${check.ability}${check.skill ? ` (${check.skill})` : ''}${check.tool ? ` with ${check.tool}` : ''} DC ${check.dc}`;
+}
 
 /** The GM resolves the action with no roll (path D). Consequences are bounded by the engine. */
 export const resolveWithoutRoll: CommandDefinition<'ResolveWithoutRoll'> = {
@@ -678,7 +813,10 @@ export const resolveWithoutRoll: CommandDefinition<'ResolveWithoutRoll'> = {
     const checked = checkStageRef(state, command.payload.ref, ['pending']);
     if (!checked.ok) return { ok: false, rejection: checked.rejection };
     const record = checked.value;
-    const { consequences, purpose } = command.payload;
+    const { consequences, purpose, interactionId } = command.payload;
+    if (interactionId !== undefined) {
+      return resolveInteraction(world, state, record, interactionId, consequences, purpose, at);
+    }
     const limited = engineLimits(world, state, consequences, record, purpose);
     if (limited) return limited;
     // A direct ruling is checked whole against the world now (ADR 0023): nothing partial applies.
@@ -690,6 +828,53 @@ export const resolveWithoutRoll: CommandDefinition<'ResolveWithoutRoll'> = {
     return accept(...resolveWith(world, state, record, consequences, 'no-roll', at));
   },
 };
+
+/**
+ * Applies an authored no-roll interaction (ADR 0024, R3): exactly its authored outcomes, checked
+ * whole against the world now. The GM's own consequences must be none or the same.
+ */
+function resolveInteraction(
+  world: SessionWorld,
+  state: SessionState,
+  record: AdjudicationRecord,
+  interactionId: string,
+  proposed: readonly Consequence[],
+  purpose: ActionPurpose,
+  at: number,
+): HandlerOutcome {
+  const interaction = findInteraction(world, interactionId);
+  const misuse = interactionUseProblem(
+    world,
+    state,
+    record,
+    interaction,
+    interactionId,
+    'no-roll',
+    purpose,
+  );
+  if (misuse) return interactionRejection(misuse);
+  const authored = authoredOutcomes(interaction!, 'success', record.actorId);
+  if (!sameOutcomes(proposed, authored)) {
+    return reject(
+      'out-of-bounds',
+      labelled(
+        'permission',
+        `${interactionId} applies exactly its authored outcomes (${authored.map(describeConsequence).join('; ') || 'none'}). Send no consequences with it, or rule without the interaction.`,
+      ),
+    );
+  }
+  const stale = staleEnding(world, state, record, at);
+  if (!stale) {
+    const problem = worldProblem(world, state, record.actorId, record, authored, 'roll', true);
+    if (problem) return reject('precondition-failed', problem);
+  }
+  return accept(
+    ...resolveWith(world, state, record, authored, 'no-roll', at, {
+      id: interactionId,
+      result: 'success',
+    }),
+  );
+}
 
 export const declineIntent: CommandDefinition<'DeclineIntent'> = {
   issuers: { gm: true },

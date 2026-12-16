@@ -85,6 +85,12 @@ export function checkInvariants(
     problems.push('An objective is recorded complete twice');
   if (state.endingId !== null && !world.adventure.endings.some((e) => e.id === state.endingId))
     problems.push(`Unknown ending ${state.endingId}`);
+  for (const id of state.interactionsSucceeded) {
+    if (!world.adventure.interactions.some((interaction) => interaction.id === id))
+      problems.push(`Unknown interaction ${id} succeeded`);
+  }
+  if (new Set(state.interactionsSucceeded).size !== state.interactionsSucceeded.length)
+    problems.push('An interaction is recorded as succeeded twice');
   for (const [objectId, holders] of Object.entries(state.keys ?? {})) {
     if (!state.objects[objectId]) problems.push(`Keys to unknown object ${objectId}`);
     for (const holder of holders) {

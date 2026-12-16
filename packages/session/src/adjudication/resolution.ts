@@ -6,6 +6,7 @@ import {
   resolveRoll,
   rollVirtualDice,
   skillName,
+  toolName,
   type CheckSpec,
   type Consequence,
   type DiceRequest,
@@ -40,6 +41,8 @@ export function resolveWith(
     'resolved' | 'no-roll' | 'committed-outcome' | 'default-outcome' | 'declined'
   >,
   at: number,
+  /** The authored interaction these are the outcomes of, and its result (ADR 0024, R3). */
+  interaction?: { readonly id: string; readonly result: 'success' | 'failure' },
 ): PendingEvent[] {
   const changed = changedSinceBasis(state, record.basis);
   const actor = state.creatures[record.actorId];
@@ -61,13 +64,36 @@ export function resolveWith(
   }
   const outcome = applyConsequences(world, state, record.actorId, consequences, {
     targetIds: record.targetIds,
-    how: record.roll ? 'roll' : 'no-roll',
+    how: record.roll || interaction ? 'roll' : 'no-roll',
+    ...(interaction ? { authored: true } : {}),
   });
+  const resolved: PendingEvent[] = interaction
+    ? [
+        {
+          type: 'InteractionResolved',
+          payload: {
+            adjudicationId: record.id,
+            interactionId: interaction.id,
+            result: interaction.result,
+          },
+          audience: { kind: 'server' },
+        },
+      ]
+    : [];
+  const after = applyPending(outcome.state, resolved);
   return [
     ...outcome.events,
+    ...resolved,
     ...notAppliedEvents(record.id, outcome.notApplied),
-    endEvent(outcome.state, record, 'resolved', reason, at, changed),
+    endEvent(after, record, 'resolved', reason, at, changed),
   ];
+}
+
+/** The authored interaction a rolled check is, with the roll's result. */
+function rolledInteraction(record: AdjudicationRecord, success: boolean) {
+  return record.interactionId !== null
+    ? { id: record.interactionId, result: success ? ('success' as const) : ('failure' as const) }
+    : undefined;
 }
 
 /** Ability, proficiency and situational modifiers for a check (SRD 5.2.1). */
@@ -81,7 +107,14 @@ export function checkModifiers(
   const modifiers: RollModifier[] = [
     { value: abilityModifier(score), label: ABILITY_NAMES[check.ability], provenance: 'srd-5.2.1' },
   ];
-  if (check.skill && template.skillProficiencies.includes(check.skill)) {
+  // The proficiency bonus is added once, for the tool or the skill (SRD 5.2.1, "Tools").
+  if (check.tool && template.toolProficiencies.includes(check.tool)) {
+    modifiers.push({
+      value: template.proficiencyBonus,
+      label: `Proficiency (${toolName(check.tool)})`,
+      provenance: 'srd-5.2.1',
+    });
+  } else if (check.skill && template.skillProficiencies.includes(check.skill)) {
     modifiers.push({
       value: template.proficiencyBonus,
       label: `Proficiency (${skillName(check.skill)})`,
@@ -116,6 +149,16 @@ export function checkAdvantage(
   if (actor.effects.includes('hindered')) {
     disadvantage = true;
     consumed.push('hindered');
+  }
+  // Proficiency with both the tool and the check's skill gives advantage (SRD 5.2.1, "Tools").
+  const template = requireTemplate(world, actor.templateId);
+  if (
+    check.tool &&
+    check.skill &&
+    template.toolProficiencies.includes(check.tool) &&
+    template.skillProficiencies.includes(check.skill)
+  ) {
+    advantage = true;
   }
   const helped = record.participants.some((participant) => {
     if (participant.kind !== 'assist' || !check.skill) return false;
@@ -223,6 +266,7 @@ export function rollEvents(
         check.outcomes[success ? 'success' : 'failure'],
         'committed-outcome',
         at,
+        rolledInteraction(rolled, success),
       ),
     );
   }
@@ -245,6 +289,7 @@ export function defaultOutcomeEvents(
     check.outcomes[success ? 'success' : 'failure'],
     'default-outcome',
     at,
+    rolledInteraction(record, success),
   );
 }
 
