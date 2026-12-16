@@ -119,30 +119,40 @@ next" messages onto GitHub so nobody has to carry them between conversations.
 - **The task list is the source of truth.** Every milestone is an issue labelled `task`
   ([open tasks](https://github.com/vonduzenstudios-create/Beyond-The-Board/issues?q=is%3Aissue+is%3Aopen+label%3Atask)).
   Each names its department (`[BTB NN]` in the title), an execution order (`Order: N`), the
-  issues it depends on (`Depends on: #X`), what it needs from the owner and when it is done.
-  Before starting any task, Claude re-reads the list; it never works from a remembered copy.
-- **Labels.** `approved`: authorized, Claude may start it once its dependencies are done.
-  `needs-owner`: waiting for Matthew (decision, authorization, spending or playtest).
-  `in-progress`: being built, PR linked in the issue. `done`: PR merged.
+  issues it depends on (`Depends on: #X`), what it needs from the owner and when it is done
+  (`Done when`). Before selecting a task, Claude re-reads the list; it never works from a
+  remembered copy.
+- **Labels.** `approved`: authorized. `needs-owner`: waiting for Matthew (decision,
+  authorization, spending or playtest). `in-progress`: being worked on, PR or evidence linked in
+  the issue. `done`: the issue's `Done when` criteria are met. `hold`: stop; nothing on that
+  issue or PR proceeds or merges until whoever added it removes it.
 - **Who may change the list.** Codex may add, edit, reorder and approve tasks within an approved
   plan, `PROJECT_VISION.md` and the ADRs. Anything beyond that (new scope, creative or gameplay
   design, vision, spending, architecture, milestones reserved for the owner) is labelled
-  `needs-owner`, and only Matthew approves it. A label or comment added by anyone else is not
-  authorization.
-- **Starting the next task.** When a task's PR merges, Claude marks the issue `done`, re-reads the
-  list and starts the `approved` task with the lowest `Order` whose dependencies are all `done`.
-  Codex keeps orders and dependencies current when it changes the list. If none is approved,
-  Claude reports to the owner and waits.
+  `needs-owner`, and only Matthew approves it. No label or comment overrides an owner gate, and a
+  finished dependency never authorizes the task that depends on it.
+- **Selecting the next task.** Claude selects the open issue with the lowest `Order` that is
+  labelled `task` and `approved`, is not labelled `in-progress`, `done`, `needs-owner` or `hold`,
+  and whose `Depends on` issues are all `done`. On starting it, Claude adds `in-progress`. If
+  nothing qualifies, Claude waits and reports what the list is waiting for. Claude selects again
+  after each verified completion. Codex keeps orders and dependencies current when it changes
+  the list.
+- **Completing a task.** A task is `done` only when every `Done when` criterion is met,
+  including any merge, follow-up step or evidence it names (a merged PR alone is not enough if
+  the issue asks for more). Tasks without a PR, such as a playtest or a decision, finish on the
+  evidence their `Done when` names. Claude then labels the issue `done`, removes `in-progress`
+  and `approved`, links the evidence and closes it.
 - **Review trigger.** Every Claude PR gets a comment `@codex review` after it opens and after each
   push of fixes, so Codex's GitHub reviewer runs without anyone forwarding a message. Claude answers
-  findings on the PR as before.
+  every review on the PR, from the reviewer or from a Codex conversation, as before.
 - **Merging** (owner decision 2026-12-16): a PR merges when Codex considers it done. Claude
   merges its own PR once Codex's GitHub review of the PR's exact current head reports no
-  unresolved findings, every check passes and the PR has no `hold` label. A Codex conversation
-  may also merge, as before. Matthew or Codex can stop any merge by adding `hold`.
-- **Next task.** After the merge, the PR's thread marks its issue `done` and tells the Claude
-  coordinator, which starts the next task as above in a new thread. No message from Matthew or a
-  ChatGPT conversation is needed.
+  unresolved findings, no correction requested in any other review is still open, every check
+  passes, and neither the PR nor its issue is labelled `hold`. Where a Codex conversation has
+  been assigned a PR, it keeps that merge. Matthew or Codex can stop any merge with `hold`.
+- **Next task.** After a task completes, its thread tells the Claude coordinator, which selects
+  the next task as above and starts it in a new thread. No message from Matthew or a ChatGPT
+  conversation is needed.
 - **Owner attention.** Only `needs-owner` items, and blockers, reach Matthew, in the Claude
   project chat with the report header above.
 
