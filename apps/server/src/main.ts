@@ -11,14 +11,8 @@ import { preflight } from './gm/preflight';
 import { ServerGm } from './gm/runtime';
 import { sampleRequests } from './gm/samples';
 import { openSpendStore, spendLedgerPath } from './gm/stores';
-import {
-  isLoopbackOrigin,
-  PLAY_PATH,
-  RecoveryError,
-  setSessionAside,
-  startGameServer,
-} from './server';
-import { playersFor, unplayableReason } from './players';
+import { isLoopbackOrigin, PLAY_PATH, RecoveryError, SetupError, startGameServer } from './server';
+import { playersFor } from './players';
 import { sessionHolder } from './session-store';
 
 /**
@@ -83,11 +77,6 @@ if (privateRoot) {
     `Private content root ${privateRoot}: ${loaded.bundle.privateAdventures?.size ?? 0} adventure(s).`,
   );
 }
-if (!loaded.bundle.adventures.has(values.adventure)) {
-  fail(
-    `No adventure "${values.adventure}". Loaded: ${[...loaded.bundle.adventures.keys()].join(', ')}`,
-  );
-}
 
 const gmConfig = loadGmConfig(values['gm-config']);
 if (!gmConfig.ok)
@@ -102,12 +91,11 @@ if (!Object.hasOwn(config.profiles, initialProfile)) {
 }
 
 const sessionDir = resolve(values['data-dir'], 'sessions', values.session);
+// The save is set aside by the server, and only once its replacement has been built (R7 review).
 if (values.reset) {
   const holder = sessionHolder(sessionDir);
   if (holder !== undefined)
     fail(`Session "${values.session}" is open in process ${holder}; stop it first.`);
-  const aside = setSessionAside(sessionDir, 'reset');
-  if (aside) console.info(`Previous session moved to ${aside}`);
 }
 
 const spend = openSpendStore(resolve(values['data-dir']));
@@ -173,24 +161,29 @@ const playerSpecs: PlayerSetup[] = values.player.map((spec, index) => {
   };
 });
 
-{
-  const first = content.adventures.get(values.adventure)!;
-  const problem = unplayableReason(first, playersFor(first, playerSpecs));
-  if (problem) fail(`Cannot start "${values.adventure}": ${problem}.`);
-}
-
 const extraOrigins = new Set(values['allow-origin']);
 try {
   const server = await startGameServer({
     content: loaded.bundle,
     sessionDir,
-    newSession: (adventureId = values.adventure) => ({
-      adventureId,
-      // Unique per playthrough: spend records and recorded GM responses are keyed by it.
-      sessionId: `${values.session}-${Date.now().toString(36)}`,
-      seed: randomInt(1, 2 ** 31),
-      players: playersFor(content.adventures.get(adventureId)!, playerSpecs),
-    }),
+    // Only for a new game, the first one or --reset: a saved session is recovered with its own
+    // adventure and controllers, whatever --adventure and --player say now.
+    newSession: (adventureId = values.adventure) => {
+      const adventure = content.adventures.get(adventureId);
+      if (!adventure) {
+        throw new SetupError(
+          `No adventure "${adventureId}". Loaded: ${[...content.adventures.keys()].join(', ')}`,
+        );
+      }
+      return {
+        adventureId,
+        // Unique per playthrough: spend records and recorded GM responses are keyed by it.
+        sessionId: `${values.session}-${Date.now().toString(36)}`,
+        seed: randomInt(1, 2 ** 31),
+        players: playersFor(adventure, playerSpecs),
+      };
+    },
+    reset: values.reset,
     port: Number(values.port),
     hostname: values.hostname,
     allowOrigin: (origin) => isLoopbackOrigin(origin) || extraOrigins.has(origin),
@@ -227,6 +220,7 @@ try {
 } catch (error) {
   spend.store.close();
   if (error instanceof RecoveryError) fail(error.message);
+  if (error instanceof SetupError) fail(`Cannot start a new game: ${error.message}`);
   throw error;
 }
 

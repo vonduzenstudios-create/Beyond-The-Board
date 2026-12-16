@@ -52,6 +52,12 @@ export interface GameServerOptions {
    * adventure cannot be hosted with this server's players.
    */
   readonly newSession: (adventureId?: string) => NewSessionSetup;
+  /**
+   * Start afresh even if `sessionDir` holds a session (`--reset`). The replacement is built and
+   * checked first; only then is the old session set aside. If it cannot be built, startup fails
+   * with a `SetupError` and the old session stays where it is.
+   */
+  readonly reset?: boolean;
   readonly port: number;
   /** Interface to listen on. Defaults to loopback: there is no player authentication yet. */
   readonly hostname?: string;
@@ -91,6 +97,17 @@ export class RecoveryError extends Error {
   constructor(readonly problems: readonly string[]) {
     super(`The session could not be recovered:\n  ${problems.join('\n  ')}`);
     this.name = 'RecoveryError';
+  }
+}
+
+/**
+ * Thrown when a new game cannot be set up (unknown or unplayable adventure, characters that do not
+ * fit): nothing was written or moved. Its message is for the server's owner, not for players.
+ */
+export class SetupError extends Error {
+  constructor(message: string, options?: { cause?: unknown }) {
+    super(message, options);
+    this.name = 'SetupError';
   }
 }
 
@@ -165,11 +182,18 @@ export async function startGameServer(options: GameServerOptions): Promise<GameS
    * playable: some player controls a party character (observers alone are not a game).
    */
   const freshSession = (adventureId?: string): GameSession => {
-    const setup = options.newSession(adventureId);
-    const world = createWorld(options.content, setup.adventureId);
-    const problem = unplayableReason(world.adventure, setup.players);
-    if (problem) throw new Error(`Cannot start a game nobody can play: ${problem}`);
-    return createGameSession(world, createInitialState(world, setup));
+    try {
+      const setup = options.newSession(adventureId);
+      const world = createWorld(options.content, setup.adventureId);
+      const problem = unplayableReason(world.adventure, setup.players);
+      if (problem) throw new Error(`a game nobody can play: ${problem}`);
+      return createGameSession(world, createInitialState(world, setup));
+    } catch (error) {
+      if (error instanceof SetupError) throw error;
+      throw new SetupError(error instanceof Error ? error.message : String(error), {
+        cause: error,
+      });
+    }
   };
 
   const openSlot = (fresh?: GameSession): { slot: Slot; opened: GameServer['opened'] } => {
@@ -226,7 +250,17 @@ export async function startGameServer(options: GameServerOptions): Promise<GameS
     slot.store.close();
   };
 
-  const first = openSlot();
+  // A saved session is recovered as saved (its adventure and controllers); new-game settings are
+  // checked only when a game is created, or replaced with --reset, and before anything moves.
+  let first: ReturnType<typeof openSlot>;
+  if (options.reset && sessionExists(options.sessionDir)) {
+    const fresh = freshSession();
+    const aside = setSessionAside(options.sessionDir, 'reset');
+    if (aside) log(`Previous session moved to ${aside}`);
+    first = openSlot(fresh);
+  } else {
+    first = openSlot();
+  }
   const opened = first.opened;
   let slot = first.slot;
   const unsubscribeInfo = options.gm?.onInfoChange(() => {

@@ -801,7 +801,10 @@ knowledge).
   untouched: no new welcome, no session change, nothing set aside. The host gets a generic
   refusal; the reason, which can name an unmet NPC and its faction, stays in the server console
   (review of PR 43). Locally the page reloads with `?adventure=<id>`, and only playable bundled
-  adventures are offered or accepted.
+  adventures are offered or accepted. At startup, `--adventure` and `--player` apply only to a
+  new game: a saved session is recovered with its own adventure and controllers, and `--reset`
+  builds and checks the replacement before the save is set aside (a `SetupError` leaves it in
+  place).
 - **Guard.** `pnpm check:bundle` (last step of `pnpm check`, so also of the Pages build) fails if
   any file of the client build contains the canary `PRIVATE-CANARY-7Q4Z` from the neutral private
   fixture (`tools/fixtures/private-content`), any of its long texts, titles or adventure ids, or

@@ -1,4 +1,4 @@
-import { mkdtempSync, mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -12,7 +12,7 @@ import { realClock } from '../src/gm/clock';
 import { DEFAULT_GM_CONFIG_PATH, loadGmConfig } from '../src/gm/config';
 import { ServerGm } from '../src/gm/runtime';
 import { playersFor, unplayableReason } from '../src/players';
-import { startGameServer, type GameServer } from '../src/server';
+import { SetupError, startGameServer, type GameServer } from '../src/server';
 import { TestClient } from './helpers';
 
 /**
@@ -91,19 +91,22 @@ async function start(
     content?: ContentBundle;
     first?: string;
     players?: (adventureId: string) => PlayerSetup[];
+    sessionDir?: string;
+    reset?: boolean;
   } = {},
 ) {
   const content = options.content ?? withVariants();
   const gmConfig = loadGmConfig(DEFAULT_GM_CONFIG_PATH);
   if (!gmConfig.ok) throw new Error(gmConfig.problems.join('\n'));
-  const sessionDir = join(tempDir(), 'sessions', 'default');
+  const sessionDir = options.sessionDir ?? join(tempDir(), 'sessions', 'default');
   let games = 0;
   const server = await startGameServer({
+    ...(options.reset ? { reset: true } : {}),
     content,
     sessionDir,
     newSession: (adventureId = options.first ?? 'canary-vault') => ({
       adventureId,
-      sessionId: `game-${(games += 1)}`,
+      sessionId: `game-${Date.now().toString(36)}-${(games += 1)}`,
       seed: 1,
       players:
         options.players?.(adventureId) ?? playersFor(content.adventures.get(adventureId)!, [HOST]),
@@ -290,6 +293,65 @@ describe('the adventure picker on the server (R7)', () => {
     expect(unplayableReason(npcOnly, playersFor(npcOnly, [HOST]))).toMatch(/no party characters/);
     expect(unplayableReason(vault, [HOST])).toMatch(/no player controls a party character/);
     expect(unplayableReason(vault, playersFor(vault, [HOST]))).toBeUndefined();
+  });
+});
+
+describe('starting the server (R7 review)', () => {
+  const scoutHost = (): PlayerSetup[] => [{ ...HOST, characterIds: ['scout'] }];
+  const aside = (sessionDir: string) =>
+    readdirSync(dirname(sessionDir)).filter((name) => name !== 'default');
+
+  /** A saved scout-vault game, as `--adventure scout-vault --player player-1:scout` leaves it. */
+  async function savedScoutGame(): Promise<{ sessionDir: string; sessionId: string }> {
+    const { server, sessionDir } = await start({ first: 'scout-vault', players: scoutHost });
+    const sessionId = server.session.getState().sessionId;
+    await server.close();
+    return { sessionDir, sessionId };
+  }
+
+  it('recovers a saved game with its own adventure and controllers, whatever the default', async () => {
+    const { sessionDir, sessionId } = await savedScoutGame();
+    // Same player, no --adventure: the default (the Old Crypt) has no "scout", and is not used.
+    const { server } = await start({ sessionDir, first: 'proving-grounds', players: scoutHost });
+    expect(server.opened.created).toBe(false);
+    expect(server.session.getState()).toMatchObject({ sessionId, adventureId: 'scout-vault' });
+    expect(server.session.getState().players['player-1']?.characterIds).toEqual(['scout']);
+  });
+
+  it('refuses a reset it cannot set up, leaving the saved game in place', async () => {
+    const { sessionDir, sessionId } = await savedScoutGame();
+    const attempts: Parameters<typeof start>[0][] = [
+      // An adventure nobody can play.
+      { first: 'npc-only' },
+      // A bad assignment beside a valid one.
+      { first: 'canary-vault', players: () => [{ ...HOST, characterIds: ['hero', 'keeper'] }] },
+      // An adventure the server does not have.
+      { first: 'no-such-thing', players: scoutHost },
+    ];
+    for (const attempt of attempts) {
+      await expect(start({ ...attempt, sessionDir, reset: true })).rejects.toBeInstanceOf(
+        SetupError,
+      );
+      expect(aside(sessionDir)).toEqual([]);
+    }
+    const { server } = await start({ sessionDir, players: scoutHost });
+    expect(server.opened.created).toBe(false);
+    expect(server.session.getState().sessionId).toBe(sessionId);
+  });
+
+  it('resets to a playable game, setting the old one aside', async () => {
+    const { sessionDir, sessionId } = await savedScoutGame();
+    const { server } = await start({ sessionDir, first: 'canary-vault', reset: true });
+    expect(server.opened.created).toBe(true);
+    expect(server.session.getState().adventureId).toBe('canary-vault');
+    expect(server.session.getState().sessionId).not.toBe(sessionId);
+    expect(aside(sessionDir)).toEqual([expect.stringMatching(/^default\.reset-/)]);
+  });
+
+  it('refuses to create a first game nobody can play, writing nothing', async () => {
+    const sessionDir = join(tempDir(), 'sessions', 'default');
+    await expect(start({ sessionDir, first: 'npc-only' })).rejects.toBeInstanceOf(SetupError);
+    expect(existsSync(sessionDir)).toBe(false);
   });
 });
 
