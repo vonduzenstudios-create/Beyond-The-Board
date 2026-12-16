@@ -170,7 +170,7 @@ Not authorized by issue #72. A proposal for the owner to decide on scope and spe
 3. Run the Ratcatcher set on Haiku 5.5, three repetitions (about USD 0.6 to 0.9), then Sonnet 5.5,
    one repetition (about USD 3.5 to 5.3): roughly USD 4 to 6.5 in all, with the ledger cap as the
    hard limit.
-4. The owner rates the blind sheets (190 pairs per repetition is a lot; a random 40-pair sample per
+4. The owner rates the blind sheets (95 pairs, 190 turns, per repetition is a lot; a random 40-pair sample per
    model is a reasonable first pass), then the key is opened and the report written.
 
 ### Known limitations
