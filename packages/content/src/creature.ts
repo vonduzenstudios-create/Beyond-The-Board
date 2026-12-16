@@ -30,6 +30,9 @@ import {
   type CreatureStatistics,
   type Defenses,
   type WornEquipment,
+  type ArmorTraining,
+  type WeaponProficiency,
+  NO_ARMOR_TRAINING,
 } from '@btb/rules';
 import { z } from 'zod';
 import { characterBuild, hasOrigins, type CharacterBuild, type OriginCatalog } from './build';
@@ -436,7 +439,7 @@ export function characterDefenses(
     creatureStatistics(template, catalog),
     species ? species.speed : template.speedFeet,
     startingWornEquipment(template, catalog.items),
-    classArmorTraining(character.classes),
+    characterArmorTraining(template, catalog),
     // Features and feats (Defense, Second-Story Work: C3d) before any further contributions.
     [...(build?.contributions ?? []), ...(options.other ?? [])],
     options.choose,
@@ -519,7 +522,7 @@ export function characterWeaponAttacks(
   const character = template.character;
   if (!character) return undefined;
   const stats = creatureStatistics(template, catalog);
-  const proficiencies = classWeaponProficiencies(character.classes);
+  const proficiencies = characterWeaponProficiencies(template, catalog);
   // Bonuses such as Archery's +2 with Ranged weapons (C3d).
   const contributions = templateBuild(template, catalog)?.contributions ?? [];
   const attacks: WeaponAttack[] = [];
@@ -540,4 +543,39 @@ export function characterWeaponAttacks(
     attacks.push(weaponAttack(stats, ref, weaponProficient(proficiencies, ref), contributions));
   }
   return attacks;
+}
+
+/**
+ * A character's weapon proficiencies: the initial class's core traits plus those features grant
+ * (Protector Divine Order: Martial weapons, C3e).
+ */
+export function characterWeaponProficiencies(
+  template: CreatureTemplate,
+  catalog?: OriginCatalog,
+): readonly WeaponProficiency[] {
+  const character = template.character;
+  if (!character) return [];
+  const build = templateBuild(template, catalog);
+  return [
+    ...classWeaponProficiencies(character.classes),
+    ...(build?.weaponProficiencies ?? []).map((p) => p.proficiency),
+  ];
+}
+
+/**
+ * A character's armour and Shield training: the initial class's plus what features grant
+ * (Protector Divine Order: Heavy armor, C3e). Read by Armor Class and by the armour penalties the
+ * session applies to checks.
+ */
+export function characterArmorTraining(
+  template: CreatureTemplate,
+  catalog?: OriginCatalog,
+): ArmorTraining {
+  const character = template.character;
+  const base = character ? classArmorTraining(character.classes) : NO_ARMOR_TRAINING;
+  const training = { ...base };
+  for (const { armor } of templateBuild(template, catalog)?.armorTraining ?? []) {
+    training[armor] = true;
+  }
+  return training;
 }

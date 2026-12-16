@@ -7,8 +7,9 @@ languages and the Alert Initiative bonus (`packages/content/src/origins.ts`,
 nine SRD species with their choices and trait statuses (§10). Implemented for C3c: weapons,
 ammunition, tools and foci as items with derived attack numbers (§11). Implemented for C3d: the
 class feature framework with the Fighter, Rogue, Champion and Thief through level 5 and the
-General and Fighting Style feats they take (§12). Cleric and Wizard features (C3e), resource
-definitions (C3f) and spellcasting foundations (C3g) are planned.
+General and Fighting Style feats they take (§12). Implemented for C3e: the Cleric, Life Domain,
+Wizard and Evoker features other than spells through level 5 and the Wizard's spellbook (§13).
+Resource definitions (C3f) and spellcasting foundations (C3g) are planned.
 Date: 2026-12-16
 
 ## Context
@@ -137,6 +138,27 @@ system for phase 6; it does not exist yet.
     choices are recorded and validated while the feature is `unavailable`, like spell choices,
     so they need no new shape when attacks arrive. `MISSING_SYSTEMS` gains `resources` (limited
     uses: definitions in C3f, counters in C5) and `post-roll-changes` (Tactical Mind).
+
+13. **Cleric and Wizard features other than spells (C3e).** The Cleric (Life Domain) and Wizard
+    (Evoker) use the class model of §12 unchanged. Spellcasting, Ritual Adept, Arcane Recovery,
+    Memorize Spell, Channel Divinity and the subclass features are `unavailable` (spellcasting,
+    resources, rests): no cantrip or spell choices are asked before spell definitions exist (C3g).
+    A benefit may name the option it belongs to (`when`: an option of an `option` choice it
+    uses): it is listed and applied only when that option is chosen, so each Divine Order shows
+    its own features with their own statuses, and the one choice is answered once. Such a
+    benefit may use only that option choice: choices are asked whatever option is chosen, so a
+    choice that only an unchosen option needed would still be asked and grant. Conditional
+    dependent choices are not supported yet.
+    Features can now grant weapon proficiency and armour training (Protector Divine Order:
+    Martial weapons, Heavy armor); `characterWeaponProficiencies` and `characterArmorTraining`
+    add them to the initial class's core traits, so Armor Class, attacks, Weapon Mastery choices
+    and the armour penalties the session applies to checks all read the same training. A
+    `check-bonus` grant gives a bonus to checks of one ability with some skills equal to another
+    ability's modifier with a minimum (Thaumaturge); it reads the final scores, after every
+    increase, and is `calculated` until check resolution reads build contributions (C3h). An
+    `expertise` choice may list the skills it allows (Scholar). The Wizard's spellbook is a focus
+    item of type `spellbook` (3 lb, p. 78); the SRD gives it no price, so an item's `costCp` may be
+    `null`, written out so that a forgotten price is still an error.
 
 ## Consequences
 

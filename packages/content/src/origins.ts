@@ -8,6 +8,7 @@ import {
   ProvenanceSchema,
   SkillSchema,
   ToolProficiencySchema,
+  WeaponCategorySchema,
   type Ability,
 } from '@btb/rules';
 import { z } from 'zod';
@@ -111,6 +112,24 @@ export const GrantSchema = z.discriminatedUnion('kind', [
   }),
   /** A Climb Speed equal to the Speed (Second-Story Work, C3d). */
   z.strictObject({ kind: z.literal('climb-speed'), value: z.literal('speed') }),
+  /** Proficiency with a category of weapons (Protector Divine Order: Martial, C3e). */
+  z.strictObject({ kind: z.literal('weapon-proficiency'), category: WeaponCategorySchema }),
+  /** Training with a kind of armour (Protector Divine Order: Heavy, C3e). */
+  z.strictObject({
+    kind: z.literal('armor-training'),
+    armor: z.enum(['light', 'medium', 'heavy', 'shield']),
+  }),
+  /**
+   * A bonus to checks of one ability with some skills, equal to another ability's modifier with a
+   * minimum (Thaumaturge: Intelligence (Arcana or Religion) + Wisdom modifier, at least 1; C3e).
+   */
+  z.strictObject({
+    kind: z.literal('check-bonus'),
+    ability: AbilitySchema,
+    skills: z.array(SkillSchema).min(1).max(18),
+    modifierOf: AbilitySchema,
+    minimum: z.number().int().min(0).max(5),
+  }),
   /** +N to attack rolls with Ranged weapons (Archery, C3d). */
   z.strictObject({
     kind: z.literal('ranged-attack-bonus'),
@@ -178,7 +197,13 @@ export const ChoicePointSchema = z.discriminatedUnion('kind', [
     category: z.enum(['origin', 'general', 'fighting-style', 'epic-boon']).optional(),
   }),
   /** Expertise in skills the character is proficient in (Rogue, C3d). */
-  z.strictObject({ id: ChoiceIdSchema, kind: z.literal('expertise'), count: Count }),
+  z.strictObject({
+    id: ChoiceIdSchema,
+    kind: z.literal('expertise'),
+    count: Count,
+    /** The skills it may be chosen from (Scholar, C3e); omitted, any skill proficiency. */
+    from: z.array(SkillSchema).min(2).optional(),
+  }),
   /** Languages from the Standard table, or from either table (Thieves' Cant, C3d). */
   z.strictObject({
     id: ChoiceIdSchema,
@@ -228,6 +253,11 @@ export const BenefitSchema = z.strictObject({
   uses: z.array(ChoiceIdSchema).max(10).default([]),
   /** The character level from which the benefit applies (Draconic Flight: 5); omitted, 1. */
   level: z.number().int().min(1).max(20).optional(),
+  /**
+   * The benefit is the character's only when this option of an `option` choice it uses is chosen
+   * (Divine Order's Protector or Thaumaturge, C3e): otherwise it is neither listed nor applied.
+   */
+  when: z.strictObject({ choice: ChoiceIdSchema, option: ChoiceIdSchema }).optional(),
 });
 export type Benefit = z.infer<typeof BenefitSchema>;
 
@@ -294,6 +324,29 @@ function checkChoicesAndBenefits(
     }
   });
   benefits.forEach((benefit, index) => {
+    if (benefit.when) {
+      const choice = choices.find((c) => c.id === benefit.when!.choice);
+      const valid =
+        choice?.kind === 'option' &&
+        choice.options.some((o) => o.id === benefit.when!.option) &&
+        benefit.uses.includes(choice.id);
+      if (!valid) {
+        context.addIssue({
+          code: 'custom',
+          message: `"when" names an option of an option choice the benefit uses`,
+          path: [benefitsKey, index, 'when'],
+        });
+      }
+      // Choices are asked whatever option is chosen: a conditional benefit may use only its own
+      // option selector, or an unchosen option's choice would still grant (C3e review).
+      if (benefit.uses.some((used) => used !== benefit.when!.choice)) {
+        context.addIssue({
+          code: 'custom',
+          message: `a benefit with "when" uses only its option choice "${benefit.when.choice}"`,
+          path: [benefitsKey, index, 'uses'],
+        });
+      }
+    }
     for (const used of benefit.uses) {
       if (!ids.has(used)) {
         context.addIssue({

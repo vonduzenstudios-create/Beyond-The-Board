@@ -34,8 +34,11 @@ const ItemDefinitionBase = {
     .nonnegative()
     .max(10_000)
     .refine(isExactWeight, 'weight must be a whole number of hundredths of a pound'),
-  /** Copper pieces: 100 CP = 1 GP (SRD 5.2.1, Coins, p. 89). */
-  costCp: z.number().int().nonnegative(),
+  /**
+   * Copper pieces: 100 CP = 1 GP (SRD 5.2.1, Coins, p. 89). `null` where the SRD gives no price
+   * (the Wizard's spellbook, p. 78, C3e): written out, so a forgotten price is still an error.
+   */
+  costCp: z.number().int().nonnegative().nullable(),
 };
 
 /** Strict: a misspelled key is an error, never silently dropped. */
@@ -146,7 +149,8 @@ export const ItemDefinitionSchema = z.discriminatedUnion('kind', [
     ...ItemDefinitionBase,
     kind: z.literal('focus'),
     focus: z.strictObject({
-      type: z.enum(['arcane', 'druidic', 'holy-symbol']),
+      /** `spellbook`: the Wizard's spellbook, a focus for Wizard spells only (p. 78, C3e). */
+      type: z.enum(['arcane', 'druidic', 'holy-symbol', 'spellbook']),
       /** How a Holy Symbol is used (p. 97); other foci are held. */
       use: z.enum(['held', 'worn-or-held', 'borne']).default('held'),
       weapon: ContentIdSchema.optional(),

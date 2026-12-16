@@ -77,6 +77,15 @@ export type Contribution =
       readonly provenance: Provenance;
     }
   | {
+      /** A bonus to one kind of ability check, such as the Thaumaturge's Arcana (C3e). */
+      readonly target: 'check-bonus';
+      readonly ability: Ability;
+      readonly skill: Skill;
+      readonly value: number;
+      readonly label: string;
+      readonly provenance: Provenance;
+    }
+  | {
       /** A Climb Speed equal to the Speed, such as Second-Story Work (C3d). */
       readonly target: 'climb-speed';
       readonly label: string;

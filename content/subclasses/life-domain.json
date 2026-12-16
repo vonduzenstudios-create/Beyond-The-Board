@@ -1,0 +1,52 @@
+{
+  "schemaVersion": 1,
+  "id": "life-domain",
+  "name": "Life Domain",
+  "class": "cleric",
+  "provenance": "srd-5.2.1",
+  "reference": {
+    "document": "srd-5.2.1",
+    "page": 40
+  },
+  "summary": "Cleric subclass through level 5: Disciple of Life, Life Domain Spells, Preserve Life.",
+  "description": "Cleric Subclass: Life Domain\nSoothe the Hurts of the World\nThe Life Domain focuses on the positive energy that helps sustain all life in the multiverse. Clerics who tap into this domain are masters of healing, using that life force to cure many hurts.\nExistence itself relies on the positive energy associated with this domain, so a Cleric of almost any religious tradition might choose it. This domain is particularly associated with agricultural deities, gods of healing or endurance, and gods of home and community. Religious orders of healing also seek the magic of this domain.\nLevel 3: Disciple of Life\nWhen a spell you cast with a spell slot restores Hit Points to a creature, that creature regains additional Hit Points on the turn you cast the spell. The additional Hit Points equal 2 plus the spell slot’s level.\nLevel 3: Life Domain Spells\nYour connection to this divine domain ensures you always have certain spells ready. When you reach a Cleric level specified in the Life Domain Spells table, you thereafter always have the listed spells prepared.\nLife Domain Spells\nCleric Level: Prepared Spells\n3: Aid, Bless, Cure Wounds, Lesser Restoration\n5: Mass Healing Word, Revivify\nLevel 3: Preserve Life\nAs a Magic action, you present your Holy Symbol and expend a use of your Channel Divinity to evoke healing energy that can restore a number of Hit Points equal to five times your Cleric level. Choose Bloodied creatures within 30 feet of yourself (which can include you), and divide those Hit Points among them. This feature can restore a creature to no more than half its Hit Point maximum.",
+  "featuresThroughLevel": 5,
+  "features": [
+    {
+      "name": "Disciple of Life",
+      "summary": "Spells cast with a slot that restore Hit Points restore 2 + the slot's level more.",
+      "automation": {
+        "status": "unavailable",
+        "needs": ["spellcasting", "hit-points"]
+      },
+      "level": 3
+    },
+    {
+      "name": "Life Domain Spells",
+      "summary": "Always prepared: Aid, Bless, Cure Wounds, Lesser Restoration.",
+      "automation": {
+        "status": "unavailable",
+        "needs": ["spellcasting"]
+      },
+      "level": 3
+    },
+    {
+      "name": "Preserve Life",
+      "summary": "Channel Divinity, Magic action: divide 5 × Cleric level Hit Points among Bloodied creatures within 30 feet, up to half their maximum.",
+      "automation": {
+        "status": "unavailable",
+        "needs": ["resources", "action-economy", "hit-points"]
+      },
+      "level": 3
+    },
+    {
+      "name": "Life Domain Spells",
+      "summary": "Also always prepared: Mass Healing Word, Revivify.",
+      "automation": {
+        "status": "unavailable",
+        "needs": ["spellcasting"]
+      },
+      "level": 5
+    }
+  ]
+}

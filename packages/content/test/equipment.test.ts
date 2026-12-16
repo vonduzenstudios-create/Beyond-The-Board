@@ -118,7 +118,7 @@ describe('SRD armour and Shield definitions (Armor table, p. 92)', () => {
         ...(strength === null ? {} : { strengthRequirement: strength }),
         stealthDisadvantage: stealth,
       });
-      expect([item.weightLb, item.costCp / 100, item.provenance], id).toEqual([
+      expect([item.weightLb, (item.costCp ?? NaN) / 100, item.provenance], id).toEqual([
         weight,
         gp,
         'srd-5.2.1',

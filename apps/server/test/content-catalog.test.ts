@@ -341,7 +341,7 @@ describe('the content catalog matches SRD 5.2.1', () => {
     }
   });
 
-  it('loads 12 armours, the Shield, 68 gear, 7 packs, 38 weapons, 5 ammunition, 37 tools, 11 foci', () => {
+  it('loads 12 armours, the Shield, 68 gear, 7 packs, 38 weapons, 5 ammunition, 37 tools, 12 foci (with the spellbook)', () => {
     const counts: Record<string, number> = {};
     for (const item of items.values()) counts[item.kind] = (counts[item.kind] ?? 0) + 1;
     expect(counts).toEqual({
@@ -352,7 +352,7 @@ describe('the content catalog matches SRD 5.2.1', () => {
       weapon: 38,
       ammunition: 5,
       tool: 37,
-      focus: 11,
+      focus: 12,
     });
   });
 
@@ -493,18 +493,30 @@ describe('the content catalog matches SRD 5.2.1', () => {
     }
   });
 
-  it('loads the SRD Fighter, Rogue, Champion and Thief from disk (C3d)', () => {
+  it('loads the SRD Fighter, Rogue, Cleric and Wizard with a subclass each from disk (C3d, C3e)', () => {
     const loaded = bundle();
     expect(
       [...loaded.classes.values()].map((c) => [c.id, c.reference?.page, c.featuresThroughLevel]),
     ).toEqual([
+      ['cleric', 36, 5],
       ['fighter', 47, 5],
       ['rogue', 61, 5],
+      ['wizard', 77, 5],
     ]);
     expect([...loaded.subclasses.values()].map((s) => [s.id, s.class, s.reference?.page])).toEqual([
       ['champion', 'fighter', 49],
+      ['evoker', 'wizard', 82],
+      ['life-domain', 'cleric', 40],
       ['thief', 'rogue', 64],
     ]);
+    // The spellbook: a Wizard focus of 3 lb with no SRD price (p. 78).
+    const book = loaded.items.get('spellbook')!;
+    expect(book).toMatchObject({
+      kind: 'focus',
+      weightLb: 3,
+      costCp: null,
+      provenance: 'srd-5.2.1',
+    });
     // Summaries name every value of a level 1 to 5 breakpoint (Fighter Features table p. 47,
     // Rogue Features table p. 62); the descriptions stay verbatim.
     const summary = (classId: string, name: string) =>
