@@ -7,6 +7,7 @@ import {
   checkInvariants,
   createSaveFile,
   keyHoldersOf,
+  playerIssuer,
   restoreSession,
   type GameSession,
 } from '../src';
@@ -301,7 +302,7 @@ describe('an NPC who departs leaves the board for good (R8 engine fixes)', () =>
       type: 'DeclareIntent',
       payload: { actorId: 'hero-1', intentType: 'talk', targetIds: ['guard'], text: 'Wait!' },
     });
-    expect(talk).toMatchObject({ outcome: 'rejected' });
+    expect(talk).toMatchObject({ outcome: 'rejected', rejection: { code: 'unknown-target' } });
     const offered = availableInteractions(t.session.world, t.state, 'hero-1', ['guard']).map(
       (interaction) => interaction.id,
     );
@@ -318,6 +319,24 @@ describe('an NPC who departs leaves the board for good (R8 engine fixes)', () =>
     expect(back.session.getState().creatures['guard']).toBeUndefined();
     expect(back.session.getState().departed?.['guard']).toEqual(t.state.departed?.['guard']);
     expect(back.session.projectFor('host')).toEqual(t.session.projectFor('host'));
+    // After the reload it is still no target, and nothing authored on it comes back.
+    const restored = back.session;
+    expect(
+      availableInteractions(restored.world, restored.getState(), 'hero-1', ['guard']).map(
+        (interaction) => interaction.id,
+      ),
+    ).not.toContain('dismiss-guard');
+    expect(
+      restored.submit(
+        playerIssuer('host'),
+        {
+          type: 'DeclareIntent',
+          id: 'talk-after-reload',
+          payload: { actorId: 'hero-1', intentType: 'talk', targetIds: ['guard'], text: 'Wait!' },
+        },
+        t.now,
+      ),
+    ).toMatchObject({ outcome: 'rejected', rejection: { code: 'unknown-target' } });
   });
 
   it('takes what it carries off the board, and ends an escort first', () => {
