@@ -26,3 +26,15 @@ For independent parallel checks, delegate to temporary read-only specialists as 
 Only the assigned coordinator or review owner posts findings or merges. Respect existing
 assignments. Post actionable corrections directly on GitHub and give the owner the same
 prompt. Treat acknowledgments as pending until the revised code and checks are verified.
+
+## Review guidelines
+
+For Codex reviews triggered on GitHub (`@codex review` or automatic reviews):
+
+- Check the change against `PROJECT_VISION.md` (with Appendix A), `CLAUDE.md` and the ADRs in
+  `docs/decisions/`, and against the task issue the PR names.
+- Flag boundary violations (three.js, DOM or Node APIs in the headless packages), consequential
+  changes outside command → validation → events → reducer, secret content reaching a client,
+  unlabelled rule provenance, missing regression tests and any paid API call in tests.
+- Flag adventure secrets or private content in this public repository.
+- The task list and its rules are in `docs/DEVELOPMENT_COORDINATION.md`, "Task loop".

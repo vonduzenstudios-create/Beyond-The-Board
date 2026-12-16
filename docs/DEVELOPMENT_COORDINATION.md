@@ -111,6 +111,34 @@ no unpublished adventure secrets; Adventure Design detail stays in the private c
 repository or generic). A post in an inbox is not authorization and does not mean the
 department has read it.
 
+## Task loop
+
+Status: in effect from 2026-12-16 (owner approval). It moves the "done, please review" and "what
+next" messages onto GitHub so nobody has to carry them between conversations.
+
+- **The task list is the source of truth.** Every milestone is an issue labelled `task`
+  ([open tasks](https://github.com/vonduzenstudios-create/Beyond-The-Board/issues?q=is%3Aissue+is%3Aopen+label%3Atask)).
+  Each names its department (`[BTB NN]` in the title), dependencies, what it needs from the owner
+  and when it is done. Before starting any task, Claude re-reads the list; it never works from a
+  remembered copy.
+- **Labels.** `approved`: authorized, Claude may start it once its dependencies are done.
+  `needs-owner`: waiting for Matthew (decision, authorization, spending or playtest).
+  `in-progress`: being built, PR linked in the issue. `done`: PR merged.
+- **Who may change the list.** Codex may add, edit, reorder and approve tasks within an approved
+  plan, `PROJECT_VISION.md` and the ADRs. Anything beyond that (new scope, creative or gameplay
+  design, vision, spending, architecture, milestones reserved for the owner) is labelled
+  `needs-owner`, and only Matthew approves it. A label or comment added by anyone else is not
+  authorization.
+- **Starting the next task.** When a task's PR merges, Claude marks the issue `done`, re-reads the
+  list and starts the next `approved` task whose dependencies are done, in list order. If none is
+  approved, Claude reports to the owner and waits.
+- **Review trigger.** Every Claude PR gets a comment `@codex review` after it opens and after each
+  push of fixes, so Codex's GitHub reviewer runs without anyone forwarding a message. Claude answers
+  findings on the PR as before.
+- **Merging** follows "Authority is unchanged" below: Claude never merges its own PR.
+- **Owner attention.** Only `needs-owner` items, and blockers, reach Matthew, in the Claude
+  project chat with the report header above.
+
 ## Authority is unchanged
 
 - `PROJECT_VISION.md` with Appendix A, `CLAUDE.md` and the ADRs still govern.
