@@ -203,10 +203,7 @@ export class BoardView {
         const door = new DoorView(object, edge, this.knownSide(edge), this.materials);
         // Seen open already (a snapshot): it opened away from whoever is beside it, if anyone.
         const side = object.state === 'open' ? this.nearestSide(edge) : undefined;
-        if (side !== undefined) {
-          door.swingAwayFrom(side);
-          door.setState(object.state, false);
-        }
+        if (side !== undefined) door.swingAwayFrom(side, true);
         view = door;
       } else {
         view = new FeatureView(object, cell!, this.materials);

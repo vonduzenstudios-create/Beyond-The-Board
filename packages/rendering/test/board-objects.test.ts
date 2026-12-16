@@ -234,6 +234,21 @@ describe('doors on the board', () => {
     expect(shown.panelAngle).toBeCloseTo(panelAngle('open', -1));
   });
 
+  it('places a door that a snapshot shows already open away from the figure beside it', () => {
+    // Both rooms known, the figure in B (the higher cell): reload shows the door swung into A,
+    // the same as the live opening from B.
+    const view = new BoardView(createSharedMaterials());
+    view.setMap(mapView());
+    view.syncCreatures(
+      [{ ...hero, position: { x: 3 * 600 + 300, y: 0, z: 600 + 300 } }],
+      () => FIGURE,
+    );
+    view.syncObjects([door({ state: 'open' })], false);
+    const shown = view.objectView('oak-door') as DoorView;
+    expect(shown.swing).toBe(-1);
+    expect(shown.panelAngle).toBeCloseTo(panelAngle('open', -1));
+  });
+
   it('swings away from the side the player knows when nobody is beside it', () => {
     const known: MapView = { ...mapView(), rows: ['AAA###', 'AAA###', 'AAA###', '######'] };
     const view = new BoardView(createSharedMaterials());

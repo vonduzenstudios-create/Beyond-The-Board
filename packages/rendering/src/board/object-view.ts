@@ -267,12 +267,17 @@ export class DoorView extends BoardObjectView {
   /**
    * Opens away from whoever stands on `side` (+1 the higher cell, -1 the lower): a door swings away
    * from the figure approaching it, from either side (art direction). Only a shut panel turns its
-   * swing round; one already open stays as it is.
+   * swing round; one already open stays as it is, unless this is its `initial` placement.
    */
-  swingAwayFrom(side: 1 | -1): void {
-    if (this.angle !== 0) return;
+  swingAwayFrom(side: 1 | -1, initial = false): void {
+    // `initial`: a door built already open from a snapshot, set before anyone has seen it.
+    if (this.angle !== 0 && !initial) return;
     this.swingSide = side === 1 ? -1 : 1;
     this.targetAngle = panelAngle(this.state, this.swingSide);
+    if (initial) {
+      this.angle = this.targetAngle;
+      this.hinge.rotation.y = this.angle;
+    }
   }
 
   /** The panel's current swing, radians (for tests and tooling). */
