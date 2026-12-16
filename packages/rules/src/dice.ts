@@ -34,10 +34,38 @@ export const RollModifierSchema = z.object({
 });
 export type RollModifier = z.infer<typeof RollModifierSchema>;
 
+/**
+ * One source of Advantage or Disadvantage on a roll, for its breakdown (C2c): what it is and where
+ * the rule comes from. The dice terms already say which applies; these say why.
+ */
+export const RollEdgeSchema = z.object({
+  effect: z.enum(['advantage', 'disadvantage']),
+  label: z.string().min(1).max(120),
+  provenance: ProvenanceSchema,
+});
+export type RollEdge = z.infer<typeof RollEdgeSchema>;
+
+/**
+ * Whether a roll has Advantage, Disadvantage or neither from its sources (SRD 5.2.1, "They Don't
+ * Stack", p. 8): any number of either counts once, and having both means neither, however many
+ * sources are on each side.
+ */
+export function edgeOf(edges: readonly RollEdge[]): 'advantage' | 'disadvantage' | 'none' {
+  const advantage = edges.some((edge) => edge.effect === 'advantage');
+  const disadvantage = edges.some((edge) => edge.effect === 'disadvantage');
+  if (advantage === disadvantage) return 'none';
+  return advantage ? 'advantage' : 'disadvantage';
+}
+
 export const DiceRequestSchema = z.object({
   purpose: z.enum(['ability-check']),
   terms: z.array(DiceTermSchema).min(1).max(6),
   modifiers: z.array(RollModifierSchema).max(8),
+  /**
+   * Every source of Advantage or Disadvantage considered, cancelled ones included (C2c). Omitted
+   * when there are none, and in requests recorded before C2c.
+   */
+  edges: z.array(RollEdgeSchema).max(12).optional(),
 });
 export type DiceRequest = z.infer<typeof DiceRequestSchema>;
 

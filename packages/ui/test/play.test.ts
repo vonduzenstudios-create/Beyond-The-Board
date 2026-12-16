@@ -149,6 +149,41 @@ describe('the play view-model', () => {
     expect(sent).toEqual([]);
   });
 
+  it('lists the sources of Advantage and Disadvantage from the dice request (C2c)', () => {
+    const { model } = setup(
+      view({
+        attention: { adjudicationId: 3, characterId: 'hero', phase: 'adjudicating' },
+        adjudication: {
+          adjudicationId: 3,
+          actorId: 'hero',
+          status: 'awaiting-roll',
+          roll: {
+            ability: 'dexterity',
+            skill: 'stealth',
+            request: {
+              purpose: 'ability-check',
+              terms: [{ count: 1, sides: 20 }],
+              modifiers: [],
+              edges: [
+                { effect: 'advantage', label: 'Help from Wren', provenance: 'srd-5.2.1' },
+                { effect: 'disadvantage', label: 'Chain Mail (Stealth)', provenance: 'srd-5.2.1' },
+              ],
+            },
+            deadlineAt: 120_000,
+            yours: true,
+          },
+        } as unknown as PlayerView['adjudication'],
+      }),
+    );
+    expect(model.rollPrompt.value).toMatchObject({
+      advantage: 'none',
+      edges: [
+        { effect: 'advantage', label: 'Help from Wren' },
+        { effect: 'disadvantage', label: 'Chain Mail (Stealth)' },
+      ],
+    });
+  });
+
   it('asks for every die by hand, validates with the session’s rule, and sends raw dice', () => {
     const { model, sent } = setup(
       view({
@@ -174,6 +209,7 @@ describe('the play view-model', () => {
       dc: 15,
       slots: [20, 20],
       advantage: 'advantage',
+      edges: [],
     });
     model.rollMethod.value = 'manual';
     model.manualValues.value = ['8'];

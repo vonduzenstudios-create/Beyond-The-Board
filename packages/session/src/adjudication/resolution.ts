@@ -1,7 +1,10 @@
-import { creatureStatistics } from '@btb/content';
+import { characterDefenses, creatureStatistics } from '@btb/content';
+import { TERMS } from '@btb/core';
 import type { RollInput } from '@btb/protocol';
 import {
   abilityCheckModifiers,
+  armorCheckEdges,
+  edgeOf,
   manualDiceProblem,
   resolveRoll,
   rollVirtualDice,
@@ -11,6 +14,7 @@ import {
   type CreatureStatistics,
   type Consequence,
   type DiceRequest,
+  type RollEdge,
   type RollModifier,
 } from '@btb/rules';
 import { createSeededRng } from '@btb/core';
@@ -117,58 +121,79 @@ export function checkModifiers(
 }
 
 /**
- * Advantage for the check: the GM's committed state, the actor's inspired or hindered effect, and
- * the Help action (SRD 5.2.1: an assisting character proficient in the check's skill gives
- * advantage). Advantage and disadvantage together cancel out (SRD 5.2.1).
+ * Every source of Advantage and Disadvantage on the check, each with its label and provenance: the
+ * GM's committed state, the actor's inspired or hindered effect (used up by the check), tool and
+ * skill proficiency together (SRD 5.2.1, "Tools", p. 9), the Help action (an assisting character
+ * proficient in the check's skill), and armour penalties derived from the actor's equipment (C2c,
+ * ADR 0029; persistent, never used up). Whether the roll has Advantage, Disadvantage or neither is
+ * `edgeOf(edges)`: sources never stack and the two sides cancel (SRD 5.2.1, p. 8).
  */
 export function checkAdvantage(
   world: SessionWorld,
   state: SessionState,
   record: AdjudicationRecord,
   check: CheckSpec,
-): { advantage: boolean; disadvantage: boolean; consumed: ('inspired' | 'hindered')[] } {
+): { edges: RollEdge[]; consumed: ('inspired' | 'hindered')[] } {
   const actor = state.creatures[record.actorId]!;
-  let advantage = check.advantage === 'advantage';
-  let disadvantage = check.advantage === 'disadvantage';
+  const edges: RollEdge[] = [];
   const consumed: ('inspired' | 'hindered')[] = [];
+  if (check.advantage !== 'none') {
+    edges.push({
+      effect: check.advantage,
+      label: `${TERMS.gameMaster} ruling`,
+      provenance: 'gm-ruling',
+    });
+  }
   if (actor.effects.includes('inspired')) {
-    advantage = true;
+    edges.push({ effect: 'advantage', label: 'Inspired', provenance: 'gm-ruling' });
     consumed.push('inspired');
   }
   if (actor.effects.includes('hindered')) {
-    disadvantage = true;
+    edges.push({ effect: 'disadvantage', label: 'Hindered', provenance: 'gm-ruling' });
     consumed.push('hindered');
   }
-  // Proficiency with both the tool and the check's skill gives advantage (SRD 5.2.1, "Tools").
   if (toolAndSkillAdvantage(statisticsOf(world, actor.templateId), check)) {
-    advantage = true;
+    edges.push({
+      effect: 'advantage',
+      label: 'Tool and skill proficiency',
+      provenance: 'srd-5.2.1',
+    });
   }
-  const helped = record.participants.some((participant) => {
-    if (participant.kind !== 'assist' || !check.skill) return false;
+  for (const participant of record.participants) {
+    if (participant.kind !== 'assist' || !check.skill) continue;
     const helper = state.creatures[participant.characterId];
-    return (
+    if (
       helper !== undefined &&
       skillProficiency(statisticsOf(world, helper.templateId), check.skill) !== 'none'
-    );
-  });
-  if (helped) advantage = true;
-  return { advantage, disadvantage, consumed };
+    ) {
+      edges.push({
+        effect: 'advantage',
+        label: `Help from ${requireTemplate(world, helper.templateId).name}`,
+        provenance: 'srd-5.2.1',
+      });
+    }
+  }
+  // Armour penalties come from the shared derivation (rules + content), never recomputed here.
+  // Until equipment can change in play, the authored starting equipment is what is worn.
+  const defenses = characterDefenses(requireTemplate(world, actor.templateId), world.content.items);
+  if (defenses) edges.push(...armorCheckEdges(defenses.penalties, check));
+  return { edges, consumed };
 }
 
 export function diceRequestFor(
   modifiers: readonly RollModifier[],
-  advantage: boolean,
-  disadvantage: boolean,
+  edges: readonly RollEdge[],
 ): DiceRequest {
-  const both = advantage && disadvantage;
+  const edge = edgeOf(edges);
   const keep =
-    both || (!advantage && !disadvantage)
+    edge === 'none'
       ? undefined
-      : { which: advantage ? ('highest' as const) : ('lowest' as const), count: 1 };
+      : { which: edge === 'advantage' ? ('highest' as const) : ('lowest' as const), count: 1 };
   return {
     purpose: 'ability-check',
     terms: [keep ? { count: 2, sides: 20, keep } : { count: 1, sides: 20 }],
     modifiers: [...modifiers],
+    ...(edges.length > 0 ? { edges: [...edges] } : {}),
   };
 }
 

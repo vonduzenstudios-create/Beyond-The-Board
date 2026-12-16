@@ -3,8 +3,10 @@
 Status: **Accepted** (owner decisions, 2026-12-16). Implemented for C2a: armour, Shields, starting
 equipment and derived Armor Class (`packages/rules/src/armor.ts`, `packages/content/src/item.ts`).
 Implemented for C2b: adventuring gear, equipment packs, starting quantities and coins, carried
-weight and carrying capacity (`packages/rules/src/carrying.ts`). Runtime item instances, weapons,
-tools, ammunition, spellcasting foci and applying armour penalties to rolls (C2c) are planned.
+weight and carrying capacity (`packages/rules/src/carrying.ts`). Implemented for C2c: armour
+penalties on ability checks (`armorCheckEdges`, `session/src/adjudication/resolution.ts`). Runtime
+item instances, weapons, tools, ammunition, spellcasting foci, and armour penalties on attacks,
+saving throws, spellcasting and movement are planned with those systems.
 Date: 2026-12-16
 
 ## Context
@@ -54,9 +56,11 @@ second inventory beside it.
    features, spells, conditions and magic items will produce them later through the effect system
    of ADR 0010. Only the targets a current source needs exist; this is not a general effects
    engine.
-8. **Penalties are data until C2c.** Untrained armour (Disadvantage on Strength and Dexterity D20
-   Tests, no spellcasting), a missed Strength requirement (Speed −10 feet) and Stealth
-   Disadvantage are derived and reported, but nothing in play applies them yet.
+8. **Penalties are derived once and applied where a system exists.** Untrained armour
+   (Disadvantage on Strength and Dexterity D20 Tests, no spellcasting), a missed Strength
+   requirement (Speed −10 feet) and Stealth Disadvantage are derived by `defenses()`. From C2c,
+   ability checks apply theirs (decision 13); attacks, saving throws, spellcasting and movement
+   will read the same penalties when those systems exist.
 
 ## C2b: catalog, coins, weight and capacity
 
@@ -77,6 +81,25 @@ second inventory beside it.
     standard SRD carrying capacity from Strength and size. Starting equipment over capacity is
     rejected. No encumbrance penalties: the SRD defines none beyond the drag, lift or push limit,
     and optional campaign rules wait for separate approval.
+
+## C2c: armour penalties on ability checks
+
+13. **The session applies them, never the GM.** When a check is committed, the session gathers
+    every source of Advantage and Disadvantage: the GM's committed state, `inspired` and
+    `hindered`, tool and skill proficiency, Help, and the armour penalties
+    `armorCheckEdges(characterDefenses(...).penalties, check)` returns. Untrained armour applies
+    to any check whose ability is Strength or Dexterity, whatever the skill or tool; the Stealth
+    column to Dexterity (Stealth) only, as the SRD words it. The GM neither names nor calculates
+    them, and no prompt mentions them.
+14. **Sources never stack, and the sides cancel.** `edgeOf()` gives Advantage if any source
+    grants it and none imposes Disadvantage, and the reverse; otherwise neither (SRD 5.2.1 p. 8).
+    Armour penalties are persistent: only `inspired` and `hindered` are used up, as before.
+15. **The reasons travel with the dice request.** `DiceRequest.edges` lists every source
+    considered, cancelled ones included, each with its label and provenance, so the roll prompt
+    can say why. The field is optional: omitted when empty and absent from requests recorded
+    before C2c, so saves and the protocol version are unchanged (an older client ignores it).
+16. **Until equipment changes in play, the authored starting equipment is what is worn.** When
+    runtime item instances arrive, the session reads its own record instead (decision 3).
 
 ## Consequences
 

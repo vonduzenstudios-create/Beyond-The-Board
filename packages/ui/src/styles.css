@@ -680,7 +680,8 @@ summary:focus-visible {
 .roll__dice .badge {
   margin-left: 0.5rem;
 }
-.roll__mods {
+.roll__mods,
+.roll__edges {
   font-weight: 400;
   color: var(--ink-dim);
 }

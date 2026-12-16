@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { ABILITY_NAMES, abilityModifier, type Ability, type Skill } from './abilities';
-import type { RollModifier } from './dice';
+import type { RollEdge, RollModifier } from './dice';
 import type { Provenance } from './provenance';
 import { abilityScore, totalOf, type CreatureStatistics } from './statistics';
 
@@ -221,7 +221,7 @@ export function equipmentContributions(
         effect: 'disadvantage',
         ability: 'dexterity',
         skill: 'stealth',
-        label: armor.name,
+        label: `${armor.name} (Stealth)`,
         provenance: armor.provenance,
       });
     }
@@ -386,4 +386,30 @@ export function defenses(
         : [],
     contributions,
   };
+}
+
+/**
+ * The Disadvantage armour penalties put on one ability check (C2c): untrained armour on any check
+ * using Strength or Dexterity, whatever the skill or tool (SRD 5.2.1 p. 92, "any D20 Test that
+ * involves Strength or Dexterity"); an armour's Stealth column on Dexterity (Stealth) checks only
+ * (p. 92). Each penalty counts once, with its own label and provenance. Persistent: nothing here is
+ * used up by the roll.
+ */
+export function armorCheckEdges(
+  penalties: readonly Penalty[],
+  check: { readonly ability: Ability; readonly skill?: Skill | undefined },
+): RollEdge[] {
+  const edges: RollEdge[] = [];
+  for (const penalty of penalties) {
+    const applies =
+      penalty.target === 'd20-tests'
+        ? penalty.abilities.includes(check.ability)
+        : penalty.target === 'ability-check'
+          ? penalty.ability === check.ability && penalty.skill === check.skill
+          : false;
+    if (applies) {
+      edges.push({ effect: 'disadvantage', label: penalty.label, provenance: penalty.provenance });
+    }
+  }
+  return edges;
 }

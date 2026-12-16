@@ -33,4 +33,4 @@ Full reasoning for D1 to D14 is in `../ARCHITECTURE_REVIEW.md`.
 | [0026](0026-desktop-dice-throwing.md)                                  | Desktop dice throwing with a concealing cup              | Proposed. Prototype implemented (dev only, D2).             |
 | [0027](0027-shared-storytelling-and-character-knowledge.md)            | Shared storytelling: world state, knowledge and audience | Accepted. Implemented for knowledge outcomes.               |
 | [0028](0028-derived-character-statistics.md)                           | Derived character statistics                             | Accepted. Implemented for C1a and C1b.                      |
-| [0029](0029-equipment-and-armor-class.md)                              | Equipment definitions and Armor Class                    | Accepted. Implemented for C2a and C2b.                      |
+| [0029](0029-equipment-and-armor-class.md)                              | Equipment definitions and Armor Class                    | Accepted. Implemented for C2a to C2c.                       |

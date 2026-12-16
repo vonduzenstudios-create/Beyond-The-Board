@@ -3,8 +3,10 @@ import {
   armorClass,
   CLASS_CORE,
   CLASS_IDS,
+  armorCheckEdges,
   defenses,
   derivedSpeed,
+  edgeOf,
   NO_ARMOR_TRAINING,
   SPEED_FLOOR_LABEL,
   totalOf,
@@ -207,7 +209,7 @@ describe('Strength and Stealth columns', () => {
         effect: 'disadvantage',
         ability: 'dexterity',
         skill: 'stealth',
-        label: 'Chain Mail',
+        label: 'Chain Mail (Stealth)',
         provenance: 'srd-5.2.1',
       },
     ]);
@@ -378,5 +380,54 @@ describe('equipment provenance', () => {
       new Set(['srd-5.2.1']),
     );
     expect(new Set(result.penalties.map((p) => p.provenance))).toEqual(new Set(['srd-5.2.1']));
+  });
+});
+
+describe('armour penalties on an ability check (C2c)', () => {
+  const untrained = defenses(stats({ str: 8 }), 30, { armor: CHAIN_MAIL }, NO_ARMOR_TRAINING);
+  const trained = defenses(stats({ str: 16 }), 30, { armor: CHAIN_MAIL }, ALL);
+
+  it('matches untrained armour by the check’s ability alone', () => {
+    expect(
+      armorCheckEdges(untrained.penalties, { ability: 'strength', skill: 'persuasion' }),
+    ).toEqual([
+      {
+        effect: 'disadvantage',
+        label: 'Chain Mail without Heavy armor training',
+        provenance: 'srd-5.2.1',
+      },
+    ]);
+    expect(
+      armorCheckEdges(untrained.penalties, { ability: 'charisma', skill: 'athletics' }),
+    ).toEqual([]);
+  });
+
+  it('matches the Stealth column on Dexterity (Stealth) only', () => {
+    expect(armorCheckEdges(trained.penalties, { ability: 'dexterity', skill: 'stealth' })).toEqual([
+      { effect: 'disadvantage', label: 'Chain Mail (Stealth)', provenance: 'srd-5.2.1' },
+    ]);
+    expect(armorCheckEdges(trained.penalties, { ability: 'wisdom', skill: 'stealth' })).toEqual([]);
+    expect(armorCheckEdges(trained.penalties, { ability: 'dexterity' })).toEqual([]);
+  });
+
+  it('never counts spellcasting as a check penalty', () => {
+    const all = armorCheckEdges(untrained.penalties, { ability: 'dexterity', skill: 'stealth' });
+    expect(all.map((e) => e.label)).toEqual([
+      'Chain Mail without Heavy armor training',
+      'Chain Mail (Stealth)',
+    ]);
+  });
+});
+
+describe('Advantage and Disadvantage from many sources (SRD 5.2.1 p. 8)', () => {
+  const adv = { effect: 'advantage' as const, label: 'A', provenance: 'srd-5.2.1' as const };
+  const dis = { effect: 'disadvantage' as const, label: 'D', provenance: 'srd-5.2.1' as const };
+
+  it('never stacks and always cancels', () => {
+    expect(edgeOf([])).toBe('none');
+    expect(edgeOf([adv, adv, adv])).toBe('advantage');
+    expect(edgeOf([dis, dis])).toBe('disadvantage');
+    expect(edgeOf([adv, dis, dis, dis])).toBe('none');
+    expect(edgeOf([adv, adv, adv, dis])).toBe('none');
   });
 });
