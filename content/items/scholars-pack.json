@@ -1,0 +1,43 @@
+{
+  "schemaVersion": 1,
+  "id": "scholars-pack",
+  "name": "Scholar’s Pack",
+  "kind": "pack",
+  "provenance": "srd-5.2.1",
+  "weightLb": 22,
+  "costCp": 4000,
+  "contents": [
+    {
+      "item": "backpack",
+      "quantity": 1
+    },
+    {
+      "item": "book",
+      "quantity": 1
+    },
+    {
+      "item": "ink",
+      "quantity": 1
+    },
+    {
+      "item": "ink-pen",
+      "quantity": 1
+    },
+    {
+      "item": "lamp",
+      "quantity": 1
+    },
+    {
+      "item": "oil",
+      "quantity": 10
+    },
+    {
+      "item": "parchment",
+      "quantity": 10
+    },
+    {
+      "item": "tinderbox",
+      "quantity": 1
+    }
+  ]
+}

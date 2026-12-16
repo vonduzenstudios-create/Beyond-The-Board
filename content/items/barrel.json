@@ -1,0 +1,9 @@
+{
+  "schemaVersion": 1,
+  "id": "barrel",
+  "name": "Barrel",
+  "kind": "gear",
+  "provenance": "srd-5.2.1",
+  "weightLb": 70,
+  "costCp": 200
+}

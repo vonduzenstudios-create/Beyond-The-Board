@@ -1,0 +1,9 @@
+{
+  "schemaVersion": 1,
+  "id": "ladder",
+  "name": "Ladder",
+  "kind": "gear",
+  "provenance": "srd-5.2.1",
+  "weightLb": 25,
+  "costCp": 10
+}

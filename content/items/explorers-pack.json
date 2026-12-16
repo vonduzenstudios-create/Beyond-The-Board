@@ -1,0 +1,43 @@
+{
+  "schemaVersion": 1,
+  "id": "explorers-pack",
+  "name": "Explorer’s Pack",
+  "kind": "pack",
+  "provenance": "srd-5.2.1",
+  "weightLb": 55,
+  "costCp": 1000,
+  "contents": [
+    {
+      "item": "backpack",
+      "quantity": 1
+    },
+    {
+      "item": "bedroll",
+      "quantity": 1
+    },
+    {
+      "item": "oil",
+      "quantity": 2
+    },
+    {
+      "item": "rations",
+      "quantity": 10
+    },
+    {
+      "item": "rope",
+      "quantity": 1
+    },
+    {
+      "item": "tinderbox",
+      "quantity": 1
+    },
+    {
+      "item": "torch",
+      "quantity": 10
+    },
+    {
+      "item": "waterskin",
+      "quantity": 1
+    }
+  ]
+}

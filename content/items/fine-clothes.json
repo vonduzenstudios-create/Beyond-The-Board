@@ -1,0 +1,9 @@
+{
+  "schemaVersion": 1,
+  "id": "fine-clothes",
+  "name": "Clothes, Fine",
+  "kind": "gear",
+  "provenance": "srd-5.2.1",
+  "weightLb": 6,
+  "costCp": 1500
+}

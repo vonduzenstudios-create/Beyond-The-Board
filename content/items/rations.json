@@ -1,0 +1,9 @@
+{
+  "schemaVersion": 1,
+  "id": "rations",
+  "name": "Rations",
+  "kind": "gear",
+  "provenance": "srd-5.2.1",
+  "weightLb": 2,
+  "costCp": 50
+}

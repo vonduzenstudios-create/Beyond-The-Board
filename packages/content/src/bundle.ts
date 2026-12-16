@@ -24,7 +24,7 @@ import {
   startingEquipmentProblems,
   type CreatureTemplate,
 } from './creature';
-import { ItemDefinitionSchema, type ItemDefinition } from './item';
+import { itemDefinitionProblems, ItemDefinitionSchema, type ItemDefinition } from './item';
 import {
   ComparisonScenarioSchema,
   GameMasterProfileSchema,
@@ -120,6 +120,9 @@ export function loadContent(raw: RawContent): ContentLoadResult {
   }
   for (const adventure of adventures.values()) {
     checkAdventure(adventure, creatures, problems);
+  }
+  for (const { id, message } of itemDefinitionProblems(items)) {
+    problems.push({ path: `items/${id}`, message });
   }
   for (const template of creatures.values()) {
     for (const message of startingEquipmentProblems(template, items)) {

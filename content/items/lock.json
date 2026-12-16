@@ -1,0 +1,9 @@
+{
+  "schemaVersion": 1,
+  "id": "lock",
+  "name": "Lock",
+  "kind": "gear",
+  "provenance": "srd-5.2.1",
+  "weightLb": 1,
+  "costCp": 1000
+}

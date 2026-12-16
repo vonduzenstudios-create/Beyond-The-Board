@@ -1,0 +1,9 @@
+{
+  "schemaVersion": 1,
+  "id": "alchemists-fire",
+  "name": "Alchemist’s Fire",
+  "kind": "gear",
+  "provenance": "srd-5.2.1",
+  "weightLb": 1,
+  "costCp": 5000
+}
