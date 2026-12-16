@@ -347,7 +347,7 @@ describe('validation of origins and answers', () => {
       },
     );
     expect(problemsOf(rogue)).toEqual([
-      'base scores 15, 15, 13, 14, 10, 8 are not the Standard Array 15, 14, 13, 12, 10, 8',
+      'character.abilityMethod: base scores 15, 15, 13, 14, 10, 8 are not the Standard Array 15, 14, 13, 12, 10, 8',
     ]);
   });
 
@@ -512,5 +512,132 @@ describe('redundant choices (implementation rule: SRD 5.2.1 has no replacement r
     expect(problems(['arcana', 'juggling', 'history'])).toEqual([
       'background.feat.proficiencies: "juggling" is neither a skill nor a tool',
     ]);
+  });
+});
+
+describe('review round 1 (PR 38)', () => {
+  const origins = originFiles();
+  const raw = (list: RawContentFile[], id: string) =>
+    list.find((f) => f.path.endsWith(`/${id}.json`))!.data as Record<string, unknown>;
+  const backgroundsOf = (...ids: string[]) =>
+    new Map(ids.map((id) => [id, BackgroundDefinitionSchema.parse(raw(origins.backgrounds, id))]));
+  const featsOf = (...ids: string[]) =>
+    new Map(ids.map((id) => [id, FeatDefinitionSchema.parse(raw(origins.feats, id))]));
+  const rogue = CreatureTemplateSchema.parse(criminalRogueData());
+
+  it('rejects a partial build at the statistics boundary instead of dropping its grants', () => {
+    // Empty maps: the background is unknown, so Dexterity would fall to 15 and skills vanish.
+    expect(() => creatureStatistics(rogue, { backgrounds: new Map(), feats: new Map() })).toThrow(
+      /criminal-rogue has an invalid character build: background: unknown background "criminal"/,
+    );
+    // Criminal without Alert: the Initiative bonus would vanish.
+    expect(() =>
+      characterInitiative(rogue, { backgrounds: backgroundsOf('criminal'), feats: new Map() }),
+    ).toThrow(/criminal-rogue has an invalid character build: .*unknown feat "alert"/);
+    expect(() =>
+      characterHitPoints(rogue, { backgrounds: backgroundsOf('criminal'), feats: new Map() }),
+    ).toThrow(/invalid character build/);
+    // Control: the complete catalog derives the final values.
+    const catalog = { backgrounds: backgroundsOf('criminal'), feats: featsOf('alert') };
+    expect(creatureStatistics(rogue, catalog).abilities?.dexterity).toBe(16);
+    expect(totalOf(characterInitiative(rogue, catalog))).toBe(6);
+    // The diagnostics stay available without throwing.
+    expect(characterBuild(rogue, { backgrounds: new Map(), feats: new Map() })!.problems).toContain(
+      'background: unknown background "criminal"',
+    );
+  });
+
+  it('forbids mechanical grants from described or unavailable benefits', () => {
+    const alert = raw(origins.feats, 'alert');
+    const benefits = alert.benefits as Record<string, unknown>[];
+    const contradictory = {
+      ...alert,
+      benefits: [
+        { ...benefits[0], automation: { status: 'unavailable', needs: ['combat'] } },
+        benefits[1],
+      ],
+    };
+    const result = FeatDefinitionSchema.safeParse(contradictory);
+    expect(result.success).toBe(false);
+    if (!result.success) {
+      expect(result.error.issues.map((i) => i.message)).toEqual([
+        'a unavailable benefit cannot grant a mechanical bonus',
+      ]);
+    }
+    const skilled = raw(origins.feats, 'skilled');
+    const described = {
+      ...skilled,
+      benefits: [
+        {
+          ...(skilled.benefits as Record<string, unknown>[])[0],
+          automation: { status: 'described' },
+        },
+      ],
+    };
+    const skilledResult = FeatDefinitionSchema.safeParse(described);
+    expect(skilledResult.success).toBe(false);
+    if (!skilledResult.success) {
+      expect(skilledResult.error.issues.map((i) => i.message)).toEqual([
+        'a described benefit cannot use the skill-or-tool choice "proficiencies"',
+      ]);
+    }
+    // Controls: the SRD definitions parse, and Magic Initiate's spell choices stay pending.
+    expect(FeatDefinitionSchema.safeParse(alert).success).toBe(true);
+    expect(FeatDefinitionSchema.safeParse(skilled).success).toBe(true);
+    const magic = FeatDefinitionSchema.parse(raw(origins.feats, 'magic-initiate'));
+    expect(magic.benefits.map((b) => b.automation.status)).toEqual([
+      'unavailable',
+      'unavailable',
+      'unavailable',
+    ]);
+  });
+
+  it('rejects a generic tool with variants as a fixed background tool', () => {
+    const soldier = raw(origins.backgrounds, 'soldier');
+    for (const tool of ['gaming-set', 'musical-instrument']) {
+      expect(
+        BackgroundDefinitionSchema.safeParse({ ...soldier, tool: { tool } }).success,
+        tool,
+      ).toBe(false);
+    }
+    // Controls: a specific variant, the choose form, and a stat block naming the generic tool.
+    expect(
+      BackgroundDefinitionSchema.safeParse({ ...soldier, tool: { tool: 'dice-set' } }).success,
+    ).toBe(true);
+    expect(BackgroundDefinitionSchema.safeParse(soldier).success).toBe(true);
+    expect(
+      CreatureTemplateSchema.safeParse(
+        creatureData('gambler', { kind: 'npc', toolProficiencies: ['gaming-set'] }),
+      ).success,
+    ).toBe(true);
+  });
+
+  it('checks a declared ability method without a background', () => {
+    const plain = (abilityMethod?: string) =>
+      creatureData('plain', {
+        abilities: {
+          strength: 20,
+          dexterity: 15,
+          constitution: 13,
+          intelligence: 14,
+          wisdom: 10,
+          charisma: 8,
+        },
+        skillProficiencies: ['stealth'],
+        character: {
+          classes: [{ class: 'rogue', level: 5 }],
+          ...(abilityMethod ? { abilityMethod } : {}),
+        },
+      });
+    const result = CreatureTemplateSchema.safeParse(plain('standard-array'));
+    expect(result.success).toBe(false);
+    if (!result.success) {
+      expect(result.error.issues.map((i) => i.message)).toEqual([
+        'base scores 20, 15, 13, 14, 10, 8 are not the Standard Array 15, 14, 13, 12, 10, 8',
+      ]);
+    }
+    // Controls: no method declared, or `unspecified`, stays valid.
+    expect(CreatureTemplateSchema.safeParse(plain()).success).toBe(true);
+    expect(CreatureTemplateSchema.safeParse(plain('unspecified')).success).toBe(true);
   });
 });

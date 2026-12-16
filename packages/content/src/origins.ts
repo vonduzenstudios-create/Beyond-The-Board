@@ -1,6 +1,7 @@
 import { ContentIdSchema } from '@btb/core';
 import {
   AbilitySchema,
+  hasVariants,
   ProvenanceSchema,
   SkillSchema,
   ToolProficiencySchema,
@@ -132,6 +133,9 @@ export const BenefitSchema = z.strictObject({
 });
 export type Benefit = z.infer<typeof BenefitSchema>;
 
+/** Choice kinds whose answers change derived numbers when the build applies them. */
+const MECHANICAL_CHOICES = new Set<ChoicePoint['kind']>(['ability-increase', 'skill-or-tool']);
+
 export const FeatCategorySchema = z.enum(['origin', 'general', 'fighting-style', 'epic-boon']);
 
 /** A feat ("Feats", Parts of a Feat, SRD 5.2.1 p. 87). */
@@ -203,6 +207,28 @@ export const FeatDefinitionSchema = z
           path: ['benefits', index, 'automation'],
         });
       }
+      // A described or unavailable benefit changes no number: it may not grant a bonus or use a
+      // choice that grants one (an ability increase, proficiencies). Choices that only record
+      // what a missing system will need (a spell list, spells) are allowed.
+      if (!automated) {
+        if (benefit.grants.length > 0) {
+          context.addIssue({
+            code: 'custom',
+            message: `a ${benefit.automation.status} benefit cannot grant a mechanical bonus`,
+            path: ['benefits', index, 'grants'],
+          });
+        }
+        for (const used of benefit.uses) {
+          const choice = feat.choices.find((c) => c.id === used);
+          if (choice && MECHANICAL_CHOICES.has(choice.kind)) {
+            context.addIssue({
+              code: 'custom',
+              message: `a ${benefit.automation.status} benefit cannot use the ${choice.kind} choice "${used}"`,
+              path: ['benefits', index, 'uses'],
+            });
+          }
+        }
+      }
     });
   });
 export type FeatDefinition = z.infer<typeof FeatDefinitionSchema>;
@@ -212,7 +238,11 @@ export type FeatDefinition = z.infer<typeof FeatDefinitionSchema>;
  * Parts of a Background, Tool Proficiency, p. 83). Categories with variants require a variant.
  */
 export const BackgroundToolSchema = z.union([
-  z.strictObject({ tool: ToolProficiencySchema }),
+  z.strictObject({
+    tool: ToolProficiencySchema.refine((tool) => !hasVariants(tool), {
+      message: 'a fixed tool names one variant; use { "choose": ... } for a category',
+    }),
+  }),
   z.strictObject({ choose: z.enum(['artisans-tools', 'gaming-set', 'musical-instrument']) }),
 ]);
 

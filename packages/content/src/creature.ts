@@ -1,5 +1,6 @@
 import { ContentIdSchema } from '@btb/core';
 import {
+  abilityMethodProblems,
   AbilityMethodSchema,
   AbilitySchema,
   AbilityScoresSchema,
@@ -200,6 +201,12 @@ export const CreatureTemplateSchema = z
     } else if (Object.keys(character.choices).length > 0) {
       problem('choices need a background to answer (C3a)', ['character', 'choices']);
     }
+    if (character.abilityMethod && template.abilities) {
+      // A declared method is checked whether or not the character has origins.
+      for (const message of abilityMethodProblems(character.abilityMethod, template.abilities)) {
+        problem(message, ['character', 'abilityMethod']);
+      }
+    }
     const seen = new Set<string>();
     character.expertise.forEach((skill, index) => {
       if (seen.has(skill))
@@ -218,8 +225,9 @@ export type CreatureTemplate = z.infer<typeof CreatureTemplateSchema>;
 
 /**
  * The build of a character with a background, or undefined. Throws when the template has origins
- * but the catalog lacks backgrounds or feats: computing such a character without them would
- * silently use its base scores and drop its proficiencies.
+ * but the catalog lacks backgrounds or feats, or when the build has any problem (a missing
+ * definition, an invalid answer): a partial build would silently use base scores or drop
+ * proficiencies and bonuses. `characterBuild` still collects every problem for content checks.
  */
 export function templateBuild(
   template: CreatureTemplate,
@@ -231,7 +239,12 @@ export function templateBuild(
       `${template.id} is built from origins: its statistics need the backgrounds and feats (pass the content bundle)`,
     );
   }
-  return characterBuild(template, catalog);
+  const build = characterBuild(template, catalog);
+  if (build && build.problems.length > 0) {
+    // A partial build would silently drop increases, proficiencies or bonuses.
+    throw new Error(`${template.id} has an invalid character build: ${build.problems.join('; ')}`);
+  }
+  return build;
 }
 
 /**

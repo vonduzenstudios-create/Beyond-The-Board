@@ -33,7 +33,9 @@ system for phase 6; it does not exist yet.
    says (20; 30 for Epic Boons). An increase that would pass the cap is rejected, never clipped.
    `creatureStatistics(template, catalog)` returns final scores, so check resolution, the GM
    context, the desktop card, Hit Points, carrying capacity and Armor Class all read the same
-   numbers. A template with origins and no catalog throws rather than silently using base scores.
+   numbers. A template with origins and no catalog throws rather than silently using base scores,
+   and so does a build with any problem (unknown background or feat, invalid answer): the error
+   names the template and its build problems. `characterBuild` still collects the diagnostics.
    Templates without origins (stat blocks, Wren, C1b and C2 fixtures) are unchanged.
 3. **Every proficiency has a source.** A character with origins takes skills, tools and languages
    only from its definitions and answers; its flat `skillProficiencies`, `toolProficiencies` and
@@ -52,6 +54,8 @@ system for phase 6; it does not exist yet.
 5. **How far each benefit is automated is explicit.** Each benefit carries `automation`:
    `applied` (used in play now), `calculated` (derived and shown, not yet read by a game system),
    `described` (text the GM rules on) or `unavailable` (needs a missing system, which it names).
+   Only `applied` and `calculated` benefits may carry grants or use mechanical choices (ability
+   increases, skill or tool proficiencies); the schema rejects the contradiction.
    The names come from `MISSING_SYSTEMS`; when a system is built its id is removed, so every
    benefit that named it fails validation until its status is revised. Player-facing wording and
    presentation belong to C5 and the character sheet design track; GM use of described benefits is
@@ -63,7 +67,8 @@ system for phase 6; it does not exist yet.
    `rules/src/contributions.ts` now that non-armour sources produce it. C3a adds `initiative`
    (Alert's Proficiency Bonus); later targets are added only when a source needs them.
 8. **Tool variants are separate proficiencies.** Each Gaming Set and Musical Instrument variant
-   "requires a separate proficiency" (SRD 5.2.1 p. 93). Characters choose a variant; checks keep
+   "requires a separate proficiency" (SRD 5.2.1 p. 93). A background's fixed tool must be one
+   variant (a category is offered through the choose form). Characters choose a variant; checks keep
    naming the generic tool, which a proficiency in any of its variants satisfies. The check schema,
    the protocol and the GM prompt are unchanged.
 9. **Definitions are not mutable state.** Choices that can change in play (prepared spells, Weapon

@@ -1,5 +1,4 @@
 import {
-  abilityMethodProblems,
   AbilitySchema,
   ARTISANS_TOOLS,
   applyAbilityIncreases,
@@ -234,6 +233,10 @@ class Builder {
       answers[choice.id] = preset[choice.id] ?? this.answers[key];
     }
     for (const benefit of feat.benefits) {
+      // The schema already forbids grants on described or unavailable benefits; never apply one.
+      const automated =
+        benefit.automation.status === 'applied' || benefit.automation.status === 'calculated';
+      if (!automated) continue;
       for (const grant of benefit.grants) {
         if (grant.kind === 'initiative-bonus') {
           this.contributions.push({
@@ -285,9 +288,7 @@ export function characterBuild(
   const builder = new Builder(character.choices, characterProficiencyBonus(character.classes));
   const problems = builder.problems;
 
-  if (character.abilityMethod) {
-    problems.push(...abilityMethodProblems(character.abilityMethod, template.abilities));
-  }
+  // The declared ability method is checked by the template schema, with or without origins.
 
   const background = catalog.backgrounds?.get(character.background!);
   if (!background) {
