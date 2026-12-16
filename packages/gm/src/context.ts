@@ -1228,6 +1228,33 @@ export function narrationSafeAdventure(
  * leaves out (the state, or what the topic says), so it cannot share a call with narration
  * (path C).
  */
+/**
+ * Whether a committed check is about the attitude of a creature whose disguise fools the party
+ * (ADR 0024, R5): its bounds, outcomes or preconditions name that attitude, which a narration-safe
+ * context leaves out. It is then interpreted alone and narrated separately (path C).
+ */
+export function checkNamesDisguisedAttitude(
+  check: CheckSpec,
+  scene: { readonly creatures: readonly Pick<SceneCreature, 'id' | 'disguise'>[] },
+): boolean {
+  const disguised = new Set(
+    scene.creatures.filter((creature) => creature.disguise).map((creature) => creature.id),
+  );
+  if (disguised.size === 0) return false;
+  return (
+    check.permitted.some(
+      (bound) => bound.category === 'npc-attitude' && disguised.has(bound.npcId),
+    ) ||
+    [...check.outcomes.success, ...check.outcomes.failure].some(
+      (consequence) => consequence.category === 'npc-attitude' && disguised.has(consequence.npcId),
+    ) ||
+    check.preconditions.some(
+      (precondition) =>
+        precondition.kind === 'attitude-at-least' && disguised.has(precondition.npcId),
+    )
+  );
+}
+
 export function checkNamesHiddenState(
   check: CheckSpec,
   adventure: AdjudicationContext['adventure'],

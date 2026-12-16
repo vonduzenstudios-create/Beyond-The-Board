@@ -13,6 +13,7 @@ import { GmConfigSchema, type GmConfig, type GmConfigInput } from './config';
 import {
   adjudicationContext,
   adventureNarrationSafe,
+  checkNamesDisguisedAttitude,
   checkNamesHiddenState,
   creatureName,
   interpretationContext,
@@ -254,9 +255,12 @@ export function narrationSafe(context: InterpretationContext): InterpretationCon
           knows: _knows,
           mind: _mind,
           carriesKeyTo: _keys,
-          disguise: _disguise,
+          disguise,
+          attitude,
           ...rest
-        }) => rest,
+        }) =>
+          // A disguised creature's attitude is part of what it hides (ADR 0024, R5).
+          disguise || attitude === undefined ? rest : { ...rest, attitude },
       ),
       objects: context.scene.objects
         .filter((object) => object.unseen !== true)
@@ -1029,6 +1033,7 @@ export class GmOrchestrator {
     const combined =
       path === 'C' &&
       !checkNamesHiddenState(context.check, context.adventure) &&
+      !checkNamesDisguisedAttitude(context.check, context.scene) &&
       !hiddenStateInNotes(context.adventure, notes);
     const safe = combined ? narrationSafe(context) : context;
     const meta = {

@@ -547,9 +547,15 @@ function insight(
   a: Analysis,
   npc: SceneCreature,
 ): AdjudicationDecision {
-  const lore = context.scene.secrets.find(
-    (secret) => secret.kind === 'lore' && secret.searchableHere && npc.knows?.includes(secret.id),
-  );
+  // Reading a disguised creature closely is how its disguise is seen through (ADR 0024, R5).
+  const unmask = npc.disguise
+    ? context.scene.secrets.find((secret) => secret.id === npc.disguise!.revealedBy)
+    : undefined;
+  const lore =
+    unmask ??
+    context.scene.secrets.find(
+      (secret) => secret.kind === 'lore' && secret.searchableHere && npc.knows?.includes(secret.id),
+    );
   const dc = dcFor(context, authoredDc(lore?.gmNotes, 'insight') ?? DC.medium - 2);
   const success: ConsequenceInput[] = lore
     ? [{ category: 'discovery', secretId: lore.id, knownBy: 'actor' }]
@@ -557,7 +563,10 @@ function insight(
         {
           category: 'narrative-event',
           subjectIds: [npc.id],
-          text: `${a.actorName} judged ${npc.name} to be ${npc.attitude ?? 'wary'} and hiding nothing urgent.`,
+          // A disguised creature's real attitude stays hidden (ADR 0024, R5).
+          text: npc.disguise
+            ? `${a.actorName} studied ${npc.name} and learned nothing more.`
+            : `${a.actorName} judged ${npc.name} to be ${npc.attitude ?? 'wary'} and hiding nothing urgent.`,
           knownBy: 'actor',
         },
       ];

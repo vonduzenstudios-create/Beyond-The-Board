@@ -268,6 +268,8 @@ export function narrationContext(
   for (const event of events) {
     switch (event.type) {
       case 'NpcAttitudeChanged':
+        // The server log keeps it; a disguise hides it from whoever it still fools (ADR 0024, R5).
+        if (disguiseHolds(world, state, event.payload.entityId, holders)) break;
         outcomes.push({
           kind: 'attitude',
           name: nameOf(event.payload.entityId),
@@ -494,7 +496,9 @@ export function narrationContext(
         ...(introduced.has(creature.entityId) && !unmasked.has(creature.entityId)
           ? { introduced: true as const }
           : { description: shownDescription(world, state, creature, holders) }),
-        ...(creature.attitude ? { attitude: creature.attitude } : {}),
+        ...(creature.attitude && !disguiseHolds(world, state, creature.entityId, holders)
+          ? { attitude: creature.attitude }
+          : {}),
         effects: [...creature.effects],
         inRoom: inRoom(regionIdsOf(world, creature)),
         regionNames: regionIdsOf(world, creature).map((id) =>

@@ -620,8 +620,29 @@ while building it:
   a client would need a creature projected as an object, a larger change left until a module needs
   it. Entity ids reach clients, so an author must not give one away (`figure`, not `mimic`).
 
+**R5 review corrections (owner review of PR 36, 2026-12-16).**
+
+- **Miniatures follow identity.** The board built a miniature only for a new entity, so a revealed
+  creature kept its plain figure. A miniature now has an identity (template, faction, size); when
+  the view changes it, in either direction, the miniature is replaced in place, carrying its
+  position and any move in progress, and the old one is disposed. Identical updates rebuild
+  nothing; selection stays on the entity.
+- **Attitude is part of the disguise everywhere.** Narration contexts give a creature's attitude
+  only when the disguise no longer fools the narration audience, and a narration-safe copy of a
+  ruling context (path C) drops it for a disguised creature. A committed check whose bounds,
+  outcomes or preconditions name a disguised creature's attitude is interpreted alone and narrated
+  separately. Narration outcomes come from the server log, which keeps every attitude change: an
+  `NpcAttitudeChanged` the audience is still fooled about no longer becomes an outcome, so neither
+  the model nor the fallback summary can announce it. Refusal reasons the table may read name no
+  disguised attitude, and the mock GM's insight reads a disguised creature by trying to see
+  through it, never by stating its attitude.
+
 Regression tests: `packages/content/test/disguise.test.ts` (loader rules),
 `packages/session/test/disguise.test.ts` (projection, room description, party and private reveal,
 hidden attitude, refused rename, board, save and restore) and `packages/gm/test/disguise.test.ts`
 (contexts under five GMs, narration-safe copies, grounding for the table and for a private
-listener, a creature described anew when unmasked). Neutral fixture `disguiseAdventureData`.
+listener, a creature described anew when unmasked; attitude hidden before a reveal, from the
+table after a private one, and narrated normally after a party reveal; the fallback summary; a
+check on a disguised attitude split from narration) and `packages/rendering/test/board-view.test.ts`
+(miniature replaced on reveal and on a disguising snapshot, kept on identical updates). Neutral
+fixture `disguiseAdventureData`.

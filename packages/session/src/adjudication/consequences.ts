@@ -140,6 +140,11 @@ export function keyHoldersOf(world: SessionWorld, state: SessionState, objectId:
 /** Names in reasons the table may read: a disguised creature by its disguise (ADR 0024, R5). */
 const nameOf = shownNameOf;
 
+/** An attitude in reasons the table may read: none for a disguised creature (ADR 0024, R5). */
+function shownAttitude(world: SessionWorld, state: SessionState, id: string) {
+  return disguiseHolds(world, state, id) ? undefined : state.creatures[id]?.attitude;
+}
+
 /**
  * Whether the actor is dealing with this creature: it shares the actor's room, or the player aimed
  * the action at it and it can hear them. Knowing someone exists elsewhere is not enough.
@@ -298,7 +303,7 @@ function custodyProblem(
     giver.effects.includes('knocked-out');
   if (!willing && scope.how === 'no-roll') {
     return impossible(
-      `${nameOf(world, state, from)} is ${giver.attitude ?? 'unwilling'} and does not hand it over freely: with no roll, only a friendly or helpless holder gives something up. Otherwise it takes a check (persuading them, or taking it by sleight of hand), if the player tries.`,
+      `${nameOf(world, state, from)} is ${shownAttitude(world, state, from) ?? 'unwilling'} and does not hand it over freely: with no roll, only a friendly or helpless holder gives something up. Otherwise it takes a check (persuading them, or taking it by sleight of hand), if the player tries.`,
     );
   }
   return undefined;
@@ -325,7 +330,9 @@ export function applicabilityProblem(
       const dealt = dealsWith(world, state, actorId, npc.entityId, targetIds);
       if (dealt) return dealt;
       if (npc.attitude === consequence.attitude) {
-        return noChange(`${nameOf(world, state, npc.entityId)} is already ${npc.attitude}.`);
+        return noChange(
+          `${nameOf(world, state, npc.entityId)} is already ${shownAttitude(world, state, npc.entityId) ?? 'so disposed'}.`,
+        );
       }
       return undefined;
     }
@@ -399,7 +406,7 @@ export function applicabilityProblem(
         if (dealt) return dealt;
         if (agent.faction !== 'party' && agent.attitude !== 'friendly' && scope.how === 'no-roll') {
           return impossible(
-            `${nameOf(world, state, agentId)} is ${agent.attitude ?? 'unwilling'}: they do not do it for the actor with no roll.`,
+            `${nameOf(world, state, agentId)} is ${shownAttitude(world, state, agentId) ?? 'unwilling'}: they do not do it for the actor with no roll.`,
           );
         }
       }

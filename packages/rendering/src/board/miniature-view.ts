@@ -13,6 +13,15 @@ const FACTION_COLORS = { party: '#3d7fd6', hostile: '#c0392b', neutral: '#c9a227
 const STEP_SECONDS = 0.16;
 
 /**
+ * What a miniature is built from: its figure (by template), its faction ring and its footprint. A
+ * creature whose view changes any of these, such as a disguised creature seen through (ADR 0024,
+ * R5) or one disguised again by an older snapshot, needs a new miniature.
+ */
+export function miniatureIdentity(creature: CreatureView): string {
+  return `${creature.templateId ?? ''}|${creature.faction}|${creature.size}`;
+}
+
+/**
  * A painted miniature on a round base. The figure is modelled at full scale and shrinks with the
  * board, so the same data can drive a full-size figure in first person later. Movement animation
  * follows the authoritative path; it never decides where the creature ends up.
@@ -20,6 +29,8 @@ const STEP_SECONDS = 0.16;
 export class MiniatureView {
   readonly root = new Group();
   readonly entityId: string;
+  /** See `miniatureIdentity`. */
+  readonly identity: string;
   private readonly figure: FigureView;
   private readonly base: Mesh;
   private readonly waypoints: Vector3[] = [];
@@ -27,6 +38,7 @@ export class MiniatureView {
 
   constructor(creature: CreatureView, figure: Figure, materials: SharedMaterials) {
     this.entityId = creature.entityId;
+    this.identity = miniatureIdentity(creature);
     this.size = footprintCells(creature.size);
     const radius = 0.68 * this.size;
     this.base = new Mesh(
@@ -66,6 +78,16 @@ export class MiniatureView {
   snapTo(creature: CreatureView): void {
     this.waypoints.length = 0;
     positionToMeters(creature.position, this.root.position);
+  }
+
+  /**
+   * Continues where a replaced miniature of the same creature was: its place on the board and any
+   * move still being animated.
+   */
+  takeOver(previous: MiniatureView): void {
+    this.root.position.copy(previous.root.position);
+    this.waypoints.length = 0;
+    this.waypoints.push(...previous.waypoints.map((point) => point.clone()));
   }
 
   /** Walks the path cell by cell, then settles on the authoritative final position. */

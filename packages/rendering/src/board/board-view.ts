@@ -27,7 +27,7 @@ import {
   type BoardTransform,
 } from './board-transform';
 import { MapMesh } from './map-mesh';
-import { MiniatureView } from './miniature-view';
+import { miniatureIdentity, MiniatureView } from './miniature-view';
 
 export type BoardPick =
   | { readonly kind: 'creature'; readonly entityId: string; readonly cell: GridCell | undefined }
@@ -119,14 +119,19 @@ export class BoardView {
     const seen = new Set<string>();
     for (const creature of creatures) {
       seen.add(creature.entityId);
-      let mini = this.minis.get(creature.entityId);
-      if (!mini) {
-        const figure = figureFor(creature.templateId);
-        if (!figure) continue;
-        mini = new MiniatureView(creature, figure, this.materials);
-        this.minis.set(creature.entityId, mini);
-        this.frame.add(mini.root);
+      const current = this.minis.get(creature.entityId);
+      // Same creature, same look: nothing to rebuild. A changed template, faction or size (a
+      // disguise seen through, or restored by an older snapshot) replaces the miniature in place.
+      if (current?.identity === miniatureIdentity(creature)) continue;
+      const figure = figureFor(creature.templateId);
+      if (!figure) continue;
+      const mini = new MiniatureView(creature, figure, this.materials);
+      if (current) {
+        mini.takeOver(current);
+        current.dispose();
       }
+      this.minis.set(creature.entityId, mini);
+      this.frame.add(mini.root);
     }
     for (const [id, mini] of this.minis) {
       if (!seen.has(id)) {
