@@ -20,6 +20,7 @@ import {
   type AbilityMethod,
   type AbilityScores,
   type ClassLevel,
+  type RollModifier,
   type AbilityScoresResult,
   type Contribution,
   type CreatureSize,
@@ -30,6 +31,7 @@ import {
 } from '@btb/rules';
 import {
   backgroundAbilityChoice,
+  choiceLevel,
   type BackgroundDefinition,
   type Benefit,
   type ChoicePoint,
@@ -90,6 +92,8 @@ export interface CharacterBuild {
         readonly definition: SpeciesDefinition;
         readonly traits: readonly Benefit[];
         readonly speedFeet: number;
+        /** The Speed with its source: the species, or the trait and option that set it. */
+        readonly speed: RollModifier;
         readonly answers: Readonly<Record<string, unknown>>;
       }
     | undefined;
@@ -284,6 +288,7 @@ class Builder {
     const answers: Record<string, unknown> = {};
     for (const choice of feat.choices) {
       const key = `${prefix}.${choice.id}`;
+      if (!this.choiceActive(key, choice, feat.benefits, label)) continue;
       if (preset[choice.id] !== undefined && this.answers[key] !== undefined) {
         this.used.add(key);
         this.problems.push(`${key}: ${source} already fixes this choice`);
@@ -293,6 +298,28 @@ class Builder {
     }
     this.applyBenefits(feat.benefits, feat.choices, prefix, feat.provenance, () => feat.name);
     this.feats.push({ feat, source, answers });
+  }
+
+  /**
+   * Whether a choice is asked at the character's level (C3b): a choice only benefits above the
+   * level use is not answered yet, so an answer to it (or to a feat it would give) is premature.
+   */
+  choiceActive(
+    key: string,
+    choice: ChoicePoint,
+    benefits: readonly Benefit[],
+    label: string,
+  ): boolean {
+    const level = choiceLevel(choice, benefits);
+    if (level <= this.level) return true;
+    for (const answered of Object.keys(this.answers)) {
+      if (answered !== key && !answered.startsWith(`${key}.`)) continue;
+      this.used.add(answered);
+      this.problems.push(
+        `${answered}: ${label} asks for this choice from character level ${level}, not ${this.level}`,
+      );
+    }
+    return false;
   }
 
   /**
@@ -530,7 +557,10 @@ function takeSpecies(builder: Builder, template: BuildTemplate): CharacterBuild[
   }
   const source = { label: `${species.name} species`, provenance: species.provenance };
   for (const choice of species.choices) {
-    builder.choose(`species.${choice.id}`, choice, source, {});
+    const key = `species.${choice.id}`;
+    if (builder.choiceActive(key, choice, species.traits, source.label)) {
+      builder.choose(key, choice, source, {});
+    }
   }
   builder.applyBenefits(
     species.traits,
@@ -558,6 +588,17 @@ function takeSpecies(builder: Builder, template: BuildTemplate): CharacterBuild[
     definition: species,
     traits: species.traits.filter((trait) => (trait.level ?? 1) <= builder.level),
     speedFeet,
+    speed: builder.speed
+      ? {
+          value: builder.speed.feet,
+          label: builder.speed.label,
+          provenance: builder.speed.provenance,
+        }
+      : {
+          value: species.speedFeet,
+          label: `${species.name} species`,
+          provenance: species.provenance,
+        },
     answers,
   };
 }

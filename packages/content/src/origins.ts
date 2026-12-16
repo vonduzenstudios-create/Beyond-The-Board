@@ -185,6 +185,15 @@ function isAutomated(benefit: Benefit): boolean {
 }
 
 /**
+ * The character level from which a choice is asked: the lowest level of the benefits that use it
+ * (a benefit without a level applies from 1). A choice no benefit uses is asked from level 1.
+ */
+export function choiceLevel(choice: ChoicePoint, benefits: readonly Benefit[]): number {
+  const levels = benefits.filter((b) => b.uses.includes(choice.id)).map((b) => b.level ?? 1);
+  return levels.length > 0 ? Math.min(...levels) : 1;
+}
+
+/**
  * Checks a definition's choices against its benefits (ADR 0031): ids are unique, every used id
  * exists, an applied or calculated benefit grants or uses something, a described or unavailable
  * one grants nothing and uses no mechanical choice, and every mechanical choice (or option choice
@@ -207,6 +216,20 @@ function checkChoicesAndBenefits(
       });
     }
     ids.add(choice.id);
+    if (choice.kind === 'option') {
+      // One answer must mean one option: a repeated id would make the build depend on order.
+      const optionIds = new Set<string>();
+      choice.options.forEach((option, optionIndex) => {
+        if (optionIds.has(option.id)) {
+          context.addIssue({
+            code: 'custom',
+            message: `choice "${choice.id}" lists option "${option.id}" twice`,
+            path: ['choices', index, 'options', optionIndex, 'id'],
+          });
+        }
+        optionIds.add(option.id);
+      });
+    }
   });
   benefits.forEach((benefit, index) => {
     for (const used of benefit.uses) {

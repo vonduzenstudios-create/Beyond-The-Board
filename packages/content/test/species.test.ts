@@ -1,16 +1,19 @@
 import { describe, expect, it } from 'vitest';
 import {
   characterBuild,
+  characterDefenses,
   characterHitPoints,
   characterInitiative,
   characterLoad,
   creatureStatistics,
   CreatureTemplateSchema,
+  FeatDefinitionSchema,
   loadContent,
   SpeciesDefinitionSchema,
   type ContentBundle,
   type SpeciesDefinition,
 } from '../src';
+import chainMail from '../../../content/items/chain-mail.json';
 import { criminalRogueData, originFiles } from './fixtures';
 
 /**
@@ -24,15 +27,29 @@ const CRIMINAL_CHOICES = {
   'origin.languages': ['elvish', 'halfling'],
 };
 
-function load(creatures: Record<string, unknown>[], extraSpecies: Record<string, unknown>[] = []) {
+function load(
+  creatures: Record<string, unknown>[],
+  extraSpecies: Record<string, unknown>[] = [],
+  extra: { feats?: Record<string, unknown>[]; backgrounds?: Record<string, unknown>[] } = {},
+) {
   const origins = originFiles();
   return loadContent({
     gameMasters: [],
     comparisonScenarios: [],
     adventures: [],
     creatures: creatures.map((data) => ({ path: `creatures/${String(data.id)}.json`, data })),
-    backgrounds: origins.backgrounds,
-    feats: origins.feats,
+    backgrounds: [
+      ...origins.backgrounds,
+      ...(extra.backgrounds ?? []).map((data) => ({
+        path: `backgrounds/${String(data.id)}.json`,
+        data,
+      })),
+    ],
+    feats: [
+      ...origins.feats,
+      ...(extra.feats ?? []).map((data) => ({ path: `feats/${String(data.id)}.json`, data })),
+    ],
+    items: [{ path: 'items/chain-mail.json', data: chainMail }],
     species: [
       ...origins.species,
       ...extraSpecies.map((data) => ({ path: `species/${String(data.id)}.json`, data })),
@@ -295,21 +312,22 @@ describe('automated traits', () => {
     expect(
       problemsOf(rogue('human', { 'species.skillful': ['arcana'], 'species.versatile': 'lucky' })),
     ).toEqual(['species.versatile: choose a feat by its id; "lucky" is unknown']);
-    // Magic Initiate stays gated until spells exist (C3g).
+    // Magic Initiate stays gated until spells exist (C3g): exactly the two spell diagnostics.
     expect(
       problemsOf(
         rogue('human', {
           'species.skillful': ['arcana'],
           'species.versatile': 'magic-initiate',
           'species.versatile.list': 'wizard',
-          'species.versatile.spellcasting-ability': 'intelligence',
+          'species.versatile.ability': 'intelligence',
           'species.versatile.cantrips': ['light', 'mage-hand'],
-          'species.versatile.level-1-spell': 'sleep',
+          'species.versatile.spell': 'sleep',
         }),
       ),
-    ).toContain(
+    ).toEqual([
       'species.versatile.cantrips: spell choices need spell definitions, which arrive with spellcasting (C3g)',
-    );
+      'species.versatile.spell: spell choices need spell definitions, which arrive with spellcasting (C3g)',
+    ]);
     // Alert from Versatile would add Initiative once; here, from the background only: +3 + 3.
     expect(characterInitiative(template, bundle).map((p) => p.value)).toEqual([3, 3]);
   });
@@ -374,3 +392,189 @@ function withBundle(creature: Record<string, unknown>) {
   const bundle = bundleOf(creature);
   return [bundle.creatures.get(String(creature.id))!, bundle] as const;
 }
+
+describe('review round 1 (PR 40)', () => {
+  const problems = (
+    creature: Record<string, unknown>,
+    extraSpecies: Record<string, unknown>[] = [],
+    extra: Parameters<typeof load>[2] = {},
+  ) => {
+    const result = load([creature], extraSpecies, extra);
+    return result.ok ? [] : result.problems.map((p) => p.message);
+  };
+  const built = (
+    creature: Record<string, unknown>,
+    extraSpecies: Record<string, unknown>[] = [],
+    extra: Parameters<typeof load>[2] = {},
+  ) => {
+    const result = load([creature], extraSpecies, extra);
+    if (!result.ok) throw new Error(result.problems.map((p) => p.message).join('\n'));
+    const template = result.bundle.creatures.get(String(creature.id))!;
+    return { template, bundle: result.bundle, build: characterBuild(template, result.bundle)! };
+  };
+
+  // A test-only Human whose Skillful and Versatile start at level 5.
+  const human = speciesData('human');
+  const lateHuman = {
+    ...human,
+    id: 'test-late-human',
+    name: 'Test Late Human',
+    provenance: 'homebrew',
+    traits: (human.traits as Record<string, unknown>[]).map((t) =>
+      t.name === 'Resourceful' ? t : { ...t, level: 5 },
+    ),
+  };
+  const lateAnswers = {
+    'species.skillful': ['arcana'],
+    'species.versatile': 'skilled',
+    'species.versatile.proficiencies': ['history', 'medicine', 'perception'],
+  };
+
+  it('asks for a level-gated choice only from its level', () => {
+    // Level 4 without answers: valid, nothing granted.
+    const four = built(rogue('test-late-human', {}, {}, 4), [lateHuman]);
+    expect(four.build.skills.has('arcana')).toBe(false);
+    expect(four.build.feats.map((f) => f.feat.id)).toEqual(['alert']);
+    // Level 4 with answers: premature, every one rejected.
+    expect(problems(rogue('test-late-human', lateAnswers, {}, 4), [lateHuman])).toEqual([
+      'species.skillful: Test Late Human species asks for this choice from character level 5, not 4',
+      'species.versatile: Test Late Human species asks for this choice from character level 5, not 4',
+      'species.versatile.proficiencies: Test Late Human species asks for this choice from character level 5, not 4',
+    ]);
+    // Level 5: required, then counted once.
+    expect(problems(rogue('test-late-human', {}, {}, 5), [lateHuman])).toEqual([
+      'species.skillful: no answer for Test Late Human species',
+      'species.versatile: no answer for Test Late Human species',
+    ]);
+    for (const level of [5, 20]) {
+      const { template, bundle } = built(rogue('test-late-human', lateAnswers, {}, level), [
+        lateHuman,
+      ]);
+      expect(creatureStatistics(template, bundle).skillProficiencies, `level ${level}`).toEqual([
+        'sleight-of-hand',
+        'stealth',
+        'arcana',
+        'history',
+        'medicine',
+        'perception',
+      ]);
+    }
+  });
+
+  it("gates a feat benefit's choice the same way", () => {
+    const skilled = originFiles().feats.find((f) => f.path.endsWith('/skilled.json'))!
+      .data as Record<string, unknown>;
+    const lateSkilled = {
+      ...skilled,
+      id: 'test-late-skilled',
+      name: 'Test Late Skilled',
+      provenance: 'homebrew',
+      benefits: (skilled.benefits as Record<string, unknown>[]).map((b) => ({ ...b, level: 5 })),
+    };
+    const criminal = originFiles().backgrounds.find((f) => f.path.endsWith('/criminal.json'))!
+      .data as Record<string, unknown>;
+    const scholar = {
+      ...criminal,
+      id: 'test-late-scholar',
+      name: 'Test Late Scholar',
+      provenance: 'homebrew',
+      feat: { id: 'test-late-skilled' },
+    };
+    const extra = { feats: [lateSkilled], backgrounds: [scholar] };
+    const character = (level: number, picks?: string[]) =>
+      criminalRogueData('r', {
+        background: 'test-late-scholar',
+        classes: [{ class: 'rogue', level }],
+        choices: {
+          ...CRIMINAL_CHOICES,
+          ...(picks ? { 'background.feat.proficiencies': picks } : {}),
+        },
+      });
+    expect(problems(character(4), [], extra)).toEqual([]);
+    expect(problems(character(4, ['arcana', 'history', 'lute']), [], extra)).toEqual([
+      'background.feat.proficiencies: Test Late Skilled (Test Late Scholar background) asks for this choice from character level 5, not 4',
+    ]);
+    expect(problems(character(5), [], extra)).toEqual([
+      'background.feat.proficiencies: no answer for Test Late Skilled (Test Late Scholar background)',
+    ]);
+    const { template, bundle } = built(character(5, ['arcana', 'history', 'lute']), [], extra);
+    expect(creatureStatistics(template, bundle).toolProficiencies).toEqual([
+      'thieves-tools',
+      'lute',
+    ]);
+  });
+
+  it('rejects an option id listed twice, in either order', () => {
+    const elf = speciesData('elf');
+    const choices = elf.choices as Record<string, unknown>[];
+    const lineage = choices[0] as { options: Record<string, unknown>[] };
+    const withDuplicate = (first: boolean) => {
+      const plain = { id: 'wood-elf', name: 'Wood Elf' };
+      const options = first ? [plain, ...lineage.options] : [...lineage.options, plain];
+      return { ...elf, choices: [{ ...lineage, options }, ...choices.slice(1)] };
+    };
+    for (const first of [true, false]) {
+      const result = SpeciesDefinitionSchema.safeParse(withDuplicate(first));
+      expect(result.success, `first ${first}`).toBe(false);
+      if (!result.success) {
+        expect(result.error.issues.map((i) => i.message)).toEqual([
+          'choice "lineage" lists option "wood-elf" twice',
+        ]);
+      }
+    }
+    // Feats share the check; the SRD definitions stay valid.
+    const magic = originFiles().feats.find((f) => f.path.endsWith('/magic-initiate.json'))!
+      .data as Record<string, unknown>;
+    const list = (magic.choices as Record<string, unknown>[])[0] as {
+      options: Record<string, unknown>[];
+    };
+    const duplicated = {
+      ...magic,
+      choices: [
+        { ...list, options: [...list.options, list.options[0]] },
+        ...(magic.choices as Record<string, unknown>[]).slice(1),
+      ],
+    };
+    expect(FeatDefinitionSchema.safeParse(duplicated).success).toBe(false);
+    expect(SpeciesDefinitionSchema.safeParse(elf).success).toBe(true);
+    expect(FeatDefinitionSchema.safeParse(magic).success).toBe(true);
+  });
+
+  it('keeps the source of Speed through the defenses breakdown', () => {
+    const elfAnswers = {
+      'species.lineage': 'wood-elf',
+      'species.spellcasting-ability': 'wisdom',
+      'species.keen-senses': ['perception'],
+    };
+    // SRD Wood Elf, in Chain Mail (Strength 13; final Strength 12): 35 - 10, the penalty once.
+    const armored = rogue('elf', elfAnswers, {}, 5);
+    const character = armored.character as Record<string, unknown>;
+    const srd = built({
+      ...armored,
+      speedFeet: 35,
+      character: { ...character, equipment: [{ item: 'chain-mail', equipped: true }] },
+    });
+    const speed = characterDefenses(srd.template, srd.bundle)!.speed;
+    expect(speed.total).toBe(25);
+    expect(speed.parts.map((p) => [p.value, p.label, p.provenance])).toEqual([
+      [35, 'Elven Lineage (Wood Elf)', 'srd-5.2.1'],
+      [-10, expect.stringContaining('Chain Mail'), 'srd-5.2.1'],
+    ]);
+    // A homebrew clone names itself.
+    const elf = speciesData('elf');
+    const clone = { ...elf, id: 'test-elf', name: 'Test Elf', provenance: 'homebrew' };
+    const homebrew = built(rogue('test-elf', elfAnswers, { speedFeet: 35 }), [clone]);
+    expect(characterDefenses(homebrew.template, homebrew.bundle)!.speed.parts).toEqual([
+      { value: 35, label: 'Elven Lineage (Wood Elf)', provenance: 'homebrew' },
+    ]);
+    // A species without a Speed trait names the species; no species keeps the authored Speed.
+    const dwarf = built(rogue('dwarf'));
+    expect(characterDefenses(dwarf.template, dwarf.bundle)!.speed.parts).toEqual([
+      { value: 30, label: 'Dwarf species', provenance: 'srd-5.2.1' },
+    ]);
+    const plain = built(criminalRogueData('r'));
+    expect(characterDefenses(plain.template, plain.bundle)!.speed.parts).toEqual([
+      { value: 30, label: 'Speed', provenance: 'srd-5.2.1' },
+    ]);
+  });
+});

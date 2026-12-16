@@ -425,9 +425,11 @@ export function characterDefenses(
 ): Defenses | undefined {
   const character = template.character;
   if (!character) return undefined;
+  // A species names the source of its Speed (C3b); its value equals the authored `speedFeet`.
+  const species = templateBuild(template, catalog)?.species;
   return defenses(
     creatureStatistics(template, catalog),
-    template.speedFeet,
+    species ? species.speed : template.speedFeet,
     startingWornEquipment(template, catalog.items),
     classArmorTraining(character.classes),
     options.other,

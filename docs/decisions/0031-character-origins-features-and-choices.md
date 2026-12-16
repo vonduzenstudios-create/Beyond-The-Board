@@ -90,7 +90,11 @@ system for phase 6; it does not exist yet.
     `hit-point-maximum` (Dwarven Toughness, 1 per level) and `carrying-size` (Powerful Build).
     Darkvision, Trance and Naturally Stealthy are `described`; resistances, save Advantage,
     breath, flight, lineage spells, Luck and Heroic Inspiration are `unavailable` and name the
-    systems they need.
+    systems they need. A choice is asked from the lowest level of the benefits that use it: below
+    that level an answer (or an answer for the feat it would give) is rejected as premature, and
+    nothing it would grant applies. Option ids are unique within a choice. The Speed part names
+    its source (the species, or the trait and option that set it, with their provenance) in the
+    defenses breakdown; the template's `speedFeet` is still checked against it.
 
 ## Consequences
 
