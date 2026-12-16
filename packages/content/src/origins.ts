@@ -1,6 +1,7 @@
 import { ContentIdSchema } from '@btb/core';
 import {
   AbilitySchema,
+  CreatureSizeSchema,
   hasVariants,
   ProvenanceSchema,
   SkillSchema,
@@ -59,6 +60,31 @@ export const AutomationSchema = z
   });
 export type Automation = z.infer<typeof AutomationSchema>;
 
+/** A grant a benefit gives without a choice, or that an option of a choice gives. */
+export const GrantSchema = z.discriminatedUnion('kind', [
+  /** A bonus to Initiative (Alert, C3a). */
+  z.strictObject({
+    kind: z.literal('initiative-bonus'),
+    value: z.literal('proficiency-bonus'),
+  }),
+  /** Hit Point maximum +1 per character level (Dwarven Toughness, C3b). */
+  z.strictObject({
+    kind: z.literal('hit-point-maximum'),
+    value: z.literal('character-level'),
+  }),
+  /** Count as larger for carrying capacity (Powerful Build, C3b). */
+  z.strictObject({
+    kind: z.literal('carrying-size'),
+    steps: z.literal(1),
+  }),
+  /** The Speed becomes this many feet (Wood Elf, C3b). */
+  z.strictObject({
+    kind: z.literal('speed'),
+    feet: z.number().int().positive().multipleOf(5).max(120),
+  }),
+]);
+export type Grant = z.infer<typeof GrantSchema>;
+
 /** Kebab-case id of a choice point within its definition. */
 export const ChoiceIdSchema = ContentIdSchema;
 
@@ -90,9 +116,29 @@ export const ChoicePointSchema = z.discriminatedUnion('kind', [
     id: ChoiceIdSchema,
     kind: z.literal('option'),
     options: z
-      .array(z.strictObject({ id: ContentIdSchema, name: NonEmptyTextSchema }))
+      .array(
+        z.strictObject({
+          id: ContentIdSchema,
+          name: NonEmptyTextSchema,
+          /** What choosing this option grants (Wood Elf's Speed); most grant nothing directly. */
+          grants: z.array(GrantSchema).max(5).default([]),
+        }),
+      )
       .min(2)
       .max(20),
+  }),
+  z.strictObject({
+    id: ChoiceIdSchema,
+    kind: z.literal('skill'),
+    count: Count,
+    /** The skills to choose from, or any skill (Skillful, C3b). */
+    from: z.union([z.array(SkillSchema).min(2), z.literal('any')]),
+  }),
+  z.strictObject({
+    id: ChoiceIdSchema,
+    kind: z.literal('feat'),
+    /** The kind of feat to choose (Versatile: an Origin feat, C3b). */
+    category: z.enum(['origin', 'general', 'fighting-style', 'epic-boon']),
   }),
   z.strictObject({
     id: ChoiceIdSchema,
@@ -110,15 +156,6 @@ export const ChoicePointSchema = z.discriminatedUnion('kind', [
 ]);
 export type ChoicePoint = z.infer<typeof ChoicePointSchema>;
 
-/** A grant a benefit gives without a choice. C3a needs only the Initiative bonus. */
-export const GrantSchema = z.discriminatedUnion('kind', [
-  z.strictObject({
-    kind: z.literal('initiative-bonus'),
-    value: z.literal('proficiency-bonus'),
-  }),
-]);
-export type Grant = z.infer<typeof GrantSchema>;
-
 /**
  * One named benefit of a feat: a short player-facing summary, how far it is automated, what it
  * grants and which of the feat's choices it uses.
@@ -128,13 +165,105 @@ export const BenefitSchema = z.strictObject({
   summary: z.string().trim().min(1).max(200),
   automation: AutomationSchema,
   grants: z.array(GrantSchema).max(10).default([]),
-  /** Ids of the feat's choice points this benefit uses. */
+  /** Ids of the definition's choice points this benefit uses. */
   uses: z.array(ChoiceIdSchema).max(10).default([]),
+  /** The character level from which the benefit applies (Draconic Flight: 5); omitted, 1. */
+  level: z.number().int().min(1).max(20).optional(),
 });
 export type Benefit = z.infer<typeof BenefitSchema>;
 
 /** Choice kinds whose answers change derived numbers when the build applies them. */
-const MECHANICAL_CHOICES = new Set<ChoicePoint['kind']>(['ability-increase', 'skill-or-tool']);
+const MECHANICAL_CHOICES = new Set<ChoicePoint['kind']>([
+  'ability-increase',
+  'skill-or-tool',
+  'skill',
+  'feat',
+]);
+
+function isAutomated(benefit: Benefit): boolean {
+  return benefit.automation.status === 'applied' || benefit.automation.status === 'calculated';
+}
+
+/**
+ * Checks a definition's choices against its benefits (ADR 0031): ids are unique, every used id
+ * exists, an applied or calculated benefit grants or uses something, a described or unavailable
+ * one grants nothing and uses no mechanical choice, and every mechanical choice (or option choice
+ * whose options grant) is used by an applied or calculated benefit, because the build applies
+ * only what such a benefit uses.
+ */
+function checkChoicesAndBenefits(
+  choices: readonly ChoicePoint[],
+  benefits: readonly Benefit[],
+  benefitsKey: string,
+  context: z.RefinementCtx,
+): void {
+  const ids = new Set<string>();
+  choices.forEach((choice, index) => {
+    if (ids.has(choice.id)) {
+      context.addIssue({
+        code: 'custom',
+        message: `choice "${choice.id}" is declared twice`,
+        path: ['choices', index, 'id'],
+      });
+    }
+    ids.add(choice.id);
+  });
+  benefits.forEach((benefit, index) => {
+    for (const used of benefit.uses) {
+      if (!ids.has(used)) {
+        context.addIssue({
+          code: 'custom',
+          message: `benefit uses unknown choice "${used}"`,
+          path: [benefitsKey, index, 'uses'],
+        });
+      }
+    }
+    if (isAutomated(benefit) && benefit.grants.length === 0 && benefit.uses.length === 0) {
+      context.addIssue({
+        code: 'custom',
+        message: `an ${benefit.automation.status} benefit grants something or uses a choice`,
+        path: [benefitsKey, index, 'automation'],
+      });
+    }
+    // A described or unavailable benefit changes no number: it may not grant a bonus or use a
+    // choice that grants one (an ability increase, proficiencies, a feat). Choices that only
+    // record what a missing system will need (a spell list, spells, a lineage) are allowed.
+    if (!isAutomated(benefit)) {
+      if (benefit.grants.length > 0) {
+        context.addIssue({
+          code: 'custom',
+          message: `a ${benefit.automation.status} benefit cannot grant a mechanical bonus`,
+          path: [benefitsKey, index, 'grants'],
+        });
+      }
+      for (const used of benefit.uses) {
+        const choice = choices.find((c) => c.id === used);
+        if (choice && MECHANICAL_CHOICES.has(choice.kind)) {
+          context.addIssue({
+            code: 'custom',
+            message: `a ${benefit.automation.status} benefit cannot use the ${choice.kind} choice "${used}"`,
+            path: [benefitsKey, index, 'uses'],
+          });
+        }
+      }
+    }
+  });
+  // The build applies every answer to a mechanical choice, so one must be what an applied or
+  // calculated benefit uses: otherwise a described or unavailable benefit could still grant
+  // proficiencies or increases by leaving `uses` out.
+  const automatedUses = new Set(benefits.filter(isAutomated).flatMap((b) => b.uses));
+  choices.forEach((choice, index) => {
+    const grantingOption =
+      choice.kind === 'option' && choice.options.some((o) => o.grants.length > 0);
+    if ((MECHANICAL_CHOICES.has(choice.kind) || grantingOption) && !automatedUses.has(choice.id)) {
+      context.addIssue({
+        code: 'custom',
+        message: `the ${choice.kind} choice "${choice.id}" is not used by an applied or calculated benefit`,
+        path: ['choices', index, 'id'],
+      });
+    }
+  });
+}
 
 export const FeatCategorySchema = z.enum(['origin', 'general', 'fighting-style', 'epic-boon']);
 
@@ -160,17 +289,7 @@ export const FeatDefinitionSchema = z
     benefits: z.array(BenefitSchema).min(1).max(10),
   })
   .superRefine((feat, context) => {
-    const ids = new Set<string>();
-    feat.choices.forEach((choice, index) => {
-      if (ids.has(choice.id)) {
-        context.addIssue({
-          code: 'custom',
-          message: `choice "${choice.id}" is declared twice`,
-          path: ['choices', index, 'id'],
-        });
-      }
-      ids.add(choice.id);
-    });
+    checkChoicesAndBenefits(feat.choices, feat.benefits, 'benefits', context);
     const options = new Set(feat.choices.filter((c) => c.kind === 'option').map((c) => c.id));
     feat.choices.forEach((choice, index) => {
       if (choice.kind === 'spell' && !options.has(choice.listChoice)) {
@@ -178,6 +297,14 @@ export const FeatDefinitionSchema = z
           code: 'custom',
           message: `spell list choice "${choice.listChoice}" is not an option choice of this feat`,
           path: ['choices', index, 'listChoice'],
+        });
+      }
+      if (choice.kind === 'feat') {
+        // A feat that grants a feat would need nested answer keys and cycle checks: not in C3.
+        context.addIssue({
+          code: 'custom',
+          message: 'a feat cannot ask for another feat',
+          path: ['choices', index, 'kind'],
         });
       }
     });
@@ -188,65 +315,6 @@ export const FeatDefinitionSchema = z
         path: ['repeatable'],
       });
     }
-    feat.benefits.forEach((benefit, index) => {
-      for (const used of benefit.uses) {
-        if (!ids.has(used)) {
-          context.addIssue({
-            code: 'custom',
-            message: `benefit uses unknown choice "${used}"`,
-            path: ['benefits', index, 'uses'],
-          });
-        }
-      }
-      const automated =
-        benefit.automation.status === 'applied' || benefit.automation.status === 'calculated';
-      if (automated && benefit.grants.length === 0 && benefit.uses.length === 0) {
-        context.addIssue({
-          code: 'custom',
-          message: `an ${benefit.automation.status} benefit grants something or uses a choice`,
-          path: ['benefits', index, 'automation'],
-        });
-      }
-      // A described or unavailable benefit changes no number: it may not grant a bonus or use a
-      // choice that grants one (an ability increase, proficiencies). Choices that only record
-      // what a missing system will need (a spell list, spells) are allowed.
-      if (!automated) {
-        if (benefit.grants.length > 0) {
-          context.addIssue({
-            code: 'custom',
-            message: `a ${benefit.automation.status} benefit cannot grant a mechanical bonus`,
-            path: ['benefits', index, 'grants'],
-          });
-        }
-        for (const used of benefit.uses) {
-          const choice = feat.choices.find((c) => c.id === used);
-          if (choice && MECHANICAL_CHOICES.has(choice.kind)) {
-            context.addIssue({
-              code: 'custom',
-              message: `a ${benefit.automation.status} benefit cannot use the ${choice.kind} choice "${used}"`,
-              path: ['benefits', index, 'uses'],
-            });
-          }
-        }
-      }
-    });
-    // The build applies every answer to a mechanical choice, so one must be what an applied or
-    // calculated benefit uses: otherwise a described or unavailable benefit could still grant
-    // proficiencies or increases by leaving `uses` out.
-    const automatedUses = new Set(
-      feat.benefits
-        .filter((b) => b.automation.status === 'applied' || b.automation.status === 'calculated')
-        .flatMap((b) => b.uses),
-    );
-    feat.choices.forEach((choice, index) => {
-      if (MECHANICAL_CHOICES.has(choice.kind) && !automatedUses.has(choice.id)) {
-        context.addIssue({
-          code: 'custom',
-          message: `the ${choice.kind} choice "${choice.id}" is not used by an applied or calculated benefit`,
-          path: ['choices', index, 'id'],
-        });
-      }
-    });
   });
 export type FeatDefinition = z.infer<typeof FeatDefinitionSchema>;
 
@@ -358,3 +426,41 @@ export function backgroundProblems(
   }
   return problems;
 }
+
+/** A species ("Character Species", Parts of a Species, SRD 5.2.1 pp. 83-84). */
+export const SpeciesDefinitionSchema = z
+  .strictObject({
+    schemaVersion: z.literal(1),
+    id: ContentIdSchema,
+    name: NonEmptyTextSchema,
+    provenance: ProvenanceSchema,
+    reference: RulesReferenceSchema.optional(),
+    summary: z.string().trim().min(1).max(200),
+    /** The complete entry (verbatim for SRD species). */
+    description: NonEmptyTextSchema,
+    /** Every species in the SRD is Humanoid (p. 83). */
+    creatureType: z.enum(['humanoid']),
+    /** The sizes a member can be; with two, the player chooses (Human, Tiefling). */
+    sizes: z.array(CreatureSizeSchema).min(1).max(2),
+    speedFeet: z.number().int().positive().multipleOf(5),
+    choices: z.array(ChoicePointSchema).max(10).default([]),
+    /** The special traits, each with how far the game automates it. */
+    traits: z.array(BenefitSchema).min(1).max(12),
+  })
+  .superRefine((species, context) => {
+    if (new Set(species.sizes).size !== species.sizes.length) {
+      context.addIssue({ code: 'custom', message: 'a size is listed twice', path: ['sizes'] });
+    }
+    checkChoicesAndBenefits(species.choices, species.traits, 'traits', context);
+    species.choices.forEach((choice, index) => {
+      if (choice.kind === 'spell' || choice.kind === 'ability-increase') {
+        // SRD species ask for neither; species spells arrive with spellcasting (C3g).
+        context.addIssue({
+          code: 'custom',
+          message: `a species cannot ask for a ${choice.kind} choice`,
+          path: ['choices', index, 'kind'],
+        });
+      }
+    });
+  });
+export type SpeciesDefinition = z.infer<typeof SpeciesDefinitionSchema>;

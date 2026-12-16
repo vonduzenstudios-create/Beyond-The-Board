@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import type { Provenance } from './provenance';
-import type { CreatureSize } from './sizes';
+import { largerSize, type CreatureSize } from './sizes';
 
 /**
  * Coins, weight and carrying capacity (C2b, ADR 0029). Source: SRD 5.2.1, "Equipment", Coins
@@ -167,11 +167,35 @@ export interface CarryingCapacity {
   /** The most one can drag, lift or push (Speed at most 5 feet while over `carryLb`). */
   readonly dragLiftPushLb: number;
   readonly provenance: Provenance;
+  /**
+   * The size the capacity is counted at when a trait says to count as larger (Powerful Build,
+   * C3b), with what says so. Absent when the creature's own size counts.
+   */
+  readonly countedAs?: {
+    readonly size: CreatureSize;
+    readonly reasons: readonly CarryingSizeAdjustment[];
+  };
 }
 
-/** Carrying capacity from the Strength score and size (p. 178). */
-export function carryingCapacity(strength: number, size: CreatureSize): CarryingCapacity {
-  const multiplier = CARRY_MULTIPLIER[size];
+/** A reason to count as larger for carrying capacity, such as Powerful Build. */
+export interface CarryingSizeAdjustment {
+  readonly steps: number;
+  readonly label: string;
+  readonly provenance: Provenance;
+}
+
+/**
+ * Carrying capacity from the Strength score and size (p. 178). Adjustments count the creature as
+ * larger; they add up, and the reasons are kept in `countedAs`.
+ */
+export function carryingCapacity(
+  strength: number,
+  size: CreatureSize,
+  adjustments: readonly CarryingSizeAdjustment[] = [],
+): CarryingCapacity {
+  const steps = adjustments.reduce((sum, adjustment) => sum + adjustment.steps, 0);
+  const counted = largerSize(size, steps);
+  const multiplier = CARRY_MULTIPLIER[counted];
   const carry = toHundredths(multiplier) * strength;
   return {
     strength,
@@ -180,6 +204,7 @@ export function carryingCapacity(strength: number, size: CreatureSize): Carrying
     carryLb: fromHundredths(carry),
     dragLiftPushLb: fromHundredths(carry * 2),
     provenance: 'srd-5.2.1',
+    ...(steps > 0 ? { countedAs: { size: counted, reasons: [...adjustments] } } : {}),
   };
 }
 
@@ -196,9 +221,10 @@ export function load(
   coins: Coins | undefined,
   strength: number,
   size: CreatureSize,
+  adjustments: readonly CarryingSizeAdjustment[] = [],
 ): Load {
   const carried = carriedWeight(entries, coins);
-  const capacity = carryingCapacity(strength, size);
+  const capacity = carryingCapacity(strength, size, adjustments);
   return {
     carried,
     capacity,

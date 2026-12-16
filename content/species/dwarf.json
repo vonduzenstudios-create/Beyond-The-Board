@@ -1,0 +1,53 @@
+{
+  "schemaVersion": 1,
+  "id": "dwarf",
+  "name": "Dwarf",
+  "provenance": "srd-5.2.1",
+  "reference": {
+    "document": "srd-5.2.1",
+    "page": 84
+  },
+  "summary": "Medium Humanoid, Speed 30 feet, with Darkvision 120 feet, Dwarven Resilience, Dwarven Toughness and Stonecunning.",
+  "description": "Creature Type: Humanoid\nSize: Medium (about 4–5 feet tall)\nSpeed: 30 feet\nAs a Dwarf, you have these special traits.\nDarkvision. You have Darkvision with a range of 120 feet.\nDwarven Resilience. You have Resistance to Poison damage. You also have Advantage on saving throws you make to avoid or end the Poisoned condition.\nDwarven Toughness. Your Hit Point maximum increases by 1, and it increases by 1 again whenever you gain a level.\nStonecunning. As a Bonus Action, you gain Tremorsense with a range of 60 feet for 10 minutes. You must be on a stone surface or touching a stone surface to use this Tremorsense. The stone can be natural or worked.\nYou can use this Bonus Action a number of times equal to your Proficiency Bonus, and you regain all expended uses when you finish a Long Rest.",
+  "creatureType": "humanoid",
+  "sizes": ["medium"],
+  "speedFeet": 30,
+  "traits": [
+    {
+      "name": "Darkvision",
+      "summary": "Darkvision with a range of 120 feet.",
+      "automation": {
+        "status": "described"
+      }
+    },
+    {
+      "name": "Dwarven Resilience",
+      "summary": "Resistance to Poison damage; Advantage on saves to avoid or end the Poisoned condition.",
+      "automation": {
+        "status": "unavailable",
+        "needs": ["damage", "saving-throws", "conditions"]
+      }
+    },
+    {
+      "name": "Dwarven Toughness",
+      "summary": "Hit Point maximum +1 per character level.",
+      "automation": {
+        "status": "calculated"
+      },
+      "grants": [
+        {
+          "kind": "hit-point-maximum",
+          "value": "character-level"
+        }
+      ]
+    },
+    {
+      "name": "Stonecunning",
+      "summary": "Bonus Action: Tremorsense 60 feet for 10 minutes while on or touching stone; Proficiency Bonus uses per Long Rest.",
+      "automation": {
+        "status": "unavailable",
+        "needs": ["action-economy", "rests"]
+      }
+    }
+  ]
+}

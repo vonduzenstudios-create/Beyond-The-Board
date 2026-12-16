@@ -172,6 +172,8 @@ export function fixedHitPointsPerLevel(hitPointDie: ClassCore['hitPointDie']): n
 export function maximumHitPoints(
   classes: readonly ClassLevel[],
   constitution: number,
+  /** Further increases, each with its source, such as Dwarven Toughness (C3b). */
+  bonuses: readonly RollModifier[] = [],
 ): { readonly total: number; readonly parts: readonly RollModifier[] } {
   const con = abilityModifier(constitution);
   const parts: RollModifier[] = [];
@@ -209,6 +211,7 @@ export function maximumHitPoints(
   if (shortfall > 0) {
     parts.push({ value: shortfall, label: 'At least 1 per level', provenance: 'implementation' });
   }
+  parts.push(...bonuses);
   return { total: totalOf(parts), parts };
 }
 

@@ -259,4 +259,24 @@ describe('the content catalog matches SRD 5.2.1', () => {
       });
     }
   });
+
+  it('loads the nine SRD species from disk (C3b)', () => {
+    const loaded = bundle();
+    expect([...loaded.species.keys()].sort()).toEqual([
+      'dragonborn',
+      'dwarf',
+      'elf',
+      'gnome',
+      'goliath',
+      'halfling',
+      'human',
+      'orc',
+      'tiefling',
+    ]);
+    for (const species of loaded.species.values()) {
+      expect(species.provenance, species.id).toBe('srd-5.2.1');
+      expect(species.reference?.page, species.id).toBeGreaterThanOrEqual(84);
+      expect(species.reference?.page, species.id).toBeLessThanOrEqual(86);
+    }
+  });
 });

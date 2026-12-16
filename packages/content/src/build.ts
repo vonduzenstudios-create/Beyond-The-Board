@@ -2,6 +2,7 @@ import {
   AbilitySchema,
   ARTISANS_TOOLS,
   applyAbilityIncreases,
+  characterLevel,
   characterProficiencyBonus,
   COMMON_LANGUAGE,
   hasVariants,
@@ -21,6 +22,7 @@ import {
   type ClassLevel,
   type AbilityScoresResult,
   type Contribution,
+  type CreatureSize,
   type Language,
   type Provenance,
   type Skill,
@@ -29,8 +31,11 @@ import {
 import {
   backgroundAbilityChoice,
   type BackgroundDefinition,
+  type Benefit,
   type ChoicePoint,
   type FeatDefinition,
+  type Grant,
+  type SpeciesDefinition,
 } from './origins';
 
 /**
@@ -40,13 +45,16 @@ import {
  * in the authored answers.
  *
  * Answer keys are the place a definition is taken plus the choice id: `background.ability-scores`,
- * `background.tool`, `background.feat.<choice>`, and the character's own `origin.languages`.
+ * `background.tool`, `background.feat.<choice>`, `species.<choice>` (C3b; a feat chosen there takes
+ * its own answers under `species.<choice>.<feat choice>`), and the character's own
+ * `origin.languages`.
  */
 
 /** The definitions a build reads. The content bundle provides them. */
 export interface OriginCatalog {
   readonly backgrounds?: ReadonlyMap<string, BackgroundDefinition> | undefined;
   readonly feats?: ReadonlyMap<string, FeatDefinition> | undefined;
+  readonly species?: ReadonlyMap<string, SpeciesDefinition> | undefined;
 }
 
 /** Where one proficiency or language comes from. Overlapping fixed grants keep every source. */
@@ -68,8 +76,23 @@ export interface CharacterBuild {
     readonly source: string;
     readonly answers: Readonly<Record<string, unknown>>;
   }[];
-  /** Contributions to derived statistics (Alert's Initiative bonus). */
+  /**
+   * Contributions to derived statistics: Alert's Initiative bonus, Dwarven Toughness's Hit Point
+   * maximum, Powerful Build's carrying size.
+   */
   readonly contributions: readonly Contribution[];
+  /**
+   * The species (C3b) with the traits that apply at the character's level, and the Speed it
+   * gives; absent for a character without one.
+   */
+  readonly species?:
+    | {
+        readonly definition: SpeciesDefinition;
+        readonly traits: readonly Benefit[];
+        readonly speedFeet: number;
+        readonly answers: Readonly<Record<string, unknown>>;
+      }
+    | undefined;
   /** Everything wrong with the authored answers; empty for valid content. */
   readonly problems: readonly string[];
 }
@@ -80,11 +103,14 @@ export interface CharacterBuild {
  */
 export interface BuildTemplate {
   readonly provenance: Provenance;
+  readonly size: CreatureSize;
+  readonly speedFeet: number;
   readonly abilities?: AbilityScores | undefined;
   readonly character?:
     | {
         readonly classes: readonly ClassLevel[];
         readonly background?: string | undefined;
+        readonly species?: string | undefined;
         readonly abilityMethod?: AbilityMethod | undefined;
         readonly choices: Readonly<Record<string, unknown>>;
       }
@@ -110,10 +136,14 @@ class Builder {
   readonly contributions: Contribution[] = [];
   readonly feats: CharacterBuild['feats'][number][] = [];
   readonly used = new Set<string>();
+  /** Every answer read for a choice point, by key, with fixed (preset) answers included. */
+  readonly chosen = new Map<string, unknown>();
 
   constructor(
     readonly answers: Readonly<Record<string, unknown>>,
     readonly proficiencyBonus: number,
+    readonly level: number,
+    readonly catalog: OriginCatalog,
   ) {}
 
   answer(key: string): unknown {
@@ -139,6 +169,7 @@ class Builder {
       this.problems.push(`${key}: no answer for ${source.label}`);
       return;
     }
+    this.chosen.set(key, value);
     const chosen: GrantSource = { ...source, choice: key };
     switch (choice.kind) {
       case 'ability-increase': {
@@ -194,6 +225,34 @@ class Builder {
         }
         return;
       }
+      case 'skill': {
+        const picks = distinctList(value, choice.count);
+        const allowed: readonly string[] =
+          choice.from === 'any' ? SkillSchema.options : choice.from;
+        if (!picks || !picks.every((pick) => allowed.includes(pick))) {
+          this.problems.push(
+            `${key}: choose ${choice.count} different ${choice.count === 1 ? 'skill' : 'skills'}${choice.from === 'any' ? '' : ` from ${choice.from.join(', ')}`}`,
+          );
+          return;
+        }
+        for (const pick of picks) this.grant(this.skills, pick as Skill, chosen);
+        return;
+      }
+      case 'feat': {
+        const feat = typeof value === 'string' ? this.catalog.feats?.get(value) : undefined;
+        if (!feat) {
+          this.problems.push(
+            `${key}: choose a feat by its id; ${JSON.stringify(value)} is unknown`,
+          );
+          return;
+        }
+        if (feat.category !== choice.category) {
+          this.problems.push(`${key}: choose a ${choice.category} feat, not "${feat.id}"`);
+          return;
+        }
+        this.takeFeat(feat, key, source.label, {});
+        return;
+      }
       case 'option': {
         if (typeof value !== 'string' || !choice.options.some((o) => o.id === value)) {
           this.problems.push(`${key}: choose one of ${choice.options.map((o) => o.id).join(', ')}`);
@@ -232,24 +291,68 @@ class Builder {
       this.choose(key, choice, { label, provenance: feat.provenance }, preset);
       answers[choice.id] = preset[choice.id] ?? this.answers[key];
     }
-    for (const benefit of feat.benefits) {
-      // The schema already forbids grants on described or unavailable benefits; never apply one.
+    this.applyBenefits(feat.benefits, feat.choices, prefix, feat.provenance, () => feat.name);
+    this.feats.push({ feat, source, answers });
+  }
+
+  /**
+   * Applies what the applied or calculated benefits that apply at this level grant, directly or
+   * through the option chosen for a choice they use. The schema forbids grants on described or
+   * unavailable benefits; they are never applied here either.
+   */
+  applyBenefits(
+    benefits: readonly Benefit[],
+    choices: readonly ChoicePoint[],
+    prefix: string,
+    provenance: Provenance,
+    labelOf: (benefit: Benefit) => string,
+  ): void {
+    const optionsApplied = new Set<string>();
+    for (const benefit of benefits) {
       const automated =
         benefit.automation.status === 'applied' || benefit.automation.status === 'calculated';
-      if (!automated) continue;
-      for (const grant of benefit.grants) {
-        if (grant.kind === 'initiative-bonus') {
-          this.contributions.push({
-            target: 'initiative',
-            value: this.proficiencyBonus,
-            label: `${feat.name} (Proficiency Bonus)`,
-            provenance: feat.provenance,
-          });
+      if (!automated || (benefit.level ?? 1) > this.level) continue;
+      for (const grant of benefit.grants) this.applyGrant(grant, labelOf(benefit), provenance);
+      for (const used of benefit.uses) {
+        const choice = choices.find((c) => c.id === used);
+        if (choice?.kind !== 'option' || optionsApplied.has(used)) continue;
+        optionsApplied.add(used);
+        const option = choice.options.find((o) => o.id === this.chosen.get(`${prefix}.${used}`));
+        for (const grant of option?.grants ?? []) {
+          this.applyGrant(grant, `${labelOf(benefit)} (${option!.name})`, provenance);
         }
       }
     }
-    this.feats.push({ feat, source, answers });
   }
+
+  applyGrant(grant: Grant, label: string, provenance: Provenance): void {
+    switch (grant.kind) {
+      case 'initiative-bonus':
+        this.contributions.push({
+          target: 'initiative',
+          value: this.proficiencyBonus,
+          label: `${label} (Proficiency Bonus)`,
+          provenance,
+        });
+        return;
+      case 'hit-point-maximum':
+        this.contributions.push({
+          target: 'hit-point-maximum',
+          value: this.level,
+          label: `${label} (1 per level)`,
+          provenance,
+        });
+        return;
+      case 'carrying-size':
+        this.contributions.push({ target: 'carrying-size', steps: grant.steps, label, provenance });
+        return;
+      case 'speed':
+        this.speed = { feet: grant.feet, label, provenance };
+        return;
+    }
+  }
+
+  speed: { feet: number; label: string; provenance: Provenance } | undefined;
 }
 
 function abilityIncreaseAnswer(value: unknown): Partial<Record<Ability, number>> | undefined {
@@ -285,7 +388,12 @@ export function characterBuild(
 ): CharacterBuild | undefined {
   const character = template.character;
   if (!character || !hasOrigins(template) || !template.abilities) return undefined;
-  const builder = new Builder(character.choices, characterProficiencyBonus(character.classes));
+  const builder = new Builder(
+    character.choices,
+    characterProficiencyBonus(character.classes),
+    characterLevel(character.classes),
+    catalog,
+  );
   const problems = builder.problems;
 
   // The declared ability method is checked by the template schema, with or without origins.
@@ -325,6 +433,8 @@ export function characterBuild(
       );
     }
   }
+
+  const species = character.species === undefined ? undefined : takeSpecies(builder, template);
 
   // Common plus two standard languages (p. 20).
   builder.grant(builder.languages, COMMON_LANGUAGE, EVERY_CHARACTER);
@@ -401,6 +511,53 @@ export function characterBuild(
     languages: builder.languages,
     feats: builder.feats,
     contributions: builder.contributions,
+    species,
     problems,
+  };
+}
+
+/**
+ * Takes the character's species (C3b): answers its choices, applies its automated traits at the
+ * character's level, and checks that the template's authored size and Speed are the species'
+ * (a choice of size, for Human and Tiefling, is the template's `size`).
+ */
+function takeSpecies(builder: Builder, template: BuildTemplate): CharacterBuild['species'] {
+  const id = template.character!.species!;
+  const species = builder.catalog.species?.get(id);
+  if (!species) {
+    builder.problems.push(`species: unknown species "${id}"`);
+    return undefined;
+  }
+  const source = { label: `${species.name} species`, provenance: species.provenance };
+  for (const choice of species.choices) {
+    builder.choose(`species.${choice.id}`, choice, source, {});
+  }
+  builder.applyBenefits(
+    species.traits,
+    species.choices,
+    'species',
+    species.provenance,
+    (trait) => trait.name,
+  );
+  if (!species.sizes.includes(template.size)) {
+    builder.problems.push(
+      `size: the ${species.name} species is ${species.sizes.join(' or ')}, not ${template.size}`,
+    );
+  }
+  const speedFeet = builder.speed?.feet ?? species.speedFeet;
+  if (template.speedFeet !== speedFeet) {
+    const reason = builder.speed ? ` (${builder.speed.label})` : '';
+    builder.problems.push(
+      `speedFeet: the ${species.name} species has a Speed of ${speedFeet} feet${reason}, not ${template.speedFeet}`,
+    );
+  }
+  const answers: Record<string, unknown> = {};
+  for (const choice of species.choices)
+    answers[choice.id] = builder.chosen.get(`species.${choice.id}`);
+  return {
+    definition: species,
+    traits: species.traits.filter((trait) => (trait.level ?? 1) <= builder.level),
+    speedFeet,
+    answers,
   };
 }

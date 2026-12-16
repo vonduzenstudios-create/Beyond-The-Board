@@ -1,0 +1,54 @@
+{
+  "schemaVersion": 1,
+  "id": "human",
+  "name": "Human",
+  "provenance": "srd-5.2.1",
+  "reference": {
+    "document": "srd-5.2.1",
+    "page": 86
+  },
+  "summary": "Medium or Small Humanoid (your choice), Speed 30 feet, with Resourceful, Skillful and Versatile (an Origin feat).",
+  "description": "Creature Type: Humanoid\nSize: Medium (about 4–7 feet tall) or Small (about 2–4 feet tall), chosen when you select this species\nSpeed: 30 feet\nAs a Human, you have these special traits.\nResourceful. You gain Heroic Inspiration whenever you finish a Long Rest.\nSkillful. You gain proficiency in one skill of your choice.\nVersatile. You gain an Origin feat of your choice (see “Feats”). Skilled is recommended.",
+  "creatureType": "humanoid",
+  "sizes": ["medium", "small"],
+  "speedFeet": 30,
+  "choices": [
+    {
+      "id": "skillful",
+      "kind": "skill",
+      "count": 1,
+      "from": "any"
+    },
+    {
+      "id": "versatile",
+      "kind": "feat",
+      "category": "origin"
+    }
+  ],
+  "traits": [
+    {
+      "name": "Resourceful",
+      "summary": "Gain Heroic Inspiration whenever you finish a Long Rest.",
+      "automation": {
+        "status": "unavailable",
+        "needs": ["rests", "rerolls"]
+      }
+    },
+    {
+      "name": "Skillful",
+      "summary": "Proficiency in one skill of your choice.",
+      "automation": {
+        "status": "applied"
+      },
+      "uses": ["skillful"]
+    },
+    {
+      "name": "Versatile",
+      "summary": "An Origin feat of your choice; Skilled is recommended.",
+      "automation": {
+        "status": "applied"
+      },
+      "uses": ["versatile"]
+    }
+  ]
+}

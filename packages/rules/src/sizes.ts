@@ -23,6 +23,12 @@ const SPACE_FEET: Readonly<Record<CreatureSize, number>> = {
 
 export const CREATURE_SIZE_PROVENANCE: Provenance = 'srd-5.2.1';
 
+/** The size `steps` larger (never past Gargantuan), as Powerful Build counts for carrying. */
+export function largerSize(size: CreatureSize, steps: number): CreatureSize {
+  const sizes = CreatureSizeSchema.options;
+  return sizes[Math.min(sizes.length - 1, sizes.indexOf(size) + steps)]!;
+}
+
 /** Width of the square space a creature controls, in feet. */
 export function spaceFeet(size: CreatureSize): number {
   return SPACE_FEET[size];

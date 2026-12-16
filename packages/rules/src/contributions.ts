@@ -46,6 +46,20 @@ export type Contribution =
       readonly provenance: Provenance;
     }
   | {
+      /** Extra Hit Point maximum, such as Dwarven Toughness's 1 per character level (C3b). */
+      readonly target: 'hit-point-maximum';
+      readonly value: number;
+      readonly label: string;
+      readonly provenance: Provenance;
+    }
+  | {
+      /** Count as this many sizes larger for carrying capacity, such as Powerful Build (C3b). */
+      readonly target: 'carrying-size';
+      readonly steps: number;
+      readonly label: string;
+      readonly provenance: Provenance;
+    }
+  | {
       readonly target: 'armor-class';
       readonly value: number;
       readonly label: string;

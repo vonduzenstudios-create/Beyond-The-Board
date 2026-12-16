@@ -3,9 +3,10 @@
 Status: **Accepted** (owner, 2026-12-16, after independent review of the C3 plan). Implemented for
 C3a: backgrounds, Origin feats, ability increases, sourced skill and tool proficiencies,
 languages and the Alert Initiative bonus (`packages/content/src/origins.ts`,
-`packages/content/src/build.ts`, `packages/rules/src/ability-scores.ts`). Species (C3b), weapons,
-tools and foci as items (C3c), class features and subclasses (C3d, C3e), resource definitions
-(C3f) and spellcasting foundations (C3g) are planned.
+`packages/content/src/build.ts`, `packages/rules/src/ability-scores.ts`). Implemented for C3b: the
+nine SRD species with their choices and trait statuses (§10). Weapons, tools and foci as items
+(C3c), class features and subclasses (C3d, C3e), resource definitions (C3f) and spellcasting
+foundations (C3g) are planned.
 Date: 2026-12-16
 
 ## Context
@@ -76,6 +77,20 @@ system for phase 6; it does not exist yet.
    Mastery, Fighting Style on level-up) are initial conditions like starting equipment; once play
    can change them, a session record will be authoritative. Runtime Hit Points and resource
    counters remain C5.
+10. **Species (C3b) are definitions like backgrounds.** A species (`content/species/`) lists its
+    sizes, Speed, choice points and traits; each trait is a benefit with an automation status and
+    may start at a character level (Draconic Flight, Large Form: 5). `character.species` needs a
+    background. The template's `size` and `speedFeet` stay authored, because the board and the
+    projection read them, and the build checks them against the species: a size it allows (the
+    Human and Tiefling choice of Small or Medium is the template's `size`) and its Speed after
+    traits (Wood Elf: 35 feet). New choice kinds: `skill` (Skillful, Keen Senses) and `feat`
+    (Versatile, whose feat takes its answers under `species.versatile.<choice>`; a feat cannot ask
+    for a feat). An `option` may grant (Wood Elf's Speed); such a choice must be used by an applied
+    or calculated trait, like every mechanical choice. New grants and contributions:
+    `hit-point-maximum` (Dwarven Toughness, 1 per level) and `carrying-size` (Powerful Build).
+    Darkvision, Trance and Naturally Stealthy are `described`; resistances, save Advantage,
+    breath, flight, lineage spells, Luck and Heroic Inspiration are `unavailable` and name the
+    systems they need.
 
 ## Consequences
 
@@ -86,6 +101,8 @@ system for phase 6; it does not exist yet.
   the content catalog (`characterDefenses`, `characterLoad`, `startingEquipmentProblems` take it
   instead of the item map; `creatureStatistics`, `characterHitPoints` and the desktop card accept
   it).
+- The content bundle gains `species` (C3b). Species add no languages: SRD 5.2.1 gives languages
+  only through the origin step (p. 20).
 - Acolyte and Sage load but their characters are rejected until spell definitions exist: Magic
   Initiate's spell choices cannot be validated before C3g.
 - Background equipment packages are not modelled: a level-five character's starting equipment is
