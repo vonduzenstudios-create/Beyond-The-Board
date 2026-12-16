@@ -8,19 +8,45 @@ below is one **arm**, changed alone against a baseline, so its effect can be rea
 
 ## Arms
 
-| Arm                              | Baseline                       | Variant                      | Status of the variant |
-| -------------------------------- | ------------------------------ | ---------------------------- | --------------------- |
-| Context richness (ADR 0024 D2)   | `contextRichness: "full"`      | `"lean"`                     | implemented (R4b)     |
-| Prompt simplification            | prompts before PR 31           | prompts after PR 31          | in review (PR 31)     |
-| Lighter check answers (ADR 0030) | full check schema              | defaulted and derived fields | proposed              |
-| Compact answer format            | full JSON Schema in the prompt | compact description (below)  | design only           |
+| Arm                                      | Baseline                       | Variant                             | Status of the variant          |
+| ---------------------------------------- | ------------------------------ | ----------------------------------- | ------------------------------ |
+| Context richness (ADR 0024 D2)           | `contextRichness: "full"`      | `"lean"`                            | implemented (R4b)              |
+| Prompt simplification                    | prompts before PR 31           | prompts after PR 31                 | merged (PR 31, 7c55cbc)        |
+| Lighter checks, tier A: defaulted fields | schema from the output side    | schema from the input side          | merged (PR 33, cee6ce0)        |
+| Lighter checks, tier B: derived fields   | tier A                         | `permitted` and `ability` derivable | proposed (ADR 0030), not built |
+| Compact answer format                    | full JSON Schema in the prompt | compact description (below)         | design only                    |
 
-The baseline is the configuration on `main` when R9 starts. Earlier variants are compared by
-checking out their commit.
+The baseline is the configuration on `main` when R9 starts. Merged variants are compared by
+checking out the commit before and after them: PR 31 against its parent, PR 33 against its
+parent. Each arm changes one thing, so tiers A and B are measured separately:
+
+- **Tier A** is measured against the commit before PR 33, which still has the PR 31 prompts. The
+  prompt sentence PR 33 changed is part of the arm.
+- **Tier B**, if it is approved and built, is measured against tier A on the same commit. To make
+  that possible it would ship behind one configuration value, off until R9 reports, so the only
+  difference between the two runs is whether the model may leave the fields out. Its measures
+  also count how many checks were derived, and so committed, against checks with written bounds.
+
+### Free measurements already taken
+
+Input tokens per call, from the free `count_tokens` preflight on the owner's PC (identical for
+Haiku and Sonnet), with the Old Crypt default session:
+
+| Stage                 | Before PR 31 | After PR 31 | After PR 33 |
+| --------------------- | -----------: | ----------: | ----------: |
+| adjudication          |       15,997 |      14,167 |      14,123 |
+| interpretation        |        9,711 |       8,804 |       8,774 |
+| narration             |        3,149 |       2,784 |       2,784 |
+| interpret-and-narrate |        9,068 |       8,069 |       8,039 |
+
+Worst-case Sonnet reservation for one adjudication: $0.1408, $0.1255, $0.1251. The last column
+was taken at cee6ce0, which also includes C2b (PR 30, merged between PR 31 and PR 33), so its
+small change is not attributable to tier A alone. Either way tier A barely changes prompt size; its expected effect is on first-attempt acceptance, which needs a paid run.
 
 ### Compact answer format (experiment design)
 
-Today the adjudication prompt ends with the full JSON Schema of the answer (14,979 characters).
+Today the adjudication prompt ends with the full JSON Schema of the answer (14,770 characters
+since PR 33).
 The variant replaces it with a short, hand-written description of the same answer: each decision
 kind, its fields, and which fields are optional. Validation is unchanged: the same Zod schemas
 check every answer, so a format the description gets wrong shows up as rejected answers, never

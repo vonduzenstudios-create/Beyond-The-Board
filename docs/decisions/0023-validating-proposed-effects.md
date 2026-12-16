@@ -89,12 +89,21 @@ ADR 0030 proposes that the GM model may leave out a check's `permitted` bounds a
 when a skill implies it, and that the orchestrator completes the check before validation. It
 amends this ADR's committed-bounds rule as follows, and changes nothing else here:
 
-- **Derived bounds are exact.** When `permitted` is absent, it is derived as one singleton bound
-  per outcome consequence, never merged across consequences. It admits nothing the outcomes did
-  not name together: no new items, recipients, subjects, states, values or pairings.
-- **Derived bounds mean a committed check.** Such a check has `interpretation: "committed"`: the
-  result applies exactly its committed outcome, as on path B. A GM that wants interpretation
-  writes `permitted` itself, which is validated as now.
+- **Exactness comes from the committed outcome, not the bounds.** When `permitted` is absent, the
+  check is committed (`interpretation: "committed"`): after the roll the session applies exactly
+  the committed success or failure list, every field as written, as on path B. Interpretation
+  never runs for it.
+- **The derived bounds are only for validation.** One bound per outcome consequence, never merged,
+  so the check passes the same "every outcome inside `permitted`" rule as any other. A bound
+  cannot express everything a consequence holds (an attitude bound admits either direction; most
+  bounds leave out `knownBy`, `private`, `apply`, `from` or `by`; ADR 0030 section 3 lists them).
+  That is why exactness must not rest on them.
+- **Configuration cannot reopen interpretation.** The derived flag comes from the raw answer and
+  forces `committed` after configuration is applied; the session already refuses interpretation
+  of a committed check, and journal replay restores the committed spec without consulting
+  configuration.
+- **Written bounds are unchanged.** A GM that wants room to interpret writes `permitted`, which is
+  validated, and interpreted under configuration, as now.
 - **The session is unchanged.** It still receives one complete `CheckSpec` and runs every check
   in this ADR (access, transitions, custody, purpose, whole-proposal simulation, repeated checks,
   labelled rejections) on it.

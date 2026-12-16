@@ -135,7 +135,7 @@ Phase 3 order of work:
      the private content repository;
    - R9 the probe set comparing `full` and `lean` context on identical mechanics, a separate
      evaluation from the playtests; it also measures the prompt simplification, the lighter
-     check answers (ADR 0030, proposed) and the compact answer format experiment, per
+     check answers (tier A merged in PR 33; tier B proposed in ADR 0030) and the compact answer format experiment, per
      `docs/GM_EVALUATION_PLAN.md` (planned; paid runs need separate authorization).
 
    Scope (owner decision D4): one player with a new level 3 test character (thieves' tools, no
