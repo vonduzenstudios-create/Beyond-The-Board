@@ -10,15 +10,16 @@ import {
   type IntentType,
   type ObjectState,
 } from '@btb/rules';
-import { handoverProblem, hearingProblem, objectReachProblem, shareRoom } from '../access';
+import {
+  handoverProblem,
+  hearingProblem,
+  lookingProblem,
+  objectReachProblem,
+  shareRoom,
+} from '../access';
 import { disguiseHolds, proseUnmasks, shownNameOf } from '../disguise';
 import type { PendingEvent } from '../handlers/types';
-import {
-  concealedDoorOf,
-  hiddenObjectProblem,
-  newlyVisibleFromParty,
-  regionIdsOf,
-} from '../knowledge';
+import { concealedDoorOf, hiddenObjectProblem, newlyVisibleFromParty } from '../knowledge';
 import { applyEvent } from '../reducers';
 import {
   progressEvents,
@@ -26,6 +27,7 @@ import {
   stateChangeProblem,
   stateRulingProblem,
 } from '../adventure-state';
+import { departureEvents } from '../departure';
 import { escortLapseEvents, escortRestrained, escortWilling, followRoute } from '../escort';
 import { holderKey, knowledgeOf, type HolderKey, type SessionState } from '../state';
 import { findGameMaster, type SessionWorld } from '../world';
@@ -131,11 +133,12 @@ const impossible = (reason: string): Problem => ({ kind: 'impossible', reason })
 
 /** Who carries a key to an object now (server-only). */
 export function keyHoldersOf(world: SessionWorld, state: SessionState, objectId: string): string[] {
-  return (
+  const holders =
     state.keys?.[objectId] ??
     world.adventure.objects.find((object) => object.id === objectId)?.keyHolders ??
-    []
-  );
+    [];
+  // A key that left with a departed NPC (R8 engine fixes) is nobody's to use or hand over here.
+  return state.departed ? holders.filter((id) => state.departed?.[id] === undefined) : holders;
 }
 
 /** Names in reasons the table may read: a disguised creature by its disguise (ADR 0024, R5). */
@@ -342,7 +345,11 @@ export function applicabilityProblem(
         (candidate) => candidate.id === consequence.secretId,
       );
       if (!secret) return impossible('Unknown secret.');
-      if (secret.locationId !== actor.locationId) return impossible('The secret is elsewhere.');
+      // Lore found on an object goes where the object goes (R8 engine fixes); anything else
+      // belongs to its location.
+      if (secret.foundOn === undefined && secret.locationId !== actor.locationId) {
+        return impossible('The secret is elsewhere.');
+      }
       const holder = discoveryHolder(secret.kind, consequence.knownBy, actorId);
       if (knowledgeOf(state, holderKey(holder)).discoveredSecrets.includes(secret.id)) {
         return noChange('Already known.');
@@ -352,9 +359,10 @@ export function applicabilityProblem(
       // knows it, can speak and hears the actor, and is willing. A hostile NPC gives it up only
       // through a check (SRD 5.2.1 Influence), whatever else in the room could reveal it.
       const conversation = scope.purpose === 'converse' || scope.purpose === 'question';
-      const actorRegions = new Set(regionIdsOf(world, actor));
-      const searchable =
-        !conversation && secret.discoverableFrom.some((id) => actorRegions.has(id));
+      // Looking needs access as it is now: where the actor stands, or, for lore found on an
+      // object, that object found, out of any shut container and carried or within reach.
+      const looking = lookingProblem(world, state, actorId, secret);
+      const searchable = !conversation && looking === undefined;
       const tellers = world.adventure.placements.filter(
         (placement) =>
           npcKnowsSecret(placement.npc, secret.id) &&
@@ -375,9 +383,14 @@ export function applicabilityProblem(
           `${name} is hostile and would not reveal ${secret.name} for the asking: answer guardedly or not at all, or ask for a check (Influence) whose success permits the discovery.`,
         );
       }
-      if (conversation && secret.discoverableFrom.some((id) => actorRegions.has(id))) {
+      if (conversation && looking === undefined) {
         return impossible(
           `Talking does not find ${secret.name}: it is found by looking (a search or an inspection), or told by someone who knows it and would say.`,
+        );
+      }
+      if (secret.foundOn !== undefined) {
+        return impossible(
+          `Nothing here could reveal ${secret.name}: ${looking ?? 'it is not found by talking'} No one the actor is dealing with tells it.`,
         );
       }
       return impossible(
@@ -932,6 +945,10 @@ export function applyConsequences(
   const lapsed = escortLapseEvents(world, scratch);
   scratch = applyPending(scratch, lapsed);
   events.push(...lapsed);
+  // And an NPC it sent away leaves the board in it (R8 engine fixes).
+  const departures = departureEvents(world, scratch);
+  scratch = applyPending(scratch, departures);
+  events.push(...departures);
   return { events, notApplied, state: scratch };
 }
 

@@ -75,7 +75,7 @@ export function shownDescription(
 
 /** The name of a creature or an object, as the party knows it: for messages the table reads. */
 export function shownNameOf(world: SessionWorld, state: SessionState, id: string): string {
-  const creature = state.creatures[id];
+  const creature = state.creatures[id] ?? state.departed?.[id];
   if (creature) return shownName(world, state, creature);
   return world.adventure.objects.find((object) => object.id === id)?.name ?? id;
 }

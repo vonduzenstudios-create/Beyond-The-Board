@@ -284,6 +284,12 @@ export const SessionStateSchema = z.object({
   campaignOverrides: CampaignSettingOverridesSchema,
   players: z.record(RuntimeIdSchema, PlayerRecordSchema),
   creatures: z.record(ContentIdSchema, CreatureRecordSchema),
+  /**
+   * NPCs that have left the scene for good (R8 engine fixes), as they were when they went: off the
+   * board and out of every view and context, kept only so what they carried and the keys they held
+   * stay accounted for. Absent in saves from before departures.
+   */
+  departed: z.record(ContentIdSchema, CreatureRecordSchema).optional(),
   objects: z.record(ContentIdSchema, ObjectRecordSchema),
   /**
    * Who carries a key to each lockable object, by object id (ADR 0023). Server-only. Absent in

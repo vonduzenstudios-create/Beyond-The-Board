@@ -1,6 +1,7 @@
 import type { Command, GameEvent, PlayerView, Rejection } from '@btb/protocol';
 import { applyPending } from './adjudication/consequences';
 import { progressEvents } from './adventure-state';
+import { departureEvents, departuresAuthored } from './departure';
 import { escortLapseEvents } from './escort';
 import type { RecordedEvent } from './audience';
 import { definitionFor, type PendingEvent } from './handlers';
@@ -454,7 +455,11 @@ function withOutcomes(
   const lapsed = escorting
     ? escortLapseEvents(world, applyPending(state, [...events, ...progress]))
     : [];
-  return [...events, ...progress, ...lapsed];
+  // NPCs the command sent away leave the board with it (R8 engine fixes), after all of that.
+  const departures = departuresAuthored(world)
+    ? departureEvents(world, applyPending(state, [...events, ...progress, ...lapsed]))
+    : [];
+  return [...events, ...progress, ...lapsed, ...departures];
 }
 
 function rejection(code: Rejection['code'], message: string): Rejection {

@@ -67,6 +67,14 @@ export function checkInvariants(
       }
     }
   }
+  // Departed NPCs (R8 engine fixes): NPCs the adventure lets depart, gone from the board.
+  for (const [id, record] of Object.entries(state.departed ?? {})) {
+    const placement = world.adventure.placements.find((candidate) => candidate.entityId === id);
+    if (!placement?.departsWhen) problems.push(`Creature ${id} departed but cannot depart`);
+    if (state.creatures[id]) problems.push(`Creature ${id} departed and is still on the board`);
+    if (record.entityId !== id) problems.push(`Departed record ${id} names ${record.entityId}`);
+    if (record.escortedBy !== undefined) problems.push(`Departed creature ${id} is escorted`);
+  }
   for (const player of Object.values(state.players)) {
     for (const id of player.characterIds) {
       if (state.creatures[id]?.controlledBy !== player.playerId) {
@@ -81,7 +89,7 @@ export function checkInvariants(
     if (!object) problems.push(`Unknown object ${id}`);
     if (record.carriedBy !== null) {
       if (!object?.portable) problems.push(`Object ${id} is carried but not portable`);
-      if (!state.creatures[record.carriedBy])
+      if (!state.creatures[record.carriedBy] && !state.departed?.[record.carriedBy])
         problems.push(`Object ${id} is carried by unknown creature ${record.carriedBy}`);
     }
   }
@@ -109,7 +117,7 @@ export function checkInvariants(
   for (const [objectId, holders] of Object.entries(state.keys ?? {})) {
     if (!state.objects[objectId]) problems.push(`Keys to unknown object ${objectId}`);
     for (const holder of holders) {
-      if (!state.creatures[holder])
+      if (!state.creatures[holder] && !state.departed?.[holder])
         problems.push(`Key to ${objectId} is held by unknown creature ${holder}`);
     }
     if (new Set(holders).size !== holders.length)

@@ -171,7 +171,7 @@ export const TranscriptItemSchema = z.discriminatedUnion('kind', [
     change: z.enum(['started', 'ended', 'left-behind']),
     /** Why an escort ended. */
     reason: z
-      .enum(['released', 'unwilling', 'restrained', 'unconscious', 'adventure-ended'])
+      .enum(['released', 'unwilling', 'restrained', 'unconscious', 'adventure-ended', 'departed'])
       .optional(),
   }),
 ]);

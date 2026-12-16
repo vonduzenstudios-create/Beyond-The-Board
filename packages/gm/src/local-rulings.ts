@@ -5,6 +5,7 @@ import {
   availableInteractions,
   interactionSucceeded,
   keyHoldersOf,
+  lookingProblem,
   objectReachProblem,
   creatureFootprint,
   describeRoom,
@@ -365,10 +366,9 @@ export function localRuling(
 
   // 4. Inspecting the telltale of a secret that can be found here.
   if (!aimsAtCreature && hasWord(text, INSPECT_VERBS)) {
-    const here = new Set(regionIdsOf(world, actor));
     for (const secret of world.adventure.secrets) {
-      if (secret.locationId !== actor.locationId || partyKnowsSecret(state, secret.id)) continue;
-      if (!secret.discoverableFrom.some((id) => here.has(id))) continue;
+      if (partyKnowsSecret(state, secret.id)) continue;
+      if (lookingProblem(world, state, actor.entityId, secret) !== undefined) continue;
       if (secret.revealedByInspecting.length === 0) continue;
       if (!secret.revealedByInspecting.some((phrase) => text.includes(phrase.toLowerCase()))) {
         continue;

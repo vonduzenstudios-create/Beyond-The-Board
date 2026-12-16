@@ -348,7 +348,14 @@ export const EscortEndedEventSchema = event(
   z.object({
     npcId: ContentIdSchema,
     leaderId: ContentIdSchema,
-    reason: z.enum(['released', 'unwilling', 'restrained', 'unconscious', 'adventure-ended']),
+    reason: z.enum([
+      'released',
+      'unwilling',
+      'restrained',
+      'unconscious',
+      'adventure-ended',
+      'departed',
+    ]),
   }),
 );
 
@@ -360,6 +367,16 @@ export const EscortEndedEventSchema = event(
 export const EscortLeftBehindEventSchema = event(
   'EscortLeftBehind',
   z.object({ npcId: ContentIdSchema, leaderId: ContentIdSchema }),
+);
+
+/**
+ * An NPC has left the scene for good (R8 engine fixes): the adventure's `departsWhen` for it holds.
+ * It is taken off the board with whatever it carries and is out of every view, context and action
+ * from now on. A party event: the table sees whoever was in view go.
+ */
+export const NpcDepartedEventSchema = event(
+  'NpcDeparted',
+  z.object({ npcId: ContentIdSchema, locationId: ContentIdSchema }),
 );
 
 /** Server-only: a consequence that could not be applied, and why. */
@@ -494,6 +511,7 @@ export const GameEventSchema = z.discriminatedUnion('type', [
   EscortStartedEventSchema,
   EscortEndedEventSchema,
   EscortLeftBehindEventSchema,
+  NpcDepartedEventSchema,
   ConsequenceNotAppliedEventSchema,
   AdjudicationEndedEventSchema,
   RoomDescribedEventSchema,

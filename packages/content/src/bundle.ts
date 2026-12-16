@@ -549,6 +549,12 @@ function checkDeclaredState(
   ) {
     problems.push({ path, message: 'escort settings need schemaVersion 2' });
   }
+  if (
+    adventure.schemaVersion < 2 &&
+    adventure.placements.some((placement) => placement.departsWhen !== undefined)
+  ) {
+    problems.push({ path, message: 'departures need schemaVersion 2' });
+  }
   if (adventure.primer) {
     const { premise, tone, rules, offMap } = adventure.primer;
     const size = [premise, tone ?? '', ...rules, offMap ?? ''].join('').length;
@@ -641,6 +647,16 @@ function checkDeclaredState(
     check(`objective "${objective.id}"`, objective.completeWhen, objective.id);
   }
   for (const ending of adventure.endings) check(`ending "${ending.id}"`, ending.when);
+  for (const placement of adventure.placements) {
+    if (!placement.departsWhen) continue;
+    if (!placement.npc) {
+      problems.push({
+        path,
+        message: `departure of "${placement.entityId}": only an NPC can depart`,
+      });
+    }
+    check(`departure of "${placement.entityId}" departsWhen`, placement.departsWhen);
+  }
   for (const placement of adventure.placements) {
     if (!placement.escort) continue;
     const where = `escort of "${placement.entityId}"`;
@@ -910,6 +926,32 @@ function checkAdventureExtras(
         !adventure.placements.some((placement) => placement.disguise?.revealedBy === secret.id)
       ) {
         problems.push({ path, message: `hidden object "${secret.id}" conceals nothing` });
+      }
+    }
+    if (secret.foundOn !== undefined) {
+      const object = adventure.objects.find((candidate) => candidate.id === secret.foundOn);
+      if (secret.kind !== 'lore') {
+        problems.push({ path, message: `only lore is found on an object ("${secret.id}")` });
+      }
+      if (!object) {
+        problems.push({
+          path,
+          message: `secret "${secret.id}" is found on unknown object "${secret.foundOn}"`,
+        });
+      } else if (object.place.kind !== 'feature' || object.locationId !== secret.locationId) {
+        problems.push({
+          path,
+          message: `secret "${secret.id}" must be found on a feature in its own location`,
+        });
+      }
+      if (secret.discoverableFrom.length > 0) {
+        problems.push({
+          path,
+          message: `secret "${secret.id}" is found on an object, so it has no discoverableFrom regions`,
+        });
+      }
+      if (adventure.schemaVersion < 2) {
+        problems.push({ path, message: 'secrets found on objects need schemaVersion 2' });
       }
     }
     const known = regionIds(secret.locationId);

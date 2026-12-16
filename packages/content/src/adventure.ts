@@ -181,6 +181,13 @@ export const PlacementSchema = z.object({
   disguise: DisguiseSchema.optional(),
   /** Version 2 (R6): when this NPC will go with the party. Server-only. */
   escort: EscortSettingsSchema.optional(),
+  /**
+   * Version 2 (R8 engine fixes): when this NPC leaves the scene for good (fled, gone home). Checked
+   * after every accepted command, like objectives: once it holds, the NPC is taken off the board,
+   * out of every view and context and out of reach of any action, with whatever it carries, and it
+   * stays gone, also after a reload. Server-only.
+   */
+  departsWhen: ConditionSchema.optional(),
 });
 export type Placement = z.infer<typeof PlacementSchema>;
 
@@ -275,6 +282,14 @@ export const SecretSchema = z.object({
   revealsRegions: z.array(ContentIdSchema).default([]),
   /** Regions where searching can find it. NPCs who know it can tell it anywhere. */
   discoverableFrom: z.array(ContentIdSchema).default([]),
+  /**
+   * Version 2 (R8 engine fixes), lore only: the object it is found on or in (a letter, an
+   * inscription, a ledger). It is then found by looking only by someone who can get at that
+   * object as it is now: found, out of any shut container, and carried by them or within their
+   * reach, wherever it has been carried; never while someone else carries it. Replaces
+   * `discoverableFrom`. NPCs who know it can still tell it.
+   */
+  foundOn: ContentIdSchema.optional(),
   /** What the discoverer learns, shown to them when it is discovered. */
   clue: NonEmptyTextSchema,
   /**

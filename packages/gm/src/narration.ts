@@ -80,8 +80,11 @@ export type NarratedOutcome =
       name: string;
       leader: string;
       change: 'started' | 'ended';
-      reason?: 'released' | 'unwilling' | 'restrained' | 'unconscious' | 'adventure-ended';
-    };
+      reason?:
+        'released' | 'unwilling' | 'restrained' | 'unconscious' | 'adventure-ended' | 'departed';
+    }
+  /** An NPC left the scene for good (R8 engine fixes): it is off the board from now on. */
+  | { kind: 'departed'; name: string };
 
 export interface NarrationContext {
   readonly adjudicationId: number;
@@ -201,6 +204,7 @@ const OUTCOME_EVENTS: ReadonlySet<GameEvent['type']> = new Set([
   'TopicTold',
   'EscortStarted',
   'EscortEnded',
+  'NpcDeparted',
   'ConsequenceNotApplied',
   'RegionsRevealed',
 ]);
@@ -264,7 +268,7 @@ export function narrationContext(
   const unmasksTruth = (text: string): boolean =>
     proseUnmasks(world, state, text, holders) !== undefined;
   const nameOf = (id: string): string => {
-    const creature = state.creatures[id];
+    const creature = state.creatures[id] ?? state.departed?.[id];
     if (creature) return creatureName(world, state, creature, holders);
     return world.adventure.objects.find((object) => object.id === id)?.name ?? id;
   };
@@ -412,6 +416,14 @@ export function narrationContext(
           reason: event.payload.reason,
         });
         break;
+      case 'NpcDeparted': {
+        // Only a departure the table could see is told (the event is server-only otherwise).
+        const gone = state.departed?.[event.payload.npcId];
+        if (gone && isCreatureVisibleToParty(world, state, gone)) {
+          outcomes.push({ kind: 'departed', name: nameOf(event.payload.npcId) });
+        }
+        break;
+      }
       case 'ConsequenceNotApplied':
         unapplied += 1;
         break;
@@ -623,6 +635,8 @@ export function outcomeLine(outcome: NarratedOutcome): string {
       return `Now in view: ${outcome.regionNames.join(', ')}.`;
     case 'state':
       return `${outcome.label}: ${outcome.value}.`;
+    case 'departed':
+      return `${outcome.name} leaves the scene.`;
     case 'escort':
       return outcome.change === 'started'
         ? `${outcome.name} goes with ${outcome.leader}.`
@@ -639,6 +653,7 @@ const ESCORT_END_WORDS: Record<
   restrained: ': they are held fast',
   unconscious: ': they are knocked out',
   'adventure-ended': '',
+  departed: '',
 };
 
 export function rollLine(context: NarrationContext): string | undefined {
