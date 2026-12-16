@@ -95,7 +95,7 @@ browsers and Quest are not measured.**
 | ---------------------------------------------------- | ------------------------------------------- |
 | Browser interaction checks (`apps/client/e2e`)       | 142 of 142 passed                           |
 | Mouse throws in that run, all 20 results             | 38, every one showing the requested result  |
-| Die to cup axis on the first playback frame, max     | 0.000004 mm (14 frame-logged throws)        |
+| Die to cup axis on the first playback frame, max     | 0.000006 mm (14 frame-logged throws)        |
 | Still pickup and Escape, 8 at 7 camera positions     | die not moved (0 m) and never turned        |
 | Release to first frame, die already covered          | 3 to 101 ms (one software frame is ~100 ms) |
 | Release to first frame, immediate click or flick     | 196 to 209 ms (the cup's 0.12 s drop first) |
