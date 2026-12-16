@@ -136,7 +136,13 @@ next" messages onto GitHub so nobody has to carry them between conversations.
 - **Review trigger.** Every Claude PR gets a comment `@codex review` after it opens and after each
   push of fixes, so Codex's GitHub reviewer runs without anyone forwarding a message. Claude answers
   findings on the PR as before.
-- **Merging** follows "Authority is unchanged" below: Claude never merges its own PR.
+- **Merging** (owner decision 2026-12-16): a PR merges when Codex considers it done. Claude
+  merges its own PR once Codex's GitHub review of the PR's exact current head reports no
+  unresolved findings, every check passes and the PR has no `hold` label. A Codex conversation
+  may also merge, as before. Matthew or Codex can stop any merge by adding `hold`.
+- **Next task.** After the merge, the PR's thread marks its issue `done` and tells the Claude
+  coordinator, which starts the next task as above in a new thread. No message from Matthew or a
+  ChatGPT conversation is needed.
 - **Owner attention.** Only `needs-owner` items, and blockers, reach Matthew, in the Claude
   project chat with the report header above.
 
@@ -145,8 +151,8 @@ next" messages onto GitHub so nobody has to carry them between conversations.
 - `PROJECT_VISION.md` with Appendix A, `CLAUDE.md` and the ADRs still govern.
 - Approved milestone boundaries, explicit holds and approval requirements still apply.
   Continue authorized work without extra pauses; add no new approval checkpoints.
-- The GitHub PR workflow is unchanged: Codex reviews and merges, Claude never merges its own
-  PR, keeps PR monitoring active and answers review findings.
+- Codex reviews every PR; Claude keeps PR monitoring active, answers review findings and merges
+  only as described in "Task loop".
 - Major creative, architectural and vision decisions, new scope and spending stay with the
   owner.
 - A routing label is never authorization, and labelling a message does not mean it reached
