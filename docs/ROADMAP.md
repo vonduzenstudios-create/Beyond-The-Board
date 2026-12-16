@@ -25,10 +25,11 @@ with multiplayer in phase 12. These are design checkpoints. Implementation remai
 
 Phase 4 desktop plan (2026-12-16, task #77): a draft for the owner's review in
 `docs/PHASE_4_DESKTOP_PLAN.md` covering miniatures, movement, first person, F9 and the dice
-surface on desktop, with VR work deferred. **Planned, not approved**; the owner decided four of
-its questions on 2026-12-16 (free first-person movement outside combat and grid-based combat,
-movement frozen while the GM decides, giant dice in first person). The phase 4 row above is
-unchanged until the owner decides the rest.
+surface on desktop, with VR work deferred. The owner answered all its questions on 2026-12-16:
+phase 4 is desktop only (the Quest smoke test moves to the deferred VR work), free first-person
+movement outside combat and grid-based combat, movement frozen while the GM decides, giant dice in
+first person, and travel between maps in scope. Codex's existing 3D environments are to be located
+and built on before the plan is split into tasks.
 
 Interim voice for playtesting (2026-12-15, owner request): the browser reads narration, character
 dialogue and room introductions with the device's own voices, a distinct voice per Game Master and

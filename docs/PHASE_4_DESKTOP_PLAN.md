@@ -1,8 +1,8 @@
 # Phase 4 desktop plan: miniatures, movement and first person
 
-Status: **draft for the owner's review** (task #77, 2026-12-16). The owner decided four of the
-ten questions on 2026-12-16 (section 5: decisions 2, 3, 4 and 10); the rest are open. Nothing here
-is implemented. Approving this plan does not start implementation; each task below needs its own
+Status: **all owner decisions made** (task #77, 2026-12-16; section 5). Nothing here is
+implemented. Codex's existing 3D environments, map travel and eye height (decisions 5, 7 and 9)
+must be located and reviewed before the tasks are split, so the plan builds on them. Approving this plan does not start implementation; each task below needs its own
 approval, and Ratcatcher live playtesting (#71) stays a prerequisite for implementation.
 
 Scope: desktop only. New VR engineering, controller work, VR throwing, Quest packaging and headset
@@ -39,7 +39,8 @@ F9 (`docs/audits/2026-12-15-phase-1-2-architecture-audit.md`); ADR 0004 (positio
 5. **Dice.** On the tabletop the dice bounce on invisible glass above the miniature world (the
    octagon from #76), never touching buildings or figures, and readable however the board is
    turned. In first person they bounce off the floor and walls in front of you. Either way the
-   number is the session's one committed result, and switching views mid-roll keeps it.
+   number is the session's one committed result; switching views mid-roll just skips the
+   animation.
 6. **Movement stops while the GM decides.** While the GM is working on an action, nobody's
    character moves, in either view: walking and moving miniatures pause and pick up again when
    the GM is done. Moves are refused, not queued, so nothing piles up behind a ruling.
@@ -179,11 +180,10 @@ Agreed with the D3 thread on 2026-12-16:
   picks the path, then one rotational symmetry of the die is applied from the first recorded
   frame. A die is hidden (or under the cup) until that first pose, so nothing ever re-orients a
   visible or held die.
-- **Switching views mid-roll keeps the roll.** A switch while a die is in flight jumps to the
-  stored final pose with the stored symmetry on the other view's surface: never a new simulation,
-  since floating-point chaos would change the landing. A switch before the throw keeps the pending
-  roll and the player throws in the new view. Reconnects and skipped animations jump to the same
-  stored pose and committed result.
+- **Switching views mid-roll (owner, 2026-12-16).** You miss the animation; the result appears
+  in the chat as always. Nothing is replayed, re-simulated or rerolled. A switch before the throw
+  keeps the pending roll and the player throws in the new view. Reconnects and skipped animations
+  keep the same committed result.
 
 ### 3.6 Input
 
@@ -203,10 +203,10 @@ Each is one reviewable PR with its own tests, in this order. Sessions per `CLAUD
 | P4.3 | Miniature interaction on desktop: drag to move with path preview, hover card, inspection, facing marker, selection when several characters.                                                                         | P4.1              | Sonnet high |
 | P4.4 | First-person view on desktop: board root switch, full-height walls, eye height, pointer lock, `WASD` with local prediction and reconciliation, crosshair, HUD toggle, fade.                                         | P4.2              | Opus high   |
 | P4.5 | First-person dice surface and view switch during a roll.                                                                                                                                                            | P4.4, #76 desktop | Opus high   |
-| P4.6 | Travel between locations (only if decision 7 says yes): authored exits in the module format and a command to use one.                                                                                               | P4.1              | Opus high   |
+| P4.6 | Travel between locations (decision 7): integrate Codex's existing map travel work with the session and module format.                                                                                               | P4.1              | Opus high   |
 | P4.7 | Desktop measurements and phase close: perf overlay numbers in both views, `docs/ROADMAP.md`, `docs/ARCHITECTURE.md`, `docs/PERFORMANCE_BUDGET.md`, independent review.                                              | all above         | Opus medium |
 
-P4.2 and P4.3 can run in parallel once P4.1 is merged; P4.6 is independent of P4.2 to P4.5.
+P4.2 and P4.3 can run in parallel once P4.1 is merged; P4.6 is independent of P4.2 to P4.5. P4.4 and P4.6 start from Codex's existing 3D work once it is located.
 
 ### Acceptance (desktop)
 
@@ -229,13 +229,12 @@ interaction, VR dice throwing, Quest packaging and headset testing (deferred); l
 (phase 6 or 7); combat movement budgets and opportunity attacks (phase 7); animated miniatures;
 new art assets (first person uses the procedural kit until the art track supplies one).
 
-## 5. Decisions for Matthew
+## 5. Owner decisions
 
-These are design or architecture calls; the plan's recommendation is in bold.
+All ten were decided on 2026-12-16.
 
-1. **Phase 4 becomes desktop first.** Move the Quest packaging smoke test out of the phase 4 row
-   of the roadmap and into the deferred VR work. **Recommend yes**, matching the 2026-12-16
-   deferral.
+1. **Phase 4 is desktop only. Decided (owner, 2026-12-16):** the Quest packaging smoke test
+   moves out of phase 4 into the deferred VR work.
 2. **First-person movement on desktop. Decided (owner, 2026-12-16):** free movement outside
    combat (`WASD` plus mouse look); grid based in combat, where distances are measured and the
    grid is visible. Most players are expected to fight from the tabletop view.
@@ -244,18 +243,17 @@ These are design or architecture calls; the plan's recommendation is in bold.
 4. **Walking while the GM is busy. Decided (owner, 2026-12-16):** all movement is frozen while
    the GM is deciding, so nothing stacks up in the queue. Movement commands are refused, not
    queued (section 3.3). This amends ADR 0016.
-5. **First-person look for now.** **Procedural placeholder walls, floors and doors in the current
-   style, torch-lit, darkness beyond what is known, no ceiling over unknown space**, or wait for
-   an art kit from the 3D art track before building first person.
-6. **Switching views during a roll.** **The in-flight die is shown settled on the other view with
-   the same face** (no second throw shown), or the stored throw replays from its start on the new
-   view's surface (same recorded path, never re-simulated).
-7. **Travel between locations in phase 4.** The roadmap moved "movement between locations" to
-   phase 4, but no current adventure needs it. **Recommend deferring P4.6** until an adventure
-   does; F9 still lands because companions and first person need it.
-8. **Perspective transition.** **A short fade (about 0.3 s) by default**, with an optional camera
-   flight for those who like it; never on by surprise.
-9. **Eye height and figure scale.** **Eye height from creature size, adjustable in settings.**
+5. **First-person look. Decided (owner, 2026-12-16):** use the 3D environments Codex has
+   already built. They are not on `main` or any branch of either repository as of 2026-12-16
+   23:15Z; P4.4 starts from them once they are located.
+6. **Switching views during a roll. Decided (owner, 2026-12-16):** if you switch views while
+   dice are rolling, you miss the animation. The result is in the chat as always. Nothing is
+   replayed or rerolled.
+7. **Travel between locations. Decided (owner, 2026-12-16):** in scope; maps connect and
+   characters move between them. Codex has built this already; P4.6 integrates that work rather
+   than designing it again.
+8. **Perspective transition. Decided (owner, 2026-12-16):** a short fade; not important.
+9. **Eye height. Decided (owner, 2026-12-16):** standard, as set in Codex's 3D environment work.
 10. **Dice size in first person. Decided (owner, 2026-12-16):** bigger than real size. You are
     in first person as a miniature, and the dice are real human sized, so they appear as giants
     (section 3.5).
