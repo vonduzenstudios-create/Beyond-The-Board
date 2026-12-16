@@ -282,6 +282,20 @@ From two recorded live adjudications in which every model answer was lost.
   purpose the player's words express is the model's reading; the prompt and the rejection
   feedback guide it, and no engine rule second-guesses it.
 
+## Prompt principle: constrain consequences, encourage improvisation (implemented 2026-12-16)
+
+Owner decision after the AI GM restriction assessment. The engine constrains consequences (custody,
+access, secrecy, authored interactions, committed checks, persistent state); the prompts give the
+GM room for everything else. NPCs may agree, refuse, bargain, counteroffer, ask back, show feeling,
+propose another way or simply keep talking, with no mechanical change or roll. Rules the session
+enforces appear in the prompts only as short reminders, kept where they prevent rejected rulings.
+The decision schemas and validation are unchanged.
+
+Stage instruction sizes (`apps/server/src/gm/prompts.ts`, characters, measured before and after):
+adjudication 20,708 to about 14,700, interpretation 12,180 to about 9,100, interpret-and-narrate
+13,889 to about 10,500, narration 5,475 to about 4,200. A test keeps each under a ceiling. Token
+savings are estimates until the free preflight counts them.
+
 ## Authored modules (ADR 0024: R2 to R4b implemented, the rest planned)
 
 Implemented (R2): the ruling context lists the adventure's declared state (`setBy`, `visibility`,
