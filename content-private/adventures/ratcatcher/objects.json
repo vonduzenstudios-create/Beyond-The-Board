@@ -615,7 +615,7 @@
       "name": "The guild badge",
       "kind": "lore",
       "locationId": "copper-hen",
-      "discoverableFrom": ["receiving-hall"],
+      "foundOn": "guild-badge",
       "clue": "The bent badge shows a hen above three nests holding two, one and three eggs.",
       "revealedByInspecting": ["badge", "table", "counters", "brass counters"],
       "gmNotes": "Player slip 1. Show it only when somebody examines the table (page 7)."
@@ -635,7 +635,7 @@
       "name": "The ledger's last page",
       "kind": "lore",
       "locationId": "copper-hen",
-      "discoverableFrom": ["counting-room"],
+      "foundOn": "guild-ledger",
       "clue": "On the ledger's last page all six names share one steep slant and one curled stroke, certified by Iven Rusk, treasurer.",
       "revealedByInspecting": ["ledger", "signatures", "last page"],
       "gmNotes": "Player slip 3. Iven forged every signature (page 8)."

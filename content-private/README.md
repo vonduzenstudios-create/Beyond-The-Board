@@ -125,6 +125,10 @@ Three engine defects found here were fixed generically in the public engine (PR 
   finds nothing while the box is shut (locked or not), and only the reader learns it.
 - **Reach to a carried object** is measured from its carrier, so the letter can be read in another
   room by whoever carries it, and nobody else.
+- **Clues on portable objects.** The badge (`guild-badge-face`, slip 1) and the ledger's last page
+  (`ledger-last-page`, slip 3) are `foundOn` their objects too: taking one reveals nothing, the
+  carrier can examine it in any room and gets the slip (kept across a reload), and nobody reads it
+  in its original room while somebody else carries it. Examining either in place works as before.
 
 Still open in the engine (not authorized for a fix):
 

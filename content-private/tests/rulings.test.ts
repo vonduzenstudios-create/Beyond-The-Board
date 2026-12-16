@@ -802,3 +802,120 @@ describe('Engine fixes: departure, access through containers, custody', () => {
     expect(back.getState().objects['iven-letter']!.carriedBy, where).toBe('hero');
   });
 });
+
+/**
+ * The badge (page 7, slip 1) and the ledger's last page (page 8, slip 3) are clues on portable
+ * objects (`foundOn`, review of 22f6317): taking one reveals nothing; whoever carries it can examine
+ * it anywhere and gets the slip, kept across a reload; while somebody else carries it, nobody can
+ * read it from the room it came from. Each clue stays its own revelation.
+ */
+describe('Clues on portable objects travel with their carrier', () => {
+  const take = (objectId: string) =>
+    rule('acquire', [{ category: 'custody', item: { kind: 'object', objectId }, to: 'hero' }]);
+  const handouts = (s: Steps) =>
+    s.t.session.projectFor('player').handouts.map((handout) => handout.id);
+
+  every('the badge, taken unseen in the hall, is read in the counting room', async (s, where) => {
+    await takeTheJob(s);
+    await downTheHatch(s);
+    await throughTheCellar(s);
+    intoTheHall(s);
+    s.walk([21, 18]);
+    await s.act('I pocket the bent badge.', 'interact', ['guild-badge'], take('guild-badge'));
+    expect(s.state.objects['guild-badge']!.carriedBy, where).toBe('hero');
+    expect(s.knows('guild-badge-face'), where).toBe(false);
+    expect(handouts(s), where).not.toContain('worn-brass-badge');
+    await upToTheCountingRoom(s);
+    expect(s.regionOf('hero'), where).toBe('counting-room');
+    await s.act('I examine the bent badge.', 'search', ['guild-badge']);
+    expect(s.knows('guild-badge-face'), where).toBe(true);
+    expect(s.knows('ledger-last-page'), where).toBe(false);
+    expect(handouts(s), where).toContain('worn-brass-badge');
+    expect(handouts(s), where).not.toContain('last-payday');
+    const back = restored(s);
+    expect(back.getState().knowledge, where).toEqual(s.state.knowledge);
+    expect(back.getState().objects['guild-badge']!.carriedBy, where).toBe('hero');
+    expect(
+      back.projectFor('player').handouts.map((handout) => handout.id),
+      where,
+    ).toContain('worn-brass-badge');
+  });
+
+  every('the ledger, taken unread in the counting room, is read in the hall', async (s, where) => {
+    await takeTheJob(s);
+    await downTheHatch(s);
+    await throughTheCellar(s);
+    intoTheHall(s);
+    await upToTheCountingRoom(s);
+    s.walk([17, 7]);
+    await s.act(
+      'I tuck the old ledger under my arm.',
+      'interact',
+      ['guild-ledger'],
+      take('guild-ledger'),
+    );
+    expect(s.state.objects['guild-ledger']!.carriedBy, where).toBe('hero');
+    expect(s.knows('ledger-last-page'), where).toBe(false);
+    expect(handouts(s), where).not.toContain('last-payday');
+    s.walk([19, 11], [17, 16]);
+    expect(s.regionOf('hero'), where).toBe('receiving-hall');
+    await s.act("I study the signatures on the ledger's last page.", 'search', ['guild-ledger']);
+    expect(s.knows('ledger-last-page'), where).toBe(true);
+    expect(s.knows('guild-badge-face'), where).toBe(false);
+    expect(handouts(s), where).toContain('last-payday');
+    expect(handouts(s), where).not.toContain('worn-brass-badge');
+    const back = restored(s);
+    expect(back.getState().knowledge, where).toEqual(s.state.knowledge);
+    expect(back.getState().objects['guild-ledger']!.carriedBy, where).toBe('hero');
+    expect(
+      back.projectFor('player').handouts.map((handout) => handout.id),
+      where,
+    ).toContain('last-payday');
+  });
+
+  every('while Hilda holds the badge, nobody reads it at the table', async (s, where) => {
+    await takeTheJob(s);
+    await downTheHatch(s);
+    await throughTheCellar(s);
+    intoTheHall(s);
+    s.walk([21, 18]);
+    await s.act('I pick up the bent badge.', 'interact', ['guild-badge'], take('guild-badge'));
+    await s.act(
+      'Hilda, hold this for me.',
+      'talk',
+      ['hilda'],
+      rule('give', [
+        { category: 'custody', item: { kind: 'object', objectId: 'guild-badge' }, to: 'hilda' },
+      ]),
+    );
+    expect(s.state.objects['guild-badge']!.carriedBy, where).toBe('hilda');
+    expect(s.regionOf('hero'), where).toBe('receiving-hall');
+    const asked = s.gm.ruled.length;
+    // The GM rules a discovery, which is refused; asked again, it finds nothing.
+    s.gm.next(rule('search', [{ category: 'discovery', secretId: 'guild-badge-face' }]));
+    s.gm.next(rule('search', []));
+    await s.act('I examine the table and the brass counters.', 'search', []);
+    // Both rulings reached the GM, which was not told the badge could be read here.
+    expect(s.gm.ruled.length, where).toBeGreaterThan(asked + 1);
+    expect(s.unused, where).toBe(0);
+    const told = s.gm.ruled[asked]!.scene.secrets.find(
+      (secret) => secret.id === 'guild-badge-face',
+    );
+    expect(told?.searchableHere ?? false, where).toBe(false);
+    expect(s.knows('guild-badge-face'), where).toBe(false);
+    expect(handouts(s), where).not.toContain('worn-brass-badge');
+    // Handed back, it is read where they stand.
+    await s.act(
+      'Hilda, give it back, please.',
+      'talk',
+      ['hilda'],
+      rule('give', [
+        { category: 'custody', item: { kind: 'object', objectId: 'guild-badge' }, to: 'hero' },
+      ]),
+    );
+    expect(s.state.objects['guild-badge']!.carriedBy, where).toBe('hero');
+    await s.act('I examine the bent badge.', 'search', ['guild-badge']);
+    expect(s.knows('guild-badge-face'), where).toBe(true);
+    expect(handouts(s), where).toContain('worn-brass-badge');
+  });
+});
