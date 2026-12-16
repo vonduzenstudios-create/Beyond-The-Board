@@ -580,10 +580,19 @@ for (const kind of ['d4', 'd6', 'd8', 'd10', 'd12', 'd%']) {
       { dx: 14 * Math.cos(angle), dy: 10 * Math.sin(angle) },
     );
   }
-  // The Throw button too.
+  // The Throw button too, and the die cannot be swapped mid-roll (PR 88 review).
   await page.selectOption('#target', values[0]);
+  await page.selectOption('#speed', '0.25'); // a slow roll, so the checks land mid-roll
   await page.click('#throw');
+  await page.waitForFunction(() => globalThis.diceLab.state().rolling);
+  check(await page.$eval('#die', (e) => e.disabled), `${kind}: Die menu locked while rolling`);
+  check(
+    !(await page.evaluate(() => globalThis.diceLab.setDie('d6'))),
+    `${kind}: setDie refused while rolling`,
+  );
   await settled();
+  check(!(await page.$eval('#die', (e) => e.disabled)), `${kind}: Die menu unlocked after`);
+  await page.selectOption('#speed', '1');
   check((await state()).shown === Number(values[0]), `${kind}: Throw button shows ${values[0]}`);
 }
 await idle();
