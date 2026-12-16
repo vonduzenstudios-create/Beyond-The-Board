@@ -312,7 +312,7 @@ export function applicabilityProblem(
   const actor = state.creatures[actorId];
   if (!actor) return impossible('The actor is gone.');
   const { targetIds } = scope;
-  const presented = presentationProblem(world, consequence, actorId);
+  const presented = presentationProblem(world, state, consequence, actorId);
   if (presented) return presented;
   switch (consequence.category) {
     case 'npc-attitude': {
@@ -440,28 +440,34 @@ export function applicabilityProblem(
 
 /**
  * Private presentation (ADR 0027) is for knowledge the acting character alone keeps: what the
- * whole party learns is narrated to the whole table.
+ * whole party learns is narrated to the whole table. A tell that would reveal a secret checks
+ * that discovery too: a door or a hidden object belongs to the shared map, so a private word
+ * cannot reveal one the party has not found. Checked before anything applies.
  */
 function presentationProblem(
   world: SessionWorld,
+  state: SessionState,
   consequence: Consequence,
   actorId: string,
 ): Problem | undefined {
   if (!('private' in consequence) || !consequence.private) return undefined;
-  let alone = consequence.knownBy === 'actor';
-  if (consequence.category === 'discovery') {
-    const secret = world.adventure.secrets.find(
-      (candidate) => candidate.id === consequence.secretId,
-    );
-    alone =
-      secret !== undefined &&
-      discoveryHolder(secret.kind, consequence.knownBy, actorId).kind === 'character';
-  }
-  return alone
-    ? undefined
-    : impossible(
-        'Only what the acting character alone learns (knownBy "actor") can be narrated privately; what the party learns, or a door or object on the shared map, is narrated to everyone.',
-      );
+  if (consequence.knownBy !== 'actor') return sharedProblem();
+  const discovery =
+    consequence.category === 'discovery' ? consequence : toldDiscovery(world, consequence);
+  if (discovery?.category !== 'discovery') return undefined;
+  const secret = world.adventure.secrets.find((candidate) => candidate.id === discovery.secretId);
+  if (!secret) return consequence.category === 'discovery' ? sharedProblem() : undefined;
+  const holder = discoveryHolder(secret.kind, discovery.knownBy, actorId);
+  if (holder.kind === 'character') return undefined;
+  // A tell about something the party already found reveals nothing new on the map.
+  const known = knowledgeOf(state, 'party').discoveredSecrets.includes(secret.id);
+  return consequence.category === 'tell' && known ? undefined : sharedProblem();
+}
+
+function sharedProblem(): Problem {
+  return impossible(
+    'Only what the acting character alone learns (knownBy "actor") can be narrated privately; what the party learns, or a door or object on the shared map, is narrated to everyone.',
+  );
 }
 
 type Tell = Extract<Consequence, { category: 'tell' }>;

@@ -1,5 +1,5 @@
 import { loadContent, type ContentBundle } from '@btb/content';
-import { knowledgeRawContent } from '@btb/content/testing';
+import { knowledgeAdventureData, knowledgeRawContent } from '@btb/content/testing';
 import type { ConsequenceInput } from '@btb/rules';
 import { describe, expect, it } from 'vitest';
 import { createSaveFile, restoreSession } from '../src';
@@ -171,6 +171,112 @@ describe('NPC knowledge and tell (ADR 0024 R4)', () => {
     expect(told.event.payload).toMatchObject({ private: true });
     expect(t.state.knowledge['character:hero-1']?.told[0]).toMatchObject({ private: true });
     expect(seenBy(t, 'guest')).not.toContain('miller');
+  });
+
+  describe('a private tell that would reveal a secret (ADR 0027)', () => {
+    /** The keeper also knows a hidden object and a piece of lore; the guard knows the vault door. */
+    function linked(): Table {
+      const data = knowledgeAdventureData();
+      const secrets = [
+        ...(data['secrets'] as unknown[]),
+        {
+          id: 'hidden-cache',
+          name: 'Hidden cache',
+          kind: 'hidden-object',
+          locationId: 'cave',
+          discoverableFrom: ['hall'],
+          clue: 'A loose flagstone hides a cache.',
+          gmNotes: 'Investigation DC 13.',
+        },
+      ];
+      const objects = [
+        ...(data['objects'] as unknown[]),
+        {
+          id: 'flagstone',
+          name: 'Flagstone',
+          description: 'A flagstone a little proud of the others.',
+          locationId: 'cave',
+          place: { kind: 'feature', cell: [1, 3] },
+          state: 'closed',
+          concealedBy: 'hidden-cache',
+        },
+      ];
+      const placements = (data['placements'] as Record<string, unknown>[]).map((placement) => {
+        if (placement['entityId'] !== 'keeper') return placement;
+        const npc = placement['npc'] as Record<string, unknown>;
+        return {
+          ...placement,
+          npc: {
+            ...npc,
+            knows: [
+              ...(npc['knows'] as unknown[]),
+              {
+                topic: 'cache',
+                text: 'Under the loose stone, by the wall.',
+                secretId: 'hidden-cache',
+              },
+              { topic: 'debt', text: 'The guard owes the goblin money.', secretId: 'guard-debt' },
+            ],
+          },
+        };
+      });
+      return new Table({ content: content({ secrets, objects, placements }) });
+    }
+
+    const whisper = (npcId: string, topic: string) => ({
+      ...tell(npcId, topic, 'actor'),
+      private: true,
+    });
+
+    function unchanged(t: Table, before: ReturnType<Table['session']['getState']>) {
+      expect(t.state.knowledge).toEqual(before.knowledge);
+      expect(t.state.creatures).toEqual(before.creatures);
+      expect(t.state.objects).toEqual(before.objects);
+    }
+
+    it('is refused for an undiscovered secret door, with nothing applied', () => {
+      const t = linked();
+      const before = t.state;
+      const a = t.declare('host', 'hero-1', 'talk', ['guard'], 'Quietly: is there a way down?')!;
+      expect(message(say(t, a, [tell('guard', 'flood'), whisper('guard', 'vault door')]))).toMatch(
+        /narrated privately/,
+      );
+      unchanged(t, before);
+      expect(seenBy(t, 'guest')).not.toContain('den floor');
+    });
+
+    it('is refused for an undiscovered hidden object, with nothing applied', () => {
+      const t = linked();
+      const before = t.state;
+      const a = t.declare('host', 'hero-1', 'talk', ['keeper'], 'Quietly: anything hidden here?')!;
+      expect(message(say(t, a, [whisper('keeper', 'cache')]))).toMatch(/narrated privately/);
+      unchanged(t, before);
+    });
+
+    it('is accepted for lore the character alone learns', () => {
+      const t = linked();
+      const a = t.declare('host', 'hero-1', 'talk', ['keeper'], 'Quietly: what about the guard?')!;
+      t.ok(say(t, a, [whisper('keeper', 'debt')]));
+      expect(t.state.knowledge['character:hero-1']?.discoveredSecrets).toEqual(['guard-debt']);
+      expect(t.state.knowledge['party']?.discoveredSecrets ?? []).toEqual([]);
+      expect(t.state.knowledge['character:hero-1']?.told[0]).toMatchObject({ private: true });
+      expect(seenBy(t, 'guest')).not.toContain('owes the goblin');
+    });
+
+    it('a whisper that is not private reveals the door to the shared map, narrated to all', () => {
+      const t = linked();
+      const a = t.declare('host', 'hero-1', 'talk', ['guard'], 'Quietly: is there a way down?')!;
+      t.ok(say(t, a, [tell('guard', 'vault door', 'actor')]));
+      t.narrateAndComplete(a, 'The guard mutters something to the hero.');
+      expect(t.state.knowledge['party']?.discoveredSecrets).toContain('vault-door');
+      expect(t.state.knowledge['character:hero-1']?.told[0]).toMatchObject({ private: false });
+      expect(t.state.adjudications[String(a)]?.confidedTo).toEqual(['hero-1']);
+      for (const playerId of ['host', 'guest']) {
+        expect(t.session.projectFor(playerId).chronicle.map((entry) => entry.text)).toContain(
+          'The guard mutters something to the hero.',
+        );
+      }
+    });
   });
 
   it('takes persuading for a guarded topic, and telling it reveals its secret', () => {

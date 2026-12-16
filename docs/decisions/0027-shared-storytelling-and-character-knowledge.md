@@ -39,6 +39,9 @@ Rules:
   `private: true` for secret instructions, a personal objective or deliberate GM discretion.
   - The session accepts it only for knowledge the acting character alone keeps. Something the
     party learns, or a door or object on the shared map, is rejected.
+  - The same holds when a private `tell` would reveal one: a topic linked to a secret door or a
+    hidden object the party has not found is rejected before anything applies. A topic linked to
+    lore stays with the character.
   - A turn with any private outcome is narrated to the acting character's player alone. The
     party-wide parts of that turn still reach everyone through their own events and journal.
 - **Who may act on what.**
@@ -56,7 +59,7 @@ Rules:
 
 - Character knowledge stays as it is: knowledge records, holder-scoped events, journal entries
   marked "Only you", and the per-player projection (ADR 0006).
-- Two event payloads and two consequence types gain a `private` flag (default false).
+- Three event payloads and three consequence types gain a `private` flag (default false).
   - Event payloads: `TopicTold`, `SecretDiscovered`, `FactRecorded`.
   - Consequence types: discovery, tell and facts.
 - Told entries also gain a `private` flag (default false), and adjudication records gain
