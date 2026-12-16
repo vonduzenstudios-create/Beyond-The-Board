@@ -907,11 +907,31 @@ function takeClass(builder: Builder, id: string, level: number): void {
           builder.choiceActive(`${key}.${inner.id}`, inner, chosen.features, subclass.label);
         }
       }
-      // Features of the subclass below the level it is chosen at start then.
-      for (let earlier = 1; earlier < at; earlier += 1) takePartLevel(builder, subclass, earlier);
+      // A subclass is gained at its class level: a feature below it would be backdated
+      // (the bundle rejects such a definition; checked here for catalogs built elsewhere).
+      for (const problem of subclassLevelProblems(chosen, at)) {
+        builder.problems.push(`${key}: ${problem}`);
+      }
     }
     if (subclass) takePartLevel(builder, subclass, at);
   }
+}
+
+/**
+ * Problems with a subclass whose features or choices start below `chosenAt`, the level of its
+ * class's subclass choice (C3d review): the subclass is gained then, so nothing it grants can be
+ * gained earlier (ADR 0031 §12).
+ */
+export function subclassLevelProblems(subclass: SubclassDefinition, chosenAt: number): string[] {
+  const problems: string[] = [];
+  for (const feature of subclass.features) {
+    if ((feature.level ?? 1) < chosenAt) {
+      problems.push(
+        `${subclass.name}'s feature "${feature.name}" is at level ${feature.level ?? 1}, below level ${chosenAt}, when the subclass is chosen`,
+      );
+    }
+  }
+  return problems;
 }
 
 /** A class or subclass, as resolved one level at a time. */

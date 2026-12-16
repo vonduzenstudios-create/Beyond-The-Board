@@ -25,10 +25,12 @@ import {
   startingEquipmentProblems,
   type CreatureTemplate,
 } from './creature';
+import { subclassLevelProblems } from './build';
 import { itemDefinitionProblems, ItemDefinitionSchema, type ItemDefinition } from './item';
 import {
   BackgroundDefinitionSchema,
   backgroundProblems,
+  choiceLevel,
   ClassDefinitionSchema,
   FeatDefinitionSchema,
   SpeciesDefinitionSchema,
@@ -173,6 +175,14 @@ export function loadContent(raw: RawContent): ContentLoadResult {
         path: `subclasses/${subclass.id}`,
         message: `class "${subclass.class}" has no definition`,
       });
+      continue;
+    }
+    // Every subclass choice of the class is the level the subclass is gained at.
+    for (const choice of owner.choices) {
+      if (choice.kind !== 'subclass') continue;
+      for (const message of subclassLevelProblems(subclass, choiceLevel(choice, owner.features))) {
+        problems.push({ path: `subclasses/${subclass.id}`, message });
+      }
     }
   }
   const catalog = { items, backgrounds, feats, species, classes, subclasses };

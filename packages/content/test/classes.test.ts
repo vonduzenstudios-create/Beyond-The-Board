@@ -8,6 +8,7 @@ import {
   characterWeaponAttacks,
   ClassDefinitionSchema,
   creatureStatistics,
+  CreatureTemplateSchema,
   loadContent,
   SubclassDefinitionSchema,
   type ContentBundle,
@@ -20,6 +21,7 @@ import longbow from '../../../content/items/longbow.json';
 import longsword from '../../../content/items/longsword.json';
 import shortbow from '../../../content/items/shortbow.json';
 import fighterData from '../../../content/classes/fighter.json';
+import thiefData from '../../../content/subclasses/thief.json';
 import { classFiles, creatureData, criminalRogueData, originFiles } from './fixtures';
 
 /**
@@ -30,9 +32,20 @@ import { classFiles, creatureData, criminalRogueData, originFiles } from './fixt
 
 const ITEMS = [chainMail, dagger, greatsword, handaxe, longbow, longsword, shortbow];
 
-function load(creatures: Record<string, unknown>[], withClasses = true) {
+function load(
+  creatures: Record<string, unknown>[],
+  withClasses = true,
+  replaceSubclass?: Record<string, unknown>,
+) {
   const origins = originFiles();
   const classes = classFiles();
+  if (replaceSubclass) {
+    classes.subclasses = classes.subclasses.map((file) =>
+      (file.data as { id: string }).id === replaceSubclass.id
+        ? { path: file.path, data: replaceSubclass }
+        : file,
+    );
+  }
   return loadContent({
     gameMasters: [],
     comparisonScenarios: [],
@@ -470,6 +483,93 @@ describe('Rogue and Thief (C3d)', () => {
         }),
       ),
     ).toEqual([]);
+  });
+
+  /** The Thief with an extra skill choice at `level` (test-only definition). */
+  function thiefWithTraining(level: number): Record<string, unknown> {
+    const thief = JSON.parse(JSON.stringify(thiefData)) as Record<string, unknown>;
+    thief.choices = [{ id: 'training', kind: 'skill', count: 1, from: ['arcana', 'history'] }];
+    (thief.features as Record<string, unknown>[]).push({
+      name: 'Training',
+      summary: 'Choose a skill.',
+      level,
+      automation: { status: 'applied' },
+      uses: ['training'],
+    });
+    return thief;
+  }
+
+  it('rejects a subclass feature below the level the subclass is chosen at', () => {
+    // A level 1 feature of a level 3 subclass would backdate its skill and qualify level 1
+    // Expertise (C3d review): the bundle rejects the definition.
+    const result = load(
+      [
+        rogue({
+          'rogue.subclass.training': ['arcana'],
+          'rogue.expertise': ['stealth', 'arcana'],
+        }),
+      ],
+      true,
+      thiefWithTraining(1),
+    );
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.problems.map((p) => `${p.path}: ${p.message}`)).toContain(
+      'subclasses/thief: Thief\'s feature "Training" is at level 1, below level 3, when the subclass is chosen',
+    );
+    // A catalog built without the bundle gets the same problem from the build, and no Arcana.
+    const valid = load([], true);
+    if (!valid.ok) throw new Error('fixtures');
+    const backdated = SubclassDefinitionSchema.parse(thiefWithTraining(1));
+    const catalog = {
+      ...valid.bundle,
+      subclasses: new Map([['thief', backdated]]),
+    };
+    const template = CreatureTemplateSchema.parse(
+      rogue({ 'rogue.subclass.training': ['arcana'], 'rogue.expertise': ['stealth', 'arcana'] }),
+    );
+    const build = characterBuild(template, catalog)!;
+    expect(build.problems).toContain(
+      'rogue.subclass: Thief\'s feature "Training" is at level 1, below level 3, when the subclass is chosen',
+    );
+    expect(build.skills.has('arcana')).toBe(false);
+  });
+
+  it('gains a level 3 subclass skill at level 3, too late for level 1 Expertise', () => {
+    const training = thiefWithTraining(3);
+    const control = load(
+      [
+        rogue({
+          'rogue.subclass.training': ['arcana'],
+          'rogue.expertise': ['stealth', 'perception'],
+        }),
+      ],
+      true,
+      training,
+    );
+    expect(control.ok).toBe(true);
+    if (!control.ok) return;
+    const build = characterBuild(control.bundle.creatures.get('thief')!, control.bundle)!;
+    expect([...build.expertise.keys()]).toEqual(['stealth', 'perception']);
+    expect(build.skills.get('arcana')!.map((s) => s.choice)).toEqual(['rogue.subclass.training']);
+    const levels = build.features.map((f) => f.feature.level ?? 1);
+    expect(levels).toEqual([...levels].sort((a, b) => a - b));
+
+    const late = load(
+      [
+        rogue({
+          'rogue.subclass.training': ['arcana'],
+          'rogue.expertise': ['stealth', 'arcana'],
+        }),
+      ],
+      true,
+      training,
+    );
+    expect(late.ok).toBe(false);
+    if (late.ok) return;
+    expect(late.problems.map((p) => p.message)).toEqual([
+      'rogue.expertise: Expertise in Arcana needs proficiency in it by level 1; it is gained at level 3',
+    ]);
   });
 
   it('gives Expertise only in skills the character is proficient in', () => {

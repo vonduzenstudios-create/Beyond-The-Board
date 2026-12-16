@@ -117,7 +117,8 @@ system for phase 6; it does not exist yet.
     `rogue.expertise`); a feat or subclass chosen there takes its own answers under the same key
     (`fighter.feat-4.increase`). A class and its subclass are resolved together one level at a
     time: at each level the class's choices, grants and features, then the subclass's (chosen at
-    its class level), so features come in level order and a feat's prerequisite sees exactly
+    its class level; a subclass feature below that level is rejected, in the bundle and in the
+    build, so nothing a subclass grants is backdated), so features come in level order and a feat's prerequisite sees exactly
     what came before: its level is the level of the feature that gives it, its
     ability minimum reads the scores with the increases so far, and the Fighting Style feature is
     any class feature that gives a Fighting Style feat (p. 87). A feat choice without a category
