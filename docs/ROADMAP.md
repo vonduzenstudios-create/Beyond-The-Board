@@ -23,6 +23,11 @@ with multiplayer in phase 12. These are design checkpoints. Implementation remai
 | 12    | Multiplayer networking                                                                              | planned                           |
 | 13    | Store packaging                                                                                     | planned                           |
 
+Phase 4 desktop plan (2026-12-16, task #77): a draft for the owner's review in
+`docs/PHASE_4_DESKTOP_PLAN.md` covering miniatures, movement, first person, F9 and the dice
+surface on desktop, with VR work deferred. **Planned, not approved**; the phase 4 row above is
+unchanged until the owner decides.
+
 Interim voice for playtesting (2026-12-15, owner request): the browser reads narration, character
 dialogue and room introductions with the device's own voices, a distinct voice per Game Master and
 character, with a settings panel, skip, replay and interrupt. Client only, no cost; **implemented**,
