@@ -9,7 +9,8 @@ ammunition, tools and foci as items with derived attack numbers (§11). Implemen
 class feature framework with the Fighter, Rogue, Champion and Thief through level 5 and the
 General and Fighting Style feats they take (§12). Implemented for C3e: the Cleric, Life Domain,
 Wizard and Evoker features other than spells through level 5 and the Wizard's spellbook (§13).
-Resource definitions (C3f) and spellcasting foundations (C3g) are planned.
+Implemented for C3f: resource definitions for Second Wind, Action Surge, Channel Divinity and
+Arcane Recovery (§14). Spellcasting foundations (C3g) are planned.
 Date: 2026-12-16
 
 ## Context
@@ -159,6 +160,18 @@ system for phase 6; it does not exist yet.
     `expertise` choice may list the skills it allows (Scholar). The Wizard's spellbook is a focus
     item of type `spellbook` (3 lb, p. 78); the SRD gives it no price, so an item's `costCp` may be
     `null`, written out so that a forgotten price is still an error.
+
+14. **Resources are definitions on the class (C3f).** A class lists the limited-use resources of
+    its features: the feature by name, uses by class level as breakpoints (from the feature's
+    level, values never decreasing), what a Short Rest and a Long Rest restore (`none`, `one`
+    expended use, `all`), an optional second value by level (Arcane Recovery's combined slot
+    levels), and the SRD page. Breakpoints stop at `featuresThroughLevel`: above it the build
+    gives no number for the resource and adds a coverage note, so levels 1 to 20 stay valid and
+    nothing is extrapolated. The build reports each resource the character has at its class
+    level with its source and provenance. There are no counters, no spending and no rests: those
+    are session state (C5), so `resources` stays in `MISSING_SYSTEMS` and the features that
+    spend uses stay `unavailable`. Features that spend another feature's uses (Tactical Mind,
+    Preserve Life) name it in their text; linking them is left to the counters.
 
 ## Consequences
 

@@ -341,6 +341,8 @@ describe('Fighter and Champion (C3d)', () => {
     expect(build.coverage).toEqual([
       'Fighter: features are defined through level 5; levels 6 to 7 are not built yet',
       'Champion: features are defined through level 5; levels 6 to 7 are not built yet',
+      'Second Wind: uses are defined through level 5, not 7',
+      'Action Surge: uses are defined through level 5, not 7',
     ]);
     expect(Math.max(...build.features.map((f) => f.feature.level ?? 1))).toBe(5);
   });
@@ -381,6 +383,116 @@ describe('Fighter and Champion (C3d)', () => {
     expect(problemsOf(fighter({ 'fighter.weapon-mastery-4': ['chain-mail'] }))).toContain(
       'fighter.weapon-mastery-4: "chain-mail" is not a weapon',
     );
+  });
+});
+
+describe('class resources (C3f)', () => {
+  /** The level's Fighter answers: no choice of a later level. */
+  function fighterAt(level: number) {
+    const later: Record<string, unknown> = {};
+    if (level < 3) later['fighter.subclass'] = undefined;
+    if (level < 4) {
+      later['fighter.weapon-mastery-4'] = undefined;
+      later['fighter.feat-4'] = undefined;
+      later['fighter.feat-4.increase'] = undefined;
+    }
+    return fighter(later, level);
+  }
+
+  it('gives Second Wind and Action Surge their uses at each level (Fighter Features, p. 47)', () => {
+    const expected: Record<number, [string, number][]> = {
+      1: [['second-wind', 2]],
+      2: [
+        ['second-wind', 2],
+        ['action-surge', 1],
+      ],
+      3: [
+        ['second-wind', 2],
+        ['action-surge', 1],
+      ],
+      4: [
+        ['second-wind', 3],
+        ['action-surge', 1],
+      ],
+      5: [
+        ['second-wind', 3],
+        ['action-surge', 1],
+      ],
+    };
+    for (const level of [1, 2, 3, 4, 5]) {
+      const bundle = bundleOf(fighterAt(level));
+      const build = characterBuild(bundle.creatures.get('champion')!, bundle)!;
+      expect(
+        build.resources.map((r) => [r.resource.id, r.uses]),
+        `level ${level}`,
+      ).toEqual(expected[level]);
+    }
+    const bundle = bundleOf(fighterAt(5));
+    const [secondWind, actionSurge] = characterBuild(
+      bundle.creatures.get('champion')!,
+      bundle,
+    )!.resources;
+    // Second Wind: one use back on a Short Rest, all on a Long Rest (p. 48).
+    expect(secondWind!.resource.recovery).toEqual({ shortRest: 'one', longRest: 'all' });
+    // Action Surge: usable again after a Short or Long Rest (p. 48).
+    expect(actionSurge!.resource.recovery).toEqual({ shortRest: 'all', longRest: 'all' });
+    expect(secondWind!.source).toBe('Fighter');
+    expect(secondWind!.provenance).toBe('srd-5.2.1');
+    expect(secondWind!.resource.reference).toEqual({ document: 'srd-5.2.1', page: 48 });
+    // The features that spend them stay unavailable: there are no counters yet.
+    const statuses = characterBuild(bundle.creatures.get('champion')!, bundle)!
+      .features.filter((f) => ['Second Wind', 'Action Surge'].includes(f.feature.name))
+      .map((f) => f.feature.automation.status);
+    expect(statuses).toEqual(['unavailable', 'unavailable']);
+  });
+
+  it('gives no resource numbers past the defined levels, with a coverage note', () => {
+    const bundle = bundleOf(fighter({}, 7));
+    const build = characterBuild(bundle.creatures.get('champion')!, bundle)!;
+    expect(build.resources).toEqual([]);
+    expect(build.coverage).toContain('Second Wind: uses are defined through level 5, not 7');
+    expect(build.coverage).toContain('Action Surge: uses are defined through level 5, not 7');
+  });
+
+  it('rejects resource breakpoints that do not fit the class', () => {
+    const issues = (change: (resources: Record<string, unknown>[]) => void) => {
+      const copy = JSON.parse(JSON.stringify(fighterData)) as Record<string, unknown>;
+      change(copy.resources as Record<string, unknown>[]);
+      const result = ClassDefinitionSchema.safeParse(copy);
+      return result.success ? [] : result.error.issues.map((i) => i.message);
+    };
+    expect(issues(() => undefined)).toEqual([]);
+    expect(
+      issues((r) => {
+        r[0]!.uses = [
+          { level: 1, value: 3 },
+          { level: 4, value: 2 },
+        ];
+      }),
+    ).toContain('breakpoints go up in level, and their values never go down');
+    expect(
+      issues((r) => {
+        r[1]!.uses = [{ level: 1, value: 1 }];
+      }),
+    ).toContain("uses start at the feature's level 2, not 1");
+    expect(
+      issues((r) => {
+        r[0]!.uses = [
+          { level: 1, value: 2 },
+          { level: 10, value: 4 },
+        ];
+      }),
+    ).toContain('a breakpoint is past featuresThroughLevel');
+    expect(
+      issues((r) => {
+        r[0]!.feature = 'Second Breath';
+      }),
+    ).toContain('no feature named "Second Breath"');
+    expect(
+      issues((r) => {
+        r[1]!.id = 'second-wind';
+      }),
+    ).toContain('resource "second-wind" is declared twice');
   });
 });
 
