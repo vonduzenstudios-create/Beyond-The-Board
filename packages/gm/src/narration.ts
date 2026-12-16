@@ -15,7 +15,6 @@ import {
   isCreatureVisibleToParty,
   isObjectVisibleToParty,
   knowledgeOf,
-  holderKey,
   objectRegionIds,
   regionIdsOf,
   regionName as regionNameOf,
@@ -42,16 +41,26 @@ import {
  * discoveries and what the recipients can see. No GM notes, no undiscovered secrets, no NPC
  * motives. Built from committed events, so narration describes what actually happened.
  */
+/**
+ * Knowledge outcomes say who learns them apart from who hears the narration (ADR 0026):
+ * `knownBy` names the one character who alone learns it in the world (absent: the whole party);
+ * `private` means it is narrated to that character's player alone.
+ */
+interface Learned {
+  knownBy?: string;
+  private: boolean;
+}
+
 export type NarratedOutcome =
   | { kind: 'attitude'; name: string; from: Attitude; to: Attitude }
-  | { kind: 'discovery'; name: string; clue: string; private: boolean }
+  | ({ kind: 'discovery'; name: string; clue: string } & Learned)
   | { kind: 'object'; name: string; to: ObjectState }
   | { kind: 'effect'; name: string; effect: TemporaryEffect; applied: boolean }
   | { kind: 'renamed'; from: string; to: string }
   | { kind: 'custody'; item: string; from: string | null; to: string }
-  | { kind: 'fact'; category: string; text: string; private: boolean }
+  | ({ kind: 'fact'; category: string; text: string } & Learned)
   /** What an NPC was ruled to tell (ADR 0024, R4): the authored text, true or not, nothing more. */
-  | { kind: 'told'; name: string; text: string; private: boolean }
+  | ({ kind: 'told'; name: string; text: string } & Learned)
   | { kind: 'revealed'; regionNames: string[] }
   /** A party-visible declared state value changed (ADR 0024); GM-only state never appears. */
   | { kind: 'state'; label: string; value: string };
@@ -141,7 +150,11 @@ export interface NarrationContext {
   readonly recent: readonly Exchange[];
   /** The GM's own words for a declined action (path E). */
   readonly declineReason?: string;
-  readonly holder: Holder;
+  /**
+   * Who hears this narration, apart from who learns what (ADR 0026): the party (the whole table)
+   * unless an outcome is to be narrated privately, then the acting character's player alone.
+   */
+  readonly audience: Holder;
 }
 
 const OUTCOME_EVENTS: ReadonlySet<GameEvent['type']> = new Set([
@@ -219,6 +232,10 @@ export function narrationContext(
     reason: record.terminal?.reason ?? 'resolved',
     notice: '',
   };
+  const learned = (payload: { holder: Holder; private: boolean }): Learned =>
+    payload.holder.kind === 'character'
+      ? { knownBy: nameOf(payload.holder.characterId), private: payload.private }
+      : { private: false };
   for (const event of events) {
     switch (event.type) {
       case 'NpcAttitudeChanged':
@@ -236,7 +253,7 @@ export function narrationContext(
             kind: 'discovery',
             name: secret.name,
             clue: secret.clue,
-            private: event.payload.holder.kind !== 'party',
+            ...learned(event.payload),
           });
         }
         break;
@@ -272,7 +289,7 @@ export function narrationContext(
           kind: 'told',
           name: nameOf(event.payload.npcId),
           text: event.payload.text,
-          private: event.payload.holder.kind !== 'party',
+          ...learned(event.payload),
         });
         break;
       case 'FactRecorded':
@@ -280,7 +297,7 @@ export function narrationContext(
           kind: 'fact',
           category: event.payload.category,
           text: event.payload.text,
-          private: event.payload.holder.kind !== 'party',
+          ...learned(event.payload),
         });
         break;
       case 'RegionsRevealed':
@@ -347,8 +364,10 @@ export function narrationContext(
   const knowledge = outcomes.filter(
     (o) => o.kind === 'discovery' || o.kind === 'fact' || o.kind === 'told',
   );
-  const isPrivate = knowledge.length > 0 && knowledge.every((o) => 'private' in o && o.private);
-  const holder: Holder = isPrivate
+  // The table hears everything unless an outcome is explicitly private; then the whole narration
+  // goes to the actor's player alone, so the private part cannot reach anyone else (ADR 0026).
+  const isPrivate = knowledge.some((o) => 'private' in o && o.private);
+  const audience: Holder = isPrivate
     ? { kind: 'character', characterId: record.actorId }
     : { kind: 'party' };
 
@@ -376,14 +395,18 @@ export function narrationContext(
       const secret = world.adventure.secrets.find((candidate) => candidate.id === secretId);
       return secret ? [{ title: secret.name, text: secret.clue }] : [];
     }),
-    // What NPCs already told the recipients, so a repeated question is answered the same way
-    // (ADR 0024, R4). Only what the holder heard: the party's, and the actor's own when private.
-    ...[
-      knowledgeOf(state, 'party'),
-      ...(holder.kind === 'character' ? [knowledgeOf(state, holderKey(holder))] : []),
-    ].flatMap((record) =>
-      record.told.map((told) => ({ title: `${nameOf(told.npcId)} said`, text: told.text })),
-    ),
+    // What NPCs already told the party or the actor, so a repeated question is answered the same
+    // way (ADR 0024, R4). The actor's privately presented words only in a private narration.
+    ...knowledgeOf(state, 'party').told.map((told) => ({
+      title: `${nameOf(told.npcId)} said`,
+      text: told.text,
+    })),
+    ...knowledgeOf(state, `character:${record.actorId}`)
+      .told.filter((told) => audience.kind === 'character' || !told.private)
+      .map((told) => ({
+        title: `${nameOf(told.npcId)} said to ${actor ? creatureName(world, actor) : record.actorId}`,
+        text: told.text,
+      })),
   ];
   const ruled = ending.reason !== 'declined' && ending.status === 'resolved';
   const carrierOf = (objectId: string): { carriedBy?: string } => {
@@ -460,7 +483,7 @@ export function narrationContext(
     ...(interactionText !== undefined ? { interactionText } : {}),
     recent: recentConversation(world, state, record.id),
     ...(declineReason ? { declineReason } : {}),
-    holder,
+    audience,
   };
 }
 
@@ -491,7 +514,9 @@ export function outcomeLine(outcome: NarratedOutcome): string {
     case 'attitude':
       return `${outcome.name} is now ${outcome.to}.`;
     case 'discovery':
-      return `Discovered: ${outcome.name}. ${outcome.clue}`;
+      return outcome.knownBy
+        ? `${outcome.knownBy} realizes: ${outcome.name}. ${outcome.clue}`
+        : `Discovered: ${outcome.name}. ${outcome.clue}`;
     case 'object':
       return `The ${outcome.name.toLowerCase()} is ${STATE_WORDS[outcome.to]}.`;
     case 'effect':
@@ -507,7 +532,9 @@ export function outcomeLine(outcome: NarratedOutcome): string {
     case 'fact':
       return outcome.text;
     case 'told':
-      return `${outcome.name}: "${outcome.text}"`;
+      return outcome.knownBy
+        ? `${outcome.name}, to ${outcome.knownBy}: "${outcome.text}"`
+        : `${outcome.name}: "${outcome.text}"`;
     case 'revealed':
       return `Now in view: ${outcome.regionNames.join(', ')}.`;
     case 'state':

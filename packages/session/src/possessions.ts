@@ -43,25 +43,64 @@ export function itemLabel(world: SessionWorld, item: ItemRef): string {
 }
 
 /**
- * Items the party has seen change hands, by item, with who gave each away last. What the party
- * saw is safe to narrate; what an NPC holds unseen is not.
+ * The party's witnessed handovers (party knowledge), oldest first. What the party saw is safe to
+ * narrate; what an NPC holds unseen is not.
  */
 export function witnessedHandovers(
   state: SessionState,
-): Map<string, { readonly item: ItemRef; readonly from: string | null; readonly to: string }> {
-  const last = new Map<string, { item: ItemRef; from: string | null; to: string }>();
-  for (const handover of knowledgeOf(state, 'party').handovers) {
-    last.set(itemKey(handover.item), handover);
-  }
-  return last;
+): readonly { readonly item: ItemRef; readonly from: string | null; readonly to: string }[] {
+  return knowledgeOf(state, 'party').handovers;
+}
+
+/**
+ * The last handover of this item the party saw this creature take part in, if any. Several
+ * creatures may hold copies of one key: seeing one copy change hands says nothing about the others,
+ * so what is visible is judged per holder, never per item.
+ */
+function lastSeenWith(
+  state: SessionState,
+  creatureId: string,
+  item: ItemRef,
+): { readonly from: string | null; readonly to: string } | undefined {
+  const key = itemKey(item);
+  return witnessedHandovers(state).findLast(
+    (handover) =>
+      itemKey(handover.item) === key &&
+      (handover.from === creatureId || handover.to === creatureId),
+  );
+}
+
+/**
+ * Whether the party can know that this creature holds this item now (it does hold it): a party
+ * character's own things; what the party last saw it receive; or, with no handover of it seen,
+ * what its authored `carrying` shows. An item it was last seen giving away and holds again unseen
+ * is not visible.
+ */
+function holdingVisible(
+  world: SessionWorld,
+  state: SessionState,
+  creatureId: string,
+  item: ItemRef,
+): boolean {
+  if (state.creatures[creatureId]?.faction === 'party') return true;
+  const seen = lastSeenWith(state, creatureId, item);
+  if (seen) return seen.to === creatureId;
+  return describedCarrying(world, creatureId).has(itemKey(item));
+}
+
+function describedCarrying(world: SessionWorld, creatureId: string): Map<string, string> {
+  const placement = world.adventure.placements.find((p) => p.entityId === creatureId);
+  return new Map(
+    (placement?.npc?.carrying ?? []).map((entry) => [itemKey(entry.item), entry.looks]),
+  );
 }
 
 /**
  * What a creature visibly has and has given up, as the party can know it (recipient-safe):
  *
- * - `carrying`: what it holds now that the party has seen (a party character's own items; an
- *   NPC's items the party saw change hands, or that its authored `carrying` describes);
- * - `handedOver`: items the party saw leave it that it no longer holds, with who has them now.
+ * - `carrying`: what it holds now that the party can know of (see `holdingVisible`);
+ * - `handedOver`: items the party last saw it give away and that it no longer holds, with those
+ *   of their holders the party can know of. Other holders of a copy stay unnamed.
  *
  * An NPC may still remember, resent or want back what it handed over; it never still holds it.
  */
@@ -77,29 +116,26 @@ export function visiblePossessions(
     readonly heldBy: string[];
   }[];
 } {
-  const creature = state.creatures[creatureId];
-  const seen = witnessedHandovers(state);
-  const placement = world.adventure.placements.find((p) => p.entityId === creatureId);
-  const described = new Map(
-    (placement?.npc?.carrying ?? []).map((entry) => [itemKey(entry.item), entry.looks]),
-  );
+  const described = describedCarrying(world, creatureId);
   const carrying = itemsHeldBy(world, state, creatureId)
+    .filter((item) => holdingVisible(world, state, creatureId, item))
+    .map((item) => ({ item, label: described.get(itemKey(item)) ?? itemLabel(world, item) }));
+  const given = new Map<string, ItemRef>();
+  for (const handover of witnessedHandovers(state)) {
+    if (handover.from === creatureId) given.set(itemKey(handover.item), handover.item);
+  }
+  const handedOver = [...given.values()]
     .filter(
       (item) =>
-        creature?.faction === 'party' || seen.has(itemKey(item)) || described.has(itemKey(item)),
+        lastSeenWith(state, creatureId, item)?.from === creatureId &&
+        !holdersOfItem(world, state, item).includes(creatureId),
     )
-    .map((item) => ({ item, label: described.get(itemKey(item)) ?? itemLabel(world, item) }));
-  const handedOver = [...seen.values()]
-    .filter(
-      (handover) =>
-        knowledgeOf(state, 'party').handovers.some(
-          (h) => h.from === creatureId && itemKey(h.item) === itemKey(handover.item),
-        ) && !holdersOfItem(world, state, handover.item).includes(creatureId),
-    )
-    .map((handover) => ({
-      item: handover.item,
-      label: itemLabel(world, handover.item),
-      heldBy: holdersOfItem(world, state, handover.item),
+    .map((item) => ({
+      item,
+      label: itemLabel(world, item),
+      heldBy: holdersOfItem(world, state, item).filter((holder) =>
+        holdingVisible(world, state, holder, item),
+      ),
     }));
   return { carrying, handedOver };
 }

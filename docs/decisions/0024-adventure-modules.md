@@ -380,7 +380,7 @@ R4b (room-scoped retrieval, budget, primer caching, `contextRichness`, `authorin
   `custody`): what an NPC knows is content, not GM style. The session refuses a topic the NPC does
   not hold (another NPC's, the GM's, one in `doesNotKnow`), an NPC the actor is not dealing with,
   and a knocked-out NPC. It records `TopicTold` with the authored text for the holder (`party`, or
-  the actor for a private word) in `KnowledgeRecord.told`; a topic with a `secretId` also
+  the actor alone, such as a whisper) in `KnowledgeRecord.told`; a topic with a `secretId` also
   discovers that secret. A topic the holder already heard is "no change", so asking again needs
   no roll. The bound `{ category: 'tell', npcId, topics }` lets a persuasion check commit what
   success may reveal. Whether a told text is true never leaves the server.
@@ -391,6 +391,10 @@ R4b (room-scoped retrieval, budget, primer caching, `contextRichness`, `authorin
   `tell` is interpreted and narrated separately (path C), since the topic's text is not in a
   narration-safe context.
 - Protocol 10: `TopicTold`, and journal entries of kind `told` (title: the NPC's name).
+- **Review corrections (2026-12-16).** Who learns a topic is apart from who hears the narration
+  (ADR 0026). A tell to the actor alone is narrated to the whole table by default, and only that
+  character learns it. `private: true` narrates it to its player alone, and is accepted only for
+  knowledge the actor alone keeps.
 
 **Possessions and other mutable facts (R4a, from a live regression, 2026-12-16).** In the Old
 Crypt a character took a key from an NPC; a later narration had the NPC still clutching it. Root
@@ -413,9 +417,13 @@ could not be stale after it. The generic correction, for every adventure and cre
   it.
 - **Every context carries the facts.** Adjudication and narration contexts list, per creature,
   `carrying` (what it holds now that the party can know: a party character's items, an NPC's items
-  the party saw change hands, or that its authored `carrying` describes) and `handedOver` (what it
-  was seen to give up, with who has it now); narration also gets each creature's `effects`.
-  Unseen NPC holdings stay adjudication-only (`carriesKeyTo`). Prompts state that these facts
+  the party last saw it receive, or, with no handover seen, what its authored `carrying`
+  describes) and `handedOver` (what it was last seen to give up, with those holders the party can
+  know of); narration also gets each creature's `effects`. Visibility is judged per holder and
+  item, never per item alone: several creatures may hold copies of one key, and seeing one copy
+  change hands discloses no other holder (review correction, 2026-12-16). Unseen NPC holdings
+  stay adjudication-only (`carriesKeyTo`). The owner approved both `npc.carrying` and keeping
+  unseen holdings to authorized adjudication contexts (2026-12-16). Prompts state that these facts
   outrank descriptions, GM notes and earlier prose, with no named items or characters.
 - **Authoring convention.** An NPC's `description` is enduring appearance and manner, never
   possessions or condition. An optional `carrying: [{ item, looks }]` describes what it visibly

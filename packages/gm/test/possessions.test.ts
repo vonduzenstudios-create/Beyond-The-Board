@@ -19,6 +19,28 @@ function fixture(): ContentBundle {
   return result.bundle;
 }
 
+/** The same fixture where the keeper holds a second, undescribed copy of the chest key. */
+function twoCopies(): ContentBundle {
+  const raw = knowledgeRawContent();
+  const result = loadContent({
+    ...raw,
+    adventures: raw.adventures.map((entry) => {
+      const data = entry.data as Record<string, unknown>;
+      return {
+        ...entry,
+        data: {
+          ...data,
+          objects: (data['objects'] as Record<string, unknown>[]).map((object) =>
+            object['id'] === 'chest' ? { ...object, keyHolders: ['guard', 'keeper'] } : object,
+          ),
+        },
+      };
+    }),
+  });
+  if (!result.ok) throw new Error(result.problems.map((p) => p.message).join('\n'));
+  return result.bundle;
+}
+
 function withRealGms(): ContentBundle {
   const real = realContent();
   return {
@@ -228,5 +250,86 @@ describe('possessions follow the ownership record, not descriptions (ADR 0024 R4
       ]);
       expect(guard.carrying, gameMasterId).toBeUndefined();
     }
+  });
+
+  it('seeing one copy of a key change hands discloses no other holder of a copy', async () => {
+    const content = twoCopies();
+    const { t, provider } = playtest('alpha', content);
+    const keeperSees = () => visiblePossessions(t.session.world, t.state, 'keeper');
+    expect(keeperSees()).toEqual({ carrying: [], handedOver: [] });
+
+    // The guard's copy is lifted, in view. The keeper's copy stays unknown to the party.
+    await liftKey(t, provider);
+    expect(t.state.keys?.['chest']?.slice().sort()).toEqual(['hero-1', 'keeper']);
+    expect(keeperSees()).toEqual({ carrying: [], handedOver: [] });
+    expect(visiblePossessions(t.session.world, t.state, 'guard').handedOver).toEqual([
+      { item: chestKey, label: 'the key to the chest', heldBy: ['hero-1'] },
+    ]);
+    let seen: NarrationContext | undefined;
+    provider.adjudicateOnce.push(
+      answer({ kind: 'resolve_without_roll', purpose: 'converse', consequences: [] }),
+    );
+    provider.narrateOnce.push((context) => {
+      seen = context;
+      return says('The keeper shrugs.')();
+    });
+    const talk = t.declare('Do you have a key, keeper?', 'talk', ['keeper'], 'hero-2');
+    await t.settle();
+    const keeper = seen!.scene.creatures.find((creature) => creature.id === 'keeper')!;
+    expect(keeper.carrying).toBeUndefined();
+    expect(seen!.scene.creatures.find((c) => c.id === 'guard')!.handedOver).toEqual([
+      { item: 'the key to the chest', heldBy: ['hero'] },
+    ]);
+    // The adjudicating GM, which is authorized, still sees the keeper's copy.
+    const record = t.state.adjudications[String(talk)]!;
+    const { context } = adjudicationContext(t.session.world, t.state, record, 1, 'A');
+    expect(context.scene.creatures.find((c) => c.id === 'keeper')!.carriesKeyTo).toContain('chest');
+
+    // The keeper hands over their copy in view: now that handover is known, and nothing more.
+    provider.adjudicateOnce.push(
+      answer({
+        kind: 'resolve_without_roll',
+        purpose: 'give',
+        consequences: [{ category: 'custody', item: chestKey, from: 'keeper', to: 'hero-2' }],
+      }),
+    );
+    t.declare('Could I borrow your key?', 'talk', ['keeper'], 'hero-2');
+    await t.settle();
+    expect(keeperSees()).toEqual({
+      carrying: [],
+      handedOver: [{ item: chestKey, label: 'the key to the chest', heldBy: ['hero-1', 'hero-2'] }],
+    });
+
+    // Returned in view: the keeper visibly holds it again; the guard's loss is unchanged.
+    provider.adjudicateOnce.push(
+      answer({
+        kind: 'resolve_without_roll',
+        purpose: 'give',
+        consequences: [{ category: 'custody', item: chestKey, from: 'hero-2', to: 'keeper' }],
+      }),
+    );
+    t.declare('Here is your key back.', 'interact', ['keeper'], 'hero-2');
+    await t.settle();
+    const after = {
+      keeper: keeperSees(),
+      guard: visiblePossessions(t.session.world, t.state, 'guard'),
+    };
+    expect(after.keeper).toEqual({
+      carrying: [{ item: chestKey, label: 'the key to the chest' }],
+      handedOver: [],
+    });
+    expect(after.guard.handedOver).toEqual([
+      { item: chestKey, label: 'the key to the chest', heldBy: ['hero-1', 'keeper'] },
+    ]);
+
+    // The same after save and restore.
+    const save = createSaveFile(t.session);
+    const restored = restoreSession(JSON.parse(JSON.stringify(save)), content);
+    if (!restored.ok) throw new Error(restored.problems.join('\n'));
+    const state = restored.session.getState();
+    expect({
+      keeper: visiblePossessions(restored.session.world, state, 'keeper'),
+      guard: visiblePossessions(restored.session.world, state, 'guard'),
+    }).toEqual(after);
   });
 });

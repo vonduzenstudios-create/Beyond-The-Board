@@ -107,6 +107,15 @@ export type ActionPurpose = z.infer<typeof ActionPurposeSchema>;
 export const KnownBySchema = z.enum(['party', 'actor']);
 export type KnownBy = z.infer<typeof KnownBySchema>;
 
+/**
+ * Presentation, kept apart from who learns it (shared storytelling, ADR 0026): by default the
+ * whole table hears the narration, even of a whisper to one character, while only the holder
+ * learns it in character. `true` narrates it to the acting character's player alone: secret
+ * instructions, personal objectives, deliberate GM discretion. Only knowledge the acting character
+ * alone keeps (knownBy "actor") can be private.
+ */
+const PrivateSchema = z.boolean().default(false);
+
 const GmText = z.string().trim().min(1).max(280);
 
 /** Categories whose consequence is a recorded fact: campaign memory with no other mechanics. */
@@ -130,6 +139,7 @@ export const ConsequenceSchema = z.discriminatedUnion('category', [
     category: z.literal('discovery'),
     secretId: ContentIdSchema,
     knownBy: KnownBySchema.default('party'),
+    private: PrivateSchema,
   }),
   z.object({
     category: z.literal('environment'),
@@ -180,6 +190,7 @@ export const ConsequenceSchema = z.discriminatedUnion('category', [
     npcId: ContentIdSchema,
     topic: z.string().trim().min(1).max(60),
     knownBy: KnownBySchema.default('party'),
+    private: PrivateSchema,
   }),
   ...FACT_CATEGORIES.map((category) =>
     z.object({
@@ -188,6 +199,7 @@ export const ConsequenceSchema = z.discriminatedUnion('category', [
       subjectIds: z.array(ContentIdSchema).max(4).default([]),
       text: GmText,
       knownBy: KnownBySchema.default('party'),
+      private: PrivateSchema,
     }),
   ),
 ]);

@@ -312,6 +312,8 @@ export function applicabilityProblem(
   const actor = state.creatures[actorId];
   if (!actor) return impossible('The actor is gone.');
   const { targetIds } = scope;
+  const presented = presentationProblem(world, consequence, actorId);
+  if (presented) return presented;
   switch (consequence.category) {
     case 'npc-attitude': {
       const npc = state.creatures[consequence.npcId];
@@ -436,6 +438,32 @@ export function applicabilityProblem(
   }
 }
 
+/**
+ * Private presentation (ADR 0026) is for knowledge the acting character alone keeps: what the
+ * whole party learns is narrated to the whole table.
+ */
+function presentationProblem(
+  world: SessionWorld,
+  consequence: Consequence,
+  actorId: string,
+): Problem | undefined {
+  if (!('private' in consequence) || !consequence.private) return undefined;
+  let alone = consequence.knownBy === 'actor';
+  if (consequence.category === 'discovery') {
+    const secret = world.adventure.secrets.find(
+      (candidate) => candidate.id === consequence.secretId,
+    );
+    alone =
+      secret !== undefined &&
+      discoveryHolder(secret.kind, consequence.knownBy, actorId).kind === 'character';
+  }
+  return alone
+    ? undefined
+    : impossible(
+        'Only what the acting character alone learns (knownBy "actor") can be narrated privately; what the party learns, or a door or object on the shared map, is narrated to everyone.',
+      );
+}
+
 type Tell = Extract<Consequence, { category: 'tell' }>;
 
 function tellHolder(consequence: Tell, actorId: string): Holder {
@@ -503,7 +531,13 @@ function tellEvents(
   const events: PendingEvent[] = [
     {
       type: 'TopicTold',
-      payload: { npcId: consequence.npcId, topic: consequence.topic, text, holder },
+      payload: {
+        npcId: consequence.npcId,
+        topic: consequence.topic,
+        text,
+        holder,
+        private: consequence.private,
+      },
       audience: { kind: 'holders', holders: [holder] },
     },
   ];
@@ -518,6 +552,7 @@ function tellEvents(
           clue: secret.clue,
           locationId: secret.locationId,
           holder: secretHolder,
+          private: consequence.private && secretHolder.kind === 'character',
         },
         audience: { kind: 'holders', holders: [secretHolder] },
       });
@@ -534,7 +569,12 @@ function toldDiscovery(world: SessionWorld, consequence: Consequence): Consequen
   const secretId = held?.kind === 'knows' ? held.entry.secretId : undefined;
   return secretId === undefined
     ? undefined
-    : { category: 'discovery', secretId, knownBy: consequence.knownBy };
+    : {
+        category: 'discovery',
+        secretId,
+        knownBy: consequence.knownBy,
+        private: consequence.private,
+      };
 }
 
 function discoveryHolder(
@@ -582,6 +622,7 @@ function eventsFor(
             clue: secret.clue,
             locationId: secret.locationId,
             holder,
+            private: consequence.private,
           },
           audience: { kind: 'holders', holders: [holder] },
         },
@@ -660,6 +701,7 @@ function eventsFor(
             subjectIds: [...consequence.subjectIds],
             text: consequence.text,
             holder,
+            private: consequence.private,
             rememberedBy: perceivers(world, state, actorId, consequence.subjectIds),
           },
           audience: { kind: 'holders', holders: [holder] },

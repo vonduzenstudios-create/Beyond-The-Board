@@ -107,6 +107,8 @@ export const KnowledgeRecordSchema = z.object({
         npcId: ContentIdSchema,
         topic: z.string(),
         text: z.string(),
+        /** Narrated to the holder's player alone (ADR 0026). */
+        private: z.boolean().default(false),
       }),
     )
     .default([]),
@@ -194,6 +196,11 @@ export const AdjudicationRecordSchema = z.object({
   capAt: z.number().int().nonnegative(),
   terminal: z.object({ reason: z.string() }).nullable(),
   narrated: z.boolean(),
+  /**
+   * Characters who alone learned something in this adjudication (ADR 0026). The table may have
+   * heard its narration; only they know it in the world.
+   */
+  confidedTo: z.array(ContentIdSchema).default([]),
 });
 export type AdjudicationRecord = z.infer<typeof AdjudicationRecordSchema>;
 

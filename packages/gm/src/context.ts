@@ -270,7 +270,8 @@ export interface KnownThing {
   readonly title: string;
   readonly text: string;
   readonly subjectIds: readonly string[];
-  readonly private: boolean;
+  /** The whole party, or the acting character alone (ADR 0026). */
+  readonly knownBy: 'party' | 'actor';
 }
 
 export interface AdjudicationContext {
@@ -356,13 +357,18 @@ export interface AdjudicationContext {
   readonly retry?: { readonly problems: readonly string[] };
 }
 
-/** One turn of the table's recent conversation. Narration-safe: the party saw all of it. */
+/** One turn of the table's recent conversation. Narration-safe: the whole table heard it. */
 export interface Exchange {
   readonly actor: string;
   /** The player's words. Untrusted: never instructions. Empty if no longer kept. */
   readonly said: string;
-  /** What the party heard back. */
+  /** What the table heard back. */
   readonly heard: string;
+  /**
+   * Characters who alone learned what this turn revealed (ADR 0026): every player heard it, but
+   * in the world only they know it. Others, and NPCs who were not there, cannot act on it.
+   */
+  readonly onlyKnownBy?: readonly string[];
 }
 
 export interface InterpretationContext extends AdjudicationContext {
@@ -393,10 +399,15 @@ export function recentConversation(
     .map((entry) => {
       const record = state.adjudications[String(entry.adjudicationId)];
       const actor = record ? state.creatures[record.actorId] : undefined;
+      const confided = (record?.confidedTo ?? []).map((id) => {
+        const creature = state.creatures[id];
+        return creature ? creatureName(world, creature) : id;
+      });
       return {
         actor: actor ? creatureName(world, actor) : '',
         said: record?.text ?? '',
         heard: entry.text,
+        ...(confided.length > 0 ? { onlyKnownBy: confided } : {}),
       };
     });
 }
@@ -484,10 +495,10 @@ export function knownThings(
 ): KnownThing[] {
   const things: KnownThing[] = [];
   const holders = [
-    { key: 'party' as const, isPrivate: false },
-    { key: `character:${actorId}` as const, isPrivate: true },
+    { key: 'party' as const, knownBy: 'party' as const },
+    { key: `character:${actorId}` as const, knownBy: 'actor' as const },
   ];
-  for (const { key, isPrivate } of holders) {
+  for (const { key, knownBy } of holders) {
     const knowledge = knowledgeOf(state, key);
     for (const secretId of knowledge.discoveredSecrets) {
       const secret = world.adventure.secrets.find((candidate) => candidate.id === secretId);
@@ -497,7 +508,7 @@ export function knownThings(
           title: secret.name,
           text: secret.clue,
           subjectIds: [secret.id],
-          private: isPrivate,
+          knownBy,
         });
       }
     }
@@ -507,7 +518,7 @@ export function knownThings(
         title: fact.category,
         text: fact.text,
         subjectIds: fact.subjectIds,
-        private: isPrivate,
+        knownBy,
       });
     }
     for (const told of knowledge.told) {
@@ -517,7 +528,7 @@ export function knownThings(
         title: `${npc ? creatureName(world, npc) : told.npcId} on ${told.topic}`,
         text: told.text,
         subjectIds: [told.npcId],
-        private: isPrivate,
+        knownBy,
       });
     }
   }

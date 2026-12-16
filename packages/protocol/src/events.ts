@@ -214,6 +214,8 @@ export const SecretDiscoveredEventSchema = event(
     clue: z.string(),
     locationId: ContentIdSchema,
     holder: HolderSchema,
+    /** Narrated to the holder's player alone (ADR 0026); otherwise the table hears it. */
+    private: z.boolean().default(false),
   }),
 );
 
@@ -244,6 +246,8 @@ export const FactRecordedEventSchema = event(
     subjectIds: z.array(ContentIdSchema),
     text: z.string(),
     holder: HolderSchema,
+    /** Narrated to the holder's player alone (ADR 0026); otherwise the table hears it. */
+    private: z.boolean().default(false),
     /**
      * NPC subjects who remember it: those who could perceive the action (ADR 0023). Absent in
      * events from before it was recorded: then every NPC subject remembers it.
@@ -314,6 +318,8 @@ export const TopicToldEventSchema = event(
     topic: z.string(),
     text: z.string(),
     holder: HolderSchema,
+    /** Narrated to the holder's player alone (ADR 0026); otherwise the table hears it. */
+    private: z.boolean().default(false),
   }),
 );
 

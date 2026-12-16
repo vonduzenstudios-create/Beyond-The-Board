@@ -277,6 +277,8 @@ Missing, with where each belongs:
   rewards with NPC memory, companions' own inventories.
 - **Phase 11, polish:** the inventory and equipment panels in the vision's interface list.
 
-Decisions for the owner when phase 6 is planned: whether item instances replace `carriedBy` and
+Approved 2026-12-16: the optional `npc.carrying` field, and unseen NPC possessions kept to
+authorized adjudication contexts. Left for later, as recorded here. Decisions for the owner when
+phase 6 is planned: whether item instances replace `carriedBy` and
 `keys` in saves (with a migration) or sit beside them; whether keys become ordinary items; and how
 much of an NPC's unseen inventory a GM context may list.

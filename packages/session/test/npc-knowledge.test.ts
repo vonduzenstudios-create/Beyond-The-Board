@@ -140,6 +140,39 @@ describe('NPC knowledge and tell (ADR 0024 R4)', () => {
     expect(seenBy(t, 'guest')).toContain('miller');
   });
 
+  it('a whisper is narrated to the table, while only the character learns it (ADR 0026)', () => {
+    const t = table();
+    const a = t.declare('host', 'hero-1', 'talk', ['keeper'], 'Quietly: who rang the bell?')!;
+    t.ok(say(t, a, [tell('keeper', 'bell ringer', 'actor')]));
+    t.narrateAndComplete(a, 'The keeper leans close to whisper.');
+    // Everyone hears the narration ...
+    for (const playerId of ['host', 'guest']) {
+      expect(t.session.projectFor(playerId).chronicle.map((entry) => entry.text)).toContain(
+        'The keeper leans close to whisper.',
+      );
+    }
+    // ... but the knowledge, its event and its journal entry are hero-1's alone.
+    expect(t.state.adjudications[String(a)]?.confidedTo).toEqual(['hero-1']);
+    expect(seenBy(t, 'host')).toContain('the miller who rang the bell');
+    expect(seenBy(t, 'guest')).not.toContain('miller');
+    expect(t.session.projectFor('guest').journal).toEqual([]);
+  });
+
+  it('presents privately only what the acting character alone learns (ADR 0026)', () => {
+    const t = table();
+    const a = t.declare('host', 'hero-1', 'talk', ['keeper'], 'Who rang the bell?')!;
+    expect(
+      message(say(t, a, [{ ...tell('keeper', 'bell ringer', 'party'), private: true }])),
+    ).toMatch(/narrated privately/);
+    const result = t.ok(say(t, a, [{ ...tell('keeper', 'bell ringer', 'actor'), private: true }]));
+    const told = result.batches
+      .flatMap((batch) => batch.events)
+      .find((recorded) => recorded.event.type === 'TopicTold')!;
+    expect(told.event.payload).toMatchObject({ private: true });
+    expect(t.state.knowledge['character:hero-1']?.told[0]).toMatchObject({ private: true });
+    expect(seenBy(t, 'guest')).not.toContain('miller');
+  });
+
   it('takes persuading for a guarded topic, and telling it reveals its secret', () => {
     const t = table();
     const a = t.declare('host', 'hero-1', 'persuade', ['guard'], 'Is there another way down?')!;
