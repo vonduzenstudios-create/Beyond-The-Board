@@ -49,7 +49,10 @@
                 "purposes": ["question", "converse"],
                 "stateChange": "allowed",
                 "check": "unnecessary",
-                "approaches": ["Mabel lists the stolen food", "Mabel answers and turns to Edmund"],
+                "approaches": [
+                  "Mabel lists the stolen food",
+                  "Mabel answers and turns to Edmund"
+                ],
                 "permitted": [
                   {
                     "kind": "topic",
@@ -225,7 +228,10 @@
                 "purposes": ["question", "converse"],
                 "stateChange": "allowed",
                 "check": "unnecessary",
-                "approaches": ["Mabel blames a supplier", "Mabel admits she does not know"],
+                "approaches": [
+                  "Mabel blames a supplier",
+                  "Mabel admits she does not know"
+                ],
                 "permitted": [
                   {
                     "kind": "topic",
@@ -780,7 +786,10 @@
                 "purposes": ["force", "operate"],
                 "stateChange": "required",
                 "check": "unnecessary",
-                "approaches": ["the bells jangle and someone beyond hears", "the line parts"],
+                "approaches": [
+                  "the bells jangle and someone beyond hears",
+                  "the line parts"
+                ],
                 "permitted": [
                   {
                     "kind": "state",
@@ -1131,7 +1140,10 @@
                 "purposes": ["question", "converse"],
                 "stateChange": "allowed",
                 "check": "unnecessary",
-                "approaches": ["Oswald admits it with polite embarrassment", "Oswald explains why"],
+                "approaches": [
+                  "Oswald admits it with polite embarrassment",
+                  "Oswald explains why"
+                ],
                 "permitted": [
                   {
                     "kind": "topic",
@@ -1635,7 +1647,10 @@
                 "purposes": ["operate"],
                 "stateChange": "allowed",
                 "check": "expected",
-                "approaches": ["a Dexterity check with thieves' tools", "the lock gives or jams"],
+                "approaches": [
+                  "a Dexterity check with thieves' tools",
+                  "the lock gives or jams"
+                ],
                 "permitted": [
                   {
                     "kind": "object",
