@@ -1,10 +1,12 @@
 import type { CreatureTemplate } from '@btb/content';
 import {
   ABILITY_NAMES,
-  abilityModifier,
+  abilitySummary,
   AbilitySchema,
   SKILL_ABILITIES,
   skillName,
+  skillProficiency,
+  skillTotals,
   type Ability,
   type Skill,
 } from '@btb/rules';
@@ -34,28 +36,24 @@ export interface CharacterSheet {
 }
 
 export function characterSheet(entityId: string, template: CreatureTemplate): CharacterSheet {
-  const proficiencyBonus = template.proficiencyBonus;
-  const proficient = new Set(template.skillProficiencies);
-  const score = (ability: Ability): number => template.abilities?.[ability] ?? 10;
+  const abilities = abilitySummary(template);
+  const totals = skillTotals(template);
   return {
     entityId,
     name: template.name,
     description: template.description,
-    proficiencyBonus,
+    proficiencyBonus: template.proficiencyBonus,
     abilities: AbilitySchema.options.map((ability) => ({
       ability,
       name: ABILITY_NAMES[ability],
-      score: score(ability),
-      modifier: abilityModifier(score(ability)),
+      ...abilities[ability],
     })),
     skills: (Object.keys(SKILL_ABILITIES) as Skill[]).map((skill) => ({
       skill,
       name: skillName(skill),
       ability: ABILITY_NAMES[SKILL_ABILITIES[skill]].slice(0, 3),
-      total:
-        abilityModifier(score(SKILL_ABILITIES[skill])) +
-        (proficient.has(skill) ? proficiencyBonus : 0),
-      proficient: proficient.has(skill),
+      total: totals[skill],
+      proficient: skillProficiency(template, skill) !== 'none',
     })),
   };
 }

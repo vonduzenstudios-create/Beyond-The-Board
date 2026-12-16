@@ -1,0 +1,1681 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`ability check modifiers (C1a regression, recorded before the refactor) > consumes inspired and hindered as before 1`] = `
+{
+  "both": {
+    "advantage": true,
+    "consumed": [
+      "inspired",
+      "hindered",
+    ],
+    "disadvantage": true,
+  },
+  "inspired": {
+    "advantage": true,
+    "consumed": [
+      "inspired",
+    ],
+    "disadvantage": false,
+  },
+}
+`;
+
+exports[`ability check modifiers (C1a regression, recorded before the refactor) > gives advantage for Help only from a helper proficient in the skill 1`] = `
+{
+  "ability only": {
+    "byHero": {
+      "advantage": false,
+      "consumed": [],
+      "disadvantage": false,
+    },
+    "byLocksmith": {
+      "advantage": false,
+      "consumed": [],
+      "disadvantage": false,
+    },
+  },
+  "committed disadvantage": {
+    "byHero": {
+      "advantage": false,
+      "consumed": [],
+      "disadvantage": true,
+    },
+    "byLocksmith": {
+      "advantage": false,
+      "consumed": [],
+      "disadvantage": true,
+    },
+  },
+  "proficient skill, unusual ability": {
+    "byHero": {
+      "advantage": true,
+      "consumed": [],
+      "disadvantage": false,
+    },
+    "byLocksmith": {
+      "advantage": false,
+      "consumed": [],
+      "disadvantage": false,
+    },
+  },
+  "proficient skill, usual ability": {
+    "byHero": {
+      "advantage": true,
+      "consumed": [],
+      "disadvantage": false,
+    },
+    "byLocksmith": {
+      "advantage": false,
+      "consumed": [],
+      "disadvantage": false,
+    },
+  },
+  "situational bonus": {
+    "byHero": {
+      "advantage": true,
+      "consumed": [],
+      "disadvantage": false,
+    },
+    "byLocksmith": {
+      "advantage": false,
+      "consumed": [],
+      "disadvantage": false,
+    },
+  },
+  "situational penalty with advantage": {
+    "byHero": {
+      "advantage": true,
+      "consumed": [],
+      "disadvantage": false,
+    },
+    "byLocksmith": {
+      "advantage": true,
+      "consumed": [],
+      "disadvantage": false,
+    },
+  },
+  "skill not proficient": {
+    "byHero": {
+      "advantage": false,
+      "consumed": [],
+      "disadvantage": false,
+    },
+    "byLocksmith": {
+      "advantage": true,
+      "consumed": [],
+      "disadvantage": false,
+    },
+  },
+  "skill not proficient, unusual ability": {
+    "byHero": {
+      "advantage": false,
+      "consumed": [],
+      "disadvantage": false,
+    },
+    "byLocksmith": {
+      "advantage": true,
+      "consumed": [],
+      "disadvantage": false,
+    },
+  },
+  "tool alone, proficient": {
+    "byHero": {
+      "advantage": false,
+      "consumed": [],
+      "disadvantage": false,
+    },
+    "byLocksmith": {
+      "advantage": false,
+      "consumed": [],
+      "disadvantage": false,
+    },
+  },
+  "tool and skill proficient": {
+    "byHero": {
+      "advantage": true,
+      "consumed": [],
+      "disadvantage": false,
+    },
+    "byLocksmith": {
+      "advantage": true,
+      "consumed": [],
+      "disadvantage": false,
+    },
+  },
+  "tool and skill proficient, unusual ability": {
+    "byHero": {
+      "advantage": true,
+      "consumed": [],
+      "disadvantage": false,
+    },
+    "byLocksmith": {
+      "advantage": true,
+      "consumed": [],
+      "disadvantage": false,
+    },
+  },
+  "tool not proficient, nothing else": {
+    "byHero": {
+      "advantage": false,
+      "consumed": [],
+      "disadvantage": false,
+    },
+    "byLocksmith": {
+      "advantage": false,
+      "consumed": [],
+      "disadvantage": false,
+    },
+  },
+  "tool not proficient, skill proficient": {
+    "byHero": {
+      "advantage": true,
+      "consumed": [],
+      "disadvantage": false,
+    },
+    "byLocksmith": {
+      "advantage": false,
+      "consumed": [],
+      "disadvantage": false,
+    },
+  },
+  "tool proficient, skill not": {
+    "byHero": {
+      "advantage": false,
+      "consumed": [],
+      "disadvantage": false,
+    },
+    "byLocksmith": {
+      "advantage": false,
+      "consumed": [],
+      "disadvantage": false,
+    },
+  },
+}
+`;
+
+exports[`ability check modifiers (C1a regression, recorded before the refactor) > gives the same breakdown and dice for goblin 1`] = `
+{
+  "ability only": {
+    "advantage": {
+      "advantage": false,
+      "consumed": [],
+      "disadvantage": false,
+    },
+    "modifiers": [
+      {
+        "label": "Wisdom",
+        "provenance": "srd-5.2.1",
+        "value": 0,
+      },
+    ],
+    "request": {
+      "modifiers": [
+        {
+          "label": "Wisdom",
+          "provenance": "srd-5.2.1",
+          "value": 0,
+        },
+      ],
+      "purpose": "ability-check",
+      "terms": [
+        {
+          "count": 1,
+          "sides": 20,
+        },
+      ],
+    },
+  },
+  "committed disadvantage": {
+    "advantage": {
+      "advantage": false,
+      "consumed": [],
+      "disadvantage": true,
+    },
+    "modifiers": [
+      {
+        "label": "Strength",
+        "provenance": "srd-5.2.1",
+        "value": 0,
+      },
+    ],
+    "request": {
+      "modifiers": [
+        {
+          "label": "Strength",
+          "provenance": "srd-5.2.1",
+          "value": 0,
+        },
+      ],
+      "purpose": "ability-check",
+      "terms": [
+        {
+          "count": 2,
+          "keep": {
+            "count": 1,
+            "which": "lowest",
+          },
+          "sides": 20,
+        },
+      ],
+    },
+  },
+  "proficient skill, unusual ability": {
+    "advantage": {
+      "advantage": false,
+      "consumed": [],
+      "disadvantage": false,
+    },
+    "modifiers": [
+      {
+        "label": "Strength",
+        "provenance": "srd-5.2.1",
+        "value": 0,
+      },
+    ],
+    "request": {
+      "modifiers": [
+        {
+          "label": "Strength",
+          "provenance": "srd-5.2.1",
+          "value": 0,
+        },
+      ],
+      "purpose": "ability-check",
+      "terms": [
+        {
+          "count": 1,
+          "sides": 20,
+        },
+      ],
+    },
+  },
+  "proficient skill, usual ability": {
+    "advantage": {
+      "advantage": false,
+      "consumed": [],
+      "disadvantage": false,
+    },
+    "modifiers": [
+      {
+        "label": "Charisma",
+        "provenance": "srd-5.2.1",
+        "value": 0,
+      },
+    ],
+    "request": {
+      "modifiers": [
+        {
+          "label": "Charisma",
+          "provenance": "srd-5.2.1",
+          "value": 0,
+        },
+      ],
+      "purpose": "ability-check",
+      "terms": [
+        {
+          "count": 1,
+          "sides": 20,
+        },
+      ],
+    },
+  },
+  "situational bonus": {
+    "advantage": {
+      "advantage": false,
+      "consumed": [],
+      "disadvantage": false,
+    },
+    "modifiers": [
+      {
+        "label": "Charisma",
+        "provenance": "srd-5.2.1",
+        "value": 0,
+      },
+      {
+        "label": "Bribe in hand",
+        "provenance": "gm-ruling",
+        "value": 2,
+      },
+    ],
+    "request": {
+      "modifiers": [
+        {
+          "label": "Charisma",
+          "provenance": "srd-5.2.1",
+          "value": 0,
+        },
+        {
+          "label": "Bribe in hand",
+          "provenance": "gm-ruling",
+          "value": 2,
+        },
+      ],
+      "purpose": "ability-check",
+      "terms": [
+        {
+          "count": 1,
+          "sides": 20,
+        },
+      ],
+    },
+  },
+  "situational penalty with advantage": {
+    "advantage": {
+      "advantage": true,
+      "consumed": [],
+      "disadvantage": false,
+    },
+    "modifiers": [
+      {
+        "label": "Dexterity",
+        "provenance": "srd-5.2.1",
+        "value": 0,
+      },
+      {
+        "label": "Gravel underfoot",
+        "provenance": "gm-ruling",
+        "value": -3,
+      },
+    ],
+    "request": {
+      "modifiers": [
+        {
+          "label": "Dexterity",
+          "provenance": "srd-5.2.1",
+          "value": 0,
+        },
+        {
+          "label": "Gravel underfoot",
+          "provenance": "gm-ruling",
+          "value": -3,
+        },
+      ],
+      "purpose": "ability-check",
+      "terms": [
+        {
+          "count": 2,
+          "keep": {
+            "count": 1,
+            "which": "highest",
+          },
+          "sides": 20,
+        },
+      ],
+    },
+  },
+  "skill not proficient": {
+    "advantage": {
+      "advantage": false,
+      "consumed": [],
+      "disadvantage": false,
+    },
+    "modifiers": [
+      {
+        "label": "Dexterity",
+        "provenance": "srd-5.2.1",
+        "value": 0,
+      },
+    ],
+    "request": {
+      "modifiers": [
+        {
+          "label": "Dexterity",
+          "provenance": "srd-5.2.1",
+          "value": 0,
+        },
+      ],
+      "purpose": "ability-check",
+      "terms": [
+        {
+          "count": 1,
+          "sides": 20,
+        },
+      ],
+    },
+  },
+  "skill not proficient, unusual ability": {
+    "advantage": {
+      "advantage": false,
+      "consumed": [],
+      "disadvantage": false,
+    },
+    "modifiers": [
+      {
+        "label": "Intelligence",
+        "provenance": "srd-5.2.1",
+        "value": 0,
+      },
+    ],
+    "request": {
+      "modifiers": [
+        {
+          "label": "Intelligence",
+          "provenance": "srd-5.2.1",
+          "value": 0,
+        },
+      ],
+      "purpose": "ability-check",
+      "terms": [
+        {
+          "count": 1,
+          "sides": 20,
+        },
+      ],
+    },
+  },
+  "tool alone, proficient": {
+    "advantage": {
+      "advantage": false,
+      "consumed": [],
+      "disadvantage": false,
+    },
+    "modifiers": [
+      {
+        "label": "Intelligence",
+        "provenance": "srd-5.2.1",
+        "value": 0,
+      },
+    ],
+    "request": {
+      "modifiers": [
+        {
+          "label": "Intelligence",
+          "provenance": "srd-5.2.1",
+          "value": 0,
+        },
+      ],
+      "purpose": "ability-check",
+      "terms": [
+        {
+          "count": 1,
+          "sides": 20,
+        },
+      ],
+    },
+  },
+  "tool and skill proficient": {
+    "advantage": {
+      "advantage": false,
+      "consumed": [],
+      "disadvantage": false,
+    },
+    "modifiers": [
+      {
+        "label": "Dexterity",
+        "provenance": "srd-5.2.1",
+        "value": 0,
+      },
+    ],
+    "request": {
+      "modifiers": [
+        {
+          "label": "Dexterity",
+          "provenance": "srd-5.2.1",
+          "value": 0,
+        },
+      ],
+      "purpose": "ability-check",
+      "terms": [
+        {
+          "count": 1,
+          "sides": 20,
+        },
+      ],
+    },
+  },
+  "tool and skill proficient, unusual ability": {
+    "advantage": {
+      "advantage": false,
+      "consumed": [],
+      "disadvantage": false,
+    },
+    "modifiers": [
+      {
+        "label": "Intelligence",
+        "provenance": "srd-5.2.1",
+        "value": 0,
+      },
+    ],
+    "request": {
+      "modifiers": [
+        {
+          "label": "Intelligence",
+          "provenance": "srd-5.2.1",
+          "value": 0,
+        },
+      ],
+      "purpose": "ability-check",
+      "terms": [
+        {
+          "count": 1,
+          "sides": 20,
+        },
+      ],
+    },
+  },
+  "tool not proficient, nothing else": {
+    "advantage": {
+      "advantage": false,
+      "consumed": [],
+      "disadvantage": false,
+    },
+    "modifiers": [
+      {
+        "label": "Charisma",
+        "provenance": "srd-5.2.1",
+        "value": 0,
+      },
+    ],
+    "request": {
+      "modifiers": [
+        {
+          "label": "Charisma",
+          "provenance": "srd-5.2.1",
+          "value": 0,
+        },
+      ],
+      "purpose": "ability-check",
+      "terms": [
+        {
+          "count": 1,
+          "sides": 20,
+        },
+      ],
+    },
+  },
+  "tool not proficient, skill proficient": {
+    "advantage": {
+      "advantage": false,
+      "consumed": [],
+      "disadvantage": false,
+    },
+    "modifiers": [
+      {
+        "label": "Charisma",
+        "provenance": "srd-5.2.1",
+        "value": 0,
+      },
+    ],
+    "request": {
+      "modifiers": [
+        {
+          "label": "Charisma",
+          "provenance": "srd-5.2.1",
+          "value": 0,
+        },
+      ],
+      "purpose": "ability-check",
+      "terms": [
+        {
+          "count": 1,
+          "sides": 20,
+        },
+      ],
+    },
+  },
+  "tool proficient, skill not": {
+    "advantage": {
+      "advantage": false,
+      "consumed": [],
+      "disadvantage": false,
+    },
+    "modifiers": [
+      {
+        "label": "Dexterity",
+        "provenance": "srd-5.2.1",
+        "value": 0,
+      },
+    ],
+    "request": {
+      "modifiers": [
+        {
+          "label": "Dexterity",
+          "provenance": "srd-5.2.1",
+          "value": 0,
+        },
+      ],
+      "purpose": "ability-check",
+      "terms": [
+        {
+          "count": 1,
+          "sides": 20,
+        },
+      ],
+    },
+  },
+}
+`;
+
+exports[`ability check modifiers (C1a regression, recorded before the refactor) > gives the same breakdown and dice for hero-1 1`] = `
+{
+  "ability only": {
+    "advantage": {
+      "advantage": false,
+      "consumed": [],
+      "disadvantage": false,
+    },
+    "modifiers": [
+      {
+        "label": "Wisdom",
+        "provenance": "srd-5.2.1",
+        "value": 0,
+      },
+    ],
+    "request": {
+      "modifiers": [
+        {
+          "label": "Wisdom",
+          "provenance": "srd-5.2.1",
+          "value": 0,
+        },
+      ],
+      "purpose": "ability-check",
+      "terms": [
+        {
+          "count": 1,
+          "sides": 20,
+        },
+      ],
+    },
+  },
+  "committed disadvantage": {
+    "advantage": {
+      "advantage": false,
+      "consumed": [],
+      "disadvantage": true,
+    },
+    "modifiers": [
+      {
+        "label": "Strength",
+        "provenance": "srd-5.2.1",
+        "value": 2,
+      },
+    ],
+    "request": {
+      "modifiers": [
+        {
+          "label": "Strength",
+          "provenance": "srd-5.2.1",
+          "value": 2,
+        },
+      ],
+      "purpose": "ability-check",
+      "terms": [
+        {
+          "count": 2,
+          "keep": {
+            "count": 1,
+            "which": "lowest",
+          },
+          "sides": 20,
+        },
+      ],
+    },
+  },
+  "proficient skill, unusual ability": {
+    "advantage": {
+      "advantage": false,
+      "consumed": [],
+      "disadvantage": false,
+    },
+    "modifiers": [
+      {
+        "label": "Strength",
+        "provenance": "srd-5.2.1",
+        "value": 2,
+      },
+      {
+        "label": "Proficiency (Persuasion)",
+        "provenance": "srd-5.2.1",
+        "value": 2,
+      },
+    ],
+    "request": {
+      "modifiers": [
+        {
+          "label": "Strength",
+          "provenance": "srd-5.2.1",
+          "value": 2,
+        },
+        {
+          "label": "Proficiency (Persuasion)",
+          "provenance": "srd-5.2.1",
+          "value": 2,
+        },
+      ],
+      "purpose": "ability-check",
+      "terms": [
+        {
+          "count": 1,
+          "sides": 20,
+        },
+      ],
+    },
+  },
+  "proficient skill, usual ability": {
+    "advantage": {
+      "advantage": false,
+      "consumed": [],
+      "disadvantage": false,
+    },
+    "modifiers": [
+      {
+        "label": "Charisma",
+        "provenance": "srd-5.2.1",
+        "value": 3,
+      },
+      {
+        "label": "Proficiency (Persuasion)",
+        "provenance": "srd-5.2.1",
+        "value": 2,
+      },
+    ],
+    "request": {
+      "modifiers": [
+        {
+          "label": "Charisma",
+          "provenance": "srd-5.2.1",
+          "value": 3,
+        },
+        {
+          "label": "Proficiency (Persuasion)",
+          "provenance": "srd-5.2.1",
+          "value": 2,
+        },
+      ],
+      "purpose": "ability-check",
+      "terms": [
+        {
+          "count": 1,
+          "sides": 20,
+        },
+      ],
+    },
+  },
+  "situational bonus": {
+    "advantage": {
+      "advantage": false,
+      "consumed": [],
+      "disadvantage": false,
+    },
+    "modifiers": [
+      {
+        "label": "Charisma",
+        "provenance": "srd-5.2.1",
+        "value": 3,
+      },
+      {
+        "label": "Proficiency (Persuasion)",
+        "provenance": "srd-5.2.1",
+        "value": 2,
+      },
+      {
+        "label": "Bribe in hand",
+        "provenance": "gm-ruling",
+        "value": 2,
+      },
+    ],
+    "request": {
+      "modifiers": [
+        {
+          "label": "Charisma",
+          "provenance": "srd-5.2.1",
+          "value": 3,
+        },
+        {
+          "label": "Proficiency (Persuasion)",
+          "provenance": "srd-5.2.1",
+          "value": 2,
+        },
+        {
+          "label": "Bribe in hand",
+          "provenance": "gm-ruling",
+          "value": 2,
+        },
+      ],
+      "purpose": "ability-check",
+      "terms": [
+        {
+          "count": 1,
+          "sides": 20,
+        },
+      ],
+    },
+  },
+  "situational penalty with advantage": {
+    "advantage": {
+      "advantage": true,
+      "consumed": [],
+      "disadvantage": false,
+    },
+    "modifiers": [
+      {
+        "label": "Dexterity",
+        "provenance": "srd-5.2.1",
+        "value": 1,
+      },
+      {
+        "label": "Gravel underfoot",
+        "provenance": "gm-ruling",
+        "value": -3,
+      },
+    ],
+    "request": {
+      "modifiers": [
+        {
+          "label": "Dexterity",
+          "provenance": "srd-5.2.1",
+          "value": 1,
+        },
+        {
+          "label": "Gravel underfoot",
+          "provenance": "gm-ruling",
+          "value": -3,
+        },
+      ],
+      "purpose": "ability-check",
+      "terms": [
+        {
+          "count": 2,
+          "keep": {
+            "count": 1,
+            "which": "highest",
+          },
+          "sides": 20,
+        },
+      ],
+    },
+  },
+  "skill not proficient": {
+    "advantage": {
+      "advantage": false,
+      "consumed": [],
+      "disadvantage": false,
+    },
+    "modifiers": [
+      {
+        "label": "Dexterity",
+        "provenance": "srd-5.2.1",
+        "value": 1,
+      },
+    ],
+    "request": {
+      "modifiers": [
+        {
+          "label": "Dexterity",
+          "provenance": "srd-5.2.1",
+          "value": 1,
+        },
+      ],
+      "purpose": "ability-check",
+      "terms": [
+        {
+          "count": 1,
+          "sides": 20,
+        },
+      ],
+    },
+  },
+  "skill not proficient, unusual ability": {
+    "advantage": {
+      "advantage": false,
+      "consumed": [],
+      "disadvantage": false,
+    },
+    "modifiers": [
+      {
+        "label": "Intelligence",
+        "provenance": "srd-5.2.1",
+        "value": 0,
+      },
+    ],
+    "request": {
+      "modifiers": [
+        {
+          "label": "Intelligence",
+          "provenance": "srd-5.2.1",
+          "value": 0,
+        },
+      ],
+      "purpose": "ability-check",
+      "terms": [
+        {
+          "count": 1,
+          "sides": 20,
+        },
+      ],
+    },
+  },
+  "tool alone, proficient": {
+    "advantage": {
+      "advantage": false,
+      "consumed": [],
+      "disadvantage": false,
+    },
+    "modifiers": [
+      {
+        "label": "Intelligence",
+        "provenance": "srd-5.2.1",
+        "value": 0,
+      },
+    ],
+    "request": {
+      "modifiers": [
+        {
+          "label": "Intelligence",
+          "provenance": "srd-5.2.1",
+          "value": 0,
+        },
+      ],
+      "purpose": "ability-check",
+      "terms": [
+        {
+          "count": 1,
+          "sides": 20,
+        },
+      ],
+    },
+  },
+  "tool and skill proficient": {
+    "advantage": {
+      "advantage": false,
+      "consumed": [],
+      "disadvantage": false,
+    },
+    "modifiers": [
+      {
+        "label": "Dexterity",
+        "provenance": "srd-5.2.1",
+        "value": 1,
+      },
+    ],
+    "request": {
+      "modifiers": [
+        {
+          "label": "Dexterity",
+          "provenance": "srd-5.2.1",
+          "value": 1,
+        },
+      ],
+      "purpose": "ability-check",
+      "terms": [
+        {
+          "count": 1,
+          "sides": 20,
+        },
+      ],
+    },
+  },
+  "tool and skill proficient, unusual ability": {
+    "advantage": {
+      "advantage": false,
+      "consumed": [],
+      "disadvantage": false,
+    },
+    "modifiers": [
+      {
+        "label": "Intelligence",
+        "provenance": "srd-5.2.1",
+        "value": 0,
+      },
+      {
+        "label": "Proficiency (Investigation)",
+        "provenance": "srd-5.2.1",
+        "value": 2,
+      },
+    ],
+    "request": {
+      "modifiers": [
+        {
+          "label": "Intelligence",
+          "provenance": "srd-5.2.1",
+          "value": 0,
+        },
+        {
+          "label": "Proficiency (Investigation)",
+          "provenance": "srd-5.2.1",
+          "value": 2,
+        },
+      ],
+      "purpose": "ability-check",
+      "terms": [
+        {
+          "count": 1,
+          "sides": 20,
+        },
+      ],
+    },
+  },
+  "tool not proficient, nothing else": {
+    "advantage": {
+      "advantage": false,
+      "consumed": [],
+      "disadvantage": false,
+    },
+    "modifiers": [
+      {
+        "label": "Charisma",
+        "provenance": "srd-5.2.1",
+        "value": 3,
+      },
+    ],
+    "request": {
+      "modifiers": [
+        {
+          "label": "Charisma",
+          "provenance": "srd-5.2.1",
+          "value": 3,
+        },
+      ],
+      "purpose": "ability-check",
+      "terms": [
+        {
+          "count": 1,
+          "sides": 20,
+        },
+      ],
+    },
+  },
+  "tool not proficient, skill proficient": {
+    "advantage": {
+      "advantage": false,
+      "consumed": [],
+      "disadvantage": false,
+    },
+    "modifiers": [
+      {
+        "label": "Charisma",
+        "provenance": "srd-5.2.1",
+        "value": 3,
+      },
+      {
+        "label": "Proficiency (Persuasion)",
+        "provenance": "srd-5.2.1",
+        "value": 2,
+      },
+    ],
+    "request": {
+      "modifiers": [
+        {
+          "label": "Charisma",
+          "provenance": "srd-5.2.1",
+          "value": 3,
+        },
+        {
+          "label": "Proficiency (Persuasion)",
+          "provenance": "srd-5.2.1",
+          "value": 2,
+        },
+      ],
+      "purpose": "ability-check",
+      "terms": [
+        {
+          "count": 1,
+          "sides": 20,
+        },
+      ],
+    },
+  },
+  "tool proficient, skill not": {
+    "advantage": {
+      "advantage": false,
+      "consumed": [],
+      "disadvantage": false,
+    },
+    "modifiers": [
+      {
+        "label": "Dexterity",
+        "provenance": "srd-5.2.1",
+        "value": 1,
+      },
+    ],
+    "request": {
+      "modifiers": [
+        {
+          "label": "Dexterity",
+          "provenance": "srd-5.2.1",
+          "value": 1,
+        },
+      ],
+      "purpose": "ability-check",
+      "terms": [
+        {
+          "count": 1,
+          "sides": 20,
+        },
+      ],
+    },
+  },
+}
+`;
+
+exports[`ability check modifiers (C1a regression, recorded before the refactor) > gives the same breakdown and dice for hero-2 1`] = `
+{
+  "ability only": {
+    "advantage": {
+      "advantage": false,
+      "consumed": [],
+      "disadvantage": false,
+    },
+    "modifiers": [
+      {
+        "label": "Wisdom",
+        "provenance": "srd-5.2.1",
+        "value": 0,
+      },
+    ],
+    "request": {
+      "modifiers": [
+        {
+          "label": "Wisdom",
+          "provenance": "srd-5.2.1",
+          "value": 0,
+        },
+      ],
+      "purpose": "ability-check",
+      "terms": [
+        {
+          "count": 1,
+          "sides": 20,
+        },
+      ],
+    },
+  },
+  "committed disadvantage": {
+    "advantage": {
+      "advantage": false,
+      "consumed": [],
+      "disadvantage": true,
+    },
+    "modifiers": [
+      {
+        "label": "Strength",
+        "provenance": "srd-5.2.1",
+        "value": -1,
+      },
+    ],
+    "request": {
+      "modifiers": [
+        {
+          "label": "Strength",
+          "provenance": "srd-5.2.1",
+          "value": -1,
+        },
+      ],
+      "purpose": "ability-check",
+      "terms": [
+        {
+          "count": 2,
+          "keep": {
+            "count": 1,
+            "which": "lowest",
+          },
+          "sides": 20,
+        },
+      ],
+    },
+  },
+  "proficient skill, unusual ability": {
+    "advantage": {
+      "advantage": false,
+      "consumed": [],
+      "disadvantage": false,
+    },
+    "modifiers": [
+      {
+        "label": "Strength",
+        "provenance": "srd-5.2.1",
+        "value": -1,
+      },
+    ],
+    "request": {
+      "modifiers": [
+        {
+          "label": "Strength",
+          "provenance": "srd-5.2.1",
+          "value": -1,
+        },
+      ],
+      "purpose": "ability-check",
+      "terms": [
+        {
+          "count": 1,
+          "sides": 20,
+        },
+      ],
+    },
+  },
+  "proficient skill, usual ability": {
+    "advantage": {
+      "advantage": false,
+      "consumed": [],
+      "disadvantage": false,
+    },
+    "modifiers": [
+      {
+        "label": "Charisma",
+        "provenance": "srd-5.2.1",
+        "value": -1,
+      },
+    ],
+    "request": {
+      "modifiers": [
+        {
+          "label": "Charisma",
+          "provenance": "srd-5.2.1",
+          "value": -1,
+        },
+      ],
+      "purpose": "ability-check",
+      "terms": [
+        {
+          "count": 1,
+          "sides": 20,
+        },
+      ],
+    },
+  },
+  "situational bonus": {
+    "advantage": {
+      "advantage": false,
+      "consumed": [],
+      "disadvantage": false,
+    },
+    "modifiers": [
+      {
+        "label": "Charisma",
+        "provenance": "srd-5.2.1",
+        "value": -1,
+      },
+      {
+        "label": "Bribe in hand",
+        "provenance": "gm-ruling",
+        "value": 2,
+      },
+    ],
+    "request": {
+      "modifiers": [
+        {
+          "label": "Charisma",
+          "provenance": "srd-5.2.1",
+          "value": -1,
+        },
+        {
+          "label": "Bribe in hand",
+          "provenance": "gm-ruling",
+          "value": 2,
+        },
+      ],
+      "purpose": "ability-check",
+      "terms": [
+        {
+          "count": 1,
+          "sides": 20,
+        },
+      ],
+    },
+  },
+  "situational penalty with advantage": {
+    "advantage": {
+      "advantage": true,
+      "consumed": [],
+      "disadvantage": false,
+    },
+    "modifiers": [
+      {
+        "label": "Dexterity",
+        "provenance": "srd-5.2.1",
+        "value": 3,
+      },
+      {
+        "label": "Proficiency (Stealth)",
+        "provenance": "srd-5.2.1",
+        "value": 3,
+      },
+      {
+        "label": "Gravel underfoot",
+        "provenance": "gm-ruling",
+        "value": -3,
+      },
+    ],
+    "request": {
+      "modifiers": [
+        {
+          "label": "Dexterity",
+          "provenance": "srd-5.2.1",
+          "value": 3,
+        },
+        {
+          "label": "Proficiency (Stealth)",
+          "provenance": "srd-5.2.1",
+          "value": 3,
+        },
+        {
+          "label": "Gravel underfoot",
+          "provenance": "gm-ruling",
+          "value": -3,
+        },
+      ],
+      "purpose": "ability-check",
+      "terms": [
+        {
+          "count": 2,
+          "keep": {
+            "count": 1,
+            "which": "highest",
+          },
+          "sides": 20,
+        },
+      ],
+    },
+  },
+  "skill not proficient": {
+    "advantage": {
+      "advantage": false,
+      "consumed": [],
+      "disadvantage": false,
+    },
+    "modifiers": [
+      {
+        "label": "Dexterity",
+        "provenance": "srd-5.2.1",
+        "value": 3,
+      },
+      {
+        "label": "Proficiency (Stealth)",
+        "provenance": "srd-5.2.1",
+        "value": 3,
+      },
+    ],
+    "request": {
+      "modifiers": [
+        {
+          "label": "Dexterity",
+          "provenance": "srd-5.2.1",
+          "value": 3,
+        },
+        {
+          "label": "Proficiency (Stealth)",
+          "provenance": "srd-5.2.1",
+          "value": 3,
+        },
+      ],
+      "purpose": "ability-check",
+      "terms": [
+        {
+          "count": 1,
+          "sides": 20,
+        },
+      ],
+    },
+  },
+  "skill not proficient, unusual ability": {
+    "advantage": {
+      "advantage": false,
+      "consumed": [],
+      "disadvantage": false,
+    },
+    "modifiers": [
+      {
+        "label": "Intelligence",
+        "provenance": "srd-5.2.1",
+        "value": 2,
+      },
+      {
+        "label": "Proficiency (Stealth)",
+        "provenance": "srd-5.2.1",
+        "value": 3,
+      },
+    ],
+    "request": {
+      "modifiers": [
+        {
+          "label": "Intelligence",
+          "provenance": "srd-5.2.1",
+          "value": 2,
+        },
+        {
+          "label": "Proficiency (Stealth)",
+          "provenance": "srd-5.2.1",
+          "value": 3,
+        },
+      ],
+      "purpose": "ability-check",
+      "terms": [
+        {
+          "count": 1,
+          "sides": 20,
+        },
+      ],
+    },
+  },
+  "tool alone, proficient": {
+    "advantage": {
+      "advantage": false,
+      "consumed": [],
+      "disadvantage": false,
+    },
+    "modifiers": [
+      {
+        "label": "Intelligence",
+        "provenance": "srd-5.2.1",
+        "value": 2,
+      },
+      {
+        "label": "Proficiency (Tinker's Tools)",
+        "provenance": "srd-5.2.1",
+        "value": 3,
+      },
+    ],
+    "request": {
+      "modifiers": [
+        {
+          "label": "Intelligence",
+          "provenance": "srd-5.2.1",
+          "value": 2,
+        },
+        {
+          "label": "Proficiency (Tinker's Tools)",
+          "provenance": "srd-5.2.1",
+          "value": 3,
+        },
+      ],
+      "purpose": "ability-check",
+      "terms": [
+        {
+          "count": 1,
+          "sides": 20,
+        },
+      ],
+    },
+  },
+  "tool and skill proficient": {
+    "advantage": {
+      "advantage": true,
+      "consumed": [],
+      "disadvantage": false,
+    },
+    "modifiers": [
+      {
+        "label": "Dexterity",
+        "provenance": "srd-5.2.1",
+        "value": 3,
+      },
+      {
+        "label": "Proficiency (Thieves' Tools)",
+        "provenance": "srd-5.2.1",
+        "value": 3,
+      },
+    ],
+    "request": {
+      "modifiers": [
+        {
+          "label": "Dexterity",
+          "provenance": "srd-5.2.1",
+          "value": 3,
+        },
+        {
+          "label": "Proficiency (Thieves' Tools)",
+          "provenance": "srd-5.2.1",
+          "value": 3,
+        },
+      ],
+      "purpose": "ability-check",
+      "terms": [
+        {
+          "count": 2,
+          "keep": {
+            "count": 1,
+            "which": "highest",
+          },
+          "sides": 20,
+        },
+      ],
+    },
+  },
+  "tool and skill proficient, unusual ability": {
+    "advantage": {
+      "advantage": true,
+      "consumed": [],
+      "disadvantage": false,
+    },
+    "modifiers": [
+      {
+        "label": "Intelligence",
+        "provenance": "srd-5.2.1",
+        "value": 2,
+      },
+      {
+        "label": "Proficiency (Tinker's Tools)",
+        "provenance": "srd-5.2.1",
+        "value": 3,
+      },
+    ],
+    "request": {
+      "modifiers": [
+        {
+          "label": "Intelligence",
+          "provenance": "srd-5.2.1",
+          "value": 2,
+        },
+        {
+          "label": "Proficiency (Tinker's Tools)",
+          "provenance": "srd-5.2.1",
+          "value": 3,
+        },
+      ],
+      "purpose": "ability-check",
+      "terms": [
+        {
+          "count": 2,
+          "keep": {
+            "count": 1,
+            "which": "highest",
+          },
+          "sides": 20,
+        },
+      ],
+    },
+  },
+  "tool not proficient, nothing else": {
+    "advantage": {
+      "advantage": false,
+      "consumed": [],
+      "disadvantage": false,
+    },
+    "modifiers": [
+      {
+        "label": "Charisma",
+        "provenance": "srd-5.2.1",
+        "value": -1,
+      },
+    ],
+    "request": {
+      "modifiers": [
+        {
+          "label": "Charisma",
+          "provenance": "srd-5.2.1",
+          "value": -1,
+        },
+      ],
+      "purpose": "ability-check",
+      "terms": [
+        {
+          "count": 1,
+          "sides": 20,
+        },
+      ],
+    },
+  },
+  "tool not proficient, skill proficient": {
+    "advantage": {
+      "advantage": false,
+      "consumed": [],
+      "disadvantage": false,
+    },
+    "modifiers": [
+      {
+        "label": "Charisma",
+        "provenance": "srd-5.2.1",
+        "value": -1,
+      },
+    ],
+    "request": {
+      "modifiers": [
+        {
+          "label": "Charisma",
+          "provenance": "srd-5.2.1",
+          "value": -1,
+        },
+      ],
+      "purpose": "ability-check",
+      "terms": [
+        {
+          "count": 1,
+          "sides": 20,
+        },
+      ],
+    },
+  },
+  "tool proficient, skill not": {
+    "advantage": {
+      "advantage": false,
+      "consumed": [],
+      "disadvantage": false,
+    },
+    "modifiers": [
+      {
+        "label": "Dexterity",
+        "provenance": "srd-5.2.1",
+        "value": 3,
+      },
+      {
+        "label": "Proficiency (Thieves' Tools)",
+        "provenance": "srd-5.2.1",
+        "value": 3,
+      },
+    ],
+    "request": {
+      "modifiers": [
+        {
+          "label": "Dexterity",
+          "provenance": "srd-5.2.1",
+          "value": 3,
+        },
+        {
+          "label": "Proficiency (Thieves' Tools)",
+          "provenance": "srd-5.2.1",
+          "value": 3,
+        },
+      ],
+      "purpose": "ability-check",
+      "terms": [
+        {
+          "count": 1,
+          "sides": 20,
+        },
+      ],
+    },
+  },
+}
+`;
