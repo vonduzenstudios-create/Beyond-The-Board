@@ -1,5 +1,7 @@
 import {
   conditionLeaves,
+  creatureStatistics,
+  DEFAULT_PROFICIENCY_BONUS,
   npcKnows,
   type Condition,
   type GameMasterProfile,
@@ -456,7 +458,9 @@ export function actorSummary(
   creature: CreatureRecord,
 ): Omit<ActorSummary, 'keysTo' | 'carrying'> {
   const template = world.content.creatures.get(creature.templateId);
-  const stats: CreatureStatistics = template ?? { proficiencyBonus: 2 };
+  const stats: CreatureStatistics = template
+    ? creatureStatistics(template)
+    : { proficiencyBonus: DEFAULT_PROFICIENCY_BONUS };
   return {
     id: creature.entityId,
     name: creatureName(world, creature),

@@ -1,4 +1,4 @@
-import type { CreatureTemplate } from '@btb/content';
+import { creatureStatistics, type CreatureTemplate } from '@btb/content';
 import {
   ABILITY_NAMES,
   abilitySummary,
@@ -36,13 +36,14 @@ export interface CharacterSheet {
 }
 
 export function characterSheet(entityId: string, template: CreatureTemplate): CharacterSheet {
-  const abilities = abilitySummary(template);
-  const totals = skillTotals(template);
+  const stats = creatureStatistics(template);
+  const abilities = abilitySummary(stats);
+  const totals = skillTotals(stats);
   return {
     entityId,
     name: template.name,
     description: template.description,
-    proficiencyBonus: template.proficiencyBonus,
+    proficiencyBonus: stats.proficiencyBonus,
     abilities: AbilitySchema.options.map((ability) => ({
       ability,
       name: ABILITY_NAMES[ability],
@@ -53,7 +54,7 @@ export function characterSheet(entityId: string, template: CreatureTemplate): Ch
       name: skillName(skill),
       ability: ABILITY_NAMES[SKILL_ABILITIES[skill]].slice(0, 3),
       total: totals[skill],
-      proficient: skillProficiency(template, skill) !== 'none',
+      proficient: skillProficiency(stats, skill) !== 'none',
     })),
   };
 }
