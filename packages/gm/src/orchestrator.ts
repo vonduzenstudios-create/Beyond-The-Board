@@ -256,6 +256,7 @@ export function narrationSafe(context: InterpretationContext): InterpretationCon
           knows: _knows,
           mind: _mind,
           carriesKeyTo: _keys,
+          wouldGo: _wouldGo,
           disguise,
           attitude,
           ...rest
@@ -322,7 +323,14 @@ export function isNarrationSafe(context: AdjudicationContext): boolean {
     context.scene.room?.gmNotes === undefined &&
     context.scene.room?.searchFinds === undefined &&
     context.scene.creatures.every(
-      (c) => !c.gmNotes && !c.knows?.length && !c.mind && !c.carriesKeyTo?.length && !c.disguise,
+      (c) =>
+        !c.gmNotes &&
+        !c.knows?.length &&
+        !c.mind &&
+        !c.carriesKeyTo?.length &&
+        !c.disguise &&
+        // Authored willingness may rest on what the party does not know (R6).
+        c.wouldGo === undefined,
     ) &&
     context.scene.objects.every((o) => !o.gmNotes && !o.keyHolders?.length && !o.unseen) &&
     context.scene.interactions.length === 0

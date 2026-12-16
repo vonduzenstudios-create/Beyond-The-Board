@@ -154,6 +154,20 @@ export const DisguiseSchema = z.strictObject({
 });
 export type Disguise = z.infer<typeof DisguiseSchema>;
 
+/**
+ * When an NPC will go with the party (ADR 0024 §2, R6). The `escort` consequence and interaction
+ * outcomes are refused, honestly, while the NPC is restrained or unwilling; an escort under way
+ * ends by itself when either stops holding. Without this record, or without `willingWhen`, the NPC
+ * is willing only while friendly. Version 2. Server-only.
+ */
+export const EscortSettingsSchema = z.strictObject({
+  /** While this holds, the NPC is willing to go along (replaces "friendly"). */
+  willingWhen: ConditionSchema.optional(),
+  /** While this holds, the NPC cannot go, however willing: still tied up, chained, stuck. */
+  restrainedWhen: ConditionSchema.optional(),
+});
+export type EscortSettings = z.infer<typeof EscortSettingsSchema>;
+
 export const PlacementSchema = z.object({
   entityId: ContentIdSchema,
   templateId: ContentIdSchema,
@@ -165,6 +179,8 @@ export const PlacementSchema = z.object({
   npc: NpcSchema.optional(),
   /** Version 2 (R5): what it passes for until the party sees through it. Server-only. */
   disguise: DisguiseSchema.optional(),
+  /** Version 2 (R6): when this NPC will go with the party. Server-only. */
+  escort: EscortSettingsSchema.optional(),
 });
 export type Placement = z.infer<typeof PlacementSchema>;
 

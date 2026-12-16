@@ -133,10 +133,12 @@ Phase 3 order of work:
      holder's lock outside the room in context, one clarification when every answer is invalid
      (**implemented**, awaiting independent review; protocol unchanged);
    - R5 disguised creatures: a placement `disguise` seen through by an ordinary secret; every
-     player-facing surface uses the disguise until then (**implemented**, awaiting independent
-     review; protocol 11);
+     player-facing surface uses the disguise until then (**done**, PR 36; protocol 11);
    - R6 escort, an engine category for willing NPCs that also covers a simplified solo companion
-     (permanent companions stay in phase 8);
+     (permanent companions stay in phase 8): `escort` and `end-escort` under every GM, placement
+     `escort` settings (`willingWhen`, `restrainedWhen`), following by legal steps along known
+     ways, left behind when blocked, interactions that start an escort for the actor
+     (**implemented**, awaiting independent review; protocol 12);
    - R7 the private content root (a separate private content repository, not yet created), the
      module loader, handouts and the adventure picker;
    - R8 the module content (manuscript v1.1, supplied at conversion) and walkthrough tests, kept in

@@ -26,6 +26,7 @@ import {
   stateChangeProblem,
   stateRulingProblem,
 } from '../adventure-state';
+import { escortLapseEvents, escortRestrained, escortWilling, followRoute } from '../escort';
 import { holderKey, knowledgeOf, type HolderKey, type SessionState } from '../state';
 import { findGameMaster, type SessionWorld } from '../world';
 
@@ -466,6 +467,16 @@ export function applicabilityProblem(
       return stateChangeProblem(world, state, consequence.id, consequence.value);
     case 'tell':
       return tellProblem(world, state, actorId, consequence, targetIds, scope.how);
+    case 'escort':
+      return escortProblem(world, state, actorId, consequence, targetIds);
+    case 'end-escort': {
+      const npc = state.creatures[consequence.npcId];
+      if (!npc || npc.faction === 'party') return impossible(`${consequence.npcId} is not an NPC.`);
+      if (npc.escortedBy === undefined) {
+        return noChange(`${nameOf(world, state, npc.entityId)} is not going with anyone.`);
+      }
+      return dealsWith(world, state, actorId, npc.entityId, targetIds);
+    }
     default: {
       const unknown = consequence.subjectIds.find(
         (id) => !state.creatures[id] && !state.objects[id],
@@ -518,6 +529,68 @@ function sharedProblem(): Problem {
   return impossible(
     'Only what the acting character alone learns (knownBy "actor") can be narrated privately; what the party learns, or a door or object on the shared map, is narrated to everyone.',
   );
+}
+
+/**
+ * Why this NPC cannot set out with this leader now (ADR 0024 §2, R6). Escort never overrides the
+ * world: the NPC must be one the actor is dealing with, conscious, not restrained, willing (the
+ * adventure's `escort.willingWhen`, else friendly), and able to walk to the leader on ways the
+ * party knows and can use. A roll does not make anyone willing: a check changes a mind through its
+ * attitude outcome, applied first, and the escort then follows from the world as it stands.
+ */
+function escortProblem(
+  world: SessionWorld,
+  state: SessionState,
+  actorId: string,
+  consequence: Extract<Consequence, { category: 'escort' }>,
+  targetIds: readonly string[],
+): Problem | undefined {
+  const npc = state.creatures[consequence.npcId];
+  if (!npc || npc.faction === 'party' || npc.attitude === undefined) {
+    return impossible(`${consequence.npcId} is not an NPC: only an NPC can be escorted.`);
+  }
+  const leader = state.creatures[consequence.leaderId];
+  if (!leader || leader.faction !== 'party') {
+    return impossible(
+      `${consequence.leaderId} is not a party character: an escorted NPC goes with a party character.`,
+    );
+  }
+  const name = nameOf(world, state, npc.entityId);
+  const leaderName = nameOf(world, state, leader.entityId);
+  if (npc.escortedBy === leader.entityId) {
+    return noChange(`${name} is already going with ${leaderName}.`);
+  }
+  if (state.endingId !== null) {
+    return impossible('The adventure has reached its ending: no one sets out with the party now.');
+  }
+  if (npc.effects.includes('knocked-out')) {
+    return impossible(`${name} is knocked out and cannot go anywhere.`);
+  }
+  if (leader.effects.includes('knocked-out')) {
+    return impossible(`${leaderName} is knocked out and cannot lead anyone.`);
+  }
+  for (const id of [npc.entityId, leader.entityId]) {
+    if (id === actorId) continue;
+    const dealt = dealsWith(world, state, actorId, id, targetIds);
+    if (dealt) return dealt;
+  }
+  if (escortRestrained(world, state, npc.entityId)) {
+    return impossible(
+      `${name} cannot go: something still holds them where they are. They would have to be freed first, if the player tries.`,
+    );
+  }
+  if (!escortWilling(world, state, npc.entityId)) {
+    const attitude = shownAttitude(world, state, npc.entityId);
+    return impossible(
+      `${name} is not willing to go with ${leaderName}${attitude ? ` (${attitude})` : ''}. Nothing makes an NPC come along: change their mind first (a check whose success changes their attitude, or a ruling the action earns), or rule with no escort.`,
+    );
+  }
+  if (!followRoute(world, state, npc, leader)) {
+    return impossible(
+      `${name} has no way to ${leaderName} that the party knows and can use: the way is shut, unknown or impassable, or there is no room. Open the way first.`,
+    );
+  }
+  return undefined;
 }
 
 type Tell = Extract<Consequence, { category: 'tell' }>;
@@ -762,6 +835,26 @@ function eventsFor(
       return [stateChangedEvent(world, state, consequence.id, consequence.value)];
     case 'tell':
       return tellEvents(world, state, actorId, consequence);
+    case 'escort':
+      return [
+        {
+          type: 'EscortStarted',
+          payload: { npcId: consequence.npcId, leaderId: consequence.leaderId },
+          audience: { kind: 'party' },
+        },
+      ];
+    case 'end-escort':
+      return [
+        {
+          type: 'EscortEnded',
+          payload: {
+            npcId: consequence.npcId,
+            leaderId: state.creatures[consequence.npcId]!.escortedBy!,
+            reason: 'released',
+          },
+          audience: { kind: 'party' },
+        },
+      ];
     default: {
       const holder: Holder =
         consequence.knownBy === 'actor'
@@ -834,6 +927,11 @@ export function applyConsequences(
   const outcomes = progressEvents(world, scratch);
   scratch = applyPending(scratch, outcomes);
   events.push(...outcomes);
+  // An escort the batch made impossible (an NPC turned unwilling, knocked out, tied up again, or
+  // the ending reached) ends in the same batch, so narration hears of it with the rest.
+  const lapsed = escortLapseEvents(world, scratch);
+  scratch = applyPending(scratch, lapsed);
+  events.push(...lapsed);
   return { events, notApplied, state: scratch };
 }
 

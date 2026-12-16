@@ -57,6 +57,11 @@ export const CreatureRecordSchema = z.object({
   effects: z.array(TemporaryEffectSchema),
   /** What this creature remembers about the party: recorded facts it is a subject of. */
   memory: z.array(z.string()),
+  /**
+   * NPCs only: the party character this NPC is going with (escort, ADR 0024 R6). Absent when it
+   * goes with no one, and in saves from before escort.
+   */
+  escortedBy: ContentIdSchema.optional(),
 });
 export type CreatureRecord = z.infer<typeof CreatureRecordSchema>;
 

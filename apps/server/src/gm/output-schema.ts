@@ -139,9 +139,10 @@ function keepRequired(value: Json): Json {
  * accepts, so a field with a default (advantage, revealDc, interpretation, preconditions,
  * knownBy, private, apply, subjectIds) is optional for the model and filled in by the same Zod
  * schemas that validate every answer. Required fields stay required; validation is unchanged.
+ * `io: 'output'` builds the schema as it was before tier A, for comparison only.
  */
-export function toApiSchema(schema: z.ZodType): JsonObject {
-  const generated = z.toJSONSchema(schema, { io: 'input', target: 'draft-7' }) as unknown as Json;
+export function toApiSchema(schema: z.ZodType, io: 'input' | 'output' = 'input'): JsonObject {
+  const generated = z.toJSONSchema(schema, { io, target: 'draft-7' }) as unknown as Json;
   const cleaned = keepRequired(clean(generated));
   if (!isObject(cleaned)) throw new Error('A schema must be an object.');
   // The API wants an object at the top: a top-level union is wrapped by the caller.
@@ -152,7 +153,7 @@ export function toApiSchema(schema: z.ZodType): JsonObject {
  * The adjudication answer is a union at the top level; structured outputs need an object there,
  * so it travels as `{ "decision": ... }` and is unwrapped before validation.
  */
-const AdjudicationEnvelope = z.object({ decision: AdjudicationDecisionSchema });
+export const AdjudicationEnvelope = z.object({ decision: AdjudicationDecisionSchema });
 
 export const OUTPUT_SCHEMAS = {
   adjudication: toApiSchema(AdjudicationEnvelope),

@@ -204,4 +204,5 @@ command). Implemented (R3): authored interactions, in `packages/session/src/inte
 `packages/gm/src/local-rulings.ts`, tool checks, and concealed features and containers in
 `packages/session/src/knowledge.ts`. Implemented (R5): disguised creatures, in
 `packages/session/src/disguise.ts` (who is fooled is knowledge of the `revealedBy` secret).
-Planned: escort and a private content repository. Authoring standard: `docs/ADVENTURE_AUTHORING.md`.
+Implemented (R6): escort, in `packages/session/src/escort.ts` (willingness, lapses, following
+after the leader by legal steps). Planned: a private content repository. Authoring standard: `docs/ADVENTURE_AUTHORING.md`.

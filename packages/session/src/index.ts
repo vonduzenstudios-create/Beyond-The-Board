@@ -117,6 +117,7 @@ export {
   trueDescription,
   trueName,
 } from './disguise';
+export { escortLapse, escortRestrained, escortWilling, followRoute } from './escort';
 export {
   holdersOfItem,
   itemLabel,

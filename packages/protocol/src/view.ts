@@ -45,6 +45,8 @@ export const CreatureViewSchema = z.object({
   effects: z.array(TemporaryEffectSchema),
   /** Party characters only: objects whose keys they carry (ADR 0023). */
   keys: z.array(ContentIdSchema).optional(),
+  /** NPCs only: the party character this NPC is going with (escort, ADR 0024 R6). */
+  escortedBy: ContentIdSchema.optional(),
 });
 export type CreatureView = z.infer<typeof CreatureViewSchema>;
 
@@ -152,6 +154,20 @@ export const TranscriptItemSchema = z.discriminatedUnion('kind', [
     /** First entry, a changed room on return, or a description the player asked for. */
     mode: z.enum(['first', 'changed', 'requested']),
     text: z.string(),
+  }),
+  /**
+   * An escort began, ended or was left behind (ADR 0024, R6). Ids only: the table names the
+   * creatures as it knows them.
+   */
+  z.object({
+    kind: z.literal('escort'),
+    npcId: ContentIdSchema,
+    leaderId: ContentIdSchema,
+    change: z.enum(['started', 'ended', 'left-behind']),
+    /** Why an escort ended. */
+    reason: z
+      .enum(['released', 'unwilling', 'restrained', 'unconscious', 'adventure-ended'])
+      .optional(),
   }),
 ]);
 export type TranscriptItem = z.infer<typeof TranscriptItemSchema>;

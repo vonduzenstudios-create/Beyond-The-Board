@@ -454,6 +454,18 @@ function boundProblem(
         ? undefined
         : `${bound.npcId} holds nothing on topic "${unheld}": an NPC tells only their own topics.`;
     }
+    case 'escort': {
+      const npc = state.creatures[bound.npcId];
+      if (!npc || npc.faction === 'party' || npc.attitude === undefined)
+        return `${bound.npcId} is not an NPC.`;
+      return bound.leaderIds.every((id) => state.creatures[id]?.faction === 'party')
+        ? undefined
+        : 'An escort leader must be a party character.';
+    }
+    case 'end-escort': {
+      const npc = state.creatures[bound.npcId];
+      return npc && npc.faction !== 'party' ? undefined : `${bound.npcId} is not an NPC.`;
+    }
     default:
       return undefined;
   }
@@ -478,6 +490,10 @@ function describeConsequence(consequence: Consequence): string {
       return `set-state ${consequence.id} -> ${consequence.value}`;
     case 'tell':
       return `tell ${consequence.npcId} "${consequence.topic}"`;
+    case 'escort':
+      return `escort ${consequence.npcId} with ${consequence.leaderId}`;
+    case 'end-escort':
+      return `end-escort ${consequence.npcId}`;
     default:
       return `a ${consequence.category} fact`;
   }
@@ -500,6 +516,8 @@ function boundAccessProblem(
   switch (bound.category) {
     case 'npc-attitude':
     case 'tell':
+    case 'escort':
+    case 'end-escort':
       return deal(bound.npcId);
     case 'temporary-effect':
     case 'rename-entity': {

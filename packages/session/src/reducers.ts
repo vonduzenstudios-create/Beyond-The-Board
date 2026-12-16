@@ -362,6 +362,35 @@ export function applyEvent(state: SessionState, event: GameEvent): SessionState 
         interactionsSucceeded: [...state.interactionsSucceeded, interactionId],
       };
     }
+    case 'EscortStarted': {
+      const { npcId, leaderId } = event.payload;
+      const started = updateCreature(next, npcId, (creature) => ({
+        ...creature,
+        escortedBy: leaderId,
+      }));
+      return withTranscript(started, {
+        seq: event.seq,
+        holder: { kind: 'party' },
+        item: { kind: 'escort', npcId, leaderId, change: 'started' },
+      });
+    }
+    case 'EscortEnded': {
+      const { npcId, leaderId, reason } = event.payload;
+      const ended = updateCreature(next, npcId, ({ escortedBy: _leader, ...creature }) => creature);
+      return withTranscript(ended, {
+        seq: event.seq,
+        holder: { kind: 'party' },
+        item: { kind: 'escort', npcId, leaderId, change: 'ended', reason },
+      });
+    }
+    case 'EscortLeftBehind': {
+      const { npcId, leaderId } = event.payload;
+      return withTranscript(next, {
+        seq: event.seq,
+        holder: { kind: 'party' },
+        item: { kind: 'escort', npcId, leaderId, change: 'left-behind' },
+      });
+    }
     case 'ConsequenceNotApplied':
       return next;
     case 'AdjudicationEnded': {

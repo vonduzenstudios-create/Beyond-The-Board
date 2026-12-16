@@ -70,7 +70,18 @@ export type NarratedOutcome =
   | ({ kind: 'told'; name: string; text: string } & Learned)
   | { kind: 'revealed'; regionNames: string[] }
   /** A party-visible declared state value changed (ADR 0024); GM-only state never appears. */
-  | { kind: 'state'; label: string; value: string };
+  | { kind: 'state'; label: string; value: string }
+  /**
+   * An NPC set out with a party character, or stopped going with them (escort, ADR 0024 R6). The
+   * engine walks it after its leader; narration only tells the table.
+   */
+  | {
+      kind: 'escort';
+      name: string;
+      leader: string;
+      change: 'started' | 'ended';
+      reason?: 'released' | 'unwilling' | 'restrained' | 'unconscious' | 'adventure-ended';
+    };
 
 export interface NarrationContext {
   readonly adjudicationId: number;
@@ -134,6 +145,8 @@ export interface NarrationContext {
       carrying?: string[];
       /** What the party saw it hand over, which it no longer has, and who has it now. */
       handedOver?: { item: string; lookedLike?: string; heldBy: string[] }[];
+      /** The party character it goes with now (escort, ADR 0024 R6), by name. */
+      following?: string;
     }[];
     /** What is in the room, and anything the action named, with its state now. */
     readonly objects: readonly {
@@ -186,6 +199,8 @@ const OUTCOME_EVENTS: ReadonlySet<GameEvent['type']> = new Set([
   'EndingReached',
   'InteractionResolved',
   'TopicTold',
+  'EscortStarted',
+  'EscortEnded',
   'ConsequenceNotApplied',
   'RegionsRevealed',
 ]);
@@ -380,6 +395,23 @@ export function narrationContext(
         interactionText = interaction?.text[event.payload.result];
         break;
       }
+      case 'EscortStarted':
+        outcomes.push({
+          kind: 'escort',
+          name: nameOf(event.payload.npcId),
+          leader: nameOf(event.payload.leaderId),
+          change: 'started',
+        });
+        break;
+      case 'EscortEnded':
+        outcomes.push({
+          kind: 'escort',
+          name: nameOf(event.payload.npcId),
+          leader: nameOf(event.payload.leaderId),
+          change: 'ended',
+          reason: event.payload.reason,
+        });
+        break;
       case 'ConsequenceNotApplied':
         unapplied += 1;
         break;
@@ -514,6 +546,7 @@ export function narrationContext(
           regionNameOf(world, creature.locationId, id),
         ),
         ...possessionFields(world, state, creature.entityId),
+        ...(creature.escortedBy !== undefined ? { following: nameOf(creature.escortedBy) } : {}),
       })),
       objects: visibleObjects.map((object) => ({
         id: object.id,
@@ -590,8 +623,23 @@ export function outcomeLine(outcome: NarratedOutcome): string {
       return `Now in view: ${outcome.regionNames.join(', ')}.`;
     case 'state':
       return `${outcome.label}: ${outcome.value}.`;
+    case 'escort':
+      return outcome.change === 'started'
+        ? `${outcome.name} goes with ${outcome.leader}.`
+        : `${outcome.name} no longer goes with ${outcome.leader}${ESCORT_END_WORDS[outcome.reason ?? 'released']}.`;
   }
 }
+
+const ESCORT_END_WORDS: Record<
+  NonNullable<Extract<NarratedOutcome, { kind: 'escort' }>['reason']>,
+  string
+> = {
+  released: '',
+  unwilling: ' and stays behind',
+  restrained: ': they are held fast',
+  unconscious: ': they are knocked out',
+  'adventure-ended': '',
+};
 
 export function rollLine(context: NarrationContext): string | undefined {
   const { check, roll } = context;

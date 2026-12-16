@@ -316,6 +316,12 @@ function checkDeclaredState(
   ) {
     problems.push({ path, message: 'disguises need schemaVersion 2' });
   }
+  if (
+    adventure.schemaVersion < 2 &&
+    adventure.placements.some((placement) => placement.escort !== undefined)
+  ) {
+    problems.push({ path, message: 'escort settings need schemaVersion 2' });
+  }
   if (adventure.primer) {
     const { premise, tone, rules, offMap } = adventure.primer;
     const size = [premise, tone ?? '', ...rules, offMap ?? ''].join('').length;
@@ -408,6 +414,17 @@ function checkDeclaredState(
     check(`objective "${objective.id}"`, objective.completeWhen, objective.id);
   }
   for (const ending of adventure.endings) check(`ending "${ending.id}"`, ending.when);
+  for (const placement of adventure.placements) {
+    if (!placement.escort) continue;
+    const where = `escort of "${placement.entityId}"`;
+    if (!placement.npc) {
+      problems.push({ path, message: `${where}: only an NPC can be escorted` });
+    }
+    if (placement.escort.willingWhen) check(`${where} willingWhen`, placement.escort.willingWhen);
+    if (placement.escort.restrainedWhen) {
+      check(`${where} restrainedWhen`, placement.escort.restrainedWhen);
+    }
+  }
   for (const room of adventure.rooms) {
     room.lines.forEach((line, index) =>
       check(`room "${room.locationId}/${room.regionId}" line ${index + 1}`, line.when),
@@ -418,7 +435,9 @@ function checkDeclaredState(
     [...interaction.success, ...interaction.failure].some(
       (consequence) =>
         (consequence.category === 'custody' && consequence.to === ACTOR_PLACEHOLDER) ||
-        (consequence.category === 'temporary-effect' && consequence.targetId === ACTOR_PLACEHOLDER),
+        (consequence.category === 'temporary-effect' &&
+          consequence.targetId === ACTOR_PLACEHOLDER) ||
+        (consequence.category === 'escort' && consequence.leaderId === ACTOR_PLACEHOLDER),
     ),
   );
   if (usesActor && entityIds.has(ACTOR_PLACEHOLDER)) {
@@ -493,6 +512,16 @@ function checkDeclaredState(
             problem(`"${consequence.npcId}" holds nothing on topic "${consequence.topic}"`);
           break;
         }
+        case 'escort': {
+          if (!npcIds.has(consequence.npcId)) problem(`"${consequence.npcId}" is not an NPC`);
+          const leader = adventure.placements.find((p) => p.entityId === consequence.leaderId);
+          if (consequence.leaderId !== ACTOR_PLACEHOLDER && leader?.faction !== 'party')
+            problem(`escort leader "${consequence.leaderId}" is not a party character`);
+          break;
+        }
+        case 'end-escort':
+          if (!npcIds.has(consequence.npcId)) problem(`"${consequence.npcId}" is not an NPC`);
+          break;
         default:
           for (const id of consequence.subjectIds) {
             if (!entityIds.has(id) && !objectIds.has(id)) problem(`unknown subject "${id}"`);

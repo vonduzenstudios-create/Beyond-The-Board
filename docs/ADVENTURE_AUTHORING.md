@@ -10,9 +10,9 @@ Status of what this guide describes:
   mechanisms), secrets (secret doors and lore), NPC placements (attitude, public description, GM
   notes, secrets they can tell), custody, and (schema version 2, R2) declared state, conditions,
   the `set-state` consequence and `state-is` precondition, several objectives and endings.
-- **Planned** (phase 3 step 5, PRs R3 to R7): authored interactions, NPC knowledge and `tell`,
-  disguises, concealed features, handouts, escort, conditional room lines, item values, the private
-  content repository.
+- **Implemented** since (phase 3 step 5, R3 to R6): authored interactions, NPC knowledge and
+  `tell`, concealed features, conditional room lines, disguises and escort.
+- **Planned** (R7): handouts, item values, the module loader and the private content repository.
 - **Later phases**: combat statistics (6, 7), an in-game clock (needs an ADR), movement between
   locations (4), companion tactics (8).
 
@@ -116,7 +116,7 @@ The first pilot review found each of these missing or contradictory. Check every
 | NPC voice, motives, knowledge           | Placement `npc` with knowledge lists                   | Implemented (R4a)  |
 | What an NPC carries at the start        | Object `keyHolders` (or custody later), `npc.carrying` | Implemented (R4a)  |
 | A creature that looks like an object    | Placement `disguise`                                   | Implemented (R5)   |
-| Rescue or escort                        | `escort` consequence, `escort.willingWhen`             | Planned (R6)       |
+| Rescue or escort                        | `escort` consequence, placement `escort` settings      | Implemented (R6)   |
 | Quests, rewards, endings                | `objectives`, `endings`, custody of reward items       | Implemented (R2)   |
 | Handouts                                | `handouts/<id>.md`                                     | Planned (R7)       |
 | Stat blocks, encounter rows             | GM notes with provenance until phases 6 and 7          | Later              |
@@ -513,12 +513,61 @@ ordinary placement with a `disguise`, and a secret that sees through it:
   `mimic`. Never put the truth in the disguise's own `description`.
 - Needs `"schemaVersion": 2`.
 
+### 4.8b An NPC who goes with the party (implemented, R6)
+
+An NPC goes with one party character through the `escort` consequence, which every GM may use,
+and stops through `end-escort`. While it goes with someone, the engine walks it after its leader
+each time the leader changes room: by ordinary steps, along ways the party knows and can use, to a
+free cell. It never teleports. Optional placement settings say when the NPC is willing, and what
+still holds it:
+
+```json
+{
+  "entityId": "bell-ringer",
+  "templateId": "commoner",
+  "locationId": "clock-tower",
+  "cell": [3, 7],
+  "faction": "neutral",
+  "npc": { "attitude": "indifferent", "description": "A boy with rope-burned hands." },
+  "escort": {
+    "willingWhen": { "state-is": { "id": "ringer-paid", "value": "yes" } },
+    "restrainedWhen": { "state-is": { "id": "ringer-chain", "value": "locked" } }
+  }
+}
+```
+
+- `willingWhen`: a condition under which the NPC is willing to go. Without it, an NPC is willing
+  while it is `friendly`. A ruling that makes it friendly and starts the escort together is fine.
+- `restrainedWhen`: a condition under which something still holds the NPC (bonds, a chain, a
+  cage). While it holds, the escort is refused, and an escort under way ends.
+- Refusals are whole: if the NPC is unwilling, held, knocked out, out of reach, or has no known
+  and usable way to the leader's room, nothing in the ruling applies (ADR 0023).
+- An escort ends by itself when the NPC stops being willing, becomes held or knocked out, or the
+  adventure reaches an ending. If its leader leaves while it cannot follow (no free cell, the way
+  shut), it stays behind, and the journal says so; it catches up when its leader next moves and a
+  way is open. An NPC that did not hear its leader go stays where it is.
+- An authored interaction can start an escort for the character using it, with `"leaderId":
+"actor"`, for a hired guide or a rescued prisoner. This is the simplified solo companion (owner
+  decision D4): a temporary ally that walks with one character. It does not fight or act on its
+  own; permanent companions are phase 8 (`recruit-companion`).
+
+```json
+{
+  "category": "escort",
+  "npcId": "bell-ringer",
+  "leaderId": "actor"
+}
+```
+
+- One location only: following between locations waits for travel (phase 4).
+- Needs `"schemaVersion": 2`.
+
 ### 4.9 Consequences
 
 Existing vocabulary (implemented): `npc-attitude`, `discovery`, `environment`, `custody`,
 `temporary-effect`, `rename-entity`, and the recorded facts (`promise`, `relationship`, `faction`,
-`quest-path`, `narrative-event`, `distraction`), `set-state` (R2) and `tell` (R4a). Planned: `escort`
-and `end-escort` (R6). Authors use the same vocabulary in interaction outcomes as GMs use in rulings.
+`quest-path`, `narrative-event`, `distraction`), `set-state` (R2), `tell` (R4a), and `escort` and
+`end-escort` (R6, section 4.8b). Authors use the same vocabulary in interaction outcomes as GMs use in rulings.
 
 ```json
 [
