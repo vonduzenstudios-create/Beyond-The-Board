@@ -29,6 +29,9 @@ departments below.
 
 ## Report header
 
+Retired by the owner on 2026-12-16: reports no longer use these headers or status tags. The
+text below is kept for reference.
+
 Begin every substantive development report (a question, an authorization request, a
 milestone, a blocker, a PR for review, anything the owner must act on or forward) with:
 
@@ -163,7 +166,7 @@ next" messages onto GitHub so nobody has to carry them between conversations.
   thread tells the Claude coordinator, which selects the next task by the rule above and starts
   it in a new thread. No message from Matthew is needed.
 - **Owner attention.** Only `needs-owner` items, and blockers, reach Matthew, in the Claude
-  project chat with the report header above.
+  project chat in plain language (no routing header).
 
 ## Authority is unchanged
 

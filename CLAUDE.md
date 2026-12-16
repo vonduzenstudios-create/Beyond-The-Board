@@ -42,8 +42,6 @@ Keep this file short. Read the linked docs only when your task touches them.
 - Don't claim headset verification or performance gains without having measured them.
 - Packages and abstractions must earn their place. No placeholder infrastructure.
 - Update the docs your change affects; mark planned versus implemented.
-- Start every substantive development report with the `[BTB NN - Department]` and `[STATUS: …]`
-  header from `docs/DEVELOPMENT_COORDINATION.md`. A routing label is never authorization.
 
 ## Session settings (owner's guidance)
 
