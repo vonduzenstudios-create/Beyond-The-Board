@@ -222,6 +222,9 @@ After playtest log 02, where schema-valid proposals opened locked doors from roo
 - Every check and no-roll ruling declares its **purpose** (`converse`, `question`, `acquire`,
   `give`, `operate`, `force`, `search`, `other`). A question, conversation or search changes no
   object and moves no item; acquiring or giving changes no object state; operating never breaks.
+  An item changes hands only under `acquire`, `give` or `force` (since the PR 28 review: a
+  handover labelled `operate` or `other` is refused, so a request to do something cannot become
+  an unrequested transfer). Authored interactions keep their own outcomes.
 - **Access**, **transitions** and **custody** are checked by the session (ADR 0023). The context
   tells the GM what is `withinReach`, who `canHear`, which keys the actor holds (`keysTo`), what
   it carries, and which objects are `portable`.
@@ -264,12 +267,20 @@ From two recorded live adjudications in which every model answer was lost.
   another way; nothing moves. `unseen` objects never reach a narration-safe context, and a context
   holding one is not narration-safe.
 - **When every answer is invalid** for an action addressed to someone, the orchestrator asks the
-  player once what they want from them (to tell, to hand over, or to do something), with the
-  attempts the session still allows (`MAX_ATTEMPTS_PER_STAGE`). It invents no outcome, grants no
+  player once, in plain words, what they hope that person will say or do, with the attempts the
+  session still allows (`MAX_ATTEMPTS_PER_STAGE`). It invents no outcome, grants no
   knowledge and changes no state. Otherwise, or a second time, the action ends as before.
-- The mock GM follows the same reading: item requests use custody (a check unless the NPC is
-  friendly), operate requests use `by` only when the NPC can reach the object, and questions,
-  negotiation and plain talk hand nothing over.
+- The mock GM follows the same reading: an item request must name something the NPC holds (a
+  carried object by name, a key by its lock, or "the key" when they hold only one; several keys
+  and none named gets a question), operate requests use `by` only when the NPC can reach the
+  object, and questions, negotiation and plain talk hand nothing over.
+- When the GM ends an action with no ruling, the session notice is neutral ("The action does not
+  go ahead, and nothing changes."); the narration says whether the GM ruled it out or could not
+  reach a ruling.
+- What the engine guarantees and what it cannot: the session checks that every change follows
+  from the stated purpose, the world and the rules (reach, keys, custody, bounds, purpose). Which
+  purpose the player's words express is the model's reading; the prompt and the rejection
+  feedback guide it, and no engine rule second-guesses it.
 
 ## Authored modules (ADR 0024: R2 to R4b implemented, the rest planned)
 

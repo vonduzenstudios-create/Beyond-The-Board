@@ -11,6 +11,7 @@ import {
   type Consequence,
   type ConsequenceBound,
   type ConsequenceInput,
+  type ItemRef,
   type ActionPurpose,
   type RulingCategory,
   type Skill,
@@ -1009,6 +1010,36 @@ function dialogueRequest(a: Analysis): DialogueRequest | undefined {
   return undefined;
 }
 
+function names(text: string, thing: { name: string; aliases?: readonly string[] }): boolean {
+  return has(
+    text,
+    [thing.name, ...(thing.aliases ?? [])].map((n) => n.toLowerCase()),
+  );
+}
+
+/**
+ * Which of the NPC's things the player asked for: an item must be named before anything changes
+ * hands. A carried object by its name; a key by the lock it opens, or as "the key" when the NPC
+ * holds only one. Several keys and no lock named is unclear; anything else is not an item request.
+ */
+function requestedItem(
+  context: AdjudicationContext,
+  a: Analysis,
+  npc: SceneCreature,
+): ItemRef | 'unclear' | undefined {
+  const carried = context.scene.objects.find((o) => o.carriedBy === npc.id && names(a.text, o));
+  if (carried) return { kind: 'object', objectId: carried.id };
+  if (!has(a.text, ['key'])) return undefined;
+  const keys = npc.carriesKeyTo ?? [];
+  const named = keys.filter((objectId) => {
+    const lock = context.scene.objects.find((o) => o.id === objectId);
+    return lock !== undefined && names(a.text, lock);
+  });
+  if (named.length === 1) return { kind: 'key', objectId: named[0]! };
+  if (keys.length === 1 && named.length === 0) return { kind: 'key', objectId: keys[0]! };
+  return keys.length > 0 ? 'unclear' : undefined;
+}
+
 /** The object an operate request is about: the one named, else the one this NPC holds a key to. */
 function requestedObject(
   context: AdjudicationContext,
@@ -1016,12 +1047,7 @@ function requestedObject(
   npc: SceneCreature,
 ): SceneObject | undefined {
   if (a.object) return a.object;
-  const named = context.scene.objects.find((o) =>
-    has(
-      a.text,
-      [o.name, ...(o.aliases ?? [])].map((n) => n.toLowerCase()),
-    ),
-  );
+  const named = context.scene.objects.find((o) => names(a.text, o));
   if (named) return named;
   const keyed = context.scene.objects.filter((o) => npc.carriesKeyTo?.includes(o.id));
   return keyed.length === 1 ? keyed[0] : undefined;
@@ -1075,16 +1101,22 @@ function dialogue(
 ): AdjudicationDecision {
   if (request === 'negotiate') return resolve([], a, 'converse');
   if (request === 'item') {
-    const key = npc.withinReach ? npc.carriesKeyTo?.[0] : undefined;
-    if (!key) return resolve([], a, 'converse');
-    const item = { kind: 'key' as const, objectId: key };
+    const wanted = requestedItem(context, a, npc);
+    if (wanted === 'unclear') {
+      return context.intent.clarification
+        ? resolve([], a, 'converse')
+        : { kind: 'ask_clarification', question: `Which one do you mean?` };
+    }
+    // Nothing the NPC holds was named (advice, a moment, something they do not have): it is
+    // talk, and the NPC answers it in character.
+    if (!wanted || !npc.withinReach) return resolve([], a, 'converse');
     return requestOf(
       context,
       a,
       npc,
       'acquire',
-      [{ category: 'custody', item, from: npc.id, to: a.actorId }],
-      [{ category: 'custody', items: [item], recipients: [a.actorId] }],
+      [{ category: 'custody', item: wanted, from: npc.id, to: a.actorId }],
+      [{ category: 'custody', items: [wanted], recipients: [a.actorId] }],
     );
   }
   const object = requestedObject(context, a, npc);

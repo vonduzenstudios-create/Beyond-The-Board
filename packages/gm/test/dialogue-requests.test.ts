@@ -5,6 +5,7 @@ import {
   AdjudicationDecisionSchema,
   adjudicationContext,
   isNarrationSafe,
+  mockAdjudicate,
   narrationSafe,
   parseDecision,
   Playtest,
@@ -319,5 +320,119 @@ describe('when every answer was invalid', () => {
     await t.settle();
     expect(t.state.keys?.['cell-door']).toContain('hero-1');
     expect(t.state.objects['cell-door']?.state).toBe('locked');
+  });
+});
+
+describe('an item request names the item before anything changes hands (review round 1)', () => {
+  it.each(GM_IDS)('%s: requests that name nothing the NPC holds hand nothing over', async (gm) => {
+    const { t } = playtest(gm);
+    const before = world(t);
+    for (const text of [
+      'Can you give me some advice?',
+      'Can I borrow your lantern?',
+      'Give me a moment to explain.',
+      'Could you unlock the door for me?',
+    ]) {
+      t.declare(text, 'talk', ['porter'], 'hero-1');
+      await t.settle();
+    }
+    expect(world(t)).toBe(before);
+  });
+
+  it('several keys and none named: the GM asks which, and moves nothing', () => {
+    const { t } = playtest();
+    const id = t.declare('Please lend me the key.', 'talk', ['porter'], 'hero-1');
+    const record = t.state.adjudications[String(id)]!;
+    const { context } = adjudicationContext(t.session.world, t.state, record, 1, 'A');
+    const porter = context.scene.creatures.find((c) => c.id === 'porter')!;
+    const twoKeys = {
+      ...context,
+      scene: {
+        ...context.scene,
+        creatures: context.scene.creatures.map((c) =>
+          c === porter ? { ...c, carriesKeyTo: ['cell-door', 'oak-door'] } : c,
+        ),
+      },
+    };
+    expect(mockAdjudicate(twoKeys).kind).toBe('ask_clarification');
+    const named = mockAdjudicate({
+      ...twoKeys,
+      intent: { ...twoKeys.intent, text: 'Please lend me the key to the cell door.' },
+    });
+    expect(named).toMatchObject({
+      kind: 'resolve_without_roll',
+      purpose: 'acquire',
+      consequences: [{ category: 'custody', item: { kind: 'key', objectId: 'cell-door' } }],
+    });
+  });
+});
+
+describe('the recorded live proposals, replayed through the real validation', () => {
+  const unlockRequest =
+    'Hello there, I know you have a job to do, but I need you to unlock the cell door for me.';
+  // Adjudication 3, attempt 1 as the model wrote it (neutral ids): a persuasion check whose
+  // success hands over the key, labelled "other", with interactionId null.
+  const attempt1 = {
+    kind: 'request_check',
+    interactionId: null,
+    check: {
+      ability: 'charisma',
+      skill: 'persuasion',
+      purpose: 'other',
+      dc: 15,
+      advantage: 'none',
+      revealDc: false,
+      situational: { value: 0, label: 'none' },
+      successText: 'He relents.',
+      failureText: 'He refuses.',
+      permitted: [
+        { category: 'custody', items: [cellKey], recipients: ['hero-1'] },
+        { category: 'npc-attitude', npcId: 'porter', maxSteps: 1 },
+      ],
+      outcomes: {
+        success: [{ category: 'custody', item: cellKey, from: 'porter', to: 'hero-1' }],
+        failure: [{ category: 'npc-attitude', npcId: 'porter', attitude: 'indifferent' }],
+      },
+      interpretation: 'gm',
+      preconditions: [],
+    },
+  };
+  // Attempt 3: the same handover, labelled "converse", with tool null.
+  const attempt3 = {
+    ...attempt1,
+    check: { ...attempt1.check, purpose: 'converse', dc: 12, tool: null },
+  };
+
+  it.each([
+    ['attempt 1 (purpose other)', attempt1],
+    ['attempt 3 (purpose converse)', attempt3],
+  ])('%s: normalized, then refused; no key changes hands', async (_label, recorded) => {
+    const { t, provider } = playtest();
+    const retries: string[][] = [];
+    provider.adjudicateOnce.push(answer(recorded), (context) => {
+      retries.push([...(context.retry?.problems ?? [])]);
+      return provider.mockAnswer(context);
+    });
+    const id = t.declare(unlockRequest, 'interact', ['porter'], 'hero-1');
+    await t.settle();
+    expect(t.state.adjudications[String(id)]?.check).toBeNull();
+    expect(t.state.keys?.['cell-door']).toEqual(['porter']);
+    expect(t.state.objects['cell-door']?.state).toBe('locked');
+    const feedback = retries[0]!.join(' ');
+    expect(feedback).toMatch(/"acquire"/);
+    expect(feedback).toMatch(/"operate"/);
+    expect(
+      t.diagnostics.some((d) => d.kind === 'provider-output' && d.problem === 'normalized'),
+    ).toBe(true);
+  });
+
+  it('a handover the player asked for still goes through, as acquire', async () => {
+    const { t, provider } = playtest();
+    provider.adjudicateOnce.push(
+      answer({ ...attempt1, check: { ...attempt1.check, purpose: 'acquire' } }),
+    );
+    const id = t.declare('Please lend me the key to the cell.', 'talk', ['porter'], 'hero-1');
+    await t.settle();
+    expect(t.state.adjudications[String(id)]?.status).toBe('awaiting-roll');
   });
 });

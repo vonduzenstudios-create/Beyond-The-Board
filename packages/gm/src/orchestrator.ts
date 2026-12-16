@@ -179,9 +179,12 @@ const GIVE_UP_INVALID =
 const GIVE_UP_TECHNICAL =
   'The GM could not answer just now (a technical problem). Nothing happened; try the action again in a moment.';
 const REFUSED_REASON = 'The GM is unavailable right now';
-/** Asked once when no valid ruling came for words addressed to someone; {name} is who. */
+/**
+ * Asked once when no valid ruling came for words addressed to someone; {name} is who. Plain
+ * words, no categories, and nothing that suggests the request was impossible.
+ */
 const FALLBACK_CLARIFICATION =
-  'What would you like from {name}: for them to tell you something, to hand you something, or to do something for you?';
+  'The GM did not quite catch that. What are you hoping {name} will say or do?';
 
 /** How many rejection reasons a retry carries; the newest are kept. */
 const RETRY_NOTES_KEPT = 4;

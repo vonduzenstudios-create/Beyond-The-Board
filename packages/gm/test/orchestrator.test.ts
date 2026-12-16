@@ -145,7 +145,7 @@ describe('failures and retries', () => {
     const record = t.state.adjudications[String(a1)]!;
     expect(record.status).toBe('clarifying');
     expect(record.clarification?.question).toMatch(
-      /^What would you like from .+: for them to tell you something, to hand you something, or to do something for you\?$/,
+      /^The GM did not quite catch that\. What are you hoping .+ will say or do\?$/,
     );
     expect(provider.calls).toEqual(['adjudicate', 'adjudicate', 'adjudicate']);
     expect(JSON.stringify({ creatures: t.state.creatures, objects: t.state.objects })).toBe(before);

@@ -368,7 +368,15 @@ export function purposeProblem(
       return item.category === 'environment'
         ? `To ${purpose} something changes who holds it, never its state: use a custody consequence. Opening, unlocking or breaking it is a separate action the player has not taken.`
         : undefined;
-    case 'operate': {
+    case 'operate':
+    case 'other': {
+      // Moving an item is acquiring or giving it, whatever else happens (post-R4b review): an
+      // item changes hands only under a purpose that says so, so a request to do something
+      // cannot quietly become a handover.
+      if (item.category === 'custody') {
+        return `An item changes hands only when the purpose is "acquire" (the actor takes, receives or borrows it), "give" (the actor hands it over) or "force" (taken by force). If the player asked for the item, use one of those. If they asked someone to do something for them, rule on that: "operate" with an environment consequence whose "by" is that person, if they can reach it, or no change while they talk it over; offering the item instead belongs in the NPC's words, not in a custody change.`;
+      }
+      if (purpose === 'other') return undefined;
       const breaks =
         item.category === 'environment' &&
         (item.state === 'broken' || (item.states ?? []).includes('broken'));
