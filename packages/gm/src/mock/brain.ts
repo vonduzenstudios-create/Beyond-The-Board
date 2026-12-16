@@ -34,7 +34,7 @@ import {
   type AffirmativeAction,
 } from '../affirmative';
 import { isQuestion } from '../local-rulings';
-import { namedTopic } from './topics';
+import { aboutTopic, namedTopic } from './topics';
 import { fill, pick, voiceFor, type Voice } from './voices';
 
 /**
@@ -501,7 +501,9 @@ function askAbout(
 ): AdjudicationDecision | undefined {
   const mind = npc.mind;
   if (!mind) return undefined;
-  const topic = namedTopic(a.text, [...mind.topics.map((t) => t.topic), ...mind.doesNotKnow]);
+  const topic =
+    namedTopic(a.text, [...mind.topics.map((t) => t.topic), ...mind.doesNotKnow]) ??
+    aboutTopic(a.text, mind.topics);
   if (topic === undefined) return undefined;
   const held = mind.topics.find((t) => t.topic === topic);
   if (!held) return resolve([], a, 'converse');
@@ -515,8 +517,17 @@ function askAbout(
     return resolve([], a, 'converse');
   }
   const tell: ConsequenceInput = { category: 'tell', npcId: npc.id, topic, knownBy: 'party' };
-  const guarded = held.truth === 'fact' && held.secretId !== undefined;
-  if (!guarded || npc.attitude === 'friendly') return resolve([tell], a, 'converse');
+  // The author's disclosure conditions, where set (task #74): free is told, withheld is not.
+  // A hostile NPC still guards a secret (R4b), whatever the topic's condition says.
+  if (held.disclosure === 'withheld') return resolve([], a, 'converse');
+  const hostileSecret =
+    npc.attitude === 'hostile' && held.truth === 'fact' && held.secretId !== undefined;
+  if (held.disclosure === 'free' && !hostileSecret) return resolve([tell], a, 'converse');
+  const guarded =
+    held.disclosure === 'check' || (held.truth === 'fact' && held.secretId !== undefined);
+  if (!guarded || (held.disclosure === undefined && npc.attitude === 'friendly')) {
+    return resolve([tell], a, 'converse');
+  }
   const attitude = npc.attitude ?? 'indifferent';
   const dc = dcFor(context, attitude === 'hostile' ? DC.hard : DC.medium);
   return check(context, a, {

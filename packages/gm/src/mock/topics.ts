@@ -30,3 +30,20 @@ export function namedTopic(text: string, topics: readonly string[]): string | un
   const best = [...new Set(named.filter((topic) => topicWords(topic).length === longest))];
   return best.length === 1 ? best[0] : undefined;
 }
+
+/**
+ * The topic whose authored `about` the words ask about (task #74), when they name none by its
+ * topic name: all of the `about` phrase's words used, and only one topic matches best. A live GM
+ * judges paraphrase by meaning; this stand-in reads words only.
+ */
+export function aboutTopic(
+  text: string,
+  topics: readonly { readonly topic: string; readonly about?: string }[],
+): string | undefined {
+  const withAbout = topics.filter((topic) => topic.about !== undefined);
+  const about = namedTopic(
+    text,
+    withAbout.map((topic) => topic.about!),
+  );
+  return about === undefined ? undefined : withAbout.find((topic) => topic.about === about)?.topic;
+}

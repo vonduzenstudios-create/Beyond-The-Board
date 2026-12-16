@@ -152,7 +152,8 @@ Phase 3 order of work:
      setting, conditional room lines, room GM notes and `searchFinds`, `authoringGap` reporting
      and server diagnostics, plus four live playtest corrections (dialogue presentation, ownership
      in prose, keys settle locks, disclosure) (**done**, PR 25; protocol unchanged). Disclosure
-     conditions for NPC topics are proposed, awaiting owner approval;
+     conditions for NPC topics (`about`, `shareWhen`, `guarded`) are **implemented** (task #74,
+     awaiting merge; protocol unchanged);
    - R4b corrections from live play: requests made in dialogue (purpose is the aim, not the
      delivery), null read as an absent optional field, unreadable-answer diagnostics, a key
      holder's lock outside the room in context, one clarification when every answer is invalid

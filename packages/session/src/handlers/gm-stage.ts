@@ -202,12 +202,14 @@ function worldProblem(
   how: ApplyHow,
   authored = false,
   purpose?: ActionPurpose,
+  result?: 'success' | 'failure',
 ): string | undefined {
   const outcome = applyConsequences(world, state, actorId, consequences, {
     targetIds: record.targetIds,
     how,
     ...(authored ? { authored: true } : {}),
     ...(purpose ? { purpose } : {}),
+    ...(result ? { result } : {}),
   });
   const failed = outcome.notApplied.find((item) => item.kind === 'impossible');
   if (!failed) return undefined;
@@ -758,6 +760,7 @@ export const commitCheck: CommandDefinition<'CommitCheck'> = {
         'roll',
         false,
         check.purpose,
+        result,
       );
       if (problem) return reject('precondition-failed', `The ${result} outcome: ${problem}`);
     }
@@ -913,6 +916,7 @@ function commitInteraction(
       'roll',
       true,
       check.purpose,
+      result,
     );
     if (problem) return reject('precondition-failed', `The ${result} outcome: ${problem}`);
   }
@@ -1111,6 +1115,7 @@ export const resolveParticipation: CommandDefinition<'ResolveParticipation'> = {
     const outcome = applyConsequences(world, state, characterId, consequences, {
       targetIds: record.targetIds,
       how: record.roll ? 'roll' : 'no-roll',
+      ...(record.roll ? { result: record.roll.success ? 'success' : 'failure' } : {}),
     });
     if (outcome.events.length === 0) return reject('no-change', 'None of that applies now.');
     return accept(...outcome.events, {

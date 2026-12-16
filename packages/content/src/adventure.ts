@@ -29,6 +29,28 @@ export type LocationDefinition = z.infer<typeof LocationSchema>;
 export const NpcTopicNameSchema = z.string().trim().min(1).max(60);
 
 /**
+ * When an NPC shares a topic (ADR 0024, task #74; owner-approved 2026-12-16), all optional and
+ * server-only. `about` says what questions the topic answers, so relevance does not hang on its
+ * name; the GM judges it from the player's words. `shareWhen` is the condition (section 4.6 of
+ * the authoring guide) under which the NPC tells it freely, with no roll. `guarded: true` lets a
+ * successful check (Influence) get it told while `shareWhen` does not hold, or always, without
+ * `shareWhen`; without `guarded`, an unmet `shareWhen` keeps the topic untold. A topic with none
+ * of them keeps the R4 behaviour. The session enforces `shareWhen` and `guarded`.
+ */
+const TopicDisclosureFields = {
+  about: z.string().trim().min(1).max(200).optional(),
+  shareWhen: ConditionSchema.optional(),
+  guarded: z.boolean().optional(),
+};
+
+/** The disclosure fields of a known or believed topic. */
+export interface TopicDisclosure {
+  readonly about?: string | undefined;
+  readonly shareWhen?: Condition | undefined;
+  readonly guarded?: boolean | undefined;
+}
+
+/**
  * Something an NPC knows, true in the adventure (ADR 0024, R4). `text` is what they say when they
  * tell it; `secretId` names the secret that telling it reveals. A version 1 entry is a bare secret
  * id: the topic is that id and the secret's clue is what they say.
@@ -38,6 +60,7 @@ export const NpcKnowsSchema = z
     topic: NpcTopicNameSchema,
     text: z.string().trim().min(1).max(400).optional(),
     secretId: ContentIdSchema.optional(),
+    ...TopicDisclosureFields,
   })
   .refine((entry) => entry.text !== undefined || entry.secretId !== undefined, {
     message: 'a known topic needs text, a secretId or both',
@@ -53,6 +76,7 @@ export const NpcBeliefSchema = z.strictObject({
   topic: NpcTopicNameSchema,
   text: z.string().trim().min(1).max(400),
   sincere: z.boolean().default(true),
+  ...TopicDisclosureFields,
 });
 export type NpcBelief = z.infer<typeof NpcBeliefSchema>;
 
