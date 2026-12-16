@@ -145,6 +145,11 @@ next" messages onto GitHub so nobody has to carry them between conversations.
 - **Review trigger.** Every Claude PR gets a comment `@codex review` after it opens and after each
   push of fixes, so Codex's GitHub reviewer runs without anyone forwarding a message. Claude answers
   every review on the PR, from the reviewer or from a Codex conversation, as before.
+- **Suggestions beyond bugs.** Reviews follow "Review guidelines" in `AGENTS.md`, which asks for
+  design and quality suggestions marked **Non-blocking suggestion:** and owner questions marked
+  **Needs owner review:**. Non-blocking suggestions don't hold the merge; after the merge the PR's
+  Claude thread sends them to the Claude coordinator, which proposes them as new tasks or raises
+  them with Matthew. A **Needs owner review:** item goes to Matthew before the merge.
 - **Merging** is unchanged and follows `AGENTS.md`: the assigned Codex reviewer merges, after
   independent approval of the exact head, with every check passing, pinned to the reviewed SHA.
   Claude never merges its own PR. A clean report from Codex's GitHub reviewer is one input to

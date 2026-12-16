@@ -29,12 +29,21 @@ prompt. Treat acknowledgments as pending until the revised code and checks are v
 
 ## Review guidelines
 
-For Codex reviews triggered on GitHub (`@codex review` or automatic reviews):
+For Codex reviews triggered on GitHub (`@codex review` or automatic reviews). Review beyond bugs:
+the owner relies on these reviews for design and quality advice, not only defects.
 
-- Check the change against `PROJECT_VISION.md` (with Appendix A), `CLAUDE.md` and the ADRs in
-  `docs/decisions/`, and against the task issue the PR names.
+- Check the change against `PROJECT_VISION.md` (with Appendix A), `CLAUDE.md`, the relevant ADRs
+  in `docs/decisions/`, and the task issue the PR names: its scope, its `Done when` criteria and
+  the approved plan it belongs to. Flag work outside that scope.
+- Check regression coverage: each behaviour change needs a test that would fail without it.
 - Flag boundary violations (three.js, DOM or Node APIs in the headless packages), consequential
   changes outside command → validation → events → reducer, secret content reaching a client,
-  unlabelled rule provenance, missing regression tests and any paid API call in tests.
-- Flag adventure secrets or private content in this public repository.
+  unlabelled rule provenance, any paid API call in tests, and adventure secrets or private
+  content in this public repository.
+- Also suggest design, architecture, player-experience and code-quality improvements. Mark each
+  one **Non-blocking suggestion:** so it does not hold the merge. Claude collects them after the
+  merge and the Claude coordinator proposes them as new tasks or raises them with the owner.
+- If anything needs the owner's decision (new scope, creative or gameplay design, vision,
+  architecture, spending), say so under **Needs owner review:** and recommend adding the `hold`
+  label.
 - The task list and its rules are in `docs/DEVELOPMENT_COORDINATION.md`, "Task loop".
