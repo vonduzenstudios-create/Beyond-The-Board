@@ -10,7 +10,8 @@ import {
 } from '@btb/rules';
 import type { PendingEvent } from '../handlers/types';
 import { stateRev, stateValue } from '../adventure-state';
-import { creatureFootprint, distanceFeet, objectCells, regionIdsOf } from '../knowledge';
+import { objectCellsNow } from '../access';
+import { creatureFootprint, distanceFeet, regionIdsOf } from '../knowledge';
 import {
   presenceKey,
   type AdjudicationRecord,
@@ -121,12 +122,13 @@ export function failingPrecondition(
   return preconditions.find((precondition) => !holds(world, state, precondition));
 }
 
+/** Where a creature or an object is now: a carried object is where its carrier is (R8 fixes). */
 function cellsOf(world: SessionWorld, state: SessionState, id: string) {
   const creature = state.creatures[id];
   if (creature)
     return { locationId: creature.locationId, cells: creatureFootprint(world, creature) };
   const object = world.adventure.objects.find((candidate) => candidate.id === id);
-  if (object) return { locationId: object.locationId, cells: objectCells(object) };
+  if (object) return objectCellsNow(world, state, object);
   return undefined;
 }
 
@@ -207,7 +209,7 @@ export function enginePreconditions(
         });
       }
     } else if (object) {
-      if (object.locationId !== actor.locationId) {
+      if (objectCellsNow(world, state, object).locationId !== actor.locationId) {
         return fail('unknown-target', 'That is not here.');
       }
       if (intentType === 'interact') {

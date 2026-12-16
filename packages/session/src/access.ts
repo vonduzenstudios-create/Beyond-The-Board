@@ -1,4 +1,4 @@
-import type { InteractiveObject } from '@btb/content';
+import type { InteractiveObject, Secret } from '@btb/content';
 import {
   edgeKey,
   inBounds,
@@ -8,7 +8,15 @@ import {
   type GridCell,
   type GridMap,
 } from '@btb/spatial';
-import { currentMap, creatureFootprint, edgeOf, objectCells, partyKnowsSecret } from './knowledge';
+import {
+  currentMap,
+  creatureFootprint,
+  edgeOf,
+  hiddenObjectProblem,
+  objectCells,
+  partyKnowsSecret,
+  regionIdsOf,
+} from './knowledge';
 import type { SessionState } from './state';
 import { requireLocation, type SessionWorld } from './world';
 import { shownNameOf } from './disguise';
@@ -94,15 +102,23 @@ export function pathFeet(
   return undefined;
 }
 
-/** Where an object is now: its own cells, or its carrier's footprint while carried. */
+/** Location id of nowhere on any map: where an object carried off by a departed NPC is. */
+export const OFF_BOARD = '';
+
+/**
+ * Where an object is now: its own cells, or its carrier's footprint while carried (the reach and
+ * eligibility of anything done with it follow custody, R8 engine fixes). Carried off the board by a
+ * departed NPC, it is nowhere: `OFF_BOARD` with no cells.
+ */
 export function objectCellsNow(
   world: SessionWorld,
   state: SessionState,
   object: InteractiveObject,
 ): { locationId: string; cells: GridCell[] } {
-  const carrier = state.objects[object.id]?.carriedBy;
-  const creature = carrier ? state.creatures[carrier] : undefined;
-  if (creature) {
+  const carrier = state.objects[object.id]?.carriedBy ?? null;
+  if (carrier !== null) {
+    const creature = state.creatures[carrier];
+    if (!creature) return { locationId: OFF_BOARD, cells: [] };
     return { locationId: creature.locationId, cells: creatureFootprint(world, creature) };
   }
   return { locationId: object.locationId, cells: objectCells(object) };
@@ -188,6 +204,42 @@ export function objectReachProblem(
   const feet = pathFeet(map, agentCells, target.cells, REACH_FEET);
   if (feet !== undefined) return undefined;
   return `${agentName}${where(world, agent.locationId, agentCells)} cannot reach ${what}${where(world, target.locationId, target.cells)}: handling it needs a way within ${REACH_FEET} feet.`;
+}
+
+/**
+ * Why `actorId` cannot find the secret by looking (a search, an inspection) now, if it cannot
+ * (R8 engine fixes). Lore found on an object goes with the object as it is now: it must have been
+ * found and be out of any shut container, and the actor must carry it or reach it, wherever it
+ * has been carried; never while someone else carries it (it is handed over first). Anything else
+ * is found from its `discoverableFrom` regions. The same answer for the GM's context, local
+ * rulings and validation.
+ */
+export function lookingProblem(
+  world: SessionWorld,
+  state: SessionState,
+  actorId: string,
+  secret: Secret,
+): string | undefined {
+  const actor = state.creatures[actorId];
+  if (!actor) return `${actorId} is not in play.`;
+  const actorName = nameOf(world, state, actorId);
+  if (secret.foundOn !== undefined) {
+    const object = world.adventure.objects.find((candidate) => candidate.id === secret.foundOn);
+    if (!object) return `Unknown object ${secret.foundOn}.`;
+    const what = `${secret.name} is found on the ${object.name.toLowerCase()}`;
+    const hidden = hiddenObjectProblem(world, state, object);
+    if (hidden) return `${what}. ${hidden}`;
+    const carrier = state.objects[object.id]?.carriedBy ?? null;
+    if (carrier !== null && carrier !== actorId) {
+      return `${what}, which ${nameOf(world, state, carrier)} carries: it would be handed over first.`;
+    }
+    const reach = objectReachProblem(world, state, actorId, object);
+    return reach ? `${what}. ${reach}` : undefined;
+  }
+  if (secret.locationId !== actor.locationId) return `${secret.name} is elsewhere.`;
+  const regions = new Set(regionIdsOf(world, actor));
+  if (secret.discoverableFrom.some((id) => regions.has(id))) return undefined;
+  return `${secret.name} cannot be found from where ${actorName} stands.`;
 }
 
 /** Why two creatures cannot hand something to each other, if they cannot. */

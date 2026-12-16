@@ -512,6 +512,7 @@ export function escortText(
     restrained: ': held fast',
     unconscious: ': knocked out',
     'adventure-ended': '',
+    departed: ': they have left',
   };
   return `${npc} no longer goes with ${leader}${why[item.reason ?? 'released']}.`;
 }

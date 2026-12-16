@@ -392,6 +392,35 @@ board, closed; the key stays inside, unseen, until someone opens the board as a 
 and taking the key is another. A contained object shares its container's cell, is portable, and
 the container is a feature that stays in place.
 
+### 4.7b Lore found on an object (implemented, R8 engine fixes)
+
+What a page, a ledger or an inscription says is lore found on that object, not in a room. Give the
+lore secret `foundOn` (the object) instead of `discoverableFrom`:
+
+```json
+{
+  "id": "ledger-entry",
+  "name": "The ledger entry",
+  "kind": "lore",
+  "locationId": "clock-tower",
+  "foundOn": "torn-ledger-page",
+  "clue": "The page records who bought the missing weight.",
+  "gmNotes": "Whoever reads it learns it; nobody else does."
+}
+```
+
+- It is found by looking (a search, an inspection, an authored read) only by someone who can get at
+  the object as it is now: found, out of any shut container (locked, or unlocked but closed), and
+  carried by them or within their reach. A search of the room finds nothing while the page is in a
+  shut box; once the box is open or forced, it can be read.
+- It goes where the object goes: whoever carries the page can read it in another room, while
+  someone left behind, or standing beside them, cannot until it is handed over.
+- An NPC who knows it can still tell it, as for any secret.
+- Lore only, on a feature in the secret's own location; `discoverableFrom` stays empty. Reach to
+  any carried object (for an `interact` action or an interaction on it) is measured from whoever
+  carries it.
+- Needs `"schemaVersion": 2`.
+
 ### 4.8 NPC knowledge and possessions (implemented, R4a)
 
 ```json
@@ -570,6 +599,33 @@ still holds it:
 
 - One location only: following between locations waits for travel (phase 4).
 - Needs `"schemaVersion": 2`.
+
+### 4.8c An NPC who leaves for good (implemented, R8 engine fixes)
+
+An NPC who goes home, is sent away or runs off leaves the scene through `departsWhen`, an ordinary
+condition on its placement, usually on declared state that an interaction or ruling sets:
+
+```json
+{
+  "entityId": "warden",
+  "templateId": "town-warden",
+  "locationId": "clock-tower",
+  "cell": [2, 8],
+  "faction": "neutral",
+  "npc": { "attitude": "indifferent", "description": "A thin man in a council coat." },
+  "departsWhen": { "state-is": ["warden-post", "relieved"] }
+}
+```
+
+- Checked after every accepted command, after objectives, the ending and escort lapses: once it
+  holds, the NPC is taken off the board in the same batch. Its square is free, it is gone from
+  every player view and GM context, nobody can address it, and nothing authored on it is offered.
+- Whatever it carries and the keys it holds go with it, out of sight and reach. An escort under
+  way ends first (reason `departed`). The table hears it leave only if it was in view.
+- It stays gone, also after a reload: nothing brings it back. Declared state still says why it
+  left, for endings and lines.
+- NPCs only. Needs `"schemaVersion": 2`. A GM ruling cannot remove an NPC by itself; author the
+  departure as state the ruling or interaction sets.
 
 ### 4.9 Consequences
 

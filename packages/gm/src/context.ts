@@ -40,6 +40,7 @@ import {
   stateValue,
   objectCellsNow,
   objectReachProblem,
+  lookingProblem,
   creatureFootprint,
   describeRoom,
   observerOf,
@@ -902,9 +903,11 @@ export function retrieveContext(
   const presentNpcs = creatures.filter((creature) => creature.kind === 'npc');
   const secrets: SceneSecret[] = [];
   for (const secret of world.adventure.secrets) {
-    if (secret.locationId !== actor.locationId) continue;
+    // Lore found on an object goes where the object goes (R8 engine fixes).
+    if (secret.foundOn === undefined && secret.locationId !== actor.locationId) continue;
     if (knowsSecret(state, actor.entityId, secret.id)) continue;
-    const searchableHere = secret.discoverableFrom.some((id) => actorRegions.has(id));
+    // Findable by looking only with access as it is now: never through a shut container.
+    const searchableHere = lookingProblem(world, state, actor.entityId, secret) === undefined;
     const toldBy = presentNpcs
       .filter((npc) => npc.knows?.includes(secret.id) && !npc.effects.includes('knocked-out'))
       .map((npc) => npc.id);

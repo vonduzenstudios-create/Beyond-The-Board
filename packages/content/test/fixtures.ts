@@ -527,6 +527,119 @@ export function interactionRawContent(overrides: Record<string, unknown> = {}): 
 }
 
 /**
+ * Custody and departure on the interaction cave (R8 engine fixes), neutral and generic: a ledger
+ * page lies in the locked strongbox, and what it says is lore found on the page (`foundOn`), read
+ * by whoever holds or reaches it; the guard keeps the strongbox key and leaves for good once
+ * dismissed (`departsWhen`).
+ */
+export function custodyAdventureData(
+  overrides: Record<string, unknown> = {},
+): Record<string, unknown> {
+  const base = interactionAdventureData();
+  return interactionAdventureData({
+    placements: (base['placements'] as Record<string, unknown>[]).map((placement) =>
+      placement['entityId'] === 'guard'
+        ? { ...placement, departsWhen: { 'state-is': ['guard-post', 'dismissed'] } }
+        : placement,
+    ),
+    objects: [
+      ...(base['objects'] as Record<string, unknown>[]).map((object) =>
+        object['id'] === 'strongbox' ? { ...object, keyHolders: ['guard'] } : object,
+      ),
+      {
+        id: 'ledger-page',
+        name: 'Ledger page',
+        description: 'A folded page torn from a ledger.',
+        locationId: 'cave',
+        place: { kind: 'feature', cell: [2, 3] },
+        state: 'closed',
+        portable: true,
+        inside: 'strongbox',
+      },
+    ],
+    secrets: [
+      ...(base['secrets'] as unknown[]),
+      {
+        id: 'page-entry',
+        name: 'Ledger entry',
+        kind: 'lore',
+        locationId: 'cave',
+        foundOn: 'ledger-page',
+        clue: 'The page records a payment to the goblin.',
+        gmNotes: 'Read by whoever holds the page.',
+      },
+    ],
+    state: [
+      ...(base['state'] as unknown[]),
+      {
+        id: 'guard-post',
+        label: 'Guard',
+        values: ['posted', 'dismissed'],
+        initial: 'posted',
+        visibility: 'gm',
+        setBy: 'authored',
+      },
+    ],
+    interactions: [
+      ...(base['interactions'] as unknown[]),
+      {
+        id: 'read-page',
+        on: { object: 'ledger-page' },
+        label: 'Read the ledger page',
+        words: ['read'],
+        purpose: 'search',
+        resolution: 'no-roll',
+        success: [{ category: 'discovery', secretId: 'page-entry', knownBy: 'actor' }],
+        text: { success: 'The entry is short and plain.' },
+        provenance: 'homebrew',
+      },
+      {
+        id: 'dismiss-guard',
+        on: { npc: 'guard' },
+        label: 'Dismiss the guard for the night',
+        words: ['dismiss'],
+        requires: { 'state-is': ['guard-post', 'posted'] },
+        purpose: 'other',
+        resolution: 'no-roll',
+        success: [{ category: 'set-state', id: 'guard-post', value: 'dismissed' }],
+        text: { success: 'The guard shrugs, takes up his lantern and goes.' },
+        provenance: 'homebrew',
+      },
+    ],
+    objective: undefined,
+    objectives: [
+      {
+        id: 'learn-entry',
+        text: 'Find out who was paid.',
+        completeWhen: { 'knows-secret': 'page-entry' },
+      },
+    ],
+    ...overrides,
+  });
+}
+
+/**
+ * Fixture content with the custody adventure in the module layout (and the interaction
+ * adventure's tools), with a handout of the page revealed by its lore.
+ */
+export function custodyRawContent(overrides: Record<string, unknown> = {}): RawContent {
+  const raw = interactionRawContent();
+  return {
+    ...raw,
+    adventures: [
+      ...moduleFiles(custodyAdventureData(overrides)),
+      {
+        path: 'adventures/test/handouts/ledger-page.md',
+        data: handoutSource(
+          { id: 'ledger-page', title: 'A ledger page', revealedBy: 'page-entry' },
+          'CANARY-HANDOUT-PAGE: one payment, to the goblin.',
+        ),
+      },
+    ],
+  };
+}
+
+/**
  * NPC knowledge on the fixture cave (ADR 0024, R4), neutral and generic: two NPCs who saw the same
  * event differently. The guard knows the truth about the flood and, guarded, the vault door; he
  * sincerely believes a wrong thing about the bell and honestly does not know who rang it. The

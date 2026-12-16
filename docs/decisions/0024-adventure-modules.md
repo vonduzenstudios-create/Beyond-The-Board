@@ -3,8 +3,9 @@
 Status: **Accepted** (owner, 2026-12-15). R2 (PR 18), R3 (PR 20), R4a (PR 23) and R4b (room-scoped
 context, budget, primer, `contextRichness`, `authoringGap`, room lines, and four live playtest
 corrections; PR 25), R5 (disguised creatures, PR 36) and R6 (escort, PR 39) are implemented; R7
-(the module loader, handouts, the private content root and the adventure picker) is implemented
-and awaiting independent review; R8 is planned as phase 3 step 5 (`docs/ROADMAP.md`). Authoring standard: `docs/ADVENTURE_AUTHORING.md`.
+(the module loader, handouts, the private content root and the adventure picker, PR 43) is
+implemented; R8 (phase 3 step 5, `docs/ROADMAP.md`) is in private review, with its engine fixes
+(below) awaiting independent review. Authoring standard: `docs/ADVENTURE_AUTHORING.md`.
 Date: 2026-12-15
 
 ## Context
@@ -759,7 +760,34 @@ an indifferent NPC along, `wouldGo` kept
 from narration, the hiring interaction through the GM, the fallback summary). Neutral fixture
 `escortAdventureData`.
 
-**R7 (implemented, awaiting independent review).** The module loader, handouts, the private content
+**R8 engine fixes (implemented, awaiting independent review).** Three defects the private module's
+review found, fixed generically (owner authorization, 2026-12-16). Protocol version 14; saves keep
+schema version 3 (one optional state field).
+
+- **Lore found on an object.** A `lore` secret may name `foundOn`, a feature in its location,
+  instead of `discoverableFrom` regions (schema version 2). Finding it by looking needs access to
+  that object as it is now: found, out of any shut container, and carried by the actor or within
+  reach; never while someone else carries it. One function (`lookingProblem`,
+  `packages/session/src/access.ts`) answers for validation, the GM's `searchableHere` and the local
+  inspection ruling, so a search can no longer reveal what a shut box holds. This extends
+  "Discovering is not interacting": what is written inside a closed container is not seen.
+- **Custody decides reach.** Intent preconditions measure reach to a carried object from its
+  carrier (`objectCellsNow`), as the access checks already did, so the carrier can use it in
+  another room and someone left behind cannot.
+- **Departure.** A placement may name `departsWhen`, a condition (schema version 2, NPCs only).
+  After every accepted command, once it holds, the session emits `NpcDeparted` (a party event
+  when the NPC was in view, else server-only; an escort under way ends first with reason
+  `departed`), and the reducer moves the creature record from `creatures` to `departed`. The NPC is
+  then absent from occupancy, projections, GM contexts, targets and interactions; what it carries
+  and the keys it holds go with it (out of sight and reach; `keyHoldersOf` leaves them out). A
+  condition, not a new GM category: a ruling sends an NPC away by setting the state the author
+  tied to it, so every GM has the same power and nothing new enters the answer schema.
+
+Regression tests: `packages/session/test/custody-and-departure.test.ts`,
+`packages/gm/test/custody-and-departure.test.ts` (all five GM profiles) and
+`packages/content/test/custody.test.ts`, on the neutral fixture `custodyAdventureData`.
+
+**R7 (implemented, PR 43).** The module loader, handouts, the private content
 root (§6) and the adventure picker. Protocol version 13; saves unchanged (handouts derive from
 knowledge).
 

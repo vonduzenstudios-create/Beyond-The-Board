@@ -184,6 +184,19 @@ export function objectCells(object: InteractiveObject): GridCell[] {
     : [cellOf(object.place.cell)];
 }
 
+/**
+ * The departed NPC an object went with (R8 engine fixes), if it was carried off the board: it is
+ * out of sight and reach from then on, wherever it was.
+ */
+export function departedCarrierOf(
+  state: SessionState,
+  objectId: string,
+): CreatureRecord | undefined {
+  const carrier = state.objects[objectId]?.carriedBy ?? null;
+  if (carrier === null || state.creatures[carrier]) return undefined;
+  return state.departed?.[carrier];
+}
+
 /** The container an object still lies in (ADR 0024, R3): until someone takes it out. */
 export function containerOf(
   world: SessionWorld,
@@ -235,6 +248,8 @@ export function hiddenObjectProblem(
   object: InteractiveObject,
 ): string | undefined {
   const name = object.name.toLowerCase();
+  const gone = departedCarrierOf(state, object.id);
+  if (gone) return `The ${name} (${object.id}) went with ${gone.entityId}, who has left the scene.`;
   if (objectConcealed(world, state, object))
     return `The ${name} (${object.id}) has not been found.`;
   const container = closedContainerOf(world, state, object);

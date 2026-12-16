@@ -405,6 +405,14 @@ with escort settings), and a context holding it is never narration-safe. The eng
 walks a following NPC after its leader, and ends the escort when the NPC stops being willing, is
 held or knocked out, or an ending is reached (ADR 0024, R6).
 
+Custody and departure (implemented, R8 engine fixes). A scene secret is `searchableHere` only when
+the actor could find it by looking now: for lore `foundOn` an object, that object must be found,
+out of any shut container, and carried by the actor or within reach, wherever it is; the session
+refuses a `discovery` on the same terms, and the local inspection ruling uses the same test. Reach
+to a carried object is measured from its carrier. An NPC whose placement `departsWhen` holds is
+taken off the board: it is in no context, no view and no interaction, and the narration of the
+action that sent it away says it leaves when the table could see it.
+
 ## Consequence vocabulary
 
 `npc-attitude`, `faction`, `recruit-companion`, `rename-entity`, `relationship`,

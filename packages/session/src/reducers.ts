@@ -391,6 +391,18 @@ export function applyEvent(state: SessionState, event: GameEvent): SessionState 
         item: { kind: 'escort', npcId, leaderId, change: 'left-behind' },
       });
     }
+    case 'NpcDeparted': {
+      const { npcId } = event.payload;
+      const npc = next.creatures[npcId];
+      if (!npc) return next;
+      const { [npcId]: _gone, ...creatures } = next.creatures;
+      const { escortedBy: _leader, ...record } = npc;
+      return {
+        ...next,
+        creatures,
+        departed: { ...next.departed, [npcId]: { ...record, rev: record.rev + 1 } },
+      };
+    }
     case 'ConsequenceNotApplied':
       return next;
     case 'AdjudicationEnded': {

@@ -183,7 +183,8 @@ export function projectForPlayer(
       });
     }
     for (const told of record.told) {
-      const npc = state.creatures[told.npcId];
+      // Someone who has since departed (R8 engine fixes) still said it.
+      const npc = state.creatures[told.npcId] ?? state.departed?.[told.npcId];
       journal.push({
         kind: 'told',
         title: npc ? shownName(world, state, npc, holders) : told.npcId,
