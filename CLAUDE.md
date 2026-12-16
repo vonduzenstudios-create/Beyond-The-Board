@@ -32,6 +32,9 @@ Keep this file short. Read the linked docs only when your task touches them.
   Rendering and UI only observe views and events. The AI GM is a command issuer, never a writer.
 - Randomness belongs to the session; its state never reaches clients. Secret content never
   reaches a client projection.
+- Follow "Theater of the mind and tactical combat" in `PROJECT_VISION.md` Appendix A. In roleplay,
+  allow plausible improvisation and assume routine movement. Use exact positioning when the stakes
+  depend on it. Keep combat precise and validate mechanical consequences in the session.
 - Positions are fixed-point integers (120 units per foot); grid cells are derived.
 - Validate all external data (content, saves, messages, AI output) with Zod.
 - Say "Game Master" / "GM"; display strings come from `packages/core/src/terminology.ts`.

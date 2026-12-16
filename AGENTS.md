@@ -35,6 +35,9 @@ the owner relies on these reviews for design and quality advice, not only defect
 - Check the change against `PROJECT_VISION.md` (with Appendix A), `CLAUDE.md`, the relevant ADRs
   in `docs/decisions/`, and the task issue the PR names: its scope, its `Done when` criteria and
   the approved plan it belongs to. Flag work outside that scope.
+- Review player-facing changes against "Theater of the mind and tactical combat" in Appendix A.
+  Flag unnecessary rolls, precise positioning or dependence on modeled props that would obstruct
+  plausible roleplay. Preserve meaningful obstacles, resource costs and tactical combat rules.
 - Check regression coverage: each behaviour change needs a test that would fail without it.
 - Flag boundary violations (three.js, DOM or Node APIs in the headless packages), consequential
   changes outside command → validation → events → reducer, secret content reaching a client,
