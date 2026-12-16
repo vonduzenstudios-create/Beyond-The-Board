@@ -45,3 +45,10 @@ export type {
   VoiceSettings,
   VoiceSpeaker,
 } from './view-models/voice';
+export {
+  combatLogText,
+  combatRollLabel,
+  createCombatModel,
+  type CombatModel,
+  type CombatantRow,
+} from './view-models/combat';

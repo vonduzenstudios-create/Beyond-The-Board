@@ -16,6 +16,7 @@ import {
 import {
   App,
   characterSheet,
+  createCombatModel,
   createGmSelectionModel,
   createPlayModel,
   createUiState,
@@ -174,9 +175,17 @@ export async function bootstrap({ container, canvas, uiRoot }: BootstrapTargets)
   const scene = new TabletopScene(materials);
   syncSceneWithView(scene, client, content.gameMasters);
 
+  // The fight (ADR 0033): its panel and a click on a foe both go through this model.
+  const combat = createCombatModel({ ui, submit: (command) => client.submit(command) });
+
   // Input.
-  const interaction = new BoardInteraction(scene.board, ui, client);
+  const interaction = new BoardInteraction(scene.board, ui, client, combat);
   const pointer = new DesktopPointer(canvas, scene.camera, interaction);
+  // Your turn in a fight selects your character, so a click on the board moves it.
+  effect(() => {
+    const yours = combat.yourTurn.value;
+    if (yours) interaction.selectCreature(yours);
+  });
   const orbit = new OrbitCamera(scene.camera, canvas, DESKTOP_VIEW.target);
   const controllers = new XrControllers(renderer, scene.rig, interaction);
   const xr = new XrSessionController(renderer);
@@ -194,9 +203,14 @@ export async function bootstrap({ container, canvas, uiRoot }: BootstrapTargets)
     cancel: () => interaction.cancel(),
   });
 
-  // The grid is contextual: shown while a character is selected, or when toggled on.
+  // The grid is contextual: shown while a character is selected, during a fight, or when
+  // toggled on.
   effect(() =>
-    scene.board.setGridVisible(ui.gridVisible.value || ui.selectedCreatureId.value !== null),
+    scene.board.setGridVisible(
+      ui.gridVisible.value ||
+        ui.selectedCreatureId.value !== null ||
+        combat.encounter.value !== undefined,
+    ),
   );
   effect(() => {
     scene.perfPanel.mesh.visible = ui.perfVisible.value && ui.xrStatus.value === 'active';
@@ -259,6 +273,7 @@ export async function bootstrap({ container, canvas, uiRoot }: BootstrapTargets)
       profiles: content.gameMasters,
       keyBindings: KEY_BINDINGS,
       play,
+      combat,
       character,
       newGame,
       voice: speech,

@@ -4,6 +4,7 @@ import type { BoardPick, BoardView } from '@btb/rendering';
 import { footprintCells } from '@btb/rules';
 import {
   anchorCellAt,
+  cellKey,
   findPath,
   footprintAt,
   gridMapFromView,
@@ -13,7 +14,7 @@ import {
   type GridCell,
   type GridMap,
 } from '@btb/spatial';
-import type { UiState } from '@btb/ui';
+import type { CombatModel, UiState } from '@btb/ui';
 import { Raycaster, type Ray } from 'three';
 import type { GameClient } from '../net/game-client';
 
@@ -32,6 +33,7 @@ export class BoardInteraction implements PointerIntentHandlers {
     private readonly board: BoardView,
     private readonly ui: UiState,
     private readonly client: GameClient,
+    private readonly combat?: CombatModel,
   ) {
     window.addEventListener('pointermove', (event) => {
       this.pointer = { x: event.clientX, y: event.clientY };
@@ -61,6 +63,14 @@ export class BoardInteraction implements PointerIntentHandlers {
     if (!view || !pick) return;
     if (pick.kind === 'creature') {
       const creature = view.creatures.find((c) => c.entityId === pick.entityId);
+      // On your turn in a fight, a click on a foe attacks it with the chosen attack (ADR 0033).
+      const foe = view.encounter?.combatants.find(
+        (c) => c.creatureId === pick.entityId && c.side === 'foes' && c.status === 'fighting',
+      );
+      if (foe && this.combat?.yourTurn.value) {
+        this.combat.attack(foe.creatureId);
+        return;
+      }
       if (creature?.controlledBy === view.you.playerId) {
         this.setSelected(creature.entityId);
         return;
@@ -84,6 +94,11 @@ export class BoardInteraction implements PointerIntentHandlers {
     this.setSelected(null);
     this.board.setHover(null, true);
     this.board.setPathPreview(null, true);
+  }
+
+  /** Selects one of your miniatures, as a click on it would (your turn in a fight starts so). */
+  selectCreature(entityId: string): void {
+    this.setSelected(entityId);
   }
 
   private setSelected(entityId: string | null): void {
@@ -111,16 +126,33 @@ export class BoardInteraction implements PointerIntentHandlers {
     const map = this.mapFor(view);
     if (!isFloor(map, destination)) return null;
     const size = footprintCells(mover.size);
+    // As the session does: a creature that is down can be passed but not stopped on.
     const { impassable, noStopping } = occupancyFor(
       occupantOf(mover, []),
-      view.creatures.map((c) => occupantOf(c, footprintAt(c.position, footprintCells(c.size)))),
+      view.creatures
+        .filter((c) => !c.down)
+        .map((c) => occupantOf(c, footprintAt(c.position, footprintCells(c.size)))),
     );
+    for (const c of view.creatures) {
+      if (!c.down || c.entityId === mover.entityId) continue;
+      for (const cell of footprintAt(c.position, footprintCells(c.size)))
+        noStopping.add(cellKey(cell));
+    }
     const path = findPath(map, anchorCellAt(mover.position, size), destination, {
       footprint: size,
       impassable,
       noStopping,
     });
-    return path && path.cells.length > 0 ? [...path.cells] : null;
+    if (!path || path.cells.length === 0) return null;
+    // In a fight, only as far as your movement left this turn.
+    const turn = view.encounter?.turn;
+    if (
+      view.encounter &&
+      (turn?.creatureId !== mover.entityId || path.costFeet > turn.movementLeftFeet)
+    ) {
+      return null;
+    }
+    return [...path.cells];
   }
 
   private mapFor(view: PlayerView): GridMap {

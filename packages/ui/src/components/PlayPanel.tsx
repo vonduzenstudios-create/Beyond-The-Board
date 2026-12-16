@@ -4,7 +4,9 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import type { AdventureChoice } from '@btb/protocol';
 import { paragraphs } from '../view-models/adventure';
 import { signed, type CharacterSheet } from '../view-models/character';
+import type { CombatModel } from '../view-models/combat';
 import { CharacterSheetBody } from './CharacterSheetView';
+import { CombatPanel } from './CombatPanel';
 import { ResourceTrackerView } from './ResourceTrackerView';
 import { INTENT_LABELS, secondsLeft, type PlayModel, type RollPrompt } from '../view-models/play';
 import type { UiState } from '../view-models/ui-state';
@@ -13,6 +15,8 @@ export interface PlayPanelProps {
   readonly ui: UiState;
   readonly play: PlayModel;
   readonly character: CharacterSheet | undefined;
+  /** The fight, when there is one (ADR 0033). */
+  readonly combat?: CombatModel | undefined;
   /** Starts over from the beginning, back to choosing a GM: the adventure picked, or this one. */
   readonly newGame: (adventureId?: string) => void;
 }
@@ -23,7 +27,7 @@ const INTENTS = Object.keys(INTENT_LABELS) as IntentType[];
  * The text play loop on the desktop (phase 3): what happened, what you can do now, the roll when
  * the GM asks for one, and what your character knows.
  */
-export function PlayPanel({ ui, play, character, newGame }: PlayPanelProps) {
+export function PlayPanel({ ui, play, character, combat, newGame }: PlayPanelProps) {
   const view = ui.view.value;
   if (!view?.gameMasterId) return null;
   return (
@@ -54,6 +58,7 @@ export function PlayPanel({ ui, play, character, newGame }: PlayPanelProps) {
           {view.ending.text}
         </p>
       )}
+      {combat && <CombatPanel combat={combat} />}
       <Log play={play} actor={character?.name ?? 'your character'} />
       {play.canSkip.value && (
         <button
