@@ -218,7 +218,8 @@ throws, are repeated at six camera positions besides the default, including the 
 the flattest angle, and with the follow camera still converging at shallow angles. It needs Playwright (present in the cloud development environment, not a
 repository dependency) and is not part of `pnpm check`. D3 adds every result of every other die
 thrown with the cup, with the same frame-by-frame concealment checks, plus a Throw button roll per
-die, with the Die menu locked while a roll plays. 284 of 284 checks passed on 2026-12-16.
+die, with the Die menu locked while a roll plays and while a check runs (also a check started
+mid-roll). 289 of 289 checks passed on 2026-12-16.
 
 `pnpm bench:dice` runs the same check in Node (10,000 d20 throws by default; `--die d4` and so on for another die; `--throws`, `--search`,
 `--resim` change the counts) and exits non-zero on any mismatch. On 2026-12-15 the lab was driven

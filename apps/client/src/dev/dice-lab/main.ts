@@ -234,8 +234,11 @@ const simulationControls = () => [
 /** True from planning until the dice have settled: the dice on the tray must not be swapped. */
 const rolling = (): boolean => !!planning || (!!playback && !playback.done);
 function lockControls(locked: boolean): void {
-  // The Die menu stays locked through playback too: swapping the die would cut a roll short.
-  for (const c of simulationControls()) c.disabled = locked || (c === ui.dieKind && rolling());
+  // A running check keeps every control locked, even when an overlapping roll settles: the check
+  // throws the die it started with. The Die menu also stays locked through playback, because
+  // swapping the die would cut a roll short.
+  for (const c of simulationControls())
+    c.disabled = locked || checking || (c === ui.dieKind && rolling());
 }
 const SLICE_BUDGET_MS = 4;
 
@@ -704,7 +707,7 @@ async function runCheck(): Promise<void> {
 
 ui.throwButton.addEventListener('click', throwDie);
 ui.dieKind.addEventListener('change', () => {
-  if (!ui.dieKind.disabled && !rolling()) useDie(ui.dieKind.value as DieKind);
+  if (!ui.dieKind.disabled && !rolling() && !checking) useDie(ui.dieKind.value as DieKind);
 });
 addEventListener('keydown', (e) => {
   if (e.code === 'Space' && !(e.target instanceof HTMLSelectElement)) {
@@ -760,7 +763,7 @@ Object.assign(globalThis, {
     throwDie,
     /** Switches the die on the tray (as the panel's Die menu), between rolls only. */
     setDie: (kind: DieKind) => {
-      if (ui.dieKind.disabled || rolling() || pointerThrow.holding) return false;
+      if (ui.dieKind.disabled || rolling() || checking || pointerThrow.holding) return false;
       ui.dieKind.value = kind;
       useDie(kind);
       return true;
@@ -771,6 +774,7 @@ Object.assign(globalThis, {
       holding: pointerThrow.holding,
       planning: !!planning,
       rolling: !!playback && !playback.done,
+      checking,
       dieVisible: die.visible,
       cupVisible: cup.object.visible,
       kind: shape.name,

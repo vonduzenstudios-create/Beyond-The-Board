@@ -608,6 +608,29 @@ for (const kind of ['d4', 'd6', 'd8', 'd10', 'd12', 'd%']) {
 await idle();
 await page.evaluate(() => globalThis.diceLab.setDie('d20'));
 
+// A check started mid-roll keeps the controls locked after that roll settles (PR 88 review).
+await page.selectOption('#speed', '0.25');
+await page.click('#throw');
+await page.waitForFunction(() => globalThis.diceLab.state().rolling);
+await page.selectOption('#batch-count', '5000');
+await page.click('#batch');
+await page.waitForFunction(() => !globalThis.diceLab.state().rolling, null, { timeout: 30000 });
+check((await state()).checking, 'check still running when the overlapping roll settles');
+check(await page.$eval('#die', (e) => e.disabled), 'Die menu stays locked while the check runs');
+check(
+  !(await page.evaluate(() => globalThis.diceLab.setDie('d4'))),
+  'setDie refused while the check runs',
+);
+await page.waitForFunction(() => !globalThis.diceLab.state().checking, null, { timeout: 300000 });
+check(
+  /matches: (\d+) \/ \1\b/.test(await page.$eval('#batch-out', (e) => e.textContent)) &&
+    (await page.$eval('#batch-out', (e) => e.textContent)).startsWith('d20'),
+  'the d20 check completes with every throw matching',
+);
+check(!(await page.$eval('#die', (e) => e.disabled)), 'Die menu unlocked after the check');
+await page.selectOption('#speed', '1');
+await page.selectOption('#batch-count', '1000');
+
 s = await state();
 const lat = [...s.latencies].sort((a, b) => a - b);
 console.info(
