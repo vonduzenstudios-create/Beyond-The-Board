@@ -13,7 +13,7 @@ import {
   type ToolProficiency,
 } from './abilities';
 import type { Contribution } from './contributions';
-import type { RollModifier } from './dice';
+import type { RollEdge, RollModifier } from './dice';
 
 /**
  * Derived character statistics (C1a, ADR 0028): the one place where ability modifiers, the
@@ -172,6 +172,51 @@ export function toolAndSkillAdvantage(stats: CreatureStatistics, check: CheckSta
     check.skill !== undefined &&
     toolProficiency(stats, check.tool) !== 'none' &&
     skillProficiency(stats, check.skill) !== 'none'
+  );
+}
+
+/**
+ * Whether a contribution about one kind of check applies to this check: the same ability with the
+ * same skill. "Intelligence (Arcana)" names both, so an Intelligence check without Arcana, or a
+ * Wisdom (Arcana) check, is another kind of check ("Playing the Game", "Skill Proficiencies",
+ * pp. 8-9).
+ */
+function sameKindOfCheck(
+  kind: { readonly ability: Ability; readonly skill: Skill },
+  check: CheckStatistics,
+): boolean {
+  return kind.ability === check.ability && kind.skill === check.skill;
+}
+
+/**
+ * Bonuses that contributions give this kind of check, each a labelled part with its source, such
+ * as the Thaumaturge's Wisdom modifier on Intelligence (Arcana or Religion) checks (Cleric, p. 37;
+ * C3h). The value was computed from the final ability scores when the build was made.
+ */
+export function checkBonusModifiers(
+  contributions: readonly Contribution[],
+  check: CheckStatistics,
+): RollModifier[] {
+  return contributions.flatMap((c) =>
+    c.target === 'check-bonus' && sameKindOfCheck(c, check)
+      ? [{ value: c.value, label: c.label, provenance: c.provenance }]
+      : [],
+  );
+}
+
+/**
+ * Advantage that contributions give this kind of check, each a labelled source, such as
+ * Remarkable Athlete's Strength (Athletics) (Champion, p. 49; C3h). Advantage on Initiative is
+ * not an ability check source here: Initiative is rolled only when combat exists.
+ */
+export function checkAdvantageEdges(
+  contributions: readonly Contribution[],
+  check: CheckStatistics,
+): RollEdge[] {
+  return contributions.flatMap((c): RollEdge[] =>
+    c.target === 'advantage' && c.on.roll === 'ability-check' && sameKindOfCheck(c.on, check)
+      ? [{ effect: 'advantage', label: c.label, provenance: c.provenance }]
+      : [],
   );
 }
 

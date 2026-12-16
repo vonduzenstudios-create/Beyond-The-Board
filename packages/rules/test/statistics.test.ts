@@ -3,6 +3,8 @@ import {
   abilityCheckModifiers,
   abilityModifier,
   abilitySummary,
+  checkAdvantageEdges,
+  checkBonusModifiers,
   highestProficiency,
   initiativeModifiers,
   passivePerception,
@@ -15,6 +17,7 @@ import {
   skillTotals,
   toolAndSkillAdvantage,
   totalOf,
+  type Contribution,
   type CreatureStatistics,
 } from '../src';
 
@@ -229,5 +232,66 @@ describe('Initiative (Playing the Game, Initiative; Character Creation)', () => 
       { value: 3, label: 'Dexterity', provenance: 'srd-5.2.1' },
     ]);
     expect(totalOf(initiativeModifiers({ proficiencyBonus: 2 }))).toBe(0);
+  });
+});
+
+describe('feature contributions to a kind of check (C3h)', () => {
+  const contributions: Contribution[] = [
+    {
+      target: 'check-bonus',
+      ability: 'intelligence',
+      skill: 'arcana',
+      value: 3,
+      label: 'Divine Order: Thaumaturge',
+      provenance: 'srd-5.2.1',
+    },
+    {
+      target: 'advantage',
+      on: { roll: 'ability-check', ability: 'strength', skill: 'athletics' },
+      label: 'Remarkable Athlete',
+      provenance: 'srd-5.2.1',
+    },
+    {
+      target: 'advantage',
+      on: { roll: 'initiative' },
+      label: 'Remarkable Athlete (Initiative)',
+      provenance: 'srd-5.2.1',
+    },
+    { target: 'initiative', value: 2, label: 'Alert', provenance: 'srd-5.2.1' },
+  ];
+
+  it('adds a bonus only to checks of its ability with its skill', () => {
+    expect(
+      checkBonusModifiers(contributions, { ability: 'intelligence', skill: 'arcana' }),
+    ).toEqual([{ value: 3, label: 'Divine Order: Thaumaturge', provenance: 'srd-5.2.1' }]);
+    // With a tool too, it is still an Intelligence (Arcana) check.
+    expect(
+      checkBonusModifiers(contributions, {
+        ability: 'intelligence',
+        skill: 'arcana',
+        tool: 'calligraphers-supplies',
+      }),
+    ).toHaveLength(1);
+    for (const check of [
+      { ability: 'intelligence' },
+      { ability: 'intelligence', skill: 'history' },
+      { ability: 'wisdom', skill: 'arcana' },
+    ] as const) {
+      expect(checkBonusModifiers(contributions, check), JSON.stringify(check)).toEqual([]);
+    }
+  });
+
+  it('gives Advantage only to checks of its ability with its skill, never from Initiative', () => {
+    expect(checkAdvantageEdges(contributions, { ability: 'strength', skill: 'athletics' })).toEqual(
+      [{ effect: 'advantage', label: 'Remarkable Athlete', provenance: 'srd-5.2.1' }],
+    );
+    for (const check of [
+      { ability: 'strength' },
+      { ability: 'dexterity', skill: 'athletics' },
+      { ability: 'dexterity', skill: 'acrobatics' },
+      { ability: 'dexterity' },
+    ] as const) {
+      expect(checkAdvantageEdges(contributions, check), JSON.stringify(check)).toEqual([]);
+    }
   });
 });

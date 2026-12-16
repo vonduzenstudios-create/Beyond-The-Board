@@ -339,7 +339,7 @@ describe('Cleric and Life Domain (C3e)', () => {
           ]);
         } else {
           expect(divine, `${order} ${level}`).toEqual([
-            'Divine Order: Thaumaturge:calculated:Cleric:srd-5.2.1',
+            'Divine Order: Thaumaturge:applied:Cleric:srd-5.2.1',
             'Divine Order: Thaumaturge cantrip:calculated:Cleric:srd-5.2.1',
           ]);
           // Wisdom 15 (+2) at level 1; 17 (+3) after the level 4 increase.

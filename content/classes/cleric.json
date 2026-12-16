@@ -86,7 +86,7 @@
       "name": "Divine Order: Thaumaturge",
       "summary": "A bonus to Intelligence (Arcana or Religion) checks equal to your Wisdom modifier (minimum +1).",
       "automation": {
-        "status": "calculated"
+        "status": "applied"
       },
       "grants": [
         {
