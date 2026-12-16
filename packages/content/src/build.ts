@@ -32,6 +32,7 @@ import {
   type ToolProficiency,
   type WeaponProficiency,
   abilityModifier,
+  checkContributionProblems,
   CLASS_CORE,
   ClassIdSchema,
   spellcastingNumbers,
@@ -1068,6 +1069,9 @@ export function characterBuild(
       });
     }
   }
+
+  // Every feature bonus and Advantage source on a kind of check must fit on its roll (C3h).
+  problems.push(...checkContributionProblems(builder.contributions));
 
   // Spellcasting numbers read the final scores, like every derived statistic (C3g).
   const finalStatistics = {

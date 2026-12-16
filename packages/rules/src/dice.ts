@@ -26,10 +26,19 @@ export const DiceTermSchema = z
   });
 export type DiceTerm = z.infer<typeof DiceTermSchema>;
 
+/** The longest modifier label, counted in code points as Zod counts them. */
+export const ROLL_MODIFIER_LABEL_MAX = 80;
+/**
+ * The most modifiers a request lists. A check has at most its ability, one proficiency, the GM's
+ * situational modifier and the feature bonuses to that kind of check, which content validation
+ * limits so that they fit (`CHECK_FEATURE_BONUSES_MAX`, C3h).
+ */
+export const ROLL_MODIFIERS_MAX = 8;
+
 export const RollModifierSchema = z.object({
   value: z.number().int().min(-30).max(30),
   /** What the modifier is, for the roll breakdown ("Charisma", "Proficiency", ...). */
-  label: z.string().min(1).max(80),
+  label: z.string().min(1).max(ROLL_MODIFIER_LABEL_MAX),
   provenance: ProvenanceSchema,
 });
 export type RollModifier = z.infer<typeof RollModifierSchema>;
@@ -40,9 +49,11 @@ export type RollModifier = z.infer<typeof RollModifierSchema>;
  */
 export const ROLL_EDGE_LABEL_MAX = 120;
 /**
- * The most sources a request lists. The session produces at most one per kind of source (GM
- * ruling, inspired, hindered, tool and skill, Help from any number of helpers, untrained armour,
- * the Stealth column): 7.
+ * The most sources a request lists. The session produces at most one per kind of source for seven
+ * kinds (GM ruling, inspired, hindered, tool and skill, Help from any number of helpers, untrained
+ * armour, the Stealth column: `CHECK_OTHER_EDGES_MAX`), plus one per feature that gives Advantage
+ * on that kind of check, which content validation limits so that they fit
+ * (`CHECK_FEATURE_ADVANTAGES_MAX`, C3h).
  */
 export const ROLL_EDGES_MAX = 12;
 
@@ -101,7 +112,7 @@ export function edgeOf(edges: readonly RollEdge[]): 'advantage' | 'disadvantage'
 export const DiceRequestSchema = z.object({
   purpose: z.enum(['ability-check']),
   terms: z.array(DiceTermSchema).min(1).max(6),
-  modifiers: z.array(RollModifierSchema).max(8),
+  modifiers: z.array(RollModifierSchema).max(ROLL_MODIFIERS_MAX),
   /**
    * Every source of Advantage or Disadvantage considered, cancelled ones included (C2c). Omitted
    * when there are none, and in requests recorded before C2c.

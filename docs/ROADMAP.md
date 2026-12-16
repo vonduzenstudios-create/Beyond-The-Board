@@ -51,7 +51,7 @@ size: **implemented**, test fixtures only. C2c, armour penalties (untrained armo
 every source of Advantage and Disadvantage listed on the roll: **implemented**;
 weapons, tools and ammunition arrive with the systems that read them. C3 (species, backgrounds,
 feats, class features, resources, spellcasting foundations; ADR 0031) is approved as C3a to C3g,
-with C3h optional. C3a, SRD backgrounds and Origin feats as content, base ability scores plus
+with C3h optional (now done). C3a, SRD backgrounds and Origin feats as content, base ability scores plus
 background increases with their parts, every proficiency and language with its source, validated
 choices, tool variants and the Alert Initiative bonus: **implemented**, test fixtures only. C3b, the
 nine SRD species with validated choices, size and Speed checks, Dwarven Toughness, Powerful Build,
@@ -68,7 +68,10 @@ no counters): **implemented**. C3g, spellcasting foundations: 155 SRD spell defi
 Wizard levels 0 to 3, Druid 0 and 1), validated cantrips, prepared spells and Wizard spellbook,
 always-prepared and extra cantrips, Magic Initiate and Evocation Savant spells, slots by level and
 spell save DC and attack modifier from the final scores (no casting): **implemented**, test
-fixtures only. C3h, C4 (four level-five characters) and C5 (sheet integration) are planned.
+fixtures only. C3h, check-time features: check resolution applies the Thaumaturge bonus and
+Remarkable Athlete's Advantage on Strength (Athletics) from the build, as labelled modifiers and
+Advantage sources: **implemented**. C4 (four level-five characters) and C5 (sheet integration)
+are planned.
 Phase 6 itself stays planned and in its place in the sequence.
 
 Independent audit of phases 1 and 2 (2026-12-15): GO for phase 3 with conditions; see

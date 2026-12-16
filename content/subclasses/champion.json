@@ -23,7 +23,22 @@
     },
     {
       "name": "Remarkable Athlete",
-      "summary": "Advantage on Initiative rolls and Strength (Athletics) checks.",
+      "summary": "Advantage on Strength (Athletics) checks.",
+      "automation": {
+        "status": "applied"
+      },
+      "grants": [
+        {
+          "kind": "check-advantage",
+          "ability": "strength",
+          "skill": "athletics"
+        }
+      ],
+      "level": 3
+    },
+    {
+      "name": "Remarkable Athlete (Initiative)",
+      "summary": "Advantage on Initiative rolls.",
       "automation": {
         "status": "calculated"
       },
@@ -31,11 +46,6 @@
         {
           "kind": "advantage",
           "on": "initiative"
-        },
-        {
-          "kind": "check-advantage",
-          "ability": "strength",
-          "skill": "athletics"
         }
       ],
       "level": 3

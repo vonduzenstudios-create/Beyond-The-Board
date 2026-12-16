@@ -132,8 +132,8 @@ system for phase 6; it does not exist yet.
     when the feature says so) and `subclass`. New grants and contributions: a language, a tool
     proficiency, `armor-class` with `requires.armor` (Defense), `advantage` on Initiative or on a
     kind of check (Remarkable Athlete), `climb-speed` (Second-Story Work) and `weapon-attack` for
-    Ranged weapons (Archery). Advantage, the Climb Speed and Archery are `calculated`: no game
-    system reads them yet (check-time features are C3h). Levels 1 to 20 stay valid (owner
+    Ranged weapons (Archery). Advantage, the Climb Speed and Archery were `calculated`: no game
+    system read them yet (check-time features: C3h, §16). Levels 1 to 20 stay valid (owner
     amendment): a class without a definition gives its core traits only, and levels past
     `featuresThroughLevel` add a coverage note to the build, never a problem. Weapon Mastery
     choices are recorded and validated while the feature is `unavailable`, like spell choices,
@@ -156,7 +156,7 @@ system for phase 6; it does not exist yet.
     and the armour penalties the session applies to checks all read the same training. A
     `check-bonus` grant gives a bonus to checks of one ability with some skills equal to another
     ability's modifier with a minimum (Thaumaturge); it reads the final scores, after every
-    increase, and is `calculated` until check resolution reads build contributions (C3h). An
+    increase, and check resolution reads it from C3h (§16). An
     `expertise` choice may list the skills it allows (Scholar). The Wizard's spellbook is a focus
     item of type `spellbook` (3 lb, p. 78); the SRD gives it no price, so an item's `costCp` may be
     `null`, written out so that a forgotten price is still an error.
@@ -219,6 +219,31 @@ system for phase 6; it does not exist yet.
     `unavailable`; a feature whose whole effect is which spells the character has (Life Domain
     Spells, Evocation Savant, the Thaumaturge cantrip, Magic Initiate's Two Cantrips) is
     `calculated`.
+
+16. **Check resolution reads features that change one kind of check (C3h).** The session's one
+    check resolution path (`checkModifiers` and `checkAdvantage` in
+    `packages/session/src/adjudication/resolution.ts`) reads the actor's build contributions
+    through `templateBuild`, the same build its statistics come from, with two rules functions:
+    `checkBonusModifiers` adds each `check-bonus` as a labelled part of the modifier
+    (Thaumaturge), and `checkAdvantageEdges` adds each Advantage on an ability check as a labelled
+    edge beside the GM's ruling, Inspired, tool and skill, Help and the armour penalties
+    (Remarkable Athlete). Both apply only to a check of the named ability with the named skill
+    ("Intelligence (Arcana)", pp. 8-9): an Intelligence check without a skill, or a Wisdom
+    (Arcana) check, is another kind of check. The bonus is computed once, from the final scores,
+    when the build is made, so an increase reaches it exactly once. Advantage sources never stack
+    and cancel against Disadvantage through `edgeOf` (p. 8). This uses the existing edges path
+    (C2c); the physical dice track has no gameplay integration and is untouched. A benefit that
+    check resolution reads is `applied`; Remarkable Athlete's Advantage on Initiative is a
+    separate benefit and stays `calculated` until Initiative is rolled in play. Characters without
+    origins (Wren, stat blocks) have no contributions, so their checks are unchanged. Nothing new
+    reaches the protocol: a bonus is one more modifier and an Advantage one more edge. Feature
+    names have no length limit, so generated labels are shortened to the schema limits (80 code
+    points for a modifier, 120 for an edge) with `boundedLabel`, as for armour (C2c). Every source
+    is listed, never dropped, so the build rejects more than fits: at most
+    `CHECK_FEATURE_BONUSES_MAX` (5) feature bonuses to one kind of check, the 8 modifiers less the
+    ability, one proficiency and the GM's situational modifier, and at most
+    `CHECK_FEATURE_ADVANTAGES_MAX` (5) feature sources of Advantage, the 12 edges less the seven
+    other kinds of source. A `check-bonus` grant lists each skill once.
 
 ## Consequences
 

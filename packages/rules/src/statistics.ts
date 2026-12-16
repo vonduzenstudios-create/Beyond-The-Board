@@ -13,7 +13,15 @@ import {
   type ToolProficiency,
 } from './abilities';
 import type { Contribution } from './contributions';
-import type { RollModifier } from './dice';
+import {
+  boundedLabel,
+  ROLL_EDGE_LABEL_MAX,
+  ROLL_EDGES_MAX,
+  ROLL_MODIFIER_LABEL_MAX,
+  ROLL_MODIFIERS_MAX,
+  type RollEdge,
+  type RollModifier,
+} from './dice';
 
 /**
  * Derived character statistics (C1a, ADR 0028): the one place where ability modifiers, the
@@ -172,6 +180,111 @@ export function toolAndSkillAdvantage(stats: CreatureStatistics, check: CheckSta
     check.skill !== undefined &&
     toolProficiency(stats, check.tool) !== 'none' &&
     skillProficiency(stats, check.skill) !== 'none'
+  );
+}
+
+/**
+ * Whether a contribution about one kind of check applies to this check: the same ability with the
+ * same skill. "Intelligence (Arcana)" names both, so an Intelligence check without Arcana, or a
+ * Wisdom (Arcana) check, is another kind of check ("Playing the Game", "Skill Proficiencies",
+ * pp. 8-9).
+ */
+function sameKindOfCheck(
+  kind: { readonly ability: Ability; readonly skill: Skill },
+  check: CheckStatistics,
+): boolean {
+  return kind.ability === check.ability && kind.skill === check.skill;
+}
+
+/** Modifiers a check has besides feature bonuses: its ability, one proficiency, the GM's. */
+export const CHECK_OTHER_MODIFIERS_MAX = 3;
+/** The most feature bonuses one kind of check may have, so that every request fits its schema. */
+export const CHECK_FEATURE_BONUSES_MAX = ROLL_MODIFIERS_MAX - CHECK_OTHER_MODIFIERS_MAX;
+/**
+ * Advantage and Disadvantage sources a check has besides features: the GM's ruling, inspired,
+ * hindered, tool and skill, Help, untrained armour and the Stealth column, one each.
+ */
+export const CHECK_OTHER_EDGES_MAX = 7;
+/** The most features giving Advantage to one kind of check, so that every request fits. */
+export const CHECK_FEATURE_ADVANTAGES_MAX = ROLL_EDGES_MAX - CHECK_OTHER_EDGES_MAX;
+
+/**
+ * Kinds of check with more feature bonuses or Advantage sources than a roll can list (C3h). Content
+ * validation reports them, so that no source is ever dropped in play: each is listed on the roll.
+ */
+export function checkContributionProblems(contributions: readonly Contribution[]): string[] {
+  const bonuses = new Map<string, number>();
+  const advantages = new Map<string, number>();
+  const kindOf = (ability: Ability, skill: Skill) =>
+    `${ABILITY_NAMES[ability]} (${skillName(skill)})`;
+  for (const c of contributions) {
+    if (c.target === 'check-bonus') {
+      const kind = kindOf(c.ability, c.skill);
+      bonuses.set(kind, (bonuses.get(kind) ?? 0) + 1);
+    } else if (c.target === 'advantage' && c.on.roll === 'ability-check') {
+      const kind = kindOf(c.on.ability, c.on.skill);
+      advantages.set(kind, (advantages.get(kind) ?? 0) + 1);
+    }
+  }
+  const problems: string[] = [];
+  for (const [kind, count] of bonuses) {
+    if (count > CHECK_FEATURE_BONUSES_MAX) {
+      problems.push(
+        `${count} bonuses to ${kind} checks; a roll lists at most ${CHECK_FEATURE_BONUSES_MAX} feature bonuses to one kind of check`,
+      );
+    }
+  }
+  for (const [kind, count] of advantages) {
+    if (count > CHECK_FEATURE_ADVANTAGES_MAX) {
+      problems.push(
+        `${count} sources of Advantage on ${kind} checks; a roll lists at most ${CHECK_FEATURE_ADVANTAGES_MAX} feature sources of Advantage on one kind of check`,
+      );
+    }
+  }
+  return problems;
+}
+
+/**
+ * Bonuses that contributions give this kind of check, each a labelled part with its source, such
+ * as the Thaumaturge's Wisdom modifier on Intelligence (Arcana or Religion) checks (Cleric, p. 37;
+ * C3h). The value was computed from the final ability scores when the build was made.
+ */
+export function checkBonusModifiers(
+  contributions: readonly Contribution[],
+  check: CheckStatistics,
+): RollModifier[] {
+  return contributions.flatMap((c) =>
+    c.target === 'check-bonus' && sameKindOfCheck(c, check)
+      ? [
+          {
+            value: c.value,
+            label: boundedLabel(c.label, '', ROLL_MODIFIER_LABEL_MAX),
+            provenance: c.provenance,
+          },
+        ]
+      : [],
+  );
+}
+
+/**
+ * Advantage that contributions give this kind of check, each a labelled source, such as
+ * Remarkable Athlete's Strength (Athletics) (Champion, p. 49; C3h). Advantage on Initiative is
+ * not an ability check source here: Initiative is rolled only when combat exists.
+ */
+export function checkAdvantageEdges(
+  contributions: readonly Contribution[],
+  check: CheckStatistics,
+): RollEdge[] {
+  return contributions.flatMap((c): RollEdge[] =>
+    c.target === 'advantage' && c.on.roll === 'ability-check' && sameKindOfCheck(c.on, check)
+      ? [
+          {
+            effect: 'advantage',
+            label: boundedLabel(c.label, '', ROLL_EDGE_LABEL_MAX),
+            provenance: c.provenance,
+          },
+        ]
+      : [],
   );
 }
 

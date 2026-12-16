@@ -167,11 +167,12 @@ function rogue(choices: Record<string, unknown> = {}, level = 5) {
 function expectLevelOrder(
   features: readonly { feature: { level?: number | undefined }; source: string }[],
   subclass: string,
+  count: number,
 ) {
   const levels = features.map((f) => f.feature.level ?? 1);
   expect(levels).toEqual([...levels].sort((a, b) => a - b));
   const sub = features.filter((f) => f.source === subclass);
-  expect(sub).toHaveLength(3);
+  expect(sub).toHaveLength(count);
   expect(sub.every((f) => (f.feature.level ?? 1) >= 3)).toBe(true);
   const firstSub = features.findIndex((f) => f.source === subclass);
   const classAtThree = features.filter((f) => f.source !== subclass && f.feature.level === 3);
@@ -200,14 +201,15 @@ describe('Fighter and Champion (C3d)', () => {
       'Tactical Mind@2:unavailable',
       'Fighter Subclass@3:applied',
       'Improved Critical@3:unavailable',
-      'Remarkable Athlete@3:calculated',
+      'Remarkable Athlete@3:applied',
+      'Remarkable Athlete (Initiative)@3:calculated',
       'Remarkable Athlete (after a Critical Hit)@3:unavailable',
       'Ability Score Improvement@4:applied',
       'Weapon Mastery@4:unavailable',
       'Extra Attack@5:unavailable',
       'Tactical Shift@5:unavailable',
     ]);
-    expectLevelOrder(build.features, 'Champion (Fighter)');
+    expectLevelOrder(build.features, 'Champion (Fighter)', 4);
     // Str 15 + 2 (Soldier) + 2 (Ability Score Improvement): each increase once.
     const stats = creatureStatistics(champion, bundle);
     expect(stats.abilities).toMatchObject({ strength: 19, dexterity: 14, constitution: 14 });
@@ -285,10 +287,13 @@ describe('Fighter and Champion (C3d)', () => {
     const advantages = characterBuild(champion, bundle)!.contributions.filter(
       (c) => c.target === 'advantage',
     );
-    expect(advantages.map((c) => (c.target === 'advantage' ? c.on : undefined))).toEqual([
-      { roll: 'initiative' },
-      { roll: 'ability-check', ability: 'strength', skill: 'athletics' },
-    ]);
+    // Strength (Athletics) is applied by check resolution (C3h); Initiative stays calculated.
+    expect(advantages.map((c) => (c.target === 'advantage' ? [c.label, c.on] : undefined))).toEqual(
+      [
+        ['Remarkable Athlete', { roll: 'ability-check', ability: 'strength', skill: 'athletics' }],
+        ['Remarkable Athlete (Initiative)', { roll: 'initiative' }],
+      ],
+    );
     // Initiative bonus parts are unchanged: Dexterity 2 and Alert's Proficiency Bonus 3.
     expect(totalOf(characterInitiative(champion, bundle))).toBe(5);
   });
@@ -569,7 +574,7 @@ describe('Rogue and Thief (C3d)', () => {
       'Cunning Strike:unavailable',
       'Uncanny Dodge:unavailable',
     ]);
-    expectLevelOrder(build.features, 'Thief (Rogue)');
+    expectLevelOrder(build.features, 'Thief (Rogue)', 3);
     // Thieves' Tools from both Criminal and Rogue: overlapping fixed grants keep each source.
     expect(build.tools.get('thieves-tools')!.map((s) => s.label)).toEqual([
       'Criminal background',

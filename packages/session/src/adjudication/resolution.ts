@@ -1,9 +1,11 @@
-import { characterDefenses, creatureStatistics } from '@btb/content';
+import { characterDefenses, creatureStatistics, templateBuild } from '@btb/content';
 import { TERMS } from '@btb/core';
 import type { RollInput } from '@btb/protocol';
 import {
   abilityCheckModifiers,
   armorCheckEdges,
+  checkAdvantageEdges,
+  checkBonusModifiers,
   edgeOf,
   helpLabel,
   manualDiceProblem,
@@ -12,6 +14,7 @@ import {
   skillProficiency,
   toolAndSkillAdvantage,
   type CheckSpec,
+  type Contribution,
   type CreatureStatistics,
   type Consequence,
   type DiceRequest,
@@ -108,13 +111,27 @@ function statisticsOf(world: SessionWorld, templateId: string): CreatureStatisti
   return creatureStatistics(requireTemplate(world, templateId), world.content);
 }
 
-/** Ability, proficiency and situational modifiers for a check (SRD 5.2.1). */
+/**
+ * What a character's species, background, feats and class features contribute, from the same
+ * build the statistics come from (ADR 0031); none for a template without origins.
+ */
+function contributionsOf(world: SessionWorld, templateId: string): readonly Contribution[] {
+  return templateBuild(requireTemplate(world, templateId), world.content)?.contributions ?? [];
+}
+
+/**
+ * Ability, proficiency, feature and situational modifiers for a check (SRD 5.2.1). Feature
+ * bonuses to a kind of check, such as the Thaumaturge's, come from the build (C3h).
+ */
 export function checkModifiers(
   world: SessionWorld,
   actor: CreatureRecord,
   check: CheckSpec,
 ): RollModifier[] {
-  const modifiers = abilityCheckModifiers(statisticsOf(world, actor.templateId), check);
+  const modifiers = [
+    ...abilityCheckModifiers(statisticsOf(world, actor.templateId), check),
+    ...checkBonusModifiers(contributionsOf(world, actor.templateId), check),
+  ];
   if (check.situational) {
     modifiers.push({ ...check.situational, provenance: 'gm-ruling' });
   }
@@ -123,9 +140,10 @@ export function checkModifiers(
 
 /**
  * Every source of Advantage and Disadvantage on the check, each with its label and provenance: the
- * GM's committed state, the actor's inspired or hindered effect (used up by the check), tool and
- * skill proficiency together (SRD 5.2.1, "Tools", p. 9), the Help action (an assisting character
- * proficient in the check's skill), and armour penalties derived from the actor's equipment (C2c,
+ * GM's committed state, the actor's inspired or hindered effect (used up by the check), features
+ * that give Advantage on that kind of check (C3h; persistent), tool and skill proficiency together
+ * (SRD 5.2.1, "Tools", p. 9), the Help action (an assisting character proficient in the check's
+ * skill), and armour penalties derived from the actor's equipment (C2c,
  * ADR 0029; persistent, never used up). Whether the roll has Advantage, Disadvantage or neither is
  * `edgeOf(edges)`: sources never stack and the two sides cancel (SRD 5.2.1, p. 8).
  */
@@ -153,6 +171,8 @@ export function checkAdvantage(
     edges.push({ effect: 'disadvantage', label: 'Hindered', provenance: 'gm-ruling' });
     consumed.push('hindered');
   }
+  // Features that give Advantage on a kind of check, such as Remarkable Athlete (C3h).
+  edges.push(...checkAdvantageEdges(contributionsOf(world, actor.templateId), check));
   if (toolAndSkillAdvantage(statisticsOf(world, actor.templateId), check)) {
     edges.push({
       effect: 'advantage',
