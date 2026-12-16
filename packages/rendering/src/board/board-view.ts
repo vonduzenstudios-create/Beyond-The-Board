@@ -114,7 +114,7 @@ export class BoardView {
   /** Adds, updates and removes miniatures to match the view. Moves are animated separately. */
   syncCreatures(
     creatures: readonly CreatureView[],
-    figureFor: (templateId: string) => Figure | undefined,
+    figureFor: (templateId: string | undefined) => Figure | undefined,
   ): void {
     const seen = new Set<string>();
     for (const creature of creatures) {

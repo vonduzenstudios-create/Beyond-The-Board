@@ -126,7 +126,9 @@ Phase 3 order of work:
      delivery), null read as an absent optional field, unreadable-answer diagnostics, a key
      holder's lock outside the room in context, one clarification when every answer is invalid
      (**implemented**, awaiting independent review; protocol unchanged);
-   - R5 disguised creatures;
+   - R5 disguised creatures: a placement `disguise` seen through by an ordinary secret; every
+     player-facing surface uses the disguise until then (**implemented**, awaiting independent
+     review; protocol 11);
    - R6 escort, an engine category for willing NPCs that also covers a simplified solo companion
      (permanent companions stay in phase 8);
    - R7 the private content root (a separate private content repository, not yet created), the

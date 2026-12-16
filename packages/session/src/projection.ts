@@ -9,6 +9,7 @@ import type {
 import { stateValue } from './adventure-state';
 import { canSee, type RecordedEvent } from './audience';
 import { effectiveSettings } from './adjudication/common';
+import { disguiseHolds, disguiseOf, shownName } from './disguise';
 import { keyHoldersOf } from './adjudication/consequences';
 import { objectCellsNow } from './access';
 import {
@@ -73,15 +74,32 @@ export function projectForPlayer(
     world.adventure.placements.map((placement) => [placement.entityId, placement]),
   );
 
+  const holders = holdersOf(state, playerId);
   const creatures: CreatureView[] = Object.values(state.creatures)
     .filter(
       (creature) =>
         creature.locationId === locationId && isCreatureVisibleToParty(world, state, creature),
     )
     .sort((a, b) => a.entityId.localeCompare(b.entityId))
-    .map((creature) => {
+    .map((creature): CreatureView => {
       const template = requireTemplate(world, creature.templateId);
       const npc = placements.get(creature.entityId)?.npc;
+      if (disguiseHolds(world, state, creature.entityId, holders)) {
+        // What it passes for, and nothing that tells what it is (ADR 0024, R5): no template (its
+        // miniature and voice would say), no allegiance or attitude, no speed. Where it stands
+        // and how big it is stay true: the board is the same for everyone.
+        const disguise = disguiseOf(world, creature.entityId)!;
+        return {
+          entityId: creature.entityId,
+          name: disguise.name,
+          faction: 'neutral',
+          size: template.size,
+          position: { ...creature.position },
+          controlledBy: creature.controlledBy,
+          description: disguise.description,
+          effects: [...creature.effects],
+        };
+      }
       return {
         entityId: creature.entityId,
         templateId: creature.templateId,
@@ -137,7 +155,6 @@ export function projectForPlayer(
     });
 
   const ending = world.adventure.endings.find((candidate) => candidate.id === state.endingId);
-  const holders = holdersOf(state, playerId);
   const journal: PlayerView['journal'] = [];
   for (const key of holders) {
     const record = knowledgeOf(state, key);
@@ -163,7 +180,7 @@ export function projectForPlayer(
       const npc = state.creatures[told.npcId];
       journal.push({
         kind: 'told',
-        title: npc?.name ?? world.content.creatures.get(npc?.templateId ?? '')?.name ?? told.npcId,
+        title: npc ? shownName(world, state, npc, holders) : told.npcId,
         text: told.text,
         private: key !== 'party',
       });
@@ -305,8 +322,13 @@ export function projectEventFor(
       return { ...event, payload: { ...event.payload, path, fromRegions: [], toRegions: [] } };
     }
     case 'NpcAttitudeChanged':
-    case 'TemporaryEffectChanged':
     case 'EntityRenamed':
+      // A disguised creature's attitude and name are part of what it hides (ADR 0024, R5).
+      if (disguiseHolds(world, state, event.payload.entityId, holdersOf(state, playerId))) {
+        return undefined;
+      }
+      return creatureVisible(event.payload.entityId) ? event : undefined;
+    case 'TemporaryEffectChanged':
       return creatureVisible(event.payload.entityId) ? event : undefined;
     case 'ObjectStateChanged': {
       const object = world.adventure.objects.find(

@@ -870,3 +870,81 @@ export function roomsRawContent(overrides: Record<string, unknown> = {}): RawCon
     adventures: [{ path: 'adventures/rooms/adventure.json', data: roomsAdventureData(overrides) }],
   };
 }
+
+/**
+ * A disguised creature in the fixture cave (ADR 0024, R5), neutral and generic: what looks like a
+ * weathered statue in the den is a hostile stone sentinel, unmasked by a lore secret anyone can
+ * find there. Every true detail carries a canary, and so does the template's name, so a test can
+ * prove none of it reaches a client while the disguise holds.
+ *
+ *   0123456789A
+ * 0 ###########
+ * 1 #12..#CCCF#   1, 2: hero-1 and hero-2; F: the figure (9,1)
+ * 2 #....BCCgC#   g: the goblin (8,2), as in `adventureData`
+ * 3 #...G#CCCC#   G: the guard (4,3)
+ */
+export function disguiseAdventureData(
+  overrides: Record<string, unknown> = {},
+): Record<string, unknown> {
+  const base = adventureData();
+  return adventureData({
+    schemaVersion: 2,
+    placements: [
+      ...(base['placements'] as unknown[]),
+      {
+        entityId: 'figure',
+        templateId: 'stone-watcher',
+        locationId: 'cave',
+        cell: [9, 1],
+        faction: 'hostile',
+        npc: {
+          attitude: 'hostile',
+          description: 'CANARY-WATCHER-LOOKS: grey stone that breathes, eyes like wet flint.',
+          gmNotes: 'CANARY-WATCHER-NOTES: strikes anyone who touches the den chest.',
+        },
+        disguise: {
+          name: 'Weathered statue',
+          description: 'A weathered statue of a kneeling knight, moss in its joints.',
+          revealedBy: 'figure-alive',
+        },
+      },
+    ],
+    secrets: [
+      ...(base['secrets'] as unknown[]),
+      {
+        id: 'figure-alive',
+        name: 'The statue breathes',
+        kind: 'lore',
+        locationId: 'cave',
+        discoverableFrom: ['den'],
+        clue: 'The statue is no statue: its chest rises and falls.',
+        gmNotes: 'CANARY-WATCHER-SECRET: Perception DC 14 to notice the breathing.',
+      },
+    ],
+    rooms: [
+      { locationId: 'cave', regionId: 'den', description: 'A low den that smells of smoke.' },
+    ],
+    ...overrides,
+  });
+}
+
+export function disguiseRawContent(overrides: Record<string, unknown> = {}): RawContent {
+  const raw = rawContent();
+  return {
+    ...raw,
+    creatures: [
+      ...raw.creatures,
+      {
+        path: 'creatures/stone-watcher.json',
+        data: creatureData('stone-watcher', {
+          name: 'Stone Watcher',
+          kind: 'monster',
+          description: 'CANARY-WATCHER-TEMPLATE: a sentinel carved and woken.',
+        }),
+      },
+    ],
+    adventures: [
+      { path: 'adventures/test/adventure.json', data: disguiseAdventureData(overrides) },
+    ],
+  };
+}

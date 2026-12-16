@@ -205,6 +205,43 @@ function checkAdventure(
 }
 
 /**
+ * A disguise (ADR 0024, R5) needs a secret that can lift it: a `lore` or `hidden-object` secret in
+ * the creature's own location (a secret door opens a wall, not a mask). Several creatures may
+ * share one secret (a row of statues that are all one kind of thing). Only a creature the party
+ * does not play can wear one.
+ */
+function checkDisguise(
+  adventure: Adventure,
+  placement: Adventure['placements'][number],
+  path: string,
+  problems: ContentProblem[],
+): void {
+  const disguise = placement.disguise;
+  if (!disguise) return;
+  const where = `disguise of "${placement.entityId}"`;
+  if (placement.faction === 'party') {
+    problems.push({ path, message: `party character "${placement.entityId}" cannot be disguised` });
+  }
+  const secret = adventure.secrets.find((candidate) => candidate.id === disguise.revealedBy);
+  if (!secret) {
+    problems.push({
+      path,
+      message: `${where} is revealed by unknown secret "${disguise.revealedBy}"`,
+    });
+    return;
+  }
+  if (secret.kind === 'secret-door') {
+    problems.push({
+      path,
+      message: `${where} is revealed by secret door "${secret.id}"; use a lore or hidden-object secret`,
+    });
+  }
+  if (secret.locationId !== placement.locationId) {
+    problems.push({ path, message: `${where} is revealed by "${secret.id}" in another location` });
+  }
+}
+
+/**
  * Version 2 fields (ADR 0024): declared state, objectives and endings, and every condition naming
  * only things the adventure declares.
  */
@@ -228,6 +265,12 @@ function checkDeclaredState(
       message:
         'state, objectives, endings, interactions, NPC knowledge, the primer and room lines, notes or finds need schemaVersion 2',
     });
+  }
+  if (
+    adventure.schemaVersion < 2 &&
+    adventure.placements.some((placement) => placement.disguise !== undefined)
+  ) {
+    problems.push({ path, message: 'disguises need schemaVersion 2' });
   }
   if (adventure.primer) {
     const { premise, tone, rules, offMap } = adventure.primer;
@@ -562,7 +605,10 @@ function checkAdventureExtras(
           message: `hidden object "${secret.id}" reveals features, not map edges or regions`,
         });
       }
-      if (!adventure.objects.some((object) => object.concealedBy === secret.id)) {
+      if (
+        !adventure.objects.some((object) => object.concealedBy === secret.id) &&
+        !adventure.placements.some((placement) => placement.disguise?.revealedBy === secret.id)
+      ) {
         problems.push({ path, message: `hidden object "${secret.id}" conceals nothing` });
       }
     }
@@ -574,6 +620,7 @@ function checkAdventureExtras(
   }
 
   for (const placement of adventure.placements) {
+    if (placement.disguise) checkDisguise(adventure, placement, path, problems);
     if (!placement.npc) continue;
     if (placement.faction === 'party') {
       problems.push({

@@ -32,6 +32,7 @@ import {
   type ApplyHow,
 } from '../adjudication/consequences';
 import { objectReachProblem } from '../access';
+import { shownName } from '../disguise';
 import { stateRev, stateRulingProblem, stateVariable } from '../adventure-state';
 import { isObjectVisibleToParty, regionIdsOf } from '../knowledge';
 import {
@@ -221,11 +222,10 @@ function worldProblem(
  * would give it needs no roll, and a door with a known working mechanism opens with no roll.
  * Checks are for real uncertainty with a meaningful failure.
  */
+/** A creature as the table knows it: a disguised one by its disguise (ADR 0024, R5). */
 function nameOfCreature(world: SessionWorld, state: SessionState, id: string): string {
   const creature = state.creatures[id];
-  return creature
-    ? (creature.name ?? world.content.creatures.get(creature.templateId)?.name ?? id)
-    : id;
+  return creature ? shownName(world, state, creature) : id;
 }
 
 /**

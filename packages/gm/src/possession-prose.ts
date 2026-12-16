@@ -1,5 +1,7 @@
 import { itemKey, type ItemRef } from '@btb/rules';
 import {
+  shownName,
+  trueName,
   visiblePossessions,
   type CreatureRecord,
   type SessionState,
@@ -35,17 +37,19 @@ function words(text: string): string[] {
     .filter((word) => word.length >= 4 && !STOP.has(word));
 }
 
-function nameOf(world: SessionWorld, creature: CreatureRecord): string {
-  return (
-    creature.name ?? world.content.creatures.get(creature.templateId)?.name ?? creature.entityId
-  );
-}
-
-/** How prose can refer to a creature: its whole name and its first proper word. */
-function namesOf(world: SessionWorld, creature: CreatureRecord): string[] {
-  const name = nameOf(world, creature).toLowerCase();
-  const first = name.split(/\s+/).filter((word) => !['old', 'the', 'a', 'an'].includes(word))[0];
-  return [name, ...(first && first.length >= 3 && first !== name ? [first] : [])];
+/**
+ * How prose can refer to a creature: its whole name and its first proper word, both what the party
+ * calls it and, for a disguised creature, what it really is (ADR 0024, R5).
+ */
+function namesOf(world: SessionWorld, state: SessionState, creature: CreatureRecord): string[] {
+  const names = new Set<string>();
+  for (const whole of [shownName(world, state, creature), trueName(world, creature)]) {
+    const name = whole.toLowerCase();
+    const first = name.split(/\s+/).filter((word) => !['old', 'the', 'a', 'an'].includes(word))[0];
+    names.add(name);
+    if (first && first.length >= 3 && first !== name) names.add(first);
+  }
+  return [...names];
 }
 
 /** The words that can name an item: its object's name and aliases, "key" for a key, its looks. */
@@ -94,7 +98,7 @@ function giversAt(
       }))
       .filter((entry) => entry.words.length > 0);
     if (items.length > 0)
-      givers.push({ id: creature.entityId, names: namesOf(world, creature), items });
+      givers.push({ id: creature.entityId, names: namesOf(world, state, creature), items });
   }
   return givers;
 }
@@ -118,7 +122,7 @@ function contradictions(
   if (givers.length === 0) return [];
   const everyone = Object.values(state.creatures).map((creature) => ({
     id: creature.entityId,
-    pattern: new RegExp(`\\b(?:${namesOf(world, creature).map(esc).join('|')})\\b`),
+    pattern: new RegExp(`\\b(?:${namesOf(world, state, creature).map(esc).join('|')})\\b`),
   }));
   const holds = new RegExp(`\\b${HOLDS}\\b`);
   const found: { sentence: string; giver: string; item: string }[] = [];

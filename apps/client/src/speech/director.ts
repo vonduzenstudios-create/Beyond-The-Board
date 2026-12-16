@@ -415,8 +415,10 @@ function rosterOf(
   const seen = new Map(previous.map((entry) => [entry.key, entry]));
   for (const creature of view.creatures) {
     if (mine.has(creature.entityId) || creature.faction === 'party') continue;
-    seen.set(`npc:${creature.templateId}`, {
-      key: `npc:${creature.templateId}`,
+    // A disguised creature has no template in the view (ADR 0024, R5): its own id keys its voice.
+    const key = `npc:${creature.templateId ?? creature.entityId}`;
+    seen.set(key, {
+      key,
       label: creature.name,
     });
   }

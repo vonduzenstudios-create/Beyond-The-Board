@@ -11,6 +11,7 @@ import {
   type ObjectState,
 } from '@btb/rules';
 import { handoverProblem, hearingProblem, objectReachProblem, shareRoom } from '../access';
+import { disguiseHolds, shownNameOf } from '../disguise';
 import type { PendingEvent } from '../handlers/types';
 import {
   concealedDoorOf,
@@ -136,12 +137,8 @@ export function keyHoldersOf(world: SessionWorld, state: SessionState, objectId:
   );
 }
 
-function nameOf(world: SessionWorld, state: SessionState, id: string): string {
-  const creature = state.creatures[id];
-  if (creature)
-    return creature.name ?? world.content.creatures.get(creature.templateId)?.name ?? id;
-  return world.adventure.objects.find((object) => object.id === id)?.name ?? id;
-}
+/** Names in reasons the table may read: a disguised creature by its disguise (ADR 0024, R5). */
+const nameOf = shownNameOf;
 
 /**
  * Whether the actor is dealing with this creature: it shares the actor's room, or the player aimed
@@ -449,6 +446,13 @@ export function applicabilityProblem(
     }
     case 'rename-entity': {
       if (!state.creatures[consequence.entityId]) return impossible('Unknown creature.');
+      // A disguised creature keeps the name it passes for until the party sees through it; a new
+      // name would tell the table what it is (ADR 0024, R5).
+      if (disguiseHolds(world, state, consequence.entityId)) {
+        return impossible(
+          `${nameOf(world, state, consequence.entityId)} is known to the party only as it appears; it cannot be renamed until they discover what it is.`,
+        );
+      }
       return dealsWith(world, state, actorId, consequence.entityId, targetIds);
     }
     case 'set-state':
@@ -652,7 +656,10 @@ function eventsFor(
             from: state.creatures[consequence.npcId]!.attitude!,
             to: consequence.attitude,
           },
-          audience: { kind: 'party' },
+          // A disguised creature's real attitude is part of what it hides (ADR 0024, R5).
+          audience: disguiseHolds(world, state, consequence.npcId)
+            ? { kind: 'server' }
+            : { kind: 'party' },
         },
       ];
     case 'discovery': {

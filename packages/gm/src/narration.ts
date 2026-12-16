@@ -11,6 +11,7 @@ import {
   type TemporaryEffect,
 } from '@btb/rules';
 import {
+  disguiseHolds,
   effectiveSettings,
   isCreatureVisibleToParty,
   isObjectVisibleToParty,
@@ -18,7 +19,9 @@ import {
   objectRegionIds,
   regionIdsOf,
   regionName as regionNameOf,
+  shownDescription,
   type AdjudicationRecord,
+  type HolderKey,
   type RecordedEvent,
   type SessionState,
   type SessionWorld,
@@ -227,9 +230,24 @@ export function narrationContext(
   const profile = requireProfile(world, state);
   const settings = effectiveSettings(world, state);
   const actor = state.creatures[record.actorId];
+  // The table hears everything unless an outcome is explicitly private; then the whole narration
+  // goes to the actor's player alone, so the private part cannot reach anyone else (ADR 0027).
+  const isPrivate = events.some(
+    (event) =>
+      (event.type === 'SecretDiscovered' ||
+        event.type === 'TopicTold' ||
+        event.type === 'FactRecorded') &&
+      event.payload.private === true,
+  );
+  const audience: Holder = isPrivate
+    ? { kind: 'character', characterId: record.actorId }
+    : { kind: 'party' };
+  // Whose knowledge names things in this narration: a disguised creature keeps its disguise until
+  // the audience has seen through it (ADR 0024, R5).
+  const holders: HolderKey[] = isPrivate ? ['party', `character:${record.actorId}`] : ['party'];
   const nameOf = (id: string): string => {
     const creature = state.creatures[id];
-    if (creature) return creatureName(world, creature);
+    if (creature) return creatureName(world, state, creature, holders);
     return world.adventure.objects.find((object) => object.id === id)?.name ?? id;
   };
 
@@ -372,16 +390,6 @@ export function narrationContext(
     }
   }
 
-  const knowledge = outcomes.filter(
-    (o) => o.kind === 'discovery' || o.kind === 'fact' || o.kind === 'told',
-  );
-  // The table hears everything unless an outcome is explicitly private; then the whole narration
-  // goes to the actor's player alone, so the private part cannot reach anyone else (ADR 0027).
-  const isPrivate = knowledge.some((o) => 'private' in o && o.private);
-  const audience: Holder = isPrivate
-    ? { kind: 'character', characterId: record.actorId }
-    : { kind: 'party' };
-
   const actorRegions = new Set(actor ? regionIdsOf(world, actor) : []);
   const inRoom = (ids: readonly string[]): boolean => ids.some((id) => actorRegions.has(id));
   const visibleCreatures = Object.values(state.creatures).filter(
@@ -415,16 +423,29 @@ export function narrationContext(
     ...knowledgeOf(state, `character:${record.actorId}`)
       .told.filter((told) => audience.kind === 'character' || !told.private)
       .map((told) => ({
-        title: `${nameOf(told.npcId)} said to ${actor ? creatureName(world, actor) : record.actorId}`,
+        title: `${nameOf(told.npcId)} said to ${actor ? nameOf(actor.entityId) : record.actorId}`,
         text: told.text,
       })),
   ];
   const ruled = ending.reason !== 'declined' && ending.status === 'resolved';
   const introduced = new Set(knowledgeOf(state, 'party').introduced);
+  const discoveredNow = new Set(
+    events.flatMap((event) => (event.type === 'SecretDiscovered' ? [event.payload.secretId] : [])),
+  );
+  const unmasked = new Set(
+    world.adventure.placements
+      .filter(
+        (placement) =>
+          placement.disguise !== undefined &&
+          discoveredNow.has(placement.disguise.revealedBy) &&
+          !disguiseHolds(world, state, placement.entityId, holders),
+      )
+      .map((placement) => placement.entityId),
+  );
   const carrierOf = (objectId: string): { carriedBy?: string } => {
     const carrier = state.objects[objectId]?.carriedBy;
     const creature = carrier ? state.creatures[carrier] : undefined;
-    return creature ? { carriedBy: creatureName(world, creature) } : {};
+    return creature ? { carriedBy: nameOf(creature.entityId) } : {};
   };
   return {
     adjudicationId: record.id,
@@ -435,7 +456,7 @@ export function narrationContext(
     ...(richness === 'full' && adventurePrimer(world.adventure).tone !== undefined
       ? { adventureTone: adventurePrimer(world.adventure).tone! }
       : {}),
-    actor: { id: record.actorId, name: actor ? creatureName(world, actor) : record.actorId },
+    actor: { id: record.actorId, name: actor ? nameOf(actor.entityId) : record.actorId },
     intent: { type: record.intentType, text: record.text, targetIds: [...record.targetIds] },
     ending,
     ...(record.check && ruled
@@ -467,16 +488,12 @@ export function narrationContext(
       room: actor ? sceneRoom(world, state, actor.entityId) : null,
       creatures: visibleCreatures.map((creature) => ({
         id: creature.entityId,
-        name: creatureName(world, creature),
-        ...(introduced.has(creature.entityId)
+        name: nameOf(creature.entityId),
+        // A creature seen through this turn is described anew: the table has met only its
+        // disguise (ADR 0024, R5).
+        ...(introduced.has(creature.entityId) && !unmasked.has(creature.entityId)
           ? { introduced: true as const }
-          : {
-              description:
-                world.adventure.placements.find((p) => p.entityId === creature.entityId)?.npc
-                  ?.description ??
-                world.content.creatures.get(creature.templateId)?.description ??
-                '',
-            }),
+          : { description: shownDescription(world, state, creature, holders) }),
         ...(creature.attitude ? { attitude: creature.attitude } : {}),
         effects: [...creature.effects],
         inRoom: inRoom(regionIdsOf(world, creature)),

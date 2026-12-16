@@ -134,8 +134,9 @@ broke the altar while looking around.
   scenery, and no `environment` consequence from a plain search.
 - **Grounding check** (`grounding.ts`). Narration that names an undiscovered concealed object,
   says a door opened that did not, calls a known door hidden, moves an NPC from another room into
-  this one, names the GM persona or "the GM", or uses the engine's words (outcome lists, schemas,
-  field names) is not shown; the deterministic summary of what was ruled is shown instead.
+  this one, names what a disguised creature really is before its listeners have seen through it
+  (ADR 0024 R5), names the GM persona or "the GM", or uses the engine's words (outcome lists,
+  schemas, field names) is not shown; the deterministic summary of what was ruled is shown instead.
   Outcomes stand either way.
 - **Sentence-gated streaming** (2026-12-15, log 02). Streamed narration is released one complete
   sentence at a time, each only after the text so far passes the grounding check

@@ -1,8 +1,11 @@
 import type { InteractiveObject } from '@btb/content';
-import type { GameEvent } from '@btb/protocol';
+import type { GameEvent, Holder } from '@btb/protocol';
 import { objectBlocksPassage } from '@btb/rules';
 import {
+  disguiseHolds,
+  disguiseOf,
   isObjectVisibleToParty,
+  trueName,
   objectConcealed,
   regionIdsOf,
   type AdjudicationRecord,
@@ -23,6 +26,8 @@ import { possessionProblem } from './possession-prose';
  * - moving an NPC who is in another room into this one;
  * - having a creature still hold an item the party saw it hand over (ADR 0024, R4: the ownership
  *   record outranks descriptions and earlier prose);
+ * - naming what a disguised creature really is before the audience has seen through it (ADR 0024,
+ *   R5);
  * - talking about the GM in the third person;
  * - using the engine's own vocabulary (outcome lists, schemas, field names) inside the fiction.
  *
@@ -57,6 +62,7 @@ export function groundingProblem(
   record: AdjudicationRecord,
   text: string,
   outcomes: readonly GameEvent[] = [],
+  audience: Holder = { kind: 'party' },
 ): string | undefined {
   const prose = text.toLowerCase().replace(/[’']/g, "'");
   const actor = state.creatures[record.actorId];
@@ -104,13 +110,16 @@ export function groundingProblem(
   for (const creature of Object.values(state.creatures)) {
     if (creature.faction === 'party' || creature.locationId !== actor.locationId) continue;
     if (regionIdsOf(world, creature).some((id) => here.has(id))) continue;
-    const name = creatureName(world, creature).toLowerCase();
+    const name = creatureName(world, state, creature).toLowerCase();
     const first = name.split(/\s+/).filter((word) => !['old', 'the', 'a'].includes(word))[0];
     const names = [name, ...(first && first.length >= 3 ? [first] : [])];
     if (new RegExp(`\\b${anyOf(names)}\\b${SENTENCE}\\b${ARRIVES}`).test(prose)) {
       return `It moves ${creature.entityId}, who is in another room.`;
     }
   }
+
+  const unmasked = disguiseProblem(world, state, prose, audience);
+  if (unmasked) return unmasked;
 
   const possession = possessionProblem(world, state, actor.locationId, text);
   if (possession) return possession;
@@ -124,6 +133,40 @@ export function groundingProblem(
     (gm && new RegExp(`\\b${esc(gm.name.toLowerCase())}\\b`).test(prose))
   ) {
     return 'It talks about the GM in the third person.';
+  }
+  return undefined;
+}
+
+/**
+ * Prose that names what a disguised creature really is while the disguise still fools the audience
+ * (ADR 0024, R5): its true name, or the name of its kind, as whole words. A word the disguise itself
+ * uses never counts ("the old woman" may be both what it seems and part of what it is). The truth
+ * reaches the table only when the secret that reveals it is found.
+ */
+function disguiseProblem(
+  world: SessionWorld,
+  state: SessionState,
+  prose: string,
+  audience: Holder,
+): string | undefined {
+  const holders =
+    audience.kind === 'party'
+      ? (['party'] as const)
+      : (['party', `character:${audience.characterId}`] as const);
+  for (const creature of Object.values(state.creatures)) {
+    if (!disguiseHolds(world, state, creature.entityId, holders)) continue;
+    const disguise = disguiseOf(world, creature.entityId)!;
+    const cover = `${disguise.name} ${disguise.description}`.toLowerCase();
+    const names = [
+      trueName(world, creature),
+      world.content.creatures.get(creature.templateId)?.name,
+    ]
+      .filter((name): name is string => name !== undefined)
+      .map((name) => name.toLowerCase().replace(/[’']/g, "'"))
+      .filter((name) => name.length >= 3 && !new RegExp(`\\b${esc(name)}\\b`).test(cover));
+    if (names.length > 0 && new RegExp(`\\b${anyOf(names)}\\b`).test(prose)) {
+      return `It names what ${creature.entityId} really is, which the audience has not discovered.`;
+    }
   }
   return undefined;
 }
