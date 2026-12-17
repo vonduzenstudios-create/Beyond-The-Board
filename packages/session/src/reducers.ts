@@ -360,7 +360,12 @@ export function applyEvent(state: SessionState, event: GameEvent): SessionState 
       return withEncounter(next, (encounter) => ({
         ...encounter,
         round: p.round,
-        turn: { creatureId: p.creatureId, movementLeftFeet: p.movementFeet, actionUsed: false },
+        turn: {
+          turnId: event.seq,
+          creatureId: p.creatureId,
+          movementLeftFeet: p.movementFeet,
+          actionUsed: false,
+        },
         // A new turn ends anything the last one left waiting (ADR 0035).
         roll: null,
       }));
@@ -473,10 +478,9 @@ export function applyEvent(state: SessionState, event: GameEvent): SessionState 
         {
           ...next,
           encounter: null,
-          encountersEnded: [
-            ...next.encountersEnded,
-            { encounterId: p.encounterId, outcome: p.outcome },
-          ],
+          encountersEnded: p.unfinished
+            ? next.encountersEnded
+            : [...next.encountersEnded, { encounterId: p.encounterId, outcome: p.outcome }],
         },
         {
           seq: event.seq,

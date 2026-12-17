@@ -227,24 +227,24 @@ export function createCombatModel(deps: {
     attack(targetId) {
       const characterId = yourTurn.value;
       const chosen = attackId.value;
-      const round = encounter.value?.round;
-      if (!characterId || !chosen || !round) return;
-      // The round binds the choice to this turn: sent late, it is refused, not replayed.
+      const turnId = encounter.value?.turn?.turnId;
+      if (!characterId || !chosen || !turnId) return;
+      // The turn id binds the choice to this turn: sent late, it is refused, not replayed.
       deps.submit({
         type: 'CombatAttack',
-        payload: { characterId, targetId, attackId: chosen, round },
+        payload: { characterId, targetId, attackId: chosen, turnId },
       });
     },
     dash() {
       const characterId = yourTurn.value;
-      const round = encounter.value?.round;
-      if (characterId && round)
-        deps.submit({ type: 'CombatDash', payload: { characterId, round } });
+      const turnId = encounter.value?.turn?.turnId;
+      if (characterId && turnId)
+        deps.submit({ type: 'CombatDash', payload: { characterId, turnId } });
     },
     endTurn() {
       const characterId = yourTurn.value;
-      const round = encounter.value?.round;
-      if (characterId && round) deps.submit({ type: 'EndTurn', payload: { characterId, round } });
+      const turnId = encounter.value?.turn?.turnId;
+      if (characterId && turnId) deps.submit({ type: 'EndTurn', payload: { characterId, turnId } });
     },
     stop() {
       const current = encounter.value;

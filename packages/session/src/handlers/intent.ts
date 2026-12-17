@@ -81,14 +81,16 @@ function combatIntentProblem(
 ): HandlerOutcome | undefined {
   if (isDown(world, actor)) return reject('not-now', 'A character at 0 Hit Points cannot act.');
   const encounter = state.encounter;
-  if (!encounter || encounter.locationId !== actor.locationId) return undefined;
+  if (!encounter) return undefined;
+  // A combat roll waiting anywhere comes first, wherever this character is.
+  if (encounter.roll) return reject('not-now', 'A roll is waiting first.');
+  if (encounter.locationId !== actor.locationId) return undefined;
   if (!COMBAT_FREE_INTENTS.has(intentType)) {
     return reject(
       'not-now',
       'In a fight you can attack, Dash, move on your turn or end it; you can still talk or read someone.',
     );
   }
-  if (encounter.roll) return reject('not-now', 'A roll is waiting first.');
   return undefined;
 }
 

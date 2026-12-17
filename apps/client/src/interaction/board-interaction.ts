@@ -100,9 +100,15 @@ export class BoardInteraction implements PointerIntentHandlers {
     const selected = this.selectedCreature(view);
     const cell = pick.cell;
     if (!selected || !cell) return;
+    // On the character's own turn in a fight, the move names that turn (ADR 0035).
+    const turn = view.encounter?.turn;
     this.client.submit({
       type: 'MoveCharacter',
-      payload: { characterId: selected.entityId, destination: cell },
+      payload: {
+        characterId: selected.entityId,
+        destination: cell,
+        ...(turn?.creatureId === selected.entityId ? { turnId: turn.turnId } : {}),
+      },
     });
     this.board.setPathPreview(null, true);
   }

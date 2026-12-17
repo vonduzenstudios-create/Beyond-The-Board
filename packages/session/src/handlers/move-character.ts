@@ -60,16 +60,25 @@ function combatMoveProblem(
   state: SessionState,
   mover: CreatureRecord,
   costFeet: number | undefined,
+  turnId: number | undefined,
 ): HandlerOutcome | undefined {
   // Down stays down, in a fight or after it, until healed or corrected (ADR 0035).
   if (isDown(world, mover)) return reject('not-now', 'A character at 0 Hit Points cannot move.');
   const encounter = state.encounter;
-  if (!encounter || encounter.locationId !== mover.locationId) return undefined;
-  const combatant = encounter.combatants.find((c) => c.creatureId === mover.entityId);
-  if (!combatant || combatant.fled) return undefined;
+  const combatant =
+    encounter && encounter.locationId === mover.locationId
+      ? encounter.combatants.find((c) => c.creatureId === mover.entityId && !c.fled)
+      : undefined;
+  if (!encounter || !combatant) {
+    // A move made for a fight's turn that is over arrives late: it is refused, not replayed as
+    // ordinary movement.
+    return turnId === undefined ? undefined : reject('not-your-turn', 'That turn is over.');
+  }
   if (state.attention) return reject('not-now', 'Wait until the Game Master is free.');
   if (encounter.roll) return reject('not-now', 'A roll is waiting first.');
-  if (encounter.turn?.creatureId !== mover.entityId) {
+  // A combatant's move names its turn, so one sent before the fight or for an earlier turn is
+  // refused (ADR 0035).
+  if (encounter.turn?.creatureId !== mover.entityId || turnId !== encounter.turn.turnId) {
     return reject('not-your-turn', 'In a fight you move on your turn.');
   }
   const left = encounter.turn.movementLeftFeet;
@@ -94,9 +103,10 @@ function moveEvents(
   state: SessionState,
   mover: CreatureRecord,
   destination: GridCell,
+  turnId: number | undefined,
 ): HandlerOutcome {
   const size = footprintCells(requireTemplate(world, mover.templateId).size);
-  const notNow = combatMoveProblem(world, state, mover, undefined);
+  const notNow = combatMoveProblem(world, state, mover, undefined, turnId);
   if (notNow) return notNow;
   const known = partyKnownMap(world, state, mover.locationId);
   if (!isFloor(known, destination)) {
@@ -112,7 +122,7 @@ function moveEvents(
       : reject('unreachable', 'There is no path to that space.');
   }
   if (path.cells.length === 0) return reject('no-change', 'The character is already there.');
-  const tooFar = combatMoveProblem(world, state, mover, path.costFeet);
+  const tooFar = combatMoveProblem(world, state, mover, path.costFeet, turnId);
   if (tooFar) return tooFar;
 
   const to = positionForAnchor(destination, size, mover.position.y);
@@ -188,7 +198,13 @@ export const moveCharacter: CommandDefinition<'MoveCharacter'> = {
   handle: (context, command) => {
     const mover = controlledMover(context, command.payload.characterId);
     if (isOutcome(mover)) return mover;
-    return moveEvents(context.world, context.state, mover, command.payload.destination);
+    return moveEvents(
+      context.world,
+      context.state,
+      mover,
+      command.payload.destination,
+      command.payload.turnId,
+    );
   },
 };
 
@@ -294,6 +310,6 @@ export const enterRegion: CommandDefinition<'EnterRegion'> = {
     if (here.includes(regionId!)) return reject('no-change', `You are already in the ${name}.`);
     const destination = nearestReachable(world, state, mover, regionId!);
     if (!destination) return reject('unreachable', `There is no open way into the ${name}.`);
-    return moveEvents(world, state, mover, destination);
+    return moveEvents(world, state, mover, destination, command.payload.turnId);
   },
 };

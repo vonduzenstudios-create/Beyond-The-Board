@@ -55,22 +55,36 @@ validated by the session like every other consequence, and honest about what it 
    the party can see join a fight; a hidden one stays out of it and of every view. A combat event
    about a foe out of sight at the time is server-only (`unseen`) and adds no transcript line,
    and the encounter view leaves such a foe and its turn out. A command naming a creature the
-   party cannot see is refused exactly as if it did not exist.
-8. **Choices are bound to the moment.** `RollCombat` names the prompt (`rollId`) and `EndTurn`,
-   `CombatDash` and an in-fight `CombatAttack` name the round of the turn, so a late or repeated
-   submission is refused and changes nothing (no dice drawn).
+   party cannot see is refused exactly as if it did not exist. Someone else's move reaches a
+   player only as far as the party can see it: the path is cut at the last visible cell, the
+   endpoints and distance follow the cut, region ids are never sent, and a creature that has left
+   the board sends nothing at all (a retreat into an unrevealed room, live or replayed).
+   A hidden foe still counts: when the party beats every foe it could see while an authored foe
+   of the encounter is still alive there, the fight ends for the players as usual, but the
+   encounter is not recorded as ended and sets nothing (`EncounterEnded.unfinished`, server-only).
+   Once that foe is found the encounter can start again, and it ends, and sets its state, once.
+8. **Choices are bound to the moment.** `RollCombat` names the prompt (`rollId`). `EndTurn`,
+   `CombatDash`, an in-fight `CombatAttack` and a combatant's `MoveCharacter` or `EnterRegion`
+   name the turn (`turnId`, the sequence number of its `CombatTurnStarted`, unique to one turn of
+   one fight). A late or repeated submission is refused and changes nothing (no dice drawn): one
+   from an earlier turn or an earlier fight, a combatant's move without a turn, and a choice that
+   names a turn when no fight is under way (it never starts a new one). Ordinary movement and an
+   attack that starts a fight name no turn.
 9. **One ruling at a time.** A fight does not start while the GM is deciding (for the GM's own
    call too); combat choices wait while the GM decides; during a fight a character in it may
    still talk or read someone (`talk`, `insight`), but any other action for the GM is refused
-   until the fight is over, and nothing goes to the GM while a combat roll waits. A move by a
-   combatant waits behind the GM like any consequential command and is judged by the fight's
-   limits when released.
+   until the fight is over, and nothing goes to the GM from anywhere while a combat roll waits.
+   A move by a combatant waits behind the GM like any consequential command and is judged by the
+   fight's limits when released. While the GM decides, the fight itself holds: no automated turn,
+   no automatic roll at a deadline, no moving past a character a correction left at 0. Hit Point
+   corrections are still taken (ADR 0032); the fight goes on from where it held after the next
+   accepted command once the GM is free (`settleCombatEvents`).
 10. **Down means down.** A character at 0 Hit Points cannot move, act or declare anything, in a
     fight or after it, until healed or corrected. When a Hit Point correction leaves the creature
     whose turn or roll it is at 0, the fight moves on past it (its attack or damage roll lapses
     with the turn) or ends.
 11. **Protocol 17.** New commands, events, a `not-your-turn` rejection, transcript items and an
-    `encounter` view.
+    `encounter` view (with `turn.turnId`); `turnId` on `MoveCharacter` and `EnterRegion`.
 
 ## What is implemented, with provenance
 

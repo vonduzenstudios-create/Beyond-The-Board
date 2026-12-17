@@ -1,4 +1,5 @@
-import { isBloodied } from '@btb/rules';
+import { footprintCells, isBloodied } from '@btb/rules';
+import { anchorCellAt, positionForAnchor } from '@btb/spatial';
 import { eligibleCharacterTemplates } from '@btb/content';
 import type {
   AdjudicationView,
@@ -27,6 +28,7 @@ import {
   activeAdjudication,
   holderKey,
   knowledgeOf,
+  type CreatureRecord,
   type HolderKey,
   type PlayerRecord,
   type SessionState,
@@ -347,6 +349,7 @@ function encounterView(world: SessionWorld, state: SessionState, playerId: strin
     turn:
       turn && !unseen(turn.creatureId)
         ? {
+            turnId: turn.turnId,
             creatureId: turn.creatureId,
             movementLeftFeet: turn.movementLeftFeet,
             actionUsed: turn.actionUsed,
@@ -425,12 +428,10 @@ export function projectEventFor(
   switch (event.type) {
     case 'CreatureMoved': {
       const creature = state.creatures[event.payload.entityId];
-      if (!creature || creature.faction === 'party') return event;
-      const seen = (cell: { col: number; row: number }) =>
-        isCellVisibleToParty(world, state, event.payload.locationId, cell);
-      const path = event.payload.path.filter(seen);
-      if (path.length === 0 && !creatureVisible(creature.entityId)) return undefined;
-      return { ...event, payload: { ...event.payload, path, fromRegions: [], toRegions: [] } };
+      if (creature?.faction === 'party') return event;
+      // A creature no longer here (departed) gives nothing away about where it went: fail closed.
+      if (!creature) return undefined;
+      return movementSeenByParty(world, state, event, creature);
     }
     case 'NpcAttitudeChanged':
     case 'EntityRenamed':
@@ -463,6 +464,11 @@ export function projectEventFor(
       const { hitPointsLost: _lost, ...payload } = event.payload;
       return { ...event, payload };
     }
+    case 'EncounterEnded': {
+      // Whether an unseen foe is still about stays on the server (ADR 0035).
+      const { unfinished: _unfinished, ...payload } = event.payload;
+      return { ...event, payload };
+    }
     case 'ActionQueued': {
       if (own) return event;
       const { command: _command, ...payload } = event.payload;
@@ -476,6 +482,48 @@ export function projectEventFor(
     default:
       return event;
   }
+}
+
+/**
+ * Someone else's move as the party saw it: only the cells it can see, starting and ending at the
+ * first and last of them, with the distance covered there. Where it came from or went beyond the
+ * party's sight, and the regions it crossed, stay on the server (ADR 0035, a retreat into an
+ * unrevealed room). Undefined when the party saw none of it.
+ */
+function movementSeenByParty(
+  world: SessionWorld,
+  state: SessionState,
+  event: Extract<GameEvent, { type: 'CreatureMoved' }>,
+  creature: CreatureRecord,
+): GameEvent | undefined {
+  const p = event.payload;
+  const size = footprintCells(requireTemplate(world, creature.templateId).size);
+  const seen = (cell: { col: number; row: number }) =>
+    isCellVisibleToParty(world, state, p.locationId, cell);
+  const fromCell = anchorCellAt(p.from, size);
+  const toCell = anchorCellAt(p.to, size);
+  const fromSeen = seen(fromCell);
+  const toSeen = seen(toCell);
+  const path = p.path.filter(seen);
+  if (fromSeen && toSeen && path.length === p.path.length) {
+    return { ...event, payload: { ...p, fromRegions: [], toRegions: [] } };
+  }
+  const visible = [...(fromSeen ? [fromCell] : []), ...path];
+  if (visible.length === 0) return undefined;
+  const first = visible[0]!;
+  const last = visible.at(-1)!;
+  return {
+    ...event,
+    payload: {
+      ...p,
+      from: fromSeen ? p.from : positionForAnchor(first, size, p.from.y),
+      to: toSeen ? p.to : positionForAnchor(last, size, p.to.y),
+      path: path.map((cell) => ({ col: cell.col, row: cell.row })),
+      distanceFeet: Math.max(0, visible.length - 1) * 5,
+      fromRegions: [],
+      toRegions: [],
+    },
+  };
 }
 
 function withoutCause(event: GameEvent): GameEvent {

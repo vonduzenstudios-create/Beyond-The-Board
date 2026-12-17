@@ -304,6 +304,8 @@ export const EncounterRecordSchema = z.object({
   order: z.array(ContentIdSchema),
   turn: z
     .object({
+      /** The CombatTurnStarted event's sequence number: unique to this turn of this fight. */
+      turnId: z.number().int().positive(),
       creatureId: ContentIdSchema,
       movementLeftFeet: z.number().int().nonnegative(),
       actionUsed: z.boolean(),

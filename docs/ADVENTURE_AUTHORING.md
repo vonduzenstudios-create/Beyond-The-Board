@@ -702,10 +702,11 @@ Then list the fight in `adventure.json`:
 - Foes are placed entity ids in that location, hostile or neutral, one encounter each. Party
   characters and NPCs they escort in the location fight on the party's side.
 - Only foes the party can see when it starts join the fight; one hidden elsewhere in the location
-  stays out of it. During a fight a character may still talk, but other actions wait until it
-  ends.
-- It starts when a player attacks one of the foes or the GM calls for Initiative; it never
-  restarts once over. Ranged attacks need `range` (`normal`, `long`); melee may give `reachFeet`.
+  stays out of it. If the party beats the others while that foe lives, the encounter is not over:
+  it sets nothing, and it starts again once the foe is found. During a fight a character may still
+  talk, but other actions wait until it ends.
+- It starts when a player attacks one of the foes or the GM calls for Initiative; once it is over
+  it never restarts. Ranged attacks need `range` (`normal`, `long`); melee may give `reachFeet`.
 - `retreat`: once that share of the foes is down, the rest move to the region and leave for good,
   like a departure (4.8c). `onEnd` sets declared state for the listed outcomes (`victory`,
   `foes-fled`, `defeat`, `stopped`) when the state's transitions allow it.

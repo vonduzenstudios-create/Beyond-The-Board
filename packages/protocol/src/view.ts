@@ -261,6 +261,8 @@ export const EncounterViewSchema = z.object({
   ),
   turn: z
     .object({
+      /** Names this turn of this fight; combat choices and moves made in it carry it. */
+      turnId: z.number().int().positive(),
       creatureId: ContentIdSchema,
       movementLeftFeet: z.number().int().nonnegative(),
       actionUsed: z.boolean(),

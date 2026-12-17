@@ -41,19 +41,20 @@ const isOutcome = (value: CreatureRecord | HandlerOutcome): value is HandlerOutc
   'ok' in value;
 
 /**
- * The character's own turn, the one the command was sent for (`round`), with nothing waiting to
- * be rolled and the GM free. A choice sent for an earlier turn is refused and changes nothing.
+ * The character's own turn, the one the command was sent for (`turnId`), with nothing waiting to
+ * be rolled and the GM free. A choice sent for an earlier turn or an earlier fight is refused and
+ * changes nothing.
  */
 function onTurn(
   { world, state }: HandlerContext,
   character: CreatureRecord,
-  round: number | undefined,
+  turnId: number | undefined,
 ): HandlerOutcome | undefined {
   const encounter = state.encounter;
   if (!encounter) return reject('not-now', 'No fight is under way.');
   if (state.attention) return reject('not-now', 'Wait until the Game Master is free.');
   if (encounter.roll) return reject('not-now', 'A roll is waiting first.');
-  if (encounter.turn?.creatureId !== character.entityId || round !== encounter.round) {
+  if (encounter.turn?.creatureId !== character.entityId || turnId !== encounter.turn.turnId) {
     return reject('not-your-turn', 'It is not your turn.');
   }
   if (isDown(world, character)) return reject('not-now', 'A character at 0 Hit Points cannot act.');
@@ -109,6 +110,10 @@ export const combatAttack: CommandDefinition<'CombatAttack'> = {
     const target = seenTarget(context, targetId);
     if (!target) return reject('unknown-target', 'That target is not here.');
     if (!state.encounter) {
+      // A choice made for a turn of a fight that is over is late: it starts nothing.
+      if (command.payload.turnId !== undefined) {
+        return reject('not-your-turn', 'That turn is over.');
+      }
       // Aggression starts the fight it belongs to; everyone rolls Initiative first.
       const encounter = world.adventure.encounters.find((e) => e.foes.includes(targetId));
       if (!encounter) return reject('not-now', 'No fight is under way.');
@@ -122,7 +127,7 @@ export const combatAttack: CommandDefinition<'CombatAttack'> = {
       if (typeof events === 'string') return reject('not-now', events);
       return accept(...events);
     }
-    const problem = onTurn(context, attacker, command.payload.round);
+    const problem = onTurn(context, attacker, command.payload.turnId);
     if (problem) return problem;
     const encounter = state.encounter;
     if (encounter.turn!.actionUsed)
@@ -163,7 +168,7 @@ export const combatDash: CommandDefinition<'CombatDash'> = {
     const { world, state } = context;
     const character = ownCharacter(context, command.payload.characterId);
     if (isOutcome(character)) return character;
-    const problem = onTurn(context, character, command.payload.round);
+    const problem = onTurn(context, character, command.payload.turnId);
     if (problem) return problem;
     const turn = state.encounter!.turn!;
     if (turn.actionUsed) return reject('not-your-turn', 'You have used your action this turn.');
@@ -187,7 +192,7 @@ export const endTurn: CommandDefinition<'EndTurn'> = {
     const { world, state, at } = context;
     const character = ownCharacter(context, command.payload.characterId);
     if (isOutcome(character)) return character;
-    const problem = onTurn(context, character, command.payload.round);
+    const problem = onTurn(context, character, command.payload.turnId);
     if (problem) return problem;
     const next = nextTurnEvents(world, state);
     return accept(...next, ...continueCombat(world, applyPending(state, next), at));
@@ -235,6 +240,8 @@ export const autoRollCombat: CommandDefinition<'AutoRollCombat'> = {
     if (roll.deadlineAt === null || at < roll.deadlineAt) {
       return reject('not-now', 'The roll deadline has not passed.');
     }
+    // One mechanical ruling at a time: the fight waits while the GM decides (ADR 0035).
+    if (state.attention) return reject('not-now', 'Wait until the Game Master is free.');
     const events = resolveCombatRoll(world, state, { method: 'virtual' }, 'system', at);
     if ('problem' in events) throw new Error(events.problem);
     return accept(...events);

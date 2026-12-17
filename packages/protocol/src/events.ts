@@ -629,7 +629,16 @@ export const CombatantFledEventSchema = event(
 
 export const EncounterEndedEventSchema = event(
   'EncounterEnded',
-  z.object({ encounterId: ContentIdSchema, name: z.string(), outcome: EncounterOutcomeSchema }),
+  z.object({
+    encounterId: ContentIdSchema,
+    name: z.string(),
+    outcome: EncounterOutcomeSchema,
+    /**
+     * Server-only, never sent to a client: an authored foe the party never saw is still there, so
+     * the encounter is not over and may start again (ADR 0035).
+     */
+    unfinished: z.literal(true).optional(),
+  }),
 );
 
 export const GameEventSchema = z.discriminatedUnion('type', [

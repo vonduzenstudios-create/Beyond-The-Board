@@ -915,11 +915,14 @@ export function createPlayModel(deps: PlayDeps): PlayModel {
         if (where.kind === 'look') {
           deps.submit({ type: 'LookAround', payload: { characterId: actor } });
         } else {
+          // On the character's own turn in a fight, the move names that turn (ADR 0035).
+          const turn = ui.view.value?.encounter?.turn;
           deps.submit({
             type: 'EnterRegion',
             payload: {
               characterId: actor,
               ...(where.regionId ? { regionId: where.regionId } : {}),
+              ...(turn?.creatureId === actor ? { turnId: turn.turnId } : {}),
             },
           });
         }

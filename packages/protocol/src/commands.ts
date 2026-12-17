@@ -54,6 +54,11 @@ export const MoveCharacterCommandSchema = command(
     characterId: ContentIdSchema,
     /** Destination anchor cell. A free-position variant arrives with first-person movement. */
     destination: GridCellSchema,
+    /**
+     * In a fight, the turn the move is for (`turn.turnId` in the encounter view, ADR 0035): sent
+     * late, after that turn or fight, it is refused. Absent for ordinary movement.
+     */
+    turnId: z.number().int().positive().optional(),
   }),
 );
 
@@ -64,7 +69,12 @@ export const MoveCharacterCommandSchema = command(
  */
 export const EnterRegionCommandSchema = command(
   'EnterRegion',
-  z.object({ characterId: ContentIdSchema, regionId: ContentIdSchema.optional() }),
+  z.object({
+    characterId: ContentIdSchema,
+    regionId: ContentIdSchema.optional(),
+    /** In a fight, the turn the move is for, as for MoveCharacter. */
+    turnId: z.number().int().positive().optional(),
+  }),
 );
 
 /** Asks what the character can see where they stand. Free: no GM attention, no roll. */
@@ -310,13 +320,15 @@ export const StartEncounterCommandSchema = command(
   }),
 );
 
-/** The Attack action on the character's turn: an attack roll with one of its attacks. */
-/** The round of the turn a combat choice is for: a choice sent for an earlier turn is refused. */
-const CombatRoundSchema = z.number().int().positive();
+/**
+ * The turn a combat choice is for: `turn.turnId` in the encounter view, unique to one turn of one
+ * fight. A choice sent for an earlier turn, or an earlier fight, is refused (ADR 0035).
+ */
+const CombatTurnIdSchema = z.number().int().positive();
 
 /**
- * The Attack action on your turn (`round` = the current round), or outside a fight an attack
- * on a foe that starts its encounter (no `round`).
+ * The Attack action on your turn (`turnId` = the current turn), or outside a fight an attack on a
+ * foe that starts its encounter (no `turnId`; one that names a turn is a late choice, refused).
  */
 export const CombatAttackCommandSchema = command(
   'CombatAttack',
@@ -324,19 +336,19 @@ export const CombatAttackCommandSchema = command(
     characterId: ContentIdSchema,
     targetId: ContentIdSchema,
     attackId: ContentIdSchema,
-    round: CombatRoundSchema.optional(),
+    turnId: CombatTurnIdSchema.optional(),
   }),
 );
 
 /** The Dash action: extra movement equal to the character's Speed for the rest of the turn. */
 export const CombatDashCommandSchema = command(
   'CombatDash',
-  z.object({ characterId: ContentIdSchema, round: CombatRoundSchema }),
+  z.object({ characterId: ContentIdSchema, turnId: CombatTurnIdSchema }),
 );
 
 export const EndTurnCommandSchema = command(
   'EndTurn',
-  z.object({ characterId: ContentIdSchema, round: CombatRoundSchema }),
+  z.object({ characterId: ContentIdSchema, turnId: CombatTurnIdSchema }),
 );
 
 /** Rolls the combat roll waiting for this character (Initiative, attack or damage). */

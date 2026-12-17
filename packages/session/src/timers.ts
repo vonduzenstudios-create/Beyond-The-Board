@@ -10,7 +10,8 @@ import { activeAdjudication, type SessionState } from './state';
 export function dueTimers(state: SessionState, now: number): Command[] {
   const due: Command[] = [];
   // A combat roll left too long is rolled virtually (ADR 0035), like a check's.
-  const roll = state.encounter?.roll;
+  // It waits while the GM decides: one mechanical ruling at a time.
+  const roll = state.attention ? undefined : state.encounter?.roll;
   if (roll && roll.deadlineAt !== null && now >= roll.deadlineAt) {
     due.push({
       id: `sys:combat-roll:${roll.rollId}`,
@@ -61,7 +62,7 @@ export function dueTimers(state: SessionState, now: number): Command[] {
 
 /** The next host time at which `dueTimers` will return something, or undefined if none. */
 export function nextDeadline(state: SessionState): number | undefined {
-  const combat = state.encounter?.roll?.deadlineAt ?? undefined;
+  const combat = state.attention ? undefined : (state.encounter?.roll?.deadlineAt ?? undefined);
   const other = adjudicationDeadline(state);
   if (combat === undefined) return other;
   return other === undefined ? combat : Math.min(combat, other);

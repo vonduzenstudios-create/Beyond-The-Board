@@ -228,14 +228,26 @@ export function endEncounterEvents(
   outcome: EncounterOutcome,
 ): PendingEvent[] {
   const encounter = state.encounter!;
+  const authored = world.adventure.encounters.find((e) => e.id === encounter.encounterId);
+  // The party won against everyone it could see, but an authored foe it never saw is still
+  // there: the fight it saw is over, the encounter is not. It is not recorded as ended and sets
+  // nothing, so it can start again once that foe is found. Only the server knows (ADR 0035).
+  const unfinished =
+    (outcome === 'victory' || outcome === 'foes-fled') &&
+    hiddenFoesRemain(world, state, authored?.foes ?? []);
   const events: PendingEvent[] = [
     {
       type: 'EncounterEnded',
-      payload: { encounterId: encounter.encounterId, name: encounter.name, outcome },
+      payload: {
+        encounterId: encounter.encounterId,
+        name: encounter.name,
+        outcome,
+        ...(unfinished ? { unfinished: true as const } : {}),
+      },
       audience: { kind: 'party' },
     },
   ];
-  const authored = world.adventure.encounters.find((e) => e.id === encounter.encounterId);
+  if (unfinished) return events;
   let current = applyPending(state, events);
   for (const end of authored?.onEnd ?? []) {
     if (!end.when.includes(outcome)) continue;
@@ -246,6 +258,26 @@ export function endEncounterEvents(
     current = applyPending(current, [changed]);
   }
   return events;
+}
+
+/** Authored foes of the encounter that never joined the fight and could still fight here. */
+function hiddenFoesRemain(
+  world: SessionWorld,
+  state: SessionState,
+  foes: readonly string[],
+): boolean {
+  const encounter = state.encounter!;
+  const joined = new Set(encounter.combatants.map((c) => c.creatureId));
+  return foes.some((id) => {
+    const foe = state.creatures[id];
+    return (
+      !joined.has(id) &&
+      foe !== undefined &&
+      foe.locationId === encounter.locationId &&
+      profileOf(world, foe) !== undefined &&
+      !isDown(world, foe)
+    );
+  });
 }
 
 /** Initiative order (SRD 5.2.1 p. 13): highest first; ties by Dexterity, party, then id. */
@@ -284,6 +316,9 @@ export function continueCombat(
   for (let step = 0; step < MAX_STEPS; step += 1) {
     const encounter = current.encounter;
     if (!encounter || encounter.roll) return events;
+    // One mechanical ruling at a time: while the GM decides, the fight holds where it is and
+    // goes on once the GM is free (`settleCombatEvents`).
+    if (current.attention) return events;
     const outcome = outcomeOf(world, current);
     if (outcome) {
       push(...endEncounterEvents(world, current, outcome));
@@ -337,9 +372,11 @@ export function continueCombat(
 }
 
 /**
- * After a change from outside the fight (a player's Hit Point correction, ADR 0032): when the
- * creature whose roll or turn it is can no longer fight, the fight moves on past it, or ends.
- * Its pending attack or damage roll lapses with the turn; a pending Initiative is rolled for it.
+ * After any accepted command (ADR 0035), once the GM is free: when the creature whose roll or turn
+ * it is can no longer fight (a player's Hit Point correction, ADR 0032), the fight moves on past
+ * it, or ends; its pending attack or damage roll lapses with the turn, and a pending Initiative is
+ * rolled for it. A fight that held while the GM decided goes on from where it stopped. While the
+ * GM is deciding nothing moves: corrections are still taken, and their effect on the fight waits.
  */
 export function settleCombatEvents(
   world: SessionWorld,
@@ -347,7 +384,7 @@ export function settleCombatEvents(
   at: number,
 ): PendingEvent[] {
   const encounter = state.encounter;
-  if (!encounter) return [];
+  if (!encounter || state.attention) return [];
   const out = (id: string) => {
     const combatant = encounter.combatants.find((c) => c.creatureId === id);
     return combatant !== undefined && !standing(world, state, combatant);
@@ -359,18 +396,20 @@ export function settleCombatEvents(
       if ('problem' in events) throw new Error(events.problem);
       return events;
     }
-    const outcome = outcomeOf(world, state);
-    if (outcome) return endEncounterEvents(world, state, outcome);
-    const next = nextTurnEvents(world, state);
-    return [...next, ...continueCombat(world, applyPending(state, next), at)];
+    return passTurn(world, state, at);
   }
-  if (!roll && encounter.turn && out(encounter.turn.creatureId)) {
-    const outcome = outcomeOf(world, state);
-    if (outcome) return endEncounterEvents(world, state, outcome);
-    const next = nextTurnEvents(world, state);
-    return [...next, ...continueCombat(world, applyPending(state, next), at)];
-  }
-  return [];
+  if (roll) return [];
+  if (encounter.turn && out(encounter.turn.creatureId)) return passTurn(world, state, at);
+  // Automated turns or Initiative that waited for the GM, if any.
+  return continueCombat(world, state, at);
+}
+
+/** Ends the turn of a creature that can no longer fight: the next turn, or the end. */
+function passTurn(world: SessionWorld, state: SessionState, at: number): PendingEvent[] {
+  const outcome = outcomeOf(world, state);
+  if (outcome) return endEncounterEvents(world, state, outcome);
+  const next = nextTurnEvents(world, state);
+  return [...next, ...continueCombat(world, applyPending(state, next), at)];
 }
 
 function initiativeEvent(
