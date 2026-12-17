@@ -262,11 +262,14 @@ authorization. The package is headless and runs on the server and in local play 
     all.
   - _After the slice browser run_ (2026-12-17): an acceptance followed by a restated goal
     ("I'll take the errand. I'll find the thief.") still takes the one NPC interaction, unless
-    another sentence attacks, steals, forces or acts on a thing in the scene; a promise or remark
-    to an NPC is acknowledged in the GM's voice (`acknowledge`) instead of being answered;
-    "climb down", "descend", "go down" and the like are movement (the client routes them as a
-    move, and the local movement ruling answers the rest), and going through a door that is shut
-    is answered with "open it first", never with success.
+    another sentence attacks, steals, forces, acts on a thing in the scene, or sets a condition,
+    holds back or asks ("Only if you pay me first."); a promise or remark to an NPC is
+    acknowledged in the GM's voice (`acknowledge`) instead of being answered; "climb down",
+    "descend", "go down" and the like are movement only along a way: the client routes them as a
+    move only when the words name the room, and the local movement ruling answers them only when
+    they name a room, a door or a passage (ladder, stairs, hatch). "I climb up the wall." stays an
+    attempt for the GM. Going through a door that is shut is answered with "open it first", never
+    with success.
   - _Questions about the surroundings_ ("Is there a way down?", "What is that board?") are
     answered from what the party can see: a named object's visible description, the doors in
     view, who is here, or the room. "Can I ..." questions keep the usual rulings.

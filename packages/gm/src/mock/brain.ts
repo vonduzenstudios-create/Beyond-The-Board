@@ -1163,6 +1163,14 @@ function takenIn(
  * steals or forces anything, or takes a second interaction, leaves the whole for the GM to read.
  * (The slice browser run, issue #95; provenance: implementation.)
  */
+/**
+ * A follow-up sentence that sets a condition on the acceptance, holds it back or asks something,
+ * rather than restating the goal: "Only if you pay me first." leaves the whole for the GM (review
+ * of PR 101).
+ */
+const QUALIFIES =
+  /\?|\b(?:only|if|unless|provided|providing|but|except|first|once|until|till|after|before|when|whenever|assuming|as long as|so long as|on condition|in exchange|in return|for a price|not|no|never|nothing|n't|maybe|perhaps|might|unsure|think about)\b|n't\b/;
+
 function acceptedWithGoal(context: AdjudicationContext, a: Analysis): SceneInteraction | undefined {
   const sentences = (withoutVocative(context, a.text).match(/[^.!?;]+[.!?;]*/g) ?? [])
     .map((sentence) => sentence.trim())
@@ -1187,6 +1195,7 @@ function acceptedWithGoal(context: AdjudicationContext, a: Analysis): SceneInter
     );
   };
   const acts = (sentence: string) =>
+    QUALIFIES.test(lower(sentence)) ||
     has(sentence, W.violence) ||
     has(sentence, W.steal) ||
     has(sentence, W.force) ||

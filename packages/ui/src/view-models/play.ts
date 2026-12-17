@@ -377,7 +377,14 @@ const SURROUNDINGS =
   /^(?:\/me\s+)?(?:so\s+|ok(?:ay)?[,\s]+|and\s+)?(?:what\s+(?:do|can)\s+(?:i|we)\s+(?:see|notice)|what(?:'s| is)\s+(?:in\s+)?(?:here|around(?:\s+(?:me|us))?|in\s+(?:this|the)\s+(?:room|place|chamber))|what\s+does\s+(?:this|the)\s+(?:room|place|chamber)\s+look\s+like|where\s+am\s+i|where\s+are\s+we|describe\s+(?:the|this)\s+(?:room|place|chamber|area)|(?:i\s+)?look\s+at\s+(?:the|this)\s+room)\b/;
 
 const MOVEMENT =
-  /^(?:\/me\s+)?(?:(?:i|we)\s+(?:\w+ly\s+)?)?(?:enter|go\s+(?:in|into|through|inside|to|down|up|out)|walk\s+(?:in|into|through|inside|to|down|up|out)|step\s+(?:in|into|through|inside|down|out)|head\s+(?:in|into|to|through|down|up|out)|move\s+(?:in|into|to)|climb\s+(?:down|up|in|into|through|out)|descend|clamber\s+(?:down|up|in|into|through))\b/;
+  /^(?:\/me\s+)?(?:(?:i|we)\s+(?:\w+ly\s+)?)?(?:enter|go\s+(?:in|into|through|inside|to)|walk\s+(?:in|into|through|inside|to)|step\s+(?:in|into|through|inside)|head\s+(?:in|into|to|through)|move\s+(?:in|into|to))\b/;
+
+/**
+ * Going down, up or out, and climbing: movement only once the words name the room it leads to.
+ * "I climb up the wall." names no room, so it stays an attempt for the GM (issue #95).
+ */
+const VERTICAL_MOVEMENT =
+  /^(?:\/me\s+)?(?:(?:i|we)\s+(?:\w+ly\s+)?)?(?:go\s+(?:down|up|out)|walk\s+(?:down|up|out)|step\s+(?:down|out)|head\s+(?:down|up|out)|climb\s+(?:down|up|in|into|through|out)|descend|clamber\s+(?:down|up|in|into|through))\b/;
 
 /**
  * Whether the words are for the engine rather than an action for the GM: a question about the
@@ -394,7 +401,8 @@ export function suggestRoute(text: string, view: PlayerView): Route {
     words(lower).some((word) => names.includes(word));
   if (addressesSomeone) return { kind: 'intent' };
   if (SURROUNDINGS.test(lower)) return { kind: 'look' };
-  if (MOVEMENT.test(lower)) {
+  const plain = MOVEMENT.test(lower);
+  if (plain || VERTICAL_MOVEMENT.test(lower)) {
     const me = view.creatures.find((creature) => view.you.characterIds.includes(creature.entityId));
     const here = me ? regionAt(view, me.position) : undefined;
     const said = new Set(words(lower));
@@ -405,7 +413,8 @@ export function suggestRoute(text: string, view: PlayerView): Route {
           (word) => said.has(word) && !['room', 'door'].includes(word),
         ),
     );
-    return named.length === 1 ? { kind: 'move', regionId: named[0]!.id } : { kind: 'move' };
+    if (named.length === 1) return { kind: 'move', regionId: named[0]!.id };
+    return plain ? { kind: 'move' } : { kind: 'intent' };
   }
   return { kind: 'intent' };
 }

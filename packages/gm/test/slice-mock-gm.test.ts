@@ -107,6 +107,13 @@ describe('the mock GM takes a job offered in plain words', () => {
     ['I take the guard.', ['guard'], 'the possessor alone'],
     ["I'll take the errand. Then I stab the goblin.", ['guard'], 'acceptance then an attack'],
     ["I'll take the errand. I'll take the winch too.", ['guard'], 'two interactions'],
+    [
+      "I'll take the errand. Only if you pay me first.",
+      ['guard'],
+      'conditional (review of PR 101)',
+    ],
+    ["I'll take the errand. But not today.", ['guard'], 'held back'],
+    ["I'll take the errand. What does it pay?", ['guard'], 'a question after it'],
   ] as const) {
     it(`not "${text}" (${why})`, async () => {
       for (const gm of GM_IDS) {
@@ -176,7 +183,7 @@ describe('promises and going places (slice browser run)', () => {
     for (const gm of GM_IDS) {
       const t = table(gm);
       const here = { ...t.state.creatures['hero-1']!.position };
-      const open = await say(t, 'I climb down into the next room.', 'improvise');
+      const open = await say(t, 'I climb down the ladder.', 'improvise');
       expect(open.narration, gm).toContain('Nothing stops you');
       expect(t.state.adjudications[String(open.id)]?.check ?? null, gm).toBeNull();
       expect(t.state.creatures['hero-1']!.position, gm).toEqual(here);
@@ -184,6 +191,12 @@ describe('promises and going places (slice browser run)', () => {
       expect(t.move(4, 2, 'hero-1').outcome).toBe('accepted');
       const shut = await say(t, 'I go through the gate.', 'improvise', ['gate']);
       expect(shut.narration, gm).toContain('The gate is shut. Open it first, then go through.');
+      // Climbing something with no way named is an attempt for the GM, not a walk (review of
+      // PR 101).
+      const other = table(gm);
+      const wall = await say(other, 'I climb up the wall.', 'improvise');
+      expect(other.state.adjudications[String(wall.id)]?.check ?? null, gm).not.toBeNull();
+      expect(wall.narration, gm).not.toContain('Nothing stops you');
     }
   });
 });

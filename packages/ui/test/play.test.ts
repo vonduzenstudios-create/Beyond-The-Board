@@ -267,18 +267,36 @@ describe('the play view-model', () => {
     // Addressed to someone, it stays an action for the GM to rule on.
     expect(suggestRoute('Tobin, what do you see in here?', v)).toEqual({ kind: 'intent' });
     expect(suggestRoute('Enter the room.', v)).toEqual({ kind: 'move' });
-    // Going down or through a way is a move too (slice browser run, issue #95).
+    // Going down, up or through is a move once the words name the room (issue #95).
+    const mapped = view({
+      location: {
+        map: {
+          rows: ['ac'],
+          regions: [
+            { key: 'a', id: 'taproom', name: 'Taproom' },
+            { key: 'c', id: 'cellar', name: 'Cellar' },
+          ],
+        },
+      },
+    } as unknown as Partial<PlayerView>);
     for (const line of [
       'I climb down the ladder into the cellar.',
-      'I go down the stairs.',
-      'We head down into the dark.',
-      'I descend.',
-      'I climb through the window.',
+      'I go down the stairs to the cellar.',
+      'We descend into the cellar.',
     ]) {
-      expect(suggestRoute(line, v).kind, line).toBe('move');
+      expect(suggestRoute(line, mapped), line).toEqual({ kind: 'move', regionId: 'cellar' });
     }
-    // Climbing something is not going anywhere.
-    expect(suggestRoute('I climb the wall.', v)).toEqual({ kind: 'intent' });
+    // With no room named, climbing is an attempt for the GM, never a walk to the only neighbour.
+    for (const line of [
+      'I climb the wall.',
+      'I climb up the wall.',
+      'I climb through the window.',
+      'I go down the stairs.',
+      'I descend.',
+    ]) {
+      expect(suggestRoute(line, mapped), line).toEqual({ kind: 'intent' });
+      expect(suggestRoute(line, v), line).toEqual({ kind: 'intent' });
+    }
     const { model, sent } = setup(v);
     model.draft.value = 'What do I see in here?';
     model.declare();

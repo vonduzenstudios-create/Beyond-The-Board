@@ -105,7 +105,24 @@ const INSPECT_VERBS = [
   'wipe',
 ];
 const MOVE_PHRASE =
-  /\b(?:enter|go (?:in|into|through|to|down|up)|walk (?:in|into|through|to|down|up)|step (?:in|into|through|down)|head (?:in|into|to|through|down|up)|move (?:in|into|to)|go inside|walk inside|step inside|(?:climb|clamber|crawl) (?:down|up|in|into|through|out)|descend|ascend)\b/;
+  /\b(?:enter|go (?:in|into|through|to)|walk (?:in|into|through|to)|step (?:in|into|through)|head (?:in|into|to|through)|move (?:in|into|to)|go inside|walk inside|step inside)\b/;
+/**
+ * Going down or up, and climbing: routine movement only along a way that is there to be used (a
+ * ladder, stairs, a hatch, a door, or a room named). "I climb up the wall." is an attempt for the
+ * GM (issue #95).
+ */
+const VERTICAL_PHRASE =
+  /\b(?:go (?:down|up)|walk (?:down|up)|step down|head (?:down|up)|(?:climb|clamber|crawl) (?:down|up|in|into|through|out)|descend|ascend)\b/;
+const PASSAGE_WORDS = [
+  'ladder',
+  'stairs',
+  'stair',
+  'staircase',
+  'steps',
+  'hatch',
+  'trapdoor',
+  'ramp',
+];
 
 function doorWords(object: InteractiveObject): string[] {
   return [object.name.toLowerCase(), ...object.aliases];
@@ -888,7 +905,23 @@ export function localRuling(
 
   // 5. Walking into a room is movement, not a check. Through a door that is shut, it waits for
   // the door (the slice browser run, issue #95).
-  if (!aimsAtCreature && MOVE_PHRASE.test(text)) {
+  const vertical = !MOVE_PHRASE.test(text) && VERTICAL_PHRASE.test(text);
+  if (!aimsAtCreature && (MOVE_PHRASE.test(text) || vertical)) {
+    const here = regionIdsOf(world, actor);
+    const location = world.locations.get(actor.locationId);
+    const known = knownRegionIds(state, actor.locationId);
+    const named = location?.map.regions.filter(
+      (region) =>
+        !here.includes(region.id) &&
+        !region.secret &&
+        known.has(region.id) &&
+        hasWord(text, [region.name.toLowerCase(), region.id.replace(/-/g, ' ')]),
+    );
+    const doorNamed = nearby.some(
+      (object) => object.place.kind === 'door' && hasWord(text, doorWords(object)),
+    );
+    const along = hasWord(text, PASSAGE_WORDS) || doorNamed || (named?.length ?? 0) > 0;
+    if (vertical && !along) return undefined;
     const shut = nearby.filter(
       (object) =>
         object.place.kind === 'door' &&
@@ -902,16 +935,6 @@ export function localRuling(
         'other',
       );
     }
-    const here = regionIdsOf(world, actor);
-    const location = world.locations.get(actor.locationId);
-    const known = knownRegionIds(state, actor.locationId);
-    const named = location?.map.regions.filter(
-      (region) =>
-        !here.includes(region.id) &&
-        !region.secret &&
-        known.has(region.id) &&
-        hasWord(text, [region.name.toLowerCase(), region.id.replace(/-/g, ' ')]),
-    );
     const name = named?.length === 1 ? named[0]!.name : undefined;
     return noRoll(
       'move',
