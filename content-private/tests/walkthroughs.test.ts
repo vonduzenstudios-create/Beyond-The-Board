@@ -39,6 +39,7 @@ describe('The Ratcatcher walkthroughs', () => {
       expect(s.regionOf('hilda'), where).toBe('cask-cellar');
       await throughTheCellar(s);
       expect(s.value('cellar-rats'), where).toBe('lured');
+      expect(s.state.creatures['cellar-rat-1'], where).toBeDefined();
       expect(s.knows('edmunds-trail'), where).toBe(true);
 
       await toTheWorkshop(s);
@@ -57,6 +58,8 @@ describe('The Ratcatcher walkthroughs', () => {
       );
       expect(s.value('oswald-terms'), where).toBe('truce');
       expect(s.value('cellar-rats'), where).toBe('recalled');
+      expect(s.state.creatures['cellar-rat-1'], where).toBeUndefined();
+      expect(s.state.creatures['cellar-rat-2'], where).toBeUndefined();
       expect(s.value('edmund-bonds'), where).toBe('untied');
       expect(s.knows('chest-breathes'), where).toBe(true);
 
@@ -308,6 +311,8 @@ describe('The Ratcatcher walkthroughs', () => {
         rule('other', [{ category: 'set-state', id: 'cellar-rats', value: 'fled' }]),
       );
       expect(s.value('cellar-rats'), where).toBe('fled');
+      expect(s.state.creatures['cellar-rat-1'], where).toBeUndefined();
+      expect(s.state.creatures['cellar-rat-2'], where).toBeUndefined();
       await s.act(
         'I wedge the cask back into the gap.',
         'interact',

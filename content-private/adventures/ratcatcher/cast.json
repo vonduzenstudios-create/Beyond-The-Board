@@ -233,14 +233,44 @@
       "templateId": "giant-cellar-rat",
       "locationId": "copper-hen",
       "cell": [9, 15],
-      "faction": "hostile"
+      "faction": "hostile",
+      "npc": {
+        "attitude": "hostile",
+        "description": "A cat-sized cellar rat with yellow teeth.",
+        "gmNotes": "One of Oswald's giant rats (page 14). Cares about food; fights only when cornered or attacked. Leaves the board once the rats flee or Oswald recalls them."
+      },
+      "departsWhen": {
+        "any": [
+          {
+            "state-is": ["cellar-rats", "fled"]
+          },
+          {
+            "state-is": ["cellar-rats", "recalled"]
+          }
+        ]
+      }
     },
     {
       "entityId": "cellar-rat-2",
       "templateId": "giant-cellar-rat",
       "locationId": "copper-hen",
       "cell": [11, 16],
-      "faction": "hostile"
+      "faction": "hostile",
+      "npc": {
+        "attitude": "hostile",
+        "description": "A cat-sized cellar rat with yellow teeth.",
+        "gmNotes": "One of Oswald's giant rats (page 14). Cares about food; fights only when cornered or attacked. Leaves the board once the rats flee or Oswald recalls them."
+      },
+      "departsWhen": {
+        "any": [
+          {
+            "state-is": ["cellar-rats", "fled"]
+          },
+          {
+            "state-is": ["cellar-rats", "recalled"]
+          }
+        ]
+      }
     },
     {
       "entityId": "bernard",

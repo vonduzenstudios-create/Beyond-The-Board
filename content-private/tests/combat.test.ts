@@ -65,7 +65,9 @@ describe('The cellar rats fight', () => {
     expect(s.state.encountersEnded).toEqual([
       { encounterId: 'cellar-rats-fight', outcome: 'foes-fled' },
     ]);
-    expect(s.state.creatures['cellar-rat-2']).toBeUndefined();
     expect(s.value('cellar-rats')).toBe('fled');
+    // Both figures leave once the fight is over: the rat that fled and the one that went down.
+    expect(s.state.creatures['cellar-rat-2']).toBeUndefined();
+    expect(s.state.creatures['cellar-rat-1']).toBeUndefined();
   });
 });
