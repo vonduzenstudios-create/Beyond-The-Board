@@ -1,0 +1,299 @@
+import { WorldPackManifestSchema } from '@btb/content';
+import type { PlayerView } from '@btb/protocol';
+import { BoxGeometry, Group, Mesh, MeshBasicMaterial, Raycaster, Vector3 } from 'three';
+import { describe, expect, it } from 'vitest';
+import { BoardView } from '../src/board/board-view';
+import { createSharedMaterials } from '../src/materials';
+import { WorldPresentation } from '../src/world/world-presentation';
+
+/**
+ * A world pack (ADR 0034) only presents what the view says: the scene where your character
+ * stands, pieces of revealed regions only, doors open only when the session says so. Neutral
+ * fixture: a two-room house ("hall" and "vault", the vault secret) on one map.
+ */
+const mesh = (name: string): Mesh => {
+  const m = new Mesh(new BoxGeometry(1, 1, 1), new MeshBasicMaterial());
+  m.name = name;
+  return m;
+};
+const group = (...names: string[]): Group => {
+  const g = new Group();
+  for (const name of names) g.add(mesh(name));
+  return g;
+};
+
+const manifest = WorldPackManifestSchema.parse({
+  version: 1,
+  locationId: 'house',
+  hall: {
+    file: 'hall.glb',
+    hiddenNodes: ['Felt'],
+    gameMaster: { node: 'GM', stands: ['aldric'], seat: [0, 0, -2] },
+    portal: { center: [0, 0.8, 0], apothem: 1, depth: 0.4 },
+    arrival: { eye: [0, 1.6, 5], target: [0, 1, 0] },
+    seat: { eye: [0, 1.6, 2], target: [0, 0.9, 0] },
+  },
+  scenes: [
+    { id: 'upstairs', file: 'up.glb', offset: [1, 2], regions: ['hall'], tableHidden: ['Roof'] },
+    {
+      id: 'downstairs',
+      file: 'down.glb',
+      offset: [0, 0],
+      regions: ['cellar', 'vault'],
+      revealedWith: { 'V wall': 'vault', 'C ceiling': 'cellar' },
+      tableHidden: ['C ceiling'],
+      hiddenWhileIn: { 'V wall': ['hall'] },
+    },
+  ],
+  objects: {
+    'front-door': {
+      scene: 'upstairs',
+      nodes: ['Door'],
+      pivot: [1, 0, 0],
+      axis: 'y',
+      openAngle: 1.5,
+    },
+  },
+});
+
+function view(opts: {
+  row: number;
+  vaultKnown?: boolean;
+  door?: 'open' | 'closed' | 'broken';
+  allyRow?: number;
+}): PlayerView {
+  const regions = [
+    { key: 'H', id: 'hall', name: 'Hall' },
+    { key: 'C', id: 'cellar', name: 'Cellar' },
+    ...(opts.vaultKnown ? [{ key: 'V', id: 'vault', name: 'Vault' }] : []),
+  ];
+  return {
+    location: {
+      id: 'house',
+      name: 'House',
+      map: {
+        width: 4,
+        height: 3,
+        rows: ['HHHH', 'CCCC', opts.vaultKnown ? 'VVVV' : '####'],
+        regions,
+        walls: [],
+      },
+    },
+    you: { playerId: 'p1', characterIds: ['hero'] },
+    creatures: [
+      // Another player's character, listed first as the projection sorts by id.
+      ...(opts.allyRow === undefined
+        ? []
+        : [
+            {
+              entityId: 'ally',
+              name: 'Ally',
+              faction: 'party',
+              size: 'medium',
+              position: { x: 60, y: 0, z: opts.allyRow * 120 * 5 + 60 },
+              controlledBy: 'p2',
+              effects: [],
+            },
+          ]),
+      {
+        entityId: 'hero',
+        name: 'Hero',
+        faction: 'party',
+        size: 'medium',
+        position: { x: 60, y: 0, z: opts.row * 120 * 5 + 60 },
+        controlledBy: 'p1',
+        effects: [],
+      },
+    ],
+    objects: [
+      {
+        id: 'front-door',
+        name: 'Door',
+        description: '',
+        state: opts.door ?? 'closed',
+        cells: [{ col: 0, row: 0 }],
+        kind: 'door',
+      },
+    ],
+  } as unknown as PlayerView;
+}
+
+function setup() {
+  const board = new BoardView(createSharedMaterials());
+  const scenes = new Map([
+    ['upstairs', group('Roof', 'Door', 'Floor')],
+    // GLTFLoader names nodes with underscores for spaces, as a loaded pack would.
+    ['downstairs', group('C_floor', 'V_wall', 'C_ceiling')],
+  ]);
+  const hall = group('Felt', 'GM', 'Shell');
+  const world = new WorldPresentation({ manifest, hall, scenes }, board);
+  return { board, world, scenes, hall };
+}
+
+describe('world pack presentation (ADR 0034)', () => {
+  it('shows the scene where your character stands and fits the board to the portal', () => {
+    const { world, scenes, board } = setup();
+    world.sync(view({ row: 0 }));
+    expect(scenes.get('upstairs')!.visible).toBe(true);
+    expect(scenes.get('downstairs')!.visible).toBe(false);
+    expect(scenes.get('upstairs')!.position.toArray()).toEqual([1, 0, 2]);
+    expect(board.mapFrame.children).toContain(scenes.get('upstairs'));
+    world.sync(view({ row: 1 }));
+    expect(scenes.get('upstairs')!.visible).toBe(false);
+    expect(scenes.get('downstairs')!.visible).toBe(true);
+  });
+
+  it("follows your character, never another player's", () => {
+    const { world, scenes } = setup();
+    world.sync(view({ row: 1, allyRow: 0 }), 'ally');
+    expect(scenes.get('downstairs')!.visible).toBe(true);
+    expect(scenes.get('upstairs')!.visible).toBe(false);
+  });
+
+  it('draws pieces of a secret region only once it is revealed', () => {
+    const { world, scenes } = setup();
+    const wall = scenes.get('downstairs')!.getObjectByName('V_wall')!;
+    world.sync(view({ row: 1 }));
+    expect(wall.visible).toBe(false);
+    world.setWalking(true);
+    expect(wall.visible).toBe(false);
+    world.setWalking(false);
+    world.sync(view({ row: 1, vaultKnown: true }));
+    expect(wall.visible).toBe(true);
+  });
+
+  it("keeps a revealed room's ceiling off at the table and shows it when walking", () => {
+    const { world, scenes } = setup();
+    const ceiling = scenes.get('downstairs')!.getObjectByName('C_ceiling')!;
+    world.sync(view({ row: 1 }));
+    expect(ceiling.visible).toBe(false);
+    world.setWalking(true);
+    world.sync(view({ row: 1 }));
+    expect(ceiling.visible).toBe(true);
+    world.setWalking(false);
+    world.sync(view({ row: 1 }));
+    expect(ceiling.visible).toBe(false);
+  });
+
+  it('opens a door only when the view says it is open, around its hinge', () => {
+    const { world, scenes } = setup();
+    const door = scenes.get('upstairs')!.getObjectByName('door:front-door')!;
+    world.sync(view({ row: 0 }));
+    world.update(1);
+    expect(door.rotation.y).toBe(0);
+    world.sync({ ...view({ row: 0 }), objects: [] });
+    expect(door.visible).toBe(false);
+    world.sync(view({ row: 0, door: 'broken' }));
+    world.update(1);
+    expect(door.visible).toBe(true);
+    expect(door.rotation.y).toBe(1.5);
+    world.sync(view({ row: 0, door: 'open' }));
+    for (let i = 0; i < 30; i += 1) world.update(0.1);
+    expect(door.rotation.y).toBeCloseTo(1.5, 2);
+    expect(door.position.toArray()).toEqual([1, 0, 0]);
+    world.sync(view({ row: 0, door: 'closed' }));
+    for (let i = 0; i < 30; i += 1) world.update(0.1);
+    expect(door.rotation.y).toBeCloseTo(0, 2);
+  });
+
+  it("hides the pack's hidden and table-hidden nodes, and shows its GM only for its GMs", () => {
+    const { world, scenes, hall } = setup();
+    expect(hall.getObjectByName('Felt')!.visible).toBe(false);
+    expect(scenes.get('upstairs')!.getObjectByName('Roof')!.visible).toBe(false);
+    expect(world.showsGameMaster('aldric')).toBe(true);
+    expect(hall.getObjectByName('GM')!.visible).toBe(true);
+    expect(world.showsGameMaster('morvane')).toBe(false);
+    expect(hall.getObjectByName('GM')!.visible).toBe(false);
+  });
+
+  it('draws board pieces only inside the portal, without changing shared materials', () => {
+    const { world, scenes } = setup();
+    const floor = scenes.get('upstairs')!.getObjectByName('Floor') as Mesh;
+    const original = floor.material as MeshBasicMaterial;
+    world.update(0.016);
+    const drawn = floor.material as MeshBasicMaterial;
+    expect(drawn).not.toBe(original);
+    expect(drawn.stencilWrite).toBe(true);
+    expect(original.stencilWrite).toBe(false);
+  });
+
+  it('keeps a nested door in its region and preserves its closed transform', () => {
+    const board = new BoardView(createSharedMaterials());
+    const root = group('Floor');
+    const gate = group('Door');
+    gate.name = 'Gate';
+    gate.position.set(1, 2, 3);
+    gate.rotation.y = 0.8;
+    gate.scale.set(2, 1, 3);
+    const door = gate.children[0]!;
+    door.position.set(1, 0, 2);
+    root.add(gate);
+    root.position.set(1, 0, 2);
+    root.updateMatrixWorld(true);
+    const original = door.matrixWorld.clone();
+    const def = structuredClone(manifest);
+    def.scenes[0]!.revealedWith = { Gate: 'vault' };
+    const world = new WorldPresentation(
+      { manifest: def, hall: group(), scenes: new Map([['upstairs', root]]) },
+      board,
+    );
+    world.sync(view({ row: 0 }));
+    world.update(1);
+    expect(gate.visible).toBe(false);
+    expect(gate.getObjectByName('Door')).toBe(door);
+    root.updateMatrixWorld(true);
+    door.matrixWorld.elements.forEach((v, i) => expect(v).toBeCloseTo(original.elements[i]!, 6));
+    world.sync(view({ row: 0, vaultKnown: true, door: 'open' }));
+    world.update(1);
+    expect(gate.visible).toBe(true);
+    expect(gate.getObjectByName('door:front-door')!.rotation.y).toBe(1.5);
+    world.setWalking(true);
+    world.sync(view({ row: 0 }));
+    expect(gate.visible).toBe(false);
+  });
+
+  it('clips picking at the octagon and restores shared overlays when detached', () => {
+    const { board, world } = setup();
+    const overlay = mesh('marker');
+    const original = overlay.material;
+    board.mapFrame.add(overlay);
+    world.hall.updateMatrixWorld(true);
+    world.update(0.1);
+    const ray = new Raycaster(new Vector3(3, 3, 3), new Vector3(0, -1, 0));
+    expect(board.pick(ray)).toBeNull();
+    expect(ray.intersectObject(board.portalMask!)).toHaveLength(0);
+    ray.ray.origin.set(0.1, 3, 0.1);
+    expect(ray.intersectObject(board.portalMask!).length).toBeGreaterThan(0);
+    world.setWalking(true);
+    expect(board.portalMask).toBeUndefined();
+    world.setWalking(false);
+    expect(overlay.material).not.toBe(original);
+    world.dispose();
+    expect(overlay.material).toBe(original);
+    expect(board.portalMask).toBeUndefined();
+  });
+
+  it('masks a board piece replaced by another of the same size', () => {
+    const { world, board } = setup();
+    const piece = new Mesh(new BoxGeometry(), new MeshBasicMaterial());
+    board.mapFrame.add(piece);
+    world.update(0.016);
+    expect(piece.material.stencilWrite).toBe(true);
+    // A rebuild: one piece out, one in, the same count of objects on the board.
+    piece.removeFromParent();
+    const replacement = new Mesh(new BoxGeometry(), new MeshBasicMaterial());
+    board.mapFrame.add(replacement);
+    world.update(0.016);
+    expect(replacement.material.stencilWrite).toBe(true);
+  });
+});
+
+describe('world pack address', () => {
+  it('is served by the game host the client plays on', async () => {
+    const { worldPackBase } = await import('../src/world/world-pack-loader');
+    expect(worldPackBase('ws://127.0.0.1:8787/play?player=player-1', 'river-inn')).toBe(
+      'http://127.0.0.1:8787/world/river-inn',
+    );
+    expect(worldPackBase('wss://example.org/play', 'inn')).toBe('https://example.org/world/inn');
+  });
+});

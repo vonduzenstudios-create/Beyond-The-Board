@@ -9,6 +9,8 @@ export function createRenderer(canvas: HTMLCanvasElement): WebGLRenderer {
     canvas,
     antialias: true,
     powerPreference: 'high-performance',
+    // The world pack's portal masks the map with the stencil buffer (ADR 0034).
+    stencil: true,
   });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   renderer.outputColorSpace = SRGBColorSpace;

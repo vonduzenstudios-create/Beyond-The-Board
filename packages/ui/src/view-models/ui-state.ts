@@ -31,6 +31,12 @@ export interface Notice {
 
 export type XrStatus = 'checking' | 'unsupported' | 'insecure-context' | 'supported' | 'active';
 
+/** A caption: who speaks and what they say, as paragraphs. */
+export interface Subtitle {
+  readonly speaker: string;
+  readonly text: string;
+}
+
 export interface UiState {
   readonly view: Signal<PlayerView | undefined>;
   readonly connection: Signal<'connecting' | 'connected' | 'error'>;
@@ -51,6 +57,13 @@ export interface UiState {
   } | null>;
   readonly notices: Signal<readonly Notice[]>;
   readonly helpOpen: Signal<boolean>;
+  /**
+   * Walking in to the table (slice #95): the choices and the play panel wait until you are
+   * seated.
+   */
+  readonly arriving: Signal<boolean>;
+  /** A caption for what the table or the GM is saying outside the chronicle, or none. */
+  readonly subtitle: Signal<Subtitle | null>;
   notify(text: string, tone?: Notice['tone']): void;
   dismiss(id: number): void;
 }
@@ -74,6 +87,8 @@ export function createUiState(): UiState {
     tooltip: signal(null),
     notices,
     helpOpen: signal(false),
+    arriving: signal(false),
+    subtitle: signal(null),
     notify(text, tone = 'info') {
       notices.value = [...notices.value, { id: nextNotice++, tone, text }].slice(-NOTICE_LIMIT);
     },

@@ -208,6 +208,16 @@ export class SpeechDirector implements VoiceModel {
 
   // --- What the game does ----------------------------------------------------------------------
 
+  /**
+   * Says something in the GM's voice outside any adjudication: the greeting at the table and the
+   * portal introduction (slice #95). Paragraphs are said in order; quotes are not voiced apart.
+   */
+  announce(group: string, text: string): void {
+    if (!this.player || !this.settings.value.enabled || this.availability.value !== 'ready') return;
+    const { lines } = plan(text, true, this.castFor(0));
+    this.player.enqueue(lines.map((line) => this.job(group, line)));
+  }
+
   /** The player is acting: stop talking over them. */
   noteLocalCommand(type: string): void {
     if (INTERRUPTING.has(type)) this.silence();
@@ -215,6 +225,8 @@ export class SpeechDirector implements VoiceModel {
 
   receiveUpdate(update: NarrationUpdate): void {
     const { view, events } = update;
+    const selected = this.view !== undefined && this.gameMasterId.value !== view.gameMasterId;
+    if (selected || update.snapshot) this.silence();
     this.view = view;
     this.roster.value = rosterOf(view, this.roster.value);
     this.gameMasterId.value = view.gameMasterId;
@@ -228,7 +240,7 @@ export class SpeechDirector implements VoiceModel {
       // After a reload nothing already told is told again.
       for (const entry of view.chronicle) this.streams.set(entry.adjudicationId, closed());
     }
-    this.introduce(view, update.snapshot);
+    this.introduce(view, update.snapshot || selected);
     for (const entry of view.chronicle) this.narrate(entry.adjudicationId, entry.text, true);
   }
 
@@ -287,12 +299,8 @@ export class SpeechDirector implements VoiceModel {
   private introduce(view: PlayerView, snapshot: boolean): void {
     const transcript = view.transcript;
     const newest = transcript.reduce((top, entry) => Math.max(top, entry.seq), 0);
-    if (snapshot) {
-      // Coming back to a game in progress is not arriving; a game that has only just begun is.
-      const begun =
-        view.chronicle.length > 0 || transcript.some((entry) => entry.item.kind !== 'room');
-      if (begun) this.roomsHeard = newest;
-    }
+    // Selection is narrated by the greeting. Reconnect never replays it.
+    if (snapshot) this.roomsHeard = newest;
     if (!view.gameMasterId) return;
     const speak = this.player && this.settings.value.enabled && this.availability.value === 'ready';
     const rooms = transcript.filter(

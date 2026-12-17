@@ -1041,6 +1041,57 @@ summary:focus-visible {
   width: 3.5rem;
 }
 
+/* Captions for the greeting and the portal introduction (slice #95). */
+.subtitles {
+  position: fixed;
+  left: 50%;
+  bottom: 28px;
+  transform: translateX(-50%);
+  width: min(720px, calc(100vw - 48px));
+  max-height: 40vh;
+  overflow-y: auto;
+  padding: 14px 44px 14px 20px;
+  border-radius: 10px;
+  background: rgba(16, 11, 7, 0.82);
+  border: 1px solid rgba(214, 170, 92, 0.45);
+  color: #f3e6cf;
+  font-size: 17px;
+  line-height: 1.45;
+  z-index: 30;
+}
+.subtitles__speaker {
+  color: #e2b85c;
+  font-weight: 700;
+  font-size: 14px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  margin-bottom: 4px;
+}
+.subtitles p {
+  margin: 0 0 8px;
+}
+.subtitles p:last-of-type {
+  margin-bottom: 0;
+}
+.subtitles__close {
+  position: absolute;
+  top: 8px;
+  right: 10px;
+  background: none;
+  border: none;
+  color: #f3e6cf;
+  font-size: 20px;
+  cursor: pointer;
+}
+@media (min-width: 1000px) {
+  /* Beside the play panel, centred over the view of the table. */
+  .subtitles {
+    left: calc((100vw - var(--play-width, 26rem)) / 2);
+    width: min(640px, calc(100vw - var(--play-width, 26rem) - 5rem));
+    max-height: 34vh;
+  }
+}
+
 /* Combat (ADR 0035). */
 .combat {
   display: flex;

@@ -1593,7 +1593,12 @@ describe('choices bound to one turn of one fight (review round 2)', () => {
     t.ok(
       t.player('host', {
         type: 'MoveCharacter',
-        payload: { characterId: 'hero-1', destination: { col: 2, row: 2 }, turnId: second },
+        payload: {
+          characterId: 'hero-1',
+          destination: { col: 2, row: 2 },
+          immediateOnly: true,
+          turnId: second,
+        },
       }),
     );
     t.ok(t.player('host', { type: 'EndTurn', payload: { characterId: 'hero-1', turnId: second } }));
@@ -1603,7 +1608,12 @@ describe('choices bound to one turn of one fight (review round 2)', () => {
     t.rejected(
       t.player('host', {
         type: 'MoveCharacter',
-        payload: { characterId: 'hero-1', destination: { col: 2, row: 3 }, turnId: second },
+        payload: {
+          characterId: 'hero-1',
+          destination: { col: 2, row: 3 },
+          immediateOnly: true,
+          turnId: second,
+        },
       }),
       'not-your-turn',
     );

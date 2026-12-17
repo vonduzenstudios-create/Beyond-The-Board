@@ -58,6 +58,7 @@ export const MoveCharacterCommandSchema = command(
      * In a fight, the turn the move is for (`turn.turnId` in the encounter view, ADR 0035): sent
      * late, after that turn or fight, it is refused. Absent for ordinary movement.
      */
+    immediateOnly: z.boolean().optional(),
     turnId: z.number().int().positive().optional(),
   }),
 );

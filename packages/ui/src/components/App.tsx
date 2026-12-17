@@ -14,6 +14,7 @@ import { HandoutReaderPanel } from './HandoutReader';
 import { HelpPanel, type KeyBinding } from './HelpPanel';
 import { Hud, type HudActions } from './Hud';
 import { Notices } from './Notices';
+import { Subtitles } from './Subtitles';
 import { PerfOverlay } from './PerfOverlay';
 import { PlayPanel } from './PlayPanel';
 import { Tooltip } from './Tooltip';
@@ -66,10 +67,12 @@ export function App({
       </div>
     );
   }
+  // Walking in to the table: the choices and the play panel wait until you are seated.
+  const arriving = ui.arriving.value;
   return (
     <>
       <Hud ui={ui} gm={gm} actions={{ ...actions, changeGameMaster: () => gmSelection.reopen() }} />
-      {!gmSelection.open.value && !choosingCharacter && (
+      {!arriving && !gmSelection.open.value && !choosingCharacter && (
         <PlayPanel
           ui={ui}
           play={play}
@@ -79,10 +82,13 @@ export function App({
           handouts={handouts}
         />
       )}
-      {!gmSelection.open.value && !choosingCharacter && <VoicePanel voice={voice} />}
+      {!arriving && !gmSelection.open.value && !choosingCharacter && <VoicePanel voice={voice} />}
       {!gmSelection.open.value && !choosingCharacter && <HandoutReaderPanel reader={handouts} />}
-      {choosingCharacter && characterChoice && <CharacterChoiceScreen model={characterChoice} />}
-      {choosingGm && <GmSelectionScreen model={gmSelection} />}
+      {!arriving && choosingCharacter && characterChoice && (
+        <CharacterChoiceScreen model={characterChoice} />
+      )}
+      {!arriving && choosingGm && <GmSelectionScreen model={gmSelection} />}
+      <Subtitles ui={ui} />
       {ui.perfVisible.value && <PerfOverlay ui={ui} />}
       {ui.helpOpen.value && <HelpPanel bindings={keyBindings} onClose={actions.toggleHelp} />}
       <Notices ui={ui} />

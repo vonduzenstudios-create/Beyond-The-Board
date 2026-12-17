@@ -90,6 +90,7 @@ export { mockAdjudicate, mockInterpret } from './mock/brain';
 export { mockCombatLine, type CombatBeat } from './mock/combat';
 export { mockGreeting, mockIntroduction } from './mock/introduction';
 export { introductionContext, type IntroductionContext } from './introduction';
+export { watchIntroductions } from './introductions';
 export { Playtest, PLAYTEST_ADVENTURE, PLAYTEST_PLAYER, type PlaytestOptions } from './playtest';
 export {
   formatReport,

@@ -16,6 +16,13 @@ export interface NarrationChunk {
   readonly done: boolean;
 }
 
+/** Something the GM says outside any adjudication: the portal introduction, a combat line. */
+export interface GmSpeech {
+  readonly kind: 'introduction' | 'combat';
+  readonly gameMasterId: string;
+  readonly text: string;
+}
+
 export interface ViewUpdate {
   readonly view: PlayerView;
   readonly events: readonly GameEvent[];
@@ -30,6 +37,7 @@ export interface ViewUpdate {
 export class GameClient {
   private readonly listeners = new Set<(update: ViewUpdate) => void>();
   private readonly narrationListeners = new Set<(chunk: NarrationChunk) => void>();
+  private readonly speechListeners = new Set<(speech: GmSpeech) => void>();
   /** Host clock minus local clock, from the last message that carried host time. */
   private hostOffset = 0;
   private sessionId: string | undefined;
@@ -41,6 +49,17 @@ export class GameClient {
     private readonly ui: UiState,
   ) {
     transport.onMessage(this.receive);
+  }
+
+  private readonly refusals = new Map<string, () => void>();
+  submitStep(
+    command: Extract<CommandInput, { type: 'MoveCharacter' }>,
+    refused: () => void,
+  ): () => void {
+    const id = crypto.randomUUID();
+    this.refusals.set(id, refused);
+    this.transport.send(encodeMessage({ type: 'command', command: { ...command, id } }), true);
+    return () => this.refusals.delete(id);
   }
 
   submit(command: CommandInput): void {
@@ -68,6 +87,11 @@ export class GameClient {
     return Date.now() + this.hostOffset;
   }
 
+  onGmSpeech(listener: (speech: GmSpeech) => void): () => void {
+    this.speechListeners.add(listener);
+    return () => this.speechListeners.delete(listener);
+  }
+
   onNarration(listener: (chunk: NarrationChunk) => void): () => void {
     this.narrationListeners.add(listener);
     return () => this.narrationListeners.delete(listener);
@@ -88,6 +112,8 @@ export class GameClient {
     const message = decoded.data;
     switch (message.type) {
       case 'welcome':
+        for (const reject of this.refusals.values()) reject();
+        this.refusals.clear();
         if (message.protocolVersion !== PROTOCOL_VERSION) {
           this.ui.connection.value = 'error';
           this.ui.notify(
@@ -114,6 +140,8 @@ export class GameClient {
         this.publish({ view: message.view, events: message.events, snapshot: false });
         return;
       case 'command-result':
+        if (message.outcome !== 'accepted') this.refusals.get(message.commandId)?.();
+        this.refusals.delete(message.commandId);
         if (message.outcome === 'rejected' && message.rejection)
           this.ui.notify(message.rejection.message, 'warning');
         return;
@@ -122,6 +150,10 @@ export class GameClient {
         return;
       case 'narration':
         for (const listener of this.narrationListeners) listener(message);
+        return;
+      case 'gm-speech':
+        for (const listener of this.speechListeners)
+          listener({ kind: message.kind, gameMasterId: message.gameMasterId, text: message.text });
         return;
       case 'server-info':
         this.ui.server.value = message.info;

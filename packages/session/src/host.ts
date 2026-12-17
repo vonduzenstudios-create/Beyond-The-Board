@@ -32,6 +32,15 @@ export interface SessionHost {
    * the final text is committed once with `DeliverNarration`.
    */
   streamNarration(adjudicationId: number, holder: Holder, delta: string, done: boolean): void;
+  /**
+   * Sends one player something the GM says outside any adjudication (slice #95): the portal
+   * introduction or a combat line. Transient presentation, outside the event log; the caller
+   * builds it from facts that player may know.
+   */
+  speak(
+    playerId: string,
+    speech: { kind: 'introduction' | 'combat'; gameMasterId: string; text: string },
+  ): void;
   /** Submits every system command that is due: expired deadlines and disconnects past grace. */
   tick(): void;
   /** Called after every committed submission, with its batches (the orchestrator listens). */
@@ -214,6 +223,9 @@ export function createSessionHost(session: GameSession, options: SessionHostOpti
           deliver({ type: 'narration', adjudicationId, delta, done });
         }
       }
+    },
+    speak(playerId, speech) {
+      deliverTo(playerId, { type: 'gm-speech', ...speech });
     },
     tick() {
       const time = now();

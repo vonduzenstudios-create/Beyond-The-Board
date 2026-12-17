@@ -36,6 +36,7 @@ export class MapMesh {
   private walls: InstancedMesh | undefined;
   private grid: LineSegments | undefined;
   private cellByInstance: GridCell[] = [];
+  private solidVisible = true;
   private wallKeys: readonly string[] = [];
   /** Kept across rebuilds: discovering a room or a door must not hide the player's grid. */
   private gridVisible = false;
@@ -120,6 +121,8 @@ export class MapMesh {
     this.grid = new LineSegments(buildGridLines(cells), this.materials.gridLines);
     this.grid.visible = this.gridVisible;
     this.grid.renderOrder = 2;
+    this.floor.visible = this.solidVisible;
+    this.walls.visible = this.solidVisible;
     this.root.add(this.floor, this.walls, this.grid);
   }
 
@@ -145,6 +148,16 @@ export class MapMesh {
   setGridVisible(visible: boolean): void {
     this.gridVisible = visible;
     if (this.grid) this.grid.visible = visible;
+  }
+
+  /**
+   * Shows or hides the procedural floor and walls, for when a world pack draws the place instead
+   * (ADR 0034). Hidden floors still answer picks: raycasting ignores visibility.
+   */
+  setSolidVisible(visible: boolean): void {
+    this.solidVisible = visible;
+    if (this.floor) this.floor.visible = visible;
+    if (this.walls) this.walls.visible = visible;
   }
 
   dispose(): void {

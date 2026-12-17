@@ -5,6 +5,7 @@ import {
   LIFELIKE,
   MockGmProvider,
   SpendLedger,
+  watchIntroductions,
   type CallMetric,
   type GmClock,
   type GmProvider,
@@ -118,7 +119,12 @@ export class ServerGm {
     this.diagnostics = diagnostics;
     this.ledger.startSession(sessionId);
     this.orchestrator = this.createOrchestrator();
-    this.unsubscribe = host.onCommitted(() => this.orchestrator?.notify());
+    const stopNotify = host.onCommitted(() => this.orchestrator?.notify());
+    const stopIntroductions = watchIntroductions(host);
+    this.unsubscribe = () => {
+      stopNotify();
+      stopIntroductions();
+    };
     if (recover) {
       const unknown = this.ledger.recover();
       if (unknown.length > 0) {

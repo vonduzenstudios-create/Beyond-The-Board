@@ -51,9 +51,9 @@ export class WebSocketTransport implements Transport {
     });
   }
 
-  send(raw: string): void {
+  send(raw: string, immediateOnly = false): void {
     if (this.socket?.readyState === WebSocket.OPEN) this.socket.send(raw);
-    else if (this.queue.length < MAX_QUEUED) this.queue.push(raw);
+    else if (!immediateOnly && this.queue.length < MAX_QUEUED) this.queue.push(raw);
   }
 
   onMessage(handler: (raw: string) => void): void {

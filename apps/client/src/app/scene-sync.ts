@@ -50,12 +50,16 @@ export function syncSceneWithView(
     }
     if (view.gameMasterId !== gmId) {
       gmId = view.gameMasterId;
-      scene.gmSeat.setFigure(gmId ? (gameMasters.get(gmId)?.presentation.figure ?? null) : null);
+      scene.setGameMaster(
+        gmId ?? null,
+        gmId ? (gameMasters.get(gmId)?.presentation.figure ?? null) : null,
+      );
     }
     scene.board.syncCreatures(view.creatures, figureFor);
     if (snapshot) {
       for (const creature of view.creatures) scene.board.snapCreature(creature);
       scene.board.syncObjects(view.objects, false);
+      scene.worldPresentation?.sync(view);
       return;
     }
     for (const event of events) {
@@ -65,5 +69,6 @@ export function syncSceneWithView(
     }
     // After the moves: a door opened at the end of an approach swings once the walker arrives.
     scene.board.syncObjects(view.objects, true);
+    scene.worldPresentation?.sync(view);
   });
 }

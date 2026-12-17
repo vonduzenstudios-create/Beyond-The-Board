@@ -38,4 +38,5 @@ Full reasoning for D1 to D14 is in `../ARCHITECTURE_REVIEW.md`.
 | [0031](0031-character-origins-features-and-choices.md)                 | Character origins, features and choices                  | Accepted. Implemented for C3a; C3b to C3g planned.          |
 | [0032](0032-tracked-character-resources.md)                            | Tracked character resources (honor system)               | Accepted. Implemented for C5b.                              |
 | [0033](0033-character-choice-per-party-slot.md)                        | Character choice per party slot                          | Accepted. Implemented for slice S3.                         |
+| [0034](0034-world-packs.md)                                            | World packs (private 3D presentation of a location)      | Accepted. Implemented for the slice (#95).                  |
 | [0035](0035-minimal-combat.md)                                         | Minimal combat for the first playable slice              | Accepted. Implemented for slice part S4.                    |

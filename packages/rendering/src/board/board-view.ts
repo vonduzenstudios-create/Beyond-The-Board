@@ -76,7 +76,12 @@ export class BoardView {
   private readonly hoverMaterial;
   private transform: BoardTransform = DEFAULT_BOARD_TRANSFORM;
   private fitScale = 1 / 60;
+  /** Set by a world pack: the area to fit and centre instead of the whole map (ADR 0034). */
+  private fitArea:
+    { centerX: number; centerZ: number; width: number; depth: number; surface: number } | undefined;
   private selected: string | null = null;
+  /** The miniature not drawn because the player is walking as it (first person). */
+  private hiddenCreature: string | null = null;
   private time = 0;
 
   constructor(private readonly materials: SharedMaterials) {
@@ -120,17 +125,51 @@ export class BoardView {
     this.mapView = view;
     this.gridMap = gridMapFromView(view);
     this.map.setView(view, this.doorways);
-    this.frame.position.set(
-      (-view.width * METERS_PER_CELL) / 2,
-      0,
-      (-view.height * METERS_PER_CELL) / 2,
-    );
-    this.fitScale = fitToTableScale(
-      view.width * METERS_PER_CELL,
-      view.height * METERS_PER_CELL,
-      TABLE.length - TABLE.rim * 2,
-      TABLE.width - TABLE.rim * 2,
-    );
+    this.applyFit();
+  }
+
+  /** The map frame (full-scale meters, cell (0, 0) at the origin), for a world pack's scenes. */
+  get mapFrame(): Group {
+    return this.frame;
+  }
+
+  /** Hides the procedural floor and walls while a world pack draws the place. */
+  setTerrainVisible(visible: boolean): void {
+    this.map.setSolidVisible(visible);
+  }
+
+  /**
+   * Fits and centres an area of the map frame (meters) on a playing surface `surface` meters
+   * across, instead of the whole map on the rectangular table. `undefined` restores the default.
+   */
+  setFitArea(
+    area:
+      | { centerX: number; centerZ: number; width: number; depth: number; surface: number }
+      | undefined,
+  ): void {
+    this.fitArea = area;
+    this.applyFit();
+  }
+
+  private applyFit(): void {
+    const area = this.fitArea;
+    if (area) {
+      this.frame.position.set(-area.centerX, 0, -area.centerZ);
+      this.fitScale = fitToTableScale(area.width, area.depth, area.surface, area.surface, 0.95);
+    } else if (this.mapView) {
+      const view = this.mapView;
+      this.frame.position.set(
+        (-view.width * METERS_PER_CELL) / 2,
+        0,
+        (-view.height * METERS_PER_CELL) / 2,
+      );
+      this.fitScale = fitToTableScale(
+        view.width * METERS_PER_CELL,
+        view.height * METERS_PER_CELL,
+        TABLE.length - TABLE.rim * 2,
+        TABLE.width - TABLE.rim * 2,
+      );
+    }
     this.applyTransform();
   }
 
@@ -160,6 +199,7 @@ export class BoardView {
         current.dispose();
       }
       this.minis.set(creature.entityId, mini);
+      mini.root.visible = creature.entityId !== this.hiddenCreature;
       this.frame.add(mini.root);
     }
     for (const [id, mini] of this.minis) {
@@ -327,6 +367,23 @@ export class BoardView {
     this.minis.get(creature.entityId)?.snapTo(creature);
   }
 
+  /** Stops drawing one miniature (the one you walk as), or none. */
+  setCreatureHidden(entityId: string | null): void {
+    if (this.hiddenCreature) {
+      const shown = this.minis.get(this.hiddenCreature);
+      if (shown) shown.root.visible = true;
+    }
+    this.hiddenCreature = entityId;
+    const hidden = entityId ? this.minis.get(entityId) : undefined;
+    if (hidden) hidden.root.visible = false;
+  }
+
+  /** The miniature's drawn position in the map frame (meters), while it is shown or hidden. */
+  creatureFramePosition(entityId: string, target = new Vector3()): Vector3 | undefined {
+    const mini = this.minis.get(entityId);
+    return mini ? target.copy(mini.root.position) : undefined;
+  }
+
   setSelected(entityId: string | null): void {
     this.selected = entityId;
     this.selection.visible = entityId !== null && this.minis.has(entityId);
@@ -336,11 +393,11 @@ export class BoardView {
     this.hover.visible = cell !== null;
     if (!cell) return;
     cellCenterMeters(cell, this.hover.position).setY(0.02);
-    this.hoverMaterial.color.copy(valid ? VALID : INVALID);
+    (this.hover.material as MeshBasicMaterial).color.copy(valid ? VALID : INVALID);
   }
 
   setPathPreview(cells: readonly GridCell[] | null, valid: boolean): void {
-    this.pathMaterial.color.copy(valid ? VALID : INVALID);
+    (this.pathMarkers.material as MeshBasicMaterial).color.copy(valid ? VALID : INVALID);
     const count = Math.min(cells?.length ?? 0, MAX_PATH_MARKERS);
     const matrix = new Matrix4();
     const position = new Vector3();
@@ -385,9 +442,10 @@ export class BoardView {
   }
 
   setTransform(transform: BoardTransform): void {
+    const half = this.fitArea ? this.fitArea.surface / 2 : undefined;
     this.transform = clampBoardTransform(transform, {
-      halfLength: TABLE.length / 2 - 0.3,
-      halfWidth: TABLE.width / 2 - 0.2,
+      halfLength: half ?? TABLE.length / 2 - 0.3,
+      halfWidth: half ?? TABLE.width / 2 - 0.2,
     });
     this.applyTransform();
   }
@@ -395,7 +453,14 @@ export class BoardView {
   /**
    * Picks the nearest miniature, door or feature along the raycaster's ray, else a floor cell.
    */
+  portalMask: Mesh | undefined;
+  setPackObject(id: string, supplied: boolean): void {
+    const marker = this.objects.get(id);
+    if (marker) marker.view.root.visible = !supplied;
+  }
+
   pick(raycaster: Raycaster): BoardPick | null {
+    if (this.portalMask && !raycaster.intersectObject(this.portalMask, false).length) return null;
     const minis = [...this.minis.values()].map((mini) => mini.pickables);
     const creatureHit = raycaster.intersectObjects(minis, true)[0];
     const objectHit = raycaster.intersectObjects(

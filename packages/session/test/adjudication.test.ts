@@ -29,6 +29,14 @@ describe('S1 the guard: attention, the shared queue and revalidation', () => {
       phase: 'adjudicating',
     });
 
+    table.rejected(
+      table.player('guest', {
+        type: 'MoveCharacter',
+        payload: { characterId: 'hero-2', destination: { col: 2, row: 1 }, immediateOnly: true },
+      }),
+      'not-now',
+    );
+    expect(table.state.actionQueue).toEqual([]);
     const queued = table.ok(
       table.player('guest', {
         type: 'DeclareIntent',

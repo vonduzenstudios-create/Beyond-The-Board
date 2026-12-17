@@ -40,6 +40,7 @@ export type AdventureChoice = z.infer<typeof AdventureChoiceSchema>;
 
 /** What a game server tells its players about how the GM is run, and what it can host. */
 export const ServerInfoSchema = z.object({
+  worldToken: z.string().optional(),
   /**
    * The adventures a new game can start with (R7), public and private alike: the server loads
    * private ones from its private content root, and a client learns only their titles.
@@ -117,6 +118,18 @@ export const ServerMessageSchema = z.discriminatedUnion('type', [
     /** Text to append. */
     delta: z.string(),
     done: z.boolean(),
+  }),
+  /**
+   * Something the GM says outside any adjudication (slice #95): the greeting and portal
+   * introduction when a GM is chosen at a table that has not begun, or a line of colour on a
+   * committed combat beat. Presentation only: outside the event log, built from facts this
+   * player may know; it never states a consequence the events do not.
+   */
+  z.object({
+    type: z.literal('gm-speech'),
+    kind: z.enum(['introduction', 'combat']),
+    gameMasterId: ContentIdSchema,
+    text: z.string().min(1).max(8000),
   }),
   z.object({ type: z.literal('error'), message: z.string() }),
   /** From a game server only: its GM model and AI spend, after welcome and whenever they change. */
