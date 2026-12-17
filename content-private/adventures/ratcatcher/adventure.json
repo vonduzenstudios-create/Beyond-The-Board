@@ -11,7 +11,7 @@
     "rules": [
       "Start at supper. Never supply the hero's words, feelings or choices, and never narrate the hero agreeing to a bargain, taking an item or crossing a threshold without a choice.",
       "A feasible plan that already works needs no roll. No roll for conversation, sound deductions or ordinary inspection. Authored DCs stand; for a genuinely new uncertain approach use DC 10, or 15 if difficult.",
-      "Combat, the clock and extended travel are outside this text trial: resolve aggression as a bounded complication or stop and record it. Never count a skipped fight as a victory.",
+      "The two giant rats in the cask cellar are a tracked fight: the engine runs Initiative, turns, attacks and damage once anyone attacks them or the GM calls for Initiative. Any other combat, the clock and extended travel are outside this trial: resolve aggression as a bounded complication or stop and record it. Never count a skipped fight as a victory.",
       "One shut door muffles speech; two pass only shouts or bells; three block both. Noise alone never creates reinforcements.",
       "Each payment is made once: 20 gp when Mabel sees Edmund alive and safe, 5 gp when the thefts verifiably stop. No other reward.",
       "Hilda joins only a solo hero, follows the player's lead and gives hints only when asked.",
@@ -511,6 +511,26 @@
         ]
       },
       "text": "A sack turns a slow corner behind Mabel while she counts the reward. She puts the last five coins back into her apron."
+    }
+  ],
+  "encounters": [
+    {
+      "id": "cellar-rats-fight",
+      "name": "Rats in the cask cellar",
+      "locationId": "copper-hen",
+      "foes": ["cellar-rat-1", "cellar-rat-2"],
+      "retreat": {
+        "whenDownAtLeastPercent": 50,
+        "toRegion": "receiving-hall"
+      },
+      "onEnd": [
+        {
+          "when": ["victory", "foes-fled"],
+          "setState": ["cellar-rats", "fled"]
+        }
+      ],
+      "gmNotes": "Two giant rats raid the cask cellar (pages 6 and 14). They fight only when cornered or attacked; once half or more are down the survivors disengage and flee east. Driving them off does not stop the thefts for good: Oswald can send more until the gap is sealed or he recalls them.",
+      "provenance": "homebrew"
     }
   ]
 }
