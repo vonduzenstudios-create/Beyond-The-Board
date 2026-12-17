@@ -50,6 +50,7 @@ const manifest = {
     {
       id: "surface",
       file: "surface.glb",
+      sky: "#9fc4de",
       offset: [7 * CELL, 10.68 + 26 * CELL],
       regions: ["common-room", "street", "rear-yard", "cellar-stairs"],
       revealedWith: {},
@@ -59,6 +60,7 @@ const manifest = {
     {
       id: "below",
       file: "below.glb",
+      sky: "#0a0806",
       offset: [10.5 * CELL, 17.5 * CELL],
       regions: Object.values(belowRegion).concat([
         "counting-room-spur",

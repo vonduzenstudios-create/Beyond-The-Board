@@ -28,6 +28,7 @@
     {
       "id": "surface",
       "file": "surface.glb",
+      "sky": "#9fc4de",
       "offset": [10.668, 50.304],
       "regions": ["common-room", "street", "rear-yard", "cellar-stairs"],
       "revealedWith": {},
@@ -39,6 +40,7 @@
     {
       "id": "below",
       "file": "below.glb",
+      "sky": "#0a0806",
       "offset": [16.002, 26.67],
       "regions": [
         "cask-cellar",
