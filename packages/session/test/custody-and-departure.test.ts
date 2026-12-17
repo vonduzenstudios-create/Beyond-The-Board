@@ -146,6 +146,28 @@ describe('lore found on an object needs access to it (R8 engine fixes)', () => {
     });
   }
 
+  for (const box of ['locked', 'unlocked but shut'] as const) {
+    it(`"the page in the box" may be named while the box is ${box}, and meets the shut lid`, () => {
+      // Regression from PR 94: naming something in a seen, shut container was refused at the
+      // declaration as if it did not exist. As at a table, the action stands and the lid stops it.
+      const t = table();
+      if (box === 'unlocked but shut') pickTheLock(t);
+      const take = turn(t, 'hero-1', 'interact', ['ledger-page'], 'acquire', [
+        { category: 'custody', item: { kind: 'object', objectId: 'ledger-page' }, to: 'hero-1' },
+      ]);
+      expect(take).toMatchObject({ outcome: 'rejected' });
+      if (take.outcome === 'rejected') {
+        expect(take.rejection.message).toMatch(/inside the strongbox/);
+      }
+      expect(t.state.objects['ledger-page']!.carriedBy).toBeNull();
+      nothingLearnt(t);
+      // The page is still not shown to anyone.
+      expect(t.session.projectFor('host').objects.map((object) => object.id)).not.toContain(
+        'ledger-page',
+      );
+    });
+  }
+
   it('once the box is open, the reader alone learns it: knowledge, slip and objective', () => {
     const t = table();
     pickTheLock(t);
