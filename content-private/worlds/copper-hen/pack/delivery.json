@@ -1,0 +1,252 @@
+[
+  {
+    "scene": "surface",
+    "file": "part-0.glb",
+    "nodes": ["Inn", "Bases09", "Roof", "Fire", "Lights"],
+    "regions": ["common-room"]
+  },
+  {
+    "scene": "surface",
+    "file": "part-1.glb",
+    "nodes": ["Door"],
+    "regions": []
+  },
+  {
+    "scene": "surface",
+    "file": "part-2.glb",
+    "nodes": [
+      "Town",
+      "Water",
+      "Ground",
+      "Ripple",
+      "Wheel",
+      "Pavers",
+      "Meadow",
+      "Grove",
+      "Far",
+      "Hills",
+      "Grass"
+    ],
+    "regions": ["street"]
+  },
+  {
+    "scene": "surface",
+    "file": "part-3.glb",
+    "nodes": ["Hatch"],
+    "regions": []
+  },
+  {
+    "scene": "surface",
+    "file": "part-4.glb",
+    "nodes": ["Window0"],
+    "regions": []
+  },
+  {
+    "scene": "surface",
+    "file": "part-5.glb",
+    "nodes": ["Window1"],
+    "regions": []
+  },
+  {
+    "scene": "surface",
+    "file": "part-6.glb",
+    "nodes": ["Drain"],
+    "regions": ["rear-yard"]
+  },
+  {
+    "scene": "surface",
+    "file": "part-7.glb",
+    "nodes": ["DrainStone"],
+    "regions": ["rear-yard"]
+  },
+  {
+    "scene": "below",
+    "file": "part-8.glb",
+    "nodes": ["A shell", "A ceiling", "A floor", "A glow", "A rim", "A upper"],
+    "regions": ["cask-cellar"]
+  },
+  {
+    "scene": "below",
+    "file": "part-9.glb",
+    "nodes": ["B shell", "B ceiling", "B floor", "B glow", "B rim", "B upper"],
+    "regions": ["receiving-hall"]
+  },
+  {
+    "scene": "below",
+    "file": "part-10.glb",
+    "nodes": ["B east leaf rim", "B east leaf upper"],
+    "regions": ["receiving-hall"]
+  },
+  {
+    "scene": "below",
+    "file": "part-11.glb",
+    "nodes": ["B leaf rim", "B leaf upper"],
+    "regions": ["receiving-hall"]
+  },
+  {
+    "scene": "below",
+    "file": "part-12.glb",
+    "nodes": ["C ceiling", "C floor", "C rim", "C upper", "C shell"],
+    "regions": ["rat-gap"]
+  },
+  {
+    "scene": "below",
+    "file": "part-13.glb",
+    "nodes": [
+      "D shell",
+      "D ceiling",
+      "D cloth",
+      "D floor",
+      "D glow",
+      "D hen1",
+      "D hen2",
+      "D hen3",
+      "D letters",
+      "D rim",
+      "D upper"
+    ],
+    "regions": ["counting-room"]
+  },
+  {
+    "scene": "below",
+    "file": "part-14.glb",
+    "nodes": ["D leaf rim", "D leaf upper"],
+    "regions": ["counting-room"]
+  },
+  {
+    "scene": "below",
+    "file": "part-15.glb",
+    "nodes": ["D panel base", "D panel rim", "D panel upper"],
+    "regions": ["counting-room"]
+  },
+  {
+    "scene": "below",
+    "file": "part-16.glb",
+    "nodes": [
+      "E ceiling",
+      "E floor",
+      "E shell",
+      "E rim",
+      "E stop0 base",
+      "E stop0 rim",
+      "E stop0 upper",
+      "E stop1 base",
+      "E stop1 rim",
+      "E stop1 upper",
+      "E upper"
+    ],
+    "regions": ["north-passage"]
+  },
+  {
+    "scene": "below",
+    "file": "part-17.glb",
+    "nodes": [
+      "F bell0",
+      "F bell1",
+      "F bell2",
+      "F brass",
+      "F ceiling",
+      "F cord",
+      "F shell",
+      "F flap",
+      "F floor",
+      "F kit",
+      "F rim",
+      "F upper"
+    ],
+    "regions": ["workshop"]
+  },
+  {
+    "scene": "below",
+    "file": "part-18.glb",
+    "nodes": ["F north leaf rim", "F north leaf upper"],
+    "regions": ["workshop"]
+  },
+  {
+    "scene": "below",
+    "file": "part-19.glb",
+    "nodes": [
+      "G ceiling",
+      "G floor",
+      "G shell",
+      "G rim",
+      "G stop0 base",
+      "G stop0 rim",
+      "G stop0 upper",
+      "G stop1 base",
+      "G stop1 rim",
+      "G stop1 upper",
+      "G upper"
+    ],
+    "regions": ["east-passage"]
+  },
+  {
+    "scene": "below",
+    "file": "part-20.glb",
+    "nodes": [
+      "H breath",
+      "H ceiling",
+      "H chest",
+      "H floor",
+      "H glow",
+      "H shell",
+      "H rim",
+      "H upper"
+    ],
+    "regions": ["strongroom"]
+  },
+  {
+    "scene": "below",
+    "file": "part-21.glb",
+    "nodes": ["H leaf rim", "H leaf upper"],
+    "regions": ["strongroom"]
+  },
+  {
+    "scene": "below",
+    "file": "part-22.glb",
+    "nodes": ["H panel base", "H panel rim", "H panel upper"],
+    "regions": ["strongroom"]
+  },
+  {
+    "scene": "below",
+    "file": "part-23.glb",
+    "nodes": [
+      "I ceiling",
+      "I floor",
+      "I rim",
+      "I stop0 base",
+      "I stop0 rim",
+      "I stop0 upper",
+      "I stop1 base",
+      "I stop1 rim",
+      "I stop1 upper",
+      "I upper",
+      "I shell"
+    ],
+    "regions": ["strongroom-passage"]
+  },
+  {
+    "scene": "below",
+    "file": "part-24.glb",
+    "nodes": [
+      "J ceiling",
+      "J floor",
+      "J rim",
+      "J stop0 base",
+      "J stop0 rim",
+      "J stop0 upper",
+      "J stop1 base",
+      "J stop1 rim",
+      "J stop1 upper",
+      "J upper",
+      "J shell"
+    ],
+    "regions": ["treasurers-passage"]
+  },
+  {
+    "scene": "below",
+    "file": "part-25.glb",
+    "nodes": ["X floor", "X ceiling", "X shell", "X upper", "X rim"],
+    "regions": ["culvert"]
+  }
+]
