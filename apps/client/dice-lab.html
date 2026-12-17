@@ -45,6 +45,9 @@
         font-size: 12px;
         margin: 0 0 10px;
       }
+      [hidden] {
+        display: none !important;
+      }
       label {
         display: flex;
         justify-content: space-between;
@@ -146,12 +149,20 @@
         puts it down. Drag empty space to orbit, scroll to zoom, Space for a random throw.
       </p>
       <label
+        >Roll
+        <select id="roll"></select>
+      </label>
+      <label id="die-row"
         >Die
         <select id="die"></select>
       </label>
       <label
         >Target result
         <select id="target"></select>
+      </label>
+      <label id="target2-row" hidden
+        >Second d20
+        <select id="target2"></select>
       </label>
       <label
         >Button throw strength

@@ -25,6 +25,13 @@ export interface DieMaterial extends SurfaceMaterial {
    * sharp (the difference is under a millimetre).
    */
   readonly edgeRadius: number;
+  /**
+   * Rapier's contact skin, in metres: contacts are found this far out, so two dice meeting fast
+   * push apart instead of sinking into each other for a few steps (D3 part B measured up to 8 mm
+   * of overlap without it). The collider is shrunk by the same amount, so the die keeps its outer
+   * size and rests at its true height.
+   */
+  readonly contactSkin: number;
 }
 
 export interface TraySpec {
@@ -70,6 +77,7 @@ export const DEFAULT_TABLE: TableSettings = {
     linearDamping: 0.1,
     angularDamping: 0.3,
     edgeRadius: 0.0008,
+    contactSkin: 0.0008,
   },
 };
 
@@ -81,17 +89,28 @@ export function initPhysics(): Promise<void> {
   return ready;
 }
 
-/** A Rapier world holding the tray. Reused across throws; each throw adds and removes its die. */
+/**
+ * The Rapier world is built ten times larger than the real tray (decimetres for metres), with
+ * gravity scaled to match, and positions are divided back on the way out. Dynamics are unchanged
+ * (lengths and gravity scale together, time does not), but Rapier's contacts between two convex
+ * dice only hold at this size: at real size (2 cm dice) two dice meeting slowly sank up to a whole
+ * die into each other (D3 part B), while dice against the walls and felt were fine.
+ */
+export const WORLD_SCALE = 10;
+
+/** A Rapier world holding the tray. Reused across throws; each throw adds and removes its dice. */
 export class DiceTable {
+  /** The physics world, in units of `1 / WORLD_SCALE` metres. */
   readonly world: RAPIER.World;
   readonly settings: TableSettings;
   private busy = false;
 
   constructor(settings: TableSettings = DEFAULT_TABLE) {
     this.settings = settings;
-    const world = new RAPIER.World({ x: 0, y: -9.81, z: 0 });
+    const k = WORLD_SCALE;
+    const world = new RAPIER.World({ x: 0, y: -9.81 * k, z: 0 });
     world.timestep = 1 / settings.hz;
-    world.lengthUnit = settings.lengthUnit;
+    world.lengthUnit = settings.lengthUnit * k;
     world.numSolverIterations = settings.solverIterations;
     this.world = world;
 
@@ -106,8 +125,8 @@ export class DiceTable {
       m: SurfaceMaterial,
     ) =>
       world.createCollider(
-        RAPIER.ColliderDesc.cuboid(hx, hy, hz)
-          .setTranslation(x, y, z)
+        RAPIER.ColliderDesc.cuboid(hx * k, hy * k, hz * k)
+          .setTranslation(x * k, y * k, z * k)
           .setFriction(m.friction)
           .setRestitution(m.restitution),
       );

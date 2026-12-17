@@ -1,6 +1,6 @@
 /* global document, PointerEvent, dispatchEvent, requestAnimationFrame -- used inside page.evaluate, which runs in the browser */
 /**
- * Browser interaction check for the dice lab (D2, D3) in headless Chromium.
+ * Browser interaction check for the dice lab (D2, D3 parts A and B) in headless Chromium.
  *
  * Grabbing, carrying, gentle drops, cancelling, camera orbit and the Throw button use Playwright's
  * real mouse. Flicks are dispatched as DOM PointerEvents from the page at fixed 8 ms spacing,
@@ -630,6 +630,146 @@ check(
 check(!(await page.$eval('#die', (e) => e.disabled)), 'Die menu unlocked after the check');
 await page.selectOption('#speed', '1');
 await page.selectOption('#batch-count', '1000');
+
+// 13. Several dice at once (D3 part B): two d20s with Advantage and Disadvantage (ties included)
+// and the percentile pair, thrown with the cup and with the Throw button. Picking up one die puts
+// the other into the cup too: it fades out where it lies (never moving or turning) and is first
+// seen again at its first recorded pose inside the cup.
+async function groupRun(label, values, script, arg) {
+  await idle();
+  await page.selectOption('#target', String(values[0]));
+  if (values.length > 1) await page.selectOption('#target2', String(values[1]));
+  await page.evaluate(() => globalThis.diceLab.startFrameLog());
+  await page.evaluate(() => globalThis.__frame().then(globalThis.__frame));
+  const d = await dieAt();
+  await page.evaluate(script, { d, ...arg });
+  await settled();
+  const frames = await page.evaluate(() => globalThis.diceLab.stopFrameLog());
+  const first = frames.findIndex((f) => f.rolling);
+  const bad = [];
+  if (first < 1) bad.push('no playback frame after a resting frame');
+  else {
+    const rest = frames[0].others;
+    const same = (a, b) => a.every((v, i) => Math.abs(v - b[i]) <= 1e-9);
+    for (let i = 0; i < first; i++)
+      frames[i].others.forEach((o, k) => {
+        if (o.visible && !(same(o.at, rest[k].at) && same(o.quaternion, rest[k].quaternion)))
+          bad.push(`frame ${i}: a visible other die moved or turned before playback`);
+      });
+    if (frames[first - 1].others.some((o) => o.visible))
+      bad.push('another die visible on the frame before playback');
+    const f = frames[first];
+    for (const o of f.others) {
+      const r = Math.hypot(o.at[0] - f.cup[0], o.at[2] - f.cup[2]);
+      if (!o.visible) bad.push('other die hidden on the first playback frame');
+      if (r > CUP.mouthRadius)
+        bad.push(`other die ${(r * 1000).toFixed(1)} mm from the cup's axis`);
+      if (!(o.at[1] > f.cup[1] && o.at[1] < f.cup[1] + CUP.height))
+        bad.push('other die outside the cup on the first playback frame');
+    }
+  }
+  check(bad.length === 0, `${label}: every die concealed until playback, emerging inside the cup`);
+  if (bad.length > 0) console.info(bad.slice(0, 6).join('\n'));
+  return state();
+}
+const flickScript = async ({ d }) => {
+  globalThis.__fire('pointerdown', d.x, d.y);
+  for (let i = 1; i <= 5; i++) {
+    await globalThis.__frame();
+    globalThis.__fire('pointermove', d.x + 14 * i, d.y - 6 * i);
+  }
+  globalThis.__fire('pointerup', d.x + 70, d.y - 30);
+};
+for (const mode of ['advantage', 'disadvantage']) {
+  await idle();
+  check(await page.evaluate((m) => globalThis.diceLab.setRoll(m), mode), `${mode}: roll switched`);
+  check((await state()).dice === 2, `${mode}: two dice on the tray`);
+  const before = await state();
+  const [otherX, , otherZ] = before.allDice[1 - before.focus];
+  const start = await dieAt();
+  const end = await trayAt(otherX, otherZ);
+  await page.evaluate(
+    async ({ start, end }) => {
+      globalThis.__fire('pointerdown', start.x, start.y);
+      await globalThis.__frame();
+      globalThis.__fire('pointermove', end.x, end.y);
+    },
+    { start, end },
+  );
+  await page.waitForTimeout(650);
+  check((await state()).holding, `${mode}: holding over the other die`);
+  await page.keyboard.press('Escape');
+  await page.evaluate(() => globalThis.__fire('pointerup', 0, 0));
+  // A fresh pickup is refused until the cancelled cup has finished lifting.
+  await page.waitForFunction(() => !globalThis.diceLab.state().cupVisible);
+  check(
+    JSON.stringify((await state()).allDice) === JSON.stringify(before.allDice),
+    `${mode}: cancellation restores both original positions`,
+  );
+  for (const [a, b] of [
+    [17, 4],
+    [3, 19],
+    [12, 12],
+    [20, 1],
+    [1, 1],
+  ]) {
+    s = await groupRun(`${mode} ${a} and ${b}`, [a, b], flickScript);
+    const keep = mode === 'advantage' ? Math.max(a, b) : Math.min(a, b);
+    check(
+      JSON.stringify(s.shownAll) === JSON.stringify([a, b]),
+      `${mode} ${a} and ${b}: shows ${JSON.stringify(s.shownAll)}`,
+    );
+    check(s.outcome?.result === keep, `${mode} ${a} and ${b}: keeps ${s.outcome?.result}`);
+    const markers = s.keptMarkers.length;
+    check(markers === (a === b ? 2 : 1), `${mode} ${a} and ${b}: ${markers} kept marker(s)`);
+    const kept = s.outcome.counted[0];
+    const under = Math.hypot(
+      s.keptMarkers[0][0] - s.allDice[kept][0],
+      s.keptMarkers[0][1] - s.allDice[kept][2],
+    );
+    check(under < 1e-6, `${mode} ${a} and ${b}: marker under the die that counts`);
+  }
+  await page.selectOption('#target', '8');
+  await page.selectOption('#target2', '15');
+  await page.click('#throw');
+  await settled();
+  s = await state();
+  check(
+    JSON.stringify(s.shownAll) === JSON.stringify([8, 15]),
+    `${mode}: Throw button shows 8 and 15`,
+  );
+}
+await idle();
+check(await page.evaluate(() => globalThis.diceLab.setRoll('percentile')), 'percentile: switched');
+for (const result of [100, 1, 10, 47, 90, 99, 50, 5]) {
+  s = await groupRun(`percentile ${result}`, [result], flickScript);
+  check(
+    s.outcome?.result === result,
+    `percentile ${result}: reads ${s.outcome?.result} (${s.outcome?.summary})`,
+  );
+}
+await page.selectOption('#target', '100');
+await page.click('#throw');
+await settled();
+check((await state()).outcome?.result === 100, 'percentile: Throw button 00 and 0 reads 100');
+// Run check in the browser for each group mode.
+for (const mode of ['advantage', 'disadvantage', 'percentile']) {
+  await idle();
+  await page.evaluate((m) => globalThis.diceLab.setRoll(m), mode);
+  const summary = await page.evaluate(() => globalThis.diceLab.runBatch(200, 'symmetry'));
+  check(
+    summary.mismatches === 0,
+    `${mode}: Run check 200 rolls, ${summary.mismatches} mismatches, ${summary.ties} ties, pre-sim p95 ${summary.ms.p95.toFixed(1)} ms`,
+  );
+  check(
+    summary.perTarget.length === (mode === 'percentile' ? 100 : 20) &&
+      summary.perTarget.every((n) => n > 0) &&
+      (mode === 'percentile' || summary.ties > 0),
+    `${mode}: every result of the roll came up (fewest ${Math.min(...summary.perTarget)})`,
+  );
+}
+await idle();
+await page.evaluate(() => globalThis.diceLab.setRoll('single'));
 
 s = await state();
 const lat = [...s.latencies].sort((a, b) => a - b);

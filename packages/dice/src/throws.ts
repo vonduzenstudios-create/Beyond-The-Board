@@ -1,4 +1,5 @@
 import { type Vec3, quatMultiply, randomQuat, randomUnit, vec } from './math';
+import type { DieShape } from './polyhedron';
 import type { ThrowParams } from './simulate';
 import type { TraySpec } from './table';
 
@@ -68,4 +69,60 @@ export function retriesOf(
     }
     return throws[attempt]!;
   };
+}
+
+/**
+ * Several dice thrown from one hand or cup (D3 part B): the dice start side by side around the
+ * base throw's position, never overlapping, each with its own random orientation and spin and the
+ * base throw's velocity give or take a few percent, so they tumble differently but travel
+ * together. Attempt 0 is that throw; later attempts nudge every die as `retriesOf` does. Cosmetic:
+ * it never affects a result.
+ */
+export function groupThrows(
+  base: ThrowParams,
+  shapes: readonly DieShape[],
+  random: () => number,
+): (attempt: number) => ThrowParams[] {
+  const n = shapes.length;
+  const reach = Math.max(...shapes.map((s) => s.circumradius)) * 1.1;
+  // Centres on a circle, at least two reaches apart.
+  const radius = n === 1 ? 0 : reach / Math.sin(Math.PI / n);
+  // Lay the circle across the direction of travel, so the dice leave side by side.
+  const v = base.linearVelocity;
+  const heading = Math.hypot(v.x, v.z) > 1e-6 ? Math.atan2(v.z, v.x) : 0;
+  const spinSize = Math.hypot(
+    base.angularVelocity.x,
+    base.angularVelocity.y,
+    base.angularVelocity.z,
+  );
+  const sequences = shapes.map((_, i) => {
+    const angle = heading + Math.PI / 2 + (2 * Math.PI * i) / n;
+    const scaleBy = 1 + (random() * 2 - 1) * 0.05;
+    const axis = randomUnit(random);
+    const spin = spinSize * (0.8 + 0.4 * random());
+    return retriesOf(
+      {
+        position: vec(
+          base.position.x + radius * Math.cos(angle),
+          base.position.y,
+          base.position.z + radius * Math.sin(angle),
+        ),
+        orientation: randomQuat(random),
+        linearVelocity: vec(v.x * scaleBy, v.y, v.z * scaleBy),
+        angularVelocity: vec(axis.x * spin, axis.y * spin, axis.z * spin),
+      },
+      random,
+    );
+  });
+  return (attempt) => sequences.map((next) => next(attempt));
+}
+
+/** A random group throw for the Throw button and tests. */
+export function groupThrowSequence(
+  tray: TraySpec,
+  shapes: readonly DieShape[],
+  random: () => number,
+  strength = 1,
+): (attempt: number) => ThrowParams[] {
+  return groupThrows(randomThrow(tray, random, strength), shapes, random);
 }

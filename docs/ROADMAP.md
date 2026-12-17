@@ -70,8 +70,9 @@ the dice lab, not integrated**, see ADR 0026.
 Dice D3 (2026-12-16, owner approval, task #76), in the dice lab: part A, the rest of the set (d4,
 d6, d8, d10, d12 and the percentile tens die), landing any supplied result by the same symmetry
 method, with the d4 read at its top point: **implemented in the dice lab, not integrated**, see
-ADR 0025 "Addendum: D3 part A". Part B (several dice thrown at once: advantage, disadvantage and
-the percentile pair) and the desktop octagon integration: **planned**.
+ADR 0025 "Addendum: D3 part A". Part B, several dice thrown at once (two d20s with Advantage or
+Disadvantage, ties included, and the percentile pair): **implemented in the dice lab, not
+integrated**, see ADR 0025 "Addendum: D3 part B". The desktop octagon integration: **planned**.
 
 Character mechanics C1 to C5 (2026-12-16, owner request, part of phase 6 brought forward): a
 parallel rules track toward character sheets. C1a, one shared derivation of ability, skill, tool
