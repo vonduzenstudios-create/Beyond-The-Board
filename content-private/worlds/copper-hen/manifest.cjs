@@ -4,11 +4,11 @@
 // centred on cell column 7 and row 26 of the module, and the cask cellar on column 10.5, row
 // 17.5. Checked against the readiness sheet's door cells (front door 7/28, hatch 10/22, cellar
 // doors 19/13, 19/10, 22/17, 30/13, 30/11).
-"use strict";
-const fs = require("node:fs");
-const path = require("node:path");
+'use strict';
+const fs = require('node:fs');
+const path = require('node:path');
 
-const dir = process.argv[2] ?? path.join(__dirname, "pack");
+const dir = process.argv[2] ?? path.join(__dirname, 'pack');
 const nodeNames = (file) => {
   const glb = fs.readFileSync(path.join(dir, file));
   const json = JSON.parse(glb.subarray(20, 20 + glb.readUInt32LE(12)));
@@ -16,163 +16,157 @@ const nodeNames = (file) => {
 };
 const CELL = 1.524;
 const belowRegion = {
-  A: "cask-cellar",
-  B: "receiving-hall",
-  C: "rat-gap",
-  D: "counting-room",
-  E: "north-passage",
-  F: "workshop",
-  G: "east-passage",
-  H: "strongroom",
-  I: "strongroom-passage",
-  J: "treasurers-passage",
+  A: 'cask-cellar',
+  B: 'receiving-hall',
+  C: 'rat-gap',
+  D: 'counting-room',
+  E: 'north-passage',
+  F: 'workshop',
+  G: 'east-passage',
+  H: 'strongroom',
+  I: 'strongroom-passage',
+  J: 'treasurers-passage',
+  X: 'culvert',
 };
-const below = nodeNames("below.glb");
+const below = nodeNames('below.glb');
 const revealedWith = {};
 for (const name of below) {
   const region = belowRegion[name[0]];
-  if (region && name[1] === " ") revealedWith[name] = region;
+  if (region && name[1] === ' ') revealedWith[name] = region;
 }
 
 const manifest = {
   version: 1,
-  locationId: "copper-hen",
+  locationId: 'copper-hen',
   hall: {
-    file: "hall.glb",
-    hiddenNodes: ["Felt", "Dice", "Well"],
+    file: 'hall.glb',
+    hiddenNodes: ['Felt', 'Dice', 'Well'],
     overlayNodes: [],
-    gameMaster: { node: "GM", stands: ["aldric"], seat: [0, 0, -2.25] },
+    gameMaster: { node: 'GM', stands: ['aldric'], seat: [0, 0, -2.25] },
     portal: { center: [0, 0.8, 0], apothem: 1.176, depth: 0.42 },
     arrival: { eye: [0.6, 1.62, 6.2], target: [0, 1.15, -1.8] },
     seat: { eye: [0, 1.66, 2.15], target: [0, 0.96, 0] },
   },
   scenes: [
     {
-      id: "surface",
-      file: "surface.glb",
-      sky: "#9fc4de",
+      id: 'surface',
+      file: 'surface.glb',
+      sky: '#9fc4de',
       offset: [7 * CELL, 10.68 + 26 * CELL],
-      regions: ["common-room", "street", "rear-yard", "cellar-stairs"],
+      regions: ['common-room', 'street', 'rear-yard', 'cellar-stairs'],
       revealedWith: {},
       tableHidden: [],
-      hiddenWhileIn: { Roof: ["common-room", "cellar-stairs"] },
+      hiddenWhileIn: { Roof: ['common-room', 'cellar-stairs'] },
     },
     {
-      id: "below",
-      file: "below.glb",
-      sky: "#0a0806",
+      id: 'below',
+      file: 'below.glb',
+      sky: '#0a0806',
       span: 24,
       offset: [10.5 * CELL, 17.5 * CELL],
-      regions: Object.values(belowRegion).concat([
-        "counting-room-spur",
-        "strongroom-spur",
-        "culvert",
-      ]),
+      regions: Object.values(belowRegion).concat(['counting-room-spur', 'strongroom-spur']),
       revealedWith,
       // As in the study's cutaway: no ceilings or upper walls at the table, rims only there.
       tableHidden: below.filter(
-        (name) =>
-          / ceiling$/.test(name) ||
-          / upper$/.test(name) ||
-          name === "D letters" ||
-          /^F leaf /.test(name),
+        (name) => / ceiling$/.test(name) || / upper$/.test(name) || name === 'D letters',
       ),
       walkHidden: below.filter((name) => / rim$/.test(name)),
       hiddenWhileIn: {},
     },
   ],
   objects: {
-    "front-door": {
-      scene: "surface",
-      nodes: ["Door"],
+    'yard-slab': {
+      scene: 'surface',
+      nodes: ['DrainStone'],
+      axis: 'x',
+      pivot: [0, 0, 0],
+      openAngle: 0,
+    },
+    'yard-drain': { scene: 'surface', nodes: ['Drain'], axis: 'x', pivot: [0, 0, 0], openAngle: 0 },
+    'front-door': {
+      scene: 'surface',
+      nodes: ['Door'],
       pivot: [-0.72, 0, -6.1],
-      axis: "y",
+      axis: 'y',
       openAngle: 1.6,
     },
-    "west-window": {
-      scene: "surface",
-      nodes: ["Window0"],
+    'west-window': {
+      scene: 'surface',
+      nodes: ['Window0'],
       pivot: [-4.46, 0, -6.11],
-      axis: "y",
+      axis: 'y',
       openAngle: -1.3,
     },
-    "east-window": {
-      scene: "surface",
-      nodes: ["Window1"],
+    'east-window': {
+      scene: 'surface',
+      nodes: ['Window1'],
       pivot: [4.46, 0, -6.11],
-      axis: "y",
+      axis: 'y',
       openAngle: 1.3,
     },
-    "cellar-hatch": {
-      scene: "surface",
-      nodes: ["Hatch"],
+    'cellar-hatch': {
+      scene: 'surface',
+      nodes: ['Hatch'],
       pivot: [0, 0.15, -15.1],
-      axis: "x",
+      axis: 'x',
       openAngle: -1.7,
     },
-    "receiving-hall-north-door": {
-      scene: "below",
-      nodes: ["B leaf rim", "B leaf upper"],
+    'receiving-hall-north-door': {
+      scene: 'below',
+      nodes: ['B leaf rim', 'B leaf upper'],
       pivot: [13.05, 0, -5.43],
-      axis: "y",
+      axis: 'y',
       openAngle: -1.5,
     },
-    "counting-room-door": {
-      scene: "below",
-      nodes: ["D leaf rim", "D leaf upper"],
+    'counting-room-door': {
+      scene: 'below',
+      nodes: ['D leaf rim', 'D leaf upper'],
       pivot: [13.05, 0, -9.76],
-      axis: "y",
+      axis: 'y',
       openAngle: 1.5,
     },
-    "receiving-hall-east-door": {
-      scene: "below",
-      nodes: ["B east leaf rim", "B east leaf upper"],
+    'receiving-hall-east-door': {
+      scene: 'below',
+      nodes: ['B east leaf rim', 'B east leaf upper'],
       pivot: [19.15, 0, -0.67],
-      axis: "y",
+      axis: 'y',
       openAngle: -1.5,
     },
-    "workshop-north-door": {
-      scene: "below",
-      nodes: ["F north leaf rim", "F north leaf upper"],
+    'workshop-north-door': {
+      scene: 'below',
+      nodes: ['F north leaf rim', 'F north leaf upper'],
       pivot: [29.81, 0, -5.43],
-      axis: "y",
+      axis: 'y',
       openAngle: -1.5,
     },
-    "strongroom-door": {
-      scene: "below",
-      nodes: ["H leaf rim", "H leaf upper"],
+    'strongroom-door': {
+      scene: 'below',
+      nodes: ['H leaf rim', 'H leaf upper'],
       pivot: [29.81, 0, -8.24],
-      axis: "y",
+      axis: 'y',
       openAngle: 1.5,
     },
-    "counting-room-panel": {
-      scene: "below",
-      nodes: ["D panel base", "D panel rim", "D panel upper"],
+    'counting-room-panel': {
+      scene: 'below',
+      nodes: ['D panel base', 'D panel rim', 'D panel upper'],
       pivot: [12.96, 0, -19.15],
-      axis: "y",
+      axis: 'y',
       openAngle: -1.4,
     },
-    "strongroom-panel": {
-      scene: "below",
-      nodes: ["H panel base", "H panel rim", "H panel upper"],
+    'strongroom-panel': {
+      scene: 'below',
+      nodes: ['H panel base', 'H panel rim', 'H panel upper'],
       pivot: [29.73, 0, -19.15],
-      axis: "y",
+      axis: 'y',
       openAngle: -1.4,
     },
   },
   eyeHeight: 1.6,
 };
 for (const [id, object] of Object.entries(manifest.objects)) {
-  const names = object.scene === "below" ? below : nodeNames("surface.glb");
+  const names = object.scene === 'below' ? below : nodeNames('surface.glb');
   for (const node of object.nodes)
     if (!names.includes(node)) throw Error(`${id}: no node "${node}"`);
 }
-fs.writeFileSync(
-  path.join(dir, "world.json"),
-  JSON.stringify(manifest, null, 2) + "\n",
-);
-console.log(
-  "world.json written:",
-  Object.keys(revealedWith).length,
-  "revealed nodes",
-);
+fs.writeFileSync(path.join(dir, 'world.json'), JSON.stringify(manifest, null, 2) + '\n');
+console.log('world.json written:', Object.keys(revealedWith).length, 'revealed nodes');

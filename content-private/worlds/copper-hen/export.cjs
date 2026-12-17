@@ -7,29 +7,26 @@
 // the octagon table, copied as authored), surface.glb (the village, the inn and the yard) and
 // below.glb (the cellars under the inn), with each study's per-vertex lighting baked into vertex
 // colours, plus world.json. Everything here is private: never copy it into the public engine.
-"use strict";
-const fs = require("node:fs");
-const path = require("node:path");
-const zlib = require("node:zlib");
+'use strict';
+const fs = require('node:fs');
+const path = require('node:path');
+const zlib = require('node:zlib');
 
 const [, , input, outArg] = process.argv;
-if (!input)
-  throw Error("usage: node export.cjs <BTB-Hearth-11.html> [out dir]");
-const out = outArg ?? path.join(__dirname, "pack");
+if (!input) throw Error('usage: node export.cjs <BTB-Hearth-11.html> [out dir]');
+const out = outArg ?? path.join(__dirname, 'pack');
 fs.mkdirSync(out, { recursive: true });
 
-const html = fs.readFileSync(input, "utf8");
+const html = fs.readFileSync(input, 'utf8');
 
 // ---------------------------------------------------------------------------------------------
 // The hall: Hearth stores it as a gzipped GLB with linear vertex colours and an unlit material.
-const study = zlib.gunzipSync(
-  Buffer.from(html.match(/window\.study="([^"]+)"/)[1], "base64"),
-);
-fs.writeFileSync(path.join(out, "hall.glb"), study);
+const study = zlib.gunzipSync(Buffer.from(html.match(/window\.study="([^"]+)"/)[1], 'base64'));
+fs.writeFileSync(path.join(out, 'hall.glb'), study);
 const lights = JSON.parse(html.match(/window\.lights=(\[\[.*?\]\]);/)[1]);
 
 // The two map studies are complete pages stored as JSON strings in the host page.
-const docsAt = html.indexOf("{", html.indexOf("const docs="));
+const docsAt = html.indexOf('{', html.indexOf('const docs='));
 const docs = parseObjectAt(html, docsAt);
 
 function parseObjectAt(text, start) {
@@ -39,19 +36,18 @@ function parseObjectAt(text, start) {
   for (let i = start; i < text.length; i++) {
     const c = text[i];
     if (inString) {
-      if (c === "\\") i++;
+      if (c === '\\') i++;
       else if (c === '"') inString = false;
     } else if (c === '"') inString = true;
-    else if (c === "{") depth++;
-    else if (c === "}" && --depth === 0)
-      return JSON.parse(text.slice(start, i + 1));
+    else if (c === '{') depth++;
+    else if (c === '}' && --depth === 0) return JSON.parse(text.slice(start, i + 1));
   }
-  throw Error("Unterminated docs object");
+  throw Error('Unterminated docs object');
 }
 
 function packed(doc) {
   const data = doc.match(/Uint8Array\.from\(atob\('([A-Za-z0-9+/=]+)'\)/)[1];
-  const raw = zlib.gunzipSync(Buffer.from(data, "base64"));
+  const raw = zlib.gunzipSync(Buffer.from(data, 'base64'));
   const len = raw.readUInt32LE(0);
   return { raw, desc: JSON.parse(raw.subarray(4, 4 + len)), start: 4 + len };
 }
@@ -76,8 +72,7 @@ const smooth = (e0, e1, x) => {
   const t = clamp((x - e0) / (e1 - e0), 0, 1);
   return t * t * (3 - 2 * t);
 };
-const toLinear = (c) =>
-  c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
+const toLinear = (c) => (c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4));
 const SUN = norm([-0.556, 0.702, 0.445]);
 const EDGE = norm([0.235, 0.542, -0.803]);
 
@@ -107,7 +102,7 @@ function bakeSurface(doc) {
     Ground: 11,
     Meadow: 11,
   };
-  const skip = new Set(["Frame09", "Scout09"]);
+  const skip = new Set(['Frame09', 'Scout09']);
   const lamps = desc.lamps;
   const walls = desc.walls
     .filter(([, z, w, h]) => !(h > 4.02 && w < 0.2 && z > 10.34))
@@ -140,8 +135,7 @@ function bakeSurface(doc) {
     }
     return lit;
   };
-  const glow = (v, n) =>
-    (0.233 + 0.771 * Math.max(0, dot(norm(v), n))) / (1 + 0.67 * dot(v, v));
+  const glow = (v, n) => (0.233 + 0.771 * Math.max(0, dot(norm(v), n))) / (1 + 0.67 * dot(v, v));
   const parts = [];
   let ix = start;
   for (const [name, count] of desc.parts) {
@@ -154,11 +148,7 @@ function bakeSurface(doc) {
         raw.readInt16LE(ix + 2) / 400,
         raw.readInt16LE(ix + 4) / 250,
       ];
-      let n = norm([
-        raw.readInt8(ix + 6),
-        raw.readInt8(ix + 7),
-        raw.readInt8(ix + 8),
-      ]);
+      let n = norm([raw.readInt8(ix + 6), raw.readInt8(ix + 7), raw.readInt8(ix + 8)]);
       const dye = [raw[ix + 10] / 255, raw[ix + 11] / 255, raw[ix + 12] / 255];
       const ax = raw[ix + 9] / 255;
       const ay = raw[ix + 13] / 255;
@@ -168,12 +158,8 @@ function bakeSurface(doc) {
           const dv = [h[0] - P[0], h[1] - P[1], h[2] - P[2]];
           const d = dot(dv, dv);
           if (d >= 22) continue;
-          const facing = Math.max(
-            0,
-            dot(dv, n) / Math.sqrt(Math.max(0.001, d)),
-          );
-          az +=
-            (h[3] * (0.346 + 0.777 * facing) * (1 - d / 22)) / (1 + 0.433 * d);
+          const facing = Math.max(0, dot(dv, n) / Math.sqrt(Math.max(0.001, d)));
+          az += (h[3] * (0.346 + 0.777 * facing) * (1 - d / 22)) / (1 + 0.433 * d);
         }
       }
       // Double-sided: light the side facing up or out, as the study does for the front face.
@@ -195,8 +181,7 @@ function bakeSurface(doc) {
         if (kind === 2 || kind === 3 || kind === 9) {
           const v = [P[0], P[1], P[2] + 10.68];
           const inside =
-            (1 - smooth(4.411, 4.686, Math.abs(v[2]))) *
-            (1 - smooth(5.934, 6.19, Math.abs(v[0])));
+            (1 - smooth(4.411, 4.686, Math.abs(v[2]))) * (1 - smooth(5.934, 6.19, Math.abs(v[0])));
           const hot =
             glow([-5.19 - v[0], 0.914 - v[1], -0.76 - v[2]], n) * 1.24 +
             glow([3.11 - v[0], 1.435 - v[1], -0.49 - v[2]], n) +
@@ -219,53 +204,30 @@ function bakeSurface(doc) {
               shade,
               add(
                 scale([2.14, 1.173, 0.416], hot),
-                scale(
-                  [0.37, 0.165, 0.062],
-                  Math.exp(-0.127 * (fx * fx + fz * fz)),
-                ),
+                scale([0.37, 0.165, 0.062], Math.exp(-0.127 * (fx * fx + fz * fz))),
               ),
             ),
           );
           c = mix(c, b, inside);
-          if (kind === 3 && dye[2] > 0.445 && dye[1] > 0.41)
-            c = [1, 0.63, 0.237];
+          if (kind === 3 && dye[2] > 0.445 && dye[1] > 0.41) c = [1, 0.63, 0.237];
         }
-        if (kind === 10 && dye[0] > 0.96 && dye[1] > 0.708 && dye[2] < 0.434)
-          c = [1, 0.676, 0.295];
+        if (kind === 10 && dye[0] > 0.96 && dye[1] > 0.708 && dye[2] < 0.434) c = [1, 0.676, 0.295];
         if (kind === 5) {
           const u = P[0];
           const band = Math.sin(
-            P[2] * 21 +
-              Math.sin(u * 1.747) +
-              0.57 * Math.cos(1.9 * P[2] - u * 2.3),
+            P[2] * 21 + Math.sin(u * 1.747) + 0.57 * Math.cos(1.9 * P[2] - u * 2.3),
           );
           const g =
             0.5 +
-            0.5 *
-              Math.sin(
-                P[2] * 5.85 +
-                  0.728 * Math.cos(u * 1.63) +
-                  0.222 * Math.sin(P[2] * 17),
-              );
+            0.5 * Math.sin(P[2] * 5.85 + 0.728 * Math.cos(u * 1.63) + 0.222 * Math.sin(P[2] * 17));
           const refl = Math.exp(-0.632 * Math.abs(P[0] - 4.22 + 0.54 * band));
-          c = mix(
-            [0.088, 0.255, 0.294],
-            [0.24, 0.486, 0.536],
-            0.55 + 0.234 * g + 0.113 * band,
-          );
-          c = add(
-            c,
-            scale([0.611, 0.304, 0.115], refl * smooth(0.12, 0.85, band)),
-          );
+          c = mix([0.088, 0.255, 0.294], [0.24, 0.486, 0.536], 0.55 + 0.234 * g + 0.113 * band);
+          c = add(c, scale([0.611, 0.304, 0.115], refl * smooth(0.12, 0.85, band)));
           c = scale(
             c,
             0.563 +
               0.437 *
-                smooth(
-                  1.184,
-                  2.834,
-                  Math.min(Math.abs(P[0] + 2.398), Math.abs(P[0] + 31) + 0.29),
-                ),
+                smooth(1.184, 2.834, Math.min(Math.abs(P[0] + 2.398), Math.abs(P[0] + 31) + 0.29)),
           );
         }
         if (kind === 6) c = scale(c, 0.892);
@@ -301,7 +263,7 @@ function bakeSurface(doc) {
     }
     if (!skip.has(name)) parts.push({ name, positions, colours });
   }
-  if (ix !== raw.length) throw Error("Unexpected village mesh layout");
+  if (ix !== raw.length) throw Error('Unexpected village mesh layout');
   return { parts, lamps };
 }
 
@@ -325,21 +287,12 @@ function bakeBelow(doc) {
     [13.716 - 2.19, 1.41, -14.478 - 2.41],
     [13.716 + 3.06, 2.13, -14.478 - 1.6],
   ];
-  const lamp = (v, n) =>
-    (0.26 + 0.74 * Math.max(0, dot(norm(v), n))) / (1 + 0.35 * dot(v, v));
+  const lamp = (v, n) => (0.26 + 0.74 * Math.max(0, dot(norm(v), n))) / (1 + 0.35 * dot(v, v));
   const parts = [];
   let ix = start;
   for (const [name, count] of desc) {
-    const originX = /^[FGHI] /.test(name)
-      ? WX
-      : name.startsWith("J ")
-        ? 15.24
-        : 0;
-    const originZ = name.startsWith("H ")
-      ? -VY
-      : name.startsWith("J ")
-        ? BY
-        : 0;
+    const originX = /^[FGHI] /.test(name) ? WX : name.startsWith('J ') ? 15.24 : 0;
+    const originZ = name.startsWith('H ') ? -VY : name.startsWith('J ') ? BY : 0;
     const positions = new Float32Array(count * 3);
     const colours = new Uint8Array(count * 4);
     const emissive = / glow$/.test(name);
@@ -349,11 +302,7 @@ function bakeBelow(doc) {
         raw.readInt16LE(ix + 2) / 1500,
         raw.readInt16LE(ix + 4) / 1500 + originZ,
       ];
-      let n = norm([
-        raw.readInt8(ix + 6),
-        raw.readInt8(ix + 7),
-        raw.readInt8(ix + 8),
-      ]);
+      let n = norm([raw.readInt8(ix + 6), raw.readInt8(ix + 7), raw.readInt8(ix + 8)]);
       const occ = clamp(raw.readInt8(ix + 9) / 127, 0, 1);
       const dye = [raw[ix + 10] / 255, raw[ix + 11] / 255, raw[ix + 12] / 255];
       if (n[1] < -0.5 && P[1] < 0.3) n = scale(n, -1);
@@ -368,8 +317,7 @@ function bakeBelow(doc) {
         [top * 0.04, top * 0.04, top * 0.04],
       );
       let warm = 0;
-      for (const l of roomLamps)
-        warm += lamp([l[0] - P[0], l[1] - P[1], l[2] - P[2]], n);
+      for (const l of roomLamps) warm += lamp([l[0] - P[0], l[1] - P[1], l[2] - P[2]], n);
       light = add(light, scale([1.9, 1.05, 0.3], Math.min(1.2, warm)));
       let c = emissive ? [1, 0.915, 0.573] : mul(scale(dye, occ), light);
       positions.set(P, i * 3);
@@ -377,10 +325,84 @@ function bakeBelow(doc) {
         colours[i * 4 + k] = Math.round(255 * toLinear(clamp(c[k], 0, 1)));
       colours[i * 4 + 3] = 255;
     }
-    if (!skip.test(name)) parts.push({ name, positions, colours });
+    if (skip.test(name) || /^F leaf (rim|upper)$/.test(name)) continue;
+    if (/^J (shell|rim|upper)$/.test(name)) {
+      // The study capped the west end of J. Open the junction with X at row 2.
+      let kept = 0;
+      for (let i = 0; i < count; i += 3) {
+        const xs = [0, 1, 2].map((j) => positions[(i + j) * 3]);
+        const zs = [0, 1, 2].map((j) => positions[(i + j) * 3 + 2]);
+        if (Math.min(...xs) < -2.1 && Math.max(...zs) > -23.5 && Math.min(...zs) < -22.2) continue;
+        positions.copyWithin(kept * 3, i * 3, i * 3 + 9);
+        colours.copyWithin(kept * 4, i * 4, i * 4 + 12);
+        kept += 3;
+      }
+      parts.push({
+        name,
+        positions: positions.slice(0, kept * 3),
+        colours: colours.slice(0, kept * 4),
+      });
+    } else parts.push({ name, positions, colours });
   }
-  if (ix !== raw.length) throw Error("Unexpected cellar mesh layout");
+  if (ix !== raw.length) throw Error('Unexpected cellar mesh layout');
+  addCulvert(parts);
   return { parts };
+}
+
+// Build the missing L-shaped passage in the same local frame as the cellar.
+function addCulvert(parts) {
+  const cells = new Set();
+  for (let row = 2; row <= 20; row++) cells.add('4,' + row);
+  for (let col = 5; col <= 8; col++) cells.add(col + ',2');
+  const layers = new Map();
+  function quad(layer, a, b, c, d, rgb) {
+    if (!layers.has(layer)) layers.set(layer, { positions: [], colours: [] });
+    const part = layers.get(layer);
+    for (const v of [a, b, c, a, c, d]) {
+      part.positions.push(...v);
+      part.colours.push(...rgb, 255);
+    }
+  }
+  for (const key of cells) {
+    const [col, row] = key.split(',').map(Number);
+    const x = (col - 10.5) * 1.524,
+      z = (row - 17.5) * 1.524;
+    const corners = [
+      [x, z],
+      [x + 1.524, z],
+      [x + 1.524, z + 1.524],
+      [x, z + 1.524],
+    ];
+    const at = ([u, v], h) => [u, h, v];
+    const tint = (row + col) % 2 ? [31, 33, 34] : [28, 30, 31];
+    quad('floor', ...corners.map((p) => at(p, 0)), tint);
+    quad('ceiling', ...corners.map((p) => at(p, 2.4)), [12, 13, 16]);
+    for (const [i, [dx, dz]] of [
+      [0, -1],
+      [1, 0],
+      [0, 1],
+      [-1, 0],
+    ].entries()) {
+      if (
+        cells.has([col + dx, row + dz].join(',')) ||
+        (col === 8 && dx === 1) ||
+        (row === 20 && dz === 1)
+      )
+        continue;
+      const a = corners[i],
+        b = corners[(i + 1) % 4];
+      const inset = ([u, v]) => [u - dx * 0.11, 0.76, v - dz * 0.11];
+      quad('shell', at(a, 0), at(b, 0), at(b, 0.76), at(a, 0.76), [22, 24, 29]);
+      quad('upper', at(a, 0.76), at(b, 0.76), at(b, 2.4), at(a, 2.4), [18, 19, 24]);
+      quad('rim', at(a, 0.76), at(b, 0.76), inset(b), inset(a), [54, 52, 49]);
+    }
+  }
+  for (const [layer, p] of layers)
+    parts.push({
+      name: 'X ' + layer,
+      positions: new Float32Array(p.positions),
+      colours: new Uint8Array(p.colours),
+    });
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -389,11 +411,11 @@ function writeGlb(file, parts) {
   const chunks = [];
   let offset = 0;
   const gltf = {
-    asset: { version: "2.0", generator: "BTB Copper Hen world pack" },
-    extensionsUsed: ["KHR_materials_unlit"],
+    asset: { version: '2.0', generator: 'BTB Copper Hen world pack' },
+    extensionsUsed: ['KHR_materials_unlit'],
     materials: [
       {
-        name: "Baked",
+        name: 'Baked',
         doubleSided: true,
         pbrMetallicRoughness: { metallicFactor: 0 },
         extensions: { KHR_materials_unlit: {} },
@@ -436,26 +458,21 @@ function writeGlb(file, parts) {
       bufferView: pv,
       componentType: 5126,
       count,
-      type: "VEC3",
+      type: 'VEC3',
       min,
       max,
     });
-    const cv = view(
-      Buffer.from(colours.buffer, colours.byteOffset, colours.byteLength),
-      34962,
-    );
+    const cv = view(Buffer.from(colours.buffer, colours.byteOffset, colours.byteLength), 34962);
     gltf.accessors.push({
       bufferView: cv,
       componentType: 5121,
       normalized: true,
       count,
-      type: "VEC4",
+      type: 'VEC4',
     });
     gltf.meshes.push({
       name,
-      primitives: [
-        { attributes: { POSITION: 2 * i, COLOR_0: 2 * i + 1 }, material: 0 },
-      ],
+      primitives: [{ attributes: { POSITION: 2 * i, COLOR_0: 2 * i + 1 }, material: 0 }],
     });
     gltf.nodes.push({ name, mesh: i });
   }
@@ -463,10 +480,7 @@ function writeGlb(file, parts) {
   gltf.buffers.push({ byteLength: bin.length });
   let json = Buffer.from(JSON.stringify(gltf));
   json = Buffer.concat([json, Buffer.alloc((4 - (json.length % 4)) % 4, 0x20)]);
-  const binPadded = Buffer.concat([
-    bin,
-    Buffer.alloc((4 - (bin.length % 4)) % 4),
-  ]);
+  const binPadded = Buffer.concat([bin, Buffer.alloc((4 - (bin.length % 4)) % 4)]);
   const header = Buffer.alloc(12);
   header.writeUInt32LE(0x46546c67, 0);
   header.writeUInt32LE(2, 4);
@@ -481,12 +495,60 @@ function writeGlb(file, parts) {
 }
 
 const surface = bakeSurface(docs.Village);
-writeGlb(path.join(out, "surface.glb"), surface.parts);
+writeGlb(path.join(out, 'surface.glb'), surface.parts);
 const below = bakeBelow(docs.Inn);
-writeGlb(path.join(out, "below.glb"), below.parts);
+writeGlb(path.join(out, 'below.glb'), below.parts);
 fs.writeFileSync(
-  path.join(out, "glows.json"),
+  path.join(out, 'glows.json'),
   JSON.stringify({ hall: lights, surface: surface.lamps }),
 );
-for (const f of fs.readdirSync(out))
-  console.log(f, fs.statSync(path.join(out, f)).size);
+for (const f of fs.readdirSync(out)) console.log(f, fs.statSync(path.join(out, f)).size);
+
+// Build standalone files per authorization group. The source GLBs are retained
+// for the offline viewer only. The server will not serve them or this index.
+require('node:child_process').execFileSync(process.execPath, [
+  path.join(__dirname, 'manifest.cjs'),
+  out,
+]);
+const manifest = JSON.parse(fs.readFileSync(path.join(out, 'world.json'), 'utf8'));
+const delivery = [];
+for (const [id, parts] of [
+  ['surface', surface.parts],
+  ['below', below.parts],
+]) {
+  const scene = manifest.scenes.find((s) => s.id === id);
+  const groups = new Map();
+  for (const part of parts) {
+    const name = part.name;
+    const object = Object.entries(manifest.objects).find(
+      ([, o]) => o.scene === id && o.nodes.includes(name),
+    )?.[0];
+    const region =
+      scene.revealedWith[name] ??
+      (id === 'surface'
+        ? /^(Inn|Bases09|Roof|Fire|Lights)$/.test(name)
+          ? 'common-room'
+          : /^Drain/.test(name)
+            ? 'rear-yard'
+            : object
+              ? undefined
+              : 'street'
+        : undefined);
+    if (id === 'below' && !region) throw Error('Missing region ' + name);
+    if (name === 'People') continue; // only session miniatures represent occupants
+    const key = JSON.stringify([object, region]);
+    if (!groups.has(key)) groups.set(key, { parts: [], regions: region ? [region] : [] });
+    groups.get(key).parts.push(part);
+  }
+  for (const group of groups.values()) {
+    const file = 'part-' + delivery.length + '.glb';
+    writeGlb(path.join(out, file), group.parts);
+    delivery.push({
+      scene: id,
+      file,
+      nodes: group.parts.map((p) => p.name),
+      regions: group.regions,
+    });
+  }
+}
+fs.writeFileSync(path.join(out, 'delivery.json'), JSON.stringify(delivery, null, 2) + '\n');

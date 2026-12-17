@@ -54,9 +54,9 @@
         "strongroom",
         "strongroom-passage",
         "treasurers-passage",
+        "culvert",
         "counting-room-spur",
-        "strongroom-spur",
-        "culvert"
+        "strongroom-spur"
       ],
       "revealedWith": {
         "A shell": "cask-cellar",
@@ -117,8 +117,6 @@
         "F flap": "workshop",
         "F floor": "workshop",
         "F kit": "workshop",
-        "F leaf rim": "workshop",
-        "F leaf upper": "workshop",
         "F north leaf rim": "workshop",
         "F north leaf upper": "workshop",
         "F rim": "workshop",
@@ -168,7 +166,12 @@
         "J stop1 rim": "treasurers-passage",
         "J stop1 upper": "treasurers-passage",
         "J upper": "treasurers-passage",
-        "J shell": "treasurers-passage"
+        "J shell": "treasurers-passage",
+        "X floor": "culvert",
+        "X ceiling": "culvert",
+        "X shell": "culvert",
+        "X upper": "culvert",
+        "X rim": "culvert"
       },
       "tableHidden": [
         "A ceiling",
@@ -189,8 +192,6 @@
         "E stop1 upper",
         "E upper",
         "F ceiling",
-        "F leaf rim",
-        "F leaf upper",
         "F north leaf upper",
         "F upper",
         "G ceiling",
@@ -208,7 +209,9 @@
         "J ceiling",
         "J stop0 upper",
         "J stop1 upper",
-        "J upper"
+        "J upper",
+        "X ceiling",
+        "X upper"
       ],
       "walkHidden": [
         "A rim",
@@ -222,7 +225,6 @@
         "E rim",
         "E stop0 rim",
         "E stop1 rim",
-        "F leaf rim",
         "F north leaf rim",
         "F rim",
         "G rim",
@@ -236,12 +238,27 @@
         "I stop1 rim",
         "J rim",
         "J stop0 rim",
-        "J stop1 rim"
+        "J stop1 rim",
+        "X rim"
       ],
       "hiddenWhileIn": {}
     }
   ],
   "objects": {
+    "yard-slab": {
+      "scene": "surface",
+      "nodes": ["DrainStone"],
+      "axis": "x",
+      "pivot": [0, 0, 0],
+      "openAngle": 0
+    },
+    "yard-drain": {
+      "scene": "surface",
+      "nodes": ["Drain"],
+      "axis": "x",
+      "pivot": [0, 0, 0],
+      "openAngle": 0
+    },
     "front-door": {
       "scene": "surface",
       "nodes": ["Door"],
