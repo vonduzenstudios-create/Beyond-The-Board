@@ -22,7 +22,7 @@ import {
 } from '@btb/session';
 import { WebSocketServer, type WebSocket } from 'ws';
 import { durableSession, type DurableSession } from './durable-session';
-import type { InviteHub } from './invite-hub';
+import { inviteSpend, type InviteHub } from './invite-hub';
 import { unplayableReason } from './players';
 import { worldFileHandler } from './world-files';
 import type { ServerGm } from './gm/runtime';
@@ -67,6 +67,7 @@ export interface GameServerOptions {
   /** One independently saved game, served only via the authenticated playtest listener. */
   readonly invitation?: {
     readonly hub: InviteHub;
+    readonly owner?: boolean;
     readonly key: string;
     readonly adventureId: string;
   };
@@ -188,12 +189,16 @@ export async function startGameServer(options: GameServerOptions): Promise<GameS
     .sort((a, b) => a.title.localeCompare(b.title) || a.id.localeCompare(b.id));
   const sendInfo = (socket: WebSocket): void => {
     if (options.gm) {
+      const info = options.gm.info();
       sendRaw(
         socket,
         encodeMessage({
           type: 'server-info',
           info: {
-            ...options.gm.info(),
+            ...info,
+            ...(options.invitation && !options.invitation.owner
+              ? { spend: inviteSpend(info.spend) }
+              : {}),
             adventures,
             ...(options.worldsRoot ? { worldToken: sockets.get(socket)?.token } : {}),
           },
@@ -391,7 +396,7 @@ export async function startGameServer(options: GameServerOptions): Promise<GameS
 
   const upgrade = (request: IncomingMessage, socket: Duplex, head: Buffer): void => {
     const refuse = (status: number, reason: string): void => {
-      socket.end(`HTTP/1.1 ${status} ${reason}\nConnection: close\n\n`);
+      socket.end(`HTTP/1.1 ${status} ${reason}\r\nConnection: close\r\n\r\n`);
     };
     const url = new URL(request.url ?? '/', 'http://server');
     if (url.pathname !== PLAY_PATH) return refuse(404, 'Not Found');

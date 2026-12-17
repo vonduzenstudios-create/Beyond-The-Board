@@ -169,6 +169,11 @@ export async function bootstrap({
       },
       onDrop: () => {
         const button = document.querySelector<HTMLButtonElement>('#entrance button');
+        if (invited) {
+          // Invalidate pending manifest and model results before accepting a new welcome.
+          ui.connection.value = 'connecting';
+          ui.server.value = undefined;
+        }
         if (invited && button) {
           button.disabled = true;
           button.onclick = null;
@@ -377,6 +382,12 @@ export async function bootstrap({
     } else arrive();
   };
   const failedWorld = (error: unknown): void => {
+    if (invited && gate?.isConnected && enter) {
+      enter.textContent = 'World unavailable. Reconnect to the host';
+      enter.disabled = false;
+      enter.onclick = () => window.location.reload();
+      return;
+    }
     gate?.remove();
     ui.arriving.value = false;
     console.error('[world] could not load the world pack', error);
@@ -420,11 +431,7 @@ export async function bootstrap({
         .then((pack) => {
           if (!request.current()) return;
           if (!pack || pack.manifest.locationId !== view.location.id) {
-            if (invited && gate?.isConnected && enter) {
-              enter.textContent = 'World unavailable. Reconnect to the host';
-              enter.disabled = false;
-              enter.onclick = () => window.location.reload();
-            }
+            if (invited) failedWorld(new Error('World unavailable'));
             return;
           }
           installWorld(pack, !sameLocation);
@@ -595,7 +602,7 @@ export async function bootstrap({
   });
   const gmSelection = createGmSelectionModel({
     profiles: [...content.gameMasters.values()],
-    ...(preview ? {} : { onlyProfile: 'aldric' }),
+    ...(gated ? { onlyProfile: 'aldric' } : {}),
     scenarios: [...content.comparisonScenarios.values()],
     view: ui.view,
     selectGameMaster: (gameMasterId) =>

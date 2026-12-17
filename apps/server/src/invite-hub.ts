@@ -2,6 +2,7 @@ import { randomBytes } from 'node:crypto';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import type { Duplex } from 'node:stream';
+import type { ServerInfo } from '@btb/protocol';
 import { z } from 'zod';
 import { WORLD_PATH } from './world-files';
 
@@ -18,6 +19,16 @@ export function playLink(server: string, key: string): string {
   page.hash = 'btb=' + inviteKey.parse(key);
   return page.href;
 }
+/** Never forward host-wide totals, warnings or limits to remote players. */
+export function inviteSpend(spend: ServerInfo['spend']): ServerInfo['spend'] {
+  return {
+    sessionOnly: true,
+    sessionUsd: spend.sessionUsd,
+    sessionLimitUsd: spend.sessionLimitUsd,
+    warnings: [],
+  };
+}
+
 interface Game {
   upgrade(request: IncomingMessage, socket: Duplex, head: Buffer): void;
   hasToken(token: string): boolean;
@@ -66,7 +77,7 @@ export class InviteHub {
         req.url !== '/play?player=player-1' ||
         req.method !== 'GET'
       ) {
-        socket.end('HTTP/1.1 403 Forbidden\nConnection: close\n\n');
+        socket.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n');
         return;
       }
       // The second offered protocol is never negotiated or forwarded.

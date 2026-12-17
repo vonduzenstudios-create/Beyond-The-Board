@@ -140,7 +140,7 @@ async function run(): Promise<void> {
       allowOrigin: (origin) => origin === PAGES_ORIGIN,
       worldsRoot: join(root, 'worlds'),
       gm,
-      invitation: { hub, key, adventureId },
+      invitation: { hub, key, adventureId, owner: i === 0 },
       newSession: () => ({
         adventureId,
         sessionId: 'invite-' + randomUUID(),

@@ -64,16 +64,25 @@ export const ServerInfoSchema = z.object({
     ),
   }),
   /** AI spend as the server's ledger counts it (settled, open and unknown), with the limits. */
-  spend: z.object({
-    monthUsd: UsdSchema,
-    dayUsd: UsdSchema,
-    sessionUsd: UsdSchema,
-    unknownUsd: UsdSchema,
-    monthlyLimitUsd: UsdSchema,
-    dailyLimitUsd: UsdSchema,
-    sessionLimitUsd: UsdSchema,
-    warnings: z.array(z.string()),
-  }),
+  spend: z.union([
+    z.object({
+      monthUsd: UsdSchema,
+      dayUsd: UsdSchema,
+      sessionUsd: UsdSchema,
+      unknownUsd: UsdSchema,
+      monthlyLimitUsd: UsdSchema,
+      dailyLimitUsd: UsdSchema,
+      sessionLimitUsd: UsdSchema,
+      warnings: z.array(z.string()),
+    }),
+    // Invites disclose the cost of this game only. The host keeps the full ledger.
+    z.object({
+      sessionOnly: z.literal(true),
+      sessionUsd: UsdSchema,
+      sessionLimitUsd: UsdSchema,
+      warnings: z.array(z.string()),
+    }),
+  ]),
 });
 export type ServerInfo = z.infer<typeof ServerInfoSchema>;
 

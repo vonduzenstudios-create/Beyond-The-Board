@@ -3,7 +3,7 @@ import { afterEach, it, expect } from 'vitest';
 import { WebSocket } from 'ws';
 import { encodeMessage, decodeServerMessage } from '@btb/protocol';
 import { memorySpendStore, SpendLedger, SpendLimitsSchema } from '@btb/gm';
-import { InviteHub, makeInviteKey, playLink, PAGES_ORIGIN } from '../src/invite-hub';
+import { InviteHub, inviteSpend, makeInviteKey, playLink, PAGES_ORIGIN } from '../src/invite-hub';
 import { startGameServer, type GameServer } from '../src/server';
 import { fixtureContent, fixtureSetup, tempSessionDir, selectGm } from './helpers';
 
@@ -100,6 +100,20 @@ it('isolates saves and commands, rejects an uninvited origin and rotates links o
     headers: { Origin: PAGES_ORIGIN },
   });
   expect(response.status).toBe(404);
+});
+
+it('sends only this game’s figures to a guest', () => {
+  const spend = inviteSpend({
+    dayUsd: 3,
+    monthUsd: 9,
+    sessionUsd: 0.12,
+    unknownUsd: 1,
+    monthlyLimitUsd: 40,
+    dailyLimitUsd: 5,
+    sessionLimitUsd: 2,
+    warnings: ['host account warning'],
+  });
+  expect(spend).toEqual({ sessionOnly: true, sessionUsd: 0.12, sessionLimitUsd: 2, warnings: [] });
 });
 
 it('applies reservations, releases and the round cap across independent GMs', () => {
