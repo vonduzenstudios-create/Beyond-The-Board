@@ -390,7 +390,7 @@ const CLIMBED =
 
 /** A condition, a hold-back or a question: the GM reads it, nothing moves on its own. */
 const HEDGED =
-  /\?|\b(?:only|if|unless|provided|but|except|once|until|when|whenever|assuming|as long as|maybe|perhaps|might|not|never|n't)\b|n't\b/;
+  /\?|[.!]\s+\S|[,;]|\b(?:and|or|then|also|after|before|later|tomorrow|only|if|unless|provided|but|except|once|until|when|whenever|assuming|as long as|maybe|perhaps|might|not|never)\b|n't\b/;
 
 const VERTICAL_MOVEMENT =
   /^(?:\/me\s+)?(?:(?:i|we)\s+(?:\w+ly\s+)?)?(?:go\s+(?:down|up|out)|walk\s+(?:down|up|out)|step\s+(?:down|out)|head\s+(?:down|up|out)|climb\s+(?:down|up|in|into|through|out)|descend|clamber\s+(?:down|up|in|into|through))\b/;

@@ -84,6 +84,7 @@ describe('the mock GM takes a job offered in plain words', () => {
     ['I tell the guard I will bring them back.', ['guard']],
     // An acceptance with the goal restated after it (slice browser run).
     ["Hero, I'll take the errand. I'll find the thief and deal with your goblin.", ['guard']],
+    ["I'll take the errand. I'll find the thief and the guard.", ['guard']],
     ["I'll take the errand. Count on me.", ['guard']],
   ] as const) {
     it(`"${text}"`, async () => {
@@ -113,6 +114,7 @@ describe('the mock GM takes a job offered in plain words', () => {
       'conditional (review of PR 101)',
     ],
     ["I'll take the errand. I cast a spell.", ['guard'], 'a second action (review 2 of PR 101)'],
+    ["I'll take the errand. I'll find the thief and the guard must pay me.", ['guard'], 'demand'],
     ["I'll take the errand. I leave the room.", ['guard'], 'leaving'],
     ["I'll take the errand. Pay me ten coins.", ['guard'], 'a demand for payment'],
     ["I'll take the errand. I'll take a nap.", ['guard'], 'a promise that is no goal'],
@@ -204,6 +206,10 @@ describe('a statement that names a topic is heard, not answered (review 2 of PR 
 
   for (const line of [
     "I promise I'll catch the missing thief.",
+    "I promise I'll ask about the missing thief tomorrow.",
+    'I will not ask about the missing thief.',
+    "I'll ask about the pay tomorrow.",
+    'I do not ask about the pay.',
     'I will get you your pay.',
     'The missing thief will be caught.',
   ]) {
@@ -276,6 +282,9 @@ describe('promises and going places (slice browser run)', () => {
       // Climbing something, even towards a known room, is an attempt for the GM; so is a way
       // that is not there. Neither is promised (review of PR 101).
       for (const line of [
+        'I climb down into the arch. I search the desk.',
+        'I climb down into the arch after the bell rings.',
+        'I climb down into the arch and open the chest.',
         'I climb up the wall.',
         'I climb up the wall into the den.',
         'I climb down the ladder.',

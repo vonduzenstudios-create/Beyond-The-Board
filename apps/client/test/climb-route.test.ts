@@ -68,6 +68,9 @@ describe('climbing from the chat box to the session', () => {
     'I climb down the ladder.',
     'I climb down into the study only if it is safe.',
     'I climb down into the study?',
+    'I climb down into the study. I search the desk.',
+    'I climb down into the study after the bell rings.',
+    'I climb down into the study and open the chest.',
   ]) {
     it(`"${line}" goes to the GM as an attempt, and nobody moves`, () => {
       const t = table();

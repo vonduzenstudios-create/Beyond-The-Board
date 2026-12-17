@@ -945,6 +945,14 @@ export function localRuling(
   // Beyond a look at the room, a question is the GM's to answer: it never works a mechanism,
   // finds a secret or walks anywhere by itself.
   if (isQuestion(record.text)) return undefined;
+  // A second action or condition needs adjudication as part of the same request.
+  if (
+    VERTICAL_PHRASE.test(text) &&
+    /\?|[.!]\s+\S|[,;]|\b(?:and|or|then|also|after|before|later|tomorrow|only|if|unless|provided|but|except|once|until|when|whenever|assuming|as long as|maybe|perhaps|might|not|never)\b|n't\b/.test(
+      text,
+    )
+  )
+    return undefined;
   const nearby = nearbyObjects(world, state, record);
 
   // 2. A known working mechanism, used. The object the player aimed at decides; without one, the
