@@ -226,15 +226,18 @@ export function endEncounterEvents(
   world: SessionWorld,
   state: SessionState,
   outcome: EncounterOutcome,
+  stalemate = false,
 ): PendingEvent[] {
   const encounter = state.encounter!;
   const authored = world.adventure.encounters.find((e) => e.id === encounter.encounterId);
   // The party won against everyone it could see, but an authored foe it never saw is still
   // there: the fight it saw is over, the encounter is not. It is not recorded as ended and sets
   // nothing, so it can start again once that foe is found. Only the server knows (ADR 0035).
+  // A stalemate is the same: nobody left can reach anybody, so the fight stops, unsettled.
   const unfinished =
-    (outcome === 'victory' || outcome === 'foes-fled') &&
-    hiddenFoesRemain(world, state, authored?.foes ?? []);
+    stalemate ||
+    ((outcome === 'victory' || outcome === 'foes-fled') &&
+      hiddenFoesRemain(world, state, authored?.foes ?? []));
   const events: PendingEvent[] = [
     {
       type: 'EncounterEnded',
@@ -313,6 +316,8 @@ export function continueCombat(
     events.push(...more);
     current = applyPending(current, more);
   };
+  // Automated turns in a row in which nobody moved or attacked.
+  let idle = 0;
   for (let step = 0; step < MAX_STEPS; step += 1) {
     const encounter = current.encounter;
     if (!encounter || encounter.roll) return events;
@@ -363,13 +368,30 @@ export function continueCombat(
     }
     // A player's turn waits for the player.
     if (!automated(current, turn.creatureId)) return events;
-    push(...automatedTurnEvents(world, current, at));
+    const acted = automatedTurnEvents(world, current, at);
+    push(...acted);
     if (!current.encounter) return events;
     if (current.encounter.roll) return events;
+    idle = acted.some((event) => PROGRESS.has(event.type)) ? 0 : idle + 1;
+    // Only automated combatants are left and a whole round went by with nobody able to move or
+    // attack (a wall or a closed door between them): the fight stops, unsettled, instead of
+    // turning forever (ADR 0035).
+    if (idle >= current.encounter.order.length) {
+      push(...endEncounterEvents(world, current, 'stopped', true));
+      return events;
+    }
     if (!outcomeOf(world, current)) push(...nextTurnEvents(world, current));
   }
-  throw new Error('Combat did not settle: too many automated turns in one submission');
+  // A backstop: a fight of automated combatants that still has not settled stops the same way,
+  // so the command that set it going is never lost.
+  if (current.encounter && !current.encounter.roll) {
+    push(...endEncounterEvents(world, current, 'stopped', true));
+  }
+  return events;
 }
+
+/** What counts as something happening on an automated turn. */
+const PROGRESS: ReadonlySet<string> = new Set(['CreatureMoved', 'AttackRolled', 'CombatantFled']);
 
 /**
  * After any accepted command (ADR 0035), once the GM is free: when the creature whose roll or turn

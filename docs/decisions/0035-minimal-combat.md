@@ -48,7 +48,10 @@ validated by the session like every other consequence, and honest about what it 
 6. **Retreat and end.** With the retreat rule, once that share of the foes is down the standing
    ones move toward the region on their turns and leave the board (`CombatantFled` then the
    existing `NpcDeparted`); cornered, they fight. The fight ends as `victory` (no foe standing or
-   left), `foes-fled` (some fled), `defeat` (no party combatant standing) or `stopped`.
+   left), `foes-fled` (some fled), `defeat` (no party combatant standing) or `stopped`. When only
+   automated combatants are left standing and a whole round passes with nobody able to move or
+   attack (a wall between them), the fight stops, unsettled (`stopped`, not recorded as ended),
+   instead of turning forever; the command that led there is kept.
 7. **Secrets stay on the server.** Foes' Hit Points and AC never reach a player; players see a
    health word (unhurt, hurt, bloodied, down) and the damage dealt, never a foe's running total
    or maximum (projection drops them from `DamageDealt`). Party combatants show numbers. Only foes
@@ -74,12 +77,17 @@ validated by the session like every other consequence, and honest about what it 
    call too); combat choices wait while the GM decides; during a fight a character in it may
    still talk or read someone (`talk`, `insight`), but any other action for the GM is refused
    until the fight is over, and nothing goes to the GM from anywhere while a combat roll waits.
+   Talking is not acting: the GM's ruling for someone in the fight applies no authored
+   interaction (with or without a check) and changes only what people know, say and feel
+   (`tell`, `discovery`, `npc-attitude`); anything else is refused, and the words are still
+   answered.
    A move by a combatant waits behind the GM like any consequential command and is judged by the
    fight's limits when released. While the GM decides, the fight itself holds: no automated turn,
    no automatic roll at a deadline, no moving past a character a correction left at 0. Hit Point
    corrections are still taken (ADR 0032); the fight goes on from where it held after the next
    accepted command once the GM is free (`settleCombatEvents`).
-10. **Down means down.** A character at 0 Hit Points cannot move, act or declare anything, in a
+10. **Down means down.** A character at 0 Hit Points cannot move, act, declare anything or help
+    with someone else's check (no Help Advantage, even if they went down after offering it), in a
     fight or after it, until healed or corrected. When a Hit Point correction leaves the creature
     whose turn or roll it is at 0, the fight moves on past it (its attack or damage roll lapses
     with the turn) or ends.

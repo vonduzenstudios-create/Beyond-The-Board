@@ -183,7 +183,8 @@ function participantProblem(
   }
   if (characterId === record.actorId)
     return reject('not-now', 'The actor cannot assist themselves.');
-  if (character.effects.includes('knocked-out'))
+  // Down means down (ADR 0035): at 0 Hit Points a character neither helps nor joins in.
+  if (character.effects.includes('knocked-out') || isDown(world, character))
     return reject('precondition-failed', 'That character cannot act.');
   const actor = state.creatures[record.actorId];
   if (!actor || actor.locationId !== character.locationId) {

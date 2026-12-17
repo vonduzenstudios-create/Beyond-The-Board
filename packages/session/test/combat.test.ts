@@ -1487,6 +1487,13 @@ describe('choices bound to one turn of one fight (review round 2)', () => {
       }),
       'not-your-turn',
     );
+    t.rejected(
+      t.player('host', {
+        type: 'EnterRegion',
+        payload: { characterId: 'hero-1', regionId: 'tunnel', turnId: first },
+      }),
+      'not-your-turn',
+    );
     const second = gmStart(t, 'second');
     expect(t.state.encounter!.round).toBe(1);
     expect(second).not.toBe(first);
@@ -1503,6 +1510,12 @@ describe('choices bound to one turn of one fight (review round 2)', () => {
         type: 'MoveCharacter',
         payload: { characterId: 'hero-1', destination: { col: 2, row: 2 } },
       },
+      // "Enter the tunnel" in chat is bound the same way.
+      {
+        type: 'EnterRegion',
+        payload: { characterId: 'hero-1', regionId: 'tunnel', turnId: first },
+      },
+      { type: 'EnterRegion', payload: { characterId: 'hero-1', regionId: 'tunnel' } },
     ] as const) {
       t.rejected(t.player('host', late), 'not-your-turn');
     }
@@ -1602,5 +1615,212 @@ describe('the fight waits for the GM everywhere (review round 2)', () => {
     // Once the GM is free, the fight goes on past the character at 0 Hit Points.
     expect(t.eventTypes(done)).toContain('CombatTurnStarted');
     expect(t.state.encounter?.turn?.creatureId).not.toBe('hero-1');
+  });
+});
+
+// Follow-up review (owner comment on #100 and Codex): talk that tries to act, help from someone
+// down, and a fight nobody left can finish.
+
+describe('talking is not acting in a fight (review follow-up)', () => {
+  const bundle = content({
+    adventure: arena({
+      objects: [
+        {
+          id: 'lever',
+          name: 'Lever',
+          description: 'An iron lever set in the wall.',
+          locationId: 'pit',
+          place: { kind: 'feature', cell: [2, 1] },
+          state: 'closed',
+        },
+      ],
+      state: [
+        {
+          id: 'pit-rats',
+          label: 'Rats in the pit',
+          values: ['nesting', 'gone'],
+          initial: 'nesting',
+          visibility: 'gm',
+          setBy: 'gm',
+        },
+        {
+          id: 'gate',
+          label: 'Gate',
+          values: ['closed', 'open'],
+          initial: 'closed',
+          visibility: 'party',
+          setBy: 'authored',
+        },
+      ],
+      interactions: [
+        {
+          id: 'pull-lever',
+          on: { object: 'lever' },
+          label: 'Pull the lever',
+          words: ['pull'],
+          purpose: 'operate',
+          resolution: 'no-roll',
+          success: [{ category: 'set-state', id: 'gate', value: 'open' }],
+          provenance: 'homebrew',
+        },
+        {
+          id: 'heave-lever',
+          on: { object: 'lever' },
+          label: 'Heave the stiff lever',
+          words: ['heave'],
+          purpose: 'operate',
+          resolution: { check: { ability: 'strength', skill: 'athletics', dc: 12 } },
+          success: [{ category: 'set-state', id: 'gate', value: 'open' }],
+          provenance: 'homebrew',
+        },
+      ],
+    }),
+  });
+
+  for (const intentType of ['talk', 'insight'] as const) {
+    it(`refuses a lever pulled by ${intentType} off turn, checked or not, and keeps the words`, () => {
+      const t = table(1, bundle);
+      startFight(t, { 'hero-1': 20, 'hero-2': 1 });
+      expect(t.state.encounter!.turn!.creatureId).toBe('hero-1');
+      const turn = t.state.encounter!.turn;
+      const a = t.declare('guest', 'hero-2', intentType, ['lever'], 'I pull the lever.')!;
+      const ref = t.start(a, 'adjudication');
+      t.rejected(
+        t.gm({
+          type: 'ResolveWithoutRoll',
+          payload: { ref, consequences: [], purpose: 'operate', interactionId: 'pull-lever' },
+        }),
+        'out-of-bounds',
+      );
+      t.rejected(
+        t.gm({ type: 'CommitCheck', payload: { ref, interactionId: 'heave-lever' } }),
+        'out-of-bounds',
+      );
+      t.rejected(
+        t.gm({
+          type: 'ResolveWithoutRoll',
+          payload: {
+            ref,
+            consequences: [{ category: 'set-state', id: 'gate', value: 'open' }],
+            purpose: 'other',
+          },
+        }),
+        'out-of-bounds',
+      );
+      expect(t.state.adventureState['gate']?.value ?? 'closed').toBe('closed');
+      const types = t.session.getEventLog().map((r) => r.event.type);
+      expect(types).not.toContain('RollRequested');
+      expect(types).not.toContain('InteractionResolved');
+      // What the character says is still answered.
+      t.ok(
+        t.gm({
+          type: 'ResolveWithoutRoll',
+          payload: { ref, consequences: [], purpose: 'converse' },
+        }),
+      );
+      t.narrateAndComplete(a);
+      expect(t.state.encounter!.turn).toEqual(turn);
+    });
+  }
+});
+
+describe('help from someone at 0 Hit Points (review follow-up)', () => {
+  const zero = (t: Table) =>
+    t.ok(
+      t.player('guest', {
+        type: 'CorrectCharacterResource',
+        payload: { characterId: 'hero-2', resource: { kind: 'hit-points' }, expended: 12 },
+      }),
+    );
+  const perception = {
+    ability: 'wisdom' as const,
+    skill: 'perception' as const,
+    permitted: [],
+    outcomes: { success: [], failure: [] },
+  };
+  const help = (t: Table, a: number) =>
+    t.player('guest', {
+      type: 'Assist',
+      payload: { adjudicationId: a, characterId: 'hero-2', kind: 'assist', text: 'I help.' },
+    });
+
+  it('refuses the help of a character who is down', () => {
+    const t = table();
+    zero(t);
+    const a = t.declare('host', 'hero-1', 'search', [], 'I look around the pit.')!;
+    t.rejected(help(t, a), 'precondition-failed');
+  });
+
+  it('gives no Advantage for help from someone who went down before the roll', () => {
+    const t = table();
+    const a = t.declare('host', 'hero-1', 'search', [], 'I look around the pit.')!;
+    t.ok(help(t, a));
+    zero(t);
+    t.ok(t.commit(a, perception));
+    expect(t.record(a).request!.edges ?? []).toEqual([]);
+  });
+});
+
+describe('a fight nobody left can finish (review follow-up)', () => {
+  /** One room cut in two by a wall: the rat on one side, the heroes on the other. */
+  const bundle = content({
+    adventure: arena({
+      locations: [
+        {
+          id: 'pit',
+          name: 'Pit',
+          map: {
+            layout: ['#######', '#AA#AA#', '#######'],
+            regions: { A: { id: 'floor', name: 'Floor' } },
+          },
+        },
+      ],
+      placements: [
+        {
+          entityId: 'hero-1',
+          templateId: 'hero',
+          locationId: 'pit',
+          cell: [1, 1],
+          faction: 'party',
+        },
+        {
+          entityId: 'hero-2',
+          templateId: 'fighter',
+          locationId: 'pit',
+          cell: [2, 1],
+          faction: 'party',
+        },
+        ratAt('rat-1', [5, 1]),
+      ],
+      encounters: [
+        { id: 'rats', name: 'Rat', locationId: 'pit', foes: ['rat-1'], provenance: 'homebrew' },
+      ],
+    }),
+  });
+
+  it('stops, unsettled, when only automated combatants are left and none can reach another', () => {
+    const t = new Table({
+      seed: 1,
+      content: bundle,
+      players: [{ playerId: 'host', displayName: 'Host', isHost: true, characterIds: ['hero-1'] }],
+    });
+    t.ok(t.player('host', { type: 'StartEncounter', payload: { characterId: 'hero-1' } }));
+    rollPending(t, d20(20));
+    untilTurnOf(t, 'hero-1');
+    // hero-1 goes down; hero-2 (nobody plays it) and the rat cannot reach each other.
+    t.ok(
+      t.player('host', {
+        type: 'CorrectCharacterResource',
+        payload: { characterId: 'hero-1', resource: { kind: 'hit-points' }, expended: 12 },
+      }),
+    );
+    expect(t.state.creatures['hero-1']!.expended?.hitPointsLost).toBe(12);
+    expect(t.state.encounter).toBeNull();
+    const ended = t.session.getEventLog().filter((r) => r.event.type === 'EncounterEnded');
+    expect(ended.map((r) => r.event.payload)).toMatchObject([
+      { outcome: 'stopped', unfinished: true },
+    ]);
+    expect(t.state.encountersEnded).toEqual([]);
+    expect(JSON.stringify(t.session.eventsFor('host', 0))).not.toContain('unfinished');
   });
 });

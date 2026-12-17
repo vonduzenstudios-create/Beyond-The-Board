@@ -666,6 +666,45 @@ function outsideBounds(
  * advantage, permitted consequences with bounds and a default outcome per result. No die is
  * rolled; the record waits for the player. Help can no longer be added.
  */
+/** What a ruling for someone in a fight may change: what people know, say and feel. */
+const FIGHT_RULING_CATEGORIES: ReadonlySet<string> = new Set(['tell', 'discovery', 'npc-attitude']);
+
+/**
+ * During a fight (ADR 0035) a character there may only talk or read someone, so the ruling for
+ * it performs no authored interaction (a lever "pulled" by talking) and changes nothing but what
+ * people know, say and feel. The GM answers the words, or declines the rest.
+ */
+function fightRulingProblem(
+  state: SessionState,
+  record: AdjudicationRecord,
+  interactionId: string | undefined,
+  items: readonly { readonly category: string }[],
+): HandlerOutcome | undefined {
+  const encounter = state.encounter;
+  const actor = state.creatures[record.actorId];
+  if (!encounter || !actor || actor.locationId !== encounter.locationId) return undefined;
+  if (interactionId !== undefined) {
+    return reject(
+      'out-of-bounds',
+      labelled(
+        'purpose',
+        `In a fight the character can only talk or read someone; ${interactionId} is an action the fight has no rule for. Answer what they say, or decline the rest.`,
+      ),
+    );
+  }
+  const other = items.find((item) => !FIGHT_RULING_CATEGORIES.has(item.category));
+  if (other) {
+    return reject(
+      'out-of-bounds',
+      labelled(
+        'purpose',
+        `In a fight the character can only talk or read someone: a ${other.category} change is not part of that. Answer what they say, or decline the rest.`,
+      ),
+    );
+  }
+  return undefined;
+}
+
 export const commitCheck: CommandDefinition<'CommitCheck'> = {
   issuers: { gm: true },
   notPermitted: 'Only the GM commits checks.',
@@ -674,6 +713,13 @@ export const commitCheck: CommandDefinition<'CommitCheck'> = {
     if (!checked.ok) return { ok: false, rejection: checked.rejection };
     const record = checked.value;
     const { interactionId } = command.payload;
+    const proposed = command.payload.check;
+    const fight = fightRulingProblem(state, record, interactionId, [
+      ...(proposed?.permitted ?? []),
+      ...(proposed?.outcomes.success ?? []),
+      ...(proposed?.outcomes.failure ?? []),
+    ]);
+    if (fight) return fight;
     if (interactionId !== undefined) {
       return commitInteraction(world, state, record, interactionId, command.payload.check, at);
     }
@@ -938,6 +984,8 @@ export const resolveWithoutRoll: CommandDefinition<'ResolveWithoutRoll'> = {
     if (!checked.ok) return { ok: false, rejection: checked.rejection };
     const record = checked.value;
     const { consequences, purpose, interactionId } = command.payload;
+    const fight = fightRulingProblem(state, record, interactionId, consequences);
+    if (fight) return fight;
     if (interactionId !== undefined) {
       return resolveInteraction(world, state, record, interactionId, consequences, purpose, at);
     }
