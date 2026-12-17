@@ -682,9 +682,7 @@ function fightRulingProblem(
   items: readonly { readonly category: string }[],
 ): HandlerOutcome | undefined {
   const encounter = state.encounter;
-  const inFight = actorIds.some(
-    (id) => state.creatures[id]?.locationId === encounter?.locationId,
-  );
+  const inFight = actorIds.some((id) => state.creatures[id]?.locationId === encounter?.locationId);
   if (!encounter || !inFight) return undefined;
   if (interactionId !== undefined) {
     return reject(
