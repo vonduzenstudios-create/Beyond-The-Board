@@ -155,14 +155,36 @@ describe('the baseline pin', () => {
     expect(baselineProblems(broken, broken).length).toBeGreaterThan(0);
   });
 
-  it('never reads trees from an enclosing repository for a plain content folder', () => {
+  it('pins content kept in a folder of the engine repository', () => {
     const { engine, inputs } = setup();
-    const plain = join(engine, 'content-private');
-    write(plain, { 'adventures/demo/adventure.json': '{}' });
+    const inRepo = join(engine, 'content-private');
+    write(inRepo, { 'adventures/demo/adventure.json': '{}', 'creatures/c.json': '{}' });
     git(engine, 'add', '-A');
     commit(engine);
-    const current = baselineOf(inputs({ contentRoot: plain }));
-    expect(current['contentTree']).toBe('unreadable');
+    const pin = baselineOf(inputs({ contentRoot: inRepo }));
+    expect(pin['contentTree']).toEqual({
+      adventures: git(engine, 'rev-parse', 'HEAD:content-private/adventures'),
+      creatures: git(engine, 'rev-parse', 'HEAD:content-private/creatures'),
+    });
+    expect(pinnable(pin)).toBe(true);
+    expect(baselineProblems(pin, baselineOf(inputs({ contentRoot: inRepo })))).toEqual([]);
+
+    write(inRepo, { 'adventures/demo/adventure.json': '{"v":2}' });
+    expect(pinnable(baselineOf(inputs({ contentRoot: inRepo })))).toBe(false);
+    git(engine, 'add', '-A');
+    commit(engine);
+    const changed = baselineOf(inputs({ contentRoot: inRepo }));
+    expect(baselineProblems(pin, changed).join()).toMatch(/contentTree/);
+  });
+
+  it('never pins a content folder git does not track', () => {
+    const { engine, inputs } = setup();
+    const untracked = join(engine, 'loose-content');
+    write(untracked, { 'adventures/demo/adventure.json': '{}' });
+    writeFileSync(join(engine, '.gitignore'), 'loose-content/\n');
+    commit(engine);
+    const current = baselineOf(inputs({ contentRoot: untracked }));
+    expect(current['contentTree']).toEqual({ adventures: 'absent', creatures: 'absent' });
     expect(pinnable(current)).toBe(false);
   });
 

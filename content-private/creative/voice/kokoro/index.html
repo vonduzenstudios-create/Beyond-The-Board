@@ -1,0 +1,252 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Voice Lab • Beyond the Board</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#f3ead4;background:radial-gradient(ellipse at 20% 0%,#1c3e39,transparent 62%),#0c1517;min-height:100vh;font:16px/1.5 system-ui;color-scheme:dark}
+main{max-width:1060px;margin:auto;padding:5vh 4%}header,.row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+b,label,small{font:600 11px/1.5 system-ui;color:#dfbf84;letter-spacing:2px;text-transform:uppercase}
+h1{font:normal clamp(44px,7vw,72px) Georgia;margin:6px 0 24px;letter-spacing:-2px}
+nav{display:grid;grid-template-columns:repeat(4,1fr);gap:9px}button,select,input,textarea{font:inherit;border:1px solid #455653;border-radius:7px;background:#112325;padding:11px 14px;color:inherit;max-width:100%}
+button{cursor:pointer}button:hover,button[aria-pressed=true]{border-color:#eac382;background:#33423b}nav button{text-align:left;font:19px Georgia;padding:16px}small{display:block;font-size:10px;letter-spacing:1px;margin-top:7px;color:#aac3ba}
+section{display:grid;grid-template-columns:1fr 2fr;border:1px solid #40544e;border-radius:12px;background:#142424eb;margin:18px 0;overflow:hidden}
+aside,article{padding:26px;min-width:0}aside{background:#0d1b1c99}select,input,textarea{width:100%;margin:7px 0 16px}textarea{font:23px/1.45 Georgia;background:#0d191a;resize:vertical;min-height:150px;color:#fff1d6;padding:18px}
+p,output{font-size:14px;color:#b2cac2;margin:0 0 18px}#play{background:#edca8c;color:#1b2927;font-weight:700;flex:1}button:disabled{opacity:.5;cursor:default}output{display:block;margin:16px 0 0;color:#efce93}
+#history div{border-bottom:1px solid #344843;padding:13px 0;font-size:14px}#history span{overflow-wrap:anywhere}#history button{padding:4px 10px}svg{width:180px;height:52px;stroke:#c6a875;stroke-width:2}
+@media(max-width:740px){nav{grid-template-columns:1fr 1fr}section{grid-template-columns:1fr}aside,article{padding:16px}svg{width:95px}nav button{padding:12px;font-size:17px}}
+</style>
+<main>
+<header><div><b>Beyond the Board &nbsp; / &nbsp; Audio 03 · Local server</b><h1>Voice Lab</h1></div><svg id="wave" viewBox="0 0 180 52" aria-hidden="true"></svg></header>
+<nav id="tabs" aria-label="Voice engines"></nav>
+<section>
+<aside>
+<label for="gm">Game master</label><select id="gm"></select>
+<p id="tone"></p>
+<label for="scene">Audition scene</label><select id="scene"></select>
+<label for="line">Speaker &amp; cue</label><select id="line"></select>
+<label for="voice">Casting</label><div id="cast"></div>
+<p id="tip"></p>
+</aside>
+<article>
+<div class="row"><b id="speaker"></b><small id="count"></small></div>
+<textarea aria-label="Audition script" id="script" maxlength="500"></textarea>
+<div class="row"><button id="play">▶ &nbsp; Play line</button><button id="all">Play scene</button><button id="stop" disabled>■ Stop</button></div>
+<output id="state" role="status">If controls stay blank, download the HTML and open it in Chrome or Edge outside the preview.</output>
+<div class="row" style="margin-top:18px"><button id="check">Test sound</button><button id="load">Load Kokoro</button></div>
+<output id="diagnostic" style="overflow-wrap:anywhere;color:#aac3ba"></output>
+<audio id="replay" controls hidden style="width:100%;margin-top:12px"></audio>
+</article></section>
+<div class="row"><b>Recent takes</b><button id="clear">Clear</button></div>
+<div id="history"></div>
+</main>
+
+<script type="module">
+const $=id=>document.getElementById(id);
+for(let x=2;x<180;x+=5){
+ const h=2+Math.abs(Math.sin(x*.13)*Math.sin(x*.023)*22);
+ $('wave').innerHTML+='<path d="M'+x+' '+(26-h)+'v'+2*h+'"/>';
+}
+const masters=[
+ ['Aldric','Deep, articulate and measured','bm_george'],
+ ['Seraphina','Warm, elegant and expressive','bf_emma'],
+ ['Grimble','Playful, quick and mischievous','am_fenrir'],
+ ['Morvane','Ominous and restrained','bm_lewis'],
+ ['Magnus','Theatrical and commanding','am_michael']
+];
+const scenes=[
+ ['The last guest',['GM','Narration','The inn falls silent. A serving girl sets down three cups at your table. There are only two of you.'],
+ ['Innkeeper','Dry humor','The third one’s for the ghost. Best tipper in the village.'],
+ ['Innkeeper','Fear','Wait. Did you see that? The cup just moved.'],
+ ['GM','Suspense','A wet ring spreads across the wood. Slowly, a fourth cup slides into view.']],
+ ['Under the floorboards',['GM','Atmosphere','Something scratches at the underside of the cellar stairs. Three short strokes. A pause. Then three more.'],
+ ['Ratcatcher','Whisper','Keep that lantern low. They know what a shadow means.'],
+ ['Innkeeper','Anger','You swore you cleared this place out!'],
+ ['Ratcatcher','Uneasy humor','I did. Nobody paid me to keep them out.']],
+ ['The toll bell',['GM','Urgency','The bell splits the night. Across the square, every door swings open at once.'],
+ ['Bell keeper','Panic','Get back! I cut that rope myself, three winters ago!'],
+ ['GM','Quiet reveal','High above you, a small hand reaches out and stills the bell.']]
+];
+const engines={kokoro:'Kokoro 82M',browser:'Browser',inworld:'Inworld TTS-2',eleven:'Eleven v4 Turbo'};
+const local=['af_heart','af_bella','af_nicole','am_fenrir','am_michael','bf_emma','bf_isabella','bm_george','bm_lewis'];
+let provider='kokoro',status={},active,model;
+const memory=new Map();
+const storage={getItem(k){try{return localStorage.getItem(k)??memory.get(k)}catch{return memory.get(k)}},
+setItem(k,v){memory.set(k,v);try{localStorage.setItem(k,v)}catch{}}};
+const gm=()=>masters[+$('gm').value],scene=()=>scenes[+$('scene').value],cue=()=>scene()[+$('line').value];
+const role=c=>c[0]==='GM'?gm()[0]:c[0];
+const key=c=>'btb-voice-1-'+provider+'-'+role(c);
+const voices=()=>window.speechSynthesis?.getVoices().filter(v=>v.lang.startsWith('en'))||[];
+function casting(c){
+ const saved=storage.getItem(key(c));
+ if(provider==='browser')return voices().find(v=>v.name===saved)?.name||voices()[0]?.name||'System default';
+ return saved||(provider==='kokoro'?(c[0]==='GM'?gm()[2]:{'Innkeeper':'am_michael','Bell keeper':'af_bella','Ratcatcher':'bm_lewis'}[c[0]]):provider==='inworld'?'Ashley':'');
+}
+function options(el,items){el.replaceChildren(...items.map(([v,t])=>new Option(t,v)))}
+options($('gm'),masters.map(([name],i)=>[i,name]));
+options($('scene'),scenes.map(([name],i)=>[i,name]));
+function lines(i=1){
+ options($('line'),scene().slice(1).map((c,j)=>[j+1,role(c)+' · '+c[1]]));
+ $('line').value=i;render();
+}
+function info(){
+ $('load').hidden=provider!=='kokoro';
+ const amount=s=>provider==='inworld'?s*.000025:provider==='eleven'?s*.00004:0;
+ const n=cue()[2].length;
+ $('count').textContent=n+' chars'+(amount(n)?' · ~$'+amount(n).toFixed(4):'');
+ $('play').disabled=!cue()[2].trim()||(!status[provider]&&!['kokoro','browser'].includes(provider));
+ $('all').disabled=$('play').disabled||scene().slice(1).some(c=>!c[2].trim());
+}
+function render(){
+ stop();
+ $('tabs').replaceChildren();
+ for(const [id,title] of Object.entries(engines)){
+  const b=document.createElement('button');b.textContent=title;
+  const tag=document.createElement('small');tag.textContent=id==='browser'?'Baseline':id==='kokoro'?'Local · Free':status[id]?'API · Metered':'Key required';
+  b.append(tag);b.setAttribute('aria-pressed',id===provider);b.onclick=()=>{provider=id;render()};$('tabs').append(b);
+ }
+ $('tone').textContent=gm()[1];$('speaker').textContent=role(cue())+' / '+cue()[1];$('script').value=cue()[2];
+ const list=provider==='kokoro'?local:provider==='browser'?voices().map(v=>v.name):null;
+ const field=document.createElement(list?'select':'input');field.id='voice';
+ if(list)options(field,(list.length?list:['System default']).map(v=>[v,v.replace('_',' · ')]));
+ field.placeholder='Provider voice ID';field.value=casting(cue());
+ field.onchange=()=>{storage.setItem(key(cue()),field.value.trim());field.value=casting(cue())};
+ $('cast').replaceChildren(field);
+ $('tip').textContent=provider==='kokoro'?'Kokoro runs on this PC. Keep the launcher window open.':provider==='browser'?'Uses your browser’s English voices.':status[provider]?'Enter a voice ID for each speaker. Playback sends text to the provider and incurs API charges.':'Run the lab server with '+(provider==='inworld'?'INWORLD_API_KEY':'ELEVENLABS_API_KEY')+' set.';
+ $('state').textContent='Use Test sound to check your output. Play line loads the selected voice automatically.';info();
+}
+$('script').oninput=()=>{cue()[2]=$('script').value;info()};
+$('gm').onchange=()=>lines($('line').value);$('scene').onchange=()=>lines();$('line').onchange=render;
+window.speechSynthesis?.addEventListener('voiceschanged',()=>{if(provider==='browser'&&!active)render()});
+function stop(){$('replay').pause();active?.abort();active=null;$('stop').disabled=true;$('state').textContent='Stopped'}
+$('stop').onclick=stop;
+$('clear').onclick=()=>$('history').replaceChildren();
+function record(c,voice,ms){
+ const data=[provider,$('gm').value,$('scene').value,scene().indexOf(c),c[2]];
+ const row=document.createElement('div');row.className='row';
+ const name=document.createElement('span');name.textContent=engines[provider]+' · '+role(c)+' · '+voice+' · '+ms+' ms to start';
+ const btn=document.createElement('button');btn.textContent='Restore';
+ btn.onclick=()=>{provider=data[0];$('gm').value=data[1];$('scene').value=data[2];scene()[data[3]][2]=data[4];storage.setItem(key(scene()[data[3]]),voice);lines(data[3])};
+ row.append(name,btn);$('history').prepend(row);
+}
+async function cloud(voice,text,signal,audio){
+ const r=await fetch('/speech',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({provider,voice,text}),signal});
+ if(!r.ok)throw Error('Provider returned '+r.status+'. Check the voice ID, key and credit balance.');
+ if(!window.MediaSource?.isTypeSupported('audio/mpeg')){
+  const url=URL.createObjectURL(await r.blob());signal.throwIfAborted();audio.src=url;return audio.play();
+ }
+ const ms=new MediaSource();
+ const wait=(obj,event)=>new Promise((resolve,reject)=>{
+  obj.addEventListener(event,resolve,{once:true,signal});
+  signal.addEventListener('abort',()=>reject(signal.reason),{once:true});
+ });
+ const ready=wait(ms,'sourceopen');audio.src=URL.createObjectURL(ms);await ready;
+ const buf=ms.addSourceBuffer('audio/mpeg');let started=false;
+ for await(const bytes of r.body){
+  const done=wait(buf,'updateend');buf.appendBuffer(bytes);await done;
+  if(!started){started=true;audio.play().catch(()=>audio.dispatchEvent(new Event('error')))}
+ }
+ if(!started)throw Error('Empty audio stream');
+ ms.endOfStream();
+}
+function deadline(p,ms,stage){
+ let timer;
+ return Promise.race([p,new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error(stage+' timed out. Check connectivity and retry.')),ms)})]).finally(()=>clearTimeout(timer));
+}
+const diagnostic=msg=>{$('diagnostic').textContent=msg};
+async function localRequest(text,voice,signal){
+ if(location.protocol==='file:')throw Error('Close this file and run Start.cmd in the extracted folder.');
+ let res;
+ try{res=await fetch('/speech',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({provider:'kokoro',text,voice}),signal})}
+ catch{throw Error('Local server unreachable. Reopen Start.cmd and use the tab it opens.')}
+ if(!res.ok)throw Error((await res.text())||'Local server error '+res.status);
+ return res;
+}
+async function init(){
+ diagnostic('Starting Kokoro locally. The first run downloads the model…');
+ const poll=setInterval(async()=>{try{
+  const p=await (await fetch('/progress')).text();
+  if(!ready)diagnostic(p);
+ }catch{}},800);
+ let ready=false;
+ try{await localRequest('','bm_george',AbortSignal.timeout(300000))}
+ finally{ready=true;clearInterval(poll)}
+ diagnostic('Kokoro ready. Choose Play line.');
+ $('load').textContent='Kokoro ready';$('load').disabled=true;
+ return {async generate(text,{voice,signal}){
+  const blob=await (await localRequest(text,voice,signal)).blob();
+  return {toBlob:()=>blob,audio:{length:Math.max(0,(blob.size-44)/2)}};
+ }};
+}
+function loadModel(){
+ $('load').disabled=true;
+ return model??=init().catch(e=>{model=null;$('load').disabled=false;diagnostic('Kokoro failed · '+e.message);throw e});
+}
+$('load').onclick=()=>loadModel().catch(()=>{});
+$('check').onclick=async()=>{
+ stop();
+ try{
+  const context=new AudioContext();await context.resume();
+  const tone=context.createOscillator(),gain=context.createGain();
+  tone.connect(gain);gain.connect(context.destination);
+  gain.gain.value=.06;gain.gain.exponentialRampToValueAtTime(.0001,context.currentTime+.55);
+  tone.start();tone.stop(context.currentTime+.55);tone.onended=()=>context.close();
+  $('state').textContent='Test tone sent. If silent, check the tab mute and audio output.';
+ }catch(e){$('state').textContent='Audio test failed · '+e.message}
+};
+async function speak(c,signal){
+ const voice=casting(c),text=c[2],start=performance.now();
+ $('state').textContent='Preparing '+role(c)+'…';
+ const playing=()=>{if(!signal.aborted){record(c,voice,Math.round(performance.now()-start));$('state').textContent=role(c)+' · '+text}};
+ if(provider==='browser'){
+  if(!window.speechSynthesis)throw Error('Speech unavailable in this browser.');
+  return new Promise((resolve,reject)=>{
+   const u=new SpeechSynthesisUtterance(text);u.voice=voices().find(v=>v.name===voice)||null;u.lang='en-US';
+   u.onstart=playing;u.onend=resolve;u.onerror=e=>reject(Error('Speech error — '+e.error));
+   signal.addEventListener('abort',()=>{speechSynthesis.cancel();reject(signal.reason)},{once:true});
+   speechSynthesis.speak(u);
+  });
+ }
+ let blob;
+ if(provider==='kokoro'){
+  const tts=await loadModel();signal.throwIfAborted();
+  $('state').textContent='Generating '+role(c)+' locally…';
+  const raw=await deadline(tts.generate(text,{voice,signal}),90000,'Voice generation');
+  signal.throwIfAborted();
+  blob=raw.toBlob();
+  const player=$('replay');
+  if(player.src)URL.revokeObjectURL(player.src);
+  player.src=URL.createObjectURL(blob);player.hidden=false;
+  $('diagnostic').textContent='Generated '+(raw.audio.length/24000).toFixed(1)+' s of audio. Replay the latest Kokoro take below.';
+  return new Promise((resolve,reject)=>{
+   player.onplaying=()=>{player.onplaying=null;playing()};
+   player.onended=resolve;
+   player.onerror=()=>reject(Error('Browser could not decode the generated audio.'));
+   signal.addEventListener('abort',()=>{player.pause();player.onplaying=player.onended=player.onerror=null;reject(signal.reason)},{once:true});
+   player.play().catch(e=>reject(Error('Press ▶ in the audio player below. '+e.message)));
+  });
+ }
+ const audio=new Audio();
+ try{
+  await new Promise((resolve,reject)=>{
+   signal.addEventListener('abort',()=>reject(signal.reason),{once:true});
+   audio.onplaying=()=>{audio.onplaying=null;playing()};audio.onended=resolve;
+   audio.onerror=()=>reject(Error('Audio unavailable. Check the voice or browser playback permissions.'));
+   cloud(voice,text,signal,audio).catch(reject);
+  });
+ }finally{audio.pause();URL.revokeObjectURL(audio.src);audio.removeAttribute('src');audio.load()}
+}
+async function run(items){
+ stop();
+ const missing=items.find(c=>!casting(c));
+ if(missing){$('state').textContent='Assign a voice ID to '+role(missing)+' first.';return}
+ const controller=active=new AbortController();$('stop').disabled=false;
+ try{
+  for(const c of items){controller.signal.throwIfAborted();await speak(c,controller.signal)}
+  if(active===controller)$('state').textContent='Finished · Choose another engine to compare.';
+ }catch(e){if(active===controller)$('state').textContent=e.message}
+ finally{if(active===controller){active=null;controller.abort();$('stop').disabled=true}}
+}
+$('play').onclick=()=>run([cue()]);$('all').onclick=()=>run(scene().slice(1));
+lines();
+if(location.protocol==='file:')diagnostic('Run Start.cmd in the extracted folder to use Kokoro.');
+if(location.hostname==='127.0.0.1')fetch('/status').then(r=>r.json()).then(s=>{status=s;if(!active)render()}).catch(()=>{});
+</script></html>

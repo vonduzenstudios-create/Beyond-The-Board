@@ -69,8 +69,7 @@ as accepted wrong ones.
 Implemented: `packages/gm/src/evaluation.ts` (probe set schema, runner, scoring, blind sheet),
 `pnpm eval:gm` (`apps/server/src/eval.ts`), the public harness set
 `apps/server/evaluation/proving-grounds.json`, and the Ratcatcher set
-`evaluations/ratcatcher-r9.json` in the private content repository (spoilers stay there, ADR 0024
-§6). Not built: any live mode. `pnpm eval:gm` has no flag that calls a model.
+`content-private/evaluations/ratcatcher-r9.json` (server-only content, ADR 0024 §6). Not built: any live mode. `pnpm eval:gm` has no flag that calls a model.
 
 ### Probe sets
 
@@ -114,9 +113,10 @@ system prompt the GMs would be sent, plus the arms and GMs (commits are kept for
 later run passes `--check-baseline <file>` and stops if anything compared differs; trees rather
 than commits, so a merge that changes no code keeps the pin. A checkout with local changes can neither make
 nor match a pin, since trees do not show uncommitted edits. Each folder's tree is read on its own and
-a missing folder is recorded as absent; a checkout git cannot read (or a plain folder inside another
-repository) can neither make nor match a pin. Public-only runs pin no content trees. The Ratcatcher baseline is committed in
-the private repository beside its set. A change to the GM instructions on `main` (for example PR 83,
+a missing folder is recorded as absent; a checkout git cannot read, or a content folder git does not
+track, can neither make nor match a pin. The content root may be a folder inside the engine checkout
+(`content-private/`, since 2026-12-17): its trees are read at that path. Public-only runs pin no
+content trees. The Ratcatcher baseline is committed beside its set in `content-private/evaluations/`. A change to the GM instructions on `main` (for example PR 83,
 issue #74, which adds a sentence to the system prompt) changes the prompt hash: re-pin on purpose
 before a live run, and compare only results taken at one pin.
 

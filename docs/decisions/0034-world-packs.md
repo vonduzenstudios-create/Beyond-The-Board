@@ -11,7 +11,8 @@ The owner stopped the Ratcatcher playtest because the board showed rooms without
 anything to look at. Codex had already built the look of the game in private reference pages
 (a hall with the GM and the octagonal table, and the places of the pilot module), but as standalone studies with their own movement and simulated outcomes. Those
 studies, their scenes and the adventure they depict are unpublished and must stay out of the
-public engine repository and its Pages build (ADR 0024 §6). The engine's own procedural tavern
+Pages build (ADR 0024 §6; since 2026-12-17 they are kept in this repository under
+`content-private/`, which no client bundles). The engine's own procedural tavern
 and grid map remain the public fallback and the regression baseline.
 
 ## Decision

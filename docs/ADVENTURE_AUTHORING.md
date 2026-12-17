@@ -15,7 +15,8 @@ Status of what this guide describes:
   layout and loader, handouts and the server's private content root.
 - **Not scheduled**: item values (`valueCp`): nothing reads a value yet, so the field waits for a
   system that does (phase 6 inventory and coin). Handout images wait for a way to serve files.
-- **Planned**: the private content repository itself (created with R8, see section 5).
+- **Implemented**: server-only content in `content-private/` (a separate repository from R8,
+  merged into this one on 2026-12-17, see section 5).
 - **Later phases**: combat statistics (6, 7), an in-game clock (needs an ADR), movement between
   locations (4), companion tactics (8).
 
@@ -131,7 +132,7 @@ Files for one adventure (implemented in R7; only `adventure.json` is required, a
 
 ```text
 content/adventures/<id>/            (public adventures)
-<private content repository>/adventures/<id>/   (unpublished adventures, never in the public repo)
+content-private/adventures/<id>/    (unpublished adventures: server-only, never bundled)
   adventure.json      metadata, primer, canon facts, state, objectives, endings, start
   locations/<id>.json map, regions, edges, rooms
   cast.json           placements and NPC knowledge
@@ -802,7 +803,8 @@ Write each walkthrough as start, actions, expected end. Example:
 | 2     | Ask the warden about the back stair | Attitude indifferent: he deflects; no `tell`                    |
 | End   | Hang the weight                     | `restart-clock` complete once; ending `chimes`; purse paid once |
 
-For a private adventure, these tests live with its content, not in the public repository.
+For a private adventure, these tests live with its content in `content-private/tests/` and run
+with `pnpm test:content`.
 
 ## 5. Hidden information
 
@@ -810,9 +812,9 @@ For a private adventure, these tests live with its content, not in the public re
   secrets, NPC knowledge, disguises and interaction outcomes are server-only by construction.
 - Never put a secret in a room `description`, an object `description`, a `stateDescriptions` entry
   players can see, an objective's `text` or a public NPC `description`.
-- Unpublished modules live in the private content repository (ADR 0024 §6), never in `content/`.
-  The game server reads it as a second content root: clone it as `content-private/` in the engine
-  checkout (git ignores that folder), or start the server with `--content-private <dir>`. It holds
+- Unpublished modules live in `content-private/` (ADR 0024 §6, amended 2026-12-17), never in
+  `content/`. The game server reads it as a second content root by default, or another folder
+  with `--content-private <dir>`. It holds
   `adventures/<id>/` folders and a `creatures/` folder for the NPCs they place; party characters
   must use public templates. Its adventures play only through the server (`?server=...`), never
   in the browser alone, and `pnpm check:bundle` fails if their text reaches the client build.
@@ -826,4 +828,4 @@ For a private adventure, these tests live with its content, not in the public re
 - [ ] Every non-SRD mechanic is labelled.
 - [ ] Walkthroughs are written as tests and pass with the mock GM.
 - [ ] Content validation passes (`pnpm validate:content`, which includes `content-private/` when
-      present, or `--content-private <dir>`; the private repository's CI runs it too).
+      present, or `--content-private <dir>`), and `pnpm test:content` passes.

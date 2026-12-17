@@ -6,6 +6,9 @@ corrections; PR 25), R5 (disguised creatures, PR 36) and R6 (escort, PR 39) are 
 (the module loader, handouts, the private content root and the adventure picker, PR 43) is
 implemented; R8 (phase 3 step 5, `docs/ROADMAP.md`) is in private review, with its engine fixes
 (below) awaiting independent review. Authoring standard: `docs/ADVENTURE_AUTHORING.md`.
+**Amended 2026-12-17 (owner):** §6 item 1 and item 5 are replaced: there is no separate content
+repository any more; the server-only content root is the tracked folder `content-private/` of this
+repository (see "Amendment 2026-12-17" at the end of §6). Items 2 to 4 stand.
 Date: 2026-12-15
 
 ## Context
@@ -212,6 +215,29 @@ the public repository and the public client bundle (owner decision D1). The mini
 This is one PR (planned R7, together with the loader, handouts and the adventure picker). The
 public/secret field split that ADR 0005 plans for shipping builds remains future work; the private
 root covers development until then.
+
+#### Amendment 2026-12-17: one repository (owner)
+
+The owner decided that two repositories are not worth it: The Ratcatcher is his own work, he is
+not worried about its secrets being readable in this repository, and he will make this repository
+private later. Implemented in the PR that moved the content:
+
+- **Item 1 is replaced.** The separate content repository (`beyond-the-board-content`) was merged
+  into this one with its history, under `content-private/`. The folder is tracked, no longer
+  git-ignored, and stays the conventional server-only content root: the server,
+  `pnpm validate:content` and `pnpm check:bundle` read it by default, `--content-private <dir>`
+  still points elsewhere and `--public-only` still turns it off. "Private" now means
+  server-only (never bundled into a client, never in a player view before discovery), not
+  unpublished. There is no `ENGINE_COMMIT` pin any more: the content moves with the engine.
+- **Item 5 is replaced.** The module's walkthrough tests run in this repository's CI as
+  `pnpm test:content` (part of `pnpm check`), and `pnpm typecheck` covers them.
+- **Items 2 to 4 stand.** The client still reads no adventure content in server play, private
+  adventures still play only through the server, and `pnpm check:bundle` now checks every build
+  (CI and Pages) against the real module's texts as well as the canary fixture. Secrets reaching a
+  player before discovery is still a defect, whatever the repository's visibility.
+- **While this repository is public**, everything under `content-private/` (including the
+  manuscript, the world packs and Codex's creative references in `content-private/creative/`) is
+  readable by anyone. That is the owner's accepted trade-off until he makes it private.
 
 ## Consequences
 
@@ -812,7 +838,8 @@ knowledge).
   unchanged: a handout is player-facing text that adds nothing the secret's clue does not.
 - **Private content root.** The server (`pnpm game-server`, `serve`, `serve:live`) and
   `pnpm validate:content` read a second root with `--content-private <dir>`, or the conventional
-  in-tree clone `content-private/` when it exists (git-ignored); `--public-only` turns it off.
+  in-tree folder `content-private/` when it exists (a git-ignored clone until 2026-12-17, tracked
+  since; see the amendment in §6); `--public-only` turns it off.
   It holds `adventures/` and `creatures/` only (GM profiles and the SRD catalog stay public, since
   the client bundles them). Its files are marked private; problems name them `[private]/...`. Ids
   must be unique across both roots. Two loader rules keep the client working without private
@@ -841,7 +868,7 @@ knowledge).
   any file of the client build contains the canary `PRIVATE-CANARY-7Q4Z` from the neutral private
   fixture (`tools/fixtures/private-content`), any of its long texts, titles or adventure ids, or
   those of a private content root present on the machine. It names files, never the text found.
-- **Private repository (documented, not created).** Layout: `adventures/<id>/` in the module
+- **Private repository (superseded 2026-12-17: now the tracked `content-private/` folder).** Layout: `adventures/<id>/` in the module
   layout, `creatures/` for the NPCs they place, and walkthrough tests. Its CI checks out the
   engine at a pinned commit and runs `pnpm validate:content --content-private <checkout>` and its
   tests. On the owner's PC it is cloned as `content-private/` beside the engine.

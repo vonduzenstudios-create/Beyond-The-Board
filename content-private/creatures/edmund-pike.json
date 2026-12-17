@@ -1,0 +1,34 @@
+{
+  "schemaVersion": 1,
+  "id": "edmund-pike",
+  "name": "Edmund Pike",
+  "kind": "npc",
+  "provenance": "homebrew",
+  "size": "medium",
+  "speedFeet": 30,
+  "description": "Edmund Pike, ratcatcher.",
+  "miniature": {
+    "build": "slender",
+    "heightMeters": 1.72,
+    "outfit": "tunic",
+    "ears": "round",
+    "palette": {
+      "primary": "#3f5a3a",
+      "secondary": "#8a6a4a",
+      "accent": "#d8d8d8",
+      "skin": "#e2b48c"
+    },
+    "accessories": [],
+    "effects": []
+  },
+  "abilities": {
+    "strength": 10,
+    "dexterity": 10,
+    "constitution": 10,
+    "intelligence": 10,
+    "wisdom": 10,
+    "charisma": 10
+  },
+  "proficiencyBonus": 2,
+  "skillProficiencies": []
+}

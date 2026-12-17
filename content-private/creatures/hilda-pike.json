@@ -1,0 +1,51 @@
+{
+  "schemaVersion": 1,
+  "id": "hilda-pike",
+  "name": "Hilda Pike",
+  "kind": "npc",
+  "provenance": "homebrew",
+  "size": "medium",
+  "speedFeet": 30,
+  "description": "Hilda Pike, retired adventurer, in a repaired breastplate.",
+  "miniature": {
+    "build": "broad",
+    "heightMeters": 1.75,
+    "outfit": "armor",
+    "ears": "round",
+    "palette": {
+      "primary": "#6b6f78",
+      "secondary": "#4a3a2a",
+      "accent": "#c0c0c0",
+      "skin": "#d9a87e"
+    },
+    "accessories": ["shield"],
+    "effects": []
+  },
+  "abilities": {
+    "strength": 18,
+    "dexterity": 12,
+    "constitution": 16,
+    "intelligence": 10,
+    "wisdom": 16,
+    "charisma": 12
+  },
+  "proficiencyBonus": 2,
+  "skillProficiencies": [],
+  "combat": {
+    "armorClass": 18,
+    "hitPoints": 38,
+    "initiative": 1,
+    "attacks": [
+      {
+        "id": "strike",
+        "name": "Strike",
+        "type": "melee",
+        "bonus": 6,
+        "damage": {
+          "average": 7,
+          "type": "bludgeoning"
+        }
+      }
+    ]
+  }
+}

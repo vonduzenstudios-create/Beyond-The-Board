@@ -6,15 +6,16 @@
 boundary check (dependency-cruiser), Prettier, content validation, the Vitest suite, the
 production build, and the client-build guard. GitHub Actions runs the same command on every push and pull request.
 
-| Command                 | What it covers                                                          |
-| ----------------------- | ----------------------------------------------------------------------- |
-| `pnpm typecheck`        | `tsc --noEmit` per package; headless packages have no DOM or Node types |
-| `pnpm lint`             | ESLint (type-aware) and `pnpm lint:boundaries`                          |
-| `pnpm format:check`     | Prettier                                                                |
-| `pnpm validate:content` | `content/` (and `content-private/` if present) against schemas and refs |
-| `pnpm test`             | Vitest, all in Node                                                     |
-| `pnpm build`            | Vite production build of `apps/client`                                  |
-| `pnpm check:bundle`     | No private content in the build (ADR 0024 §6): canary and private texts |
+| Command                 | What it covers                                                           |
+| ----------------------- | ------------------------------------------------------------------------ |
+| `pnpm typecheck`        | `tsc --noEmit` per package; headless packages have no DOM or Node types  |
+| `pnpm lint`             | ESLint (type-aware) and `pnpm lint:boundaries`                           |
+| `pnpm format:check`     | Prettier                                                                 |
+| `pnpm validate:content` | `content/` (and `content-private/` if present) against schemas and refs  |
+| `pnpm test`             | Vitest, all in Node                                                      |
+| `pnpm test:content`     | `content-private/tests`: the server-only modules' walkthroughs (mock GM) |
+| `pnpm build`            | Vite production build of `apps/client`                                   |
+| `pnpm check:bundle`     | No private content in the build (ADR 0024 §6): canary and private texts  |
 
 ### What the tests cover (228 tests, 30 files)
 
@@ -119,8 +120,8 @@ production build, and the client-build guard. GitHub Actions runs the same comma
   the mock (default) or each probe's reference ruling (`--reference`), checks that every pair
   started alike, and scores what the session committed; `--estimate` prices a live run offline and
   `--out <dir>` writes results, the blind sheet and the baseline pin. It has no live mode
-  (`docs/GM_EVALUATION_PLAN.md`, `docs/GM_EVALUATION_RUBRIC.md`). Private sets need
-  `--content-private`.
+  (`docs/GM_EVALUATION_PLAN.md`, `docs/GM_EVALUATION_RUBRIC.md`). Private sets read `content-private/` by default (or
+  `--content-private <dir>`).
 - Still missing: a two-player random-command property test checking invariants, replay equality
   and leaks; hidden blockers once line of sight lands (F11).
 - `server` (ADR 0017 journal and recovery):

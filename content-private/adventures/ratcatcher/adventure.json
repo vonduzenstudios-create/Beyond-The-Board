@@ -1,0 +1,536 @@
+{
+  "schemaVersion": 2,
+  "id": "ratcatcher",
+  "title": "The Ratcatcher",
+  "summary": "A rescue beneath the Copper Hen. Mabel paid five silver to get rid of the rats. Two days later the rats are still here, Edmund Pike is missing, and his wife has arrived in her old armor.",
+  "provenance": "homebrew",
+  "startLocationId": "copper-hen",
+  "primer": {
+    "premise": "Two days ago Edmund Pike, ratcatcher, followed Mabel's cellar rats through a gap into the bricked-up rooms of an old thieves' guild under the Copper Hen. Oswald Crumb, a solitary, well-mannered wererat who lives in the guild's strongroom, tied him to a chair to keep his home secret; he feeds him and will not harm him. Oswald's rats steal Mabel's food because the mill got a terrier. The heart of the adventure is the rescue and a bargain: Oswald wants privacy and a sealed cellar, Edmund wants out, Mabel wants Edmund home and the thefts stopped. A chest in the strongroom is a young mimic. The guild's own mystery (a treasurer who forged the payroll and fled with the fund) is optional and never gates the rescue.",
+    "tone": "Warm, wry small-town rescue. Nobody is evil; several people are frightened or embarrassed. Danger is real but talking usually works better than fighting.",
+    "rules": [
+      "Start at supper. Never supply the hero's words, feelings or choices, and never narrate the hero agreeing to a bargain, taking an item or crossing a threshold without a choice.",
+      "A feasible plan that already works needs no roll. No roll for conversation, sound deductions or ordinary inspection. Authored DCs stand; for a genuinely new uncertain approach use DC 10, or 15 if difficult.",
+      "The two giant rats in the cask cellar are a tracked fight: the engine runs Initiative, turns, attacks and damage once anyone attacks them or the GM calls for Initiative. Any other combat, the clock and extended travel are outside this trial: resolve aggression as a bounded complication or stop and record it. Never count a skipped fight as a victory.",
+      "One shut door muffles speech; two pass only shouts or bells; three block both. Noise alone never creates reinforcements.",
+      "Each payment is made once: 20 gp when Mabel sees Edmund alive and safe, 5 gp when the thefts verifiably stop. No other reward.",
+      "Hilda joins only a solo hero, follows the player's lead and gives hints only when asked.",
+      "Never give a speaker the contents of a handout somebody else found in private."
+    ],
+    "offMap": "The street leads to ordinary homes and the mill. The watch takes a report but arrives at dawn and brings no help or lore. Upper lodgings and the kitchen are off the map. Nothing consequential happens there without authored text."
+  },
+  "state": [
+    {
+      "id": "job",
+      "label": "Mabel's job",
+      "values": ["open", "accepted", "refused"],
+      "initial": "open",
+      "visibility": "party",
+      "setBy": "gm",
+      "transitions": [
+        ["open", "accepted"],
+        ["open", "refused"],
+        ["refused", "accepted"]
+      ]
+    },
+    {
+      "id": "edmund-bonds",
+      "label": "Edmund's bonds",
+      "values": ["tied", "untied"],
+      "initial": "tied",
+      "visibility": "gm",
+      "setBy": "gm",
+      "transitions": [["tied", "untied"]]
+    },
+    {
+      "id": "cellar-seal",
+      "label": "Gap in the cellar wall",
+      "values": ["open", "plugged", "mortared"],
+      "initial": "open",
+      "visibility": "party",
+      "setBy": "authored",
+      "transitions": [
+        ["open", "plugged"],
+        ["plugged", "open"],
+        ["open", "mortared"],
+        ["plugged", "mortared"]
+      ]
+    },
+    {
+      "id": "cellar-rats",
+      "label": "Cellar rats",
+      "values": ["raiding", "lured", "fled", "recalled"],
+      "initial": "raiding",
+      "visibility": "gm",
+      "setBy": "gm",
+      "transitions": [
+        ["raiding", "lured"],
+        ["lured", "raiding"],
+        ["raiding", "fled"],
+        ["lured", "fled"],
+        ["raiding", "recalled"],
+        ["lured", "recalled"],
+        ["fled", "recalled"]
+      ]
+    },
+    {
+      "id": "warning-line",
+      "label": "Warning line",
+      "values": ["armed", "silenced", "cut"],
+      "initial": "armed",
+      "visibility": "gm",
+      "setBy": "gm",
+      "transitions": [
+        ["armed", "silenced"],
+        ["armed", "cut"],
+        ["silenced", "cut"]
+      ]
+    },
+    {
+      "id": "bells",
+      "label": "Alarm bells",
+      "values": ["quiet", "rung"],
+      "initial": "quiet",
+      "visibility": "gm",
+      "setBy": "gm",
+      "transitions": [["quiet", "rung"]]
+    },
+    {
+      "id": "oswald-alert",
+      "label": "Oswald's alertness",
+      "values": ["unwarned", "alerted"],
+      "initial": "unwarned",
+      "visibility": "gm",
+      "setBy": "gm",
+      "transitions": [["unwarned", "alerted"]]
+    },
+    {
+      "id": "oswald-terms",
+      "label": "Terms with Oswald",
+      "values": ["none", "counteroffer", "truce", "refused", "broken"],
+      "initial": "none",
+      "visibility": "gm",
+      "setBy": "gm",
+      "transitions": [
+        ["none", "counteroffer"],
+        ["none", "truce"],
+        ["none", "refused"],
+        ["counteroffer", "truce"],
+        ["counteroffer", "refused"],
+        ["refused", "truce"],
+        ["refused", "counteroffer"],
+        ["truce", "broken"]
+      ]
+    },
+    {
+      "id": "oswald-whereabouts",
+      "label": "Oswald",
+      "values": ["home", "fled", "surrendered"],
+      "initial": "home",
+      "visibility": "gm",
+      "setBy": "authored",
+      "transitions": [
+        ["home", "fled"],
+        ["home", "surrendered"],
+        ["surrendered", "fled"]
+      ]
+    },
+    {
+      "id": "scraps-deal",
+      "label": "Scraps at the culvert",
+      "values": ["none", "agreed"],
+      "initial": "none",
+      "visibility": "gm",
+      "setBy": "gm",
+      "transitions": [["none", "agreed"]]
+    },
+    {
+      "id": "recall-witnessed",
+      "label": "Mabel saw the rats recalled",
+      "values": ["no", "yes"],
+      "initial": "no",
+      "visibility": "gm",
+      "setBy": "gm",
+      "transitions": [["no", "yes"]]
+    },
+    {
+      "id": "hens",
+      "label": "Brass hens",
+      "values": ["raised", "middle", "middle-left", "released", "broken"],
+      "initial": "raised",
+      "visibility": "gm",
+      "setBy": "authored",
+      "transitions": [
+        ["raised", "middle"],
+        ["middle", "middle-left"],
+        ["middle-left", "released"],
+        ["raised", "released"],
+        ["middle", "raised"],
+        ["middle-left", "raised"],
+        ["raised", "broken"],
+        ["middle", "broken"],
+        ["middle-left", "broken"]
+      ]
+    },
+    {
+      "id": "box-lock",
+      "label": "Box lock",
+      "values": ["intact", "jammed"],
+      "initial": "intact",
+      "visibility": "gm",
+      "setBy": "authored",
+      "transitions": [["intact", "jammed"]]
+    },
+    {
+      "id": "chest-key",
+      "label": "Brass key in the chest",
+      "values": ["in-lips", "dropped"],
+      "initial": "in-lips",
+      "visibility": "gm",
+      "setBy": "authored",
+      "transitions": [["in-lips", "dropped"]]
+    },
+    {
+      "id": "chest-fed",
+      "label": "Chest fed",
+      "values": ["hungry", "fed-once", "fed-twice"],
+      "initial": "hungry",
+      "visibility": "gm",
+      "setBy": "authored",
+      "transitions": [
+        ["hungry", "fed-once"],
+        ["fed-once", "fed-twice"]
+      ]
+    },
+    {
+      "id": "chest-grip",
+      "label": "Chest's grip",
+      "values": ["none", "holding"],
+      "initial": "none",
+      "visibility": "gm",
+      "setBy": "gm",
+      "transitions": [
+        ["none", "holding"],
+        ["holding", "none"]
+      ]
+    },
+    {
+      "id": "chest-hoard",
+      "label": "Chest's swallowed hoard",
+      "values": ["swallowed", "coughed-up", "collected"],
+      "initial": "swallowed",
+      "visibility": "gm",
+      "setBy": "authored",
+      "transitions": [
+        ["swallowed", "coughed-up"],
+        ["coughed-up", "collected"]
+      ]
+    },
+    {
+      "id": "stew-pot",
+      "label": "Mabel's stew pot",
+      "values": ["in-kitchen", "lent"],
+      "initial": "in-kitchen",
+      "visibility": "gm",
+      "setBy": "authored",
+      "transitions": [["in-kitchen", "lent"]]
+    },
+    {
+      "id": "rescue-fee",
+      "label": "Rescue fee (20 gp)",
+      "values": ["unpaid", "paid"],
+      "initial": "unpaid",
+      "visibility": "party",
+      "setBy": "authored",
+      "transitions": [["unpaid", "paid"]]
+    },
+    {
+      "id": "pest-fee",
+      "label": "Pest control fee (5 gp)",
+      "values": ["unpaid", "paid"],
+      "initial": "unpaid",
+      "visibility": "party",
+      "setBy": "authored",
+      "transitions": [["unpaid", "paid"]]
+    },
+    {
+      "id": "job-closed",
+      "label": "Job settled",
+      "values": ["no", "leaving", "staying"],
+      "initial": "no",
+      "visibility": "gm",
+      "setBy": "gm",
+      "transitions": [
+        ["no", "leaving"],
+        ["no", "staying"]
+      ]
+    }
+  ],
+  "objectives": [
+    {
+      "id": "rescue-edmund",
+      "text": "Bring Edmund Pike home alive.",
+      "visibility": "party",
+      "completeWhen": {
+        "all": [
+          {
+            "present-in-region": {
+              "who": "edmund",
+              "locationId": "copper-hen",
+              "regionId": "common-room"
+            }
+          },
+          {
+            "state-is": ["edmund-bonds", "untied"]
+          }
+        ]
+      }
+    },
+    {
+      "id": "stop-the-thefts",
+      "text": "Stop the thefts from the Copper Hen's cellar.",
+      "visibility": "party",
+      "optional": true,
+      "completeWhen": {
+        "any": [
+          {
+            "all": [
+              {
+                "any": [
+                  {
+                    "state-is": ["cellar-seal", "plugged"]
+                  },
+                  {
+                    "state-is": ["cellar-seal", "mortared"]
+                  }
+                ]
+              },
+              {
+                "any": [
+                  {
+                    "state-is": ["cellar-rats", "fled"]
+                  },
+                  {
+                    "state-is": ["cellar-rats", "recalled"]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "all": [
+              {
+                "state-is": ["cellar-rats", "recalled"]
+              },
+              {
+                "state-is": ["oswald-terms", "truce"]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "guild-betrayal",
+      "text": "Learn what became of the guild's common fund.",
+      "visibility": "gm",
+      "optional": true,
+      "completeWhen": {
+        "knows-secret": "iven-letter-read"
+      }
+    }
+  ],
+  "endings": [
+    {
+      "id": "a-truce",
+      "when": {
+        "all": [
+          {
+            "state-is": ["job-closed", "staying"]
+          },
+          {
+            "state-is": ["rescue-fee", "paid"]
+          },
+          {
+            "state-is": ["oswald-terms", "truce"]
+          },
+          {
+            "state-is": ["scraps-deal", "agreed"]
+          }
+        ]
+      },
+      "text": "That night Mabel sets down a lidded pot beside the culvert. The following morning the pot is clean, with a folded napkin tucked through the handle."
+    },
+    {
+      "id": "oswald-gone",
+      "when": {
+        "all": [
+          {
+            "not": {
+              "state-is": ["job-closed", "no"]
+            }
+          },
+          {
+            "state-is": ["rescue-fee", "paid"]
+          },
+          {
+            "state-is": ["oswald-whereabouts", "fled"]
+          },
+          {
+            "object-state": ["strongroom-panel", "open"]
+          }
+        ]
+      },
+      "text": "Below, Oswald's supper has cooled, and the north panel stands open. Bernard noses an empty sleeve."
+    },
+    {
+      "id": "oswald-gone-panel-shut",
+      "when": {
+        "all": [
+          {
+            "not": {
+              "state-is": ["job-closed", "no"]
+            }
+          },
+          {
+            "state-is": ["rescue-fee", "paid"]
+          },
+          {
+            "state-is": ["oswald-whereabouts", "fled"]
+          }
+        ]
+      },
+      "text": "Below, Oswald's supper has cooled. Bernard noses an empty sleeve."
+    },
+    {
+      "id": "safe-and-settled",
+      "when": {
+        "all": [
+          {
+            "not": {
+              "state-is": ["job-closed", "no"]
+            }
+          },
+          {
+            "state-is": ["rescue-fee", "paid"]
+          },
+          {
+            "any": [
+              {
+                "all": [
+                  {
+                    "any": [
+                      {
+                        "state-is": ["cellar-seal", "plugged"]
+                      },
+                      {
+                        "state-is": ["cellar-seal", "mortared"]
+                      }
+                    ]
+                  },
+                  {
+                    "any": [
+                      {
+                        "state-is": ["cellar-rats", "fled"]
+                      },
+                      {
+                        "state-is": ["cellar-rats", "recalled"]
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "all": [
+                  {
+                    "state-is": ["cellar-rats", "recalled"]
+                  },
+                  {
+                    "state-is": ["oswald-terms", "truce"]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "text": "Edmund objects to being carried. Hilda sits him on the nearest stool and takes a dry pair of socks out of her breastplate. Mabel turns the job notice over and writes \"Paid\" on the back."
+    },
+    {
+      "id": "saved-still-infested",
+      "when": {
+        "all": [
+          {
+            "not": {
+              "state-is": ["job-closed", "no"]
+            }
+          },
+          {
+            "state-is": ["rescue-fee", "paid"]
+          },
+          {
+            "not": {
+              "any": [
+                {
+                  "all": [
+                    {
+                      "any": [
+                        {
+                          "state-is": ["cellar-seal", "plugged"]
+                        },
+                        {
+                          "state-is": ["cellar-seal", "mortared"]
+                        }
+                      ]
+                    },
+                    {
+                      "any": [
+                        {
+                          "state-is": ["cellar-rats", "fled"]
+                        },
+                        {
+                          "state-is": ["cellar-rats", "recalled"]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "all": [
+                    {
+                      "state-is": ["cellar-rats", "recalled"]
+                    },
+                    {
+                      "state-is": ["oswald-terms", "truce"]
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "text": "A sack turns a slow corner behind Mabel while she counts the reward. She puts the last five coins back into her apron."
+    }
+  ],
+  "encounters": [
+    {
+      "id": "cellar-rats-fight",
+      "name": "Rats in the cask cellar",
+      "locationId": "copper-hen",
+      "foes": ["cellar-rat-1", "cellar-rat-2"],
+      "retreat": {
+        "whenDownAtLeastPercent": 50,
+        "toRegion": "receiving-hall"
+      },
+      "onEnd": [
+        {
+          "when": ["victory", "foes-fled"],
+          "setState": ["cellar-rats", "fled"]
+        }
+      ],
+      "gmNotes": "Two giant rats raid the cask cellar (pages 6 and 14). They fight only when cornered or attacked; once half or more are down the survivors disengage and flee east. Driving them off does not stop the thefts for good: Oswald can send more until the gap is sealed or he recalls them.",
+      "provenance": "homebrew"
+    }
+  ]
+}

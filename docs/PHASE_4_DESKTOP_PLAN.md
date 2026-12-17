@@ -81,7 +81,7 @@ The owner's handoff on #77 (2026-12-16) points to private references the origina
 Access and verification, recorded here without private detail:
 
 - **Opened:** the private content repository, branch `coordination/creative-references-20261216`
-  at `da3709c`: its `creative/README.md` index, the world (BTB 06) change notes, scene audit and
+  at `da3709c` (since 2026-12-17 in this repository under `content-private/creative/`): its `creative/README.md` index, the world (BTB 06) change notes, scene audit and
   playtest readiness sheet, and the interface (BTB 07) playtest walkthrough and audit. The
   standalone reference pages were not run here (they need a local desktop browser); their own
   audits record their desktop checks.
