@@ -439,3 +439,38 @@ describe('recorded speech without device voices', () => {
     expect(engine.speaking).toBe(false);
   });
 });
+
+it('uses spoken pacing from startup even if device voices arrive after the session starts', () => {
+  const engine = new FakeEngine();
+  const director = new SpeechDirector({ engine, settings: memoryStore(), recordings: true });
+  expect(director.availability.value).toBe('recorded');
+  expect(director.localPacing(true)).toEqual({ pacing: spokenPacing(DEFAULT_SETTINGS) });
+  expect(director.localPacing(false)).toEqual({});
+  engine.list = VOICES;
+  engine.fireVoicesChanged();
+  expect(director.availability.value).toBe('ready');
+  director.update({ enabled: false });
+  expect(director.localPacing(true)).toEqual({});
+});
+
+it('keeps captions through slow playback and releases them once on completion or cancellation', () => {
+  const engine = new FakeEngine();
+  const director = new SpeechDirector({ engine, settings: memoryStore(), recordings: true });
+  director.update({ rate: 0.5 });
+  const lines = openingFor('ratcatcher', 'aldric')!;
+  const clear = vi.fn();
+  director.playRecordings('introduction', lines);
+  engine.finish();
+  director.afterSpeech(clear);
+  engine.finish();
+  engine.finish();
+  expect(clear).not.toHaveBeenCalled();
+  engine.finish();
+  expect(clear).toHaveBeenCalledTimes(1);
+  director.replay();
+  director.afterSpeech(clear);
+  director.skip();
+  expect(clear).toHaveBeenCalledTimes(2);
+  director.afterSpeech(clear);
+  expect(clear).toHaveBeenCalledTimes(3);
+});

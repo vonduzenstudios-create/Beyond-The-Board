@@ -48,7 +48,7 @@ import { startLocalGame } from '../local/local-game';
 import { GameClient } from '../net/game-client';
 import { WalkMode } from '../walk/walk-mode';
 import { Arrival } from './arrival';
-import { SpeechDirector, spokenPacing } from '../speech/director';
+import { SpeechDirector } from '../speech/director';
 import { browserEngine } from '../speech/engine';
 import { localSettingsStore } from '../speech/settings';
 import type { Transport } from '../net/transport';
@@ -130,8 +130,9 @@ export async function bootstrap({
   const content = loadBundledContent(preview ? [preview.adventure] : []);
 
   // Spoken narration (interim playtesting aid, ADR 0022): client-side only, never sent anywhere.
+  const device = browserEngine();
   const speech = new SpeechDirector(
-    { engine: recordedEngine(browserEngine()), recordings: true, settings: localSettingsStore() },
+    { engine: recordedEngine(device), recordings: true, settings: localSettingsStore() },
     (text) => ui.notify(text, 'warning'),
   );
 
@@ -161,7 +162,6 @@ export async function bootstrap({
     });
   } else {
     // With speech on, narration holds the table's attention for as long as it takes to say.
-    const voice = speech.settings.value;
     const adventureId = preview?.adventureId ?? localAdventureId(content, window.location.search);
     published = !preview && adventureId === DEFAULT_LOCAL_ADVENTURE;
     // One player, playing the whole party.
@@ -170,11 +170,7 @@ export async function bootstrap({
       .filter((adventure) => !preview || adventure.id === preview.adventureId)
       .map(({ id, title }) => ({ id, title }))
       .sort((a, b) => a.title.localeCompare(b.title));
-    const local = startLocalGame(content, adventureId, characters, {
-      ...(voice.enabled && speech.availability.value === 'ready'
-        ? { pacing: spokenPacing(voice) }
-        : {}),
-    });
+    const local = startLocalGame(content, adventureId, characters, speech.localPacing(!!device));
     transport = local.transport;
     // A fresh page is a fresh session: back to choosing a GM, nothing carried over.
     newGame = (picked) => {
@@ -292,7 +288,9 @@ export async function bootstrap({
       arrival = new Arrival(scene.camera, entrance, seat, 5, () => {
         sit();
         setTimeout(() => {
-          if (ui.subtitle.value === welcome) ui.subtitle.value = null;
+          speech.afterSpeech(() => {
+            if (ui.subtitle.peek() === welcome) ui.subtitle.value = null;
+          });
         }, 1500);
       });
       if (reduced) arrival.skip();
@@ -398,7 +396,10 @@ export async function bootstrap({
         orbit.setEnabled(!renderer.xr.isPresenting);
         pointer.setEnabled(!renderer.xr.isPresenting);
         ui.arriving.value = false;
-        if (lines && ui.subtitle.value === caption) ui.subtitle.value = null;
+        if (lines)
+          speech.afterSpeech(() => {
+            if (ui.subtitle.peek() === caption) ui.subtitle.value = null;
+          });
       },
     );
   });

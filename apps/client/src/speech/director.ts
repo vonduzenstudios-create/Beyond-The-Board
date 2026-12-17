@@ -155,6 +155,25 @@ export class SpeechDirector implements VoiceModel {
     }, deps.voiceWaitMs ?? 1500);
   }
 
+  /** Voice lists can arrive asynchronously. Decide pacing from support at session start. */
+  localPacing(deviceSupported: boolean) {
+    const settings = this.settings.value;
+    return settings.enabled && deviceSupported ? { pacing: spokenPacing(settings) } : {};
+  }
+
+  /** A cinematic may finish while its audio is still playing at the listener's chosen speed. */
+  afterSpeech(done: () => void): void {
+    if (this.speaking.value === null) {
+      done();
+      return;
+    }
+    const unsubscribe = this.speaking.subscribe((speaker) => {
+      if (speaker !== null) return;
+      unsubscribe();
+      done();
+    });
+  }
+
   // --- Settings and controls (the voice panel) ------------------------------------------------
 
   update(patch: Partial<Omit<VoiceSettings, 'voices'>>): void {
