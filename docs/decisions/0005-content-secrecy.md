@@ -28,3 +28,7 @@ shipping builds stays planned here.
 the client takes adventure titles, miniatures and the character card from the server's messages
 and public templates, and `pnpm check:bundle` fails the build if private fixture text reaches it.
 Public adventures are still bundled whole for local play.
+
+2026-12-17 (owner): the separate content repository was merged into this one as the tracked
+folder `content-private/` (ADR 0024 §6, amendment). Server-only loading and the client bundle
+guard are unchanged.

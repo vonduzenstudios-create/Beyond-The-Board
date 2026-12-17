@@ -236,5 +236,7 @@ after the leader by legal steps). Implemented (R7): the module layout and loader
 (`packages/content/src/module.ts`), handouts projected from knowledge, and the server's private
 content root (`tools/content-files.ts`: `--content-private`, or `content-private/`), which no
 client bundles; the client takes adventure titles from `server-info` and miniatures from creature
-views, and `pnpm check:bundle` guards the build. Planned: the private content repository itself.
+views, and `pnpm check:bundle` guards the build. Since 2026-12-17 that root is the tracked folder
+`content-private/` of this repository (ADR 0024 §6, amendment), with its own walkthrough tests
+(`pnpm test:content`).
 Authoring standard: `docs/ADVENTURE_AUTHORING.md`.

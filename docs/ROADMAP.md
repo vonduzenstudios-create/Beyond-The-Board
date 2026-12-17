@@ -215,15 +215,15 @@ Phase 3 order of work:
      ways, left behind when blocked, interactions that start an escort for the actor
      (**done**, PR 39; protocol 12);
    - R7 the module layout and loader (split files), handouts in the journal once their secret is
-     known, the server's private content root (`--content-private`, or `content-private/`; the
-     private repository itself is documented, not yet created), no adventure content read by the
+     known, the server's private content root (`--content-private`, or `content-private/`), no adventure content read by the
      client (titles in `server-info`, miniatures in creature views), the adventure picker under
      New game, and `pnpm check:bundle` (**done**, PR 43; protocol 13). Task #87 (playtest
      corrections): a handout's text opens on first reveal, each viewer's journal lists a secret
      once, narration does not repeat a clue an NPC just said, and exits are plain sentences
      (**done**, task #87; no protocol change);
    - R8 the module content (manuscript v1.1) and walkthrough tests, kept in the private content
-     repository (**done**, private repository). Engine side: the level 3 test character
+     repository (**done**; merged into this repository under `content-private/` on 2026-12-17,
+     ADR 0024 §6 amendment). Engine side: the level 3 test character
      Tamsin Reed (`content/creatures/test-rogue.json`, public template; **done**, PR 46) and three
      fixes the module's review found (protocol 14):
      lore `foundOn` an object needs access to it (never through a shut container), reach and

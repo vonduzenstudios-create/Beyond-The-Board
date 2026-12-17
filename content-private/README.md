@@ -1,45 +1,43 @@
-# Beyond the Board: private content
+# Server-only content
 
-Unpublished adventure content for [Beyond the Board](https://github.com/vonduzenstudios-create/Beyond-The-Board).
-**This repository is private.** Nothing here may be copied into the public engine repository, a
-client bundle, an issue, a pull request comment or any other public place (owner decision D1,
-ADR 0024 §6). The engine reads it only on the game server, as its private content root.
+Adventure content that the game server reads and no client bundles: the conventional private
+content root of [Beyond the Board](../README.md) (ADR 0024 §6). Until 2026-12-17 this was the
+separate repository `beyond-the-board-content`; the owner merged it into this repository with its
+history (ADR 0024 §6, amendment). "Private" means server-only: none of it may reach a client
+build or a player view before discovery. While this repository is public its files are readable
+here, which the owner accepted; keep issue and pull request text about its secrets generic.
 
 | Path                     | What                                                                     |
 | ------------------------ | ------------------------------------------------------------------------ |
 | `manuscripts/`           | Source manuscripts, as supplied (Ratcatcher playtest edition 1.1)        |
 | `adventures/ratcatcher/` | The Ratcatcher, converted to the engine's module layout (schema v2, R7)  |
 | `creatures/`             | The module's NPC and creature templates                                  |
+| `worlds/`                | World packs for the 3D renderer (ADR 0034), served by the game server    |
+| `evaluations/`           | The R9 probe set and its baseline pin (`docs/GM_EVALUATION_PLAN.md`)     |
 | `tests/`                 | Offline walkthroughs and module checks (mock Game Master, no paid calls) |
-| `ENGINE_COMMIT`          | The public engine commit this content is validated against               |
-| `.github/workflows/`     | Private CI: the checks below, against the pinned engine                  |
+| `creative/`              | Codex's creative references (BTB 06 to 11), kept byte for byte           |
+| `docs/`                  | Notes about this content (the R8 playtest readiness assessment)          |
 
-## Running the checks locally
+## Checks
 
-The engine expects its private content root at `content-private/` inside an engine checkout (it is
-git-ignored there).
+All of these run in this repository's `pnpm check`, in CI and before every Pages deploy:
 
 ```sh
-git clone https://github.com/vonduzenstudios-create/Beyond-The-Board engine
-git -C engine checkout "$(cat ENGINE_COMMIT)"   # run from this repository
-git clone <this repository> engine/content-private
-cd engine && pnpm install
-pnpm validate:content --content-private content-private
-pnpm exec vitest run --config content-private/vitest.config.ts
+pnpm validate:content          # content/ and content-private/ against the schemas
+pnpm test:content              # the walkthroughs, under every GM, full and lean context
+pnpm build && pnpm check:bundle  # the client build carries none of this folder's text
 ```
 
-To play it, start the engine's server in that checkout (`pnpm play` with the mock GM); the
-adventure picker lists "The Ratcatcher". Live models need the owner's credentials and
-authorization as usual; nothing in this repository calls a paid API.
+`pnpm typecheck` and `pnpm lint` cover `tests/`; `creative/`, `manuscripts/` and the world
+exporters are left as delivered (not linted or formatted). `node content-private/creative/verify.cjs`
+checks the creative snapshot's checksums. The notes inside `creative/` (its README and HANDOFF)
+still speak of the old repository and branch `coordination/creative-references-20261216`; they
+are checksummed, so they are left unchanged: new creative work goes in this folder on a branch of
+this repository.
 
-`pnpm build && pnpm check:bundle --content-private content-private` proves the client build
-carries none of this repository's text. CI runs all of the above plus typecheck, lint and format
-of the tests.
-
-## Moving the engine pin
-
-Change `ENGINE_COMMIT` to a merged engine `main` commit and let CI run. A schema or behaviour
-change in the engine shows up here as a validation or walkthrough failure.
+To play, start the game server (`pnpm play` with the mock GM); the adventure picker lists "The
+Ratcatcher". Live models need the owner's credentials and authorization as usual; nothing here
+calls a paid API.
 
 ## The Ratcatcher (R8)
 

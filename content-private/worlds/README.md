@@ -6,8 +6,7 @@ repository as its private content root.
 
 ## copper-hen
 
-Built from Codex's Hearth 11 study (`creative/world/BTB-Hearth-11.html` on branch
-`coordination/creative-references-20261216`):
+Built from Codex's Hearth 11 study (`content-private/creative/world/BTB-Hearth-11.html`):
 
     node worlds/copper-hen/export.cjs <path to BTB-Hearth-11.html> worlds/copper-hen/pack
     node worlds/copper-hen/verify.cjs
@@ -18,4 +17,4 @@ left out) and `glows.json`. `manifest.cjs` writes `world.json`: registration to 
 map frame, regions, reveal lists, roof hiding and door pivots. The exporter runs the manifest builder and creates the server-only delivery index and
 standalone part files. The mixed reference GLBs are for offline inspection. Use the protocol 18
 host for protected delivery and run the verifier after each export.
-Never copy these files into the public engine repository.
+Never copy these files into the client build or `content/`; they are served only by the game server.

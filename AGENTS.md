@@ -41,8 +41,9 @@ the owner relies on these reviews for design and quality advice, not only defect
 - Check regression coverage: each behaviour change needs a test that would fail without it.
 - Flag boundary violations (three.js, DOM or Node APIs in the headless packages), consequential
   changes outside command → validation → events → reducer, secret content reaching a client,
-  unlabelled rule provenance, any paid API call in tests, and adventure secrets or private
-  content in this public repository.
+  unlabelled rule provenance, any paid API call in tests, and adventure secrets in public
+  content (`content/`) or in comments. Server-only content lives in `content-private/` (ADR 0024
+  §6, amended 2026-12-17).
 - Also suggest design, architecture, player-experience and code-quality improvements. Mark each
   one **Non-blocking suggestion:** so it does not hold the merge. Claude collects them after the
   merge and the Claude coordinator proposes them as new tasks or raises them with the owner.

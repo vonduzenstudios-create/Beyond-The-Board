@@ -3,9 +3,9 @@ import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vitest/config';
 
 /**
- * Walkthrough tests for the private adventures, run against a checkout of the public engine at the
- * pinned commit (ENGINE_COMMIT). The engine is the parent folder by default, the conventional
- * layout `<engine>/content-private/` (ADR 0024 §6); BTB_ENGINE overrides it. Never spends: the
+ * Walkthrough tests for the server-only adventures (`pnpm test:content`). The engine is the parent
+ * folder, since content-private/ is a folder of the engine repository (ADR 0024 §6, amended
+ * 2026-12-17); BTB_ENGINE overrides it. Never spends: the
  * mock GM only, and no credentials reach the tests.
  */
 const here = dirname(fileURLToPath(import.meta.url));

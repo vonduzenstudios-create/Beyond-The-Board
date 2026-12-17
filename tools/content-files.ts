@@ -7,8 +7,8 @@ import { mergeRawContent, type RawContent, type RawContentFile } from '@btb/cont
 export const PUBLIC_CONTENT_ROOT = fileURLToPath(new URL('../content', import.meta.url));
 
 /**
- * The conventional place for a clone of the private content repository inside this checkout
- * (ADR 0024 §6). Ignored by git; never read by the client build.
+ * The conventional server-only content root, a tracked folder of this repository (ADR 0024 §6,
+ * amended 2026-12-17). Never read by the client build.
  */
 export const CONVENTIONAL_PRIVATE_ROOT = fileURLToPath(
   new URL('../content-private', import.meta.url),

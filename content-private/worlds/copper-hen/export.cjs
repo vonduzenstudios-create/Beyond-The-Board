@@ -6,7 +6,7 @@
 // (creative/world/BTB-Hearth-11.html at da3709c). Output: hall.glb (the Lantern Room, the GM and
 // the octagon table, copied as authored), surface.glb (the village, the inn and the yard) and
 // below.glb (the cellars under the inn), with each study's per-vertex lighting baked into vertex
-// colours, plus world.json. Everything here is private: never copy it into the public engine.
+// colours, plus world.json. Everything here is server-only: never copy it into the client or content/.
 'use strict';
 const fs = require('node:fs');
 const path = require('node:path');

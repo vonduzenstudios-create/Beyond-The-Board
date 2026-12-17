@@ -1,6 +1,5 @@
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { realpathSync } from 'node:fs';
 
 /**
  * The R9 baseline pin (docs/GM_EVALUATION_PLAN.md): what a comparison depends on, so a later run
@@ -62,21 +61,14 @@ export const UNREADABLE = 'unreadable';
 
 /**
  * Each folder's git tree at HEAD, one read per folder, so a missing folder never hides the
- * others. The root must be its own checkout: a plain folder inside another repository (such as
- * an uncloned content-private) would otherwise read that repository's trees.
+ * others. The root may be a folder inside a checkout (content-private/ lives in the engine
+ * repository): git reads paths relative to it. A folder git does not track reads as absent.
  */
 function trees(
   root: string,
   folders: readonly string[],
 ): Record<string, string> | typeof UNREADABLE {
-  const top = git(root, 'rev-parse', '--show-toplevel');
-  let real: string;
-  try {
-    real = realpathSync(root);
-  } catch {
-    return UNREADABLE;
-  }
-  if (top === null || realpathSync(top) !== real) return UNREADABLE;
+  if (git(root, 'rev-parse', '--show-toplevel') === null) return UNREADABLE;
   const result: Record<string, string> = {};
   for (const folder of folders) {
     const line = git(root, 'ls-tree', 'HEAD', '--', folder);

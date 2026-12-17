@@ -1420,7 +1420,8 @@ Its caretaker is gone, the tradition has been forgotten, and
 villagers have begun to disappear.
 
 Unpublished details, secrets and solutions are kept in the
-private content repository, not in this document (ADR 0024).
+server-only content folder (`content-private/`), not in this
+document (ADR 0024).
 
 Include:
 
@@ -1968,8 +1969,10 @@ Adventures (amended 2026-12-15, ADR 0024)
   authored interactions, NPC knowledge, objectives and endings,
   applied by the session. No adventure-specific engine code.
 - Unpublished adventure content, GM-only information and solutions
-  live in a separate private content repository, never in the
-  public repository or public client bundles.
+  never reach public client bundles or a player before discovery.
+  (Amended 2026-12-17 by the owner: they live in this repository's
+  server-only folder `content-private/` instead of a separate
+  private repository; the repository will be made private later.)
 
 Shared storytelling and character knowledge (approved 2026-12-16, ADR 0027)
 - Reproduce the social experience of a tabletop session. By
