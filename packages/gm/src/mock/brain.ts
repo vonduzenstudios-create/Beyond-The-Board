@@ -530,7 +530,7 @@ function openTalk(text: string): boolean {
  * "Tell me about the den.", "I want to know about the pay."
  */
 const ASKS_FOR =
-  /^(?:[a-z'-]+,\s+)?(?:(?:i|we|i'm|we're|i am|we are|please)\s+)?(?:ask(?:s|ing)?\b(?:\s+(?:the\s+)?(?!to\b|not\b|about\b|for\b)[a-z'-]+)?\s+(?:about|after|for news|what|where|who|why|how|whether|if)|(?:inquire|enquire)s?|tell (?:me|us)|want to (?:know|hear|learn)|would like to (?:know|hear)|wonder(?:s|ing)?|curious about|explain|what about|(?:talk|speak|chat) (?:\S+\s+){0,3}?about|discuss)\b|^(?:and\s+)?about\b/;
+  /^(?:[a-z'-]+,\s+)?(?:(?:i|we|i'm|we're|i am|we are|please)\s+)?(?:ask(?:s|ing)?\b(?:\s+(?!(?:to|not|never|nothing|no|about|for|and|or|but|if|whether|why|who|what|how|where|after|that|keep|say|stop|avoid|quiet|silent)\b)[a-z'-]+)*\s+(?:about|after|for news|what|where|who|why|how|whether|if)|(?:inquire|enquire)s?|tell (?:me|us)|want to (?:know|hear|learn)|would like to (?:know|hear)|wonder(?:s|ing)?|curious about|explain|what about|(?:talk|speak|chat) (?:\S+\s+){0,3}?about|discuss)\b|^(?:and\s+)?about\b/;
 
 /** Whether the words ask the NPC for something to be told: a question, an invitation, a request. */
 function asksForInformation(text: string): boolean {

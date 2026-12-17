@@ -235,6 +235,8 @@ describe('a statement that names a topic is heard, not answered (review 2 of PR 
   for (const line of [
     'What about the missing thief?',
     'I ask about the missing thief.',
+    'I ask the village guard about the missing thief.',
+    'I ask Captain Reed about the missing thief.',
     'Tell me about the missing thief.',
   ]) {
     it(`"${line}" asks: the guarded topic takes a check`, async () => {
@@ -246,7 +248,13 @@ describe('a statement that names a topic is heard, not answered (review 2 of PR 
     });
   }
 
-  for (const line of ['Tell me about the pay.', 'I ask the guard about the pay.', 'Hello there!']) {
+  for (const line of [
+    'Tell me about the pay.',
+    'I ask the guard about the pay.',
+    'I ask Captain Reed about the pay.',
+    'I ask the village guard about the pay.',
+    'Hello there!',
+  ]) {
     it(`"${line}" asks: the free topic is told`, async () => {
       for (const gm of GM_IDS) {
         const t = table(gm, talkative());
