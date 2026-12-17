@@ -8,9 +8,9 @@ export interface WalkInput {
   readonly run: boolean;
 }
 
-const WALK_SPEED = 2.2;
-const RUN_SPEED = 4.2;
-const MAX_PITCH = 1.35;
+const WALK_SPEED = 2.414;
+const RUN_SPEED = 4.24;
+const MAX_PITCH = 1.46;
 
 function cellAt(x: number, z: number): GridCell {
   return { col: Math.floor(x / METERS_PER_CELL), row: Math.floor(z / METERS_PER_CELL) };

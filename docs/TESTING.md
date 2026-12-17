@@ -324,7 +324,19 @@ server, no API keys. It lives at https://vonduzenstudios-create.github.io/Beyond
 The root URL starts The Ratcatcher in the browser. Allow the three 3D assets to load, then
 choose **Enter the hall** to start audio. Choose a character, then Aldric. Check the four
 spoken lines, matching captions, glass opening and return to the seat after 12.7 seconds.
-Check F to walk, Esc to return and Replay to repeat the voice. Check the other GMs, reduced
+
+After the full opening, after skipping with Escape and with reduced motion, check the same controls.
+Left drag pans the village, the wheel zooms around the pointer and horizontal right drag turns
+around the pointed landmark. The tavern and rim must stay fixed. Hold the right button and drag
+vertically to tilt. T fits the octagon beside the play panel. F walks, and F again returns to
+the same table framing. R and Reset board recenter on your character. A click should still select,
+a drag should never select, and typing in the action box should leave the board alone.
+With Playwright installed, run `node apps/client/e2e/portal-controls.e2e.mjs <base-url> full`
+and repeat with `skip` and `reduced` to check the rendered scene and camera handoff.
+
+Check that loading shows only the title until the hall is ready. F walks with WASD, arrows
+or drag turn the view. Outside combat, click for mouse look, Escape to release and Shift-click
+to select. F or Escape with the mouse free returns to the table. Use Replay to repeat the voice. Check the other GMs, reduced
 motion and muting. Use `?adventure=proving-grounds` for the original test dungeon.
 The published adventure data can be inspected in the download. The game still reveals
 discoveries through the session. No separate server or credentials are needed.

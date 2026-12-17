@@ -7,6 +7,7 @@ import type { UiState } from '@btb/ui';
  * camera, input adapters and in-world panels change.
  */
 export function wireXrMode(deps: {
+  readonly beforeChange: () => void;
   readonly xr: XrSessionController;
   readonly scene: TabletopScene;
   readonly ui: UiState;
@@ -30,9 +31,10 @@ export function wireXrMode(deps: {
   });
 
   xr.onChange((active) => {
+    deps.beforeChange();
     ui.xrStatus.value = active ? 'active' : 'supported';
     scene.setXrMode(active);
-    orbit.setEnabled(!active);
+    orbit.setEnabled(!active && !scene.worldPresentation);
     pointer.setEnabled(!active);
     controllers.setEnabled(active);
     scene.perfPanel.mesh.visible = active && ui.perfVisible.value;

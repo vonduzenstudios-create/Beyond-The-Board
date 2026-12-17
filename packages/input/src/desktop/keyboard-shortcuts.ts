@@ -17,7 +17,15 @@ export const KEY_BINDINGS: readonly { readonly keys: string; readonly action: st
   { keys: 'Arrow keys', action: 'Slide the board across the table' },
   { keys: 'R', action: 'Reset the board' },
   { keys: 'F', action: 'Walk as your character, where the place has a 3D world' },
-  { keys: 'W A S D', action: 'Move while walking (Shift to hurry, drag to look)' },
+  { keys: 'W A S D', action: 'Pan the portal or walk (Shift to hurry)' },
+  { keys: 'Right drag', action: 'Turn around a landmark, drag vertically to tilt' },
+  { keys: 'T / Home', action: 'Overhead or seat / reset angle' },
+  { keys: 'Page Up / Down', action: 'Tilt the view in steps' },
+  {
+    keys: 'Walking',
+    action:
+      'Arrows or drag to look. Click for mouse look outside combat, Esc to release. Shift-click to select.',
+  },
   { keys: 'G', action: 'Toggle the grid' },
   { keys: 'F2', action: 'Toggle the performance overlay' },
   { keys: 'Esc / right click', action: 'Cancel selection' },
@@ -40,7 +48,7 @@ export class KeyboardShortcuts {
       (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)
     )
       return;
-    if (this.dispatch(event)) event.preventDefault();
+    if (!event.defaultPrevented && this.dispatch(event)) event.preventDefault();
   };
 
   /** Sends the intent bound to the key, if any. Returns whether the key was handled. */

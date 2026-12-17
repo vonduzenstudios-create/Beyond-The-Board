@@ -43,10 +43,11 @@ import {
 import type { RollMethod } from '@btb/rules';
 import { computed, effect } from '@preact/signals';
 import { h, render } from 'preact';
-import { Timer, Vector3 } from 'three';
+import { Timer, type Vector3 } from 'three';
 import { installXrEmulatorIfRequested } from '../dev/xr-emulator';
 import { startLocalGame } from '../local/local-game';
 import { GameClient } from '../net/game-client';
+import { PortalControls } from '../interaction/portal-controls';
 import { WalkMode } from '../walk/walk-mode';
 import { Arrival } from './arrival';
 import { SpeechDirector } from '../speech/director';
@@ -243,15 +244,61 @@ export async function bootstrap({
   const orbit = new OrbitCamera(scene.camera, canvas, DESKTOP_VIEW.target);
   const controllers = new XrControllers(renderer, scene.rig, interaction);
   const xr = new XrSessionController(renderer);
-  wireXrMode({ xr, scene, ui, orbit, pointer, controllers });
+  const desktop = () => ui.xrStatus.value !== 'active';
+  const cameraReady = () =>
+    desktop() &&
+    (!arrival || arrival.finished) &&
+    !ui.arriving.value &&
+    !characterChoice.open.value &&
+    !gmSelection.open.value;
+  const portal: PortalControls = new PortalControls(
+    scene,
+    canvas,
+    () => cameraReady() && !walk.active && !ui.helpOpen.value,
+    () => {
+      const view = ui.view.value;
+      const mine = view?.creatures.filter((c) => c.controlledBy === view.you.playerId);
+      return (
+        mine?.find((c) => c.entityId === ui.selectedCreatureId.value)?.entityId ??
+        mine?.[0]?.entityId
+      );
+    },
+    pointer.cancelPress,
+    () => {
+      const rect = canvas.getBoundingClientRect();
+      const panel = uiRoot.querySelector('.play')?.getBoundingClientRect();
+      const bar = uiRoot.querySelector('.hud')?.getBoundingClientRect();
+      const right =
+        panel && panel.width && panel.left > rect.left + rect.width * 0.35
+          ? panel.left
+          : rect.right;
+      const top = bar && bar.height ? bar.bottom : rect.top;
+      return {
+        width: (right - rect.left) / rect.width,
+        height: Math.max(0.5, (rect.bottom - top) / rect.height),
+      };
+    },
+  );
   const walk = new WalkMode({
-    cameraReady: () =>
-      (!arrival || arrival.finished) && !characterChoice.open.value && !gmSelection.open.value,
+    cameraReady,
     scene,
     ui,
     client,
     canvas,
-    setOrbitEnabled: (enabled) => orbit.setEnabled(enabled),
+    onModeChange: () => portal.suspend(),
+    cancelPress: pointer.cancelPress,
+  });
+  wireXrMode({
+    xr,
+    scene,
+    ui,
+    orbit,
+    pointer,
+    controllers,
+    beforeChange: () => {
+      walk.exit();
+      if (scene.worldPresentation) portal.detach();
+    },
   });
 
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -260,17 +307,18 @@ export async function bootstrap({
   const gate = document.getElementById('entrance');
   const enter = gate?.querySelector('button');
   if (!published) gate?.remove();
-  const installWorld = (pack: LoadedWorldPack): void => {
+  const installWorld = (pack: LoadedWorldPack, reset = true): void => {
     const world = new WorldPresentation(pack, scene.board);
     scene.useWorld(world);
     const latest = ui.view.peek();
     if (latest) world.sync(latest);
+    // Only the plain board uses the orbit camera. At the octagon the
+    // camera stays seated and each player moves their own map.
+    orbit.setEnabled(false);
     const { seat, arrival: entrance } = pack.manifest.hall;
     const sit = (): void => {
-      orbit.setView(new Vector3(...seat.eye), new Vector3(...seat.target));
-      orbit.setDistanceLimits(0.4, 4.5);
-      orbit.setEnabled(!renderer.xr.isPresenting);
-      pointer.setEnabled(!renderer.xr.isPresenting);
+      if (desktop()) portal.attach(world, reset);
+      pointer.setEnabled(desktop());
       ui.arriving.value = false;
     };
     if (!latest || latest.gameMasterId || latest.chronicle.length > 0 || renderer.xr.isPresenting) {
@@ -279,7 +327,6 @@ export async function bootstrap({
       return;
     }
     world.glass.close(reduced);
-    orbit.setEnabled(false);
     pointer.setEnabled(false);
     ui.arriving.value = true;
     scene.camera.position.set(...entrance.eye);
@@ -300,8 +347,7 @@ export async function bootstrap({
       if (reduced) arrival.skip();
     };
     if (published && enter) {
-      enter.disabled = false;
-      enter.textContent = 'Enter the hall';
+      // The first real hall frame enables the button and uncovers the canvas.
       enter.onclick = arrive;
     } else arrive();
   };
@@ -322,16 +368,22 @@ export async function bootstrap({
       .catch(failedWorld);
   }
   const requests = new WorldRequest();
+  let framedLocation: string | undefined;
   if (serverUrl) {
     effect(() => {
       const view = ui.view.value;
       const token = ui.connection.value === 'connected' ? ui.server.value?.worldToken : undefined;
       const request = requests.begin(view, token);
       if (!request) return;
+      const location =
+        view && token ? JSON.stringify([view.sessionId, view.location.id, token]) : undefined;
+      const sameLocation = !!location && location === framedLocation;
+      if (!sameLocation) framedLocation = undefined;
       walk.exit();
       arrival = undefined;
       ui.arriving.value = false;
       if (scene.worldPresentation) {
+        portal.detach();
         scene.clearWorld();
         orbit.setDistanceLimits(0.5, 6);
         orbit.setView(DESKTOP_VIEW.position, DESKTOP_VIEW.target);
@@ -342,7 +394,8 @@ export async function bootstrap({
       loadWorldPack(worldPackBase(serverUrl, view.location.id), fetch, token)
         .then((pack) => {
           if (!pack || !request.current() || pack.manifest.locationId !== view.location.id) return;
-          installWorld(pack);
+          installWorld(pack, !sameLocation);
+          framedLocation = location;
         })
         .catch((error: unknown) => {
           if (request.current()) failedWorld(error);
@@ -382,17 +435,22 @@ export async function bootstrap({
     if (kind !== 'introduction') return;
     const world = scene.worldPresentation;
     if (!world) return;
-    if (walk.active || (arrival && !arrival.finished) || renderer.xr.isPresenting || reduced) {
+    // Frame the selected character once, behind the seal. The end of the
+    // shot (including Skip) already lands at the seat, so leave the map alone.
+    if (desktop() && !walk.active && (!arrival || arrival.finished)) {
+      portal.suspend();
+      portal.attach(world, true);
+    }
+    if (walk.active || (arrival && !arrival.finished) || !desktop() || reduced) {
       world.glass.reveal(1);
       return;
     }
-    const { seat, portal } = world.manifest.hall;
-    const [cx, cy, cz] = portal.center;
+    const { seat, portal: well } = world.manifest.hall;
+    const [cx, cy, cz] = well.center;
     const lean = {
       eye: [cx, cy + 1.05, cz + 1.25] as const,
       target: [cx, cy - 0.3, cz - 0.1] as const,
     };
-    orbit.setEnabled(false);
     pointer.setEnabled(false);
     ui.arriving.value = true;
     arrival = Arrival.introduction(
@@ -401,9 +459,7 @@ export async function bootstrap({
       lean,
       (progress) => world.glass.reveal(progress),
       () => {
-        orbit.setView(new Vector3(...seat.eye), new Vector3(...seat.target));
-        orbit.setEnabled(!renderer.xr.isPresenting);
-        pointer.setEnabled(!renderer.xr.isPresenting);
+        pointer.setEnabled(desktop());
         ui.arriving.value = false;
       },
     );
@@ -416,7 +472,9 @@ export async function bootstrap({
     ui.perfVisible.value = !ui.perfVisible.value;
   };
   new KeyboardShortcuts({
-    board: (intent) => applyBoardIntent(scene.board, intent),
+    board: (intent) => {
+      if (!scene.worldPresentation) applyBoardIntent(scene.board, intent);
+    },
     toggle: (intent) => (intent === 'grid' ? toggleGrid() : togglePerf()),
     cancel: () => interaction.cancel(),
   });
@@ -536,7 +594,11 @@ export async function bootstrap({
           ui.helpOpen.value = !ui.helpOpen.value;
         },
         resetBoard: () =>
-          preview ? frameBoard() : applyBoardIntent(scene.board, { kind: 'reset' }),
+          preview
+            ? frameBoard()
+            : scene.worldPresentation
+              ? portal.reset()
+              : applyBoardIntent(scene.board, { kind: 'reset' }),
         enterVr: () => {
           xr.enter().catch((error: unknown) => {
             console.error('[xr] could not start a session', error);
@@ -554,6 +616,7 @@ export async function bootstrap({
     const { clientWidth, clientHeight } = container;
     renderer.setSize(clientWidth, clientHeight, false);
     scene.setAspect(clientWidth, clientHeight);
+    portal.invalidate();
   };
   new ResizeObserver(resize).observe(container);
   resize();
@@ -579,12 +642,22 @@ export async function bootstrap({
     perf.beginFrame(performance.now());
     timer.update(timestamp);
     const dt = Math.min(timer.getDelta(), 0.1);
-    if (arrival && !arrival.finished) arrival.update(dt);
-    else if (!walk.active) orbit.update();
+    // The procedural board is a fallback, never a loading frame for the hall.
+    if (published && gate?.isConnected && !scene.worldPresentation) return;
+    if (desktop()) {
+      if (arrival && !arrival.finished) arrival.update(dt);
+      else if (scene.worldPresentation) portal.update(dt);
+      else orbit.update();
+    }
     controllers.update();
     scene.update(dt);
     walk.update(dt);
     renderer.render(scene.scene, scene.camera);
+    if (published && gate?.isConnected && enter?.disabled && scene.worldPresentation) {
+      gate.classList.add('hall-ready');
+      enter.textContent = 'Enter the hall';
+      enter.disabled = false;
+    }
     perf.endFrame(performance.now(), renderer);
   });
 }

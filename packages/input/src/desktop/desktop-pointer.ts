@@ -1,14 +1,13 @@
 import { Raycaster, Vector2, type Camera, type Ray } from 'three';
 import type { PointerIntentHandlers } from '../intents';
 
-/** Pixels the pointer may travel between press and release and still count as a click, not a drag. */
-const CLICK_TOLERANCE_PX = 6;
-
 /**
  * Mouse picking on the canvas. A press-and-release without movement selects; dragging is left to
  * the camera controls. Right click cancels.
  */
 export class DesktopPointer {
+  /** Motion inside this radius is click jitter, shared with desktop navigation. */
+  static readonly clickTolerance = 6;
   private readonly raycaster = new Raycaster();
   private readonly ndc = new Vector2();
   private pressed: { x: number; y: number; button: number } | null = null;
@@ -22,6 +21,8 @@ export class DesktopPointer {
     element.addEventListener('pointermove', this.onMove);
     element.addEventListener('pointerdown', this.onDown);
     element.addEventListener('pointerup', this.onUp);
+    element.addEventListener('pointercancel', this.cancelPress);
+    element.addEventListener('lostpointercapture', this.cancelPress);
     element.addEventListener('contextmenu', this.onContextMenu);
   }
 
@@ -34,6 +35,8 @@ export class DesktopPointer {
     this.element.removeEventListener('pointermove', this.onMove);
     this.element.removeEventListener('pointerdown', this.onDown);
     this.element.removeEventListener('pointerup', this.onUp);
+    this.element.removeEventListener('pointercancel', this.cancelPress);
+    this.element.removeEventListener('lostpointercapture', this.cancelPress);
     this.element.removeEventListener('contextmenu', this.onContextMenu);
   }
 
@@ -47,12 +50,23 @@ export class DesktopPointer {
     return this.raycaster.ray;
   }
 
+  readonly cancelPress = (): void => {
+    this.pressed = null;
+  };
+
   private readonly onMove = (event: PointerEvent): void => {
     if (!this.enabled) return;
+    const press = this.pressed;
+    if (
+      press &&
+      Math.hypot(event.clientX - press.x, event.clientY - press.y) > DesktopPointer.clickTolerance
+    )
+      this.cancelPress();
     this.handlers.hover(this.rayFor(event), 'mouse');
   };
 
   private readonly onDown = (event: PointerEvent): void => {
+    if (!this.enabled) return;
     this.pressed = { x: event.clientX, y: event.clientY, button: event.button };
   };
 
@@ -61,7 +75,7 @@ export class DesktopPointer {
     this.pressed = null;
     if (!this.enabled || !pressed) return;
     const moved = Math.hypot(event.clientX - pressed.x, event.clientY - pressed.y);
-    if (moved > CLICK_TOLERANCE_PX) return;
+    if (moved > DesktopPointer.clickTolerance) return;
     if (pressed.button === 0) this.handlers.select(this.rayFor(event), 'mouse');
     else if (pressed.button === 2) this.handlers.cancel();
   };

@@ -62,6 +62,8 @@ describe('Walker', () => {
   it('limits looking up and down', () => {
     const walker = new Walker();
     walker.look(0, 5);
-    expect(walker.pitch).toBeLessThan(1.4);
+    expect(walker.pitch).toBeCloseTo(1.46);
+    walker.look(0, -5);
+    expect(walker.pitch).toBeCloseTo(-1.46);
   });
 });

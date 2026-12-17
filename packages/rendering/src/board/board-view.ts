@@ -31,6 +31,7 @@ import { TABLE } from '../scene/table';
 import {
   clampBoardTransform,
   DEFAULT_BOARD_TRANSFORM,
+  MAX_ZOOM,
   fitToTableScale,
   type BoardTransform,
 } from './board-transform';
@@ -442,7 +443,14 @@ export class BoardView {
   }
 
   setTransform(transform: BoardTransform): void {
-    const half = this.fitArea ? this.fitArea.surface / 2 : undefined;
+    // The glass clips the world. A zoomed map needs proportionally more travel
+    // to reach its edges, including the corners of a rotated square.
+    const half = this.fitArea
+      ? (Math.hypot(this.fitArea.width, this.fitArea.depth) *
+          this.fitScale *
+          Math.min(MAX_ZOOM, Math.max(1, transform.zoom))) /
+        2
+      : undefined;
     this.transform = clampBoardTransform(transform, {
       halfLength: half ?? TABLE.length / 2 - 0.3,
       halfWidth: half ?? TABLE.width / 2 - 0.2,

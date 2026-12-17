@@ -3,6 +3,7 @@ import { METERS_PER_CELL, METERS_PER_UNIT } from '@btb/core';
 import type { WorldPackManifest, WorldPackScene } from '@btb/content';
 import type { PlayerView } from '@btb/protocol';
 import {
+  AlwaysDepth,
   AlwaysStencilFunc,
   PropertyBinding,
   CircleGeometry,
@@ -98,9 +99,12 @@ export class WorldPresentation {
     octagon.rotateX(-Math.PI / 2);
     const maskMaterial = new ShaderMaterial({
       vertexShader: 'void main(){gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-      fragmentShader: 'void main(){gl_FragColor=vec4(.012,.016,.03,1.);}',
-      depthTest: false,
-      depthWrite: false,
+      // Reset depth only inside the octagon, in the existing stencil pass.
+      // Otherwise the far rail cuts through buildings as the map moves under it.
+      fragmentShader: 'void main(){gl_FragColor=vec4(.012,.016,.03,1.);gl_FragDepth=1.;}',
+      depthFunc: AlwaysDepth,
+      depthTest: true,
+      depthWrite: true,
       stencilWrite: true,
       stencilRef: STENCIL_REF,
       stencilFunc: AlwaysStencilFunc,

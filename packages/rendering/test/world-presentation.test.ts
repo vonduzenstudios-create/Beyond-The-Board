@@ -1,6 +1,15 @@
 import { WorldPackManifestSchema } from '@btb/content';
 import type { PlayerView } from '@btb/protocol';
-import { BoxGeometry, Group, Mesh, MeshBasicMaterial, Raycaster, Vector3 } from 'three';
+import {
+  AlwaysDepth,
+  type ShaderMaterial,
+  BoxGeometry,
+  Group,
+  Mesh,
+  MeshBasicMaterial,
+  Raycaster,
+  Vector3,
+} from 'three';
 import { describe, expect, it } from 'vitest';
 import { BoardView } from '../src/board/board-view';
 import { createSharedMaterials } from '../src/materials';
@@ -204,6 +213,14 @@ describe('world pack presentation (ADR 0034)', () => {
     expect(hall.getObjectByName('GM')!.visible).toBe(true);
     expect(world.showsGameMaster('morvane')).toBe(false);
     expect(hall.getObjectByName('GM')!.visible).toBe(false);
+  });
+
+  it('clears hall depth inside the opening before drawing the moving map', () => {
+    const { board } = setup();
+    const mask = (board.portalMask as Mesh).material as ShaderMaterial;
+    expect(mask.depthTest && mask.depthWrite).toBe(true);
+    expect(mask.depthFunc).toBe(AlwaysDepth);
+    expect(mask.fragmentShader).toContain('gl_FragDepth=1.');
   });
 
   it('draws board pieces only inside the portal, without changing shared materials', () => {

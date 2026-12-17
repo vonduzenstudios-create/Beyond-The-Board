@@ -1,0 +1,194 @@
+import { DesktopPointer } from '@btb/input';
+import {
+  BoardView,
+  createSharedMaterials,
+  type TabletopScene,
+  type WorldPresentation,
+} from '@btb/rendering';
+import {
+  BoxGeometry,
+  CircleGeometry,
+  Group,
+  Mesh,
+  MeshBasicMaterial,
+  PerspectiveCamera,
+  Vector3,
+} from 'three';
+import { afterEach, expect, it, vi } from 'vitest';
+import { PortalControls } from '../src/interaction/portal-controls';
+
+afterEach(() => vi.unstubAllGlobals());
+
+function table() {
+  const window = new EventTarget();
+  vi.stubGlobal('window', window);
+  vi.stubGlobal('document', {});
+  const canvas = Object.assign(new EventTarget(), {
+    focus: vi.fn(),
+    setPointerCapture: vi.fn(),
+    getBoundingClientRect: () => ({ left: 0, top: 0, width: 1200, height: 800 }),
+  }) as unknown as HTMLCanvasElement;
+  const camera = new PerspectiveCamera(55, 1.5, 0.02, 60);
+  const board = new BoardView(createSharedMaterials());
+  board.setFitArea({ centerX: 0, centerZ: 0, width: 45, depth: 45, surface: 2.4 });
+  const anchor = new Group();
+  anchor.add(board.root);
+  const mask = new Mesh(
+    new CircleGeometry(1.2 / Math.cos(Math.PI / 8), 8, Math.PI / 8),
+    new MeshBasicMaterial(),
+  );
+  mask.rotation.x = -Math.PI / 2;
+  mask.position.y = 0.8;
+  mask.updateMatrixWorld();
+  board.portalMask = mask;
+  const world = {
+    boardAnchor: anchor,
+    activeSceneId: 'room',
+    manifest: {
+      hall: {
+        seat: { eye: [0, 1.66, 2.15], target: [0, 0.96, 0] },
+        portal: { center: [0, 0.8, 0], depth: 0.42, apothem: 1.2 },
+      },
+    },
+  } as unknown as WorldPresentation;
+  const scene = { board, camera, worldPresentation: world } as unknown as TabletopScene;
+  const handlers = { select: vi.fn(), hover: vi.fn(), cancel: vi.fn() };
+  const pointer = new DesktopPointer(canvas, camera, handlers);
+  let enabled = true;
+  const portal = new PortalControls(
+    scene,
+    canvas,
+    () => enabled,
+    () => undefined,
+    pointer.cancelPress,
+    () => ({ width: 0.65, height: 0.92 }),
+  );
+  portal.attach(world, true);
+  const key = (key: string) => window.dispatchEvent(Object.assign(new Event('keydown'), { key }));
+  function send(type: string, x: number, y: number, button = 0, deltaY = 0) {
+    canvas.dispatchEvent(
+      Object.assign(new Event(type), { pointerId: 1, clientX: x, clientY: y, button, deltaY }),
+    );
+  }
+  function project(p: Vector3) {
+    const v = board.mapFrame.localToWorld(p.clone()).project(camera);
+    return [(v.x + 1) * 600, (1 - v.y) * 400] as const;
+  }
+  return {
+    board,
+    camera,
+    anchor,
+    handlers,
+    portal,
+    key,
+    send,
+    project,
+    disable: () => {
+      enabled = false;
+    },
+  };
+}
+
+it('drags and scales the ground under the cursor without moving the seat or clicking on a return drag', () => {
+  const { board, camera, handlers, send, project } = table();
+  const seat = camera.matrixWorld.clone();
+  const point = new Vector3(0.9, 0, 0.4);
+  const [x, y] = project(point);
+  send('pointerdown', x, y);
+  send('pointermove', x + 90, y);
+  expect(project(point)[0]).toBeCloseTo(x + 90);
+  send('pointermove', x, y);
+  send('pointerup', x, y);
+  expect(handlers.select).not.toHaveBeenCalled();
+  const before = board.getTransform().zoom;
+  send('wheel', x, y, 0, -100);
+  expect(board.getTransform().zoom).toBeCloseTo(before * Math.exp(0.212));
+  expect(project(point)[0]).toBeCloseTo(x);
+  expect(project(point)[1]).toBeCloseTo(y);
+  expect(camera.matrixWorld.equals(seat)).toBe(true);
+  send('pointerdown', x, y);
+  send('pointerup', x, y);
+  expect(handlers.select).toHaveBeenCalledOnce();
+});
+
+it('keeps click jitter still and cancels a press when another input moves the map', () => {
+  const { board, handlers, send, key } = table();
+  const home = board.getTransform();
+  send('pointerdown', 680, 399);
+  send('pointermove', 684, 402);
+  send('pointerup', 684, 402);
+  expect(board.getTransform()).toEqual(home);
+  expect(handlers.select).toHaveBeenCalledOnce();
+  send('pointerdown', 680, 399);
+  send('wheel', 680, 399, 0, 160);
+  send('pointerup', 680, 399);
+  send('pointerdown', 680, 399);
+  key('t');
+  send('pointerup', 680, 399);
+  expect(handlers.select).toHaveBeenCalledOnce();
+});
+
+it('turns around a visible raised face and ignores a hidden roof above it', () => {
+  const { board, camera, anchor, handlers, send, project } = table();
+  const face = new Mesh(new BoxGeometry(1, 2, 0.4), new MeshBasicMaterial());
+  face.position.set(2, 1, 0);
+  const roof = new Mesh(new BoxGeometry(10, 4, 6), new MeshBasicMaterial());
+  roof.visible = false;
+  board.mapFrame.add(face, roof);
+  anchor.updateMatrixWorld(true);
+  const seat = camera.matrixWorld.clone();
+  const point = new Vector3(2, 1.4, 0.2);
+  const [x, y] = project(point);
+  send('pointerdown', x, y, 2);
+  send('pointermove', x + 100, y, 2);
+  send('pointerup', x + 100, y, 2);
+  expect(board.getTransform().yaw).toBeCloseTo(0.655);
+  expect(project(point)[0]).toBeCloseTo(x);
+  expect(project(point)[1]).toBeCloseTo(y);
+  expect(camera.matrixWorld.equals(seat)).toBe(true);
+  expect(handlers.cancel).not.toHaveBeenCalled();
+});
+
+it('tilts intentionally, fits overhead beside the panel and preserves the map on return', () => {
+  const { board, camera, key, send, portal } = table();
+  const home = camera.position.clone();
+  send('pointerdown', 560, 440, 2);
+  send('pointermove', 560, 510, 2);
+  send('pointerup', 560, 510, 2);
+  expect(camera.position.y).toBeGreaterThan(home.y);
+  key('home');
+  key('t');
+  const map = board.getTransform();
+  const center = new Vector3(0, 0.8, 0).project(camera);
+  expect(center.x).toBeCloseTo(-0.35);
+  expect(center.y).toBeCloseTo(-0.08);
+  for (const aspect of [1.5, 2, 0.9]) {
+    camera.aspect = aspect;
+    portal.update(0.016);
+    const right = new Vector3(1.2, 0.8, 0).project(camera);
+    const up = new Vector3(0, 0.8, -1.2).project(camera);
+    expect(right.x).toBeLessThan(0.3);
+    expect(up.y).toBeLessThan(0.84);
+    expect(Math.max((right.x - center.x) / 0.65, (up.y - center.y) / 0.92)).toBeCloseTo(0.97);
+  }
+  key('t');
+  expect(camera.position.distanceTo(home)).toBeLessThan(1e-8);
+  expect(board.getTransform()).toEqual(map);
+});
+
+it('does not leak held keys or drag input through a change of camera owner', () => {
+  const { board, camera, key, send, portal, disable } = table();
+  key('e');
+  portal.update(0.1);
+  expect(board.getTransform().yaw).toBeCloseTo(0.174);
+  send('pointerdown', 610, 420);
+  disable();
+  portal.suspend();
+  const before = board.getTransform();
+  send('pointermove', 800, 560);
+  send('wheel', 400, 460, 0, 100);
+  key('t');
+  portal.update(0.1);
+  expect(camera.position.y).toBeCloseTo(1.66);
+  expect(board.getTransform()).toEqual(before);
+});
