@@ -122,7 +122,13 @@ export function applyEvent(state: SessionState, event: GameEvent): SessionState 
           ...record,
           status: 'pending',
           clarification: record.clarification
-            ? { ...record.clarification, answer: event.payload.text }
+            ? {
+                ...record.clarification,
+                answer: event.payload.text,
+                ...(event.payload.targetIds?.length
+                  ? { answerTargetIds: [...event.payload.targetIds] }
+                  : {}),
+              }
             : null,
           deadlineAt: event.payload.deadlineAt,
           // The answer changes what the GM must rule on: the attempt that asked is over, and any

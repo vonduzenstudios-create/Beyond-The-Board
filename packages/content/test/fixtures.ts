@@ -1635,3 +1635,254 @@ export function disclosureRawContent(): RawContent {
     adventures: [{ path: 'adventures/test/adventure.json', data: disclosureAdventureData() }],
   };
 }
+
+/** Options for the neutral doors fixture (task #86). */
+export interface DoorsFixture {
+  /** States of the two doors; a door left out is not there. */
+  readonly doors?: { readonly a?: string; readonly b?: string };
+  /** Both doors under one name, to leave only state and distance to tell them apart. */
+  readonly sameNames?: boolean;
+  /** Where hero-1 stands (before any rotation). */
+  readonly hero?: readonly [number, number];
+  /** A wall down the middle of the hall: one room, two halves with no way between them. */
+  readonly split?: boolean;
+  /** A hostile creature in the hall. */
+  readonly hostile?: boolean;
+  /** The same layout turned on its side (rows become columns). */
+  readonly rotate?: boolean;
+  /** Objects listed in reverse order. */
+  readonly reverse?: boolean;
+  /** A niche hidden in the hall wall (a hidden-object secret) and a crate in the far room. */
+  readonly hidden?: boolean;
+  /** A lever in the hall whose authored interaction opens the oak door across the room. */
+  readonly lever?: boolean;
+  /** The iron door is worked by a ring at (4,1), on the western side of a split hall. */
+  readonly control?: boolean;
+}
+
+/**
+ * A neutral hall with two doors in its south wall (task #86): the oak door to a side room and the
+ * iron door to another, a window and a table that share words with the doors. Generic names
+ * only. Rotated, every [col, row] becomes [row, col].
+ *
+ *   0123456789012
+ * 0 #############
+ * 1 #HHHHHHHHHHH#   hero-1 (10,1), hero-2 (11,3), barred window (11,1)
+ * 2 #HHHHHHHHHHH#   oak table (5,2)
+ * 3 #HHHHHHHHHHH#
+ * 4 #HHHHHHHHHHH#
+ * 5 ##W#####E####   oak door between (2,4) and (2,5); iron door between (8,4) and (8,5)
+ * 6 ##W#####E####
+ * 7 #############
+ */
+export function doorsAdventureData(options: DoorsFixture = {}): Record<string, unknown> {
+  const doors = options.doors ?? { a: 'closed', b: 'closed' };
+  const turn = (cell: readonly [number, number]): [number, number] =>
+    options.rotate ? [cell[1], cell[0]] : [cell[0], cell[1]];
+  let layout = [
+    '#############',
+    '#HHHHHHHHHHH#',
+    '#HHHHHHHHHHH#',
+    '#HHHHHHHHHHH#',
+    '#HHHHHHHHHHH#',
+    '##W#####E####',
+    '##W#####E####',
+    '#############',
+  ];
+  if (options.split)
+    layout = layout.map((row, r) =>
+      r >= 1 && r <= 4 ? `${row.slice(0, 6)}#${row.slice(7)}` : row,
+    );
+  if (options.rotate) {
+    layout = [...layout[0]!].map((_, c) => layout.map((row) => row[c]!).join(''));
+  }
+  const door = (
+    id: string,
+    name: string,
+    description: string,
+    at: [number, number],
+    state: string,
+  ) => ({
+    id,
+    name,
+    description,
+    locationId: 'cave',
+    place: { kind: 'door', between: [turn(at), turn([at[0], at[1] + 1])] },
+    state,
+  });
+  const objects: Record<string, unknown>[] = [];
+  if (doors.a) {
+    objects.push(
+      door(
+        'door-a',
+        options.sameNames ? 'Wooden door' : 'Oak door',
+        'A plain door of dark oak planks.',
+        [2, 4],
+        doors.a,
+      ),
+    );
+  }
+  if (doors.b) {
+    objects.push(
+      door(
+        'door-b',
+        options.sameNames ? 'Wooden door' : 'Iron door',
+        'A heavy door bound with iron.',
+        [8, 4],
+        doors.b,
+      ),
+    );
+  }
+  objects.push(
+    {
+      id: 'window',
+      name: 'Barred window',
+      description: 'A narrow window behind iron bars.',
+      locationId: 'cave',
+      place: { kind: 'feature', cell: turn([11, 1]) },
+      state: 'closed',
+    },
+    {
+      id: 'table',
+      name: 'Oak table',
+      description: 'A long oak table with a closed drawer.',
+      locationId: 'cave',
+      place: { kind: 'feature', cell: turn([5, 2]) },
+      state: 'closed',
+    },
+  );
+  if (options.control) {
+    const iron = objects.find((object) => object['id'] === 'door-b');
+    if (iron) {
+      iron['mechanism'] = {
+        name: 'brass ring',
+        verbs: ['pull'],
+        words: ['ring'],
+        opensTo: 'open',
+        text: 'The ring turns and the iron door swings open.',
+        at: turn([4, 1]),
+      };
+    }
+  }
+  if (options.hidden) {
+    objects.push(
+      {
+        id: 'niche',
+        name: 'Wall niche',
+        description: 'A small niche behind a loose panel.',
+        locationId: 'cave',
+        place: { kind: 'feature', cell: turn([1, 2]) },
+        state: 'closed',
+        concealedBy: 'loose-panel',
+      },
+      {
+        id: 'crate',
+        name: 'Crate',
+        description: 'A plain wooden crate.',
+        locationId: 'cave',
+        place: { kind: 'feature', cell: turn([8, 6]) },
+        state: 'closed',
+      },
+    );
+  }
+  if (options.lever) {
+    objects.push({
+      id: 'lever',
+      name: 'Lever',
+      description: 'An iron lever set in the floor.',
+      locationId: 'cave',
+      place: { kind: 'feature', cell: turn([10, 2]) },
+      state: 'closed',
+      fixed: true,
+    });
+  }
+  if (options.reverse) objects.reverse();
+  const edge = (at: [number, number]) => ({
+    between: [turn(at), turn([at[0], at[1] + 1])],
+    kind: 'doorway',
+  });
+  return adventureData({
+    schemaVersion: 2,
+    objective: undefined,
+    locations: [
+      {
+        id: 'cave',
+        name: 'Cellars',
+        map: {
+          layout,
+          regions: {
+            H: { id: 'hall', name: 'Hall' },
+            W: { id: 'side-room', name: 'Storeroom' },
+            E: { id: 'far-room', name: 'Wine cellar' },
+          },
+          edges: [edge([2, 4]), edge([8, 4])],
+        },
+      },
+    ],
+    placements: [
+      {
+        entityId: 'hero-1',
+        templateId: 'hero',
+        locationId: 'cave',
+        cell: turn(options.hero ?? [10, 1]),
+        faction: 'party',
+      },
+      {
+        entityId: 'hero-2',
+        templateId: 'hero',
+        locationId: 'cave',
+        cell: turn(options.split ? [1, 1] : [11, 3]),
+        faction: 'party',
+      },
+      ...(options.hostile
+        ? [
+            {
+              entityId: 'brute',
+              templateId: 'brute',
+              locationId: 'cave',
+              cell: turn([6, 2]),
+              faction: 'hostile',
+            },
+          ]
+        : []),
+    ],
+    objects,
+    secrets: options.hidden
+      ? [
+          {
+            id: 'loose-panel',
+            name: 'Loose panel',
+            kind: 'hidden-object',
+            locationId: 'cave',
+            discoverableFrom: ['hall'],
+            clue: 'One wall panel is loose; a niche lies behind it.',
+            gmNotes: 'Found by searching the hall.',
+          },
+        ]
+      : [],
+    interactions: options.lever
+      ? [
+          {
+            id: 'pull-lever',
+            on: { object: 'lever' },
+            label: 'Pull the lever',
+            words: ['pull'],
+            purpose: 'operate',
+            resolution: 'no-roll',
+            success: [{ category: 'environment', objectId: 'door-a', state: 'open' }],
+            text: { success: 'Chains rattle and the oak door swings open.' },
+            provenance: 'homebrew',
+          },
+        ]
+      : [],
+    objectives: [],
+    endings: [],
+  });
+}
+
+export function doorsRawContent(options: DoorsFixture = {}): RawContent {
+  return {
+    ...rawContent(),
+    adventures: [{ path: 'adventures/test/adventure.json', data: doorsAdventureData(options) }],
+  };
+}

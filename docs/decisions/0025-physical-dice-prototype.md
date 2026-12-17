@@ -140,3 +140,50 @@ in normal throws.
 - **Not built yet:** desktop drag and VR throwing, the session handshake, other dice types, several
   dice at once, spectator playback, impact sounds, a worker. The package is shaped for them: shapes
   are data, symmetry search is generic, planning is sliceable, and the recording is replayable.
+
+## Addendum: D3 part A, the full set (2026-12-16)
+
+Task #76 (owner approved A, then B). The lab now throws a d4, d6, d8, d10, d12 and the percentile
+tens die as well as the d20, one at a time, by mouse (cup) or button. Status: **implemented in the
+dice lab, not integrated**.
+
+- **Shapes are still data.** `DieShape.faces` are now flat convex polygons (squares, kites,
+  pentagons), found as the faces of the vertices' convex hull. Each die is built from its standard
+  vertices (`dice-set.ts`), sized like common resin dice (d4 18 mm edge, d6 16 mm, d8 21 mm point
+  to point, d10 and tens die 20 mm, d12 18 mm face to face, d20 20 mm). The symmetry search is
+  unchanged and finds 12, 24, 24, 10, 60 and 60 rotations.
+- **Every die is face-transitive**, so the matching method of section 2 lands any result on any
+  of them without relabelling. The d10 (pentagonal trapezohedron) has only ten rotations, exactly
+  one per pair of faces; its inertia is not isotropic, which does not matter because a symmetry
+  rotation of the die maps its mass distribution onto itself.
+- **Value versus print.** `labels` is the result a face stands for; `glyphs` is what is printed. A
+  d10's "0" counts as 10; the tens die prints 00 to 90 and counts 0 to 90; a units die for a
+  percentile pair is the same d10 with "0" counting as 0 (`createD10({ zero: 0 })`).
+  `readPercentile` and `splitPercentile` read and split a pair, with 00 and 0 as 100. The rules
+  package keeps a percentile roll as one value from 1 to 100.
+- **Reading a d4.** `DieShape.reading` is `top` for every die except the d4, which is `bottom`: it
+  rests on a face and is read at its top point. Each face prints a number at each corner, upright
+  toward that corner (`vertexGlyphs`), so the number at the top point appears on all three visible
+  faces; it is the value of the face it rests on. Rest detection now uses the face resting on the
+  felt (`restingFace`) for every die, and the guided settle turns that face flat.
+- **Unchanged rules.** The result is decided before the throw. The die is hidden, or under the cup,
+  until its first recorded pose, so a visible or held die never changes orientation. Retries happen
+  before anything is shown. Faces never change what they print.
+
+Measurements, Node on the cloud Xeon (`pnpm bench:dice --die <kind> --throws 2000`), desktop only:
+
+| Die | Shown ≠ result | Guided | Retried | Pre-sim ms p50 / p95 / max | Roll s p50 / p95 | Search sims mean / p95 |
+| --- | -------------- | ------ | ------- | -------------------------- | ---------------- | ---------------------- |
+| d4  | 0              | 0      | 0.10%   | 1.05 / 1.68 / 5.84         | 0.60 / 0.69      | 23.8 / 200             |
+| d6  | 0              | 0      | 0.15%   | 1.23 / 1.85 / 6.88         | 0.72 / 0.84      | 7.1 / 20               |
+| d8  | 0              | 0      | 0.65%   | 1.09 / 1.64 / 4.46         | 0.69 / 0.78      | 14.4 / 42              |
+| d10 | 0              | 0      | 0.60%   | 1.33 / 1.96 / 6.82         | 0.78 / 0.93      | 10.4 / 29              |
+| d12 | 0              | 0      | 0.90%   | 1.57 / 2.36 / 9.00         | 0.92 / 1.09      | 11.4 / 37              |
+| d%  | 0              | 0      | 0.60%   | 1.43 / 2.96 / 4.89         | 0.78 / 0.93      | 10.2 / 35              |
+| d20 | 0              | 0      | 0.90%   | 1.46 / 2.20 / 7.48         | 0.86 / 1.00      | 23.8 / 68              |
+
+The experimental search strategy struggles on the d4 (p95 hits its 200-simulation cap and falls
+back to a rotation): short d4 rolls vary little under small nudges. It stays experimental.
+
+Not in part A: several dice at once (part B: advantage, disadvantage, the percentile pair in one
+throw), the octagon surface and any game integration. Quest is not measured.

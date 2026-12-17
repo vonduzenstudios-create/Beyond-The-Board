@@ -9,9 +9,13 @@ import {
 } from 'three';
 
 /**
- * A die mesh built from the same `DieShape` as its collider: one flat-shaded triangle per face,
- * each mapped to a cell of a canvas atlas showing that face's number. The numbers are fixed in the
- * geometry; nothing ever rewrites them.
+ * A die mesh built from the same `DieShape` as its collider: one flat-shaded polygon per face
+ * (a fan of triangles), each mapped to a cell of a canvas atlas showing that face's number. The
+ * numbers are fixed in the geometry; nothing ever rewrites them.
+ *
+ * Each face is drawn in its own plane with its first vertex up, so a number stands upright toward
+ * that vertex. A d4 instead shows three numbers per face, one at each corner and upright toward it:
+ * the number at the top point is the same on every face you can see, and is the result.
  *
  * Prototype only. At integration this moves to `packages/rendering` (which then needs the dice
  * package as an allowed import; ADR 0025).
@@ -24,53 +28,70 @@ export interface DieStyle {
 }
 
 export const CRIMSON: DieStyle = { body: '#8e1b22', edge: '#5a0f14', ink: '#f4e6c4' };
+export const IVORY: DieStyle = { body: '#e8dcc0', edge: '#a8987a', ink: '#2a1d12' };
 
-const COLUMNS = 5;
 const CELL = 256;
 
+type Point = readonly [number, number];
+
 export function createDieMesh(shape: DieShape, style: DieStyle = CRIMSON): Mesh {
-  const rows = Math.ceil(shape.faces.length / COLUMNS);
+  const columns = Math.ceil(Math.sqrt(shape.faces.length));
+  const rows = Math.ceil(shape.faces.length / columns);
   const canvas = document.createElement('canvas');
-  canvas.width = COLUMNS * CELL;
+  canvas.width = columns * CELL;
   canvas.height = rows * CELL;
   const ctx = canvas.getContext('2d');
   if (!ctx) throw new Error('2D canvas unavailable');
   ctx.fillStyle = style.edge;
   ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-  // Equilateral triangle inside a cell, apex up, with padding against mip bleeding.
-  const pad = CELL * 0.04;
-  const side = CELL - 2 * pad;
-  const height = (side * Math.sqrt(3)) / 2;
-  const top = pad + (CELL - 2 * pad - height) / 2;
-  const corners = (col: number, row: number) => {
-    const x0 = col * CELL + pad;
-    const y0 = row * CELL + top;
-    return {
-      apex: [x0 + side / 2, y0] as const,
-      left: [x0, y0 + height] as const,
-      right: [x0 + side, y0 + height] as const,
+  // Every face in its own 2D frame: origin at the vertex average, y toward the first vertex.
+  const flat = shape.faces.map((face, i) => {
+    const n = shape.normals[i]!;
+    const pts = face.map((v) => shape.vertices[v]!);
+    const c = pts.reduce((s, p) => ({ x: s.x + p.x, y: s.y + p.y, z: s.z + p.z }), {
+      x: 0,
+      y: 0,
+      z: 0,
+    });
+    const centre = { x: c.x / pts.length, y: c.y / pts.length, z: c.z / pts.length };
+    const d = { x: pts[0]!.x - centre.x, y: pts[0]!.y - centre.y, z: pts[0]!.z - centre.z };
+    const dl = Math.hypot(d.x, d.y, d.z);
+    const up = { x: d.x / dl, y: d.y / dl, z: d.z / dl };
+    // right = up × n: x to the right when the face is seen from outside.
+    const right = {
+      x: up.y * n.z - up.z * n.y,
+      y: up.z * n.x - up.x * n.z,
+      z: up.x * n.y - up.y * n.x,
     };
-  };
+    return pts.map((p): Point => {
+      const q = { x: p.x - centre.x, y: p.y - centre.y, z: p.z - centre.z };
+      return [q.x * right.x + q.y * right.y + q.z * right.z, q.x * up.x + q.y * up.y + q.z * up.z];
+    });
+  });
+  // One scale for the whole die so every face's numbers are the same size; padded for mip bleed.
+  const reach = Math.max(...flat.flat().map(([x, y]) => Math.max(Math.abs(x), Math.abs(y))));
+  const scale = (CELL * 0.46) / reach;
 
   const positions: number[] = [];
   const normals: number[] = [];
   const uvs: number[] = [];
   shape.faces.forEach((face, i) => {
-    const col = i % COLUMNS;
-    const row = Math.floor(i / COLUMNS);
-    const c = corners(col, row);
-    drawFace(ctx, c, shape.labels[i]!, style, height);
-    // Face vertices are [apex, b, c], counter-clockwise from outside: b is bottom-left.
-    const uv = [c.apex, c.left, c.right];
+    const cx = (i % columns) * CELL + CELL / 2;
+    const cy = Math.floor(i / columns) * CELL + CELL / 2;
+    const corners = flat[i]!.map(([x, y]): Point => [cx + x * scale, cy - y * scale]);
+    drawFace(ctx, shape, i, corners, [cx, cy], style);
     const n = shape.normals[i]!;
-    face.forEach((vi, k) => {
-      const v = shape.vertices[vi]!;
-      positions.push(v.x, v.y, v.z);
-      normals.push(n.x, n.y, n.z);
-      const [u, w] = uv[k]!;
-      uvs.push(u / canvas.width, 1 - w / canvas.height);
-    });
+    // Fan triangulation of a convex polygon, counter-clockwise from outside.
+    for (let k = 1; k + 1 < face.length; k++) {
+      for (const j of [0, k, k + 1]) {
+        const v = shape.vertices[face[j]!]!;
+        positions.push(v.x, v.y, v.z);
+        normals.push(n.x, n.y, n.z);
+        const [u, w] = corners[j]!;
+        uvs.push(u / canvas.width, 1 - w / canvas.height);
+      }
+    }
   });
 
   const geometry = new BufferGeometry();
@@ -87,41 +108,65 @@ export function createDieMesh(shape: DieShape, style: DieStyle = CRIMSON): Mesh 
   return mesh;
 }
 
-type Point = readonly [number, number];
-
 function drawFace(
   ctx: CanvasRenderingContext2D,
-  c: { apex: Point; left: Point; right: Point },
-  label: number,
+  shape: DieShape,
+  index: number,
+  corners: readonly Point[],
+  centre: Point,
   style: DieStyle,
-  height: number,
 ): void {
-  const tri = () => {
-    ctx.beginPath();
-    ctx.moveTo(...c.apex);
-    ctx.lineTo(...c.left);
-    ctx.lineTo(...c.right);
-    ctx.closePath();
-  };
-  tri();
+  ctx.beginPath();
+  corners.forEach(([x, y], k) => (k === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y)));
+  ctx.closePath();
   ctx.fillStyle = style.body;
   ctx.fill();
-  ctx.lineWidth = height * 0.05;
+  // Distance from the centre to the nearest edge: the room for the number.
+  const room = Math.min(
+    ...corners.map(([ax, ay], k) => {
+      const [bx, by] = corners[(k + 1) % corners.length]!;
+      const ex = bx - ax,
+        ey = by - ay;
+      return Math.abs((centre[0] - ax) * ey - (centre[1] - ay) * ex) / Math.hypot(ex, ey);
+    }),
+  );
+  ctx.lineWidth = room * 0.1;
   ctx.strokeStyle = style.edge;
   ctx.stroke();
-
-  // Number at the incentre (two thirds of the way down from the apex).
-  const cx = c.apex[0];
-  const cy = c.apex[1] + (height * 2) / 3;
-  const size = height * (label >= 10 ? 0.34 : 0.4);
   ctx.fillStyle = style.ink;
-  ctx.font = `700 ${size}px Georgia, 'Times New Roman', serif`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText(String(label), cx, cy);
-  if (label === 6 || label === 9) {
-    // Underline so 6 and 9 cannot be confused at any rotation.
+
+  const vertexGlyphs = shape.vertexGlyphs;
+  if (vertexGlyphs) {
+    // A number near each corner, its top toward that corner.
+    shape.faces[index]!.forEach((v, k) => {
+      const [x, y] = corners[k]!;
+      const px = centre[0] + (x - centre[0]) * 0.52;
+      const py = centre[1] + (y - centre[1]) * 0.52;
+      ctx.save();
+      ctx.translate(px, py);
+      ctx.rotate(Math.atan2(x - centre[0], -(y - centre[1])));
+      glyph(ctx, vertexGlyphs[v]!, room * 0.62);
+      ctx.restore();
+    });
+    return;
+  }
+  const text = shape.glyphs[index]!;
+  ctx.save();
+  ctx.translate(centre[0], centre[1]);
+  // Triangles leave little room at the centre but plenty toward the corners.
+  const fit = corners.length === 3 ? [1.2, 1.02] : [0.95, 0.78];
+  glyph(ctx, text, room * fit[text.length > 1 ? 1 : 0]!);
+  ctx.restore();
+}
+
+/** Draws `text` centred on the origin, underlining a lone 6 or 9 so they cannot be confused. */
+function glyph(ctx: CanvasRenderingContext2D, text: string, size: number): void {
+  ctx.font = `700 ${size}px Georgia, 'Times New Roman', serif`;
+  ctx.fillText(text, 0, 0);
+  if (text === '6' || text === '9') {
     const w = size * 0.42;
-    ctx.fillRect(cx - w / 2, cy + size * 0.42, w, size * 0.08);
+    ctx.fillRect(-w / 2, size * 0.42, w, size * 0.08);
   }
 }

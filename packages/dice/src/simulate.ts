@@ -1,6 +1,6 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import { type Quat, type Vec3, length, quatNormalize, vec } from './math';
-import { type DieShape, type UpFace, upFace } from './polyhedron';
+import { type DieShape, type UpFace, restingFace, resultFace } from './polyhedron';
 import type { DiceTable } from './table';
 import { type Trajectory, TrajectoryRecorder } from './trajectory';
 
@@ -20,7 +20,7 @@ export interface SettleLimits {
   readonly angularSpeed: number;
   /** How long it must stay still. */
   readonly holdSeconds: number;
-  /** Minimum cosine between the top face normal and up for a flat rest (0.996 ≈ 5°). */
+  /** Minimum cosine between the resting face normal and down for a flat rest (0.996 ≈ 5°). */
   readonly flatAlignment: number;
   /** Physics steps between yields, so a caller can spread the work over frames. */
   readonly stepsPerSlice: number;
@@ -47,7 +47,7 @@ export type RestKind = 'flat' | 'cocked' | 'timeout' | 'out-of-bounds';
 export interface SimulationResult {
   readonly rest: RestKind;
   readonly trajectory: Trajectory;
-  /** The face pointing up at the end, in the body's own numbering. */
+  /** The face giving the result at the end (top face, or resting face for a d4), in the body's own numbering. */
   readonly up: UpFace;
   readonly steps: number;
 }
@@ -132,13 +132,14 @@ function* runThrow(
           ? still + 1
           : 0;
       if (still >= holdSteps) {
-        rest = upFace(shape, body.rotation()).alignment >= limits.flatAlignment ? 'flat' : 'cocked';
+        rest =
+          restingFace(shape, body.rotation()).alignment >= limits.flatAlignment ? 'flat' : 'cocked';
         break;
       }
       if (steps % limits.stepsPerSlice === 0) yield;
     }
     const trajectory = recorder.finish();
-    return { rest, trajectory, up: upFace(shape, trajectory.finalOrientation()), steps };
+    return { rest, trajectory, up: resultFace(shape, trajectory.finalOrientation()), steps };
   } finally {
     world.removeRigidBody(body);
   }
