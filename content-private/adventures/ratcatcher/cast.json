@@ -4,14 +4,20 @@
       "entityId": "hero",
       "templateId": "test-rogue",
       "locationId": "copper-hen",
-      "cell": [7, 28],
+      "cell": [
+        7,
+        28
+      ],
       "faction": "party"
     },
     {
       "entityId": "mabel",
       "templateId": "mabel-hops",
       "locationId": "copper-hen",
-      "cell": [10, 25],
+      "cell": [
+        10,
+        25
+      ],
       "faction": "neutral",
       "npc": {
         "attitude": "friendly",
@@ -57,7 +63,11 @@
           "the chest",
           "the passage"
         ],
-        "goals": ["Edmund home alive", "a clean cellar", "an open inn"],
+        "goals": [
+          "Edmund home alive",
+          "a clean cellar",
+          "an open inn"
+        ],
         "limits": "Will not harbor prisoners, pay for a killing or send staff into danger. Threats end extra favors, never earned pay. Asking her to lie fails. She has never seen the guild, the chest or Oswald.",
         "movedBy": "A credible witness or direct evidence changes her mind about the malt. A promise of privacy for Oswald matters to her only if the food stays safe. She allows kitchen scraps at the culvert for seven nights for an immediate release and no more theft.",
         "voice": [
@@ -70,12 +80,15 @@
       "entityId": "hilda",
       "templateId": "hilda-pike",
       "locationId": "copper-hen",
-      "cell": [7, 27],
+      "cell": [
+        7,
+        27
+      ],
       "faction": "neutral",
       "npc": {
         "attitude": "friendly",
         "description": "Square shoulders, a repaired breastplate and a spare pair of wool socks.",
-        "gmNotes": "Edmund's wife, a retired adventurer (page 3, 14, 19). Returned this afternoon from buying winter supplies upriver. Alone with one hero she joins on accepting the rescue (simplified solo companion, owner decision D4): she follows the player's aim, protects first, gives hints only when asked, and never takes over. Away from the hero she cannot report what she cannot perceive. She refuses to abandon Edmund for treasure; a bribe offends her. Card (homebrew): AC 18, HP 38, passive Perception 13, one strike +6 for 7 bludgeoning, once per adventure restores 10 HP, once per round reduces damage to an adjacent ally by 5. Combat is outside the text trial.",
+        "gmNotes": "Edmund's wife, a retired adventurer (page 3, 14, 19). Returned this afternoon from buying winter supplies upriver. Alone with one hero she joins on accepting the rescue (simplified solo companion, owner decision D4): she follows the player's aim, protects first, gives hints only when asked, and never takes over. Away from the hero she cannot report what she cannot perceive. She refuses to abandon Edmund for treasure; a bribe offends her. Card (homebrew): AC 18, HP 38, passive Perception 13, one strike +6 for 7 bludgeoning, once per adventure restores 10 HP, once per round reduces damage to an adjacent ally by 5. In the cellar rat fight the engine uses her AC, HP and strike; her heal and damage reduction are not built yet.",
         "knows": [
           {
             "topic": "Edmund's chalk marks",
@@ -102,17 +115,26 @@
           "who lives below",
           "where the passage leads"
         ],
-        "goals": ["Edmund alive", "the rescuers safe", "an explanation"],
+        "goals": [
+          "Edmund alive",
+          "the rescuers safe",
+          "an explanation"
+        ],
         "limits": "Accepts any arrangement Edmund freely accepts; cannot promise anything for Mabel. A request for directions earns observations, never a puzzle answer.",
         "movedBy": "She drops her bounty theory on hearing the facts. Danger to Edmund makes her shield him.",
-        "voice": ["\"He always draws the tail of the arrow twice.\""]
+        "voice": [
+          "\"He always draws the tail of the arrow twice.\""
+        ]
       }
     },
     {
       "entityId": "edmund",
       "templateId": "edmund-pike",
       "locationId": "copper-hen",
-      "cell": [27, 7],
+      "cell": [
+        27,
+        7
+      ],
       "faction": "neutral",
       "npc": {
         "attitude": "indifferent",
@@ -149,7 +171,11 @@
           "what the chest really is",
           "the copper ring"
         ],
-        "goals": ["his freedom", "his tool roll", "his professional reputation"],
+        "goals": [
+          "his freedom",
+          "his tool roll",
+          "his professional reputation"
+        ],
         "limits": "Will not promise permanent silence about abuse. Cannot bind Mabel to anything.",
         "movedBy": "Courtesy. Being allowed to finish a sentence. Seeing the north panel open changes what he thinks of Oswald's routes.",
         "voice": [
@@ -158,10 +184,16 @@
       },
       "escort": {
         "willingWhen": {
-          "state-is": ["edmund-bonds", "untied"]
+          "state-is": [
+            "edmund-bonds",
+            "untied"
+          ]
         },
         "restrainedWhen": {
-          "state-is": ["edmund-bonds", "tied"]
+          "state-is": [
+            "edmund-bonds",
+            "tied"
+          ]
         }
       }
     },
@@ -169,10 +201,16 @@
       "entityId": "oswald",
       "templateId": "oswald-crumb",
       "locationId": "copper-hen",
-      "cell": [30, 8],
+      "cell": [
+        30,
+        8
+      ],
       "faction": "neutral",
       "departsWhen": {
-        "state-is": ["oswald-whereabouts", "fled"]
+        "state-is": [
+          "oswald-whereabouts",
+          "fled"
+        ]
       },
       "npc": {
         "attitude": "indifferent",
@@ -219,7 +257,11 @@
           "the box under the floor",
           "the thieves' guild"
         ],
-        "goals": ["protect his home", "protect his rats and Bernard", "his own skin"],
+        "goals": [
+          "protect his home",
+          "protect his rats and Bernard",
+          "his own skin"
+        ],
         "limits": "Will not give up Bernard or accept confinement. Will not harm Edmund to keep his secret. A bribe of food buys time, never consent by itself.",
         "movedBy": "A promise of privacy and a sealed gap address his fear. He corrects his story when shown proof. Risky bluff: DC 13 Charisma (Deception); uncertain assurance: DC 12 Charisma (Persuasion); a credible threat with a clear escape: DC 13 Charisma (Intimidation).",
         "voice": [
@@ -229,10 +271,33 @@
       }
     },
     {
+      "entityId": "cellar-rat-1",
+      "templateId": "giant-cellar-rat",
+      "locationId": "copper-hen",
+      "cell": [
+        9,
+        15
+      ],
+      "faction": "hostile"
+    },
+    {
+      "entityId": "cellar-rat-2",
+      "templateId": "giant-cellar-rat",
+      "locationId": "copper-hen",
+      "cell": [
+        11,
+        16
+      ],
+      "faction": "hostile"
+    },
+    {
       "entityId": "bernard",
       "templateId": "bernard",
       "locationId": "copper-hen",
-      "cell": [28, 7],
+      "cell": [
+        28,
+        7
+      ],
       "faction": "neutral",
       "npc": {
         "attitude": "indifferent",
@@ -244,7 +309,10 @@
       "entityId": "strongroom-chest",
       "templateId": "young-mimic",
       "locationId": "copper-hen",
-      "cell": [34, 8],
+      "cell": [
+        34,
+        8
+      ],
       "faction": "neutral",
       "npc": {
         "attitude": "indifferent",

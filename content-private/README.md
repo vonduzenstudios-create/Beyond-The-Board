@@ -61,7 +61,13 @@ character, Tamsin Reed (D7), not the manuscript's own preset on page 23.
 - **Declared state for what the engine does not simulate**: the fees, the rats, the chest's
   hoard, the warning line and Oswald's terms are state variables with authored interactions.
   Payments are one-way (`unpaid` → `paid`), so nothing is paid twice.
-- **Rats are not figures.** The swarm lives in state and room lines; combat is out of scope.
+- **Two rats are figures, for the slice's mock combat (engine ADR 0033).** The two giant rats of
+  the cask cellar (O4 and P6, page 14) are placed as hostile figures with a homebrew combat stat
+  block (`creatures/giant-cellar-rat.json`, page 14), and the encounter `cellar-rats-fight` runs
+  them: Hilda fights on the hero's side with her card's AC, HP and strike, survivors flee east once
+  half are down, and a won or fled fight sets `cellar-rats` to `fled`. Hilda's heal and damage
+  reduction, and every other fight, are still out of scope. The rest of the swarm lives in state
+  and room lines.
 - **The alarm cord does not fire from board movement.** Stepping on it is a matter for the GM's
   next ruling (no trap triggers in the engine yet).
 

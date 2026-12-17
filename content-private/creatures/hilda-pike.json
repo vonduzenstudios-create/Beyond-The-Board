@@ -18,7 +18,9 @@
       "accent": "#c0c0c0",
       "skin": "#d9a87e"
     },
-    "accessories": ["shield"],
+    "accessories": [
+      "shield"
+    ],
     "effects": []
   },
   "abilities": {
@@ -30,5 +32,22 @@
     "charisma": 12
   },
   "proficiencyBonus": 2,
-  "skillProficiencies": []
+  "skillProficiencies": [],
+  "combat": {
+    "armorClass": 18,
+    "hitPoints": 38,
+    "initiative": 1,
+    "attacks": [
+      {
+        "id": "strike",
+        "name": "Strike",
+        "type": "melee",
+        "bonus": 6,
+        "damage": {
+          "average": 7,
+          "type": "bludgeoning"
+        }
+      }
+    ]
+  }
 }
