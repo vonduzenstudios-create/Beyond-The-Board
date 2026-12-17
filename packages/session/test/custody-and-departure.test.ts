@@ -1,3 +1,4 @@
+import { applyPending } from '../src/adjudication/consequences';
 import { loadContent, type ContentBundle } from '@btb/content';
 import { custodyRawContent } from '@btb/content/testing';
 import type { ConsequenceInput } from '@btb/rules';
@@ -180,19 +181,76 @@ describe('lore found on an object needs access to it (R8 engine fixes)', () => {
     });
   }
 
-  it('remembers a visible page across closing and reload, without granting access', () => {
+  it('does not learn contents from a transient opening in one ruling', () => {
     const t = table();
     pickTheLock(t);
-    openTheBox(t);
     t.ok(
       turn(t, 'hero-1', 'interact', ['strongbox'], 'operate', [
+        { category: 'environment', objectId: 'strongbox', state: 'open' },
         { category: 'environment', objectId: 'strongbox', state: 'closed' },
       ]),
     );
     const saved = restoreSession(JSON.parse(JSON.stringify(createSaveFile(t.session))), content());
     if (!saved.ok) throw new Error('restore failed');
+    for (const session of [t.session, saved.session]) {
+      for (const viewer of ['host', 'guest'])
+        expect(
+          JSON.stringify([session.projectFor(viewer), session.eventsFor(viewer, 0)]),
+        ).not.toContain('ledger-page');
+      for (const id of ['ledger-page', 'absent'])
+        t.rejected(
+          session.submit(
+            playerIssuer('host'),
+            {
+              id: 'guess-' + id,
+              type: 'DeclareIntent',
+              payload: {
+                actorId: 'hero-1',
+                intentType: 'interact',
+                targetIds: [id],
+                text: 'I take it.',
+              },
+            },
+            t.now,
+          ),
+          'unknown-target',
+        );
+    }
+  });
+
+  it('remembers a visible page across closing and reload, without granting access', () => {
+    const t = table();
+    pickTheLock(t);
+    openTheBox(t);
+    const id = t.declare('host', 'hero-1', 'interact', ['strongbox'])!;
+    const ref = t.start(id, 'adjudication');
+    const before = t.state;
+    const replay = restoreSession(JSON.parse(JSON.stringify(createSaveFile(t.session))), content());
+    if (!replay.ok) throw new Error('restore failed');
+    const close = t.gm({
+      type: 'ResolveWithoutRoll',
+      payload: {
+        ref,
+        purpose: 'operate',
+        consequences: [{ category: 'environment', objectId: 'strongbox', state: 'closed' }],
+      },
+    });
+    t.ok(close);
+    if (close.outcome !== 'accepted') throw new Error('close failed');
+    for (const batch of close.batches) replay.session.replay(batch);
+    expect(replay.session.getState()).toEqual(t.state);
+    expect(
+      applyPending(
+        before,
+        close.events.map(({ event, audience }) => ({ ...event, audience })),
+      ).objects,
+    ).toEqual(t.state.objects);
+    t.narrateAndComplete(id);
+    const saved = restoreSession(JSON.parse(JSON.stringify(createSaveFile(t.session))), content());
+    if (!saved.ok) throw new Error('restore failed');
     expect(saved.session.getState().objects['strongbox']?.seenContents).toContain('ledger-page');
-    const take = turn(t, 'hero-1', 'interact', ['ledger-page'], 'acquire', [
+    const resumed = Object.assign(t, { session: saved.session });
+    const take = turn(resumed, 'hero-1', 'interact', ['ledger-page'], 'acquire', [
       { category: 'custody', item: { kind: 'object', objectId: 'ledger-page' }, to: 'hero-1' },
     ]);
     expect(take.outcome).toBe('rejected');

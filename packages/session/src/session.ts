@@ -1,3 +1,4 @@
+import { isObjectVisibleToParty } from './knowledge';
 import type { Command, GameEvent, PlayerView, Rejection } from '@btb/protocol';
 import { applyPending } from './adjudication/consequences';
 import { progressEvents } from './adventure-state';
@@ -172,11 +173,11 @@ export function createGameSession(
         if (recorded.event.seq !== next.lastSeq + 1) {
           throw new Error(`Replay expected event ${next.lastSeq + 1}, got ${recorded.event.seq}`);
         }
-        next = applyEvent(next, recorded.event, world);
+        next = applyEvent(next, recorded.event);
       }
       let nextLedger = ledger;
       for (const change of batch.ledgerChanges) nextLedger = applyLedgerChange(nextLedger, change);
-      state = next;
+      state = rememberVisibleContents(world, next);
       ledger = nextLedger;
       log.push(...batch.events);
     },
@@ -341,7 +342,7 @@ function commitBatch(
       payload: event.payload,
       causedBy: commandId,
     } as GameEvent;
-    next = applyEvent(next, full, world);
+    next = applyEvent(next, full);
     committed.push({ event: full, audience: event.audience, issuer });
   }
   const changes = [...ledgerChanges];
@@ -361,7 +362,7 @@ function commitBatch(
   }
   let ledger = work.ledger;
   for (const change of changes) ledger = applyLedgerChange(ledger, change);
-  work.state = next;
+  work.state = rememberVisibleContents(world, next);
   work.ledger = ledger;
   work.log.push(...committed);
   const batch: CommittedBatch = {
@@ -478,4 +479,28 @@ function withOutcomes(
 
 function rejection(code: Rejection['code'], message: string): Rejection {
   return { code, message };
+}
+
+/** Only a completed batch can expose a container's contents. Never observe
+ * intermediate states in a ruling. Replay observes the same boundaries.
+ * This memory is server-only and cannot change an item's visibility or custody. */
+function rememberVisibleContents(world: SessionWorld, state: SessionState): SessionState {
+  let objects = state.objects;
+  for (const item of world.adventure.objects) {
+    if (!item.inside) continue;
+    const container = objects[item.inside];
+    if (
+      container?.state !== 'open' ||
+      container.seenContents?.includes(item.id) ||
+      objects[item.id]?.carriedBy !== null ||
+      !isObjectVisibleToParty(world, state, item)
+    )
+      continue;
+    if (objects === state.objects) objects = { ...objects };
+    objects[item.inside] = {
+      ...container,
+      seenContents: [...(container.seenContents ?? []), item.id],
+    };
+  }
+  return objects === state.objects ? state : { ...state, objects };
 }
