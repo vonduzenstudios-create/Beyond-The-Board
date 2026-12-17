@@ -266,12 +266,11 @@ export function targetVisible(world: SessionWorld, state: SessionState, id: stri
     );
   }
   if (isObjectVisibleToParty(world, state, object)) return true;
-  // Something said to lie in a shut container the party can see ("I read the letter in the box")
-  // may be named: the declaration stands and the ruling meets the shut lid, as at a table. Found
-  // only by its container: never a concealed or carried-off thing (regression from PR 94).
+  // Seeing the lid alone grants no knowledge of its contents.
   const container = closedContainerOf(world, state, object);
   return (
     container !== undefined &&
+    state.objects[container.id]?.seenContents?.includes(id) === true &&
     !objectConcealed(world, state, object) &&
     departedCarrierOf(state, object.id) === undefined &&
     isObjectVisibleToParty(world, state, container)

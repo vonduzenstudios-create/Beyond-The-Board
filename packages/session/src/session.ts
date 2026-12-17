@@ -171,7 +171,7 @@ export function createGameSession(
         if (recorded.event.seq !== next.lastSeq + 1) {
           throw new Error(`Replay expected event ${next.lastSeq + 1}, got ${recorded.event.seq}`);
         }
-        next = applyEvent(next, recorded.event);
+        next = applyEvent(next, recorded.event, world);
       }
       let nextLedger = ledger;
       for (const change of batch.ledgerChanges) nextLedger = applyLedgerChange(nextLedger, change);
@@ -292,7 +292,7 @@ function run(
       fingerprint,
       outcome: { status: 'queued', queueId },
     };
-    const batch = commitBatch(work, issuer, command.id, at, pending, [{ issuer, entry }]);
+    const batch = commitBatch(world, work, issuer, command.id, at, pending, [{ issuer, entry }]);
     return { outcome: 'queued', queueId, events: batch.events, batches: work.batches };
   }
 
@@ -307,7 +307,7 @@ function run(
     fingerprint,
     outcome: { status: 'accepted', afterSeq, lastSeq: afterSeq + pendingCount },
   };
-  const batch = commitBatch(work, issuer, command.id, at, events, [{ issuer, entry }]);
+  const batch = commitBatch(world, work, issuer, command.id, at, events, [{ issuer, entry }]);
   advanceQueue(world, work, at);
   return { outcome: 'accepted', events: batch.events, batches: work.batches };
 }
@@ -317,6 +317,7 @@ function run(
  * move to their final ledger outcome in the same batch.
  */
 function commitBatch(
+  world: SessionWorld,
   work: Work,
   issuer: Issuer,
   commandId: string,
@@ -334,7 +335,7 @@ function commitBatch(
       payload: event.payload,
       causedBy: commandId,
     } as GameEvent;
-    next = applyEvent(next, full);
+    next = applyEvent(next, full, world);
     committed.push({ event: full, audience: event.audience, issuer });
   }
   const changes = [...ledgerChanges];
@@ -399,6 +400,7 @@ function advanceQueue(world: SessionWorld, work: Work, at: number): void {
       : { ok: false as const, rejection: rejection('not-authorized', definition.notPermitted) };
     if (!outcome.ok) {
       commitBatch(
+        world,
         work,
         issuer,
         head.commandId,
@@ -419,7 +421,7 @@ function advanceQueue(world: SessionWorld, work: Work, at: number): void {
     }
     const afterSeq = work.state.lastSeq;
     const events = withOutcomes(world, work.state, [release(), ...outcome.events]);
-    commitBatch(work, issuer, head.commandId, at, events, [
+    commitBatch(world, work, issuer, head.commandId, at, events, [
       {
         issuer,
         entry: {

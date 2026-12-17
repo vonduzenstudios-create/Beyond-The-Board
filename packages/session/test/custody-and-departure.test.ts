@@ -147,26 +147,58 @@ describe('lore found on an object needs access to it (R8 engine fixes)', () => {
   }
 
   for (const box of ['locked', 'unlocked but shut'] as const) {
-    it(`"the page in the box" may be named while the box is ${box}, and meets the shut lid`, () => {
-      // Regression from PR 94: naming something in a seen, shut container was refused at the
-      // declaration as if it did not exist. As at a table, the action stands and the lid stops it.
+    it('treats guesses as absent, including clarification: ' + box, () => {
       const t = table();
       if (box === 'unlocked but shut') pickTheLock(t);
-      const take = turn(t, 'hero-1', 'interact', ['ledger-page'], 'acquire', [
-        { category: 'custody', item: { kind: 'object', objectId: 'ledger-page' }, to: 'hero-1' },
-      ]);
-      expect(take).toMatchObject({ outcome: 'rejected' });
-      if (take.outcome === 'rejected') {
-        expect(take.rejection.message).toMatch(/inside the strongbox/);
+      for (const answer of [false, true]) {
+        let a = 0;
+        if (answer) {
+          a = t.declare('host', 'hero-1', 'improvise', [], 'I search.')!;
+          const ref = t.start(a, 'adjudication');
+          t.ok(t.gm({ type: 'RequestClarification', payload: { ref, question: 'Where?' } }));
+        }
+        const guess = (id: string) => {
+          const payload = { text: 'This one.', targetIds: [id] };
+          const r = answer
+            ? t.player('host', {
+                type: 'AnswerClarification',
+                payload: { ...payload, adjudicationId: a },
+              })
+            : t.player('host', {
+                type: 'DeclareIntent',
+                payload: { ...payload, actorId: 'hero-1', intentType: 'interact' },
+              });
+          t.rejected(r, 'unknown-target');
+          return r.outcome === 'rejected' ? JSON.stringify(r.rejection).replaceAll(id, 'X') : '';
+        };
+        expect(guess('ledger-page')).toBe(guess('absent'));
       }
-      expect(t.state.objects['ledger-page']!.carriedBy).toBeNull();
-      nothingLearnt(t);
-      // The page is still not shown to anyone.
-      expect(t.session.projectFor('host').objects.map((object) => object.id)).not.toContain(
-        'ledger-page',
-      );
+      for (const viewer of ['host', 'guest'])
+        expect(
+          JSON.stringify([t.session.projectFor(viewer), t.session.eventsFor(viewer, 0)]),
+        ).not.toContain('ledger-page');
     });
   }
+
+  it('remembers a visible page across closing and reload, without granting access', () => {
+    const t = table();
+    pickTheLock(t);
+    openTheBox(t);
+    t.ok(
+      turn(t, 'hero-1', 'interact', ['strongbox'], 'operate', [
+        { category: 'environment', objectId: 'strongbox', state: 'closed' },
+      ]),
+    );
+    const saved = restoreSession(JSON.parse(JSON.stringify(createSaveFile(t.session))), content());
+    if (!saved.ok) throw new Error('restore failed');
+    expect(saved.session.getState().objects['strongbox']?.seenContents).toContain('ledger-page');
+    const take = turn(t, 'hero-1', 'interact', ['ledger-page'], 'acquire', [
+      { category: 'custody', item: { kind: 'object', objectId: 'ledger-page' }, to: 'hero-1' },
+    ]);
+    expect(take.outcome).toBe('rejected');
+    if (take.outcome === 'rejected') expect(take.rejection.message).toMatch(/inside the strongbox/);
+    expect(t.state.objects['ledger-page']!.carriedBy).toBeNull();
+  });
 
   it('once the box is open, the reader alone learns it: knowledge, slip and objective', () => {
     const t = table();

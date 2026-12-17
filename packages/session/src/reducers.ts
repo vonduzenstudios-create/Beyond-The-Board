@@ -1,3 +1,5 @@
+import { isObjectVisibleToParty } from './knowledge';
+import type { SessionWorld } from './world';
 import { SHORTHAND_OBJECTIVE_ID } from '@btb/content';
 import type { GameEvent, GameEventOf, Holder } from '@btb/protocol';
 import {
@@ -20,7 +22,11 @@ import { isEmptyExpended, withExpended } from './resources';
  * the same events always produce the same state (replays, recovery and tests rely on this).
  * Revisions (ADR 0016 section 5) are bumped here, so replay reproduces them.
  */
-export function applyEvent(state: SessionState, event: GameEvent): SessionState {
+export function applyEvent(
+  state: SessionState,
+  event: GameEvent,
+  world?: SessionWorld,
+): SessionState {
   const next: SessionState = { ...state, lastSeq: event.seq };
   switch (event.type) {
     case 'GameMasterSelected':
@@ -277,7 +283,23 @@ export function applyEvent(state: SessionState, event: GameEvent): SessionState 
         ...next,
         objects: {
           ...state.objects,
-          [object.id]: { ...object, state: event.payload.to, rev: object.rev + 1 },
+          [object.id]: {
+            ...object,
+            state: event.payload.to,
+            rev: object.rev + 1,
+            ...(world && object.state === 'open' && event.payload.to !== 'open'
+              ? {
+                  seenContents: world.adventure.objects
+                    .filter(
+                      (item) =>
+                        item.inside === object.id &&
+                        state.objects[item.id]?.carriedBy === null &&
+                        isObjectVisibleToParty(world, state, item),
+                    )
+                    .map((item) => item.id),
+                }
+              : {}),
+          },
         },
       };
     }

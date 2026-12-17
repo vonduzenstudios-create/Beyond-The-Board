@@ -72,6 +72,8 @@ export const CreatureRecordSchema = z.object({
 export type CreatureRecord = z.infer<typeof CreatureRecordSchema>;
 
 export const ObjectRecordSchema = z.object({
+  /** Server-only memory of exposed contents when the container was closed. */
+  seenContents: z.array(ContentIdSchema).optional(),
   id: ContentIdSchema,
   state: ObjectStateSchema,
   rev: z.number().int().nonnegative(),
