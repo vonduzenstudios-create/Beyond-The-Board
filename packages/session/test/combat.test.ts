@@ -2089,3 +2089,56 @@ describe('a foe built as a character (review round 3)', () => {
     expect(restored.ok).toBe(true);
   });
 });
+
+describe('participation and late corrections (review round 3, Codex)', () => {
+  const bundle = content({ adventure: LEVER_ADVENTURE() });
+
+  it('keeps a participation ruling in a fight to talk, too', () => {
+    const t = table(1, bundle);
+    startFight(t, { 'hero-1': 20, 'hero-2': 1 });
+    const a = t.declare('host', 'hero-1', 'talk', [], 'Hold them off, friend!')!;
+    const ref = t.start(a, 'adjudication');
+    t.ok(
+      t.gm({
+        type: 'RequestParticipation',
+        payload: { ref, characterIds: ['hero-2'], prompt: 'Do you answer?' },
+      }),
+    );
+    t.ok(
+      t.player('guest', {
+        type: 'Participate',
+        payload: { adjudicationId: a, characterId: 'hero-2', text: 'I shout back.' },
+      }),
+    );
+    t.rejected(
+      t.gm({
+        type: 'ResolveParticipation',
+        payload: {
+          ref,
+          characterId: 'hero-2',
+          consequences: [{ category: 'set-state', id: 'pit-rats', value: 'gone' }],
+        },
+      }),
+      'out-of-bounds',
+    );
+    expect(t.state.adventureState['pit-rats']?.value ?? 'nesting').toBe('nesting');
+  });
+
+  it('applies nothing for an actor corrected to 0 after declaring, without a roll', () => {
+    const t = table(1, bundle);
+    const a = t.declare('host', 'hero-1', 'interact', ['lever'], 'I pull the lever.')!;
+    t.ok(
+      t.player('host', {
+        type: 'CorrectCharacterResource',
+        payload: { characterId: 'hero-1', resource: { kind: 'hit-points' }, expended: 12 },
+      }),
+    );
+    const ref = t.start(a, 'adjudication');
+    const result = t.gm({
+      type: 'ResolveWithoutRoll',
+      payload: { ref, consequences: [], purpose: 'operate', interactionId: 'pull-lever' },
+    });
+    if (result.outcome !== 'rejected') expect(t.record(a).status).toBe('stale');
+    expect(t.state.adventureState['gate']?.value ?? 'closed').toBe('closed');
+  });
+});
