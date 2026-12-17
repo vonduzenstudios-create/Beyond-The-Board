@@ -1,0 +1,2313 @@
+import { loadContent, type ContentBundle } from '@btb/content';
+import { classFiles, creatureData, originFiles, rawContent } from '@btb/content/testing';
+import { PlayerViewSchema, type RollInput } from '@btb/protocol';
+import { describe, expect, it } from 'vitest';
+import {
+  checkInvariants,
+  createGameSession,
+  createInitialState,
+  createSaveFile,
+  dueTimers,
+  projectEventFor,
+  restoreSession,
+} from '../src';
+import chainMail from '../../../content/items/chain-mail.json';
+import club from '../../../content/items/club.json';
+import longsword from '../../../content/items/longsword.json';
+import shortbow from '../../../content/items/shortbow.json';
+import { affordable } from '../src/combat';
+import { departureEvents } from '../src/departure';
+import { Table } from './table';
+
+/**
+ * Minimal combat (ADR 0035) on a neutral fixture: an open pit with a tunnel to the east, two
+ * heroes (one a stat block, one a level 1 Fighter with a longsword) and two pack rats that flee
+ * into the tunnel once half of them are down.
+ *
+ *   0123456789
+ * 0 ##########
+ * 1 #2..R..TT#   2: hero-2 (Fighter), R: rat-1 (4,1)
+ * 2 #1.....TT#   1: hero-1 (stat block)
+ * 3 #...R..TT#   R: rat-2 (4,3); T: the tunnel
+ * 4 ##########
+ */
+function arena(overrides: Record<string, unknown> = {}): Record<string, unknown> {
+  return {
+    schemaVersion: 2,
+    id: 'test-dungeon',
+    title: 'Arena',
+    summary: 'Fixture.',
+    provenance: 'homebrew',
+    startLocationId: 'pit',
+    locations: [
+      {
+        id: 'pit',
+        name: 'Pit',
+        map: {
+          layout: ['##########', '#AAAAAABB#', '#AAAAAABB#', '#AAAAAABB#', '##########'],
+          regions: { A: { id: 'floor', name: 'Floor' }, B: { id: 'tunnel', name: 'Tunnel' } },
+          edges: [1, 2, 3].map((row) => ({
+            between: [
+              [6, row],
+              [7, row],
+            ],
+            kind: 'doorway',
+          })),
+        },
+      },
+    ],
+    placements: [
+      { entityId: 'hero-1', templateId: 'hero', locationId: 'pit', cell: [1, 2], faction: 'party' },
+      {
+        entityId: 'hero-2',
+        templateId: 'fighter',
+        locationId: 'pit',
+        cell: [1, 1],
+        faction: 'party',
+      },
+      {
+        entityId: 'rat-1',
+        templateId: 'rat',
+        locationId: 'pit',
+        cell: [4, 1],
+        faction: 'hostile',
+        npc: { attitude: 'hostile', description: 'A big rat.', gmNotes: 'Hungry.' },
+        departsWhen: { 'state-is': ['pit-rats', 'gone'] },
+      },
+      {
+        entityId: 'rat-2',
+        templateId: 'rat',
+        locationId: 'pit',
+        cell: [4, 3],
+        faction: 'hostile',
+        npc: { attitude: 'hostile', description: 'A big rat.', gmNotes: 'Hungry.' },
+        departsWhen: { 'state-is': ['pit-rats', 'gone'] },
+      },
+    ],
+    encounters: [
+      {
+        id: 'rats',
+        name: 'Rats in the pit',
+        locationId: 'pit',
+        foes: ['rat-1', 'rat-2'],
+        retreat: { whenDownAtLeastPercent: 50, toRegion: 'tunnel' },
+        onEnd: [{ when: ['victory', 'foes-fled'], setState: ['pit-rats', 'gone'] }],
+        provenance: 'homebrew',
+      },
+    ],
+    state: [
+      {
+        id: 'pit-rats',
+        label: 'Rats in the pit',
+        values: ['nesting', 'gone'],
+        initial: 'nesting',
+        visibility: 'gm',
+        setBy: 'gm',
+      },
+    ],
+    ...overrides,
+  };
+}
+
+const HERO = creatureData('hero', {
+  kind: 'character',
+  abilities: {
+    strength: 14,
+    dexterity: 12,
+    constitution: 12,
+    intelligence: 10,
+    wisdom: 10,
+    charisma: 10,
+  },
+  combat: {
+    armorClass: 14,
+    hitPoints: 12,
+    initiative: 5,
+    attacks: [
+      {
+        id: 'club',
+        name: 'Club',
+        type: 'melee',
+        bonus: 4,
+        damage: { average: 5, type: 'bludgeoning' },
+      },
+    ],
+  },
+});
+
+/** A level 1 Soldier Human Fighter: Str 15 + 2 = 17 (+3), Con 13 + 1 = 14 (+2). HP 10 + 2 = 12. */
+const FIGHTER = creatureData('fighter', {
+  abilities: {
+    strength: 15,
+    dexterity: 14,
+    constitution: 13,
+    intelligence: 8,
+    wisdom: 10,
+    charisma: 12,
+  },
+  character: {
+    classes: [{ class: 'fighter', level: 1 }],
+    background: 'soldier',
+    species: 'human',
+    abilityMethod: 'standard-array',
+    equipment: [
+      { item: 'chain-mail', equipped: true },
+      { item: 'longsword' },
+      { item: 'shortbow' },
+    ],
+    choices: {
+      'background.ability-scores': { strength: 2, constitution: 1 },
+      'background.tool': 'dice-set',
+      'origin.languages': ['dwarvish', 'giant'],
+      'species.skillful': ['perception'],
+      'species.versatile': 'alert',
+      'fighter.skills': ['acrobatics', 'survival'],
+      'fighter.fighting-style': 'defense',
+      'fighter.weapon-mastery': ['longsword', 'shortbow', 'club'],
+    },
+  },
+});
+
+const RAT = creatureData('rat', {
+  kind: 'monster',
+  size: 'small',
+  abilities: {
+    strength: 7,
+    dexterity: 15,
+    constitution: 11,
+    intelligence: 2,
+    wisdom: 10,
+    charisma: 4,
+  },
+  combat: {
+    armorClass: 12,
+    hitPoints: 7,
+    initiative: 2,
+    attacks: [
+      {
+        id: 'bite',
+        name: 'Bite',
+        type: 'melee',
+        bonus: 4,
+        damage: { average: 3, type: 'piercing' },
+        allyAdjacentAdvantage: true,
+      },
+    ],
+  },
+});
+
+function content(
+  options: {
+    adventure?: Record<string, unknown>;
+    rat?: Record<string, unknown>;
+    creatures?: Record<string, unknown>[];
+  } = {},
+): ContentBundle {
+  const raw = rawContent();
+  const origins = originFiles();
+  const classes = classFiles();
+  const result = loadContent({
+    ...raw,
+    creatures: [
+      ...raw.creatures,
+      { path: 'creatures/hero.json', data: HERO },
+      { path: 'creatures/fighter.json', data: FIGHTER },
+      { path: 'creatures/rat.json', data: options.rat ?? RAT },
+      ...(options.creatures ?? []).map((data) => ({
+        path: `creatures/${String(data['id'])}.json`,
+        data,
+      })),
+    ].filter((file, index, all) => all.findLastIndex((f) => f.path === file.path) === index),
+    adventures: [{ path: 'adventures/test/adventure.json', data: options.adventure ?? arena() }],
+    backgrounds: origins.backgrounds,
+    feats: [...origins.feats, ...classes.feats],
+    species: origins.species,
+    spells: origins.spells,
+    classes: classes.classes,
+    subclasses: classes.subclasses,
+    items: [chainMail, club, longsword, shortbow].map((data) => ({
+      path: `items/${data.id}.json`,
+      data,
+    })),
+  });
+  if (!result.ok) throw new Error(result.problems.map((p) => p.message).join('\n'));
+  return result.bundle;
+}
+
+const CONTENT = content();
+const PLAYER_OF: Record<string, string> = { 'hero-1': 'host', 'hero-2': 'guest' };
+
+function table(seed = 1, bundle = CONTENT): Table {
+  return new Table({
+    seed,
+    content: bundle,
+    players: [
+      { playerId: 'host', displayName: 'Host', isHost: true, characterIds: ['hero-1'] },
+      { playerId: 'guest', displayName: 'Guest', characterIds: ['hero-2'] },
+    ],
+  });
+}
+
+const d20 = (value: number): RollInput => ({ method: 'manual', dice: [{ sides: 20, value }] });
+
+/** The turn a move names when it is that character's turn in a fight, as the client sends it. */
+function turnOf(t: Table, characterId: string): { turnId?: number } {
+  const turn = t.state.encounter?.turn;
+  return turn?.creatureId === characterId ? { turnId: turn.turnId } : {};
+}
+
+/** Rolls the waiting combat roll for whoever owes it. */
+function rollPending(t: Table, input: RollInput = { method: 'virtual' }) {
+  const roll = t.state.encounter!.roll!;
+  return t.ok(
+    t.player(PLAYER_OF[roll.creatureId]!, {
+      type: 'RollCombat',
+      payload: { characterId: roll.creatureId, rollId: roll.rollId, input },
+    }),
+  );
+}
+
+/** Starts the fight and rolls every hero's Initiative with the given d20s. */
+function startFight(t: Table, initiative: Record<string, number> = { 'hero-1': 20, 'hero-2': 1 }) {
+  t.ok(t.player('host', { type: 'StartEncounter', payload: { characterId: 'hero-1' } }));
+  while (t.state.encounter?.roll?.kind === 'initiative') {
+    rollPending(t, d20(initiative[t.state.encounter.roll.creatureId] ?? 10));
+  }
+}
+
+it('excludes knocked-out heroes and automated foes even at full HP', () => {
+  const t = table();
+  for (const id of ['hero-2', 'rat-1'])
+    t.state.creatures[id] = { ...t.state.creatures[id]!, effects: ['knocked-out'] };
+  t.rejected(
+    t.player('guest', { type: 'StartEncounter', payload: { characterId: 'hero-2' } }),
+    'not-now',
+  );
+  t.rejected(
+    t.player('guest', {
+      type: 'MoveCharacter',
+      payload: { characterId: 'hero-2', destination: { col: 3, row: 1 } },
+    }),
+    'not-now',
+  );
+  startFight(t);
+  const ids = t.state.encounter!.combatants.map((c) => c.creatureId);
+  expect(ids).not.toContain('hero-2');
+  expect(ids).not.toContain('rat-1');
+});
+
+describe('combat content', () => {
+  it('rejects foes without combat numbers and combat numbers on a built character', () => {
+    const raw = rawContent();
+    const result = loadContent({
+      ...raw,
+      creatures: [
+        ...raw.creatures.filter((f) => f.path !== 'creatures/hero.json'),
+        { path: 'creatures/hero.json', data: HERO },
+        { path: 'creatures/rat.json', data: { ...RAT, combat: undefined } },
+        {
+          path: 'creatures/odd.json',
+          data: { ...FIGHTER, id: 'odd', combat: (HERO as { combat: unknown }).combat },
+        },
+      ],
+      adventures: [
+        {
+          path: 'adventures/test/adventure.json',
+          data: arena({
+            placements: (arena()['placements'] as Record<string, unknown>[]).filter(
+              (p) => p['entityId'] !== 'hero-2',
+            ),
+            encounters: [
+              {
+                id: 'rats',
+                name: 'Rats',
+                locationId: 'pit',
+                foes: ['rat-1', 'ghost'],
+                retreat: { whenDownAtLeastPercent: 50, toRegion: 'nowhere' },
+                onEnd: [{ when: ['victory'], setState: ['pit-rats', 'eaten'] }],
+                provenance: 'homebrew',
+              },
+            ],
+          }),
+        },
+      ],
+    });
+    expect(result.ok).toBe(false);
+    const messages = result.ok ? [] : result.problems.map((p) => p.message);
+    expect(messages).toEqual(
+      expect.arrayContaining([
+        expect.stringContaining('remove combat'),
+        expect.stringContaining('foe "ghost" is not placed'),
+        expect.stringContaining('has no combat numbers'),
+        expect.stringContaining('retreat region "nowhere"'),
+        expect.stringContaining('onEnd sets unknown state "pit-rats" = "eaten"'),
+      ]),
+    );
+  });
+});
+
+describe('starting a fight and Initiative', () => {
+  it('asks each player for Initiative in turn, rolls the rats, then sets the order', () => {
+    const t = table();
+    t.ok(t.player('host', { type: 'StartEncounter', payload: { characterId: 'hero-1' } }));
+    expect(t.state.encounter).toMatchObject({ encounterId: 'rats', round: 0, order: [] });
+    expect(t.state.encounter!.roll).toMatchObject({ kind: 'initiative', creatureId: 'hero-1' });
+    // hero-1's stat block says Initiative +1.
+    expect(t.state.encounter!.roll!.request.modifiers).toEqual([
+      { value: 5, label: 'Initiative', provenance: 'homebrew' },
+    ]);
+    // The guest cannot roll for the host's character.
+    t.rejected(
+      t.player('guest', {
+        type: 'RollCombat',
+        payload: {
+          characterId: 'hero-1',
+          rollId: t.state.encounter!.roll!.rollId,
+          input: { method: 'virtual' },
+        },
+      }),
+      'not-authorized',
+    );
+    rollPending(t, d20(20));
+    expect(t.state.encounter!.roll).toMatchObject({ kind: 'initiative', creatureId: 'hero-2' });
+    rollPending(t, d20(1));
+    const encounter = t.state.encounter!;
+    expect(encounter.combatants.every((c) => c.initiative !== null)).toBe(true);
+    expect(encounter.order[0]).toBe('hero-1');
+    expect(encounter.order.at(-1)).toBe('hero-2');
+    expect(encounter.round).toBe(1);
+    expect(encounter.turn).toMatchObject({
+      creatureId: 'hero-1',
+      movementLeftFeet: 30,
+      actionUsed: false,
+    });
+    const view = PlayerViewSchema.parse(t.session.projectFor('host'));
+    expect(view.encounter?.turn).toMatchObject({ creatureId: 'hero-1', yours: true });
+    expect(view.encounter?.attacks.map((a) => a.attackId)).toEqual(['club']);
+    expect(view.transcript.filter((e) => e.item.kind === 'initiative')).toHaveLength(4);
+  });
+
+  it('starts when a player attacks a foe outside combat, and never twice', () => {
+    const t = table();
+    t.ok(
+      t.player('guest', {
+        type: 'CombatAttack',
+        payload: {
+          characterId: 'hero-2',
+          targetId: 'rat-1',
+          attackId: 'longsword',
+          turnId: t.state.encounter?.turn?.turnId,
+        },
+      }),
+    );
+    expect(t.state.encounter?.encounterId).toBe('rats');
+    t.rejected(
+      t.player('host', { type: 'StartEncounter', payload: { characterId: 'hero-1' } }),
+      'not-now',
+    );
+  });
+
+  it('lets the GM call for Initiative and the host stop the fight for good', () => {
+    const t = table();
+    t.ok(t.gm({ type: 'StartEncounter', payload: { encounterId: 'rats' } }));
+    t.rejected(
+      t.player('guest', { type: 'EndEncounter', payload: { encounterId: 'rats' } }),
+      'not-authorized',
+    );
+    t.ok(t.player('host', { type: 'EndEncounter', payload: { encounterId: 'rats' } }));
+    expect(t.state.encounter).toBeNull();
+    expect(t.state.encountersEnded).toEqual([{ encounterId: 'rats', outcome: 'stopped' }]);
+    t.rejected(
+      t.player('host', { type: 'StartEncounter', payload: { characterId: 'hero-1' } }),
+      'unknown-target',
+    );
+  });
+});
+
+describe('turns, movement and attacks', () => {
+  it('moves only on your turn and within your movement', () => {
+    const t = table();
+    startFight(t);
+    t.rejected(
+      t.player('guest', {
+        type: 'MoveCharacter',
+        payload: { characterId: 'hero-2', destination: { col: 2, row: 1 }, ...turnOf(t, 'hero-2') },
+      }),
+      'not-your-turn',
+    );
+    t.ok(
+      t.player('host', {
+        type: 'MoveCharacter',
+        payload: { characterId: 'hero-1', destination: { col: 3, row: 2 }, ...turnOf(t, 'hero-1') },
+      }),
+    );
+    expect(t.state.encounter!.turn!.movementLeftFeet).toBe(20);
+    // 25 ft more is beyond the 20 ft left.
+    t.rejected(
+      t.player('host', {
+        type: 'MoveCharacter',
+        payload: { characterId: 'hero-1', destination: { col: 8, row: 2 }, ...turnOf(t, 'hero-1') },
+      }),
+      'out-of-bounds',
+    );
+    t.ok(
+      t.player('host', {
+        type: 'CombatDash',
+        payload: { characterId: 'hero-1', turnId: t.state.encounter!.turn!.turnId },
+      }),
+    );
+    expect(t.state.encounter!.turn).toMatchObject({ movementLeftFeet: 50, actionUsed: true });
+    t.rejected(
+      t.player('host', {
+        type: 'CombatAttack',
+        payload: {
+          characterId: 'hero-1',
+          targetId: 'rat-1',
+          attackId: 'club',
+          turnId: t.state.encounter?.turn?.turnId,
+        },
+      }),
+      'not-your-turn',
+    );
+  });
+
+  it('rolls the attack and the damage with the player’s own dice; a natural 20 doubles the dice', () => {
+    const t = table();
+    startFight(t, { 'hero-1': 1, 'hero-2': 20 });
+    expect(t.state.encounter!.turn!.creatureId).toBe('hero-2');
+    t.ok(
+      t.player('guest', {
+        type: 'MoveCharacter',
+        payload: { characterId: 'hero-2', destination: { col: 3, row: 1 }, ...turnOf(t, 'hero-2') },
+      }),
+    );
+    // Out of reach first: the rat is not adjacent from (2,1)… it is from (3,1).
+    t.ok(
+      t.player('guest', {
+        type: 'CombatAttack',
+        payload: {
+          characterId: 'hero-2',
+          targetId: 'rat-1',
+          attackId: 'longsword',
+          turnId: t.state.encounter?.turn?.turnId,
+        },
+      }),
+    );
+    const attackRoll = t.state.encounter!.roll!;
+    // Strength 17 (+3) and Proficiency Bonus +2.
+    expect(attackRoll).toMatchObject({ kind: 'attack', targetId: 'rat-1' });
+    expect(attackRoll.request.modifiers.map((m) => m.value)).toEqual([3, 2]);
+    t.rejected(
+      t.player('guest', {
+        type: 'RollCombat',
+        payload: {
+          characterId: 'hero-2',
+          rollId: t.state.encounter!.roll!.rollId,
+          input: { method: 'manual', dice: [{ sides: 6, value: 3 }] },
+        },
+      }),
+      'invalid-dice-entry',
+    );
+    rollPending(t, d20(20));
+    const damageRoll = t.state.encounter!.roll!;
+    expect(damageRoll).toMatchObject({ kind: 'damage', critical: true });
+    expect(damageRoll.request.terms).toEqual([{ count: 2, sides: 8 }]);
+    rollPending(t, {
+      method: 'manual',
+      dice: [
+        { sides: 8, value: 1 },
+        { sides: 8, value: 2 },
+      ],
+    });
+    // 1 + 2 + 3 = 6 of the rat's 7 Hit Points: hurt, not down.
+    expect(t.state.creatures['rat-1']!.expended?.hitPointsLost).toBe(6);
+    const view = PlayerViewSchema.parse(t.session.projectFor('guest'));
+    const rat = view.encounter!.combatants.find((c) => c.creatureId === 'rat-1')!;
+    expect(rat).toMatchObject({ health: 'bloodied', status: 'fighting' });
+    expect(rat.hitPoints).toBeUndefined();
+    const attackLine = view.transcript.find((e) => e.item.kind === 'attack')!.item;
+    expect(attackLine).toMatchObject({ hit: true, critical: true });
+    expect(attackLine).not.toHaveProperty('armorClass');
+    // One action a turn.
+    t.rejected(
+      t.player('guest', {
+        type: 'CombatAttack',
+        payload: {
+          characterId: 'hero-2',
+          targetId: 'rat-1',
+          attackId: 'longsword',
+          turnId: t.state.encounter?.turn?.turnId,
+        },
+      }),
+      'not-your-turn',
+    );
+  });
+
+  it('misses on a natural 1 whatever the bonus', () => {
+    const t = table();
+    startFight(t);
+    t.ok(
+      t.player('host', {
+        type: 'MoveCharacter',
+        payload: { characterId: 'hero-1', destination: { col: 3, row: 2 }, ...turnOf(t, 'hero-1') },
+      }),
+    );
+    t.ok(
+      t.player('host', {
+        type: 'CombatAttack',
+        payload: {
+          characterId: 'hero-1',
+          targetId: 'rat-1',
+          attackId: 'club',
+          turnId: t.state.encounter?.turn?.turnId,
+        },
+      }),
+    );
+    rollPending(t, d20(1));
+    expect(t.state.encounter!.roll).toBeNull();
+    expect(t.state.creatures['rat-1']!.expended).toBeUndefined();
+  });
+
+  it('refuses a target out of reach and a ranged shot past long range is impossible', () => {
+    const t = table();
+    startFight(t, { 'hero-1': 1, 'hero-2': 20 });
+    t.rejected(
+      t.player('guest', {
+        type: 'CombatAttack',
+        payload: {
+          characterId: 'hero-2',
+          targetId: 'rat-2',
+          attackId: 'longsword',
+          turnId: t.state.encounter?.turn?.turnId,
+        },
+      }),
+      'unreachable',
+    );
+    // A shortbow from 15 ft with no enemy adjacent: no Disadvantage.
+    t.ok(
+      t.player('guest', {
+        type: 'CombatAttack',
+        payload: {
+          characterId: 'hero-2',
+          targetId: 'rat-2',
+          attackId: 'shortbow',
+          turnId: t.state.encounter?.turn?.turnId,
+        },
+      }),
+    );
+    expect(t.state.encounter!.roll!.request.terms).toEqual([{ count: 1, sides: 20 }]);
+  });
+});
+
+describe('enemy tactics and the end of the fight', () => {
+  it('rats close in and bite, with Advantage when another rat is beside the target', () => {
+    const t = table(3);
+    startFight(t, { 'hero-1': 2, 'hero-2': 2 });
+    // The rats (Initiative +2) usually act first; run the heroes' turns until both rats have acted.
+    for (let i = 0; i < 6 && t.state.encounter; i += 1) {
+      const turn = t.state.encounter.turn!;
+      t.ok(
+        t.player(PLAYER_OF[turn.creatureId]!, {
+          type: 'EndTurn',
+          payload: { characterId: turn.creatureId, turnId: t.state.encounter.turn!.turnId },
+        }),
+      );
+    }
+    const bites = t.session.getEventLog().filter((r) => r.event.type === 'AttackRolled');
+    expect(bites.length).toBeGreaterThan(0);
+    const packed = bites.find(
+      (r) => r.event.type === 'AttackRolled' && r.event.payload.edge === 'advantage',
+    );
+    expect(packed).toBeDefined();
+    // Bites on the party show its Armor Class; rats deal their average 3.
+    const first = bites[0]!.event;
+    if (first.type === 'AttackRolled') expect(first.payload.armorClass).toBeDefined();
+    const damage = t.session.getEventLog().find((r) => r.event.type === 'DamageDealt');
+    if (damage?.event.type === 'DamageDealt') expect(damage.event.payload.amount).toBe(3);
+    expect(checkInvariants(t.session.world, t.state, t.session.getCommandLedger())).toEqual([]);
+  });
+
+  it('once half the rats are down, the rest flee into the tunnel and leave; the fight ends', () => {
+    const t = table();
+    startFight(t, { 'hero-1': 1, 'hero-2': 20 });
+    t.ok(
+      t.player('guest', {
+        type: 'MoveCharacter',
+        payload: { characterId: 'hero-2', destination: { col: 3, row: 1 }, ...turnOf(t, 'hero-2') },
+      }),
+    );
+    t.ok(
+      t.player('guest', {
+        type: 'CombatAttack',
+        payload: {
+          characterId: 'hero-2',
+          targetId: 'rat-1',
+          attackId: 'longsword',
+          turnId: t.state.encounter?.turn?.turnId,
+        },
+      }),
+    );
+    rollPending(t, d20(18));
+    rollPending(t, { method: 'manual', dice: [{ sides: 8, value: 8 }] });
+    expect(t.state.creatures['rat-1']!.expended?.hitPointsLost).toBe(7);
+    expect(
+      PlayerViewSchema.parse(t.session.projectFor('host')).creatures.find(
+        (c) => c.entityId === 'rat-1',
+      )?.down,
+    ).toBe(true);
+    // End hero-2's turn; hero-1 next, then rat-2 flees on its turn.
+    for (let i = 0; i < 4 && t.state.encounter; i += 1) {
+      const turn = t.state.encounter.turn!;
+      t.ok(
+        t.player(PLAYER_OF[turn.creatureId]!, {
+          type: 'EndTurn',
+          payload: { characterId: turn.creatureId, turnId: t.state.encounter.turn!.turnId },
+        }),
+      );
+    }
+    expect(t.state.encounter).toBeNull();
+    expect(t.state.encountersEnded).toEqual([{ encounterId: 'rats', outcome: 'foes-fled' }]);
+    expect(t.state.adventureState['pit-rats']?.value).toBe('gone');
+    // Both rats leave once the fight is over: the one that fled, and the one that went down.
+    expect(t.state.creatures['rat-2']).toBeUndefined();
+    expect(t.state.creatures['rat-1']).toBeUndefined();
+    expect(t.state.departed?.['rat-1']).toBeDefined();
+    expect(t.state.departed?.['rat-2']).toBeDefined();
+    const kinds = t.session.projectFor('host').transcript.map((e) => e.item.kind);
+    expect(kinds).toContain('fled');
+    expect(kinds.at(-1)).toBe('encounter');
+  });
+
+  it('holds a combatant’s authored departure until the fight is over', () => {
+    const t = table();
+    startFight(t, { 'hero-1': 1, 'hero-2': 20 });
+    const gone = {
+      ...t.state,
+      adventureState: { ...t.state.adventureState, 'pit-rats': { value: 'gone', rev: 1 } },
+    };
+    expect(departureEvents(t.session.world, gone)).toEqual([]);
+    expect(
+      departureEvents(t.session.world, { ...gone, encounter: null }).map((e) => e.type),
+    ).toEqual(['NpcDeparted', 'NpcDeparted']);
+  });
+
+  it('ends in defeat when everyone on the party side is down', () => {
+    const bundle = content({
+      rat: {
+        ...RAT,
+        combat: {
+          armorClass: 12,
+          hitPoints: 7,
+          initiative: 10,
+          attacks: [
+            {
+              id: 'bite',
+              name: 'Bite',
+              type: 'melee',
+              bonus: 20,
+              damage: { average: 30, type: 'piercing' },
+            },
+          ],
+        },
+      },
+    });
+    const t = table(1, bundle);
+    startFight(t, { 'hero-1': 1, 'hero-2': 1 });
+    for (let i = 0; i < 10 && t.state.encounter; i += 1) {
+      const turn = t.state.encounter.turn!;
+      t.ok(
+        t.player(PLAYER_OF[turn.creatureId]!, {
+          type: 'EndTurn',
+          payload: { characterId: turn.creatureId, turnId: t.state.encounter.turn!.turnId },
+        }),
+      );
+    }
+    expect(t.state.encountersEnded.at(-1)?.outcome).toBe('defeat');
+    expect(t.state.adventureState['pit-rats']?.value).toBe('nesting');
+  });
+});
+
+describe('durability', () => {
+  it('rolls a forgotten combat roll when its deadline passes', () => {
+    const t = table();
+    t.ok(t.player('host', { type: 'StartEncounter', payload: { characterId: 'hero-1' } }));
+    const roll = t.state.encounter!.roll!;
+    expect(roll.deadlineAt).not.toBeNull();
+    expect(dueTimers(t.state, t.now)).toEqual([]);
+    t.advance(roll.deadlineAt! - t.now);
+    const due = dueTimers(t.state, t.now);
+    expect(due).toEqual([
+      {
+        id: `sys:combat-roll:${roll.rollId}`,
+        type: 'AutoRollCombat',
+        payload: { rollId: roll.rollId },
+      },
+    ]);
+    t.ok(t.system(due[0]!));
+    expect(
+      t.state.encounter!.combatants.find((c) => c.creatureId === 'hero-1')!.initiative,
+    ).not.toBeNull();
+  });
+
+  it('saves and restores mid-fight, and replaying the log reproduces the state', () => {
+    const t = table();
+    startFight(t);
+    t.ok(
+      t.player('host', {
+        type: 'MoveCharacter',
+        payload: { characterId: 'hero-1', destination: { col: 3, row: 2 }, ...turnOf(t, 'hero-1') },
+      }),
+    );
+    const restored = restoreSession(JSON.parse(JSON.stringify(createSaveFile(t.session))), CONTENT);
+    expect(restored.ok).toBe(true);
+    if (restored.ok) expect(restored.session.getState()).toEqual(t.state);
+    const fresh = createGameSession(
+      t.session.world,
+      createInitialState(t.session.world, {
+        sessionId: 'session-1',
+        seed: 1,
+        players: [
+          { playerId: 'host', displayName: 'Host', isHost: true, characterIds: ['hero-1'] },
+          { playerId: 'guest', displayName: 'Guest', characterIds: ['hero-2'] },
+        ],
+      }),
+    );
+    fresh.replay({
+      issuer: { kind: 'system' },
+      commandId: 'replay',
+      at: 0,
+      events: t.session.getEventLog(),
+      ledgerChanges: [],
+    });
+    expect(fresh.getState()).toEqual(t.state);
+  });
+});
+
+// Review round 1 (owner review of #100): secrecy, stale commands, adjudication, down, tactics.
+
+/** The arena with a closed den east of the tunnel (no doorway) and a third rat hiding in it. */
+function denArena(): Record<string, unknown> {
+  const base = arena();
+  const [pit] = base['locations'] as Record<string, unknown>[];
+  const map = pit!['map'] as Record<string, unknown>;
+  return {
+    ...base,
+    locations: [
+      {
+        ...pit,
+        map: {
+          ...map,
+          layout: ['##########', '#AAAAAABC#', '#AAAAAABC#', '#AAAAAABC#', '##########'],
+          regions: { ...(map['regions'] as object), C: { id: 'den', name: 'Den' } },
+        },
+      },
+    ],
+    placements: [
+      ...(base['placements'] as object[]),
+      { entityId: 'rat-3', templateId: 'rat', locationId: 'pit', cell: [8, 2], faction: 'hostile' },
+    ],
+    encounters: [
+      {
+        ...(base['encounters'] as Record<string, unknown>[])[0],
+        foes: ['rat-1', 'rat-2', 'rat-3'],
+      },
+    ],
+  };
+}
+
+describe('secrecy (review round 1)', () => {
+  it('leaves a hidden foe out of the fight, every view, event and transcript, and refuses it as absent', () => {
+    const t = table(1, content({ adventure: denArena() }));
+    // Before the fight: attacking the hidden rat reads exactly like attacking nobody.
+    const absent = t.player('guest', {
+      type: 'CombatAttack',
+      payload: { characterId: 'hero-2', targetId: 'nobody', attackId: 'longsword' },
+    });
+    const hidden = t.player('guest', {
+      type: 'CombatAttack',
+      payload: { characterId: 'hero-2', targetId: 'rat-3', attackId: 'longsword' },
+    });
+    expect(hidden.outcome).toBe('rejected');
+    expect('rejection' in hidden && hidden.rejection).toEqual(
+      'rejection' in absent && absent.rejection,
+    );
+    expect(t.state.encounter).toBeNull();
+    startFight(t);
+    expect(t.state.encounter!.combatants.map((c) => c.creatureId)).not.toContain('rat-3');
+    // During the fight too, for both players, and nothing about it reaches either of them.
+    const during = t.player('guest', {
+      type: 'CombatAttack',
+      payload: {
+        characterId: 'hero-1',
+        targetId: 'rat-3',
+        attackId: 'club',
+        turnId: t.state.encounter!.turn!.turnId,
+      },
+    });
+    expect(during.outcome).toBe('rejected');
+    for (const playerId of ['host', 'guest']) {
+      const seen = JSON.stringify([
+        t.session.projectFor(playerId),
+        t.session.eventsFor(playerId, 0),
+      ]);
+      expect(seen).not.toContain('rat-3');
+    }
+  });
+
+  it('keeps a foe’s Hit Point total and maximum on the server, also on overkill', () => {
+    const t = table();
+    startFight(t, { 'hero-1': 1, 'hero-2': 20 });
+    t.ok(
+      t.player('guest', {
+        type: 'MoveCharacter',
+        payload: { characterId: 'hero-2', destination: { col: 3, row: 1 }, ...turnOf(t, 'hero-2') },
+      }),
+    );
+    t.ok(
+      t.player('guest', {
+        type: 'CombatAttack',
+        payload: {
+          characterId: 'hero-2',
+          targetId: 'rat-1',
+          attackId: 'longsword',
+          turnId: t.state.encounter!.turn!.turnId,
+        },
+      }),
+    );
+    rollPending(t, d20(20)); // A Critical Hit: 2d8 + 3.
+    rollPending(t, {
+      method: 'manual',
+      dice: [
+        { sides: 8, value: 8 },
+        { sides: 8, value: 8 },
+      ],
+    });
+    const server = t.session.getEventLog().find((r) => r.event.type === 'DamageDealt')!.event;
+    expect(server.payload).toMatchObject({ amount: 19, hitPointsLost: 7, down: true });
+    for (const playerId of ['host', 'guest']) {
+      const sent = t.session.eventsFor(playerId, 0).find((e) => e.type === 'DamageDealt')!;
+      expect(sent.payload).toMatchObject({ amount: 19, down: true });
+      expect(sent.payload).not.toHaveProperty('hitPointsLost');
+      expect(sent.payload).not.toHaveProperty('maximum');
+      const view = PlayerViewSchema.parse(t.session.projectFor(playerId));
+      const rat = view.encounter!.combatants.find((c) => c.creatureId === 'rat-1')!;
+      expect(rat).not.toHaveProperty('hitPoints');
+      expect(JSON.stringify(view.transcript)).not.toContain('hitPointsLost');
+    }
+  });
+});
+
+describe('stale commands (review round 1)', () => {
+  it('binds a combat roll to its prompt: a repeat never settles the next roll or draws dice', () => {
+    const t = table();
+    startFight(t, { 'hero-1': 1, 'hero-2': 20 });
+    t.ok(
+      t.player('guest', {
+        type: 'MoveCharacter',
+        payload: { characterId: 'hero-2', destination: { col: 3, row: 1 }, ...turnOf(t, 'hero-2') },
+      }),
+    );
+    t.ok(
+      t.player('guest', {
+        type: 'CombatAttack',
+        payload: {
+          characterId: 'hero-2',
+          targetId: 'rat-1',
+          attackId: 'longsword',
+          turnId: t.state.encounter!.turn!.turnId,
+        },
+      }),
+    );
+    const attackRoll = t.state.encounter!.roll!.rollId;
+    const send = () =>
+      t.player('guest', {
+        type: 'RollCombat',
+        payload: { characterId: 'hero-2', rollId: attackRoll, input: { method: 'virtual' } },
+      });
+    t.ok(send());
+    const damageRoll = t.state.encounter!.roll;
+    if (!damageRoll) return; // A miss leaves nothing to protect; seed 1 hits.
+    expect(damageRoll.kind).toBe('damage');
+    const before = t.state;
+    t.rejected(send(), 'not-awaiting-roll');
+    expect(t.state).toBe(before);
+  });
+
+  it('binds End turn to its turn: a late one never ends the next turn', () => {
+    const t = table();
+    startFight(t, { 'hero-1': 20, 'hero-2': 1 });
+    const firstRound = t.state.encounter!.round;
+    const firstTurn = t.state.encounter!.turn!.turnId;
+    t.ok(
+      t.player('host', { type: 'EndTurn', payload: { characterId: 'hero-1', turnId: firstTurn } }),
+    );
+    // Round on to hero-1's next turn (hero-2 ends, the rats act).
+    t.ok(
+      t.player('guest', {
+        type: 'EndTurn',
+        payload: { characterId: 'hero-2', turnId: t.state.encounter!.turn!.turnId },
+      }),
+    );
+    expect(t.state.encounter!.turn!.creatureId).toBe('hero-1');
+    expect(t.state.encounter!.round).toBe(firstRound + 1);
+    const before = t.state;
+    t.rejected(
+      t.player('host', { type: 'EndTurn', payload: { characterId: 'hero-1', turnId: firstTurn } }),
+      'not-your-turn',
+    );
+    t.rejected(
+      t.player('host', {
+        type: 'CombatDash',
+        payload: { characterId: 'hero-1', turnId: firstTurn },
+      }),
+      'not-your-turn',
+    );
+    expect(t.state).toBe(before);
+  });
+});
+
+describe('ordinary actions in a fight (review round 1)', () => {
+  it('refuses actions the fight has no rule for, keeps talk, and holds combat while the GM decides', () => {
+    const t = table();
+    startFight(t, { 'hero-1': 20, 'hero-2': 1 });
+    t.rejected(
+      t.player('guest', {
+        type: 'DeclareIntent',
+        payload: { actorId: 'hero-2', text: 'I search the pit.', intentType: 'search' },
+      }),
+      'not-now',
+    );
+    t.ok(
+      t.player('guest', {
+        type: 'DeclareIntent',
+        payload: { actorId: 'hero-2', text: 'I shout to my friend.', intentType: 'talk' },
+      }),
+    );
+    expect(t.state.attention).not.toBeNull();
+    const turnId = t.state.encounter!.turn!.turnId;
+    t.rejected(
+      t.player('host', { type: 'EndTurn', payload: { characterId: 'hero-1', turnId } }),
+      'not-now',
+    );
+    // A move waits its turn behind the GM, like any consequential command, and is judged by the
+    // fight's limits when it is released.
+    expect(
+      t.player('host', {
+        type: 'MoveCharacter',
+        payload: { characterId: 'hero-1', destination: { col: 2, row: 2 }, ...turnOf(t, 'hero-1') },
+      }).outcome,
+    ).toBe('queued');
+  });
+
+  it('starts no fight while the GM is deciding, not even the GM’s own call', () => {
+    const t = table();
+    t.ok(
+      t.player('guest', {
+        type: 'DeclareIntent',
+        payload: { actorId: 'hero-2', text: 'I look around.', intentType: 'search' },
+      }),
+    );
+    t.rejected(t.gm({ type: 'StartEncounter', payload: { encounterId: 'rats' } }), 'not-now');
+    t.rejected(
+      t.player('host', { type: 'StartEncounter', payload: { characterId: 'hero-1' } }),
+      'not-now',
+    );
+  });
+});
+
+describe('a character at 0 Hit Points (review round 1)', () => {
+  const zero = (t: Table, expended = 12) =>
+    t.player('guest', {
+      type: 'CorrectCharacterResource',
+      payload: { characterId: 'hero-2', resource: { kind: 'hit-points' }, expended },
+    });
+
+  it('a correction to 0 on your own turn moves the fight on', () => {
+    const t = table();
+    startFight(t, { 'hero-1': 1, 'hero-2': 20 });
+    expect(t.state.encounter!.turn!.creatureId).toBe('hero-2');
+    t.ok(zero(t));
+    expect(t.state.encounter?.turn?.creatureId).not.toBe('hero-2');
+    t.rejected(
+      t.player('guest', {
+        type: 'CombatDash',
+        payload: { characterId: 'hero-2', turnId: t.state.encounter!.turn!.turnId },
+      }),
+      'not-your-turn',
+    );
+  });
+
+  it('a correction to 0 during your attack roll lapses the roll; a healing correction brings you back', () => {
+    const t = table();
+    startFight(t, { 'hero-1': 1, 'hero-2': 20 });
+    t.ok(
+      t.player('guest', {
+        type: 'CombatAttack',
+        payload: {
+          characterId: 'hero-2',
+          targetId: 'rat-1',
+          attackId: 'shortbow',
+          turnId: t.state.encounter!.turn!.turnId,
+        },
+      }),
+    );
+    expect(t.state.encounter!.roll?.creatureId).toBe('hero-2');
+    t.ok(zero(t));
+    expect(t.state.encounter?.roll?.creatureId).not.toBe('hero-2');
+    t.rejected(
+      t.player('guest', {
+        type: 'MoveCharacter',
+        payload: { characterId: 'hero-2', destination: { col: 2, row: 1 }, ...turnOf(t, 'hero-2') },
+      }),
+      'not-now',
+    );
+    t.ok(zero(t, 0));
+    expect(t.state.encounter!.combatants.find((c) => c.creatureId === 'hero-2')).toBeDefined();
+    const restored = restoreSession(JSON.parse(JSON.stringify(createSaveFile(t.session))), CONTENT);
+    expect(restored.ok).toBe(true);
+    if (restored.ok) expect(restored.session.getState()).toEqual(t.state);
+  });
+
+  it('after a defeat, a character at 0 still cannot move or act until healed', () => {
+    const t = table();
+    startFight(t, { 'hero-1': 1, 'hero-2': 20 });
+    t.ok(zero(t));
+    t.ok(
+      t.player('host', {
+        type: 'CorrectCharacterResource',
+        payload: { characterId: 'hero-1', resource: { kind: 'hit-points' }, expended: 12 },
+      }),
+    );
+    expect(t.state.encounter).toBeNull();
+    expect(t.state.encountersEnded.at(-1)?.outcome).toBe('defeat');
+    t.rejected(
+      t.player('guest', {
+        type: 'MoveCharacter',
+        payload: { characterId: 'hero-2', destination: { col: 2, row: 1 }, ...turnOf(t, 'hero-2') },
+      }),
+      'not-now',
+    );
+    t.rejected(
+      t.player('guest', {
+        type: 'DeclareIntent',
+        payload: { actorId: 'hero-2', text: 'I call for help.', intentType: 'talk' },
+      }),
+      'not-now',
+    );
+    t.ok(zero(t, 0));
+    t.ok(
+      t.player('guest', {
+        type: 'MoveCharacter',
+        payload: { characterId: 'hero-2', destination: { col: 6, row: 2 }, ...turnOf(t, 'hero-2') },
+      }),
+    );
+  });
+});
+
+describe('automated approach (review round 1)', () => {
+  /**
+   *   0123
+   * 0 ####
+   * 1 #RH#   R: rat (1,1) in the west aisle; H: hero-1 (2,1) in the east aisle, a wall between
+   * 2 #..#
+   * 3 #..#   a doorway joins the aisles only at row 3
+   * 4 ####
+   */
+  function wallArena(): Record<string, unknown> {
+    return arena({
+      locations: [
+        {
+          id: 'pit',
+          name: 'Pit',
+          map: {
+            layout: ['####', '#AB#', '#AB#', '#AB#', '####'],
+            regions: {
+              A: { id: 'west', name: 'West aisle' },
+              B: { id: 'east', name: 'East aisle' },
+            },
+            edges: [
+              {
+                between: [
+                  [1, 3],
+                  [2, 3],
+                ],
+                kind: 'doorway',
+              },
+            ],
+          },
+        },
+      ],
+      placements: [
+        {
+          entityId: 'hero-1',
+          templateId: 'hero',
+          locationId: 'pit',
+          cell: [2, 1],
+          faction: 'party',
+        },
+        {
+          entityId: 'rat-1',
+          templateId: 'rat',
+          locationId: 'pit',
+          cell: [1, 1],
+          faction: 'hostile',
+        },
+      ],
+      encounters: [
+        { id: 'rats', name: 'Rat', locationId: 'pit', foes: ['rat-1'], provenance: 'homebrew' },
+      ],
+      state: [],
+    });
+  }
+
+  it('walks around a wall to a legal spot and bites, instead of standing still', () => {
+    const t = new Table({
+      seed: 1,
+      content: content({ adventure: wallArena() }),
+      players: [{ playerId: 'host', displayName: 'Host', isHost: true, characterIds: ['hero-1'] }],
+    });
+    t.ok(t.player('host', { type: 'StartEncounter', payload: { characterId: 'hero-1' } }));
+    rollPending(t, d20(1)); // The rat goes first.
+    const bites = t.session.getEventLog().filter((r) => r.event.type === 'AttackRolled');
+    expect(bites).toHaveLength(1);
+    const moved = t.session.getEventLog().find((r) => r.event.type === 'CreatureMoved')!;
+    expect(moved.event.type === 'CreatureMoved' && moved.event.payload.path.at(-1)).toEqual({
+      col: 2,
+      row: 2,
+    });
+  });
+
+  it('stops a large mover only where its whole footprint may stand', () => {
+    const path = [
+      { col: 1, row: 0 },
+      { col: 2, row: 0 },
+      { col: 3, row: 0 },
+    ];
+    // A creature that is down at (3,1): the 2x2 footprint anchored at (2,0) covers it.
+    const noStopping = new Set(['3,1']);
+    expect(affordable(path, 10, noStopping, 2)).toEqual([{ col: 1, row: 0 }]);
+    expect(affordable(path, 10, noStopping, 1)).toEqual(path.slice(0, 2));
+  });
+});
+
+// Review round 2 (owner review of #100 at 30f43df): hidden survivors, retreat secrecy, stale
+// choices across fights, and the fight waiting for the GM everywhere.
+
+/**
+ * A chain of rooms: the party's floor (A), a passage (B) and a den (C), with open doorways
+ * between them. From A the party sees A and B; the den shows only once someone stands in B.
+ *
+ *   0123456789
+ * 0 ##########
+ * 1 #AAAAABBC#
+ * 2 #AAAAABBC#
+ * 3 #AAAAABBC#
+ * 4 ##########
+ */
+function chainArena(
+  placements: Record<string, unknown>[],
+  encounter: Record<string, unknown>,
+): Record<string, unknown> {
+  const doorways = (left: number) =>
+    [1, 2, 3].map((row) => ({
+      between: [
+        [left, row],
+        [left + 1, row],
+      ],
+      kind: 'doorway',
+    }));
+  return arena({
+    locations: [
+      {
+        id: 'pit',
+        name: 'Pit',
+        map: {
+          layout: ['##########', '#AAAAABBC#', '#AAAAABBC#', '#AAAAABBC#', '##########'],
+          regions: {
+            A: { id: 'floor', name: 'Floor' },
+            B: { id: 'tunnel', name: 'Tunnel' },
+            C: { id: 'den', name: 'Den' },
+          },
+          edges: [...doorways(5), ...doorways(7)],
+        },
+      },
+    ],
+    placements: [
+      { entityId: 'hero-1', templateId: 'hero', locationId: 'pit', cell: [1, 2], faction: 'party' },
+      {
+        entityId: 'hero-2',
+        templateId: 'fighter',
+        locationId: 'pit',
+        cell: [2, 1],
+        faction: 'party',
+      },
+      ...placements,
+    ],
+    encounters: [
+      {
+        id: 'rats',
+        name: 'Rats in the pit',
+        locationId: 'pit',
+        provenance: 'homebrew',
+        onEnd: [{ when: ['victory', 'foes-fled'], setState: ['pit-rats', 'gone'] }],
+        ...encounter,
+      },
+    ],
+  });
+}
+
+const ratAt = (entityId: string, cell: [number, number]) => ({
+  entityId,
+  templateId: 'rat',
+  locationId: 'pit',
+  cell,
+  faction: 'hostile',
+  npc: { attitude: 'hostile', description: 'A big rat.', gmNotes: 'Hungry.' },
+});
+
+/** Rolls every hero's Initiative: 20 for `first`, 1 for the others. */
+function rollInitiative(t: Table, first: string) {
+  while (t.state.encounter?.roll?.kind === 'initiative') {
+    rollPending(t, d20(t.state.encounter.roll.creatureId === first ? 20 : 1));
+  }
+}
+
+/** Ends every turn but hero-2's until it is hero-2's turn (or the fight is over). */
+function untilTurnOf(t: Table, characterId: string) {
+  for (let i = 0; i < 20 && t.state.encounter; i += 1) {
+    const turn = t.state.encounter.turn;
+    if (turn?.creatureId === characterId) return;
+    if (!turn || t.state.encounter.roll) throw new Error('The fight is waiting on a roll');
+    t.ok(
+      t.player(PLAYER_OF[turn.creatureId]!, {
+        type: 'EndTurn',
+        payload: { characterId: turn.creatureId, turnId: turn.turnId },
+      }),
+    );
+  }
+}
+
+/** hero-2 attacks an adjacent target on its turn and kills it with a Critical Hit (2d8 + 3). */
+function critOn(t: Table, targetId: string) {
+  t.ok(
+    t.player('guest', {
+      type: 'CombatAttack',
+      payload: { characterId: 'hero-2', targetId, attackId: 'longsword', ...turnOf(t, 'hero-2') },
+    }),
+  );
+  rollPending(t, d20(20));
+  rollPending(t, {
+    method: 'manual',
+    dice: [
+      { sides: 8, value: 8 },
+      { sides: 8, value: 8 },
+    ],
+  });
+}
+
+/** Everything each player has been sent or can read back, now and after a reload. */
+function everythingSent(t: Table, bundle: ContentBundle): string {
+  const restored = restoreSession(JSON.parse(JSON.stringify(createSaveFile(t.session))), bundle);
+  if (!restored.ok) throw new Error('restore failed');
+  return JSON.stringify(
+    ['host', 'guest'].flatMap((playerId) => [
+      t.session.projectFor(playerId),
+      t.session.eventsFor(playerId, 0),
+      restored.session.projectFor(playerId),
+      restored.session.eventsFor(playerId, 0),
+    ]),
+  );
+}
+
+describe('hidden foes and the end of a fight (review round 2)', () => {
+  const bundle = content({
+    adventure: chainArena([ratAt('rat-1', [3, 1]), ratAt('rat-3', [8, 2])], {
+      foes: ['rat-1', 'rat-3'],
+    }),
+  });
+
+  it('does not complete the encounter while an unseen foe lives; it ends once, after it is found', () => {
+    const t = table(1, bundle);
+    startFight(t, { 'hero-1': 1, 'hero-2': 20 });
+    expect(t.state.encounter!.combatants.map((c) => c.creatureId)).not.toContain('rat-3');
+    untilTurnOf(t, 'hero-2');
+    critOn(t, 'rat-1');
+    // The fight the party saw is over ...
+    expect(t.state.encounter).toBeNull();
+    // ... but the encounter is not: nothing recorded, nothing set.
+    expect(t.state.encountersEnded).toEqual([]);
+    expect(t.state.adventureState['pit-rats']?.value ?? 'nesting').toBe('nesting');
+    const ended = t.session.getEventLog().filter((r) => r.event.type === 'EncounterEnded');
+    expect(ended.map((r) => r.event.payload)).toMatchObject([
+      { outcome: 'victory', unfinished: true },
+    ]);
+    // Players (live, history, reload) see an ordinary victory and nothing of the den or rat-3.
+    const sent = everythingSent(t, bundle);
+    expect(sent).toContain('"outcome":"victory"');
+    expect(sent).not.toContain('unfinished');
+    expect(sent).not.toContain('rat-3');
+
+    // Walking into the passage shows the den and the rat in it; attacking it starts the
+    // encounter again.
+    t.ok(
+      t.player('guest', {
+        type: 'MoveCharacter',
+        payload: { characterId: 'hero-2', destination: { col: 7, row: 2 } },
+      }),
+    );
+    expect(JSON.stringify(t.session.projectFor('guest'))).toContain('rat-3');
+    t.ok(
+      t.player('guest', {
+        type: 'CombatAttack',
+        payload: { characterId: 'hero-2', targetId: 'rat-3', attackId: 'longsword' },
+      }),
+    );
+    while (t.state.encounter?.roll?.kind === 'initiative') {
+      rollPending(t, d20(t.state.encounter.roll.creatureId === 'hero-2' ? 20 : 1));
+    }
+    expect(t.state.encounter!.combatants.map((c) => c.creatureId)).toContain('rat-3');
+    untilTurnOf(t, 'hero-2');
+    critOn(t, 'rat-3');
+    expect(t.state.encounter).toBeNull();
+    expect(t.state.encountersEnded).toEqual([{ encounterId: 'rats', outcome: 'victory' }]);
+    expect(t.state.adventureState['pit-rats']?.value).toBe('gone');
+    const setOnce = t.session
+      .getEventLog()
+      .filter((r) => r.event.type === 'AdventureStateChanged' && r.event.payload.id === 'pit-rats');
+    expect(setOnce).toHaveLength(1);
+    t.rejected(
+      t.gm({ type: 'StartEncounter', payload: { encounterId: 'rats' } }),
+      'unknown-target',
+    );
+  });
+});
+
+describe('a retreat out of sight (review round 2)', () => {
+  const bundle = content({
+    adventure: chainArena([ratAt('rat-2', [3, 1]), ratAt('rat-1', [6, 2])], {
+      foes: ['rat-1', 'rat-2'],
+      retreat: { whenDownAtLeastPercent: 50, toRegion: 'den' },
+    }),
+  });
+
+  it('keeps unwitnessed flight out of an active roster and reconnect', () => {
+    const fight = content({
+      adventure: chainArena(
+        [ratAt('rat-2', [3, 1]), ratAt('rat-1', [6, 2]), ratAt('rat-3', [1, 3])],
+        {
+          foes: ['rat-1', 'rat-2', 'rat-3'],
+          retreat: { whenDownAtLeastPercent: 30, toRegion: 'den' },
+        },
+      ),
+    });
+    const t = table(1, fight);
+    startFight(t, { 'hero-1': 1, 'hero-2': 20 });
+    untilTurnOf(t, 'hero-2');
+    critOn(t, 'rat-2');
+    for (let i = 0; i < 4 && !t.state.encountersFled['rats']?.includes('rat-1'); i++) {
+      const turn = t.state.encounter!.turn!;
+      t.ok(
+        t.player(PLAYER_OF[turn.creatureId]!, {
+          type: 'EndTurn',
+          payload: { characterId: turn.creatureId, turnId: turn.turnId },
+        }),
+      );
+    }
+    expect(t.state.encountersFled['rats']).toContain('rat-1');
+    const restored = restoreSession(JSON.parse(JSON.stringify(createSaveFile(t.session))), fight);
+    if (!restored.ok) throw new Error('restore failed');
+    for (const session of [t.session, restored.session])
+      for (const id of ['host', 'guest']) {
+        const roster = session.projectFor(id).encounter!.combatants;
+        expect(roster.some((c) => c.creatureId === 'rat-1')).toBe(false);
+        expect(JSON.stringify(session.eventsFor(id, 0))).not.toContain('CombatantFled');
+      }
+  });
+
+  it('never shows where a fleeing foe went: not live, not in history, not after a reload', () => {
+    const t = table(1, bundle);
+    startFight(t, { 'hero-1': 1, 'hero-2': 20 });
+    const live: Record<string, unknown[]> = { host: [], guest: [] };
+    const send = (playerId: string, command: Parameters<Table['player']>[1]) => {
+      const result = t.ok(t.player(playerId, command));
+      // As the host delivers a batch: projected against the state right after it.
+      for (const viewer of ['host', 'guest']) {
+        for (const recorded of result.batches.flatMap((b) => b.events)) {
+          const sentEvent = projectEventFor(t.session.world, t.state, recorded, viewer);
+          if (sentEvent) live[viewer]!.push(sentEvent);
+        }
+      }
+    };
+    untilTurnOf(t, 'hero-2');
+    critOn(t, 'rat-2');
+    while (t.state.encounter) {
+      const turn = t.state.encounter.turn!;
+      send(PLAYER_OF[turn.creatureId]!, {
+        type: 'EndTurn',
+        payload: { characterId: turn.creatureId, turnId: turn.turnId },
+      });
+    }
+    // On the server, the whole retreat into the den is kept for replay.
+    const retreat = t.session
+      .getEventLog()
+      .find((r) => r.event.type === 'CreatureMoved' && r.event.payload.entityId === 'rat-1')!;
+    expect(retreat.event.type === 'CreatureMoved' && retreat.event.payload.toRegions).toEqual([
+      'den',
+    ]);
+    expect(t.state.encountersEnded).toEqual([{ encounterId: 'rats', outcome: 'foes-fled' }]);
+    // To players it never arrives anywhere: the rat is gone, and so is its path.
+    const sent = JSON.stringify(live) + everythingSent(t, bundle);
+    expect(sent).not.toContain('"den"');
+    for (const viewer of ['host', 'guest']) {
+      const moves = [...live[viewer]!, ...t.session.eventsFor(viewer, 0)].filter(
+        (e) =>
+          (e as { type: string }).type === 'CreatureMoved' &&
+          (e as { payload: { entityId: string } }).payload.entityId === 'rat-1',
+      );
+      expect(moves).toEqual([]);
+    }
+  });
+
+  it('cuts a move that leaves the party’s sight at the last cell it can see', () => {
+    const t = table(1, bundle);
+    const recorded = {
+      event: {
+        seq: 999,
+        type: 'CreatureMoved',
+        payload: {
+          entityId: 'rat-1',
+          locationId: 'pit',
+          from: { x: 6 * 600 + 300, y: 0, z: 2 * 600 + 300 },
+          to: { x: 8 * 600 + 300, y: 0, z: 2 * 600 + 300 },
+          path: [
+            { col: 7, row: 2 },
+            { col: 8, row: 2 },
+          ],
+          distanceFeet: 10,
+          fromRegions: ['tunnel'],
+          toRegions: ['den'],
+        },
+      },
+      audience: { kind: 'party' },
+      issuer: { kind: 'system' },
+    } as Parameters<typeof projectEventFor>[2];
+    const sent = projectEventFor(t.session.world, t.state, recorded, 'host');
+    expect(sent?.payload).toEqual({
+      entityId: 'rat-1',
+      locationId: 'pit',
+      from: { x: 6 * 600 + 300, y: 0, z: 2 * 600 + 300 },
+      to: { x: 7 * 600 + 300, y: 0, z: 2 * 600 + 300 },
+      path: [{ col: 7, row: 2 }],
+      distanceFeet: 5,
+      fromRegions: [],
+      toRegions: [],
+    });
+  });
+});
+
+describe('choices bound to one turn of one fight (review round 2)', () => {
+  const bundle = content({
+    adventure: arena({
+      encounters: [
+        {
+          id: 'first',
+          name: 'First rat',
+          locationId: 'pit',
+          foes: ['rat-1'],
+          provenance: 'homebrew',
+        },
+        {
+          id: 'second',
+          name: 'Second rat',
+          locationId: 'pit',
+          foes: ['rat-2'],
+          provenance: 'homebrew',
+        },
+      ],
+    }),
+  });
+
+  function gmStart(t: Table, encounterId: string) {
+    t.ok(t.gm({ type: 'StartEncounter', payload: { encounterId } }));
+    while (t.state.encounter?.roll?.kind === 'initiative') {
+      rollPending(t, d20(t.state.encounter.roll.creatureId === 'hero-1' ? 20 : 1));
+    }
+    untilTurnOf(t, 'hero-1');
+    return t.state.encounter!.turn!.turnId;
+  }
+
+  it('refuses a choice from an earlier fight in a later one with the same round, and outside any fight', () => {
+    const t = table(1, bundle);
+    const first = gmStart(t, 'first');
+    expect(t.state.encounter!.round).toBe(1);
+    t.ok(t.player('host', { type: 'EndEncounter', payload: { encounterId: 'first' } }));
+    // Between fights: a late attack starts nothing, a late move does nothing.
+    t.rejected(
+      t.player('host', {
+        type: 'CombatAttack',
+        payload: { characterId: 'hero-1', targetId: 'rat-2', attackId: 'club', turnId: first },
+      }),
+      'not-your-turn',
+    );
+    expect(t.state.encounter).toBeNull();
+    t.rejected(
+      t.player('host', {
+        type: 'MoveCharacter',
+        payload: { characterId: 'hero-1', destination: { col: 2, row: 2 }, turnId: first },
+      }),
+      'not-your-turn',
+    );
+    t.rejected(
+      t.player('host', {
+        type: 'EnterRegion',
+        payload: { characterId: 'hero-1', regionId: 'tunnel', turnId: first },
+      }),
+      'not-your-turn',
+    );
+    const second = gmStart(t, 'second');
+    expect(t.state.encounter!.round).toBe(1);
+    expect(second).not.toBe(first);
+    const before = t.state;
+    for (const late of [
+      { type: 'EndTurn', payload: { characterId: 'hero-1', turnId: first } },
+      { type: 'CombatDash', payload: { characterId: 'hero-1', turnId: first } },
+      {
+        type: 'MoveCharacter',
+        payload: { characterId: 'hero-1', destination: { col: 2, row: 2 }, turnId: first },
+      },
+      // Sent as ordinary movement before the fight, and arriving during it.
+      {
+        type: 'MoveCharacter',
+        payload: { characterId: 'hero-1', destination: { col: 2, row: 2 } },
+      },
+      // "Enter the tunnel" in chat is bound the same way.
+      {
+        type: 'EnterRegion',
+        payload: { characterId: 'hero-1', regionId: 'tunnel', turnId: first },
+      },
+      { type: 'EnterRegion', payload: { characterId: 'hero-1', regionId: 'tunnel' } },
+    ] as const) {
+      t.rejected(t.player('host', late), 'not-your-turn');
+    }
+    expect(t.state).toBe(before);
+    t.ok(
+      t.player('host', {
+        type: 'MoveCharacter',
+        payload: { characterId: 'hero-1', destination: { col: 2, row: 2 }, turnId: second },
+      }),
+    );
+    t.ok(t.player('host', { type: 'EndTurn', payload: { characterId: 'hero-1', turnId: second } }));
+    untilTurnOf(t, 'hero-1');
+    // hero-1's next turn: a move made for the last one is late.
+    expect(t.state.encounter!.turn!.turnId).not.toBe(second);
+    t.rejected(
+      t.player('host', {
+        type: 'MoveCharacter',
+        payload: { characterId: 'hero-1', destination: { col: 2, row: 3 }, turnId: second },
+      }),
+      'not-your-turn',
+    );
+    // After the fight, ordinary movement needs no turn.
+    t.ok(t.player('host', { type: 'EndEncounter', payload: { encounterId: 'second' } }));
+    t.ok(
+      t.player('host', {
+        type: 'MoveCharacter',
+        payload: { characterId: 'hero-1', destination: { col: 2, row: 3 } },
+      }),
+    );
+  });
+});
+
+describe('the fight waits for the GM everywhere (review round 2)', () => {
+  it('starts no ruling elsewhere while a combat roll waits, and never auto-rolls under the GM', () => {
+    const base = arena();
+    const bundle = content({
+      adventure: {
+        ...base,
+        locations: [
+          ...(base['locations'] as object[]),
+          {
+            id: 'hall',
+            name: 'Hall',
+            map: {
+              layout: ['#####', '#HHH#', '#####'],
+              regions: { H: { id: 'hall-floor', name: 'Hall' } },
+            },
+          },
+        ],
+        placements: (base['placements'] as Record<string, unknown>[]).map((p) =>
+          p['entityId'] === 'hero-2' ? { ...p, locationId: 'hall', cell: [1, 1] } : p,
+        ),
+      },
+    });
+    const t = table(1, bundle);
+    t.ok(t.player('host', { type: 'StartEncounter', payload: { characterId: 'hero-1' } }));
+    expect(t.state.encounter!.roll).toMatchObject({ kind: 'initiative', creatureId: 'hero-1' });
+    t.rejected(
+      t.player('guest', {
+        type: 'DeclareIntent',
+        payload: { actorId: 'hero-2', text: 'I search the hall.', intentType: 'search' },
+      }),
+      'not-now',
+    );
+    expect(t.state.attention).toBeNull();
+    // Had the GM been deciding something, the deadline would wait for it.
+    const deadline = t.state.encounter!.roll!.deadlineAt ?? 0;
+    const busy = { ...t.state, attention: t.state.attention ?? ({} as never) };
+    expect(dueTimers(busy, deadline + 1).map((c) => c.type)).not.toContain('AutoRollCombat');
+    expect(dueTimers(t.state, deadline + 1).map((c) => c.type)).toContain('AutoRollCombat');
+  });
+
+  it('takes a correction to 0 while the GM decides, and moves the fight on only once the GM is free', () => {
+    const t = table();
+    startFight(t, { 'hero-1': 20, 'hero-2': 1 });
+    const turn = t.state.encounter!.turn!;
+    expect(turn.creatureId).toBe('hero-1');
+    const a = t.declare('guest', 'hero-2', 'talk', [], 'Hold on, I am coming!')!;
+    expect(t.state.attention).not.toBeNull();
+    const correction = t.ok(
+      t.player('host', {
+        type: 'CorrectCharacterResource',
+        payload: { characterId: 'hero-1', resource: { kind: 'hit-points' }, expended: 12 },
+      }),
+    );
+    // Taken, but nothing in the fight moves while the GM decides.
+    expect(t.state.creatures['hero-1']!.expended?.hitPointsLost).toBe(12);
+    expect(t.eventTypes(correction)).not.toContain('CombatTurnStarted');
+    expect(t.eventTypes(correction)).not.toContain('AttackRolled');
+    expect(t.state.encounter!.turn).toEqual(turn);
+    const ref = t.start(a, 'adjudication');
+    t.ok(
+      t.gm({ type: 'ResolveWithoutRoll', payload: { ref, consequences: [], purpose: 'converse' } }),
+    );
+    expect(t.state.encounter!.turn).toEqual(turn);
+    const done = t.narrateAndComplete(a);
+    // Once the GM is free, the fight goes on past the character at 0 Hit Points.
+    expect(t.eventTypes(done)).toContain('CombatTurnStarted');
+    expect(t.state.encounter?.turn?.creatureId).not.toBe('hero-1');
+  });
+});
+
+// Follow-up review (owner comment on #100 and Codex): talk that tries to act, help from someone
+// down, and a fight nobody left can finish.
+
+const LEVER_ADVENTURE = () =>
+  arena({
+    objects: [
+      {
+        id: 'lever',
+        name: 'Lever',
+        description: 'An iron lever set in the wall.',
+        locationId: 'pit',
+        place: { kind: 'feature', cell: [2, 1] },
+        state: 'closed',
+      },
+    ],
+    state: [
+      {
+        id: 'pit-rats',
+        label: 'Rats in the pit',
+        values: ['nesting', 'gone'],
+        initial: 'nesting',
+        visibility: 'gm',
+        setBy: 'gm',
+      },
+      {
+        id: 'gate',
+        label: 'Gate',
+        values: ['closed', 'open'],
+        initial: 'closed',
+        visibility: 'party',
+        setBy: 'authored',
+      },
+    ],
+    interactions: [
+      {
+        id: 'pull-lever',
+        on: { object: 'lever' },
+        label: 'Pull the lever',
+        words: ['pull'],
+        purpose: 'operate',
+        resolution: 'no-roll',
+        success: [{ category: 'set-state', id: 'gate', value: 'open' }],
+        provenance: 'homebrew',
+      },
+      {
+        id: 'heave-lever',
+        on: { object: 'lever' },
+        label: 'Heave the stiff lever',
+        words: ['heave'],
+        purpose: 'operate',
+        resolution: { check: { ability: 'strength', skill: 'athletics', dc: 12 } },
+        success: [{ category: 'set-state', id: 'gate', value: 'open' }],
+        provenance: 'homebrew',
+      },
+    ],
+  });
+
+describe('talking is not acting in a fight (review follow-up)', () => {
+  const bundle = content({ adventure: LEVER_ADVENTURE() });
+
+  for (const intentType of ['talk', 'insight'] as const) {
+    it(`refuses a lever pulled by ${intentType} off turn, checked or not, and keeps the words`, () => {
+      const t = table(1, bundle);
+      startFight(t, { 'hero-1': 20, 'hero-2': 1 });
+      expect(t.state.encounter!.turn!.creatureId).toBe('hero-1');
+      const turn = t.state.encounter!.turn;
+      const a = t.declare('guest', 'hero-2', intentType, ['lever'], 'I pull the lever.')!;
+      const ref = t.start(a, 'adjudication');
+      t.rejected(
+        t.gm({
+          type: 'ResolveWithoutRoll',
+          payload: { ref, consequences: [], purpose: 'operate', interactionId: 'pull-lever' },
+        }),
+        'out-of-bounds',
+      );
+      t.rejected(
+        t.gm({ type: 'CommitCheck', payload: { ref, interactionId: 'heave-lever' } }),
+        'out-of-bounds',
+      );
+      t.rejected(
+        t.gm({
+          type: 'ResolveWithoutRoll',
+          payload: {
+            ref,
+            consequences: [{ category: 'set-state', id: 'gate', value: 'open' }],
+            purpose: 'other',
+          },
+        }),
+        'out-of-bounds',
+      );
+      expect(t.state.adventureState['gate']?.value ?? 'closed').toBe('closed');
+      const types = t.session.getEventLog().map((r) => r.event.type);
+      expect(types).not.toContain('RollRequested');
+      expect(types).not.toContain('InteractionResolved');
+      // What the character says is still answered.
+      t.ok(
+        t.gm({
+          type: 'ResolveWithoutRoll',
+          payload: { ref, consequences: [], purpose: 'converse' },
+        }),
+      );
+      t.narrateAndComplete(a);
+      expect(t.state.encounter!.turn).toEqual(turn);
+    });
+  }
+});
+
+describe('help from someone at 0 Hit Points (review follow-up)', () => {
+  const zero = (t: Table) =>
+    t.ok(
+      t.player('guest', {
+        type: 'CorrectCharacterResource',
+        payload: { characterId: 'hero-2', resource: { kind: 'hit-points' }, expended: 12 },
+      }),
+    );
+  const perception = {
+    ability: 'wisdom' as const,
+    skill: 'perception' as const,
+    permitted: [],
+    outcomes: { success: [], failure: [] },
+  };
+  const help = (t: Table, a: number) =>
+    t.player('guest', {
+      type: 'Assist',
+      payload: { adjudicationId: a, characterId: 'hero-2', kind: 'assist', text: 'I help.' },
+    });
+
+  it('refuses the help of a character who is down', () => {
+    const t = table();
+    zero(t);
+    const a = t.declare('host', 'hero-1', 'search', [], 'I look around the pit.')!;
+    t.rejected(help(t, a), 'precondition-failed');
+  });
+
+  it('gives no Advantage for help from someone who went down before the roll', () => {
+    const t = table();
+    const a = t.declare('host', 'hero-1', 'search', [], 'I look around the pit.')!;
+    t.ok(help(t, a));
+    zero(t);
+    t.ok(t.commit(a, perception));
+    expect(t.record(a).request!.edges ?? []).toEqual([]);
+  });
+});
+
+describe('a fight nobody left can finish (review follow-up)', () => {
+  /** One room cut in two by a wall: the rat on one side, the heroes on the other. */
+  const bundle = content({
+    adventure: arena({
+      locations: [
+        {
+          id: 'pit',
+          name: 'Pit',
+          map: {
+            layout: ['#######', '#AA#AA#', '#######'],
+            regions: { A: { id: 'floor', name: 'Floor' } },
+          },
+        },
+      ],
+      placements: [
+        {
+          entityId: 'hero-1',
+          templateId: 'hero',
+          locationId: 'pit',
+          cell: [1, 1],
+          faction: 'party',
+        },
+        {
+          entityId: 'hero-2',
+          templateId: 'fighter',
+          locationId: 'pit',
+          cell: [2, 1],
+          faction: 'party',
+        },
+        ratAt('rat-1', [5, 1]),
+      ],
+      encounters: [
+        { id: 'rats', name: 'Rat', locationId: 'pit', foes: ['rat-1'], provenance: 'homebrew' },
+      ],
+    }),
+  });
+
+  it('stops, unsettled, when only automated combatants are left and none can reach another', () => {
+    const t = new Table({
+      seed: 1,
+      content: bundle,
+      players: [{ playerId: 'host', displayName: 'Host', isHost: true, characterIds: ['hero-1'] }],
+    });
+    t.ok(t.player('host', { type: 'StartEncounter', payload: { characterId: 'hero-1' } }));
+    rollPending(t, d20(20));
+    untilTurnOf(t, 'hero-1');
+    // hero-1 goes down; hero-2 (nobody plays it) and the rat cannot reach each other.
+    t.ok(
+      t.player('host', {
+        type: 'CorrectCharacterResource',
+        payload: { characterId: 'hero-1', resource: { kind: 'hit-points' }, expended: 12 },
+      }),
+    );
+    expect(t.state.creatures['hero-1']!.expended?.hitPointsLost).toBe(12);
+    expect(t.state.encounter).toBeNull();
+    const ended = t.session.getEventLog().filter((r) => r.event.type === 'EncounterEnded');
+    expect(ended.map((r) => r.event.payload)).toMatchObject([
+      { outcome: 'stopped', unfinished: true },
+    ]);
+    expect(t.state.encountersEnded).toEqual([]);
+    expect(JSON.stringify(t.session.eventsFor('host', 0))).not.toContain('unfinished');
+    // It saves and loads; nothing spins on the way back.
+    const restored = restoreSession(JSON.parse(JSON.stringify(createSaveFile(t.session))), bundle);
+    expect(restored.ok).toBe(true);
+    if (restored.ok) expect(restored.session.getState().encounter).toBeNull();
+  });
+});
+
+// Review round 3 (owner review of #100 at 9a8e9ce): the authored roster across partial fights,
+// rulings for someone who drops to 0, and off-turn moves that try to wait in the queue.
+
+describe('the whole authored roster counts (review round 3)', () => {
+  const fixture = (percent: number, when: string[]) =>
+    content({
+      adventure: chainArena(
+        [ratAt('rat-1', [3, 1]), ratAt('rat-2', [4, 3]), ratAt('rat-3', [8, 2])],
+        {
+          foes: ['rat-1', 'rat-2', 'rat-3'],
+          retreat: { whenDownAtLeastPercent: percent, toRegion: 'tunnel' },
+          onEnd: [{ when, setState: ['pit-rats', 'gone'] }],
+        },
+      ),
+    });
+
+  it('breaks at its share of every authored foe, hidden ones included', () => {
+    const t = table(1, fixture(50, ['victory', 'foes-fled']));
+    startFight(t, { 'hero-1': 1, 'hero-2': 20 });
+    untilTurnOf(t, 'hero-2');
+    critOn(t, 'rat-1'); // 1 of 3 down: not half.
+    const turn = t.state.encounter!.turn!;
+    t.ok(
+      t.player('guest', {
+        type: 'EndTurn',
+        payload: { characterId: 'hero-2', turnId: turn.turnId },
+      }),
+    );
+    expect(t.state.encounter?.combatants.find((c) => c.creatureId === 'rat-2')?.fled).toBe(false);
+    const fled = t.session.getEventLog().filter((r) => r.event.type === 'CombatantFled');
+    expect(fled).toEqual([]);
+  });
+
+  it('keeps a flight from an unfinished fight, so the later end is foes-fled, once, after a reload', () => {
+    const bundle = fixture(30, ['foes-fled']);
+    const t = table(1, bundle);
+    startFight(t, { 'hero-1': 1, 'hero-2': 20 });
+    untilTurnOf(t, 'hero-2');
+    critOn(t, 'rat-1'); // 1 of 3 down: rat-2 breaks for the tunnel.
+    while (t.state.encounter) {
+      const turn = t.state.encounter.turn!;
+      t.ok(
+        t.player(PLAYER_OF[turn.creatureId]!, {
+          type: 'EndTurn',
+          payload: { characterId: turn.creatureId, turnId: turn.turnId },
+        }),
+      );
+    }
+    expect(t.state.encountersEnded).toEqual([]);
+    expect(t.state.encountersFled).toEqual({ rats: ['rat-2'] });
+    const restored = restoreSession(JSON.parse(JSON.stringify(createSaveFile(t.session))), bundle);
+    expect(restored.ok && restored.session.getState().encountersFled).toEqual({ rats: ['rat-2'] });
+    expect(everythingSent(t, bundle)).not.toContain('encountersFled');
+    // Find the rat in the den and finish it.
+    t.ok(
+      t.player('guest', {
+        type: 'MoveCharacter',
+        payload: { characterId: 'hero-2', destination: { col: 7, row: 2 } },
+      }),
+    );
+    t.ok(
+      t.player('guest', {
+        type: 'CombatAttack',
+        payload: { characterId: 'hero-2', targetId: 'rat-3', attackId: 'longsword' },
+      }),
+    );
+    rollInitiative(t, 'hero-2');
+    untilTurnOf(t, 'hero-2');
+    critOn(t, 'rat-3');
+    expect(t.state.encountersEnded).toEqual([{ encounterId: 'rats', outcome: 'foes-fled' }]);
+    expect(t.state.adventureState['pit-rats']?.value).toBe('gone');
+    const setOnce = t.session
+      .getEventLog()
+      .filter((r) => r.event.type === 'AdventureStateChanged' && r.event.payload.id === 'pit-rats');
+    expect(setOnce).toHaveLength(1);
+  });
+});
+
+describe('a ruling for someone who drops to 0 (review round 3)', () => {
+  const bundle = content({ adventure: LEVER_ADVENTURE() });
+  const zero = (t: Table) =>
+    t.ok(
+      t.player('host', {
+        type: 'CorrectCharacterResource',
+        payload: { characterId: 'hero-1', resource: { kind: 'hit-points' }, expended: 12 },
+      }),
+    );
+  const commitHeave = (t: Table) => {
+    const a = t.declare('host', 'hero-1', 'interact', ['lever'], 'I heave on the lever.')!;
+    const ref = t.start(a, 'adjudication');
+    t.ok(t.gm({ type: 'CommitCheck', payload: { ref, interactionId: 'heave-lever' } }));
+    return a;
+  };
+
+  it('applies nothing when the actor is down by the time of a manual roll, and stays so after a reload', () => {
+    const t = table(1, bundle);
+    const a = commitHeave(t);
+    zero(t);
+    t.ok(t.roll('host', a, { method: 'manual', dice: [{ sides: 20, value: 20 }] }));
+    expect(t.record(a).status).toBe('stale');
+    expect(t.state.adventureState['gate']?.value ?? 'closed').toBe('closed');
+    const restored = restoreSession(JSON.parse(JSON.stringify(createSaveFile(t.session))), bundle);
+    expect(restored.ok && restored.session.getState().adventureState['gate']?.value).not.toBe(
+      'open',
+    );
+    t.narrateAndComplete(a);
+    expect(t.state.attention).toBeNull();
+  });
+
+  it('applies nothing on the automatic roll at the deadline either', () => {
+    const t = table(1, bundle);
+    const a = commitHeave(t);
+    zero(t);
+    t.advance(t.record(a).rollDeadlineAt! - t.now);
+    for (const timer of dueTimers(t.state, t.now)) t.ok(t.system(timer));
+    expect(t.record(a).status).toBe('stale');
+    expect(t.state.adventureState['gate']?.value ?? 'closed').toBe('closed');
+  });
+
+  it('lets no one at 0 Hit Points answer the GM’s call to join in', () => {
+    const t = table(1, bundle);
+    t.ok(
+      t.player('guest', {
+        type: 'CorrectCharacterResource',
+        payload: { characterId: 'hero-2', resource: { kind: 'hit-points' }, expended: 12 },
+      }),
+    );
+    const a = t.declare('host', 'hero-1', 'search', [], 'I look around the pit.')!;
+    const ref = t.start(a, 'adjudication');
+    t.ok(
+      t.gm({
+        type: 'RequestParticipation',
+        payload: { ref, characterIds: ['hero-2'], prompt: 'Does anyone help?' },
+      }),
+    );
+    t.rejected(
+      t.player('guest', {
+        type: 'Participate',
+        payload: { adjudicationId: a, characterId: 'hero-2', text: 'I help.' },
+      }),
+      'precondition-failed',
+    );
+  });
+});
+
+describe('off-turn moves never wait in the queue (review round 3)', () => {
+  it('refuses a combatant’s move off its turn while the GM decides, board or chat, and never runs it later', () => {
+    const t = table();
+    startFight(t, { 'hero-1': 20, 'hero-2': 1 });
+    expect(t.state.encounter!.turn!.creatureId).toBe('hero-1');
+    t.declare('host', 'hero-1', 'talk', [], 'Hold them off!');
+    expect(t.state.attention).not.toBeNull();
+    for (const move of [
+      {
+        type: 'MoveCharacter',
+        payload: { characterId: 'hero-2', destination: { col: 2, row: 1 } },
+      },
+      { type: 'EnterRegion', payload: { characterId: 'hero-2', regionId: 'tunnel' } },
+    ] as const) {
+      t.rejected(t.player('guest', move), 'not-your-turn');
+    }
+    expect(t.state.actionQueue).toEqual([]);
+    // The host stops the fight; nothing was waiting to run as ordinary movement.
+    const at = { ...t.state.creatures['hero-2']!.position };
+    t.ok(t.player('host', { type: 'EndEncounter', payload: { encounterId: 'rats' } }));
+    expect(t.state.creatures['hero-2']!.position).toEqual(at);
+  });
+
+  it('refuses a move during Initiative, and still allows your own turn and ordinary movement', () => {
+    const t = table();
+    t.ok(t.player('host', { type: 'StartEncounter', payload: { characterId: 'hero-1' } }));
+    expect(t.state.encounter!.roll?.kind).toBe('initiative');
+    t.rejected(
+      t.player('guest', {
+        type: 'MoveCharacter',
+        payload: { characterId: 'hero-2', destination: { col: 2, row: 1 } },
+      }),
+      'not-your-turn',
+    );
+    while (t.state.encounter?.roll?.kind === 'initiative') {
+      rollPending(t, d20(t.state.encounter.roll.creatureId === 'hero-1' ? 20 : 1));
+    }
+    untilTurnOf(t, 'hero-1');
+    t.ok(
+      t.player('host', {
+        type: 'MoveCharacter',
+        payload: { characterId: 'hero-1', destination: { col: 2, row: 2 }, ...turnOf(t, 'hero-1') },
+      }),
+    );
+    t.ok(t.player('host', { type: 'EndEncounter', payload: { encounterId: 'rats' } }));
+    t.ok(
+      t.player('guest', {
+        type: 'MoveCharacter',
+        payload: { characterId: 'hero-2', destination: { col: 2, row: 1 } },
+      }),
+    );
+  });
+});
+
+describe('a foe built as a character (review round 3)', () => {
+  it('records its Hit Points lost and survives a reload', () => {
+    const bundle = content({
+      adventure: arena({
+        placements: [
+          ...(arena()['placements'] as Record<string, unknown>[]).filter(
+            (p) => p['entityId'] !== 'rat-2',
+          ),
+          {
+            entityId: 'duelist',
+            templateId: 'fighter',
+            locationId: 'pit',
+            cell: [4, 3],
+            faction: 'hostile',
+          },
+        ],
+        encounters: [
+          {
+            id: 'rats',
+            name: 'Rat and duelist',
+            locationId: 'pit',
+            foes: ['rat-1', 'duelist'],
+            provenance: 'homebrew',
+          },
+        ],
+      }),
+    });
+    const t = table(1, bundle);
+    startFight(t, { 'hero-1': 20, 'hero-2': 1 });
+    untilTurnOf(t, 'hero-1');
+    t.ok(
+      t.player('host', {
+        type: 'MoveCharacter',
+        payload: { characterId: 'hero-1', destination: { col: 3, row: 3 }, ...turnOf(t, 'hero-1') },
+      }),
+    );
+    t.ok(
+      t.player('host', {
+        type: 'CombatAttack',
+        payload: {
+          characterId: 'hero-1',
+          targetId: 'duelist',
+          attackId: 'club',
+          ...turnOf(t, 'hero-1'),
+        },
+      }),
+    );
+    rollPending(t, d20(20)); // A stat block's club deals its average damage, no damage roll.
+    expect(t.state.creatures['duelist']!.expended?.hitPointsLost).toBeGreaterThan(0);
+    const restored = restoreSession(JSON.parse(JSON.stringify(createSaveFile(t.session))), bundle);
+    expect(restored.ok).toBe(true);
+  });
+});
+
+describe('participation and late corrections (review round 3, Codex)', () => {
+  const bundle = content({ adventure: LEVER_ADVENTURE() });
+
+  it('keeps a participation ruling in a fight to talk, too', () => {
+    const t = table(1, bundle);
+    startFight(t, { 'hero-1': 20, 'hero-2': 1 });
+    const a = t.declare('host', 'hero-1', 'talk', [], 'Hold them off, friend!')!;
+    const ref = t.start(a, 'adjudication');
+    t.ok(
+      t.gm({
+        type: 'RequestParticipation',
+        payload: { ref, characterIds: ['hero-2'], prompt: 'Do you answer?' },
+      }),
+    );
+    t.ok(
+      t.player('guest', {
+        type: 'Participate',
+        payload: { adjudicationId: a, characterId: 'hero-2', text: 'I shout back.' },
+      }),
+    );
+    t.rejected(
+      t.gm({
+        type: 'ResolveParticipation',
+        payload: {
+          ref,
+          characterId: 'hero-2',
+          consequences: [{ category: 'set-state', id: 'pit-rats', value: 'gone' }],
+        },
+      }),
+      'out-of-bounds',
+    );
+    expect(t.state.adventureState['pit-rats']?.value ?? 'nesting').toBe('nesting');
+  });
+
+  it('applies nothing for an actor corrected to 0 after declaring, without a roll', () => {
+    const t = table(1, bundle);
+    const a = t.declare('host', 'hero-1', 'interact', ['lever'], 'I pull the lever.')!;
+    t.ok(
+      t.player('host', {
+        type: 'CorrectCharacterResource',
+        payload: { characterId: 'hero-1', resource: { kind: 'hit-points' }, expended: 12 },
+      }),
+    );
+    const ref = t.start(a, 'adjudication');
+    const result = t.gm({
+      type: 'ResolveWithoutRoll',
+      payload: { ref, consequences: [], purpose: 'operate', interactionId: 'pull-lever' },
+    });
+    if (result.outcome !== 'rejected') expect(t.record(a).status).toBe('stale');
+    expect(t.state.adventureState['gate']?.value ?? 'closed').toBe('closed');
+  });
+});
+
+describe('a companion at 0 Hit Points (review round 3, Codex)', () => {
+  /** A frail companion beside both rats, friendly, ready to go with hero-1. */
+  const SQUIRE = creatureData('squire', {
+    kind: 'character',
+    abilities: HERO['abilities'],
+    combat: { ...(HERO['combat'] as Record<string, unknown>), armorClass: 5, hitPoints: 1 },
+  });
+  const bundle = content({
+    creatures: [SQUIRE],
+    adventure: arena({
+      placements: [
+        ...(arena()['placements'] as Record<string, unknown>[]),
+        {
+          entityId: 'squire',
+          templateId: 'squire',
+          locationId: 'pit',
+          cell: [5, 2],
+          faction: 'neutral',
+          npc: { attitude: 'friendly', description: 'A squire.', gmNotes: 'Brave.' },
+        },
+      ],
+    }),
+  });
+
+  /** hero-1 asks the squire along; the GM rules it goes (no roll). */
+  function escortSquire(t: Table) {
+    const a = t.declare('host', 'hero-1', 'talk', ['squire'], 'Come with me, squire.')!;
+    const ref = t.start(a, 'adjudication');
+    t.ok(
+      t.gm({
+        type: 'ResolveWithoutRoll',
+        payload: {
+          ref,
+          consequences: [{ category: 'escort', npcId: 'squire', leaderId: 'hero-1' }],
+          purpose: 'other',
+        },
+      }),
+    );
+    t.narrateAndComplete(a);
+  }
+
+  it('stops following its leader once it drops, and stays behind after the fight', () => {
+    const t = table(1, bundle);
+    escortSquire(t);
+    expect(t.state.creatures['squire']!.escortedBy).toBe('hero-1');
+    startFight(t, { 'hero-1': 1, 'hero-2': 1 });
+    expect(t.state.encounter!.combatants.some((c) => c.creatureId === 'squire')).toBe(true);
+    // The rats bite the squire (AC 5, 1 Hit Point) until it drops.
+    for (let i = 0; i < 12 && t.state.encounter; i += 1) {
+      if ((t.state.creatures['squire']!.expended?.hitPointsLost ?? 0) >= 1) break;
+      const turn = t.state.encounter.turn!;
+      t.ok(
+        t.player(PLAYER_OF[turn.creatureId]!, {
+          type: 'EndTurn',
+          payload: { characterId: turn.creatureId, turnId: turn.turnId },
+        }),
+      );
+    }
+    expect(t.state.creatures['squire']!.expended?.hitPointsLost).toBe(1);
+    expect(t.state.creatures['squire']!.escortedBy).toBeUndefined();
+    expect(
+      t.session
+        .getEventLog()
+        .some(
+          (r) =>
+            r.event.type === 'EscortEnded' &&
+            r.event.payload.npcId === 'squire' &&
+            r.event.payload.reason === 'unconscious',
+        ),
+    ).toBe(true);
+    // hero-2 finishes a rat; the other flees and the fight ends.
+    untilTurnOf(t, 'hero-2');
+    t.ok(
+      t.player('guest', {
+        type: 'MoveCharacter',
+        payload: { characterId: 'hero-2', destination: { col: 3, row: 1 }, ...turnOf(t, 'hero-2') },
+      }),
+    );
+    critOn(t, 'rat-1');
+    for (let i = 0; i < 8 && t.state.encounter; i += 1) {
+      const turn = t.state.encounter.turn!;
+      t.ok(
+        t.player(PLAYER_OF[turn.creatureId]!, {
+          type: 'EndTurn',
+          payload: { characterId: turn.creatureId, turnId: turn.turnId },
+        }),
+      );
+    }
+    expect(t.state.encounter).toBeNull();
+    // hero-1 walks into the tunnel: the squire, down on the floor, does not follow.
+    const before = t.state.creatures['squire']!.position;
+    t.ok(
+      t.player('host', {
+        type: 'MoveCharacter',
+        payload: { characterId: 'hero-1', destination: { col: 7, row: 2 } },
+      }),
+    );
+    expect(t.state.creatures['squire']!.position).toEqual(before);
+    // Nor can anyone ask it along again while it is down.
+    expect(() => t.declare('host', 'hero-1', 'talk', ['squire'], 'Up you get.')).toThrow(
+      /cannot respond/,
+    );
+    expect(checkInvariants(t.session.world, t.state, t.session.getCommandLedger())).toEqual([]);
+  });
+});

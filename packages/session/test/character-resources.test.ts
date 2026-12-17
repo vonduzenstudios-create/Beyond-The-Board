@@ -372,11 +372,13 @@ describe('persistence, replay and reconnect (C5b)', () => {
         'hero-1 has spent level 1 spell slots it does not have',
       ]),
     );
-    // A stat block or an NPC with a record is refused too.
+    // An NPC built as a character tracks only its Hit Points (combat damage, ADR 0035): spending
+    // anything else is refused.
     const npc = copy(createSaveFile(table.session));
-    npc.state.creatures['guard']!.expended = { hitPointsLost: 1, spellSlots: {}, uses: {} };
+    npc.state.creatures['guard']!.expended = { hitPointsLost: 1, spellSlots: { '1': 1 }, uses: {} };
     const world = table.session.world;
     const problems = checkInvariants(world, npc.state, table.session.getCommandLedger());
-    expect(problems).toContain('guard has spent resources but has none tracked');
+    expect(problems.filter((p) => p.startsWith('guard '))).not.toEqual([]);
+    expect(problems.join('\n')).not.toContain('guard has spent 1 Hit Points');
   });
 });

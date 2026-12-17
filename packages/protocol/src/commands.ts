@@ -16,6 +16,7 @@ import {
   QueueIdSchema,
   StageRefSchema,
 } from './adjudication';
+import { CombatRollIdSchema } from './combat';
 import { EXPENDED_MAX, GridCellSchema, ResourceRefSchema } from './shared';
 
 /**
@@ -53,6 +54,11 @@ export const MoveCharacterCommandSchema = command(
     characterId: ContentIdSchema,
     /** Destination anchor cell. A free-position variant arrives with first-person movement. */
     destination: GridCellSchema,
+    /**
+     * In a fight, the turn the move is for (`turn.turnId` in the encounter view, ADR 0035): sent
+     * late, after that turn or fight, it is refused. Absent for ordinary movement.
+     */
+    turnId: z.number().int().positive().optional(),
   }),
 );
 
@@ -63,7 +69,12 @@ export const MoveCharacterCommandSchema = command(
  */
 export const EnterRegionCommandSchema = command(
   'EnterRegion',
-  z.object({ characterId: ContentIdSchema, regionId: ContentIdSchema.optional() }),
+  z.object({
+    characterId: ContentIdSchema,
+    regionId: ContentIdSchema.optional(),
+    /** In a fight, the turn the move is for, as for MoveCharacter. */
+    turnId: z.number().int().positive().optional(),
+  }),
 );
 
 /** Asks what the character can see where they stand. Free: no GM attention, no roll. */
@@ -295,6 +306,70 @@ export const HandleDisconnectCommandSchema = command(
   z.object({ playerId: RuntimeIdSchema }),
 );
 
+// Combat (ADR 0035).
+
+/**
+ * Starts an authored encounter. A player names the character who starts it (aggression) and may
+ * name the encounter; the GM names the encounter. Everyone rolls Initiative.
+ */
+export const StartEncounterCommandSchema = command(
+  'StartEncounter',
+  z.object({
+    characterId: ContentIdSchema.optional(),
+    encounterId: ContentIdSchema.optional(),
+  }),
+);
+
+/**
+ * The turn a combat choice is for: `turn.turnId` in the encounter view, unique to one turn of one
+ * fight. A choice sent for an earlier turn, or an earlier fight, is refused (ADR 0035).
+ */
+const CombatTurnIdSchema = z.number().int().positive();
+
+/**
+ * The Attack action on your turn (`turnId` = the current turn), or outside a fight an attack on a
+ * foe that starts its encounter (no `turnId`; one that names a turn is a late choice, refused).
+ */
+export const CombatAttackCommandSchema = command(
+  'CombatAttack',
+  z.object({
+    characterId: ContentIdSchema,
+    targetId: ContentIdSchema,
+    attackId: ContentIdSchema,
+    turnId: CombatTurnIdSchema.optional(),
+  }),
+);
+
+/** The Dash action: extra movement equal to the character's Speed for the rest of the turn. */
+export const CombatDashCommandSchema = command(
+  'CombatDash',
+  z.object({ characterId: ContentIdSchema, turnId: CombatTurnIdSchema }),
+);
+
+export const EndTurnCommandSchema = command(
+  'EndTurn',
+  z.object({ characterId: ContentIdSchema, turnId: CombatTurnIdSchema }),
+);
+
+/** Rolls the combat roll waiting for this character (Initiative, attack or damage). */
+export const RollCombatCommandSchema = command(
+  'RollCombat',
+  /** `rollId`: the prompt answered, so a late or repeated answer cannot settle a later roll. */
+  z.object({ characterId: ContentIdSchema, rollId: CombatRollIdSchema, input: RollInputSchema }),
+);
+
+/** The GM or the host stops the fight. */
+export const EndEncounterCommandSchema = command(
+  'EndEncounter',
+  z.object({ encounterId: ContentIdSchema }),
+);
+
+/** System: rolls a combat roll virtually when its deadline passes. */
+export const AutoRollCombatCommandSchema = command(
+  'AutoRollCombat',
+  z.object({ rollId: CombatRollIdSchema }),
+);
+
 export const CommandSchema = z.discriminatedUnion('type', [
   SelectGameMasterCommandSchema,
   ChooseCharacterCommandSchema,
@@ -326,6 +401,13 @@ export const CommandSchema = z.discriminatedUnion('type', [
   ExpirePresentationCommandSchema,
   HandleDisconnectCommandSchema,
   CorrectCharacterResourceCommandSchema,
+  StartEncounterCommandSchema,
+  CombatAttackCommandSchema,
+  CombatDashCommandSchema,
+  EndTurnCommandSchema,
+  RollCombatCommandSchema,
+  EndEncounterCommandSchema,
+  AutoRollCombatCommandSchema,
 ]);
 /** What a sender writes; defaults (for example an empty target list) are filled in on parse. */
 export type CommandInput = z.input<typeof CommandSchema>;
@@ -363,6 +445,8 @@ export const RejectionCodeSchema = z.enum([
   'unavailable',
   /** The command could mean more than one thing; the message asks which. */
   'ambiguous',
+  /** Combat: it is not this creature's turn, or its action or movement is spent. */
+  'not-your-turn',
 ]);
 export type RejectionCode = z.infer<typeof RejectionCodeSchema>;
 

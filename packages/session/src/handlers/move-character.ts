@@ -19,6 +19,7 @@ import {
   partyKnownMap,
   regionIdsOf,
 } from '../knowledge';
+import { isDown, isConscious } from '../vitality';
 import { followEvents } from '../escort';
 import { regionName, roomEntryEvents, roomOf } from '../rooms';
 import { knowledgeOf, type CreatureRecord, type SessionState } from '../state';
@@ -33,12 +34,91 @@ import {
 } from './types';
 
 function obstacles(world: SessionWorld, state: SessionState, mover: CreatureRecord) {
-  return occupancyFor(
+  const here = Object.values(state.creatures).filter(
+    (other) => other.locationId === mover.locationId,
+  );
+  // A creature at 0 Hit Points can be moved through but not stopped on (ADR 0035).
+  const occupancy = occupancyFor(
     occupantOf(mover, []),
-    Object.values(state.creatures)
-      .filter((other) => other.locationId === mover.locationId)
+    here
+      .filter((other) => !isDown(world, other))
       .map((other) => occupantOf(other, creatureFootprint(world, other))),
   );
+  for (const other of here) {
+    if (other.entityId === mover.entityId || !isDown(world, other)) continue;
+    for (const cell of creatureFootprint(world, other)) occupancy.noStopping.add(cellKey(cell));
+  }
+  return occupancy;
+}
+
+/**
+ * Whether a move belongs to the moment it names (ADR 0035): a combatant's move names its own
+ * current turn; any other move names none. A move made for a turn that is over arrives late and
+ * is refused, never replayed as ordinary movement. Checked before a move may wait in the queue
+ * and again when it runs.
+ */
+function turnBindingProblem(
+  state: SessionState,
+  mover: CreatureRecord,
+  turnId: number | undefined,
+): HandlerOutcome | undefined {
+  const encounter = state.encounter;
+  const combatant =
+    encounter && encounter.locationId === mover.locationId
+      ? encounter.combatants.find((c) => c.creatureId === mover.entityId && !c.fled)
+      : undefined;
+  if (!encounter || !combatant) {
+    return turnId === undefined ? undefined : reject('not-your-turn', 'That turn is over.');
+  }
+  if (encounter.turn?.creatureId !== mover.entityId || turnId !== encounter.turn.turnId) {
+    return reject('not-your-turn', 'In a fight you move on your turn.');
+  }
+  return undefined;
+}
+
+/** `beforeQueue` for moves: an off-turn combatant's move is refused, not queued. */
+function moveBeforeQueue(
+  { state }: HandlerContext,
+  characterId: string,
+  turnId: number | undefined,
+): HandlerOutcome | undefined {
+  const mover = state.creatures[characterId];
+  return mover ? turnBindingProblem(state, mover, turnId) : undefined;
+}
+
+/**
+ * In a fight, a combatant moves only on its turn, with nothing waiting to be rolled, and no
+ * farther than the movement it has left (ADR 0035). Undefined when the move may go ahead.
+ */
+function combatMoveProblem(
+  world: SessionWorld,
+  state: SessionState,
+  mover: CreatureRecord,
+  costFeet: number | undefined,
+  turnId: number | undefined,
+): HandlerOutcome | undefined {
+  // Down stays down, in a fight or after it, until healed or corrected (ADR 0035).
+  if (!isConscious(world, mover)) return reject('not-now', 'An unconscious character cannot move.');
+  const encounter = state.encounter;
+  const combatant =
+    encounter && encounter.locationId === mover.locationId
+      ? encounter.combatants.find((c) => c.creatureId === mover.entityId && !c.fled)
+      : undefined;
+  const binding = turnBindingProblem(state, mover, turnId);
+  if (binding) return binding;
+  if (!encounter || !combatant) return undefined;
+  if (state.attention) return reject('not-now', 'Wait until the Game Master is free.');
+  if (encounter.roll) return reject('not-now', 'A roll is waiting first.');
+  const left = encounter.turn!.movementLeftFeet;
+  if (costFeet !== undefined && costFeet > left) {
+    return reject(
+      'out-of-bounds',
+      left === 0
+        ? 'You have no movement left this turn.'
+        : `That is ${costFeet} ft; you have ${left} ft of movement left this turn.`,
+    );
+  }
+  return undefined;
 }
 
 /**
@@ -51,8 +131,11 @@ function moveEvents(
   state: SessionState,
   mover: CreatureRecord,
   destination: GridCell,
+  turnId: number | undefined,
 ): HandlerOutcome {
   const size = footprintCells(requireTemplate(world, mover.templateId).size);
+  const notNow = combatMoveProblem(world, state, mover, undefined, turnId);
+  if (notNow) return notNow;
   const known = partyKnownMap(world, state, mover.locationId);
   if (!isFloor(known, destination)) {
     return reject('not-visible', 'That space is not explored floor.');
@@ -67,6 +150,8 @@ function moveEvents(
       : reject('unreachable', 'There is no path to that space.');
   }
   if (path.cells.length === 0) return reject('no-change', 'The character is already there.');
+  const tooFar = combatMoveProblem(world, state, mover, path.costFeet, turnId);
+  if (tooFar) return tooFar;
 
   const to = positionForAnchor(destination, size, mover.position.y);
   const fromRegions = regionIdsOf(world, mover);
@@ -106,8 +191,11 @@ function moveEvents(
     events.push(
       ...roomEntryEvents(world, applyPending(state, events), mover.entityId, fromRegions),
     );
-    // Whoever goes with this character follows it into the new room (escort, ADR 0024 R6).
-    events.push(...followEvents(world, state, applyPending(state, events), mover.entityId));
+    // Whoever goes with this character follows it into the new room (escort, ADR 0024 R6). In a
+    // fight everyone moves on their own turn instead.
+    if (!state.encounter) {
+      events.push(...followEvents(world, state, applyPending(state, events), mover.entityId));
+    }
   }
   return accept(...events);
 }
@@ -134,11 +222,21 @@ const isOutcome = (value: CreatureRecord | HandlerOutcome): value is HandlerOutc
 export const moveCharacter: CommandDefinition<'MoveCharacter'> = {
   issuers: { player: 'any' },
   notPermitted: 'Only players move their characters.',
-  consequential: { actingCharacter: (command) => command.payload.characterId },
+  consequential: {
+    actingCharacter: (command) => command.payload.characterId,
+    beforeQueue: (context, command) =>
+      moveBeforeQueue(context, command.payload.characterId, command.payload.turnId),
+  },
   handle: (context, command) => {
     const mover = controlledMover(context, command.payload.characterId);
     if (isOutcome(mover)) return mover;
-    return moveEvents(context.world, context.state, mover, command.payload.destination);
+    return moveEvents(
+      context.world,
+      context.state,
+      mover,
+      command.payload.destination,
+      command.payload.turnId,
+    );
   },
 };
 
@@ -210,7 +308,11 @@ function nearestReachable(
 export const enterRegion: CommandDefinition<'EnterRegion'> = {
   issuers: { player: 'any' },
   notPermitted: 'Only players move their characters.',
-  consequential: { actingCharacter: (command) => command.payload.characterId },
+  consequential: {
+    actingCharacter: (command) => command.payload.characterId,
+    beforeQueue: (context, command) =>
+      moveBeforeQueue(context, command.payload.characterId, command.payload.turnId),
+  },
   handle: (context, command) => {
     const { world, state } = context;
     const mover = controlledMover(context, command.payload.characterId);
@@ -244,6 +346,6 @@ export const enterRegion: CommandDefinition<'EnterRegion'> = {
     if (here.includes(regionId!)) return reject('no-change', `You are already in the ${name}.`);
     const destination = nearestReachable(world, state, mover, regionId!);
     if (!destination) return reject('unreachable', `There is no open way into the ${name}.`);
-    return moveEvents(world, state, mover, destination);
+    return moveEvents(world, state, mover, destination, command.payload.turnId);
   },
 };

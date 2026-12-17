@@ -80,7 +80,13 @@ export function checkInvariants(
   // Departed NPCs (R8 engine fixes): NPCs the adventure lets depart, gone from the board.
   for (const [id, record] of Object.entries(state.departed ?? {})) {
     const placement = world.adventure.placements.find((candidate) => candidate.entityId === id);
-    if (!placement?.departsWhen) problems.push(`Creature ${id} departed but cannot depart`);
+    // A foe that fled its encounter by the authored retreat also leaves the scene (ADR 0035).
+    const fled =
+      state.encounter?.combatants.some((c) => c.creatureId === id && c.fled) === true ||
+      world.adventure.encounters.some((e) => e.retreat !== undefined && e.foes.includes(id));
+    if (!placement?.departsWhen && !fled) {
+      problems.push(`Creature ${id} departed but cannot depart`);
+    }
     if (state.creatures[id]) problems.push(`Creature ${id} departed and is still on the board`);
     if (record.entityId !== id) problems.push(`Departed record ${id} names ${record.entityId}`);
     if (record.escortedBy !== undefined) problems.push(`Departed creature ${id} is escorted`);
@@ -225,5 +231,35 @@ export function checkInvariants(
 
   // Sequence and ledger.
   problems.push(...ledgerProblems(ledger, playerIds, state.lastSeq));
+  // Combat (ADR 0035): one authored encounter, its combatants known, its turn and roll theirs.
+  const encounter = state.encounter;
+  if (encounter) {
+    const authored = world.adventure.encounters.find((e) => e.id === encounter.encounterId);
+    if (!authored) problems.push(`Encounter ${encounter.encounterId} is not in the adventure`);
+    if (state.encountersEnded.some((e) => e.encounterId === encounter.encounterId)) {
+      problems.push(`Encounter ${encounter.encounterId} is under way and ended`);
+    }
+    const ids = new Set(encounter.combatants.map((c) => c.creatureId));
+    for (const c of encounter.combatants) {
+      if (!state.creatures[c.creatureId] && !(c.fled && state.departed?.[c.creatureId])) {
+        problems.push(`Combatant ${c.creatureId} is missing`);
+      }
+    }
+    if (encounter.order.length > 0) {
+      if (encounter.order.length !== ids.size || encounter.order.some((id) => !ids.has(id))) {
+        problems.push(`Encounter ${encounter.encounterId} order does not match its combatants`);
+      }
+      if (encounter.combatants.some((c) => c.initiative === null)) {
+        problems.push(`Encounter ${encounter.encounterId} has an order before every Initiative`);
+      }
+    }
+    if (encounter.turn && !encounter.order.includes(encounter.turn.creatureId)) {
+      problems.push(`Turn of ${encounter.turn.creatureId}, who is not in the order`);
+    }
+    if (encounter.roll && !ids.has(encounter.roll.creatureId)) {
+      problems.push(`Combat roll for ${encounter.roll.creatureId}, who is not fighting`);
+    }
+  }
+
   return problems;
 }

@@ -148,7 +148,10 @@ export class BoardView {
       const current = this.minis.get(creature.entityId);
       // Same creature, same look: nothing to rebuild. A changed template, faction or size (a
       // disguise seen through, or restored by an older snapshot) replaces the miniature in place.
-      if (current?.identity === miniatureIdentity(creature)) continue;
+      if (current?.identity === miniatureIdentity(creature)) {
+        current.setDown(creature.down === true);
+        continue;
+      }
       const figure = figureFor(creature);
       if (!figure) continue;
       const mini = new MiniatureView(creature, figure, this.materials);

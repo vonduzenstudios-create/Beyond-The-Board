@@ -5,6 +5,7 @@ import {
   CampaignSettingOverridesSchema,
   CheckSpecSchema,
   ConsequenceSchema,
+  DamageTypeSchema,
   DiceRequestSchema,
   ItemRefSchema,
   IntentTypeSchema,
@@ -25,6 +26,12 @@ import {
   HolderSchema,
   QueueIdSchema,
 } from './adjudication';
+import {
+  CombatDiceSchema,
+  CombatSideSchema,
+  EncounterOutcomeSchema,
+  PendingCombatRollSchema,
+} from './combat';
 import { CommandSchema, RejectionSchema } from './commands';
 import { EXPENDED_MAX, GridCellSchema, ResourceRefSchema } from './shared';
 
@@ -516,6 +523,124 @@ export const QueuedActionReleasedEventSchema = event(
   }),
 );
 
+// Combat (ADR 0035).
+
+export const EncounterStartedEventSchema = event(
+  'EncounterStarted',
+  z.object({
+    encounterId: ContentIdSchema,
+    name: z.string(),
+    locationId: ContentIdSchema,
+    combatants: z.array(z.object({ creatureId: ContentIdSchema, side: CombatSideSchema })).min(2),
+    /** The character whose aggression started it; absent when the GM called for Initiative. */
+    startedBy: ContentIdSchema.optional(),
+  }),
+);
+
+/** A roll waits for a player (Initiative, attack or damage); `rollId` is this event's seq. */
+export const CombatRollRequestedEventSchema = event(
+  'CombatRollRequested',
+  PendingCombatRollSchema.omit({ rollId: true }).extend({ encounterId: ContentIdSchema }),
+);
+
+export const InitiativeRolledEventSchema = event(
+  'InitiativeRolled',
+  CombatDiceSchema.extend({ encounterId: ContentIdSchema, creatureId: ContentIdSchema }),
+);
+
+/** Highest Initiative first; ties by Dexterity score, then the party, then id (ADR 0035). */
+export const InitiativeOrderSetEventSchema = event(
+  'InitiativeOrderSet',
+  z.object({ encounterId: ContentIdSchema, order: z.array(ContentIdSchema).min(2) }),
+);
+
+/**
+ * Set on a combat event that involves a foe the party cannot see at the time: the event is
+ * server-only and adds nothing to the table's transcript (ADR 0035).
+ */
+const UnseenSchema = z.literal(true).optional();
+
+export const CombatTurnStartedEventSchema = event(
+  'CombatTurnStarted',
+  z.object({
+    encounterId: ContentIdSchema,
+    creatureId: ContentIdSchema,
+    round: z.number().int().positive(),
+    movementFeet: z.number().int().nonnegative(),
+  }),
+);
+
+/** The Dash action: the movement left for the rest of the turn. */
+export const CombatDashedEventSchema = event(
+  'CombatDashed',
+  z.object({
+    encounterId: ContentIdSchema,
+    creatureId: ContentIdSchema,
+    movementFeet: z.number().int().nonnegative(),
+  }),
+);
+
+export const AttackRolledEventSchema = event(
+  'AttackRolled',
+  CombatDiceSchema.extend({
+    encounterId: ContentIdSchema,
+    attackerId: ContentIdSchema,
+    targetId: ContentIdSchema,
+    attackId: ContentIdSchema,
+    attackName: z.string(),
+    modifiers: z.array(z.object({ label: z.string(), value: z.number().int() })),
+    edge: z.enum(['advantage', 'disadvantage', 'none']),
+    /** Only when the target fights on the party's side; a foe's Armor Class stays unknown. */
+    armorClass: z.number().int().optional(),
+    hit: z.boolean(),
+    critical: z.boolean(),
+    unseen: UnseenSchema,
+  }),
+);
+
+/**
+ * Damage taken. `hitPointsLost` is the target's total afterwards and `maximum` its maximum: both
+ * reach players only for the party's side; a foe's are kept on the server (ADR 0035). A stat
+ * block's average damage has no dice.
+ */
+export const DamageDealtEventSchema = event(
+  'DamageDealt',
+  z.object({
+    encounterId: ContentIdSchema,
+    attackerId: ContentIdSchema,
+    targetId: ContentIdSchema,
+    attackName: z.string(),
+    amount: z.number().int().nonnegative(),
+    damageType: DamageTypeSchema,
+    dice: CombatDiceSchema.optional(),
+    critical: z.boolean(),
+    hitPointsLost: z.number().int().min(0).max(EXPENDED_MAX).optional(),
+    maximum: z.number().int().positive().optional(),
+    down: z.boolean(),
+    unseen: UnseenSchema,
+  }),
+);
+
+/** A foe fled the fight by its authored retreat; it leaves the scene in the same batch. */
+export const CombatantFledEventSchema = event(
+  'CombatantFled',
+  z.object({ encounterId: ContentIdSchema, creatureId: ContentIdSchema, unseen: UnseenSchema }),
+);
+
+export const EncounterEndedEventSchema = event(
+  'EncounterEnded',
+  z.object({
+    encounterId: ContentIdSchema,
+    name: z.string(),
+    outcome: EncounterOutcomeSchema,
+    /**
+     * Server-only, never sent to a client: an authored foe the party never saw is still there, so
+     * the encounter is not over and may start again (ADR 0035).
+     */
+    unfinished: z.literal(true).optional(),
+  }),
+);
+
 export const GameEventSchema = z.discriminatedUnion('type', [
   GameMasterSelectedEventSchema,
   CharacterChosenEventSchema,
@@ -558,6 +683,16 @@ export const GameEventSchema = z.discriminatedUnion('type', [
   QueuedActionCancelledEventSchema,
   QueuedActionReleasedEventSchema,
   CharacterResourceCorrectedEventSchema,
+  EncounterStartedEventSchema,
+  CombatRollRequestedEventSchema,
+  InitiativeRolledEventSchema,
+  InitiativeOrderSetEventSchema,
+  CombatTurnStartedEventSchema,
+  CombatDashedEventSchema,
+  AttackRolledEventSchema,
+  DamageDealtEventSchema,
+  CombatantFledEventSchema,
+  EncounterEndedEventSchema,
 ]);
 
 export type GameEvent = z.infer<typeof GameEventSchema>;

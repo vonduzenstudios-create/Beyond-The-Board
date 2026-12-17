@@ -13,7 +13,8 @@ import { NonEmptyTextSchema } from './common';
 /**
  * The adventure module layout and its loader (ADR 0024 §6, R7). One adventure is one folder:
  *
- *   adventures/<id>/adventure.json        metadata, primer, state, objectives, endings, start
+ *   adventures/<id>/adventure.json        metadata, primer, state, objectives, endings, encounters,
+ *                                         start
  *   adventures/<id>/locations/<id>.json   a location (map, regions, edges) and its rooms
  *   adventures/<id>/cast.json             placements and NPC knowledge
  *   adventures/<id>/objects.json          objects, secrets and interactions

@@ -53,6 +53,7 @@ import {
   shadowedInteraction,
 } from '../interactions';
 import { knowledgeOf, type AdjudicationRecord, type SessionState } from '../state';
+import { isConscious } from '../vitality';
 import { findGameMaster, type SessionWorld } from '../world';
 import {
   accept,
@@ -666,6 +667,45 @@ function outsideBounds(
  * advantage, permitted consequences with bounds and a default outcome per result. No die is
  * rolled; the record waits for the player. Help can no longer be added.
  */
+/** What a ruling for someone in a fight may change: what people know, say and feel. */
+const FIGHT_RULING_CATEGORIES: ReadonlySet<string> = new Set(['tell', 'discovery', 'npc-attitude']);
+
+/**
+ * During a fight (ADR 0035) a character there may only talk or read someone, so the ruling for
+ * it performs no authored interaction (a lever "pulled" by talking) and changes nothing but what
+ * people know, say and feel. The GM answers the words, or declines the rest.
+ */
+function fightRulingProblem(
+  state: SessionState,
+  actorIds: readonly string[],
+  interactionId: string | undefined,
+  items: readonly { readonly category: string }[],
+): HandlerOutcome | undefined {
+  const encounter = state.encounter;
+  const inFight = actorIds.some((id) => state.creatures[id]?.locationId === encounter?.locationId);
+  if (!encounter || !inFight) return undefined;
+  if (interactionId !== undefined) {
+    return reject(
+      'out-of-bounds',
+      labelled(
+        'purpose',
+        `In a fight the character can only talk or read someone; ${interactionId} is an action the fight has no rule for. Answer what they say, or decline the rest.`,
+      ),
+    );
+  }
+  const other = items.find((item) => !FIGHT_RULING_CATEGORIES.has(item.category));
+  if (other) {
+    return reject(
+      'out-of-bounds',
+      labelled(
+        'purpose',
+        `In a fight the character can only talk or read someone: a ${other.category} change is not part of that. Answer what they say, or decline the rest.`,
+      ),
+    );
+  }
+  return undefined;
+}
+
 export const commitCheck: CommandDefinition<'CommitCheck'> = {
   issuers: { gm: true },
   notPermitted: 'Only the GM commits checks.',
@@ -674,6 +714,13 @@ export const commitCheck: CommandDefinition<'CommitCheck'> = {
     if (!checked.ok) return { ok: false, rejection: checked.rejection };
     const record = checked.value;
     const { interactionId } = command.payload;
+    const proposed = command.payload.check;
+    const fight = fightRulingProblem(state, [record.actorId], interactionId, [
+      ...(proposed?.permitted ?? []),
+      ...(proposed?.outcomes.success ?? []),
+      ...(proposed?.outcomes.failure ?? []),
+    ]);
+    if (fight) return fight;
     if (interactionId !== undefined) {
       return commitInteraction(world, state, record, interactionId, command.payload.check, at);
     }
@@ -938,6 +985,8 @@ export const resolveWithoutRoll: CommandDefinition<'ResolveWithoutRoll'> = {
     if (!checked.ok) return { ok: false, rejection: checked.rejection };
     const record = checked.value;
     const { consequences, purpose, interactionId } = command.payload;
+    const fight = fightRulingProblem(state, [record.actorId], interactionId, consequences);
+    if (fight) return fight;
     if (interactionId !== undefined) {
       return resolveInteraction(world, state, record, interactionId, consequences, purpose, at);
     }
@@ -1101,6 +1150,14 @@ export const resolveParticipation: CommandDefinition<'ResolveParticipation'> = {
     );
     if (!participant) return reject('not-now', `${characterId} has not answered the GM.`);
     if (participant.resolved) return reject('no-change', 'That answer has already been ruled on.');
+    // Down means down, and talking is not acting in a fight (ADR 0035): for the actor and for the
+    // one answering alike.
+    const answering = state.creatures[characterId];
+    if (!answering || !isConscious(world, answering)) {
+      return reject('precondition-failed', `${characterId} cannot act.`);
+    }
+    const fight = fightRulingProblem(state, [record.actorId, characterId], undefined, consequences);
+    if (fight) return fight;
     if (record.check) {
       const outside = outsideBounds(state, consequences, record.check.permitted);
       if (outside) {
