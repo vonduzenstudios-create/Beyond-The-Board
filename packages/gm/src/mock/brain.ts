@@ -519,7 +519,7 @@ function conversation(
  * topic or not at all.
  */
 const OPEN_TALK =
-  /\b(?:hello|hi|hey|greetings|good (?:morning|afternoon|evening|day)|well met|how are you|what(?:'s| is) (?:going on|happening|wrong|the matter|the trouble|new)|what happened(?: here)?|any news|what news|tell me (?:more|everything|about yourself)|what can you tell (?:me|us)|anything (?:i|we) should know|how can (?:i|we) help|can (?:i|we) help|need (?:any )?help)\b/;
+  /^(?:[a-z'-]+,\s+)?(?:hello|hi|hey|greetings|good (?:morning|afternoon|evening|day)|well met|how are you|what(?:'s| is) (?:going on|happening|wrong|the matter|the trouble|new)|what happened(?: here)?|any news|what news|tell me (?:more|everything|about yourself)|what can you tell (?:me|us)|anything (?:i|we) should know|how can (?:i|we) help|can (?:i|we) help|need (?:any )?help)\b/;
 
 function openTalk(text: string): boolean {
   return OPEN_TALK.test(text);

@@ -851,7 +851,7 @@ function knownRegionsElsewhere(
 /** The words say where the way leads: "into the cellar", "down to the cellar". */
 function leadsTo(text: string, name: string): boolean {
   const escaped = name.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  return new RegExp(`\\b(?:into|to|towards?|onto)\\s+(?:the\\s+)?${escaped}\\b`).test(text);
+  return new RegExp(`\\b(?:into|to|towards?|onto)\\s+(?:the\\s+)?${escaped}[.!]?\\s*$`).test(text);
 }
 
 /**
@@ -879,6 +879,14 @@ function climbRuling(
   const named = passages.filter((object) => hasWord(text, doorWords(object)));
   // "Down the ladder into the cellar": the one way here described as leading there.
   const destination = /\b(?:into|to|towards?|onto)\s+(?:the\s+)?([a-z][a-z-]*)/.exec(text)?.[1];
+  if (
+    destination &&
+    !leadsTo(text, destination) &&
+    !knownRegionsElsewhere(world, state, actor).some(
+      (region) => leadsTo(text, region.name) || leadsTo(text, region.id.replace(/-/g, ' ')),
+    )
+  )
+    return undefined;
   const described =
     destination === undefined
       ? []

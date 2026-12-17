@@ -207,6 +207,7 @@ describe('a statement that names a topic is heard, not answered (review 2 of PR 
   for (const line of [
     "I promise I'll catch the missing thief.",
     "I promise I'll ask about the missing thief tomorrow.",
+    'I will not ask for any news about the missing thief.',
     'I will not ask about the missing thief.',
     "I'll ask about the pay tomorrow.",
     'I do not ask about the pay.',
@@ -283,6 +284,7 @@ describe('promises and going places (slice browser run)', () => {
       // that is not there. Neither is promised (review of PR 101).
       for (const line of [
         'I climb down into the arch. I search the desk.',
+        'I climb down into the arch in an hour.',
         'I climb down into the arch after the bell rings.',
         'I climb down into the arch and open the chest.',
         'I climb up the wall.',

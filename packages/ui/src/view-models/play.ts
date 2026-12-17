@@ -431,7 +431,7 @@ export function suggestRoute(text: string, view: PlayerView): Route {
     const leads = named.filter((region) =>
       [region.name, region.id.replace(/-/g, ' ')].some((name) =>
         new RegExp(
-          `\\b(?:into|to|towards?|onto)\\s+(?:the\\s+)?${name.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`,
+          `\\b(?:into|to|towards?|onto)\\s+(?:the\\s+)?${name.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}[.!]?$`,
         ).test(lower),
       ),
     );
