@@ -234,13 +234,14 @@ export class SpeechDirector implements VoiceModel {
    * Says something in the GM's voice outside any adjudication: the greeting at the table and the
    * portal introduction (slice #95). Paragraphs are said in order; quotes are not voiced apart.
    */
-  playRecordings(group: string, lines: readonly RecordedLine[]): void {
+  playRecordings(group: string, lines: readonly RecordedLine[], caption?: Job['caption']): void {
     if (!this.player || !this.settings.value.enabled) return;
     this.player.enqueue(
       lines.map((line) => ({
         group,
         speakerKey: 'gm',
         speakerLabel: this.narratorProfile().label,
+        ...(caption ? { caption } : {}),
         ...line,
       })),
     );
@@ -260,7 +261,10 @@ export class SpeechDirector implements VoiceModel {
   receiveUpdate(update: NarrationUpdate): void {
     const { view, events } = update;
     const selected = this.view !== undefined && this.gameMasterId.value !== view.gameMasterId;
-    if (selected || update.snapshot) this.silence();
+    if (selected || update.snapshot || this.view?.sessionId !== view.sessionId) {
+      this.silence();
+      this.player?.forget();
+    }
     this.view = view;
     this.roster.value = rosterOf(view, this.roster.value);
     this.gameMasterId.value = view.gameMasterId;

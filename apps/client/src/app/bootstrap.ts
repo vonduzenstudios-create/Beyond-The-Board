@@ -1,5 +1,6 @@
 import { loadPublishedWorld, publishedLocation } from './published-world';
 import { openingFor, recordedEngine, tableWelcome } from '../speech/recordings';
+import { openingCaptions } from './opening-captions';
 import { WorldRequest } from './world-request';
 import {
   DesktopPointer,
@@ -183,9 +184,13 @@ export async function bootstrap({
   }
   const client = new GameClient(transport, ui);
   client.onSessionChange(() => window.location.reload());
+  let arrival: Arrival | undefined;
   let speaker: string | null | undefined;
   client.onUpdate((update) => {
-    if (update.snapshot || speaker !== update.view.gameMasterId) ui.subtitle.value = null;
+    if (update.snapshot || speaker !== update.view.gameMasterId) {
+      if (speaker && arrival && !arrival.finished) arrival.skip();
+      ui.subtitle.value = null;
+    }
     speaker = update.view.gameMasterId;
     speech.receiveUpdate(update);
   });
@@ -239,7 +244,6 @@ export async function bootstrap({
   const controllers = new XrControllers(renderer, scene.rig, interaction);
   const xr = new XrSessionController(renderer);
   wireXrMode({ xr, scene, ui, orbit, pointer, controllers });
-  let arrival: Arrival | undefined;
   const walk = new WalkMode({
     cameraReady: () =>
       (!arrival || arrival.finished) && !characterChoice.open.value && !gmSelection.open.value,
@@ -367,9 +371,14 @@ export async function bootstrap({
       speaker: profile?.name ?? 'Your Game Master',
       text: lines?.map((line) => line.text).join(' ') ?? text,
     };
-    ui.subtitle.value = caption;
-    if (lines) speech.playRecordings(kind, lines);
-    else speech.announce(kind, text);
+    if (lines) {
+      const track = openingCaptions(ui.subtitle, caption);
+      if (speech.settings.value.enabled) speech.playRecordings(kind, lines, track);
+      else track(null, true);
+    } else {
+      ui.subtitle.value = caption;
+      speech.announce(kind, text);
+    }
     if (kind !== 'introduction') return;
     const world = scene.worldPresentation;
     if (!world) return;
@@ -396,10 +405,6 @@ export async function bootstrap({
         orbit.setEnabled(!renderer.xr.isPresenting);
         pointer.setEnabled(!renderer.xr.isPresenting);
         ui.arriving.value = false;
-        if (lines)
-          speech.afterSpeech(() => {
-            if (ui.subtitle.peek() === caption) ui.subtitle.value = null;
-          });
       },
     );
   });

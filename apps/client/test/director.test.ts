@@ -1,3 +1,5 @@
+import { createUiState } from '@btb/ui';
+import { openingCaptions } from '../src/app/opening-captions';
 import type { GameEvent, PlayerView } from '@btb/protocol';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SpeechDirector, spokenPacing } from '../src/speech/director';
@@ -473,4 +475,73 @@ it('keeps captions through slow playback and releases them once on completion or
   expect(clear).toHaveBeenCalledTimes(2);
   director.afterSpeech(clear);
   expect(clear).toHaveBeenCalledTimes(3);
+});
+
+describe('recorded introductions at the table', () => {
+  const lines = openingFor('ratcatcher', 'aldric')!;
+  const script = { speaker: 'Aldric', text: lines.map((line) => line.text).join(' ') };
+  const update = (gameMasterId: string, snapshot = false) => ({
+    view: view({ gameMasterId }),
+    events: [],
+    snapshot,
+  });
+
+  it('forgets earlier recordings and device lines on a GM switch or resync', () => {
+    const { director, engine } = setup();
+    director.receiveUpdate(update('aldric', true));
+    director.playRecordings('introduction', lines);
+    director.receiveUpdate(update('magnus'));
+    expect(director.canReplay.value).toBe(false);
+    director.announce('introduction', 'Welcome to the table.');
+    director.replay();
+    expect(engine.texts.at(-1)).toBe('Welcome to the table.');
+    engine.finish();
+    expect(engine.speaking).toBe(false);
+    director.receiveUpdate(update('aldric'));
+    director.playRecordings('introduction', lines);
+    director.replay();
+    expect(engine.said.at(-1)?.recording).toBe(lines[0]!.recording);
+    director.receiveUpdate(update('aldric', true));
+    director.replay();
+    expect(director.canReplay.value).toBe(false);
+    expect(engine.speaking).toBe(false);
+  });
+  it('advances and clears captions with no camera callback, including replay, skip and a new GM', () => {
+    const { director, engine } = setup({ voices: [] });
+    const { subtitle } = createUiState();
+    director.receiveUpdate(update('aldric', true));
+    director.update({ rate: 0.5 });
+    director.playRecordings('introduction', lines, openingCaptions(subtitle, script));
+    for (const line of lines) {
+      expect(subtitle.value?.text).toBe(line.text);
+      engine.finish();
+    }
+    expect(subtitle.value).toBeNull();
+    director.replay();
+    expect(subtitle.value?.text).toBe(lines[0]!.text);
+    director.skip();
+    expect(subtitle.value).toBeNull();
+    director.replay();
+    director.receiveUpdate(update('magnus'));
+    expect(subtitle.value).toBeNull();
+  });
+  it('keeps a readable transcript when blocked or muted and never erases newer speech', () => {
+    vi.useFakeTimers();
+    const { director, engine } = setup({ voices: [] });
+    const { subtitle } = createUiState();
+    const track = openingCaptions(subtitle, script);
+    director.playRecordings('introduction', lines, track);
+    engine.fail('not-allowed');
+    expect(subtitle.value).toEqual(script);
+    vi.advanceTimersByTime(13000);
+    expect(subtitle.value).toBeNull();
+    director.replay();
+    expect(subtitle.value?.text).toBe(lines[0]!.text);
+    director.skip();
+    track(null, true);
+    expect(subtitle.value).toEqual(script);
+    subtitle.value = { speaker: 'Other', text: 'Next' };
+    vi.advanceTimersByTime(13000);
+    expect(subtitle.value.text).toBe('Next');
+  });
 });
