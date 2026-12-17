@@ -1,0 +1,34 @@
+{
+  "schemaVersion": 1,
+  "id": "bernard",
+  "name": "Bernard",
+  "kind": "npc",
+  "provenance": "homebrew",
+  "size": "tiny",
+  "speedFeet": 30,
+  "description": "An ordinary pet rat.",
+  "miniature": {
+    "build": "small",
+    "heightMeters": 0.5,
+    "outfit": "tunic",
+    "ears": "large",
+    "palette": {
+      "primary": "#6a5a50",
+      "secondary": "#6a5a50",
+      "accent": "#e0a0a0",
+      "skin": "#6a5a50"
+    },
+    "accessories": [],
+    "effects": []
+  },
+  "abilities": {
+    "strength": 2,
+    "dexterity": 14,
+    "constitution": 10,
+    "intelligence": 2,
+    "wisdom": 10,
+    "charisma": 4
+  },
+  "proficiencyBonus": 2,
+  "skillProficiencies": []
+}

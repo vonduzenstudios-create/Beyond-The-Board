@@ -1,0 +1,52 @@
+{
+  "schemaVersion": 1,
+  "id": "giant-cellar-rat",
+  "name": "Giant cellar rat",
+  "kind": "monster",
+  "provenance": "homebrew",
+  "size": "small",
+  "speedFeet": 30,
+  "description": "A cat-sized cellar rat with yellow teeth.",
+  "miniature": {
+    "build": "small",
+    "heightMeters": 0.6,
+    "outfit": "tunic",
+    "ears": "large",
+    "palette": {
+      "primary": "#5a4a40",
+      "secondary": "#5a4a40",
+      "accent": "#e0a0a0",
+      "skin": "#5a4a40"
+    },
+    "accessories": [],
+    "effects": []
+  },
+  "abilities": {
+    "strength": 7,
+    "dexterity": 16,
+    "constitution": 10,
+    "intelligence": 2,
+    "wisdom": 10,
+    "charisma": 4
+  },
+  "proficiencyBonus": 2,
+  "skillProficiencies": [],
+  "combat": {
+    "armorClass": 13,
+    "hitPoints": 7,
+    "initiative": 3,
+    "attacks": [
+      {
+        "id": "bite",
+        "name": "Bite",
+        "type": "melee",
+        "bonus": 5,
+        "damage": {
+          "average": 4,
+          "type": "piercing"
+        },
+        "allyAdjacentAdvantage": true
+      }
+    ]
+  }
+}

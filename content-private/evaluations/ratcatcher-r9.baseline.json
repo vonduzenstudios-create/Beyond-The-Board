@@ -1,0 +1,61 @@
+{
+  "recordedAt": "2026-12-16T23:10:43.579Z",
+  "engineCommit": "4b27e2c019972cc93e4a2414e45368e4479ae0f7",
+  "engineTree": {
+    "packages": "5ecd1ff69fe3ce846b85b9212f900fabeb579722",
+    "content": "b82818983dc9fce481948450fbc174ab748907b0",
+    "apps/server/src": "d5d478e31251caf7d8d8ddf7832e074c94bd9927",
+    "tools/content-files.ts": "013c37831861237adb6d58cee52e35e356856053",
+    "pnpm-lock.yaml": "d9c7f4c9909816a16ac75d3768f9cadfbe71fa6b"
+  },
+  "engineDirty": false,
+  "contentCommit": "c905f15c85b85a6e3979209db7547b3d8b744df9",
+  "contentTree": {
+    "adventures": "e61c8929253e34f4f30854419fe657b54d146b9d",
+    "creatures": "3ab5aeb86d75b6a62743b51dac8124895585881e"
+  },
+  "contentDirty": false,
+  "gmConfig": "7f120bbebe65e4b12630d87e22274ee2640a1e27f065460340d9d5c8a5902fa4",
+  "rawContent": "a38d3f332a597df3525c8711c33e521387384aa32a86e6a3279d4bc46205d820",
+  "probeSet": "da11635d849f0d886ae36d6c1d35b593947212eed588995bf275284c32d17407",
+  "systemPrompts": "204843f901bfa2dd6e6c2c5d6bb92c85b0c63ecfd326eafafd790759310ee450",
+  "arms": [
+    {
+      "id": "full",
+      "config": {
+        "rollPath": "C",
+        "combineNoRollNarration": true,
+        "templateEndings": true,
+        "stageTimeoutMs": 20000,
+        "maxAttemptsPerStage": 3,
+        "pacing": {
+          "charsPerSecond": 45,
+          "minMs": 1500,
+          "maxMs": 15000
+        },
+        "resendUnknownOutcomes": false,
+        "contextRichness": "full",
+        "contextBudgetTokens": 3000
+      }
+    },
+    {
+      "id": "lean",
+      "config": {
+        "rollPath": "C",
+        "combineNoRollNarration": true,
+        "templateEndings": true,
+        "stageTimeoutMs": 20000,
+        "maxAttemptsPerStage": 3,
+        "pacing": {
+          "charsPerSecond": 45,
+          "minMs": 1500,
+          "maxMs": 15000
+        },
+        "resendUnknownOutcomes": false,
+        "contextRichness": "lean",
+        "contextBudgetTokens": 3000
+      }
+    }
+  ],
+  "gameMasterIds": ["aldric", "grimble", "magnus", "morvane", "seraphina"]
+}
