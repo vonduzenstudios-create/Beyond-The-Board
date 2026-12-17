@@ -112,6 +112,10 @@ describe('the mock GM takes a job offered in plain words', () => {
       ['guard'],
       'conditional (review of PR 101)',
     ],
+    ["I'll take the errand. I cast a spell.", ['guard'], 'a second action (review 2 of PR 101)'],
+    ["I'll take the errand. I leave the room.", ['guard'], 'leaving'],
+    ["I'll take the errand. Pay me ten coins.", ['guard'], 'a demand for payment'],
+    ["I'll take the errand. I'll take a nap.", ['guard'], 'a promise that is no goal'],
     ["I'll take the errand. But not today.", ['guard'], 'held back'],
     ["I'll take the errand. What does it pay?", ['guard'], 'a question after it'],
   ] as const) {
@@ -167,6 +171,79 @@ describe('conversation with an NPC', () => {
   });
 });
 
+/** The cave with the guard holding a guarded topic and a free one (review 2 of PR 101). */
+function talkative(): ContentBundle {
+  return cave({
+    placements: (interactionAdventureData()['placements'] as Record<string, unknown>[]).map(
+      (placement) =>
+        placement['entityId'] === 'guard'
+          ? {
+              ...placement,
+              npc: {
+                attitude: 'indifferent',
+                description: 'A bored guard.',
+                gmNotes: 'Bored.',
+                knows: [
+                  {
+                    topic: 'missing thief',
+                    text: 'The thief went down the old well.',
+                    guarded: true,
+                  },
+                  { topic: 'pay', text: 'Nobody has paid me in a month.' },
+                ],
+              },
+            }
+          : placement,
+    ),
+  });
+}
+
+describe('a statement that names a topic is heard, not answered (review 2 of PR 101)', () => {
+  const told = (t: Playtest) => (t.state.knowledge['party']?.told ?? []).map((e) => e.topic);
+  const checked = (t: Playtest, id: number) => t.state.adjudications[String(id)]?.check ?? null;
+
+  for (const line of [
+    "I promise I'll catch the missing thief.",
+    'I will get you your pay.',
+    'The missing thief will be caught.',
+  ]) {
+    it(`"${line}": no roll, nothing told`, async () => {
+      for (const gm of GM_IDS) {
+        const t = table(gm, talkative());
+        const said = await say(t, line, 'talk', ['guard']);
+        expect(checked(t, said.id), gm).toBeNull();
+        expect(told(t), gm).toEqual([]);
+        expect(said.narration, gm).not.toMatch(/old well|paid me/);
+      }
+    });
+  }
+
+  for (const line of [
+    'What about the missing thief?',
+    'I ask about the missing thief.',
+    'Tell me about the missing thief.',
+  ]) {
+    it(`"${line}" asks: the guarded topic takes a check`, async () => {
+      for (const gm of GM_IDS) {
+        const t = table(gm, talkative());
+        const said = await say(t, line, 'talk', ['guard']);
+        expect(checked(t, said.id), gm).not.toBeNull();
+      }
+    });
+  }
+
+  for (const line of ['Tell me about the pay.', 'I ask the guard about the pay.', 'Hello there!']) {
+    it(`"${line}" asks: the free topic is told`, async () => {
+      for (const gm of GM_IDS) {
+        const t = table(gm, talkative());
+        const said = await say(t, line, 'talk', ['guard']);
+        expect(checked(t, said.id), gm).toBeNull();
+        expect(told(t), gm).toEqual(['pay']);
+      }
+    });
+  }
+});
+
 describe('promises and going places (slice browser run)', () => {
   it('a promise to a friendly NPC is acknowledged, never "answered your questions"', async () => {
     for (const gm of GM_IDS) {
@@ -183,20 +260,31 @@ describe('promises and going places (slice browser run)', () => {
     for (const gm of GM_IDS) {
       const t = table(gm);
       const here = { ...t.state.creatures['hero-1']!.position };
-      const open = await say(t, 'I climb down the ladder.', 'improvise');
-      expect(open.narration, gm).toContain('Nothing stops you');
+      const open = await say(t, 'I climb down into the arch.', 'improvise');
+      expect(open.narration, gm).toContain('walk there on the board');
       expect(t.state.adjudications[String(open.id)]?.check ?? null, gm).toBeNull();
       expect(t.state.creatures['hero-1']!.position, gm).toEqual(here);
       t.state.objects['gate'] = { ...t.state.objects['gate']!, state: 'closed' };
       expect(t.move(4, 2, 'hero-1').outcome).toBe('accepted');
       const shut = await say(t, 'I go through the gate.', 'improvise', ['gate']);
       expect(shut.narration, gm).toContain('The gate is shut. Open it first, then go through.');
-      // Climbing something with no way named is an attempt for the GM, not a walk (review of
-      // PR 101).
-      const other = table(gm);
-      const wall = await say(other, 'I climb up the wall.', 'improvise');
-      expect(other.state.adjudications[String(wall.id)]?.check ?? null, gm).not.toBeNull();
-      expect(wall.narration, gm).not.toContain('Nothing stops you');
+      const climbShut = await say(t, 'I climb through the gate into the den.', 'improvise');
+      expect(climbShut.narration, gm).toContain('The gate is shut. Open it first');
+      // The way is not named, but the one way here leads there: the shut gate, not success.
+      const described = await say(t, 'I climb down the steps into the den.', 'improvise');
+      expect(described.narration, gm).toContain('The gate is shut. Open it first');
+      // Climbing something, even towards a known room, is an attempt for the GM; so is a way
+      // that is not there. Neither is promised (review of PR 101).
+      for (const line of [
+        'I climb up the wall.',
+        'I climb up the wall into the den.',
+        'I climb down the ladder.',
+      ]) {
+        const other = table(gm);
+        const tried = await say(other, line, 'improvise');
+        expect(tried.narration, `${gm}: ${line}`).not.toMatch(/Nothing stops you|on the board/);
+        expect(other.state.creatures['hero-1']!.position, gm).toEqual(here);
+      }
     }
   });
 });

@@ -380,9 +380,14 @@ const MOVEMENT =
   /^(?:\/me\s+)?(?:(?:i|we)\s+(?:\w+ly\s+)?)?(?:enter|go\s+(?:in|into|through|inside|to)|walk\s+(?:in|into|through|inside|to)|step\s+(?:in|into|through|inside)|head\s+(?:in|into|to|through)|move\s+(?:in|into|to))\b/;
 
 /**
- * Going down, up or out, and climbing: movement only once the words name the room it leads to.
- * "I climb up the wall." names no room, so it stays an attempt for the GM (issue #95).
+ * Going down, up or out, and climbing: movement only once the words say which known room the way
+ * leads to ("down the ladder into the cellar"). "I climb up the wall." stays an attempt for the GM
+ * (issue #95, review of PR 101).
  */
+/** Things climbed over or up rather than a way through. */
+const CLIMBED =
+  /\b(?:walls?|cliffs?|trees?|ropes?|windows?|roofs?|chimneys?|fences?|rocks?|boulders?|pillars?|columns?|statues?|shel(?:f|ves)|rubble|ledges?|rafters?|beams?|tables?)\b/;
+
 const VERTICAL_MOVEMENT =
   /^(?:\/me\s+)?(?:(?:i|we)\s+(?:\w+ly\s+)?)?(?:go\s+(?:down|up|out)|walk\s+(?:down|up|out)|step\s+(?:down|out)|head\s+(?:down|up|out)|climb\s+(?:down|up|in|into|through|out)|descend|clamber\s+(?:down|up|in|into|through))\b/;
 
@@ -413,8 +418,20 @@ export function suggestRoute(text: string, view: PlayerView): Route {
           (word) => said.has(word) && !['room', 'door'].includes(word),
         ),
     );
-    if (named.length === 1) return { kind: 'move', regionId: named[0]!.id };
-    return plain ? { kind: 'move' } : { kind: 'intent' };
+    if (plain) {
+      return named.length === 1 ? { kind: 'move', regionId: named[0]!.id } : { kind: 'move' };
+    }
+    // Climbing or going down or up: only along a way to a known room the words lead to, never
+    // over something ("I climb up the wall beside the Gallery."). The session checks the route.
+    if (CLIMBED.test(lower)) return { kind: 'intent' };
+    const leads = named.filter((region) =>
+      [region.name, region.id.replace(/-/g, ' ')].some((name) =>
+        new RegExp(
+          `\\b(?:into|to|towards?|onto)\\s+(?:the\\s+)?${name.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`,
+        ).test(lower),
+      ),
+    );
+    return leads.length === 1 ? { kind: 'move', regionId: leads[0]!.id } : { kind: 'intent' };
   }
   return { kind: 'intent' };
 }

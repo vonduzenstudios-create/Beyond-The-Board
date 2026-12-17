@@ -526,6 +526,19 @@ function openTalk(text: string): boolean {
 }
 
 /**
+ * An explicit request for information, without a question mark: "I ask about the thief.",
+ * "Tell me about the den.", "I want to know about the pay."
+ */
+const ASKS_FOR =
+  /\b(?:ask(?:s|ed|ing)?\b(?:\s+\S+){0,4}?\s+(?:about|after|for news|what|where|who|why|how|whether|if)|(?:inquire|enquire)s?|tell (?:me|us)|want to (?:know|hear|learn)|would like to (?:know|hear)|wonder(?:s|ing)?|curious about|explain|what about|(?:talk|speak|chat) (?:\S+\s+){0,3}?about|discuss)\b|^(?:and\s+)?about\b/;
+
+/** Whether the words ask the NPC for something to be told: a question, an invitation, a request. */
+function asksForInformation(text: string): boolean {
+  const said = lower(text).replace(/[’]/g, "'");
+  return isQuestion(said) || openTalk(said) || ASKS_FOR.test(said.replace(/^\/me\s+/, '').trim());
+}
+
+/**
  * What an NPC brings up unprompted when greeted or spoken to about nothing in particular (the
  * slice, issue #95): the first topic, in authored order, it has not told yet and would tell with
  * no roll. Never a topic the author withholds or puts behind a check, never a guarded truth (one
@@ -563,6 +576,12 @@ function askAbout(
 ): AdjudicationDecision | undefined {
   const mind = npc.mind;
   if (!mind) return undefined;
+  // A plain statement that mentions a topic ("I promise I'll catch the missing thief.") asks for
+  // nothing: it is acknowledged, not answered (review of PR 101). A persuasion attempt keeps its
+  // topic: the player is trying to get it told.
+  if (context.intent.type !== 'persuade' && !asksForInformation(context.intent.text)) {
+    return undefined;
+  }
   const named = namedTopic(a.text, [...mind.topics.map((t) => t.topic), ...mind.doesNotKnow]);
   const about = named === undefined ? aboutTopic(a.text, mind.topics) : undefined;
   // Several topics answer the question equally well: the NPC asks which is meant, and nothing is
@@ -1157,13 +1176,6 @@ function takenIn(
 }
 
 /**
- * Taking up what an NPC offers, then saying what the character means to do about it, as players
- * do ("Mabel, I'll take the job. I'll find Edmund and deal with your rats."): exactly one sentence
- * takes an interaction on an NPC, and the others only restate the goal. A sentence that attacks,
- * steals or forces anything, or takes a second interaction, leaves the whole for the GM to read.
- * (The slice browser run, issue #95; provenance: implementation.)
- */
-/**
  * A follow-up sentence that sets a condition on the acceptance, holds it back or asks something,
  * rather than restating the goal: "Only if you pay me first." leaves the whole for the GM (review
  * of PR 101).
@@ -1171,6 +1183,55 @@ function takenIn(
 const QUALIFIES =
   /\?|\b(?:only|if|unless|provided|providing|but|except|first|once|until|till|after|before|when|whenever|assuming|as long as|so long as|on condition|in exchange|in return|for a price|not|no|never|nothing|n't|maybe|perhaps|might|unsure|think about)\b|n't\b/;
 
+const NOUN_PHRASE = /^(?:the|a|an|your|his|her|their|my|our|its|this|that|these|those)\b/;
+
+/** Plain acknowledgments that ask for nothing and do nothing. */
+const ACKNOWLEDGMENT =
+  /^(?:(?:you can )?count on (?:me|us)|consider it done|leave it (?:to|with) (?:me|us)|you have my word|(?:i|we) promise|thanks?(?: you)?|no problem|right away|(?:i'm |we're )?on it|will do|done|agreed|gladly|happy to help)$/;
+
+/** Doing what a job asks: finding, dealing with, bringing back. Never acting on the scene now. */
+const GOAL_VERB =
+  /^(?:find(?: out)?|track(?: down)?|hunt(?: down| for)?|look for|look into|search for|seek|catch|stop|deal with|handle|sort out|take care of|see to|get rid of|get to the bottom of|clear out|root out|rescue|save|help|bring (?:\w+ )?(?:back|home)|return with|put an end to|end|fix|settle)\b/;
+
+/**
+ * A sentence after an acceptance that only restates what the character will do about the job:
+ * "I'll find Edmund and deal with your rats.", "Count on me." Recognised positively: a promise in
+ * the future ("I'll", "I will", "I'm going to", "I promise I'll") whose every clause starts with a
+ * goal verb, or a plain acknowledgment. Anything else ("I cast a spell.", "I leave the room.",
+ * "Pay me ten coins.") is a second action or a demand for the GM (review of PR 101).
+ */
+function restatesGoal(sentence: string): boolean {
+  const said = lower(sentence)
+    .replace(/[’]/g, "'")
+    .replace(/[.!;,\s]+$/, '')
+    .trim();
+  if (ACKNOWLEDGMENT.test(said)) return true;
+  const promise =
+    /^(?:(?:i|we) promise(?: (?:you|that))?,? )?(?:i'll|i will|we'll|we will|i'm going to|i am going to|we're going to|we are going to|i shall|we shall) (.+)$/.exec(
+      said,
+    );
+  if (!promise) return false;
+  const clauses = promise[1]!
+    .split(/\s*,\s*|\s+(?:and|then)\s+/)
+    .map((clause) => clause.replace(/^(?:and |then |i'll |i will |we'll |we will )+/, '').trim())
+    .filter((clause) => clause.length > 0);
+  // After a goal, a clause may only go on naming whom or what it is about ("the thief and the
+  // goblin"); a new verb must be a goal verb too.
+  return (
+    clauses.length > 0 &&
+    GOAL_VERB.test(clauses[0]!) &&
+    clauses.slice(1).every((clause) => GOAL_VERB.test(clause) || NOUN_PHRASE.test(clause))
+  );
+}
+
+/**
+ * Taking up what an NPC offers, then saying what the character means to do about it, as players
+ * do ("Mabel, I'll take the job. I'll find Edmund and deal with your rats."): exactly one sentence
+ * takes an interaction on an NPC, and the others only restate the goal or acknowledge (`restatesGoal`).
+ * Anything else, a condition, a question, or a sentence that attacks, steals, forces, acts on the
+ * scene or takes a second interaction, leaves the whole for the GM to read.
+ * (The slice browser run, issue #95; provenance: implementation.)
+ */
 function acceptedWithGoal(context: AdjudicationContext, a: Analysis): SceneInteraction | undefined {
   const sentences = (withoutVocative(context, a.text).match(/[^.!?;]+[.!?;]*/g) ?? [])
     .map((sentence) => sentence.trim())
@@ -1195,6 +1256,7 @@ function acceptedWithGoal(context: AdjudicationContext, a: Analysis): SceneInter
     );
   };
   const acts = (sentence: string) =>
+    !restatesGoal(sentence) ||
     QUALIFIES.test(lower(sentence)) ||
     has(sentence, W.violence) ||
     has(sentence, W.steal) ||

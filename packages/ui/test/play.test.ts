@@ -290,6 +290,9 @@ describe('the play view-model', () => {
     for (const line of [
       'I climb the wall.',
       'I climb up the wall.',
+      'I climb up the wall beside the cellar.',
+      'I climb up the wall into the cellar.',
+      'I climb down past the cellar.',
       'I climb through the window.',
       'I go down the stairs.',
       'I descend.',
