@@ -123,6 +123,11 @@ Owner direction after the first live playtest: talk should flow like talk at a r
 After the post-PR 10 Haiku playtest, which lost track of the room, rerolled a known discovery and
 broke the altar while looking around.
 
+- **Known words and visible things** (2026-12-16, slice issue #95). A hidden object is not
+  "named" by a word it shares with something the party can see (an alias "board" on a hidden box
+  while a notice board hangs in view), nor by a whole sentence the audience already knows word for word
+  (an NPC's told line or a found clue that mentions gold in passing). Before this, any narration
+  repeating such a line was cut and replaced by the deterministic summary.
 - **Room grounding.** Adjudication and narration contexts carry the acting character's room (its
   authored description), which creatures and objects are in it (`inRoom`), each object's authored
   `stateDescriptions` (`looksLike`), and what the party already knows (`known`: discovered secrets
@@ -224,6 +229,32 @@ authorization. The package is headless and runs on the server and in local play 
   attitude step; a newly friendly NPC offers one thing per ruling (a key, then a secret). Grimble
   renames things, Morvane alone allows violence (with consequences), Aldric always shows the DC.
   These are labelled AI rulings, not SRD rules.
+- **Mock GM for the first playable slice** (issue #95, part S5; implemented 2026-12-16). So the
+  mock alone can carry a session from the table to the first fight:
+  - _Greeting and portal introduction_ (`mockGreeting`, `introductionContext`,
+    `mockIntroduction`). Before a GM is chosen the table welcomes the player; afterwards the GM's
+    authored `campaignIntroduction`. The introduction is built only from narration-safe data: the
+    adventure's title and player-facing summary, the starting room as the party sees it
+    (`sceneRoom`) and the party's open objectives, framed by the GM's `portal` and `handoff`
+    lines. Never the primer's premise, rules or off-map policy, GM notes, secrets or GM-only
+    state. Delivery (subtitles, speech, server message) belongs to the arrival flow (S2).
+  - _Taking a job._ An NPC's authored interaction counts the nouns of its label as what it is
+    about ("Take the miller's errand": "take the errand"), an address by name is not a second clause ("I
+    accept the errand, Wren."), and a short plain assent said to that NPC ("Deal.", "I'm in.", "I'll
+    bring her back.") takes the one interaction on that NPC whose words say accept or agree.
+  - _Greeting an NPC._ A greeting or open invitation ("Hello.", "What's going on?") draws out the
+    first topic, in authored order, that the NPC tells freely and has not told yet: never one the
+    author withholds or puts behind a check, never a guarded truth unless friendly, never a secret
+    while hostile. A question about something in particular is answered on that topic or not at
+    all.
+  - _Questions about the surroundings_ ("Is there a way down?", "What is that board?") are
+    answered from what the party can see: a named object's visible description, the doors in
+    view, who is here, or the room. "Can I ..." questions keep the usual rulings.
+  - _Combat narration hooks_ (`mockCombatLine`): one line in the GM's voice for a committed beat
+    (initiative order, a turn, an attack with its hit, damage and drop, a retreat, the end). Engine
+    numbers are said plainly and nothing is added; the encounter itself is the session's (S4).
+    All of this is presentation or reading of player words (provenance: implementation); a model
+    reads meaning where this mock reads a few plain forms.
 - **Benchmark.** `runBenchmark` plays the phase 3 scenarios (persuasion, an odd request, search,
   a failed intimidation, an exceptional roll, persistent consequences, a locked door) for every GM
   and path and reports time to the roll prompt, roll to text, share within 3 s, calls, tokens and

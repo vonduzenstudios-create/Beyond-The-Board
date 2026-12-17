@@ -24,6 +24,10 @@ export interface Voice {
   readonly objective: readonly string[];
   /** An NPC answering plain conversation, in this GM's telling. No dice, nothing changes. */
   readonly conversation: readonly string[];
+  /** Opening the portal on an adventure (the slice, issue #95). Placeholder {title}: the adventure's title. */
+  readonly portal: readonly string[];
+  /** Handing the story to the player at the end of the introduction. Placeholder {actor}. */
+  readonly handoff: readonly string[];
   /** Silly names Grimble gives; empty for GMs who do not rename things. */
   readonly nicknames: readonly string[];
 }
@@ -72,6 +76,10 @@ const MAGNUS: Voice = {
   conversation: [
     '{target} hears {actor} out, then answers: "Ask what you will, traveller. Whether the answer pleases you is another verse."',
   ],
+  portal: [
+    'Look into the portal, friend, and watch it fill with light. Tonight’s tale is called {title}.',
+  ],
+  handoff: ['The stage is set, and every eye is on {actor}. What do you do?'],
   nicknames: [],
 };
 
@@ -115,6 +123,10 @@ const SERAPHINA: Voice = {
   conversation: [
     '{target} listens, and answers in kind: "I hear you. Tell me more, and I will tell you what I can."',
   ],
+  portal: [
+    'Lean in to the portal. The glass clears slowly, like breath on a cold window: {title}.',
+  ],
+  handoff: ['Take a moment to look around. When you are ready, tell me what {actor} does.'],
   nicknames: [],
 };
 
@@ -146,6 +158,8 @@ const ALDRIC: Voice = {
   conversation: [
     '{target} replies: "Say what you came to say." The conversation goes on; no check is needed.',
   ],
+  portal: ['The portal is open. The adventure is {title}. Here is what you know.'],
+  handoff: ['That is the situation. What is {actor}’s first action?'],
   nicknames: [],
 };
 
@@ -194,6 +208,8 @@ const GRIMBLE: Voice = {
   conversation: [
     '{target} looks at {actor} as if they were a talking turnip, then answers: "Well? Go on, then."',
   ],
+  portal: ['Peek in the portal! No, closer. Closer. There it is: {title}!'],
+  handoff: ['Right then, {actor}, the world is yours to poke. What do you poke first?'],
   nicknames: ['Sir Rattlesworth', 'Old Clackjaw', 'Lord Knucklebones', 'Captain Creak'],
 };
 
@@ -217,6 +233,8 @@ const MORVANE: Voice = {
   conversation: [
     '{target} answers slowly, low: "Few come down here to talk. Fewer leave content."',
   ],
+  portal: ['Look into the portal. Do not look away. This is {title}.'],
+  handoff: ['You know as much as you will be told. {actor}. What do you do.'],
   nicknames: [],
 };
 
