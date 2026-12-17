@@ -1,0 +1,204 @@
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Beyond the Board · Status</title><style>
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 50% -15%,#212d4b,transparent 65%),#090d16;color:#f5f7ff;min-height:100vh;font:15px/1.5 system-ui}main{max-width:880px;margin:auto;padding:6vh 22px}header,summary,nav,button,span,footer{display:flex;align-items:center}header,footer{justify-content:space-between;gap:10px;flex-wrap:wrap}small{letter-spacing:2px;font-size:11px;font-weight:700;color:#acbfff}h1{font-size:clamp(26px,5vw,36px);letter-spacing:-1.5px;margin:1px 0}time,footer,p{font-size:13px;color:#acb8ce}nav{gap:8px;margin:24px 0 16px;flex-wrap:wrap}button{font:600 13px system-ui;gap:9px;padding:9px 13px;color:var(--c);border:1px solid #324057;background:#141c2b;border-radius:11px;cursor:pointer;transition:.2s}button[aria-pressed=true]{background:var(--c);color:#0c1420}button:hover{transform:translateY(-2px);border-color:var(--c)}section{background:#131b2a;border:1px solid #2b3850;border-radius:18px;overflow:hidden;box-shadow:0 20px 60px #0003}details+details{border-top:1px solid #273246}summary{padding:17px 22px;gap:15px;cursor:pointer;list-style:none;transition:background .2s}summary::-webkit-details-marker{display:none}summary:hover,details[open]{background:#1a2639}summary:after{content:'›';font:24px Arial;color:#8293ad;transition:.22s}details[open] summary:after{transform:rotate(90deg)}strong{font-size:16px;font-weight:600;min-width:185px}em{font:14px system-ui;color:#a9b7ce}span{margin-left:auto;font-size:12px;font-weight:650;color:var(--c);background:color-mix(in srgb,var(--c) 10%,transparent);border-radius:8px;gap:8px;padding:6px 11px;white-space:nowrap}svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;color:#91a5cb}span svg{width:15px;height:15px;color:inherit;stroke-width:2.4}article{padding:0 60px 18px;font-size:14px;color:#c4d1e6;animation:enter .25s both}details{animation:enter .29s backwards}p{margin:5px 0 8px}a{color:#99cfff;text-decoration:none}a:hover{text-decoration:underline}footer{margin:17px 2px} @keyframes enter{from{opacity:0;transform:translateY(6px)}}@media(max-width:710px){summary{display:grid;grid-template-columns:24px 1fr auto;gap:3px 9px;padding:13px}strong{min-width:0;font-size:14px}em{grid-column:2;font-size:12px}summary>svg,span{grid-row:1/3}span{grid-column:3;font-size:11px;padding:5px 7px}summary:after{display:none}article{padding:0 16px 16px}main{padding:25px 12px}button{padding:8px;font-size:12px}}@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+aside{margin-top:20px;display:grid;align-items:center;grid-template-columns:1fr auto;color:#98d4ff;font-size:14px}#prs{grid-column:1/-1}#prs a{display:block;margin-top:7px;overflow-wrap:anywhere}#refresh{--c:#a3bde8;padding:5px 10px}nav{margin-top:15px}strong{min-width:170px}button:disabled{opacity:.6}summary em{min-width:0}summary,.columns{display:grid;grid-template-columns:minmax(0,1fr) 22% 22%;gap:5px;padding:12px 18px}.columns{color:#a8b9d4;font-size:12px}.columns div+div{text-align:center}summary span{grid-row:auto;grid-column:auto;margin:auto;justify-content:center}summary:after{display:none}summary em{display:block;font-size:12px;margin-top:3px}summary strong{min-width:0}article{padding:4px 18px 18px;overflow-wrap:anywhere}@media(max-width:550px){summary,.columns{padding:10px 6px;grid-template-columns:minmax(0,1fr) 25% 25%}summary span{padding:4px;font-size:11px}}#watch.urgent{color:#ffdfab;font-weight:700;background:#493518;padding:9px;border-radius:8px}#decisions{margin:0 0 24px;padding:16px 20px;background:#322619;border:1px solid #936b32;border-radius:12px;overflow-wrap:anywhere}
+#decisions h2,#decisions p{color:#ffdfab}#decisions p{font-size:15px;margin:9px 0 0}
+</style>
+<style>
+main{padding-top:4vh}h1{font-size:30px}h2{font-size:16px;margin:0}time{font-variant-numeric:tabular-nums}
+header{margin-bottom:22px}header a{font-size:14px}a:focus-visible,button:focus-visible,summary:focus-visible{outline:solid 2px #a8cdff;outline-offset:-2px}
+aside{margin:0 0 12px;gap:10px}#status{font-size:13px;color:#aebdd6;grid-column:1/-1}
+#prs{margin-bottom:26px;border-top:1px solid #324057}#prs a{display:inline;margin:0}
+.pr{border-bottom:1px solid #324057;display:grid;grid-template-columns:1fr auto;align-items:start;gap:5px 14px;padding:14px 0}
+.pr p{margin:0;grid-column:1/-1}.pr>a{font-weight:600}.pr b{font-size:12px;color:#ffd58a;background:#322b21;border-radius:6px;padding:3px 9px}
+.pr b.done{color:#89e4cb;background:#173332}code{color:#cdd9f0;font-size:12px}
+#local{margin:14px 0}#sound{--c:#a3bde8}#local[hidden],nav:empty{display:none}
+#note{margin:6px 0 10px}nav{margin:10px 0}.columns div+div{text-align:center}
+summary{grid-template-columns:minmax(0,1fr) 23% 23%}summary strong:before{content:'›';color:#92a7c8;display:inline-block;width:16px}details[open] strong:before{transform:rotate(90deg);transform-origin:25% 50%}
+summary em{font-style:normal;padding-left:16px}summary span{font-size:12px;white-space:normal;text-align:center}article{padding-left:34px}
+@media(max-width:560px){.pr{grid-template-columns:1fr}.pr b{justify-self:start}summary,.columns{grid-template-columns:1fr 25% 25%}summary span{font-size:11px;padding:3px}summary em{padding-left:0}article{padding-left:12px}main{padding-top:18px}}
+</style>
+<main>
+<header><div><small>BEYOND THE BOARD</small><h1>Project coordinator</h1></div><a href="https://chatgpt.com/c/6b220ba6-60ac-83e8-8b7c-01e261da9c3e">Coordinator chat ↗</a></header>
+<div id="decisions" role="status" hidden></div>
+<aside><h2>Engine pull requests</h2><button id="refresh">Refresh</button><div id="status" role="status">Checking public GitHub activity…</div></aside>
+<div id="prs"></div>
+<noscript><p>Enable JavaScript for live status or <a href="https://github.com/vonduzenstudios-create/Beyond-The-Board/pulls">check GitHub ↗</a>.</p></noscript>
+<h2>Thread status</h2>
+<p id="note">Last reported actions only. A dash means there’s no report. Expand a track for sources and times.</p>
+<footer id="local" hidden><div id="watch">Checking desktop alerts…</div><button id="sound">Test chime</button></footer>
+<nav aria-label="Filter by status"></nav>
+<div class="columns"><div>Track</div><div>Codex</div><div>Claude</div></div><section></section>
+<footer><time></time><a href="https://github.com/vonduzenstudios-create/Beyond-The-Board/pulls">All pull requests ↗</a></footer>
+</main>
+<script>
+'use strict';
+const repo='https://github.com/vonduzenstudios-create/Beyond-The-Board/pull/';
+const api='https://api.github.com/repos/vonduzenstudios-create/Beyond-The-Board/';
+const $=selector=>document.querySelector(selector);
+const statusBox=$('#status'),refresh=$('#refresh'),prs=$('#prs'),board=$('section'),nav=$('nav');
+const local=location.hostname==='127.0.0.1'&&location.protocol==='http:';
+const tracks=[
+ ['gm','GM AI Stuff','Adventure engine','R7 and the R8 character merged. Private content has a separate review.','R8 character',repo+46],
+ ['rules','Rules engine','C3 · Character mechanics','C3f merged. Spellcasting foundations follow in C3g.','C3f resources',repo+45],
+ ['coordinator','Coordinator','Project assignments','The coordinator tracks handoffs. Review and merge decisions stay with the assigned reviewer.','Coordination guide','https://github.com/vonduzenstudios-create/Beyond-The-Board/blob/main/docs/coordination/COORDINATOR.md'],
+ ['art','3D environments','Octagonal table','Village framing, overhead view and fog at the inside rim.'],
+ ['ui','UI & menus','Enchanted Glass','Character sheet and initiative design.'],
+ ['dice','Dice physics','D2 · Mouse throwing','D2 merged. D3 depends on the table surface decision.','Dice lab','https://vonduzenstudios-create.github.io/Beyond-The-Board/dice-lab.html'],
+ ['adventure','Adventure','One-shot playtest','Private module and offline walkthroughs are tracked separately from public PRs.']
+];
+const palette={Decision:'#ffca79',Directed:'#97c6ff',Accepted:'#81e1ba',Sent:'#b4caff',Dependency:'#ffc574',Reviewed:'#97c6ff',Replied:'#8ce3c5',Reported:'#b4caff',Working:'#63d4ff',Reviewing:'#63d4ff',Waiting:'#ffc574',Idle:'#81e1ba',Monitoring:'#c2a3ff',Blocked:'#ff8998',Unknown:'#9caec5',Stale:'#bca999'};
+let items=[],stamp=0,live=false,data={},filter='All',online=false,waiting=false,limitUntil=0;
+const date=iso=>new Date(iso).toLocaleString([], {month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
+const category=p=>/^C3[a-h]?\b/i.test(p.title)?'rules':/^R\d+\b/i.test(p.title)?'gm':'';
+const owner=p=>({rules:'Rules Engine Stuff',gm:'GM AI Stuff'})[category(p)]||'';
+const tracked=p=>!!category(p)||/\b(?:C3[a-h]|R\d+)\b/i.test(p.title);
+function node(type,text){
+ const el=document.createElement(type);if(text!==undefined)el.textContent=text;return el
+}
+function link(title,url){const a=node('a',title);a.href=url;return a}
+function phase(p){
+ if(p.draft)return 'Draft';
+ if(p.partial)return 'Details unavailable';
+ if(!tracked(p))return 'Open';
+ if(!p.review)return 'No review posted';
+ if(p.review.sha&&p.review.sha!==p.sha)return 'Revised after review';
+ if(p.review.approved)return 'Approval posted';
+ if(p.review.fix)return 'Corrections requested';
+ return 'Review posted'
+}
+function renderPRs(){
+ prs.replaceChildren();
+ if(stamp&&!items.length)prs.append(node('p','No open engine pull requests at last check.'));
+ for(const p of items){
+  const card=node('div');card.className='pr';
+  const label=node('b',phase(p));if(label.textContent==='Revised after review'||p.review?.approved)label.className='done';
+  card.append(link('#'+p.n+' · '+p.title,repo+p.n),label);
+  const meta=node('p');if(owner(p))meta.append(owner(p)+'  ·  ');
+  meta.append(node('code',p.sha.slice(0,7)));
+  if(p.review)meta.append('  ·  ',link('Review '+date(p.review.at),repo+p.n+'#pullrequestreview-'+p.review.id));
+  if(p.comment)meta.append('  ·  ',link((p.comment.claude?'Claude reply ':'Comment ')+date(p.comment.at),repo+p.n+'#issuecomment-'+p.comment.id));
+  if(!p.review&&!p.comment)meta.append('  ·  Updated '+date(p.updated));
+  card.append(meta);prs.append(card)
+ }
+ draw()
+}
+function activity(key,agent){
+ const r=data[key+'-'+agent];
+ let event;
+ for(const p of items.filter(x=>category(x)===key)){
+  const record=agent==='claude'?(p.comment?.claude?p.comment:null):p.review;
+  if(agent==='codex'&&!record?.codex)continue;
+  if(!record||!Number.isFinite(Date.parse(record.at)))continue;
+  const at=Date.parse(record.at);
+  if(!event||event.at<at)event={at,state:agent==='claude'?'Replied':'Reviewed',note:(agent==='claude'?'Claude reply':phase(p))+' on #'+p.n};
+ }
+ if(r&&Object.hasOwn(palette,r.state)&&(r.state==='Decision'||!event||event.at<=r.at)){
+  const expired=!online||Date.now()-r.at>(['Working','Reviewing'].includes(r.state)?900000:86400000);
+  return [expired&&r.state!=='Decision'?'Stale':r.state,date(r.at)+' · '+r.state+' · '+r.note]
+ }
+ return event?[live?event.state:'Stale',date(event.at)+' · '+event.note]:['Unknown','No report received']
+}
+function draw(){
+ const pending=$('#decisions');pending.replaceChildren();
+ for(const [key,title] of tracks)for(const agent of ['codex','claude']){
+  const r=data[key+'-'+agent];
+  if(r?.state!=='Decision')continue;
+  if(!pending.childElementCount)pending.append(node('h2',online?'Needs you':'Last known decisions · reports disconnected'));
+  pending.append(node('p',title+' · '+(agent==='codex'?'Codex':'Claude')+' · '+date(r.at)+' — '+r.note))
+ }
+ pending.hidden=!pending.childElementCount;
+
+ const expanded=new Set([...board.querySelectorAll('details[open]')].map(el=>el.id));
+ board.replaceChildren();nav.replaceChildren();const counts={All:tracks.length};
+ for(const [key,title,sub,note,name,url] of tracks){
+  const states=['codex','claude'].map(a=>activity(key,a));
+  const tags=new Set(states.map(s=>s[0]));for(const s of tags)counts[s]=(counts[s]||0)+1;
+  if(filter!=='All'&&!tags.has(filter))continue;
+  const el=node('details'),sum=node('summary'),heading=node('div'),body=node('article');
+  el.id=key;el.open=expanded.has(key);heading.append(node('strong',title),node('em',sub));sum.append(heading);
+  states.forEach(([state,desc],i)=>{
+   const badge=node('span',state==='Unknown'?'—':state);badge.title=desc;badge.style.setProperty('--c',palette[state]);sum.append(badge);
+   body.append(node('p',(i?'Claude':'Codex')+' · '+desc))
+  });
+  body.append(node('p',note));if(url)body.append(link(name+' ↗',url));el.append(sum,body);board.append(el)
+ }
+ for(const s of ['All',...Object.keys(palette)]){
+  if(!counts[s]&&filter!==s)continue;
+  const b=node('button',(s==='Unknown'?'Missing reports':s)+' '+(counts[s]||0));
+  b.style.setProperty('--c',palette[s]||'#e4ecff');b.setAttribute('aria-pressed',filter===s);
+  b.onclick=()=>{filter=s;draw()};nav.append(b)
+ }
+}
+async function get(path){
+ const r=await fetch(api+path,{credentials:'omit',referrerPolicy:'no-referrer',cache:'no-store',signal:AbortSignal.timeout(8500)});
+ if(!r.ok){
+  if(r.status===429||r.status===403)limitUntil=Math.max(Date.now()+120000,Number(r.headers.get('x-ratelimit-reset')||0)*1000);
+  throw Error('GitHub '+r.status)
+ }
+ const a=await r.json();if(!Array.isArray(a))throw Error('Unexpected response');
+ return a
+}
+async function details(pr){
+ const p={n:pr.number,title:pr.title,sha:pr.head.sha,updated:pr.updated_at,draft:pr.draft};
+ if(!tracked(p)||p.draft)return p;
+ const prev=items.find(x=>x.n===p.n);
+ if(live&&prev&&!prev.partial&&prev.sha===p.sha&&prev.updated===p.updated&&prev.draft===p.draft&&prev.title===p.title)return prev;
+ try{
+  const [reviews,comments]=await Promise.all([get('pulls/'+p.n+'/reviews?per_page=100'),get('issues/'+p.n+'/comments?per_page=100')]);
+  if(reviews.length===100||comments.length===100)throw Error('Check full thread');
+  const r=reviews.filter(x=>x.submitted_at&&x.state!=='DISMISSED').at(-1);
+  if(r)p.review={codex:/\b(?:Codex|GM AI Stuff|Rules Engine Stuff)\b/i.test(r.body||''),id:r.id,sha:r.commit_id,at:r.submitted_at,approved:r.state==='APPROVED',
+   fix:r.state==='CHANGES_REQUESTED'||/please revise|changes required|before merg(?:e|ing)/i.test(r.body||'')};
+  const c=comments.filter(x=>/Generated by \[Claude Code\]\(https:\/\/claude\.ai\/code\)/i.test(x.body||'')).at(-1)||comments.at(-1);
+  if(c)p.comment={id:c.id,at:c.created_at,claude:/Generated by \[Claude Code\]\(https:\/\/claude\.ai\/code\)/i.test(c.body||'')};
+ }catch{p.partial=true}
+ return p
+}
+function fallback(){
+ live=false;draw();
+ statusBox.textContent=(limitUntil>Date.now()?'GitHub rate limit · Retry '+date(limitUntil):'GitHub unavailable')+(stamp?' · Last checked '+date(stamp):' · Open PRs unknown')
+}
+async function update(){
+ if(waiting)return;
+ if(Date.now()<limitUntil){fallback();return}
+ waiting=refresh.disabled=true;
+ statusBox.textContent='Checking GitHub…'+(stamp?' · Last checked '+date(stamp):'');
+ try{
+  const open=await get('pulls?state=open&per_page=100');
+  const next=await Promise.all(open.filter(p=>Number.isSafeInteger(p.number)&&typeof p.title==='string'&&typeof p.head?.sha==='string').map(details));
+  items=next;stamp=Date.now();live=true;renderPRs();
+  statusBox.textContent='GitHub · '+items.length+(open.length===100?'+':'')+' open · Checked '+date(stamp)+(items.some(p=>p.partial)?' · Some details unavailable':'')+' · Checks every 2 min while visible'
+ }catch{fallback()}
+ finally{waiting=refresh.disabled=false}
+}
+let lastReports='';
+async function reports(){
+ if(!local)return;
+ $('#local').hidden=false;
+ async function read(path){
+  const r=await fetch(path,{cache:'no-store',signal:AbortSignal.timeout(3000)});
+  if(!r.ok)throw Error('Disconnected');return r.json()
+ }
+ try{data=await read('/reports');online=true}catch{online=false}
+ const alerts=await read('/watch').catch(()=>({watch:'Disconnected'}));
+ $('#watch').textContent='Desktop alerts · '+alerts.watch;
+ $('#watch').classList.toggle('urgent',alerts.watch==='Approval pending');
+ $('time').textContent=online?'Local reports checked '+new Date().toLocaleTimeString():'Local reports disconnected';
+ const signature=JSON.stringify([data,online,Math.floor(Date.now()/60000)]);
+ if(signature!==lastReports){lastReports=signature;draw()}
+}
+if(!local)$('time').textContent='Standalone view · Local reports and desktop alerts unavailable';
+else{reports();setInterval(reports,5000)}
+refresh.onclick=()=>{update();reports()};
+renderPRs();update();
+setInterval(()=>{if(!document.hidden)update()},120000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&(!live||Date.now()-stamp>120000))update()});
+
+document.querySelector('#sound').onclick=async()=>{
+ const ctx=new AudioContext();await ctx.resume();
+ for(const [i,hz] of [660,880].entries()){
+ const o=ctx.createOscillator(),g=ctx.createGain(),t=ctx.currentTime+i*.23;
+ o.frequency.value=hz;g.gain.setValueAtTime(.08,t);g.gain.exponentialRampToValueAtTime(.0001,t+.45);o.connect(g).connect(ctx.destination);o.start(t);o.stop(t+.46)}
+ setTimeout(()=>ctx.close(),1200)
+}
+</script></html>
