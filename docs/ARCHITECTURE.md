@@ -163,7 +163,7 @@ procedural tavern with the pack's hall, hangs the board under the table's octago
 (stencil masked), draws the pack's scene for the region your character is in, reveals region
 nodes as the projected map grows and swings doors from projected object state. Without a pack
 the procedural scene is unchanged. Also implemented (ADR 0034 §6): the walk-in to your seat, the
-GM's portal introduction (`introduction` message, mock-built, outside the event log) and walk
+GM's portal introduction (`gm-speech` message, mock-built, outside the event log) and walk
 mode (first person, each new cell a `MoveCharacter`).
 
 ## Phase 3: adjudication and durability

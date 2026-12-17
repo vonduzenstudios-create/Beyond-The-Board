@@ -61,7 +61,7 @@ and grid map remain the public fallback and the regression baseline.
   pack's arrival pose to its seat pose while the table's welcome is captioned and spoken; the
   character and GM choices appear once seated. A click skips the walk.
 - **Introduction.** When a GM is chosen at a table that has not begun, the host sends each player
-  an `introduction` message (protocol 17): the GM's greeting and the portal introduction, built by
+  a `gm-speech` message of kind `introduction` (protocol 17): the GM's greeting and the portal introduction, built by
   the mock GM from player-safe facts (`introductionContext`, `mockIntroduction`) for every GM
   model, so it costs nothing. It is outside the event log; nothing is committed. The view leans
   in over the portal while it is captioned and spoken. A paid model's own introduction is later

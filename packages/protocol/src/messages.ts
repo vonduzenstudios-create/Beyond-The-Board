@@ -119,12 +119,14 @@ export const ServerMessageSchema = z.discriminatedUnion('type', [
     done: z.boolean(),
   }),
   /**
-   * The GM's greeting and portal introduction of the adventure (slice #95), sent once when a GM
-   * is chosen at a table that has not begun. Presentation only: outside the event log, built
-   * from player-safe facts.
+   * Something the GM says outside any adjudication (slice #95): the greeting and portal
+   * introduction when a GM is chosen at a table that has not begun, or a line of colour on a
+   * committed combat beat. Presentation only: outside the event log, built from facts this
+   * player may know; it never states a consequence the events do not.
    */
   z.object({
-    type: z.literal('introduction'),
+    type: z.literal('gm-speech'),
+    kind: z.enum(['introduction', 'combat']),
     gameMasterId: ContentIdSchema,
     text: z.string().min(1).max(8000),
   }),

@@ -57,7 +57,8 @@ function table() {
   };
   const introductions = () =>
     inbox.filter(
-      (m): m is Extract<ServerMessage, { type: 'introduction' }> => m.type === 'introduction',
+      (m): m is Extract<ServerMessage, { type: 'gm-speech' }> =>
+        m.type === 'gm-speech' && m.kind === 'introduction',
     );
   return { world, inbox, choose, introductions, stop };
 }

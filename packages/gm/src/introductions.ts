@@ -32,7 +32,11 @@ export function watchIntroductions(host: SessionHost): () => void {
           mockGreeting(profile, name),
           mockIntroduction(introductionContext(world, state, actorId)),
         ].join('\n\n');
-        host.introduce(player.playerId, state.gameMasterId, text);
+        host.speak(player.playerId, {
+          kind: 'introduction',
+          gameMasterId: state.gameMasterId,
+          text,
+        });
       }
     });
   });

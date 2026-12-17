@@ -282,10 +282,11 @@ export async function bootstrap({
 
   // The GM's greeting and portal introduction: captioned and spoken while the view leans in over
   // the portal (slice #95).
-  client.onIntroduction(({ gameMasterId, text }) => {
+  client.onGmSpeech(({ kind, gameMasterId, text }) => {
     const profile = content.gameMasters.get(gameMasterId);
     ui.subtitle.value = { speaker: profile?.name ?? 'Your Game Master', text };
-    speech.announce('introduction', text);
+    speech.announce(kind, text);
+    if (kind !== 'introduction') return;
     const peer = scene.worldPresentation?.manifest.hall.portal;
     if (peer && !walk.active && (!arrival || arrival.finished)) {
       const [cx, cy, cz] = peer.center;

@@ -33,10 +33,14 @@ export interface SessionHost {
    */
   streamNarration(adjudicationId: number, holder: Holder, delta: string, done: boolean): void;
   /**
-   * Sends one player the GM's greeting and portal introduction (slice #95). Transient
-   * presentation, outside the event log; the caller builds it from player-safe facts.
+   * Sends one player something the GM says outside any adjudication (slice #95): the portal
+   * introduction or a combat line. Transient presentation, outside the event log; the caller
+   * builds it from facts that player may know.
    */
-  introduce(playerId: string, gameMasterId: string, text: string): void;
+  speak(
+    playerId: string,
+    speech: { kind: 'introduction' | 'combat'; gameMasterId: string; text: string },
+  ): void;
   /** Submits every system command that is due: expired deadlines and disconnects past grace. */
   tick(): void;
   /** Called after every committed submission, with its batches (the orchestrator listens). */
@@ -220,8 +224,8 @@ export function createSessionHost(session: GameSession, options: SessionHostOpti
         }
       }
     },
-    introduce(playerId, gameMasterId, text) {
-      deliverTo(playerId, { type: 'introduction', gameMasterId, text });
+    speak(playerId, speech) {
+      deliverTo(playerId, { type: 'gm-speech', ...speech });
     },
     tick() {
       const time = now();
