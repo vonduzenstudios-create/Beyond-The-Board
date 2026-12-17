@@ -19,7 +19,8 @@ const UNKNOWN_FIGURE: Figure = {
 
 /**
  * Keeps the 3D scene in step with the player's view: rebuilds the map only when discovery changes
- * it, adds and removes miniatures, animates committed moves, and seats the chosen GM. Miniatures
+ * it, adds and removes miniatures, animates committed moves, draws the doors and features the
+ * player can see (swinging a door only once the session has changed it), and seats the chosen GM. Miniatures
  * come from the view, never from bundled adventure content (ADR 0024 §6); `gameMasters` are the
  * public GM profiles.
  */
@@ -27,8 +28,10 @@ export function syncSceneWithView(
   scene: TabletopScene,
   client: GameClient,
   gameMasters: ContentBundle['gameMasters'],
+  options: { readonly onRevealed?: (() => void) | undefined } = {},
 ): () => void {
   let mapSignature = '';
+  let revealedSignature = '';
   let gmId: string | null | undefined;
   const figureFor = (creature: CreatureView): Figure => creature.miniature ?? UNKNOWN_FIGURE;
 
@@ -38,6 +41,12 @@ export function syncSceneWithView(
     if (signature !== mapSignature) {
       scene.board.setMap(view.location.map);
       mapSignature = signature;
+      // A door opening changes the walls; only newly revealed floor is worth re-framing for.
+      const revealed = `${view.location.id}|${view.location.map.rows.join('')}`;
+      if (revealed !== revealedSignature) {
+        revealedSignature = revealed;
+        options.onRevealed?.();
+      }
     }
     if (view.gameMasterId !== gmId) {
       gmId = view.gameMasterId;
@@ -50,6 +59,7 @@ export function syncSceneWithView(
     scene.worldPresentation?.sync(view);
     if (snapshot) {
       for (const creature of view.creatures) scene.board.snapCreature(creature);
+      scene.board.syncObjects(view.objects, false);
       return;
     }
     for (const event of events) {
@@ -57,5 +67,7 @@ export function syncSceneWithView(
       const final = view.creatures.find((c) => c.entityId === event.payload.entityId);
       if (final) scene.board.playMove(event.payload.entityId, event.payload.path, final);
     }
+    // After the moves: a door opened at the end of an approach swings once the walker arrives.
+    scene.board.syncObjects(view.objects, true);
   });
 }

@@ -37,12 +37,19 @@ export class MapMesh {
   private grid: LineSegments | undefined;
   private cellByInstance: GridCell[] = [];
   private solidVisible = true;
+  private wallKeys: readonly string[] = [];
+  /** Kept across rebuilds: discovering a room or a door must not hide the player's grid. */
+  private gridVisible = false;
 
   constructor(private readonly materials: SharedMaterials) {
     this.root.name = 'map';
   }
 
-  setView(view: MapView): void {
+  /**
+   * Rebuilds from a map view. `doorways` are edges where a visible door stands: the door draws its
+   * own frame there, so no wall is drawn through it (open or shut).
+   */
+  setView(view: MapView, doorways: ReadonlySet<string> = new Set()): void {
     this.clear();
     const map = gridMapFromView(view);
     const cells: GridCell[] = [];
@@ -78,13 +85,15 @@ export class MapMesh {
     });
     this.cellByInstance = cells;
 
+    const walls = view.walls.filter((key) => !doorways.has(key));
     this.walls = new InstancedMesh(
       wallGeometry,
       this.materials.instancedLit,
-      Math.max(1, view.walls.length),
+      Math.max(1, walls.length),
     );
-    this.walls.count = view.walls.length;
-    view.walls.forEach((key, index) => {
+    this.walls.count = walls.length;
+    this.wallKeys = walls;
+    walls.forEach((key, index) => {
       const match = /^(-?\d+),(-?\d+):([es])$/.exec(key);
       if (!match) return;
       const col = Number(match[1]);
@@ -110,7 +119,7 @@ export class MapMesh {
     });
 
     this.grid = new LineSegments(buildGridLines(cells), this.materials.gridLines);
-    this.grid.visible = false;
+    this.grid.visible = this.gridVisible;
     this.grid.renderOrder = 2;
     this.floor.visible = this.solidVisible;
     this.walls.visible = this.solidVisible;
@@ -126,7 +135,18 @@ export class MapMesh {
     return this.cellByInstance[instanceId];
   }
 
+  /** Whether the grid is shown (for tests and tooling). */
+  get gridShown(): boolean {
+    return this.grid?.visible ?? false;
+  }
+
+  /** The wall edges drawn (for tests and tooling). */
+  get drawnWalls(): readonly string[] {
+    return this.wallKeys;
+  }
+
   setGridVisible(visible: boolean): void {
+    this.gridVisible = visible;
     if (this.grid) this.grid.visible = visible;
   }
 
@@ -154,6 +174,7 @@ export class MapMesh {
     this.walls = undefined;
     this.grid = undefined;
     this.cellByInstance = [];
+    this.wallKeys = [];
   }
 }
 

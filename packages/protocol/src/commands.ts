@@ -31,6 +31,16 @@ export const SelectGameMasterCommandSchema = command(
   z.object({ gameMasterId: ContentIdSchema }),
 );
 
+/**
+ * A player chooses which of the adventure's eligible characters plays their party slot (slice S3).
+ * Only before play begins (before the first GM is chosen); the session checks the template against
+ * the adventure's options.
+ */
+export const ChooseCharacterCommandSchema = command(
+  'ChooseCharacter',
+  z.object({ characterId: ContentIdSchema, templateId: ContentIdSchema }),
+);
+
 export const ChangeCampaignSettingsCommandSchema = command(
   'ChangeCampaignSettings',
   /** Replaces the host's overrides; omitted settings fall back to the GM's defaults. */
@@ -279,6 +289,7 @@ export const HandleDisconnectCommandSchema = command(
 
 export const CommandSchema = z.discriminatedUnion('type', [
   SelectGameMasterCommandSchema,
+  ChooseCharacterCommandSchema,
   ChangeCampaignSettingsCommandSchema,
   MoveCharacterCommandSchema,
   EnterRegionCommandSchema,

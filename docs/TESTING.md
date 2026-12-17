@@ -177,6 +177,28 @@ Open a section to see its rows; hover a total (Armor Class, Hit Point maximum, I
 bonus, spell save DC) to see its parts and their provenance. The same sheet opens in play from the
 character drawer of the play panel.
 
+## Door preview (playtest aid, task #90)
+
+The game itself (renderer, session, offline mock Game Master) on a neutral fixture of a few rooms:
+one clear door, two matching doors, a door behind fallen rubble, and a hidden door in the first
+room. It never talks to the game server, holds no other adventure and spends nothing. The fixture
+lives in `apps/client/src/dev/door-preview/` and is not part of the game bundle.
+
+- Locally: `pnpm dev`, then open http://localhost:5173/door-preview.html.
+- Hosted, once merged to `main`:
+  https://vonduzenstudios-create.github.io/Beyond-The-Board/door-preview.html.
+
+What to try: choose a GM, point at the oak door (it is named), click it (its chip lights up),
+then type "I open the door". With the approach from task #86 the miniature walks up and the door
+swings open away from it. In the next room, "open the door" between the two matching doors should
+ask which; the door behind the rubble cannot be reached; searching the scuff marks by the hall's
+north wall finds the hidden door, which only then appears. Rotate (Q, E), zoom and orbit freely:
+the preview frames the rooms once at the start and never moves your view again.
+
+`node apps/client/e2e/door-preview.e2e.mjs [base-url] [screenshot-folder]` drives the same route
+in headless Chromium (needs Playwright; not part of `pnpm check`). It expects task #86's
+approach: before that merges the walking and opening checks fail by design.
+
 ## Dice lab (development prototype, D1 and D2)
 
 A development-only page for the physical d20 prototype (ADR 0025). It is not part of the game.
@@ -212,6 +234,16 @@ frame before playback, and that it first appears inside the cup. Still pickups w
 throws, are repeated at six camera positions besides the default, including the nearest zoom at 45 degrees and at
 the flattest angle, and with the follow camera still converging at shallow angles. It needs Playwright (present in the cloud development environment, not a
 repository dependency) and is not part of `pnpm check`. 142 of 142 checks passed on 2026-12-16.
+
+Handout reader check (task #87): with `pnpm build` and `pnpm preview` running, `node
+apps/client/e2e/handouts.e2e.mjs` drives the development page `handouts.html` (made-up views, no
+adventure content) in headless Chromium: nothing opens on a first view or on a reload with a known
+handout; a first reveal brings the text into view while the focus stays in the field being typed
+in, and is announced politely; Escape while typing leaves it; a reconnect or a change of scope
+(a private note becoming the party's) does not reopen it; Escape inside the panel puts it away and
+gives the focus back; Read reopens a known handout with the focus, and Escape returns the focus to
+that button; several reveals queue with Next and Close all; on a 420 px wide screen the panel fits
+above the play panel. Like the dice check it needs Playwright and is not part of `pnpm check`.
 
 `pnpm bench:dice` runs the same check in Node (10,000 throws by default; `--throws`, `--search`,
 `--resim` change the counts) and exits non-zero on any mismatch. On 2026-12-15 the lab was driven

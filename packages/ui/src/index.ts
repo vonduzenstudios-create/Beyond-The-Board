@@ -12,6 +12,12 @@ export {
   type GmSelectionDeps,
 } from './view-models/gm-selection';
 export {
+  createCharacterChoiceModel,
+  type CharacterChoiceModel,
+  type CharacterChoiceDeps,
+  type CharacterOption,
+} from './view-models/character-choice';
+export {
   createPlayModel,
   suggestIntent,
   targetsIn,
@@ -26,7 +32,14 @@ export {
   type CharacterSheet,
   type SheetFeature,
 } from './view-models/character';
-export { newHandouts, ownTemplateId, paragraphs } from './view-models/adventure';
+export {
+  createHandoutReader,
+  newHandouts,
+  ownTemplateId,
+  paragraphs,
+  type HandoutReader,
+  type HandoutView,
+} from './view-models/adventure';
 export {
   expendedFor,
   resourceCorrectionText,
@@ -36,6 +49,8 @@ export {
 } from './view-models/resources';
 export { App, type AppProps } from './components/App';
 export { CharacterGallery } from './components/CharacterGallery';
+export { HandoutReaderPanel } from './components/HandoutReader';
+export { PlayPanel } from './components/PlayPanel';
 export type { HudActions } from './components/Hud';
 export type { KeyBinding } from './components/HelpPanel';
 export type {

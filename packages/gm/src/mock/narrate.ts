@@ -1,7 +1,12 @@
 import { attitudeRank, type Consequence } from '@btb/rules';
 import type { Condition } from '@btb/content';
 import type { InterpretationContext } from '../context';
-import { outcomeLine, type NarratedOutcome, type NarrationContext } from '../narration';
+import {
+  handoutPointer,
+  outcomeLine,
+  type NarratedOutcome,
+  type NarrationContext,
+} from '../narration';
 import type { MockNotes } from './brain';
 import { fill, pick, voiceFor, type Voice } from './voices';
 
@@ -129,7 +134,8 @@ function narrateOutcome(outcome: NarratedOutcome, voice: Voice, say: Say): strin
       return `${flourish} (${outcomeLine(outcome)})`;
     }
     case 'discovery':
-      return `${say(voice.discovery, 'discovery')} ${outcome.clue}`;
+      // Its clue, or only its name when an NPC's words just said it (task #87).
+      return `${say(voice.discovery, 'discovery')} ${outcome.clue ?? `${outcome.name}.`}${handoutPointer(outcome)}`;
     case 'object':
       return outcome.to === 'open' || outcome.to === 'broken'
         ? `${say(voice.door, `door:${outcome.name}`, { object: outcome.name.toLowerCase(), state: outcome.to })} ${outcomeLine(outcome)}`

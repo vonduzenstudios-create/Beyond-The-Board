@@ -75,6 +75,13 @@ the same final numbers.
 5. `scene-sync` animates the miniature along the path and updates the revealed map; the UI reads
    the new view through signals.
 
+Doors and features on the board (task #90) come from `PlayerView.objects` the same way: the board
+draws a door on the edge between its two cells and leaves the map's wall out of that doorway; a
+concealed door is not in the view, so its edge stays a plain wall. A state change from an update
+(not a snapshot) swings the panel once every miniature has finished walking, away from the figure
+beside it. A click on a door or feature toggles its id as a target of the next action (the play
+model's chips); the session decides what that action does.
+
 ## Session model
 
 - State (`SessionState`, version 2): players; creatures with fixed-point positions, revisions,

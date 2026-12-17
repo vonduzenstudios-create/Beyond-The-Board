@@ -1,7 +1,15 @@
 import { METERS_PER_CELL } from '@btb/core';
 import type { Figure } from '@btb/content';
-import type { CreatureView } from '@btb/protocol';
-import type { GridCell, MapView } from '@btb/spatial';
+import type { CreatureView, ObjectView } from '@btb/protocol';
+import {
+  edgeCells,
+  gridMapFromView,
+  isFloor,
+  type EdgeKey,
+  type GridCell,
+  type GridMap,
+  type MapView,
+} from '@btb/spatial';
 import {
   CircleGeometry,
   Color,
@@ -15,7 +23,7 @@ import {
   Vector3,
   type Raycaster,
 } from 'three';
-import { cellCenterMeters } from '../coords';
+import { cellCenterMeters, positionToMeters } from '../coords';
 import { mergeParts } from '../geometry/parts';
 import { PRIMITIVES as P } from '../geometry/primitives';
 import type { SharedMaterials } from '../materials';
@@ -28,10 +36,14 @@ import {
 } from './board-transform';
 import { MapMesh } from './map-mesh';
 import { miniatureIdentity, MiniatureView } from './miniature-view';
+import { doorEdgeOf, DoorView, FeatureView, type ObjectHighlight } from './object-view';
 
 export type BoardPick =
   | { readonly kind: 'creature'; readonly entityId: string; readonly cell: GridCell | undefined }
+  | { readonly kind: 'object'; readonly objectId: string; readonly cell: GridCell | undefined }
   | { readonly kind: 'cell'; readonly cell: GridCell };
+
+type ObjectMarker = DoorView | FeatureView;
 
 const MAX_PATH_MARKERS = 256;
 const VALID = new Color('#6fe38a');
@@ -48,6 +60,15 @@ export class BoardView {
   private readonly frame = new Group();
   private readonly map: MapMesh;
   private readonly minis = new Map<string, MiniatureView>();
+  /** Where the view puts each creature (full-scale meters): the end of any move being walked. */
+  private readonly creaturePositions = new Map<string, Vector3>();
+  /** Visible doors and features, by object id, and what each was built from. */
+  private readonly objects = new Map<string, { view: ObjectMarker; identity: string }>();
+  private mapView: MapView | undefined;
+  private gridMap: GridMap | undefined;
+  private doorways = new Set<string>();
+  private hoveredObject: string | null = null;
+  private targetedObjects = new Set<string>();
   private readonly hover: Mesh;
   private readonly selection: Mesh;
   private readonly pathMarkers: InstancedMesh;
@@ -55,7 +76,6 @@ export class BoardView {
   private readonly hoverMaterial;
   private transform: BoardTransform = DEFAULT_BOARD_TRANSFORM;
   private fitScale = 1 / 60;
-  private mapView: MapView | undefined;
   /** Set by a world pack: the area to fit and centre instead of the whole map (ADR 0034). */
   private fitArea:
     { centerX: number; centerZ: number; width: number; depth: number; surface: number } | undefined;
@@ -100,8 +120,9 @@ export class BoardView {
   }
 
   setMap(view: MapView): void {
-    this.map.setView(view);
     this.mapView = view;
+    this.gridMap = gridMapFromView(view);
+    this.map.setView(view, this.doorways);
     this.applyFit();
   }
 
@@ -157,8 +178,10 @@ export class BoardView {
     figureFor: (creature: CreatureView) => Figure | undefined,
   ): void {
     const seen = new Set<string>();
+    this.creaturePositions.clear();
     for (const creature of creatures) {
       seen.add(creature.entityId);
+      this.creaturePositions.set(creature.entityId, positionToMeters(creature.position));
       const current = this.minis.get(creature.entityId);
       // Same creature, same look: nothing to rebuild. A changed template, faction or size (a
       // disguise seen through, or restored by an older snapshot) replaces the miniature in place.
@@ -180,6 +203,153 @@ export class BoardView {
       }
     }
     if (this.selected && !this.minis.has(this.selected)) this.setSelected(null);
+  }
+
+  /**
+   * Adds, updates and removes doors and features to match the view's objects: only what the player
+   * can see is drawn (a door still concealed is not in the view, and the map shows a plain wall).
+   * A changed state swings the door when `animate` is set, after any miniature still walking has
+   * arrived; a snapshot (`animate` false) sets it at once. Carried objects are not drawn.
+   */
+  syncObjects(objects: readonly ObjectView[], animate: boolean): void {
+    const seen = new Set<string>();
+    const doorways = new Set<string>();
+    for (const object of objects) {
+      const edge = doorEdgeOf(object);
+      const cell =
+        object.kind === 'feature' && object.carriedBy === undefined ? object.cells[0] : undefined;
+      if (!edge && !cell) continue;
+      seen.add(object.id);
+      if (edge) doorways.add(edge);
+      // A door keeps the side it swings to once drawn: opening it reveals the far room, and the
+      // panel must carry on swinging, not jump to a newly built door.
+      const identity = edge ? `door|${edge}` : `feature|${cell?.col},${cell?.row}`;
+      const current = this.objects.get(object.id);
+      if (current?.identity === identity) {
+        if (edge && current.view instanceof DoorView && object.state === 'open') {
+          // Opening now: swing away from whoever is next to it, from either side.
+          const side = current.view.currentState !== 'open' ? this.nearestSide(edge) : undefined;
+          if (side !== undefined) current.view.swingAwayFrom(side);
+        }
+        current.view.setState(object.state, animate);
+        continue;
+      }
+      current?.view.dispose();
+      let view: ObjectMarker;
+      if (edge) {
+        const door = new DoorView(object, edge, this.knownSide(edge), this.materials);
+        // Seen open already (a snapshot): it opened away from whoever is beside it, if anyone.
+        const side = object.state === 'open' ? this.nearestSide(edge) : undefined;
+        if (side !== undefined) door.swingAwayFrom(side, true);
+        view = door;
+      } else {
+        view = new FeatureView(object, cell!, this.materials);
+      }
+      this.objects.set(object.id, { view, identity });
+      this.frame.add(view.root);
+    }
+    for (const [id, entry] of this.objects) {
+      if (seen.has(id)) continue;
+      entry.view.dispose();
+      this.objects.delete(id);
+    }
+    if (!sameSet(doorways, this.doorways)) {
+      this.doorways = doorways;
+      if (this.mapView) this.map.setView(this.mapView, doorways);
+    }
+    this.applyObjectHighlights();
+  }
+
+  /** The object under the pointer, highlighted faintly; null for none. */
+  setObjectHover(objectId: string | null): void {
+    this.hoveredObject = objectId;
+    this.applyObjectHighlights();
+  }
+
+  /** Objects chosen as targets of the next action, highlighted strongly. */
+  setTargetedObjects(objectIds: readonly string[]): void {
+    this.targetedObjects = new Set(objectIds);
+    this.applyObjectHighlights();
+  }
+
+  /** A drawn door or feature, for tests and tooling. */
+  objectView(objectId: string): DoorView | FeatureView | undefined {
+    return this.objects.get(objectId)?.view;
+  }
+
+  /** Whether the grid is shown, for tests and tooling. */
+  get gridShown(): boolean {
+    return this.map.gridShown;
+  }
+
+  /** Wall edges currently drawn, for tests and tooling. */
+  get drawnWalls(): readonly string[] {
+    return this.map.drawnWalls;
+  }
+
+  /** World-space point at the middle of a drawn door or feature, a little above the floor. */
+  worldPointForObject(objectId: string, target = new Vector3()): Vector3 | undefined {
+    const view = this.objects.get(objectId)?.view;
+    if (!view) return undefined;
+    target.copy(view.root.position).setY(0.7);
+    return this.frame.localToWorld(target);
+  }
+
+  /**
+   * A transform that frames the revealed floor on the table at the current rotation: zoomed in as
+   * far as it fits. Used by the door preview so a room reads at a glance. `centre` is the table
+   * point (meters, table frame) to centre on, such as where the desktop camera looks; `side`
+   * keeps part of the table's width free and shifts the framed area away from it (positive: the
+   * desktop panel on the right of the screen).
+   */
+  framedTransform(
+    margin = 0.8,
+    centre: { readonly x: number; readonly z: number } = { x: 0, z: 0 },
+    side = 0,
+  ): BoardTransform {
+    const view = this.mapView;
+    if (!view) return this.transform;
+    let minCol = Infinity;
+    let maxCol = -Infinity;
+    let minRow = Infinity;
+    let maxRow = -Infinity;
+    view.rows.forEach((line, row) => {
+      for (let col = 0; col < line.length; col += 1) {
+        if (!this.gridMap || !isFloor(this.gridMap, { col, row })) continue;
+        minCol = Math.min(minCol, col);
+        maxCol = Math.max(maxCol, col + 1);
+        minRow = Math.min(minRow, row);
+        maxRow = Math.max(maxRow, row + 1);
+      }
+    });
+    if (!Number.isFinite(minCol)) return this.transform;
+    const width = (maxCol - minCol) * METERS_PER_CELL;
+    const depth = (maxRow - minRow) * METERS_PER_CELL;
+    const yaw = this.transform.yaw;
+    // The table's long axis is x; a rotated board swaps which extent lies along it.
+    const across = Math.abs(Math.cos(yaw));
+    const along = Math.abs(Math.sin(yaw));
+    const scale = fitToTableScale(
+      width * across + depth * along,
+      depth * across + width * along,
+      TABLE.length - TABLE.rim * 2 - Math.abs(centre.x) * 2,
+      TABLE.width - TABLE.rim * 2 - Math.abs(centre.z) * 2 - Math.abs(side),
+      margin,
+    );
+    const zoom = scale / this.fitScale;
+    // Centre of the framed area in the frame's coordinates, relative to the map's centre.
+    const cx = ((minCol + maxCol) / 2) * METERS_PER_CELL - (view.width * METERS_PER_CELL) / 2;
+    const cz = ((minRow + maxRow) / 2) * METERS_PER_CELL - (view.height * METERS_PER_CELL) / 2;
+    const s = this.fitScale * zoom;
+    const cos = Math.cos(yaw);
+    const sin = Math.sin(yaw);
+    return {
+      yaw,
+      zoom,
+      offsetX: -(cx * cos + cz * sin) * s + centre.x,
+      // Seen from the desktop seat, screen right is -z: a panel on the right pushes the room +z.
+      offsetZ: -(-cx * sin + cz * cos) * s + centre.z + side / 2,
+    };
   }
 
   /** Animates a committed move; `final` is the authoritative end state. */
@@ -231,6 +401,11 @@ export class BoardView {
     return this.frame.localToWorld(target);
   }
 
+  /** Whether a miniature is still walking a committed move (for tooling and tests). */
+  creatureWalking(entityId: string): boolean {
+    return this.minis.get(entityId)?.moving ?? false;
+  }
+
   /** World-space point at a miniature's base, if it is shown. */
   worldPointForCreature(entityId: string, target = new Vector3()): Vector3 | undefined {
     const mini = this.minis.get(entityId);
@@ -252,16 +427,30 @@ export class BoardView {
     this.applyTransform();
   }
 
-  /** Picks a miniature first, then a floor cell, along the raycaster's ray. */
+  /**
+   * Picks the nearest miniature, door or feature along the raycaster's ray, else a floor cell.
+   */
   pick(raycaster: Raycaster): BoardPick | null {
     const minis = [...this.minis.values()].map((mini) => mini.pickables);
     const creatureHit = raycaster.intersectObjects(minis, true)[0];
+    const objectHit = raycaster.intersectObjects(
+      [...this.objects.values()].flatMap((entry) => entry.view.pickables),
+      false,
+    )[0];
     const floor = this.map.floorMesh;
     const floorHit = floor ? raycaster.intersectObject(floor, false)[0] : undefined;
     const cell =
       floorHit?.instanceId !== undefined
         ? this.map.cellForInstance(floorHit.instanceId)
         : undefined;
+    const objectId: unknown = objectHit?.object.userData['objectId'];
+    if (
+      typeof objectId === 'string' &&
+      objectHit &&
+      (!creatureHit || objectHit.distance < creatureHit.distance)
+    ) {
+      return { kind: 'object', objectId, cell };
+    }
     const entityId: unknown = creatureHit?.object.userData['entityId'];
     if (typeof entityId === 'string') {
       return { kind: 'creature', entityId, cell: this.creatureCell(entityId) ?? cell };
@@ -271,7 +460,13 @@ export class BoardView {
 
   update(dt: number): void {
     this.time += dt;
-    for (const mini of this.minis.values()) mini.update(dt);
+    let walking = false;
+    for (const mini of this.minis.values()) {
+      mini.update(dt);
+      walking ||= mini.moving;
+    }
+    // A door the session opened swings once whoever walked up to it has arrived.
+    for (const { view } of this.objects.values()) view.update(dt, walking);
     const selected = this.selected ? this.minis.get(this.selected) : undefined;
     if (selected) {
       this.selection.position.copy(selected.root.position).setY(0.16);
@@ -282,6 +477,8 @@ export class BoardView {
   dispose(): void {
     for (const mini of this.minis.values()) mini.dispose();
     this.minis.clear();
+    for (const { view } of this.objects.values()) view.dispose();
+    this.objects.clear();
     this.map.dispose();
     this.hover.geometry.dispose();
     this.hoverMaterial.dispose();
@@ -298,10 +495,53 @@ export class BoardView {
     return { col: Math.floor(x / METERS_PER_CELL), row: Math.floor(z / METERS_PER_CELL) };
   }
 
+  /** The side of a doorway the player can see; the lower cell when both are known. */
+  private knownSide(edge: EdgeKey): 1 | -1 {
+    const [low, high] = edgeCells(edge);
+    const map = this.gridMap;
+    if (!map) return -1;
+    return isFloor(map, low) || !isFloor(map, high) ? -1 : 1;
+  }
+
+  /**
+   * The side of a doorway (+1 the higher cell, -1 the lower) of the nearest miniature within two
+   * cells of it, where the view puts it (the end of any move): whoever walked up to open it.
+   */
+  private nearestSide(edge: EdgeKey): 1 | -1 | undefined {
+    const [low, high] = edgeCells(edge);
+    const mid = cellCenterMeters(low).add(cellCenterMeters(high)).multiplyScalar(0.5);
+    const vertical = edge.endsWith(':e');
+    let best: { side: 1 | -1; distance: number } | undefined;
+    for (const position of this.creaturePositions.values()) {
+      const distance = Math.hypot(position.x - mid.x, position.z - mid.z);
+      if (distance > METERS_PER_CELL * 2.5 || (best && best.distance <= distance)) continue;
+      const along = vertical ? position.x - mid.x : position.z - mid.z;
+      best = { side: along >= 0 ? 1 : -1, distance };
+    }
+    return best?.side;
+  }
+
+  private applyObjectHighlights(): void {
+    for (const [id, { view }] of this.objects) {
+      const highlight: ObjectHighlight = this.targetedObjects.has(id)
+        ? 'target'
+        : this.hoveredObject === id
+          ? 'hover'
+          : 'none';
+      if (view.highlighted !== highlight) view.setHighlight(highlight);
+    }
+  }
+
   private applyTransform(): void {
     const scale = this.fitScale * this.transform.zoom;
     this.root.scale.setScalar(scale);
     this.root.rotation.y = this.transform.yaw;
     this.root.position.set(this.transform.offsetX, 0, this.transform.offsetZ);
   }
+}
+
+function sameSet(a: ReadonlySet<string>, b: ReadonlySet<string>): boolean {
+  if (a.size !== b.size) return false;
+  for (const value of a) if (!b.has(value)) return false;
+  return true;
 }
