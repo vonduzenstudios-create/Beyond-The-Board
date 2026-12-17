@@ -1,0 +1,478 @@
+{
+  "id": "copper-hen",
+  "name": "The Copper Hen",
+  "map": {
+    "layout": [
+      "####################################",
+      "####################################",
+      "####XXXXXPPPPPPPPPPPPPPPPPPPPPP#####",
+      "####X##############Q##########Z#####",
+      "####X##############Q##########Z#####",
+      "####X###########KKKKKKK###SSSSSSSSS#",
+      "####X###########KKKKKKK###SSSSSSSSS#",
+      "####X###########KKKKKKK###SSSSSSSSS#",
+      "####X###########KKKKKKK###SSSSSSSSS#",
+      "####X###########KKKKKKK###SSSSSSSSS#",
+      "####X###########KKKKKKK###SSSSSSSSS#",
+      "####X##############N######SSSSSSSSS#",
+      "####X##############N##########U#####",
+      "####X##############N##########U#####",
+      "####X##AAAAAAA##RRRRRRR###WWWWWWWWW#",
+      "####X##AAAAAAA##RRRRRRR###WWWWWWWWW#",
+      "####X##AAAAAAA##RRRRRRR###WWWWWWWWW#",
+      "####X##AAAAAAAGGRRRRRRREEEWWWWWWWWW#",
+      "####X##AAAAAAA##RRRRRRR###WWWWWWWWW#",
+      "####X##AAAAAAA##RRRRRRR###WWWWWWWWW#",
+      "####X##AAAAAAA##RRRRRRR###WWWWWWWWW#",
+      "#YYYYYYYYYHYY#######################",
+      "#YYYYYYYYYHYY#######################",
+      "#YYCCCCCCCCYY#######################",
+      "#YYCCCCCCCCYY#######################",
+      "#YYCCCCCCCCYY#######################",
+      "#YYCCCCCCCCYY#######################",
+      "#YYCCCCCCCCYY#######################",
+      "#YYCCCCCCCCYY#######################",
+      "#TTTTTTTTTTTT#######################",
+      "####################################"
+    ],
+    "regions": {
+      "C": {
+        "id": "common-room",
+        "name": "Common room"
+      },
+      "Y": {
+        "id": "rear-yard",
+        "name": "Rear yard"
+      },
+      "T": {
+        "id": "street",
+        "name": "Street"
+      },
+      "H": {
+        "id": "cellar-stairs",
+        "name": "Cellar stairs"
+      },
+      "A": {
+        "id": "cask-cellar",
+        "name": "Cask cellar"
+      },
+      "G": {
+        "id": "rat-gap",
+        "name": "Gap in the brickwork"
+      },
+      "R": {
+        "id": "receiving-hall",
+        "name": "Receiving hall"
+      },
+      "N": {
+        "id": "north-passage",
+        "name": "North passage"
+      },
+      "E": {
+        "id": "east-passage",
+        "name": "East passage"
+      },
+      "K": {
+        "id": "counting-room",
+        "name": "Counting room"
+      },
+      "W": {
+        "id": "workshop",
+        "name": "Locksmith's workshop"
+      },
+      "U": {
+        "id": "strongroom-passage",
+        "name": "Strongroom passage"
+      },
+      "S": {
+        "id": "strongroom",
+        "name": "Strongroom"
+      },
+      "P": {
+        "id": "treasurers-passage",
+        "name": "Treasurer's passage",
+        "secret": true
+      },
+      "Q": {
+        "id": "counting-room-spur",
+        "name": "Spur behind the counting room",
+        "secret": true
+      },
+      "Z": {
+        "id": "strongroom-spur",
+        "name": "Spur behind the strongroom",
+        "secret": true
+      },
+      "X": {
+        "id": "culvert",
+        "name": "Culvert",
+        "secret": true
+      }
+    },
+    "edges": [
+      {
+        "between": [
+          [10, 20],
+          [10, 21]
+        ],
+        "kind": "doorway"
+      },
+      {
+        "between": [
+          [15, 17],
+          [16, 17]
+        ],
+        "kind": "doorway"
+      },
+      {
+        "between": [
+          [25, 17],
+          [26, 17]
+        ],
+        "kind": "doorway"
+      },
+      {
+        "between": [
+          [8, 2],
+          [9, 2]
+        ],
+        "kind": "doorway"
+      },
+      {
+        "between": [
+          [19, 2],
+          [19, 3]
+        ],
+        "kind": "doorway"
+      },
+      {
+        "between": [
+          [30, 2],
+          [30, 3]
+        ],
+        "kind": "doorway"
+      },
+      {
+        "between": [
+          [1, 28],
+          [1, 29]
+        ],
+        "kind": "doorway"
+      },
+      {
+        "between": [
+          [2, 28],
+          [2, 29]
+        ],
+        "kind": "doorway"
+      },
+      {
+        "between": [
+          [11, 28],
+          [11, 29]
+        ],
+        "kind": "doorway"
+      },
+      {
+        "between": [
+          [12, 28],
+          [12, 29]
+        ],
+        "kind": "doorway"
+      },
+      {
+        "between": [
+          [10, 22],
+          [10, 23]
+        ],
+        "kind": "doorway"
+      },
+      {
+        "between": [
+          [7, 28],
+          [7, 29]
+        ],
+        "kind": "doorway"
+      },
+      {
+        "between": [
+          [4, 28],
+          [4, 29]
+        ],
+        "kind": "doorway"
+      },
+      {
+        "between": [
+          [9, 28],
+          [9, 29]
+        ],
+        "kind": "doorway"
+      },
+      {
+        "between": [
+          [13, 17],
+          [14, 17]
+        ],
+        "kind": "doorway"
+      },
+      {
+        "between": [
+          [19, 13],
+          [19, 14]
+        ],
+        "kind": "doorway"
+      },
+      {
+        "between": [
+          [19, 10],
+          [19, 11]
+        ],
+        "kind": "doorway"
+      },
+      {
+        "between": [
+          [22, 17],
+          [23, 17]
+        ],
+        "kind": "doorway"
+      },
+      {
+        "between": [
+          [30, 13],
+          [30, 14]
+        ],
+        "kind": "doorway"
+      },
+      {
+        "between": [
+          [30, 11],
+          [30, 12]
+        ],
+        "kind": "doorway"
+      },
+      {
+        "between": [
+          [4, 20],
+          [4, 21]
+        ],
+        "kind": "secret-door"
+      },
+      {
+        "between": [
+          [19, 4],
+          [19, 5]
+        ],
+        "kind": "secret-door"
+      },
+      {
+        "between": [
+          [30, 4],
+          [30, 5]
+        ],
+        "kind": "secret-door"
+      }
+    ]
+  },
+  "rooms": [
+    {
+      "regionId": "common-room",
+      "description": "The Copper Hen's common room: a bar faces two long tables, and a square hatch lies in the floor behind the bar. A job notice is pinned on a board beside the door.",
+      "gmNotes": "At supper (page 4). Mabel at the bar, Hilda buckling a battered breastplate. Something beneath the floor gives three quick scratches and both women look down. Meals and a safe rest are free. No shop, hidden valuables or combat here. The street door and two front windows are shut but unlatched. Upper lodgings and the kitchen are off the map; there is no secret way from the kitchen.",
+      "searchFinds": "Tables, benches, the bar, Mabel's supplies. Nothing hidden and nothing of value here."
+    },
+    {
+      "regionId": "rear-yard",
+      "description": "A muddy rear yard behind the inn, walled in by the bank. A stone drain cuts into the bank on the north side. Side paths run round both sides of the inn to the street.",
+      "lines": [
+        {
+          "when": {
+            "not": {
+              "object-state": ["yard-slab", "open"]
+            }
+          },
+          "text": "A few wet paw prints climb the bank of the drain and end halfway up a dry stone, where a crescent of bare earth shows that the weeds no longer meet its edge."
+        }
+      ],
+      "gmNotes": "The prints at the drain (inn A4) lead to the hidden slab (page 10). Looking closely at the drain, the prints or the stone reveals that the slab's lower edge pivots: no check. The yard is ordinary otherwise.",
+      "searchFinds": "Mud, a water butt, the drain with its paw prints. Nothing else of note."
+    },
+    {
+      "regionId": "street",
+      "description": "The street in front of the Copper Hen. Ordinary homes and the mill lie beyond.",
+      "gmNotes": "Off-map policy (page 20): the street leads to ordinary homes and the mill. The watch takes a report but arrives at dawn and supplies no help or lore."
+    },
+    {
+      "regionId": "cask-cellar",
+      "description": "A cask cellar: racks of casks flank a central aisle between the stairs and the back wall. A lamp burns by the west wall. A deep white streak of flour runs across the floor to a bin shoved hard against the east wall, beside a patch of crumbled brick.",
+      "lines": [
+        {
+          "when": {
+            "any": [
+              {
+                "state-is": ["cellar-rats", "raiding"]
+              }
+            ]
+          },
+          "text": "Something scrapes between the casks. A big rat drags a sack behind a cask while others freeze to watch you."
+        },
+        {
+          "when": {
+            "state-is": ["cellar-rats", "lured"]
+          },
+          "text": "The rats have drawn off the path and crowd round the food among the casks."
+        },
+        {
+          "when": {
+            "state-is": ["cellar-seal", "plugged"]
+          },
+          "text": "Loose bricks have been stacked into the gap in the east wall."
+        },
+        {
+          "when": {
+            "state-is": ["cellar-seal", "mortared"]
+          },
+          "text": "The gap in the east wall has been bricked up and mortared."
+        }
+      ],
+      "gmNotes": "Rats per the solo row (page 14): two giant cellar rats. If given space they care about food; a dropped portion of food draws them off the path for a minute. Cornered, they fight until they can retreat; their retreat east through the gap can show the way. Combat is outside the text trial: resolve aggression as a complication (rats flee east) and note it. A mallet and loose bricks beside the gap allow a temporary plug in ten minutes; keep track of which side everyone is on. The barrels are Mabel's; no cache here.",
+      "searchFinds": "Casks, the shifted flour bin, a mallet and loose bricks by the gap, Edmund's cap on the brick. No cache."
+    },
+    {
+      "regionId": "receiving-hall",
+      "description": "A receiving hall with an old guild emblem cut into the west wall. A long bench carries a row of little brass scales; a human skeleton sits propped against its leg, one hand inside an empty money bag. Doors lead north and east, and someone has drawn a chalk arrow with a doubled tail near the eastern one. A table stands in the southeast corner and crates in the southwest.",
+      "gmNotes": "Lamps here and in the office were lit by Oswald while fetching food; he uses the guild rooms every day. Anyone who listens at the east door hears a man complaining faintly only if the workshop doors are open. The skeleton is Bess, who died by the scales; the remains are inert. Fleeing rats reach a dead-end nest five feet deep through a low gap beneath the bench (Small creatures only): no treasure, route or extra combatants there.",
+      "searchFinds": "Six worthless brass counters and a bent guild badge on the southeast table; dry packing straw and two lengths of twine in the southwest crates. No loose coins and no trap."
+    },
+    {
+      "regionId": "counting-room",
+      "description": "A counting room. Three nests are carved into the edge of a heavy oak desk that has been wiped clean down to the grain; its lamp burns beside an old ledger and a much newer list of cheeses. Three little brass hens stand in a row on the desk's back edge. Empty binders fill the eastern shelves and a cabinet stands in the southwest corner.",
+      "lines": [
+        {
+          "when": {
+            "state-is": ["hens", "middle"]
+          },
+          "text": "The middle brass hen is pressed down."
+        },
+        {
+          "when": {
+            "state-is": ["hens", "middle-left"]
+          },
+          "text": "The middle and left brass hens are pressed down."
+        },
+        {
+          "when": {
+            "state-is": ["hens", "released"]
+          },
+          "text": "All three brass hens sit pressed down on the desk."
+        },
+        {
+          "when": {
+            "state-is": ["hens", "broken"]
+          },
+          "text": "The three brass hens have been wrenched off their catches."
+        }
+      ],
+      "gmNotes": "Optional mystery (page 8); nothing here gates the rescue. The wordplay on the plinth and the badge's numerals are independent clues to the order: middle, left, right. A wrong press resets all three with a cluck: no damage, no roll, no attempt limit. Looking for moving air or inspecting the north baseboard reveals the panel's seam without pressing anything. A short floorboard at I15 squeaks. Noisy work here reaches Oswald through the stonework after ten minutes. The desk and shelves are bolted down. No guard.",
+      "searchFinds": "Empty binders, the ledger and cheese list on the desk, a receipt book in the southwest cabinet. A squeaking floorboard near the middle of the room. Nothing else of value."
+    },
+    {
+      "regionId": "workshop",
+      "description": "A locksmith's workshop. An iron bracket juts out above the north door. Benches line the walls: brass rings and tools on the northwest bench, an empty strongbox with its hinges removed on the east side, a workbench in the southeast corner.",
+      "lines": [
+        {
+          "when": {
+            "all": [
+              {
+                "state-is": ["edmund-bonds", "tied"]
+              },
+              {
+                "state-is": ["warning-line", "armed"]
+              }
+            ]
+          },
+          "text": "A draught passes through the doorway, and somewhere ahead a little bell gives half a note."
+        }
+      ],
+      "gmNotes": "No fixed light (page 9). A taut ankle cord runs across the north door's approach (N24 to N26) to bells at N27. With light the bells are obvious: reveal the line on entry. Following the cord or feeling ahead with a pole finds it automatically. Only someone rushing in poor light who could still see it rolls DC 11 Wisdom (Perception). In darkness use touch. Crossing blindly rings the bells once (no damage) and, while Oswald is home, alerts him: set bells rung and Oswald alerted. On the first full ring he calls once, \"Edmund, are we expecting anyone?\"; if he has fled, nobody answers. Movement on the board does not ring them by itself: apply it at the next ruling. A shout from Edmund carries here through the north door; never through the further door to the receiving hall.",
+      "searchFinds": "Brass rings, a pry bar on the northwest bench (the only tool here that forces the box or the counting room panel), the empty strongbox, Edmund's canvas tool roll under the southeast workbench. No hidden gold."
+    },
+    {
+      "regionId": "strongroom",
+      "description": "A strongroom: a vaulted ceiling arches over a room built to hold a fortune. A cot fills the northeast corner, a low table holds supper in the southeast, and shelves line the west walls, hard cheese and lamp oil to the north and patched clothes to the south. A mat lies by the north wall. In the far east corner stands an iron-bound chest, and little tracks in the dust give it a wide berth.",
+      "lines": [
+        {
+          "when": {
+            "all": [
+              {
+                "state-is": ["chest-key", "in-lips"]
+              }
+            ]
+          },
+          "text": "A small brass key sticks out of the chest's lid."
+        },
+        {
+          "when": {
+            "all": [
+              {
+                "state-is": ["chest-key", "dropped"]
+              },
+              {
+                "holds-item": {
+                  "holder": "strongroom-chest",
+                  "item": {
+                    "kind": "key",
+                    "objectId": "floor-box"
+                  }
+                }
+              }
+            ]
+          },
+          "text": "A small brass key lies on the flagstones in front of the chest."
+        },
+        {
+          "when": {
+            "state-is": ["chest-hoard", "coughed-up"]
+          },
+          "text": "A wet heap lies before the chest: coins, a silver signet and a red stone."
+        },
+        {
+          "when": {
+            "state-is": ["edmund-bonds", "tied"]
+          },
+          "text": "A man is tied to a chair in his stocking feet."
+        },
+        {
+          "when": {
+            "state-is": ["oswald-whereabouts", "fled"]
+          },
+          "text": "Supper cools on the low table, and nobody sits opposite the chair."
+        }
+      ],
+      "gmNotes": "Edmund sits tied at G22 facing south; Oswald begins seated in Medium hybrid form at H25 watching the south door; the chest is at H29 (page 11). If warned, Oswald stands at F25, bedroll packed, looking south. If no one has interrupted, Edmund complains about Bernard and Oswald answers \"He's teething.\" On seeing the party Oswald asks how many more are coming: stop there. Untying Edmund takes an action next to him, no roll unless someone actively interferes. It takes no bargain to rescue him. If Oswald has fled he is gone: describe only those present; he no longer speaks, bargains or answers the bells. Bernard is an ordinary pet rat who flees danger. Nothing here is treasure except what the chest swallowed.",
+      "searchFinds": "Oswald's cot and bedroll, supper on the low table, hard cheese and lamp oil, patched clothes and a spare pair of spectacles, the mat by the north wall. Nothing else of value."
+    },
+    {
+      "regionId": "treasurers-passage",
+      "description": "A low passage of fitted stone. Cold air moves along it. No lamps.",
+      "gmNotes": "The hidden route (page 10). From B4 the passage runs east to B25; at B14 a spur reaches the back of the counting-room panel, at B25 a spur reaches the strongroom panel. Both panels have plain thumb bars on this side: opening one by hand is deliberate and quiet, a shove is audible in that room. While Oswald is home and unalerted, a spoon taps twice against a cup somewhere behind the wall. No random checks, patrols or treasure.",
+      "searchFinds": "Bare stone and dust. Nothing else."
+    },
+    {
+      "regionId": "counting-room-spur",
+      "description": "A short spur of the passage ends at the back of a wooden panel with a plain thumb bar.",
+      "searchFinds": "Bare stone and dust. Nothing else."
+    },
+    {
+      "regionId": "strongroom-spur",
+      "description": "A short spur of the passage ends at the back of a wooden panel with a plain thumb bar.",
+      "gmNotes": "While Oswald is home and unalerted, a spoon taps twice against a cup behind this panel (page 10).",
+      "searchFinds": "Bare stone and dust. Nothing else."
+    },
+    {
+      "regionId": "culvert",
+      "description": "A five-foot-wide stair and a long covered culvert of old stone, dry underfoot.",
+      "gmNotes": "105 ft of covered approach outside the room grid (page 20): passable both ways, no branches or contents. At the yard end a worn lever opens the slab from inside.",
+      "searchFinds": "Nothing: bare stone."
+    }
+  ]
+}
