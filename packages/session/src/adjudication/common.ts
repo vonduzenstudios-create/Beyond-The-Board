@@ -11,7 +11,14 @@ import {
 import type { PendingEvent } from '../handlers/types';
 import { stateRev, stateValue } from '../adventure-state';
 import { objectCellsNow } from '../access';
-import { creatureFootprint, distanceFeet, regionIdsOf } from '../knowledge';
+import { approachPlan } from '../approach';
+import {
+  creatureFootprint,
+  distanceFeet,
+  isCreatureVisibleToParty,
+  isObjectVisibleToParty,
+  regionIdsOf,
+} from '../knowledge';
 import {
   presenceKey,
   type AdjudicationRecord,
@@ -171,15 +178,14 @@ export function holds(
   }
 }
 
-/** Reach for handling an object and earshot for talking (`implementation`, ADR 0016). */
-export const INTERACT_RANGE_FEET = 10;
+/** Earshot for talking (`implementation`, ADR 0016). Reach for handling is `access.ts`. */
 export const SOCIAL_RANGE_FEET = 60;
 export const ASSIST_RANGE_FEET = 30;
 
 /**
  * The engine's preconditions for an intent: the actor is here and conscious, and each target is
  * in the same location (creatures conscious and within earshot for social intents; objects within
- * reach for `interact`). Checked when declared and again at every GM answer.
+ * reach, or a walk away in the actor's room, for `interact`). Checked when declared and again at every GM answer.
  */
 export function enginePreconditions(
   world: SessionWorld,
@@ -197,6 +203,12 @@ export function enginePreconditions(
       return fail('unknown-target', 'Choose someone or something else.');
     const creature = state.creatures[targetId];
     const object = world.adventure.objects.find((candidate) => candidate.id === targetId);
+    // Only an object the party can see can be picked (task #86): anything else is refused exactly
+    // as an id that does not exist, so a hidden thing's id is never confirmed. (Creatures keep
+    // their own rules: a voice may be called to someone heard but not seen.)
+    if (object && !targetVisible(world, state, targetId)) {
+      return fail('unknown-target', `Nothing called "${targetId}" is here.`);
+    }
     if (creature) {
       preconditions.push({ kind: 'present', entityId: targetId, locationId: actor.locationId });
       if (SOCIAL_INTENTS.has(intentType)) {
@@ -213,18 +225,44 @@ export function enginePreconditions(
         return fail('unknown-target', 'That is not here.');
       }
       if (intentType === 'interact') {
-        preconditions.push({
-          kind: 'within-range',
-          a: actor.entityId,
-          b: targetId,
-          feet: INTERACT_RANGE_FEET,
-        });
+        // Within reach, or a walk away inside the actor's room (task #86): the session walks the
+        // actor up to it when the action handles it. Not a straight line through walls: access as
+        // the map is now (ADR 0023), the same answer the consequence check gives.
+        // A door worked by a control is handled at the control when the door itself is out of
+        // reach: which one the action uses is the GM's ruling, checked again on its answer.
+        const approach = approachPlan(world, state, actor.entityId, object);
+        const control =
+          !approach.ok && object.mechanism?.at !== undefined
+            ? approachPlan(world, state, actor.entityId, object, true)
+            : undefined;
+        if (!approach.ok && !control?.ok) return fail('precondition-failed', approach.problem);
       }
     } else {
       return fail('unknown-target', `Nothing called "${targetId}" is here.`);
     }
   }
   return { ok: true, value: preconditions };
+}
+
+/**
+ * Whether the party can see this creature or object now: the same rule the player view uses
+ * (`projection.ts`), so nothing a player cannot see is selectable. A party member always is.
+ */
+export function targetVisible(world: SessionWorld, state: SessionState, id: string): boolean {
+  const creature = state.creatures[id];
+  if (creature)
+    return creature.faction === 'party' || isCreatureVisibleToParty(world, state, creature);
+  const object = world.adventure.objects.find((candidate) => candidate.id === id);
+  if (!object) return false;
+  const carrier = state.objects[id]?.carriedBy;
+  if (carrier) {
+    const holder = state.creatures[carrier];
+    return (
+      holder !== undefined &&
+      (holder.faction === 'party' || isCreatureVisibleToParty(world, state, holder))
+    );
+  }
+  return isObjectVisibleToParty(world, state, object);
 }
 
 /** A message explaining a failed precondition in words the player already knows. */

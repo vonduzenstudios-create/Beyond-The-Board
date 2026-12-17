@@ -545,6 +545,69 @@ describe('tracked resources (C5b)', () => {
   });
 });
 
+describe('aiming at a door from the words (task #86)', () => {
+  const hall = (reverse = false) => {
+    const objects = [
+      { id: 'door-a', name: 'Oak door' },
+      { id: 'door-b', name: 'Iron door' },
+      { id: 'window', name: 'Barred window' },
+      { id: 'table', name: 'Oak table' },
+    ];
+    return view({
+      creatures: [{ entityId: 'hero', name: 'Wren Ashford', position: { x: 360, y: 0, z: 360 } }],
+      objects: reverse ? [...objects].reverse() : objects,
+    } as unknown as Partial<PlayerView>);
+  };
+
+  for (const reverse of [false, true]) {
+    it(`selects only what the words name, never by a shared word ${reverse ? '(reversed)' : ''}`, () => {
+      const v = hall(reverse);
+      const aimed = (line: string) => suggestIntent(line, v).targetIds;
+      // Plain "the door": no guess; the GM's door ruling decides, or asks.
+      expect(aimed('I open the door')).toEqual([]);
+      expect(aimed('I open the oak door')).toEqual(['door-a']);
+      expect(aimed('I open the iron door')).toEqual(['door-b']);
+      expect(aimed('I open the window')).toEqual(['window']);
+      // "Oak" alone is not the oak door; "iron" alone is not the iron door.
+      expect(aimed('I open the drawer of the oak table')).toEqual(['table']);
+      expect(aimed('I rattle the iron bars')).toEqual([]);
+      // Ids are authoring terms the player never sees.
+      expect(aimed('I open door-b')).toEqual([]);
+      // A landmark is not the target (review of PR 94).
+      expect(aimed('I open the door beside the iron door')).toEqual([]);
+      expect(aimed('I open the door next to the oak door')).toEqual([]);
+      expect(aimed('I open the iron door beside the window')).toEqual(['door-b']);
+    });
+  }
+});
+
+describe('answering a question with a pick on the board (task #86)', () => {
+  it('sends the picked door with the answer, then clears the pick', () => {
+    const { model, sent } = setup(
+      view({
+        objects: [
+          { id: 'door-a', name: 'Wooden door' },
+          { id: 'door-b', name: 'Wooden door' },
+        ],
+        adjudication: {
+          adjudicationId: 4,
+          actorId: 'hero',
+          status: 'clarifying',
+          clarification: { question: 'Which door do you mean?' },
+        },
+      } as unknown as Partial<PlayerView>),
+    );
+    model.toggleTarget('door-b');
+    model.draft.value = 'This one.';
+    model.answer();
+    expect(sent.at(-1)).toEqual({
+      type: 'AnswerClarification',
+      payload: { adjudicationId: 4, text: 'This one.', targetIds: ['door-b'] },
+    });
+    expect(model.chosenTargets.value).toBeNull();
+  });
+});
+
 describe('room descriptions in the log (task #87)', () => {
   const room = (seq: number, regionName: string, text: string) => ({
     seq,

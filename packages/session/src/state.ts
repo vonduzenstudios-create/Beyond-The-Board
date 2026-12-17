@@ -198,7 +198,14 @@ export const AdjudicationRecordSchema = z.object({
       deadlineAt: z.number().int(),
     })
     .nullable(),
-  clarification: z.object({ question: z.string(), answer: z.string().optional() }).nullable(),
+  clarification: z
+    .object({
+      question: z.string(),
+      answer: z.string().optional(),
+      /** Picked on the board with the answer (task #86). */
+      answerTargetIds: z.array(z.string()).optional(),
+    })
+    .nullable(),
   check: CheckSpecSchema.nullable(),
   /** The authored interaction the ruling applies (ADR 0024, R3), if any. */
   interactionId: ContentIdSchema.nullable().default(null),

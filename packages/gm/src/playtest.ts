@@ -199,8 +199,11 @@ export class Playtest {
     return this.roll(adjudicationId, { method: 'manual', dice });
   }
 
-  answer(adjudicationId: number, text: string): SubmitResult {
-    return this.player({ type: 'AnswerClarification', payload: { adjudicationId, text } });
+  answer(adjudicationId: number, text: string, targetIds?: string[]): SubmitResult {
+    return this.player({
+      type: 'AnswerClarification',
+      payload: { adjudicationId, text, ...(targetIds ? { targetIds } : {}) },
+    });
   }
 
   move(col: number, row: number, characterId = 'hero'): SubmitResult {
