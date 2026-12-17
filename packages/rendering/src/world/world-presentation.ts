@@ -97,9 +97,20 @@ export class WorldPresentation {
     const radius = hall.portal.apothem / Math.cos(Math.PI / 8);
     const octagon = new CircleGeometry(radius, 8, Math.PI / 8);
     octagon.rotateX(-Math.PI / 2);
+    // Mark only glass visible past foreground furniture, before clearing map depth.
     const maskMaterial = new ShaderMaterial({
       vertexShader: 'void main(){gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-      // Reset depth only inside the octagon, in the existing stencil pass.
+      fragmentShader: 'void main(){gl_FragColor=vec4(0.);}',
+      colorWrite: false,
+      depthWrite: false,
+      stencilWrite: true,
+      stencilRef: STENCIL_REF,
+      stencilFunc: AlwaysStencilFunc,
+      stencilZPass: ReplaceStencilOp,
+    });
+    const resetMaterial = new ShaderMaterial({
+      vertexShader: 'void main(){gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+      // Reset depth only inside the octagon, where the glass passed the depth test.
       // Otherwise the far rail cuts through buildings as the map moves under it.
       fragmentShader: 'void main(){gl_FragColor=vec4(.012,.016,.03,1.);gl_FragDepth=1.;}',
       depthFunc: AlwaysDepth,
@@ -107,13 +118,16 @@ export class WorldPresentation {
       depthWrite: true,
       stencilWrite: true,
       stencilRef: STENCIL_REF,
-      stencilFunc: AlwaysStencilFunc,
-      stencilZPass: ReplaceStencilOp,
+      stencilFunc: EqualStencilFunc,
+      stencilWriteMask: 0,
     });
     this.mask = new Mesh(octagon, maskMaterial);
     this.mask.position.set(cx, cy, cz);
     this.mask.renderOrder = ORDER.mask;
     this.hall.add(this.mask);
+    const reset = new Mesh(octagon, resetMaterial);
+    reset.renderOrder = ORDER.mask + 1;
+    this.mask.add(reset);
     this.glass = new PortalGlass(hall.portal.center, hall.portal.apothem, STENCIL_REF);
     this.hall.add(this.glass.root);
 
@@ -337,6 +351,10 @@ export class WorldPresentation {
 
   dispose(): void {
     this.glass.dispose();
+    this.mask.geometry.dispose();
+    this.mask.traverse((mesh) => {
+      if (mesh instanceof Mesh && mesh.material instanceof ShaderMaterial) mesh.material.dispose();
+    });
     for (const { root } of this.scenes.values()) root.removeFromParent();
     this.board.portalMask = undefined;
     for (const id of this.doors.keys()) this.board.setPackObject(id, false);

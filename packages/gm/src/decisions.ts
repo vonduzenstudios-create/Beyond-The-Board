@@ -138,7 +138,8 @@ function copyWithout(root: unknown, paths: readonly Path[]): unknown {
  * field they mean to leave out (`"interactionId": null`). Where the schema rejects exactly such a
  * `null` on an object property, it is read as absent and the answer is checked again; it is kept
  * only if the whole answer then validates. A `null` the schema accepts is meaningful and never
- * touched, a `null` for a required field still fails, and nothing else is changed, so invalid
+ * touched, a `null` for a required field still fails. Haiku also sends an empty string for
+ * an absent top-level interactionId. Only that exact empty string is omitted. Nonempty invalid
  * ids, wrong kinds and malformed consequences fail as before. Deterministic, so a harmless
  * representation difference costs no further model call (ADR 0021; post-R4b live regression).
  */
@@ -158,14 +159,18 @@ export function parseDecision<S extends z.ZodType>(
     error = again.error;
   }
   for (let round = 0; round < 4; round += 1) {
-    const nulls = issuePaths(error.issues).filter(
+    const omitted = issuePaths(error.issues).filter(
       (path) =>
         path.length > 0 &&
-        valueAt(candidate, path) === null &&
+        (valueAt(candidate, path) === null ||
+          (schema === (AdjudicationDecisionSchema as z.ZodType) &&
+            path.length === 1 &&
+            path[0] === 'interactionId' &&
+            valueAt(candidate, path) === '')) &&
         typeof path.at(-1) === 'string' &&
         !Array.isArray(valueAt(candidate, path.slice(0, -1))),
     );
-    const unique = [...new Map(nulls.map((path) => [path.map(String).join('.'), path])).values()];
+    const unique = [...new Map(omitted.map((path) => [path.map(String).join('.'), path])).values()];
     if (unique.length === 0) break;
     candidate = copyWithout(candidate, unique);
     normalized.push(...unique.map((path) => path.map(String).join('.')));

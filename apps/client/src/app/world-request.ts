@@ -5,6 +5,8 @@ import type { PlayerView } from '@btb/protocol';
 export class WorldRequest {
   private key: string | undefined;
   private generation = 0;
+  private previous: PlayerView | undefined;
+  private token: string | undefined;
   begin(view: PlayerView | undefined, token: string | undefined) {
     const key =
       view && token
@@ -17,8 +19,23 @@ export class WorldRequest {
           ])
         : undefined;
     if (key === this.key) return;
+    const before = this.previous;
+    const expansion = !!(
+      view &&
+      token &&
+      token === this.token &&
+      before &&
+      before.sessionId === view.sessionId &&
+      before.location.id === view.location.id &&
+      before.location.map.regions.every((old) =>
+        view.location.map.regions.some((r) => r.id === old.id),
+      ) &&
+      before.objects.every((old) => view.objects.some((o) => o.id === old.id))
+    );
+    this.previous = view;
+    this.token = token;
     this.key = key;
     const sequence = ++this.generation;
-    return { current: () => sequence === this.generation, load: !!key };
+    return { expansion, current: () => sequence === this.generation, load: !!key };
   }
 }

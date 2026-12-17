@@ -597,7 +597,39 @@ export function escortText(
   return `${npc} no longer goes with ${leader}${why[item.reason ?? 'released']}.`;
 }
 
+export function currentRegion(view: PlayerView, actor: string | undefined) {
+  const me = view.creatures.find((c) => c.entityId === actor);
+  return me && regionAt(view, me.position);
+}
+
+type VisibleObject = PlayerView['objects'][number];
+
+function doorDestination(view: PlayerView, actor: string | undefined, door: VisibleObject) {
+  const here = currentRegion(view, actor);
+  if (!here || (door.state !== 'open' && door.state !== 'broken')) return;
+  const sides = door.cells.map((cell) => ({
+    cell,
+    id: regionAt(view, { x: cell.col * CELL_UNITS, z: cell.row * CELL_UNITS }),
+  }));
+  if (!sides.some((side) => side.id === here)) return;
+  const other = sides.find((side) => side.id && side.id !== here);
+  if (!other) return;
+  return {
+    cell: other.cell,
+    name: view.location?.map.regions.find((r) => r.id === other.id)?.name,
+  };
+}
+
+export function doorAction(view: PlayerView, actor: string | undefined, door: VisibleObject) {
+  if (door.state === 'locked') return door.name + ' (locked)';
+  if (door.state !== 'open' && door.state !== 'broken') return 'Open ' + door.name;
+  const to = doorDestination(view, actor, door)?.name;
+  return to ? 'Go to ' + to + ' via ' + door.name : 'Walk through ' + door.name;
+}
+
 export interface PlayModel {
+  readonly travel: (id: string) => void;
+  readonly prepareAction: (text: string, target?: string) => boolean;
   readonly draft: Signal<string>;
   /** Null: follow the suggestion. */
   readonly chosenIntent: Signal<IntentType | null>;
@@ -626,6 +658,7 @@ export interface PlayModel {
   readonly canSkip: ReadonlySignal<boolean>;
   readonly hostNow: () => number;
   readonly toggleTarget: (id: string) => void;
+  readonly useDoor: (id: string, actor?: string) => void;
   readonly declare: () => void;
   readonly answer: () => void;
   readonly rollVirtual: () => void;
@@ -935,6 +968,72 @@ export function createPlayModel(deps: PlayDeps): PlayModel {
       if (current.has(id)) current.delete(id);
       else current.add(id);
       chosenTargets.value = [...current].slice(0, 3);
+    },
+    travel(id) {
+      const current = view();
+      const actor = actorId.value;
+      if (
+        !current ||
+        !actor ||
+        blocked.value ||
+        current.encounter ||
+        currentRegion(current, actor) === id ||
+        !current.location.map.regions.some((r) => r.id === id)
+      )
+        return;
+      deps.submit({ type: 'EnterRegion', payload: { characterId: actor, regionId: id } });
+    },
+    prepareAction(text, target) {
+      const current = view();
+      if (
+        !current ||
+        !actorId.value ||
+        !text.trim() ||
+        draft.value.trim() ||
+        blocked.value ||
+        clarification.value ||
+        rollPrompt.value
+      )
+        return false;
+      if (target && !current.objects.some((o) => o.id === target && o.carriedBy === actorId.value))
+        return false;
+      draft.value = text;
+      chosenRoute.value = 'intent';
+      chosenIntent.value = 'interact';
+      chosenTargets.value = target ? [target] : null;
+      return true;
+    },
+    useDoor(id, actor = actorId.value) {
+      const current = view();
+      if (!current || !actor || !current.you.characterIds.includes(actor)) return;
+      const door = current.objects.find((o) => o.id === id && o.kind === 'door');
+      if (!door) return;
+      if (blocked.value || current.encounter) {
+        ui.notify(blocked.value ?? 'Use your combat actions during a fight.');
+        return;
+      }
+      if (door.state === 'locked') {
+        ui.notify('Locked. Tell the GM how you want to get through.');
+        return;
+      }
+      if (door.state === 'open' || door.state === 'broken') {
+        const destination = doorDestination(current, actor, door)?.cell;
+        if (!destination) {
+          ui.notify('Walk closer to the doorway to cross it.');
+          return;
+        }
+        deps.submit({ type: 'MoveCharacter', payload: { characterId: actor, destination } });
+        return;
+      }
+      deps.submit({
+        type: 'DeclareIntent',
+        payload: {
+          actorId: actor,
+          intentType: 'interact',
+          targetIds: [id],
+          text: 'I open the ' + door.name.toLowerCase() + '.',
+        },
+      });
     },
     declare() {
       const text = draft.value.trim();

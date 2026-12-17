@@ -57,6 +57,7 @@ export function Hud({
           </button>
         )}
       </span>
+      {!ui.server.value && <span class="hud__model">Free · Scripted GM</span>}
       {ui.server.value && (
         <GmModel
           ui={ui}

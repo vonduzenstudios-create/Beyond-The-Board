@@ -261,7 +261,18 @@ export async function bootstrap({
     scene.board,
     ui,
     client,
-    (objectId) => play.toggleTarget(objectId),
+    (objectId) => {
+      const view = ui.view.value;
+      if (
+        !view?.encounter &&
+        !play.draft.value.trim() &&
+        !play.clarification.value &&
+        view?.you.characterIds.length === 1 &&
+        view.objects.some((o) => o.id === objectId && o.kind === 'door')
+      )
+        play.useDoor(objectId);
+      else play.toggleTarget(objectId);
+    },
     combat,
   );
   const pointer = new DesktopPointer(canvas, scene.camera, interaction);
@@ -309,6 +320,7 @@ export async function bootstrap({
     },
   );
   const walk = new WalkMode({
+    useDoor: (id, actor) => play.useDoor(id, actor),
     cameraReady,
     scene,
     ui,
@@ -337,6 +349,7 @@ export async function bootstrap({
   const enter = gate?.querySelector('button');
   const gated = published || invited;
   if (!gated) gate?.remove();
+  if (invited) gate?.querySelector('#haiku-help')?.remove();
   const installWorld = (pack: LoadedWorldPack, reset = true): void => {
     const world = new WorldPresentation(pack, scene.board);
     scene.useWorld(world);
@@ -347,7 +360,10 @@ export async function bootstrap({
     orbit.setEnabled(false);
     const { seat, arrival: entrance } = pack.manifest.hall;
     const sit = (): void => {
-      if (desktop()) portal.attach(world, reset);
+      if (walk.active) {
+        world.setWalking(true);
+        portal.suspend(true);
+      } else if (desktop()) portal.attach(world, reset);
       pointer.setEnabled(desktop());
       ui.arriving.value = false;
     };
@@ -415,10 +431,13 @@ export async function bootstrap({
         view && token ? JSON.stringify([view.sessionId, view.location.id, token]) : undefined;
       const sameLocation = !!location && location === framedLocation;
       if (!sameLocation) framedLocation = undefined;
-      walk.exit();
+      // Keep the existing projection while loading newly discovered scenery. A revoked
+      // token or a shrinking projection must still clear immediately.
+      const preserve = sameLocation && request.expansion && !!scene.worldPresentation;
+      if (!preserve) walk.exit();
       arrival = undefined;
       ui.arriving.value = false;
-      if (scene.worldPresentation) {
+      if (!preserve && scene.worldPresentation) {
         portal.detach();
         scene.clearWorld();
         orbit.setDistanceLimits(0.5, 6);
@@ -434,6 +453,7 @@ export async function bootstrap({
             if (invited) failedWorld(new Error('World unavailable'));
             return;
           }
+          if (preserve) scene.clearWorld();
           installWorld(pack, !sameLocation);
           framedLocation = location;
         })
@@ -700,7 +720,9 @@ export async function bootstrap({
       enter.textContent =
         invited && model?.paid && model.profile === 'haiku'
           ? 'Enter the hall with Haiku'
-          : 'Enter the hall';
+          : published
+            ? 'Enter the hall · Free scripted GM'
+            : 'Enter the hall';
       enter.disabled = false;
     }
     perf.endFrame(performance.now(), renderer);
