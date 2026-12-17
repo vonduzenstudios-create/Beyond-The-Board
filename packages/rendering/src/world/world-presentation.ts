@@ -170,10 +170,10 @@ export class WorldPresentation {
     return this.pack.manifest;
   }
 
-  /** Shows the pack's own GM figure only for the GMs it stands for. */
+  /** Aldric welcomes the party before selection. A saved choice still takes precedence. */
   showsGameMaster(gameMasterId: string | null | undefined): boolean {
     const gm = this.pack.manifest.hall.gameMaster;
-    const shown = !!gameMasterId && !!gm?.stands.includes(gameMasterId);
+    const shown = !!gm?.stands.includes(gameMasterId ?? 'aldric');
     if (this.gameMasterNode) this.gameMasterNode.visible = shown;
     return shown;
   }

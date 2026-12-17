@@ -125,15 +125,16 @@ export class GameClient {
           );
           return;
         }
-        this.ui.connection.value = 'connected';
         this.hostOffset = message.hostTime - Date.now();
         if (this.sessionId !== undefined && this.sessionId !== message.view.sessionId) {
+          this.ui.connection.value = 'connecting';
           this.sessionId = message.view.sessionId;
           for (const listener of this.sessionListeners) listener();
           return;
         }
         this.sessionId = message.view.sessionId;
         this.publish({ view: message.view, events: [], snapshot: true });
+        this.ui.connection.value = 'connected';
         return;
       case 'update':
         this.hostOffset = message.hostTime - Date.now();

@@ -1,6 +1,6 @@
 import type { GameMasterProfile } from '@btb/content';
 
-/** Placeholder portrait built from the GM's palette until painted portraits exist. */
+/** Show Aldric's portrait, with a palette monogram for other GMs. */
 export function Portrait({
   profile,
   size = 64,
@@ -8,6 +8,15 @@ export function Portrait({
   readonly profile: GameMasterProfile;
   readonly size?: number;
 }) {
+  if (profile.id === 'aldric')
+    return (
+      <div
+        role="img"
+        aria-label="Aldric the Lawgiver"
+        class="portrait portrait--aldric"
+        style={{ width: `${size}px`, height: `${size}px` }}
+      />
+    );
   const { primary, secondary, accent } = profile.presentation.figure.palette;
   return (
     <div

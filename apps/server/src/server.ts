@@ -22,6 +22,7 @@ import {
 } from '@btb/session';
 import { WebSocketServer, type WebSocket } from 'ws';
 import { durableSession, type DurableSession } from './durable-session';
+import { inviteSpend, type InviteHub } from './invite-hub';
 import { unplayableReason } from './players';
 import { worldFileHandler } from './world-files';
 import type { ServerGm } from './gm/runtime';
@@ -63,6 +64,13 @@ export interface GameServerOptions {
   readonly port: number;
   /** Interface to listen on. Defaults to loopback: there is no player authentication yet. */
   readonly hostname?: string;
+  /** One independently saved game, served only via the authenticated playtest listener. */
+  readonly invitation?: {
+    readonly hub: InviteHub;
+    readonly owner?: boolean;
+    readonly key: string;
+    readonly adventureId: string;
+  };
   /**
    * Browser origins allowed to connect, so that an unrelated web page cannot open a socket to a
    * server on this machine. Requests without an Origin header (non-browser clients) are allowed.
@@ -172,17 +180,25 @@ export async function startGameServer(options: GameServerOptions): Promise<GameS
   // Titles only: a client learns nothing else about an adventure until it plays it (ADR 0024 §6).
   // An adventure with no party characters is not offered: nobody could play it.
   const adventures: AdventureChoice[] = [...options.content.adventures.values()]
-    .filter((adventure) => partyCharacterIds(adventure).length > 0)
+    .filter(
+      (adventure) =>
+        (!options.invitation || adventure.id === options.invitation.adventureId) &&
+        partyCharacterIds(adventure).length > 0,
+    )
     .map((adventure) => ({ id: adventure.id, title: adventure.title }))
     .sort((a, b) => a.title.localeCompare(b.title) || a.id.localeCompare(b.id));
   const sendInfo = (socket: WebSocket): void => {
     if (options.gm) {
+      const info = options.gm.info();
       sendRaw(
         socket,
         encodeMessage({
           type: 'server-info',
           info: {
-            ...options.gm.info(),
+            ...info,
+            ...(options.invitation && !options.invitation.owner
+              ? { spend: inviteSpend(info.spend) }
+              : {}),
             adventures,
             ...(options.worldsRoot ? { worldToken: sockets.get(socket)?.token } : {}),
           },
@@ -219,6 +235,13 @@ export async function startGameServer(options: GameServerOptions): Promise<GameS
       result = openStoredSession(options.sessionDir, storeOptions);
     }
     if (!result.ok) throw new RecoveryError(result.problems);
+    if (
+      options.invitation &&
+      result.session.getState().adventureId !== options.invitation.adventureId
+    ) {
+      result.store.close();
+      throw new SetupError('This save belongs to a different adventure.');
+    }
     const responses = openResponseStore(options.sessionDir);
     if (!responses.ok) {
       result.store.close();
@@ -243,8 +266,12 @@ export async function startGameServer(options: GameServerOptions): Promise<GameS
       host,
       responses.store,
       session.getState().sessionId,
-      !created,
+      // The invitation host recovers the shared ledger once, before any GM starts.
+      !created && !options.invitation,
       diagnosticsWriter(options.sessionDir),
+      options.invitation
+        ? () => [...sockets.keys()].some((socket) => socket.readyState === socket.OPEN)
+        : undefined,
     );
     return {
       slot: { session, store: result.store, host, responses: responses.store, ticker },
@@ -287,6 +314,7 @@ export async function startGameServer(options: GameServerOptions): Promise<GameS
     // Players joining a halted session can still read their view, and are told why commands fail.
     if (slot.session.haltedBy !== null) sendRaw(socket, pausedNotice);
     sendInfo(socket);
+    if (options.invitation) options.gm?.playerJoined();
   };
 
   const newGame = (fresh: GameSession): void => {
@@ -370,7 +398,7 @@ export async function startGameServer(options: GameServerOptions): Promise<GameS
     response.end(`Connect with a WebSocket to ${PLAY_PATH}?player=<id>\n`);
   });
 
-  http.on('upgrade', (request: IncomingMessage, socket: Duplex, head: Buffer) => {
+  const upgrade = (request: IncomingMessage, socket: Duplex, head: Buffer): void => {
     const refuse = (status: number, reason: string): void => {
       socket.end(`HTTP/1.1 ${status} ${reason}\r\nConnection: close\r\n\r\n`);
     };
@@ -406,19 +434,28 @@ export async function startGameServer(options: GameServerOptions): Promise<GameS
       });
       ws.on('error', (error) => console.warn('[btb] socket error', error.message));
     });
-  });
+  };
 
-  await new Promise<void>((resolve, reject) => {
-    http.once('error', reject);
-    http.listen(options.port, options.hostname ?? '127.0.0.1', () => {
-      http.off('error', reject);
-      resolve();
+  let unmount: (() => void) | undefined;
+  if (options.invitation) {
+    unmount = options.invitation.hub.mount(options.invitation.key, {
+      upgrade,
+      serveWorldFile,
+      hasToken: (token) => [...sockets.values()].some((s) => s.token === token),
     });
-  });
-
+  } else {
+    http.on('upgrade', upgrade);
+    await new Promise<void>((resolve, reject) => {
+      http.once('error', reject);
+      http.listen(options.port, options.hostname ?? '127.0.0.1', () => {
+        http.off('error', reject);
+        resolve();
+      });
+    });
+  }
   let closing: Promise<void> | undefined;
   return {
-    port: (http.address() as AddressInfo).port,
+    port: options.invitation?.hub.port ?? (http.address() as AddressInfo).port,
     get host() {
       return slot.host;
     },
@@ -428,10 +465,11 @@ export async function startGameServer(options: GameServerOptions): Promise<GameS
     opened,
     close() {
       closing ??= (async () => {
+        unmount?.();
         unsubscribeInfo?.();
         for (const socket of sockets.keys()) socket.terminate();
         await new Promise<void>((resolve) => wss.close(() => resolve()));
-        await new Promise<void>((resolve) => http.close(() => resolve()));
+        if (http.listening) await new Promise<void>((resolve) => http.close(() => resolve()));
         closeSlot(slot);
       })();
       return closing;

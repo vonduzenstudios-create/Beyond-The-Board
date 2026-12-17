@@ -93,6 +93,36 @@ The hosted test build can use a server on your PC, so nothing else needs to run 
 
 Without `?server=...` the Pages build plays in the browser with the mock GM, as before.
 
+### Windows invitation playtest
+
+Double-click `Start-Haiku-Playtest.cmd` in a complete checkout with dependencies installed,
+the Ratcatcher world pack, Anthropic credentials and an active Haiku round in the local GM
+configuration. This opt-in host uses the same installation's `.data/server` ledger and existing
+limits. Close any other host using that ledger first. It checks the configured model with the
+token counter before accepting players. No fallback provider is offered. Starting or resuming
+a game in this mode can spend API credits. The introduction uses the recorded Aldric lines.
+The default Pages address without an invite still runs locally with the mock GM.
+
+1. Leave the Windows host window running. On first use it downloads the official Windows x64
+   cloudflared 2026.12.1 release to local application data and checks its SHA-256 before use.
+   A temporary Cloudflare Quick Tunnel forwards only the invitation listener. It is a third-party
+   testing service that carries game traffic, including player text. The API key stays on the host.
+2. Use **Play on this PC** for your own game and allow browser access to the local connection.
+   Copy a different link for each tester. Anyone with a link can play that slot and use the
+   shared budget until you stop hosting. Send privately and keep each slot with its original
+   tester. Reusing a slot resumes that person's save.
+3. Use **Stop hosting** to close the listener. On restart, issue fresh links for the same slots.
+   If an invite is incomplete, expired or the tunnel is unavailable, check the host and resend
+   the entire current link including its fragment.
+
+The host mounts five independent sessions on one listener. The browser supplies a random key
+in the WebSocket handshake, never in HTTP request URLs. The existing scene token remains
+specific to a connected player and their revealed world. Games have separate journals and
+recordings under `sessions/invited-0` through `sessions/invited-4`. One process recovers the
+ledger before starting any GM. All five count against the same concurrent, rate, round, daily
+and monthly limits. The session limit still applies per playthrough. This is a playtest
+invitation mechanism, not a persistent identity system.
+
 ## 3. Limits and records
 
 GM context settings (ADR 0024, R4b) go in the same file's `orchestrator` block and default when

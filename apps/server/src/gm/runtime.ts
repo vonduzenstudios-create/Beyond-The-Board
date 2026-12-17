@@ -47,6 +47,7 @@ export class ServerGm {
   private profileId: string;
   private provider: GmProvider;
   private orchestrator: GmOrchestrator | undefined;
+  private canStartStage: () => boolean = () => true;
   private host: SessionHost | undefined;
   private responses: ResponseStore | undefined;
   private diagnostics: ((entry: GmDiagnostic, profile: string) => void) | undefined;
@@ -112,8 +113,10 @@ export class ServerGm {
     sessionId: string,
     recover: boolean,
     diagnostics?: (entry: GmDiagnostic, profile: string) => void,
+    canStartStage: () => boolean = () => true,
   ): void {
     this.detach();
+    this.canStartStage = canStartStage;
     this.host = host;
     this.responses = responses;
     this.diagnostics = diagnostics;
@@ -137,10 +140,16 @@ export class ServerGm {
     this.orchestrator.notify();
   }
 
+  /** A saved pending stage may now proceed. The original orchestrator retains all reservations. */
+  playerJoined(): void {
+    this.orchestrator?.notify();
+  }
+
   private createOrchestrator(): GmOrchestrator {
     if (!this.host || !this.responses) throw new Error('No session is attached.');
     return new GmOrchestrator(hostPort(this.host), {
       provider: this.provider,
+      canStartStage: this.canStartStage,
       clock: this.options.clock,
       spend: this.ledger,
       responses: this.responses,

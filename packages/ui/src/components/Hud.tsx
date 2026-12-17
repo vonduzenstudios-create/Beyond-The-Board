@@ -126,11 +126,12 @@ function GmModel({
   const info = ui.server.value;
   if (!info) return null;
   const { gm, spend } = info;
-  const spendTitle =
-    `This session ${usd(spend.sessionUsd)} of ${usd(spend.sessionLimitUsd)}, ` +
-    `today ${usd(spend.dayUsd)} of ${usd(spend.dailyLimitUsd)}, ` +
-    `this month ${usd(spend.monthUsd)} of ${usd(spend.monthlyLimitUsd)}` +
-    (spend.unknownUsd > 0 ? `, ${usd(spend.unknownUsd)} with unknown outcome` : '');
+  const spendTitle = !('dayUsd' in spend)
+    ? 'Cost of this game. The host manages the shared playtest budget.'
+    : `This session ${usd(spend.sessionUsd)} of ${usd(spend.sessionLimitUsd)}, ` +
+      `today ${usd(spend.dayUsd)} of ${usd(spend.dailyLimitUsd)}, ` +
+      `this month ${usd(spend.monthUsd)} of ${usd(spend.monthlyLimitUsd)}` +
+      (spend.unknownUsd > 0 ? `, ${usd(spend.unknownUsd)} with unknown outcome` : '');
   return (
     <span class="hud__model">
       <label>
@@ -159,7 +160,9 @@ function GmModel({
       </label>
       {gm.paid && (
         <span class="hud__spend" title={spendTitle}>
-          AI today {usd(spend.dayUsd)} / {usd(spend.dailyLimitUsd)}
+          {'dayUsd' in spend
+            ? `AI today ${usd(spend.dayUsd)} / ${usd(spend.dailyLimitUsd)}`
+            : `AI this game ${usd(spend.sessionUsd)}`}
         </span>
       )}
     </span>

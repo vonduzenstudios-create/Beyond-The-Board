@@ -6,7 +6,16 @@ import type { Transport } from './transport';
  * Messages sent while disconnected wait and go out on reconnect: commands carry ids, and the
  * server's command ledger answers a repeated id with its first result instead of running it again.
  */
+/** A launch-scoped capability. The fragment stays out of HTTP URLs and referrers. */
+export function inviteProtocols(hash: string): string[] | undefined {
+  const match = /^#btb=([a-zA-Z0-9_-]{43})$/.exec(hash);
+  return match ? ['btb-v1', match[1]!] : undefined;
+}
+
 export interface WebSocketTransportEvents {
+  readonly protocols?: string[];
+  /** Invite sessions must never replay offline input, even while waiting for a fresh welcome. */
+  readonly readyToSend?: () => boolean;
   readonly onOpen?: () => void;
   readonly onDrop?: (willRetry: boolean) => void;
 }
@@ -30,7 +39,7 @@ export class WebSocketTransport implements Transport {
   }
 
   private open(): void {
-    const socket = new WebSocket(this.url);
+    const socket = new WebSocket(this.url, this.events.protocols);
     this.socket = socket;
     socket.addEventListener('open', () => {
       this.attempt = 0;
@@ -52,6 +61,11 @@ export class WebSocketTransport implements Transport {
   }
 
   send(raw: string, immediateOnly = false): void {
+    if (
+      this.events.readyToSend &&
+      (this.socket?.readyState !== WebSocket.OPEN || !this.events.readyToSend())
+    )
+      return;
     if (this.socket?.readyState === WebSocket.OPEN) this.socket.send(raw);
     else if (!immediateOnly && this.queue.length < MAX_QUEUED) this.queue.push(raw);
   }
