@@ -49,6 +49,19 @@ export const GameMasterSelectedEventSchema = event(
   z.object({ gameMasterId: ContentIdSchema, previousGameMasterId: ContentIdSchema.nullable() }),
 );
 
+/**
+ * A party slot is now played as another eligible character (slice S3). Same entity, same place;
+ * anything tracked for the previous character is cleared.
+ */
+export const CharacterChosenEventSchema = event(
+  'CharacterChosen',
+  z.object({
+    characterId: ContentIdSchema,
+    templateId: ContentIdSchema,
+    previousTemplateId: ContentIdSchema,
+  }),
+);
+
 export const CampaignSettingsChangedEventSchema = event(
   'CampaignSettingsChanged',
   z.object({ overrides: CampaignSettingOverridesSchema }),
@@ -505,6 +518,7 @@ export const QueuedActionReleasedEventSchema = event(
 
 export const GameEventSchema = z.discriminatedUnion('type', [
   GameMasterSelectedEventSchema,
+  CharacterChosenEventSchema,
   CampaignSettingsChangedEventSchema,
   CreatureMovedEventSchema,
   RegionsRevealedEventSchema,
