@@ -2,8 +2,6 @@ import type { Interaction, InteractiveObject } from '@btb/content';
 import { objectBlocksPassage, type ActionPurpose, type ConsequenceInput } from '@btb/rules';
 import {
   shownName,
-  escortWilling,
-  escortRestrained,
   approachPlan,
   availableInteractions,
   isCreatureVisibleToParty,
@@ -59,7 +57,6 @@ import type { AdjudicationDecisionInput } from './decisions';
 
 export interface LocalRuling {
   readonly rule:
-    | 'improvised-fire'
     | 'invitation'
     | 'look'
     | 'mechanism'
@@ -262,7 +259,10 @@ function interactionRuling(
     },
   );
   const interaction = fits.length === 1 ? fits[0] : undefined;
-  if (!interaction) return undefined;
+  return interaction && authoredRuling(state, interaction);
+}
+
+function authoredRuling(state: SessionState, interaction: Interaction): LocalRuling | undefined {
   if (interaction.resolution !== 'no-roll') {
     if (interactionSucceeded(state, interaction.id)) return undefined;
     return {
@@ -939,29 +939,31 @@ export function localRuling(
   const text = lower(`${record.text} ${record.clarification?.answer ?? ''}`);
   const aimsAtCreature = record.targetIds.some((id) => state.creatures[id] !== undefined);
 
-  // Resolve a direct invitation to an authored companion without asking a model to
-  // guess whether the NPC can follow. The session still checks reach and willingness.
+  // A status question never starts an escort. A direct invitation can only cite
+  // an available authored invitation, including its check and all side effects.
   const target = record.targetIds.length === 1 ? state.creatures[record.targetIds[0]!] : undefined;
-  const addressee = target && lower(shownName(world, state, target)).split(' ')[0];
-  const request =
-    (addressee && text.startsWith(addressee + ' ')) ||
-    (addressee && text.startsWith(addressee + ','))
-      ? text.slice(addressee.length).replace(/^[, ]+/, '')
-      : text;
   if (
     !state.encounter &&
     !record.clarification &&
-    target &&
-    target.faction === 'neutral' &&
+    target?.faction === 'neutral' &&
     isCreatureVisibleToParty(world, state, target) &&
     target.locationId === actor.locationId &&
-    regionIdsOf(world, actor).some((id) => regionIdsOf(world, target).includes(id)) &&
-    world.adventure.interactions.some((i) =>
-      i.success.some((c) => c.category === 'escort' && c.npcId === target.entityId),
-    ) &&
-    (/^are you (?:coming with (?:me|us)|joining (?:me|us|my party|our party))[?.!]?$/i.test(
-      request.trim(),
-    ) ||
+    regionIdsOf(world, actor).some((id) => regionIdsOf(world, target).includes(id))
+  ) {
+    const name = shownName(world, state, target);
+    const first = lower(name).split(' ')[0]!;
+    const request =
+      text.startsWith(first + ' ') || text.startsWith(first + ',')
+        ? text
+            .slice(first.length)
+            .replace(/^[, ]+/, '')
+            .trim()
+        : text.trim();
+    const status =
+      /^are you (?:coming with (?:me|us)|joining (?:me|us|my party|our party))[?.!]?$/.test(
+        request,
+      );
+    const invitation =
       plainRequest(request, [
         'join my party',
         'join our party',
@@ -970,19 +972,21 @@ export function localRuling(
         'come with me',
         'come with us',
         'come along',
-      ]) === 'request')
-  ) {
-    const name = shownName(world, state, target);
-    if (target.escortedBy === record.actorId)
+      ]) === 'request';
+    if ((status || invitation) && target.escortedBy === record.actorId)
       return noRoll('invitation', name + ': "I’m right here. Lead on."', 'converse');
-    if (
-      !target.escortedBy &&
-      escortWilling(world, state, target.entityId) &&
-      !escortRestrained(world, state, target.entityId)
-    )
-      return noRoll('invitation', name + ': "I’m coming with you. Lead on."', 'other', [
-        { category: 'escort', npcId: target.entityId, leaderId: record.actorId },
-      ]);
+    if (invitation && !status && !target.escortedBy) {
+      const choices = availableInteractions(world, state, record.actorId, record.targetIds).filter(
+        (i) =>
+          'npc' in i.on &&
+          i.on.npc === target.entityId &&
+          i.words.includes('join') &&
+          i.success.some(
+            (c) => c.category === 'escort' && c.npcId === target.entityId && c.leaderId === 'actor',
+          ),
+      );
+      if (choices.length === 1) return authoredRuling(state, choices[0]!);
+    }
   }
 
   // 1. A question about the obvious surroundings, asked of the GM.
@@ -1027,43 +1031,7 @@ export function localRuling(
         return i.phrases.some((p) => normalize(p) === said);
       },
     );
-    if (match.length === 1) {
-      const i = match[0]!;
-      return {
-        rule: 'interaction',
-        decision: {
-          kind: 'resolve_without_roll',
-          interactionId: i.id,
-          purpose: i.purpose,
-          consequences: [],
-          ...(i.text.success ? { narration: i.text.success } : {}),
-        },
-      };
-    }
-  }
-
-  // A simple environmental improvisation. This records what witnesses see, never
-  // damage, an inventory grant or an attack. More complex attempts go to the GM.
-  if (
-    !state.encounter &&
-    !record.clarification &&
-    !record.targetIds.length &&
-    /^(?:i )?(?:pour|spill|dump) (?:some |my |the )?(?:lamp )?oil (?:on|onto|across) (?:the )?(?:floor|ground)[, ]+(?:(?:and |then )*)(?:i )?(?:(?:strike|stirke|light) a match(?:,? (?:and|then) (?:toss|throw|drop) it (?:on|onto|into) (?:the )?(?:oil|puddle|floor|it))|(?:light|ignite) (?:it|the oil)(?: with a match)?|(?:toss|throw|drop) a lit match (?:on|onto|into) (?:it|the oil))[.!]?$/i.test(
-      text.trim(),
-    )
-  ) {
-    const room = primaryRegionOf(world, state, actor.entityId);
-    if (room) {
-      const place = regionName(world, actor.locationId, room);
-      const fact =
-        'Lamp oil caught fire on the floor in the ' + place + '. Smoke began to fill the air.';
-      return noRoll(
-        'improvised-fire',
-        fact + ' The flames are spreading. What do you do?',
-        'other',
-        [{ category: 'narrative-event', subjectIds: [actor.entityId], text: fact }],
-      );
-    }
+    if (match.length === 1) return authoredRuling(state, match[0]!);
   }
 
   // A second action or condition needs adjudication as part of the same request.

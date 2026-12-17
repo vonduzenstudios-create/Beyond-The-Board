@@ -356,7 +356,10 @@ export class GmOrchestrator {
   /** Recorded responses already used in this process. */
   private readonly consumed = new Set<string>();
   /** Narration written with the answer (paths C and D), held until the outcome is committed. */
-  private readonly held = new Map<number, { text: string; requireAllApplied: boolean }>();
+  private readonly held = new Map<
+    number,
+    { text: string; requireAllApplied: boolean; routine?: boolean }
+  >();
   private readonly declineReasons = new Map<number, string>();
   /** Why earlier answers of a stage were rejected, by `adjudicationId:stage`, for the retry. */
   private readonly retryNotes = new Map<string, string[]>();
@@ -729,6 +732,8 @@ export class GmOrchestrator {
           if (parsed.data.kind === 'resolve_without_roll' && parsed.data.narration) {
             this.held.set(adjudicationId, {
               text: parsed.data.narration,
+              routine:
+                !!local && ['open-door', 'close-door', 'move', 'already-open'].includes(local.rule),
               requireAllApplied: true,
             });
           }
@@ -1189,14 +1194,16 @@ export class GmOrchestrator {
       payload: { adjudicationId, text: text.slice(0, 4000), private: holder.kind === 'character' },
     });
     const elapsed = this.clock.now() - shownAt;
-    // Interactive clients speak dialogue separately. Never hold movement for a silent
-    // action confirmation, or lock the input for the duration of a long written handout.
-    const duration = readingTimeMs(text, this.config.pacing);
-    const delay = this.config.directDialogue
-      ? source === 'held' && !/["“]/.test(text)
-        ? 0
-        : Math.min(1500, duration)
-      : duration;
+    // Keep the usual pacing for voiced answers. A silent door confirmation or
+    // written handout alone does not hold the table for its reading time.
+    const writtenOnly =
+      context.outcomes.length > 0 &&
+      !context.roll &&
+      !context.interactionText &&
+      context.outcomes.every((o) => o.kind === 'discovery' && o.handouts?.length);
+    const silent =
+      this.config.directDialogue && ((source === 'held' && held?.routine) || writtenOnly);
+    const delay = silent ? 0 : readingTimeMs(text, this.config.pacing);
     await sleep(this.clock, Math.max(0, delay - elapsed));
     this.submit({
       id: `adj:${adjudicationId}:narration:complete`,

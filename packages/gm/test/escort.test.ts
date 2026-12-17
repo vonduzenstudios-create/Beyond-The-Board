@@ -21,8 +21,8 @@ import { answer, ScriptedProvider } from './scripted';
  * neutral escort fixture (`escortAdventureData`): asking an NPC to come along, the session walking
  * it after its leader, asking it to stay, and what the GM and the narration are told.
  */
-function content(): ContentBundle {
-  const result = loadContent(escortRawContent());
+function content(overrides: Record<string, unknown> = {}): ContentBundle {
+  const result = loadContent(escortRawContent(overrides));
   if (!result.ok) throw new Error(result.problems.map((p) => p.message).join('\n'));
   const real = realContent();
   return {
@@ -212,6 +212,54 @@ describe('escort requests are read conservatively (ADR 0024 R6 review)', () => {
     );
     t.declare('Thank you for your help, friend.', 'talk', ['guard'], 'hero-1');
   }
+
+  it.each(['available', 'gated', 'check'])(
+    'honors an authored invitation when %s',
+    async (mode) => {
+      const { t, provider } = table(
+        'aldric',
+        content({
+          interactions: [
+            {
+              id: 'invite-guard',
+              on: { npc: 'guard' },
+              label: 'Invite the guard',
+              words: ['join'],
+              purpose: 'other',
+              requires: { 'state-is': ['scout-hired', mode === 'gated' ? 'yes' : 'no'] },
+              resolution:
+                mode === 'check'
+                  ? { check: { ability: 'charisma', skill: 'persuasion', dc: 14 } }
+                  : 'no-roll',
+              success: [
+                { category: 'set-state', id: 'scout-hired', value: 'yes' },
+                { category: 'escort', npcId: 'guard', leaderId: 'actor' },
+              ],
+              text: {
+                success: 'The guard falls in beside you.',
+                ...(mode === 'check' ? { failure: 'The guard stands firm.' } : {}),
+              },
+              provenance: 'homebrew',
+            },
+          ],
+        }),
+      );
+      befriend(t, provider);
+      await t.settle();
+      const status = t.declare('Are you coming with me?', 'talk', ['guard'], 'hero-1');
+      await t.settle();
+      expect(t.state.adjudications[String(status)]?.check).toBeNull();
+      expect(t.state.creatures.guard?.escortedBy).toBeUndefined();
+      const id = t.declare('Will you join my party?', 'talk', ['guard'], 'hero-1');
+      await t.settle();
+      expect(t.state.creatures.guard?.escortedBy).toBe(mode === 'available' ? 'hero-1' : undefined);
+      expect(t.state.adventureState['scout-hired']?.value).toBe(
+        mode === 'available' ? 'yes' : 'no',
+      );
+      if (mode === 'check')
+        expect(t.state.adjudications[String(id)]?.check).toMatchObject({ skill: 'persuasion' });
+    },
+  );
 
   async function nothingChanges(
     t: Playtest,

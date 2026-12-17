@@ -225,3 +225,14 @@ export function followEvents(
   }
   return events;
 }
+/** A direct request must not skip the NPC's own recruitment check, price or other outcomes.
+ * Once earned, a released companion may resume following under the normal willingness rules. */
+export function needsInvitation(world: SessionWorld, state: SessionState, npcId: string): boolean {
+  const offers = world.adventure.interactions.filter(
+    (i) =>
+      'npc' in i.on &&
+      i.on.npc === npcId &&
+      i.success.some((c) => c.category === 'escort' && c.npcId === npcId && c.leaderId === 'actor'),
+  );
+  return offers.length > 0 && !offers.some((i) => state.interactionsSucceeded.includes(i.id));
+}

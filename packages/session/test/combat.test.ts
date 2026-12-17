@@ -275,6 +275,68 @@ function startFight(t: Table, initiative: Record<string, number> = { 'hero-1': 2
   }
 }
 
+describe('approach movement', () => {
+  function guardedArena(col: number, required = 'nesting', stairs = false) {
+    const a = arena();
+    const encounter = (a.encounters as Record<string, unknown>[])[0]!;
+    const room = (a.locations as Record<string, unknown>[])[0]!;
+    if (stairs) {
+      room.stairs = [{ from: 'floor', via: 'stairs', label: 'Ascend', landing: [10, 2] }];
+      room.map = {
+        layout: ['############', '#AAAAAA#BBB#', '#AAAAAACBBB#', '#AAAAAA#BBB#', '############'],
+        regions: {
+          A: { id: 'floor', name: 'Floor' },
+          B: { id: 'tunnel', name: 'Tunnel' },
+          C: { id: 'stairs', name: 'Stairs' },
+        },
+        edges: [6, 7].map((x) => ({
+          between: [
+            [x, 2],
+            [x + 1, 2],
+          ],
+          kind: 'doorway',
+        })),
+      };
+    }
+    encounter.approach = { when: ['pit-rats', required], cells: [[col, 2]] };
+    return table(1, content({ adventure: a }));
+  }
+  function go(t: Table, col: number) {
+    t.ok(
+      t.player('host', {
+        type: 'MoveCharacter',
+        payload: { characterId: 'hero-1', destination: { col, row: 2 } },
+      }),
+    );
+  }
+  it('stops a long path on the triggering step and never restarts an ended encounter', () => {
+    const clicked = guardedArena(3);
+    const stepped = guardedArena(3);
+    go(clicked, 6);
+    go(stepped, 2);
+    go(stepped, 3);
+    expect(clicked.state.creatures['hero-1']?.position).toEqual(
+      stepped.state.creatures['hero-1']?.position,
+    );
+    expect(clicked.state.encounter?.roll?.kind).toBe('initiative');
+    clicked.ok(clicked.player('host', { type: 'EndEncounter', payload: { encounterId: 'rats' } }));
+    go(clicked, 1);
+    go(clicked, 6);
+    expect(clicked.state.encounter).toBeNull();
+    const quiet = guardedArena(3, 'gone');
+    go(quiet, 6);
+    expect(quiet.state.creatures['hero-1']?.position.x).toBe(6.5 * 600);
+    expect(quiet.state.encounter).toBeNull();
+  });
+  it('also stops on first contact during the second stair leg', () => {
+    const t = guardedArena(8, 'nesting', true);
+    go(t, 6);
+    go(t, 7);
+    expect(t.state.creatures['hero-1']?.position.x).toBe(8.5 * 600);
+    expect(t.state.encounter?.roll?.kind).toBe('initiative');
+  });
+});
+
 it('excludes knocked-out heroes and automated foes even at full HP', () => {
   const t = table();
   for (const id of ['hero-2', 'rat-1'])

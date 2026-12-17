@@ -59,6 +59,14 @@ export function VoicePanel({ voice }: { readonly voice: VoiceModel }) {
       </div>
       <details class="voice__drawer">
         <summary>Voice settings</summary>
+        <label class="voice__field">
+          <span>Read additional GM narration</span>
+          <input
+            type="checkbox"
+            checked={!!settings.extraNarration}
+            onChange={(event) => voice.update({ extraNarration: event.currentTarget.checked })}
+          />
+        </label>
         {availability === 'recorded' && (
           <p class="voice__note">
             Recorded lines only. Install a device voice for other narration.

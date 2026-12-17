@@ -694,6 +694,17 @@
   ],
   "interactions": [
     {
+      "id": "invite-hilda",
+      "on": { "npc": "hilda" },
+      "label": "Invite Hilda along on the rescue",
+      "words": ["join"],
+      "purpose": "other",
+      "resolution": "no-roll",
+      "success": [{ "category": "escort", "npcId": "hilda", "leaderId": "actor" }],
+      "text": { "success": "Hilda: \"I’m coming with you. Lead on.\"" },
+      "provenance": "homebrew"
+    },
+    {
       "id": "accept-the-job",
       "on": {
         "npc": "mabel"

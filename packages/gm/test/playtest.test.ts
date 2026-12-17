@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { MockGmProvider, Playtest, type GmConfigInput } from '../src';
+import {
+  adjudicationContext,
+  mockAdjudicate,
+  MockGmProvider,
+  Playtest,
+  type GmConfigInput,
+} from '../src';
 import { GM_IDS, realContent } from './content';
 
 const content = realContent();
@@ -12,6 +18,65 @@ function table(gameMasterId = 'magnus', config?: GmConfigInput): Playtest {
     ...(config ? { config } : {}),
   });
 }
+
+describe('situational improvisation in free play', () => {
+  it('asks for missing means and only records supported, intentional outcomes', () => {
+    const t = table('aldric');
+    const id = t.declare('I pour oil on the floor and light it.', 'improvise');
+    const { context } = adjudicationContext(
+      t.session.world,
+      t.state,
+      t.state.adjudications[String(id)]!,
+      1,
+      'A',
+    );
+    const tryAction = (text: string, gear: string[], name = 'Hall', past = '') =>
+      mockAdjudicate({
+        ...context,
+        actor: { ...context.actor, startingSupplies: gear },
+        intent: { ...context.intent, text },
+        scene: { ...context.scene, room: { id: 'hall', name, description: 'A stone floor.' } },
+        known: past
+          ? [
+              {
+                kind: 'fact',
+                title: 'narrative-event',
+                text: past,
+                subjectIds: [],
+                knownBy: 'party',
+              },
+            ]
+          : [],
+      });
+    const supplies = ['oil', 'tinderbox'];
+    const pour = 'I splash some lamp oil across the stones, then ignite it.';
+    expect(tryAction(pour, [])).toMatchObject({
+      kind: 'ask_clarification',
+      question: 'Where are you getting the oil?',
+    });
+    expect(tryAction(pour, ['oil'])).toMatchObject({
+      kind: 'ask_clarification',
+      question: 'What will you use to ignite it?',
+    });
+    for (const name of ['Gallery', 'Forge']) {
+      const fact =
+        'Lamp oil caught fire on the floor in the ' + name + '. Smoke rose from the spill.';
+      expect(tryAction(pour, supplies, name)).toMatchObject({
+        kind: 'resolve_without_roll',
+        consequences: [{ category: 'narrative-event', text: fact }],
+      });
+      expect(tryAction(pour, supplies, name, fact)).toMatchObject({ kind: 'ask_clarification' });
+    }
+    for (const text of [
+      'If I pour oil on the floor and ignite it, what happens?',
+      'I pour oil on the floor and try to light it.',
+      'I spill oil on the ground and light a match.',
+      'I do not pour oil on the boards and light it.',
+    ]) {
+      expect(JSON.stringify(tryAction(text, supplies))).not.toContain('oil caught fire');
+    }
+  });
+});
 
 describe('the playtest scenario with the mock GM', () => {
   it('persuading the warden gets his key, and asking again reveals the vault (path C)', async () => {

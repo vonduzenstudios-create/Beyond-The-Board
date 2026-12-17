@@ -967,7 +967,78 @@ const IMPROVISED: readonly [Words, Skill][] = [
   [W.perceive, 'perception'],
 ];
 
+/** Bounded free-GM ruling for spilled fuel, using only verified means and party facts.
+ * A light source alone does not ignite a spill. Never infer an attack or ongoing damage. */
+function spilledFuel(context: AdjudicationContext, a: Analysis): AdjudicationDecision | undefined {
+  const text = context.intent.text.toLowerCase().trim();
+  if (
+    context.intent.targetIds.length ||
+    context.intent.clarification ||
+    isQuestion(text) ||
+    NEGATION.test(text) ||
+    /\b(?:if|when|unless|maybe|might|try|would|could|before|after|without|or|but|pretend)\b/.test(
+      text,
+    )
+  )
+    return;
+  const spill =
+    /^(?:i )?(?:pour|spill|dump|spread|splash|empty) (?:some |my |the |a flask of )?(?:lamp )?oil (?:on|onto|across|over) (?:the )?(?:floor|ground|stones|boards)\b/.exec(
+      text,
+    );
+  if (!spill) return;
+  const action = text
+    .slice(spill[0].length)
+    .replace(/^[,. ]+(?:(?:and|then) )*(?:i )?/, '')
+    .replace(/[.!]$/, '');
+  const ignition =
+    /^(?:light|ignite|set fire to) (?:it|the oil|the spill|the puddle)(?: (?:on fire|with (?:a match|my tinderbox)))?$/.test(
+      action,
+    );
+  const applied =
+    /^(?:[a-z]+ a match,? (?:and|then) )?(?:throw|drop|toss|flick) (?:a lit match|the lit match|it) (?:into|onto|on) (?:it|the oil|the spill|the puddle|the floor)$/.test(
+      action,
+    );
+  const lit =
+    /^(?:light|strike) a match|\blit match\b/.test(action) ||
+    singleSwap(action.split(' ')[0]!, 'strike');
+  if (!ignition && !(applied && lit)) return;
+  const room = context.scene.room;
+  if (!room || !a.allowed.has('narrative-event')) return;
+  const gear = context.actor.startingSupplies ?? [];
+  if (!gear.includes('oil') || !gear.includes('tinderbox'))
+    return {
+      kind: 'ask_clarification',
+      question: !gear.includes('oil')
+        ? 'Where are you getting the oil?'
+        : 'What will you use to ignite it?',
+    };
+  const fact =
+    'Lamp oil caught fire on the floor in the ' + room.name + '. Smoke rose from the spill.';
+  if (context.known.some((k) => k.kind === 'fact' && k.text === fact))
+    return {
+      kind: 'ask_clarification',
+      question: 'The first spill already caught fire. What are you trying to do now?',
+    };
+  return resolve(
+    [{ category: 'narrative-event', subjectIds: [a.actorId], text: fact }],
+    a,
+    'other',
+  );
+}
+
+/** Accept one adjacent transposition in the ignition verb, without changing object names. */
+function singleSwap(word: string, expected: string): boolean {
+  if (word.length !== expected.length) return false;
+  return [...word].some(
+    (_, i) =>
+      i + 1 < word.length &&
+      word.slice(0, i) + word[i + 1]! + word[i]! + word.slice(i + 2) === expected,
+  );
+}
+
 function improvise(context: AdjudicationContext, a: Analysis): AdjudicationDecision | undefined {
+  const spill = spilledFuel(context, a);
+  if (spill) return spill;
   const match = IMPROVISED.find(([words]) => has(a.text, words));
   if (!match) return undefined;
   const skill = match[1];
