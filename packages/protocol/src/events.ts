@@ -451,6 +451,7 @@ export const RoomDescribedEventSchema = event(
     regionId: ContentIdSchema,
     regionName: z.string(),
     mode: z.enum(['first', 'changed', 'requested']),
+    spoken: z.string().optional(),
     text: z.string(),
     /** States of the objects described, so a return visit reports only what changed. */
     objects: z.record(ContentIdSchema, ObjectStateSchema),

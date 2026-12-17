@@ -9,6 +9,7 @@
   "description": "A cat-sized cellar rat with yellow teeth.",
   "miniature": {
     "build": "small",
+    "form": "rat",
     "heightMeters": 0.6,
     "outfit": "tunic",
     "ears": "large",

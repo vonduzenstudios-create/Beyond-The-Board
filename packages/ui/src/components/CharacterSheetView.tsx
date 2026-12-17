@@ -235,7 +235,7 @@ function Rest({ details }: { readonly details: CharacterDetails }) {
             </li>
           ))}
         </ul>
-        <p class="play__small">Calculated only: attacks are not rolled in play yet.</p>
+        <p class="play__small">During combat, choose a weapon and target on your turn.</p>
       </Section>
       {details.spellcasting.map((source) => (
         <Section key={source.label} title={`Spellcasting: ${source.label}`}>

@@ -201,6 +201,7 @@ function occupantsOf(
 
 export interface RoomDescription {
   readonly text: string;
+  readonly spoken?: string;
   readonly objects: Record<string, ObjectState>;
   /** Which of the room's conditional lines held (ADR 0024, R4b). */
   readonly lines: number[];
@@ -256,6 +257,7 @@ export function describeRoom(
     room?.description ?? `${regionName(world, locationId, regionId)}.`,
     ...heldText(held),
   ];
+  const spoken = parts.join(' ');
   for (const object of objects) {
     const text = line(object);
     if (text) parts.push(text);
@@ -266,7 +268,7 @@ export function describeRoom(
   if (occupants.length > 0) {
     parts.push(`${listed(occupants)} ${occupants.length === 1 ? 'is' : 'are'} here.`);
   }
-  return { text: parts.join(' '), objects: states, lines: held };
+  return { text: parts.join(' '), spoken, objects: states, lines: held };
 }
 
 export function roomDescribedEvent(
@@ -284,6 +286,7 @@ export function roomDescribedEvent(
       regionName: regionName(world, locationId, regionId),
       mode,
       text: description.text,
+      ...(description.spoken ? { spoken: description.spoken } : {}),
       objects: description.objects,
       lines: description.lines,
       holder: { kind: 'party' },

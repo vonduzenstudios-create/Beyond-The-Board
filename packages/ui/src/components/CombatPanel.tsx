@@ -39,7 +39,7 @@ export function CombatPanel({ combat }: { readonly combat: CombatModel }) {
         {combat.status.value}
       </p>
       <ol class="combat__order" aria-label="Initiative order">
-        {combat.rows.value.map((row) => (
+        {combat.rows.value.map((row, index) => (
           <li
             key={row.creatureId}
             class={[
@@ -55,6 +55,9 @@ export function CombatPanel({ combat }: { readonly combat: CombatModel }) {
             </span>
             <span class="combat__name">
               {row.name}
+              {combat.rows.value.filter((r) => r.name === row.name).length > 1
+                ? ' · ' + (index + 1)
+                : ''}
               {row.yours && <span class="badge">You</span>}
             </span>
             <span class="combat__health">
@@ -70,6 +73,7 @@ export function CombatPanel({ combat }: { readonly combat: CombatModel }) {
                 type="button"
                 class="chip chip--target"
                 disabled={turn?.actionUsed}
+                aria-label={'Attack ' + row.name + ' in slot ' + (index + 1)}
                 onClick={() => combat.attack(row.creatureId)}
               >
                 Attack

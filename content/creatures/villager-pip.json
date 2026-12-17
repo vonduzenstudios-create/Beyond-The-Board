@@ -1,0 +1,34 @@
+{
+  "schemaVersion": 1,
+  "id": "villager-pip",
+  "name": "Pip the peddler",
+  "kind": "npc",
+  "provenance": "homebrew",
+  "size": "medium",
+  "speedFeet": 30,
+  "description": "A peddler with a bright scarf.",
+  "miniature": {
+    "build": "average",
+    "heightMeters": 1.78,
+    "outfit": "tunic",
+    "ears": "round",
+    "palette": {
+      "primary": "#805627",
+      "secondary": "#c3a474",
+      "accent": "#b87333",
+      "skin": "#e0b090"
+    },
+    "accessories": [],
+    "effects": []
+  },
+  "abilities": {
+    "strength": 10,
+    "dexterity": 10,
+    "constitution": 10,
+    "intelligence": 10,
+    "wisdom": 10,
+    "charisma": 10
+  },
+  "proficiencyBonus": 2,
+  "skillProficiencies": []
+}

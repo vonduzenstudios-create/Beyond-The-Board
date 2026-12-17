@@ -30,6 +30,7 @@ import {
   affirmativeAction,
   NEGATION,
   phraseIsBare,
+  plainRequest,
   phraseNames,
   plainlyTakes,
   verbIs,
@@ -56,6 +57,7 @@ import type { AdjudicationDecisionInput } from './decisions';
 
 export interface LocalRuling {
   readonly rule:
+    | 'invitation'
     | 'look'
     | 'mechanism'
     | 'interaction'
@@ -63,6 +65,7 @@ export interface LocalRuling {
     | 'already-open'
     | 'which-door'
     | 'open-door'
+    | 'close-door'
     | 'no-door'
     | 'inspect'
     | 'move';
@@ -256,7 +259,10 @@ function interactionRuling(
     },
   );
   const interaction = fits.length === 1 ? fits[0] : undefined;
-  if (!interaction) return undefined;
+  return interaction && authoredRuling(state, interaction);
+}
+
+function authoredRuling(state: SessionState, interaction: Interaction): LocalRuling | undefined {
   if (interaction.resolution !== 'no-roll') {
     if (interactionSucceeded(state, interaction.id)) return undefined;
     return {
@@ -933,6 +939,56 @@ export function localRuling(
   const text = lower(`${record.text} ${record.clarification?.answer ?? ''}`);
   const aimsAtCreature = record.targetIds.some((id) => state.creatures[id] !== undefined);
 
+  // A status question never starts an escort. A direct invitation can only cite
+  // an available authored invitation, including its check and all side effects.
+  const target = record.targetIds.length === 1 ? state.creatures[record.targetIds[0]!] : undefined;
+  if (
+    !state.encounter &&
+    !record.clarification &&
+    target?.faction === 'neutral' &&
+    isCreatureVisibleToParty(world, state, target) &&
+    target.locationId === actor.locationId &&
+    regionIdsOf(world, actor).some((id) => regionIdsOf(world, target).includes(id))
+  ) {
+    const name = shownName(world, state, target);
+    const first = lower(name).split(' ')[0]!;
+    const request =
+      text.startsWith(first + ' ') || text.startsWith(first + ',')
+        ? text
+            .slice(first.length)
+            .replace(/^[, ]+/, '')
+            .trim()
+        : text.trim();
+    const status =
+      /^are you (?:coming with (?:me|us)|joining (?:me|us|my party|our party))[?.!]?$/.test(
+        request,
+      );
+    const invitation =
+      plainRequest(request, [
+        'join my party',
+        'join our party',
+        'join me',
+        'join us',
+        'come with me',
+        'come with us',
+        'come along',
+      ]) === 'request';
+    if ((status || invitation) && target.escortedBy === record.actorId)
+      return noRoll('invitation', name + ': "I’m right here. Lead on."', 'converse');
+    if (invitation && !status && !target.escortedBy) {
+      const choices = availableInteractions(world, state, record.actorId, record.targetIds).filter(
+        (i) =>
+          'npc' in i.on &&
+          i.on.npc === target.entityId &&
+          i.words.includes('join') &&
+          i.success.some(
+            (c) => c.category === 'escort' && c.npcId === target.entityId && c.leaderId === 'actor',
+          ),
+      );
+      if (choices.length === 1) return authoredRuling(state, choices[0]!);
+    }
+  }
+
   // 1. A question about the obvious surroundings, asked of the GM.
   if (!aimsAtCreature && isSurroundingsQuestion(record.text)) {
     const regionId = primaryRegionOf(world, state, actor.entityId);
@@ -953,6 +1009,31 @@ export function localRuling(
   // Beyond a look at the room, a question is the GM's to answer: it never works a mechanism,
   // finds a secret or walks anywhere by itself.
   if (isQuestion(record.text)) return undefined;
+
+  if (!record.clarification && !state.encounter && !NEGATION.test(text)) {
+    const normalize = (s: string) =>
+      lower(s)
+        .trim()
+        .replace(/[.!]+$/, '')
+        .replace(/^okay,? (?:so )?/, '')
+        .replace(/^i[’']?ll /, 'i will ')
+        .replace(/\s+/g, ' ');
+    const phrase = normalize(record.text);
+    const match = availableInteractions(world, state, record.actorId, record.targetIds).filter(
+      (i) => {
+        if (!i.phrases || i.resolution !== 'no-roll') return false;
+        let said = phrase;
+        if ('npc' in i.on) {
+          if (!record.targetIds.includes(i.on.npc)) return false;
+          const name = subjectWords(world, state, i)[0]?.split(' ')[0];
+          if (name && said.startsWith(name + ', ')) said = said.slice(name.length + 2);
+        } else if (!('room' in i.on) || record.targetIds.length) return false;
+        return i.phrases.some((p) => normalize(p) === said);
+      },
+    );
+    if (match.length === 1) return authoredRuling(state, match[0]!);
+  }
+
   // A second action or condition needs adjudication as part of the same request.
   if (
     VERTICAL_PHRASE.test(text) &&
@@ -992,6 +1073,28 @@ export function localRuling(
   if (!aimsAtCreature) {
     const unlocked = keyedUnlock(world, state, record, nearby, text);
     if (unlocked) return unlocked;
+  }
+
+  // A deliberate toggle only closes the named ordinary door. Never convert a question,
+  // negation, complicated action, or a broken aperture into a state change.
+  if (record.intentType === 'interact' && record.targetIds.length === 1 && !record.clarification) {
+    const door = nearby.find((o) => o.id === record.targetIds[0] && o.place.kind === 'door');
+    if (
+      door &&
+      !door.fixed &&
+      door.use !== 'passage' &&
+      !door.mechanism &&
+      stateOf(state, door) === 'open' &&
+      !world.adventure.interactions.some((i) => 'object' in i.on && i.on.object === door.id) &&
+      lower(record.text).trim().replace(/[.!]$/, '') === 'i close the ' + lower(door.name)
+    ) {
+      const plan = approachPlan(world, state, record.actorId, door);
+      if (!plan.ok) return noRoll('close-door', 'You cannot reach it from here.', 'operate');
+      if (!plan.move || !threatNearby(world, state, record.actorId))
+        return noRoll('close-door', 'You close the ' + lower(door.name) + '.', 'operate', [
+          { category: 'environment', objectId: door.id, state: 'closed' },
+        ]);
+    }
   }
 
   // 3. The door the player means: walked to and opened, asked about, or already open (task #86).

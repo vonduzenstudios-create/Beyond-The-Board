@@ -125,7 +125,7 @@ describe('the play view-model', () => {
         },
       },
     } as PlayerView);
-    model.useDoor('gate');
+    model.useDoor('gate', 'hero', true);
     expect(sent).toEqual([
       { type: 'MoveCharacter', payload: { characterId: 'hero', destination: { col: 0, row: 1 } } },
     ]);
@@ -204,9 +204,14 @@ describe('the play view-model', () => {
       },
     ]);
     expect(sent).toHaveLength(1);
-    expect(doorAction(ui.view.value, 'hero', open)).toBe('Go to Pier via Brass gate');
+    expect(doorAction(ui.view.value, 'hero', open)).toBe('Close Brass gate');
     model.useDoor('gate');
-    expect(sent[1]).toEqual({
+    expect(sent[1]).toMatchObject({
+      type: 'DeclareIntent',
+      payload: { text: 'I close the brass gate.', targetIds: ['gate'] },
+    });
+    model.useDoor('gate', 'hero', true);
+    expect(sent[2]).toEqual({
       type: 'MoveCharacter',
       payload: { characterId: 'hero', destination: { col: 0, row: 1 } },
     });
@@ -597,6 +602,9 @@ describe('the play view-model', () => {
       intentType: 'talk',
       targetIds: ['bones'],
     });
+    expect(
+      suggestIntent('Okay, so Ill head down to the cellar and look for him.', view(), 'warden'),
+    ).toEqual({ intentType: 'talk', targetIds: ['warden'] });
     // During a conversation, a question about someone else goes to the partner.
     expect(suggestIntent('What about the skeleton?', view(), 'warden')).toEqual({
       intentType: 'talk',

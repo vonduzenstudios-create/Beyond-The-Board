@@ -8,7 +8,7 @@ import type { RecordedEvent } from './audience';
 import { definitionFor, type PendingEvent } from './handlers';
 import { authorizeIssuer, playerIssuer, type Issuer } from './issuer';
 import { checkInvariants } from './invariants';
-import { settleCombatEvents } from './combat';
+import { encounterOnApproach, startEncounterEvents, settleCombatEvents } from './combat';
 import {
   applyLedgerChange,
   commandFingerprint,
@@ -474,7 +474,21 @@ function withOutcomes(
   const departures = departuresAuthored(world)
     ? departureEvents(world, applyPending(state, [...events, ...progress, ...lapsed]))
     : [];
-  return [...events, ...progress, ...lapsed, ...departures];
+  const batch = [...events, ...progress, ...lapsed, ...departures];
+  if (!state.encounter && !state.attention && world.adventure.encounters.some((e) => e.approach)) {
+    for (const move of accepted) {
+      if (move.type !== 'CreatureMoved') continue;
+      const { entityId, locationId, path } = move.payload;
+      if (state.creatures[entityId]?.faction !== 'party') continue;
+      const next = applyPending(state, batch);
+      const last = path.at(-1);
+      const eligible = last && encounterOnApproach(world, next, locationId, last);
+      if (!eligible) continue;
+      const fight = startEncounterEvents(world, next, eligible, entityId, at);
+      if (typeof fight !== 'string') return [...batch, ...fight];
+    }
+  }
+  return batch;
 }
 
 function rejection(code: Rejection['code'], message: string): Rejection {

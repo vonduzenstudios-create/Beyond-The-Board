@@ -107,6 +107,29 @@ export function encounterToStart(
   return candidates[0]!;
 }
 
+/** Shared by path planning and the final check after movement, discovery and departures. */
+export function encounterOnApproach(
+  world: SessionWorld,
+  state: SessionState,
+  locationId: string,
+  cell: GridCell,
+): Encounter | undefined {
+  if (state.encounter || state.attention || state.endingId) return;
+  for (const encounter of world.adventure.encounters) {
+    const area = encounter.approach;
+    if (
+      !area ||
+      encounter.locationId !== locationId ||
+      state.adventureState[area.when[0]]?.value !== area.when[1] ||
+      !area.cells.some(([col, row]) => cell.col === col && cell.row === row)
+    )
+      continue;
+    const eligible = encounterToStart(world, state, locationId, encounter.id);
+    if (typeof eligible !== 'string') return eligible;
+  }
+  return;
+}
+
 /** EncounterStarted and everything it sets going (Initiative), or why it cannot start. */
 export function startEncounterEvents(
   world: SessionWorld,

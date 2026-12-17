@@ -36,7 +36,13 @@ import {
 } from '../adventure-state';
 import { approachPlan } from '../approach';
 import { departureEvents } from '../departure';
-import { escortLapseEvents, escortRestrained, escortWilling, followRoute } from '../escort';
+import {
+  needsInvitation,
+  escortLapseEvents,
+  escortRestrained,
+  escortWilling,
+  followRoute,
+} from '../escort';
 import { holderKey, knowledgeOf, type HolderKey, type SessionState } from '../state';
 import { findGameMaster, type SessionWorld } from '../world';
 import { isConscious } from '../vitality';
@@ -509,8 +515,15 @@ export function applicabilityProblem(
       return stateChangeProblem(world, state, consequence.id, consequence.value);
     case 'tell':
       return tellProblem(world, state, actorId, consequence, targetIds, scope);
-    case 'escort':
-      return escortProblem(world, state, actorId, consequence, targetIds);
+    case 'escort': {
+      const blocked = escortProblem(world, state, actorId, consequence, targetIds);
+      if (blocked) return blocked;
+      if (!scope.authored && needsInvitation(world, state, consequence.npcId))
+        return impossible(
+          'Use the available authored invitation with its requirements and outcomes.',
+        );
+      return;
+    }
     case 'end-escort': {
       const npc = state.creatures[consequence.npcId];
       if (!npc || npc.faction === 'party') return impossible(`${consequence.npcId} is not an NPC.`);

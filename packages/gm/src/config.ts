@@ -28,6 +28,8 @@ export const GmConfigSchema = z.object({
   combineNoRollNarration: z.boolean().default(true),
   /** Path E: declined, cancelled, stale and timed-out actions are narrated from templates. */
   templateEndings: z.boolean().default(true),
+  /** Use the confirmed public line directly for simple NPC answers in interactive play. */
+  directDialogue: z.boolean().default(false),
   /** How long one provider call may take before the attempt is abandoned. */
   stageTimeoutMs: z.number().int().positive().default(20_000),
   /** Attempts per stage before the orchestrator gives up and lets the action end. */

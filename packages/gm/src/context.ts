@@ -4,6 +4,7 @@ import {
   primerIsPublic,
   conditionLeaves,
   creatureStatistics,
+  startingCarriedEntries,
   DEFAULT_PROFICIENCY_BONUS,
   npcKnows,
   type Primer,
@@ -33,6 +34,7 @@ import {
 import {
   authoredDc,
   availableInteractions,
+  needsInvitation,
   interactionSucceeded,
   objectConcealed,
   hearingProblem,
@@ -118,6 +120,8 @@ export interface ActorSummary {
   readonly regionNames: readonly string[];
   /** Objects whose keys the actor carries (ADR 0023). */
   readonly keysTo: readonly string[];
+  /** Relevant starting supplies only. This is evidence of means, never a spending ledger. */
+  readonly startingSupplies?: readonly string[];
   /** Portable objects the actor carries. */
   readonly carrying: readonly string[];
 }
@@ -838,9 +842,13 @@ export function retrieveContext(
       ...(carriesKeyTo.length > 0 ? { carriesKeyTo } : {}),
       ...possessionFields(world, state, creature.entityId),
       ...(creature.escortedBy !== undefined ? { following: creature.escortedBy } : {}),
-      ...(placement?.escort && creature.faction !== 'party' && creature.escortedBy === undefined
-        ? { wouldGo: escortLapse(world, state, creature) === undefined }
-        : {}),
+      ...(creature.faction !== 'party' &&
+      creature.escortedBy === undefined &&
+      needsInvitation(world, state, creature.entityId)
+        ? { wouldGo: false }
+        : placement?.escort && creature.faction !== 'party' && creature.escortedBy === undefined
+          ? { wouldGo: escortLapse(world, state, creature) === undefined }
+          : {}),
       memory: creature.memory,
     });
   }
@@ -988,6 +996,13 @@ export function retrieveContext(
 
   const adventure = world.adventure;
   const location = world.locations.get(actor.locationId);
+  const template = world.content.creatures.get(actor.templateId);
+  const supplies =
+    template && /\b(oil|tinderbox|match|ignite|fire)\b/i.test(record.text)
+      ? (startingCarriedEntries(template, world.content.items) ?? [])
+          .filter((e) => e.quantity > 0 && (e.itemId === 'oil' || e.itemId === 'tinderbox'))
+          .map((e) => e.itemId!)
+      : undefined;
   const context: Retrieved['context'] = {
     adjudicationId: record.id,
     gm: personaOf(profile),
@@ -1023,6 +1038,7 @@ export function retrieveContext(
     },
     actor: {
       ...actorSummary(world, actor),
+      ...(supplies ? { startingSupplies: supplies } : {}),
       keysTo: world.adventure.objects
         .filter((object) => keyHoldersOf(world, state, object.id).includes(actor.entityId))
         .map((object) => object.id),

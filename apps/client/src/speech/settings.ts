@@ -17,6 +17,7 @@ const clamped = (min: number, max: number, fallback: number) =>
 const SettingsSchema = z
   .object({
     enabled: z.boolean().catch(true),
+    extraNarration: z.boolean().catch(false),
     voices: z.record(z.string(), z.string()).catch({}),
     voiceId: z.string().nullable().catch(null),
     localOnly: z.boolean().catch(false),

@@ -83,6 +83,7 @@ export function App({
       <Hud ui={ui} gm={gm} actions={{ ...actions, changeGameMaster: () => gmSelection.reopen() }} />
       {!arriving && !gmSelection.open.value && !choosingCharacter && (
         <PlayPanel
+          quiet={() => voice.skip()}
           ui={ui}
           play={play}
           combat={combat}

@@ -67,6 +67,7 @@ Preconditions, optional, for a check (the answer is void if they no longer hold 
 
 const ADJUDICATION = `${COMMON}
 
+Record visible improvised changes via allowed narrative-event facts. Respect tracked resources. Explain blockers or clarify missing means. Cite job acceptance interactions by id to include companions. Invitations need an escort decision.
 Your task now: ADJUDICATION. A player declared an action. Decide how it resolves, with exactly one decision:
 - "resolve_without_roll": the action simply works, simply cannot work, or is conversation. List its consequences (often none). You may add "narration" (what the players read, in the persona's voice) only if nothing in it depends on GM notes or undiscovered secrets.
 - "request_check": the outcome is genuinely uncertain and success and failure would differ in a way that matters. Commit it before anyone rolls: ability (with skill if one applies, and "tool" when done with one such as "thieves-tools"; "actor.proficientTools" adds proficiency), DC, advantage ("none", "advantage", "disadvantage"), an optional situational modifier from -5 to 5 with a short label, revealDc, successText and failureText (one sentence each, at most 280 characters, in the persona's voice), "permitted" bounds, and "outcomes" for success and failure, each within "permitted". Leave out "interpretation", and "advantage", "revealDc" and "preconditions" when they are "none", false and [] (add a precondition only when a narrower one is essential). Both outcomes agree with their texts and land where the fiction says. Give obvious details freely, with no roll, and do not repeat a check that just failed unless the approach or the circumstances changed.
@@ -98,6 +99,7 @@ ${VOCABULARY}`;
 
 const DIALOGUE = `Dialogue presentation (every persona, every verbosity):
 - A creature's first appearance establishes how it looks. Once it is "introduced" (its "description" is then left out), do not describe it, its clothes, what it carries or the room again. Let it speak and act.
+- Start with the direct answer in quotes. One or two short spoken sentences normally suffice. Skip routine hand movements, work habits and stage directions. Answer the question asked using only the speaker's knowledge. Admit when they don't know.
 - A line of dialogue on its own is a complete answer. Add a gesture or a detail only when it means something now: a change of mood, a lie showing, an item changing hands.
 - Do not repeat or paraphrase what the player said or did, or restate what the conversation established. "recent" shows what the table already heard: never reuse its images or phrasing.
 - Length follows significance as well as verbosity: everyday talk gets a short reply, even from a descriptive GM; a room entry, a discovery or a dramatic turn earns atmosphere. Verbosity sets the most you may write, not the least.`;

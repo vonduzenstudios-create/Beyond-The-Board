@@ -100,3 +100,19 @@ voices installed on the device, no API calls, no subscription, no cost.
   airy, glassy, rounded), a service that exists only inside Claude artifacts. It is not available to
   a page on GitHub Pages and is the likeliest reason that prototype sounded better still than any
   browser voice. Matching it needs a provider voice, which is phase 9 (the `SpeechEngine` seam).
+
+## Desktop playtest controls
+
+The owner requested room descriptions, concise spoken dialogue and voice typing.
+By default the client reads authored first-entry prose, NPC speech, answers to
+direct questions, requested looks and check results. Routine door and movement
+confirmations remain in the log. The player can enable additional GM narration,
+including room changes, in Voice settings. Voiced results keep their configured
+pacing. A silent local movement confirmation or written handout need not block
+the next action.
+
+Dictate starts a single browser recognition request only on the player's click.
+The control discloses that the browser may send audio to its speech service.
+The browser controls microphone permission. The game receives a draft for
+editing and sends text only on submission. Device dictation also works in the
+same field. This does not provision a paid speech provider.

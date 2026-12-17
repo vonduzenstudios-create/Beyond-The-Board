@@ -7,10 +7,14 @@ import { signed, type CharacterSheet } from '../view-models/character';
 import type { CombatModel } from '../view-models/combat';
 import { CharacterSheetBody } from './CharacterSheetView';
 import { AdventureTools } from './AdventureTools';
+import { Dictation } from './Dictation';
 import { CombatPanel } from './CombatPanel';
 import { ResourceTrackerView } from './ResourceTrackerView';
 import {
   doorAction,
+  doorDestination,
+  currentRegion,
+  objectsHere,
   INTENT_LABELS,
   secondsLeft,
   type PlayModel,
@@ -19,6 +23,7 @@ import {
 import type { UiState } from '../view-models/ui-state';
 
 export interface PlayPanelProps {
+  readonly quiet?: (() => void) | undefined;
   readonly ui: UiState;
   readonly play: PlayModel;
   readonly character: CharacterSheet | undefined;
@@ -36,9 +41,29 @@ const INTENTS = Object.keys(INTENT_LABELS) as IntentType[];
  * The text play loop on the desktop (phase 3): what happened, what you can do now, the roll when
  * the GM asks for one, and what your character knows.
  */
-export function PlayPanel({ ui, play, character, combat, newGame, handouts }: PlayPanelProps) {
+export function PlayPanel({
+  ui,
+  play,
+  character,
+  combat,
+  newGame,
+  handouts,
+  quiet,
+}: PlayPanelProps) {
   const view = ui.view.value;
   if (!view?.gameMasterId) return null;
+  const nearby = objectsHere(view, play.actorId.value);
+  const stairs = view.location.stairs?.find(
+    (s) =>
+      s.from === currentRegion(view, play.actorId.value) &&
+      !view.objects.some(
+        (o) =>
+          o.kind === 'door' &&
+          o.state !== 'open' &&
+          o.state !== 'broken' &&
+          doorDestination(view, play.actorId.value, { ...o, state: 'open' })?.regionId === s.via,
+      ),
+  );
   return (
     <aside class="play" aria-label="Play">
       {character && <CharacterCard sheet={character} play={play} />}
@@ -49,50 +74,101 @@ export function PlayPanel({ ui, play, character, combat, newGame, handouts }: Pl
         play={play}
         handouts={handouts}
       />
-      <Status play={play} />
-      {!view.encounter && view.objects.some((o) => o.kind === 'door') && (
+      {!view.encounter && <Status play={play} />}
+      {combat && <CombatPanel combat={combat} />}
+      {!view.encounter &&
+        nearby
+          .filter((o) => o.kind === 'feature' && o.use === 'read')
+          .map((o) => (
+            <button
+              key={o.id}
+              type="button"
+              class="button button--small button--ghost"
+              disabled={!!play.blocked.value || !!play.draft.value.trim()}
+              onClick={() => {
+                play.chosenTargets.value = [o.id];
+                play.chosenIntent.value = 'search';
+                play.chosenRoute.value = 'intent';
+                play.draft.value = 'I examine the ' + o.name.toLowerCase() + '.';
+                play.declare();
+              }}
+            >
+              Read {o.name}
+            </button>
+          ))}
+      {!view.encounter && (stairs || nearby.some((o) => o.kind === 'door')) && (
         <div class="play__doors" aria-label="Doors">
-          {view.objects
+          {nearby
             .filter((o) => o.kind === 'door')
-            .map((door) => (
-              <button
-                key={door.id}
-                class="button button--small"
-                type="button"
-                disabled={!!play.blocked.value}
-                onClick={() => play.useDoor(door.id)}
-              >
-                {doorAction(view, play.actorId.value, door)}
-              </button>
-            ))}
+            .map((door) => {
+              const to = doorDestination(view, play.actorId.value, door);
+              return (
+                <span key={door.id} class="play__door">
+                  {door.use !== 'passage' && (
+                    <button
+                      class="button button--small"
+                      type="button"
+                      disabled={!!play.blocked.value}
+                      onClick={() => play.useDoor(door.id)}
+                    >
+                      {doorAction(view, play.actorId.value, door)}
+                    </button>
+                  )}
+                  {to?.name && to.regionId !== stairs?.via && door.state === 'open' && (
+                    <button
+                      class="button button--small"
+                      type="button"
+                      disabled={!!play.blocked.value}
+                      onClick={() => play.useDoor(door.id, undefined, true)}
+                    >
+                      Go to {to.name}
+                    </button>
+                  )}
+                </span>
+              );
+            })}
+          {stairs && (
+            <button
+              type="button"
+              class="button button--small"
+              disabled={!!play.blocked.value}
+              onClick={() => play.travel(stairs.via)}
+            >
+              {stairs.label}
+            </button>
+          )}
         </div>
       )}
-      {view.objectives.map((objective) => (
-        <p
-          key={objective.id}
-          class={`play__objective ${objective.complete ? 'play__objective--done' : ''}`}
-        >
-          <span class="play__label">
-            {objective.complete ? 'Done' : objective.optional ? 'Optional' : 'Objective'}
-          </span>{' '}
-          {objective.text}
-        </p>
-      ))}
-      {view.adventureState.length > 0 && (
-        <ul class="play__state" aria-label="Situation">
-          {view.adventureState.map((entry) => (
-            <li key={entry.id}>
-              <span class="play__label">{entry.label}</span> {entry.value}
-            </li>
+      {!view.encounter && (
+        <details class="play__goals">
+          <summary>Objectives &amp; progress</summary>
+          {view.objectives.map((objective) => (
+            <p
+              key={objective.id}
+              class={`play__objective ${objective.complete ? 'play__objective--done' : ''}`}
+            >
+              <span class="play__label">
+                {objective.complete ? 'Done' : objective.optional ? 'Optional' : 'Objective'}
+              </span>{' '}
+              {objective.text}
+            </p>
           ))}
-        </ul>
+          {view.adventureState.length > 0 && (
+            <ul class="play__state" aria-label="Situation">
+              {view.adventureState.map((entry) => (
+                <li key={entry.id}>
+                  <span class="play__label">{entry.label}</span> {entry.value}
+                </li>
+              ))}
+            </ul>
+          )}
+        </details>
       )}
       {view.ending && (
         <p class="play__objective play__objective--done" role="status">
           {view.ending.text}
         </p>
       )}
-      {combat && <CombatPanel combat={combat} />}
       <Log play={play} actor={character?.name ?? 'your character'} />
       {play.canSkip.value && (
         <button
@@ -106,13 +182,15 @@ export function PlayPanel({ ui, play, character, combat, newGame, handouts }: Pl
       {play.rollPrompt.value ? (
         <RollPanel play={play} prompt={play.rollPrompt.value} />
       ) : (
-        <ActionEntry play={play} />
+        <ActionEntry play={play} quiet={quiet} />
       )}
-      <NewGame
-        newGame={newGame}
-        adventures={ui.adventures.value}
-        currentAdventureId={view.adventureId}
-      />
+      {!view.encounter && (
+        <NewGame
+          newGame={newGame}
+          adventures={ui.adventures.value}
+          currentAdventureId={view.adventureId}
+        />
+      )}
     </aside>
   );
 }
@@ -153,7 +231,13 @@ function Log({ play, actor }: { readonly play: PlayModel; readonly actor: string
   );
 }
 
-function ActionEntry({ play }: { readonly play: PlayModel }) {
+function ActionEntry({
+  play,
+  quiet,
+}: {
+  readonly play: PlayModel;
+  quiet?: (() => void) | undefined;
+}) {
   const question = play.clarification.value;
   const blocked = question ? null : play.blocked.value;
   const send = (): void => (question ? play.answer() : play.declare());
@@ -178,6 +262,7 @@ function ActionEntry({ play }: { readonly play: PlayModel }) {
           <span class="play__label">{TERMS.gameMaster} asks</span> {question.question}
         </p>
       )}
+      <Dictation play={play} disabled={blocked !== null} quiet={quiet} />
       <label class="play__sr" for="play-text">
         {question ? 'Your answer' : 'What do you do?'}
       </label>
@@ -187,9 +272,7 @@ function ActionEntry({ play }: { readonly play: PlayModel }) {
         rows={2}
         maxLength={500}
         placeholder={
-          question
-            ? 'Answer in your own words…'
-            : 'What do you do? e.g. “I ask the old warden about the crypt.”'
+          question ? 'Answer in your own words…' : 'Say something or describe an action…'
         }
         value={play.draft.value}
         disabled={blocked !== null}
@@ -200,46 +283,56 @@ function ActionEntry({ play }: { readonly play: PlayModel }) {
       />
       {!question && (
         <>
-          <div class="play__chips" role="group" aria-label="Kind of action">
-            <button
-              type="button"
-              class="chip chip--engine"
-              title={`Ask the ${TERMS.gameMaster} what you can see here. No roll.`}
-              aria-pressed={route === 'look'}
-              onClick={() => {
-                play.chosenRoute.value = 'look';
-                play.chosenIntent.value = null;
-              }}
-            >
-              What do I see?
-            </button>
-            <button
-              type="button"
-              class="chip chip--engine"
-              title="Walk into a room you name, like a click on the board."
-              aria-pressed={route === 'move'}
-              onClick={() => {
-                play.chosenRoute.value = 'move';
-                play.chosenIntent.value = null;
-              }}
-            >
-              Go there
-            </button>
-            {INTENTS.map((type) => (
+          <details class="play__intent">
+            <summary>
+              Action ·{' '}
+              {route === 'intent'
+                ? INTENT_LABELS[play.intentType.value]
+                : route === 'look'
+                  ? 'Look around'
+                  : 'Move'}
+            </summary>
+            <div class="play__chips" role="group" aria-label="Kind of action">
               <button
-                key={type}
                 type="button"
-                class="chip"
-                aria-pressed={route === 'intent' && play.intentType.value === type}
+                class="chip chip--engine"
+                title={`Ask the ${TERMS.gameMaster} what you can see here. No roll.`}
+                aria-pressed={route === 'look'}
                 onClick={() => {
-                  play.chosenRoute.value = 'intent';
-                  play.chosenIntent.value = type;
+                  play.chosenRoute.value = 'look';
+                  play.chosenIntent.value = null;
                 }}
               >
-                {INTENT_LABELS[type]}
+                What do I see?
               </button>
-            ))}
-          </div>
+              <button
+                type="button"
+                class="chip chip--engine"
+                title="Walk into a room you name, like a click on the board."
+                aria-pressed={route === 'move'}
+                onClick={() => {
+                  play.chosenRoute.value = 'move';
+                  play.chosenIntent.value = null;
+                }}
+              >
+                Go there
+              </button>
+              {INTENTS.map((type) => (
+                <button
+                  key={type}
+                  type="button"
+                  class="chip"
+                  aria-pressed={route === 'intent' && play.intentType.value === type}
+                  onClick={() => {
+                    play.chosenRoute.value = 'intent';
+                    play.chosenIntent.value = type;
+                  }}
+                >
+                  {INTENT_LABELS[type]}
+                </button>
+              ))}
+            </div>
+          </details>
           {route === 'intent' && play.targets.value.length > 0 && (
             <div class="play__chips" role="group" aria-label="Aimed at">
               {play.targets.value.map((target) => (

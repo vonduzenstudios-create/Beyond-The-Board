@@ -16,6 +16,15 @@ export function HelpPanel({
     <aside class="help" aria-label="Controls">
       <h2>Controls</h2>
       <dl>
+        <dt>F / WASD</dt>
+        <dd>Switch between table and first person. Walk with WASD, turn with mouse or arrows.</dd>
+        <dt>E</dt>
+        <dd>
+          Open or close a nearby door. Walk through it. Open a hatch and choose the stair action to
+          change floors.
+        </dd>
+        <dt>T</dt>
+        <dd>Face someone to talk. Type or dictate, then press Enter. Esc frees the mouse.</dd>
         <dt>Click a miniature</dt>
         <dd>Select it (your own characters only can move)</dd>
         <dt>Click a square</dt>

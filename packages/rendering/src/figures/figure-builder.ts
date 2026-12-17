@@ -48,7 +48,67 @@ function darken(hex: string, amount: number): string {
   return `#${new Color(hex).multiplyScalar(1 - amount).getHexString()}`;
 }
 
+/** Low, arched silhouette and a curled tail within a single miniature base. */
+function rat(figure: Figure): BuiltFigure {
+  const { primary, accent } = figure.palette;
+  const parts: Part[] = [];
+  const ellipsoid = (
+    color: string,
+    x: number,
+    y: number,
+    z: number,
+    w: number,
+    h: number,
+    d: number,
+  ) => {
+    parts.push({ geometry: P.sphere, color, position: [x, y, z], scale: [w, h, d] });
+  };
+  ellipsoid(primary, 0, 0.45, -0.14, 0.86, 0.79, 1.36);
+  ellipsoid(primary, 0, 0.51, 0.48, 0.65, 0.6, 0.75);
+  ellipsoid('#967c61', 0, 0.41, 0.81, 0.42, 0.32, 0.42);
+  ellipsoid('#39201e', 0, 0.44, 1, 0.16, 0.13, 0.11);
+  for (const side of [-1, 1]) {
+    ellipsoid(darken(primary, 0.18), side * 0.335, 0.29, -0.32, 0.38, 0.5, 0.63);
+    for (const z of [-0.38, 0.39]) ellipsoid(accent, side * 0.31, 0.07, z, 0.19, 0.14, 0.46);
+    ellipsoid(primary, side * 0.255, 0.8, 0.395, 0.34, 0.39, 0.16);
+    ellipsoid(accent, side * 0.255, 0.81, 0.45, 0.25, 0.28, 0.1);
+    ellipsoid('#1d1111', side * 0.246, 0.606, 0.65, 0.108, 0.12, 0.116);
+    ellipsoid('#ffe6bf', side * 0.258, 0.636, 0.695, 0.038, 0.039, 0.038);
+    parts.push({
+      geometry: P.box,
+      color: '#e6cd89',
+      position: [side * 0.05, 0.295, 0.928],
+      scale: [0.084, 0.15, 0.065],
+    });
+    for (const tilt of [-0.09, 0.08])
+      parts.push({
+        geometry: P.cylinder,
+        color: '#c5afa1',
+        position: [side * 0.32, 0.434, 0.846],
+        scale: [0.012, 0.39, 0.012],
+        rotation: [0, 0, Math.PI / 2 + tilt * side],
+      });
+  }
+  for (let i = 0; i < 13; i++) {
+    const a = i * 0.225;
+    ellipsoid(
+      '#ad7165',
+      0.45 * (1 - Math.cos(a)),
+      0.085 + 0.103 * Math.max(0, 1 - i / 4),
+      -0.58 - 0.42 * Math.sin(a),
+      0.145 - i * 0.006,
+      0.119 - i * 0.005,
+      0.152 - i * 0.005,
+    );
+  }
+  const body = mergeParts(parts);
+  const h = figure.heightMeters;
+  body.scale(h, h, h);
+  return { body, topY: h, effects: [] };
+}
+
 export function buildFigure(figure: Figure, pose: FigurePose): BuiltFigure {
+  if (figure.form === 'rat') return rat(figure);
   const h = figure.heightMeters;
   const b = BUILDS[figure.build];
   const { primary, secondary, accent, skin } = figure.palette;

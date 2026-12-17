@@ -1,4 +1,5 @@
-import { footprintCells } from '@btb/rules';
+import { encounterOnApproach } from '../combat';
+import { footprintCells, GRID_STEP_COST_FEET } from '@btb/rules';
 import {
   anchorCellAt,
   cellKey,
@@ -132,6 +133,7 @@ function moveEvents(
   mover: CreatureRecord,
   destination: GridCell,
   turnId: number | undefined,
+  allowStairs = true,
 ): HandlerOutcome {
   const size = footprintCells(requireTemplate(world, mover.templateId).size);
   const notNow = combatMoveProblem(world, state, mover, undefined, turnId);
@@ -142,7 +144,7 @@ function moveEvents(
   }
   const { impassable, noStopping } = obstacles(world, state, mover);
   const start = anchorCellAt(mover.position, size);
-  const path = findPath(known, start, destination, { footprint: size, impassable, noStopping });
+  let path = findPath(known, start, destination, { footprint: size, impassable, noStopping });
   if (!path) {
     const blockedByCreature = [...impassable, ...noStopping].includes(cellKey(destination));
     return blockedByCreature
@@ -150,6 +152,26 @@ function moveEvents(
       : reject('unreachable', 'There is no path to that space.');
   }
   if (path.cells.length === 0) return reject('no-change', 'The character is already there.');
+  // Resolve the same first contact for a distant click as for a single walking step.
+  // Truncate before deriving the position, fog, room description or companion path.
+  if (mover.faction === 'party' && path.cells.length > 1 && !state.encounter) {
+    const index = path.cells.findIndex(
+      (cell) => encounterOnApproach(world, state, mover.locationId, cell) !== undefined,
+    );
+    if (index >= 0 && index < path.cells.length - 1) {
+      destination = path.cells[index]!;
+      const stopped = {
+        ...mover,
+        position: positionForAnchor(destination, size, mover.position.y),
+      };
+      if (creatureFootprint(world, stopped).some((c) => noStopping.has(cellKey(c))))
+        return reject(
+          'occupied',
+          'The fight would begin in an occupied space. Choose another approach.',
+        );
+      path = { cells: path.cells.slice(0, index + 1), costFeet: (index + 1) * GRID_STEP_COST_FEET };
+    }
+  }
   const tooFar = combatMoveProblem(world, state, mover, path.costFeet, turnId);
   if (tooFar) return tooFar;
 
@@ -195,6 +217,39 @@ function moveEvents(
     // fight everyone moves on their own turn instead.
     if (!state.encounter) {
       events.push(...followEvents(world, state, applyPending(state, events), mover.entityId));
+    }
+  }
+  // Resolve both legs atomically. Only the first leg can reveal the far landing, and
+  // each leg must pass occupancy, visibility, walls and companion following.
+  const stairs = world.locations.get(mover.locationId)?.definition.stairs;
+  if (allowStairs && stairs && mover.faction === 'party') {
+    const via = regionIdsOf(world, { ...mover, position: to });
+    // A cross-map click can approach the connector from a different room than it started in.
+    const flights = stairs.filter((s) => via.includes(s.via));
+    const entry =
+      flights.length &&
+      [start, ...path.cells]
+        .reverse()
+        .map((cell) => known.regions[regionIndexAt(known, cell)]?.id)
+        .find((id) => id && !via.includes(id));
+    const flight = flights.find((s) => entry === s.from);
+    if (flights.length && !flight)
+      return reject('unreachable', 'Choose a landing at the top or bottom of the stairs.');
+    if (flight) {
+      const middle = applyPending(state, events);
+      const [col, row] = flight.landing;
+      const finish = moveEvents(
+        world,
+        middle,
+        middle.creatures[mover.entityId]!,
+        { col, row },
+        turnId,
+        false,
+      );
+      if (!finish.ok && state.encounter) return finish;
+      if (!finish.ok)
+        return reject('unreachable', 'The stairs are blocked. Clear the landing first.');
+      events.push(...finish.events);
     }
   }
   return accept(...events);

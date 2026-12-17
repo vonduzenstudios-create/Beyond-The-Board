@@ -1,6 +1,110 @@
 {
   "placements": [
     {
+      "entityId": "villager-moss",
+      "templateId": "villager-moss",
+      "locationId": "copper-hen",
+      "cell": [5, 31],
+      "faction": "neutral",
+      "npc": {
+        "attitude": "indifferent",
+        "description": "Bread flour on a green apron.",
+        "gmNotes": "A local who talks about everyday life and directions. No special knowledge of the job.",
+        "knows": [
+          {
+            "topic": "hello",
+            "text": "The brown loaves are still warm. Looking for work? Try the board beside the inn door."
+          },
+          {
+            "topic": "the inn",
+            "text": "Ask Mabel at the Copper Hen. There’s a notice beside the door."
+          }
+        ]
+      }
+    },
+    {
+      "entityId": "villager-nell",
+      "templateId": "villager-nell",
+      "locationId": "copper-hen",
+      "cell": [10, 34],
+      "faction": "neutral",
+      "npc": {
+        "attitude": "indifferent",
+        "description": "A cooper with a hoop over one shoulder.",
+        "gmNotes": "A local who talks about everyday life and directions. No special knowledge of the job.",
+        "knows": [
+          {
+            "topic": "hello",
+            "text": "I mend barrels. If you want work at the inn, ask Mabel about her notice."
+          },
+          {
+            "topic": "the inn",
+            "text": "Ask Mabel at the Copper Hen. There’s a notice beside the door."
+          }
+        ]
+      }
+    },
+    {
+      "entityId": "villager-kit",
+      "templateId": "villager-kit",
+      "locationId": "copper-hen",
+      "cell": [4, 39],
+      "faction": "neutral",
+      "npc": {
+        "attitude": "indifferent",
+        "description": "A boatman in a blue coat.",
+        "gmNotes": "A local who talks about everyday life and directions. No special knowledge of the job.",
+        "knows": [
+          {
+            "topic": "hello",
+            "text": "Take the wooden bridge if you want the other bank. I’m off duty."
+          },
+          {
+            "topic": "the inn",
+            "text": "Ask Mabel at the Copper Hen. There’s a notice beside the door."
+          }
+        ]
+      }
+    },
+    {
+      "entityId": "villager-bev",
+      "templateId": "villager-bev",
+      "locationId": "copper-hen",
+      "cell": [7, 48],
+      "faction": "neutral",
+      "npc": {
+        "attitude": "indifferent",
+        "description": "A carter in a faded purple tunic.",
+        "gmNotes": "A local who talks about everyday life and directions. No special knowledge of the job.",
+        "knows": [
+          { "topic": "hello", "text": "Cross the bridge and follow the road back to the inn." },
+          {
+            "topic": "the inn",
+            "text": "Ask Mabel at the Copper Hen. There’s a notice beside the door."
+          }
+        ]
+      }
+    },
+    {
+      "entityId": "villager-pip",
+      "templateId": "villager-pip",
+      "locationId": "copper-hen",
+      "cell": [18, 36],
+      "faction": "neutral",
+      "npc": {
+        "attitude": "indifferent",
+        "description": "A peddler with a bright scarf.",
+        "gmNotes": "A local who talks about everyday life and directions. No special knowledge of the job.",
+        "knows": [
+          { "topic": "hello", "text": "Looking for a meal? The Copper Hen is the place to ask." },
+          {
+            "topic": "the inn",
+            "text": "Ask Mabel at the Copper Hen. There’s a notice beside the door."
+          }
+        ]
+      }
+    },
+    {
       "entityId": "hero",
       "templateId": "test-rogue",
       "locationId": "copper-hen",
@@ -71,7 +175,7 @@
       "entityId": "hilda",
       "templateId": "hilda-pike",
       "locationId": "copper-hen",
-      "cell": [7, 27],
+      "cell": [4, 27],
       "faction": "neutral",
       "npc": {
         "attitude": "friendly",

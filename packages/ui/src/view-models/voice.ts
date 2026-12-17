@@ -6,6 +6,7 @@ import type { ReadonlySignal } from '@preact/signals-core';
  * speech provider later changes nothing here.
  */
 export interface VoiceSettings {
+  readonly extraNarration?: boolean;
   readonly enabled: boolean;
   /** Chosen voice per speaker (`gm`, or `npc:<creature template>`); others are picked for them. */
   readonly voices: Readonly<Record<string, string>>;

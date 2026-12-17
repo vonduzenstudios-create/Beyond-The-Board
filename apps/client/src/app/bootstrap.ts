@@ -138,7 +138,12 @@ export async function bootstrap({
   // Spoken narration (interim playtesting aid, ADR 0022): client-side only, never sent anywhere.
   const device = browserEngine();
   const speech = new SpeechDirector(
-    { engine: recordedEngine(device), recordings: true, settings: localSettingsStore() },
+    {
+      engine: recordedEngine(device),
+      recordings: true,
+      dialogueOnly: true,
+      settings: localSettingsStore(),
+    },
     (text) => ui.notify(text, 'warning'),
   );
 
@@ -321,6 +326,18 @@ export async function bootstrap({
   );
   const walk = new WalkMode({
     useDoor: (id, actor) => play.useDoor(id, actor),
+    talk: (id) => {
+      if (
+        play.blocked.value ||
+        play.clarification.value ||
+        !play.targets.value.some((t) => t.id === id)
+      )
+        return;
+      play.chosenRoute.value = 'intent';
+      play.chosenIntent.value = 'talk';
+      play.chosenTargets.value = [id];
+      document.getElementById('play-text')?.focus();
+    },
     cameraReady,
     scene,
     ui,

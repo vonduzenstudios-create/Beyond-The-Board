@@ -61,6 +61,59 @@ function setup(options: { voices?: typeof VOICES } = {}) {
 
 afterEach(() => vi.useRealTimers());
 
+it('voices requested looks, authored room prose and NPC lines while keeping routine travel quiet', () => {
+  const engine = new FakeEngine(VOICES);
+  const director = new SpeechDirector({ engine, settings: memoryStore(), dialogueOnly: true });
+  const intro = room(2, 'A brass lamp burns. Visible exits east.');
+  director.receiveUpdate({
+    view: view({
+      transcript: [{ ...intro, item: { ...intro.item, spoken: 'A brass lamp burns.' } }],
+    }),
+    events: [],
+    snapshot: false,
+  });
+  expect(engine.said.map((s) => s.text)).toEqual(['A brass lamp burns.']);
+  director.skip();
+  director.receiveNarration(5, 'You open the door. You step through.', true);
+  director.receiveUpdate({
+    view: view({ transcript: [room(3, 'A brass lamp burns.', 'requested')] }),
+    events: [],
+    snapshot: false,
+  });
+  director.skip();
+  director.receiveNarration(6, 'Tobin says, "Mind your head."', true);
+  director.skip();
+  director.receiveUpdate({
+    view: view(),
+    snapshot: false,
+    events: [
+      {
+        type: 'IntentDeclared',
+        payload: { adjudicationId: 7, targetIds: [], text: 'What can I hear?' },
+      } as unknown as GameEvent,
+    ],
+  });
+  director.receiveNarration(7, 'You hear footsteps.', true);
+  director.skip();
+  director.update({ extraNarration: true });
+  director.receiveNarration(8, 'The rope snaps.', true);
+  director.receiveNarration(8, 'The rope snaps.', true);
+  director.skip();
+  director.receiveUpdate({
+    view: view({ transcript: [room(4, 'The stream has risen.', 'changed')] }),
+    events: [],
+    snapshot: false,
+  });
+  expect(engine.said.map((s) => s.text)).toEqual([
+    'A brass lamp burns.',
+    'A brass lamp burns.',
+    'Mind your head.',
+    'You hear footsteps.',
+    'The rope snaps.',
+    'The stream has risen.',
+  ]);
+});
+
 describe('availability', () => {
   it('falls back to text when the browser has no speech synthesis', () => {
     const director = new SpeechDirector({ engine: undefined, settings: memoryStore() });
@@ -361,6 +414,7 @@ describe('preferences', () => {
       enabled: true,
       voices: {},
       localOnly: false,
+      extraNarration: false,
       rate: 1.5,
       pitch: 1,
       volume: 0,

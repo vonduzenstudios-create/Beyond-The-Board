@@ -57,6 +57,7 @@ export function facingDoor(objects: PlayerView['objects'], eye: Pick<Walker, 'x'
 }
 
 export interface WalkModeDeps {
+  readonly talk?: (id: string) => void;
   readonly useDoor: (id: string, actor: string) => void;
   readonly cameraReady: () => boolean;
   readonly scene: TabletopScene;
@@ -76,6 +77,7 @@ export interface WalkModeDeps {
  */
 export class WalkMode {
   private walking = false;
+  private floor: string | undefined;
   private readonly walker = new Walker();
   private readonly held = new Set<'forward' | 'back' | 'left' | 'right'>();
   private readonly looking = new Set<string>();
@@ -194,11 +196,12 @@ export class WalkMode {
     this.deps.onModeChange();
     world.setWalking(true);
     world.sync(view, character.entityId);
+    this.floor = world.activeSceneId;
     scene.board.setCreatureHidden(character.entityId);
     this.applySky(world);
     // Request capture synchronously while F still carries the browser's user activation.
     if (!view.encounter) this.startMouseLook();
-    this.hint.textContent = `Walking as ${character.name}. E to open or walk through a door. WASD to move, Shift to hurry. Mouse look outside combat. Esc frees cursor, click to resume. Drag or arrows to look. Shift-click to select. F to return.`;
+    this.hint.textContent = `Walking as ${character.name}. E opens or closes. T to talk. Walk through, or choose a destination. WASD to move, Shift to hurry. Mouse look outside combat. Esc frees cursor, click to resume. Drag or arrows to look. Shift-click to select. F to return.`;
     this.hint.style.display = 'block';
   }
 
@@ -240,6 +243,19 @@ export class WalkMode {
       return;
     }
     if (view.encounter || typing(document.activeElement) || ui.helpOpen.value) this.releaseMouse();
+    world.sync(view, character.entityId);
+    // Do not interpolate the eye through the gap between two floor meshes.
+    if (this.floor !== world.activeSceneId) {
+      this.floor = world.activeSceneId;
+      this.cancelStep?.();
+      this.pending = undefined;
+      this.following = false;
+      this.clearInput();
+      this.walker.placeAt(
+        character.position.x * METERS_PER_UNIT,
+        character.position.z * METERS_PER_UNIT,
+      );
+    }
     const turn = view.encounter?.turn;
     if (
       this.turnId !== turn?.turnId ||
@@ -350,7 +366,6 @@ export class WalkMode {
         }
       }
     }
-    world.sync(view, character.entityId);
     this.applySky(world);
     this.placeCamera(world);
   }
@@ -414,6 +429,32 @@ export class WalkMode {
       return;
     }
     if (!this.walking) return;
+    if (key === 't' && this.deps.talk) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      if (event.repeat || this.deps.ui.helpOpen.value) return;
+      const view = this.deps.ui.view.value;
+      const npc = view?.creatures
+        .filter((c) => c.faction === 'neutral')
+        .map((c) => {
+          const dx = c.position.x * METERS_PER_UNIT - this.walker.x,
+            dz = c.position.z * METERS_PER_UNIT - this.walker.z;
+          return {
+            c,
+            distance: Math.hypot(dx, dz),
+            forward: -dx * Math.sin(this.walker.yaw) - dz * Math.cos(this.walker.yaw),
+          };
+        })
+        .filter((t) => t.distance < 4 * METERS_PER_CELL && t.forward >= t.distance * 0.55)
+        .sort((a, b) => a.distance - b.distance)[0];
+      if (!npc) this.deps.ui.notify('Face someone nearby to talk.');
+      else {
+        this.clearInput();
+        this.releaseMouse();
+        this.deps.talk(npc.c.entityId);
+      }
+      return;
+    }
     if (key === 'e') {
       event.preventDefault();
       event.stopImmediatePropagation();

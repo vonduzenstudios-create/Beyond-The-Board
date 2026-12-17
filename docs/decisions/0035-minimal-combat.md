@@ -138,3 +138,12 @@ the automated tactics with GM-directed turns.
 - Escorts do not follow while a fight is under way; they fight instead.
 - An authored departure (`departsWhen`) of a combatant waits until the fight is over, then
   happens in the batch that ends it.
+
+## First contact in the desktop playtest
+
+An encounter may specify approach cells and the adventure state in which they
+matter. Movement stops at the first eligible cell. The session uses only the
+traversed path for position, distance, room entry, discovery, followers and
+progress. Initiative then uses the existing visible, active foes and the ordinary
+turn rules. The unused path is discarded. An approach with no eligible encounter
+remains ordinary movement. Both legs of a stair move use the same turn budget.

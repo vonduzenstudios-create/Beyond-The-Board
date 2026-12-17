@@ -27,6 +27,8 @@ export interface DirectorDeps {
   readonly engine: SpeechEngine | undefined;
   readonly settings: SettingsStore;
   readonly recordings?: boolean;
+  /** During play, voice only authored room introductions and the speakers at the table. */
+  readonly dialogueOnly?: boolean;
   /** How long to wait for the browser to list its voices before calling them missing. */
   readonly voiceWaitMs?: number;
 }
@@ -48,6 +50,7 @@ const INTERRUPTING = new Set([
 
 /** What the player aimed each action at, kept for the conversation's sake. */
 interface Aim {
+  readonly question: boolean;
   readonly targetIds: readonly string[];
 }
 
@@ -264,6 +267,7 @@ export class SpeechDirector implements VoiceModel {
     if (selected || update.snapshot || this.view?.sessionId !== view.sessionId) {
       this.silence();
       this.player?.forget();
+      this.aims.clear();
     }
     this.view = view;
     this.roster.value = rosterOf(view, this.roster.value);
@@ -271,7 +275,12 @@ export class SpeechDirector implements VoiceModel {
     this.gameMasterName.value = view.gameMasterId ? gameMasterVoice(view.gameMasterId).label : null;
     for (const event of events) {
       if (event.type !== 'IntentDeclared') continue;
-      this.aims.set(event.payload.adjudicationId, { targetIds: event.payload.targetIds });
+      this.aims.set(event.payload.adjudicationId, {
+        targetIds: event.payload.targetIds,
+        question: /\?\s*$|^\s*(what|who|why|how|where|when|which|can|could|does|is|are)\b/i.test(
+          event.payload.text,
+        ),
+      });
       if (this.aims.size > AIMS_KEPT) this.aims.delete(this.aims.keys().next().value!);
     }
     if (update.snapshot) {
@@ -330,7 +339,16 @@ export class SpeechDirector implements VoiceModel {
     }
     const { lines, groups } = plan(stream.text, final, this.castFor(adjudicationId), stream.spoken);
     stream.spoken = groups;
-    this.player.enqueue(lines.map((line) => this.job(`narration-${adjudicationId}`, line)));
+    const full =
+      !this.deps.dialogueOnly ||
+      this.settings.value.extraNarration ||
+      this.aims.get(adjudicationId)?.question ||
+      this.view?.transcript.some(
+        ({ item }) => item.kind === 'roll' && item.adjudicationId === adjudicationId,
+      );
+    const replies = full ? lines : lines.filter((line) => line.speaker !== null);
+    if (replies.length)
+      this.player.enqueue(replies.map((line) => this.job(`narration-${adjudicationId}`, line)));
   }
 
   /**
@@ -352,7 +370,11 @@ export class SpeechDirector implements VoiceModel {
     if (!speak) return;
     for (const entry of rooms) {
       if (entry.item.kind !== 'room') continue;
-      const { lines } = plan(entry.item.text, true, this.castFor(0));
+      const room = entry.item;
+      if (this.deps.dialogueOnly && !this.settings.value.extraNarration && room.mode === 'changed')
+        continue;
+      const prose = room.mode === 'first' ? (room.spoken ?? room.text) : room.text;
+      const { lines } = plan(prose, true, this.castFor(0));
       this.player?.enqueue(lines.map((line) => this.job(`room-${entry.seq}`, line)));
     }
   }

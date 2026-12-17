@@ -77,6 +77,7 @@
     },
     {
       "id": "brick-gap",
+      "use": "passage",
       "name": "Gap in the brickwork",
       "description": "A hole in the cellar's east wall, widened just enough for one adult at a time.",
       "locationId": "copper-hen",
@@ -267,6 +268,7 @@
     },
     {
       "id": "job-board",
+      "use": "read",
       "name": "Job notice",
       "description": "A notice pinned on the board beside the street door.",
       "locationId": "copper-hen",
@@ -692,12 +694,39 @@
   ],
   "interactions": [
     {
+      "id": "invite-hilda",
+      "on": { "npc": "hilda" },
+      "label": "Invite Hilda along on the rescue",
+      "words": ["join"],
+      "purpose": "other",
+      "resolution": "no-roll",
+      "success": [{ "category": "escort", "npcId": "hilda", "leaderId": "actor" }],
+      "text": { "success": "Hilda: \"I’m coming with you. Lead on.\"" },
+      "provenance": "homebrew"
+    },
+    {
       "id": "accept-the-job",
       "on": {
         "npc": "mabel"
       },
       "label": "Take Mabel's job",
       "words": ["accept", "agree", "take"],
+      "phrases": [
+        "I accept",
+        "I accept the job",
+        "I accept the quest",
+        "I'll take it",
+        "I'll take the job",
+        "I take the job",
+        "I'll find Edmund",
+        "I'll bring Edmund home",
+        "I will bring Edmund home",
+        "I tell Mabel I will bring Edmund home",
+        "I'll go down and look for him",
+        "I'll head down and look for him",
+        "I'll head down to the cellar and look for him",
+        "I'll go down to the cellar and look for him"
+      ],
       "requires": {
         "not": {
           "state-is": ["job", "accepted"]
@@ -718,8 +747,21 @@
         }
       ],
       "text": {
-        "success": "Mabel lets out a breath and sets out a hooded lantern with four hours of oil, chalk, thirty feet of rope and two portions of hard cheese for you to take. Hilda finishes buckling her breastplate. \"Then I'm coming with you.\""
+        "success": "Mabel: \"Bring Edmund home. Take the lantern, rope, chalk and cheese.\" Hilda: \"You’re not going down there alone. He’s my husband. I’m coming with you.\""
       },
+      "provenance": "homebrew"
+    },
+    {
+      "id": "decline-the-job",
+      "on": { "npc": "mabel" },
+      "label": "Decline the job",
+      "words": ["decline", "refuse"],
+      "phrases": ["I decline the job", "I refuse the job"],
+      "requires": { "state-is": ["job", "open"] },
+      "purpose": "converse",
+      "resolution": "no-roll",
+      "success": [{ "category": "set-state", "id": "job", "value": "refused" }],
+      "text": { "success": "Mabel: \"If you change your mind, you know where to find me.\"" },
       "provenance": "homebrew"
     },
     {

@@ -62,6 +62,8 @@ export function syncSceneWithView(
       scene.worldPresentation?.sync(view);
       return;
     }
+    const world = scene.worldPresentation;
+    const previousFloor = world?.activeSceneId;
     for (const event of events) {
       if (event.type !== 'CreatureMoved') continue;
       const final = view.creatures.find((c) => c.entityId === event.payload.entityId);
@@ -69,6 +71,10 @@ export function syncSceneWithView(
     }
     // After the moves: a door opened at the end of an approach swings once the walker arrives.
     scene.board.syncObjects(view.objects, true);
-    scene.worldPresentation?.sync(view);
+    // Pack models suppress board markers after those markers have been created.
+    world?.sync(view);
+    if (previousFloor && world?.activeSceneId !== previousFloor) {
+      for (const creature of view.creatures) scene.board.snapCreature(creature);
+    }
   });
 }

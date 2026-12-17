@@ -172,6 +172,7 @@ export function projectForPlayer(
           ? objectCellsNow(world, state, object).cells.slice(0, 1)
           : objectCells(object),
         kind: object.place.kind,
+        ...(object.use ? { use: object.use } : {}),
         ...(carrier ? { carriedBy: carrier.entityId } : {}),
       };
     });
@@ -232,6 +233,10 @@ export function projectForPlayer(
     });
   }
 
+  const map = partyMapView(world, state, locationId);
+  const stairs = location.definition.stairs
+    ?.filter((s) => [s.from, s.via].every((id) => map.regions.some((r) => r.id === id)))
+    .map(({ from, via, label }) => ({ from, via, label }));
   return {
     seq: state.lastSeq,
     sessionId: state.sessionId,
@@ -246,7 +251,8 @@ export function projectForPlayer(
     location: {
       id: locationId,
       name: location.definition.name,
-      map: partyMapView(world, state, locationId),
+      map,
+      ...(stairs?.length ? { stairs } : {}),
     },
     creatures,
     objects,
