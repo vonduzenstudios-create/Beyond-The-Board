@@ -684,6 +684,28 @@ for (const mode of ['advantage', 'disadvantage']) {
   await idle();
   check(await page.evaluate((m) => globalThis.diceLab.setRoll(m), mode), `${mode}: roll switched`);
   check((await state()).dice === 2, `${mode}: two dice on the tray`);
+  const before = await state();
+  const [otherX, , otherZ] = before.allDice[1 - before.focus];
+  const start = await dieAt();
+  const end = await trayAt(otherX, otherZ);
+  await page.evaluate(
+    async ({ start, end }) => {
+      globalThis.__fire('pointerdown', start.x, start.y);
+      await globalThis.__frame();
+      globalThis.__fire('pointermove', end.x, end.y);
+    },
+    { start, end },
+  );
+  await page.waitForTimeout(650);
+  check((await state()).holding, `${mode}: holding over the other die`);
+  await page.keyboard.press('Escape');
+  await page.evaluate(() => globalThis.__fire('pointerup', 0, 0));
+  // A fresh pickup is refused until the cancelled cup has finished lifting.
+  await page.waitForFunction(() => !globalThis.diceLab.state().cupVisible);
+  check(
+    JSON.stringify((await state()).allDice) === JSON.stringify(before.allDice),
+    `${mode}: cancellation restores both original positions`,
+  );
   for (const [a, b] of [
     [17, 4],
     [3, 19],

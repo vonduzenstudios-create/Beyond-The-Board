@@ -848,12 +848,12 @@ const pointerThrow = new PointerThrow(ui.canvas, {
   },
   cancel: (reason: CancelReason) => {
     stage.controls.enabled = true;
-    // Put the die down under the cup, exactly as it was: no throw, no new number.
+    // Restore a group together. The cup may now be directly over a hidden die.
     const from = pickedFrom;
     pickedFrom = undefined;
     if (from) {
       die.quaternion.copy(from.quaternion);
-      const at = cup.covered ? cup.object.position : from.position;
+      const at = meshes.length === 1 && cup.covered ? cup.object.position : from.position;
       die.position.set(at.x, from.position.y, at.z);
     }
     die.visible = true;
