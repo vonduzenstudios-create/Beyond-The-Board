@@ -260,6 +260,13 @@ authorization. The package is headless and runs on the server and in local play 
     author withholds or puts behind a check, never a guarded truth unless friendly, never a secret
     while hostile. A question about something in particular is answered on that topic or not at
     all.
+  - _After the slice browser run_ (2026-12-17): an acceptance followed by a restated goal
+    ("I'll take the errand. I'll find the thief.") still takes the one NPC interaction, unless
+    another sentence attacks, steals, forces or acts on a thing in the scene; a promise or remark
+    to an NPC is acknowledged in the GM's voice (`acknowledge`) instead of being answered;
+    "climb down", "descend", "go down" and the like are movement (the client routes them as a
+    move, and the local movement ruling answers the rest), and going through a door that is shut
+    is answered with "open it first", never with success.
   - _Questions about the surroundings_ ("Is there a way down?", "What is that board?") are
     answered from what the party can see: a named object's visible description, the doors in
     view, who is here, or the room. "Can I ..." questions keep the usual rulings.

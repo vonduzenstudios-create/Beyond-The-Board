@@ -1,5 +1,5 @@
 import type { Interaction, InteractiveObject } from '@btb/content';
-import type { ActionPurpose, ConsequenceInput } from '@btb/rules';
+import { objectBlocksPassage, type ActionPurpose, type ConsequenceInput } from '@btb/rules';
 import {
   shownName,
   approachPlan,
@@ -105,7 +105,7 @@ const INSPECT_VERBS = [
   'wipe',
 ];
 const MOVE_PHRASE =
-  /\b(?:enter|go (?:in|into|through|to)|walk (?:in|into|through|to)|step (?:in|into|through)|head (?:in|into|to|through)|move (?:in|into|to)|go inside|walk inside|step inside)\b/;
+  /\b(?:enter|go (?:in|into|through|to|down|up)|walk (?:in|into|through|to|down|up)|step (?:in|into|through|down)|head (?:in|into|to|through|down|up)|move (?:in|into|to)|go inside|walk inside|step inside|(?:climb|clamber|crawl) (?:down|up|in|into|through|out)|descend|ascend)\b/;
 
 function doorWords(object: InteractiveObject): string[] {
   return [object.name.toLowerCase(), ...object.aliases];
@@ -886,8 +886,22 @@ export function localRuling(
     }
   }
 
-  // 5. Walking into a room is movement, not a check.
+  // 5. Walking into a room is movement, not a check. Through a door that is shut, it waits for
+  // the door (the slice browser run, issue #95).
   if (!aimsAtCreature && MOVE_PHRASE.test(text)) {
+    const shut = nearby.filter(
+      (object) =>
+        object.place.kind === 'door' &&
+        objectBlocksPassage(stateOf(state, object)) &&
+        hasWord(text, doorWords(object)),
+    );
+    if (shut.length === 1) {
+      return noRoll(
+        'move',
+        `The ${shut[0]!.name.toLowerCase()} is shut. Open it first, then go through.`,
+        'other',
+      );
+    }
     const here = regionIdsOf(world, actor);
     const location = world.locations.get(actor.locationId);
     const known = knownRegionIds(state, actor.locationId);

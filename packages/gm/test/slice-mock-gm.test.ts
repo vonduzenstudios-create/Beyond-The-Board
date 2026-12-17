@@ -82,6 +82,9 @@ describe('the mock GM takes a job offered in plain words', () => {
     ['Deal.', ['guard']],
     ["Okay, I'm in.", ['guard']],
     ['I tell the guard I will bring them back.', ['guard']],
+    // An acceptance with the goal restated after it (slice browser run).
+    ["Hero, I'll take the errand. I'll find the thief and deal with your goblin.", ['guard']],
+    ["I'll take the errand. Count on me.", ['guard']],
   ] as const) {
     it(`"${text}"`, async () => {
       for (const gm of GM_IDS) {
@@ -102,6 +105,8 @@ describe('the mock GM takes a job offered in plain words', () => {
     ["I'll bring the goblin home.", ['guard'], 'a promise about something else'],
     ["I take the guard's money.", ['guard'], 'taking a possession of the label (review of PR 98)'],
     ['I take the guard.', ['guard'], 'the possessor alone'],
+    ["I'll take the errand. Then I stab the goblin.", ['guard'], 'acceptance then an attack'],
+    ["I'll take the errand. I'll take the winch too.", ['guard'], 'two interactions'],
   ] as const) {
     it(`not "${text}" (${why})`, async () => {
       for (const gm of GM_IDS) {
@@ -152,6 +157,34 @@ describe('conversation with an NPC', () => {
     const told = (t.state.knowledge['party']?.told ?? []).map((entry) => entry.topic);
     expect(told).toEqual(['goblin', 'pay']);
     expect(JSON.stringify(t.state.chronicle ?? '')).not.toContain('CANARY');
+  });
+});
+
+describe('promises and going places (slice browser run)', () => {
+  it('a promise to a friendly NPC is acknowledged, never "answered your questions"', async () => {
+    for (const gm of GM_IDS) {
+      const t = table(gm);
+      t.state.creatures['guard'] = { ...t.state.creatures['guard']!, attitude: 'friendly' };
+      const { narration } = await say(t, "I tell the guard I'll be careful.", 'talk', ['guard']);
+      expect(narration, gm).not.toMatch(/questions freely/);
+      expect(narration, gm).toMatch(/nod/i);
+      expect(t.state.knowledge['party']?.facts ?? [], gm).toEqual([]);
+    }
+  });
+
+  it('never narrates arriving when nobody moved: says how to go, or what is shut', async () => {
+    for (const gm of GM_IDS) {
+      const t = table(gm);
+      const here = { ...t.state.creatures['hero-1']!.position };
+      const open = await say(t, 'I climb down into the next room.', 'improvise');
+      expect(open.narration, gm).toContain('Nothing stops you');
+      expect(t.state.adjudications[String(open.id)]?.check ?? null, gm).toBeNull();
+      expect(t.state.creatures['hero-1']!.position, gm).toEqual(here);
+      t.state.objects['gate'] = { ...t.state.objects['gate']!, state: 'closed' };
+      expect(t.move(4, 2, 'hero-1').outcome).toBe('accepted');
+      const shut = await say(t, 'I go through the gate.', 'improvise', ['gate']);
+      expect(shut.narration, gm).toContain('The gate is shut. Open it first, then go through.');
+    }
   });
 });
 

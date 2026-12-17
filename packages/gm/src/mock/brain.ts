@@ -31,6 +31,7 @@ import {
   plainRequest,
   NEGATION,
   actsOnSubject,
+  phraseNames,
   plainlyTakes,
   type AffirmativeAction,
 } from '../affirmative';
@@ -477,6 +478,8 @@ function friendlyAnswer(
   if (topic !== undefined) {
     return resolve([{ category: 'tell', npcId: npc.id, topic, knownBy: 'party' }], a, 'converse');
   }
+  // A promise or remark ("I'll bring him back.") is heard, not answered: no record of questions.
+  if (!isQuestion(context.intent.text) && !openTalk(a.text)) return resolve([], a, 'converse');
   return resolve(
     [
       {
@@ -499,6 +502,8 @@ function conversation(
   a: Analysis,
   npc: SceneCreature,
 ): AdjudicationDecision {
+  // A promise or remark ("I'll bring him back.") is heard and acknowledged: it asks for nothing.
+  if (!isQuestion(context.intent.text) && !openTalk(a.text)) return resolve([], a, 'converse');
   // Talk is not a request: a friendly NPC shares what they know, but hands nothing over unasked.
   if ((npc.attitude ?? 'indifferent') === 'friendly') return friendlyAnswer(context, a, npc, false);
   const topic = openTalk(a.text) ? volunteered(npc) : undefined;
@@ -1073,8 +1078,9 @@ const AGREEMENT = new RegExp(
 function agreedInteraction(
   context: AdjudicationContext,
   a: Analysis,
+  said: string = context.intent.text,
 ): SceneInteraction | undefined {
-  if (!AGREEMENT.test(lower(withoutVocative(context, context.intent.text)))) return undefined;
+  if (!AGREEMENT.test(lower(withoutVocative(context, said)))) return undefined;
   const fits = context.scene.interactions.filter(
     (interaction) =>
       !interaction.done &&
@@ -1128,15 +1134,64 @@ function authoredInteraction(
           actsOn(context, action, named)));
     return attempt ? named : 'other';
   }
-  const action = affirmativeAction(withoutVocative(context, a.text));
-  if (!action) return agreedInteraction(context, a);
+  const whole = takenIn(context, a, a.text);
+  if (whole) return whole;
+  return acceptedWithGoal(context, a);
+}
+
+/** The one authored interaction a single plain action or assent takes, if any. */
+function takenIn(
+  context: AdjudicationContext,
+  a: Analysis,
+  said: string,
+): SceneInteraction | undefined {
+  const action = affirmativeAction(withoutVocative(context, said));
+  if (!action) return agreedInteraction(context, a, said);
   const fits = context.scene.interactions.filter(
     (interaction) =>
       !(interaction.done && interaction.resolution !== 'no-roll') &&
       takes(context, action, interaction),
   );
-  if (fits.length === 0) return agreedInteraction(context, a);
+  if (fits.length === 0) return agreedInteraction(context, a, said);
   return fits.length === 1 ? fits[0] : undefined;
+}
+
+/**
+ * Taking up what an NPC offers, then saying what the character means to do about it, as players
+ * do ("Mabel, I'll take the job. I'll find Edmund and deal with your rats."): exactly one sentence
+ * takes an interaction on an NPC, and the others only restate the goal. A sentence that attacks,
+ * steals or forces anything, or takes a second interaction, leaves the whole for the GM to read.
+ * (The slice browser run, issue #95; provenance: implementation.)
+ */
+function acceptedWithGoal(context: AdjudicationContext, a: Analysis): SceneInteraction | undefined {
+  const sentences = (withoutVocative(context, a.text).match(/[^.!?;]+[.!?;]*/g) ?? [])
+    .map((sentence) => sentence.trim())
+    .filter((sentence) => sentence.length > 0);
+  if (sentences.length < 2) return undefined;
+  const taken = sentences.map((sentence) => takenIn(context, a, sentence));
+  const ids = new Set(taken.flatMap((interaction) => (interaction ? [interaction.id] : [])));
+  if (ids.size !== 1 || taken.filter(Boolean).length !== 1) return undefined;
+  const interaction = taken.find((candidate) => candidate !== undefined)!;
+  if (!context.scene.creatures.some((c) => c.id === interaction.on && c.kind === 'npc')) {
+    return undefined;
+  }
+  const rest = sentences.filter((_, i) => taken[i] === undefined);
+  // A goal is about people and places; a plain action on a thing in the scene is a second action.
+  const handlesObject = (sentence: string) => {
+    const action = affirmativeAction(sentence);
+    return (
+      action !== undefined &&
+      context.scene.objects.some((object) =>
+        phraseNames(action.object, [object.name, ...(object.aliases ?? [])]),
+      )
+    );
+  };
+  const acts = (sentence: string) =>
+    has(sentence, W.violence) ||
+    has(sentence, W.steal) ||
+    has(sentence, W.force) ||
+    handlesObject(sentence);
+  return rest.some(acts) ? undefined : interaction;
 }
 
 /** Whether the action's verb is the interaction's (its words or its label's verb), on its subject. */

@@ -377,7 +377,7 @@ const SURROUNDINGS =
   /^(?:\/me\s+)?(?:so\s+|ok(?:ay)?[,\s]+|and\s+)?(?:what\s+(?:do|can)\s+(?:i|we)\s+(?:see|notice)|what(?:'s| is)\s+(?:in\s+)?(?:here|around(?:\s+(?:me|us))?|in\s+(?:this|the)\s+(?:room|place|chamber))|what\s+does\s+(?:this|the)\s+(?:room|place|chamber)\s+look\s+like|where\s+am\s+i|where\s+are\s+we|describe\s+(?:the|this)\s+(?:room|place|chamber|area)|(?:i\s+)?look\s+at\s+(?:the|this)\s+room)\b/;
 
 const MOVEMENT =
-  /^(?:\/me\s+)?(?:(?:i|we)\s+(?:\w+ly\s+)?)?(?:enter|go\s+(?:in|into|through|inside|to)|walk\s+(?:in|into|through|inside|to)|step\s+(?:in|into|through|inside)|head\s+(?:in|into|to|through)|move\s+(?:in|into|to))\b/;
+  /^(?:\/me\s+)?(?:(?:i|we)\s+(?:\w+ly\s+)?)?(?:enter|go\s+(?:in|into|through|inside|to|down|up|out)|walk\s+(?:in|into|through|inside|to|down|up|out)|step\s+(?:in|into|through|inside|down|out)|head\s+(?:in|into|to|through|down|up|out)|move\s+(?:in|into|to)|climb\s+(?:down|up|in|into|through|out)|descend|clamber\s+(?:down|up|in|into|through))\b/;
 
 /**
  * Whether the words are for the engine rather than an action for the GM: a question about the
