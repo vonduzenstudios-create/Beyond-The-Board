@@ -410,7 +410,7 @@ describe('The letter in the box', () => {
       await s.act(
         'I read the letter in the box.',
         'interact',
-        ['iven-letter'],
+        ['floor-box'],
         cite('read-iven-letter', 'search'),
       );
       expect(s.knows('iven-letter-read'), where).toBe(false);
@@ -426,7 +426,7 @@ describe('The letter in the box', () => {
       await s.act(
         'I read the letter in the box.',
         'interact',
-        ['iven-letter'],
+        ['floor-box'],
         cite('read-iven-letter', 'search'),
       );
       expect(s.knows('iven-letter-read'), where).toBe(false);
