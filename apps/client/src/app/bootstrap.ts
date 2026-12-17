@@ -455,6 +455,13 @@ export async function bootstrap({
   });
 
   if (import.meta.env.DEV || preview) exposeDevScreenHelpers(scene, canvas, walk);
+  if (import.meta.env.DEV) {
+    // Browser automation of whole play-throughs (dev builds only): the view and plain commands.
+    Object.assign((window as unknown as { btbDev: object }).btbDev, {
+      view: () => ui.view.value,
+      submit: (command: Parameters<GameClient['submit']>[0]) => client.submit(command),
+    });
+  }
 
   const timer = new Timer();
   timer.connect(document);

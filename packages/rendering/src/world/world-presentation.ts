@@ -10,6 +10,7 @@ import {
   EqualStencilFunc,
   Group,
   KeepStencilOp,
+  NotEqualStencilFunc,
   type Material,
   Mesh,
   Object3D,
@@ -53,6 +54,10 @@ export class WorldPresentation {
   private readonly copies = new Map<Material, Material>();
   private gameMasterNode: Object3D | undefined;
   private walking = false;
+  /** Things outside the board that must never show through the portal (the GM below the glass). */
+  private readonly outside = new Set<Object3D>();
+  private readonly outsideCopies = new Map<Material, Material>();
+  private readonly outsideMaterials = new WeakSet<Material>();
 
   constructor(
     private readonly pack: LoadedWorldPack,
@@ -164,11 +169,26 @@ export class WorldPresentation {
     this.mask.visible = !walking;
     for (const copy of this.copies.values()) copy.stencilWrite = !walking;
     for (const { def, root } of this.scenes.values()) {
-      for (const name of def.tableHidden) {
+      for (const name of [...def.tableHidden, ...def.walkHidden]) {
+        // Revealed-with nodes follow on the next sync, which knows what is revealed.
+        if (name in def.revealedWith) continue;
         const node = root.getObjectByName(nodeName(name));
-        if (node) node.visible = walking;
+        if (node) node.visible = this.shownInMode(def, name);
       }
     }
+  }
+
+  /** Whether a node belongs in the current mode: the table's cutaway or walking. */
+  private shownInMode(def: WorldPackScene, name: string): boolean {
+    return this.walking ? !def.walkHidden.includes(name) : !def.tableHidden.includes(name);
+  }
+
+  /**
+   * Keeps `root` (the GM's figure and chair) out of the portal: whatever of it lies below the glass
+   * is not drawn through the opening, as a solid table top would hide it.
+   */
+  excludeFromPortal(root: Object3D): void {
+    this.outside.add(root);
   }
 
   /** Brings the scenes, revealed pieces and doors in line with the player's view. */
@@ -186,7 +206,8 @@ export class WorldPresentation {
     for (const { def, root } of this.scenes.values()) {
       for (const [name, regionId] of Object.entries(def.revealedWith)) {
         const node = root.getObjectByName(nodeName(name));
-        if (node) node.visible = known.has(regionId);
+        // A revealed room is drawn as a cutaway at the table (no ceiling) and whole on foot.
+        if (node) node.visible = known.has(regionId) && this.shownInMode(def, name);
       }
       for (const [name, regions] of Object.entries(def.hiddenWhileIn)) {
         const node = root.getObjectByName(nodeName(name));
@@ -206,6 +227,38 @@ export class WorldPresentation {
       door.pivot.rotation[door.axis] = door.current;
     }
     this.stencilBoard();
+    this.keepOutside();
+  }
+
+  private keepOutside(): void {
+    const copyOf = (material: Material): Material => {
+      if (this.outsideMaterials.has(material)) return material;
+      let copy = this.outsideCopies.get(material);
+      if (!copy) {
+        copy = material.clone();
+        copy.stencilWrite = true;
+        copy.stencilRef = STENCIL_REF;
+        copy.stencilFunc = NotEqualStencilFunc;
+        copy.stencilWriteMask = 0;
+        copy.stencilZPass = KeepStencilOp;
+        this.outsideCopies.set(material, copy);
+        this.outsideMaterials.add(copy);
+      }
+      return copy;
+    };
+    for (const root of this.outside) {
+      root.traverse((object) => {
+        const drawable = object as Mesh;
+        const material = drawable.material;
+        if (!material) return;
+        if (Array.isArray(material)) {
+          if (!material.every((m) => this.outsideMaterials.has(m)))
+            drawable.material = material.map(copyOf);
+        } else if (!this.outsideMaterials.has(material)) {
+          drawable.material = copyOf(material);
+        }
+      });
+    }
   }
 
   /**
@@ -292,7 +345,7 @@ export class WorldPresentation {
       }
     });
     if (!Number.isFinite(minC)) return;
-    const { span } = this.pack.manifest.hall.portal;
+    const span = def.span ?? this.pack.manifest.hall.portal.span;
     const center = new Vector3(
       ((minC + maxC) / 2) * METERS_PER_CELL,
       0,

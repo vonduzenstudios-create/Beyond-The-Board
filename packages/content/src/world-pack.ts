@@ -50,10 +50,14 @@ export const WorldPackSceneSchema = z.object({
   regions: z.array(ContentIdSchema).min(1),
   /** Nodes drawn only once the given region is revealed to the player. */
   revealedWith: z.record(z.string(), ContentIdSchema).default({}),
-  /** Nodes hidden at the table (ceilings and the like). */
+  /** Nodes hidden at the table (ceilings, upper walls: a cutaway). */
   tableHidden: z.array(z.string()).default([]),
+  /** Nodes shown only at the table (the cutaway's wall caps), hidden when walking. */
+  walkHidden: z.array(z.string()).default([]),
   /** Nodes hidden while your character is in one of the regions (a roof over the room you are in). */
   hiddenWhileIn: z.record(z.string(), z.array(ContentIdSchema)).default({}),
+  /** Smallest area fitted to the portal for this scene (meters); defaults to the portal's span. */
+  span: z.number().positive().optional(),
   /** Background colour when walking in this scene (`#rrggbb`); none keeps the hall's. */
   sky: z
     .string()

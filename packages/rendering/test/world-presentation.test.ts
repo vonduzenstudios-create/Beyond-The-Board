@@ -40,7 +40,8 @@ const manifest = WorldPackManifestSchema.parse({
       file: 'down.glb',
       offset: [0, 0],
       regions: ['cellar', 'vault'],
-      revealedWith: { 'V wall': 'vault' },
+      revealedWith: { 'V wall': 'vault', 'C ceiling': 'cellar' },
+      tableHidden: ['C ceiling'],
     },
   ],
   objects: {
@@ -121,7 +122,7 @@ function setup() {
   const scenes = new Map([
     ['upstairs', group('Roof', 'Door', 'Floor')],
     // GLTFLoader names nodes with underscores for spaces, as a loaded pack would.
-    ['downstairs', group('C_floor', 'V_wall')],
+    ['downstairs', group('C_floor', 'V_wall', 'C_ceiling')],
   ]);
   const hall = group('Felt', 'GM', 'Shell');
   const world = new WorldPresentation({ manifest, hall, scenes }, board);
@@ -155,6 +156,19 @@ describe('world pack presentation (ADR 0034)', () => {
     expect(wall.visible).toBe(false);
     world.sync(view({ row: 1, vaultKnown: true }));
     expect(wall.visible).toBe(true);
+  });
+
+  it("keeps a revealed room's ceiling off at the table and shows it when walking", () => {
+    const { world, scenes } = setup();
+    const ceiling = scenes.get('downstairs')!.getObjectByName('C_ceiling')!;
+    world.sync(view({ row: 1 }));
+    expect(ceiling.visible).toBe(false);
+    world.setWalking(true);
+    world.sync(view({ row: 1 }));
+    expect(ceiling.visible).toBe(true);
+    world.setWalking(false);
+    world.sync(view({ row: 1 }));
+    expect(ceiling.visible).toBe(false);
   });
 
   it('opens a door only when the view says it is open, around its hinge', () => {

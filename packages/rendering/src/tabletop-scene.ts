@@ -81,6 +81,7 @@ export class TabletopScene {
     this.gmSeat.root.position.set(seat[0], seat[1] + 0.1, seat[2]);
     this.gmSeat.root.rotation.y = 0;
     this.gmSeat.setChairVisible(false);
+    world.excludeFromPortal(this.gmSeat.root);
     this.setGameMaster(this.gameMaster.id, this.gameMaster.figure);
   }
 
