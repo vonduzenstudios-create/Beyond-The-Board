@@ -36,6 +36,16 @@ Deferred VR work (owner, 2026-12-16): new VR engineering, controller work, VR fi
 throwing, the early Quest packaging smoke test (formerly in phase 4) and headset testing. Not
 scheduled; no desktop phase depends on it.
 
+Doors on the tabletop and the door preview (2026-12-16, task #90, a playtest aid): the board draws
+the doors and features in the player's view (frame, banded panel, threshold; closed and locked look
+alike; open leaves a gap; broken lies on the floor). No wall is drawn through a visible doorway, a
+concealed door stays plain wall until found, and a door swings only once the session has changed it
+and the figure walking up has arrived, away from that figure. Pointing at a door names it and a
+click toggles it as a target, like its chip. `door-preview.html` runs the game offline with the
+mock GM on a neutral fixture. **Implemented** on the existing cut-away walls with temporary
+geometry; the full-height walls, final art and first person remain phase 4 (task #77). Choosing,
+approaching and opening the intended door is task #86.
+
 Interim voice for playtesting (2026-12-15, owner request): the browser reads narration, character
 dialogue and room introductions with the device's own voices, a distinct voice per Game Master and
 character, with a settings panel, skip, replay and interrupt. Client only, no cost; **implemented**,
@@ -101,8 +111,11 @@ C5a+, a development-only character gallery page (`characters.html`) showing ever
 character: **implemented**. C5b, current Hit Points, spell slots and limited uses that players
 record and correct themselves (honor system, owner decision C5-2), validated by the session
 against the derived limits, saved, replayed and shown to the table (ADR 0032, protocol 15):
-**implemented**; no rests, casting or GM powers. C5c (GM character awareness) and C5d (character
-selection) are on hold pending owner decisions.
+**implemented**; no rests, casting or GM powers. C5c (GM character awareness) is on hold. C5d
+(character selection) is replaced for the first playable slice by #95 step S3 (ADR 0033, protocol
+16): adventures opt in per party slot, the player chooses before the GM begins, the session
+enforces eligibility and saves keep the choice, plus level 3 builds of the four demonstration
+characters: **implemented**.
 Phase 6 itself stays planned and in its place in the sequence.
 
 Independent audit of phases 1 and 2 (2026-12-15): GO for phase 3 with conditions; see
@@ -326,8 +339,8 @@ a server. Six headless packages hold all game logic; boundaries are enforced in 
 
 - No headset testing yet; nothing about comfort, scale or frame rate on Quest is known.
 - In VR the GM can't be chosen and the board can't be rotated, zoomed or moved.
-- Visibility is by room, not line of sight. Doors are open gaps; they can't be opened, closed or
-  locked. No difficult terrain, elevation or speed limit per turn.
+- Visibility is by room, not line of sight. (Doors have since become objects with states, ADR
+  0023, and are drawn on the board, task #90.) No difficult terrain, elevation or speed limit per turn.
 - Several Tiny creatures can't share a cell. The size-difference exception for moving through
   hostile creatures is missing.
 - Local mode bundles all content, secrets included, into the client. Map width and height reach

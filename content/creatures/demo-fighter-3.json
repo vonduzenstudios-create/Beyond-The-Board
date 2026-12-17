@@ -1,0 +1,98 @@
+{
+  "schemaVersion": 1,
+  "id": "demo-fighter-3",
+  "name": "Nora Flintmantle",
+  "kind": "character",
+  "provenance": "homebrew",
+  "size": "medium",
+  "speedFeet": 30,
+  "description": "Nora Flintmantle, a level 3 Dwarf Champion. The level 3 build of the demonstration character `demo-fighter` (C4), for adventures written for level 3 heroes that let players choose their character. Built from SRD 5.2.1 options: Soldier background, Fighter class with the Champion subclass. A former mountain guard who counts heads at every stop because she once left a friend behind. Name and story approved by the owner 2026-12-16; appearance is provisional. Starts with 5 GP in total and the normal starting equipment.",
+  "miniature": {
+    "build": "broad",
+    "heightMeters": 1.35,
+    "outfit": "armor",
+    "ears": "round",
+    "palette": {
+      "primary": "#6b6f75",
+      "secondary": "#7a3b2e",
+      "accent": "#c9a646",
+      "skin": "#b98463"
+    },
+    "accessories": ["sword"],
+    "effects": []
+  },
+  "abilities": {
+    "strength": 15,
+    "dexterity": 12,
+    "constitution": 14,
+    "intelligence": 8,
+    "wisdom": 13,
+    "charisma": 10
+  },
+  "character": {
+    "classes": [
+      {
+        "class": "fighter",
+        "level": 3
+      }
+    ],
+    "background": "soldier",
+    "species": "dwarf",
+    "abilityMethod": "standard-array",
+    "equipment": [
+      {
+        "item": "chain-mail",
+        "equipped": true
+      },
+      {
+        "item": "greatsword"
+      },
+      {
+        "item": "flail"
+      },
+      {
+        "item": "javelin",
+        "quantity": 8
+      },
+      {
+        "item": "dungeoneers-pack"
+      },
+      {
+        "item": "spear"
+      },
+      {
+        "item": "shortbow"
+      },
+      {
+        "item": "arrows"
+      },
+      {
+        "item": "playing-card-set"
+      },
+      {
+        "item": "healers-kit"
+      },
+      {
+        "item": "quiver"
+      },
+      {
+        "item": "travelers-clothes"
+      }
+    ],
+    "coins": {
+      "gp": 5
+    },
+    "choices": {
+      "background.ability-scores": {
+        "strength": 2,
+        "constitution": 1
+      },
+      "background.tool": "playing-card-set",
+      "origin.languages": ["dwarvish", "giant"],
+      "fighter.skills": ["perception", "survival"],
+      "fighter.fighting-style": "defense",
+      "fighter.weapon-mastery": ["greatsword", "flail", "javelin"],
+      "fighter.subclass": "champion"
+    }
+  }
+}

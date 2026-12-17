@@ -16,6 +16,7 @@ import {
 import {
   App,
   characterSheet,
+  createCharacterChoiceModel,
   createGmSelectionModel,
   createPlayModel,
   createHandoutReader,
@@ -28,6 +29,7 @@ import {
   partyCharacterIds,
   type Adventure,
   type ContentBundle,
+  type RawContentFile,
 } from '@btb/content';
 import type { RollMethod } from '@btb/rules';
 import { computed, effect } from '@preact/signals';
@@ -51,6 +53,11 @@ export interface BootstrapTargets {
   readonly container: HTMLElement;
   readonly canvas: HTMLCanvasElement;
   readonly uiRoot: HTMLElement;
+  /**
+   * The door preview page (task #90): local play only, on its own neutral fixture, with the board
+   * framed on the revealed rooms. Never the game server, never another adventure.
+   */
+  readonly preview?: { readonly adventure: RawContentFile; readonly adventureId: string };
 }
 
 /**
@@ -101,11 +108,16 @@ const rollPreference = {
  * Composition root: creates each system and connects them. Systems do not reach for each other;
  * everything they need is passed in here.
  */
-export async function bootstrap({ container, canvas, uiRoot }: BootstrapTargets): Promise<void> {
+export async function bootstrap({
+  container,
+  canvas,
+  uiRoot,
+  preview,
+}: BootstrapTargets): Promise<void> {
   await installXrEmulatorIfRequested();
 
   const ui = createUiState();
-  const content = loadBundledContent();
+  const content = loadBundledContent(preview ? [preview.adventure] : []);
 
   // Spoken narration (interim playtesting aid, ADR 0022): client-side only, never sent anywhere.
   const speech = new SpeechDirector(
@@ -114,7 +126,7 @@ export async function bootstrap({ container, canvas, uiRoot }: BootstrapTargets)
   );
 
   // Game session (on the server, or in this browser) and the client end of the protocol.
-  const serverUrl = serverUrlFromLocation(window.location.search);
+  const serverUrl = preview ? undefined : serverUrlFromLocation(window.location.search);
   let transport: Transport;
   let newGame: (adventureId?: string) => void;
   if (serverUrl) {
@@ -139,10 +151,11 @@ export async function bootstrap({ container, canvas, uiRoot }: BootstrapTargets)
   } else {
     // With speech on, narration holds the table's attention for as long as it takes to say.
     const voice = speech.settings.value;
-    const adventureId = localAdventureId(content, window.location.search);
+    const adventureId = preview?.adventureId ?? localAdventureId(content, window.location.search);
     // One player, playing the whole party.
     const characters = partyCharacterIds(content.adventures.get(adventureId)!);
     ui.adventures.value = playableAdventures(content)
+      .filter((adventure) => !preview || adventure.id === preview.adventureId)
       .map(({ id, title }) => ({ id, title }))
       .sort((a, b) => a.title.localeCompare(b.title));
     const local = startLocalGame(content, adventureId, characters, {
@@ -171,10 +184,31 @@ export async function bootstrap({ container, canvas, uiRoot }: BootstrapTargets)
   const renderer = createRenderer(canvas);
   const materials = createSharedMaterials();
   const scene = new TabletopScene(materials);
-  syncSceneWithView(scene, client, content.gameMasters);
+  // The preview frames the revealed rooms where the desktop camera looks, clear of the panel on
+  // the right of the screen.
+  let framed = false;
+  const frameBoard = (): void =>
+    scene.board.setTransform(
+      scene.board.framedTransform(0.85, { x: DESKTOP_VIEW.target.x, z: 0 }, 0.45),
+    );
+  syncSceneWithView(scene, client, content.gameMasters, {
+    // The preview frames the revealed rooms on the table each time the map changes.
+    // Once, at the start: after that the view is the player's own, and a door opening or a room
+    // coming into view never moves it (art direction: everyone keeps their own framing).
+    onRevealed: preview
+      ? () => {
+          if (framed) return;
+          framed = true;
+          frameBoard();
+        }
+      : undefined,
+  });
 
-  // Input.
-  const interaction = new BoardInteraction(scene.board, ui, client);
+  // Input. Clicking a door or feature toggles it as a target, like its chip (the play model is
+  // created below; the board is only clicked once the page is running).
+  const interaction = new BoardInteraction(scene.board, ui, client, (objectId) =>
+    play.toggleTarget(objectId),
+  );
   const pointer = new DesktopPointer(canvas, scene.camera, interaction);
   const orbit = new OrbitCamera(scene.camera, canvas, DESKTOP_VIEW.target);
   const controllers = new XrControllers(renderer, scene.rig, interaction);
@@ -218,6 +252,8 @@ export async function bootstrap({ container, canvas, uiRoot }: BootstrapTargets)
     },
   });
   client.onUpdate((update) => play.receive(update.events));
+  // Targets chosen by chip, by click or guessed from the words are marked on the board alike.
+  effect(() => scene.board.setTargetedObjects(play.targetIds.value));
   client.onNarration((chunk) =>
     play.receiveNarration(chunk.adjudicationId, chunk.delta, chunk.done),
   );
@@ -240,6 +276,33 @@ export async function bootstrap({ container, canvas, uiRoot }: BootstrapTargets)
   // reopens it.
   const handouts = createHandoutReader();
   effect(() => handouts.receive(ui.view.value));
+  // Who you play, where the adventure offers a choice (slice S3). Options are public templates, so
+  // the cards come from bundled content, private adventures included.
+  const characterChoice = createCharacterChoiceModel({
+    view: ui.view,
+    describe: (templateId) => {
+      const template = content.creatures.get(templateId);
+      if (!template) return undefined;
+      const details = characterSheet(templateId, template, content).details;
+      return {
+        templateId,
+        name: template.name,
+        line: details
+          ? [details.classLine, details.species, details.background]
+              .filter((part) => part !== undefined)
+              .join(' · ')
+          : '',
+        ...(details
+          ? {
+              hitPoints: details.hitPointMaximum.total,
+              armorClass: details.armorClass.total,
+            }
+          : {}),
+      };
+    },
+    chooseCharacter: (characterId, templateId) =>
+      client.submit({ type: 'ChooseCharacter', payload: { characterId, templateId } }),
+  });
   const gmSelection = createGmSelectionModel({
     profiles: [...content.gameMasters.values()],
     scenarios: [...content.comparisonScenarios.values()],
@@ -251,6 +314,7 @@ export async function bootstrap({ container, canvas, uiRoot }: BootstrapTargets)
     h(App, {
       ui,
       gmSelection,
+      characterChoice,
       profiles: content.gameMasters,
       keyBindings: KEY_BINDINGS,
       play,
@@ -271,7 +335,8 @@ export async function bootstrap({ container, canvas, uiRoot }: BootstrapTargets)
         toggleHelp: () => {
           ui.helpOpen.value = !ui.helpOpen.value;
         },
-        resetBoard: () => applyBoardIntent(scene.board, { kind: 'reset' }),
+        resetBoard: () =>
+          preview ? frameBoard() : applyBoardIntent(scene.board, { kind: 'reset' }),
         enterVr: () => {
           xr.enter().catch((error: unknown) => {
             console.error('[xr] could not start a session', error);
@@ -299,7 +364,7 @@ export async function bootstrap({ container, canvas, uiRoot }: BootstrapTargets)
     if (scene.perfPanel.mesh.visible) scene.perfPanel.draw(snapshot);
   });
 
-  if (import.meta.env.DEV) exposeDevScreenHelpers(scene, canvas);
+  if (import.meta.env.DEV || preview) exposeDevScreenHelpers(scene, canvas);
 
   const timer = new Timer();
   timer.connect(document);
@@ -333,6 +398,15 @@ function exposeDevScreenHelpers(scene: TabletopScene, canvas: HTMLCanvasElement)
       screenOfCell: (col: number, row: number) =>
         toScreen(scene.board.worldPointForCell({ col, row })),
       screenOfCreature: (entityId: string) => toScreen(scene.board.worldPointForCreature(entityId)),
+      screenOfObject: (objectId: string) => toScreen(scene.board.worldPointForObject(objectId)),
+      door: (objectId: string) => {
+        const view = scene.board.objectView(objectId);
+        return view && 'panelAngle' in view
+          ? { angle: view.panelAngle, panel: view.panelVisible, state: view.currentState }
+          : undefined;
+      },
+      walls: () => [...scene.board.drawnWalls],
+      walking: (entityId: string) => scene.board.creatureWalking(entityId),
     },
   });
 }
