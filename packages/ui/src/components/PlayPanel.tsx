@@ -9,7 +9,13 @@ import { CharacterSheetBody } from './CharacterSheetView';
 import { AdventureTools } from './AdventureTools';
 import { CombatPanel } from './CombatPanel';
 import { ResourceTrackerView } from './ResourceTrackerView';
-import { INTENT_LABELS, secondsLeft, type PlayModel, type RollPrompt } from '../view-models/play';
+import {
+  doorAction,
+  INTENT_LABELS,
+  secondsLeft,
+  type PlayModel,
+  type RollPrompt,
+} from '../view-models/play';
 import type { UiState } from '../view-models/ui-state';
 
 export interface PlayPanelProps {
@@ -46,16 +52,6 @@ export function PlayPanel({ ui, play, character, combat, newGame, handouts }: Pl
       <Status play={play} />
       {!view.encounter && view.objects.some((o) => o.kind === 'door') && (
         <div class="play__doors" aria-label="Doors">
-          {play.exitDoor.value && (
-            <button
-              class="button button--small"
-              type="button"
-              disabled={!!play.blocked.value}
-              onClick={play.leaveInn}
-            >
-              Leave inn
-            </button>
-          )}
           {view.objects
             .filter((o) => o.kind === 'door')
             .map((door) => (
@@ -66,8 +62,7 @@ export function PlayPanel({ ui, play, character, combat, newGame, handouts }: Pl
                 disabled={!!play.blocked.value}
                 onClick={() => play.useDoor(door.id)}
               >
-                {door.state === 'open' || door.state === 'broken' ? 'Walk through' : 'Open'}{' '}
-                {door.name}
+                {doorAction(view, play.actorId.value, door)}
               </button>
             ))}
         </div>

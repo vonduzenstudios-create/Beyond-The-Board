@@ -3,6 +3,7 @@ import type { DiceRequest } from '@btb/rules';
 import { describe, expect, it } from 'vitest';
 import {
   createPlayModel,
+  doorAction,
   rollText,
   suggestIntent,
   suggestRoute,
@@ -164,58 +165,37 @@ describe('the play view-model', () => {
     expect(model.route.value.kind).toBe('intent');
     expect(sent).toHaveLength(1);
   });
-  it('waits for the committed door opening before crossing on a plain exit request', () => {
-    const current = view({
-      adventureId: 'ratcatcher',
-      objects: [
-        {
-          id: 'gate',
-          name: 'Street door',
-          kind: 'door',
-          state: 'closed',
-          description: '',
-          cells: [
-            { col: 0, row: 0 },
-            { col: 0, row: 1 },
-          ],
-        },
+  it('requires a fresh click after a refused opening or a snapshot and labels only revealed destinations', () => {
+    const gate = {
+      id: 'gate',
+      name: 'Brass gate',
+      kind: 'door',
+      state: 'closed',
+      description: '',
+      cells: [
+        { col: 0, row: 0 },
+        { col: 0, row: 1 },
       ],
-    });
-    const { model, sent, ui } = setup({
-      ...current,
+    } satisfies PlayerView['objects'][number];
+    const current = {
+      ...view({ adventureId: 'island', objects: [gate] }),
       location: {
         map: {
           rows: ['A', 'B'],
           regions: [
-            { key: 'A', id: 'common-room' },
-            { key: 'B', id: 'street' },
+            { key: 'A', id: 'deck', name: 'Deck' },
+            { key: 'B', id: 'pier', name: 'Pier' },
           ],
         },
       },
-    } as PlayerView);
-    model.draft.value = 'I leave the inn.';
-    model.declare();
-    expect(sent).toHaveLength(1);
-    expect(sent[0]).toMatchObject({ type: 'DeclareIntent', payload: { targetIds: ['gate'] } });
-    model.receive([
-      {
-        seq: 7,
-        type: 'IntentDeclared',
-        payload: {
-          declaredBy: 'p1',
-          intentType: 'interact',
-          locationId: 'place',
-          createdAt: 1,
-          deadlineAt: 2,
-          capAt: 3,
-          actorId: 'hero',
-          adjudicationId: 7,
-          text: 'I open the street door.',
-          targetIds: ['gate'],
-        },
-      },
-    ]);
-    ui.view.value = { ...ui.view.value!, objects: [{ ...current.objects[0]!, state: 'open' }] };
+    } as PlayerView;
+    const { model, sent, ui } = setup(current);
+    expect(doorAction(current, 'hero', gate)).toBe('Open Brass gate');
+    model.useDoor('gate');
+    expect(sent).toMatchObject([{ type: 'DeclareIntent', payload: { targetIds: ['gate'] } }]);
+    model.receive([]);
+    const open = { ...gate, state: 'open' as const };
+    ui.view.value = { ...current, objects: [open] };
     model.receive([
       {
         seq: 8,
@@ -223,11 +203,36 @@ describe('the play view-model', () => {
         payload: { locationId: 'place', from: 'closed', objectId: 'gate', to: 'open' },
       },
     ]);
+    expect(sent).toHaveLength(1);
+    expect(doorAction(ui.view.value, 'hero', open)).toBe('Go to Pier via Brass gate');
+    model.useDoor('gate');
     expect(sent[1]).toEqual({
       type: 'MoveCharacter',
       payload: { characterId: 'hero', destination: { col: 0, row: 1 } },
     });
   });
+
+  it('does not guess among exits or cross locked or unrevealed ways', () => {
+    const gate = {
+      id: 'gate',
+      name: 'Brass gate',
+      kind: 'door',
+      state: 'locked',
+      description: '',
+      cells: [],
+    } satisfies PlayerView['objects'][number];
+    const { model, sent } = setup(
+      view({ objects: [gate, { ...gate, id: 'side', name: 'Side gate', state: 'open' }] }),
+    );
+    model.useDoor('gate');
+    model.useDoor('hidden');
+    model.useDoor('side');
+    expect(sent).toEqual([]);
+    model.draft.value = 'I leave the inn.';
+    model.declare();
+    expect(sent).toMatchObject([{ payload: { text: 'I leave the inn.' } }]);
+  });
+
   it('guesses the kind of action and its target from plain words', () => {
     expect(suggestIntent('I ask Old Tobin for the key', view())).toEqual({
       intentType: 'talk',
