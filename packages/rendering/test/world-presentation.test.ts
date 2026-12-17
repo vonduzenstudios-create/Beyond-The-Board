@@ -198,13 +198,13 @@ describe('world pack presentation (ADR 0034)', () => {
     const piece = new Mesh(new BoxGeometry(), new MeshBasicMaterial());
     board.mapFrame.add(piece);
     world.update(0.016);
-    expect((piece.material as MeshBasicMaterial).stencilWrite).toBe(true);
+    expect(piece.material.stencilWrite).toBe(true);
     // A rebuild: one piece out, one in, the same count of objects on the board.
     piece.removeFromParent();
     const replacement = new Mesh(new BoxGeometry(), new MeshBasicMaterial());
     board.mapFrame.add(replacement);
     world.update(0.016);
-    expect((replacement.material as MeshBasicMaterial).stencilWrite).toBe(true);
+    expect(replacement.material.stencilWrite).toBe(true);
   });
 });
 
