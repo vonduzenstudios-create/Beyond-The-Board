@@ -54,7 +54,12 @@ const manifest = WorldPackManifestSchema.parse({
   },
 });
 
-function view(opts: { row: number; vaultKnown?: boolean; door?: 'open' | 'closed' }): PlayerView {
+function view(opts: {
+  row: number;
+  vaultKnown?: boolean;
+  door?: 'open' | 'closed';
+  allyRow?: number;
+}): PlayerView {
   const regions = [
     { key: 'H', id: 'hall', name: 'Hall' },
     { key: 'C', id: 'cellar', name: 'Cellar' },
@@ -72,7 +77,22 @@ function view(opts: { row: number; vaultKnown?: boolean; door?: 'open' | 'closed
         walls: [],
       },
     },
+    you: { playerId: 'p1', characterIds: ['hero'] },
     creatures: [
+      // Another player's character, listed first as the projection sorts by id.
+      ...(opts.allyRow === undefined
+        ? []
+        : [
+            {
+              entityId: 'ally',
+              name: 'Ally',
+              faction: 'party',
+              size: 'medium',
+              position: { x: 60, y: 0, z: opts.allyRow * 120 * 5 + 60 },
+              controlledBy: 'p2',
+              effects: [],
+            },
+          ]),
       {
         entityId: 'hero',
         name: 'Hero',
@@ -121,6 +141,13 @@ describe('world pack presentation (ADR 0034)', () => {
     expect(scenes.get('downstairs')!.visible).toBe(true);
   });
 
+  it("follows your character, never another player's", () => {
+    const { world, scenes } = setup();
+    world.sync(view({ row: 1, allyRow: 0 }));
+    expect(scenes.get('downstairs')!.visible).toBe(true);
+    expect(scenes.get('upstairs')!.visible).toBe(false);
+  });
+
   it('draws pieces of a secret region only once it is revealed', () => {
     const { world, scenes } = setup();
     const wall = scenes.get('downstairs')!.getObjectByName('V_wall')!;
@@ -164,6 +191,20 @@ describe('world pack presentation (ADR 0034)', () => {
     expect(drawn).not.toBe(original);
     expect(drawn.stencilWrite).toBe(true);
     expect(original.stencilWrite).toBe(false);
+  });
+
+  it('masks a board piece replaced by another of the same size', () => {
+    const { world, board } = setup();
+    const piece = new Mesh(new BoxGeometry(), new MeshBasicMaterial());
+    board.mapFrame.add(piece);
+    world.update(0.016);
+    expect((piece.material as MeshBasicMaterial).stencilWrite).toBe(true);
+    // A rebuild: one piece out, one in, the same count of objects on the board.
+    piece.removeFromParent();
+    const replacement = new Mesh(new BoxGeometry(), new MeshBasicMaterial());
+    board.mapFrame.add(replacement);
+    world.update(0.016);
+    expect((replacement.material as MeshBasicMaterial).stencilWrite).toBe(true);
   });
 });
 

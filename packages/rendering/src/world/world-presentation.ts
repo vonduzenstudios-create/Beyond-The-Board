@@ -51,7 +51,6 @@ export class WorldPresentation {
   private activeScene: string | undefined;
   private stencilled = new WeakSet<Material>();
   private readonly copies = new Map<Material, Material>();
-  private stencilCount = -1;
   private gameMasterNode: Object3D | undefined;
 
   constructor(
@@ -178,36 +177,43 @@ export class WorldPresentation {
       door.current += (door.target - door.current) * step;
       door.pivot.rotation[door.axis] = door.current;
     }
-    // Everything on the board (the map, miniatures, overlays) is drawn only inside the portal.
-    // Board pieces share materials with things outside it (the GM's figure), so they get their
-    // own stencilled copies.
-    let count = 0;
-    this.board.root.traverse(() => (count += 1));
-    if (count !== this.stencilCount) {
-      this.stencilCount = count;
-      this.board.root.traverse((object) => {
-        const drawable = object as Mesh;
-        if (!drawable.material) return;
-        const stencilled = (material: Material): Material => {
-          if (this.stencilled.has(material)) return material;
-          let copy = this.copies.get(material);
-          if (!copy) {
-            copy = material.clone();
-            copy.stencilWrite = true;
-            copy.stencilRef = STENCIL_REF;
-            copy.stencilFunc = EqualStencilFunc;
-            copy.stencilWriteMask = 0;
-            copy.stencilZPass = KeepStencilOp;
-            this.copies.set(material, copy);
-            this.stencilled.add(copy);
-          }
-          return copy;
-        };
-        drawable.material = Array.isArray(drawable.material)
-          ? drawable.material.map(stencilled)
-          : stencilled(drawable.material);
-      });
+    this.stencilBoard();
+  }
+
+  /**
+   * Everything on the board (the map, miniatures, overlays) is drawn only inside the portal.
+   * Board pieces share materials with things outside it (the GM's figure), so they get their own
+   * stencilled copies. Checked every frame: the board rebuilds pieces (the map on discovery, a
+   * miniature that changes look), and each new material is swapped before it is drawn.
+   */
+  private stencilBoard(): void {
+    this.board.root.traverse((object) => {
+      const drawable = object as Mesh;
+      const material = drawable.material;
+      if (!material) return;
+      if (Array.isArray(material)) {
+        if (material.every((m) => this.stencilled.has(m))) return;
+        drawable.material = material.map((m) => this.stencilledCopy(m));
+      } else if (!this.stencilled.has(material)) {
+        drawable.material = this.stencilledCopy(material);
+      }
+    });
+  }
+
+  private stencilledCopy(material: Material): Material {
+    if (this.stencilled.has(material)) return material;
+    let copy = this.copies.get(material);
+    if (!copy) {
+      copy = material.clone();
+      copy.stencilWrite = true;
+      copy.stencilRef = STENCIL_REF;
+      copy.stencilFunc = EqualStencilFunc;
+      copy.stencilWriteMask = 0;
+      copy.stencilZPass = KeepStencilOp;
+      this.copies.set(material, copy);
+      this.stencilled.add(copy);
     }
+    return copy;
   }
 
   dispose(): void {
@@ -225,11 +231,12 @@ export class WorldPresentation {
 
   /** The region your character stands in. */
   private focusRegion(view: PlayerView, focusEntityId?: string): string | undefined {
+    // Yours: the one asked for, else your first character. Another player's character never
+    // decides what you see.
+    const mine = new Set(view.you.characterIds);
     const focus =
       view.creatures.find((creature) => creature.entityId === focusEntityId) ??
-      view.creatures.find(
-        (creature) => creature.controlledBy !== null && creature.faction === 'party',
-      );
+      view.creatures.find((creature) => mine.has(creature.entityId));
     if (!focus) return undefined;
     const col = Math.floor((focus.position.x * METERS_PER_UNIT) / METERS_PER_CELL);
     const row = Math.floor((focus.position.z * METERS_PER_UNIT) / METERS_PER_CELL);
