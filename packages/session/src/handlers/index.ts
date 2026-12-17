@@ -1,6 +1,7 @@
 import type { Command, CommandType } from '@btb/protocol';
 import { changeCampaignSettings } from './change-campaign-settings';
 import { correctCharacterResource } from './character-resources';
+import { chooseCharacter } from './choose-character';
 import {
   autoRollCombat,
   combatAttack,
@@ -45,6 +46,7 @@ import type { CommandDefinition } from './types';
 /** One definition per command type. Adding a command means adding a handler and a line here. */
 const COMMANDS: { readonly [T in CommandType]: CommandDefinition<T> } = {
   SelectGameMaster: selectGameMaster,
+  ChooseCharacter: chooseCharacter,
   ChangeCampaignSettings: changeCampaignSettings,
   MoveCharacter: moveCharacter,
   EnterRegion: enterRegion,

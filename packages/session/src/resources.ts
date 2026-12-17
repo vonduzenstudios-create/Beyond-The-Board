@@ -10,7 +10,7 @@ import { requireTemplate, type SessionWorld } from './world';
 
 /**
  * The derived limits of a creature's tracked resources: a party character's from its character
- * section; any creature's Hit Points from a stat block's combat numbers (ADR 0033), which combat
+ * section; any creature's Hit Points from a stat block's combat numbers (ADR 0034), which combat
  * damage records the same way. Undefined when it has none.
  */
 export function resourceLimitsOf(

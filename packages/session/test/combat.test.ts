@@ -17,7 +17,7 @@ import shortbow from '../../../content/items/shortbow.json';
 import { Table } from './table';
 
 /**
- * Minimal combat (ADR 0033) on a neutral fixture: an open pit with a tunnel to the east, two
+ * Minimal combat (ADR 0034) on a neutral fixture: an open pit with a tunnel to the east, two
  * heroes (one a stat block, one a level 1 Fighter with a longsword) and two pack rats that flee
  * into the tunnel once half of them are down.
  *

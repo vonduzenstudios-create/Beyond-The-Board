@@ -2,7 +2,7 @@ import { TERMS } from '@btb/core';
 import type { IntentType } from '@btb/rules';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { AdventureChoice } from '@btb/protocol';
-import { paragraphs } from '../view-models/adventure';
+import type { HandoutReader } from '../view-models/adventure';
 import { signed, type CharacterSheet } from '../view-models/character';
 import type { CombatModel } from '../view-models/combat';
 import { CharacterSheetBody } from './CharacterSheetView';
@@ -15,10 +15,12 @@ export interface PlayPanelProps {
   readonly ui: UiState;
   readonly play: PlayModel;
   readonly character: CharacterSheet | undefined;
-  /** The fight, when there is one (ADR 0033). */
+  /** The fight, when there is one (ADR 0034). */
   readonly combat?: CombatModel | undefined;
   /** Starts over from the beginning, back to choosing a GM: the adventure picked, or this one. */
   readonly newGame: (adventureId?: string) => void;
+  /** Opens a known handout again (task #87). */
+  readonly handouts: HandoutReader;
 }
 
 const INTENTS = Object.keys(INTENT_LABELS) as IntentType[];
@@ -27,7 +29,7 @@ const INTENTS = Object.keys(INTENT_LABELS) as IntentType[];
  * The text play loop on the desktop (phase 3): what happened, what you can do now, the roll when
  * the GM asks for one, and what your character knows.
  */
-export function PlayPanel({ ui, play, character, combat, newGame }: PlayPanelProps) {
+export function PlayPanel({ ui, play, character, combat, newGame, handouts }: PlayPanelProps) {
   const view = ui.view.value;
   if (!view?.gameMasterId) return null;
   return (
@@ -80,8 +82,9 @@ export function PlayPanel({ ui, play, character, combat, newGame }: PlayPanelPro
           <p class="play__empty">Nothing learned yet.</p>
         ) : (
           <ul class="play__journal">
-            {view.journal.map((entry) => (
-              <li key={`${entry.kind}-${entry.title}`}>
+            {view.journal.map((entry, index) => (
+              // Two entries may share a title (two secrets with one name): the index keeps both.
+              <li key={`${index}-${entry.kind}-${entry.title}`}>
                 <strong>{entry.title.charAt(0).toUpperCase() + entry.title.slice(1)}</strong>
                 {entry.private && <span class="badge">Only you</span>}
                 <p>{entry.text}</p>
@@ -95,12 +98,17 @@ export function PlayPanel({ ui, play, character, combat, newGame }: PlayPanelPro
           <summary>Handouts ({view.handouts.length})</summary>
           <ul class="play__journal">
             {view.handouts.map((handout) => (
-              <li key={handout.id}>
+              <li key={handout.id} class="play__handout">
                 <strong>{handout.title}</strong>
                 {handout.private && <span class="badge">Only you</span>}
-                {paragraphs(handout.text).map((paragraph, index) => (
-                  <p key={index}>{paragraph}</p>
-                ))}
+                <button
+                  type="button"
+                  class="button button--small button--ghost"
+                  aria-label={`Read ${handout.title}`}
+                  onClick={() => handouts.show(handout.id)}
+                >
+                  Read
+                </button>
               </li>
             ))}
           </ul>

@@ -1,4 +1,5 @@
 import { isBloodied } from '@btb/rules';
+import { eligibleCharacterTemplates } from '@btb/content';
 import type {
   AdjudicationView,
   CreatureView,
@@ -175,9 +176,15 @@ export function projectForPlayer(
 
   const ending = world.adventure.endings.find((candidate) => candidate.id === state.endingId);
   const journal: PlayerView['journal'] = [];
+  // One discovery per secret for each viewer (task #87): knowledge records stay separate (ADR
+  // 0027), but a secret both the party and this player's character know is listed once, as the
+  // party's, since the whole table shares it now. The party is first among the holders.
+  const listedSecrets = new Set<string>();
   for (const key of holders) {
     const record = knowledgeOf(state, key);
     for (const secretId of record.discoveredSecrets) {
+      if (listedSecrets.has(secretId)) continue;
+      listedSecrets.add(secretId);
       const secret = world.adventure.secrets.find((candidate) => candidate.id === secretId);
       if (secret)
         journal.push({
@@ -232,6 +239,7 @@ export function projectForPlayer(
       .sort((a, b) => a.playerId.localeCompare(b.playerId))
       .map(summarize),
     gameMasterId: state.gameMasterId,
+    characterChoices: characterChoicesOf(world, state, player.characterIds),
     campaignSettings: { effective: settings, overrides: { ...state.campaignOverrides } },
     location: {
       id: locationId,
@@ -292,7 +300,7 @@ export function projectForPlayer(
 }
 
 /**
- * The fight as one player sees it (ADR 0033): the party's side with exact Hit Points and Armor
+ * The fight as one player sees it (ADR 0034): the party's side with exact Hit Points and Armor
  * Class, foes only as hurt as they look (Bloodied is half or fewer, SRD 5.2.1 p. 16).
  */
 function encounterView(world: SessionWorld, state: SessionState, playerId: string): EncounterView {
@@ -478,4 +486,20 @@ export function eventsVisibleTo(
     if (projected) visible.push(projected);
   }
   return visible;
+}
+
+/** Your own party slots that can still be played as another character (slice S3). */
+function characterChoicesOf(
+  world: SessionWorld,
+  state: SessionState,
+  characterIds: readonly string[],
+): PlayerView['characterChoices'] {
+  if (state.gameMasterId !== null) return [];
+  return characterIds.flatMap((characterId) => {
+    const creature = state.creatures[characterId];
+    const placement = world.adventure.placements.find((p) => p.entityId === characterId);
+    if (!creature || !placement) return [];
+    const options = eligibleCharacterTemplates(placement);
+    return options.length < 2 ? [] : [{ characterId, templateId: creature.templateId, options }];
+  });
 }

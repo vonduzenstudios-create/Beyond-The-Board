@@ -1,4 +1,4 @@
-# ADR 0033: Minimal combat for the first playable slice
+# ADR 0034: Minimal combat for the first playable slice
 
 Status: **Accepted** (owner goal for the first playable slice, task #95, approved by Matthew on
 2026-12-16 23:34Z: "have a mock combat"). Implemented for slice part S4: one authored fight with
@@ -51,7 +51,7 @@ validated by the session like every other consequence, and honest about what it 
    left), `foes-fled` (some fled), `defeat` (no party combatant standing) or `stopped`.
 7. **Secrets stay on the server.** Foes' Hit Points and AC never reach a player; players see a
    health word (unhurt, hurt, bloodied, down). Party combatants show numbers.
-8. **Protocol 16.** New commands, events, a `not-your-turn` rejection, transcript items and an
+8. **Protocol 17.** New commands, events, a `not-your-turn` rejection, transcript items and an
    `encounter` view.
 
 ## What is implemented, with provenance

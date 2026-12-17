@@ -3,7 +3,7 @@ import type { Provenance } from './provenance';
 import type { DamageDice, DamageType } from './weapons';
 
 /**
- * Minimal combat (ADR 0033): Initiative, the Attack action, damage and Hit Points, as pure
+ * Minimal combat (ADR 0034): Initiative, the Attack action, damage and Hit Points, as pure
  * functions the session calls. Page numbers are SRD 5.2.1.
  *
  * - Initiative is a Dexterity check (p. 13); its request is a d20 plus the creature's Initiative

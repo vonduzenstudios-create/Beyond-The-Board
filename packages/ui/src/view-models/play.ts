@@ -73,7 +73,7 @@ export interface Target {
 }
 
 export interface RollPrompt {
-  /** The check's adjudication; for a combat roll (ADR 0033), its roll id. */
+  /** The check's adjudication; for a combat roll (ADR 0034), its roll id. */
   readonly adjudicationId: number;
   /** A combat roll: Initiative, attack or damage, for this character. */
   readonly combat?: { readonly characterId: string; readonly rollId: number };
@@ -656,7 +656,7 @@ export function createPlayModel(deps: PlayDeps): PlayModel {
   const names = new Map<string, string>();
 
   const rollPrompt = computed<RollPrompt | null>(() => {
-    // A combat roll waiting for you comes first: the fight waits for it (ADR 0033).
+    // A combat roll waiting for you comes first: the fight waits for it (ADR 0034).
     const combatRoll = view()?.encounter?.roll;
     if (combatRoll?.yours) {
       return {
@@ -751,7 +751,9 @@ export function createPlayModel(deps: PlayDeps): PlayModel {
             ...shared,
             key: `room-${seq}`,
             kind: 'room',
-            title: item.regionName,
+            // The room's name as a heading only when the prose does not already open with or
+            // name it, so it is not read out twice (task #87).
+            ...(namesRoom(item.text, item.regionName) ? {} : { title: item.regionName }),
             text: item.text,
           });
           break;
@@ -987,3 +989,10 @@ export function secondsLeft(deadlineAt: number | null, hostNow: number): number 
 
 export { describeDice, INTENT_LABELS as intentLabels };
 export type { RollMethod };
+
+/** Whether prose names a room: its whole name, as words, in any case ("Hall" is not in "shallow"). */
+export function namesRoom(text: string, name: string): boolean {
+  const escaped = name.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  if (escaped.length === 0) return true;
+  return new RegExp(`(^|[^\\p{L}\\p{N}])${escaped}($|[^\\p{L}\\p{N}])`, 'iu').test(text);
+}

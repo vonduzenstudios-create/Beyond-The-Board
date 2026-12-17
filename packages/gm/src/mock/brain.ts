@@ -2,6 +2,7 @@ import {
   ATTITUDES,
   attitudeRank,
   consequenceWithinBound,
+  objectBlocksPassage,
   DIFFICULTY_DC_SHIFT,
   ENGINE_CATEGORIES,
   SKILL_ABILITIES,
@@ -472,6 +473,10 @@ function friendlyAnswer(
     (g) => g.category !== 'relationship',
   );
   if (gifts.length > 0) return resolve(gifts, a, socialPurpose(gifts));
+  const topic = openTalk(a.text) ? volunteered(npc) : undefined;
+  if (topic !== undefined) {
+    return resolve([{ category: 'tell', npcId: npc.id, topic, knownBy: 'party' }], a, 'converse');
+  }
   return resolve(
     [
       {
@@ -496,7 +501,44 @@ function conversation(
 ): AdjudicationDecision {
   // Talk is not a request: a friendly NPC shares what they know, but hands nothing over unasked.
   if ((npc.attitude ?? 'indifferent') === 'friendly') return friendlyAnswer(context, a, npc, false);
+  const topic = openTalk(a.text) ? volunteered(npc) : undefined;
+  if (topic !== undefined) {
+    return resolve([{ category: 'tell', npcId: npc.id, topic, knownBy: 'party' }], a, 'converse');
+  }
   return resolve([], a, 'converse');
+}
+
+/**
+ * A greeting or an open invitation to talk ("Hello.", "What's going on?", "What can you tell
+ * me?"), as opposed to a question about something in particular, which the NPC answers on that
+ * topic or not at all.
+ */
+const OPEN_TALK =
+  /\b(?:hello|hi|hey|greetings|good (?:morning|afternoon|evening|day)|well met|how are you|what(?:'s| is) (?:going on|happening|wrong|the matter|the trouble|new)|what happened(?: here)?|any news|what news|tell me (?:more|everything|about yourself)|what can you tell (?:me|us)|anything (?:i|we) should know|how can (?:i|we) help|can (?:i|we) help|need (?:any )?help)\b/;
+
+function openTalk(text: string): boolean {
+  return OPEN_TALK.test(text);
+}
+
+/**
+ * What an NPC brings up unprompted when greeted or spoken to about nothing in particular (the
+ * slice, issue #95): the first topic, in authored order, it has not told yet and would tell with
+ * no roll. Never a topic the author withholds or puts behind a check, never a guarded truth (one
+ * that reveals a secret) unless the NPC is friendly, and never a secret while hostile. Authors list
+ * what an NPC cares about most first, so the NPC opens with their trouble. A model chooses by
+ * meaning; this stand-in follows the authored order. Provenance: implementation.
+ */
+function volunteered(npc: SceneCreature): string | undefined {
+  const attitude = npc.attitude ?? 'indifferent';
+  for (const held of npc.mind?.topics ?? []) {
+    if (held.heard || held.heardInPrivate) continue;
+    if (held.disclosure === 'withheld' || held.disclosure === 'check') continue;
+    const secret = held.truth === 'fact' && held.secretId !== undefined;
+    if (secret && attitude === 'hostile') continue;
+    if (secret && held.disclosure === undefined && attitude !== 'friendly') continue;
+    return held.topic;
+  }
+  return undefined;
 }
 
 /**
@@ -936,8 +978,114 @@ function interactionSubject(
   if (interaction.on === 'room') return 'room';
   const object = context.scene.objects.find((candidate) => candidate.id === interaction.on);
   const creature = context.scene.creatures.find((candidate) => candidate.id === interaction.on);
-  const names = object ? [object.name, ...(object.aliases ?? [])] : creature ? [creature.name] : [];
+  const names = object
+    ? [object.name, ...(object.aliases ?? [])]
+    : creature
+      ? [creature.name, ...labelNouns(interaction.label, creature.name)]
+      : [];
   return { names, aimed: context.intent.targetIds.includes(interaction.on) };
+}
+
+const LABEL_FILLER = new Set([
+  'the',
+  'a',
+  'an',
+  'to',
+  'for',
+  'of',
+  'at',
+  'on',
+  'in',
+  'and',
+  'with',
+  'from',
+  'into',
+  'their',
+  'his',
+  'her',
+  'its',
+]);
+
+/** Words that end a label's object: what follows is a relation, not the thing acted on. */
+const LABEL_RELATIONS = new Set(['to', 'for', 'at', 'on', 'in', 'with', 'from', 'into', 'about']);
+
+/**
+ * What an NPC's interaction acts on, from its label: the head noun of the object right after the
+ * verb ("Take the miller's errand": "errand"), so a player takes the errand, not the miller. A
+ * possessor ("miller's") only qualifies the head and is never a name of its own, so "I take the
+ * miller's purse" is not the errand; nor is the NPC's own name or anything after a relation word
+ * ("Ask Wren to leave scraps": nothing). The noun counts only with the label's own verb, on that
+ * NPC's interaction.
+ */
+function labelNouns(label: string, npcName: string): string[] {
+  const own = new Set(lower(npcName).split(/\W+/));
+  const object: string[] = [];
+  for (const raw of lower(label).split(/\s+/).slice(1)) {
+    const word = raw.replace(/[^a-z'-]/g, '');
+    if (LABEL_RELATIONS.has(word)) break;
+    object.push(word);
+  }
+  const head = object.at(-1);
+  if (head === undefined || /'s?$/.test(head)) return [];
+  if (head.length < 3 || LABEL_FILLER.has(head) || own.has(head)) return [];
+  return [head];
+}
+
+/**
+ * The words without someone named as the person spoken to ("Wren, I accept the errand." or "I
+ * accept the errand, Wren."), so an address is not read as a second clause.
+ */
+function withoutVocative(context: AdjudicationContext, text: string): string {
+  let said = lower(text).trim();
+  for (const creature of context.scene.creatures) {
+    const names = [lower(creature.name), lower(creature.name).split(/\s+/)[0]!];
+    for (const name of names) {
+      const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      said = said
+        .replace(
+          new RegExp(`^(?:/me\\s+)?(?:(?:hey|ok(?:ay)?|well|look)[,\\s]+)?${escaped}\\s*[,!:]\\s*`),
+          '',
+        )
+        .replace(new RegExp(`\\s*,\\s*${escaped}\\s*([.!]*)$`), '$1');
+    }
+  }
+  return said;
+}
+
+/**
+ * Agreeing to what an NPC offers, said plainly to them ("Deal.", "I'm in.", "We'll do it.", "I'll
+ * bring him home."): the one authored interaction on that NPC whose words say accepting or
+ * agreeing. Only a short reply in which nothing else is said counts, and only when the NPC is the
+ * one spoken to. A model reads assent by meaning; this stand-in reads a few plain English forms
+ * (provenance: implementation).
+ */
+const AGREEMENT = new RegExp(
+  '^(?:/me\\s+)?(?:i\\s+tell\\s+(?:the\\s+)?[a-z]+(?:\\s+that)?\\s+)?' +
+    '(?:(?:ok(?:ay)?|alright|all right|fine|well|yes|yeah|aye|sure|very well)[,.!\\s]+)*' +
+    "(?:yes|yeah|aye|deal|agreed|done|(?:you(?:'ve| have) (?:got )?a |it's a )deal|" +
+    "(?:i'm|we're|i am|we are) in|count (?:me|us) in|consider it done|" +
+    'leave it (?:to|with) (?:me|us)|' +
+    "(?:i|we)(?:'ll| will| shall| can)\\s+(?:do it|do that|help(?: you)?|take it(?: on)?|" +
+    'find (?:him|her|them)|bring (?:him|her|them) (?:home|back))' +
+    ')(?:\\s+for you)?[.!\\s]*$',
+);
+
+function agreedInteraction(
+  context: AdjudicationContext,
+  a: Analysis,
+): SceneInteraction | undefined {
+  if (!AGREEMENT.test(lower(withoutVocative(context, context.intent.text)))) return undefined;
+  const fits = context.scene.interactions.filter(
+    (interaction) =>
+      !interaction.done &&
+      interaction.on !== 'room' &&
+      context.scene.creatures.some((c) => c.id === interaction.on && c.kind === 'npc') &&
+      (context.intent.targetIds.includes(interaction.on) || a.npc?.id === interaction.on) &&
+      [...interaction.words, lower(interaction.label).split(/\s+/)[0] ?? ''].some((word) =>
+        /^(?:accept|agree)/.test(lower(word)),
+      ),
+  );
+  return fits.length === 1 ? fits[0] : undefined;
 }
 
 /** Whether the action's verb acts on the interaction's object or NPC: named, or bare and aimed. */
@@ -980,13 +1128,14 @@ function authoredInteraction(
           actsOn(context, action, named)));
     return attempt ? named : 'other';
   }
-  const action = affirmativeAction(a.text);
-  if (!action) return undefined;
+  const action = affirmativeAction(withoutVocative(context, a.text));
+  if (!action) return agreedInteraction(context, a);
   const fits = context.scene.interactions.filter(
     (interaction) =>
       !(interaction.done && interaction.resolution !== 'no-roll') &&
       takes(context, action, interaction),
   );
+  if (fits.length === 0) return agreedInteraction(context, a);
   return fits.length === 1 ? fits[0] : undefined;
 }
 
@@ -1259,13 +1408,18 @@ function dialogue(
   );
 }
 
-/** The mock GM's adjudication answer (one of the tools in docs/AI_GM_SPEC.md). */
 /**
  * What the mock noted while it ruled, for its own narration of the same action: the topic a
  * question matched when it asked again about something already heard (`askAbout`). Never sent to
  * a model and never part of any context.
  */
 export interface MockNotes {
+  /**
+   * The GM's answer to a question about the surroundings (the slice, issue #95), built only from
+   * what the party can see: the room as described to them, objects in view with their visible
+   * descriptions, the ways out they can see, and who is here.
+   */
+  answer?: string;
   recall?: {
     readonly npcId: string;
     readonly topic: string;
@@ -1273,6 +1427,81 @@ export interface MockNotes {
     /** The actor alone heard it, in private: repeated only in a private narration. */
     readonly inPrivate?: true;
   };
+}
+
+/**
+ * A question to the GM about what is here ("Is there a way down?", "What is that board?"), not
+ * a question whether something can be done ("Can I climb it?"), which the usual rulings answer.
+ */
+function asksAboutSurroundings(context: AdjudicationContext): boolean {
+  const type = context.intent.type;
+  if (type !== 'improvise' && type !== 'talk' && type !== 'interact' && type !== 'search') {
+    return false;
+  }
+  const said = lower(context.intent.text)
+    .replace(/^\/me\s+/, '')
+    .trim();
+  if (!isQuestion(said)) return false;
+  return !/^(?:so\s+|and\s+|ok(?:ay)?[,\s]+)?(?:can|could|may|might|should|would|will|shall|do|does|did)\b/.test(
+    said,
+  );
+}
+
+const WAYS = [
+  'way',
+  'exit',
+  'door',
+  'leave',
+  'out',
+  'down',
+  'stairs',
+  'passage',
+  'path',
+  'through',
+];
+const PEOPLE = ['who', 'anyone', 'anybody', 'someone', 'people', 'here with'];
+
+function listed(names: readonly string[]): string {
+  if (names.length <= 1) return names[0] ?? '';
+  return `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`;
+}
+
+/**
+ * The answer, from what the party can see now: an object the question names (its visible
+ * description), the ways out in view, who is here, or else the room as described to them. Never
+ * an unseen object, a hidden thing, GM notes or what lies beyond an unexplored door.
+ */
+function surroundingsAnswer(context: AdjudicationContext, a: Analysis): string {
+  const inView = context.scene.objects.filter(
+    (object) => object.inRoom && !object.unseen && object.carriedBy === undefined,
+  );
+  const aimed = new Set(context.intent.targetIds);
+  const named = inView.find((object) => aimed.has(object.id)) ?? mentioned(a.text, inView);
+  if (named) {
+    // The committed state, as the rules read passage: open and broken let people through.
+    const state =
+      named.kind !== 'door'
+        ? ''
+        : named.state === 'broken'
+          ? ' It has been broken open.'
+          : objectBlocksPassage(named.state)
+            ? ' It is shut.'
+            : ' It stands open.';
+    return `The ${named.name.toLowerCase()}: ${named.looksLike ?? named.description}${state}`;
+  }
+  const doors = inView.filter((object) => object.kind === 'door');
+  if (has(a.text, WAYS) && doors.length > 0) {
+    return `From here you can see ${listed(doors.map((door) => `the ${door.name.toLowerCase()}`))}.`;
+  }
+  const people = context.scene.creatures.filter(
+    (creature) => creature.inRoom && creature.id !== context.actor.id,
+  );
+  if (has(a.text, PEOPLE) && people.length > 0) {
+    return `Here with you: ${listed(people.map((creature) => creature.name))}.`;
+  }
+  const room = context.scene.room?.description ?? context.scene.locationName;
+  const things = inView.map((object) => object.name.toLowerCase());
+  return things.length > 0 ? `${room} You can make out ${listed(things)}.` : room;
 }
 
 export function mockAdjudicate(
@@ -1308,6 +1537,10 @@ export function mockAdjudicate(
   ) {
     const asked = askAbout(context, a, npc, notes);
     if (asked) return asked;
+  }
+  if (!npc && asksAboutSurroundings(context)) {
+    notes.answer = surroundingsAnswer(context, a);
+    return resolve([], a, 'other');
   }
   if (npc && type === 'insight') return insight(context, a, npc);
   if (npc && type === 'talk') return conversation(context, a, npc);

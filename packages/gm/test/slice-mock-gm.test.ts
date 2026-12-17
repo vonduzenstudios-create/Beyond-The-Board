@@ -1,0 +1,375 @@
+import { loadContent, type ContentBundle } from '@btb/content';
+import { interactionAdventureData, interactionRawContent } from '@btb/content/testing';
+import { describe, expect, it } from 'vitest';
+import {
+  introductionContext,
+  mockCombatLine,
+  mockGreeting,
+  mockIntroduction,
+  MockGmProvider,
+  Playtest,
+  type CombatBeat,
+} from '../src';
+import { personaOf } from '../src/context';
+import { groundingProblem } from '../src/grounding';
+import { GM_IDS, realContent } from './content';
+
+/**
+ * The mock GM carrying the first playable slice (issue #95, part S5): taking a job an NPC offers
+ * in plain words, a greeting that draws out what the NPC cares about, questions about the
+ * surroundings answered from what the party can see, the portal introduction, and combat lines.
+ * Neutral fixture: the interaction cave, with an errand the guard offers.
+ */
+function cave(overrides: Record<string, unknown> = {}): ContentBundle {
+  const base = interactionAdventureData();
+  const raw = interactionRawContent({
+    state: [
+      ...(base['state'] as unknown[]),
+      {
+        id: 'errand',
+        label: "The guard's errand",
+        values: ['open', 'accepted'],
+        initial: 'open',
+        visibility: 'party',
+        setBy: 'gm',
+        transitions: [['open', 'accepted']],
+      },
+    ],
+    interactions: [
+      ...(base['interactions'] as unknown[]),
+      {
+        id: 'take-errand',
+        on: { npc: 'guard' },
+        label: "Take the guard's errand",
+        words: ['accept', 'agree', 'take'],
+        requires: { not: { 'state-is': ['errand', 'accepted'] } },
+        purpose: 'converse',
+        resolution: 'no-roll',
+        success: [{ category: 'set-state', id: 'errand', value: 'accepted' }],
+        text: { success: 'The guard nods and points you at the den.' },
+        provenance: 'homebrew',
+      },
+    ],
+    ...overrides,
+  });
+  const result = loadContent(raw);
+  if (!result.ok) throw new Error(result.problems.map((p) => p.message).join('\n'));
+  return { ...result.bundle, gameMasters: realContent().gameMasters };
+}
+
+function table(gameMasterId = 'aldric', content = cave()) {
+  return new Playtest({
+    content,
+    gameMasterId,
+    adventureId: 'test-dungeon',
+    characterIds: ['hero-1', 'hero-2'],
+    provider: new MockGmProvider(),
+  });
+}
+
+async function say(t: Playtest, text: string, type: string, targets: string[] = []) {
+  const id = t.declare(text, type as Parameters<Playtest['declare']>[1], targets, 'hero-1');
+  await t.settle();
+  return { id, narration: t.narrationFor(id) ?? '' };
+}
+
+describe('the mock GM takes a job offered in plain words', () => {
+  for (const [text, targets] of [
+    ["I'll take the errand.", ['guard']],
+    // The fixture guard is built from the hero template, so "hero" is its name.
+    ['I accept the errand, hero.', ['guard']],
+    ['Hero, I accept the errand.', ['guard']],
+    ['Deal.', ['guard']],
+    ["Okay, I'm in.", ['guard']],
+    ['I tell the guard I will bring them back.', ['guard']],
+  ] as const) {
+    it(`"${text}"`, async () => {
+      for (const gm of GM_IDS) {
+        const t = table(gm);
+        const { narration } = await say(t, text, 'talk', [...targets]);
+        expect(t.state.adventureState['errand']?.value, gm).toBe('accepted');
+        expect(narration, gm).toContain('The guard nods and points you at the den.');
+      }
+    });
+  }
+
+  for (const [text, targets, why] of [
+    ['Deal.', [], 'no one spoken to'],
+    ["I won't take the errand.", ['guard'], 'refused'],
+    ['Should I take the errand?', ['guard'], 'a question'],
+    ['Deal, and then I attack the goblin.', ['guard'], 'more than assent'],
+    ["I'll bring lunch back.", ['guard'], 'an unrelated promise (review of PR 98)'],
+    ["I'll bring the goblin home.", ['guard'], 'a promise about something else'],
+    ["I take the guard's money.", ['guard'], 'taking a possession of the label (review of PR 98)'],
+    ['I take the guard.', ['guard'], 'the possessor alone'],
+  ] as const) {
+    it(`not "${text}" (${why})`, async () => {
+      for (const gm of GM_IDS) {
+        const t = table(gm);
+        const { narration } = await say(t, text, 'talk', [...targets]);
+        expect(t.state.adventureState['errand']?.value, gm).toBe('open');
+        expect(narration, gm).not.toContain('The guard nods and points you at the den.');
+      }
+    });
+  }
+});
+
+describe('conversation with an NPC', () => {
+  it('a greeting draws out the first topic the NPC tells freely, then the next', async () => {
+    const result = loadContent(
+      interactionRawContent({
+        placements: (interactionAdventureData()['placements'] as Record<string, unknown>[]).map(
+          (placement) =>
+            placement['entityId'] === 'guard'
+              ? {
+                  ...placement,
+                  npc: {
+                    attitude: 'indifferent',
+                    description: 'A bored guard.',
+                    gmNotes: 'Bored.',
+                    knows: [
+                      {
+                        topic: 'vault door',
+                        text: 'CANARY: a door under the den floor.',
+                        secretId: 'vault-door',
+                      },
+                      { topic: 'goblin', text: 'The goblin in the den bites.' },
+                      { topic: 'pay', text: 'Nobody has paid me in a month.' },
+                    ],
+                  },
+                }
+              : placement,
+        ),
+      }),
+    );
+    if (!result.ok) throw new Error(result.problems.map((p) => p.message).join('\n'));
+    const t = table('seraphina', { ...result.bundle, gameMasters: realContent().gameMasters });
+    const first = await say(t, 'Hello there!', 'talk', ['guard']);
+    expect(first.narration).toContain('The goblin in the den bites.');
+    const second = await say(t, "What's going on?", 'talk', ['guard']);
+    expect(second.narration).toContain('Nobody has paid me in a month.');
+    // A guarded truth is never volunteered to someone who is not yet friendly.
+    const told = (t.state.knowledge['party']?.told ?? []).map((entry) => entry.topic);
+    expect(told).toEqual(['goblin', 'pay']);
+    expect(JSON.stringify(t.state.chronicle ?? '')).not.toContain('CANARY');
+  });
+});
+
+describe('questions about the surroundings', () => {
+  it('answers from what the party can see: a named object, the ways out, the room', async () => {
+    for (const gm of GM_IDS) {
+      const t = table(gm);
+      const winch = await say(t, 'What is that winch?', 'improvise');
+      expect(winch.narration, gm).toContain('A rusted winch bolted to the floor.');
+      const ways = await say(t, 'Is there a way out of here?', 'improvise');
+      expect(ways.narration, gm).toMatch(/you can see|Hall|winch|strongbox/i);
+      for (const answer of [winch.narration, ways.narration]) {
+        // Never the hidden stone, the coin under it, GM notes or the briefing.
+        expect(answer, gm).not.toMatch(/loose stone|flagstone|coin|DC \d+|Fixture briefing/i);
+      }
+      // Nothing changes for a question.
+      expect(t.state.adventureState['winch']?.value, gm).toBe('jammed');
+    }
+  });
+
+  it('describes a door by its committed state: open, broken open or shut (review of PR 98)', async () => {
+    for (const [state, said] of [
+      ['open', 'It stands open.'],
+      ['broken', 'It has been broken open.'],
+      ['closed', 'It is shut.'],
+      ['locked', 'It is shut.'],
+    ] as const) {
+      const t = table();
+      // To the arch, where the gate is in view.
+      expect(t.move(5, 2, 'hero-1').outcome).toBe('accepted');
+      t.state.objects['gate'] = { ...t.state.objects['gate']!, state };
+      const { narration } = await say(t, 'What is that gate?', 'improvise', ['gate']);
+      expect(narration, state).toContain('An iron gate between the arch and the den.');
+      expect(narration, state).toContain(said);
+    }
+  });
+
+  it('leaves "can I ..." to the usual rulings', async () => {
+    const t = table();
+    const { narration } = await say(t, 'Can I see the winch from here?', 'improvise');
+    expect(narration).not.toContain('A rusted winch bolted to the floor.');
+  });
+});
+
+describe('grounding lets known words and visible things through', () => {
+  it('a word a hidden object shares with something in view is not a leak', () => {
+    const t = table(
+      'aldric',
+      cave({
+        objects: (interactionAdventureData()['objects'] as Record<string, unknown>[]).map(
+          (object) =>
+            object['id'] === 'winch' ? { ...object, aliases: ['crank', 'loose stone'] } : object,
+        ),
+      }),
+    );
+    const record = { actorId: 'hero-1', targetIds: [] } as unknown as Parameters<
+      typeof groundingProblem
+    >[2];
+    // "loose stone" is also what the party calls the winch here, so it names that.
+    expect(
+      groundingProblem(t.session.world, t.state, record, 'The loose stone creaks.'),
+    ).toBeUndefined();
+    const plain = table();
+    expect(
+      groundingProblem(plain.session.world, plain.state, record, 'The loose stone creaks.'),
+    ).toMatch(/loose-stone/);
+  });
+
+  it('repeating what the party was told is not a leak', () => {
+    const t = table();
+    const record = { actorId: 'hero-1', targetIds: [] } as unknown as Parameters<
+      typeof groundingProblem
+    >[2];
+    const prose = 'There is a loose stone in the corner of the hall.';
+    expect(groundingProblem(t.session.world, t.state, record, prose)).toMatch(/loose-stone/);
+    // Once an NPC has said those very words, repeating them tells the table nothing new.
+    t.state.knowledge['party'] = {
+      ...(t.state.knowledge['party'] ?? {
+        discoveredSecrets: [],
+        facts: [],
+        told: [],
+        introduced: [],
+      }),
+      told: [
+        {
+          npcId: 'guard',
+          topic: 'stones',
+          text: 'There is a loose stone in the corner of the hall.',
+        },
+      ],
+    } as never;
+    expect(groundingProblem(t.session.world, t.state, record, prose)).toBeUndefined();
+  });
+
+  it('exempts only whole known sentences, never one that embeds or extends them (review of PR 98)', () => {
+    const t = table();
+    const record = { actorId: 'hero-1', targetIds: [] } as unknown as Parameters<
+      typeof groundingProblem
+    >[2];
+    const blank = { ...t.state.knowledge['party']!, told: [] };
+    const knows = (holder: string, text: string) => {
+      t.state.knowledge[holder] = {
+        ...blank,
+        told: [{ npcId: 'guard', topic: 'stones', text }],
+      } as never;
+    };
+    const check = (prose: string, audience?: Parameters<typeof groundingProblem>[5]) =>
+      groundingProblem(t.session.world, t.state, record, prose, [], audience);
+    knows('party', 'A loose stone.');
+    // An exact repeat, also as an NPC's quoted line, is not news.
+    expect(check('A loose stone.')).toBeUndefined();
+    expect(check('Hero: "A loose stone."')).toBeUndefined();
+    // Embedding or extending a known sentence still discloses the hidden thing.
+    expect(check('The hidden switch is under a loose stone.')).toMatch(/loose-stone/);
+    expect(check('A loose stone. The coin is under the loose stone.')).toMatch(/loose-stone/);
+    expect(check('A loose stone, with the coin beneath.')).toMatch(/loose-stone/);
+    // A known line behind a made-up tag: the tag is still grounded (review of PR 98).
+    knows('party', 'Nobody has paid me in a month.');
+    expect(check('Hero: "Nobody has paid me in a month."')).toBeUndefined();
+    expect(check('Behind the loose stone: Nobody has paid me in a month.')).toMatch(/loose-stone/);
+    expect(check('Behind the loose stone: "Nobody has paid me in a month."')).toMatch(
+      /loose-stone/,
+    );
+    // Known to one character alone: exempt only in a narration for that character.
+    t.state.knowledge['party'] = blank;
+    knows('character:hero-2', 'A loose stone.');
+    expect(check('A loose stone.')).toMatch(/loose-stone/);
+    expect(check('A loose stone.', { kind: 'character', characterId: 'hero-1' })).toMatch(
+      /loose-stone/,
+    );
+    expect(check('A loose stone.', { kind: 'character', characterId: 'hero-2' })).toBeUndefined();
+  });
+});
+
+describe('greeting and portal introduction', () => {
+  it('the table greets before a GM is chosen, the GM with its own welcome after', () => {
+    expect(mockGreeting(undefined, 'Matt')).toContain('Welcome to the table, Matt.');
+    const profile = realContent().gameMasters.get('magnus')!;
+    expect(mockGreeting(profile)).toBe(profile.campaignIntroduction);
+    expect(mockGreeting(profile, 'Matt')).toBe(`Hello, Matt. ${profile.campaignIntroduction}`);
+  });
+
+  it('introduces the world and scenario from player-safe adventure data, in each GM voice', () => {
+    const lines = new Set<string>();
+    for (const gm of GM_IDS) {
+      const t = table(gm);
+      const context = introductionContext(t.session.world, t.state, 'hero-1');
+      expect(context.gm).toEqual(personaOf(realContent().gameMasters.get(gm)!));
+      const text = mockIntroduction(context);
+      expect(text, gm).toContain('Test Dungeon');
+      expect(text, gm).toContain('Fixture.');
+      expect(text, gm).toContain('Open the chest.');
+      expect(text, gm).toMatch(/hall/i);
+      // Never the GM briefing, GM notes, secrets or hidden things.
+      expect(text, gm).not.toMatch(/briefing|owes the goblin|DC \d+|flagstone|vault/i);
+      lines.add(text.split('\n\n')[0]!);
+    }
+    expect(lines.size).toBe(GM_IDS.length);
+  });
+
+  it('works before the character is placed', () => {
+    const t = table();
+    const text = mockIntroduction(introductionContext(t.session.world, t.state));
+    expect(text).toContain('It begins in Cave.');
+  });
+});
+
+describe('combat narration hooks', () => {
+  const beats: CombatBeat[] = [
+    { kind: 'start', order: ['Tamsin', 'Bram', 'Wolf'] },
+    { kind: 'turn', name: 'Tamsin', isParty: true },
+    { kind: 'turn', name: 'Wolf', isParty: false },
+    {
+      kind: 'attack',
+      attacker: 'Tamsin',
+      target: 'Wolf',
+      attack: 'shortsword',
+      hit: true,
+      damage: 5,
+      damageType: 'piercing',
+      downed: true,
+    },
+    { kind: 'attack', attacker: 'Wolf', target: 'Tamsin', attack: 'bite', hit: false },
+    {
+      kind: 'attack',
+      attacker: 'Bram',
+      target: 'Wolf',
+      hit: true,
+      critical: true,
+      damage: 14,
+    },
+    { kind: 'retreat', name: 'Wolf' },
+    { kind: 'end', outcome: 'victory' },
+    { kind: 'end', outcome: 'defeat' },
+    { kind: 'end', outcome: 'foes-fled' },
+    { kind: 'end', outcome: 'stopped' },
+  ];
+
+  it('gives every beat a line in every GM voice, with the engine numbers said plainly', () => {
+    const content = realContent();
+    for (const gm of GM_IDS) {
+      const persona = personaOf(content.gameMasters.get(gm)!);
+      for (const [i, beat] of beats.entries()) {
+        const line = mockCombatLine(persona, beat, i);
+        expect(line.length, `${gm} ${beat.kind}`).toBeGreaterThan(0);
+        expect(line, `${gm} ${beat.kind}`).not.toMatch(/\{\w+\}/);
+        expect(mockCombatLine(persona, beat, i)).toBe(line);
+        if (beat.kind === 'attack' && beat.hit) expect(line).toContain(String(beat.damage));
+        if (beat.kind === 'start') expect(line).toContain('Tamsin, Bram, then Wolf');
+      }
+    }
+  });
+
+  it('a custom GM borrows the closest bundled voice', () => {
+    const persona = {
+      ...personaOf(realContent().gameMasters.get('grimble')!),
+      id: 'custom',
+    };
+    expect(mockCombatLine(persona, { kind: 'end', outcome: 'victory' }, 1)).toContain('You win!');
+  });
+});

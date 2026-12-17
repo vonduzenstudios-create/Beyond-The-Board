@@ -12,7 +12,7 @@ with multiplayer in phase 12. These are design checkpoints. Implementation remai
 | 1     | Foundation: monorepo, tooling, CI, docs, core, protocol, session, content schemas, five GM profiles | **done**                          |
 | 2     | First playable tabletop                                                                             | **done** (headset unverified)     |
 | 3     | Text-only AI GM slice with server, mock and real providers, cost limits, Haiku vs Sonnet benchmark  | **in progress** (steps 1, 2 done) |
-| 4     | Miniatures, movement, first person, early Quest packaging smoke test                                | planned                           |
+| 4     | Desktop: miniatures, movement, first person, travel between locations                               | planned                           |
 | 5     | Physical dice                                                                                       | planned                           |
 | 6     | Rules engine core, effect system, four characters                                                   | planned                           |
 | 7     | Encounters, initiative, enemy tactics, interaction system, six more characters                      | planned                           |
@@ -25,16 +25,32 @@ with multiplayer in phase 12. These are design checkpoints. Implementation remai
 
 Phase 4 desktop plan (2026-12-16, task #77): a draft for the owner's review in
 `docs/PHASE_4_DESKTOP_PLAN.md` covering miniatures, movement, first person, F9 and the dice
-surface on desktop, with VR work deferred. **Planned, not approved**; the owner decided four of
-its questions on 2026-12-16 (free first-person movement outside combat and grid-based combat,
-movement frozen while the GM decides, giant dice in first person). The phase 4 row above is
-unchanged until the owner decides the rest.
+surface on desktop, with VR work deferred. The owner answered all its questions on 2026-12-16:
+phase 4 is desktop only (the Quest smoke test moves to the deferred VR work), free first-person
+movement outside combat and grid-based combat, movement frozen while the GM decides, giant dice in
+first person, and travel between maps in scope. The existing private world and interface
+references are the baseline (opened and checksum-verified 2026-12-16; not yet integrated). Phase 4 implementation stays gated by the Ratcatcher live playtests (#71) and by a
+separate approval for each task.
+
+Deferred VR work (owner, 2026-12-16): new VR engineering, controller work, VR first person and
+throwing, the early Quest packaging smoke test (formerly in phase 4) and headset testing. Not
+scheduled; no desktop phase depends on it.
+
+Doors on the tabletop and the door preview (2026-12-16, task #90, a playtest aid): the board draws
+the doors and features in the player's view (frame, banded panel, threshold; closed and locked look
+alike; open leaves a gap; broken lies on the floor). No wall is drawn through a visible doorway, a
+concealed door stays plain wall until found, and a door swings only once the session has changed it
+and the figure walking up has arrived, away from that figure. Pointing at a door names it and a
+click toggles it as a target, like its chip. `door-preview.html` runs the game offline with the
+mock GM on a neutral fixture. **Implemented** on the existing cut-away walls with temporary
+geometry; the full-height walls, final art and first person remain phase 4 (task #77). Choosing,
+approaching and opening the intended door is task #86.
 
 Mock combat for the first playable slice (2026-12-16, task #95, part S4, part of phase 7
 brought forward): one authored fight at a time with Initiative, turns, movement by Speed, the
 Attack action through the roll prompt, damage and Hit Points (the C5b record), authored retreat
 and an end that can set adventure state; foes and companions act automatically. **Implemented**,
-see ADR 0033 and `docs/RULES_COVERAGE.md`. Death saves, conditions, spells, reactions and other
+see ADR 0034 and `docs/RULES_COVERAGE.md`. Death saves, conditions, spells, reactions and other
 actions stay in phase 7, which is otherwise unchanged.
 
 Interim voice for playtesting (2026-12-15, owner request): the browser reads narration, character
@@ -96,8 +112,11 @@ C5a+, a development-only character gallery page (`characters.html`) showing ever
 character: **implemented**. C5b, current Hit Points, spell slots and limited uses that players
 record and correct themselves (honor system, owner decision C5-2), validated by the session
 against the derived limits, saved, replayed and shown to the table (ADR 0032, protocol 15):
-**implemented**; no rests, casting or GM powers. C5c (GM character awareness) and C5d (character
-selection) are on hold pending owner decisions.
+**implemented**; no rests, casting or GM powers. C5c (GM character awareness) is on hold. C5d
+(character selection) is replaced for the first playable slice by #95 step S3 (ADR 0033, protocol
+16): adventures opt in per party slot, the player chooses before the GM begins, the session
+enforces eligibility and saves keep the choice, plus level 3 builds of the four demonstration
+characters: **implemented**.
 Phase 6 itself stays planned and in its place in the sequence.
 
 Independent audit of phases 1 and 2 (2026-12-15): GO for phase 3 with conditions; see
@@ -186,7 +205,10 @@ Phase 3 order of work:
      known, the server's private content root (`--content-private`, or `content-private/`; the
      private repository itself is documented, not yet created), no adventure content read by the
      client (titles in `server-info`, miniatures in creature views), the adventure picker under
-     New game, and `pnpm check:bundle` (**done**, PR 43; protocol 13);
+     New game, and `pnpm check:bundle` (**done**, PR 43; protocol 13). Task #87 (playtest
+     corrections): a handout's text opens on first reveal, each viewer's journal lists a secret
+     once, narration does not repeat a clue an NPC just said, and exits are plain sentences
+     (**done**, task #87; no protocol change);
    - R8 the module content (manuscript v1.1) and walkthrough tests, kept in the private content
      repository (**done**, private repository). Engine side: the level 3 test character
      Tamsin Reed (`content/creatures/test-rogue.json`, public template; **done**, PR 46) and three
@@ -318,8 +340,8 @@ a server. Six headless packages hold all game logic; boundaries are enforced in 
 
 - No headset testing yet; nothing about comfort, scale or frame rate on Quest is known.
 - In VR the GM can't be chosen and the board can't be rotated, zoomed or moved.
-- Visibility is by room, not line of sight. Doors are open gaps; they can't be opened, closed or
-  locked. No difficult terrain, elevation or speed limit per turn.
+- Visibility is by room, not line of sight. (Doors have since become objects with states, ADR
+  0023, and are drawn on the board, task #90.) No difficult terrain, elevation or speed limit per turn.
 - Several Tiny creatures can't share a cell. The size-difference exception for moving through
   hostile creatures is missing.
 - Local mode bundles all content, secrets included, into the client. Map width and height reach

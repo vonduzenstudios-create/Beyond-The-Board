@@ -87,6 +87,9 @@ export {
 } from './spend';
 export { INSTANT, LIFELIKE, MockGmProvider, type MockLatency } from './mock/provider';
 export { mockAdjudicate, mockInterpret } from './mock/brain';
+export { mockCombatLine, type CombatBeat } from './mock/combat';
+export { mockGreeting, mockIntroduction } from './mock/introduction';
+export { introductionContext, type IntroductionContext } from './introduction';
 export { Playtest, PLAYTEST_ADVENTURE, PLAYTEST_PLAYER, type PlaytestOptions } from './playtest';
 export {
   formatReport,

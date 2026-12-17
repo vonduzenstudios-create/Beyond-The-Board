@@ -1,7 +1,12 @@
 import { attitudeRank, type Consequence } from '@btb/rules';
 import type { Condition } from '@btb/content';
 import type { InterpretationContext } from '../context';
-import { outcomeLine, type NarratedOutcome, type NarrationContext } from '../narration';
+import {
+  handoutPointer,
+  outcomeLine,
+  type NarratedOutcome,
+  type NarrationContext,
+} from '../narration';
 import type { MockNotes } from './brain';
 import { fill, pick, voiceFor, type Voice } from './voices';
 
@@ -9,7 +14,8 @@ import { fill, pick, voiceFor, type Voice } from './voices';
  * The mock GM's narration: the GM's voice around the confirmed facts. Reads only the narration
  * context, so it can say nothing the recipients may not know.
  */
-export function mockNarration(context: NarrationContext, recall?: MockRecall): string {
+export function mockNarration(context: NarrationContext, notes: MockNotes = {}): string {
+  const recall = notes.recall;
   const voice = voiceFor(context.gm);
   const seed = `${context.gm.id}:${context.adjudicationId}`;
   const aimed = new Set(context.intent.targetIds);
@@ -78,6 +84,13 @@ export function mockNarration(context: NarrationContext, recall?: MockRecall): s
       : undefined;
   if (repeated) {
     result.push(`${repeated.name}: "${repeated.text}"`);
+  } else if (
+    notes.answer !== undefined &&
+    !rolled &&
+    context.outcomes.length === 0 &&
+    context.interactionText === undefined
+  ) {
+    result.push(notes.answer);
   } else if (!rolled && context.outcomes.length === 0 && context.interactionText === undefined) {
     result.push(
       context.intent.type === 'search'
@@ -129,7 +142,8 @@ function narrateOutcome(outcome: NarratedOutcome, voice: Voice, say: Say): strin
       return `${flourish} (${outcomeLine(outcome)})`;
     }
     case 'discovery':
-      return `${say(voice.discovery, 'discovery')} ${outcome.clue}`;
+      // Its clue, or only its name when an NPC's words just said it (task #87).
+      return `${say(voice.discovery, 'discovery')} ${outcome.clue ?? `${outcome.name}.`}${handoutPointer(outcome)}`;
     case 'object':
       return outcome.to === 'open' || outcome.to === 'broken'
         ? `${say(voice.door, `door:${outcome.name}`, { object: outcome.name.toLowerCase(), state: outcome.to })} ${outcomeLine(outcome)}`

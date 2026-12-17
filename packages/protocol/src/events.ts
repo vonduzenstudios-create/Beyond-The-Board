@@ -56,6 +56,19 @@ export const GameMasterSelectedEventSchema = event(
   z.object({ gameMasterId: ContentIdSchema, previousGameMasterId: ContentIdSchema.nullable() }),
 );
 
+/**
+ * A party slot is now played as another eligible character (slice S3). Same entity, same place;
+ * anything tracked for the previous character is cleared.
+ */
+export const CharacterChosenEventSchema = event(
+  'CharacterChosen',
+  z.object({
+    characterId: ContentIdSchema,
+    templateId: ContentIdSchema,
+    previousTemplateId: ContentIdSchema,
+  }),
+);
+
 export const CampaignSettingsChangedEventSchema = event(
   'CampaignSettingsChanged',
   z.object({ overrides: CampaignSettingOverridesSchema }),
@@ -504,7 +517,7 @@ export const QueuedActionReleasedEventSchema = event(
   }),
 );
 
-// Combat (ADR 0033).
+// Combat (ADR 0034).
 
 export const EncounterStartedEventSchema = event(
   'EncounterStarted',
@@ -529,7 +542,7 @@ export const InitiativeRolledEventSchema = event(
   CombatDiceSchema.extend({ encounterId: ContentIdSchema, creatureId: ContentIdSchema }),
 );
 
-/** Highest Initiative first; ties by Dexterity score, then the party, then id (ADR 0033). */
+/** Highest Initiative first; ties by Dexterity score, then the party, then id (ADR 0034). */
 export const InitiativeOrderSetEventSchema = event(
   'InitiativeOrderSet',
   z.object({ encounterId: ContentIdSchema, order: z.array(ContentIdSchema).min(2) }),
@@ -606,6 +619,7 @@ export const EncounterEndedEventSchema = event(
 
 export const GameEventSchema = z.discriminatedUnion('type', [
   GameMasterSelectedEventSchema,
+  CharacterChosenEventSchema,
   CampaignSettingsChangedEventSchema,
   CreatureMovedEventSchema,
   RegionsRevealedEventSchema,

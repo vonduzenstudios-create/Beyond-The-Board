@@ -81,7 +81,7 @@ export class MiniatureView {
     this.setDown(creature.down === true);
   }
 
-  /** At 0 Hit Points (ADR 0033) the figure lies on its side on its base. */
+  /** At 0 Hit Points (ADR 0034) the figure lies on its side on its base. */
   setDown(down: boolean): void {
     this.figure.root.rotation.z = down ? Math.PI / 2 : 0;
     this.figure.root.position.y = down ? 0.12 + 0.25 * this.size : 0.12;
@@ -106,6 +106,11 @@ export class MiniatureView {
       this.waypoints.push(new Vector3(point.x + offset, 0, point.z + offset));
     }
     this.waypoints.push(positionToMeters(final.position));
+  }
+
+  /** Whether a committed move is still being walked. */
+  get moving(): boolean {
+    return this.waypoints.length > 0;
   }
 
   update(dt: number): void {

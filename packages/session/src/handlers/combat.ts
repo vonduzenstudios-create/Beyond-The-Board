@@ -22,7 +22,7 @@ import {
   type HandlerOutcome,
 } from './types';
 
-/** Combat commands (ADR 0033). The session runs the fight; these are a player's choices in it. */
+/** Combat commands (ADR 0034). The session runs the fight; these are a player's choices in it. */
 
 function ownCharacter(
   { state, issuer }: HandlerContext,

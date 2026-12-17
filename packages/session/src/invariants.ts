@@ -1,4 +1,4 @@
-import { npcTopic } from '@btb/content';
+import { eligibleCharacterTemplates, npcTopic } from '@btb/content';
 import { cellKey, isFloor } from '@btb/spatial';
 import { TERMINAL_STATUSES } from '@btb/protocol';
 import { creatureFootprint } from './knowledge';
@@ -29,6 +29,13 @@ export function checkInvariants(
     if (!world.locations.has(creature.locationId)) {
       problems.push(`Creature ${creature.entityId} is in unknown location ${creature.locationId}`);
       continue;
+    }
+    // A creature plays its placement's template, or a party slot one of its options (slice S3).
+    const placement = world.adventure.placements.find((p) => p.entityId === creature.entityId);
+    if (placement && !eligibleCharacterTemplates(placement).includes(creature.templateId)) {
+      problems.push(
+        `Creature ${creature.entityId} uses template ${creature.templateId}, which its placement does not allow`,
+      );
     }
     if (!template) continue;
     const { map } = requireLocation(world, creature.locationId);
@@ -73,7 +80,7 @@ export function checkInvariants(
   // Departed NPCs (R8 engine fixes): NPCs the adventure lets depart, gone from the board.
   for (const [id, record] of Object.entries(state.departed ?? {})) {
     const placement = world.adventure.placements.find((candidate) => candidate.entityId === id);
-    // A foe that fled its encounter by the authored retreat also leaves the scene (ADR 0033).
+    // A foe that fled its encounter by the authored retreat also leaves the scene (ADR 0034).
     const fled =
       state.encounter?.combatants.some((c) => c.creatureId === id && c.fled) === true ||
       world.adventure.encounters.some((e) => e.retreat !== undefined && e.foes.includes(id));
@@ -224,7 +231,7 @@ export function checkInvariants(
 
   // Sequence and ledger.
   problems.push(...ledgerProblems(ledger, playerIds, state.lastSeq));
-  // Combat (ADR 0033): one authored encounter, its combatants known, its turn and roll theirs.
+  // Combat (ADR 0034): one authored encounter, its combatants known, its turn and roll theirs.
   const encounter = state.encounter;
   if (encounter) {
     const authored = world.adventure.encounters.find((e) => e.id === encounter.encounterId);

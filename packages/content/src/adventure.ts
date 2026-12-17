@@ -212,6 +212,12 @@ export const PlacementSchema = z.object({
    * stays gone, also after a reload. Server-only.
    */
   departsWhen: ConditionSchema.optional(),
+  /**
+   * Version 2 (slice S3): the other characters a player may choose for this party slot before play
+   * begins. `templateId` stays the default; each option is a public `character` template with the
+   * same footprint, so it fits the same anchor. Without it the slot has only its authored character.
+   */
+  characterOptions: z.array(ContentIdSchema).min(1).max(8).optional(),
 });
 export type Placement = z.infer<typeof PlacementSchema>;
 
@@ -483,7 +489,7 @@ export const EndingSchema = z.object({
 export type Ending = z.infer<typeof EndingSchema>;
 
 /**
- * A fight the module plans (ADR 0033): who the foes are, where, and their authored tactics. It
+ * A fight the module plans (ADR 0034): who the foes are, where, and their authored tactics. It
  * starts when a player attacks or the GM calls for Initiative, and runs once. Version 2.
  */
 export const EncounterSchema = z.strictObject({
@@ -585,7 +591,7 @@ export const AdventureSchema = z.object({
   endings: z.array(EndingSchema).default([]),
   /** Version 2. Authored interactions (R3); everything but what happened is server-only. */
   interactions: z.array(InteractionSchema).default([]),
-  /** Version 2. Planned fights (ADR 0033); server-only until one starts. */
+  /** Version 2. Planned fights (ADR 0034); server-only until one starts. */
   encounters: z.array(EncounterSchema).default([]),
 });
 export type Adventure = z.infer<typeof AdventureSchema>;
@@ -655,4 +661,14 @@ export function partyCharacterIds(adventure: Adventure): string[] {
   return adventure.placements
     .filter((placement) => placement.faction === 'party')
     .map((placement) => placement.entityId);
+}
+
+/**
+ * The characters a party slot can be played as (slice S3): the authored default first, then the
+ * adventure's options in authored order. A slot without options, or a placement that is not a party
+ * character, has only its authored template.
+ */
+export function eligibleCharacterTemplates(placement: Placement): string[] {
+  if (placement.faction !== 'party') return [placement.templateId];
+  return [placement.templateId, ...(placement.characterOptions ?? [])];
 }

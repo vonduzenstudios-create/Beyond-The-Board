@@ -163,7 +163,7 @@ export const CreatureTemplateSchema = z
     /** A player character's level, class and Expertise (C1b). */
     character: CharacterSchema.optional(),
     /**
-     * A stat block's combat numbers (ADR 0033): Armor Class, Hit Points, Initiative and attacks.
+     * A stat block's combat numbers (ADR 0034): Armor Class, Hit Points, Initiative and attacks.
      * Only for a template without a `character` section, which derives them.
      */
     combat: CombatStatBlockSchema.optional(),

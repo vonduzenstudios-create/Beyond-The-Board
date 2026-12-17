@@ -3,6 +3,7 @@ export { createSharedMaterials, type SharedMaterials } from './materials';
 export { TabletopScene, PLAYER_SEAT, DESKTOP_VIEW } from './tabletop-scene';
 export { TABLE } from './scene/table';
 export { BoardView, type BoardPick } from './board/board-view';
+export { doorEdgeOf, DoorView, FeatureView, type ObjectHighlight } from './board/object-view';
 export {
   clampBoardTransform,
   DEFAULT_BOARD_TRANSFORM,

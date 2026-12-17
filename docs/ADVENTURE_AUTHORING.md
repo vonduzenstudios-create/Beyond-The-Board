@@ -122,7 +122,7 @@ The first pilot review found each of these missing or contradictory. Check every
 | Rescue or escort                        | `escort` consequence, placement `escort` settings      | Implemented (R6)  |
 | Quests, rewards, endings                | `objectives`, `endings`, custody of reward items       | Implemented (R2)  |
 | Handouts                                | `handouts/<id>.md`                                     | Implemented (R7)  |
-| One small fight, foes' stat blocks      | `encounters`, template `combat` block (ADR 0033)       | Implemented (S4)  |
+| One small fight, foes' stat blocks      | `encounters`, template `combat` block (ADR 0034)       | Implemented (S4)  |
 | Other stat block traits, big fights     | GM notes with provenance until phases 6 and 7          | Later             |
 | Timelines, deadlines                    | GM notes until the clock exists                        | Later             |
 
@@ -646,7 +646,26 @@ condition on its placement, usually on declared state that an interaction or rul
 - NPCs only. Needs `"schemaVersion": 2`. A GM ruling cannot remove an NPC by itself; author the
   departure as state the ruling or interaction sets.
 
-### 4.8d A small fight (implemented, slice S4, ADR 0033)
+### 4.8d Letting players choose their character (implemented, slice S3)
+
+A party slot may offer other characters besides its authored default (schema version 2, ADR
+0033). The player picks before the GM begins; the default plays if nobody picks.
+
+```json
+{
+  "entityId": "hero",
+  "templateId": "test-rogue",
+  "locationId": "copper-hen",
+  "cell": [7, 28],
+  "faction": "party",
+  "characterOptions": ["demo-fighter-3", "demo-rogue-3", "demo-cleric-3", "demo-wizard-3"]
+}
+```
+
+Options must be public `character` templates of the same footprint as the default. Write the
+module for any of them: check DCs and NPC lines should not assume the default's skills or name.
+
+### 4.8e A small fight (implemented, slice S4, ADR 0034)
 
 A foe needs combat numbers. A built character derives them from its character section; any other
 template gets a `combat` stat block, values as written in the manuscript:
@@ -688,7 +707,7 @@ Then list the fight in `adventure.json`:
   like a departure (4.8c). `onEnd` sets declared state for the listed outcomes (`victory`,
   `foes-fled`, `defeat`, `stopped`) when the state's transitions allow it.
 - Stat blocks deal their average damage. Anything else on the stat block (spells, reactions,
-  healing) stays in GM notes: see ADR 0033 for what combat leaves out.
+  healing) stays in GM notes: see ADR 0034 for what combat leaves out.
 
 ### 4.9 Consequences
 
@@ -760,7 +779,12 @@ The front matter has exactly these three keys (one `key: value` per line; quotes
 file is `handouts/<id>.md`, `revealedBy` is a secret of the same adventure, and the text is plain
 (blank lines separate paragraphs; no Markdown formatting is rendered). A handout appears in the
 journal of whoever learns that secret: the whole table for a party discovery, one player for a
-private one. Images are not supported yet. To hand players something at the start, put it in the
+private one. The first time a player learns of a handout, its text opens beside the play panel
+(they can put it away and reopen it from Handouts); it does not open again on a reload, a
+reconnect or when a character's copy becomes the party's. Narration names a new handout rather
+than reading it out, and leaves out a secret's clue only when the NPC's answer that revealed it,
+or its handout, already says all of the clue; an answer that says less ("Try the shed.") is
+followed by the clue (task #87, implemented). Images are not supported yet. To hand players something at the start, put it in the
 room description or the objective instead.
 
 ### 4.13 Walkthrough tests

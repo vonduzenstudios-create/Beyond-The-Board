@@ -19,7 +19,10 @@ import { Raycaster, type Ray } from 'three';
 import type { GameClient } from '../net/game-client';
 
 /**
- * Selecting miniatures, previewing paths and requesting moves. Previews run the same pathfinding
+ * Selecting miniatures, previewing paths and requesting moves; pointing at a visible door or
+ * feature names it, and clicking it chooses it as a target of the next action (the same as its
+ * target chip; a second click lets it go). Which door the player means, walking up to it and
+ * opening it stay with the session. Path previews run the same pathfinding
  * and occupancy rules as the session on the same map view, so a green preview is a move the
  * session will accept. The session still decides.
  */
@@ -33,6 +36,8 @@ export class BoardInteraction implements PointerIntentHandlers {
     private readonly board: BoardView,
     private readonly ui: UiState,
     private readonly client: GameClient,
+    /** Toggles an object as a target of the action being written (the play model's chips). */
+    private readonly toggleTarget: (objectId: string) => void,
     private readonly combat?: CombatModel,
   ) {
     window.addEventListener('pointermove', (event) => {
@@ -44,6 +49,12 @@ export class BoardInteraction implements PointerIntentHandlers {
     const view = this.ui.view.value;
     const pick = this.pick(ray);
     this.updateTooltip(view, pick, source);
+    this.board.setObjectHover(pick?.kind === 'object' ? pick.objectId : null);
+    if (pick?.kind === 'object') {
+      this.board.setHover(null, true);
+      this.board.setPathPreview(null, true);
+      return;
+    }
     const selected = this.selectedCreature(view);
     if (!view || !selected || !pick) {
       this.board.setHover(pick?.kind === 'cell' ? pick.cell : null, true);
@@ -61,9 +72,15 @@ export class BoardInteraction implements PointerIntentHandlers {
     const view = this.ui.view.value;
     const pick = this.pick(ray);
     if (!view || !pick) return;
+    if (pick.kind === 'object') {
+      if (view.objects.some((object) => object.id === pick.objectId)) {
+        this.toggleTarget(pick.objectId);
+      }
+      return;
+    }
     if (pick.kind === 'creature') {
       const creature = view.creatures.find((c) => c.entityId === pick.entityId);
-      // On your turn in a fight, a click on a foe attacks it with the chosen attack (ADR 0033).
+      // On your turn in a fight, a click on a foe attacks it with the chosen attack (ADR 0034).
       const foe = view.encounter?.combatants.find(
         (c) => c.creatureId === pick.entityId && c.side === 'foes' && c.status === 'fighting',
       );
@@ -94,6 +111,7 @@ export class BoardInteraction implements PointerIntentHandlers {
     this.setSelected(null);
     this.board.setHover(null, true);
     this.board.setPathPreview(null, true);
+    this.board.setObjectHover(null);
   }
 
   /** Selects one of your miniatures, as a click on it would (your turn in a fight starts so). */
@@ -169,6 +187,13 @@ export class BoardInteraction implements PointerIntentHandlers {
     pick: BoardPick | null,
     source: PointerSource,
   ): void {
+    if (source === 'mouse' && view && pick?.kind === 'object') {
+      const object = view.objects.find((candidate) => candidate.id === pick.objectId);
+      this.ui.tooltip.value = object
+        ? { text: object.name, x: this.pointer.x, y: this.pointer.y }
+        : null;
+      return;
+    }
     if (source !== 'mouse' || !view || pick?.kind !== 'creature') {
       this.ui.tooltip.value = null;
       return;

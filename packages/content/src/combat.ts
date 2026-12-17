@@ -15,7 +15,7 @@ import {
 } from './creature';
 
 /**
- * Everything combat reads about a creature (ADR 0033), from one place: a character's derived
+ * Everything combat reads about a creature (ADR 0034), from one place: a character's derived
  * numbers (Armor Class from what it wears, Hit Points from its class and Constitution, Initiative
  * with its feats, an attack for each weapon it starts with) or a stat block's numbers as written.
  * Undefined for a template with neither, which cannot fight yet.

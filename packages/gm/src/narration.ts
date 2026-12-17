@@ -1,5 +1,5 @@
 import type { GameEvent, Holder } from '@btb/protocol';
-import { adventurePrimer, SHORTHAND_OBJECTIVE_ID } from '@btb/content';
+import { adventurePrimer, npcTopic, SHORTHAND_OBJECTIVE_ID } from '@btb/content';
 import {
   ABILITY_NAMES,
   skillName,
@@ -60,7 +60,12 @@ interface Learned {
 
 export type NarratedOutcome =
   | { kind: 'attitude'; name: string; from: Attitude; to: Attitude }
-  | ({ kind: 'discovery'; name: string; clue: string } & Learned)
+  /**
+   * A secret found (task #87): `clue` is left out only when an NPC's answer in the same narration,
+   * or a handout it reveals, already says all of it; `handouts` names the handouts it reveals,
+   * which the table reads for itself, so narration points to them rather than reciting them.
+   */
+  | ({ kind: 'discovery'; name: string; clue?: string; handouts?: string[] } & Learned)
   | { kind: 'object'; name: string; to: ObjectState }
   | { kind: 'effect'; name: string; effect: TemporaryEffect; applied: boolean }
   | { kind: 'renamed'; from: string; to: string }
@@ -287,6 +292,18 @@ export function narrationContext(
     payload.holder.kind === 'character'
       ? { knownBy: nameOf(payload.holder.characterId), private: payload.private }
       : { private: false };
+  // What this adjudication already puts before the table for a secret (task #87): an NPC's answer
+  // that reveals it. A clue that answer already says is not repeated; a clue it does not cover
+  // ("Try the shed." against "The key is in the shed, under the loose board.") still is.
+  const toldOf = new Map<string, string[]>();
+  for (const event of events) {
+    if (event.type !== 'TopicTold') continue;
+    const placement = world.adventure.placements.find((p) => p.entityId === event.payload.npcId);
+    const held = npcTopic(placement?.npc, event.payload.topic);
+    const secretId = held?.kind === 'knows' ? held.entry.secretId : undefined;
+    if (secretId !== undefined)
+      toldOf.set(secretId, [...(toldOf.get(secretId) ?? []), event.payload.text]);
+  }
   for (const event of events) {
     switch (event.type) {
       case 'NpcAttitudeChanged':
@@ -302,10 +319,18 @@ export function narrationContext(
       case 'SecretDiscovered': {
         const secret = world.adventure.secrets.find((s) => s.id === event.payload.secretId);
         if (secret) {
+          const revealed = world.handouts.filter((handout) => handout.revealedBy === secret.id);
+          const handouts = revealed.map((handout) => handout.title);
+          // The handout's text is compared here only; it never enters narration.
+          const already = [
+            ...(toldOf.get(secret.id) ?? []),
+            ...revealed.map((handout) => handout.text),
+          ];
           outcomes.push({
             kind: 'discovery',
             name: secret.name,
-            clue: secret.clue,
+            ...(already.some((text) => says(text, secret.clue)) ? {} : { clue: secret.clue }),
+            ...(handouts.length > 0 ? { handouts } : {}),
             ...learned(event.payload),
           });
         }
@@ -589,6 +614,38 @@ export function checkLabel(check: { ability: Ability; skill?: Skill }): string {
     : ABILITY_NAMES[check.ability];
 }
 
+/** Whether `text` already says all of `clue`: the same words, ignoring case and punctuation. */
+function says(text: string, clue: string): boolean {
+  const plain = (value: string) =>
+    value
+      .toLowerCase()
+      .replace(/[^\p{L}\p{N}]+/gu, ' ')
+      .trim();
+  const wanted = plain(clue);
+  return wanted.length > 0 && ` ${plain(text)} `.includes(` ${wanted} `);
+}
+
+/**
+ * What follows a discovery's name (task #87): its clue unless an NPC just said it, then a pointer
+ * to any handout it reveals instead of the handout's text. Starts with a space when not empty.
+ */
+function discoveryDetail(outcome: Extract<NarratedOutcome, { kind: 'discovery' }>): string {
+  return `${outcome.clue !== undefined ? ` ${outcome.clue}` : ''}${handoutPointer(outcome)}`;
+}
+
+/** " New handout: “Title”." for a discovery that reveals handouts; empty otherwise. */
+export function handoutPointer(outcome: Extract<NarratedOutcome, { kind: 'discovery' }>): string {
+  const handouts = outcome.handouts ?? [];
+  if (handouts.length === 0) return '';
+  const titles = listed(handouts.map((title) => `“${title}”`));
+  return ` ${handouts.length === 1 ? 'New handout' : 'New handouts'}: ${titles}.`;
+}
+
+function listed(items: readonly string[]): string {
+  if (items.length <= 1) return items.join('');
+  return `${items.slice(0, -1).join(', ')} and ${items.at(-1)!}`;
+}
+
 const STATE_WORDS: Record<ObjectState, string> = {
   open: 'open',
   closed: 'unlocked and closed',
@@ -610,9 +667,7 @@ export function outcomeLine(outcome: NarratedOutcome): string {
     case 'attitude':
       return `${outcome.name} is now ${outcome.to}.`;
     case 'discovery':
-      return outcome.knownBy
-        ? `${outcome.knownBy} realizes: ${outcome.name}. ${outcome.clue}`
-        : `Discovered: ${outcome.name}. ${outcome.clue}`;
+      return `${outcome.knownBy ? `${outcome.knownBy} realizes` : 'Discovered'}: ${outcome.name}.${discoveryDetail(outcome)}`;
     case 'object':
       return `The ${outcome.name.toLowerCase()} is ${STATE_WORDS[outcome.to]}.`;
     case 'effect':

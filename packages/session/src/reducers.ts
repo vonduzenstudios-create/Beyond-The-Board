@@ -26,6 +26,13 @@ export function applyEvent(state: SessionState, event: GameEvent): SessionState 
   switch (event.type) {
     case 'GameMasterSelected':
       return { ...next, gameMasterId: event.payload.gameMasterId };
+    case 'CharacterChosen':
+      // Same entity in the same place (options share the slot's footprint). Anything tracked for
+      // the previous character no longer applies.
+      return updateCreature(next, event.payload.characterId, (creature) => {
+        const { expended: _cleared, ...rest } = creature;
+        return { ...rest, templateId: event.payload.templateId };
+      });
     case 'CampaignSettingsChanged':
       return { ...next, campaignOverrides: { ...event.payload.overrides } };
     case 'CreatureMoved':
@@ -769,7 +776,7 @@ function applyCreatureMoved(
 ): SessionState {
   const { entityId, to, fromRegions, toRegions, locationId } = event.payload;
   const placed = updateCreature(state, entityId, (creature) => ({ ...creature, position: to }));
-  // On its turn in a fight, a move spends movement (ADR 0033).
+  // On its turn in a fight, a move spends movement (ADR 0034).
   const turn = placed.encounter?.turn;
   const moved =
     turn && turn.creatureId === entityId

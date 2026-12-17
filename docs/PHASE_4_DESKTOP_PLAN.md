@@ -1,9 +1,9 @@
 # Phase 4 desktop plan: miniatures, movement and first person
 
-Status: **draft for the owner's review** (task #77, 2026-12-16). The owner decided four of the
-ten questions on 2026-12-16 (section 5: decisions 2, 3, 4 and 10); the rest are open. Nothing here
-is implemented. Approving this plan does not start implementation; each task below needs its own
-approval, and Ratcatcher live playtesting (#71) stays a prerequisite for implementation.
+Status: **all owner decisions made** (task #77, 2026-12-16; section 5). Nothing here is
+implemented, and approving the plan authorizes no implementation: each task needs its own approval
+and #71 stays a prerequisite. The existing private world and interface references (decisions 5, 7 and 9) were opened and
+verified on 2026-12-16 (section 2.1); their integration into the game is not started.
 
 Scope: desktop only. New VR engineering, controller work, VR throwing, Quest packaging and headset
 testing are deferred (owner, 2026-12-16). No VR milestone is a prerequisite for anything here, and
@@ -19,34 +19,44 @@ F9 (`docs/audits/2026-12-15-phase-1-2-architecture-audit.md`); ADR 0004 (positio
 
 ## 1. What the player gets
 
-1. **Tabletop, as today but more tactile.** Painted miniatures on round bases. Hover a miniature
+The look, framing and interface come from the existing private world (BTB 06) and interface
+(BTB 07) references (section 2.1). This plan does not design or commission replacements; it
+connects that presentation to the authoritative session.
+
+1. **Tabletop, as in the world reference.** The table view the art track built, with its
+   octagonal viewing surface and personal framing. Miniatures on round bases. Hover a miniature
    to see its name and state; click it to inspect (the character sheet for your own, the known
    description for others). Drag your miniature to a cell, or click it and then a cell, and the
    path preview shows where it can go before you let go. Rotating, zooming and moving the board
    stay personal.
-2. **First person, on a key or a button.** Press `V` (or the HUD's eye button) and the view fades
-   down into your character's eyes, at full scale, in the same room. Mouse look (pointer lock),
+2. **First person, on a key or a button.** The view changes (a simple fade) to your character's
+   eyes, at the reference's standard eye height, in the same room, with the reference's full-height
+   walls, continuous interiors and doors. Mouse look (pointer lock),
    `WASD` to walk, the crosshair to point at things. Everything you could click on the board you
    can click in first person: a door, a chest, an NPC. The play panel, narration, voices and the
-   Roll button are the same. Press `V` again and you are back above the table exactly where you
-   left the board.
+   Roll button are the same, in the interface reference's layout. Switch back and you are above
+   the table exactly where you left the board.
 3. **Both views are the same world.** Your character stands in the same place in both. Walking in
    first person moves your miniature on the table; moving the miniature on the table moves you.
    Switching views never changes the game.
-4. **Several characters, several places (F9).** If you control two characters in two locations
+4. **Travel between maps.** Interiors that share a map stay continuous: walking through a door
+   into a building never loads anything. Separate maps (for example below ground) are reached by
+   travel and you can go back the same way.
+5. **Several characters, several places (F9).** If you control two characters in two locations
    (later: companions, split parties), you see both. You pick which one you are looking at; the
    other is not lost.
-5. **Dice.** On the tabletop the dice bounce on invisible glass above the miniature world (the
+6. **Dice.** On the tabletop the dice bounce on invisible glass above the miniature world (the
    octagon from #76), never touching buildings or figures, and readable however the board is
    turned. In first person they bounce off the floor and walls in front of you. Either way the
-   number is the session's one committed result, and switching views mid-roll keeps it.
-6. **Movement stops while the GM decides.** While the GM is working on an action, nobody's
+   number is the session's one committed result; switching views mid-roll just skips the
+   animation.
+7. **Movement stops while the GM decides.** While the GM is working on an action, nobody's
    character moves, in either view: walking and moving miniatures pause and pick up again when
    the GM is done. Moves are refused, not queued, so nothing piles up behind a ruling.
-7. **Combat is on the grid.** Outside combat you walk freely in first person. In combat (phase 7)
+8. **Combat is on the grid.** Outside combat you walk freely in first person. In combat (phase 7)
    movement goes square by square so distances can be measured, and the grid is shown. First
    person still works in combat, but the tabletop is the natural view for seeing the whole fight.
-8. **Theater of the mind still leads.** Outside combat nobody has to walk anywhere precisely. "I
+9. **Theater of the mind still leads.** Outside combat nobody has to walk anywhere precisely. "I
    go to the bar and ask the keeper" works by text exactly as today (`EnterRegion`, assumed routine
    movement). First person is for being there, not a new obligation. Exact positions matter when
    the stakes depend on them, and in combat (phase 7).
@@ -65,6 +75,63 @@ F9 (`docs/audits/2026-12-15-phase-1-2-architecture-audit.md`); ADR 0004 (positio
 | Table      | Rectangular, 3.2 m × 1.7 m (`rendering/scene/table.ts`).                                                                                                                                                                                            |
 | Dice       | Lab only (`dice-lab.html`): d20, Rapier pre-simulation with symmetry (ADR 0025), cup throwing (ADR 0026), a rectangular `TraySpec` (`dice/table.ts`). Play uses the Roll button and manual entry (ADR 0019). D3 (#76) adds the set and the octagon. |
 
+### 2.1 Prior work: private creative references (checked 2026-12-16)
+
+The owner's handoff on #77 (2026-12-16) points to private references the original brief left out.
+Access and verification, recorded here without private detail:
+
+- **Opened:** the private content repository, branch `coordination/creative-references-20261216`
+  at `da3709c`: its `creative/README.md` index, the world (BTB 06) change notes, scene audit and
+  playtest readiness sheet, and the interface (BTB 07) playtest walkthrough and audit. The
+  standalone reference pages were not run here (they need a local desktop browser); their own
+  audits record their desktop checks.
+- **Verified:** `node creative/verify.cjs` passed ("Snapshot verified including four world/UI
+  pages, 99 WAVs and 54 Aldric clips"): every reference file matches its recorded SHA-256.
+- **Status:** the references are private desktop prototypes with their own movement, collisions,
+  object actions and simulated character. **None of it is integrated into the game.** On `main`,
+  only the existing scene synchroniser reads the player view (maps, creatures, figures,
+  committed movement). Nothing private is copied into this repository.
+
+**What to reuse (owner-approved direction in the references):** the octagonal viewing surface,
+table framing and fog, independent personal views, static stylised miniatures, full-height walls,
+continuous street-level interiors with doors and windows that belong to the same map, the roof
+that lifts when a character is inside (tabletop), travel to a separate map with a visible
+transition, the standard eye height, and the interface's compact desktop layout and frosted
+panels.
+
+**Integration gaps** (from the references' own audits, generic):
+
+| Gap                                                                                                             | Plan requirement                                                                                                                                                |
+| --------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The reference moves the character, collides and runs object actions itself.                                     | Input becomes requests (`MoveCharacter`, `StepCharacter`, intents). Doors, followers, revealed rooms, lights and props show only confirmed state from the view. |
+| Its continuous coordinates differ from a module's grid.                                                         | Map each doorway, stair and passage endpoint to engine cells individually; no single scale and offset for a whole scene. Tested per endpoint.                   |
+| It contains every mesh, shortcut and review pose, including undiscovered areas.                                 | Ship only player-safe scene data; nothing in the client may let a player pick, highlight or infer an undiscovered passage. Rehearsal tools stay out of builds.  |
+| Local triggers (sounds, moving props) fire on entry or display.                                                 | Disabled in the game; cues play only after the session confirms the outcome, and never reveal masked identities.                                                |
+| The interface uses sample characters and local practice values.                                                 | Bind every panel to the projected character by entity id; nothing in the interface writes state outside the validated command flow.                             |
+| Submitted geometry is about 520k to 560k triangles per view on desktop; the provisional budget is 150k visible. | Measure in P4.7 against the reference's own counts; no headset claims. Optimisation is its own task if needed.                                                  |
+| Character model provenance (third-party CC0 adaptations) is not yet recorded.                                   | Record source, licence and modifications in `docs/ASSET_LICENSES.md` before any model enters the repository.                                                    |
+| Delivery of private scene data to players is undesigned.                                                        | P4.4 decides with an ADR how authorised clients receive scene data that is not in the public bundle (ADR 0005, 0024), before integration.                       |
+
+**Authoritative-state mapping:**
+
+| Reference behaviour                   | Driven by                                                                  |
+| ------------------------------------- | -------------------------------------------------------------------------- |
+| Character position and facing         | `CreatureView` position (P4.1 facing); local prediction only while walking |
+| Doors, windows, hatches, containers   | `ObjectView` kind, cells and visible state                                 |
+| Rooms shown, fog                      | the projected `MapView` (revealed regions)                                 |
+| Other figures                         | visible `CreatureView`s (disguises respected)                              |
+| Which map is shown                    | the focused entry of `PlayerView.locations[]` (P4.1)                       |
+| Roof lift, framing, view, fade        | local presentation only (never sent to the session)                        |
+| Character sheet, actions, roll prompt | the projected character, adjudication view and transcript                  |
+
+**Comparison criteria** (the references' own routes, run in the game client on neutral public
+fixtures, with the private module only in private tests): open a door, walk out and back, switch
+views at the door and confirm position and door state continue; roof behaviour on the table;
+round trip to a separate map and back with the same state; a rejected interaction leaves the
+object's appearance unchanged; hidden exits cannot be picked or identified before discovery;
+save, reload and reset (no discovery carries over); clicking a miniature opens the same projected
+character in every view; renderer counts compared with the reference's recorded desktop baseline.
+
 ## 3. Architecture
 
 The rules in `CLAUDE.md` hold throughout: every consequential change is command, validation,
@@ -80,11 +147,12 @@ scale, the tavern and table are hidden, and the camera moves to the character's 
 simulated twice and nothing about the switch is sent to the session; perspective is local client
 state, like the board transform.
 
-- Full-height walls in first person: `map-mesh` takes a wall height (tabletop 1.1 m cut-away, first
-  person about 3 m), rebuilt only on switch.
-- Your own figure is hidden in first person; other figures are already modelled at full scale.
-- Eye height comes from the creature's size (a Medium creature about 1.6 m); a configurable
-  setting, not a rule.
+- **The world reference's scene replaces the procedural board for maps that have one.** It is
+  mounted under the same board root and driven only by the player view (section 2.1 mapping).
+  The procedural `map-mesh` board stays for maps without a scene, for neutral public fixtures and
+  for the existing regression tests; it is not extended into a second art style.
+- Your own figure is hidden in first person; other figures are shown at full scale.
+- Eye height is the world reference's standard eye height (decision 9).
 
 ### 3.2 Several locations per player (F9)
 
@@ -179,34 +247,48 @@ Agreed with the D3 thread on 2026-12-16:
   picks the path, then one rotational symmetry of the die is applied from the first recorded
   frame. A die is hidden (or under the cup) until that first pose, so nothing ever re-orients a
   visible or held die.
-- **Switching views mid-roll keeps the roll.** A switch while a die is in flight jumps to the
-  stored final pose with the stored symmetry on the other view's surface: never a new simulation,
-  since floating-point chaos would change the landing. A switch before the throw keeps the pending
-  roll and the player throws in the new view. Reconnects and skipped animations jump to the same
-  stored pose and committed result.
+- **Switching views mid-roll (owner, 2026-12-16).** You miss the animation; the result appears
+  in the chat as always. Nothing is replayed, re-simulated or rerolled. A switch before the throw
+  keeps the pending roll and the player throws in the new view. Reconnects and skipped animations
+  keep the same committed result.
 
-### 3.6 Input
+### 3.6 Input and interface
 
 Desktop input stays in `packages/input`, producing intents. First person adds pointer-lock mouse
 look, `WASD` and a crosshair "select" intent; the same intents drive targeting on the board and in
 first person, so `board-interaction` gains a first-person picker rather than a second interaction
-system.
+system. The keys follow the world reference's controls.
+
+The interface follows the interface reference (BTB 07) rather than extending today's HUD: its
+panels are rebuilt in the existing Preact UI over the shared view-models (ADR 0014), bound to the
+projected character by entity id, with inspecting, drafting and committing kept separate. Its
+audit's open items (focus return after the sheet closes, movement input suppressed while a panel
+is open) are acceptance checks. Which interface pieces land in phase 4 versus the UI track is
+settled when the tasks are split.
 
 ## 4. Proposed tasks
 
+**Relationship to the first playable slice (#95).** #95 proposes a first integration of the
+world references into the game (a private world pack with a public renderer and today's
+procedural scene as fallback, an arrival and table flow, and a mock grid combat). This plan does
+not approve that scope or any exception to #71. If the owner approves #95 and its work merges,
+the phase 4 tasks below build on what merged and do not duplicate it: P4.4 would extend that
+renderer and walk mode, and the combat grid rules in section 3.3 would follow its encounter
+model. Either way, every phase 4 task here stays gated by #71 and its own approval.
+
 Each is one reviewable PR with its own tests, in this order. Sessions per `CLAUDE.md`.
 
-| #    | Task                                                                                                                                                                                                                | Depends on        | Session     |
-| ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------- | ----------- |
-| P4.1 | ADR and protocol: `PlayerView.locations[]` (F9), client focus, optional facing. Tests: two characters in two locations both visible, nothing extra leaks.                                                           | #71               | Opus high   |
-| P4.2 | Free-position movement in the session (`StepCharacter`), movement frozen while the GM decides (ADR 0016 amendment), encounter hook; validation, reveals, escort, occupancy, rate limit, replay and invariant tests. | P4.1              | Opus high   |
-| P4.3 | Miniature interaction on desktop: drag to move with path preview, hover card, inspection, facing marker, selection when several characters.                                                                         | P4.1              | Sonnet high |
-| P4.4 | First-person view on desktop: board root switch, full-height walls, eye height, pointer lock, `WASD` with local prediction and reconciliation, crosshair, HUD toggle, fade.                                         | P4.2              | Opus high   |
-| P4.5 | First-person dice surface and view switch during a roll.                                                                                                                                                            | P4.4, #76 desktop | Opus high   |
-| P4.6 | Travel between locations (only if decision 7 says yes): authored exits in the module format and a command to use one.                                                                                               | P4.1              | Opus high   |
-| P4.7 | Desktop measurements and phase close: perf overlay numbers in both views, `docs/ROADMAP.md`, `docs/ARCHITECTURE.md`, `docs/PERFORMANCE_BUDGET.md`, independent review.                                              | all above         | Opus medium |
+| #    | Task                                                                                                                                                                                                                                                                                                                                                           | Depends on        | Session     |
+| ---- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------- | ----------- |
+| P4.1 | ADR and protocol: `PlayerView.locations[]` (F9), client focus, optional facing. Tests: two characters in two locations both visible, nothing extra leaks.                                                                                                                                                                                                      | #71               | Opus high   |
+| P4.2 | Free-position movement in the session (`StepCharacter`), movement frozen while the GM decides (ADR 0016 amendment), encounter hook; validation, reveals, escort, occupancy, rate limit, replay and invariant tests.                                                                                                                                            | P4.1              | Opus high   |
+| P4.3 | Miniature interaction on desktop: drag to move with path preview, hover card, inspection, facing marker, selection when several characters.                                                                                                                                                                                                                    | P4.1              | Sonnet high |
+| P4.4 | Integrate the world reference on desktop: scene delivery ADR, scene mounted under the board root and driven by the view, tabletop and first-person views, standard eye height, pointer lock, `WASD` with local prediction and reconciliation, crosshair, fade; interface reference panels bound to the projection.                                             | P4.2              | Opus high   |
+| P4.5 | First-person dice surface and view switch during a roll.                                                                                                                                                                                                                                                                                                       | P4.4, #76 desktop | Opus high   |
+| P4.6 | Travel between distinct maps (decision 7): authored connections between locations in the module format, a session command to use one (validated, frozen while the GM decides), per-player visibility on both sides; continuous interiors stay regions of one location. Matches the reference's travel behaviour; the reference is not evidence of integration. | P4.1              | Opus high   |
+| P4.7 | Desktop measurements and phase close: perf overlay numbers in both views, `docs/ROADMAP.md`, `docs/ARCHITECTURE.md`, `docs/PERFORMANCE_BUDGET.md`, independent review.                                                                                                                                                                                         | all above         | Opus medium |
 
-P4.2 and P4.3 can run in parallel once P4.1 is merged; P4.6 is independent of P4.2 to P4.5.
+P4.2 and P4.3 can run in parallel once P4.1 is merged; P4.6 is independent of P4.2 to P4.5. P4.4 and P4.6 start from the private references (section 2.1).
 
 ### Acceptance (desktop)
 
@@ -216,7 +298,14 @@ P4.2 and P4.3 can run in parallel once P4.1 is merged; P4.6 is independent of P4
   closed doors, unknown floor and occupied space; a client test shows the first-person scene
   contains no geometry outside the projected view.
 - F9: a player with characters in two locations sees both and can focus either.
-- A roll started in one view finishes with the same face in the other.
+- Mid-throw view switch: switching views while dice are rolling skips the animation, the
+  committed result appears in the chat exactly once, and nothing is rerolled, replayed or shown
+  as a settled replacement. A switch before the throw keeps the pending roll; a reconnect keeps
+  the same committed result.
+- Travel: a round trip between two distinct maps returns to the same state (doors, positions,
+  party); interiors on one map stay continuous with no load; each player sees only what their own
+  characters and party may see on each map, including a second player who stays behind.
+- The section 2.1 comparison criteria pass in the game client.
 - Existing play keeps working: tabletop moves, `EnterRegion`, the Ratcatcher and Old Crypt
   regression replays, the dice lab, Enter VR in the emulator.
 - Desktop frame time measured in both views with the perf overlay and recorded. No Quest or
@@ -227,15 +316,14 @@ P4.2 and P4.3 can run in parallel once P4.1 is merged; P4.6 is independent of P4
 VR first person, teleport, snap turn, smooth locomotion comfort settings in VR, controller
 interaction, VR dice throwing, Quest packaging and headset testing (deferred); line of sight
 (phase 6 or 7); combat movement budgets and opportunity attacks (phase 7); animated miniatures;
-new art assets (first person uses the procedural kit until the art track supplies one).
+new or replacement art (phase 4 integrates the existing references, section 2.1).
 
-## 5. Decisions for Matthew
+## 5. Owner decisions
 
-These are design or architecture calls; the plan's recommendation is in bold.
+All ten were decided on 2026-12-16.
 
-1. **Phase 4 becomes desktop first.** Move the Quest packaging smoke test out of the phase 4 row
-   of the roadmap and into the deferred VR work. **Recommend yes**, matching the 2026-12-16
-   deferral.
+1. **Phase 4 is desktop only. Decided (owner, 2026-12-16):** the Quest packaging smoke test
+   moves out of phase 4 into the deferred VR work.
 2. **First-person movement on desktop. Decided (owner, 2026-12-16):** free movement outside
    combat (`WASD` plus mouse look); grid based in combat, where distances are measured and the
    grid is visible. Most players are expected to fight from the tabletop view.
@@ -244,18 +332,16 @@ These are design or architecture calls; the plan's recommendation is in bold.
 4. **Walking while the GM is busy. Decided (owner, 2026-12-16):** all movement is frozen while
    the GM is deciding, so nothing stacks up in the queue. Movement commands are refused, not
    queued (section 3.3). This amends ADR 0016.
-5. **First-person look for now.** **Procedural placeholder walls, floors and doors in the current
-   style, torch-lit, darkness beyond what is known, no ceiling over unknown space**, or wait for
-   an art kit from the 3D art track before building first person.
-6. **Switching views during a roll.** **The in-flight die is shown settled on the other view with
-   the same face** (no second throw shown), or the stored throw replays from its start on the new
-   view's surface (same recorded path, never re-simulated).
-7. **Travel between locations in phase 4.** The roadmap moved "movement between locations" to
-   phase 4, but no current adventure needs it. **Recommend deferring P4.6** until an adventure
-   does; F9 still lands because companions and first person need it.
-8. **Perspective transition.** **A short fade (about 0.3 s) by default**, with an optional camera
-   flight for those who like it; never on by surprise.
-9. **Eye height and figure scale.** **Eye height from creature size, adjustable in settings.**
+5. **First-person look. Decided (owner, 2026-12-16):** the existing world (BTB 06) and interface
+   (BTB 07) references are the baseline; connect them to authoritative state and per-player
+   visibility. No replacement placeholder environments (section 2.1).
+6. **Switching views during a roll. Decided (owner, 2026-12-16):** you miss the animation. The
+   result is in the chat exactly once. No reroll, replay or required settled display.
+7. **Travel between locations. Decided (owner, 2026-12-16):** in scope (P4.6): distinct maps,
+   continuous interiors where they share a map, tested by a round trip and per-player visibility.
+8. **Perspective transition. Decided (owner, 2026-12-16):** a short fade; not important.
+9. **Eye height. Decided (owner, 2026-12-16):** the reference's standard eye height; no new
+   setting.
 10. **Dice size in first person. Decided (owner, 2026-12-16):** bigger than real size. You are
     in first person as a miniature, and the dice are real human sized, so they appear as giants
     (section 3.5).
