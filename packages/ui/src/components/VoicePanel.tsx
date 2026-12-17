@@ -7,7 +7,7 @@ import type { VoiceModel } from '../view-models/voice';
 export function VoicePanel({ voice }: { readonly voice: VoiceModel }) {
   const availability = voice.availability.value;
   if (availability === 'checking') return null;
-  if (availability !== 'ready') {
+  if (availability !== 'ready' && availability !== 'recorded') {
     return (
       <aside class="voice voice--off" aria-label="Voice">
         <span class="voice__note">
@@ -59,24 +59,30 @@ export function VoicePanel({ voice }: { readonly voice: VoiceModel }) {
       </div>
       <details class="voice__drawer">
         <summary>Voice settings</summary>
-        {voice.speakers.value.map((speaker) => (
-          <label key={speaker.key} class="voice__field">
-            <span>{speaker.label}</span>
-            <select
-              value={settings.voices[speaker.key] ?? ''}
-              onChange={(event) => voice.setVoice(speaker.key, event.currentTarget.value || null)}
-            >
-              <option value="">
-                {speaker.current ? `Automatic (${speaker.current})` : 'Automatic'}
-              </option>
-              {voice.voices.value.map((option) => (
-                <option key={option.id} value={option.id}>
-                  {option.label}
+        {availability === 'recorded' && (
+          <p class="voice__note">
+            Recorded lines only. Install a device voice for other narration.
+          </p>
+        )}
+        {availability === 'ready' &&
+          voice.speakers.value.map((speaker) => (
+            <label key={speaker.key} class="voice__field">
+              <span>{speaker.label}</span>
+              <select
+                value={settings.voices[speaker.key] ?? ''}
+                onChange={(event) => voice.setVoice(speaker.key, event.currentTarget.value || null)}
+              >
+                <option value="">
+                  {speaker.current ? `Automatic (${speaker.current})` : 'Automatic'}
                 </option>
-              ))}
-            </select>
-          </label>
-        ))}
+                {voice.voices.value.map((option) => (
+                  <option key={option.id} value={option.id}>
+                    {option.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ))}
         <Slider
           label="Speed"
           min={0.5}

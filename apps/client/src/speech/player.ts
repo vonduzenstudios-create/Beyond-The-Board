@@ -8,6 +8,7 @@ export interface Job {
   readonly speakerKey: string;
   readonly speakerLabel: string;
   readonly text: string;
+  readonly recording?: string;
 }
 
 export interface PlayerDeps {

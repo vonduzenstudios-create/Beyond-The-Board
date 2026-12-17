@@ -1,5 +1,13 @@
 # ADR 0024: Adventure modules: structured content, declared state and authored interactions
 
+**Owner amendment, 2026-12-17 (#106).** For the public Pages playtest, The Ratcatcher,
+its cast, its full 3D pack and recorded dialogue are published from the same sources as
+the desktop game. This supersedes server-only delivery for this module. Players can inspect
+downloaded assets. The local session retains normal discovery and uses the free mock GM.
+The welcome, Aldric opening and Aldric skill prompts use existing recordings with browser
+speech fallback. Other adventures designated private, custom roots, server projections,
+credentials and live providers retain their existing restrictions.
+
 Status: **Accepted** (owner, 2026-12-15). R2 (PR 18), R3 (PR 20), R4a (PR 23) and R4b (room-scoped
 context, budget, primer, `contextRichness`, `authoringGap`, room lines, and four live playtest
 corrections; PR 25), R5 (disguised creatures, PR 36) and R6 (escort, PR 39) are implemented; R7

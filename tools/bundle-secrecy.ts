@@ -40,6 +40,28 @@ export function privateNeedles(raw: RawContent): string[] {
   return [...needles];
 }
 
+/** Only for the repository's conventional root. Custom roots and fixtures stay fully guarded. */
+export function unpublished(raw: RawContent): RawContent {
+  const cast = new Set(
+    [
+      'bernard',
+      'edmund-pike',
+      'giant-cellar-rat',
+      'hilda-pike',
+      'mabel-hops',
+      'oswald-crumb',
+      'young-mimic',
+    ].map((id) => '[private]/creatures/' + id + '.json'),
+  );
+  return {
+    ...raw,
+    adventures: raw.adventures.filter(
+      (file) => !file.path.startsWith('[private]/adventures/ratcatcher/'),
+    ),
+    creatures: raw.creatures.filter((file) => !cast.has(file.path)),
+  };
+}
+
 /** Every file under `dir` that contains one of the needles, with the needle found. */
 export function findLeaks(
   dir: string,

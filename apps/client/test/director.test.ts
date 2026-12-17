@@ -1,7 +1,8 @@
-import type { PlayerView } from '@btb/protocol';
+import type { GameEvent, PlayerView } from '@btb/protocol';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SpeechDirector, spokenPacing } from '../src/speech/director';
 import { DEFAULT_SETTINGS, parseSettings, type SettingsStore } from '../src/speech/settings';
+import { openingFor } from '../src/speech/recordings';
 import { FakeEngine, NATURAL, VOICES } from './fake-engine';
 
 function memoryStore(initial = DEFAULT_SETTINGS): SettingsStore & { saved: unknown[] } {
@@ -390,5 +391,51 @@ describe('preferences', () => {
   it('give the Game Master time to say narration at the speed it is spoken', () => {
     expect(spokenPacing({ ...DEFAULT_SETTINGS, rate: 1 }).charsPerSecond).toBe(13);
     expect(spokenPacing({ ...DEFAULT_SETTINGS, rate: 0.5 }).charsPerSecond).toBe(6.5);
+  });
+});
+
+describe('recorded speech without device voices', () => {
+  it('queues and replays the full introduction at the selected speed, respecting mute', () => {
+    const engine = new FakeEngine();
+    const director = new SpeechDirector({ engine, settings: memoryStore(), recordings: true });
+    const lines = openingFor('ratcatcher', 'aldric')!;
+    director.receiveUpdate({ view: view({ gameMasterId: 'aldric' }), events: [], snapshot: true });
+    director.playRecordings('introduction', lines);
+    for (const line of lines) {
+      expect(engine.said.at(-1)).toMatchObject({ ...line, rate: 1 });
+      engine.finish();
+    }
+    director.replay();
+    expect(engine.said.at(-1)?.recording).toBe(lines[0]!.recording);
+    director.update({ enabled: false });
+    director.playRecordings('introduction', lines);
+    expect(engine.speaking).toBe(false);
+  });
+  it('only prompts a new check owned by this player with the matching GM', () => {
+    const engine = new FakeEngine();
+    const director = new SpeechDirector({ engine, settings: memoryStore(), recordings: true });
+    const request = {
+      type: 'RollRequested',
+      payload: { skill: 'insight', adjudicationId: 1 },
+    } as const;
+    const events = [request] as unknown as GameEvent[];
+    const check = (yours: boolean, gameMasterId = 'aldric') =>
+      view({
+        gameMasterId,
+        adjudication: {
+          adjudicationId: 1,
+          status: 'awaiting-roll',
+          roll: { yours, skill: 'insight' },
+        },
+      });
+    director.receiveUpdate({ view: check(true), events, snapshot: true });
+    director.receiveUpdate({ view: check(false), events, snapshot: false });
+    director.receiveUpdate({ view: check(true, 'magnus'), events, snapshot: false });
+    director.receiveUpdate({ view: check(true), events: [], snapshot: false });
+    expect(engine.said).toHaveLength(0);
+    director.receiveUpdate({ view: check(true), events, snapshot: false });
+    expect(engine.said[0]?.recording).toContain('gm.skill.insight.b.mp3');
+    director.noteLocalCommand('RollCheck');
+    expect(engine.speaking).toBe(false);
   });
 });

@@ -4,7 +4,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadContent, type ContentBundle } from '@btb/content';
 import { memorySpendStore } from '@btb/gm';
-import { findLeaks, PRIVATE_CANARY, privateNeedles } from '@btb/tools/bundle-secrecy';
+import { findLeaks, PRIVATE_CANARY, privateNeedles, unpublished } from '@btb/tools/bundle-secrecy';
 import { PUBLIC_CONTENT_ROOT, readAllContent, readContentFolder } from '@btb/tools/content-files';
 import type { PlayerSetup } from '@btb/session';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -380,4 +380,26 @@ describe('the client build guard (pnpm check:bundle)', () => {
         .sort(),
     ).toEqual([join('assets', 'escaped.js'), join('assets', 'leak.js')]);
   });
+});
+
+it('keeps checking unpublished adventures and creatures alongside the Pages release', () => {
+  const raw = readContentFolder(FIXTURE, 'private');
+  const example = (path: string) => ({
+    path: '[private]/' + path,
+    origin: 'private' as const,
+    data: { title: path },
+  });
+  const filtered = unpublished({
+    ...raw,
+    adventures: [
+      ...raw.adventures,
+      example('adventures/ratcatcher/adventure.json'),
+      example('adventures/ratcatcher-two/adventure.json'),
+    ],
+    creatures: [example('creatures/bernard.json'), example('creatures/new.json')],
+  });
+  expect(filtered.adventures).toHaveLength(raw.adventures.length + 1);
+  expect(filtered.adventures.at(-1)?.path).toContain('ratcatcher-two');
+  expect(filtered.creatures).toEqual([example('creatures/new.json')]);
+  expect(privateNeedles(filtered)).toContain(PRIVATE_CANARY);
 });

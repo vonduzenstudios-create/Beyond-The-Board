@@ -1,3 +1,4 @@
+import { PortalGlass } from './portal-glass';
 import { METERS_PER_CELL, METERS_PER_UNIT } from '@btb/core';
 import type { WorldPackManifest, WorldPackScene } from '@btb/content';
 import type { PlayerView } from '@btb/protocol';
@@ -42,6 +43,7 @@ const ORDER = { hall: -20, mask: -10, map: 0, overlay: 50 } as const;
  */
 export class WorldPresentation {
   readonly hall = new Group();
+  readonly glass: PortalGlass;
   /** The board attaches here: at the portal's centre, `depth` below the glass. */
   readonly boardAnchor = new Object3D();
   private readonly mask: Mesh;
@@ -108,6 +110,8 @@ export class WorldPresentation {
     this.mask.position.set(cx, cy, cz);
     this.mask.renderOrder = ORDER.mask;
     this.hall.add(this.mask);
+    this.glass = new PortalGlass(hall.portal.center, hall.portal.apothem, STENCIL_REF);
+    this.hall.add(this.glass.root);
 
     for (const def of pack.manifest.scenes) {
       const root = pack.scenes.get(def.id);
@@ -188,6 +192,7 @@ export class WorldPresentation {
     this.walking = walking;
     this.pack.hall.visible = !walking;
     this.mask.visible = !walking;
+    this.glass.root.visible = !walking;
     for (const copy of this.copies.values()) copy.stencilWrite = !walking;
     this.board.portalMask = walking ? undefined : this.mask;
     if (this.lastView) this.sync(this.lastView, this.lastFocus);
@@ -248,6 +253,7 @@ export class WorldPresentation {
   }
 
   update(dt: number): void {
+    this.glass.update(dt);
     for (const leaves of this.doors.values())
       for (const door of leaves) {
         const step = Math.min(1, dt * 3.5);
@@ -326,6 +332,7 @@ export class WorldPresentation {
   }
 
   dispose(): void {
+    this.glass.dispose();
     for (const { root } of this.scenes.values()) root.removeFromParent();
     this.board.portalMask = undefined;
     for (const id of this.doors.keys()) this.board.setPackObject(id, false);

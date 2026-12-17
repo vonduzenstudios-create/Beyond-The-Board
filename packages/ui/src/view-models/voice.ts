@@ -30,7 +30,7 @@ export interface VoiceSpeaker {
   readonly current: string | null;
 }
 
-export type VoiceAvailability = 'checking' | 'ready' | 'no-voices' | 'unsupported';
+export type VoiceAvailability = 'checking' | 'recorded' | 'ready' | 'no-voices' | 'unsupported';
 
 export interface VoiceModel {
   readonly availability: ReadonlySignal<VoiceAvailability>;

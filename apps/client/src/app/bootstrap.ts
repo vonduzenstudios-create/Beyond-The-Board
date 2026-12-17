@@ -1,3 +1,5 @@
+import { loadPublishedWorld, publishedLocation } from './published-world';
+import { openingFor, recordedEngine, tableWelcome } from '../speech/recordings';
 import { WorldRequest } from './world-request';
 import {
   DesktopPointer,
@@ -13,6 +15,7 @@ import {
   loadWorldPack,
   worldPackBase,
   WorldPresentation,
+  type LoadedWorldPack,
   PerfMonitor,
   TabletopScene,
   XrSessionController,
@@ -69,12 +72,12 @@ export interface BootstrapTargets {
 
 /**
  * Phase 3 plays with a single player: in this browser with the mock GM and a bundled public
- * adventure (`?adventure=<id>`, the test dungeon by default), or on the game server
+ * adventure (`?adventure=<id>`, The Ratcatcher by default), or on the game server
  * (`?server=ws://127.0.0.1:8787`), where the GM can run on Claude (ADR 0021) and the adventure,
  * public or private, comes from the server (ADR 0024 §6): the client then reads no adventure
  * content at all.
  */
-const DEFAULT_LOCAL_ADVENTURE = 'proving-grounds';
+export const DEFAULT_LOCAL_ADVENTURE = 'ratcatcher';
 const ROLL_METHOD_KEY = 'btb.rollMethod';
 
 /** Bundled adventures someone can play: those with at least one party character. */
@@ -128,12 +131,13 @@ export async function bootstrap({
 
   // Spoken narration (interim playtesting aid, ADR 0022): client-side only, never sent anywhere.
   const speech = new SpeechDirector(
-    { engine: browserEngine(), settings: localSettingsStore() },
+    { engine: recordedEngine(browserEngine()), recordings: true, settings: localSettingsStore() },
     (text) => ui.notify(text, 'warning'),
   );
 
   // Game session (on the server, or in this browser) and the client end of the protocol.
   const serverUrl = preview ? undefined : serverUrlFromLocation(window.location.search);
+  let published = false;
   let transport: Transport;
   let newGame: (adventureId?: string) => void;
   if (serverUrl) {
@@ -159,6 +163,7 @@ export async function bootstrap({
     // With speech on, narration holds the table's attention for as long as it takes to say.
     const voice = speech.settings.value;
     const adventureId = preview?.adventureId ?? localAdventureId(content, window.location.search);
+    published = !preview && adventureId === DEFAULT_LOCAL_ADVENTURE;
     // One player, playing the whole party.
     const characters = partyCharacterIds(content.adventures.get(adventureId)!);
     ui.adventures.value = playableAdventures(content)
@@ -166,7 +171,7 @@ export async function bootstrap({
       .map(({ id, title }) => ({ id, title }))
       .sort((a, b) => a.title.localeCompare(b.title));
     const local = startLocalGame(content, adventureId, characters, {
-      ...(voice.enabled && speech.availability.value !== 'unsupported'
+      ...(voice.enabled && speech.availability.value === 'ready'
         ? { pacing: spokenPacing(voice) }
         : {}),
     });
@@ -249,8 +254,71 @@ export async function bootstrap({
     setOrbitEnabled: (enabled) => orbit.setEnabled(enabled),
   });
 
-  // The location's world pack, when the game host serves one (ADR 0034): the hall, the portal and
-  // the place itself. Without one the procedural tavern and map stay.
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  // The opening is shared by the static build and connected tables. The latter still receive
+  // only the host's filtered geometry and must invalidate requests when discovery changes.
+  const gate = document.getElementById('entrance');
+  const enter = gate?.querySelector('button');
+  if (!published) gate?.remove();
+  const installWorld = (pack: LoadedWorldPack): void => {
+    const world = new WorldPresentation(pack, scene.board);
+    scene.useWorld(world);
+    const latest = ui.view.peek();
+    if (latest) world.sync(latest);
+    const { seat, arrival: entrance } = pack.manifest.hall;
+    const sit = (): void => {
+      orbit.setView(new Vector3(...seat.eye), new Vector3(...seat.target));
+      orbit.setDistanceLimits(0.4, 4.5);
+      orbit.setEnabled(!renderer.xr.isPresenting);
+      pointer.setEnabled(!renderer.xr.isPresenting);
+      ui.arriving.value = false;
+    };
+    if (!latest || latest.gameMasterId || latest.chronicle.length > 0 || renderer.xr.isPresenting) {
+      gate?.remove();
+      sit();
+      return;
+    }
+    world.glass.close(reduced);
+    orbit.setEnabled(false);
+    pointer.setEnabled(false);
+    ui.arriving.value = true;
+    scene.camera.position.set(...entrance.eye);
+    scene.camera.lookAt(...entrance.target);
+    const arrive = (): void => {
+      gate?.remove();
+      speech.playRecordings('welcome', [tableWelcome]);
+      const welcome = { speaker: 'The table', text: tableWelcome.text };
+      ui.subtitle.value = welcome;
+      arrival = new Arrival(scene.camera, entrance, seat, 5, () => {
+        sit();
+        setTimeout(() => {
+          if (ui.subtitle.value === welcome) ui.subtitle.value = null;
+        }, 1500);
+      });
+      if (reduced) arrival.skip();
+    };
+    if (published && enter) {
+      enter.disabled = false;
+      enter.textContent = 'Enter the hall';
+      enter.onclick = arrive;
+    } else arrive();
+  };
+  const failedWorld = (error: unknown): void => {
+    gate?.remove();
+    ui.arriving.value = false;
+    console.error('[world] could not load the world pack', error);
+    ui.notify('Could not load the 3D world for this place. Showing the plain board.', 'warning');
+  };
+  if (published) {
+    ui.arriving.value = true;
+    void loadPublishedWorld()
+      .then((pack) => {
+        if (ui.view.peek()?.location.id !== publishedLocation)
+          throw new Error('Unexpected opening location');
+        installWorld(pack);
+      })
+      .catch(failedWorld);
+  }
   const requests = new WorldRequest();
   if (serverUrl) {
     effect(() => {
@@ -265,82 +333,74 @@ export async function bootstrap({
         scene.clearWorld();
         orbit.setDistanceLimits(0.5, 6);
         orbit.setView(DESKTOP_VIEW.position, DESKTOP_VIEW.target);
-        orbit.setEnabled(true);
+        orbit.setEnabled(!renderer.xr.isPresenting);
+        pointer.setEnabled(!renderer.xr.isPresenting);
       }
       if (!view || !request.load || !token) return;
       loadWorldPack(worldPackBase(serverUrl, view.location.id), fetch, token)
         .then((pack) => {
           if (!pack || !request.current() || pack.manifest.locationId !== view.location.id) return;
-          const world = new WorldPresentation(pack, scene.board);
-          scene.useWorld(world);
-          const latest = ui.view.value;
-          if (latest) world.sync(latest);
-          const { seat, arrival: entrance } = pack.manifest.hall;
-          const sit = (): void => {
-            orbit.setView(new Vector3(...seat.eye), new Vector3(...seat.target));
-            orbit.setDistanceLimits(0.4, 4.5);
-            orbit.setEnabled(true);
-          };
-          // A table nobody has sat down at yet: walk in from the door to your seat.
-          if (latest && !latest.gameMasterId && latest.chronicle.length === 0) {
-            orbit.setEnabled(false);
-            ui.arriving.value = true;
-            speech.announce('welcome', TABLE_WELCOME);
-            const welcome = { speaker: TABLE_HOST, text: TABLE_WELCOME };
-            ui.subtitle.value = welcome;
-            arrival = new Arrival(scene.camera, entrance, seat, 5, () => {
-              sit();
-              ui.arriving.value = false;
-              // Seated: the welcome makes way for the choices.
-              setTimeout(() => {
-                if (ui.subtitle.value === welcome) ui.subtitle.value = null;
-              }, 1500);
-            });
-            const entranceAnimation = arrival;
-            const skip = (): void => {
-              if (arrival === entranceAnimation) entranceAnimation.skip();
-            };
-            canvas.addEventListener('pointerdown', skip, { once: true });
-          } else {
-            sit();
-          }
+          installWorld(pack);
         })
         .catch((error: unknown) => {
-          if (!request.current()) return;
-          console.error('[world] could not load the world pack', error);
-          ui.notify(
-            'Could not load the 3D world for this place. Showing the plain board.',
-            'warning',
-          );
+          if (request.current()) failedWorld(error);
         });
     });
   }
 
-  // The GM's greeting and portal introduction: captioned and spoken while the view leans in over
-  // the portal (slice #95).
+  // Skip the active cinematic without leaving a closed pane or stale audio.
+  const skipOpening = (): void => {
+    if (!arrival || arrival.finished) return;
+    arrival.skip();
+    speech.skip();
+    ui.subtitle.value = null;
+  };
+  canvas.addEventListener('pointerdown', skipOpening);
+  window.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') skipOpening();
+  });
+
   client.onGmSpeech(({ kind, gameMasterId, text }) => {
-    if (ui.view.value?.gameMasterId !== gameMasterId) return;
+    const view = ui.view.value;
+    if (view?.gameMasterId !== gameMasterId) return;
     const profile = content.gameMasters.get(gameMasterId);
-    ui.subtitle.value = { speaker: profile?.name ?? 'Your Game Master', text };
-    speech.announce(kind, text);
+    const lines = kind === 'introduction' ? openingFor(view.adventureId, gameMasterId) : undefined;
+    const caption = {
+      speaker: profile?.name ?? 'Your Game Master',
+      text: lines?.map((line) => line.text).join(' ') ?? text,
+    };
+    ui.subtitle.value = caption;
+    if (lines) speech.playRecordings(kind, lines);
+    else speech.announce(kind, text);
     if (kind !== 'introduction') return;
-    const peer = scene.worldPresentation?.manifest.hall.portal;
-    if (peer && !walk.active && (!arrival || arrival.finished)) {
-      const [cx, cy, cz] = peer.center;
-      const from = {
-        eye: scene.camera.position.toArray(),
-        target: [cx, cy - 0.2, cz] as [number, number, number],
-      };
-      const lean = {
-        eye: [cx, cy + 1.05, cz + 1.25] as [number, number, number],
-        target: [cx, cy - 0.3, cz - 0.1] as [number, number, number],
-      };
-      orbit.setEnabled(false);
-      arrival = new Arrival(scene.camera, from, lean, 3, () => {
-        orbit.setView(new Vector3(...lean.eye), new Vector3(...lean.target));
-        orbit.setEnabled(true);
-      });
+    const world = scene.worldPresentation;
+    if (!world) return;
+    if (walk.active || (arrival && !arrival.finished) || renderer.xr.isPresenting || reduced) {
+      world.glass.reveal(1);
+      return;
     }
+    const { seat, portal } = world.manifest.hall;
+    const [cx, cy, cz] = portal.center;
+    const lean = {
+      eye: [cx, cy + 1.05, cz + 1.25] as const,
+      target: [cx, cy - 0.3, cz - 0.1] as const,
+    };
+    orbit.setEnabled(false);
+    pointer.setEnabled(false);
+    ui.arriving.value = true;
+    arrival = Arrival.introduction(
+      scene.camera,
+      seat,
+      lean,
+      (progress) => world.glass.reveal(progress),
+      () => {
+        orbit.setView(new Vector3(...seat.eye), new Vector3(...seat.target));
+        orbit.setEnabled(!renderer.xr.isPresenting);
+        pointer.setEnabled(!renderer.xr.isPresenting);
+        ui.arriving.value = false;
+        if (lines && ui.subtitle.value === caption) ui.subtitle.value = null;
+      },
+    );
   });
 
   const toggleGrid = (): void => {
@@ -522,11 +582,6 @@ export async function bootstrap({
     perf.endFrame(performance.now(), renderer);
   });
 }
-
-/** Who speaks before a GM is chosen: the table itself. */
-const TABLE_HOST = 'The table';
-const TABLE_WELCOME =
-  'Welcome, traveller. Come in out of the night and take your seat. Your Game Master will be with you in a moment.';
 
 /** Dev-only helpers for browser automation: where on screen a cell or miniature is drawn. */
 function exposeDevScreenHelpers(

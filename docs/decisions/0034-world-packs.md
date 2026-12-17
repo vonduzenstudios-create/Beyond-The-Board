@@ -1,5 +1,13 @@
 # ADR 0034: World packs (private 3D presentation of a location)
 
+**Owner amendment, 2026-12-17 (#106).** For the public Pages playtest, The Ratcatcher,
+its cast, its full 3D pack and recorded dialogue are published from the same sources as
+the desktop game. This supersedes server-only delivery for this module. Players can inspect
+downloaded assets. The local session retains normal discovery and uses the free mock GM.
+The welcome, Aldric opening and Aldric skill prompts use existing recordings with browser
+speech fallback. Other adventures designated private, custom roots, server projections,
+credentials and live providers retain their existing restrictions.
+
 Status: **Accepted** for the first playable slice (task #95, approved by the owner 2026-12-16
 23:34Z). Implemented: manifest schema, host route, loader and tabletop presentation. Walk mode
 and the arrival flow build on it in later slice steps.

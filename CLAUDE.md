@@ -3,6 +3,9 @@
 Beyond the Board: a WebXR and desktop tabletop fantasy RPG with selectable AI Game Masters.
 Keep this file short. Read the linked docs only when your task touches them.
 
+Push each working update promptly and open its PR to main for Codex review.
+The official playtest is the root GitHub Pages URL. See AGENTS.md for release verification.
+
 ## Where things are
 
 | Need                                                                 | Read                                                    |
