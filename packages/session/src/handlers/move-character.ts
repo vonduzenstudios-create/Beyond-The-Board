@@ -61,11 +61,13 @@ function combatMoveProblem(
   mover: CreatureRecord,
   costFeet: number | undefined,
 ): HandlerOutcome | undefined {
+  // Down stays down, in a fight or after it, until healed or corrected (ADR 0035).
+  if (isDown(world, mover)) return reject('not-now', 'A character at 0 Hit Points cannot move.');
   const encounter = state.encounter;
   if (!encounter || encounter.locationId !== mover.locationId) return undefined;
   const combatant = encounter.combatants.find((c) => c.creatureId === mover.entityId);
   if (!combatant || combatant.fled) return undefined;
-  if (isDown(world, mover)) return reject('not-now', 'A character at 0 Hit Points cannot move.');
+  if (state.attention) return reject('not-now', 'Wait until the Game Master is free.');
   if (encounter.roll) return reject('not-now', 'A roll is waiting first.');
   if (encounter.turn?.creatureId !== mover.entityId) {
     return reject('not-your-turn', 'In a fight you move on your turn.');

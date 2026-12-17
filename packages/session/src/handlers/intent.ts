@@ -12,7 +12,10 @@ import { forceConclusion } from '../adjudication/resolution';
 import { creatureFootprint, distanceFeet } from '../knowledge';
 import { accept, reject, type CommandDefinition, type HandlerOutcome } from './types';
 import type { HandlerContext } from './types';
-import type { AdjudicationRecord } from '../state';
+import type { IntentType } from '@btb/rules';
+import { isDown } from '../combat';
+import type { AdjudicationRecord, CreatureRecord, SessionState } from '../state';
+import type { SessionWorld } from '../world';
 
 /**
  * A creative action for the GM (ADR 0016). The session only records it: waiting for the AI
@@ -38,6 +41,8 @@ export const declareIntent: CommandDefinition<'DeclareIntent'> = {
       // be a bug in that routing.
       return reject('not-now', `The ${TERMS.gameMaster} is busy.`);
     }
+    const fight = combatIntentProblem(world, state, actor, intentType);
+    if (fight) return fight;
     const engine = enginePreconditions(world, actor, intentType, targetIds, state);
     if (!engine.ok) return { ok: false, rejection: engine.rejection };
     const failed = failingPrecondition(world, state, engine.value);
@@ -61,6 +66,33 @@ export const declareIntent: CommandDefinition<'DeclareIntent'> = {
     });
   },
 };
+
+/**
+ * During a fight (ADR 0035) a character still talks and reads people, which cost nothing; any
+ * other action for the GM waits until the fight is over, since the fight has no action for it
+ * yet. Nothing starts while a combat roll waits, so two mechanical rulings never run at once. A
+ * character at 0 Hit Points does nothing until healed or corrected.
+ */
+function combatIntentProblem(
+  world: SessionWorld,
+  state: SessionState,
+  actor: CreatureRecord,
+  intentType: IntentType,
+): HandlerOutcome | undefined {
+  if (isDown(world, actor)) return reject('not-now', 'A character at 0 Hit Points cannot act.');
+  const encounter = state.encounter;
+  if (!encounter || encounter.locationId !== actor.locationId) return undefined;
+  if (!COMBAT_FREE_INTENTS.has(intentType)) {
+    return reject(
+      'not-now',
+      'In a fight you can attack, Dash, move on your turn or end it; you can still talk or read someone.',
+    );
+  }
+  if (encounter.roll) return reject('not-now', 'A roll is waiting first.');
+  return undefined;
+}
+
+const COMBAT_FREE_INTENTS: ReadonlySet<IntentType> = new Set(['talk', 'insight']);
 
 function mayControl(context: HandlerContext, record: AdjudicationRecord): boolean {
   const { issuer, state } = context;

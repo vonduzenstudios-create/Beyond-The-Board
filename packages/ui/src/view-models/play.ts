@@ -927,7 +927,11 @@ export function createPlayModel(deps: PlayDeps): PlayModel {
       if (prompt.combat) {
         deps.submit({
           type: 'RollCombat',
-          payload: { characterId: prompt.combat.characterId, input: { method: 'virtual' } },
+          payload: {
+            characterId: prompt.combat.characterId,
+            rollId: prompt.combat.rollId,
+            input: { method: 'virtual' },
+          },
         });
         return;
       }
@@ -943,7 +947,11 @@ export function createPlayModel(deps: PlayDeps): PlayModel {
       if (prompt.combat) {
         deps.submit({
           type: 'RollCombat',
-          payload: { characterId: prompt.combat.characterId, input: { method: 'manual', dice } },
+          payload: {
+            characterId: prompt.combat.characterId,
+            rollId: prompt.combat.rollId,
+            input: { method: 'manual', dice },
+          },
         });
         manualValues.value = [];
         return;

@@ -50,9 +50,27 @@ validated by the session like every other consequence, and honest about what it 
    existing `NpcDeparted`); cornered, they fight. The fight ends as `victory` (no foe standing or
    left), `foes-fled` (some fled), `defeat` (no party combatant standing) or `stopped`.
 7. **Secrets stay on the server.** Foes' Hit Points and AC never reach a player; players see a
-   health word (unhurt, hurt, bloodied, down). Party combatants show numbers.
-8. **Protocol 17.** New commands, events, a `not-your-turn` rejection, transcript items and an
-   `encounter` view.
+   health word (unhurt, hurt, bloodied, down) and the damage dealt, never a foe's running total
+   or maximum (projection drops them from `DamageDealt`). Party combatants show numbers. Only foes
+   the party can see join a fight; a hidden one stays out of it and of every view. A combat event
+   about a foe out of sight at the time is server-only (`unseen`) and adds no transcript line,
+   and the encounter view leaves such a foe and its turn out. A command naming a creature the
+   party cannot see is refused exactly as if it did not exist.
+8. **Choices are bound to the moment.** `RollCombat` names the prompt (`rollId`) and `EndTurn`,
+   `CombatDash` and an in-fight `CombatAttack` name the round of the turn, so a late or repeated
+   submission is refused and changes nothing (no dice drawn).
+9. **One ruling at a time.** A fight does not start while the GM is deciding (for the GM's own
+   call too); combat choices wait while the GM decides; during a fight a character in it may
+   still talk or read someone (`talk`, `insight`), but any other action for the GM is refused
+   until the fight is over, and nothing goes to the GM while a combat roll waits. A move by a
+   combatant waits behind the GM like any consequential command and is judged by the fight's
+   limits when released.
+10. **Down means down.** A character at 0 Hit Points cannot move, act or declare anything, in a
+    fight or after it, until healed or corrected. When a Hit Point correction leaves the creature
+    whose turn or roll it is at 0, the fight moves on past it (its attack or damage roll lapses
+    with the turn) or ends.
+11. **Protocol 17.** New commands, events, a `not-your-turn` rejection, transcript items and an
+    `encounter` view.
 
 ## What is implemented, with provenance
 
@@ -65,7 +83,9 @@ doubled dice on a Critical Hit, never below 0 (p. 16); Bloodied (p. 16); a creat
 Points is down (p. 17). Campaign or homebrew, labelled on the content: stat blocks, pack
 Advantage, the retreat rule and `onEnd`. `implementation`: Initiative ties broken by Dexterity,
 then the party, then id (the SRD leaves ties to the GM and players); stat blocks deal average
-damage; automated combatants' simple tactics.
+damage, and a Critical Hit with an average-damage attack deals that same average (no dice to
+double: an approximation, not the SRD rule); automated combatants' simple tactics (approach the
+nearest opponent to a spot from which the attack really reaches, walls included, then attack).
 
 ## Not implemented (left out on purpose)
 

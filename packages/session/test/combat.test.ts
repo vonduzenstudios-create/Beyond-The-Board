@@ -14,6 +14,7 @@ import chainMail from '../../../content/items/chain-mail.json';
 import club from '../../../content/items/club.json';
 import longsword from '../../../content/items/longsword.json';
 import shortbow from '../../../content/items/shortbow.json';
+import { affordable } from '../src/combat';
 import { departureEvents } from '../src/departure';
 import { Table } from './table';
 
@@ -246,7 +247,7 @@ function rollPending(t: Table, input: RollInput = { method: 'virtual' }) {
   return t.ok(
     t.player(PLAYER_OF[roll.creatureId]!, {
       type: 'RollCombat',
-      payload: { characterId: roll.creatureId, input },
+      payload: { characterId: roll.creatureId, rollId: roll.rollId, input },
     }),
   );
 }
@@ -323,7 +324,11 @@ describe('starting a fight and Initiative', () => {
     t.rejected(
       t.player('guest', {
         type: 'RollCombat',
-        payload: { characterId: 'hero-1', input: { method: 'virtual' } },
+        payload: {
+          characterId: 'hero-1',
+          rollId: t.state.encounter!.roll!.rollId,
+          input: { method: 'virtual' },
+        },
       }),
       'not-authorized',
     );
@@ -351,7 +356,12 @@ describe('starting a fight and Initiative', () => {
     t.ok(
       t.player('guest', {
         type: 'CombatAttack',
-        payload: { characterId: 'hero-2', targetId: 'rat-1', attackId: 'longsword' },
+        payload: {
+          characterId: 'hero-2',
+          targetId: 'rat-1',
+          attackId: 'longsword',
+          round: t.state.encounter?.round,
+        },
       }),
     );
     expect(t.state.encounter?.encounterId).toBe('rats');
@@ -404,12 +414,22 @@ describe('turns, movement and attacks', () => {
       }),
       'out-of-bounds',
     );
-    t.ok(t.player('host', { type: 'CombatDash', payload: { characterId: 'hero-1' } }));
+    t.ok(
+      t.player('host', {
+        type: 'CombatDash',
+        payload: { characterId: 'hero-1', round: t.state.encounter!.round },
+      }),
+    );
     expect(t.state.encounter!.turn).toMatchObject({ movementLeftFeet: 50, actionUsed: true });
     t.rejected(
       t.player('host', {
         type: 'CombatAttack',
-        payload: { characterId: 'hero-1', targetId: 'rat-1', attackId: 'club' },
+        payload: {
+          characterId: 'hero-1',
+          targetId: 'rat-1',
+          attackId: 'club',
+          round: t.state.encounter?.round,
+        },
       }),
       'not-your-turn',
     );
@@ -429,7 +449,12 @@ describe('turns, movement and attacks', () => {
     t.ok(
       t.player('guest', {
         type: 'CombatAttack',
-        payload: { characterId: 'hero-2', targetId: 'rat-1', attackId: 'longsword' },
+        payload: {
+          characterId: 'hero-2',
+          targetId: 'rat-1',
+          attackId: 'longsword',
+          round: t.state.encounter?.round,
+        },
       }),
     );
     const attackRoll = t.state.encounter!.roll!;
@@ -441,6 +466,7 @@ describe('turns, movement and attacks', () => {
         type: 'RollCombat',
         payload: {
           characterId: 'hero-2',
+          rollId: t.state.encounter!.roll!.rollId,
           input: { method: 'manual', dice: [{ sides: 6, value: 3 }] },
         },
       }),
@@ -470,7 +496,12 @@ describe('turns, movement and attacks', () => {
     t.rejected(
       t.player('guest', {
         type: 'CombatAttack',
-        payload: { characterId: 'hero-2', targetId: 'rat-1', attackId: 'longsword' },
+        payload: {
+          characterId: 'hero-2',
+          targetId: 'rat-1',
+          attackId: 'longsword',
+          round: t.state.encounter?.round,
+        },
       }),
       'not-your-turn',
     );
@@ -488,7 +519,12 @@ describe('turns, movement and attacks', () => {
     t.ok(
       t.player('host', {
         type: 'CombatAttack',
-        payload: { characterId: 'hero-1', targetId: 'rat-1', attackId: 'club' },
+        payload: {
+          characterId: 'hero-1',
+          targetId: 'rat-1',
+          attackId: 'club',
+          round: t.state.encounter?.round,
+        },
       }),
     );
     rollPending(t, d20(1));
@@ -502,7 +538,12 @@ describe('turns, movement and attacks', () => {
     t.rejected(
       t.player('guest', {
         type: 'CombatAttack',
-        payload: { characterId: 'hero-2', targetId: 'rat-2', attackId: 'longsword' },
+        payload: {
+          characterId: 'hero-2',
+          targetId: 'rat-2',
+          attackId: 'longsword',
+          round: t.state.encounter?.round,
+        },
       }),
       'unreachable',
     );
@@ -510,7 +551,12 @@ describe('turns, movement and attacks', () => {
     t.ok(
       t.player('guest', {
         type: 'CombatAttack',
-        payload: { characterId: 'hero-2', targetId: 'rat-2', attackId: 'shortbow' },
+        payload: {
+          characterId: 'hero-2',
+          targetId: 'rat-2',
+          attackId: 'shortbow',
+          round: t.state.encounter?.round,
+        },
       }),
     );
     expect(t.state.encounter!.roll!.request.terms).toEqual([{ count: 1, sides: 20 }]);
@@ -527,7 +573,7 @@ describe('enemy tactics and the end of the fight', () => {
       t.ok(
         t.player(PLAYER_OF[turn.creatureId]!, {
           type: 'EndTurn',
-          payload: { characterId: turn.creatureId },
+          payload: { characterId: turn.creatureId, round: t.state.encounter.round },
         }),
       );
     }
@@ -557,7 +603,12 @@ describe('enemy tactics and the end of the fight', () => {
     t.ok(
       t.player('guest', {
         type: 'CombatAttack',
-        payload: { characterId: 'hero-2', targetId: 'rat-1', attackId: 'longsword' },
+        payload: {
+          characterId: 'hero-2',
+          targetId: 'rat-1',
+          attackId: 'longsword',
+          round: t.state.encounter?.round,
+        },
       }),
     );
     rollPending(t, d20(18));
@@ -574,7 +625,7 @@ describe('enemy tactics and the end of the fight', () => {
       t.ok(
         t.player(PLAYER_OF[turn.creatureId]!, {
           type: 'EndTurn',
-          payload: { characterId: turn.creatureId },
+          payload: { characterId: turn.creatureId, round: t.state.encounter.round },
         }),
       );
     }
@@ -631,7 +682,7 @@ describe('enemy tactics and the end of the fight', () => {
       t.ok(
         t.player(PLAYER_OF[turn.creatureId]!, {
           type: 'EndTurn',
-          payload: { characterId: turn.creatureId },
+          payload: { characterId: turn.creatureId, round: t.state.encounter.round },
         }),
       );
     }
@@ -693,5 +744,411 @@ describe('durability', () => {
       ledgerChanges: [],
     });
     expect(fresh.getState()).toEqual(t.state);
+  });
+});
+
+// Review round 1 (owner review of #100): secrecy, stale commands, adjudication, down, tactics.
+
+/** The arena with a closed den east of the tunnel (no doorway) and a third rat hiding in it. */
+function denArena(): Record<string, unknown> {
+  const base = arena();
+  const [pit] = base['locations'] as Record<string, unknown>[];
+  const map = pit!['map'] as Record<string, unknown>;
+  return {
+    ...base,
+    locations: [
+      {
+        ...pit,
+        map: {
+          ...map,
+          layout: ['##########', '#AAAAAABC#', '#AAAAAABC#', '#AAAAAABC#', '##########'],
+          regions: { ...(map['regions'] as object), C: { id: 'den', name: 'Den' } },
+        },
+      },
+    ],
+    placements: [
+      ...(base['placements'] as object[]),
+      { entityId: 'rat-3', templateId: 'rat', locationId: 'pit', cell: [8, 2], faction: 'hostile' },
+    ],
+    encounters: [
+      {
+        ...(base['encounters'] as Record<string, unknown>[])[0],
+        foes: ['rat-1', 'rat-2', 'rat-3'],
+      },
+    ],
+  };
+}
+
+describe('secrecy (review round 1)', () => {
+  it('leaves a hidden foe out of the fight, every view, event and transcript, and refuses it as absent', () => {
+    const t = table(1, content({ adventure: denArena() }));
+    // Before the fight: attacking the hidden rat reads exactly like attacking nobody.
+    const absent = t.player('guest', {
+      type: 'CombatAttack',
+      payload: { characterId: 'hero-2', targetId: 'nobody', attackId: 'longsword' },
+    });
+    const hidden = t.player('guest', {
+      type: 'CombatAttack',
+      payload: { characterId: 'hero-2', targetId: 'rat-3', attackId: 'longsword' },
+    });
+    expect(hidden.outcome).toBe('rejected');
+    expect('rejection' in hidden && hidden.rejection).toEqual(
+      'rejection' in absent && absent.rejection,
+    );
+    expect(t.state.encounter).toBeNull();
+    startFight(t);
+    expect(t.state.encounter!.combatants.map((c) => c.creatureId)).not.toContain('rat-3');
+    // During the fight too, for both players, and nothing about it reaches either of them.
+    const during = t.player('guest', {
+      type: 'CombatAttack',
+      payload: {
+        characterId: 'hero-1',
+        targetId: 'rat-3',
+        attackId: 'club',
+        round: t.state.encounter!.round,
+      },
+    });
+    expect(during.outcome).toBe('rejected');
+    for (const playerId of ['host', 'guest']) {
+      const seen = JSON.stringify([
+        t.session.projectFor(playerId),
+        t.session.eventsFor(playerId, 0),
+      ]);
+      expect(seen).not.toContain('rat-3');
+    }
+  });
+
+  it('keeps a foe’s Hit Point total and maximum on the server, also on overkill', () => {
+    const t = table();
+    startFight(t, { 'hero-1': 1, 'hero-2': 20 });
+    t.ok(
+      t.player('guest', {
+        type: 'MoveCharacter',
+        payload: { characterId: 'hero-2', destination: { col: 3, row: 1 } },
+      }),
+    );
+    t.ok(
+      t.player('guest', {
+        type: 'CombatAttack',
+        payload: {
+          characterId: 'hero-2',
+          targetId: 'rat-1',
+          attackId: 'longsword',
+          round: t.state.encounter!.round,
+        },
+      }),
+    );
+    rollPending(t, d20(20)); // A Critical Hit: 2d8 + 3.
+    rollPending(t, {
+      method: 'manual',
+      dice: [
+        { sides: 8, value: 8 },
+        { sides: 8, value: 8 },
+      ],
+    });
+    const server = t.session.getEventLog().find((r) => r.event.type === 'DamageDealt')!.event;
+    expect(server.payload).toMatchObject({ amount: 19, hitPointsLost: 7, down: true });
+    for (const playerId of ['host', 'guest']) {
+      const sent = t.session.eventsFor(playerId, 0).find((e) => e.type === 'DamageDealt')!;
+      expect(sent.payload).toMatchObject({ amount: 19, down: true });
+      expect(sent.payload).not.toHaveProperty('hitPointsLost');
+      expect(sent.payload).not.toHaveProperty('maximum');
+      const view = PlayerViewSchema.parse(t.session.projectFor(playerId));
+      const rat = view.encounter!.combatants.find((c) => c.creatureId === 'rat-1')!;
+      expect(rat).not.toHaveProperty('hitPoints');
+      expect(JSON.stringify(view.transcript)).not.toContain('hitPointsLost');
+    }
+  });
+});
+
+describe('stale commands (review round 1)', () => {
+  it('binds a combat roll to its prompt: a repeat never settles the next roll or draws dice', () => {
+    const t = table();
+    startFight(t, { 'hero-1': 1, 'hero-2': 20 });
+    t.ok(
+      t.player('guest', {
+        type: 'MoveCharacter',
+        payload: { characterId: 'hero-2', destination: { col: 3, row: 1 } },
+      }),
+    );
+    t.ok(
+      t.player('guest', {
+        type: 'CombatAttack',
+        payload: {
+          characterId: 'hero-2',
+          targetId: 'rat-1',
+          attackId: 'longsword',
+          round: t.state.encounter!.round,
+        },
+      }),
+    );
+    const attackRoll = t.state.encounter!.roll!.rollId;
+    const send = () =>
+      t.player('guest', {
+        type: 'RollCombat',
+        payload: { characterId: 'hero-2', rollId: attackRoll, input: { method: 'virtual' } },
+      });
+    t.ok(send());
+    const damageRoll = t.state.encounter!.roll;
+    if (!damageRoll) return; // A miss leaves nothing to protect; seed 1 hits.
+    expect(damageRoll.kind).toBe('damage');
+    const before = t.state;
+    t.rejected(send(), 'not-awaiting-roll');
+    expect(t.state).toBe(before);
+  });
+
+  it('binds End turn to its round: a late one never ends the next turn', () => {
+    const t = table();
+    startFight(t, { 'hero-1': 20, 'hero-2': 1 });
+    const firstRound = t.state.encounter!.round;
+    t.ok(
+      t.player('host', { type: 'EndTurn', payload: { characterId: 'hero-1', round: firstRound } }),
+    );
+    // Round on to hero-1's next turn (hero-2 ends, the rats act).
+    t.ok(
+      t.player('guest', {
+        type: 'EndTurn',
+        payload: { characterId: 'hero-2', round: t.state.encounter!.round },
+      }),
+    );
+    expect(t.state.encounter!.turn!.creatureId).toBe('hero-1');
+    expect(t.state.encounter!.round).toBe(firstRound + 1);
+    const before = t.state;
+    t.rejected(
+      t.player('host', { type: 'EndTurn', payload: { characterId: 'hero-1', round: firstRound } }),
+      'not-your-turn',
+    );
+    t.rejected(
+      t.player('host', {
+        type: 'CombatDash',
+        payload: { characterId: 'hero-1', round: firstRound },
+      }),
+      'not-your-turn',
+    );
+    expect(t.state).toBe(before);
+  });
+});
+
+describe('ordinary actions in a fight (review round 1)', () => {
+  it('refuses actions the fight has no rule for, keeps talk, and holds combat while the GM decides', () => {
+    const t = table();
+    startFight(t, { 'hero-1': 20, 'hero-2': 1 });
+    t.rejected(
+      t.player('guest', {
+        type: 'DeclareIntent',
+        payload: { actorId: 'hero-2', text: 'I search the pit.', intentType: 'search' },
+      }),
+      'not-now',
+    );
+    t.ok(
+      t.player('guest', {
+        type: 'DeclareIntent',
+        payload: { actorId: 'hero-2', text: 'I shout to my friend.', intentType: 'talk' },
+      }),
+    );
+    expect(t.state.attention).not.toBeNull();
+    const round = t.state.encounter!.round;
+    t.rejected(
+      t.player('host', { type: 'EndTurn', payload: { characterId: 'hero-1', round } }),
+      'not-now',
+    );
+    // A move waits its turn behind the GM, like any consequential command, and is judged by the
+    // fight's limits when it is released.
+    expect(
+      t.player('host', {
+        type: 'MoveCharacter',
+        payload: { characterId: 'hero-1', destination: { col: 2, row: 2 } },
+      }).outcome,
+    ).toBe('queued');
+  });
+
+  it('starts no fight while the GM is deciding, not even the GM’s own call', () => {
+    const t = table();
+    t.ok(
+      t.player('guest', {
+        type: 'DeclareIntent',
+        payload: { actorId: 'hero-2', text: 'I look around.', intentType: 'search' },
+      }),
+    );
+    t.rejected(t.gm({ type: 'StartEncounter', payload: { encounterId: 'rats' } }), 'not-now');
+    t.rejected(
+      t.player('host', { type: 'StartEncounter', payload: { characterId: 'hero-1' } }),
+      'not-now',
+    );
+  });
+});
+
+describe('a character at 0 Hit Points (review round 1)', () => {
+  const zero = (t: Table, expended = 12) =>
+    t.player('guest', {
+      type: 'CorrectCharacterResource',
+      payload: { characterId: 'hero-2', resource: { kind: 'hit-points' }, expended },
+    });
+
+  it('a correction to 0 on your own turn moves the fight on', () => {
+    const t = table();
+    startFight(t, { 'hero-1': 1, 'hero-2': 20 });
+    expect(t.state.encounter!.turn!.creatureId).toBe('hero-2');
+    t.ok(zero(t));
+    expect(t.state.encounter?.turn?.creatureId).not.toBe('hero-2');
+    t.rejected(
+      t.player('guest', {
+        type: 'CombatDash',
+        payload: { characterId: 'hero-2', round: t.state.encounter!.round },
+      }),
+      'not-your-turn',
+    );
+  });
+
+  it('a correction to 0 during your attack roll lapses the roll; a healing correction brings you back', () => {
+    const t = table();
+    startFight(t, { 'hero-1': 1, 'hero-2': 20 });
+    t.ok(
+      t.player('guest', {
+        type: 'CombatAttack',
+        payload: {
+          characterId: 'hero-2',
+          targetId: 'rat-1',
+          attackId: 'shortbow',
+          round: t.state.encounter!.round,
+        },
+      }),
+    );
+    expect(t.state.encounter!.roll?.creatureId).toBe('hero-2');
+    t.ok(zero(t));
+    expect(t.state.encounter?.roll?.creatureId).not.toBe('hero-2');
+    t.rejected(
+      t.player('guest', {
+        type: 'MoveCharacter',
+        payload: { characterId: 'hero-2', destination: { col: 2, row: 1 } },
+      }),
+      'not-now',
+    );
+    t.ok(zero(t, 0));
+    expect(t.state.encounter!.combatants.find((c) => c.creatureId === 'hero-2')).toBeDefined();
+    const restored = restoreSession(JSON.parse(JSON.stringify(createSaveFile(t.session))), CONTENT);
+    expect(restored.ok).toBe(true);
+    if (restored.ok) expect(restored.session.getState()).toEqual(t.state);
+  });
+
+  it('after a defeat, a character at 0 still cannot move or act until healed', () => {
+    const t = table();
+    startFight(t, { 'hero-1': 1, 'hero-2': 20 });
+    t.ok(zero(t));
+    t.ok(
+      t.player('host', {
+        type: 'CorrectCharacterResource',
+        payload: { characterId: 'hero-1', resource: { kind: 'hit-points' }, expended: 12 },
+      }),
+    );
+    expect(t.state.encounter).toBeNull();
+    expect(t.state.encountersEnded.at(-1)?.outcome).toBe('defeat');
+    t.rejected(
+      t.player('guest', {
+        type: 'MoveCharacter',
+        payload: { characterId: 'hero-2', destination: { col: 2, row: 1 } },
+      }),
+      'not-now',
+    );
+    t.rejected(
+      t.player('guest', {
+        type: 'DeclareIntent',
+        payload: { actorId: 'hero-2', text: 'I call for help.', intentType: 'talk' },
+      }),
+      'not-now',
+    );
+    t.ok(zero(t, 0));
+    t.ok(
+      t.player('guest', {
+        type: 'MoveCharacter',
+        payload: { characterId: 'hero-2', destination: { col: 6, row: 2 } },
+      }),
+    );
+  });
+});
+
+describe('automated approach (review round 1)', () => {
+  /**
+   *   0123
+   * 0 ####
+   * 1 #RH#   R: rat (1,1) in the west aisle; H: hero-1 (2,1) in the east aisle, a wall between
+   * 2 #..#
+   * 3 #..#   a doorway joins the aisles only at row 3
+   * 4 ####
+   */
+  function wallArena(): Record<string, unknown> {
+    return arena({
+      locations: [
+        {
+          id: 'pit',
+          name: 'Pit',
+          map: {
+            layout: ['####', '#AB#', '#AB#', '#AB#', '####'],
+            regions: {
+              A: { id: 'west', name: 'West aisle' },
+              B: { id: 'east', name: 'East aisle' },
+            },
+            edges: [
+              {
+                between: [
+                  [1, 3],
+                  [2, 3],
+                ],
+                kind: 'doorway',
+              },
+            ],
+          },
+        },
+      ],
+      placements: [
+        {
+          entityId: 'hero-1',
+          templateId: 'hero',
+          locationId: 'pit',
+          cell: [2, 1],
+          faction: 'party',
+        },
+        {
+          entityId: 'rat-1',
+          templateId: 'rat',
+          locationId: 'pit',
+          cell: [1, 1],
+          faction: 'hostile',
+        },
+      ],
+      encounters: [
+        { id: 'rats', name: 'Rat', locationId: 'pit', foes: ['rat-1'], provenance: 'homebrew' },
+      ],
+      state: [],
+    });
+  }
+
+  it('walks around a wall to a legal spot and bites, instead of standing still', () => {
+    const t = new Table({
+      seed: 1,
+      content: content({ adventure: wallArena() }),
+      players: [{ playerId: 'host', displayName: 'Host', isHost: true, characterIds: ['hero-1'] }],
+    });
+    t.ok(t.player('host', { type: 'StartEncounter', payload: { characterId: 'hero-1' } }));
+    rollPending(t, d20(1)); // The rat goes first.
+    const bites = t.session.getEventLog().filter((r) => r.event.type === 'AttackRolled');
+    expect(bites).toHaveLength(1);
+    const moved = t.session.getEventLog().find((r) => r.event.type === 'CreatureMoved')!;
+    expect(moved.event.type === 'CreatureMoved' && moved.event.payload.path.at(-1)).toEqual({
+      col: 2,
+      row: 2,
+    });
+  });
+
+  it('stops a large mover only where its whole footprint may stand', () => {
+    const path = [
+      { col: 1, row: 0 },
+      { col: 2, row: 0 },
+      { col: 3, row: 0 },
+    ];
+    // A creature that is down at (3,1): the 2x2 footprint anchored at (2,0) covers it.
+    const noStopping = new Set(['3,1']);
+    expect(affordable(path, 10, noStopping, 2)).toEqual([{ col: 1, row: 0 }]);
+    expect(affordable(path, 10, noStopping, 1)).toEqual(path.slice(0, 2));
   });
 });

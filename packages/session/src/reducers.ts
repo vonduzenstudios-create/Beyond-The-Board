@@ -355,6 +355,8 @@ export function applyEvent(state: SessionState, event: GameEvent): SessionState 
         ...encounter,
         round: p.round,
         turn: { creatureId: p.creatureId, movementLeftFeet: p.movementFeet, actionUsed: false },
+        // A new turn ends anything the last one left waiting (ADR 0035).
+        roll: null,
       }));
     }
     case 'CombatDashed': {
@@ -378,9 +380,11 @@ export function applyEvent(state: SessionState, event: GameEvent): SessionState 
         hit,
         critical,
         modifiers: _m,
+        unseen,
         ...dice
       } = event.payload;
-      return withTranscript(
+      return withTranscriptUnless(
+        unseen,
         withEncounter(next, (encounter) => ({
           ...encounter,
           roll: settled(encounter.roll, 'attack', attackerId),
@@ -410,9 +414,11 @@ export function applyEvent(state: SessionState, event: GameEvent): SessionState 
       const p = event.payload;
       const target = next.creatures[p.targetId];
       if (!target) throw new Error(`Event for unknown creature ${p.targetId}`);
+      if (p.hitPointsLost === undefined) throw new Error('DamageDealt without its Hit Points');
       const expended = withExpended(target.expended, { kind: 'hit-points' }, p.hitPointsLost);
       const { expended: _old, ...rest } = target;
-      return withTranscript(
+      return withTranscriptUnless(
+        p.unseen,
         withEncounter(
           {
             ...next,
@@ -443,8 +449,9 @@ export function applyEvent(state: SessionState, event: GameEvent): SessionState 
       );
     }
     case 'CombatantFled': {
-      const { creatureId } = event.payload;
-      return withTranscript(
+      const { creatureId, unseen } = event.payload;
+      return withTranscriptUnless(
+        unseen,
         withEncounter(next, (encounter) => ({
           ...encounter,
           combatants: encounter.combatants.map((c) =>
@@ -752,6 +759,15 @@ function settled(
   creatureId: string,
 ): EncounterRecord['roll'] {
   return roll && roll.kind === kind && roll.creatureId === creatureId ? null : roll;
+}
+
+/** A combat event about a foe nobody on the party's side can see adds nothing (ADR 0035). */
+function withTranscriptUnless(
+  unseen: true | undefined,
+  state: SessionState,
+  entry: TranscriptEntry,
+): SessionState {
+  return unseen ? state : withTranscript(state, entry);
 }
 
 function withTranscript(state: SessionState, entry: TranscriptEntry): SessionState {

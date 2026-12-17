@@ -548,6 +548,12 @@ export const InitiativeOrderSetEventSchema = event(
   z.object({ encounterId: ContentIdSchema, order: z.array(ContentIdSchema).min(2) }),
 );
 
+/**
+ * Set on a combat event that involves a foe the party cannot see at the time: the event is
+ * server-only and adds nothing to the table's transcript (ADR 0035).
+ */
+const UnseenSchema = z.literal(true).optional();
+
 export const CombatTurnStartedEventSchema = event(
   'CombatTurnStarted',
   z.object({
@@ -582,12 +588,14 @@ export const AttackRolledEventSchema = event(
     armorClass: z.number().int().optional(),
     hit: z.boolean(),
     critical: z.boolean(),
+    unseen: UnseenSchema,
   }),
 );
 
 /**
- * Damage taken. `hitPointsLost` is the target's total afterwards; `maximum` is given only for the
- * party's side. A stat block's average damage has no dice.
+ * Damage taken. `hitPointsLost` is the target's total afterwards and `maximum` its maximum: both
+ * reach players only for the party's side; a foe's are kept on the server (ADR 0035). A stat
+ * block's average damage has no dice.
  */
 export const DamageDealtEventSchema = event(
   'DamageDealt',
@@ -600,16 +608,17 @@ export const DamageDealtEventSchema = event(
     damageType: DamageTypeSchema,
     dice: CombatDiceSchema.optional(),
     critical: z.boolean(),
-    hitPointsLost: z.number().int().min(0).max(EXPENDED_MAX),
+    hitPointsLost: z.number().int().min(0).max(EXPENDED_MAX).optional(),
     maximum: z.number().int().positive().optional(),
     down: z.boolean(),
+    unseen: UnseenSchema,
   }),
 );
 
 /** A foe fled the fight by its authored retreat; it leaves the scene in the same batch. */
 export const CombatantFledEventSchema = event(
   'CombatantFled',
-  z.object({ encounterId: ContentIdSchema, creatureId: ContentIdSchema }),
+  z.object({ encounterId: ContentIdSchema, creatureId: ContentIdSchema, unseen: UnseenSchema }),
 );
 
 export const EncounterEndedEventSchema = event(

@@ -141,6 +141,9 @@ export function startEncounterEvents(
     if (creature.locationId !== encounter.locationId) continue;
     if (!profileOf(world, creature) || isDown(world, creature)) continue;
     if (encounter.foes.includes(creature.entityId)) {
+      // Only foes the party can see join: a hidden one stays out of the fight and out of every
+      // player's view (ADR 0035).
+      if (!isCreatureVisibleToParty(world, state, creature)) continue;
       combatants.push({ creatureId: creature.entityId, side: 'foes' });
     } else if (partySide(creature)) {
       combatants.push({ creatureId: creature.entityId, side: 'party' });
@@ -333,6 +336,43 @@ export function continueCombat(
   throw new Error('Combat did not settle: too many automated turns in one submission');
 }
 
+/**
+ * After a change from outside the fight (a player's Hit Point correction, ADR 0032): when the
+ * creature whose roll or turn it is can no longer fight, the fight moves on past it, or ends.
+ * Its pending attack or damage roll lapses with the turn; a pending Initiative is rolled for it.
+ */
+export function settleCombatEvents(
+  world: SessionWorld,
+  state: SessionState,
+  at: number,
+): PendingEvent[] {
+  const encounter = state.encounter;
+  if (!encounter) return [];
+  const out = (id: string) => {
+    const combatant = encounter.combatants.find((c) => c.creatureId === id);
+    return combatant !== undefined && !standing(world, state, combatant);
+  };
+  const roll = encounter.roll;
+  if (roll && out(roll.creatureId)) {
+    if (roll.kind === 'initiative') {
+      const events = resolveCombatRoll(world, state, { method: 'virtual' }, 'system', at);
+      if ('problem' in events) throw new Error(events.problem);
+      return events;
+    }
+    const outcome = outcomeOf(world, state);
+    if (outcome) return endEncounterEvents(world, state, outcome);
+    const next = nextTurnEvents(world, state);
+    return [...next, ...continueCombat(world, applyPending(state, next), at)];
+  }
+  if (!roll && encounter.turn && out(encounter.turn.creatureId)) {
+    const outcome = outcomeOf(world, state);
+    if (outcome) return endEncounterEvents(world, state, outcome);
+    const next = nextTurnEvents(world, state);
+    return [...next, ...continueCombat(world, applyPending(state, next), at)];
+  }
+  return [];
+}
+
 function initiativeEvent(
   encounterId: string,
   creatureId: string,
@@ -368,7 +408,7 @@ export function nextTurnEvents(world: SessionWorld, state: SessionState): Pendin
           round,
           movementFeet: profileOf(world, creature)!.speedFeet,
         },
-        audience: { kind: 'party' },
+        audience: combatAudience(world, state, id).audience,
       },
     ];
   }
@@ -412,6 +452,33 @@ export function reachProblem(
   if (distance > range.long)
     return `${attack.name} reaches ${range.long} ft at most; the target is ${distance} ft away.`;
   return undefined;
+}
+
+/**
+ * Whether a combat event about these creatures must stay on the server: one of them is a foe the
+ * party cannot see now (ADR 0035). Such events are server-only and add nothing to the transcript.
+ */
+export function involvesUnseenFoe(
+  world: SessionWorld,
+  state: SessionState,
+  ...creatureIds: readonly string[]
+): boolean {
+  return creatureIds.some((id) => {
+    if (sideOfCombatant(state, id) !== 'foes') return false;
+    const creature = state.creatures[id];
+    return creature === undefined || !isCreatureVisibleToParty(world, state, creature);
+  });
+}
+
+/** The audience and flag for a combat event about these creatures. */
+function combatAudience(
+  world: SessionWorld,
+  state: SessionState,
+  ...creatureIds: readonly string[]
+): { readonly unseen?: true; readonly audience: PendingEvent['audience'] } {
+  return involvesUnseenFoe(world, state, ...creatureIds)
+    ? { unseen: true, audience: { kind: 'server' } }
+    : { audience: { kind: 'party' } };
 }
 
 /** Opponents of a side that are still fighting. */
@@ -566,6 +633,7 @@ function attackResultEvents(
   const profile = profileOf(world, target)!;
   const { hit, critical } = attackOutcome(dice.natural, dice.total, profile.armorClass);
   const { natural: _natural, ...shown } = dice;
+  const seen = combatAudience(world, state, attacker.entityId, target.entityId);
   events.push({
     type: 'AttackRolled',
     payload: {
@@ -582,8 +650,9 @@ function attackResultEvents(
         : {}),
       hit,
       critical,
+      ...(seen.unseen ? { unseen: true as const } : {}),
     },
-    audience: { kind: 'party' },
+    audience: seen.audience,
   });
   if (!hit) return events;
   const damage = attack.damage;
@@ -660,6 +729,7 @@ function damageEvent(
   const amount = damageDealt(total);
   const lost = Math.min(hp.maximum, hp.lost + amount);
   const party = sideOfCombatant(state, targetId) === 'party';
+  const seen = combatAudience(world, state, attackerId, targetId);
   let shown: CombatDice | undefined;
   if (dice) {
     const { natural: _natural, ...rest } = dice;
@@ -676,11 +746,13 @@ function damageEvent(
       damageType: attack.damage.type,
       ...(shown ? { dice: shown } : {}),
       critical,
+      // A foe's running total and maximum stay on the server: projection drops them (ADR 0035).
       hitPointsLost: lost,
       ...(party ? { maximum: hp.maximum } : {}),
       down: lost >= hp.maximum,
+      ...(seen.unseen ? { unseen: true as const } : {}),
     },
-    audience: { kind: 'party' },
+    audience: seen.audience,
   };
 }
 
@@ -726,15 +798,29 @@ function moverSideOccupant(state: SessionState, creature: CreatureRecord) {
   return creature;
 }
 
-/** A path cut to what the mover can afford, ending on a cell it may stop in. */
-function affordable(
+/** The cells a footprint of `size` covers from its anchor (top-left), as the path finder does. */
+function cellsAt(anchor: GridCell, size: number): GridCell[] {
+  const cells: GridCell[] = [];
+  for (let dr = 0; dr < size; dr += 1) {
+    for (let dc = 0; dc < size; dc += 1) cells.push({ col: anchor.col + dc, row: anchor.row + dr });
+  }
+  return cells;
+}
+
+/**
+ * A path cut to what the mover can afford, ending where its whole footprint may stop (not on a
+ * creature that is down or an ally).
+ */
+export function affordable(
   cells: readonly GridCell[],
   budgetFeet: number,
   noStopping: ReadonlySet<string>,
+  size: number,
 ): GridCell[] {
   const steps = Math.min(cells.length, Math.floor(budgetFeet / 5));
   for (let count = steps; count > 0; count -= 1) {
-    if (!noStopping.has(cellKey(cells[count - 1]!))) return cells.slice(0, count);
+    const stop = cellsAt(cells[count - 1]!, size);
+    if (!stop.some((cell) => noStopping.has(cellKey(cell)))) return cells.slice(0, count);
   }
   return [];
 }
@@ -782,14 +868,16 @@ function approach(
     Math.floor((attack.type === 'melee' ? (attack.reachFeet ?? 5) : attack.range!.normal) / 5),
   );
   const targetCells = creatureFootprint(world, target);
+  const melee5 = attack.type === 'melee' && (attack.reachFeet ?? 5) === 5;
   let best: GridCell[] | undefined;
   for (let row = 0; row < map.height; row += 1) {
     for (let col = 0; col < map.width; col += 1) {
       const anchor = { col, row };
-      const near = targetCells.some(
-        (t) => Math.max(Math.abs(t.col - col), Math.abs(t.row - row)) <= reachCells,
-      );
-      if (!near) continue;
+      const footprint = cellsAt(anchor, size);
+      if (distanceFeet(footprint, targetCells) > reachCells * 5) continue;
+      // The same reach rule as the attack itself: from this spot, with the whole footprint, a
+      // 5-foot melee attack needs a step with no wall between (reachProblem).
+      if (melee5 && !adjacentOpen(map, footprint, targetCells)) continue;
       const path = findPath(map, start, anchor, { footprint: size, impassable, noStopping });
       if (!path) continue;
       if (!best || path.cells.length < best.length) best = [...path.cells];
@@ -835,15 +923,20 @@ function automatedTurnEvents(world: SessionWorld, state: SessionState, at: numbe
     }
     if (best !== undefined) {
       // Disengage, then move (the SRD's Disengage; Opportunity Attacks are not implemented).
-      const steps = affordable(best, turn.movementLeftFeet, noStopping);
+      const steps = affordable(best, turn.movementLeftFeet, noStopping, size);
       if (steps.length > 0) push(moveEvent(world, current, mover, steps));
       const moved = current.creatures[mover.entityId]!;
       const arrived = best.length === 0 || steps.length === best.length;
       if (arrived) {
+        const seen = combatAudience(world, current, mover.entityId);
         push({
           type: 'CombatantFled',
-          payload: { encounterId: encounter.encounterId, creatureId: mover.entityId },
-          audience: { kind: 'party' },
+          payload: {
+            encounterId: encounter.encounterId,
+            creatureId: mover.entityId,
+            ...(seen.unseen ? { unseen: true as const } : {}),
+          },
+          audience: seen.audience,
         });
         push({
           type: 'NpcDeparted',
@@ -875,7 +968,8 @@ function automatedTurnEvents(world: SessionWorld, state: SessionState, at: numbe
   if (!choice) return events;
   if (choice.path.length > 0) {
     const { noStopping } = moverObstacles(world, current, mover);
-    const steps = affordable(choice.path, turn.movementLeftFeet, noStopping);
+    const size = footprintCells(requireTemplate(world, mover.templateId).size);
+    const steps = affordable(choice.path, turn.movementLeftFeet, noStopping, size);
     if (steps.length > 0) push(moveEvent(world, current, mover, steps));
   }
   const attacker = current.creatures[mover.entityId]!;

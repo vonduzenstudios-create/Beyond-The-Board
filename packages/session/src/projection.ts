@@ -11,7 +11,7 @@ import type {
 } from '@btb/protocol';
 import { stateValue } from './adventure-state';
 import { canSee, type RecordedEvent } from './audience';
-import { attackOptions, hitPointsOf, isDown, profileOf } from './combat';
+import { attackOptions, hitPointsOf, involvesUnseenFoe, isDown, profileOf } from './combat';
 import { effectiveSettings } from './adjudication/common';
 import { disguiseHolds, disguiseOf, shownName } from './disguise';
 import { keyHoldersOf } from './adjudication/consequences';
@@ -311,11 +311,14 @@ function encounterView(world: SessionWorld, state: SessionState, playerId: strin
   const turn = encounter.turn;
   const controls = (id: string) => state.creatures[id]?.controlledBy === playerId;
   const turnCreature = turn ? state.creatures[turn.creatureId] : undefined;
+  // A foe out of the party's sight is left out, and so is its turn (ADR 0035).
+  const unseen = (id: string) => involvesUnseenFoe(world, state, id);
+  const fledOrSeen = (c: (typeof ordered)[number]) => c.fled || !unseen(c.creatureId);
   return {
     encounterId: encounter.encounterId,
     name: encounter.name,
     round: encounter.round,
-    combatants: ordered.map((c) => {
+    combatants: ordered.filter(fledOrSeen).map((c) => {
       const creature = state.creatures[c.creatureId];
       const hp = creature ? hitPointsOf(world, creature) : undefined;
       const down = hp !== undefined && hp.lost >= hp.maximum;
@@ -341,14 +344,15 @@ function encounterView(world: SessionWorld, state: SessionState, playerId: strin
           : {}),
       };
     }),
-    turn: turn
-      ? {
-          creatureId: turn.creatureId,
-          movementLeftFeet: turn.movementLeftFeet,
-          actionUsed: turn.actionUsed,
-          yours: controls(turn.creatureId),
-        }
-      : null,
+    turn:
+      turn && !unseen(turn.creatureId)
+        ? {
+            creatureId: turn.creatureId,
+            movementLeftFeet: turn.movementLeftFeet,
+            actionUsed: turn.actionUsed,
+            yours: controls(turn.creatureId),
+          }
+        : null,
     roll: encounter.roll
       ? {
           ...(JSON.parse(JSON.stringify(encounter.roll)) as typeof encounter.roll),
@@ -452,6 +456,12 @@ export function projectEventFor(
         return object !== undefined && isObjectVisibleToParty(world, state, object);
       });
       return { ...event, payload: { ...event.payload, changedSinceBasis: changed } };
+    }
+    case 'DamageDealt': {
+      // A foe's running Hit Point total, which gives away its maximum, stays on the server.
+      if (event.payload.maximum !== undefined) return event;
+      const { hitPointsLost: _lost, ...payload } = event.payload;
+      return { ...event, payload };
     }
     case 'ActionQueued': {
       if (own) return event;

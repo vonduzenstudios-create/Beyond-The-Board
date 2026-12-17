@@ -12,7 +12,8 @@ import {
   resolveCombatRoll,
   startEncounterEvents,
 } from '../combat';
-import type { CreatureRecord, SessionState } from '../state';
+import { isCreatureVisibleToParty } from '../knowledge';
+import type { CreatureRecord } from '../state';
 import { effectiveSettings } from '../adjudication/common';
 import {
   accept,
@@ -39,15 +40,32 @@ function ownCharacter(
 const isOutcome = (value: CreatureRecord | HandlerOutcome): value is HandlerOutcome =>
   'ok' in value;
 
-/** The character's own turn, with nothing waiting to be rolled. */
-function onTurn(state: SessionState, characterId: string): HandlerOutcome | undefined {
+/**
+ * The character's own turn, the one the command was sent for (`round`), with nothing waiting to
+ * be rolled and the GM free. A choice sent for an earlier turn is refused and changes nothing.
+ */
+function onTurn(
+  { world, state }: HandlerContext,
+  character: CreatureRecord,
+  round: number | undefined,
+): HandlerOutcome | undefined {
   const encounter = state.encounter;
   if (!encounter) return reject('not-now', 'No fight is under way.');
+  if (state.attention) return reject('not-now', 'Wait until the Game Master is free.');
   if (encounter.roll) return reject('not-now', 'A roll is waiting first.');
-  if (encounter.turn?.creatureId !== characterId) {
+  if (encounter.turn?.creatureId !== character.entityId || round !== encounter.round) {
     return reject('not-your-turn', 'It is not your turn.');
   }
+  if (isDown(world, character)) return reject('not-now', 'A character at 0 Hit Points cannot act.');
   return undefined;
+}
+
+/** A creature the party can see; one it cannot see is answered as if it were not there at all. */
+function seenTarget(context: HandlerContext, targetId: string): CreatureRecord | undefined {
+  const target = context.state.creatures[targetId];
+  return target && isCreatureVisibleToParty(context.world, context.state, target)
+    ? target
+    : undefined;
 }
 
 export const startEncounter: CommandDefinition<'StartEncounter'> = {
@@ -59,6 +77,7 @@ export const startEncounter: CommandDefinition<'StartEncounter'> = {
     if (state.encounter) return reject('not-now', 'A fight is already under way.');
     let locationId: string;
     let startedBy: string | undefined;
+    if (state.attention) return reject('not-now', 'Wait until the Game Master is free.');
     if (issuer.kind === 'gm') {
       const authored = world.adventure.encounters.find((e) => e.id === encounterId);
       if (!authored) return reject('unknown-target', 'Name the encounter to start.');
@@ -67,7 +86,6 @@ export const startEncounter: CommandDefinition<'StartEncounter'> = {
       if (characterId === undefined) return reject('unknown-target', 'Name the character.');
       const character = ownCharacter(context, characterId);
       if (isOutcome(character)) return character;
-      if (state.attention) return reject('not-now', 'Wait until the Game Master is free.');
       if (isDown(world, character)) return reject('not-now', `${characterId} is down.`);
       locationId = character.locationId;
       startedBy = characterId;
@@ -88,20 +106,23 @@ export const combatAttack: CommandDefinition<'CombatAttack'> = {
     const { characterId, targetId, attackId } = command.payload;
     const attacker = ownCharacter(context, characterId);
     if (isOutcome(attacker)) return attacker;
-    const target = state.creatures[targetId];
+    const target = seenTarget(context, targetId);
     if (!target) return reject('unknown-target', 'That target is not here.');
     if (!state.encounter) {
       // Aggression starts the fight it belongs to; everyone rolls Initiative first.
       const encounter = world.adventure.encounters.find((e) => e.foes.includes(targetId));
       if (!encounter) return reject('not-now', 'No fight is under way.');
       if (state.attention) return reject('not-now', 'Wait until the Game Master is free.');
+      if (isDown(world, attacker)) {
+        return reject('not-now', 'A character at 0 Hit Points cannot act.');
+      }
       const startable = encounterToStart(world, state, attacker.locationId, encounter.id);
       if (typeof startable === 'string') return reject('unknown-target', startable);
       const events = startEncounterEvents(world, state, startable, characterId, at);
       if (typeof events === 'string') return reject('not-now', events);
       return accept(...events);
     }
-    const problem = onTurn(state, characterId);
+    const problem = onTurn(context, attacker, command.payload.round);
     if (problem) return problem;
     const encounter = state.encounter;
     if (encounter.turn!.actionUsed)
@@ -142,7 +163,7 @@ export const combatDash: CommandDefinition<'CombatDash'> = {
     const { world, state } = context;
     const character = ownCharacter(context, command.payload.characterId);
     if (isOutcome(character)) return character;
-    const problem = onTurn(state, character.entityId);
+    const problem = onTurn(context, character, command.payload.round);
     if (problem) return problem;
     const turn = state.encounter!.turn!;
     if (turn.actionUsed) return reject('not-your-turn', 'You have used your action this turn.');
@@ -166,7 +187,7 @@ export const endTurn: CommandDefinition<'EndTurn'> = {
     const { world, state, at } = context;
     const character = ownCharacter(context, command.payload.characterId);
     if (isOutcome(character)) return character;
-    const problem = onTurn(state, character.entityId);
+    const problem = onTurn(context, character, command.payload.round);
     if (problem) return problem;
     const next = nextTurnEvents(world, state);
     return accept(...next, ...continueCombat(world, applyPending(state, next), at));
@@ -181,9 +202,11 @@ export const rollCombat: CommandDefinition<'RollCombat'> = {
     const character = ownCharacter(context, command.payload.characterId);
     if (isOutcome(character)) return character;
     const roll = state.encounter?.roll;
-    if (!roll || roll.creatureId !== character.entityId) {
+    // Bound to the prompt answered: a late or repeated answer never settles the next roll.
+    if (!roll || roll.creatureId !== character.entityId || roll.rollId !== command.payload.rollId) {
       return reject('not-awaiting-roll', 'There is no roll waiting for this character.');
     }
+    if (state.attention) return reject('not-now', 'Wait until the Game Master is free.');
     const events = resolveCombatRoll(world, state, command.payload.input, 'player', at);
     if ('problem' in events) return reject('invalid-dice-entry', events.problem);
     return accept(...events);

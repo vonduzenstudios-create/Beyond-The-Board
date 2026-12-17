@@ -303,23 +303,39 @@ export const StartEncounterCommandSchema = command(
 );
 
 /** The Attack action on the character's turn: an attack roll with one of its attacks. */
+/** The round of the turn a combat choice is for: a choice sent for an earlier turn is refused. */
+const CombatRoundSchema = z.number().int().positive();
+
+/**
+ * The Attack action on your turn (`round` = the current round), or outside a fight an attack
+ * on a foe that starts its encounter (no `round`).
+ */
 export const CombatAttackCommandSchema = command(
   'CombatAttack',
-  z.object({ characterId: ContentIdSchema, targetId: ContentIdSchema, attackId: ContentIdSchema }),
+  z.object({
+    characterId: ContentIdSchema,
+    targetId: ContentIdSchema,
+    attackId: ContentIdSchema,
+    round: CombatRoundSchema.optional(),
+  }),
 );
 
 /** The Dash action: extra movement equal to the character's Speed for the rest of the turn. */
 export const CombatDashCommandSchema = command(
   'CombatDash',
-  z.object({ characterId: ContentIdSchema }),
+  z.object({ characterId: ContentIdSchema, round: CombatRoundSchema }),
 );
 
-export const EndTurnCommandSchema = command('EndTurn', z.object({ characterId: ContentIdSchema }));
+export const EndTurnCommandSchema = command(
+  'EndTurn',
+  z.object({ characterId: ContentIdSchema, round: CombatRoundSchema }),
+);
 
 /** Rolls the combat roll waiting for this character (Initiative, attack or damage). */
 export const RollCombatCommandSchema = command(
   'RollCombat',
-  z.object({ characterId: ContentIdSchema, input: RollInputSchema }),
+  /** `rollId`: the prompt answered, so a late or repeated answer cannot settle a later roll. */
+  z.object({ characterId: ContentIdSchema, rollId: CombatRollIdSchema, input: RollInputSchema }),
 );
 
 /** The GM or the host stops the fight. */
