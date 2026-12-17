@@ -247,14 +247,14 @@
   "objects": {
     "yard-slab": {
       "scene": "surface",
-      "nodes": ["DrainStone"],
-      "axis": "x",
-      "pivot": [0, 0, 0],
-      "openAngle": 0
+      "nodes": ["Drain"],
+      "axis": "y",
+      "pivot": [-4.563, 0, -17.813],
+      "openAngle": -1.55
     },
     "yard-drain": {
       "scene": "surface",
-      "nodes": ["Drain"],
+      "nodes": ["DrainStone"],
       "axis": "x",
       "pivot": [0, 0, 0],
       "openAngle": 0

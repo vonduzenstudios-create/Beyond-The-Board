@@ -69,3 +69,13 @@ for (const suffix of ['rim', 'upper']) {
   assert(names.has('F north leaf ' + suffix));
 }
 console.log('Checked geometry, cutaways, opening and delivery groups');
+
+const slab = manifest.objects['yard-slab'];
+assert.deepEqual(slab.nodes, ['Drain']);
+assert.deepEqual(slab.pivot, [-4.563, 0, -17.813]);
+assert.equal(slab.axis, 'y');
+assert.equal(slab.openAngle, -1.55);
+const movable = delivery.find((p) => p.nodes.includes('Drain'));
+assert.deepEqual(movable.nodes, ['Drain']);
+assert.deepEqual(movable.regions, ['rear-yard']);
+assert.deepEqual(manifest.objects['yard-drain'].nodes, ['DrainStone']);
