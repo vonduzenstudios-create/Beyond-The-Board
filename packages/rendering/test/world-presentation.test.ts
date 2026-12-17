@@ -42,6 +42,7 @@ const manifest = WorldPackManifestSchema.parse({
       regions: ['cellar', 'vault'],
       revealedWith: { 'V wall': 'vault', 'C ceiling': 'cellar' },
       tableHidden: ['C ceiling'],
+      hiddenWhileIn: { 'V wall': ['hall'] },
     },
   ],
   objects: {
@@ -58,7 +59,7 @@ const manifest = WorldPackManifestSchema.parse({
 function view(opts: {
   row: number;
   vaultKnown?: boolean;
-  door?: 'open' | 'closed';
+  door?: 'open' | 'closed' | 'broken';
   allyRow?: number;
 }): PlayerView {
   const regions = [
@@ -154,6 +155,9 @@ describe('world pack presentation (ADR 0034)', () => {
     const wall = scenes.get('downstairs')!.getObjectByName('V_wall')!;
     world.sync(view({ row: 1 }));
     expect(wall.visible).toBe(false);
+    world.setWalking(true);
+    expect(wall.visible).toBe(false);
+    world.setWalking(false);
     world.sync(view({ row: 1, vaultKnown: true }));
     expect(wall.visible).toBe(true);
   });
@@ -177,6 +181,12 @@ describe('world pack presentation (ADR 0034)', () => {
     world.sync(view({ row: 0 }));
     world.update(1);
     expect(door.rotation.y).toBe(0);
+    world.sync({ ...view({ row: 0 }), objects: [] });
+    expect(door.visible).toBe(false);
+    world.sync(view({ row: 0, door: 'broken' }));
+    world.update(1);
+    expect(door.visible).toBe(true);
+    expect(door.rotation.y).toBe(1.5);
     world.sync(view({ row: 0, door: 'open' }));
     for (let i = 0; i < 30; i += 1) world.update(0.1);
     expect(door.rotation.y).toBeCloseTo(1.5, 2);

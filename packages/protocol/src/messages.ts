@@ -40,6 +40,7 @@ export type AdventureChoice = z.infer<typeof AdventureChoiceSchema>;
 
 /** What a game server tells its players about how the GM is run, and what it can host. */
 export const ServerInfoSchema = z.object({
+  worldToken: z.string().optional(),
   /**
    * The adventures a new game can start with (R7), public and private alike: the server loads
    * private ones from its private content root, and a client learns only their titles.

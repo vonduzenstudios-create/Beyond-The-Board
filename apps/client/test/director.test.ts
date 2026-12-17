@@ -101,7 +101,7 @@ describe('availability', () => {
 });
 
 describe('speaking the narration', () => {
-  it('reads the room description in the Game Master’s voice once the Game Master is chosen', () => {
+  it('speaks the greeting before the room exactly once on selection', () => {
     const { engine, director } = setup();
     director.receiveUpdate({
       view: view({ gameMasterId: null, transcript: [] }),
@@ -110,12 +110,16 @@ describe('speaking the narration', () => {
     });
     expect(engine.said).toEqual([]);
     director.receiveUpdate({ view: view(), events: [], snapshot: false });
-    expect(engine.texts).toEqual(['A cold hall of cracked flagstones.']);
+    expect(engine.texts).toEqual([]);
+    director.announce('introduction', 'Welcome. A cold hall of cracked flagstones.');
+    engine.finish();
+    expect(engine.texts.join(' ')).toBe('Welcome. A cold hall of cracked flagstones.');
     expect(engine.said[0]).toMatchObject({ pitch: 0.95, rate: 1 });
     // The same description is not read twice.
     director.receiveUpdate({ view: view({ seq: 2 }), events: [], snapshot: false });
     engine.finish();
-    expect(engine.said).toHaveLength(1);
+    director.receiveUpdate({ view: view(), events: [], snapshot: true });
+    expect(engine.texts.join(' ')).toBe('Welcome. A cold hall of cracked flagstones.');
   });
 
   it('reads each later room description once, and never the dice or actions', () => {

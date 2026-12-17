@@ -13,6 +13,7 @@ import {
   NotEqualStencilFunc,
   type Material,
   Mesh,
+  Matrix4,
   Object3D,
   ReplaceStencilOp,
   ShaderMaterial,
@@ -47,8 +48,10 @@ export class WorldPresentation {
   private readonly scenes = new Map<string, { def: WorldPackScene; root: Group }>();
   private readonly doors = new Map<
     string,
-    { pivot: Object3D; axis: 'x' | 'y' | 'z'; open: number; current: number; target: number }
+    { pivot: Object3D; axis: 'x' | 'y' | 'z'; open: number; current: number; target: number }[]
   >();
+  private lastView?: PlayerView;
+  private lastFocus: string | undefined;
   private activeScene: string | undefined;
   private stencilled = new WeakSet<Material>();
   private readonly copies = new Map<Material, Material>();
@@ -121,19 +124,37 @@ export class WorldPresentation {
     for (const [id, def] of Object.entries(pack.manifest.objects)) {
       const scene = this.scenes.get(def.scene);
       if (!scene) continue;
-      const pivot = new Object3D();
-      pivot.name = `door:${id}`;
-      pivot.position.set(...def.pivot);
-      scene.root.add(pivot);
+
+      scene.root.updateWorldMatrix(true, true);
       for (const name of def.nodes) {
         const node = scene.root.getObjectByName(nodeName(name));
-        if (!node) continue;
-        // Re-parent around the hinge, keeping where it is drawn.
-        node.position.sub(pivot.position);
-        pivot.add(node);
+        const parent = node?.parent;
+        if (!node || !parent) continue;
+        // Keep the original visibility ancestry. Sandwich the scene-space hinge
+        // between inverse transforms so nested rotation and scale are preserved.
+        const frame = new Object3D();
+        frame.matrixAutoUpdate = false;
+        frame.matrix.copy(parent.matrixWorld).invert().multiply(scene.root.matrixWorld);
+        const pivot = new Object3D();
+        pivot.name = 'door:' + id;
+        pivot.position.set(...def.pivot);
+        pivot.visible = false;
+        const back = new Object3D();
+        back.matrixAutoUpdate = false;
+        back.matrix
+          .copy(frame.matrix)
+          .invert()
+          .premultiply(new Matrix4().makeTranslation(...def.pivot).invert());
+        parent.add(frame);
+        frame.add(pivot);
+        pivot.add(back);
+        back.add(node);
+        const leaves = this.doors.get(id) ?? [];
+        leaves.push({ pivot, axis: def.axis, open: def.openAngle, current: 0, target: 0 });
+        this.doors.set(id, leaves);
       }
-      this.doors.set(id, { pivot, axis: def.axis, open: def.openAngle, current: 0, target: 0 });
     }
+    board.portalMask = this.mask;
     board.setTerrainVisible(false);
   }
 
@@ -168,14 +189,8 @@ export class WorldPresentation {
     this.pack.hall.visible = !walking;
     this.mask.visible = !walking;
     for (const copy of this.copies.values()) copy.stencilWrite = !walking;
-    for (const { def, root } of this.scenes.values()) {
-      for (const name of [...def.tableHidden, ...def.walkHidden]) {
-        // Revealed-with nodes follow on the next sync, which knows what is revealed.
-        if (name in def.revealedWith) continue;
-        const node = root.getObjectByName(nodeName(name));
-        if (node) node.visible = this.shownInMode(def, name);
-      }
-    }
+    this.board.portalMask = walking ? undefined : this.mask;
+    if (this.lastView) this.sync(this.lastView, this.lastFocus);
   }
 
   /** Whether a node belongs in the current mode: the table's cutaway or walking. */
@@ -193,6 +208,8 @@ export class WorldPresentation {
 
   /** Brings the scenes, revealed pieces and doors in line with the player's view. */
   sync(view: PlayerView, focusEntityId?: string): void {
+    this.lastView = view;
+    this.lastFocus = focusEntityId;
     const known = new Set(view.location.map.regions.map((region) => region.id));
     const focusRegion = this.focusRegion(view, focusEntityId);
     const sceneId =
@@ -204,28 +221,39 @@ export class WorldPresentation {
       if (active) this.fitTo(active.def, view);
     }
     for (const { def, root } of this.scenes.values()) {
-      for (const [name, regionId] of Object.entries(def.revealedWith)) {
+      const names = new Set([
+        ...Object.keys(def.revealedWith),
+        ...Object.keys(def.hiddenWhileIn),
+        ...def.tableHidden,
+        ...def.walkHidden,
+      ]);
+      for (const name of names) {
         const node = root.getObjectByName(nodeName(name));
-        // A revealed room is drawn as a cutaway at the table (no ceiling) and whole on foot.
-        if (node) node.visible = known.has(regionId) && this.shownInMode(def, name);
-      }
-      for (const [name, regions] of Object.entries(def.hiddenWhileIn)) {
-        const node = root.getObjectByName(nodeName(name));
-        if (node) node.visible = this.walking || !focusRegion || !regions.includes(focusRegion);
+        const region = def.revealedWith[name];
+        if (node)
+          node.visible =
+            (!region || known.has(region)) &&
+            this.shownInMode(def, name) &&
+            (this.walking || !focusRegion || !def.hiddenWhileIn[name]?.includes(focusRegion));
       }
     }
-    for (const object of view.objects) {
-      const door = this.doors.get(object.id);
-      if (door) door.target = object.state === 'open' ? door.open : 0;
+    for (const [id, leaves] of this.doors) {
+      const object = view.objects.find((o) => o.id === id);
+      this.board.setPackObject(id, true);
+      for (const door of leaves) {
+        door.pivot.visible = !!object;
+        door.target = object?.state === 'open' || object?.state === 'broken' ? door.open : 0;
+      }
     }
   }
 
   update(dt: number): void {
-    for (const door of this.doors.values()) {
-      const step = Math.min(1, dt * 3.5);
-      door.current += (door.target - door.current) * step;
-      door.pivot.rotation[door.axis] = door.current;
-    }
+    for (const leaves of this.doors.values())
+      for (const door of leaves) {
+        const step = Math.min(1, dt * 3.5);
+        door.current += (door.target - door.current) * step;
+        door.pivot.rotation[door.axis] = door.current;
+      }
     this.stencilBoard();
     this.keepOutside();
   }
@@ -299,6 +327,18 @@ export class WorldPresentation {
 
   dispose(): void {
     for (const { root } of this.scenes.values()) root.removeFromParent();
+    this.board.portalMask = undefined;
+    for (const id of this.doors.keys()) this.board.setPackObject(id, false);
+    const originals = new Map([...this.copies, ...this.outsideCopies].map(([a, b]) => [b, a]));
+    for (const root of [this.board.root, ...this.outside])
+      root.traverse((o) => {
+        const mesh = o as Mesh;
+        if (mesh.material)
+          mesh.material = Array.isArray(mesh.material)
+            ? mesh.material.map((m) => originals.get(m) ?? m)
+            : (originals.get(mesh.material) ?? mesh.material);
+      });
+    for (const m of originals.keys()) m.dispose();
     this.hall.removeFromParent();
     this.board.setTerrainVisible(true);
     this.board.setFitArea(undefined);
@@ -316,8 +356,9 @@ export class WorldPresentation {
     // decides what you see.
     const mine = new Set(view.you.characterIds);
     const focus =
-      view.creatures.find((creature) => creature.entityId === focusEntityId) ??
-      view.creatures.find((creature) => mine.has(creature.entityId));
+      view.creatures.find(
+        (creature) => mine.has(creature.entityId) && creature.entityId === focusEntityId,
+      ) ?? view.creatures.find((creature) => mine.has(creature.entityId));
     if (!focus) return undefined;
     const col = Math.floor((focus.position.x * METERS_PER_UNIT) / METERS_PER_CELL);
     const row = Math.floor((focus.position.z * METERS_PER_UNIT) / METERS_PER_CELL);

@@ -17,7 +17,18 @@ afterEach(() => {
 });
 
 async function serve(worldsRoot: string | undefined): Promise<string> {
-  const handler = worldFileHandler(worldsRoot, (origin) => origin === 'https://allowed.example');
+  const handler = worldFileHandler(
+    worldsRoot,
+    (origin) => origin === 'https://allowed.example',
+    (token) =>
+      ['guest', 'host'].includes(token)
+        ? {
+            location: 'inn',
+            regions: new Set(token === 'host' ? ['room', 'vault'] : ['room']),
+            objects: new Set(token === 'host' ? ['panel'] : []),
+          }
+        : undefined,
+  );
   const server: Server = createServer((request, response) => {
     if (!handler(request, response)) response.writeHead(426).end();
   });
@@ -30,9 +41,43 @@ function worlds(): string {
   const root = mkdtempSync(join(tmpdir(), 'btb-worlds-'));
   cleanups.push(() => rmSync(root, { recursive: true, force: true }));
   mkdirSync(join(root, 'inn', 'pack'), { recursive: true });
-  writeFileSync(join(root, 'inn', 'pack', 'world.json'), '{"version":1}');
+  writeFileSync(
+    join(root, 'inn', 'pack', 'world.json'),
+    JSON.stringify({
+      version: 1,
+      locationId: 'inn',
+      hall: {
+        file: 'hall.glb',
+        portal: { center: [0, 1, 0], apothem: 1, depth: 0.2 },
+        arrival: { eye: [0, 1, 2], target: [0, 0, 0] },
+        seat: { eye: [0, 1, 1], target: [0, 0, 0] },
+      },
+      scenes: [
+        {
+          id: 'floor',
+          regions: ['room', 'vault'],
+          file: 'all.glb',
+          offset: [0, 0],
+          revealedWith: { Secret: 'vault' },
+          tableHidden: ['Secret'],
+          hiddenWhileIn: { Wall: ['vault'] },
+        },
+      ],
+      objects: {
+        panel: { scene: 'floor', nodes: ['Panel'], pivot: [0, 0, 0], axis: 'x', openAngle: 1 },
+      },
+    }),
+  );
   writeFileSync(join(root, 'inn', 'pack', 'hall.glb'), Buffer.from([1, 2, 3]));
   writeFileSync(join(root, 'inn', 'notes.txt'), 'private notes');
+  const parts = ['Wall', 'Secret', 'Panel'].map((name, i) => ({
+    scene: 'floor',
+    nodes: [name],
+    file: 'part-' + i + '.glb',
+    regions: [],
+  }));
+  for (const part of parts) writeFileSync(join(root, 'inn', 'pack', part.file), part.nodes[0]!);
+  writeFileSync(join(root, 'inn', 'pack', 'delivery.json'), JSON.stringify(parts));
   return root;
 }
 
@@ -40,12 +85,23 @@ describe('world pack files (ADR 0034)', () => {
   it("serves a pack's manifest and GLB files with CORS for an allowed origin", async () => {
     const base = await serve(worlds());
     const manifest = await fetch(`${base}/world/inn/world.json`, {
-      headers: { origin: 'https://allowed.example' },
+      headers: { authorization: 'Bearer guest', origin: 'https://allowed.example' },
     });
     expect(manifest.status).toBe(200);
     expect(manifest.headers.get('access-control-allow-origin')).toBe('https://allowed.example');
-    expect(await manifest.json()).toEqual({ version: 1 });
-    const glb = await fetch(`${base}/world/inn/hall.glb`);
+    expect(await manifest.text()).not.toMatch(/Secret|vault|panel|part-[12]/i);
+    for (const file of ['world.json', 'hall.glb', 'part-1.glb', 'part-2.glb']) {
+      const url = base + '/world/inn/' + file;
+      expect((await fetch(url)).status).toBe(404);
+      const host = await fetch(url, { headers: { authorization: 'Bearer host' } });
+      expect(host.status).toBe(200);
+      if (file === 'world.json') expect(await host.text()).toMatch(/Secret/);
+      if (file.startsWith('part-'))
+        expect((await fetch(url, { headers: { authorization: 'Bearer guest' } })).status).toBe(404);
+    }
+    const glb = await fetch(`${base}/world/inn/hall.glb`, {
+      headers: { authorization: 'Bearer guest' },
+    });
     expect(glb.status).toBe(200);
     expect(glb.headers.get('content-type')).toBe('model/gltf-binary');
     expect([...new Uint8Array(await glb.arrayBuffer())]).toEqual([1, 2, 3]);

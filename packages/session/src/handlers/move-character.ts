@@ -223,7 +223,8 @@ export const moveCharacter: CommandDefinition<'MoveCharacter'> = {
   issuers: { player: 'any' },
   notPermitted: 'Only players move their characters.',
   consequential: {
-    actingCharacter: (command) => command.payload.characterId,
+    actingCharacter: (command) =>
+      command.payload.immediateOnly ? undefined : command.payload.characterId,
     beforeQueue: (context, command) =>
       moveBeforeQueue(context, command.payload.characterId, command.payload.turnId),
   },

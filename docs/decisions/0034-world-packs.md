@@ -33,6 +33,13 @@ and grid map remain the public fallback and the regression baseline.
    socket, answering the private network preflight so the HTTPS Pages client can load from the
    loopback server. Without a private root there is nothing to serve. The client asks for the
    pack of the location in its view and keeps the procedural scene on a 404.
+   Protocol 18 supplies a per-connection bearer token in server information. Each request uses
+   the socket's current player projection. The token expires on disconnect or session reset.
+   This inherits the existing loopback host's player selection and adds no account authentication.
+   The private exporter separates meshes into standalone files by region and object. Its private
+   delivery.json index lists each file, scene, required regions and included nodes. Only the common
+   hall, filtered manifest and authorized parts may be served. Legacy mixed scenes fail closed.
+   The client discards late responses when the connection, location or authorization changes.
 4. **The view decides everything shown.** `WorldPresentation` (rendering) shows the scene of the
    region your character stands in, draws a region's nodes only once that region is in the
    projected map, opens a door only when the projected object is open, and hides roofs over the
@@ -61,7 +68,7 @@ and grid map remain the public fallback and the regression baseline.
   pack's arrival pose to its seat pose while the table's welcome is captioned and spoken; the
   character and GM choices appear once seated. A click skips the walk.
 - **Introduction.** When a GM is chosen at a table that has not begun, the host sends each player
-  a `gm-speech` message of kind `introduction` (protocol 17): the GM's greeting and the portal introduction, built by
+  a `gm-speech` message of kind `introduction` (protocol 18): the GM's greeting and the portal introduction, built by
   the mock GM from player-safe facts (`introductionContext`, `mockIntroduction`) for every GM
   model, so it costs nothing. It is outside the event log; nothing is committed. The view leans
   in over the portal while it is captioned and spoken. A paid model's own introduction is later
@@ -71,4 +78,5 @@ and grid map remain the public fallback and the regression baseline.
   The eye moves freely inside the walls and closed doors of the player's map view and around
   others' squares; entering a new cell submits `MoveCharacter` to it (cell snapped, owner decision
   for the slice), so the session still decides every step. A refused move brings the eye back to
-  the miniature. F or Esc returns to the table.
+  the miniature. Walk steps use immediateOnly so they cannot replace queued actions or run after
+  attention clears. F or Esc returns to the table.

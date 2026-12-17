@@ -181,7 +181,12 @@ export async function bootstrap({
   }
   const client = new GameClient(transport, ui);
   client.onSessionChange(() => window.location.reload());
-  client.onUpdate((update) => speech.receiveUpdate(update));
+  let speaker: string | null | undefined;
+  client.onUpdate((update) => {
+    if (update.snapshot || speaker !== update.view.gameMasterId) ui.subtitle.value = null;
+    speaker = update.view.gameMasterId;
+    speech.receiveUpdate(update);
+  });
   client.onNarration((chunk) =>
     speech.receiveNarration(chunk.adjudicationId, chunk.delta, chunk.done),
   );
@@ -232,7 +237,10 @@ export async function bootstrap({
   const controllers = new XrControllers(renderer, scene.rig, interaction);
   const xr = new XrSessionController(renderer);
   wireXrMode({ xr, scene, ui, orbit, pointer, controllers });
+  let arrival: Arrival | undefined;
   const walk = new WalkMode({
+    cameraReady: () =>
+      (!arrival || arrival.finished) && !characterChoice.open.value && !gmSelection.open.value,
     scene,
     ui,
     client,
@@ -242,16 +250,39 @@ export async function bootstrap({
 
   // The location's world pack, when the game host serves one (ADR 0034): the hall, the portal and
   // the place itself. Without one the procedural tavern and map stay.
-  let arrival: Arrival | undefined;
+  let generation = 0;
   if (serverUrl) {
     let asked: string | undefined;
     effect(() => {
       const view = ui.view.value;
-      if (!view || asked === view.location.id) return;
-      asked = view.location.id;
-      loadWorldPack(worldPackBase(serverUrl, view.location.id))
+      const token = ui.server.value?.worldToken;
+      const key =
+        view && token && ui.connection.value === 'connected'
+          ? JSON.stringify([
+              token,
+              view.sessionId,
+              view.location.id,
+              view.location.map.regions.map((r) => r.id).sort(),
+              view.objects.map((o) => o.id).sort(),
+            ])
+          : undefined;
+      if (key === asked) return;
+      asked = key;
+      const request = ++generation;
+      walk.exit();
+      arrival = undefined;
+      ui.arriving.value = false;
+      if (scene.worldPresentation) {
+        scene.clearWorld();
+        orbit.setDistanceLimits(0.5, 6);
+        orbit.setView(DESKTOP_VIEW.position, DESKTOP_VIEW.target);
+        orbit.setEnabled(true);
+      }
+      if (!view || !key || !token) return;
+      loadWorldPack(worldPackBase(serverUrl, view.location.id), fetch, token)
         .then((pack) => {
-          if (!pack || scene.worldPresentation) return;
+          if (!pack || request !== generation || pack.manifest.locationId !== view.location.id)
+            return;
           const world = new WorldPresentation(pack, scene.board);
           scene.useWorld(world);
           const latest = ui.view.value;
@@ -277,13 +308,17 @@ export async function bootstrap({
                 if (ui.subtitle.value === welcome) ui.subtitle.value = null;
               }, 1500);
             });
-            const skip = (): void => arrival?.skip();
+            const entranceAnimation = arrival;
+            const skip = (): void => {
+              if (arrival === entranceAnimation) entranceAnimation.skip();
+            };
             canvas.addEventListener('pointerdown', skip, { once: true });
           } else {
             sit();
           }
         })
         .catch((error: unknown) => {
+          if (request !== generation) return;
           console.error('[world] could not load the world pack', error);
           ui.notify(
             'Could not load the 3D world for this place. Showing the plain board.',
@@ -296,6 +331,7 @@ export async function bootstrap({
   // The GM's greeting and portal introduction: captioned and spoken while the view leans in over
   // the portal (slice #95).
   client.onGmSpeech(({ kind, gameMasterId, text }) => {
+    if (ui.view.value?.gameMasterId !== gameMasterId) return;
     const profile = content.gameMasters.get(gameMasterId);
     ui.subtitle.value = { speaker: profile?.name ?? 'Your Game Master', text };
     speech.announce(kind, text);

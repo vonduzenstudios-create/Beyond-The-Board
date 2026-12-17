@@ -393,11 +393,11 @@ export class BoardView {
     this.hover.visible = cell !== null;
     if (!cell) return;
     cellCenterMeters(cell, this.hover.position).setY(0.02);
-    this.hoverMaterial.color.copy(valid ? VALID : INVALID);
+    (this.hover.material as MeshBasicMaterial).color.copy(valid ? VALID : INVALID);
   }
 
   setPathPreview(cells: readonly GridCell[] | null, valid: boolean): void {
-    this.pathMaterial.color.copy(valid ? VALID : INVALID);
+    (this.pathMarkers.material as MeshBasicMaterial).color.copy(valid ? VALID : INVALID);
     const count = Math.min(cells?.length ?? 0, MAX_PATH_MARKERS);
     const matrix = new Matrix4();
     const position = new Vector3();
@@ -453,7 +453,14 @@ export class BoardView {
   /**
    * Picks the nearest miniature, door or feature along the raycaster's ray, else a floor cell.
    */
+  portalMask: Mesh | undefined;
+  setPackObject(id: string, supplied: boolean): void {
+    const marker = this.objects.get(id);
+    if (marker) marker.view.root.visible = !supplied;
+  }
+
   pick(raycaster: Raycaster): BoardPick | null {
+    if (this.portalMask && !raycaster.intersectObject(this.portalMask, false).length) return null;
     const minis = [...this.minis.values()].map((mini) => mini.pickables);
     const creatureHit = raycaster.intersectObjects(minis, true)[0];
     const objectHit = raycaster.intersectObjects(

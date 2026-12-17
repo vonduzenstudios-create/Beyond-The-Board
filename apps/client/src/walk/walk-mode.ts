@@ -1,7 +1,8 @@
+import { footprintCells } from '@btb/rules';
 import { METERS_PER_CELL, METERS_PER_UNIT } from '@btb/core';
 import type { CreatureView, PlayerView } from '@btb/protocol';
 import type { TabletopScene, WorldPresentation } from '@btb/rendering';
-import { gridMapFromView, type GridCell, type GridMap } from '@btb/spatial';
+import { anchorCellAt, gridMapFromView, type GridCell, type GridMap } from '@btb/spatial';
 import type { UiState } from '@btb/ui';
 import { Color, Euler, Quaternion, Vector3 } from 'three';
 import type { GameClient } from '../net/game-client';
@@ -39,6 +40,7 @@ const cellOf = (creature: CreatureView): GridCell => ({
 });
 
 export interface WalkModeDeps {
+  readonly cameraReady: () => boolean;
   readonly scene: TabletopScene;
   readonly ui: UiState;
   readonly client: GameClient;
@@ -60,6 +62,7 @@ export class WalkMode {
   private readonly held = new Set<'forward' | 'back' | 'left' | 'right'>();
   private run = false;
   private idle = 0;
+  private cancelStep: (() => void) | undefined;
   private pending: { cell: GridCell; age: number } | undefined;
   private map: { key: string; grid: GridMap } | undefined;
   private characterId: string | undefined;
@@ -101,7 +104,13 @@ export class WalkMode {
 
   /** Whether walking is possible now: a world pack is drawn and you have a character here. */
   available(): boolean {
-    return !!this.deps.scene.worldPresentation && !!this.yourCharacter(this.deps.ui.view.value);
+    return (
+      !this.deps.ui.arriving.value &&
+      !!this.deps.ui.view.value?.gameMasterId &&
+      this.deps.cameraReady() &&
+      !!this.deps.scene.worldPresentation &&
+      !!this.yourCharacter(this.deps.ui.view.value)
+    );
   }
 
   toggle(): void {
@@ -113,7 +122,7 @@ export class WalkMode {
     const world = this.deps.scene.worldPresentation;
     const view = this.deps.ui.view.value;
     const character = this.yourCharacter(view);
-    if (!world || !view || !character || this.walking) {
+    if (!world || !view || !character || this.walking || !this.available()) {
       if (!world) this.deps.ui.notify('There is no 3D place to walk in here yet.');
       return;
     }
@@ -150,6 +159,8 @@ export class WalkMode {
 
   exit(): void {
     if (!this.walking) return;
+    this.cancelStep?.();
+    this.pending = undefined;
     this.walking = false;
     this.held.clear();
     const { scene } = this.deps;
@@ -177,7 +188,7 @@ export class WalkMode {
     const world = scene.worldPresentation;
     const view = ui.view.value;
     const character = view?.creatures.find((c) => c.entityId === this.characterId);
-    if (!world || !view || !character) {
+    if (!world || !view || !character || !this.available()) {
       this.exit();
       return;
     }
@@ -189,7 +200,7 @@ export class WalkMode {
     };
     const moving = input.forward !== 0 || input.strafe !== 0;
     this.idle = moving ? 0 : this.idle + dt;
-    if (moving) {
+    if (moving && !this.pending) {
       // Others' squares are theirs: walk round them (the session would refuse the move anyway).
       const taken = new Set(
         view.creatures
@@ -202,26 +213,58 @@ export class WalkMode {
       this.walker.step(grid, input, dt, (cell) => taken.has(`${cell.col},${cell.row}`));
     }
 
-    const standing = cellOf(character);
+    const size = footprintCells(character.size);
+    const standing = anchorCellAt(character.position, size);
+    const rollback = () => {
+      this.cancelStep?.();
+      this.pending = undefined;
+      this.held.clear();
+      this.walker.placeAt(
+        character.position.x * METERS_PER_UNIT,
+        character.position.z * METERS_PER_UNIT,
+      );
+    };
     if (this.pending) {
       this.pending.age += dt;
       const answered =
         this.pending.cell.col === standing.col && this.pending.cell.row === standing.row;
-      if (answered) this.pending = undefined;
-      else if (this.pending.age > MOVE_TIMEOUT) {
-        // Not allowed (or not yet): back to where the character really is.
+      if (answered) {
+        this.cancelStep?.();
         this.pending = undefined;
+      } else if (this.pending.age > MOVE_TIMEOUT) {
+        // Not allowed (or not yet): back to where the character really is.
+        rollback();
         this.idle = FOLLOW_AFTER;
       }
     }
-    const here = this.walker.cell;
+    const offset = (size - 1) / 2;
+    const here = {
+      col: Math.floor(this.walker.x / METERS_PER_CELL - offset),
+      row: Math.floor(this.walker.z / METERS_PER_CELL - offset),
+    };
     const away = here.col !== standing.col || here.row !== standing.row;
     if (moving && away && !this.pending) {
       this.pending = { cell: here, age: 0 };
-      this.deps.client.submit({
-        type: 'MoveCharacter',
-        payload: { characterId: character.entityId, destination: here },
-      });
+      const turn = view.encounter?.turn;
+      if (
+        Math.max(Math.abs(standing.col - here.col), Math.abs(standing.row - here.row)) > 1 ||
+        (view.encounter && turn?.creatureId !== character.entityId)
+      ) {
+        rollback();
+        return;
+      }
+      this.cancelStep = this.deps.client.submitStep(
+        {
+          type: 'MoveCharacter',
+          payload: {
+            characterId: character.entityId,
+            destination: here,
+            immediateOnly: true,
+            ...(turn ? { turnId: turn.turnId } : {}),
+          },
+        },
+        rollback,
+      );
     }
     if (!moving && !this.pending && this.idle >= FOLLOW_AFTER) {
       // Follow the miniature: a click to move, a refused move, a push.
@@ -311,7 +354,7 @@ export class WalkMode {
         if (['q', 'e', 'r', '=', '+', '-', '_'].includes(key)) event.stopImmediatePropagation();
         return;
       }
-      this.held.add(direction);
+      if(!event.repeat)this.held.add(direction);
     }
     event.preventDefault();
     event.stopImmediatePropagation();

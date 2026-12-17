@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { existsSync, renameSync } from 'node:fs';
 import { createServer, type IncomingMessage } from 'node:http';
 import type { AddressInfo } from 'node:net';
@@ -157,7 +158,10 @@ export async function startGameServer(options: GameServerOptions): Promise<GameS
     ...(options.snapshotEvery !== undefined ? { snapshotEvery: options.snapshotEvery } : {}),
     ...(options.openFile ? { openFile: options.openFile } : {}),
   };
-  const sockets = new Map<WebSocket, { playerId: string; connection: HostConnection }>();
+  const sockets = new Map<
+    WebSocket,
+    { playerId: string; token: string; connection: HostConnection }
+  >();
   const sendRaw = (socket: WebSocket, raw: string): void => {
     if (socket.readyState === socket.OPEN) socket.send(raw);
   };
@@ -175,7 +179,14 @@ export async function startGameServer(options: GameServerOptions): Promise<GameS
     if (options.gm) {
       sendRaw(
         socket,
-        encodeMessage({ type: 'server-info', info: { ...options.gm.info(), adventures } }),
+        encodeMessage({
+          type: 'server-info',
+          info: {
+            ...options.gm.info(),
+            adventures,
+            ...(options.worldsRoot ? { worldToken: sockets.get(socket)?.token } : {}),
+          },
+        }),
       );
     }
   };
@@ -272,7 +283,7 @@ export async function startGameServer(options: GameServerOptions): Promise<GameS
 
   const connectSocket = (socket: WebSocket, playerId: string): void => {
     const connection = slot.host.connect(playerId, (raw) => sendRaw(socket, raw));
-    sockets.set(socket, { playerId, connection });
+    sockets.set(socket, { playerId, connection, token: randomUUID() });
     // Players joining a halted session can still read their view, and are told why commands fail.
     if (slot.session.haltedBy !== null) sendRaw(socket, pausedNotice);
     sendInfo(socket);
@@ -343,7 +354,16 @@ export async function startGameServer(options: GameServerOptions): Promise<GameS
 
   const allowOrigin = options.allowOrigin ?? isLoopbackOrigin;
   const wss = new WebSocketServer({ noServer: true, maxPayload: MAX_MESSAGE_BYTES });
-  const serveWorldFile = worldFileHandler(options.worldsRoot, allowOrigin);
+  const serveWorldFile = worldFileHandler(options.worldsRoot, allowOrigin, (token) => {
+    const client = [...sockets.values()].find((c) => c.token === token);
+    if (!client) return undefined;
+    const view = slot.session.projectFor(client.playerId);
+    return {
+      location: view.location.id,
+      regions: new Set(view.location.map.regions.map((r) => r.id)),
+      objects: new Set(view.objects.map((o) => o.id)),
+    };
+  });
   const http = createServer((request, response) => {
     if (serveWorldFile(request, response)) return;
     response.writeHead(426, { 'content-type': 'text/plain' });

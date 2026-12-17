@@ -85,6 +85,12 @@ describe('GM introductions', () => {
     }
   });
 
+  it('only speaks the last of two choices committed before delivery', async () => {
+    const { choose, introductions } = table();
+    await Promise.all([choose('magnus'), choose('morvane')]);
+    expect(introductions().map((i) => i.gameMasterId)).toEqual(['morvane']);
+  });
+
   it('introduces again for a new GM while nothing has been told, and stops when asked', async () => {
     const { choose, introductions, stop } = table();
     await choose('magnus');

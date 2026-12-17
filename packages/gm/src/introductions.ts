@@ -11,13 +11,16 @@ import { mockGreeting, mockIntroduction } from './mock/introduction';
  * function.
  */
 export function watchIntroductions(host: SessionHost): () => void {
+  let generation = 0;
   return host.onCommitted((batches) => {
     const chosen = batches
       .flatMap((batch) => batch.events)
       .some(({ event }) => event.type === 'GameMasterSelected');
     if (!chosen) return;
+    const selection = ++generation;
     // After the views that carry the choice have gone out.
     void Promise.resolve().then(() => {
+      if (selection !== generation) return;
       const { world } = host.session;
       const state = host.session.getState();
       if (!state.gameMasterId || state.chronicle.length > 0 || state.adjudicationWatermark > 0)

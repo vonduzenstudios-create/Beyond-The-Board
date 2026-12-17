@@ -70,6 +70,18 @@ export class TabletopScene {
    * chair, and the board moves into the hall's portal. The board, miniatures and picking are the
    * same objects as before.
    */
+  clearWorld(): void {
+    if (!this.world) return;
+    this.world.dispose();
+    this.world = undefined;
+    this.table.boardAnchor.add(this.board.root);
+    this.tavern.root.visible = this.table.root.visible = true;
+    this.gmSeat.root.position.set(-(TABLE.length / 2 + 0.6), 0, 0);
+    this.gmSeat.root.rotation.y = Math.PI / 2;
+    this.gmSeat.setChairVisible(true);
+    this.setGameMaster(this.gameMaster.id, this.gameMaster.figure);
+  }
+
   useWorld(world: WorldPresentation): void {
     this.world = world;
     this.tavern.root.visible = false;

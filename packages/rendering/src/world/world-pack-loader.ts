@@ -1,5 +1,5 @@
 import { WorldPackManifestSchema } from '@btb/content';
-import type { Group } from 'three';
+import { Group } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import type { LoadedWorldPack } from './world-presentation';
 
@@ -11,21 +11,30 @@ import type { LoadedWorldPack } from './world-presentation';
 export async function loadWorldPack(
   base: string,
   fetcher: typeof fetch = fetch,
+  token?: string,
 ): Promise<LoadedWorldPack | undefined> {
+  const headers: Record<string, string> = token ? { Authorization: 'Bearer ' + token } : {};
   let response: Response;
   try {
-    response = await fetcher(`${base}/world.json`);
+    response = await fetcher(`${base}/world.json`, { headers, cache: 'no-store' });
   } catch {
     return undefined;
   }
   if (!response.ok) return undefined;
   const manifest = WorldPackManifestSchema.parse(await response.json());
   const loader = new GLTFLoader();
-  const load = async (file: string): Promise<Group> =>
-    (await loader.loadAsync(`${base}/${file}`)).scene;
+  const load = async (file: string): Promise<Group> => {
+    const asset = await fetcher(base + '/' + file, { headers, cache: 'no-store' });
+    if (!asset.ok) throw new Error('World asset unavailable');
+    return (await loader.parseAsync(await asset.arrayBuffer(), '')).scene;
+  };
   const [hall, ...scenes] = await Promise.all([
     load(manifest.hall.file),
-    ...manifest.scenes.map((scene) => load(scene.file)),
+    ...manifest.scenes.map(async (scene) =>
+      new Group().add(
+        ...(await Promise.all([scene.file, ...(scene.additionalFiles ?? [])].map(load))),
+      ),
+    ),
   ]);
   return {
     manifest,

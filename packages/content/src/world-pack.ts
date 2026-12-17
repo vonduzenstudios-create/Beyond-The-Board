@@ -44,6 +44,7 @@ export const WorldPackHallSchema = z.object({
 export const WorldPackSceneSchema = z.object({
   id: ContentIdSchema,
   file: FileSchema,
+  additionalFiles: z.array(FileSchema).optional(),
   /** Added to the scene's coordinates to reach the location's map frame (meters, x and z). */
   offset: Vec2Schema,
   /** Map regions drawn by this scene: it is shown while your character stands in one. */

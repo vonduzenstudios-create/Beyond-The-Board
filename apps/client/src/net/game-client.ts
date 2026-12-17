@@ -51,6 +51,17 @@ export class GameClient {
     transport.onMessage(this.receive);
   }
 
+  private readonly refusals = new Map<string, () => void>();
+  submitStep(
+    command: Extract<CommandInput, { type: 'MoveCharacter' }>,
+    refused: () => void,
+  ): () => void {
+    const id = crypto.randomUUID();
+    this.refusals.set(id, refused);
+    this.transport.send(encodeMessage({ type: 'command', command: { ...command, id } }), true);
+    return () => this.refusals.delete(id);
+  }
+
   submit(command: CommandInput): void {
     const full = { ...command, id: crypto.randomUUID() } as Command;
     this.transport.send(encodeMessage({ type: 'command', command: full }));
@@ -101,6 +112,8 @@ export class GameClient {
     const message = decoded.data;
     switch (message.type) {
       case 'welcome':
+        for (const reject of this.refusals.values()) reject();
+        this.refusals.clear();
         if (message.protocolVersion !== PROTOCOL_VERSION) {
           this.ui.connection.value = 'error';
           this.ui.notify(
@@ -127,6 +140,8 @@ export class GameClient {
         this.publish({ view: message.view, events: message.events, snapshot: false });
         return;
       case 'command-result':
+        if (message.outcome !== 'accepted') this.refusals.get(message.commandId)?.();
+        this.refusals.delete(message.commandId);
         if (message.outcome === 'rejected' && message.rejection)
           this.ui.notify(message.rejection.message, 'warning');
         return;
