@@ -61,7 +61,7 @@ character, Tamsin Reed (D7), not the manuscript's own preset on page 23.
 - **Declared state for what the engine does not simulate**: the fees, the rats, the chest's
   hoard, the warning line and Oswald's terms are state variables with authored interactions.
   Payments are one-way (`unpaid` → `paid`), so nothing is paid twice.
-- **Two rats are figures, for the slice's mock combat (engine ADR 0033).** The two giant rats of
+- **Two rats are figures, for the slice's mock combat (engine ADR 0034).** The two giant rats of
   the cask cellar (O4 and P6, page 14) are placed as hostile figures with a homebrew combat stat
   block (`creatures/giant-cellar-rat.json`, page 14), and the encounter `cellar-rats-fight` runs
   them: Hilda fights on the hero's side with her card's AC, HP and strike, survivors flee east once

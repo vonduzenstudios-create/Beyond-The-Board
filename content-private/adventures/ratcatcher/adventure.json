@@ -23,509 +23,246 @@
     {
       "id": "job",
       "label": "Mabel's job",
-      "values": [
-        "open",
-        "accepted",
-        "refused"
-      ],
+      "values": ["open", "accepted", "refused"],
       "initial": "open",
       "visibility": "party",
       "setBy": "gm",
       "transitions": [
-        [
-          "open",
-          "accepted"
-        ],
-        [
-          "open",
-          "refused"
-        ],
-        [
-          "refused",
-          "accepted"
-        ]
+        ["open", "accepted"],
+        ["open", "refused"],
+        ["refused", "accepted"]
       ]
     },
     {
       "id": "edmund-bonds",
       "label": "Edmund's bonds",
-      "values": [
-        "tied",
-        "untied"
-      ],
+      "values": ["tied", "untied"],
       "initial": "tied",
       "visibility": "gm",
       "setBy": "gm",
-      "transitions": [
-        [
-          "tied",
-          "untied"
-        ]
-      ]
+      "transitions": [["tied", "untied"]]
     },
     {
       "id": "cellar-seal",
       "label": "Gap in the cellar wall",
-      "values": [
-        "open",
-        "plugged",
-        "mortared"
-      ],
+      "values": ["open", "plugged", "mortared"],
       "initial": "open",
       "visibility": "party",
       "setBy": "authored",
       "transitions": [
-        [
-          "open",
-          "plugged"
-        ],
-        [
-          "plugged",
-          "open"
-        ],
-        [
-          "open",
-          "mortared"
-        ],
-        [
-          "plugged",
-          "mortared"
-        ]
+        ["open", "plugged"],
+        ["plugged", "open"],
+        ["open", "mortared"],
+        ["plugged", "mortared"]
       ]
     },
     {
       "id": "cellar-rats",
       "label": "Cellar rats",
-      "values": [
-        "raiding",
-        "lured",
-        "fled",
-        "recalled"
-      ],
+      "values": ["raiding", "lured", "fled", "recalled"],
       "initial": "raiding",
       "visibility": "gm",
       "setBy": "gm",
       "transitions": [
-        [
-          "raiding",
-          "lured"
-        ],
-        [
-          "lured",
-          "raiding"
-        ],
-        [
-          "raiding",
-          "fled"
-        ],
-        [
-          "lured",
-          "fled"
-        ],
-        [
-          "raiding",
-          "recalled"
-        ],
-        [
-          "lured",
-          "recalled"
-        ],
-        [
-          "fled",
-          "recalled"
-        ]
+        ["raiding", "lured"],
+        ["lured", "raiding"],
+        ["raiding", "fled"],
+        ["lured", "fled"],
+        ["raiding", "recalled"],
+        ["lured", "recalled"],
+        ["fled", "recalled"]
       ]
     },
     {
       "id": "warning-line",
       "label": "Warning line",
-      "values": [
-        "armed",
-        "silenced",
-        "cut"
-      ],
+      "values": ["armed", "silenced", "cut"],
       "initial": "armed",
       "visibility": "gm",
       "setBy": "gm",
       "transitions": [
-        [
-          "armed",
-          "silenced"
-        ],
-        [
-          "armed",
-          "cut"
-        ],
-        [
-          "silenced",
-          "cut"
-        ]
+        ["armed", "silenced"],
+        ["armed", "cut"],
+        ["silenced", "cut"]
       ]
     },
     {
       "id": "bells",
       "label": "Alarm bells",
-      "values": [
-        "quiet",
-        "rung"
-      ],
+      "values": ["quiet", "rung"],
       "initial": "quiet",
       "visibility": "gm",
       "setBy": "gm",
-      "transitions": [
-        [
-          "quiet",
-          "rung"
-        ]
-      ]
+      "transitions": [["quiet", "rung"]]
     },
     {
       "id": "oswald-alert",
       "label": "Oswald's alertness",
-      "values": [
-        "unwarned",
-        "alerted"
-      ],
+      "values": ["unwarned", "alerted"],
       "initial": "unwarned",
       "visibility": "gm",
       "setBy": "gm",
-      "transitions": [
-        [
-          "unwarned",
-          "alerted"
-        ]
-      ]
+      "transitions": [["unwarned", "alerted"]]
     },
     {
       "id": "oswald-terms",
       "label": "Terms with Oswald",
-      "values": [
-        "none",
-        "counteroffer",
-        "truce",
-        "refused",
-        "broken"
-      ],
+      "values": ["none", "counteroffer", "truce", "refused", "broken"],
       "initial": "none",
       "visibility": "gm",
       "setBy": "gm",
       "transitions": [
-        [
-          "none",
-          "counteroffer"
-        ],
-        [
-          "none",
-          "truce"
-        ],
-        [
-          "none",
-          "refused"
-        ],
-        [
-          "counteroffer",
-          "truce"
-        ],
-        [
-          "counteroffer",
-          "refused"
-        ],
-        [
-          "refused",
-          "truce"
-        ],
-        [
-          "refused",
-          "counteroffer"
-        ],
-        [
-          "truce",
-          "broken"
-        ]
+        ["none", "counteroffer"],
+        ["none", "truce"],
+        ["none", "refused"],
+        ["counteroffer", "truce"],
+        ["counteroffer", "refused"],
+        ["refused", "truce"],
+        ["refused", "counteroffer"],
+        ["truce", "broken"]
       ]
     },
     {
       "id": "oswald-whereabouts",
       "label": "Oswald",
-      "values": [
-        "home",
-        "fled",
-        "surrendered"
-      ],
+      "values": ["home", "fled", "surrendered"],
       "initial": "home",
       "visibility": "gm",
       "setBy": "authored",
       "transitions": [
-        [
-          "home",
-          "fled"
-        ],
-        [
-          "home",
-          "surrendered"
-        ],
-        [
-          "surrendered",
-          "fled"
-        ]
+        ["home", "fled"],
+        ["home", "surrendered"],
+        ["surrendered", "fled"]
       ]
     },
     {
       "id": "scraps-deal",
       "label": "Scraps at the culvert",
-      "values": [
-        "none",
-        "agreed"
-      ],
+      "values": ["none", "agreed"],
       "initial": "none",
       "visibility": "gm",
       "setBy": "gm",
-      "transitions": [
-        [
-          "none",
-          "agreed"
-        ]
-      ]
+      "transitions": [["none", "agreed"]]
     },
     {
       "id": "recall-witnessed",
       "label": "Mabel saw the rats recalled",
-      "values": [
-        "no",
-        "yes"
-      ],
+      "values": ["no", "yes"],
       "initial": "no",
       "visibility": "gm",
       "setBy": "gm",
-      "transitions": [
-        [
-          "no",
-          "yes"
-        ]
-      ]
+      "transitions": [["no", "yes"]]
     },
     {
       "id": "hens",
       "label": "Brass hens",
-      "values": [
-        "raised",
-        "middle",
-        "middle-left",
-        "released",
-        "broken"
-      ],
+      "values": ["raised", "middle", "middle-left", "released", "broken"],
       "initial": "raised",
       "visibility": "gm",
       "setBy": "authored",
       "transitions": [
-        [
-          "raised",
-          "middle"
-        ],
-        [
-          "middle",
-          "middle-left"
-        ],
-        [
-          "middle-left",
-          "released"
-        ],
-        [
-          "raised",
-          "released"
-        ],
-        [
-          "middle",
-          "raised"
-        ],
-        [
-          "middle-left",
-          "raised"
-        ],
-        [
-          "raised",
-          "broken"
-        ],
-        [
-          "middle",
-          "broken"
-        ],
-        [
-          "middle-left",
-          "broken"
-        ]
+        ["raised", "middle"],
+        ["middle", "middle-left"],
+        ["middle-left", "released"],
+        ["raised", "released"],
+        ["middle", "raised"],
+        ["middle-left", "raised"],
+        ["raised", "broken"],
+        ["middle", "broken"],
+        ["middle-left", "broken"]
       ]
     },
     {
       "id": "box-lock",
       "label": "Box lock",
-      "values": [
-        "intact",
-        "jammed"
-      ],
+      "values": ["intact", "jammed"],
       "initial": "intact",
       "visibility": "gm",
       "setBy": "authored",
-      "transitions": [
-        [
-          "intact",
-          "jammed"
-        ]
-      ]
+      "transitions": [["intact", "jammed"]]
     },
     {
       "id": "chest-key",
       "label": "Brass key in the chest",
-      "values": [
-        "in-lips",
-        "dropped"
-      ],
+      "values": ["in-lips", "dropped"],
       "initial": "in-lips",
       "visibility": "gm",
       "setBy": "authored",
-      "transitions": [
-        [
-          "in-lips",
-          "dropped"
-        ]
-      ]
+      "transitions": [["in-lips", "dropped"]]
     },
     {
       "id": "chest-fed",
       "label": "Chest fed",
-      "values": [
-        "hungry",
-        "fed-once",
-        "fed-twice"
-      ],
+      "values": ["hungry", "fed-once", "fed-twice"],
       "initial": "hungry",
       "visibility": "gm",
       "setBy": "authored",
       "transitions": [
-        [
-          "hungry",
-          "fed-once"
-        ],
-        [
-          "fed-once",
-          "fed-twice"
-        ]
+        ["hungry", "fed-once"],
+        ["fed-once", "fed-twice"]
       ]
     },
     {
       "id": "chest-grip",
       "label": "Chest's grip",
-      "values": [
-        "none",
-        "holding"
-      ],
+      "values": ["none", "holding"],
       "initial": "none",
       "visibility": "gm",
       "setBy": "gm",
       "transitions": [
-        [
-          "none",
-          "holding"
-        ],
-        [
-          "holding",
-          "none"
-        ]
+        ["none", "holding"],
+        ["holding", "none"]
       ]
     },
     {
       "id": "chest-hoard",
       "label": "Chest's swallowed hoard",
-      "values": [
-        "swallowed",
-        "coughed-up",
-        "collected"
-      ],
+      "values": ["swallowed", "coughed-up", "collected"],
       "initial": "swallowed",
       "visibility": "gm",
       "setBy": "authored",
       "transitions": [
-        [
-          "swallowed",
-          "coughed-up"
-        ],
-        [
-          "coughed-up",
-          "collected"
-        ]
+        ["swallowed", "coughed-up"],
+        ["coughed-up", "collected"]
       ]
     },
     {
       "id": "stew-pot",
       "label": "Mabel's stew pot",
-      "values": [
-        "in-kitchen",
-        "lent"
-      ],
+      "values": ["in-kitchen", "lent"],
       "initial": "in-kitchen",
       "visibility": "gm",
       "setBy": "authored",
-      "transitions": [
-        [
-          "in-kitchen",
-          "lent"
-        ]
-      ]
+      "transitions": [["in-kitchen", "lent"]]
     },
     {
       "id": "rescue-fee",
       "label": "Rescue fee (20 gp)",
-      "values": [
-        "unpaid",
-        "paid"
-      ],
+      "values": ["unpaid", "paid"],
       "initial": "unpaid",
       "visibility": "party",
       "setBy": "authored",
-      "transitions": [
-        [
-          "unpaid",
-          "paid"
-        ]
-      ]
+      "transitions": [["unpaid", "paid"]]
     },
     {
       "id": "pest-fee",
       "label": "Pest control fee (5 gp)",
-      "values": [
-        "unpaid",
-        "paid"
-      ],
+      "values": ["unpaid", "paid"],
       "initial": "unpaid",
       "visibility": "party",
       "setBy": "authored",
-      "transitions": [
-        [
-          "unpaid",
-          "paid"
-        ]
-      ]
+      "transitions": [["unpaid", "paid"]]
     },
     {
       "id": "job-closed",
       "label": "Job settled",
-      "values": [
-        "no",
-        "leaving",
-        "staying"
-      ],
+      "values": ["no", "leaving", "staying"],
       "initial": "no",
       "visibility": "gm",
       "setBy": "gm",
       "transitions": [
-        [
-          "no",
-          "leaving"
-        ],
-        [
-          "no",
-          "staying"
-        ]
+        ["no", "leaving"],
+        ["no", "staying"]
       ]
     }
   ],
@@ -544,10 +281,7 @@
             }
           },
           {
-            "state-is": [
-              "edmund-bonds",
-              "untied"
-            ]
+            "state-is": ["edmund-bonds", "untied"]
           }
         ]
       }
@@ -564,32 +298,20 @@
               {
                 "any": [
                   {
-                    "state-is": [
-                      "cellar-seal",
-                      "plugged"
-                    ]
+                    "state-is": ["cellar-seal", "plugged"]
                   },
                   {
-                    "state-is": [
-                      "cellar-seal",
-                      "mortared"
-                    ]
+                    "state-is": ["cellar-seal", "mortared"]
                   }
                 ]
               },
               {
                 "any": [
                   {
-                    "state-is": [
-                      "cellar-rats",
-                      "fled"
-                    ]
+                    "state-is": ["cellar-rats", "fled"]
                   },
                   {
-                    "state-is": [
-                      "cellar-rats",
-                      "recalled"
-                    ]
+                    "state-is": ["cellar-rats", "recalled"]
                   }
                 ]
               }
@@ -598,16 +320,10 @@
           {
             "all": [
               {
-                "state-is": [
-                  "cellar-rats",
-                  "recalled"
-                ]
+                "state-is": ["cellar-rats", "recalled"]
               },
               {
-                "state-is": [
-                  "oswald-terms",
-                  "truce"
-                ]
+                "state-is": ["oswald-terms", "truce"]
               }
             ]
           }
@@ -630,28 +346,16 @@
       "when": {
         "all": [
           {
-            "state-is": [
-              "job-closed",
-              "staying"
-            ]
+            "state-is": ["job-closed", "staying"]
           },
           {
-            "state-is": [
-              "rescue-fee",
-              "paid"
-            ]
+            "state-is": ["rescue-fee", "paid"]
           },
           {
-            "state-is": [
-              "oswald-terms",
-              "truce"
-            ]
+            "state-is": ["oswald-terms", "truce"]
           },
           {
-            "state-is": [
-              "scraps-deal",
-              "agreed"
-            ]
+            "state-is": ["scraps-deal", "agreed"]
           }
         ]
       },
@@ -663,29 +367,17 @@
         "all": [
           {
             "not": {
-              "state-is": [
-                "job-closed",
-                "no"
-              ]
+              "state-is": ["job-closed", "no"]
             }
           },
           {
-            "state-is": [
-              "rescue-fee",
-              "paid"
-            ]
+            "state-is": ["rescue-fee", "paid"]
           },
           {
-            "state-is": [
-              "oswald-whereabouts",
-              "fled"
-            ]
+            "state-is": ["oswald-whereabouts", "fled"]
           },
           {
-            "object-state": [
-              "strongroom-panel",
-              "open"
-            ]
+            "object-state": ["strongroom-panel", "open"]
           }
         ]
       },
@@ -697,23 +389,14 @@
         "all": [
           {
             "not": {
-              "state-is": [
-                "job-closed",
-                "no"
-              ]
+              "state-is": ["job-closed", "no"]
             }
           },
           {
-            "state-is": [
-              "rescue-fee",
-              "paid"
-            ]
+            "state-is": ["rescue-fee", "paid"]
           },
           {
-            "state-is": [
-              "oswald-whereabouts",
-              "fled"
-            ]
+            "state-is": ["oswald-whereabouts", "fled"]
           }
         ]
       },
@@ -725,17 +408,11 @@
         "all": [
           {
             "not": {
-              "state-is": [
-                "job-closed",
-                "no"
-              ]
+              "state-is": ["job-closed", "no"]
             }
           },
           {
-            "state-is": [
-              "rescue-fee",
-              "paid"
-            ]
+            "state-is": ["rescue-fee", "paid"]
           },
           {
             "any": [
@@ -744,32 +421,20 @@
                   {
                     "any": [
                       {
-                        "state-is": [
-                          "cellar-seal",
-                          "plugged"
-                        ]
+                        "state-is": ["cellar-seal", "plugged"]
                       },
                       {
-                        "state-is": [
-                          "cellar-seal",
-                          "mortared"
-                        ]
+                        "state-is": ["cellar-seal", "mortared"]
                       }
                     ]
                   },
                   {
                     "any": [
                       {
-                        "state-is": [
-                          "cellar-rats",
-                          "fled"
-                        ]
+                        "state-is": ["cellar-rats", "fled"]
                       },
                       {
-                        "state-is": [
-                          "cellar-rats",
-                          "recalled"
-                        ]
+                        "state-is": ["cellar-rats", "recalled"]
                       }
                     ]
                   }
@@ -778,16 +443,10 @@
               {
                 "all": [
                   {
-                    "state-is": [
-                      "cellar-rats",
-                      "recalled"
-                    ]
+                    "state-is": ["cellar-rats", "recalled"]
                   },
                   {
-                    "state-is": [
-                      "oswald-terms",
-                      "truce"
-                    ]
+                    "state-is": ["oswald-terms", "truce"]
                   }
                 ]
               }
@@ -803,17 +462,11 @@
         "all": [
           {
             "not": {
-              "state-is": [
-                "job-closed",
-                "no"
-              ]
+              "state-is": ["job-closed", "no"]
             }
           },
           {
-            "state-is": [
-              "rescue-fee",
-              "paid"
-            ]
+            "state-is": ["rescue-fee", "paid"]
           },
           {
             "not": {
@@ -823,32 +476,20 @@
                     {
                       "any": [
                         {
-                          "state-is": [
-                            "cellar-seal",
-                            "plugged"
-                          ]
+                          "state-is": ["cellar-seal", "plugged"]
                         },
                         {
-                          "state-is": [
-                            "cellar-seal",
-                            "mortared"
-                          ]
+                          "state-is": ["cellar-seal", "mortared"]
                         }
                       ]
                     },
                     {
                       "any": [
                         {
-                          "state-is": [
-                            "cellar-rats",
-                            "fled"
-                          ]
+                          "state-is": ["cellar-rats", "fled"]
                         },
                         {
-                          "state-is": [
-                            "cellar-rats",
-                            "recalled"
-                          ]
+                          "state-is": ["cellar-rats", "recalled"]
                         }
                       ]
                     }
@@ -857,16 +498,10 @@
                 {
                   "all": [
                     {
-                      "state-is": [
-                        "cellar-rats",
-                        "recalled"
-                      ]
+                      "state-is": ["cellar-rats", "recalled"]
                     },
                     {
-                      "state-is": [
-                        "oswald-terms",
-                        "truce"
-                      ]
+                      "state-is": ["oswald-terms", "truce"]
                     }
                   ]
                 }
@@ -883,24 +518,15 @@
       "id": "cellar-rats-fight",
       "name": "Rats in the cask cellar",
       "locationId": "copper-hen",
-      "foes": [
-        "cellar-rat-1",
-        "cellar-rat-2"
-      ],
+      "foes": ["cellar-rat-1", "cellar-rat-2"],
       "retreat": {
         "whenDownAtLeastPercent": 50,
         "toRegion": "receiving-hall"
       },
       "onEnd": [
         {
-          "when": [
-            "victory",
-            "foes-fled"
-          ],
-          "setState": [
-            "cellar-rats",
-            "fled"
-          ]
+          "when": ["victory", "foes-fled"],
+          "setState": ["cellar-rats", "fled"]
         }
       ],
       "gmNotes": "Two giant rats raid the cask cellar (pages 6 and 14). They fight only when cornered or attacked; once half or more are down the survivors disengage and flee east. Driving them off does not stop the thefts for good: Oswald can send more until the gap is sealed or he recalls them.",

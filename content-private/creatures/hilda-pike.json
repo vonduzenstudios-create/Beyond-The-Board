@@ -18,9 +18,7 @@
       "accent": "#c0c0c0",
       "skin": "#d9a87e"
     },
-    "accessories": [
-      "shield"
-    ],
+    "accessories": ["shield"],
     "effects": []
   },
   "abilities": {

@@ -3,7 +3,7 @@ import { downTheHatch, takeTheJob } from './route';
 import { Steps, table } from './table';
 
 /**
- * The cellar rat fight (engine combat, ADR 0033): two giant rats in the cask cellar, Hilda on the
+ * The cellar rat fight (engine combat, ADR 0034): two giant rats in the cask cellar, Hilda on the
  * hero's side, survivors flee east once half are down, and the fight sets "cellar-rats" to "fled".
  */
 async function inTheCellar() {
