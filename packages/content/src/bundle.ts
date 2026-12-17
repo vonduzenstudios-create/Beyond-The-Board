@@ -484,6 +484,79 @@ function checkAdventure(
   }
   checkAdventureExtras(adventure, entityIds, maps, problems);
   checkDeclaredState(adventure, entityIds, problems);
+  checkEncounters(adventure, creatures, maps, problems);
+}
+
+/**
+ * Encounters (ADR 0035): foes are placed creatures in the encounter's location with combat
+ * numbers, each in one encounter at most and never a party character; a retreat names a region
+ * of that location.
+ */
+function checkEncounters(
+  adventure: Adventure,
+  creatures: ReadonlyMap<string, CreatureTemplate>,
+  maps: ReadonlyMap<string, ReturnType<typeof buildGridMap>>,
+  problems: ContentProblem[],
+): void {
+  if (adventure.encounters.length === 0) return;
+  const path = `adventures/${adventure.id}`;
+  if (adventure.schemaVersion < 2)
+    problems.push({ path, message: 'encounters need schemaVersion 2' });
+  const placements = new Map(
+    adventure.placements.map((placement) => [placement.entityId, placement]),
+  );
+  const ids = new Set<string>();
+  const fighting = new Map<string, string>();
+  for (const encounter of adventure.encounters) {
+    const at = `${path}/encounters/${encounter.id}`;
+    if (ids.has(encounter.id)) problems.push({ path: at, message: 'encounter id is used twice' });
+    ids.add(encounter.id);
+    const map = maps.get(encounter.locationId);
+    if (!adventure.locations.some((location) => location.id === encounter.locationId)) {
+      problems.push({ path: at, message: `unknown location "${encounter.locationId}"` });
+    }
+    for (const foe of encounter.foes) {
+      const placement = placements.get(foe);
+      if (!placement) {
+        problems.push({ path: at, message: `foe "${foe}" is not placed` });
+        continue;
+      }
+      if (placement.locationId !== encounter.locationId) {
+        problems.push({ path: at, message: `foe "${foe}" is placed in another location` });
+      }
+      if (placement.faction === 'party') {
+        problems.push({ path: at, message: `foe "${foe}" is a party character` });
+      }
+      const template = creatures.get(placement.templateId);
+      if (template && !template.combat && !template.character) {
+        problems.push({
+          path: at,
+          message: `foe "${foe}" (${template.id}) has no combat numbers: give its template a combat stat block`,
+        });
+      }
+      const other = fighting.get(foe);
+      if (other)
+        problems.push({ path: at, message: `foe "${foe}" is also in encounter "${other}"` });
+      fighting.set(foe, encounter.id);
+    }
+    for (const end of encounter.onEnd) {
+      const [id, value] = end.setState;
+      const variable = adventure.state.find((candidate) => candidate.id === id);
+      if (!variable?.values.includes(value)) {
+        problems.push({ path: at, message: `onEnd sets unknown state "${id}" = "${value}"` });
+      }
+    }
+    if (
+      encounter.retreat &&
+      map &&
+      !map.regions.some((region) => region.id === encounter.retreat!.toRegion)
+    ) {
+      problems.push({
+        path: at,
+        message: `retreat region "${encounter.retreat.toRegion}" is not in the location`,
+      });
+    }
+  }
 }
 
 /**

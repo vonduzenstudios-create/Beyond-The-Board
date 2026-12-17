@@ -4,6 +4,7 @@ import type { HandoutReader } from '../view-models/adventure';
 import type { CharacterSheet } from '../view-models/character';
 import type { CharacterChoiceModel } from '../view-models/character-choice';
 import type { GmSelectionModel } from '../view-models/gm-selection';
+import type { CombatModel } from '../view-models/combat';
 import type { PlayModel } from '../view-models/play';
 import type { UiState } from '../view-models/ui-state';
 import type { VoiceModel } from '../view-models/voice';
@@ -28,6 +29,8 @@ export interface AppProps {
   readonly actions: HudActions;
   readonly keyBindings: readonly KeyBinding[];
   readonly play: PlayModel;
+  /** The fight (ADR 0035); absent where the host offers no combat. */
+  readonly combat?: CombatModel;
   /** Your character's card, once the view says which character is yours. */
   readonly character: ReadonlySignal<CharacterSheet | undefined>;
   /** Starts over with the adventure picked (R7), or the current one. */
@@ -46,6 +49,7 @@ export function App({
   actions,
   keyBindings,
   play,
+  combat,
   character,
   newGame,
   voice,
@@ -72,6 +76,7 @@ export function App({
         <PlayPanel
           ui={ui}
           play={play}
+          combat={combat}
           character={character.value}
           newGame={newGame}
           handouts={handouts}

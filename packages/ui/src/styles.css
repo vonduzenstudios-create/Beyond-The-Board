@@ -1091,3 +1091,83 @@ summary:focus-visible {
     max-height: 34vh;
   }
 }
+
+/* Combat (ADR 0035). */
+.combat {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  padding: 0.6rem;
+  border: 1px solid var(--warn);
+  border-radius: 10px;
+  background: rgba(255, 157, 138, 0.07);
+}
+.combat__title {
+  display: flex;
+  align-items: baseline;
+  gap: 0.6rem;
+  margin: 0;
+  font-size: 1.05rem;
+}
+.combat__status,
+.combat__hint,
+.combat__rules {
+  margin: 0;
+  font-size: 0.85rem;
+}
+.combat__hint,
+.combat__rules {
+  color: var(--ink-dim);
+}
+.combat__order {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.combat__row {
+  display: grid;
+  grid-template-columns: 2rem 1fr auto auto;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.2rem 0.35rem;
+  border-radius: 6px;
+  font-size: 0.9rem;
+}
+.combat__row--party .combat__name {
+  color: #9fd8a8;
+}
+.combat__row--foes .combat__name {
+  color: var(--warn);
+}
+.combat__row--active {
+  background: rgba(224, 178, 60, 0.18);
+  outline: 1px solid var(--accent);
+}
+.combat__row--out {
+  opacity: 0.55;
+}
+.combat__init {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  color: var(--ink-dim);
+}
+.combat__health {
+  font-size: 0.8rem;
+  color: var(--ink-dim);
+}
+.combat__turn {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+.combat__buttons {
+  display: flex;
+  gap: 0.4rem;
+  justify-content: flex-end;
+}
+.combat__stop {
+  align-self: flex-start;
+}

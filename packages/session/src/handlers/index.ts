@@ -3,6 +3,15 @@ import { changeCampaignSettings } from './change-campaign-settings';
 import { correctCharacterResource } from './character-resources';
 import { chooseCharacter } from './choose-character';
 import {
+  autoRollCombat,
+  combatAttack,
+  combatDash,
+  endEncounter,
+  endTurn,
+  rollCombat,
+  startEncounter,
+} from './combat';
+import {
   commitCheck,
   declineIntent,
   requestClarification,
@@ -66,6 +75,13 @@ const COMMANDS: { readonly [T in CommandType]: CommandDefinition<T> } = {
   ExpirePresentation: expirePresentation,
   HandleDisconnect: handleDisconnect,
   CorrectCharacterResource: correctCharacterResource,
+  StartEncounter: startEncounter,
+  CombatAttack: combatAttack,
+  CombatDash: combatDash,
+  EndTurn: endTurn,
+  RollCombat: rollCombat,
+  EndEncounter: endEncounter,
+  AutoRollCombat: autoRollCombat,
 };
 
 export function definitionFor(command: Command): CommandDefinition<typeof command.type> {
