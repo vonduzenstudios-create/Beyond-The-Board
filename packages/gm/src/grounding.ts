@@ -11,7 +11,7 @@ import {
   type SessionState,
   type SessionWorld,
 } from '@btb/session';
-import { creatureName } from './context';
+import { creatureName, knownThings } from './context';
 import { possessionProblem } from './possession-prose';
 
 /**
@@ -74,14 +74,30 @@ export function groundingProblem(
     ),
   );
 
+  // What the audience already knows word for word (an NPC's told line, a found clue) is not news,
+  // and a word that also names something the party can see ("board", "gold") names that instead.
+  const unheard = withoutKnownText(world, state, record.actorId, prose, audience);
+  const seenWords = new Set(
+    world.adventure.objects
+      .filter(
+        (object) =>
+          object.locationId === actor.locationId &&
+          !objectConcealed(world, state, object) &&
+          isObjectVisibleToParty(world, state, object),
+      )
+      .flatMap(wordsFor),
+  );
+
   for (const object of world.adventure.objects) {
     if (object.locationId !== actor.locationId) continue;
     const words = wordsFor(object);
     if (words.length === 0) continue;
-    const named = new RegExp(`\\b${anyOf(words)}\\b`);
     const hidden = objectConcealed(world, state, object);
     if (hidden) {
-      if (named.test(prose)) return `It names ${object.id}, which the party has not found.`;
+      const own = words.filter((word) => !seenWords.has(word));
+      if (own.length > 0 && new RegExp(`\\b${anyOf(own)}\\b`).test(unheard)) {
+        return `It names ${object.id}, which the party has not found.`;
+      }
       continue;
     }
     if (!isObjectVisibleToParty(world, state, object) && !record.targetIds.includes(object.id)) {
@@ -153,4 +169,56 @@ function disguiseProblem(
 /** Whose knowledge counts for a narration heard by this audience. */
 export function holdersFor(audience: Holder): HolderKey[] {
   return audience.kind === 'party' ? ['party'] : ['party', `character:${audience.characterId}`];
+}
+
+/** A text's sentences, each with its closing punctuation and any closing quote. */
+function sentencesOf(text: string): string[] {
+  return text.match(/[^.!?]+(?:[.!?]+["”']?|$)/g) ?? [];
+}
+
+/**
+ * A sentence as said, split for comparing with what the audience knows: `body`, lower case and
+ * without a leading "Name:" tag, quotation marks or surrounding space, and `tag`, the text before
+ * that colon ('' if none). The tag is never exempt: it is grounded like any other prose, so
+ * "Behind the loose stone: <a known line>" still names the stone.
+ */
+function splitSentence(sentence: string): { tag: string; body: string } {
+  const said = sentence.toLowerCase().replace(/[’']/g, "'").trim();
+  const tagged = /^([a-z][a-z' -]{0,40}):\s*/.exec(said);
+  const tag = tagged ? tagged[1]! : '';
+  const body = (tagged ? said.slice(tagged[0].length) : said)
+    .replace(/^["“”']+|["“”']+$/g, '')
+    .trim();
+  return { tag, body };
+}
+
+/**
+ * The prose without the sentences the audience already knows word for word: a whole sentence of
+ * a line an NPC told them, or of a clue they found (the slice, issue #95). Repeating an NPC's own
+ * line, which may mention gold or a box in passing, reveals nothing new. Only whole sentences are
+ * exempt: a sentence that embeds or extends a known one ("The hidden switch is under a loose
+ * stone." when the party knows "A loose stone.") is still checked. Known means known to this
+ * narration's audience: the party, or the party and the one character a private narration is for.
+ */
+function withoutKnownText(
+  world: SessionWorld,
+  state: SessionState,
+  actorId: string,
+  prose: string,
+  audience: Holder,
+): string {
+  const holder = audience.kind === 'character' ? audience.characterId : actorId;
+  const known = new Set(
+    knownThings(world, state, holder)
+      .filter((thing) => audience.kind === 'character' || thing.knownBy === 'party')
+      .flatMap((thing) => sentencesOf(thing.text).map((sentence) => splitSentence(sentence).body))
+      .filter((sentence) => sentence.length > 0),
+  );
+  return sentencesOf(prose)
+    .map((sentence) => {
+      const { tag, body } = splitSentence(sentence);
+      // A known line is dropped; whatever tags it stays and is checked.
+      return known.has(body) ? tag : sentence;
+    })
+    .join(' ');
 }

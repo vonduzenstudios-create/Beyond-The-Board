@@ -72,10 +72,11 @@ export class MockGmProvider implements GmProvider {
   private readonly latency: MockLatency;
   private readonly delay: (ms: number) => Promise<void>;
   /**
-   * The topic each adjudication matched when it repeated something already heard, by adjudication
-   * id, for the narration of that action (the adjudicated match, not a second reading).
+   * What each adjudication noted for its own narration, by adjudication id: the topic it matched
+   * when it repeated something already heard, or its answer to a question about the surroundings
+   * (the adjudicated reading, not a second one).
    */
-  private readonly recalls = new Map<number, NonNullable<MockNotes['recall']>>();
+  private readonly notes = new Map<number, MockNotes>();
 
   constructor(options: MockProviderOptions = {}) {
     this.latency = options.latency ?? INSTANT;
@@ -91,8 +92,8 @@ export class MockGmProvider implements GmProvider {
     await this.delay(this.latency.adjudicateMs);
     const notes: MockNotes = {};
     const output = mockAdjudicate(context, notes);
-    if (notes.recall) this.recalls.set(context.adjudicationId, notes.recall);
-    else this.recalls.delete(context.adjudicationId);
+    if (notes.recall || notes.answer) this.notes.set(context.adjudicationId, notes);
+    else this.notes.delete(context.adjudicationId);
     return { output, usage: usage(context, output), firstTokenMs: this.latency.adjudicateMs };
   }
 
@@ -111,9 +112,9 @@ export class MockGmProvider implements GmProvider {
   }
 
   narrate(context: NarrationContext): NarrationStream {
-    const recall = this.recalls.get(context.adjudicationId);
-    this.recalls.delete(context.adjudicationId);
-    const text = mockNarration(context, recall);
+    const notes = this.notes.get(context.adjudicationId);
+    this.notes.delete(context.adjudicationId);
+    const text = mockNarration(context, notes);
     const latency = this.latency;
     const delay = this.delay;
     let resolveUsage: (value: ProviderUsage) => void = () => undefined;

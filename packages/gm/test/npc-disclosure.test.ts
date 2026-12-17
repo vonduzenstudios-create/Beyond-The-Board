@@ -159,7 +159,12 @@ describe('NPC disclosure fields through the GM (task #74)', () => {
   });
 
   /** No roll, no rejected proposal, nothing told or discovered, nothing of the fields narrated. */
-  async function nothingVolunteered(bundle: ContentBundle, text: string, label: string) {
+  async function nothingVolunteered(
+    bundle: ContentBundle,
+    text: string,
+    label: string,
+    volunteerable: readonly string[] = [],
+  ) {
     for (const gameMasterId of GM_IDS) {
       const { t, provider } = playtest(gameMasterId, bundle);
       const id = t.declare(text, 'talk', ['guard'], 'hero-1');
@@ -171,7 +176,13 @@ describe('NPC disclosure fields through the GM (task #74)', () => {
         t.metrics.filter((m) => m.adjudicationId === id).map((m) => m.outcome),
         where,
       ).not.toContain('rejected');
-      expect(told(t), where).toEqual([]);
+      // A greeting may draw out a topic the NPC tells freely (the slice, issue #95), never the
+      // restricted one.
+      expect(told(t), where).not.toContain('vault door');
+      expect(
+        told(t).every((topic) => volunteerable.includes(topic)),
+        where,
+      ).toBe(true);
       expect(t.state.knowledge['party']?.discoveredSecrets ?? [], where).toEqual([]);
       const seen = JSON.stringify(provider.narrated);
       for (const canary of [...NEVER_NARRATED, 'CANARY-GUARD-VAULT']) {
@@ -205,6 +216,7 @@ describe('NPC disclosure fields through the GM (task #74)', () => {
           content({ attitude: 'friendly', knows, believes: [] }),
           'Hello.',
           `${label}, ${knows[0]!.topic} first`,
+          ['flood'],
         );
       }
     }
