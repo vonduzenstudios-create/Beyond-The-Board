@@ -776,7 +776,7 @@ function applyCreatureMoved(
 ): SessionState {
   const { entityId, to, fromRegions, toRegions, locationId } = event.payload;
   const placed = updateCreature(state, entityId, (creature) => ({ ...creature, position: to }));
-  // On its turn in a fight, a move spends movement (ADR 0034).
+  // On its turn in a fight, a move spends movement (ADR 0035).
   const turn = placed.encounter?.turn;
   const moved =
     turn && turn.creatureId === entityId

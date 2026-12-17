@@ -51,7 +51,7 @@ import type { CreatureRecord, EncounterRecord, SessionState } from './state';
 import { requireTemplate, type SessionWorld } from './world';
 
 /**
- * Minimal combat (ADR 0034): the session runs one authored encounter at a time. Players roll
+ * Minimal combat (ADR 0035): the session runs one authored encounter at a time. Players roll
  * their own Initiative, attack and damage through the same roll stage as checks (Roll button or
  * their own dice); everyone else is rolled virtually and acts by authored tactics in the same
  * batch, so the fight only ever waits for a player. Hit Points are the C5b record.

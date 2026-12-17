@@ -73,7 +73,7 @@ export interface Target {
 }
 
 export interface RollPrompt {
-  /** The check's adjudication; for a combat roll (ADR 0034), its roll id. */
+  /** The check's adjudication; for a combat roll (ADR 0035), its roll id. */
   readonly adjudicationId: number;
   /** A combat roll: Initiative, attack or damage, for this character. */
   readonly combat?: { readonly characterId: string; readonly rollId: number };
@@ -656,7 +656,7 @@ export function createPlayModel(deps: PlayDeps): PlayModel {
   const names = new Map<string, string>();
 
   const rollPrompt = computed<RollPrompt | null>(() => {
-    // A combat roll waiting for you comes first: the fight waits for it (ADR 0034).
+    // A combat roll waiting for you comes first: the fight waits for it (ADR 0035).
     const combatRoll = view()?.encounter?.roll;
     if (combatRoll?.yours) {
       return {

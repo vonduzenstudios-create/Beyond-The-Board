@@ -488,7 +488,7 @@ function checkAdventure(
 }
 
 /**
- * Encounters (ADR 0034): foes are placed creatures in the encounter's location with combat
+ * Encounters (ADR 0035): foes are placed creatures in the encounter's location with combat
  * numbers, each in one encounter at most and never a party character; a retreat names a region
  * of that location.
  */

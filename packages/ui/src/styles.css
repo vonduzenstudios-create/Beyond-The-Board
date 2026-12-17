@@ -1041,7 +1041,7 @@ summary:focus-visible {
   width: 3.5rem;
 }
 
-/* Combat (ADR 0034). */
+/* Combat (ADR 0035). */
 .combat {
   display: flex;
   flex-direction: column;

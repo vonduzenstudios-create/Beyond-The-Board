@@ -114,7 +114,7 @@ model's chips); the session decides what that action does.
 - Time: commands are submitted with the host's clock (`submit(issuer, command, at)`); the session
   never reads a clock. `dueTimers(state, now)` lists the system commands whose deadlines passed and
   the host submits them on `tick()`.
-- Combat (_implemented_ for one authored fight at a time, ADR 0034, protocol 17): `encounter` in
+- Combat (_implemented_ for one authored fight at a time, ADR 0035, protocol 17): `encounter` in
   state holds combatants, Initiative order, the current turn (movement left, action used) and the
   one pending combat roll. `packages/session/src/combat.ts` runs Initiative, turns and automated
   foes and companions in the batch of the command that reached them, so the session only ever
@@ -207,7 +207,7 @@ browser. The Claude provider, the durable spend ledger and the client's WebSocke
 
 Physical dice in play (a development-only d20 prototype exists: `dice-lab.html`, ADR 0025; the
 development character gallery is `characters.html`, C5a+), rules
-engine, full combat (a minimal fight exists, ADR 0034),
+engine, full combat (a minimal fight exists, ADR 0035),
 first person, voice, VR UI panels, VR board manipulation, content secrecy split at build time.
 See `docs/ROADMAP.md`.
 

@@ -205,7 +205,7 @@ export async function bootstrap({
       : undefined,
   });
 
-  // The fight (ADR 0034): its panel and a click on a foe both go through this model.
+  // The fight (ADR 0035): its panel and a click on a foe both go through this model.
   const combat = createCombatModel({ ui, submit: (command) => client.submit(command) });
 
   // Input. Clicking a door or feature toggles it as a target, like its chip (the play model is

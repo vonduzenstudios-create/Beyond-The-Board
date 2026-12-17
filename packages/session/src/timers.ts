@@ -9,7 +9,7 @@ import { activeAdjudication, type SessionState } from './state';
  */
 export function dueTimers(state: SessionState, now: number): Command[] {
   const due: Command[] = [];
-  // A combat roll left too long is rolled virtually (ADR 0034), like a check's.
+  // A combat roll left too long is rolled virtually (ADR 0035), like a check's.
   const roll = state.encounter?.roll;
   if (roll && roll.deadlineAt !== null && now >= roll.deadlineAt) {
     due.push({

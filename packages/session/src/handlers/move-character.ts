@@ -37,7 +37,7 @@ function obstacles(world: SessionWorld, state: SessionState, mover: CreatureReco
   const here = Object.values(state.creatures).filter(
     (other) => other.locationId === mover.locationId,
   );
-  // A creature at 0 Hit Points can be moved through but not stopped on (ADR 0034).
+  // A creature at 0 Hit Points can be moved through but not stopped on (ADR 0035).
   const occupancy = occupancyFor(
     occupantOf(mover, []),
     here
@@ -53,7 +53,7 @@ function obstacles(world: SessionWorld, state: SessionState, mover: CreatureReco
 
 /**
  * In a fight, a combatant moves only on its turn, with nothing waiting to be rolled, and no
- * farther than the movement it has left (ADR 0034). Undefined when the move may go ahead.
+ * farther than the movement it has left (ADR 0035). Undefined when the move may go ahead.
  */
 function combatMoveProblem(
   world: SessionWorld,

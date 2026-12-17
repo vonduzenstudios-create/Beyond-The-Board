@@ -80,7 +80,7 @@ export function checkInvariants(
   // Departed NPCs (R8 engine fixes): NPCs the adventure lets depart, gone from the board.
   for (const [id, record] of Object.entries(state.departed ?? {})) {
     const placement = world.adventure.placements.find((candidate) => candidate.entityId === id);
-    // A foe that fled its encounter by the authored retreat also leaves the scene (ADR 0034).
+    // A foe that fled its encounter by the authored retreat also leaves the scene (ADR 0035).
     const fled =
       state.encounter?.combatants.some((c) => c.creatureId === id && c.fled) === true ||
       world.adventure.encounters.some((e) => e.retreat !== undefined && e.foes.includes(id));
@@ -231,7 +231,7 @@ export function checkInvariants(
 
   // Sequence and ledger.
   problems.push(...ledgerProblems(ledger, playerIds, state.lastSeq));
-  // Combat (ADR 0034): one authored encounter, its combatants known, its turn and roll theirs.
+  // Combat (ADR 0035): one authored encounter, its combatants known, its turn and roll theirs.
   const encounter = state.encounter;
   if (encounter) {
     const authored = world.adventure.encounters.find((e) => e.id === encounter.encounterId);

@@ -81,7 +81,7 @@ export class MiniatureView {
     this.setDown(creature.down === true);
   }
 
-  /** At 0 Hit Points (ADR 0034) the figure lies on its side on its base. */
+  /** At 0 Hit Points (ADR 0035) the figure lies on its side on its base. */
   setDown(down: boolean): void {
     this.figure.root.rotation.z = down ? Math.PI / 2 : 0;
     this.figure.root.position.y = down ? 0.12 + 0.25 * this.size : 0.12;

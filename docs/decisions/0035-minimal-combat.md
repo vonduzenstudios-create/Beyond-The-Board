@@ -1,4 +1,4 @@
-# ADR 0034: Minimal combat for the first playable slice
+# ADR 0035: Minimal combat for the first playable slice
 
 Status: **Accepted** (owner goal for the first playable slice, task #95, approved by Matthew on
 2026-12-16 23:34Z: "have a mock combat"). Implemented for slice part S4: one authored fight with

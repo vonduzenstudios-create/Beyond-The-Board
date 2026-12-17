@@ -28,7 +28,7 @@ export interface AppProps {
   readonly actions: HudActions;
   readonly keyBindings: readonly KeyBinding[];
   readonly play: PlayModel;
-  /** The fight (ADR 0034); absent where the host offers no combat. */
+  /** The fight (ADR 0035); absent where the host offers no combat. */
   readonly combat?: CombatModel;
   /** Your character's card, once the view says which character is yours. */
   readonly character: ReadonlySignal<CharacterSheet | undefined>;

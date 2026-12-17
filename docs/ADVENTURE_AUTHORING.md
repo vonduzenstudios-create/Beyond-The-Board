@@ -122,7 +122,7 @@ The first pilot review found each of these missing or contradictory. Check every
 | Rescue or escort                        | `escort` consequence, placement `escort` settings      | Implemented (R6)  |
 | Quests, rewards, endings                | `objectives`, `endings`, custody of reward items       | Implemented (R2)  |
 | Handouts                                | `handouts/<id>.md`                                     | Implemented (R7)  |
-| One small fight, foes' stat blocks      | `encounters`, template `combat` block (ADR 0034)       | Implemented (S4)  |
+| One small fight, foes' stat blocks      | `encounters`, template `combat` block (ADR 0035)       | Implemented (S4)  |
 | Other stat block traits, big fights     | GM notes with provenance until phases 6 and 7          | Later             |
 | Timelines, deadlines                    | GM notes until the clock exists                        | Later             |
 
@@ -665,7 +665,7 @@ A party slot may offer other characters besides its authored default (schema ver
 Options must be public `character` templates of the same footprint as the default. Write the
 module for any of them: check DCs and NPC lines should not assume the default's skills or name.
 
-### 4.8e A small fight (implemented, slice S4, ADR 0034)
+### 4.8e A small fight (implemented, slice S4, ADR 0035)
 
 A foe needs combat numbers. A built character derives them from its character section; any other
 template gets a `combat` stat block, values as written in the manuscript:
@@ -707,7 +707,7 @@ Then list the fight in `adventure.json`:
   like a departure (4.8c). `onEnd` sets declared state for the listed outcomes (`victory`,
   `foes-fled`, `defeat`, `stopped`) when the state's transitions allow it.
 - Stat blocks deal their average damage. Anything else on the stat block (spells, reactions,
-  healing) stays in GM notes: see ADR 0034 for what combat leaves out.
+  healing) stays in GM notes: see ADR 0035 for what combat leaves out.
 
 ### 4.9 Consequences
 

@@ -15,7 +15,7 @@ export interface PlayPanelProps {
   readonly ui: UiState;
   readonly play: PlayModel;
   readonly character: CharacterSheet | undefined;
-  /** The fight, when there is one (ADR 0034). */
+  /** The fight, when there is one (ADR 0035). */
   readonly combat?: CombatModel | undefined;
   /** Starts over from the beginning, back to choosing a GM: the adventure picked, or this one. */
   readonly newGame: (adventureId?: string) => void;

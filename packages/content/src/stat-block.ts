@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { NonEmptyTextSchema } from './common';
 
 /**
- * One attack in a stat block (ADR 0034): its attack bonus and the average damage the stat block
+ * One attack in a stat block (ADR 0035): its attack bonus and the average damage the stat block
  * states, which combat always deals ("Use average damage for speed"). A melee attack has a reach,
  * a ranged attack a range.
  */
@@ -54,7 +54,7 @@ export const StatBlockAttackSchema = z
 export type StatBlockAttack = z.infer<typeof StatBlockAttackSchema>;
 
 /**
- * The combat numbers of a stat block (ADR 0034): Armor Class, Hit Point maximum, the Initiative
+ * The combat numbers of a stat block (ADR 0035): Armor Class, Hit Point maximum, the Initiative
  * modifier and its attacks, as the module writes them, with the template's provenance. A creature
  * with a `character` section derives these instead and must not have one.
  */

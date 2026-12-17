@@ -9,7 +9,7 @@ const HEALTH: Readonly<Record<CombatantRow['health'], string>> = {
 };
 
 /**
- * The fight (ADR 0034): Initiative order with health, whose turn it is, and on your turn your
+ * The fight (ADR 0035): Initiative order with health, whose turn it is, and on your turn your
  * attacks, Dash and End turn. Rolls use the ordinary roll panel. Click a foe on the board, or a
  * name here, to attack it with the chosen attack.
  */

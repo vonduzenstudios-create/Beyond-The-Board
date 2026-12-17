@@ -65,7 +65,7 @@ export const CreatureViewSchema = z.object({
    * table sees it (shared storytelling); the limits come from content.
    */
   expended: ExpendedResourcesSchema.optional(),
-  /** At 0 Hit Points (combat, ADR 0034): dead for a monster, Unconscious for anyone else. */
+  /** At 0 Hit Points (combat, ADR 0035): dead for a monster, Unconscious for anyone else. */
   down: z.boolean().optional(),
 });
 export type CreatureView = z.infer<typeof CreatureViewSchema>;
@@ -200,7 +200,7 @@ export const TranscriptItemSchema = z.discriminatedUnion('kind', [
     to: z.number().int().min(0).max(EXPENDED_MAX),
     maximum: z.number().int().min(0).max(EXPENDED_MAX),
   }),
-  /** An encounter started or ended (ADR 0034). */
+  /** An encounter started or ended (ADR 0035). */
   z.object({
     kind: z.literal('encounter'),
     encounterId: ContentIdSchema,
@@ -239,7 +239,7 @@ export const TranscriptItemSchema = z.discriminatedUnion('kind', [
 export type TranscriptItem = z.infer<typeof TranscriptItemSchema>;
 
 /**
- * The fight under way, as one player sees it (ADR 0034). Foes show how hurt they look, never
+ * The fight under way, as one player sees it (ADR 0035). Foes show how hurt they look, never
  * their Hit Points; the party's side shows exact Hit Points.
  */
 export const EncounterViewSchema = z.object({
@@ -362,7 +362,7 @@ export const PlayerViewSchema = z.object({
       seq: z.number().int().positive().optional(),
     }),
   ),
-  /** The fight under way (ADR 0034); absent or null outside combat. */
+  /** The fight under way (ADR 0035); absent or null outside combat. */
   encounter: EncounterViewSchema.nullable().optional(),
   /** Actions, rolls and room descriptions you received, oldest first, by event sequence. */
   transcript: z.array(

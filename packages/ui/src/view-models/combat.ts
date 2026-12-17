@@ -11,7 +11,7 @@ import { computed, signal, type ReadonlySignal } from '@preact/signals-core';
 import type { UiState } from './ui-state';
 
 /**
- * The fight as the combat panel shows it (ADR 0034): Initiative order with how hurt everyone
+ * The fight as the combat panel shows it (ADR 0035): Initiative order with how hurt everyone
  * looks, whose turn it is, your attacks and the buttons for your turn. The session decides every
  * outcome; this only offers choices and sends them. DOM-free, like the play model.
  */

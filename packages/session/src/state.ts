@@ -275,7 +275,7 @@ export const TranscriptEntrySchema = z.object({
 export type TranscriptEntry = z.infer<typeof TranscriptEntrySchema>;
 
 /**
- * The fight under way (ADR 0034). Hit Points live on the creatures (`expended`, C5b); whether a
+ * The fight under way (ADR 0035). Hit Points live on the creatures (`expended`, C5b); whether a
  * combatant is down is always derived from them, so a correction that heals someone brings them
  * back into the fight.
  */
@@ -385,7 +385,7 @@ export const SessionStateSchema = z.object({
   /** Saves from before the transcript existed start with an empty one. */
   transcript: z.array(TranscriptEntrySchema).default([]),
   timing: AdjudicationTimingSchema,
-  /** The fight under way (ADR 0034). Absent in saves from before combat. */
+  /** The fight under way (ADR 0035). Absent in saves from before combat. */
   encounter: EncounterRecordSchema.nullable().default(null),
   /** Encounters that have ended, in order; an ended encounter never starts again. */
   encountersEnded: z

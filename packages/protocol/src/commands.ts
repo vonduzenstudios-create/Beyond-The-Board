@@ -288,7 +288,7 @@ export const HandleDisconnectCommandSchema = command(
   z.object({ playerId: RuntimeIdSchema }),
 );
 
-// Combat (ADR 0034).
+// Combat (ADR 0035).
 
 /**
  * Starts an authored encounter. A player names the character who starts it (aggression) and may

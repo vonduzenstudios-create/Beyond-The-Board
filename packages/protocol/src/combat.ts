@@ -3,7 +3,7 @@ import { DamageTypeSchema, DiceRequestSchema, RawDieSchema, RollMethodSchema } f
 import { z } from 'zod';
 
 /**
- * Shapes shared by combat commands, events and views (ADR 0034). An encounter is one authored
+ * Shapes shared by combat commands, events and views (ADR 0035). An encounter is one authored
  * fight; a roll is identified by the sequence number of the event that requested it.
  */
 export const CombatSideSchema = z.enum(['party', 'foes']);

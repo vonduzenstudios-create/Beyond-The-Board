@@ -80,7 +80,7 @@ export class BoardInteraction implements PointerIntentHandlers {
     }
     if (pick.kind === 'creature') {
       const creature = view.creatures.find((c) => c.entityId === pick.entityId);
-      // On your turn in a fight, a click on a foe attacks it with the chosen attack (ADR 0034).
+      // On your turn in a fight, a click on a foe attacks it with the chosen attack (ADR 0035).
       const foe = view.encounter?.combatants.find(
         (c) => c.creatureId === pick.entityId && c.side === 'foes' && c.status === 'fighting',
       );

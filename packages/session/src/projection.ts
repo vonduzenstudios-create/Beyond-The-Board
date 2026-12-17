@@ -300,7 +300,7 @@ export function projectForPlayer(
 }
 
 /**
- * The fight as one player sees it (ADR 0034): the party's side with exact Hit Points and Armor
+ * The fight as one player sees it (ADR 0035): the party's side with exact Hit Points and Armor
  * Class, foes only as hurt as they look (Bloodied is half or fewer, SRD 5.2.1 p. 16).
  */
 function encounterView(world: SessionWorld, state: SessionState, playerId: string): EncounterView {

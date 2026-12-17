@@ -50,7 +50,7 @@ Mock combat for the first playable slice (2026-12-16, task #95, part S4, part of
 brought forward): one authored fight at a time with Initiative, turns, movement by Speed, the
 Attack action through the roll prompt, damage and Hit Points (the C5b record), authored retreat
 and an end that can set adventure state; foes and companions act automatically. **Implemented**,
-see ADR 0034 and `docs/RULES_COVERAGE.md`. Death saves, conditions, spells, reactions and other
+see ADR 0035 and `docs/RULES_COVERAGE.md`. Death saves, conditions, spells, reactions and other
 actions stay in phase 7, which is otherwise unchanged.
 
 Interim voice for playtesting (2026-12-15, owner request): the browser reads narration, character

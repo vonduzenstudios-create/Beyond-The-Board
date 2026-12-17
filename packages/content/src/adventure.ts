@@ -489,7 +489,7 @@ export const EndingSchema = z.object({
 export type Ending = z.infer<typeof EndingSchema>;
 
 /**
- * A fight the module plans (ADR 0034): who the foes are, where, and their authored tactics. It
+ * A fight the module plans (ADR 0035): who the foes are, where, and their authored tactics. It
  * starts when a player attacks or the GM calls for Initiative, and runs once. Version 2.
  */
 export const EncounterSchema = z.strictObject({
@@ -591,7 +591,7 @@ export const AdventureSchema = z.object({
   endings: z.array(EndingSchema).default([]),
   /** Version 2. Authored interactions (R3); everything but what happened is server-only. */
   interactions: z.array(InteractionSchema).default([]),
-  /** Version 2. Planned fights (ADR 0034); server-only until one starts. */
+  /** Version 2. Planned fights (ADR 0035); server-only until one starts. */
   encounters: z.array(EncounterSchema).default([]),
 });
 export type Adventure = z.infer<typeof AdventureSchema>;

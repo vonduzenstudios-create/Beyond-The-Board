@@ -517,7 +517,7 @@ export const QueuedActionReleasedEventSchema = event(
   }),
 );
 
-// Combat (ADR 0034).
+// Combat (ADR 0035).
 
 export const EncounterStartedEventSchema = event(
   'EncounterStarted',
@@ -542,7 +542,7 @@ export const InitiativeRolledEventSchema = event(
   CombatDiceSchema.extend({ encounterId: ContentIdSchema, creatureId: ContentIdSchema }),
 );
 
-/** Highest Initiative first; ties by Dexterity score, then the party, then id (ADR 0034). */
+/** Highest Initiative first; ties by Dexterity score, then the party, then id (ADR 0035). */
 export const InitiativeOrderSetEventSchema = event(
   'InitiativeOrderSet',
   z.object({ encounterId: ContentIdSchema, order: z.array(ContentIdSchema).min(2) }),
