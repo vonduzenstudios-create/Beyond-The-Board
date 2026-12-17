@@ -8,8 +8,7 @@ import { Color, Euler, Quaternion, Vector3 } from 'three';
 import type { GameClient } from '../net/game-client';
 import { Walker } from './walker';
 
-/** Pixels of drag per radian of turn. */
-const LOOK_PX_PER_RADIAN = 380;
+const LOOK_RADIANS_PER_PIXEL = 0.00356;
 /** Seconds without movement keys before the eye follows the miniature again (a click to move). */
 const FOLLOW_AFTER = 0.35;
 /** Seconds a move may stay unanswered before the eye goes back to where the character stands. */
@@ -17,20 +16,19 @@ const MOVE_TIMEOUT = 2.5;
 
 const KEYS: Record<string, 'forward' | 'back' | 'left' | 'right'> = {
   w: 'forward',
-  arrowup: 'forward',
   s: 'back',
-  arrowdown: 'back',
   a: 'left',
-  arrowleft: 'left',
   d: 'right',
-  arrowright: 'right',
 };
 
 function typing(target: EventTarget | null): boolean {
   const element = target as HTMLElement | null;
   return (
     !!element &&
-    (element.tagName === 'INPUT' || element.tagName === 'TEXTAREA' || element.isContentEditable)
+    (element.tagName === 'INPUT' ||
+      element.tagName === 'SELECT' ||
+      element.tagName === 'TEXTAREA' ||
+      element.isContentEditable)
   );
 }
 
@@ -45,21 +43,23 @@ export interface WalkModeDeps {
   readonly ui: UiState;
   readonly client: GameClient;
   readonly canvas: HTMLCanvasElement;
-  /** Turns the table's orbit camera on or off. */
-  readonly setOrbitEnabled: (enabled: boolean) => void;
+  readonly onModeChange: () => void;
+  readonly cancelPress: () => void;
 }
 
 /**
  * Walking as your character inside a world pack's place (slice #95): first person at eye height,
- * WASD or arrows to move, drag to look, F or Esc back to the table. The eye moves freely inside
+ * WASD to move, arrows or mouse to look, F or Esc back to the table. The eye moves freely inside
  * the walls the player's map view shows; whenever it enters a new cell the session is asked to
  * move the character there (MoveCharacter, cell snapped). The session decides: a refused move
- * brings the eye back to where the character stands. Clicking a place still walks there.
+ * brings the eye back to where the character stands. Shift-click keeps the ordinary picking controls.
  */
 export class WalkMode {
   private walking = false;
   private readonly walker = new Walker();
   private readonly held = new Set<'forward' | 'back' | 'left' | 'right'>();
+  private readonly looking = new Set<string>();
+  private following = false;
   private run = false;
   private idle = 0;
   private turnId: number | undefined;
@@ -68,18 +68,30 @@ export class WalkMode {
   private map: { key: string; grid: GridMap } | undefined;
   private characterId: string | undefined;
   private saved:
-    | { position: Vector3; quaternion: Quaternion; near: number; far: number; background: unknown }
+    | {
+        position: Vector3;
+        quaternion: Quaternion;
+        fov: number;
+        near: number;
+        far: number;
+        background: unknown;
+      }
     | undefined;
-  private drag: { x: number; y: number } | undefined;
+  private drag: { id: number; x: number; y: number; travel: number; lock: boolean } | undefined;
   private readonly hint: HTMLDivElement;
 
   constructor(private readonly deps: WalkModeDeps) {
     window.addEventListener('keydown', this.onKeyDown, { capture: true });
     window.addEventListener('keyup', this.onKeyUp, { capture: true });
-    window.addEventListener('blur', () => this.held.clear());
+    window.addEventListener('blur', () => this.clearInput());
     deps.canvas.addEventListener('pointerdown', this.onPointerDown);
     window.addEventListener('pointermove', this.onPointerMove);
-    window.addEventListener('pointerup', () => (this.drag = undefined));
+    window.addEventListener('pointerup', this.onPointerUp);
+    window.addEventListener('pointercancel', () => (this.drag = undefined));
+    document.addEventListener('pointerlockchange', () => {
+      if (!this.walking && this.locked) document.exitPointerLock();
+      this.drag = undefined;
+    });
     this.hint = document.createElement('div');
     this.hint.className = 'walk-hint';
     Object.assign(this.hint.style, {
@@ -132,6 +144,7 @@ export class WalkMode {
     this.saved = {
       position: camera.position.clone(),
       quaternion: camera.quaternion.clone(),
+      fov: camera.fov,
       near: camera.near,
       far: camera.far,
       background: scene.scene.background,
@@ -147,15 +160,17 @@ export class WalkMode {
         character.position.z * METERS_PER_UNIT,
       );
     this.walker.placeAt(at.x, at.z);
-    this.walker.pitch = -0.08;
+    this.following = false;
+    camera.fov = 71;
+    camera.updateProjectionMatrix();
     this.pending = undefined;
     this.idle = FOLLOW_AFTER;
-    this.deps.setOrbitEnabled(false);
+    this.deps.onModeChange();
     world.setWalking(true);
     world.sync(view, character.entityId);
     scene.board.setCreatureHidden(character.entityId);
     this.applySky(world);
-    this.hint.textContent = `Walking as ${character.name}. WASD or arrows to move, Shift to hurry, drag to look, F or Esc to return to the table.`;
+    this.hint.textContent = `Walking as ${character.name}. WASD to move, Shift to hurry, drag or arrows to look. Outside combat, click for mouse look, Esc to release. Shift-click to select. F to return.`;
     this.hint.style.display = 'block';
   }
 
@@ -164,7 +179,8 @@ export class WalkMode {
     this.cancelStep?.();
     this.pending = undefined;
     this.walking = false;
-    this.held.clear();
+    this.clearInput();
+    if (this.locked) document.exitPointerLock();
     const { scene } = this.deps;
     const world = scene.worldPresentation;
     world?.setWalking(false);
@@ -175,12 +191,13 @@ export class WalkMode {
     if (saved) {
       scene.camera.position.copy(saved.position);
       scene.camera.quaternion.copy(saved.quaternion);
+      scene.camera.fov = saved.fov;
       scene.camera.near = saved.near;
       scene.camera.far = saved.far;
       scene.camera.updateProjectionMatrix();
       scene.scene.background = saved.background as Color;
     }
-    this.deps.setOrbitEnabled(true);
+    this.deps.onModeChange();
     this.hint.style.display = 'none';
   }
 
@@ -194,6 +211,7 @@ export class WalkMode {
       this.exit();
       return;
     }
+    if (view.encounter && this.locked) document.exitPointerLock();
     const turn = view.encounter?.turn;
     if (
       this.turnId !== turn?.turnId ||
@@ -208,6 +226,12 @@ export class WalkMode {
         character.position.z * METERS_PER_UNIT,
       );
     }
+    if (typing(document.activeElement)) this.clearInput();
+    const look = (key: string) => Number(this.looking.has(key));
+    this.walker.look(
+      (look('arrowleft') - look('arrowright')) * dt * 1.854,
+      (look('arrowup') - look('arrowdown')) * dt * 1.45,
+    );
     const grid = this.gridFor(view);
     const input = {
       forward: (this.held.has('forward') ? 1 : 0) - (this.held.has('back') ? 1 : 0),
@@ -216,6 +240,7 @@ export class WalkMode {
     };
     const moving = input.forward !== 0 || input.strafe !== 0;
     this.idle = moving ? 0 : this.idle + dt;
+    if (moving) this.following = false;
     if (moving && !this.pending) {
       // Others' squares are theirs: walk round them (the session would refuse the move anyway).
       const taken = new Set(
@@ -282,11 +307,14 @@ export class WalkMode {
       );
     }
     if (!moving && !this.pending && this.idle >= FOLLOW_AFTER) {
-      // Follow the miniature: a click to move, a refused move, a push.
+      // Follow an externally moved miniature, but keep a free stop within our own square.
+      if (away) this.following = true;
       const mini = scene.board.creatureFramePosition(character.entityId);
-      if (mini) {
+      if (mini && this.following) {
         const k = Math.min(1, dt * 6);
-        if (away || Math.hypot(mini.x - this.walker.x, mini.z - this.walker.z) > 0.05) {
+        if (Math.hypot(mini.x - this.walker.x, mini.z - this.walker.z) <= 0.05) {
+          this.following = away;
+        } else {
           this.walker.placeAt(
             this.walker.x + (mini.x - this.walker.x) * k,
             this.walker.z + (mini.z - this.walker.z) * k,
@@ -359,7 +387,10 @@ export class WalkMode {
     }
     if (!this.walking) return;
     if (key === 'escape') {
-      this.exit();
+      if (this.locked) document.exitPointerLock();
+      else this.exit();
+    } else if (key.startsWith('arrow')) {
+      this.looking.add(key);
     } else if (key === 'shift') {
       this.run = true;
     } else {
@@ -377,21 +408,73 @@ export class WalkMode {
 
   private readonly onKeyUp = (event: KeyboardEvent): void => {
     const key = event.key.toLowerCase();
+    this.looking.delete(key);
     if (key === 'shift') this.run = false;
     const direction = KEYS[key];
     if (direction) this.held.delete(direction);
   };
 
-  private readonly onPointerDown = (event: PointerEvent): void => {
-    if (!this.walking || event.button !== 0) return;
-    this.drag = { x: event.clientX, y: event.clientY };
+  private clearInput(): void {
+    this.held.clear();
+    this.looking.clear();
+    this.run = false;
+    this.drag = undefined;
+  }
+
+  private get locked(): boolean {
+    return document.pointerLockElement === this.deps.canvas;
+  }
+
+  private readonly onPointerDown = (e: PointerEvent): void => {
+    if (!this.walking) return;
+    if (this.locked) {
+      this.deps.cancelPress();
+      return;
+    }
+    // Never let entering mouse look also select, attack, or submit a move.
+    const lock =
+      e.button === 0 &&
+      e.pointerType === 'mouse' &&
+      !e.shiftKey &&
+      !this.deps.ui.view.value?.encounter;
+    if (lock) this.deps.cancelPress();
+    this.deps.canvas.focus({ preventScroll: true });
+    this.deps.canvas.setPointerCapture(e.pointerId);
+    this.drag = { id: e.pointerId, x: e.clientX, y: e.clientY, travel: 0, lock };
   };
 
-  private readonly onPointerMove = (event: PointerEvent): void => {
-    if (!this.walking || !this.drag) return;
-    const dx = event.clientX - this.drag.x;
-    const dy = event.clientY - this.drag.y;
-    this.drag = { x: event.clientX, y: event.clientY };
-    this.walker.look(-dx / LOOK_PX_PER_RADIAN, -dy / LOOK_PX_PER_RADIAN);
+  private readonly onPointerUp = (e: PointerEvent): void => {
+    const drag = this.drag;
+    if (!this.walking || !drag || drag.id !== e.pointerId) return;
+    this.drag = undefined;
+    if (drag.lock && drag.travel <= 5 && !this.deps.ui.view.value?.encounter) {
+      if (!this.deps.canvas.requestPointerLock) {
+        this.deps.ui.notify('Drag to look around.');
+        return;
+      }
+      try {
+        this.deps.canvas
+          .requestPointerLock()
+          ?.catch(() => this.deps.ui.notify('Drag to look around.'));
+      } catch {
+        this.deps.ui.notify('Drag to look around.');
+      }
+    }
+  };
+
+  private readonly onPointerMove = (e: PointerEvent): void => {
+    if (!this.walking) return;
+    let dx = e.movementX,
+      dy = e.movementY;
+    if (!this.locked) {
+      const d = this.drag;
+      if (!d || d.id !== e.pointerId) return;
+      dx = e.clientX - d.x;
+      dy = e.clientY - d.y;
+      d.x = e.clientX;
+      d.y = e.clientY;
+      d.travel += Math.abs(dx) + Math.abs(dy);
+    }
+    this.walker.look(-dx * LOOK_RADIANS_PER_PIXEL, -dy * LOOK_RADIANS_PER_PIXEL);
   };
 }

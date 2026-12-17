@@ -361,6 +361,8 @@ summary:focus-visible {
 
 .help {
   position: absolute;
+  max-height: calc(100% - 4rem);
+  overflow-y: auto;
   right: 0.8rem;
   top: 3.4rem;
   width: 22rem;
@@ -1172,7 +1174,13 @@ summary:focus-visible {
   align-self: flex-start;
 }
 
-/* The entrance is a real click to start sound, with the live hall visible behind it. */
+/* The entrance covers the fallback and the HUD until the real hall has rendered. */
+#entrance:not(.hall-ready) {
+  background: radial-gradient(ellipse at center, #362318, #160f0c 60%, #0d0908);
+}
+#app:has(> #entrance) > #ui {
+  visibility: hidden;
+}
 #entrance {
   position: absolute;
   inset: 0;

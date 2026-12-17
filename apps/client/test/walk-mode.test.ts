@@ -75,9 +75,14 @@ function table(combat = false) {
     },
     ui,
   );
-  const target = new EventTarget();
+  const target = Object.assign(new EventTarget(), { focus: vi.fn(), setPointerCapture: vi.fn() });
+  const cancelPress = vi.fn();
   vi.stubGlobal('window', target);
-  vi.stubGlobal('document', { createElement: () => ({ style: {} }), body: { append: () => {} } });
+  vi.stubGlobal('document', {
+    addEventListener: vi.fn(),
+    createElement: () => ({ style: {} }),
+    body: { append: () => {} },
+  });
   const scene = {
     scene: new Scene(),
     camera: new PerspectiveCamera(),
@@ -93,8 +98,9 @@ function table(combat = false) {
     ui,
     client,
     scene,
-    canvas: target as HTMLCanvasElement,
-    setOrbitEnabled: vi.fn(),
+    canvas: target as unknown as HTMLCanvasElement,
+    onModeChange: vi.fn(),
+    cancelPress,
     cameraReady: () => ready,
   });
   walk.enter();
@@ -121,6 +127,8 @@ function table(combat = false) {
     payload: { immediateOnly: true, destination: { col: 2, row: 2 } },
   });
   return {
+    target,
+    cancelPress,
     session,
     receive,
     walk,
@@ -134,6 +142,49 @@ function table(combat = false) {
       receive(JSON.stringify({ type: 'command-result', commandId: sent[0]!.id, outcome })),
   };
 }
+it('reserves a mouse-look click without pointer lock support and allows Shift-click picking', () => {
+  const t = table();
+  const down = (shiftKey: boolean) =>
+    t.target.dispatchEvent(
+      Object.assign(new Event('pointerdown'), {
+        button: 0,
+        pointerType: 'mouse',
+        pointerId: 1,
+        shiftKey,
+        clientX: 20,
+        clientY: 80,
+      }),
+    );
+  down(false);
+  expect(t.cancelPress).toHaveBeenCalledOnce();
+  t.target.dispatchEvent(Object.assign(new Event('pointerup'), { pointerId: 1 }));
+  down(true);
+  expect(t.cancelPress).toHaveBeenCalledOnce();
+  t.walk.exit();
+});
+
+it('keeps a free stop inside the approved square, uses arrows for look and restores the lens', () => {
+  const t = table();
+  t.reply('rejected');
+  t.frames(1);
+  const start = t.scene.camera.position.clone();
+  const look = t.scene.camera.quaternion.clone();
+  expect(t.scene.camera.fov).toBe(71);
+  t.hold();
+  t.frames(2);
+  t.target.dispatchEvent(Object.assign(new Event('keyup'), { key: 'd' }));
+  const stopped = t.scene.camera.position.clone();
+  expect(stopped.x - start.x).toBeCloseTo(2.414 * 0.1);
+  vi.spyOn(t.scene.board, 'creatureFramePosition').mockImplementation(() => start.clone());
+  t.target.dispatchEvent(Object.assign(new Event('keydown'), { key: 'ArrowRight' }));
+  t.frames(20);
+  expect(t.scene.camera.position.equals(stopped)).toBe(true);
+  expect(t.scene.camera.quaternion.angleTo(look)).toBeCloseTo(1.854);
+  expect(t.sent).toHaveLength(1);
+  t.walk.exit();
+  expect(t.scene.camera.fov).toBe(50);
+});
+
 for (const outcome of ['rejected', 'queued', 'timeout']) {
   it('rolls back a held step after ' + outcome + ' without resubmission', () => {
     const t = table();

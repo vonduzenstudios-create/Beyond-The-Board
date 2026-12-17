@@ -21,7 +21,7 @@ export function HelpPanel({
         <dt>Click a square</dt>
         <dd>Move the selected character there</dd>
         <dt>Left drag / wheel</dt>
-        <dd>Orbit / zoom the camera</dd>
+        <dd>Pan / zoom the world inside the portal. On a plain board, orbit / zoom the camera.</dd>
         {bindings.map((binding) => (
           <Fragment key={binding.keys}>
             <dt>{binding.keys}</dt>
