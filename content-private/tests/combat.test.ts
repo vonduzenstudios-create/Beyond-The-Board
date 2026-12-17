@@ -1,3 +1,4 @@
+import type { RollInput } from '@btb/protocol';
 import { describe, expect, it } from 'vitest';
 import { downTheHatch, takeTheJob } from './route';
 import { Steps, table } from './table';
@@ -14,20 +15,20 @@ async function inTheCellar() {
   return s;
 }
 
-const d20 = (value: number) => ({ method: 'manual' as const, dice: [{ sides: 20, value }] });
+const d20 = (value: number): RollInput => ({ method: 'manual', dice: [{ sides: 20, value }] });
 
-function rollPending(s: Steps, input: unknown) {
+function rollPending(s: Steps, input: RollInput) {
   const roll = s.state.encounter?.roll;
   if (!roll) throw new Error('No combat roll is pending');
   const result = s.t.player({
     type: 'RollCombat',
-    payload: { characterId: roll.creatureId, input },
-  } as never);
+    payload: { characterId: roll.creatureId, rollId: roll.rollId, input },
+  });
   if (result.outcome !== 'accepted') throw new Error(JSON.stringify(result));
 }
 
-function ok(s: Steps, command: unknown) {
-  const result = s.t.player(command as never);
+function ok(s: Steps, command: Parameters<Steps['t']['player']>[0]) {
+  const result = s.t.player(command);
   if (result.outcome !== 'accepted') throw new Error(JSON.stringify(result));
 }
 
@@ -52,14 +53,22 @@ describe('The cellar rats fight', () => {
     expect(s.state.encounter?.turn?.creatureId).toBe('hero');
     ok(s, {
       type: 'CombatAttack',
-      payload: { characterId: 'hero', targetId: 'cellar-rat-1', attackId: 'shortsword' },
+      payload: {
+        characterId: 'hero',
+        targetId: 'cellar-rat-1',
+        attackId: 'shortsword',
+        turnId: s.state.encounter!.turn!.turnId,
+      },
     });
     rollPending(s, d20(15)); // 15 + 5 hits AC 13.
     rollPending(s, { method: 'manual', dice: [{ sides: 6, value: 6 }] }); // 9 piercing: down.
     expect(s.state.creatures['cellar-rat-1']?.expended?.hitPointsLost).toBe(7);
     expect(s.value('cellar-rats')).toBe('raiding');
     for (let i = 0; i < 6 && s.state.encounter; i += 1) {
-      ok(s, { type: 'EndTurn', payload: { characterId: 'hero' } });
+      ok(s, {
+        type: 'EndTurn',
+        payload: { characterId: 'hero', turnId: s.state.encounter.turn!.turnId },
+      });
     }
     expect(s.state.encounter).toBeNull();
     expect(s.state.encountersEnded).toEqual([

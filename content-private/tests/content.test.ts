@@ -31,6 +31,20 @@ const normalise = (text: string) =>
   text.replace(/[“”]/g, '"').replace(/[‘’]/g, "'").replace(/\s+/g, ' ').trim();
 
 describe('The Ratcatcher module', () => {
+  it('lets the player choose Tamsin or a level 3 demonstration character (slice S3)', () => {
+    const hero = content()
+      .adventures.get('ratcatcher')
+      ?.placements.find((placement) => placement.entityId === 'hero');
+    // Tamsin stays the default, so the walkthroughs and the #71 comparison play as before.
+    expect(hero?.templateId).toBe('test-rogue');
+    expect(hero?.characterOptions).toEqual([
+      'demo-fighter-3',
+      'demo-rogue-3',
+      'demo-cleric-3',
+      'demo-wizard-3',
+    ]);
+  });
+
   it('loads as a private adventure with its handouts', () => {
     const bundle = content();
     const adventure = bundle.adventures.get('ratcatcher');

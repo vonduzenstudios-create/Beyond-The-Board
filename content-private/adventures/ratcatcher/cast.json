@@ -5,7 +5,8 @@
       "templateId": "test-rogue",
       "locationId": "copper-hen",
       "cell": [7, 28],
-      "faction": "party"
+      "faction": "party",
+      "characterOptions": ["demo-fighter-3", "demo-rogue-3", "demo-cleric-3", "demo-wizard-3"]
     },
     {
       "entityId": "mabel",
