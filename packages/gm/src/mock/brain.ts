@@ -530,7 +530,7 @@ function openTalk(text: string): boolean {
  * "Tell me about the den.", "I want to know about the pay."
  */
 const ASKS_FOR =
-  /^(?:[a-z'-]+,\s+)?(?:(?:i|we|i'm|we're|i am|we are|please)\s+)?(?:ask(?:s|ing)?\b(?:\s+\S+){0,4}?\s+(?:about|after|for news|what|where|who|why|how|whether|if)|(?:inquire|enquire)s?|tell (?:me|us)|want to (?:know|hear|learn)|would like to (?:know|hear)|wonder(?:s|ing)?|curious about|explain|what about|(?:talk|speak|chat) (?:\S+\s+){0,3}?about|discuss)\b|^(?:and\s+)?about\b/;
+  /^(?:[a-z'-]+,\s+)?(?:(?:i|we|i'm|we're|i am|we are|please)\s+)?(?:ask(?:s|ing)?\b(?:\s+(?:the\s+)?(?!to\b|not\b|about\b|for\b)[a-z'-]+)?\s+(?:about|after|for news|what|where|who|why|how|whether|if)|(?:inquire|enquire)s?|tell (?:me|us)|want to (?:know|hear|learn)|would like to (?:know|hear)|wonder(?:s|ing)?|curious about|explain|what about|(?:talk|speak|chat) (?:\S+\s+){0,3}?about|discuss)\b|^(?:and\s+)?about\b/;
 
 /** Whether the words ask the NPC for something to be told: a question, an invitation, a request. */
 function asksForInformation(text: string): boolean {
@@ -1181,7 +1181,7 @@ function takenIn(
  * of PR 101).
  */
 const QUALIFIES =
-  /\?|\b(?:only|if|unless|provided|providing|but|except|first|once|until|till|after|before|when|whenever|assuming|as long as|so long as|on condition|in exchange|in return|for a price|not|no|never|nothing|n't|maybe|perhaps|might|unsure|think about)\b|n't\b/;
+  /\?|\b(?:only|if|unless|provided|providing|or|but|except|first|once|until|till|after|before|when|whenever|assuming|as long as|so long as|on condition|in exchange|in return|for a price|not|no|never|nothing|n't|maybe|perhaps|might|unsure|think about)\b|n't\b/;
 
 const NOUN_PHRASE = /^(?:the|a|an|your|his|her|their|my|our|its|this|that|these|those)\s+[a-z'-]+$/;
 

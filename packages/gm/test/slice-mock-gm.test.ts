@@ -115,6 +115,11 @@ describe('the mock GM takes a job offered in plain words', () => {
     ],
     ["I'll take the errand. I cast a spell.", ['guard'], 'a second action (review 2 of PR 101)'],
     ["I'll take the errand. I'll find the thief and the guard must pay me.", ['guard'], 'demand'],
+    [
+      "I'll take the errand. I'll find the thief or you must pay me.",
+      ['guard'],
+      'alternative demand',
+    ],
     ["I'll take the errand. I leave the room.", ['guard'], 'leaving'],
     ["I'll take the errand. Pay me ten coins.", ['guard'], 'a demand for payment'],
     ["I'll take the errand. I'll take a nap.", ['guard'], 'a promise that is no goal'],
@@ -207,6 +212,8 @@ describe('a statement that names a topic is heard, not answered (review 2 of PR 
   for (const line of [
     "I promise I'll catch the missing thief.",
     "I promise I'll ask about the missing thief tomorrow.",
+    'I ask him to keep quiet about the pay.',
+    'I ask him to say nothing about the missing thief.',
     'I will not ask for any news about the missing thief.',
     'I will not ask about the missing thief.',
     "I'll ask about the pay tomorrow.",
