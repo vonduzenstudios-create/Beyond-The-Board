@@ -1,6 +1,6 @@
 import { WorldPackManifestSchema } from '@btb/content';
 import type { PlayerView } from '@btb/protocol';
-import { BoxGeometry, Group, Mesh, MeshBasicMaterial } from 'three';
+import { BoxGeometry, Group, Mesh, MeshBasicMaterial, Raycaster, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { BoardView } from '../src/board/board-view';
 import { createSharedMaterials } from '../src/materials';
@@ -145,7 +145,7 @@ describe('world pack presentation (ADR 0034)', () => {
 
   it("follows your character, never another player's", () => {
     const { world, scenes } = setup();
-    world.sync(view({ row: 1, allyRow: 0 }));
+    world.sync(view({ row: 1, allyRow: 0 }), 'ally');
     expect(scenes.get('downstairs')!.visible).toBe(true);
     expect(scenes.get('upstairs')!.visible).toBe(false);
   });
@@ -215,6 +215,62 @@ describe('world pack presentation (ADR 0034)', () => {
     expect(drawn).not.toBe(original);
     expect(drawn.stencilWrite).toBe(true);
     expect(original.stencilWrite).toBe(false);
+  });
+
+  it('keeps a nested door in its region and preserves its closed transform', () => {
+    const board = new BoardView(createSharedMaterials());
+    const root = group('Floor');
+    const gate = group('Door');
+    gate.name = 'Gate';
+    gate.position.set(1, 2, 3);
+    gate.rotation.y = 0.8;
+    gate.scale.set(2, 1, 3);
+    const door = gate.children[0]!;
+    door.position.set(1, 0, 2);
+    root.add(gate);
+    root.position.set(1, 0, 2);
+    root.updateMatrixWorld(true);
+    const original = door.matrixWorld.clone();
+    const def = structuredClone(manifest);
+    def.scenes[0]!.revealedWith = { Gate: 'vault' };
+    const world = new WorldPresentation(
+      { manifest: def, hall: group(), scenes: new Map([['upstairs', root]]) },
+      board,
+    );
+    world.sync(view({ row: 0 }));
+    world.update(1);
+    expect(gate.visible).toBe(false);
+    expect(gate.getObjectByName('Door')).toBe(door);
+    root.updateMatrixWorld(true);
+    door.matrixWorld.elements.forEach((v, i) => expect(v).toBeCloseTo(original.elements[i]!, 6));
+    world.sync(view({ row: 0, vaultKnown: true, door: 'open' }));
+    world.update(1);
+    expect(gate.visible).toBe(true);
+    expect(gate.getObjectByName('door:front-door')!.rotation.y).toBe(1.5);
+    world.setWalking(true);
+    world.sync(view({ row: 0 }));
+    expect(gate.visible).toBe(false);
+  });
+
+  it('clips picking at the octagon and restores shared overlays when detached', () => {
+    const { board, world } = setup();
+    const overlay = mesh('marker');
+    const original = overlay.material;
+    board.mapFrame.add(overlay);
+    world.hall.updateMatrixWorld(true);
+    world.update(0.1);
+    const ray = new Raycaster(new Vector3(3, 3, 3), new Vector3(0, -1, 0));
+    expect(board.pick(ray)).toBeNull();
+    expect(ray.intersectObject(board.portalMask!)).toHaveLength(0);
+    ray.ray.origin.set(0.1, 3, 0.1);
+    expect(ray.intersectObject(board.portalMask!).length).toBeGreaterThan(0);
+    world.setWalking(true);
+    expect(board.portalMask).toBeUndefined();
+    world.setWalking(false);
+    expect(overlay.material).not.toBe(original);
+    world.dispose();
+    expect(overlay.material).toBe(original);
+    expect(board.portalMask).toBeUndefined();
   });
 
   it('masks a board piece replaced by another of the same size', () => {

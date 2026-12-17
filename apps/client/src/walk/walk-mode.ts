@@ -62,6 +62,7 @@ export class WalkMode {
   private readonly held = new Set<'forward' | 'back' | 'left' | 'right'>();
   private run = false;
   private idle = 0;
+  private turnId: number | undefined;
   private cancelStep: (() => void) | undefined;
   private pending: { cell: GridCell; age: number } | undefined;
   private map: { key: string; grid: GridMap } | undefined;
@@ -136,6 +137,7 @@ export class WalkMode {
       background: scene.scene.background,
     };
     this.walking = true;
+    this.turnId = view.encounter?.turn?.turnId;
     this.characterId = character.entityId;
     const at =
       scene.board.creatureFramePosition(character.entityId) ??
@@ -192,6 +194,20 @@ export class WalkMode {
       this.exit();
       return;
     }
+    const turn = view.encounter?.turn;
+    if (
+      this.turnId !== turn?.turnId ||
+      (view.encounter && turn?.creatureId !== character.entityId)
+    ) {
+      this.turnId = turn?.turnId;
+      this.cancelStep?.();
+      this.pending = undefined;
+      this.held.clear();
+      this.walker.placeAt(
+        character.position.x * METERS_PER_UNIT,
+        character.position.z * METERS_PER_UNIT,
+      );
+    }
     const grid = this.gridFor(view);
     const input = {
       forward: (this.held.has('forward') ? 1 : 0) - (this.held.has('back') ? 1 : 0),
@@ -245,7 +261,6 @@ export class WalkMode {
     const away = here.col !== standing.col || here.row !== standing.row;
     if (moving && away && !this.pending) {
       this.pending = { cell: here, age: 0 };
-      const turn = view.encounter?.turn;
       if (
         Math.max(Math.abs(standing.col - here.col), Math.abs(standing.row - here.row)) > 1 ||
         (view.encounter && turn?.creatureId !== character.entityId)
@@ -354,7 +369,7 @@ export class WalkMode {
         if (['q', 'e', 'r', '=', '+', '-', '_'].includes(key)) event.stopImmediatePropagation();
         return;
       }
-      if(!event.repeat)this.held.add(direction);
+      if (!event.repeat) this.held.add(direction);
     }
     event.preventDefault();
     event.stopImmediatePropagation();

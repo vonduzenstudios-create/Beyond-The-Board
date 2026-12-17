@@ -1,0 +1,225 @@
+import { WorldRequest } from '../src/app/world-request';
+import { loadContent } from '@btb/content';
+import { roomsRawContent } from '@btb/content/testing';
+import {
+  createGameSession,
+  createInitialState,
+  createWorld,
+  playerIssuer,
+  type GameSession,
+} from '@btb/session';
+
+import { createUiState } from '@btb/ui';
+import { decodeClientMessage, type Command } from '@btb/protocol';
+import type { TabletopScene } from '@btb/rendering';
+import { Group, PerspectiveCamera, Scene } from 'three';
+import { afterEach, it, expect, vi } from 'vitest';
+import { GameClient } from '../src/net/game-client';
+import { WalkMode } from '../src/walk/walk-mode';
+afterEach(() => vi.unstubAllGlobals());
+function table(combat = false) {
+  const result = loadContent(roomsRawContent());
+  if (!result.ok) throw new Error(result.problems.map((p) => p.message).join('\n'));
+  const world = createWorld(result.bundle, 'test-rooms');
+  const session: GameSession = createGameSession(
+    world,
+    createInitialState(world, {
+      sessionId: 'climb',
+      seed: 1,
+      players: [{ playerId: 'p1', displayName: 'P', isHost: true, characterIds: ['hero-1'] }],
+    }),
+    [],
+  );
+  const gm = [...result.bundle.gameMasters.values()][0]!;
+  session.submit(
+    playerIssuer('p1'),
+    { id: 'gm', type: 'SelectGameMaster', payload: { gameMasterId: gm.id } },
+    0,
+  );
+  const ui = createUiState();
+  ui.view.value = session.projectFor('p1');
+
+  if (combat)
+    ui.view.value = {
+      ...ui.view.value,
+      encounter: {
+        encounterId: 'fight',
+        name: 'fight',
+        round: 1,
+        combatants: [],
+        attacks: [],
+        roll: null,
+        turn: {
+          turnId: 10,
+          creatureId: 'hero-1',
+          actionUsed: false,
+          yours: true,
+          movementLeftFeet: 30,
+        },
+      },
+    };
+  const sent: Command[] = [];
+  let receive: (raw: string) => void = () => {};
+  const client = new GameClient(
+    {
+      send(raw) {
+        const decoded = decodeClientMessage(raw);
+        if (!decoded.success || decoded.data.type !== 'command')
+          throw new Error('Expected valid player command');
+        sent.push(decoded.data.command);
+      },
+      onMessage(fn) {
+        receive = fn;
+      },
+      close() {},
+    },
+    ui,
+  );
+  const target = new EventTarget();
+  vi.stubGlobal('window', target);
+  vi.stubGlobal('document', { createElement: () => ({ style: {} }), body: { append: () => {} } });
+  const scene = {
+    scene: new Scene(),
+    camera: new PerspectiveCamera(),
+    worldPresentation: { manifest: { eyeHeight: 1.6 }, sync: vi.fn(), setWalking: vi.fn() },
+    board: {
+      mapFrame: new Group(),
+      setCreatureHidden: vi.fn(),
+      creatureFramePosition: () => undefined,
+    },
+  } as unknown as TabletopScene;
+  let ready = false;
+  const walk = new WalkMode({
+    ui,
+    client,
+    scene,
+    canvas: target as HTMLCanvasElement,
+    setOrbitEnabled: vi.fn(),
+    cameraReady: () => ready,
+  });
+  walk.enter();
+  expect(walk.active).toBe(false);
+  ready = true;
+  ui.arriving.value = true;
+  walk.enter();
+  expect(walk.active).toBe(false);
+  ui.arriving.value = false;
+  walk.enter();
+  expect(walk.active).toBe(true);
+  const hold = (repeat = false) =>
+    target.dispatchEvent(Object.assign(new Event('keydown'), { key: 'd', repeat }));
+  const frames = (count: number) => {
+    for (let i = 0; i < count; i++) walk.update(0.05);
+  };
+  frames(1);
+  const start = scene.camera.position.x;
+  hold();
+  frames(14);
+  expect(sent).toHaveLength(1);
+  expect(sent[0]).toMatchObject({
+    type: 'MoveCharacter',
+    payload: { immediateOnly: true, destination: { col: 2, row: 2 } },
+  });
+  return {
+    session,
+    receive,
+    walk,
+    ui,
+    sent,
+    frames,
+    start,
+    scene,
+    hold,
+    reply: (outcome: string) =>
+      receive(JSON.stringify({ type: 'command-result', commandId: sent[0]!.id, outcome })),
+  };
+}
+for (const outcome of ['rejected', 'queued', 'timeout']) {
+  it('rolls back a held step after ' + outcome + ' without resubmission', () => {
+    const t = table();
+    t.frames(12);
+    expect(t.sent).toHaveLength(1);
+    if (outcome !== 'timeout') t.reply(outcome);
+    t.frames(55);
+    t.hold(true);
+    t.frames(15);
+    expect(t.scene.camera.position.x).toBeCloseTo(t.start);
+    expect(t.sent).toHaveLength(1);
+    t.walk.exit();
+    expect(t.walk.active).toBe(false);
+  });
+}
+it('waits for the confirmed player view before taking another step', () => {
+  const t = table();
+  const result = t.session.submit(playerIssuer('p1'), t.sent[0]!, 1);
+  expect(result.outcome).toBe('accepted');
+  t.reply('accepted');
+  t.frames(12);
+  expect(t.sent).toHaveLength(1);
+  t.ui.view.value = t.session.projectFor('p1');
+  t.frames(20);
+  expect(t.sent[1]).toMatchObject({ payload: { destination: { col: 3, row: 2 } } });
+  t.walk.exit();
+  t.frames(80);
+  expect(t.sent).toHaveLength(2);
+});
+
+it('discards delayed loads on location changes, discovery and reconnect', () => {
+  const { ui } = table();
+  const a = ui.view.value!;
+  const b = { ...a, location: { ...a.location, id: 'other' } };
+  const requests = new WorldRequest();
+  const first = requests.begin(a, 'live')!;
+  expect(requests.begin(a, 'live')).toBeUndefined();
+  const other = requests.begin(b, 'live')!;
+  expect(first.current()).toBe(false);
+  const back = requests.begin(a, 'live')!;
+  expect(other.current()).toBe(false);
+  expect(first.current()).toBe(false);
+  expect(back.current()).toBe(true);
+  const changed = requests.begin({ ...a, objects: [] }, 'live')!;
+  expect(back.current()).toBe(false);
+  expect(requests.begin(a, undefined)?.load).toBe(false);
+  expect(changed.current()).toBe(false);
+  expect(requests.begin(a, 'new')?.load).toBe(true);
+});
+
+it('binds a walk step to its turn and drops the prediction on turn change', () => {
+  const t = table(true);
+  expect(t.sent[0]?.payload).toMatchObject({ turnId: 10 });
+  const view = t.ui.view.value!;
+  const encounter = view.encounter!;
+  t.ui.view.value = {
+    ...view,
+    encounter: {
+      ...encounter,
+      turn: { ...encounter.turn!, turnId: 11, creatureId: 'other', yours: false },
+    },
+  };
+  t.frames(1);
+  expect(t.scene.camera.position.x).toBeCloseTo(t.start);
+  t.hold();
+  t.frames(25);
+  expect(t.sent).toHaveLength(1);
+});
+it('accepts the integrated protocol and refuses the earlier combat-only handshake', () => {
+  const t = table();
+  const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+  try {
+    const welcome = (protocolVersion: number) =>
+      t.receive(
+        JSON.stringify({
+          type: 'welcome',
+          protocolVersion,
+          view: t.session.projectFor('p1'),
+          hostTime: 1,
+        }),
+      );
+    welcome(17);
+    expect(t.ui.connection.value).toBe('error');
+    welcome(18);
+    expect(t.ui.connection.value).toBe('connected');
+  } finally {
+    error.mockRestore();
+  }
+});

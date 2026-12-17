@@ -1,3 +1,4 @@
+import { WorldRequest } from './world-request';
 import {
   DesktopPointer,
   KEY_BINDINGS,
@@ -250,25 +251,13 @@ export async function bootstrap({
 
   // The location's world pack, when the game host serves one (ADR 0034): the hall, the portal and
   // the place itself. Without one the procedural tavern and map stay.
-  let generation = 0;
+  const requests = new WorldRequest();
   if (serverUrl) {
-    let asked: string | undefined;
     effect(() => {
       const view = ui.view.value;
-      const token = ui.server.value?.worldToken;
-      const key =
-        view && token && ui.connection.value === 'connected'
-          ? JSON.stringify([
-              token,
-              view.sessionId,
-              view.location.id,
-              view.location.map.regions.map((r) => r.id).sort(),
-              view.objects.map((o) => o.id).sort(),
-            ])
-          : undefined;
-      if (key === asked) return;
-      asked = key;
-      const request = ++generation;
+      const token = ui.connection.value === 'connected' ? ui.server.value?.worldToken : undefined;
+      const request = requests.begin(view, token);
+      if (!request) return;
       walk.exit();
       arrival = undefined;
       ui.arriving.value = false;
@@ -278,11 +267,10 @@ export async function bootstrap({
         orbit.setView(DESKTOP_VIEW.position, DESKTOP_VIEW.target);
         orbit.setEnabled(true);
       }
-      if (!view || !key || !token) return;
+      if (!view || !request.load || !token) return;
       loadWorldPack(worldPackBase(serverUrl, view.location.id), fetch, token)
         .then((pack) => {
-          if (!pack || request !== generation || pack.manifest.locationId !== view.location.id)
-            return;
+          if (!pack || !request.current() || pack.manifest.locationId !== view.location.id) return;
           const world = new WorldPresentation(pack, scene.board);
           scene.useWorld(world);
           const latest = ui.view.value;
@@ -318,7 +306,7 @@ export async function bootstrap({
           }
         })
         .catch((error: unknown) => {
-          if (request !== generation) return;
+          if (!request.current()) return;
           console.error('[world] could not load the world pack', error);
           ui.notify(
             'Could not load the 3D world for this place. Showing the plain board.',
