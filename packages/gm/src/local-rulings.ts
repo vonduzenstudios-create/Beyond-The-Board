@@ -1,5 +1,5 @@
 import type { Interaction, InteractiveObject } from '@btb/content';
-import type { ActionPurpose, ConsequenceInput } from '@btb/rules';
+import { objectBlocksPassage, type ActionPurpose, type ConsequenceInput } from '@btb/rules';
 import {
   shownName,
   approachPlan,
@@ -106,6 +106,45 @@ const INSPECT_VERBS = [
 ];
 const MOVE_PHRASE =
   /\b(?:enter|go (?:in|into|through|to)|walk (?:in|into|through|to)|step (?:in|into|through)|head (?:in|into|to|through)|move (?:in|into|to)|go inside|walk inside|step inside)\b/;
+/**
+ * Going down or up, and climbing: routine movement only along a way that is there to be used (a
+ * door, hatch or ladder in the scene, or a known room the words lead to). See `climbRuling`.
+ */
+const VERTICAL_PHRASE =
+  /\b(?:go (?:down|up)|walk (?:down|up)|step down|head (?:down|up)|(?:climb|clamber|crawl) (?:down|up|in|into|through|out)|descend|ascend)\b/;
+const PASSAGE_WORDS = [
+  'ladder',
+  'stairs',
+  'stair',
+  'staircase',
+  'steps',
+  'hatch',
+  'trapdoor',
+  'ramp',
+];
+/** Things a character climbs over or up, as opposed to a way through: attempts for the GM. */
+const CLIMBED_OBSTACLES = [
+  'wall',
+  'cliff',
+  'tree',
+  'rope',
+  'window',
+  'roof',
+  'chimney',
+  'fence',
+  'rock',
+  'boulder',
+  'pillar',
+  'column',
+  'statue',
+  'shelf',
+  'shelves',
+  'rubble',
+  'ledge',
+  'rafter',
+  'beam',
+  'table',
+];
 
 function doorWords(object: InteractiveObject): string[] {
   return [object.name.toLowerCase(), ...object.aliases];
@@ -797,6 +836,92 @@ function doorRuling(
   );
 }
 
+function knownRegionsElsewhere(
+  world: SessionWorld,
+  state: SessionState,
+  actor: NonNullable<SessionState['creatures'][string]>,
+) {
+  const here = regionIdsOf(world, actor);
+  const known = knownRegionIds(state, actor.locationId);
+  return (world.locations.get(actor.locationId)?.map.regions ?? []).filter(
+    (region) => !here.includes(region.id) && !region.secret && known.has(region.id),
+  );
+}
+
+/** The words say where the way leads: "into the cellar", "down to the cellar". */
+function leadsTo(text: string, name: string): boolean {
+  const escaped = name.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return new RegExp(`\\b(?:into|to|towards?|onto)\\s+(?:the\\s+)?${escaped}[.!]?\\s*$`).test(text);
+}
+
+/**
+ * Climbing or going down or up. Something to climb (a wall, a tree, a window) is an attempt for
+ * the GM. A way the party can see (a door, a hatch, a ladder) that is shut waits for it to be
+ * opened; one that is there, or a known room the words lead to, is routine movement with no roll
+ * (ADR 0023, vision Appendix A), and the session checks the route when the character goes. A
+ * ladder or stairs only named, with nothing there, is for the GM. A way not named but described
+ * as leading where the words go ("down the ladder into the cellar", a hatch "with stairs down to
+ * the cellar") is that way.
+ */
+function climbRuling(
+  world: SessionWorld,
+  state: SessionState,
+  actor: NonNullable<SessionState['creatures'][string]>,
+  nearby: readonly InteractiveObject[],
+  text: string,
+): LocalRuling | undefined {
+  if (hasWord(text, CLIMBED_OBSTACLES)) return undefined;
+  const passages = nearby.filter(
+    (object) =>
+      object.place.kind === 'door' ||
+      doorWords(object).some((word) => hasWord(word, PASSAGE_WORDS)),
+  );
+  const named = passages.filter((object) => hasWord(text, doorWords(object)));
+  // "Down the ladder into the cellar": the one way here described as leading there.
+  const destination = /\b(?:into|to|towards?|onto)\s+(?:the\s+)?([a-z][a-z-]*)/.exec(text)?.[1];
+  if (
+    destination &&
+    !leadsTo(text, destination) &&
+    !knownRegionsElsewhere(world, state, actor).some(
+      (region) => leadsTo(text, region.name) || leadsTo(text, region.id.replace(/-/g, ' ')),
+    )
+  )
+    return undefined;
+  const described =
+    destination === undefined
+      ? []
+      : passages.filter((object) => hasWord(object.description.toLowerCase(), [destination]));
+  const ways = named.length > 0 ? named : described.length === 1 ? described : [];
+  const shut = ways.filter((object) => objectBlocksPassage(stateOf(state, object)));
+  if (shut.length === 1) {
+    return noRoll(
+      'move',
+      `The ${shut[0]!.name.toLowerCase()} is shut. Open it first, then go through.`,
+      'other',
+    );
+  }
+  if (shut.length > 0) return undefined;
+  const leads = knownRegionsElsewhere(world, state, actor).filter(
+    (region) => leadsTo(text, region.name) || leadsTo(text, region.id.replace(/-/g, ' ')),
+  );
+  if (leads.length === 1) {
+    const name = leads[0]!.name;
+    return noRoll(
+      'move',
+      `To go into the ${name}, walk there on the board, or say "enter the ${name}".`,
+      'other',
+    );
+  }
+  if (ways.length === 1) {
+    return noRoll(
+      'move',
+      `The ${ways[0]!.name.toLowerCase()} is there to use. Walk through on the board, or name the room it leads to.`,
+      'other',
+    );
+  }
+  return undefined;
+}
+
 /** The ruling the adventure and the engine already settle for this action, if any. */
 export function localRuling(
   world: SessionWorld,
@@ -828,6 +953,14 @@ export function localRuling(
   // Beyond a look at the room, a question is the GM's to answer: it never works a mechanism,
   // finds a secret or walks anywhere by itself.
   if (isQuestion(record.text)) return undefined;
+  // A second action or condition needs adjudication as part of the same request.
+  if (
+    VERTICAL_PHRASE.test(text) &&
+    /\?|[.!]\s+\S|[,;]|\b(?:and|or|then|also|after|before|later|tomorrow|only|if|unless|provided|but|except|once|until|when|whenever|assuming|as long as|maybe|perhaps|might|not|never)\b|n't\b/.test(
+      text,
+    )
+  )
+    return undefined;
   const nearby = nearbyObjects(world, state, record);
 
   // 2. A known working mechanism, used. The object the player aimed at decides; without one, the
@@ -886,19 +1019,32 @@ export function localRuling(
     }
   }
 
-  // 5. Walking into a room is movement, not a check.
+  // 5. Going down, up or climbing: only along a way that is there. "I climb up the wall." is an
+  // attempt for the GM, and nothing is promised that the current facts do not show (review of
+  // PR 101).
+  if (!aimsAtCreature && !MOVE_PHRASE.test(text) && VERTICAL_PHRASE.test(text)) {
+    return climbRuling(world, state, actor, nearby, text);
+  }
+  // 6. Walking into a room is movement, not a check. Through a door that is shut, it waits for
+  // the door (the slice browser run, issue #95).
   if (!aimsAtCreature && MOVE_PHRASE.test(text)) {
-    const here = regionIdsOf(world, actor);
-    const location = world.locations.get(actor.locationId);
-    const known = knownRegionIds(state, actor.locationId);
-    const named = location?.map.regions.filter(
-      (region) =>
-        !here.includes(region.id) &&
-        !region.secret &&
-        known.has(region.id) &&
-        hasWord(text, [region.name.toLowerCase(), region.id.replace(/-/g, ' ')]),
+    const shut = nearby.filter(
+      (object) =>
+        object.place.kind === 'door' &&
+        objectBlocksPassage(stateOf(state, object)) &&
+        hasWord(text, doorWords(object)),
     );
-    const name = named?.length === 1 ? named[0]!.name : undefined;
+    if (shut.length === 1) {
+      return noRoll(
+        'move',
+        `The ${shut[0]!.name.toLowerCase()} is shut. Open it first, then go through.`,
+        'other',
+      );
+    }
+    const named = knownRegionsElsewhere(world, state, actor).filter((region) =>
+      hasWord(text, [region.name.toLowerCase(), region.id.replace(/-/g, ' ')]),
+    );
+    const name = named.length === 1 ? named[0]!.name : undefined;
     return noRoll(
       'move',
       name

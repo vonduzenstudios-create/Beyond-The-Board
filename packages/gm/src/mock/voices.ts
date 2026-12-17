@@ -24,6 +24,8 @@ export interface Voice {
   readonly objective: readonly string[];
   /** An NPC answering plain conversation, in this GM's telling. No dice, nothing changes. */
   readonly conversation: readonly string[];
+  /** An NPC taking in a promise or remark (not a question). No dice, nothing changes. */
+  readonly acknowledge: readonly string[];
   /** Opening the portal on an adventure (the slice, issue #95). Placeholder {title}: the adventure's title. */
   readonly portal: readonly string[];
   /** Handing the story to the player at the end of the introduction. Placeholder {actor}. */
@@ -76,6 +78,9 @@ const MAGNUS: Voice = {
   conversation: [
     '{target} hears {actor} out, then answers: "Ask what you will, traveller. Whether the answer pleases you is another verse."',
   ],
+  acknowledge: [
+    '{target} takes in {actor}’s words with a slow nod, as if filing them away for the ballad.',
+  ],
   portal: [
     'Look into the portal, friend, and watch it fill with light. Tonight’s tale is called {title}.',
   ],
@@ -123,6 +128,7 @@ const SERAPHINA: Voice = {
   conversation: [
     '{target} listens, and answers in kind: "I hear you. Tell me more, and I will tell you what I can."',
   ],
+  acknowledge: ['{target} meets {actor}’s eyes and nods. The words have landed.'],
   portal: [
     'Lean in to the portal. The glass clears slowly, like breath on a cold window: {title}.',
   ],
@@ -158,6 +164,7 @@ const ALDRIC: Voice = {
   conversation: [
     '{target} replies: "Say what you came to say." The conversation goes on; no check is needed.',
   ],
+  acknowledge: ['{target} hears {actor} and nods. Nothing changes yet.'],
   portal: ['The portal is open. The adventure is {title}. Here is what you know.'],
   handoff: ['That is the situation. What is {actor}’s first action?'],
   nicknames: [],
@@ -208,6 +215,7 @@ const GRIMBLE: Voice = {
   conversation: [
     '{target} looks at {actor} as if they were a talking turnip, then answers: "Well? Go on, then."',
   ],
+  acknowledge: ['{target} squints at {actor}, decides this is probably a good thing, and nods.'],
   portal: ['Peek in the portal! No, closer. Closer. There it is: {title}!'],
   handoff: ['Right then, {actor}, the world is yours to poke. What do you poke first?'],
   nicknames: ['Sir Rattlesworth', 'Old Clackjaw', 'Lord Knucklebones', 'Captain Creak'],
@@ -233,6 +241,7 @@ const MORVANE: Voice = {
   conversation: [
     '{target} answers slowly, low: "Few come down here to talk. Fewer leave content."',
   ],
+  acknowledge: ['{target} hears {actor}. A nod. Nothing more.'],
   portal: ['Look into the portal. Do not look away. This is {title}.'],
   handoff: ['You know as much as you will be told. {actor}. What do you do.'],
   nicknames: [],

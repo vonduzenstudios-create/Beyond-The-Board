@@ -82,6 +82,10 @@ describe('the mock GM takes a job offered in plain words', () => {
     ['Deal.', ['guard']],
     ["Okay, I'm in.", ['guard']],
     ['I tell the guard I will bring them back.', ['guard']],
+    // An acceptance with the goal restated after it (slice browser run).
+    ["Hero, I'll take the errand. I'll find the thief and deal with your goblin.", ['guard']],
+    ["I'll take the errand. I'll find the thief and the guard.", ['guard']],
+    ["I'll take the errand. Count on me.", ['guard']],
   ] as const) {
     it(`"${text}"`, async () => {
       for (const gm of GM_IDS) {
@@ -102,6 +106,25 @@ describe('the mock GM takes a job offered in plain words', () => {
     ["I'll bring the goblin home.", ['guard'], 'a promise about something else'],
     ["I take the guard's money.", ['guard'], 'taking a possession of the label (review of PR 98)'],
     ['I take the guard.', ['guard'], 'the possessor alone'],
+    ["I'll take the errand. Then I stab the goblin.", ['guard'], 'acceptance then an attack'],
+    ["I'll take the errand. I'll take the winch too.", ['guard'], 'two interactions'],
+    [
+      "I'll take the errand. Only if you pay me first.",
+      ['guard'],
+      'conditional (review of PR 101)',
+    ],
+    ["I'll take the errand. I cast a spell.", ['guard'], 'a second action (review 2 of PR 101)'],
+    ["I'll take the errand. I'll find the thief and the guard must pay me.", ['guard'], 'demand'],
+    [
+      "I'll take the errand. I'll find the thief or you must pay me.",
+      ['guard'],
+      'alternative demand',
+    ],
+    ["I'll take the errand. I leave the room.", ['guard'], 'leaving'],
+    ["I'll take the errand. Pay me ten coins.", ['guard'], 'a demand for payment'],
+    ["I'll take the errand. I'll take a nap.", ['guard'], 'a promise that is no goal'],
+    ["I'll take the errand. But not today.", ['guard'], 'held back'],
+    ["I'll take the errand. What does it pay?", ['guard'], 'a question after it'],
   ] as const) {
     it(`not "${text}" (${why})`, async () => {
       for (const gm of GM_IDS) {
@@ -152,6 +175,143 @@ describe('conversation with an NPC', () => {
     const told = (t.state.knowledge['party']?.told ?? []).map((entry) => entry.topic);
     expect(told).toEqual(['goblin', 'pay']);
     expect(JSON.stringify(t.state.chronicle ?? '')).not.toContain('CANARY');
+  });
+});
+
+/** The cave with the guard holding a guarded topic and a free one (review 2 of PR 101). */
+function talkative(): ContentBundle {
+  return cave({
+    placements: (interactionAdventureData()['placements'] as Record<string, unknown>[]).map(
+      (placement) =>
+        placement['entityId'] === 'guard'
+          ? {
+              ...placement,
+              npc: {
+                attitude: 'indifferent',
+                description: 'A bored guard.',
+                gmNotes: 'Bored.',
+                knows: [
+                  {
+                    topic: 'missing thief',
+                    text: 'The thief went down the old well.',
+                    guarded: true,
+                  },
+                  { topic: 'pay', text: 'Nobody has paid me in a month.' },
+                ],
+              },
+            }
+          : placement,
+    ),
+  });
+}
+
+describe('a statement that names a topic is heard, not answered (review 2 of PR 101)', () => {
+  const told = (t: Playtest) => (t.state.knowledge['party']?.told ?? []).map((e) => e.topic);
+  const checked = (t: Playtest, id: number) => t.state.adjudications[String(id)]?.check ?? null;
+
+  for (const line of [
+    "I promise I'll catch the missing thief.",
+    "I promise I'll ask about the missing thief tomorrow.",
+    'I ask him to keep quiet about the pay.',
+    'I ask him to say nothing about the missing thief.',
+    'I will not ask for any news about the missing thief.',
+    'I will not ask about the missing thief.',
+    "I'll ask about the pay tomorrow.",
+    'I do not ask about the pay.',
+    'I will get you your pay.',
+    'The missing thief will be caught.',
+  ]) {
+    it(`"${line}": no roll, nothing told`, async () => {
+      for (const gm of GM_IDS) {
+        const t = table(gm, talkative());
+        const said = await say(t, line, 'talk', ['guard']);
+        expect(checked(t, said.id), gm).toBeNull();
+        expect(told(t), gm).toEqual([]);
+        expect(said.narration, gm).not.toMatch(/old well|paid me/);
+      }
+    });
+  }
+
+  for (const line of [
+    'What about the missing thief?',
+    'I ask about the missing thief.',
+    'I ask the village guard about the missing thief.',
+    'I ask Captain Reed about the missing thief.',
+    'Tell me about the missing thief.',
+  ]) {
+    it(`"${line}" asks: the guarded topic takes a check`, async () => {
+      for (const gm of GM_IDS) {
+        const t = table(gm, talkative());
+        const said = await say(t, line, 'talk', ['guard']);
+        expect(checked(t, said.id), gm).not.toBeNull();
+      }
+    });
+  }
+
+  for (const line of [
+    'Tell me about the pay.',
+    'I ask the guard about the pay.',
+    'I ask Captain Reed about the pay.',
+    'I ask the village guard about the pay.',
+    'Hello there!',
+  ]) {
+    it(`"${line}" asks: the free topic is told`, async () => {
+      for (const gm of GM_IDS) {
+        const t = table(gm, talkative());
+        const said = await say(t, line, 'talk', ['guard']);
+        expect(checked(t, said.id), gm).toBeNull();
+        expect(told(t), gm).toEqual(['pay']);
+      }
+    });
+  }
+});
+
+describe('promises and going places (slice browser run)', () => {
+  it('a promise to a friendly NPC is acknowledged, never "answered your questions"', async () => {
+    for (const gm of GM_IDS) {
+      const t = table(gm);
+      t.state.creatures['guard'] = { ...t.state.creatures['guard']!, attitude: 'friendly' };
+      const { narration } = await say(t, "I tell the guard I'll be careful.", 'talk', ['guard']);
+      expect(narration, gm).not.toMatch(/questions freely/);
+      expect(narration, gm).toMatch(/nod/i);
+      expect(t.state.knowledge['party']?.facts ?? [], gm).toEqual([]);
+    }
+  });
+
+  it('never narrates arriving when nobody moved: says how to go, or what is shut', async () => {
+    for (const gm of GM_IDS) {
+      const t = table(gm);
+      const here = { ...t.state.creatures['hero-1']!.position };
+      const open = await say(t, 'I climb down into the arch.', 'improvise');
+      expect(open.narration, gm).toContain('walk there on the board');
+      expect(t.state.adjudications[String(open.id)]?.check ?? null, gm).toBeNull();
+      expect(t.state.creatures['hero-1']!.position, gm).toEqual(here);
+      t.state.objects['gate'] = { ...t.state.objects['gate']!, state: 'closed' };
+      expect(t.move(4, 2, 'hero-1').outcome).toBe('accepted');
+      const shut = await say(t, 'I go through the gate.', 'improvise', ['gate']);
+      expect(shut.narration, gm).toContain('The gate is shut. Open it first, then go through.');
+      const climbShut = await say(t, 'I climb through the gate into the den.', 'improvise');
+      expect(climbShut.narration, gm).toContain('The gate is shut. Open it first');
+      // The way is not named, but the one way here leads there: the shut gate, not success.
+      const described = await say(t, 'I climb down the steps into the den.', 'improvise');
+      expect(described.narration, gm).toContain('The gate is shut. Open it first');
+      // Climbing something, even towards a known room, is an attempt for the GM; so is a way
+      // that is not there. Neither is promised (review of PR 101).
+      for (const line of [
+        'I climb down into the arch. I search the desk.',
+        'I climb down into the arch in an hour.',
+        'I climb down into the arch after the bell rings.',
+        'I climb down into the arch and open the chest.',
+        'I climb up the wall.',
+        'I climb up the wall into the den.',
+        'I climb down the ladder.',
+      ]) {
+        const other = table(gm);
+        const tried = await say(other, line, 'improvise');
+        expect(tried.narration, `${gm}: ${line}`).not.toMatch(/Nothing stops you|on the board/);
+        expect(other.state.creatures['hero-1']!.position, gm).toEqual(here);
+      }
+    }
   });
 });
 

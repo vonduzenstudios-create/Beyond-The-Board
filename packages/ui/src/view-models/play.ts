@@ -384,6 +384,22 @@ const MOVEMENT =
   /^(?:\/me\s+)?(?:(?:i|we)\s+(?:\w+ly\s+)?)?(?:enter|go\s+(?:in|into|through|inside|to)|walk\s+(?:in|into|through|inside|to)|step\s+(?:in|into|through|inside)|head\s+(?:in|into|to|through)|move\s+(?:in|into|to))\b/;
 
 /**
+ * Going down, up or out, and climbing: movement only once the words say which known room the way
+ * leads to ("down the ladder into the cellar"). "I climb up the wall." stays an attempt for the GM
+ * (issue #95, review of PR 101).
+ */
+/** Things climbed over or up rather than a way through. */
+const CLIMBED =
+  /\b(?:walls?|cliffs?|trees?|ropes?|windows?|roofs?|chimneys?|fences?|rocks?|boulders?|pillars?|columns?|statues?|shel(?:f|ves)|rubble|ledges?|rafters?|beams?|tables?)\b/;
+
+/** A condition, a hold-back or a question: the GM reads it, nothing moves on its own. */
+const HEDGED =
+  /\?|[.!]\s+\S|[,;]|\b(?:and|or|then|also|after|before|later|tomorrow|only|if|unless|provided|but|except|once|until|when|whenever|assuming|as long as|maybe|perhaps|might|not|never)\b|n't\b/;
+
+const VERTICAL_MOVEMENT =
+  /^(?:\/me\s+)?(?:(?:i|we)\s+(?:\w+ly\s+)?)?(?:go\s+(?:down|up|out)|walk\s+(?:down|up|out)|step\s+(?:down|out)|head\s+(?:down|up|out)|climb\s+(?:down|up|in|into|through|out)|descend|clamber\s+(?:down|up|in|into|through))\b/;
+
+/**
  * Whether the words are for the engine rather than an action for the GM: a question about the
  * obvious surroundings (answered with a description, no roll, no one targeted), or walking into
  * a room (normal movement). Anything addressed to someone stays an action.
@@ -398,7 +414,8 @@ export function suggestRoute(text: string, view: PlayerView): Route {
     words(lower).some((word) => names.includes(word));
   if (addressesSomeone) return { kind: 'intent' };
   if (SURROUNDINGS.test(lower)) return { kind: 'look' };
-  if (MOVEMENT.test(lower)) {
+  const plain = MOVEMENT.test(lower);
+  if (plain || VERTICAL_MOVEMENT.test(lower)) {
     const me = view.creatures.find((creature) => view.you.characterIds.includes(creature.entityId));
     const here = me ? regionAt(view, me.position) : undefined;
     const said = new Set(words(lower));
@@ -409,7 +426,20 @@ export function suggestRoute(text: string, view: PlayerView): Route {
           (word) => said.has(word) && !['room', 'door'].includes(word),
         ),
     );
-    return named.length === 1 ? { kind: 'move', regionId: named[0]!.id } : { kind: 'move' };
+    if (plain) {
+      return named.length === 1 ? { kind: 'move', regionId: named[0]!.id } : { kind: 'move' };
+    }
+    // Climbing or going down or up: only along a way to a known room the words lead to, never
+    // over something ("I climb up the wall beside the Gallery."). The session checks the route.
+    if (CLIMBED.test(lower) || HEDGED.test(lower)) return { kind: 'intent' };
+    const leads = named.filter((region) =>
+      [region.name, region.id.replace(/-/g, ' ')].some((name) =>
+        new RegExp(
+          `\\b(?:into|to|towards?|onto)\\s+(?:the\\s+)?${name.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}[.!]?$`,
+        ).test(lower),
+      ),
+    );
+    return leads.length === 1 ? { kind: 'move', regionId: leads[0]!.id } : { kind: 'intent' };
   }
   return { kind: 'intent' };
 }

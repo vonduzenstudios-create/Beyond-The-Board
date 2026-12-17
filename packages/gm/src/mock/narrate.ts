@@ -7,6 +7,7 @@ import {
   type NarratedOutcome,
   type NarrationContext,
 } from '../narration';
+import { isQuestion } from '../local-rulings';
 import type { MockNotes } from './brain';
 import { fill, pick, voiceFor, type Voice } from './voices';
 
@@ -96,7 +97,9 @@ export function mockNarration(context: NarrationContext, notes: MockNotes = {}):
       context.intent.type === 'search'
         ? say(voice.nothingFound, 'nothing')
         : context.intent.type === 'talk' && context.scene.creatures.length > 0
-          ? say(voice.conversation, 'conversation')
+          ? isQuestion(context.intent.text)
+            ? say(voice.conversation, 'conversation')
+            : say(voice.acknowledge, 'acknowledge')
           : say(voice.success, 'no-roll'),
     );
   }
