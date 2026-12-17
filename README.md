@@ -1,5 +1,12 @@
 # Beyond the Board
 
+**Adventure spoilers.** The owner approved publishing the content main snapshot at
+`60cff4a` in `content-private/` as an exception to ADR 0024 §6. Its original README and
+engine pin document the source checkout. This checkout already includes the files. Run
+`pnpm check:adventures` from the root. Keep adventure data server-side and additional
+unpublished work out of Git. If you have a separate clone at that path, back it up and
+move it outside the engine before updating, or use a fresh checkout.
+
 A WebXR and desktop tabletop fantasy RPG with selectable AI Game Masters. Built with three.js,
 TypeScript, Vite and Preact; rules based on the System Reference Document 5.2.1.
 

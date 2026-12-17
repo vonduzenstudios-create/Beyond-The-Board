@@ -11,5 +11,5 @@ playwright-report/
 .DS_Store
 .data/
 
-# A clone of the private content repository (ADR 0024 §6). Never commit it.
+# Only the approved snapshot is public. Keep additional unpublished files untracked.
 content-private/

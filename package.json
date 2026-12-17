@@ -25,7 +25,8 @@
     "bench:gm": "tsx apps/server/src/bench.ts",
     "eval:gm": "tsx apps/server/src/eval.ts",
     "bench:dice": "tsx tools/dice-bench.ts",
-    "check": "pnpm typecheck && pnpm lint && pnpm format:check && pnpm validate:content && pnpm test && pnpm build && pnpm check:bundle",
+    "check:adventures": "tsc -p content-private/tsconfig.json && vitest run --config content-private/vitest.config.ts",
+    "check": "pnpm typecheck && pnpm lint && pnpm format:check && pnpm validate:content && pnpm check:adventures && pnpm test && pnpm build && pnpm check:bundle",
     "format": "prettier --write .",
     "format:check": "prettier --check ."
   },
