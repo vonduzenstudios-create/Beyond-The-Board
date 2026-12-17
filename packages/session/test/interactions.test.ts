@@ -488,6 +488,20 @@ describe('discovering is not interacting (ADR 0024 R3)', () => {
     );
     t.narrateAndComplete(a);
 
+    // Inside an unfound container: refused exactly as an id that does not exist.
+    t.rejected(
+      t.player('host', {
+        type: 'DeclareIntent',
+        payload: {
+          actorId: 'hero-1',
+          intentType: 'interact',
+          targetIds: ['coin'],
+          text: 'I take it.',
+        },
+      }),
+      'unknown-target',
+    );
+
     find(t);
     // Found: the stone is seen, closed; the coin is still inside, unseen and untaken.
     expect(t.state.objects['loose-stone']?.state).toBe('closed');

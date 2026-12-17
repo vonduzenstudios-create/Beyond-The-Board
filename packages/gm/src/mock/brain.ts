@@ -31,6 +31,7 @@ import {
   plainRequest,
   NEGATION,
   actsOnSubject,
+  phraseNames,
   plainlyTakes,
   type AffirmativeAction,
 } from '../affirmative';
@@ -477,6 +478,8 @@ function friendlyAnswer(
   if (topic !== undefined) {
     return resolve([{ category: 'tell', npcId: npc.id, topic, knownBy: 'party' }], a, 'converse');
   }
+  // A promise or remark ("I'll bring him back.") is heard, not answered: no record of questions.
+  if (!isQuestion(context.intent.text) && !openTalk(a.text)) return resolve([], a, 'converse');
   return resolve(
     [
       {
@@ -499,6 +502,8 @@ function conversation(
   a: Analysis,
   npc: SceneCreature,
 ): AdjudicationDecision {
+  // A promise or remark ("I'll bring him back.") is heard and acknowledged: it asks for nothing.
+  if (!isQuestion(context.intent.text) && !openTalk(a.text)) return resolve([], a, 'converse');
   // Talk is not a request: a friendly NPC shares what they know, but hands nothing over unasked.
   if ((npc.attitude ?? 'indifferent') === 'friendly') return friendlyAnswer(context, a, npc, false);
   const topic = openTalk(a.text) ? volunteered(npc) : undefined;
@@ -514,10 +519,23 @@ function conversation(
  * topic or not at all.
  */
 const OPEN_TALK =
-  /\b(?:hello|hi|hey|greetings|good (?:morning|afternoon|evening|day)|well met|how are you|what(?:'s| is) (?:going on|happening|wrong|the matter|the trouble|new)|what happened(?: here)?|any news|what news|tell me (?:more|everything|about yourself)|what can you tell (?:me|us)|anything (?:i|we) should know|how can (?:i|we) help|can (?:i|we) help|need (?:any )?help)\b/;
+  /^(?:[a-z'-]+,\s+)?(?:hello|hi|hey|greetings|good (?:morning|afternoon|evening|day)|well met|how are you|what(?:'s| is) (?:going on|happening|wrong|the matter|the trouble|new)|what happened(?: here)?|any news|what news|tell me (?:more|everything|about yourself)|what can you tell (?:me|us)|anything (?:i|we) should know|how can (?:i|we) help|can (?:i|we) help|need (?:any )?help)\b/;
 
 function openTalk(text: string): boolean {
   return OPEN_TALK.test(text);
+}
+
+/**
+ * An explicit request for information, without a question mark: "I ask about the thief.",
+ * "Tell me about the den.", "I want to know about the pay."
+ */
+const ASKS_FOR =
+  /^(?:[a-z'-]+,\s+)?(?:(?:i|we|i'm|we're|i am|we are|please)\s+)?(?:ask(?:s|ing)?\b(?:\s+(?!(?:to|not|never|nothing|no|about|for|and|or|but|if|whether|why|who|what|how|where|after|that|keep|say|stop|avoid|quiet|silent)\b)[a-z'-]+)*\s+(?:about|after|for news|what|where|who|why|how|whether|if)|(?:inquire|enquire)s?|tell (?:me|us)|want to (?:know|hear|learn)|would like to (?:know|hear)|wonder(?:s|ing)?|curious about|explain|what about|(?:talk|speak|chat) (?:\S+\s+){0,3}?about|discuss)\b|^(?:and\s+)?about\b/;
+
+/** Whether the words ask the NPC for something to be told: a question, an invitation, a request. */
+function asksForInformation(text: string): boolean {
+  const said = lower(text).replace(/[’]/g, "'");
+  return isQuestion(said) || openTalk(said) || ASKS_FOR.test(said.replace(/^\/me\s+/, '').trim());
 }
 
 /**
@@ -558,6 +576,12 @@ function askAbout(
 ): AdjudicationDecision | undefined {
   const mind = npc.mind;
   if (!mind) return undefined;
+  // A plain statement that mentions a topic ("I promise I'll catch the missing thief.") asks for
+  // nothing: it is acknowledged, not answered (review of PR 101). A persuasion attempt keeps its
+  // topic: the player is trying to get it told.
+  if (context.intent.type !== 'persuade' && !asksForInformation(context.intent.text)) {
+    return undefined;
+  }
   const named = namedTopic(a.text, [...mind.topics.map((t) => t.topic), ...mind.doesNotKnow]);
   const about = named === undefined ? aboutTopic(a.text, mind.topics) : undefined;
   // Several topics answer the question equally well: the NPC asks which is meant, and nothing is
@@ -1073,8 +1097,9 @@ const AGREEMENT = new RegExp(
 function agreedInteraction(
   context: AdjudicationContext,
   a: Analysis,
+  said: string = context.intent.text,
 ): SceneInteraction | undefined {
-  if (!AGREEMENT.test(lower(withoutVocative(context, context.intent.text)))) return undefined;
+  if (!AGREEMENT.test(lower(withoutVocative(context, said)))) return undefined;
   const fits = context.scene.interactions.filter(
     (interaction) =>
       !interaction.done &&
@@ -1128,15 +1153,116 @@ function authoredInteraction(
           actsOn(context, action, named)));
     return attempt ? named : 'other';
   }
-  const action = affirmativeAction(withoutVocative(context, a.text));
-  if (!action) return agreedInteraction(context, a);
+  const whole = takenIn(context, a, a.text);
+  if (whole) return whole;
+  return acceptedWithGoal(context, a);
+}
+
+/** The one authored interaction a single plain action or assent takes, if any. */
+function takenIn(
+  context: AdjudicationContext,
+  a: Analysis,
+  said: string,
+): SceneInteraction | undefined {
+  const action = affirmativeAction(withoutVocative(context, said));
+  if (!action) return agreedInteraction(context, a, said);
   const fits = context.scene.interactions.filter(
     (interaction) =>
       !(interaction.done && interaction.resolution !== 'no-roll') &&
       takes(context, action, interaction),
   );
-  if (fits.length === 0) return agreedInteraction(context, a);
+  if (fits.length === 0) return agreedInteraction(context, a, said);
   return fits.length === 1 ? fits[0] : undefined;
+}
+
+/**
+ * A follow-up sentence that sets a condition on the acceptance, holds it back or asks something,
+ * rather than restating the goal: "Only if you pay me first." leaves the whole for the GM (review
+ * of PR 101).
+ */
+const QUALIFIES =
+  /\?|\b(?:only|if|unless|provided|providing|or|but|except|first|once|until|till|after|before|when|whenever|assuming|as long as|so long as|on condition|in exchange|in return|for a price|not|no|never|nothing|n't|maybe|perhaps|might|unsure|think about)\b|n't\b/;
+
+const NOUN_PHRASE = /^(?:the|a|an|your|his|her|their|my|our|its|this|that|these|those)\s+[a-z'-]+$/;
+
+/** Plain acknowledgments that ask for nothing and do nothing. */
+const ACKNOWLEDGMENT =
+  /^(?:(?:you can )?count on (?:me|us)|consider it done|leave it (?:to|with) (?:me|us)|you have my word|(?:i|we) promise|thanks?(?: you)?|no problem|right away|(?:i'm |we're )?on it|will do|done|agreed|gladly|happy to help)$/;
+
+/** Doing what a job asks: finding, dealing with, bringing back. Never acting on the scene now. */
+const GOAL_VERB =
+  /^(?:find(?: out)?|track(?: down)?|hunt(?: down| for)?|look for|look into|search for|seek|catch|stop|deal with|handle|sort out|take care of|see to|get rid of|get to the bottom of|clear out|root out|rescue|save|help|bring (?:\w+ )?(?:back|home)|return with|put an end to|end|fix|settle)\b/;
+
+/**
+ * A sentence after an acceptance that only restates what the character will do about the job:
+ * "I'll find Edmund and deal with your rats.", "Count on me." Recognised positively: a promise in
+ * the future ("I'll", "I will", "I'm going to", "I promise I'll") whose every clause starts with a
+ * goal verb, or a plain acknowledgment. Anything else ("I cast a spell.", "I leave the room.",
+ * "Pay me ten coins.") is a second action or a demand for the GM (review of PR 101).
+ */
+function restatesGoal(sentence: string): boolean {
+  const said = lower(sentence)
+    .replace(/[’]/g, "'")
+    .replace(/[.!;,\s]+$/, '')
+    .trim();
+  if (ACKNOWLEDGMENT.test(said)) return true;
+  const promise =
+    /^(?:(?:i|we) promise(?: (?:you|that))?,? )?(?:i'll|i will|we'll|we will|i'm going to|i am going to|we're going to|we are going to|i shall|we shall) (.+)$/.exec(
+      said,
+    );
+  if (!promise) return false;
+  const clauses = promise[1]!
+    .split(/\s*,\s*|\s+(?:and|then)\s+/)
+    .map((clause) => clause.replace(/^(?:and |then |i'll |i will |we'll |we will )+/, '').trim())
+    .filter((clause) => clause.length > 0);
+  // After a goal, a clause may only go on naming whom or what it is about ("the thief and the
+  // goblin"); a new verb must be a goal verb too.
+  return (
+    clauses.length > 0 &&
+    GOAL_VERB.test(clauses[0]!) &&
+    clauses.slice(1).every((clause) => GOAL_VERB.test(clause) || NOUN_PHRASE.test(clause))
+  );
+}
+
+/**
+ * Taking up what an NPC offers, then saying what the character means to do about it, as players
+ * do ("Mabel, I'll take the job. I'll find Edmund and deal with your rats."): exactly one sentence
+ * takes an interaction on an NPC, and the others only restate the goal or acknowledge (`restatesGoal`).
+ * Anything else, a condition, a question, or a sentence that attacks, steals, forces, acts on the
+ * scene or takes a second interaction, leaves the whole for the GM to read.
+ * (The slice browser run, issue #95; provenance: implementation.)
+ */
+function acceptedWithGoal(context: AdjudicationContext, a: Analysis): SceneInteraction | undefined {
+  const sentences = (withoutVocative(context, a.text).match(/[^.!?;]+[.!?;]*/g) ?? [])
+    .map((sentence) => sentence.trim())
+    .filter((sentence) => sentence.length > 0);
+  if (sentences.length < 2) return undefined;
+  const taken = sentences.map((sentence) => takenIn(context, a, sentence));
+  const ids = new Set(taken.flatMap((interaction) => (interaction ? [interaction.id] : [])));
+  if (ids.size !== 1 || taken.filter(Boolean).length !== 1) return undefined;
+  const interaction = taken.find((candidate) => candidate !== undefined)!;
+  if (!context.scene.creatures.some((c) => c.id === interaction.on && c.kind === 'npc')) {
+    return undefined;
+  }
+  const rest = sentences.filter((_, i) => taken[i] === undefined);
+  // A goal is about people and places; a plain action on a thing in the scene is a second action.
+  const handlesObject = (sentence: string) => {
+    const action = affirmativeAction(sentence);
+    return (
+      action !== undefined &&
+      context.scene.objects.some((object) =>
+        phraseNames(action.object, [object.name, ...(object.aliases ?? [])]),
+      )
+    );
+  };
+  const acts = (sentence: string) =>
+    !restatesGoal(sentence) ||
+    QUALIFIES.test(lower(sentence)) ||
+    has(sentence, W.violence) ||
+    has(sentence, W.steal) ||
+    has(sentence, W.force) ||
+    handlesObject(sentence);
+  return rest.some(acts) ? undefined : interaction;
 }
 
 /** Whether the action's verb is the interaction's (its words or its label's verb), on its subject. */

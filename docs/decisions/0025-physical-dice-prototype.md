@@ -187,3 +187,41 @@ back to a rotation): short d4 rolls vary little under small nudges. It stays exp
 
 Not in part A: several dice at once (part B: advantage, disadvantage, the percentile pair in one
 throw), the octagon surface and any game integration. Quest is not measured.
+
+## Addendum: D3 part B, several dice at once (2026-12-16)
+
+Task #76, after part A. The lab's **Roll** menu throws one die, two d20s with Advantage or
+Disadvantage, or the percentile pair (tens and units). Status: **implemented in the dice lab, not
+integrated**.
+
+- **One world, one symmetry per die.** `simulateThrows` simulates the dice together, so they knock
+  into each other, and `planGroupRoll` gives each die the symmetry rotation that carries its own
+  target onto the face it landed on. A die's symmetry maps its own volume onto itself, so every
+  collision is the same with or without the rotations. If any die ends cocked or still moving,
+  the whole group is thrown again with nudged throws before anything is shown. After the attempts
+  run out, the unsettled dice get a joint guided settle (`guidedSettleGroup`): one at a time, the
+  highest first, each rises straight up until it clears every other die, turns flat, moves across
+  to the nearest free spot and comes down, so no two dice pass through or end inside each other,
+  even when one was left on top of the other. `groupThrows` starts the dice side by side
+  across the direction of travel, never overlapping, inside the cup's mouth.
+- **Every result is decided first**, die by die (for percentile, 1 to 100 split into tens and
+  units). The lab reads two d20s with the rules package's `resolveRoll` (SRD 5.2.1: Advantage keeps
+  the higher, Disadvantage the lower), marks the die that counts with a gold ring, and marks both
+  on a tie (either counts). Percentile reads with `readPercentile` (00 and 0 is 100).
+- **Concealment with the cup.** Picking up one die puts the others into the cup too: they fade out
+  where they lie, never moving or turning, and every die is first seen again at its first recorded
+  pose inside the cup. Esc fades them back in, unchanged. The Throw button hides all of them at
+  once, as for one die.
+- **World scale (fix found here).** At real size, Rapier let two 2 cm dice sink into each other,
+  up to a whole die when they met slowly (measured with two convex hulls approaching at 0.1 m/s in
+  an empty world), while dice against the felt and walls were fine. Building the world ten times
+  larger, with gravity scaled to match (`WORLD_SCALE`, `table.ts`), and adding a 0.8 mm contact
+  skin (the hull is shrunk by the same amount) keeps every die at its true size and rest height.
+  Over 400 two-dice throws the largest overlap of the dice's inscribed spheres fell from 8.2 mm to
+  0.8 mm (p95: none). Single-die statistics are unchanged within noise (d20, 2,000 throws: 0
+  mismatches, 0 guided, 1.05% retried, p50 1.40 ms).
+- **Measurements** (desktop only): the lab's Run check in headless Chromium, 200 rolls each:
+  Advantage, Disadvantage and percentile all 0 mismatches, pre-simulation p95 2.9 to 3.8 ms.
+
+Not in part B: the octagon surface and game integration (the separate desktop step of #76), more
+than two dice at once in the lab, VR.
