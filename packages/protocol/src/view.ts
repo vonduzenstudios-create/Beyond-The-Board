@@ -201,6 +201,17 @@ export const PlayerViewSchema = z.object({
   you: PlayerSummarySchema,
   players: z.array(PlayerSummarySchema),
   gameMasterId: ContentIdSchema.nullable(),
+  /**
+   * Your own party characters that can still be played as someone else (slice S3), with the
+   * eligible templates (the authored default first). Public templates only; empty once play begins.
+   */
+  characterChoices: z.array(
+    z.object({
+      characterId: ContentIdSchema,
+      templateId: ContentIdSchema,
+      options: z.array(ContentIdSchema).min(2),
+    }),
+  ),
   campaignSettings: z.object({
     effective: CampaignSettingsSchema,
     overrides: CampaignSettingOverridesSchema,

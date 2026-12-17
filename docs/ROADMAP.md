@@ -105,8 +105,11 @@ C5a+, a development-only character gallery page (`characters.html`) showing ever
 character: **implemented**. C5b, current Hit Points, spell slots and limited uses that players
 record and correct themselves (honor system, owner decision C5-2), validated by the session
 against the derived limits, saved, replayed and shown to the table (ADR 0032, protocol 15):
-**implemented**; no rests, casting or GM powers. C5c (GM character awareness) and C5d (character
-selection) are on hold pending owner decisions.
+**implemented**; no rests, casting or GM powers. C5c (GM character awareness) is on hold. C5d
+(character selection) is replaced for the first playable slice by #95 step S3 (ADR 0033, protocol
+16): adventures opt in per party slot, the player chooses before the GM begins, the session
+enforces eligibility and saves keep the choice, plus level 3 builds of the four demonstration
+characters: **implemented**.
 Phase 6 itself stays planned and in its place in the sequence.
 
 Independent audit of phases 1 and 2 (2026-12-15): GO for phase 3 with conditions; see

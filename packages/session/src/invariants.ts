@@ -1,4 +1,4 @@
-import { npcTopic } from '@btb/content';
+import { eligibleCharacterTemplates, npcTopic } from '@btb/content';
 import { cellKey, isFloor } from '@btb/spatial';
 import { TERMINAL_STATUSES } from '@btb/protocol';
 import { creatureFootprint } from './knowledge';
@@ -29,6 +29,13 @@ export function checkInvariants(
     if (!world.locations.has(creature.locationId)) {
       problems.push(`Creature ${creature.entityId} is in unknown location ${creature.locationId}`);
       continue;
+    }
+    // A creature plays its placement's template, or a party slot one of its options (slice S3).
+    const placement = world.adventure.placements.find((p) => p.entityId === creature.entityId);
+    if (placement && !eligibleCharacterTemplates(placement).includes(creature.templateId)) {
+      problems.push(
+        `Creature ${creature.entityId} uses template ${creature.templateId}, which its placement does not allow`,
+      );
     }
     if (!template) continue;
     const { map } = requireLocation(world, creature.locationId);
