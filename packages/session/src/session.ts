@@ -1,3 +1,4 @@
+import { isObjectVisibleToParty } from './knowledge';
 import type { Command, GameEvent, PlayerView, Rejection } from '@btb/protocol';
 import { applyPending } from './adjudication/consequences';
 import { progressEvents } from './adventure-state';
@@ -176,7 +177,7 @@ export function createGameSession(
       }
       let nextLedger = ledger;
       for (const change of batch.ledgerChanges) nextLedger = applyLedgerChange(nextLedger, change);
-      state = next;
+      state = rememberVisibleContents(world, next);
       ledger = nextLedger;
       log.push(...batch.events);
     },
@@ -298,7 +299,7 @@ function run(
       fingerprint,
       outcome: { status: 'queued', queueId },
     };
-    const batch = commitBatch(work, issuer, command.id, at, pending, [{ issuer, entry }]);
+    const batch = commitBatch(world, work, issuer, command.id, at, pending, [{ issuer, entry }]);
     return { outcome: 'queued', queueId, events: batch.events, batches: work.batches };
   }
 
@@ -313,7 +314,7 @@ function run(
     fingerprint,
     outcome: { status: 'accepted', afterSeq, lastSeq: afterSeq + pendingCount },
   };
-  const batch = commitBatch(work, issuer, command.id, at, events, [{ issuer, entry }]);
+  const batch = commitBatch(world, work, issuer, command.id, at, events, [{ issuer, entry }]);
   advanceQueue(world, work, at);
   return { outcome: 'accepted', events: batch.events, batches: work.batches };
 }
@@ -323,6 +324,7 @@ function run(
  * move to their final ledger outcome in the same batch.
  */
 function commitBatch(
+  world: SessionWorld,
   work: Work,
   issuer: Issuer,
   commandId: string,
@@ -360,7 +362,7 @@ function commitBatch(
   }
   let ledger = work.ledger;
   for (const change of changes) ledger = applyLedgerChange(ledger, change);
-  work.state = next;
+  work.state = rememberVisibleContents(world, next);
   work.ledger = ledger;
   work.log.push(...committed);
   const batch: CommittedBatch = {
@@ -405,6 +407,7 @@ function advanceQueue(world: SessionWorld, work: Work, at: number): void {
       : { ok: false as const, rejection: rejection('not-authorized', definition.notPermitted) };
     if (!outcome.ok) {
       commitBatch(
+        world,
         work,
         issuer,
         head.commandId,
@@ -425,7 +428,7 @@ function advanceQueue(world: SessionWorld, work: Work, at: number): void {
     }
     const afterSeq = work.state.lastSeq;
     const events = withOutcomes(world, work.state, [release(), ...outcome.events], at);
-    commitBatch(work, issuer, head.commandId, at, events, [
+    commitBatch(world, work, issuer, head.commandId, at, events, [
       {
         issuer,
         entry: {
@@ -476,4 +479,28 @@ function withOutcomes(
 
 function rejection(code: Rejection['code'], message: string): Rejection {
   return { code, message };
+}
+
+/** Only a completed batch can expose a container's contents. Never observe
+ * intermediate states in a ruling. Replay observes the same boundaries.
+ * This memory is server-only and cannot change an item's visibility or custody. */
+function rememberVisibleContents(world: SessionWorld, state: SessionState): SessionState {
+  let objects = state.objects;
+  for (const item of world.adventure.objects) {
+    if (!item.inside) continue;
+    const container = objects[item.inside];
+    if (
+      container?.state !== 'open' ||
+      container.seenContents?.includes(item.id) ||
+      objects[item.id]?.carriedBy !== null ||
+      !isObjectVisibleToParty(world, state, item)
+    )
+      continue;
+    if (objects === state.objects) objects = { ...objects };
+    objects[item.inside] = {
+      ...container,
+      seenContents: [...(container.seenContents ?? []), item.id],
+    };
+  }
+  return objects === state.objects ? state : { ...state, objects };
 }

@@ -163,8 +163,9 @@ broke the altar while looking around.
   task #86): grid movement within its own room, shown and saved as a move, and checked again after
   the walk; with no clear way it does not apply and the actor does not move. An authored outcome
   (an interaction's effect with no `by`) never walks the actor. A target, declared or picked with
-  an answer, must be an object the party can see; anything else is refused exactly as an unknown
-  id, and access refusals name only rooms the party knows.
+  an answer, must be an object the party can see, or one previously seen inside a now-shut
+  visible container ("the letter in the box": the action stands and the ruling meets the shut lid); anything else
+  is refused exactly as an unknown id, and access refusals name only rooms the party knows.
 - **Grounding check** (`grounding.ts`). Narration that names an undiscovered concealed object,
   says a door opened that did not, calls a known door hidden, moves an NPC from another room into
   this one, names what a disguised creature really is before its listeners have seen through it
