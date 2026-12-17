@@ -1,6 +1,6 @@
 /* global document, PointerEvent, dispatchEvent, requestAnimationFrame -- used inside page.evaluate, which runs in the browser */
 /**
- * Browser interaction check for the dice lab (D2) in headless Chromium.
+ * Browser interaction check for the dice lab (D2, D3) in headless Chromium.
  *
  * Grabbing, carrying, gentle drops, cancelling, camera orbit and the Throw button use Playwright's
  * real mouse. Flicks are dispatched as DOM PointerEvents from the page at fixed 8 ms spacing,
@@ -551,6 +551,85 @@ for (const [k, polar] of [Math.PI * 0.42, Math.PI * 0.48].entries()) {
   check(/gentle/.test((await state()).source), `${label}: still release is a gentle drop`);
 }
 await page.evaluate(() => globalThis.diceLab.setFollow(false));
+
+// 12. The rest of the set (D3): every result of every other die, thrown with the cup, with the same
+// frame-by-frame concealment checks. `shown` is read from the drawn mesh (for a d4, from the face it
+// rests on, whose value is printed at the top point).
+await idle();
+await page.evaluate(() => globalThis.diceLab.setCamera(0.5, Math.PI * 0.3, 0));
+for (const kind of ['d4', 'd6', 'd8', 'd10', 'd12', 'd%']) {
+  await idle();
+  check(await page.evaluate((k) => globalThis.diceLab.setDie(k), kind), `${kind}: die switched`);
+  check((await state()).kind === kind, `${kind}: on the tray`);
+  const values = await page.$$eval('#target option', (options) =>
+    options.map((o) => o.value).filter((v) => v !== 'random'),
+  );
+  for (const [k, value] of values.entries()) {
+    const angle = (k * 2 * Math.PI) / values.length;
+    await concealedRun(
+      `${kind} ${value}`,
+      Number(value),
+      async ({ d, dx, dy }) => {
+        globalThis.__fire('pointerdown', d.x, d.y);
+        for (let i = 1; i <= 5; i++) {
+          await globalThis.__frame();
+          globalThis.__fire('pointermove', d.x + dx * i, d.y + dy * i);
+        }
+        globalThis.__fire('pointerup', d.x + dx * 5, d.y + dy * 5);
+      },
+      { dx: 14 * Math.cos(angle), dy: 10 * Math.sin(angle) },
+    );
+  }
+  // The Throw button too, and the die cannot be swapped mid-roll (PR 88 review).
+  await page.selectOption('#target', values[0]);
+  await page.selectOption('#speed', '0.25'); // a slow roll, so the checks land mid-roll
+  await page.click('#throw');
+  await page.waitForFunction(() => globalThis.diceLab.state().rolling);
+  check(await page.$eval('#die', (e) => e.disabled), `${kind}: Die menu locked while rolling`);
+  check(
+    !(await page.evaluate(() => globalThis.diceLab.setDie('d6'))),
+    `${kind}: setDie refused while rolling`,
+  );
+  await settled();
+  const after = await state();
+  check(
+    after.kind === kind &&
+      after.shown === Number(values[0]) &&
+      after.requested === Number(values[0]),
+    `${kind}: the interrupted roll still lands on the requested ${values[0]} (shown ${after.shown})`,
+  );
+  check(!(await page.$eval('#die', (e) => e.disabled)), `${kind}: Die menu unlocked after`);
+  check(
+    await page.evaluate((k) => globalThis.diceLab.setDie(k), kind),
+    `${kind}: setDie works again after the roll settles`,
+  );
+  await page.selectOption('#speed', '1');
+}
+await idle();
+await page.evaluate(() => globalThis.diceLab.setDie('d20'));
+
+// A check started mid-roll keeps the controls locked after that roll settles (PR 88 review).
+await page.selectOption('#speed', '0.25');
+await page.click('#throw');
+await page.waitForFunction(() => globalThis.diceLab.state().rolling);
+await page.selectOption('#batch-count', '5000');
+await page.click('#batch');
+await page.waitForFunction(() => !globalThis.diceLab.state().rolling, null, { timeout: 30000 });
+check((await state()).checking, 'check still running when the overlapping roll settles');
+check(await page.$eval('#die', (e) => e.disabled), 'Die menu stays locked while the check runs');
+check(
+  !(await page.evaluate(() => globalThis.diceLab.setDie('d4'))),
+  'setDie refused while the check runs',
+);
+await page.waitForFunction(() => !globalThis.diceLab.state().checking, null, { timeout: 300000 });
+check(
+  /matches: (\d+) \/ \1\b/.test(await page.$eval('#batch-out', (e) => e.textContent)) &&
+    (await page.$eval('#batch-out', (e) => e.textContent)).startsWith('d20'),
+  'the d20 check completes with every throw matching',
+);
+check(!(await page.$eval('#die', (e) => e.disabled)), 'Die menu unlocked after the check');
+await page.selectOption('#speed', '1');
+await page.selectOption('#batch-count', '1000');
 
 s = await state();
 const lat = [...s.latencies].sort((a, b) => a - b);

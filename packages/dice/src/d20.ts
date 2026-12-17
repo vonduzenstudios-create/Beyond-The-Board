@@ -60,6 +60,8 @@ export function createD20(faceToFace = 0.02): DieShape {
     faces,
     normals: faceNormals(vertices, faces),
     labels: D20_LABELS,
+    glyphs: D20_LABELS.map(String),
+    reading: 'top',
     inradius: faceToFace / 2,
     circumradius: length(vertices[0]!),
     symmetries: findSymmetries(vertices, 1e-9 * Math.max(1, k)),

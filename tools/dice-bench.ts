@@ -1,24 +1,29 @@
 /**
- * Dice prototype benchmark (D1, ADR 0025): plans many throws for every result from 1 to 20 and
- * reports correctness, fallback frequency and pre-simulation timing in Node on this machine.
+ * Dice prototype benchmark (D1, ADR 0025; D3 for the other dice): plans many throws for every
+ * result of one die and reports correctness, fallback frequency and pre-simulation timing in Node
+ * on this machine.
  *
- *   pnpm bench:dice                 10,000 throws
+ *   pnpm bench:dice                 10,000 d20 throws
  *   pnpm bench:dice --throws 2000   fewer
+ *   pnpm bench:dice --die d4        another die: d4, d6, d8, d10, d12, d20 or d% (percentile tens)
  *
  * Desktop Node timings only. Browser timings come from the dice lab's "Run check" button, which
  * also runs on a Quest browser; neither says anything about a headset until run on one.
  */
 import {
   DEFAULT_TABLE,
+  DIE_KINDS,
   DiceTable,
+  type DieKind,
   cosmeticRandom,
-  createD20,
+  createDie,
+  dieValues,
   initPhysics,
   planRollNow,
   quatMultiply,
   simulateThrow,
+  resultFace,
   throwSequence,
-  upFace,
   visualOrientation,
 } from '@btb/dice';
 import { cpus } from 'node:os';
@@ -33,38 +38,47 @@ const SEARCH = arg('search', 2_000);
 
 await initPhysics();
 const table = new DiceTable(DEFAULT_TABLE);
-const d20 = createD20();
+const dieArg = process.argv.includes('--die')
+  ? process.argv[process.argv.indexOf('--die') + 1]
+  : 'd20';
+if (!DIE_KINDS.includes(dieArg as DieKind))
+  throw new Error(`--die is one of ${DIE_KINDS.join(', ')}`);
+const shape = createDie(dieArg as DieKind);
+const values = dieValues(shape);
 const random = cosmeticRandom(20261215);
 
 // Warm up the JIT and Rapier so the first timed throw is representative.
 for (let i = 0; i < 50; i++) {
-  planRollNow(table, d20, 1, throwSequence(table.settings.tray, cosmeticRandom(i)));
+  planRollNow(table, shape, values[0]!, throwSequence(table.settings.tray, cosmeticRandom(i)));
 }
 
 const ms: number[] = [];
 const rollSeconds: number[] = [];
 const steps: number[] = [];
 const rests: Record<string, number> = {};
-const perResult = new Array<number>(21).fill(0);
+const perResult = new Array<number>(values.length).fill(0);
 let mismatches = 0;
 let guided = 0;
 let retried = 0;
 
 for (let i = 0; i < THROWS; i++) {
-  const target = (i % 20) + 1;
+  const target = values[i % values.length]!;
   const seed = Math.floor(random() * 2 ** 32);
   const strength = 0.6 + random() * 1.2;
   const t0 = performance.now();
   const plan = planRollNow(
     table,
-    d20,
+    shape,
     target,
     throwSequence(table.settings.tray, cosmeticRandom(seed), strength),
     { twist: seed % 3 },
   );
   ms.push(performance.now() - t0);
-  const shown = upFace(d20, visualOrientation(plan.trajectory.finalOrientation(), plan.symmetry));
-  if (shown.label === target) perResult[target]!++;
+  const shown = resultFace(
+    shape,
+    visualOrientation(plan.trajectory.finalOrientation(), plan.symmetry),
+  );
+  if (shown.label === target) perResult[i % values.length]!++;
   else mismatches++;
   if (plan.method === 'guided') guided++;
   if (plan.attempts.length > 1) retried++;
@@ -80,12 +94,12 @@ for (let i = 0; i < THROWS; i++) {
  */
 let agree = 0;
 for (let i = 0; i < RESIM; i++) {
-  const target = (i % 20) + 1;
+  const target = values[i % values.length]!;
   const throwFor = throwSequence(table.settings.tray, cosmeticRandom(7_000_000 + i));
-  const plan = planRollNow(table, d20, target, throwFor, { maxAttempts: 1 });
+  const plan = planRollNow(table, shape, target, throwFor, { maxAttempts: 1 });
   if (plan.method !== 'physics') continue;
   const start = throwFor(0);
-  const it = simulateThrow(table, d20, {
+  const it = simulateThrow(table, shape, {
     ...start,
     orientation: quatMultiply(start.orientation, plan.symmetry),
   });
@@ -100,12 +114,12 @@ const searchAttempts: number[] = [];
 let searchFallbacks = 0;
 let searchMismatches = 0;
 for (let i = 0; i < SEARCH; i++) {
-  const target = (i % 20) + 1;
+  const target = values[i % values.length]!;
   const seed = Math.floor(random() * 2 ** 32);
   const t0 = performance.now();
   const plan = planRollNow(
     table,
-    d20,
+    shape,
     target,
     throwSequence(table.settings.tray, cosmeticRandom(seed), 0.6 + random() * 1.2),
     { strategy: 'search' },
@@ -113,7 +127,10 @@ for (let i = 0; i < SEARCH; i++) {
   searchMs.push(performance.now() - t0);
   searchAttempts.push(plan.attempts.length);
   if (plan.matchedBy !== 'search') searchFallbacks++;
-  const shown = upFace(d20, visualOrientation(plan.trajectory.finalOrientation(), plan.symmetry));
+  const shown = resultFace(
+    shape,
+    visualOrientation(plan.trajectory.finalOrientation(), plan.symmetry),
+  );
   if (shown.label !== target) searchMismatches++;
 }
 
@@ -123,13 +140,13 @@ const pct = (a: number[], p: number) =>
 const mean = (a: number[]) => a.reduce((s, v) => s + v, 0) / a.length;
 const f = (n: number, d = 2) => n.toFixed(d);
 
-console.info(`# Dice benchmark (Node ${process.version}, ${cpus()[0]?.model ?? 'unknown CPU'})
+console.info(`# Dice benchmark: ${shape.name} (Node ${process.version}, ${cpus()[0]?.model ?? 'unknown CPU'})
 
 | Measure | Value |
 | --- | --- |
-| Throws | ${THROWS} (${THROWS / 20} per result) |
+| Throws | ${THROWS} (${THROWS / values.length} per result) |
 | Shown face ≠ authoritative result | ${mismatches} |
-| Fewest correct for any result | ${Math.min(...perResult.slice(1))} |
+| Fewest correct for any result | ${Math.min(...perResult)} |
 | Guided settle fallback | ${guided} (${f((100 * guided) / THROWS)}%) |
 | Throws needing a retry | ${retried} (${f((100 * retried) / THROWS)}%) |
 | Attempt outcomes | ${Object.entries(rests)

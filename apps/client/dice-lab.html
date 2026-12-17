@@ -141,10 +141,14 @@
     <div id="panel">
       <h1>Dice lab</h1>
       <p class="note">
-        Development prototype (D1, D2). Not part of the game. Click and hold the die to pick it up
+        Development prototype (D1 to D3). Not part of the game. Click and hold the die to pick it up
         in the cup, move, and let go to throw: a flick throws hard, a still release drops it. Esc
         puts it down. Drag empty space to orbit, scroll to zoom, Space for a random throw.
       </p>
+      <label
+        >Die
+        <select id="die"></select>
+      </label>
       <label
         >Target result
         <select id="target"></select>
@@ -179,21 +183,21 @@
       <button id="throw" class="primary" disabled>Loading physics…</button>
       <div class="result">
         <div>Requested<b id="requested">–</b></div>
-        <div>Face up (detected)<b id="detected">–</b></div>
+        <div>Result shown (detected)<b id="detected">–</b></div>
         <div id="verdict">Throw the die</div>
       </div>
       <dl id="stats"></dl>
       <h2>Automated check</h2>
       <p class="note">
-        Plans many throws per target in this browser and reads the face up from each final drawn
-        orientation. Timings here are for this device.
+        Plans many throws of the chosen die, every result in turn, in this browser and reads the
+        result from each final drawn orientation. Timings here are for this device.
       </p>
       <label
         >Throws
         <select id="batch-count">
-          <option value="200">200 (10 per result)</option>
-          <option value="1000" selected>1,000 (50 per result)</option>
-          <option value="5000">5,000 (250 per result)</option>
+          <option value="200">200</option>
+          <option value="1000" selected>1,000</option>
+          <option value="5000">5,000</option>
         </select>
       </label>
       <button id="batch">Run check</button>
