@@ -1,5 +1,13 @@
 import type { CharacterChoiceModel } from '../view-models/character-choice';
 
+const portraits = new Map([
+  ['test-rogue', 'tamsin'],
+  ['demo-fighter-3', 'nora'],
+  ['demo-rogue-3', 'finn'],
+  ['demo-cleric-3', 'ava'],
+  ['demo-wizard-3', 'eli'],
+]);
+
 /** Choosing who you play (slice S3): one card per eligible character, before the GM is chosen. */
 export function CharacterChoiceScreen({ model }: { readonly model: CharacterChoiceModel }) {
   const slots = model.slots.value;
@@ -8,7 +16,7 @@ export function CharacterChoiceScreen({ model }: { readonly model: CharacterChoi
       <div class="gm-select character-choice">
         <header class="gm-select__header">
           <h1 id="character-choice-title">Choose your character</h1>
-          <p>Pick who you will play in this adventure. You can change until the game begins.</p>
+          <p>Choose a hero for this adventure. You can change your choice until play begins.</p>
         </header>
         {slots.map((slot) => (
           <ul
@@ -18,6 +26,7 @@ export function CharacterChoiceScreen({ model }: { readonly model: CharacterChoi
             aria-label="Characters"
           >
             {slot.options.map((option) => {
+              const portrait = portraits.get(option.templateId);
               const selected = option.templateId === slot.chosen;
               return (
                 <li key={option.templateId}>
@@ -28,12 +37,16 @@ export function CharacterChoiceScreen({ model }: { readonly model: CharacterChoi
                     class={`gm-card ${selected ? 'gm-card--focused' : ''}`}
                     onClick={() => model.choose(slot.characterId, option.templateId)}
                   >
+                    {portrait && (
+                      <span aria-hidden="true" class={`party-art party-art--${portrait}`} />
+                    )}
                     <span class="gm-card__text">
                       <strong>{option.name}</strong>
                       {option.line && <span class="gm-card__summary">{option.line}</span>}
                       {option.hitPoints !== undefined && option.armorClass !== undefined && (
                         <span class="gm-card__summary">
-                          Hit Points {option.hitPoints} · Armor Class {option.armorClass}
+                          <abbr title="Hit points">HP</abbr> {option.hitPoints} ·{' '}
+                          <abbr title="Armor class">AC</abbr> {option.armorClass}
                         </span>
                       )}
                       {selected && <span class="badge badge--current">Chosen</span>}

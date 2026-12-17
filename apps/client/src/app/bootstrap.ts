@@ -54,7 +54,11 @@ import { SpeechDirector } from '../speech/director';
 import { browserEngine } from '../speech/engine';
 import { localSettingsStore } from '../speech/settings';
 import type { Transport } from '../net/transport';
-import { serverUrlFromLocation, WebSocketTransport } from '../net/websocket-transport';
+import {
+  inviteProtocols,
+  serverUrlFromLocation,
+  WebSocketTransport,
+} from '../net/websocket-transport';
 import { applyBoardIntent } from '../interaction/board-controls';
 import { BoardInteraction } from '../interaction/board-interaction';
 import { loadBundledContent } from './content';
@@ -140,17 +144,37 @@ export async function bootstrap({
 
   // Game session (on the server, or in this browser) and the client end of the protocol.
   const serverUrl = preview ? undefined : serverUrlFromLocation(window.location.search);
+  const invited =
+    !preview &&
+    (new URLSearchParams(window.location.search).has('invite') ||
+      window.location.hash.startsWith('#btb='));
+  const protocols = invited ? inviteProtocols(window.location.hash) : undefined;
+  if (invited && (!serverUrl || !protocols)) {
+    const button = document.querySelector('#entrance button');
+    if (button) button.textContent = 'Incomplete invitation. Ask the host for a fresh link.';
+    return;
+  }
   let published = false;
   let transport: Transport;
   let newGame: (adventureId?: string) => void;
   if (serverUrl) {
     let dropped = false;
     transport = new WebSocketTransport(serverUrl, {
+      ...(protocols ? { protocols } : {}),
       onOpen: () => {
+        const button = document.querySelector('#entrance button');
+        if (invited && button) button.textContent = 'Preparing the table.';
         if (dropped) ui.notify('Reconnected to the game server.');
         dropped = false;
       },
       onDrop: () => {
+        const button = document.querySelector<HTMLButtonElement>('#entrance button');
+        if (invited && button) {
+          button.disabled = true;
+          button.onclick = null;
+          button.closest('#entrance')?.classList.remove('hall-ready');
+          button.textContent = 'Waiting for the host. Check your invite if this continues.';
+        }
         if (!dropped) ui.notify('Lost the connection to the game server. Reconnecting…', 'warning');
         dropped = true;
       },
@@ -306,7 +330,8 @@ export async function bootstrap({
   // only the host's filtered geometry and must invalidate requests when discovery changes.
   const gate = document.getElementById('entrance');
   const enter = gate?.querySelector('button');
-  if (!published) gate?.remove();
+  const gated = published || invited;
+  if (!gated) gate?.remove();
   const installWorld = (pack: LoadedWorldPack, reset = true): void => {
     const world = new WorldPresentation(pack, scene.board);
     scene.useWorld(world);
@@ -334,7 +359,7 @@ export async function bootstrap({
     const arrive = (): void => {
       gate?.remove();
       speech.playRecordings('welcome', [tableWelcome]);
-      const welcome = { speaker: 'The table', text: tableWelcome.text };
+      const welcome = { speaker: 'Aldric the Lawgiver', text: tableWelcome.text };
       ui.subtitle.value = welcome;
       arrival = new Arrival(scene.camera, entrance, seat, 5, () => {
         sit();
@@ -346,7 +371,7 @@ export async function bootstrap({
       });
       if (reduced) arrival.skip();
     };
-    if (published && enter) {
+    if (gated && enter && gate?.isConnected) {
       // The first real hall frame enables the button and uncovers the canvas.
       enter.onclick = arrive;
     } else arrive();
@@ -393,7 +418,15 @@ export async function bootstrap({
       if (!view || !request.load || !token) return;
       loadWorldPack(worldPackBase(serverUrl, view.location.id), fetch, token)
         .then((pack) => {
-          if (!pack || !request.current() || pack.manifest.locationId !== view.location.id) return;
+          if (!request.current()) return;
+          if (!pack || pack.manifest.locationId !== view.location.id) {
+            if (invited && gate?.isConnected && enter) {
+              enter.textContent = 'World unavailable. Reconnect to the host';
+              enter.disabled = false;
+              enter.onclick = () => window.location.reload();
+            }
+            return;
+          }
           installWorld(pack, !sameLocation);
           framedLocation = location;
         })
@@ -562,6 +595,7 @@ export async function bootstrap({
   });
   const gmSelection = createGmSelectionModel({
     profiles: [...content.gameMasters.values()],
+    ...(preview ? {} : { onlyProfile: 'aldric' }),
     scenarios: [...content.comparisonScenarios.values()],
     view: ui.view,
     selectGameMaster: (gameMasterId) =>
@@ -643,7 +677,7 @@ export async function bootstrap({
     timer.update(timestamp);
     const dt = Math.min(timer.getDelta(), 0.1);
     // The procedural board is a fallback, never a loading frame for the hall.
-    if (published && gate?.isConnected && !scene.worldPresentation) return;
+    if (gated && gate?.isConnected && !scene.worldPresentation) return;
     if (desktop()) {
       if (arrival && !arrival.finished) arrival.update(dt);
       else if (scene.worldPresentation) portal.update(dt);
@@ -653,9 +687,13 @@ export async function bootstrap({
     scene.update(dt);
     walk.update(dt);
     renderer.render(scene.scene, scene.camera);
-    if (published && gate?.isConnected && enter?.disabled && scene.worldPresentation) {
+    if (gated && gate?.isConnected && enter?.disabled && enter.onclick && scene.worldPresentation) {
       gate.classList.add('hall-ready');
-      enter.textContent = 'Enter the hall';
+      const model = ui.server.value?.gm;
+      enter.textContent =
+        invited && model?.paid && model.profile === 'haiku'
+          ? 'Enter the hall with Haiku'
+          : 'Enter the hall';
       enter.disabled = false;
     }
     perf.endFrame(performance.now(), renderer);

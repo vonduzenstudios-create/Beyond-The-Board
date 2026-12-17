@@ -1174,6 +1174,104 @@ summary:focus-visible {
   align-self: flex-start;
 }
 
+.gm-card:disabled {
+  cursor: not-allowed;
+  filter: grayscale(1);
+  opacity: 0.66;
+}
+.character-choice {
+  background: #19191df5;
+  border-color: #635246;
+}
+.character-choice .gm-select__header h1 {
+  font:
+    500 clamp(1.65rem, 3vw, 2.3rem)/1.15 Georgia,
+    serif;
+}
+.character-choice__list {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 0.75rem;
+  padding: 1rem 1.4rem 1.4rem;
+  overflow: auto;
+}
+.character-choice__list .gm-card {
+  height: 100%;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 0;
+  gap: 0;
+  border: 1px solid #574941;
+  background: #272529;
+}
+.character-choice__list .gm-card:hover {
+  border-color: #dac7aa;
+}
+.character-choice__list .gm-card--focused {
+  background: #3c3025;
+  border-color: #ffce7a;
+  box-shadow: 0 0 0 2px #ffce7a;
+}
+.party-art {
+  width: 100%;
+  aspect-ratio: 1;
+  flex: none;
+  background: #25262b url('./party.webp') 0 0 / 200% 200% no-repeat;
+}
+.party-art--tamsin,
+.portrait--aldric {
+  background: #25262b url('./tamsin-aldric.webp') 0 50% / 200% 100% no-repeat;
+}
+.portrait--aldric {
+  background-position: 100% 50%;
+}
+.party-art--finn {
+  background-position: 100% 0;
+}
+.party-art--ava {
+  background-position: 0 100%;
+}
+.party-art--eli {
+  background-position: 100% 100%;
+}
+.character-choice .gm-card__text {
+  padding: 0.9rem;
+  gap: 0.4rem;
+}
+.character-choice strong {
+  font:
+    600 1.02rem/1.15 Georgia,
+    serif;
+  color: #fff2d8;
+}
+.character-choice .badge--current {
+  align-self: flex-start;
+  background: #ebc985;
+  color: #241b10;
+  font-weight: 700;
+}
+@media (max-width: 980px) {
+  .character-choice__list {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (max-width: 710px) {
+  .character-choice__list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 540px) {
+  .character-choice__list {
+    grid-template-columns: 1fr;
+  }
+  .character-choice__list .gm-card {
+    flex-direction: row;
+    align-items: center;
+  }
+  .party-art {
+    width: 30%;
+  }
+}
 /* The entrance covers the fallback and the HUD until the real hall has rendered. */
 #entrance:not(.hall-ready) {
   background: radial-gradient(ellipse at center, #362318, #160f0c 60%, #0d0908);
@@ -1191,11 +1289,20 @@ summary:focus-visible {
   background: radial-gradient(ellipse at center, #100b08a6, #100b085c 45%, #100b08e6);
   text-shadow: 0 2px 9px #100b08;
 }
+#entrance > div {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  height: 78%;
+  justify-content: flex-start;
+}
 #entrance p {
+  margin: 0 0 2.2rem;
+  font-family: Georgia, serif;
   color: #ffda91;
   font-weight: 600;
-  font-size: 0.82rem;
-  letter-spacing: 0.3em;
+  font-size: clamp(1rem, 2vw, 1.55rem);
+  letter-spacing: 0.22em;
   text-transform: uppercase;
 }
 #entrance h1 {
@@ -1203,9 +1310,10 @@ summary:focus-visible {
   font:
     normal clamp(2.6rem, 7vw, 6.6rem)/1.1 Georgia,
     serif;
-  margin: 0.2em 0 0.55em;
+  margin: 0.2em 0 0.18em;
 }
 #entrance button {
+  margin-top: auto;
   padding: 0.82em 2em;
   font:
     600 1.05rem Georgia,

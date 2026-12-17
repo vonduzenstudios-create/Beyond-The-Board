@@ -12,6 +12,7 @@ export interface GmSelectionModel {
   readonly open: ReadonlySignal<boolean>;
   readonly focused: ReadonlySignal<GameMasterProfile | undefined>;
   readonly scenarioId: Signal<string | undefined>;
+  readonly onlyProfile?: string;
   readonly currentId: ReadonlySignal<string | null>;
   readonly canChoose: ReadonlySignal<boolean>;
   focus(id: string): void;
@@ -21,6 +22,7 @@ export interface GmSelectionModel {
 }
 
 export interface GmSelectionDeps {
+  readonly onlyProfile?: string;
   readonly profiles: readonly GameMasterProfile[];
   readonly scenarios: readonly ComparisonScenario[];
   readonly view: ReadonlySignal<PlayerView | undefined>;
@@ -31,13 +33,18 @@ export function createGmSelectionModel(deps: GmSelectionDeps): GmSelectionModel 
   const profiles = [...deps.profiles].sort(
     (a, b) => Number(b.isDefault) - Number(a.isDefault) || a.name.localeCompare(b.name),
   );
-  const defaultId = profiles.find((profile) => profile.isDefault)?.id ?? profiles[0]?.id;
+  const onlyProfile = profiles.find((p) => p.id === deps.onlyProfile)?.id;
+  if (onlyProfile)
+    profiles.sort((a, b) => Number(b.id === onlyProfile) - Number(a.id === onlyProfile));
+  const defaultId =
+    onlyProfile ?? profiles.find((profile) => profile.isDefault)?.id ?? profiles[0]?.id;
   const focusedId = signal<string | undefined>(defaultId);
   const forcedOpen = signal(false);
   const currentId = computed(() => deps.view.value?.gameMasterId ?? null);
 
   return {
     profiles,
+    ...(onlyProfile ? { onlyProfile } : {}),
     scenarios: deps.scenarios,
     // Open until a GM is chosen, and whenever the host asks to change.
     open: computed(
@@ -48,6 +55,7 @@ export function createGmSelectionModel(deps: GmSelectionDeps): GmSelectionModel 
     currentId,
     canChoose: computed(() => deps.view.value?.you.isHost ?? false),
     focus(id) {
+      if (onlyProfile && id !== onlyProfile) return;
       focusedId.value = id;
     },
     confirm() {
@@ -57,7 +65,7 @@ export function createGmSelectionModel(deps: GmSelectionDeps): GmSelectionModel 
       forcedOpen.value = false;
     },
     reopen() {
-      focusedId.value = currentId.value ?? defaultId;
+      focusedId.value = onlyProfile ?? currentId.value ?? defaultId;
       forcedOpen.value = true;
     },
     close() {

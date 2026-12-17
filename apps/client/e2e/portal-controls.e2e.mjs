@@ -37,6 +37,8 @@ try {
   await firstAsset;
   try {
     assert.ok(await page.locator('#entrance button').isDisabled());
+    assert.equal(await page.locator('#entrance h1').textContent(), 'Beyond the Board');
+    assert.equal(await page.locator('#entrance p').textContent(), 'The Ratcatcher');
     assert.equal(
       await page.locator('#ui').isVisible(),
       false,
@@ -54,8 +56,14 @@ try {
   }
   await button(/Enter the hall/i).click({ timeout: 45000 });
   if (mode === 'skip') await page.keyboard.press('Escape');
-  await button(/^Play as/i).click({ timeout: 45000 });
-  await page.getByRole('option', { name: /Aldric/i }).click();
+  await button(/^Play as/i).waitFor({ timeout: 45000 });
+  assert.equal(await page.locator('.party-art').count(), 5);
+  await button(/^Play as/i).click();
+  await button(/^Play with Aldric/i).waitFor();
+  assert.equal(await page.locator('.gm-select__body [role=option]:enabled').count(), 1);
+  assert.ok((await page.locator('.gm-select__body [role=option]:disabled').count()) > 0);
+  const face = await page.locator('.gm-detail .portrait--aldric').boundingBox();
+  assert.ok(face && face.width > 60 && face.height > 60);
   await button(/^Play with Aldric/i).click();
   if (mode === 'skip') {
     await page.locator('.subtitles').waitFor();

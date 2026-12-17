@@ -1,6 +1,15 @@
 # Asset licenses
 
-Status as of 2026-12-15: the project contains **no third-party art, audio, fonts or models**.
+## Character selection portraits
+
+`packages/ui/src/party.webp` (Nora, Finn, Ava and Eli) and
+`packages/ui/src/tamsin-aldric.webp` (Tamsin and Aldric) are original Beyond the Board
+playtest art generated with OpenAI image generation on 2026-12-17 from the project's
+character descriptions and miniature palettes. Generated for this project under the owner's
+OpenAI account terms. No external source image, third-party asset license or attribution.
+Encoded as WebP with FFmpeg and framed in CSS. Appearance is provisional.
+
+## Existing assets
 
 | Asset                                               | Source                                                   | License                                                             |
 | --------------------------------------------------- | -------------------------------------------------------- | ------------------------------------------------------------------- |

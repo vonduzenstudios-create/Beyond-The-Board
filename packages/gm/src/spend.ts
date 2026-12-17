@@ -190,6 +190,7 @@ function dayOf(at: number): string {
 export class SpendLedger {
   private readonly reservations = new Map<string, Reservation>();
   private counter = 0;
+  private applied = 0;
 
   constructor(
     private readonly store: SpendStore,
@@ -197,7 +198,14 @@ export class SpendLedger {
     private sessionId: string,
     private readonly now: () => number,
   ) {
-    for (const entry of store.entries()) this.apply(entry);
+    this.sync();
+  }
+
+  /** Independent games in one process share a single locked, append-only spend store.
+   * Catch up before testing a limit, including reservations still in flight elsewhere. */
+  private sync(): void {
+    const entries = this.store.entries();
+    while (this.applied < entries.length) this.apply(entries[this.applied++]!);
   }
 
   /**
@@ -238,10 +246,11 @@ export class SpendLedger {
 
   private write(entry: SpendEntry): void {
     this.store.append(entry);
-    this.apply(entry);
+    this.sync();
   }
 
   totals(at = this.now()): SpendTotals {
+    this.sync();
     let monthUsd = 0;
     let dayUsd = 0;
     let sessionUsd = 0;
@@ -398,6 +407,7 @@ export class SpendLedger {
 
   /** After a restart: every reservation still open becomes an unknown outcome. */
   recover(): string[] {
+    this.sync();
     const open = [...this.reservations.values()]
       .filter((r) => r.status === 'open')
       .map((r) => r.entry);
@@ -407,6 +417,7 @@ export class SpendLedger {
 
   /** The latest reservation's status for a request of the current session, if there is one. */
   statusOf(requestKey: string): ReservationStatus | undefined {
+    this.sync();
     let status: ReservationStatus | undefined;
     for (const reservation of this.reservations.values()) {
       if (

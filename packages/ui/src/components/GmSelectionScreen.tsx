@@ -17,8 +17,9 @@ export function GmSelectionScreen({ model }: { readonly model: GmSelectionModel 
         <header class="gm-select__header">
           <h1 id="gm-select-title">Choose your {TERMS.gameMaster}</h1>
           <p>
-            Each {TERMS.gameMaster} runs the same adventure in their own way. You can change between
-            sessions.
+            {model.onlyProfile
+              ? 'Aldric is hosting this playtest.'
+              : `Each ${TERMS.gameMaster} runs the same adventure in their own way. You can change between sessions.`}
           </p>
         </header>
         <div class="gm-select__body">
@@ -28,6 +29,7 @@ export function GmSelectionScreen({ model }: { readonly model: GmSelectionModel 
                 <button
                   type="button"
                   role="option"
+                  disabled={!!model.onlyProfile && model.onlyProfile !== profile.id}
                   aria-selected={profile.id === focused?.id}
                   class={`gm-card ${profile.id === focused?.id ? 'gm-card--focused' : ''}`}
                   onClick={() => model.focus(profile.id)}
@@ -37,8 +39,14 @@ export function GmSelectionScreen({ model }: { readonly model: GmSelectionModel 
                     <strong>
                       {profile.name} <span class="gm-card__title">{profile.title}</span>
                     </strong>
-                    <span class="gm-card__summary">{profile.summary}</span>
-                    {profile.isDefault && <span class="badge">Recommended</span>}
+                    {(!model.onlyProfile || model.onlyProfile === profile.id) && (
+                      <span class="gm-card__summary">{profile.summary}</span>
+                    )}
+                    {model.onlyProfile && model.onlyProfile !== profile.id ? (
+                      <span class="badge">Locked</span>
+                    ) : (
+                      profile.isDefault && <span class="badge">Recommended</span>
+                    )}
                     {profile.id === current && <span class="badge badge--current">Current</span>}
                   </span>
                 </button>
@@ -67,7 +75,7 @@ export function GmSelectionScreen({ model }: { readonly model: GmSelectionModel 
               </div>
               <p class="gm-detail__voice">
                 <strong>Voice:</strong> {focused.voice.description}{' '}
-                <em>(voice preview arrives with narration)</em>
+                {!model.onlyProfile && <em>(voice preview arrives with narration)</em>}
               </p>
               <blockquote class="gm-detail__quote">“{focused.exampleDialogue[0]}”</blockquote>
               <div class="gm-compare">

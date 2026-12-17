@@ -209,6 +209,8 @@ describe('world pack presentation (ADR 0034)', () => {
     const { world, scenes, hall } = setup();
     expect(hall.getObjectByName('Felt')!.visible).toBe(false);
     expect(scenes.get('upstairs')!.getObjectByName('Roof')!.visible).toBe(false);
+    expect(world.showsGameMaster(null)).toBe(true);
+    expect(hall.getObjectByName('GM')!.visible).toBe(true);
     expect(world.showsGameMaster('aldric')).toBe(true);
     expect(hall.getObjectByName('GM')!.visible).toBe(true);
     expect(world.showsGameMaster('morvane')).toBe(false);
