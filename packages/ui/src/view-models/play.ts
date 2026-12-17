@@ -597,7 +597,13 @@ export function escortText(
   return `${npc} no longer goes with ${leader}${why[item.reason ?? 'released']}.`;
 }
 
+export function currentRegion(view: PlayerView, actor: string | undefined) {
+  const me = view.creatures.find((c) => c.entityId === actor);
+  return me && regionAt(view, me.position);
+}
 export interface PlayModel {
+  readonly travel: (id: string) => void;
+  readonly prepareAction: (text: string, target?: string) => boolean;
   readonly draft: Signal<string>;
   /** Null: follow the suggestion. */
   readonly chosenIntent: Signal<IntentType | null>;
@@ -626,6 +632,9 @@ export interface PlayModel {
   readonly canSkip: ReadonlySignal<boolean>;
   readonly hostNow: () => number;
   readonly toggleTarget: (id: string) => void;
+  readonly exitDoor: ReadonlySignal<string | undefined>;
+  readonly leaveInn: () => void;
+  readonly useDoor: (id: string, actor?: string) => void;
   readonly declare: () => void;
   readonly answer: () => void;
   readonly rollVirtual: () => void;
@@ -899,7 +908,33 @@ export function createPlayModel(deps: PlayDeps): PlayModel {
     return Boolean(current?.you.isHost && current.attention?.phase === 'presenting');
   });
 
-  return {
+  // Only offer the shortcut from the inn side of the projected street entrance.
+  const exitDoor = computed(() => {
+    const current = view();
+    if (
+      !current ||
+      current.encounter ||
+      current.adventureId !== 'ratcatcher' ||
+      currentRegion(current, actorId.value) !== 'common-room'
+    )
+      return undefined;
+    return current.objects.find((o) => o.kind === 'door' && o.name.toLowerCase() === 'street door')
+      ?.id;
+  });
+  let leaving:
+    | { actor: string; door: string; session: string; request?: number; opened?: boolean }
+    | undefined;
+  const model: PlayModel = {
+    exitDoor,
+    leaveInn() {
+      const door = exitDoor.value;
+      const current = view();
+      const actor = actorId.value;
+      if (!current || !actor || !door || blocked.value) return;
+      const state = current.objects.find((o) => o.id === door)?.state;
+      leaving = state === 'closed' ? { actor, door, session: current.sessionId } : undefined;
+      model.useDoor(door, actor);
+    },
     draft,
     chosenIntent,
     chosenTargets,
@@ -936,10 +971,90 @@ export function createPlayModel(deps: PlayDeps): PlayModel {
       else current.add(id);
       chosenTargets.value = [...current].slice(0, 3);
     },
+    travel(id) {
+      const current = view();
+      const actor = actorId.value;
+      if (
+        !current ||
+        !actor ||
+        blocked.value ||
+        current.encounter ||
+        currentRegion(current, actor) === id ||
+        !current.location.map.regions.some((r) => r.id === id)
+      )
+        return;
+      deps.submit({ type: 'EnterRegion', payload: { characterId: actor, regionId: id } });
+    },
+    prepareAction(text, target) {
+      const current = view();
+      if (
+        !current ||
+        !actorId.value ||
+        !text.trim() ||
+        draft.value.trim() ||
+        blocked.value ||
+        clarification.value ||
+        rollPrompt.value
+      )
+        return false;
+      if (target && !current.objects.some((o) => o.id === target && o.carriedBy === actorId.value))
+        return false;
+      draft.value = text;
+      chosenRoute.value = 'intent';
+      chosenIntent.value = 'interact';
+      chosenTargets.value = target ? [target] : null;
+      return true;
+    },
+    useDoor(id, actor = actorId.value) {
+      const current = view();
+      if (!current || !actor || !current.you.characterIds.includes(actor)) return;
+      const door = current.objects.find((o) => o.id === id && o.kind === 'door');
+      if (!door) return;
+      if (blocked.value || current.encounter) {
+        ui.notify(blocked.value ?? 'Use your combat actions during a fight.');
+        return;
+      }
+      if (door.state === 'open' || door.state === 'broken') {
+        const me = current.creatures.find((c) => c.entityId === actor);
+        const here = me && regionAt(current, me.position);
+        const sides = door.cells.map((cell) =>
+          regionAt(current, { x: cell.col * CELL_UNITS, z: cell.row * CELL_UNITS }),
+        );
+        const destination = door.cells.find((_, i) => sides[i] && sides[i] !== here);
+        if (!here || !destination || !sides.includes(here)) {
+          ui.notify('Walk closer to the doorway to cross it.');
+          return;
+        }
+        deps.submit({ type: 'MoveCharacter', payload: { characterId: actor, destination } });
+        return;
+      }
+      deps.submit({
+        type: 'DeclareIntent',
+        payload: {
+          actorId: actor,
+          intentType: 'interact',
+          targetIds: [id],
+          text: 'I open the ' + door.name.toLowerCase() + '.',
+        },
+      });
+    },
     declare() {
       const text = draft.value.trim();
       const actor = actorId.value;
       if (!text || !actor || blocked.value) return;
+      if (
+        exitDoor.value &&
+        !chosenRoute.value &&
+        !chosenIntent.value &&
+        !chosenTargets.value?.length &&
+        /^(?:(?:i|we) +)?(?:(?:leave|exit)(?: +(?:the +)?(?:inn|tavern|copper hen))?|(?:go|walk|step|head) +(?:outside|out(?: +of +the +inn)?|(?:to|into|onto) +the +street))[.!]?$/i.test(
+          text,
+        )
+      ) {
+        draft.value = '';
+        model.leaveInn();
+        return;
+      }
       const where = route.value;
       if (where.kind !== 'intent') {
         if (where.kind === 'look') {
@@ -1060,11 +1175,48 @@ export function createPlayModel(deps: PlayDeps): PlayModel {
       if (canSkip.value) deps.submit({ type: 'SkipPresentation', payload: {} });
     },
     receive(events) {
+      // Never carry a pending crossing across a snapshot, another action or a refused opening.
+      if (
+        !events.length ||
+        leaving?.session !== view()?.sessionId ||
+        leaving?.door !== exitDoor.value
+      )
+        leaving = undefined;
       for (const event of events) {
+        if (leaving && event.type === 'IntentDeclared' && event.payload.actorId === leaving.actor) {
+          if (
+            event.payload.targetIds.length === 1 &&
+            event.payload.targetIds[0] === leaving.door &&
+            event.payload.text === 'I open the street door.' &&
+            !leaving.request
+          )
+            leaving.request = event.payload.adjudicationId;
+          else leaving = undefined;
+        }
+        if (
+          leaving?.request &&
+          event.type === 'ObjectStateChanged' &&
+          event.payload.objectId === leaving.door &&
+          event.payload.to === 'open'
+        )
+          leaving.opened = true;
+        if (
+          leaving &&
+          event.type === 'AdjudicationEnded' &&
+          event.payload.adjudicationId === leaving.request &&
+          !leaving.opened
+        )
+          leaving = undefined;
         if (event.type === 'RollRequested' || event.type === 'CombatRollRequested') {
           manualValues.value = [];
           rollMethod.value = defaultMethod.value;
         }
+      }
+      if (leaving?.opened && !blocked.value) {
+        const { actor, door } = leaving;
+        leaving = undefined;
+        if (view()?.objects.some((o) => o.id === door && o.state === 'open'))
+          model.useDoor(door, actor);
       }
     },
     receiveNarration(adjudicationId, delta, done) {
@@ -1073,6 +1225,7 @@ export function createPlayModel(deps: PlayDeps): PlayModel {
       streaming.value = done && text.length === 0 ? null : { adjudicationId, text };
     },
   };
+  return model;
 }
 
 /** Seconds left until a host-time deadline, never negative. */

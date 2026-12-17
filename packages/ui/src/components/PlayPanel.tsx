@@ -6,6 +6,7 @@ import type { HandoutReader } from '../view-models/adventure';
 import { signed, type CharacterSheet } from '../view-models/character';
 import type { CombatModel } from '../view-models/combat';
 import { CharacterSheetBody } from './CharacterSheetView';
+import { AdventureTools } from './AdventureTools';
 import { CombatPanel } from './CombatPanel';
 import { ResourceTrackerView } from './ResourceTrackerView';
 import { INTENT_LABELS, secondsLeft, type PlayModel, type RollPrompt } from '../view-models/play';
@@ -34,7 +35,43 @@ export function PlayPanel({ ui, play, character, combat, newGame, handouts }: Pl
   if (!view?.gameMasterId) return null;
   return (
     <aside class="play" aria-label="Play">
+      {character && <CharacterCard sheet={character} play={play} />}
+      <AdventureTools
+        key={view.adventureId}
+        view={view}
+        character={character}
+        play={play}
+        handouts={handouts}
+      />
       <Status play={play} />
+      {!view.encounter && view.objects.some((o) => o.kind === 'door') && (
+        <div class="play__doors" aria-label="Doors">
+          {play.exitDoor.value && (
+            <button
+              class="button button--small"
+              type="button"
+              disabled={!!play.blocked.value}
+              onClick={play.leaveInn}
+            >
+              Leave inn
+            </button>
+          )}
+          {view.objects
+            .filter((o) => o.kind === 'door')
+            .map((door) => (
+              <button
+                key={door.id}
+                class="button button--small"
+                type="button"
+                disabled={!!play.blocked.value}
+                onClick={() => play.useDoor(door.id)}
+              >
+                {door.state === 'open' || door.state === 'broken' ? 'Walk through' : 'Open'}{' '}
+                {door.name}
+              </button>
+            ))}
+        </div>
+      )}
       {view.objectives.map((objective) => (
         <p
           key={objective.id}
@@ -76,45 +113,6 @@ export function PlayPanel({ ui, play, character, combat, newGame, handouts }: Pl
       ) : (
         <ActionEntry play={play} />
       )}
-      <details class="play__drawer">
-        <summary>Journal ({view.journal.length})</summary>
-        {view.journal.length === 0 ? (
-          <p class="play__empty">Nothing learned yet.</p>
-        ) : (
-          <ul class="play__journal">
-            {view.journal.map((entry, index) => (
-              // Two entries may share a title (two secrets with one name): the index keeps both.
-              <li key={`${index}-${entry.kind}-${entry.title}`}>
-                <strong>{entry.title.charAt(0).toUpperCase() + entry.title.slice(1)}</strong>
-                {entry.private && <span class="badge">Only you</span>}
-                <p>{entry.text}</p>
-              </li>
-            ))}
-          </ul>
-        )}
-      </details>
-      {view.handouts.length > 0 && (
-        <details class="play__drawer">
-          <summary>Handouts ({view.handouts.length})</summary>
-          <ul class="play__journal">
-            {view.handouts.map((handout) => (
-              <li key={handout.id} class="play__handout">
-                <strong>{handout.title}</strong>
-                {handout.private && <span class="badge">Only you</span>}
-                <button
-                  type="button"
-                  class="button button--small button--ghost"
-                  aria-label={`Read ${handout.title}`}
-                  onClick={() => handouts.show(handout.id)}
-                >
-                  Read
-                </button>
-              </li>
-            ))}
-          </ul>
-        </details>
-      )}
-      {character && <CharacterCard sheet={character} play={play} />}
       <NewGame
         newGame={newGame}
         adventures={ui.adventures.value}
@@ -423,7 +421,7 @@ function CharacterCard({
   return (
     <details class="play__drawer">
       <summary>
-        {sheet.name}
+        Character sheet · {sheet.name}
         {tracker && ` · ${tracker.hitPoints.remaining}/${tracker.hitPoints.maximum} HP`}
       </summary>
       {tracker && <ResourceTrackerView tracker={tracker} correct={play.correctResource} />}

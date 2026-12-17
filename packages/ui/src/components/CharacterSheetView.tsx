@@ -248,7 +248,9 @@ function Rest({ details }: { readonly details: CharacterDetails }) {
           <SpellList title="Cantrips" spells={source.cantrips} />
           <SpellList title="Prepared" spells={source.prepared} />
           {source.spellbook && <SpellList title="Spellbook" spells={source.spellbook} />}
-          <p class="play__small">Spells are not cast in play yet.</p>
+          <p class="play__small">
+            Use Spells to draft a request for the GM and track slots manually.
+          </p>
         </Section>
       ))}
       <Section title="Features and traits">

@@ -11,7 +11,9 @@ import { expendedFor, type ResourceTracker, type TrackedResource } from '../view
 export function ResourceTrackerView({
   tracker,
   correct,
+  slotsOnly = false,
 }: {
+  readonly slotsOnly?: boolean;
   readonly tracker: ResourceTracker;
   readonly correct: (resource: ResourceRef, expended: number) => void;
 }) {
@@ -21,8 +23,8 @@ export function ResourceTrackerView({
   };
   return (
     <section class="tracker" aria-label="Hit Points, spell slots and uses">
-      <HitPoints tracked={tracker.hitPoints} set={set} />
-      {[...tracker.spellSlots, ...tracker.uses].map((tracked) => (
+      {!slotsOnly && <HitPoints tracked={tracker.hitPoints} set={set} />}
+      {[...tracker.spellSlots, ...(slotsOnly ? [] : tracker.uses)].map((tracked) => (
         <Counter key={resourceKey(tracked)} tracked={tracked} set={set} />
       ))}
       <p class="play__small">

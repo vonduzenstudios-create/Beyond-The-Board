@@ -375,6 +375,9 @@ export class BoardView {
       if (shown) shown.root.visible = true;
     }
     this.hiddenCreature = entityId;
+    this.setSelected(this.selected);
+    this.setHover(null, true);
+    this.pathMarkers.visible = entityId === null;
     const hidden = entityId ? this.minis.get(entityId) : undefined;
     if (hidden) hidden.root.visible = false;
   }
@@ -387,11 +390,12 @@ export class BoardView {
 
   setSelected(entityId: string | null): void {
     this.selected = entityId;
-    this.selection.visible = entityId !== null && this.minis.has(entityId);
+    this.selection.visible =
+      this.hiddenCreature === null && entityId !== null && this.minis.has(entityId);
   }
 
   setHover(cell: GridCell | null, valid: boolean): void {
-    this.hover.visible = cell !== null;
+    this.hover.visible = this.hiddenCreature === null && cell !== null;
     if (!cell) return;
     cellCenterMeters(cell, this.hover.position).setY(0.02);
     (this.hover.material as MeshBasicMaterial).color.copy(valid ? VALID : INVALID);

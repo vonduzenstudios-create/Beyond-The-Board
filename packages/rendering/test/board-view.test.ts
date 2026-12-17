@@ -42,6 +42,27 @@ const revealed: CreatureView = {
   attitude: 'hostile',
 };
 
+it('hides tabletop markers even on fresh pointer events while walking', () => {
+  const { view, figureFor } = board();
+  view.syncCreatures([disguised], figureFor);
+  const markers = view as unknown as Record<
+    'selection' | 'hover' | 'pathMarkers',
+    { visible: boolean }
+  >;
+  view.setSelected('figure');
+  view.setHover({ col: 1, row: 1 }, true);
+  expect(markers.selection.visible && markers.hover.visible).toBe(true);
+  view.setCreatureHidden('figure');
+  view.setHover({ col: 2, row: 2 }, true);
+  view.setSelected('figure');
+  expect([markers.selection.visible, markers.hover.visible, markers.pathMarkers.visible]).toEqual([
+    false,
+    false,
+    false,
+  ]);
+  view.setCreatureHidden(null);
+  expect(markers.selection.visible && markers.pathMarkers.visible).toBe(true);
+});
 function board() {
   const view = new BoardView(createSharedMaterials());
   const asked: (string | undefined)[] = [];

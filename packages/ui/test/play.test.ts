@@ -61,6 +61,173 @@ function setup(current: PlayerView) {
 }
 
 describe('the play view-model', () => {
+  it('requests the visible door through the session without losing a draft', () => {
+    const { model, sent } = setup(
+      view({
+        objects: [
+          {
+            id: 'gate',
+            name: 'North gate',
+            state: 'closed',
+            kind: 'door',
+            description: '',
+            cells: [
+              { col: 1, row: 0 },
+              { col: 1, row: 1 },
+            ],
+          },
+        ],
+      }),
+    );
+    model.draft.value = 'unfinished';
+    model.useDoor('unknown');
+    model.useDoor('gate', 'warden');
+    model.useDoor('gate');
+    expect(sent).toEqual([
+      {
+        type: 'DeclareIntent',
+        payload: {
+          actorId: 'hero',
+          intentType: 'interact',
+          targetIds: ['gate'],
+          text: 'I open the north gate.',
+        },
+      },
+    ]);
+    expect(model.draft.value).toBe('unfinished');
+  });
+  it('requests crossing an open doorway into the other visible region', () => {
+    const current = view({
+      objects: [
+        {
+          id: 'gate',
+          name: 'Gate',
+          kind: 'door',
+          state: 'open',
+          description: '',
+          cells: [
+            { col: 0, row: 0 },
+            { col: 0, row: 1 },
+          ],
+        },
+      ],
+    });
+    const { model, sent } = setup({
+      ...current,
+      location: {
+        map: {
+          rows: ['A', 'B'],
+          regions: [
+            { key: 'A', id: 'inside' },
+            { key: 'B', id: 'outside' },
+          ],
+        },
+      },
+    } as PlayerView);
+    model.useDoor('gate');
+    expect(sent).toEqual([
+      { type: 'MoveCharacter', payload: { characterId: 'hero', destination: { col: 0, row: 1 } } },
+    ]);
+  });
+  it('travels only to a different projected region outside combat', () => {
+    const current = view();
+    const { model, sent, ui } = setup({
+      ...current,
+      location: {
+        map: {
+          rows: ['AB'],
+          regions: [
+            { key: 'A', id: 'inn' },
+            { key: 'B', id: 'street' },
+          ],
+        },
+      },
+    } as PlayerView);
+    model.travel('unknown');
+    model.travel('inn');
+    model.travel('street');
+    ui.view.value = { ...ui.view.value!, encounter: {} as NonNullable<PlayerView['encounter']> };
+    model.travel('street');
+    expect(sent).toEqual([
+      { type: 'EnterRegion', payload: { characterId: 'hero', regionId: 'street' } },
+    ]);
+  });
+  it('keeps equipment and spell requests editable until the player submits', () => {
+    const { model, sent } = setup(view());
+    expect(model.prepareAction('Use it', 'iron-door')).toBe(false);
+    expect(model.prepareAction('I ready my bow.')).toBe(true);
+    expect(model.prepareAction('I cast Light')).toBe(false);
+    expect(model.draft.value).toBe('I ready my bow.');
+    expect(sent).toEqual([]);
+    model.declare();
+    expect(model.prepareAction('I cast Light')).toBe(true);
+    expect(model.route.value.kind).toBe('intent');
+    expect(sent).toHaveLength(1);
+  });
+  it('waits for the committed door opening before crossing on a plain exit request', () => {
+    const current = view({
+      adventureId: 'ratcatcher',
+      objects: [
+        {
+          id: 'gate',
+          name: 'Street door',
+          kind: 'door',
+          state: 'closed',
+          description: '',
+          cells: [
+            { col: 0, row: 0 },
+            { col: 0, row: 1 },
+          ],
+        },
+      ],
+    });
+    const { model, sent, ui } = setup({
+      ...current,
+      location: {
+        map: {
+          rows: ['A', 'B'],
+          regions: [
+            { key: 'A', id: 'common-room' },
+            { key: 'B', id: 'street' },
+          ],
+        },
+      },
+    } as PlayerView);
+    model.draft.value = 'I leave the inn.';
+    model.declare();
+    expect(sent).toHaveLength(1);
+    expect(sent[0]).toMatchObject({ type: 'DeclareIntent', payload: { targetIds: ['gate'] } });
+    model.receive([
+      {
+        seq: 7,
+        type: 'IntentDeclared',
+        payload: {
+          declaredBy: 'p1',
+          intentType: 'interact',
+          locationId: 'place',
+          createdAt: 1,
+          deadlineAt: 2,
+          capAt: 3,
+          actorId: 'hero',
+          adjudicationId: 7,
+          text: 'I open the street door.',
+          targetIds: ['gate'],
+        },
+      },
+    ]);
+    ui.view.value = { ...ui.view.value!, objects: [{ ...current.objects[0]!, state: 'open' }] };
+    model.receive([
+      {
+        seq: 8,
+        type: 'ObjectStateChanged',
+        payload: { locationId: 'place', from: 'closed', objectId: 'gate', to: 'open' },
+      },
+    ]);
+    expect(sent[1]).toEqual({
+      type: 'MoveCharacter',
+      payload: { characterId: 'hero', destination: { col: 0, row: 1 } },
+    });
+  });
   it('guesses the kind of action and its target from plain words', () => {
     expect(suggestIntent('I ask Old Tobin for the key', view())).toEqual({
       intentType: 'talk',

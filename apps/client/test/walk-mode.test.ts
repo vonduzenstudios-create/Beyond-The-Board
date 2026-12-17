@@ -1,3 +1,5 @@
+import { BoardInteraction } from '../src/interaction/board-interaction';
+import { Ray } from 'three';
 import { WorldRequest } from '../src/app/world-request';
 import { loadContent } from '@btb/content';
 import { roomsRawContent } from '@btb/content/testing';
@@ -15,7 +17,24 @@ import type { TabletopScene } from '@btb/rendering';
 import { Group, PerspectiveCamera, Scene } from 'three';
 import { afterEach, it, expect, vi } from 'vitest';
 import { GameClient } from '../src/net/game-client';
-import { WalkMode } from '../src/walk/walk-mode';
+import { facingDoor, WalkMode } from '../src/walk/walk-mode';
+it('chooses only nearby doors ahead of the eye', () => {
+  const door = {
+    id: 'gate',
+    name: 'Gate',
+    description: '',
+    kind: 'door',
+    state: 'closed',
+    cells: [
+      { col: 0, row: 0 },
+      { col: 0, row: 1 },
+    ],
+  } as const;
+  const objects = [{ ...door, cells: [...door.cells] }];
+  expect(facingDoor(objects, { x: 0.76, z: 3, yaw: 0 })?.id).toBe('gate');
+  expect(facingDoor(objects, { x: 0.76, z: 3, yaw: Math.PI })).toBeUndefined();
+  expect(facingDoor(objects, { x: 0.76, z: 12, yaw: 0 })).toBeUndefined();
+});
 afterEach(() => vi.unstubAllGlobals());
 function table(combat = false, requestPointerLock?: () => Promise<void>) {
   const result = loadContent(roomsRawContent());
@@ -99,6 +118,7 @@ function table(combat = false, requestPointerLock?: () => Promise<void>) {
   } as unknown as TabletopScene;
   let ready = false;
   const walk = new WalkMode({
+    useDoor: vi.fn(),
     ui,
     client,
     scene,
@@ -247,6 +267,24 @@ it('waits for the confirmed player view before taking another step', () => {
   expect(t.sent).toHaveLength(2);
 });
 
+it('moves the sole explorer on a floor click with no preliminary selection', () => {
+  const { ui } = table();
+  const submit = vi.fn();
+  const destination = { col: 2, row: 2 };
+  const board = { pick: () => ({ kind: 'cell', cell: destination }), setPathPreview: vi.fn() };
+  const interaction = new BoardInteraction(
+    board as unknown as TabletopScene['board'],
+    ui,
+    { submit } as unknown as GameClient,
+    vi.fn(),
+  );
+  ui.selectedCreatureId.value = null;
+  interaction.select(new Ray());
+  expect(submit).toHaveBeenCalledWith({
+    type: 'MoveCharacter',
+    payload: { characterId: 'hero-1', destination },
+  });
+});
 it('discards delayed loads on location changes, discovery and reconnect', () => {
   const { ui } = table();
   const a = ui.view.value!;
@@ -260,8 +298,12 @@ it('discards delayed loads on location changes, discovery and reconnect', () => 
   expect(other.current()).toBe(false);
   expect(first.current()).toBe(false);
   expect(back.current()).toBe(true);
+  expect(back.expansion).toBe(false);
   const changed = requests.begin({ ...a, objects: [] }, 'live')!;
   expect(back.current()).toBe(false);
+  expect(changed.expansion).toBe(false);
+  expect(requests.begin(a, 'live')?.expansion).toBe(true);
+  expect(requests.begin(a, 'rotated')?.expansion).toBe(false);
   expect(requests.begin(a, undefined)?.load).toBe(false);
   expect(changed.current()).toBe(false);
   expect(requests.begin(a, 'new')?.load).toBe(true);

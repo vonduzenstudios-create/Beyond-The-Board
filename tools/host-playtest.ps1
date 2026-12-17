@@ -18,6 +18,17 @@ if (!(Test-Path -LiteralPath $bundle) -and !(Test-Path -LiteralPath "$game\node_
     throw 'Install the project dependencies before starting this host.'
 }
 
+# Report an active owner without touching the shared lock or starting a second host.
+$ledgerLock = Join-Path $game '.data\server\spend\ledger.lock'
+$ownerId = 0
+if ((Test-Path -LiteralPath $ledgerLock) -and
+    [int]::TryParse([string](Get-Content -LiteralPath $ledgerLock -Raw -ErrorAction SilentlyContinue), [ref]$ownerId) -and
+    (Get-Process -Id $ownerId -ErrorAction SilentlyContinue)) {
+    $message = "A game server is already running (process $ownerId). For private invites, use the existing Playtest host window. If you started the solo server, press Ctrl+C in its terminal and then reopen this launcher. Your saves and spending history are preserved."
+    [void][Windows.Forms.MessageBox]::Show($message, 'Beyond the Board | Server already running')
+    exit 0
+}
+
 # Pin the official Windows x64 release. Verify both existing and fresh downloads.
 $dir = Join-Path $env:LOCALAPPDATA 'BeyondTheBoard\host'
 [void][IO.Directory]::CreateDirectory($dir)

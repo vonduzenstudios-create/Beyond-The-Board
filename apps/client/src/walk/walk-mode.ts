@@ -37,7 +37,27 @@ const cellOf = (creature: CreatureView): GridCell => ({
   row: Math.floor((creature.position.z * METERS_PER_UNIT) / METERS_PER_CELL),
 });
 
+/** Prefer the nearest projected doorway in front of the player, in map coordinates. */
+export function facingDoor(objects: PlayerView['objects'], eye: Pick<Walker, 'x' | 'z' | 'yaw'>) {
+  let nearest: PlayerView['objects'][number] | undefined;
+  let distance = 2.5;
+  for (const object of objects) {
+    if (object.kind !== 'door') continue;
+    const [a, b] = object.cells;
+    if (!a || !b) continue;
+    const dx = (a.col + b.col + 1) / 2 - eye.x / METERS_PER_CELL;
+    const dz = (a.row + b.row + 1) / 2 - eye.z / METERS_PER_CELL;
+    const d = Math.hypot(dx, dz);
+    if (d < distance && -dx * Math.sin(eye.yaw) - dz * Math.cos(eye.yaw) >= d * 0.4) {
+      nearest = object;
+      distance = d;
+    }
+  }
+  return nearest;
+}
+
 export interface WalkModeDeps {
+  readonly useDoor: (id: string, actor: string) => void;
   readonly cameraReady: () => boolean;
   readonly scene: TabletopScene;
   readonly ui: UiState;
@@ -49,7 +69,7 @@ export interface WalkModeDeps {
 
 /**
  * Walking as your character inside a world pack's place (slice #95): first person at eye height,
- * WASD to move, arrows or mouse to look, F or Esc back to the table. The eye moves freely inside
+ * E opens a nearby door. WASD to move, arrows or mouse to look, F or Esc back to the table. The eye moves freely inside
  * the walls the player's map view shows; whenever it enters a new cell the session is asked to
  * move the character there (MoveCharacter, cell snapped). The session decides: a refused move
  * brings the eye back to where the character stands. Shift-click keeps the ordinary picking controls.
@@ -178,7 +198,7 @@ export class WalkMode {
     this.applySky(world);
     // Request capture synchronously while F still carries the browser's user activation.
     if (!view.encounter) this.startMouseLook();
-    this.hint.textContent = `Walking as ${character.name}. WASD to move, Shift to hurry. Mouse look outside combat. Esc frees cursor, click to resume. Drag or arrows to look. Shift-click to select. F to return.`;
+    this.hint.textContent = `Walking as ${character.name}. E to open or walk through a door. WASD to move, Shift to hurry. Mouse look outside combat. Esc frees cursor, click to resume. Drag or arrows to look. Shift-click to select. F to return.`;
     this.hint.style.display = 'block';
   }
 
@@ -394,6 +414,16 @@ export class WalkMode {
       return;
     }
     if (!this.walking) return;
+    if (key === 'e') {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      if (event.repeat || !this.characterId || this.deps.ui.helpOpen.value) return;
+      const view = this.deps.ui.view.value;
+      const door = view && facingDoor(view.objects, this.walker);
+      if (!door) this.deps.ui.notify('Face a nearby door or choose one in the play panel.');
+      else this.deps.useDoor(door.id, this.characterId);
+      return;
+    }
     if (key === 'escape') {
       if (this.mouseLook || this.locked) this.releaseMouse();
       else this.exit();

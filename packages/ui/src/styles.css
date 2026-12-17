@@ -450,6 +450,66 @@ summary:focus-visible {
   line-height: 1.45;
   overflow-y: auto;
 }
+.adventure-nav,
+.adventure-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.3rem;
+  flex-wrap: wrap;
+}
+.adventure-nav .chip {
+  flex: auto;
+  padding: 0.25rem 0.4rem;
+}
+.adventure-nav [aria-expanded='true'] {
+  background: var(--accent);
+  color: #241707;
+}
+.adventure-page {
+  margin-top: 0.55rem;
+  padding: 0.7rem;
+  background: #100d0ae6;
+  border: 1px solid var(--panel-edge);
+  border-radius: 0.5rem;
+  max-height: 44vh;
+  overflow: auto;
+}
+.adventure-page h3,
+.adventure-page h4 {
+  color: var(--accent);
+  margin: 0.3rem 0;
+  font-family: Georgia, serif;
+}
+.adventure-page p {
+  margin: 0.35rem 0;
+}
+.adventure-page small {
+  display: block;
+  color: #d3c8b6;
+}
+.adventure-page input[type='search'] {
+  width: 100%;
+  padding: 0.45rem;
+  color: inherit;
+  background: transparent;
+  border: 1px solid var(--panel-edge);
+}
+.adventure-row {
+  padding: 0.35rem 0;
+  border-top: 1px solid #ffffff1a;
+}
+.play__doors {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  align-items: center;
+  font-size: 0.9em;
+}
+.play__drawer:first-child summary {
+  color: var(--accent);
+  font-weight: 600;
+}
 .play__status {
   display: flex;
   align-items: center;
@@ -1311,6 +1371,18 @@ summary:focus-visible {
     normal clamp(2.6rem, 7vw, 6.6rem)/1.1 Georgia,
     serif;
   margin: 0.2em 0 0.18em;
+}
+#haiku-help {
+  margin: 1rem auto 0;
+  max-width: min(26rem, 76vw);
+  line-height: 1.5;
+  background: var(--panel);
+  border-radius: 0.6rem;
+  padding: 0.6rem 1rem;
+}
+#haiku-help summary {
+  cursor: pointer;
+  color: var(--accent);
 }
 #entrance button {
   margin-top: auto;

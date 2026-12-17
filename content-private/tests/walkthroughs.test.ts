@@ -156,7 +156,9 @@ describe('The Ratcatcher walkthroughs', () => {
     async (s, where) => {
       await takeTheJob(s);
       await s.act('I open the front door.', 'interact', ['front-door']);
-      s.walk([7, 29], [11, 28], [5, 22]);
+      s.walk([7, 29], [5, 32], [6, 35], [10, 33]);
+      expect(s.regionOf('hero'), where).toBe('street');
+      s.walk([11, 28], [5, 22]);
       expect(s.regionOf('hero'), where).toBe('rear-yard');
       await s.act('I examine the paw prints by the drain.', 'search', ['yard-drain']);
       expect(s.knows('yard-slab-found'), where).toBe(true);

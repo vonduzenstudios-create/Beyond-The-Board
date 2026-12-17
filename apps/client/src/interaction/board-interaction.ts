@@ -92,14 +92,17 @@ export class BoardInteraction implements PointerIntentHandlers {
         this.setSelected(creature.entityId);
         return;
       }
-      if (creature && !this.selectedCreature(view)) {
+      if (creature && !this.ui.selectedCreatureId.value) {
         this.ui.notify(`${creature.name} is not yours to move.`);
         return;
       }
     }
     const selected = this.selectedCreature(view);
     const cell = pick.cell;
-    if (!selected || !cell) return;
+    if (!selected || !cell) {
+      if (!selected) this.ui.notify('Choose your miniature before moving.');
+      return;
+    }
     // On the character's own turn in a fight, the move names that turn (ADR 0035); off its turn
     // (or while Initiative is rolled) a combatant does not move at all.
     const turn = view.encounter?.turn;
@@ -146,9 +149,13 @@ export class BoardInteraction implements PointerIntentHandlers {
 
   private selectedCreature(view: PlayerView | undefined): CreatureView | undefined {
     const id = this.ui.selectedCreatureId.value;
-    return id
-      ? view?.creatures.find((c) => c.entityId === id && c.controlledBy === view.you.playerId)
-      : undefined;
+    if (!view) return undefined;
+    const controlled = view.creatures.filter((c) => c.controlledBy === view.you.playerId);
+    // Solo exploration needs no preliminary click on a tiny figure. Combat still selects by turn.
+    return (
+      controlled.find((c) => c.entityId === id) ??
+      (!view.encounter && controlled.length === 1 ? controlled[0] : undefined)
+    );
   }
 
   private previewPath(
