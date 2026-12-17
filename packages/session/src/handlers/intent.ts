@@ -14,6 +14,7 @@ import { accept, reject, type CommandDefinition, type HandlerOutcome } from './t
 import type { HandlerContext } from './types';
 import type { IntentType } from '@btb/rules';
 import { isDown } from '../combat';
+import { isConscious } from '../vitality';
 import type { AdjudicationRecord, CreatureRecord, SessionState } from '../state';
 import type { SessionWorld } from '../world';
 
@@ -184,7 +185,7 @@ function participantProblem(
   if (characterId === record.actorId)
     return reject('not-now', 'The actor cannot assist themselves.');
   // Down means down (ADR 0035): at 0 Hit Points a character neither helps nor joins in.
-  if (character.effects.includes('knocked-out') || isDown(world, character))
+  if (!isConscious(world, character))
     return reject('precondition-failed', 'That character cannot act.');
   const actor = state.creatures[record.actorId];
   if (!actor || actor.locationId !== character.locationId) {
@@ -250,6 +251,10 @@ export const participate: CommandDefinition<'Participate'> = {
       character.controlledBy !== context.issuer.playerId
     ) {
       return reject('not-authorized', 'You can only act for characters you control.');
+    }
+    // Down means down (ADR 0035): at 0 Hit Points a character does not answer the GM either.
+    if (!isConscious(context.world, character)) {
+      return reject('precondition-failed', 'That character cannot act.');
     }
     if (
       record.participants.some(

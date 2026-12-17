@@ -460,15 +460,25 @@ export function applyEvent(state: SessionState, event: GameEvent): SessionState 
       );
     }
     case 'CombatantFled': {
-      const { creatureId, unseen } = event.payload;
+      const { encounterId, creatureId, unseen } = event.payload;
+      const fled = next.encountersFled[encounterId] ?? [];
       return withTranscriptUnless(
         unseen,
-        withEncounter(next, (encounter) => ({
-          ...encounter,
-          combatants: encounter.combatants.map((c) =>
-            c.creatureId === creatureId ? { ...c, fled: true } : c,
-          ),
-        })),
+        withEncounter(
+          {
+            ...next,
+            encountersFled: {
+              ...next.encountersFled,
+              [encounterId]: fled.includes(creatureId) ? fled : [...fled, creatureId],
+            },
+          },
+          (encounter) => ({
+            ...encounter,
+            combatants: encounter.combatants.map((c) =>
+              c.creatureId === creatureId ? { ...c, fled: true } : c,
+            ),
+          }),
+        ),
         { seq: event.seq, holder: { kind: 'party' }, item: { kind: 'fled', creatureId } },
       );
     }

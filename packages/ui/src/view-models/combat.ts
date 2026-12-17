@@ -196,17 +196,21 @@ export function createCombatModel(deps: {
       .map((c) => ({ id: c.creatureId, name: nameOf(c.creatureId) }));
   });
 
+  /** The character of yours who would start a fight: the first one who is up. */
+  const ownCharacter = () => {
+    const current = view();
+    return current?.creatures.find((c) => c.controlledBy === current.you.playerId && !c.down)
+      ?.entityId;
+  };
+
   const canStart = computed(() => {
     const current = view();
     if (!current || current.encounter) return false;
-    const own = current.creatures.some((c) => c.controlledBy === current.you.playerId && !c.down);
-    return own && current.creatures.some((c) => c.faction === 'hostile' && !c.down);
+    return (
+      ownCharacter() !== undefined &&
+      current.creatures.some((c) => c.faction === 'hostile' && !c.down)
+    );
   });
-
-  const ownCharacter = () => {
-    const current = view();
-    return current?.creatures.find((c) => c.controlledBy === current.you.playerId)?.entityId;
-  };
 
   return {
     encounter,

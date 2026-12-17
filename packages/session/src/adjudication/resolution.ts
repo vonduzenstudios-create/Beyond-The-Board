@@ -22,7 +22,7 @@ import {
   type RollModifier,
 } from '@btb/rules';
 import { createSeededRng } from '@btb/core';
-import { isDown } from '../combat';
+import { isConscious } from '../vitality';
 import type { PendingEvent } from '../handlers/types';
 import type { AdjudicationRecord, CreatureRecord, SessionState } from '../state';
 import { requireTemplate, type SessionWorld } from '../world';
@@ -193,8 +193,7 @@ export function checkAdvantage(
     // Someone at 0 Hit Points (or knocked out) by the time of the roll helps no one (ADR 0035).
     if (
       helper !== undefined &&
-      !isDown(world, helper) &&
-      !helper.effects.includes('knocked-out') &&
+      isConscious(world, helper) &&
       skillProficiency(statisticsOf(world, helper.templateId), check.skill) !== 'none'
     ) {
       helpers.push(requireTemplate(world, helper.templateId).name);

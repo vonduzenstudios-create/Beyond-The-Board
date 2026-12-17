@@ -273,6 +273,11 @@ function run(
     if (issuer.kind !== 'player' || character.controlledBy !== issuer.playerId) {
       return refuse(rejection('not-authorized', 'You can only act for characters you control.'));
     }
+    const early = definition.consequential.beforeQueue?.(
+      { world, state: work.state, issuer, at },
+      command,
+    );
+    if (early && !early.ok) return refuse(early.rejection);
     const replaced = work.state.actionQueue.find((entry) => entry.characterId === characterId);
     const pending: PendingEvent[] = [];
     if (replaced) {

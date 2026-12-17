@@ -66,10 +66,15 @@ validated by the session like every other consequence, and honest about what it 
    of the encounter is still alive there, the fight ends for the players as usual, but the
    encounter is not recorded as ended and sets nothing (`EncounterEnded.unfinished`, server-only).
    Once that foe is found the encounter can start again, and it ends, and sets its state, once.
+   The encounter is accounted over its whole authored roster: the retreat share counts every
+   authored foe that is down (hidden ones included), and a foe that fled an earlier, unfinished
+   fight still makes the final outcome `foes-fled` (`encountersFled`, server-only state).
 8. **Choices are bound to the moment.** `RollCombat` names the prompt (`rollId`). `EndTurn`,
    `CombatDash`, an in-fight `CombatAttack` and a combatant's `MoveCharacter` or `EnterRegion`
    name the turn (`turnId`, the sequence number of its `CombatTurnStarted`, unique to one turn of
-   one fight). A late or repeated submission is refused and changes nothing (no dice drawn): one
+   one fight). A combatant's move off its turn (or during Initiative) is refused at once, before
+   it could wait in the queue behind the GM and later run as ordinary movement; the client does
+   not send it. A late or repeated submission is refused and changes nothing (no dice drawn): one
    from an earlier turn or an earlier fight, a combatant's move without a turn, and a choice that
    names a turn when no fight is under way (it never starts a new one). Ordinary movement and an
    attack that starts a fight name no turn.
@@ -86,9 +91,13 @@ validated by the session like every other consequence, and honest about what it 
    no automatic roll at a deadline, no moving past a character a correction left at 0. Hit Point
    corrections are still taken (ADR 0032); the fight goes on from where it held after the next
    accepted command once the GM is free (`settleCombatEvents`).
-10. **Down means down.** A character at 0 Hit Points cannot move, act, declare anything or help
-    with someone else's check (no Help Advantage, even if they went down after offering it), in a
-    fight or after it, until healed or corrected. When a Hit Point correction leaves the creature
+10. **Down means down.** A character at 0 Hit Points cannot move, act, declare anything, help
+    with someone else's check (no Help Advantage, even if they went down after offering it) or
+    answer the GM's call to join in, in a fight or after it, until healed or corrected. One
+    policy (`vitality.ts`: knocked out or at 0 Hit Points) also backs the engine's `conscious`
+    precondition, so a ruling whose actor drops to 0 before the roll resolves ends `stale` and
+    applies nothing, whether the roll is made by hand or at the deadline. A creature built as a
+    character outside the party has its Hit Points tracked like a stat block's. When a Hit Point correction leaves the creature
     whose turn or roll it is at 0, the fight moves on past it (its attack or damage roll lapses
     with the turn) or ends.
 11. **Protocol 17.** New commands, events, a `not-your-turn` rejection, transcript items and an

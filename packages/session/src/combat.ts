@@ -1,4 +1,4 @@
-import { combatProfile, type CombatProfile, type Encounter } from '@btb/content';
+import type { Encounter } from '@btb/content';
 import { createSeededRng } from '@btb/core';
 import type {
   AttackOption,
@@ -49,6 +49,7 @@ import {
 } from './knowledge';
 import type { CreatureRecord, EncounterRecord, SessionState } from './state';
 import { requireTemplate, type SessionWorld } from './world';
+import { hitPointsOf, isDown, profileOf } from './vitality';
 
 /**
  * Minimal combat (ADR 0035): the session runs one authored encounter at a time. Players roll
@@ -65,28 +66,7 @@ import { requireTemplate, type SessionWorld } from './world';
 /** The most turns one submission may run before it stops (a guard against a loop). */
 const MAX_STEPS = 400;
 
-export function profileOf(
-  world: SessionWorld,
-  creature: CreatureRecord,
-): CombatProfile | undefined {
-  return combatProfile(requireTemplate(world, creature.templateId), world.content);
-}
-
-/** Hit Points lost and the maximum, for a creature with combat numbers. */
-export function hitPointsOf(
-  world: SessionWorld,
-  creature: CreatureRecord,
-): { readonly lost: number; readonly maximum: number } | undefined {
-  const profile = profileOf(world, creature);
-  if (!profile) return undefined;
-  return { lost: creature.expended?.hitPointsLost ?? 0, maximum: profile.hitPointMaximum };
-}
-
-/** At 0 Hit Points: a monster is dead, anyone else Unconscious (SRD 5.2.1 p. 17). */
-export function isDown(world: SessionWorld, creature: CreatureRecord): boolean {
-  const hp = hitPointsOf(world, creature);
-  return hp !== undefined && hp.lost >= hp.maximum;
-}
+export { hitPointsOf, isDown, profileOf } from './vitality';
 
 type Combatant = EncounterRecord['combatants'][number];
 
@@ -216,7 +196,9 @@ function outcomeOf(world: SessionWorld, state: SessionState): EncounterOutcome |
   const party = encounter.combatants.filter((c) => c.side === 'party');
   if (party.every((c) => !standing(world, state, c))) return 'defeat';
   if (foes.every((c) => !standing(world, state, c))) {
-    return foes.some((c) => c.fled) ? 'foes-fled' : 'victory';
+    // Counted over every authored foe, also those that fled an earlier, unfinished fight.
+    const fledBefore = state.encountersFled[encounter.encounterId] ?? [];
+    return foes.some((c) => c.fled) || fledBefore.length > 0 ? 'foes-fled' : 'victory';
   }
   return undefined;
 }
@@ -824,9 +806,11 @@ function retreating(world: SessionWorld, state: SessionState): Encounter['retrea
   const encounter = state.encounter!;
   const authored = world.adventure.encounters.find((e) => e.id === encounter.encounterId)?.retreat;
   if (!authored) return undefined;
-  const foes = encounter.combatants.filter((c) => c.side === 'foes');
-  const down = foes.filter((c) => {
-    const creature = state.creatures[c.creatureId];
+  // The share of the encounter's authored foes that is down, hidden ones included: a foe the
+  // party has not seen still counts toward the force that breaks (ADR 0035).
+  const foes = world.adventure.encounters.find((e) => e.id === encounter.encounterId)!.foes;
+  const down = foes.filter((id) => {
+    const creature = state.creatures[id] ?? state.departed?.[id];
     return creature !== undefined && isDown(world, creature);
   }).length;
   return down * 100 >= authored.whenDownAtLeastPercent * foes.length ? authored : undefined;

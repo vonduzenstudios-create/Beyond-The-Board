@@ -116,6 +116,7 @@ export function createInitialState(world: SessionWorld, setup: SessionSetup): Se
     transcript: [],
     encounter: null,
     encountersEnded: [],
+    encountersFled: {},
     timing: { ...DEFAULT_TIMING, ...setup.timing },
     rng: rngStateFromSeed(setup.seed),
   };

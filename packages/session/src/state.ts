@@ -400,6 +400,11 @@ export const SessionStateSchema = z.object({
   encountersEnded: z
     .array(z.object({ encounterId: ContentIdSchema, outcome: EncounterOutcomeSchema }))
     .default([]),
+  /**
+   * Server-only. Foes that fled each encounter, kept across a fight that ended unfinished so the
+   * encounter's outcome counts every authored foe (ADR 0035). Absent in older saves.
+   */
+  encountersFled: z.record(ContentIdSchema, z.array(ContentIdSchema)).default({}),
   /** Server-only. Never projected to any client. */
   rng: RngStateSchema,
 });

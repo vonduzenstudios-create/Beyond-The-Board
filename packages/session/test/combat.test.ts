@@ -1236,6 +1236,13 @@ const ratAt = (entityId: string, cell: [number, number]) => ({
   npc: { attitude: 'hostile', description: 'A big rat.', gmNotes: 'Hungry.' },
 });
 
+/** Rolls every hero's Initiative: 20 for `first`, 1 for the others. */
+function rollInitiative(t: Table, first: string) {
+  while (t.state.encounter?.roll?.kind === 'initiative') {
+    rollPending(t, d20(t.state.encounter.roll.creatureId === first ? 20 : 1));
+  }
+}
+
 /** Ends every turn but hero-2's until it is hero-2's turn (or the fight is over). */
 function untilTurnOf(t: Table, characterId: string) {
   for (let i = 0; i < 20 && t.state.encounter; i += 1) {
@@ -1621,61 +1628,62 @@ describe('the fight waits for the GM everywhere (review round 2)', () => {
 // Follow-up review (owner comment on #100 and Codex): talk that tries to act, help from someone
 // down, and a fight nobody left can finish.
 
-describe('talking is not acting in a fight (review follow-up)', () => {
-  const bundle = content({
-    adventure: arena({
-      objects: [
-        {
-          id: 'lever',
-          name: 'Lever',
-          description: 'An iron lever set in the wall.',
-          locationId: 'pit',
-          place: { kind: 'feature', cell: [2, 1] },
-          state: 'closed',
-        },
-      ],
-      state: [
-        {
-          id: 'pit-rats',
-          label: 'Rats in the pit',
-          values: ['nesting', 'gone'],
-          initial: 'nesting',
-          visibility: 'gm',
-          setBy: 'gm',
-        },
-        {
-          id: 'gate',
-          label: 'Gate',
-          values: ['closed', 'open'],
-          initial: 'closed',
-          visibility: 'party',
-          setBy: 'authored',
-        },
-      ],
-      interactions: [
-        {
-          id: 'pull-lever',
-          on: { object: 'lever' },
-          label: 'Pull the lever',
-          words: ['pull'],
-          purpose: 'operate',
-          resolution: 'no-roll',
-          success: [{ category: 'set-state', id: 'gate', value: 'open' }],
-          provenance: 'homebrew',
-        },
-        {
-          id: 'heave-lever',
-          on: { object: 'lever' },
-          label: 'Heave the stiff lever',
-          words: ['heave'],
-          purpose: 'operate',
-          resolution: { check: { ability: 'strength', skill: 'athletics', dc: 12 } },
-          success: [{ category: 'set-state', id: 'gate', value: 'open' }],
-          provenance: 'homebrew',
-        },
-      ],
-    }),
+const LEVER_ADVENTURE = () =>
+  arena({
+    objects: [
+      {
+        id: 'lever',
+        name: 'Lever',
+        description: 'An iron lever set in the wall.',
+        locationId: 'pit',
+        place: { kind: 'feature', cell: [2, 1] },
+        state: 'closed',
+      },
+    ],
+    state: [
+      {
+        id: 'pit-rats',
+        label: 'Rats in the pit',
+        values: ['nesting', 'gone'],
+        initial: 'nesting',
+        visibility: 'gm',
+        setBy: 'gm',
+      },
+      {
+        id: 'gate',
+        label: 'Gate',
+        values: ['closed', 'open'],
+        initial: 'closed',
+        visibility: 'party',
+        setBy: 'authored',
+      },
+    ],
+    interactions: [
+      {
+        id: 'pull-lever',
+        on: { object: 'lever' },
+        label: 'Pull the lever',
+        words: ['pull'],
+        purpose: 'operate',
+        resolution: 'no-roll',
+        success: [{ category: 'set-state', id: 'gate', value: 'open' }],
+        provenance: 'homebrew',
+      },
+      {
+        id: 'heave-lever',
+        on: { object: 'lever' },
+        label: 'Heave the stiff lever',
+        words: ['heave'],
+        purpose: 'operate',
+        resolution: { check: { ability: 'strength', skill: 'athletics', dc: 12 } },
+        success: [{ category: 'set-state', id: 'gate', value: 'open' }],
+        provenance: 'homebrew',
+      },
+    ],
   });
+
+describe('talking is not acting in a fight (review follow-up)', () => {
+  const bundle = content({ adventure: LEVER_ADVENTURE() });
 
   for (const intentType of ['talk', 'insight'] as const) {
     it(`refuses a lever pulled by ${intentType} off turn, checked or not, and keeps the words`, () => {
@@ -1822,5 +1830,262 @@ describe('a fight nobody left can finish (review follow-up)', () => {
     ]);
     expect(t.state.encountersEnded).toEqual([]);
     expect(JSON.stringify(t.session.eventsFor('host', 0))).not.toContain('unfinished');
+    // It saves and loads; nothing spins on the way back.
+    const restored = restoreSession(JSON.parse(JSON.stringify(createSaveFile(t.session))), bundle);
+    expect(restored.ok).toBe(true);
+    if (restored.ok) expect(restored.session.getState().encounter).toBeNull();
+  });
+});
+
+// Review round 3 (owner review of #100 at 9a8e9ce): the authored roster across partial fights,
+// rulings for someone who drops to 0, and off-turn moves that try to wait in the queue.
+
+describe('the whole authored roster counts (review round 3)', () => {
+  const fixture = (percent: number, when: string[]) =>
+    content({
+      adventure: chainArena(
+        [ratAt('rat-1', [3, 1]), ratAt('rat-2', [4, 3]), ratAt('rat-3', [8, 2])],
+        {
+          foes: ['rat-1', 'rat-2', 'rat-3'],
+          retreat: { whenDownAtLeastPercent: percent, toRegion: 'tunnel' },
+          onEnd: [{ when, setState: ['pit-rats', 'gone'] }],
+        },
+      ),
+    });
+
+  it('breaks at its share of every authored foe, hidden ones included', () => {
+    const t = table(1, fixture(50, ['victory', 'foes-fled']));
+    startFight(t, { 'hero-1': 1, 'hero-2': 20 });
+    untilTurnOf(t, 'hero-2');
+    critOn(t, 'rat-1'); // 1 of 3 down: not half.
+    const turn = t.state.encounter!.turn!;
+    t.ok(
+      t.player('guest', {
+        type: 'EndTurn',
+        payload: { characterId: 'hero-2', turnId: turn.turnId },
+      }),
+    );
+    expect(t.state.encounter?.combatants.find((c) => c.creatureId === 'rat-2')?.fled).toBe(false);
+    const fled = t.session.getEventLog().filter((r) => r.event.type === 'CombatantFled');
+    expect(fled).toEqual([]);
+  });
+
+  it('keeps a flight from an unfinished fight, so the later end is foes-fled, once, after a reload', () => {
+    const bundle = fixture(30, ['foes-fled']);
+    const t = table(1, bundle);
+    startFight(t, { 'hero-1': 1, 'hero-2': 20 });
+    untilTurnOf(t, 'hero-2');
+    critOn(t, 'rat-1'); // 1 of 3 down: rat-2 breaks for the tunnel.
+    while (t.state.encounter) {
+      const turn = t.state.encounter.turn!;
+      t.ok(
+        t.player(PLAYER_OF[turn.creatureId]!, {
+          type: 'EndTurn',
+          payload: { characterId: turn.creatureId, turnId: turn.turnId },
+        }),
+      );
+    }
+    expect(t.state.encountersEnded).toEqual([]);
+    expect(t.state.encountersFled).toEqual({ rats: ['rat-2'] });
+    const restored = restoreSession(JSON.parse(JSON.stringify(createSaveFile(t.session))), bundle);
+    expect(restored.ok && restored.session.getState().encountersFled).toEqual({ rats: ['rat-2'] });
+    expect(everythingSent(t, bundle)).not.toContain('encountersFled');
+    // Find the rat in the den and finish it.
+    t.ok(
+      t.player('guest', {
+        type: 'MoveCharacter',
+        payload: { characterId: 'hero-2', destination: { col: 7, row: 2 } },
+      }),
+    );
+    t.ok(
+      t.player('guest', {
+        type: 'CombatAttack',
+        payload: { characterId: 'hero-2', targetId: 'rat-3', attackId: 'longsword' },
+      }),
+    );
+    rollInitiative(t, 'hero-2');
+    untilTurnOf(t, 'hero-2');
+    critOn(t, 'rat-3');
+    expect(t.state.encountersEnded).toEqual([{ encounterId: 'rats', outcome: 'foes-fled' }]);
+    expect(t.state.adventureState['pit-rats']?.value).toBe('gone');
+    const setOnce = t.session
+      .getEventLog()
+      .filter((r) => r.event.type === 'AdventureStateChanged' && r.event.payload.id === 'pit-rats');
+    expect(setOnce).toHaveLength(1);
+  });
+});
+
+describe('a ruling for someone who drops to 0 (review round 3)', () => {
+  const bundle = content({ adventure: LEVER_ADVENTURE() });
+  const zero = (t: Table) =>
+    t.ok(
+      t.player('host', {
+        type: 'CorrectCharacterResource',
+        payload: { characterId: 'hero-1', resource: { kind: 'hit-points' }, expended: 12 },
+      }),
+    );
+  const commitHeave = (t: Table) => {
+    const a = t.declare('host', 'hero-1', 'interact', ['lever'], 'I heave on the lever.')!;
+    const ref = t.start(a, 'adjudication');
+    t.ok(t.gm({ type: 'CommitCheck', payload: { ref, interactionId: 'heave-lever' } }));
+    return a;
+  };
+
+  it('applies nothing when the actor is down by the time of a manual roll, and stays so after a reload', () => {
+    const t = table(1, bundle);
+    const a = commitHeave(t);
+    zero(t);
+    t.ok(t.roll('host', a, { method: 'manual', dice: [{ sides: 20, value: 20 }] }));
+    expect(t.record(a).status).toBe('stale');
+    expect(t.state.adventureState['gate']?.value ?? 'closed').toBe('closed');
+    const restored = restoreSession(JSON.parse(JSON.stringify(createSaveFile(t.session))), bundle);
+    expect(restored.ok && restored.session.getState().adventureState['gate']?.value).not.toBe(
+      'open',
+    );
+    t.narrateAndComplete(a);
+    expect(t.state.attention).toBeNull();
+  });
+
+  it('applies nothing on the automatic roll at the deadline either', () => {
+    const t = table(1, bundle);
+    const a = commitHeave(t);
+    zero(t);
+    t.advance(t.record(a).rollDeadlineAt! - t.now);
+    for (const timer of dueTimers(t.state, t.now)) t.ok(t.system(timer));
+    expect(t.record(a).status).toBe('stale');
+    expect(t.state.adventureState['gate']?.value ?? 'closed').toBe('closed');
+  });
+
+  it('lets no one at 0 Hit Points answer the GM’s call to join in', () => {
+    const t = table(1, bundle);
+    t.ok(
+      t.player('guest', {
+        type: 'CorrectCharacterResource',
+        payload: { characterId: 'hero-2', resource: { kind: 'hit-points' }, expended: 12 },
+      }),
+    );
+    const a = t.declare('host', 'hero-1', 'search', [], 'I look around the pit.')!;
+    const ref = t.start(a, 'adjudication');
+    t.ok(
+      t.gm({
+        type: 'RequestParticipation',
+        payload: { ref, characterIds: ['hero-2'], prompt: 'Does anyone help?' },
+      }),
+    );
+    t.rejected(
+      t.player('guest', {
+        type: 'Participate',
+        payload: { adjudicationId: a, characterId: 'hero-2', text: 'I help.' },
+      }),
+      'precondition-failed',
+    );
+  });
+});
+
+describe('off-turn moves never wait in the queue (review round 3)', () => {
+  it('refuses a combatant’s move off its turn while the GM decides, board or chat, and never runs it later', () => {
+    const t = table();
+    startFight(t, { 'hero-1': 20, 'hero-2': 1 });
+    expect(t.state.encounter!.turn!.creatureId).toBe('hero-1');
+    t.declare('host', 'hero-1', 'talk', [], 'Hold them off!');
+    expect(t.state.attention).not.toBeNull();
+    for (const move of [
+      {
+        type: 'MoveCharacter',
+        payload: { characterId: 'hero-2', destination: { col: 2, row: 1 } },
+      },
+      { type: 'EnterRegion', payload: { characterId: 'hero-2', regionId: 'tunnel' } },
+    ] as const) {
+      t.rejected(t.player('guest', move), 'not-your-turn');
+    }
+    expect(t.state.actionQueue).toEqual([]);
+    // The host stops the fight; nothing was waiting to run as ordinary movement.
+    const at = { ...t.state.creatures['hero-2']!.position };
+    t.ok(t.player('host', { type: 'EndEncounter', payload: { encounterId: 'rats' } }));
+    expect(t.state.creatures['hero-2']!.position).toEqual(at);
+  });
+
+  it('refuses a move during Initiative, and still allows your own turn and ordinary movement', () => {
+    const t = table();
+    t.ok(t.player('host', { type: 'StartEncounter', payload: { characterId: 'hero-1' } }));
+    expect(t.state.encounter!.roll?.kind).toBe('initiative');
+    t.rejected(
+      t.player('guest', {
+        type: 'MoveCharacter',
+        payload: { characterId: 'hero-2', destination: { col: 2, row: 1 } },
+      }),
+      'not-your-turn',
+    );
+    while (t.state.encounter?.roll?.kind === 'initiative') {
+      rollPending(t, d20(t.state.encounter.roll.creatureId === 'hero-1' ? 20 : 1));
+    }
+    untilTurnOf(t, 'hero-1');
+    t.ok(
+      t.player('host', {
+        type: 'MoveCharacter',
+        payload: { characterId: 'hero-1', destination: { col: 2, row: 2 }, ...turnOf(t, 'hero-1') },
+      }),
+    );
+    t.ok(t.player('host', { type: 'EndEncounter', payload: { encounterId: 'rats' } }));
+    t.ok(
+      t.player('guest', {
+        type: 'MoveCharacter',
+        payload: { characterId: 'hero-2', destination: { col: 2, row: 1 } },
+      }),
+    );
+  });
+});
+
+describe('a foe built as a character (review round 3)', () => {
+  it('records its Hit Points lost and survives a reload', () => {
+    const bundle = content({
+      adventure: arena({
+        placements: [
+          ...(arena()['placements'] as Record<string, unknown>[]).filter(
+            (p) => p['entityId'] !== 'rat-2',
+          ),
+          {
+            entityId: 'duelist',
+            templateId: 'fighter',
+            locationId: 'pit',
+            cell: [4, 3],
+            faction: 'hostile',
+          },
+        ],
+        encounters: [
+          {
+            id: 'rats',
+            name: 'Rat and duelist',
+            locationId: 'pit',
+            foes: ['rat-1', 'duelist'],
+            provenance: 'homebrew',
+          },
+        ],
+      }),
+    });
+    const t = table(1, bundle);
+    startFight(t, { 'hero-1': 20, 'hero-2': 1 });
+    untilTurnOf(t, 'hero-1');
+    t.ok(
+      t.player('host', {
+        type: 'MoveCharacter',
+        payload: { characterId: 'hero-1', destination: { col: 3, row: 3 }, ...turnOf(t, 'hero-1') },
+      }),
+    );
+    t.ok(
+      t.player('host', {
+        type: 'CombatAttack',
+        payload: {
+          characterId: 'hero-1',
+          targetId: 'duelist',
+          attackId: 'club',
+          ...turnOf(t, 'hero-1'),
+        },
+      }),
+    );
+    rollPending(t, d20(20)); // A stat block's club deals its average damage, no damage roll.
+    expect(t.state.creatures['duelist']!.expended?.hitPointsLost).toBeGreaterThan(0);
+    const restored = restoreSession(JSON.parse(JSON.stringify(createSaveFile(t.session))), bundle);
+    expect(restored.ok).toBe(true);
   });
 });

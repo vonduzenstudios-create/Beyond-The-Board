@@ -100,8 +100,17 @@ export class BoardInteraction implements PointerIntentHandlers {
     const selected = this.selectedCreature(view);
     const cell = pick.cell;
     if (!selected || !cell) return;
-    // On the character's own turn in a fight, the move names that turn (ADR 0035).
+    // On the character's own turn in a fight, the move names that turn (ADR 0035); off its turn
+    // (or while Initiative is rolled) a combatant does not move at all.
     const turn = view.encounter?.turn;
+    const fighting = view.encounter?.combatants.some(
+      (c) => c.creatureId === selected.entityId && c.status !== 'fled',
+    );
+    if (fighting && turn?.creatureId !== selected.entityId) {
+      this.ui.notify('In a fight you move on your turn.');
+      this.board.setPathPreview(null, true);
+      return;
+    }
     this.client.submit({
       type: 'MoveCharacter',
       payload: {

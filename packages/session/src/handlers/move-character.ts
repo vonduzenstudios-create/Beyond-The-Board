@@ -52,6 +52,41 @@ function obstacles(world: SessionWorld, state: SessionState, mover: CreatureReco
 }
 
 /**
+ * Whether a move belongs to the moment it names (ADR 0035): a combatant's move names its own
+ * current turn; any other move names none. A move made for a turn that is over arrives late and
+ * is refused, never replayed as ordinary movement. Checked before a move may wait in the queue
+ * and again when it runs.
+ */
+function turnBindingProblem(
+  state: SessionState,
+  mover: CreatureRecord,
+  turnId: number | undefined,
+): HandlerOutcome | undefined {
+  const encounter = state.encounter;
+  const combatant =
+    encounter && encounter.locationId === mover.locationId
+      ? encounter.combatants.find((c) => c.creatureId === mover.entityId && !c.fled)
+      : undefined;
+  if (!encounter || !combatant) {
+    return turnId === undefined ? undefined : reject('not-your-turn', 'That turn is over.');
+  }
+  if (encounter.turn?.creatureId !== mover.entityId || turnId !== encounter.turn.turnId) {
+    return reject('not-your-turn', 'In a fight you move on your turn.');
+  }
+  return undefined;
+}
+
+/** `beforeQueue` for moves: an off-turn combatant's move is refused, not queued. */
+function moveBeforeQueue(
+  { state }: HandlerContext,
+  characterId: string,
+  turnId: number | undefined,
+): HandlerOutcome | undefined {
+  const mover = state.creatures[characterId];
+  return mover ? turnBindingProblem(state, mover, turnId) : undefined;
+}
+
+/**
  * In a fight, a combatant moves only on its turn, with nothing waiting to be rolled, and no
  * farther than the movement it has left (ADR 0035). Undefined when the move may go ahead.
  */
@@ -69,19 +104,12 @@ function combatMoveProblem(
     encounter && encounter.locationId === mover.locationId
       ? encounter.combatants.find((c) => c.creatureId === mover.entityId && !c.fled)
       : undefined;
-  if (!encounter || !combatant) {
-    // A move made for a fight's turn that is over arrives late: it is refused, not replayed as
-    // ordinary movement.
-    return turnId === undefined ? undefined : reject('not-your-turn', 'That turn is over.');
-  }
+  const binding = turnBindingProblem(state, mover, turnId);
+  if (binding) return binding;
+  if (!encounter || !combatant) return undefined;
   if (state.attention) return reject('not-now', 'Wait until the Game Master is free.');
   if (encounter.roll) return reject('not-now', 'A roll is waiting first.');
-  // A combatant's move names its turn, so one sent before the fight or for an earlier turn is
-  // refused (ADR 0035).
-  if (encounter.turn?.creatureId !== mover.entityId || turnId !== encounter.turn.turnId) {
-    return reject('not-your-turn', 'In a fight you move on your turn.');
-  }
-  const left = encounter.turn.movementLeftFeet;
+  const left = encounter.turn!.movementLeftFeet;
   if (costFeet !== undefined && costFeet > left) {
     return reject(
       'out-of-bounds',
@@ -194,7 +222,11 @@ const isOutcome = (value: CreatureRecord | HandlerOutcome): value is HandlerOutc
 export const moveCharacter: CommandDefinition<'MoveCharacter'> = {
   issuers: { player: 'any' },
   notPermitted: 'Only players move their characters.',
-  consequential: { actingCharacter: (command) => command.payload.characterId },
+  consequential: {
+    actingCharacter: (command) => command.payload.characterId,
+    beforeQueue: (context, command) =>
+      moveBeforeQueue(context, command.payload.characterId, command.payload.turnId),
+  },
   handle: (context, command) => {
     const mover = controlledMover(context, command.payload.characterId);
     if (isOutcome(mover)) return mover;
@@ -276,7 +308,11 @@ function nearestReachable(
 export const enterRegion: CommandDefinition<'EnterRegion'> = {
   issuers: { player: 'any' },
   notPermitted: 'Only players move their characters.',
-  consequential: { actingCharacter: (command) => command.payload.characterId },
+  consequential: {
+    actingCharacter: (command) => command.payload.characterId,
+    beforeQueue: (context, command) =>
+      moveBeforeQueue(context, command.payload.characterId, command.payload.turnId),
+  },
   handle: (context, command) => {
     const { world, state } = context;
     const mover = controlledMover(context, command.payload.characterId);
