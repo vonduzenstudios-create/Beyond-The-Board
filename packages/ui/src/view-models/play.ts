@@ -388,6 +388,10 @@ const MOVEMENT =
 const CLIMBED =
   /\b(?:walls?|cliffs?|trees?|ropes?|windows?|roofs?|chimneys?|fences?|rocks?|boulders?|pillars?|columns?|statues?|shel(?:f|ves)|rubble|ledges?|rafters?|beams?|tables?)\b/;
 
+/** A condition, a hold-back or a question: the GM reads it, nothing moves on its own. */
+const HEDGED =
+  /\?|\b(?:only|if|unless|provided|but|except|once|until|when|whenever|assuming|as long as|maybe|perhaps|might|not|never|n't)\b|n't\b/;
+
 const VERTICAL_MOVEMENT =
   /^(?:\/me\s+)?(?:(?:i|we)\s+(?:\w+ly\s+)?)?(?:go\s+(?:down|up|out)|walk\s+(?:down|up|out)|step\s+(?:down|out)|head\s+(?:down|up|out)|climb\s+(?:down|up|in|into|through|out)|descend|clamber\s+(?:down|up|in|into|through))\b/;
 
@@ -423,7 +427,7 @@ export function suggestRoute(text: string, view: PlayerView): Route {
     }
     // Climbing or going down or up: only along a way to a known room the words lead to, never
     // over something ("I climb up the wall beside the Gallery."). The session checks the route.
-    if (CLIMBED.test(lower)) return { kind: 'intent' };
+    if (CLIMBED.test(lower) || HEDGED.test(lower)) return { kind: 'intent' };
     const leads = named.filter((region) =>
       [region.name, region.id.replace(/-/g, ' ')].some((name) =>
         new RegExp(
