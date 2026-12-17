@@ -96,6 +96,29 @@ describe('provider output: null where a field is absent (recorded shapes)', () =
     expect(parsed.data.kind === 'request_check' && parsed.data.check).not.toHaveProperty('tool');
   });
 
+  it('handles exactly empty optional interaction ids while still requiring a valid ruling', () => {
+    const simple = {
+      kind: 'resolve_without_roll',
+      purpose: 'operate',
+      consequences: [],
+      interactionId: '',
+    };
+    for (const reply of [simple, { ...recorded, interactionId: '' }]) {
+      const result = parseDecision(AdjudicationDecisionSchema, reply);
+      expect(result.success).toBe(true);
+      expect(result.normalized).toContain('interactionId');
+      if (result.success) expect(result.data).not.toHaveProperty('interactionId');
+    }
+    for (const interactionId of [' ', 'Not valid!'])
+      expect(parseDecision(AdjudicationDecisionSchema, { ...simple, interactionId }).success).toBe(
+        false,
+      );
+    expect(
+      parseDecision(AdjudicationDecisionSchema, { kind: 'request_check', interactionId: '' })
+        .success,
+    ).toBe(false);
+  });
+
   it('moves a purpose written beside the check into it', () => {
     const { purpose, ...check } = recorded.check;
     const parsed = parseDecision(AdjudicationDecisionSchema, {
