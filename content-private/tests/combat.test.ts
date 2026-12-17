@@ -37,6 +37,12 @@ describe('The cellar rats fight', () => {
     const s = await inTheCellar();
     expect(s.state.encounter).toBeNull();
     s.walk([10, 15]);
+    expect(s.state.creatures.hero?.position.z).toBe(17.5 * 600);
+    const stepped = await inTheCellar();
+    stepped.walk([11, 18], [11, 17]);
+    for (const id of ['hero', 'hilda']) {
+      expect(s.state.creatures[id]?.position).toEqual(stepped.state.creatures[id]?.position);
+    }
     expect(s.state.encounter?.roll).toBeDefined();
     const sides = s.state.encounter?.combatants.map((c) => [c.creatureId, c.side]);
     expect(sides).toEqual(
@@ -49,6 +55,15 @@ describe('The cellar rats fight', () => {
     );
     rollPending(s, d20(15)); // Initiative 15 + 5 = 20: the hero goes first.
     expect(s.state.encounter?.turn?.creatureId).toBe('hero');
+    ok(s, {
+      type: 'MoveCharacter',
+      payload: {
+        characterId: 'hero',
+        destination: { col: 10, row: 15 },
+        turnId: s.state.encounter!.turn!.turnId,
+      },
+    });
+    expect(s.state.encounter?.turn?.movementLeftFeet).toBe(20);
     ok(s, {
       type: 'CombatAttack',
       payload: {

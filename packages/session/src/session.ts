@@ -8,7 +8,7 @@ import type { RecordedEvent } from './audience';
 import { definitionFor, type PendingEvent } from './handlers';
 import { authorizeIssuer, playerIssuer, type Issuer } from './issuer';
 import { checkInvariants } from './invariants';
-import { encounterToStart, startEncounterEvents, settleCombatEvents } from './combat';
+import { encounterOnApproach, startEncounterEvents, settleCombatEvents } from './combat';
 import {
   applyLedgerChange,
   commandFingerprint,
@@ -481,21 +481,11 @@ function withOutcomes(
       const { entityId, locationId, path } = move.payload;
       if (state.creatures[entityId]?.faction !== 'party') continue;
       const next = applyPending(state, batch);
-      if (next.encounter || next.endingId || next.attention) break;
-      for (const encounter of world.adventure.encounters) {
-        const area = encounter.approach;
-        if (
-          !area ||
-          encounter.locationId !== locationId ||
-          next.adventureState[area.when[0]]?.value !== area.when[1] ||
-          !path.some((p) => area.cells.some(([x, y]) => p.col === x && p.row === y))
-        )
-          continue;
-        const eligible = encounterToStart(world, next, locationId, encounter.id);
-        if (typeof eligible === 'string') continue;
-        const fight = startEncounterEvents(world, next, eligible, entityId, at);
-        if (typeof fight !== 'string') return [...batch, ...fight];
-      }
+      const last = path.at(-1);
+      const eligible = last && encounterOnApproach(world, next, locationId, last);
+      if (!eligible) continue;
+      const fight = startEncounterEvents(world, next, eligible, entityId, at);
+      if (typeof fight !== 'string') return [...batch, ...fight];
     }
   }
   return batch;

@@ -21,7 +21,8 @@ export function mechanics(s: Steps) {
 }
 
 export function every(name: string, body: (s: Steps, where: string) => Promise<void>) {
-  it(name, async () => {
+  // One test compares a complete playthrough under all ten GM/context combinations.
+  it(name, { timeout: 15_000 }, async () => {
     let first: { where: string; mechanics: unknown } | undefined;
     for (const gameMasterId of gameMasterIds()) {
       for (const richness of RICHNESS) {
