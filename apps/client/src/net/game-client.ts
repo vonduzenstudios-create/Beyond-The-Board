@@ -16,6 +16,12 @@ export interface NarrationChunk {
   readonly done: boolean;
 }
 
+/** The GM's greeting and portal introduction (slice #95). */
+export interface Introduction {
+  readonly gameMasterId: string;
+  readonly text: string;
+}
+
 export interface ViewUpdate {
   readonly view: PlayerView;
   readonly events: readonly GameEvent[];
@@ -30,6 +36,7 @@ export interface ViewUpdate {
 export class GameClient {
   private readonly listeners = new Set<(update: ViewUpdate) => void>();
   private readonly narrationListeners = new Set<(chunk: NarrationChunk) => void>();
+  private readonly introductionListeners = new Set<(introduction: Introduction) => void>();
   /** Host clock minus local clock, from the last message that carried host time. */
   private hostOffset = 0;
   private sessionId: string | undefined;
@@ -66,6 +73,11 @@ export class GameClient {
   /** The host's clock as best this client can tell, for deadlines and countdowns. */
   hostNow(): number {
     return Date.now() + this.hostOffset;
+  }
+
+  onIntroduction(listener: (introduction: Introduction) => void): () => void {
+    this.introductionListeners.add(listener);
+    return () => this.introductionListeners.delete(listener);
   }
 
   onNarration(listener: (chunk: NarrationChunk) => void): () => void {
@@ -122,6 +134,10 @@ export class GameClient {
         return;
       case 'narration':
         for (const listener of this.narrationListeners) listener(message);
+        return;
+      case 'introduction':
+        for (const listener of this.introductionListeners)
+          listener({ gameMasterId: message.gameMasterId, text: message.text });
         return;
       case 'server-info':
         this.ui.server.value = message.info;

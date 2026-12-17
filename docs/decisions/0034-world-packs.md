@@ -52,5 +52,23 @@ and grid map remain the public fallback and the regression baseline.
   lighting is a static approximation of the study's lantern lighting.
 - Secret areas stay hidden through region gating; anything a pack draws outside the module's
   regions (the wider village) is scenery with no game meaning.
-- Walk mode (first person in the same scene graph) and the arrival flow reuse the pack's hall,
-  seat and arrival poses and eye height.
+- Walk mode, the arrival and the portal introduction reuse the pack's hall, poses and eye height
+  (section 6).
+
+## 6. Arrival, introduction and walking (slice #95, implemented)
+
+- **Arrival.** At a table nobody has sat down at (no GM, nothing told) the camera walks from the
+  pack's arrival pose to its seat pose while the table's welcome is captioned and spoken; the
+  character and GM choices appear once seated. A click skips the walk.
+- **Introduction.** When a GM is chosen at a table that has not begun, the host sends each player
+  an `introduction` message (protocol 17): the GM's greeting and the portal introduction, built by
+  the mock GM from player-safe facts (`introductionContext`, `mockIntroduction`) for every GM
+  model, so it costs nothing. It is outside the event log; nothing is committed. The view leans
+  in over the portal while it is captioned and spoken. A paid model's own introduction is later
+  work.
+- **Walking.** F walks as your character inside the pack's scene: first person at `eyeHeight`,
+  WASD or arrows, drag to look. The hall and the mask are put away, ceilings and roofs come back.
+  The eye moves freely inside the walls and closed doors of the player's map view and around
+  others' squares; entering a new cell submits `MoveCharacter` to it (cell snapped, owner decision
+  for the slice), so the session still decides every step. A refused move brings the eye back to
+  the miniature. F or Esc returns to the table.

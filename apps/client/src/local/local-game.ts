@@ -7,6 +7,7 @@ import {
   MockGmProvider,
   SpendLedger,
   SpendLimitsSchema,
+  watchIntroductions,
   type GmClock,
   type GmConfigInput,
 } from '@btb/gm';
@@ -86,6 +87,7 @@ export function startLocalGame(
     onError: (error, where) => console.error('[btb] GM error', where, error),
   });
   host.onCommitted(() => gm.notify());
+  watchIntroductions(host);
   const ticker = setInterval(() => host.tick(), TICK_MS);
 
   let handler: ((raw: string) => void) | undefined;

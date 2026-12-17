@@ -80,6 +80,8 @@ export class BoardView {
   private fitArea:
     { centerX: number; centerZ: number; width: number; depth: number; surface: number } | undefined;
   private selected: string | null = null;
+  /** The miniature not drawn because the player is walking as it (first person). */
+  private hiddenCreature: string | null = null;
   private time = 0;
 
   constructor(private readonly materials: SharedMaterials) {
@@ -194,6 +196,7 @@ export class BoardView {
         current.dispose();
       }
       this.minis.set(creature.entityId, mini);
+      mini.root.visible = creature.entityId !== this.hiddenCreature;
       this.frame.add(mini.root);
     }
     for (const [id, mini] of this.minis) {
@@ -359,6 +362,23 @@ export class BoardView {
 
   snapCreature(creature: CreatureView): void {
     this.minis.get(creature.entityId)?.snapTo(creature);
+  }
+
+  /** Stops drawing one miniature (the one you walk as), or none. */
+  setCreatureHidden(entityId: string | null): void {
+    if (this.hiddenCreature) {
+      const shown = this.minis.get(this.hiddenCreature);
+      if (shown) shown.root.visible = true;
+    }
+    this.hiddenCreature = entityId;
+    const hidden = entityId ? this.minis.get(entityId) : undefined;
+    if (hidden) hidden.root.visible = false;
+  }
+
+  /** The miniature's drawn position in the map frame (meters), while it is shown or hidden. */
+  creatureFramePosition(entityId: string, target = new Vector3()): Vector3 | undefined {
+    const mini = this.minis.get(entityId);
+    return mini ? target.copy(mini.root.position) : undefined;
   }
 
   setSelected(entityId: string | null): void {

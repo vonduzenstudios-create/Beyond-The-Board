@@ -41,6 +41,8 @@ import { Timer, Vector3 } from 'three';
 import { installXrEmulatorIfRequested } from '../dev/xr-emulator';
 import { startLocalGame } from '../local/local-game';
 import { GameClient } from '../net/game-client';
+import { WalkMode } from '../walk/walk-mode';
+import { Arrival } from './arrival';
 import { SpeechDirector, spokenPacing } from '../speech/director';
 import { browserEngine } from '../speech/engine';
 import { localSettingsStore } from '../speech/settings';
@@ -217,9 +219,17 @@ export async function bootstrap({
   const controllers = new XrControllers(renderer, scene.rig, interaction);
   const xr = new XrSessionController(renderer);
   wireXrMode({ xr, scene, ui, orbit, pointer, controllers });
+  const walk = new WalkMode({
+    scene,
+    ui,
+    client,
+    canvas,
+    setOrbitEnabled: (enabled) => orbit.setEnabled(enabled),
+  });
 
   // The location's world pack, when the game host serves one (ADR 0034): the hall, the portal and
   // the place itself. Without one the procedural tavern and map stay.
+  let arrival: Arrival | undefined;
   if (serverUrl) {
     let asked: string | undefined;
     effect(() => {
@@ -233,9 +243,32 @@ export async function bootstrap({
           scene.useWorld(world);
           const latest = ui.view.value;
           if (latest) world.sync(latest);
-          const { seat } = pack.manifest.hall;
-          orbit.setView(new Vector3(...seat.eye), new Vector3(...seat.target));
-          orbit.setDistanceLimits(0.4, 4.5);
+          const { seat, arrival: entrance } = pack.manifest.hall;
+          const sit = (): void => {
+            orbit.setView(new Vector3(...seat.eye), new Vector3(...seat.target));
+            orbit.setDistanceLimits(0.4, 4.5);
+            orbit.setEnabled(true);
+          };
+          // A table nobody has sat down at yet: walk in from the door to your seat.
+          if (latest && !latest.gameMasterId && latest.chronicle.length === 0) {
+            orbit.setEnabled(false);
+            ui.arriving.value = true;
+            speech.announce('welcome', TABLE_WELCOME);
+            const welcome = { speaker: TABLE_HOST, text: TABLE_WELCOME };
+            ui.subtitle.value = welcome;
+            arrival = new Arrival(scene.camera, entrance, seat, 5, () => {
+              sit();
+              ui.arriving.value = false;
+              // Seated: the welcome makes way for the choices.
+              setTimeout(() => {
+                if (ui.subtitle.value === welcome) ui.subtitle.value = null;
+              }, 1500);
+            });
+            const skip = (): void => arrival?.skip();
+            canvas.addEventListener('pointerdown', skip, { once: true });
+          } else {
+            sit();
+          }
         })
         .catch((error: unknown) => {
           console.error('[world] could not load the world pack', error);
@@ -246,6 +279,31 @@ export async function bootstrap({
         });
     });
   }
+
+  // The GM's greeting and portal introduction: captioned and spoken while the view leans in over
+  // the portal (slice #95).
+  client.onIntroduction(({ gameMasterId, text }) => {
+    const profile = content.gameMasters.get(gameMasterId);
+    ui.subtitle.value = { speaker: profile?.name ?? 'Your Game Master', text };
+    speech.announce('introduction', text);
+    const peer = scene.worldPresentation?.manifest.hall.portal;
+    if (peer && !walk.active && (!arrival || arrival.finished)) {
+      const [cx, cy, cz] = peer.center;
+      const from = {
+        eye: scene.camera.position.toArray(),
+        target: [cx, cy - 0.2, cz] as [number, number, number],
+      };
+      const lean = {
+        eye: [cx, cy + 1.05, cz + 1.25] as [number, number, number],
+        target: [cx, cy - 0.3, cz - 0.1] as [number, number, number],
+      };
+      orbit.setEnabled(false);
+      arrival = new Arrival(scene.camera, from, lean, 3, () => {
+        orbit.setView(new Vector3(...lean.eye), new Vector3(...lean.target));
+        orbit.setEnabled(true);
+      });
+    }
+  });
 
   const toggleGrid = (): void => {
     ui.gridVisible.value = !ui.gridVisible.value;
@@ -396,7 +454,7 @@ export async function bootstrap({
     if (scene.perfPanel.mesh.visible) scene.perfPanel.draw(snapshot);
   });
 
-  if (import.meta.env.DEV || preview) exposeDevScreenHelpers(scene, canvas);
+  if (import.meta.env.DEV || preview) exposeDevScreenHelpers(scene, canvas, walk);
 
   const timer = new Timer();
   timer.connect(document);
@@ -404,16 +462,27 @@ export async function bootstrap({
     perf.beginFrame(performance.now());
     timer.update(timestamp);
     const dt = Math.min(timer.getDelta(), 0.1);
-    orbit.update();
+    if (arrival && !arrival.finished) arrival.update(dt);
+    else if (!walk.active) orbit.update();
     controllers.update();
     scene.update(dt);
+    walk.update(dt);
     renderer.render(scene.scene, scene.camera);
     perf.endFrame(performance.now(), renderer);
   });
 }
 
+/** Who speaks before a GM is chosen: the table itself. */
+const TABLE_HOST = 'The table';
+const TABLE_WELCOME =
+  'Welcome, traveller. Come in out of the night and take your seat. Your Game Master will be with you in a moment.';
+
 /** Dev-only helpers for browser automation: where on screen a cell or miniature is drawn. */
-function exposeDevScreenHelpers(scene: TabletopScene, canvas: HTMLCanvasElement): void {
+function exposeDevScreenHelpers(
+  scene: TabletopScene,
+  canvas: HTMLCanvasElement,
+  walk: WalkMode,
+): void {
   const toScreen = (point: Vector3 | undefined): { x: number; y: number } | undefined => {
     if (!point) return undefined;
     const ndc = point.project(scene.camera);
@@ -428,6 +497,7 @@ function exposeDevScreenHelpers(scene: TabletopScene, canvas: HTMLCanvasElement)
     btbDev: {
       ...existing,
       scene,
+      walk,
       screenOfCell: (col: number, row: number) =>
         toScreen(scene.board.worldPointForCell({ col, row })),
       screenOfCreature: (entityId: string) => toScreen(scene.board.worldPointForCreature(entityId)),

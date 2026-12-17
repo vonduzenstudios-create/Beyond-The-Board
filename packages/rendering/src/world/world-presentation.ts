@@ -52,6 +52,7 @@ export class WorldPresentation {
   private stencilled = new WeakSet<Material>();
   private readonly copies = new Map<Material, Material>();
   private gameMasterNode: Object3D | undefined;
+  private walking = false;
 
   constructor(
     private readonly pack: LoadedWorldPack,
@@ -143,6 +144,33 @@ export class WorldPresentation {
     return shown;
   }
 
+  /** The scene now drawn: the one holding the region your character stands in. */
+  get activeSceneId(): string | undefined {
+    return this.activeScene;
+  }
+
+  /** The sky colour of the active scene, for walking in it. */
+  get activeSky(): string | undefined {
+    return this.activeScene ? this.scenes.get(this.activeScene)?.def.sky : undefined;
+  }
+
+  /**
+   * Walking in the place (first person) instead of looking at it from the table: the hall and the
+   * portal mask are put away, the board is drawn unmasked and ceilings come back.
+   */
+  setWalking(walking: boolean): void {
+    this.walking = walking;
+    this.pack.hall.visible = !walking;
+    this.mask.visible = !walking;
+    for (const copy of this.copies.values()) copy.stencilWrite = !walking;
+    for (const { def, root } of this.scenes.values()) {
+      for (const name of def.tableHidden) {
+        const node = root.getObjectByName(nodeName(name));
+        if (node) node.visible = walking;
+      }
+    }
+  }
+
   /** Brings the scenes, revealed pieces and doors in line with the player's view. */
   sync(view: PlayerView, focusEntityId?: string): void {
     const known = new Set(view.location.map.regions.map((region) => region.id));
@@ -162,7 +190,7 @@ export class WorldPresentation {
       }
       for (const [name, regions] of Object.entries(def.hiddenWhileIn)) {
         const node = root.getObjectByName(nodeName(name));
-        if (node) node.visible = !focusRegion || !regions.includes(focusRegion);
+        if (node) node.visible = this.walking || !focusRegion || !regions.includes(focusRegion);
       }
     }
     for (const object of view.objects) {
@@ -205,7 +233,7 @@ export class WorldPresentation {
     let copy = this.copies.get(material);
     if (!copy) {
       copy = material.clone();
-      copy.stencilWrite = true;
+      copy.stencilWrite = !this.walking;
       copy.stencilRef = STENCIL_REF;
       copy.stencilFunc = EqualStencilFunc;
       copy.stencilWriteMask = 0;

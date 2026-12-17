@@ -54,6 +54,11 @@ export const WorldPackSceneSchema = z.object({
   tableHidden: z.array(z.string()).default([]),
   /** Nodes hidden while your character is in one of the regions (a roof over the room you are in). */
   hiddenWhileIn: z.record(z.string(), z.array(ContentIdSchema)).default({}),
+  /** Background colour when walking in this scene (`#rrggbb`); none keeps the hall's. */
+  sky: z
+    .string()
+    .regex(/^#[0-9a-f]{6}$/i)
+    .optional(),
 });
 
 /** How a door, hatch or window mesh moves when the session says it is open. */

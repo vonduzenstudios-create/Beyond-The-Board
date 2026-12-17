@@ -118,6 +118,16 @@ export const ServerMessageSchema = z.discriminatedUnion('type', [
     delta: z.string(),
     done: z.boolean(),
   }),
+  /**
+   * The GM's greeting and portal introduction of the adventure (slice #95), sent once when a GM
+   * is chosen at a table that has not begun. Presentation only: outside the event log, built
+   * from player-safe facts.
+   */
+  z.object({
+    type: z.literal('introduction'),
+    gameMasterId: ContentIdSchema,
+    text: z.string().min(1).max(8000),
+  }),
   z.object({ type: z.literal('error'), message: z.string() }),
   /** From a game server only: its GM model and AI spend, after welcome and whenever they change. */
   z.object({ type: z.literal('server-info'), info: ServerInfoSchema }),

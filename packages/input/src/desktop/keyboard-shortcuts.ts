@@ -16,6 +16,8 @@ export const KEY_BINDINGS: readonly { readonly keys: string; readonly action: st
   { keys: '− / =', action: 'Shrink or enlarge the board' },
   { keys: 'Arrow keys', action: 'Slide the board across the table' },
   { keys: 'R', action: 'Reset the board' },
+  { keys: 'F', action: 'Walk as your character, where the place has a 3D world' },
+  { keys: 'W A S D', action: 'Move while walking (Shift to hurry, drag to look)' },
   { keys: 'G', action: 'Toggle the grid' },
   { keys: 'F2', action: 'Toggle the performance overlay' },
   { keys: 'Esc / right click', action: 'Cancel selection' },

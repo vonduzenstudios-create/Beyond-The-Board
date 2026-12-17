@@ -208,6 +208,16 @@ export class SpeechDirector implements VoiceModel {
 
   // --- What the game does ----------------------------------------------------------------------
 
+  /**
+   * Says something in the GM's voice outside any adjudication: the greeting at the table and the
+   * portal introduction (slice #95). Paragraphs are said in order; quotes are not voiced apart.
+   */
+  announce(group: string, text: string): void {
+    if (!this.player || !this.settings.value.enabled || this.availability.value !== 'ready') return;
+    const { lines } = plan(text, true, this.castFor(0));
+    this.player.enqueue(lines.map((line) => this.job(group, line)));
+  }
+
   /** The player is acting: stop talking over them. */
   noteLocalCommand(type: string): void {
     if (INTERRUPTING.has(type)) this.silence();
