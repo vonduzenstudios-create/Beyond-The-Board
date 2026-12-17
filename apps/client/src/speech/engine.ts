@@ -7,6 +7,7 @@ import type { DeviceVoice } from './voices';
  */
 export interface Utterance {
   readonly text: string;
+  readonly recording?: string;
   readonly voiceId: string | undefined;
   readonly pitch: number;
   readonly rate: number;

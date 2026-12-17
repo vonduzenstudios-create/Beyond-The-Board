@@ -1171,3 +1171,50 @@ summary:focus-visible {
 .combat__stop {
   align-self: flex-start;
 }
+
+/* The entrance is a real click to start sound, with the live hall visible behind it. */
+#entrance {
+  position: absolute;
+  inset: 0;
+  z-index: 100;
+  display: grid;
+  place-items: center;
+  text-align: center;
+  background: radial-gradient(ellipse at center, #100b08a6, #100b085c 45%, #100b08e6);
+  text-shadow: 0 2px 9px #100b08;
+}
+#entrance p {
+  color: #ffda91;
+  font-weight: 600;
+  font-size: 0.82rem;
+  letter-spacing: 0.3em;
+  text-transform: uppercase;
+}
+#entrance h1 {
+  color: #fff2d8;
+  font:
+    normal clamp(2.6rem, 7vw, 6.6rem)/1.1 Georgia,
+    serif;
+  margin: 0.2em 0 0.55em;
+}
+#entrance button {
+  padding: 0.82em 2em;
+  font:
+    600 1.05rem Georgia,
+    serif;
+  color: #241505;
+  background: linear-gradient(#ffe0a8, #dbab59);
+  border: 1px solid #ffeece;
+  border-radius: 5px;
+  box-shadow: 0 3px 18px #140a05;
+  cursor: pointer;
+}
+#entrance button:hover:enabled {
+  filter: brightness(1.12);
+}
+#entrance button:disabled {
+  color: #f7dcae;
+  background: #26190bee;
+  border-color: #856439;
+  cursor: progress;
+}

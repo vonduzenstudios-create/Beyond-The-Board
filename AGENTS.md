@@ -1,5 +1,14 @@
 # Beyond the Board
 
+## One official playtest
+
+The owner wants each working update pushed promptly to GitHub and released at
+https://vonduzenstudios-create.github.io/Beyond-The-Board/. Open a PR to main and
+follow review and required checks through the pinned merge without waiting for a
+separate request. Respect holds. Follow the Pages workflow for the resulting commit
+and check the live game before reporting that an update is live. Local previews are
+development aids only. Never commit credentials, personal settings or unrelated files.
+
 ## Pull request reviews
 
 For reviews in `vonduzenstudios-create/Beyond-The-Board`, the owner has authorized the

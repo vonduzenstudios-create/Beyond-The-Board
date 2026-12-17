@@ -3,9 +3,8 @@ import { loadContent, type ContentBundle, type RawContentFile } from '@btb/conte
 /**
  * Bundles the public content/ folder into the client, for local play in the browser (where the
  * whole public adventure, secrets included, is in this bundle; ADR 0005) and for the GM profiles,
- * the character card and the SRD catalog. The private content root (ADR 0024 §6) is never read
- * here: its adventures play only through the game server, and `pnpm check:bundle` fails if any
- * of the private fixture's text reaches a built chunk.
+ * the character card and the SRD catalog. The owner published one additional playtest module
+ * for Pages. Keep imports narrow so future server adventures remain separate (ADR 0024 §6).
  */
 const files = (modules: Record<string, unknown>): RawContentFile[] =>
   Object.entries(modules)
@@ -30,9 +29,16 @@ export function loadBundledContent(extraAdventures: readonly RawContentFile[] = 
         import: 'default',
       }),
     ),
-    creatures: files(
-      import.meta.glob('../../../../content/creatures/*.json', { eager: true, import: 'default' }),
-    ),
+    creatures: files({
+      ...import.meta.glob('../../../../content/creatures/*.json', {
+        eager: true,
+        import: 'default',
+      }),
+      ...import.meta.glob(
+        '../../../../content-private/creatures/{bernard,edmund-pike,giant-cellar-rat,hilda-pike,mabel-hops,oswald-crumb,young-mimic}.json',
+        { eager: true, import: 'default' },
+      ),
+    }),
     items: files(
       import.meta.glob('../../../../content/items/*.json', { eager: true, import: 'default' }),
     ),
@@ -66,14 +72,22 @@ export function loadBundledContent(extraAdventures: readonly RawContentFile[] = 
         [
           '../../../../content/adventures/*/{adventure,cast,objects}.json',
           '../../../../content/adventures/*/locations/*.json',
+          '../../../../content-private/adventures/ratcatcher/{adventure,cast,objects}.json',
+          '../../../../content-private/adventures/ratcatcher/locations/*.json',
         ],
         { eager: true, import: 'default' },
       ),
-      ...import.meta.glob('../../../../content/adventures/*/handouts/*.md', {
-        eager: true,
-        query: '?raw',
-        import: 'default',
-      }),
+      ...import.meta.glob(
+        [
+          '../../../../content/adventures/*/handouts/*.md',
+          '../../../../content-private/adventures/ratcatcher/handouts/*.md',
+        ],
+        {
+          eager: true,
+          query: '?raw',
+          import: 'default',
+        },
+      ),
     }).concat(extraAdventures),
   });
   if (!result.ok) {

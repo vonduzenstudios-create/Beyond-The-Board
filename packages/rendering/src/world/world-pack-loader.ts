@@ -21,10 +21,23 @@ export async function loadWorldPack(
     return undefined;
   }
   if (!response.ok) return undefined;
-  const manifest = WorldPackManifestSchema.parse(await response.json());
+  return loadWorldAssets(await response.json(), (file) => base + '/' + file, fetcher, headers);
+}
+
+/** Same schema and parser for the projected host response and a published static pack. */
+export async function loadWorldAssets(
+  data: unknown,
+  urlFor: (file: string) => string,
+  fetcher: typeof fetch = fetch,
+  headers: Record<string, string> = {},
+): Promise<LoadedWorldPack> {
+  const manifest = WorldPackManifestSchema.parse(data);
   const loader = new GLTFLoader();
   const load = async (file: string): Promise<Group> => {
-    const asset = await fetcher(base + '/' + file, { headers, cache: 'no-store' });
+    const asset = await fetcher(urlFor(file), {
+      headers,
+      ...(headers.Authorization ? { cache: 'no-store' } : {}),
+    });
     if (!asset.ok) throw new Error('World asset unavailable');
     return (await loader.parseAsync(await asset.arrayBuffer(), '')).scene;
   };

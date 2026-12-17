@@ -7,6 +7,7 @@ import type {
   VoiceSpeaker,
 } from '@btb/ui';
 import { computed, signal, type Signal } from '@preact/signals';
+import { skillPrompt, type RecordedLine } from './recordings';
 import type { SpeechEngine } from './engine';
 import { SpeechPlayer, type Job } from './player';
 import { characterVoice, gameMasterVoice, type VoiceProfile } from './profiles';
@@ -25,6 +26,7 @@ export interface DirectorDeps {
   /** Undefined where the browser has no speech synthesis. */
   readonly engine: SpeechEngine | undefined;
   readonly settings: SettingsStore;
+  readonly recordings?: boolean;
   /** How long to wait for the browser to list its voices before calling them missing. */
   readonly voiceWaitMs?: number;
 }
@@ -97,6 +99,7 @@ export class SpeechDirector implements VoiceModel {
   readonly availability = computed<VoiceAvailability>(() => {
     if (!this.deps.engine) return 'unsupported';
     if (this.deviceVoices.value.length > 0) return 'ready';
+    if (this.deps.recordings) return 'recorded';
     return this.loaded.value ? 'no-voices' : 'checking';
   });
   readonly voices = computed<readonly VoiceOption[]>(() =>
@@ -150,6 +153,25 @@ export class SpeechDirector implements VoiceModel {
       refresh();
       this.loaded.value = true;
     }, deps.voiceWaitMs ?? 1500);
+  }
+
+  /** Voice lists can arrive asynchronously. Decide pacing from support at session start. */
+  localPacing(deviceSupported: boolean) {
+    const settings = this.settings.value;
+    return settings.enabled && deviceSupported ? { pacing: spokenPacing(settings) } : {};
+  }
+
+  /** A cinematic may finish while its audio is still playing at the listener's chosen speed. */
+  afterSpeech(done: () => void): void {
+    if (this.speaking.value === null) {
+      done();
+      return;
+    }
+    const unsubscribe = this.speaking.subscribe((speaker) => {
+      if (speaker !== null) return;
+      unsubscribe();
+      done();
+    });
   }
 
   // --- Settings and controls (the voice panel) ------------------------------------------------
@@ -212,6 +234,19 @@ export class SpeechDirector implements VoiceModel {
    * Says something in the GM's voice outside any adjudication: the greeting at the table and the
    * portal introduction (slice #95). Paragraphs are said in order; quotes are not voiced apart.
    */
+  playRecordings(group: string, lines: readonly RecordedLine[], caption?: Job['caption']): void {
+    if (!this.player || !this.settings.value.enabled) return;
+    this.player.enqueue(
+      lines.map((line) => ({
+        group,
+        speakerKey: 'gm',
+        speakerLabel: this.narratorProfile().label,
+        ...(caption ? { caption } : {}),
+        ...line,
+      })),
+    );
+  }
+
   announce(group: string, text: string): void {
     if (!this.player || !this.settings.value.enabled || this.availability.value !== 'ready') return;
     const { lines } = plan(text, true, this.castFor(0));
@@ -226,7 +261,10 @@ export class SpeechDirector implements VoiceModel {
   receiveUpdate(update: NarrationUpdate): void {
     const { view, events } = update;
     const selected = this.view !== undefined && this.gameMasterId.value !== view.gameMasterId;
-    if (selected || update.snapshot) this.silence();
+    if (selected || update.snapshot || this.view?.sessionId !== view.sessionId) {
+      this.silence();
+      this.player?.forget();
+    }
     this.view = view;
     this.roster.value = rosterOf(view, this.roster.value);
     this.gameMasterId.value = view.gameMasterId;
@@ -241,6 +279,10 @@ export class SpeechDirector implements VoiceModel {
       for (const entry of view.chronicle) this.streams.set(entry.adjudicationId, closed());
     }
     this.introduce(view, update.snapshot || selected);
+    if (!update.snapshot && this.deps.recordings) {
+      const prompt = skillPrompt(view, events);
+      if (prompt) this.playRecordings('roll-' + view.adjudication?.adjudicationId, [prompt]);
+    }
     for (const entry of view.chronicle) this.narrate(entry.adjudicationId, entry.text, true);
   }
 
@@ -371,6 +413,7 @@ export class SpeechDirector implements VoiceModel {
     job: Job,
     retry = false,
   ): {
+    recording?: string;
     voiceId: string | undefined;
     pitch: number;
     rate: number;
@@ -388,9 +431,10 @@ export class SpeechDirector implements VoiceModel {
         )
       : this.pick(job.speakerKey, job.speakerLabel);
     return {
+      ...(job.recording && !retry ? { recording: job.recording } : {}),
       voiceId: voice?.id,
       pitch: Math.min(2, Math.max(0.1, profile.pitch * settings.pitch)),
-      rate: Math.min(2, Math.max(0.5, profile.rate * settings.rate)),
+      rate: Math.min(2, Math.max(0.5, (job.recording ? 1 : profile.rate) * settings.rate)),
       volume: settings.volume,
     };
   }

@@ -8,7 +8,7 @@ export const PUBLIC_CONTENT_ROOT = fileURLToPath(new URL('../content', import.me
 
 /**
  * The conventional server-only content root, a tracked folder of this repository (ADR 0024 §6,
- * amended 2026-12-17). Never read by the client build.
+ * amended 2026-12-17). The published playtest is allowlisted in the client (task #106).
  */
 export const CONVENTIONAL_PRIVATE_ROOT = fileURLToPath(
   new URL('../content-private', import.meta.url),

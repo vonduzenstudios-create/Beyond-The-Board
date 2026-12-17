@@ -1,6 +1,6 @@
 import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { findLeaks, privateNeedles } from './bundle-secrecy';
+import { findLeaks, privateNeedles, unpublished } from './bundle-secrecy';
 import { privateContentRoot, readContentFolder } from './content-files';
 
 /**
@@ -16,9 +16,10 @@ if (!existsSync(dist)) {
 }
 const flag = process.argv.indexOf('--content-private');
 const root = privateContentRoot(flag >= 0 ? process.argv[flag + 1] : undefined);
+const raw = root ? readContentFolder(root, 'private') : undefined;
 const needles = [
   ...privateNeedles(readContentFolder(fixture, 'private')),
-  ...(root ? privateNeedles(readContentFolder(root, 'private')) : []),
+  ...(raw ? privateNeedles(flag >= 0 ? raw : unpublished(raw)) : []),
 ];
 const leaks = findLeaks(dist, needles);
 if (leaks.length > 0) {

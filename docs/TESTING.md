@@ -321,6 +321,14 @@ about real hardware, comfort or frame rate.
 every push to `main` (or by hand from the Actions tab). The build is static: the mock GM, no
 server, no API keys. It lives at https://vonduzenstudios-create.github.io/Beyond-The-Board/.
 
+The root URL starts The Ratcatcher in the browser. Allow the three 3D assets to load, then
+choose **Enter the hall** to start audio. Choose a character, then Aldric. Check the four
+spoken lines, matching captions, glass opening and return to the seat after 12.7 seconds.
+Check F to walk, Esc to return and Replay to repeat the voice. Check the other GMs, reduced
+motion and muting. Use `?adventure=proving-grounds` for the original test dungeon.
+The published adventure data can be inspected in the download. The game still reveals
+discoveries through the session. No separate server or credentials are needed.
+
 One-time setup by the owner: **Settings → Pages → Build and deployment → Source: GitHub Actions**.
 
 Pages serves HTTPS, which WebXR accepts as a secure context, so a headset can open the URL directly

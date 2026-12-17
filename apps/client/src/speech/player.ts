@@ -8,6 +8,9 @@ export interface Job {
   readonly speakerKey: string;
   readonly speakerLabel: string;
   readonly text: string;
+  readonly recording?: string;
+  /** A recording group owns its captions even when replayed without camera movement. */
+  readonly caption?: (text: string | null, failed?: boolean) => void;
 }
 
 export interface PlayerDeps {
@@ -66,6 +69,13 @@ export class SpeechPlayer {
     this.finish(true);
   }
 
+  /** A new snapshot or speaker must never inherit another table's replay. */
+  forget(): void {
+    this.stop();
+    this.lastGroup = [];
+    this.replayableSignal.value = false;
+  }
+
   /** Says the last narration again from its start, in place of whatever is being said. */
   replay(): void {
     const jobs = this.lastGroup;
@@ -97,6 +107,7 @@ export class SpeechPlayer {
       return;
     }
     this.current = job;
+    job.caption?.(job.text);
     this.speakingSignal.value = job.speakerLabel;
     const sound = this.deps.sound(job);
     this.watch(job, sound.rate);
@@ -110,7 +121,7 @@ export class SpeechPlayer {
   /** Gives up on an utterance that never ends. */
   private watch(job: Job, rate: number): void {
     const setTimer = this.deps.setTimer ?? ((fn, ms) => setTimeout(fn, ms));
-    this.watchdog = setTimer(() => this.finish(true, true), allowedMs(job.text, rate));
+    this.watchdog = setTimer(() => this.finish(true, true, true), allowedMs(job.text, rate));
   }
 
   private failed(job: Job, tried: string | undefined, reason: string): void {
@@ -129,20 +140,23 @@ export class SpeechPlayer {
         this.deps.engine.speak(
           { text: job.text, ...again },
           () => this.finish(false),
-          () => this.finish(false),
+          () => this.finish(false, false, true),
         );
         return;
       }
     }
-    this.finish(false);
+    this.finish(false, false, true);
   }
 
   /** Ends the current utterance, then starts the next. `silence` stops the engine first. */
-  private finish(silence: boolean, advance = false): void {
+  private finish(silence: boolean, advance = false, failed = false): void {
     if (!this.current) return;
     clearTimer(this.deps, this.watchdog);
     if (silence) this.deps.engine.stop();
+    const caption = this.current.caption;
     this.current = undefined;
+    if (failed) caption?.(null, true);
+    if (caption && caption !== this.queue[0]?.caption) caption(null);
     if (!silence || advance) this.next();
     else this.speakingSignal.value = null;
   }

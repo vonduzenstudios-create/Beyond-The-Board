@@ -1973,6 +1973,11 @@ Adventures (amended 2026-12-15, ADR 0024)
   (Amended 2026-12-17 by the owner: they live in this repository's
   server-only folder `content-private/` instead of a separate
   private repository; the repository will be made private later.)
+- Owner exception for the Pages playtest (2026-12-17, #106):
+  publish The Ratcatcher, its world and recorded dialogue in
+  the browser download. The files are inspectable. The game
+  still reveals information through normal play. This exception
+  covers only the published playtest.
 
 Shared storytelling and character knowledge (approved 2026-12-16, ADR 0027)
 - Reproduce the social experience of a tabletop session. By

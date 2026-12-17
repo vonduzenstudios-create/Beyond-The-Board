@@ -17,4 +17,5 @@ export { PerfMonitor, type PerfSnapshot } from './perf/perf-monitor';
 export { XrSessionController, type XrAvailability } from './xr/xr-session';
 export { cellCenterMeters, metersToCell, positionToMeters } from './coords';
 export { WorldPresentation, type LoadedWorldPack } from './world/world-presentation';
-export { loadWorldPack, worldPackBase } from './world/world-pack-loader';
+export { REVEAL_SECONDS } from './world/portal-glass';
+export { loadWorldAssets, loadWorldPack, worldPackBase } from './world/world-pack-loader';
