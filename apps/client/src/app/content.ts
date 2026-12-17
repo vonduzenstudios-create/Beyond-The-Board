@@ -12,7 +12,11 @@ const files = (modules: Record<string, unknown>): RawContentFile[] =>
     .sort(([a], [b]) => a.localeCompare(b))
     .map(([path, data]) => ({ path: path.replace(/^(\.\.\/)+/, ''), data }));
 
-export function loadBundledContent(): ContentBundle {
+/**
+ * `extraAdventures` adds adventure files that are not in content/ (the door preview's neutral
+ * fixture), so they reach only the page that passes them.
+ */
+export function loadBundledContent(extraAdventures: readonly RawContentFile[] = []): ContentBundle {
   const result = loadContent({
     gameMasters: files(
       import.meta.glob('../../../../content/game-masters/*.json', {
@@ -70,7 +74,7 @@ export function loadBundledContent(): ContentBundle {
         query: '?raw',
         import: 'default',
       }),
-    }),
+    }).concat(extraAdventures),
   });
   if (!result.ok) {
     throw new Error(
