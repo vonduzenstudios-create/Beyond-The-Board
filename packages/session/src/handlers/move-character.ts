@@ -19,7 +19,7 @@ import {
   partyKnownMap,
   regionIdsOf,
 } from '../knowledge';
-import { isDown } from '../combat';
+import { isDown, isConscious } from '../vitality';
 import { followEvents } from '../escort';
 import { regionName, roomEntryEvents, roomOf } from '../rooms';
 import { knowledgeOf, type CreatureRecord, type SessionState } from '../state';
@@ -98,7 +98,7 @@ function combatMoveProblem(
   turnId: number | undefined,
 ): HandlerOutcome | undefined {
   // Down stays down, in a fight or after it, until healed or corrected (ADR 0035).
-  if (isDown(world, mover)) return reject('not-now', 'A character at 0 Hit Points cannot move.');
+  if (!isConscious(world, mover)) return reject('not-now', 'An unconscious character cannot move.');
   const encounter = state.encounter;
   const combatant =
     encounter && encounter.locationId === mover.locationId

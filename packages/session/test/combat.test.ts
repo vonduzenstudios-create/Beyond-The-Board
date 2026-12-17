@@ -275,6 +275,27 @@ function startFight(t: Table, initiative: Record<string, number> = { 'hero-1': 2
   }
 }
 
+it('excludes knocked-out heroes and automated foes even at full HP', () => {
+  const t = table();
+  for (const id of ['hero-2', 'rat-1'])
+    t.state.creatures[id] = { ...t.state.creatures[id]!, effects: ['knocked-out'] };
+  t.rejected(
+    t.player('guest', { type: 'StartEncounter', payload: { characterId: 'hero-2' } }),
+    'not-now',
+  );
+  t.rejected(
+    t.player('guest', {
+      type: 'MoveCharacter',
+      payload: { characterId: 'hero-2', destination: { col: 3, row: 1 } },
+    }),
+    'not-now',
+  );
+  startFight(t);
+  const ids = t.state.encounter!.combatants.map((c) => c.creatureId);
+  expect(ids).not.toContain('hero-2');
+  expect(ids).not.toContain('rat-1');
+});
+
 describe('combat content', () => {
   it('rejects foes without combat numbers and combat numbers on a built character', () => {
     const raw = rawContent();
@@ -1367,6 +1388,40 @@ describe('a retreat out of sight (review round 2)', () => {
       foes: ['rat-1', 'rat-2'],
       retreat: { whenDownAtLeastPercent: 50, toRegion: 'den' },
     }),
+  });
+
+  it('keeps unwitnessed flight out of an active roster and reconnect', () => {
+    const fight = content({
+      adventure: chainArena(
+        [ratAt('rat-2', [3, 1]), ratAt('rat-1', [6, 2]), ratAt('rat-3', [1, 3])],
+        {
+          foes: ['rat-1', 'rat-2', 'rat-3'],
+          retreat: { whenDownAtLeastPercent: 30, toRegion: 'den' },
+        },
+      ),
+    });
+    const t = table(1, fight);
+    startFight(t, { 'hero-1': 1, 'hero-2': 20 });
+    untilTurnOf(t, 'hero-2');
+    critOn(t, 'rat-2');
+    for (let i = 0; i < 4 && !t.state.encountersFled['rats']?.includes('rat-1'); i++) {
+      const turn = t.state.encounter!.turn!;
+      t.ok(
+        t.player(PLAYER_OF[turn.creatureId]!, {
+          type: 'EndTurn',
+          payload: { characterId: turn.creatureId, turnId: turn.turnId },
+        }),
+      );
+    }
+    expect(t.state.encountersFled['rats']).toContain('rat-1');
+    const restored = restoreSession(JSON.parse(JSON.stringify(createSaveFile(t.session))), fight);
+    if (!restored.ok) throw new Error('restore failed');
+    for (const session of [t.session, restored.session])
+      for (const id of ['host', 'guest']) {
+        const roster = session.projectFor(id).encounter!.combatants;
+        expect(roster.some((c) => c.creatureId === 'rat-1')).toBe(false);
+        expect(JSON.stringify(session.eventsFor(id, 0))).not.toContain('CombatantFled');
+      }
   });
 
   it('never shows where a fleeing foe went: not live, not in history, not after a reload', () => {

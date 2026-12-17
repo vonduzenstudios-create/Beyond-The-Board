@@ -315,7 +315,8 @@ function encounterView(world: SessionWorld, state: SessionState, playerId: strin
   const turnCreature = turn ? state.creatures[turn.creatureId] : undefined;
   // A foe out of the party's sight is left out, and so is its turn (ADR 0035).
   const unseen = (id: string) => involvesUnseenFoe(world, state, id);
-  const fledOrSeen = (c: (typeof ordered)[number]) => c.fled || !unseen(c.creatureId);
+  const fledOrSeen = (c: (typeof ordered)[number]) =>
+    c.fled ? c.witnessedFlight === true : !unseen(c.creatureId);
   return {
     encounterId: encounter.encounterId,
     name: encounter.name,

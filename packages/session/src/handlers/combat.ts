@@ -5,13 +5,13 @@ import {
   encounterToStart,
   endEncounterEvents,
   findAttack,
-  isDown,
   nextTurnEvents,
   profileOf,
   reachProblem,
   resolveCombatRoll,
   startEncounterEvents,
 } from '../combat';
+import { isConscious } from '../vitality';
 import { isCreatureVisibleToParty } from '../knowledge';
 import type { CreatureRecord } from '../state';
 import { effectiveSettings } from '../adjudication/common';
@@ -57,7 +57,8 @@ function onTurn(
   if (encounter.turn?.creatureId !== character.entityId || turnId !== encounter.turn.turnId) {
     return reject('not-your-turn', 'It is not your turn.');
   }
-  if (isDown(world, character)) return reject('not-now', 'A character at 0 Hit Points cannot act.');
+  if (!isConscious(world, character))
+    return reject('not-now', 'An unconscious character cannot act.');
   return undefined;
 }
 
@@ -87,7 +88,7 @@ export const startEncounter: CommandDefinition<'StartEncounter'> = {
       if (characterId === undefined) return reject('unknown-target', 'Name the character.');
       const character = ownCharacter(context, characterId);
       if (isOutcome(character)) return character;
-      if (isDown(world, character)) return reject('not-now', `${characterId} is down.`);
+      if (!isConscious(world, character)) return reject('not-now', `${characterId} is down.`);
       locationId = character.locationId;
       startedBy = characterId;
     }
@@ -118,8 +119,8 @@ export const combatAttack: CommandDefinition<'CombatAttack'> = {
       const encounter = world.adventure.encounters.find((e) => e.foes.includes(targetId));
       if (!encounter) return reject('not-now', 'No fight is under way.');
       if (state.attention) return reject('not-now', 'Wait until the Game Master is free.');
-      if (isDown(world, attacker)) {
-        return reject('not-now', 'A character at 0 Hit Points cannot act.');
+      if (!isConscious(world, attacker)) {
+        return reject('not-now', 'An unconscious character cannot act.');
       }
       const startable = encounterToStart(world, state, attacker.locationId, encounter.id);
       if (typeof startable === 'string') return reject('unknown-target', startable);
@@ -140,7 +141,8 @@ export const combatAttack: CommandDefinition<'CombatAttack'> = {
       return reject('unknown-target', 'That creature is not in this fight.');
     if (theirs.side === mine.side)
       return reject('unknown-target', 'That creature is on your side.');
-    if (isDown(world, target)) return reject('unknown-target', 'That creature is already down.');
+    if (!isConscious(world, target))
+      return reject('unknown-target', 'That creature is already down.');
     const reach = reachProblem(world, state, attacker, target, attack);
     if (reach) return reject('unreachable', reach);
     const timeout = effectiveSettings(world, state).rollTimeoutSeconds;

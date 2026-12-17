@@ -475,7 +475,9 @@ export function applyEvent(state: SessionState, event: GameEvent): SessionState 
           (encounter) => ({
             ...encounter,
             combatants: encounter.combatants.map((c) =>
-              c.creatureId === creatureId ? { ...c, fled: true } : c,
+              c.creatureId === creatureId
+                ? { ...c, fled: true, ...(!unseen ? { witnessedFlight: true as const } : {}) }
+                : c,
             ),
           }),
         ),

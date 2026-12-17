@@ -298,6 +298,7 @@ export const EncounterRecordSchema = z.object({
       side: CombatSideSchema,
       initiative: z.number().int().nullable(),
       fled: z.boolean(),
+      witnessedFlight: z.literal(true).optional(),
     }),
   ),
   /** Initiative order, set once every combatant has rolled. */

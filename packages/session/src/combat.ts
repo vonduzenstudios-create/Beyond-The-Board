@@ -49,7 +49,7 @@ import {
 } from './knowledge';
 import type { CreatureRecord, EncounterRecord, SessionState } from './state';
 import { requireTemplate, type SessionWorld } from './world';
-import { hitPointsOf, isDown, profileOf } from './vitality';
+import { hitPointsOf, isConscious, isDown, profileOf } from './vitality';
 
 /**
  * Minimal combat (ADR 0035): the session runs one authored encounter at a time. Players roll
@@ -73,7 +73,7 @@ type Combatant = EncounterRecord['combatants'][number];
 /** A combatant still in the fight: present, not fled, not down. */
 function standing(world: SessionWorld, state: SessionState, combatant: Combatant): boolean {
   const creature = state.creatures[combatant.creatureId];
-  return !combatant.fled && creature !== undefined && !isDown(world, creature);
+  return !combatant.fled && creature !== undefined && isConscious(world, creature);
 }
 
 /** Who fights on the party's side: party characters and the NPCs going with them (escort). */
@@ -97,7 +97,9 @@ export function encounterToStart(
       encounter.foes.some((id) => {
         const foe = state.creatures[id];
         return (
-          foe !== undefined && !isDown(world, foe) && isCreatureVisibleToParty(world, state, foe)
+          foe !== undefined &&
+          isConscious(world, foe) &&
+          isCreatureVisibleToParty(world, state, foe)
         );
       }),
   );
@@ -119,7 +121,7 @@ export function startEncounterEvents(
     a.entityId.localeCompare(b.entityId),
   )) {
     if (creature.locationId !== encounter.locationId) continue;
-    if (!profileOf(world, creature) || isDown(world, creature)) continue;
+    if (!profileOf(world, creature) || !isConscious(world, creature)) continue;
     if (encounter.foes.includes(creature.entityId)) {
       // Only foes the party can see join: a hidden one stays out of the fight and out of every
       // player's view (ADR 0035).
@@ -260,7 +262,7 @@ function hiddenFoesRemain(
       foe !== undefined &&
       foe.locationId === encounter.locationId &&
       profileOf(world, foe) !== undefined &&
-      !isDown(world, foe)
+      isConscious(world, foe)
     );
   });
 }

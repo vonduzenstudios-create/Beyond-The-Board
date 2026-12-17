@@ -916,7 +916,15 @@ export function createPlayModel(deps: PlayDeps): PlayModel {
           deps.submit({ type: 'LookAround', payload: { characterId: actor } });
         } else {
           // On the character's own turn in a fight, the move names that turn (ADR 0035).
-          const turn = ui.view.value?.encounter?.turn;
+          const encounter = ui.view.value?.encounter;
+          const turn = encounter?.turn;
+          if (
+            turn?.creatureId !== actor &&
+            encounter?.combatants.some((c) => c.creatureId === actor && c.status !== 'fled')
+          ) {
+            ui.notify('In a fight you move on your turn.');
+            return;
+          }
           deps.submit({
             type: 'EnterRegion',
             payload: {
