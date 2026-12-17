@@ -18,13 +18,16 @@ export const KEY_BINDINGS: readonly { readonly keys: string; readonly action: st
   { keys: 'R', action: 'Reset the board' },
   { keys: 'F', action: 'Walk as your character, where the place has a 3D world' },
   { keys: 'W A S D', action: 'Pan the portal or walk (Shift to hurry)' },
-  { keys: 'Right drag', action: 'Turn around a landmark, drag vertically to tilt' },
+  {
+    keys: 'Right or Shift drag',
+    action: 'Turn around a landmark or drag vertically to tilt the map',
+  },
   { keys: 'T / Home', action: 'Overhead or seat / reset angle' },
-  { keys: 'Page Up / Down', action: 'Tilt the view in steps' },
+  { keys: 'Page Up / Down', action: 'Tilt the map in steps' },
   {
     keys: 'Walking',
     action:
-      'Arrows or drag to look. Click for mouse look outside combat, Esc to release. Shift-click to select.',
+      'Mouse look starts automatically outside combat. Esc frees the cursor, click to resume. Shift-click to select. Drag or arrows also turn.',
   },
   { keys: 'G', action: 'Toggle the grid' },
   { keys: 'F2', action: 'Toggle the performance overlay' },

@@ -65,9 +65,16 @@ function table() {
   );
   portal.attach(world, true);
   const key = (key: string) => window.dispatchEvent(Object.assign(new Event('keydown'), { key }));
-  function send(type: string, x: number, y: number, button = 0, deltaY = 0) {
+  function send(type: string, x: number, y: number, button = 0, deltaY = 0, shiftKey = false) {
     canvas.dispatchEvent(
-      Object.assign(new Event(type), { pointerId: 1, clientX: x, clientY: y, button, deltaY }),
+      Object.assign(new Event(type), {
+        pointerId: 1,
+        clientX: x,
+        clientY: y,
+        button,
+        deltaY,
+        shiftKey,
+      }),
     );
   }
   function project(p: Vector3) {
@@ -129,7 +136,8 @@ it('keeps click jitter still and cancels a press when another input moves the ma
 });
 
 it('turns around a visible raised face and ignores a hidden roof above it', () => {
-  const { board, camera, anchor, handlers, send, project } = table();
+  const { board, camera, anchor, handlers, send, project, key } = table();
+  key('pageup');
   const face = new Mesh(new BoxGeometry(1, 2, 0.4), new MeshBasicMaterial());
   face.position.set(2, 1, 0);
   const roof = new Mesh(new BoxGeometry(10, 4, 6), new MeshBasicMaterial());
@@ -149,15 +157,55 @@ it('turns around a visible raised face and ignores a hidden roof above it', () =
   expect(handlers.cancel).not.toHaveBeenCalled();
 });
 
-it('tilts intentionally, fits overhead beside the panel and preserves the map on return', () => {
-  const { board, camera, key, send, portal } = table();
-  const home = camera.position.clone();
-  send('pointerdown', 560, 440, 2);
-  send('pointermove', 560, 510, 2);
-  send('pointerup', 560, 510, 2);
-  expect(camera.position.y).toBeGreaterThan(home.y);
+it('tilts the diorama with Shift drag without displacing the seat or breaking pan and zoom', () => {
+  const { board, camera, anchor, key, send, portal, project, handlers } = table();
+  const pose = camera.matrixWorld.clone();
+  const lens = camera.projectionMatrix.clone();
+  const mask = board.portalMask!.matrixWorld.clone();
+  const point = new Vector3(0.9, 0, 0.4);
+  const flat = project(point);
+  send('pointerdown', 560, 440, 0, 0, true);
+  send('pointermove', 560, 510, 0, 0, true);
+  send('pointerup', 560, 510, 0, 0, true);
+  const pitch = (70 * 0.173 * Math.PI) / 180;
+  expect(anchor.rotation.x).toBeCloseTo(pitch);
+  expect(handlers.select).not.toHaveBeenCalled();
+  expect(camera.matrixWorld.equals(pose)).toBe(true);
+  expect(camera.projectionMatrix.equals(lens)).toBe(true);
+  expect(board.portalMask!.matrixWorld.equals(mask)).toBe(true);
+  const [x, y] = project(point);
+  expect(y).not.toBeCloseTo(flat[1]);
+  send('pointerdown', x, y);
+  send('pointermove', x + 20, y - 20);
+  send('pointerup', x + 20, y - 20);
+  expect(project(point)[0]).toBeCloseTo(x + 20);
+  expect(project(point)[1]).toBeCloseTo(y - 20);
+  send('wheel', x + 20, y - 20, 0, -120);
+  expect(project(point)[0]).toBeCloseTo(x + 20);
+  expect(project(point)[1]).toBeCloseTo(y - 20);
+  portal.suspend(true);
+  expect(anchor.rotation.x).toBe(0);
+  portal.update(0.016);
+  expect(anchor.rotation.x).toBeCloseTo(pitch);
   key('home');
+  expect(anchor.rotation.x).toBeCloseTo(0);
+  expect(camera.matrixWorld.equals(pose)).toBe(true);
+});
+
+it('fits overhead beside the panel and tilts only the world in either view', () => {
+  const { board, camera, anchor, key, send, portal } = table();
+  const home = camera.position.clone();
+  key('pageup');
+  const pitch = anchor.rotation.x;
+  expect(pitch).toBeGreaterThan(0);
   key('t');
+  const top = camera.matrixWorld.clone();
+  expect(anchor.rotation.x).toBeCloseTo(0);
+  send('pointerdown', 560, 440, 2);
+  send('pointermove', 560, 370, 2);
+  send('pointerup', 560, 370, 2);
+  expect(anchor.rotation.x).toBeLessThan(0);
+  expect(camera.matrixWorld.equals(top)).toBe(true);
   const map = board.getTransform();
   const center = new Vector3(0, 0.8, 0).project(camera);
   expect(center.x).toBeCloseTo(-0.35);
@@ -172,8 +220,11 @@ it('tilts intentionally, fits overhead beside the panel and preserves the map on
     expect(Math.max((right.x - center.x) / 0.65, (up.y - center.y) / 0.92)).toBeCloseTo(0.97);
   }
   key('t');
+  expect(anchor.rotation.x).toBeCloseTo(pitch);
   expect(camera.position.distanceTo(home)).toBeLessThan(1e-8);
   expect(board.getTransform()).toEqual(map);
+  portal.detach();
+  expect(anchor.rotation.x).toBe(0);
 });
 
 it('does not leak held keys or drag input through a change of camera owner', () => {

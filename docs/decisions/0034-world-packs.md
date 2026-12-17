@@ -83,8 +83,9 @@ and grid map remain the public fallback and the regression baseline.
   in over the portal while it is captioned and spoken. A paid model's own introduction is later
   work.
 - **Walking.** F walks as your character inside the pack's scene: first person at `eyeHeight`,
-  WASD to move, arrows or drag to look. Outside combat a click captures the mouse for free
-  look when supported. Shift-click picks instead. Escape releases mouse look. The hall and
+  WASD to move, arrows or drag to look. Outside combat F also starts mouse look, using
+  pointer lock when possible and canvas motion otherwise. Escape frees the cursor. A plain
+  click resumes mouse look and Shift-click picks. The hall and
   the mask are put away, ceilings and roofs come back.
   The eye moves freely inside the walls and closed doors of the player's map view and around
   others' squares; entering a new cell submits `MoveCharacter` to it (cell snapped, owner decision
@@ -92,5 +93,7 @@ and grid map remain the public fallback and the regression baseline.
   the miniature. Walk steps use immediateOnly so they cannot replace queued actions or run after
   attention clears. F or Esc with the pointer free returns to the previous table view.
 - **Seated controls.** In the desktop world pack, drag, wheel and horizontal right drag adjust
-  the local board transform (ADR 0015). Only deliberate tilt and overhead controls move the eye.
+  the local board transform (ADR 0015). Vertical right drag, Shift-drag or Page Up/Down
+  pitches the board inside the fixed glass. T switches between seat and overhead. The table
+  pitch is cleared during first person and XR, then restored on returning to the desktop table.
   These inputs never submit a session command. The plain board keeps its orbit camera.
