@@ -61,6 +61,7 @@ const manifest = {
       id: "below",
       file: "below.glb",
       sky: "#0a0806",
+      span: 24,
       offset: [10.5 * CELL, 17.5 * CELL],
       regions: Object.values(belowRegion).concat([
         "counting-room-spur",
@@ -68,9 +69,15 @@ const manifest = {
         "culvert",
       ]),
       revealedWith,
+      // As in the study's cutaway: no ceilings or upper walls at the table, rims only there.
       tableHidden: below.filter(
-        (name) => / ceiling$/.test(name) || /^F leaf /.test(name),
+        (name) =>
+          / ceiling$/.test(name) ||
+          / upper$/.test(name) ||
+          name === "D letters" ||
+          /^F leaf /.test(name),
       ),
+      walkHidden: below.filter((name) => / rim$/.test(name)),
       hiddenWhileIn: {},
     },
   ],
