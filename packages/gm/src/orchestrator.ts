@@ -363,7 +363,8 @@ export class GmOrchestrator {
   /** Whether the stage's failures so far were technical (no answer) or invalid answers. */
   private readonly failureKinds = new Map<string, 'technical' | 'invalid'>();
   /** Adjudications whose authored local ruling has been tried. */
-  private readonly localTried = new Set<number>();
+  /** Local rulings tried, by adjudication and the player's answer to any question (task #86). */
+  private readonly localTried = new Set<string>();
   private scheduled = false;
   private stopped = false;
 
@@ -713,8 +714,9 @@ export class GmOrchestrator {
     };
 
     // Authored beats and engine facts first: no model call, no roll.
-    if (!this.localTried.has(adjudicationId)) {
-      this.localTried.add(adjudicationId);
+    const tried = `${adjudicationId}:${current.clarification?.answer ?? ''}`;
+    if (!this.localTried.has(tried)) {
+      this.localTried.add(tried);
       const local = localRuling(this.port.world, this.port.state(), current);
       const parsed = local ? AdjudicationDecisionSchema.safeParse(local.decision) : undefined;
       if (parsed?.success) {

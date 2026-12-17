@@ -178,6 +178,42 @@ function words(text: string): string[] {
     .filter((word) => word.length >= 4);
 }
 
+/**
+ * Words that place a thing by another ("the door beside the iron door"): what follows is a
+ * landmark, not what the action is aimed at (task #86).
+ */
+export const RELATIONAL =
+  /\b(?:beside|by|near|next to|behind|beyond|under|past|opposite|across from|left of|right of|between|facing|nearest to|closest to)\b/;
+
+/** The words before the first landmark: the things the action itself names. */
+function beforeLandmark(lower: string): string {
+  const match = RELATIONAL.exec(lower);
+  return match ? lower.slice(0, match.index) : lower;
+}
+
+/** Nouns too common to name one thing by themselves ("the door" when there are several). */
+const GENERIC_NOUNS = new Set(['door', 'doors', 'doorway', 'wall', 'walls', 'room', 'floor']);
+
+/**
+ * Whether the words name an object by what the player sees of it (task #86): its kind (the last
+ * word of its name, "window", "trapdoor") and, when that kind is as common as "door", another word
+ * of its name with it ("the iron door" for an "Iron-bound door"). A word it only shares with
+ * something else ("oak" of an oak table, "iron" of iron bars) never selects it, and neither does
+ * its id: ids are authoring terms the player never sees.
+ */
+function namesObject(lower: string, name: string): boolean {
+  const said = new Set(lower.split(/[^a-z]+/).map((word) => word.replace(/(?:es|s)$/, '')));
+  const own = name
+    .toLowerCase()
+    .split(/[^a-z]+/)
+    .filter((word) => word.length >= 3)
+    .map((word) => word.replace(/(?:es|s)$/, ''));
+  const kind = own.at(-1);
+  if (kind === undefined || !said.has(kind)) return false;
+  if (!GENERIC_NOUNS.has(kind) && !GENERIC_NOUNS.has(`${kind}s`)) return true;
+  return own.slice(0, -1).some((word) => said.has(word));
+}
+
 /** The visible creatures and objects an action could be aimed at. */
 export function targetsIn(view: PlayerView): Target[] {
   const mine = new Set(view.you.characterIds);
@@ -394,9 +430,11 @@ export function suggestIntent(
   const said = new Set(words(text));
   const targets = targetsIn(view).filter(
     (target) =>
-      words(`${target.id.replace(/-/g, ' ')} ${target.name}`).some(
-        (word) => said.has(word) && !['door', 'wall', 'room'].includes(word),
-      ) &&
+      (target.kind === 'object'
+        ? namesObject(beforeLandmark(lower), target.name)
+        : words(`${target.id.replace(/-/g, ' ')} ${target.name}`).some(
+            (word) => said.has(word) && !['door', 'wall', 'room'].includes(word),
+          )) &&
       // Someone named only as the source of directions is not who the action is aimed at.
       !(
         target.kind === 'creature' && words(target.name).some((word) => namedAsSource(lower, word))
@@ -874,11 +912,18 @@ export function createPlayModel(deps: PlayDeps): PlayModel {
       const question = clarification.value;
       const text = draft.value.trim();
       if (!question || !text) return;
+      // A door or anything else picked on the board goes with the answer ("this one", task #86).
+      const picked = chosenTargets.value ?? [];
       deps.submit({
         type: 'AnswerClarification',
-        payload: { adjudicationId: question.adjudicationId, text },
+        payload: {
+          adjudicationId: question.adjudicationId,
+          text,
+          ...(picked.length > 0 ? { targetIds: [...picked] } : {}),
+        },
       });
       draft.value = '';
+      chosenTargets.value = null;
     },
     rollVirtual() {
       const prompt = rollPrompt.value;

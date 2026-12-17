@@ -2,7 +2,10 @@ import type { Interaction, InteractiveObject } from '@btb/content';
 import type { ActionPurpose, ConsequenceInput } from '@btb/rules';
 import {
   shownName,
+  approachPlan,
   availableInteractions,
+  isCreatureVisibleToParty,
+  knowledgeOf,
   interactionSucceeded,
   keyHoldersOf,
   lookingProblem,
@@ -25,6 +28,7 @@ import {
 import {
   actsOnSubject,
   affirmativeAction,
+  NEGATION,
   phraseIsBare,
   phraseNames,
   plainlyTakes,
@@ -58,6 +62,8 @@ export interface LocalRuling {
     | 'unlock'
     | 'already-open'
     | 'which-door'
+    | 'open-door'
+    | 'no-door'
     | 'inspect'
     | 'move';
   readonly decision: AdjudicationDecisionInput;
@@ -120,6 +126,7 @@ function nearbyObjects(
       object.locationId === actor.locationId &&
       isObjectVisibleToParty(world, state, object) &&
       (record.targetIds.includes(object.id) ||
+        record.clarification?.answerTargetIds?.includes(object.id) === true ||
         objectRegionIds(world, object).some((id) => here.has(id)) ||
         distanceFeet(cells, objectCells(object)) <= 15),
   );
@@ -270,12 +277,15 @@ function keyedUnlock(
 
 function alreadyOpen(
   world: SessionWorld,
+  state: SessionState,
   actor: NonNullable<SessionState['creatures'][string]>,
   door: InteractiveObject,
   current: 'open' | 'broken',
 ): string {
+  // Only a room the party already knows is named: never what lies beyond, unseen (task #86).
+  const known = knownRegionIds(state, actor.locationId);
   const side = objectRegionIds(world, door)
-    .filter((id) => !regionIdsOf(world, actor).includes(id))
+    .filter((id) => !regionIdsOf(world, actor).includes(id) && known.has(id))
     .map((id) => regionName(world, actor.locationId, id))[0];
   return `The ${door.name.toLowerCase()} already stands ${current === 'open' ? 'open' : 'broken open'}; nothing blocks the way${side ? ` into the ${side}` : ''}. Walk through on the board, or say "enter the ${side ?? 'room'}".`;
 }
@@ -334,6 +344,459 @@ function usedMechanism(
   return objectReachProblem(world, state, record.actorId, object, control) ? undefined : object;
 }
 
+/** The regions of a location the party has seen or been told of. */
+function knownRegionIds(state: SessionState, locationId: string): Set<string> {
+  return new Set(knowledgeOf(state, 'party').revealedRegions[locationId] ?? []);
+}
+
+/** Words that never tell one door from another: articles, door words, states and verbs. */
+const PLAIN_WORDS = new Set([
+  'the',
+  'and',
+  'with',
+  'from',
+  'that',
+  'this',
+  'one',
+  'door',
+  'doors',
+  'doorway',
+  'its',
+  'into',
+  'open',
+  'opened',
+  'closed',
+  'shut',
+  'locked',
+  'unlocked',
+  'broken',
+  'stands',
+  'there',
+  'which',
+  'try',
+  'want',
+  'just',
+  'please',
+  'mean',
+  'other',
+  'him',
+  'her',
+  'them',
+  'you',
+  'your',
+  'our',
+  ...OPEN_VERBS,
+]);
+
+function descriptiveWords(door: InteractiveObject): Set<string> {
+  return new Set(
+    `${door.name} ${door.description} ${door.aliases.join(' ')}`
+      .toLowerCase()
+      .split(/[^a-z]+/)
+      .filter((word) => word.length >= 3 && !PLAIN_WORDS.has(word)),
+  );
+}
+
+/** Whether a phrase begins with one of the names, after an article or a few describing words. */
+function phraseStartsWithName(phrase: string, names: readonly string[]): boolean {
+  return phraseNames(headOf(phrase), names);
+}
+
+const PREPOSITIONS = [
+  'beside',
+  'by',
+  'near',
+  'next',
+  'of',
+  'on',
+  'in',
+  'under',
+  'behind',
+  'at',
+  'with',
+  'from',
+  'to',
+  'into',
+  'toward',
+  'towards',
+  'for',
+];
+
+/** A phrase up to its first preposition: "the oak door" of "the oak door by the stairs". */
+function headOf(phrase: string): string {
+  const words = phrase.trim().split(/\s+/);
+  const cut = words.findIndex((word) => PREPOSITIONS.includes(word));
+  return (cut === -1 ? words : words.slice(0, cut)).join(' ');
+}
+
+/** Feet from the actor to the door, straight across the grid: for "the nearer one" only. */
+function feetTo(
+  world: SessionWorld,
+  state: SessionState,
+  actorId: string,
+  door: InteractiveObject,
+) {
+  const actor = state.creatures[actorId]!;
+  return distanceFeet(creatureFootprint(world, actor), objectCells(door));
+}
+
+/** Words that say nothing about which door: articles, pronouns, places, "one", "door". */
+const FILLER = new Set([
+  'the',
+  'a',
+  'an',
+  'this',
+  'that',
+  'these',
+  'those',
+  'it',
+  'its',
+  'my',
+  'our',
+  'one',
+  'ones',
+  'please',
+  'just',
+  'door',
+  'doors',
+  'doorway',
+  'doorways',
+  'i',
+  'mean',
+  'want',
+  'go',
+  'with',
+  'beside',
+  'by',
+  'near',
+  'next',
+  'of',
+  'on',
+  'in',
+  'under',
+  'behind',
+  'at',
+  'from',
+  'to',
+  'into',
+  'there',
+  'here',
+  'yes',
+  'ok',
+  'okay',
+]);
+const STATE_WORDS = new Set(['open', 'opened', 'closed', 'shut', 'locked', 'unlocked']);
+const POSITION_WORDS = new Set([
+  'nearer',
+  'nearest',
+  'closer',
+  'closest',
+  'farther',
+  'farthest',
+  'further',
+  'furthest',
+]);
+const CUE_STATES: Record<string, readonly string[]> = {
+  open: ['open', 'broken'],
+  opened: ['open', 'broken'],
+  closed: ['closed', 'locked'],
+  shut: ['closed', 'locked'],
+  locked: ['locked'],
+  unlocked: ['closed', 'open'],
+};
+
+/** A phrase without the action's own leading verbs: "the open door" of "I force open the open door". */
+function withoutVerb(phrase: string): string {
+  return phrase.replace(
+    /^\s*(?:\/me\s+)?(?:i\s+)?(?:(?:try|want|need)\s+to\s+)?(?:(?:open|push|pull|force|shove|kick|break|pry|heave)\s+)+/,
+    '',
+  );
+}
+
+/**
+ * Words that place the door by another thing ("the door beside the iron door", "the one next to
+ * the stairs"): a landmark, not the door. Read only by the GM (review of PR 94).
+ */
+const RELATIONAL =
+  /\b(?:beside|by|near|next to|behind|beyond|under|past|opposite|across from|left of|right of|between|facing|nearest to|closest to)\b/;
+
+/** The words that would single a door out: anything not filler, a state or a position. */
+function qualifiers(phrase: string): string[] {
+  return phrase
+    .split(/[^a-z]+/)
+    .filter(
+      (word) =>
+        word.length > 0 &&
+        !FILLER.has(word) &&
+        !STATE_WORDS.has(word) &&
+        !POSITION_WORDS.has(word) &&
+        !/^[a-z]+ly$/.test(word),
+    );
+}
+
+/**
+ * Whether a clarification answer only says which door (review of PR 94): no negation, condition
+ * or question, and every word either says nothing about which, or is a state, a position, or a
+ * word of one of the doors' visible names or descriptions. "Close the iron door" changes the
+ * action; "the one to the cellar" names something unseen: both are the GM's to read.
+ */
+function plainSelection(answer: string, doors: readonly InteractiveObject[]): boolean {
+  const said = lower(answer).trim();
+  if (NEGATION.test(said) || /\?/.test(said)) return false;
+  const known = new Set(doors.flatMap((door) => [...descriptiveWords(door)]));
+  const words = qualifiers(said.replace(/^(?:i\s+)?open\b/, ''));
+  return words.every((word) => known.has(word));
+}
+
+/**
+ * The doors the words can mean, or 'unmatched' when a cue they give fits none of them (review of
+ * PR 94: an explicit cue that matches nothing never becomes a default). Cues: words of a door's
+ * visible name, description or aliases ("the iron one", "the oak door"), every one of which must
+ * fit; a state ("the open door", "the shut one"); nearer or farther. Visible facts only: never an
+ * id, a room beyond, or anything the party has not seen.
+ */
+function matchDoors(
+  world: SessionWorld,
+  state: SessionState,
+  actorId: string,
+  doors: readonly InteractiveObject[],
+  phrases: readonly string[],
+): InteractiveObject[] | 'unmatched' {
+  let left = [...doors];
+  for (const word of phrases.flatMap(qualifiers)) {
+    left = left.filter((door) => descriptiveWords(door).has(word));
+    if (left.length === 0) return 'unmatched';
+  }
+  // Any state word said of the door is a cue, wherever it stands ("the open iron door", "the
+  // open iron one"): only the verb itself ("open the door", "force open") is not.
+  for (const phrase of phrases) {
+    for (const word of withoutVerb(phrase).split(/[^a-z]+/)) {
+      if (!STATE_WORDS.has(word)) continue;
+      left = left.filter((door) => CUE_STATES[word]!.includes(stateOf(state, door)));
+      if (left.length === 0) return 'unmatched';
+    }
+  }
+  const text = phrases.join(' ');
+  const near = /\b(?:nearer|nearest|closer|closest)\b/.test(text);
+  const far = /\b(?:farther|farthest|further|furthest)\b/.test(text);
+  if (near !== far && left.length > 1) {
+    const feet = left.map((door) => feetTo(world, state, actorId, door));
+    const best = near ? Math.min(...feet) : Math.max(...feet);
+    if (feet.filter((value) => value === best).length === 1) {
+      left = left.filter((_, i) => feet[i] === best);
+    }
+  }
+  return left;
+}
+
+/** How to tell each door apart in a question: its name, then its state or distance if shared. */
+function doorLabels(
+  world: SessionWorld,
+  state: SessionState,
+  actorId: string,
+  doors: readonly InteractiveObject[],
+): string[] {
+  const name = (door: InteractiveObject) => door.name.toLowerCase();
+  const feet = doors.map((door) => feetTo(world, state, actorId, door));
+  return doors.map((door, i) => {
+    const twins = doors.filter((other) => name(other) === name(door));
+    if (twins.length === 1) return `the ${name(door)}`;
+    // Open or shut is plain to see; whether a shut door is locked is not.
+    const own = LOOKS[stateOf(state, door)];
+    if (twins.filter((other) => LOOKS[stateOf(state, other)] === own).length === 1) {
+      return `the ${own} ${name(door)}`;
+    }
+    const twinFeet = doors.flatMap((other, j) => (name(other) === name(door) ? [feet[j]!] : []));
+    if (twins.length === 2 && twinFeet[0] !== twinFeet[1]) {
+      return `the ${feet[i] === Math.min(...twinFeet) ? 'nearer' : 'farther'} ${name(door)}`;
+    }
+    return `the ${name(door)} about ${feet[i]} feet away`;
+  });
+}
+
+const LOOKS = { open: 'open', closed: 'shut', locked: 'shut', broken: 'broken' } as const;
+
+/** A creature the party can see that would make walking across the room more than routine. */
+function threatNearby(world: SessionWorld, state: SessionState, actorId: string): boolean {
+  const actor = state.creatures[actorId]!;
+  return Object.values(state.creatures).some(
+    (creature) =>
+      creature.locationId === actor.locationId &&
+      (creature.faction === 'hostile' || creature.attitude === 'hostile') &&
+      !creature.effects.includes('knocked-out') &&
+      isCreatureVisibleToParty(world, state, creature),
+  );
+}
+
+/**
+ * "I open the door" as at a table (task #86). Which door: the one aimed at on the board; else the
+ * doors of the actor's room (or within a few steps), narrowed by what the words say of them; else,
+ * said plainly, the one shut door among open ones. Several left with nothing to tell them apart:
+ * asked, by visible name and then state or distance, before anything moves or changes. None at
+ * all: said so, never invented. A door that already stands open needs no force.
+ *
+ * Opening one shut, unlocked door, plainly said: the actor walks up to it (the session's own
+ * movement, `approachPlan`) and opens it, with no roll. A locked door stays the target: the GM
+ * tells how it might open, and the session opens it only with its key or a check. Anything less
+ * routine goes to the GM: another verb (force, kick), a door worked by a mechanism or with an authored
+ * interaction, scenery, a hostile creature in sight while the actor would walk, or a second
+ * answer that still does not say which. A walk with no clear way is said so, and nothing changes.
+ */
+function doorRuling(
+  world: SessionWorld,
+  state: SessionState,
+  record: AdjudicationRecord,
+  nearby: readonly InteractiveObject[],
+  text: string,
+): LocalRuling | undefined {
+  const actor = state.creatures[record.actorId]!;
+  // An answer to "which door?" only picks one: a cancellation, a condition or another question is
+  // the GM's to read ("Do not open the iron door", "the iron one, if it isn't trapped").
+  const answer = record.clarification?.answer;
+  const doors = nearby.filter((object) => object.place.kind === 'door');
+  if (answer !== undefined && !plainSelection(answer, doors)) return undefined;
+  // A door picked on the board with the answer wins over the one picked with the action; a pick
+  // of something else is not "no pick": the GM reads it.
+  const answerTargets = record.clarification?.answerTargetIds ?? [];
+  const answerPicked = doors.filter((door) => answerTargets.includes(door.id));
+  if (answerTargets.length > 0 && answerPicked.length === 0) return undefined;
+  // A door placed by a landmark is not settled here, even with a door suggested as the target:
+  // asked about when several fit, otherwise the GM's to read (review of PR 94).
+  const relational =
+    RELATIONAL.test(withoutVerb(lower(record.text))) ||
+    (answer !== undefined && RELATIONAL.test(lower(answer)));
+  const aimed =
+    answerPicked.length > 0
+      ? answerPicked
+      : relational
+        ? []
+        : doors.filter((door) => record.targetIds.includes(door.id));
+  // Aimed at something else (a chest, the window): not about a door.
+  const aimedElsewhere = record.targetIds.some(
+    (id) =>
+      world.adventure.objects.some((object) => object.id === id) &&
+      !aimed.some((door) => door.id === id),
+  );
+  if (aimedElsewhere && aimed.length === 0) return undefined;
+  const saysDoor = /\bdoor(?:way)?s?\b/.test(text);
+  if (
+    !saysDoor &&
+    aimed.length === 0 &&
+    !doors.some((door) => phraseNames(text, [door.name, ...door.aliases]))
+  ) {
+    return undefined;
+  }
+
+  if (doors.length === 0) {
+    const elsewhere = world.adventure.objects.some(
+      (object) =>
+        object.place.kind === 'door' &&
+        object.locationId === actor.locationId &&
+        isObjectVisibleToParty(world, state, object),
+    );
+    return noRoll(
+      'no-door',
+      elsewhere
+        ? 'There is no door within reach of where you stand. Walk toward the one you mean, or choose it on the board.'
+        : 'You see no door here.',
+      'other',
+    );
+  }
+
+  // What the words say of the door: the action's object (or all of it, when it is not one plain
+  // action) and the answer to any question. With a pick on the board they must agree with it.
+  const action = affirmativeAction(record.text);
+  const phrases = [
+    action ? action.object : lower(record.text).replace(/^\/me\s+/, ''),
+    ...(answer !== undefined ? [lower(answer).replace(/^(?:i\s+)?open\b/, '')] : []),
+  ];
+  // Which door is said by the head of the phrase ("the door" of "the door at any cost"); opening
+  // it on the spot below takes every word to fit.
+  const matched = matchDoors(
+    world,
+    state,
+    record.actorId,
+    aimed.length > 0 ? aimed : doors,
+    phrases.map(headOf),
+  );
+  if (matched === 'unmatched' || matched.length === 0) return undefined;
+  let candidates = matched;
+  const openOnes = candidates.filter((door) => ['open', 'broken'].includes(stateOf(state, door)));
+  // Opening a door, plainly: the verb is "open" and what it acts on is a door (a door word or a
+  // door's name, or "it" with a door aimed at), never something else said beside one ("my
+  // backpack beside the door").
+  const opening = (() => {
+    if (action === undefined || !verbIs(action.verb, ['open'])) return false;
+    const names = ['door', 'doorway', ...doors.flatMap((door) => [door.name, ...door.aliases])];
+    if (phraseIsBare(action.object)) return aimed.length > 0;
+    return phraseStartsWithName(action.object, names);
+  })();
+  // "Open the door" among open and shut ones: the shut ones. Never the easier of two shut ones.
+  if (
+    candidates.length > 1 &&
+    opening &&
+    openOnes.length > 0 &&
+    openOnes.length < candidates.length
+  ) {
+    candidates = candidates.filter((door) => !openOnes.includes(door));
+  }
+  if (candidates.length > 1) {
+    // Asked once already and still not told: the GM reads the answer.
+    if (record.clarification?.answer) return undefined;
+    const labels = doorLabels(world, state, record.actorId, candidates);
+    return {
+      rule: 'which-door',
+      decision: {
+        kind: 'ask_clarification',
+        question: `Which door do you mean: ${labels.slice(0, -1).join(', ')} or ${labels.at(-1)}?`,
+      },
+    };
+  }
+  if (relational) return undefined;
+  const door = candidates[0]!;
+  const current = stateOf(state, door);
+  if (current === 'open' || current === 'broken') {
+    return noRoll('already-open', alreadyOpen(world, state, actor, door, current), 'operate');
+  }
+  if (!opening || door.fixed || door.mechanism !== undefined) return undefined;
+  if (
+    world.adventure.interactions.some(
+      (interaction) => 'object' in interaction.on && interaction.on.object === door.id,
+    )
+  ) {
+    return undefined;
+  }
+  // Locked: still the door meant. How it might open (its key, the lock, force) is the GM's to
+  // tell from the adventure; the session never opens it without its key or a check.
+  if (current === 'locked') return undefined;
+  // Every word of the request must fit the door before it is opened here: "the door to the
+  // cellar", "the door quietly, then wait" are the GM's to read.
+  const strict = matchDoors(
+    world,
+    state,
+    record.actorId,
+    [door],
+    [lower(record.text).replace(/^\/me\s+/, ''), ...phrases.slice(1)],
+  );
+  if (strict === 'unmatched' || strict.length !== 1) return undefined;
+  const plan = approachPlan(world, state, record.actorId, door);
+  const name = door.name.toLowerCase();
+  if (!plan.ok) {
+    return noRoll(
+      'open-door',
+      `You have no clear way to the ${name} from here. Nothing changes.`,
+      'operate',
+    );
+  }
+  if (plan.move && threatNearby(world, state, record.actorId)) return undefined;
+  return noRoll(
+    'open-door',
+    plan.move ? `You cross to the ${name} and open it.` : `You open the ${name}.`,
+    'operate',
+    [{ category: 'environment', objectId: door.id, state: 'open' }],
+  );
+}
+
 /** The ruling the adventure and the engine already settle for this action, if any. */
 export function localRuling(
   world: SessionWorld,
@@ -366,8 +829,6 @@ export function localRuling(
   // finds a secret or walks anywhere by itself.
   if (isQuestion(record.text)) return undefined;
   const nearby = nearbyObjects(world, state, record);
-  const named = (object: InteractiveObject): boolean =>
-    record.targetIds.includes(object.id) || hasWord(text, doorWords(object));
 
   // 2. A known working mechanism, used. The object the player aimed at decides; without one, the
   // words must name exactly one mechanism. Two that both fit, or one out of the actor's reach, go
@@ -382,7 +843,11 @@ export function localRuling(
       ]);
     }
     if (mechanismObject.place.kind === 'door' && (current === 'open' || current === 'broken')) {
-      return noRoll('already-open', alreadyOpen(world, actor, mechanismObject, current), 'operate');
+      return noRoll(
+        'already-open',
+        alreadyOpen(world, state, actor, mechanismObject, current),
+        'operate',
+      );
     }
   }
 
@@ -396,29 +861,10 @@ export function localRuling(
     if (unlocked) return unlocked;
   }
 
-  // 3. A door that already stands open needs no force.
-  const doors = nearby.filter((object) => object.place.kind === 'door');
+  // 3. The door the player means: walked to and opened, asked about, or already open (task #86).
   if (!aimsAtCreature && hasWord(text, OPEN_VERBS)) {
-    const specific = doors.filter(named);
-    const generic = /\bdoor(?:way)?s?\b/.test(text) ? doors : [];
-    const candidates = specific.length > 0 ? specific : generic;
-    if (candidates.length > 1 && specific.length === 0) {
-      const names = candidates.map((door) => `the ${door.name.toLowerCase()}`);
-      return {
-        rule: 'which-door',
-        decision: {
-          kind: 'ask_clarification',
-          question: `Which door do you mean: ${names.slice(0, -1).join(', ')} or ${names.at(-1)}?`,
-        },
-      };
-    }
-    const door = candidates[0];
-    if (candidates.length === 1 && door) {
-      const current = stateOf(state, door);
-      if (current === 'open' || current === 'broken') {
-        return noRoll('already-open', alreadyOpen(world, actor, door, current), 'operate');
-      }
-    }
+    const door = doorRuling(world, state, record, nearby, text);
+    if (door) return door;
   }
 
   // 4. Inspecting the telltale of a secret that can be found here.
@@ -444,10 +890,12 @@ export function localRuling(
   if (!aimsAtCreature && MOVE_PHRASE.test(text)) {
     const here = regionIdsOf(world, actor);
     const location = world.locations.get(actor.locationId);
+    const known = knownRegionIds(state, actor.locationId);
     const named = location?.map.regions.filter(
       (region) =>
         !here.includes(region.id) &&
         !region.secret &&
+        known.has(region.id) &&
         hasWord(text, [region.name.toLowerCase(), region.id.replace(/-/g, ' ')]),
     );
     const name = named?.length === 1 ? named[0]!.name : undefined;

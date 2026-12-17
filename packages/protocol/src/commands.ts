@@ -97,7 +97,15 @@ export const CancelIntentCommandSchema = command(
 
 export const AnswerClarificationCommandSchema = command(
   'AnswerClarification',
-  z.object({ adjudicationId: AdjudicationIdSchema, text: PlayerText }),
+  z.object({
+    adjudicationId: AdjudicationIdSchema,
+    text: PlayerText,
+    /**
+     * What the player picked on the board while answering ("this one"), task #86. Optional and
+     * additive: an answer without it is read from the words alone.
+     */
+    targetIds: z.array(ContentIdSchema).max(3).optional(),
+  }),
 );
 
 export const RollInputSchema = z.discriminatedUnion('method', [
