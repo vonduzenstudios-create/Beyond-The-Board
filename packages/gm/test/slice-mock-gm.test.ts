@@ -100,6 +100,8 @@ describe('the mock GM takes a job offered in plain words', () => {
     ['Deal, and then I attack the goblin.', ['guard'], 'more than assent'],
     ["I'll bring lunch back.", ['guard'], 'an unrelated promise (review of PR 98)'],
     ["I'll bring the goblin home.", ['guard'], 'a promise about something else'],
+    ["I take the guard's money.", ['guard'], 'taking a possession of the label (review of PR 98)'],
+    ['I take the guard.', ['guard'], 'the possessor alone'],
   ] as const) {
     it(`not "${text}" (${why})`, async () => {
       for (const gm of GM_IDS) {

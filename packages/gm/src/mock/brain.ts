@@ -1006,18 +1006,29 @@ const LABEL_FILLER = new Set([
   'its',
 ]);
 
+/** Words that end a label's object: what follows is a relation, not the thing acted on. */
+const LABEL_RELATIONS = new Set(['to', 'for', 'at', 'on', 'in', 'with', 'from', 'into', 'about']);
+
 /**
- * What an NPC's interaction is about, from its label after the verb ("Take the miller's errand":
- * "errand"): a player takes the errand, not the miller. Names of the NPC and filler words are left out, so
- * the noun counts only with the label's own verb, on that NPC's interaction.
+ * What an NPC's interaction acts on, from its label: the head noun of the object right after the
+ * verb ("Take the miller's errand": "errand"), so a player takes the errand, not the miller. A
+ * possessor ("miller's") only qualifies the head and is never a name of its own, so "I take the
+ * miller's purse" is not the errand; nor is the NPC's own name or anything after a relation word
+ * ("Ask Wren to leave scraps": nothing). The noun counts only with the label's own verb, on that
+ * NPC's interaction.
  */
 function labelNouns(label: string, npcName: string): string[] {
   const own = new Set(lower(npcName).split(/\W+/));
-  return lower(label)
-    .split(/\s+/)
-    .slice(1)
-    .map((word) => word.replace(/'s$/, '').replace(/[^a-z-]/g, ''))
-    .filter((word) => word.length >= 3 && !LABEL_FILLER.has(word) && !own.has(word));
+  const object: string[] = [];
+  for (const raw of lower(label).split(/\s+/).slice(1)) {
+    const word = raw.replace(/[^a-z'-]/g, '');
+    if (LABEL_RELATIONS.has(word)) break;
+    object.push(word);
+  }
+  const head = object.at(-1);
+  if (head === undefined || /'s?$/.test(head)) return [];
+  if (head.length < 3 || LABEL_FILLER.has(head) || own.has(head)) return [];
+  return [head];
 }
 
 /**
