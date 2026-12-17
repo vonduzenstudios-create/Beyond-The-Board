@@ -148,6 +148,8 @@ export type GmDiagnostic =
     };
 
 export interface OrchestratorOptions {
+  /** Check before each new stage or retry. In-flight work always settles. Notify on resume. */
+  readonly canStartStage?: () => boolean;
   readonly provider: GmProvider;
   readonly clock: GmClock;
   readonly spend: SpendLedger;
@@ -365,6 +367,7 @@ export class GmOrchestrator {
   /** Adjudications whose authored local ruling has been tried. */
   /** Local rulings tried, by adjudication and the player's answer to any question (task #86). */
   private readonly localTried = new Set<string>();
+  private readonly canStartStage: () => boolean;
   private scheduled = false;
   private stopped = false;
 
@@ -373,6 +376,7 @@ export class GmOrchestrator {
     options: OrchestratorOptions,
   ) {
     this.config = GmConfigSchema.parse(options.config ?? {});
+    this.canStartStage = options.canStartStage ?? (() => true);
     this.provider = options.provider;
     this.clock = options.clock;
     this.spend = options.spend;
@@ -397,7 +401,7 @@ export class GmOrchestrator {
     this.scheduled = true;
     void Promise.resolve().then(() => {
       this.scheduled = false;
-      if (!this.stopped) this.step();
+      if (!this.stopped && this.canStartStage()) this.step();
     });
   }
 

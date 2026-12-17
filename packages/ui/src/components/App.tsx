@@ -60,6 +60,15 @@ export function App({
   // Who you play comes before who runs the game: the GM's introduction begins with that choice.
   const choosingCharacter = characterChoice?.open.value ?? false;
   const choosingGm = gmSelection.open.value && !choosingCharacter;
+  if (ui.connection.value === 'connecting' && ui.view.value) {
+    return (
+      <div class="overlay">
+        <p class="fatal" role="status">
+          Game paused. Reconnecting to the host…
+        </p>
+      </div>
+    );
+  }
   if (ui.connection.value === 'error') {
     return (
       <div class="overlay">

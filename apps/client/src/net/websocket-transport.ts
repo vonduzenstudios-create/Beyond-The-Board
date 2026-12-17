@@ -14,6 +14,8 @@ export function inviteProtocols(hash: string): string[] | undefined {
 
 export interface WebSocketTransportEvents {
   readonly protocols?: string[];
+  /** Invite sessions must never replay offline input, even while waiting for a fresh welcome. */
+  readonly readyToSend?: () => boolean;
   readonly onOpen?: () => void;
   readonly onDrop?: (willRetry: boolean) => void;
 }
@@ -59,6 +61,11 @@ export class WebSocketTransport implements Transport {
   }
 
   send(raw: string, immediateOnly = false): void {
+    if (
+      this.events.readyToSend &&
+      (this.socket?.readyState !== WebSocket.OPEN || !this.events.readyToSend())
+    )
+      return;
     if (this.socket?.readyState === WebSocket.OPEN) this.socket.send(raw);
     else if (!immediateOnly && this.queue.length < MAX_QUEUED) this.queue.push(raw);
   }

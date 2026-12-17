@@ -269,6 +269,9 @@ export async function startGameServer(options: GameServerOptions): Promise<GameS
       // The invitation host recovers the shared ledger once, before any GM starts.
       !created && !options.invitation,
       diagnosticsWriter(options.sessionDir),
+      options.invitation
+        ? () => [...sockets.keys()].some((socket) => socket.readyState === socket.OPEN)
+        : undefined,
     );
     return {
       slot: { session, store: result.store, host, responses: responses.store, ticker },
@@ -311,6 +314,7 @@ export async function startGameServer(options: GameServerOptions): Promise<GameS
     // Players joining a halted session can still read their view, and are told why commands fail.
     if (slot.session.haltedBy !== null) sendRaw(socket, pausedNotice);
     sendInfo(socket);
+    if (options.invitation) options.gm?.playerJoined();
   };
 
   const newGame = (fresh: GameSession): void => {

@@ -1,8 +1,11 @@
 import { once } from 'node:events';
-import { afterEach, it, expect } from 'vitest';
+import { afterEach, it, expect, vi } from 'vitest';
 import { WebSocket } from 'ws';
 import { encodeMessage, decodeServerMessage } from '@btb/protocol';
-import { memorySpendStore, SpendLedger, SpendLimitsSchema } from '@btb/gm';
+import { ServerGm } from '../src/gm/runtime';
+import { DEFAULT_GM_CONFIG_PATH, loadGmConfig } from '../src/gm/config';
+import { realClock } from '../src/gm/clock';
+import { MockGmProvider, memorySpendStore, SpendLedger, SpendLimitsSchema } from '@btb/gm';
 import { InviteHub, inviteSpend, makeInviteKey, playLink, PAGES_ORIGIN } from '../src/invite-hub';
 import { startGameServer, type GameServer } from '../src/server';
 import { fixtureContent, fixtureSetup, tempSessionDir, selectGm } from './helpers';
@@ -24,10 +27,11 @@ function join(key: string, origin = PAGES_ORIGIN, player = 'player-1') {
   sockets.push(socket);
   return socket;
 }
-async function start(key: string, id: string, sessionDir: string) {
+async function start(key: string, id: string, sessionDir: string, gm?: ServerGm) {
   const fixture = fixtureSetup();
   const game = await startGameServer({
     port: 0,
+    ...(gm ? { gm } : {}),
     content: fixtureContent(),
     sessionDir,
     allowOrigin: (o) => o === PAGES_ORIGIN,
@@ -100,6 +104,72 @@ it('isolates saves and commands, rejects an uninvited origin and rotates links o
     headers: { Origin: PAGES_ORIGIN },
   });
   expect(response.status).toBe(404);
+});
+
+it('waits for an invited player before recovery or retry and settles in-flight work once', async () => {
+  await hub.listen();
+  const dir = tempSessionDir();
+  const key = makeInviteKey();
+  const first = await start(key, 'saved', dir);
+  const owner = join(key);
+  await welcome(owner);
+  owner.send(encodeMessage({ type: 'command', command: selectGm('alpha') }));
+  await vi.waitFor(() => expect(first.session.projectFor('player-1').gameMasterId).toBe('alpha'));
+  owner.send(
+    encodeMessage({
+      type: 'command',
+      command: {
+        id: 'listen',
+        type: 'DeclareIntent',
+        payload: { actorId: 'hero-1', intentType: 'improvise', targetIds: [], text: 'I listen.' },
+      },
+    }),
+  );
+  await vi.waitFor(() => expect(first.session.getState().attention).not.toBeNull());
+  await first.close();
+
+  const loaded = loadGmConfig(DEFAULT_GM_CONFIG_PATH);
+  if (!loaded.ok) throw Error('Test configuration invalid');
+  const spend = memorySpendStore();
+  const provider = new MockGmProvider();
+  let finish!: () => void;
+  const held = new Promise<void>((resolve) => {
+    finish = resolve;
+  });
+  const original = provider.adjudicate.bind(provider);
+  const calls = vi.spyOn(provider, 'adjudicate').mockImplementationOnce(async (context) => {
+    await held;
+    // One recorded but unusable response. Retrying is a separate billable stage.
+    return { ...(await original(context)), output: {} };
+  });
+  const gm = new ServerGm({
+    config: loaded.config,
+    spend,
+    clock: realClock,
+    unavailable: {},
+    initialProfile: 'haiku',
+    paidProvider: () => provider,
+    log: () => {},
+  });
+  const next = makeInviteKey();
+  await start(next, 'ignored', dir, gm);
+  await gm.idle();
+  expect(calls).not.toHaveBeenCalled();
+  expect(spend.entries()).toHaveLength(0);
+  const player = join(next);
+  await welcome(player);
+  await vi.waitFor(() => expect(calls).toHaveBeenCalledTimes(1));
+  const closed = once(player, 'close');
+  player.close();
+  await closed;
+  finish();
+  await gm.idle();
+  expect(calls).toHaveBeenCalledTimes(1);
+  expect(spend.entries().map((e) => e.kind)).toEqual(['reserve', 'settle']);
+  await welcome(join(next));
+  await gm.idle();
+  expect(calls).toHaveBeenCalledTimes(2);
+  expect(spend.entries().map((e) => e.kind)).toEqual(['reserve', 'settle', 'reserve', 'settle']);
 });
 
 it('sends only this game’s figures to a guest', () => {

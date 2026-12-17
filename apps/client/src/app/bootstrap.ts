@@ -160,11 +160,11 @@ export async function bootstrap({
   if (serverUrl) {
     let dropped = false;
     transport = new WebSocketTransport(serverUrl, {
-      ...(protocols ? { protocols } : {}),
+      ...(protocols ? { protocols, readyToSend: () => ui.connection.peek() === 'connected' } : {}),
       onOpen: () => {
         const button = document.querySelector('#entrance button');
         if (invited && button) button.textContent = 'Preparing the table.';
-        if (dropped) ui.notify('Reconnected to the game server.');
+        if (dropped && !invited) ui.notify('Reconnected to the game server.');
         dropped = false;
       },
       onDrop: () => {
