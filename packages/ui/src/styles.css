@@ -693,6 +693,39 @@ summary:focus-visible {
   background: #8fb8e8;
   border-color: #b9d4f3;
 }
+.play__goals summary,
+.play__intent summary {
+  cursor: pointer;
+  color: var(--accent);
+  font-weight: 600;
+}
+.play__goals[open] {
+  max-height: 11rem;
+  overflow: auto;
+  flex-shrink: 0;
+}
+.play__door,
+.dictation {
+  display: flex;
+  gap: 0.35rem;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.dictation .play__hint {
+  flex: 1;
+  line-height: 1.25;
+}
+.play__drawer[open] {
+  flex-shrink: 0;
+  max-height: 55vh;
+  overflow-y: auto;
+}
+.play__drawer[open] > summary {
+  position: sticky;
+  top: 0;
+  background: var(--panel);
+  z-index: 1;
+}
 .play__send {
   display: flex;
   align-items: center;

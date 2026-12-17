@@ -755,7 +755,13 @@ export function deterministicSummary(context: NarrationContext): string {
     for (const object of targeted) {
       lines.push(`The ${object.name.toLowerCase()} is ${object.state}.`);
     }
-    lines.push(targeted.length > 0 ? 'Nothing else changes.' : 'Nothing comes of it.');
+    lines.push(
+      targeted.length > 0
+        ? 'Nothing else changes.'
+        : context.intent.type === 'improvise'
+          ? 'I couldn’t resolve that action. What do you want to change in the scene?'
+          : 'Nothing comes of it.',
+    );
   }
   return lines.join(' ');
 }

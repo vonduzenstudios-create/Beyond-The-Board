@@ -153,7 +153,7 @@ export class ServerGm {
       clock: this.options.clock,
       spend: this.ledger,
       responses: this.responses,
-      config: this.options.config.orchestrator,
+      config: { ...this.options.config.orchestrator, directDialogue: true },
       onError: (error, where) =>
         this.log(`[gm] ${where}: ${error instanceof Error ? error.message : String(error)}`),
       onMetric: (metric) => {

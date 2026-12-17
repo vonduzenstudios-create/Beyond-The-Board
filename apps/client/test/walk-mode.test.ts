@@ -16,7 +16,8 @@ import { decodeClientMessage, type Command } from '@btb/protocol';
 import type { TabletopScene } from '@btb/rendering';
 import { Group, PerspectiveCamera, Scene } from 'three';
 import { afterEach, it, expect, vi } from 'vitest';
-import { GameClient } from '../src/net/game-client';
+import { GameClient, type ViewUpdate } from '../src/net/game-client';
+import { syncSceneWithView } from '../src/app/scene-sync';
 import { facingDoor, WalkMode } from '../src/walk/walk-mode';
 it('chooses only nearby doors ahead of the eye', () => {
   const door = {
@@ -184,6 +185,34 @@ it('looks without a press even if capture is denied, then frees the pointer on E
   expect(moveMouse(t)).toBeCloseTo(0);
   expect(t.sent).toHaveLength(1);
   t.walk.exit();
+});
+
+it('creates markers before pack replacement and snaps a floor transition to its landing', () => {
+  const { ui, walk } = table();
+  const trace: string[] = [];
+  const worldPresentation = {
+    activeSceneId: 'above',
+    sync: () => {
+      trace.push('pack');
+      worldPresentation.activeSceneId = 'below';
+    },
+  };
+  const board = {
+    setMap: vi.fn(),
+    syncCreatures: vi.fn(),
+    syncObjects: () => trace.push('objects'),
+    snapCreature: () => trace.push('snap'),
+  };
+  const scene = { board, worldPresentation, setGameMaster: vi.fn() } as unknown as TabletopScene;
+  const client = {
+    onUpdate: (cb: (update: ViewUpdate) => void) => {
+      cb({ view: ui.view.value!, events: [], snapshot: false });
+      return () => {};
+    },
+  } as unknown as GameClient;
+  syncSceneWithView(scene, client, new Map())();
+  expect(trace.slice(0, 3)).toEqual(['objects', 'pack', 'snap']);
+  walk.exit();
 });
 
 it('leaves the mouse available for combat targeting on entry', () => {

@@ -718,6 +718,7 @@ export function applyEvent(state: SessionState, event: GameEvent): SessionState 
           regionId: p.regionId,
           regionName: p.regionName,
           mode: p.mode,
+          ...(p.spoken ? { spoken: p.spoken } : {}),
           text: p.text,
         },
       });

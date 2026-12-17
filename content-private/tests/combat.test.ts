@@ -35,11 +35,9 @@ function ok(s: Steps, command: Parameters<Steps['t']['player']>[0]) {
 describe('The cellar rats fight', () => {
   it('Hilda fights beside the hero; one rat down sends the other east and the rats count as fled', async () => {
     const s = await inTheCellar();
+    expect(s.state.encounter).toBeNull();
     s.walk([10, 15]);
-    ok(s, {
-      type: 'CombatAttack',
-      payload: { characterId: 'hero', targetId: 'cellar-rat-1', attackId: 'shortsword' },
-    });
+    expect(s.state.encounter?.roll).toBeDefined();
     const sides = s.state.encounter?.combatants.map((c) => [c.creatureId, c.side]);
     expect(sides).toEqual(
       expect.arrayContaining([
@@ -78,5 +76,7 @@ describe('The cellar rats fight', () => {
     // Both figures leave once the fight is over: the rat that fled and the one that went down.
     expect(s.state.creatures['cellar-rat-2']).toBeUndefined();
     expect(s.state.creatures['cellar-rat-1']).toBeUndefined();
+    s.walk([13, 17], [15, 17], [17, 16]);
+    expect(s.state.encounter).toBeNull();
   });
 });

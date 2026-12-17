@@ -61,6 +61,29 @@ function setup(options: { voices?: typeof VOICES } = {}) {
 
 afterEach(() => vi.useRealTimers());
 
+it('voices authored room prose and NPC lines, keeping movement and repeated looks in text', () => {
+  const engine = new FakeEngine(VOICES);
+  const director = new SpeechDirector({ engine, settings: memoryStore(), dialogueOnly: true });
+  const intro = room(2, 'A brass lamp burns. Visible exits east.');
+  director.receiveUpdate({
+    view: view({
+      transcript: [{ ...intro, item: { ...intro.item, spoken: 'A brass lamp burns.' } }],
+    }),
+    events: [],
+    snapshot: false,
+  });
+  expect(engine.said.map((s) => s.text)).toEqual(['A brass lamp burns.']);
+  director.skip();
+  director.receiveNarration(5, 'You open the door. You step through.', true);
+  director.receiveUpdate({
+    view: view({ transcript: [room(3, 'A brass lamp burns.', 'requested')] }),
+    events: [],
+    snapshot: false,
+  });
+  director.receiveNarration(6, 'Tobin says, "Mind your head."', true);
+  expect(engine.said.map((s) => s.text)).toEqual(['A brass lamp burns.', 'Mind your head.']);
+});
+
 describe('availability', () => {
   it('falls back to text when the browser has no speech synthesis', () => {
     const director = new SpeechDirector({ engine: undefined, settings: memoryStore() });

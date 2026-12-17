@@ -26,7 +26,7 @@
       "values": ["open", "accepted", "refused"],
       "initial": "open",
       "visibility": "party",
-      "setBy": "gm",
+      "setBy": "authored",
       "transitions": [
         ["open", "accepted"],
         ["open", "refused"],
@@ -519,6 +519,20 @@
       "name": "Rats in the cask cellar",
       "locationId": "copper-hen",
       "foes": ["cellar-rat-1", "cellar-rat-2"],
+      "approach": {
+        "when": ["cellar-rats", "raiding"],
+        "cells": [
+          [8, 16],
+          [9, 16],
+          [10, 16],
+          [10, 15],
+          [11, 15],
+          [12, 16],
+          [9, 17],
+          [10, 17],
+          [11, 17]
+        ]
+      },
       "retreat": {
         "whenDownAtLeastPercent": 50,
         "toRegion": "receiving-hall"

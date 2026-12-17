@@ -2,6 +2,8 @@ import type { Interaction, InteractiveObject } from '@btb/content';
 import { objectBlocksPassage, type ActionPurpose, type ConsequenceInput } from '@btb/rules';
 import {
   shownName,
+  escortWilling,
+  escortRestrained,
   approachPlan,
   availableInteractions,
   isCreatureVisibleToParty,
@@ -30,6 +32,7 @@ import {
   affirmativeAction,
   NEGATION,
   phraseIsBare,
+  plainRequest,
   phraseNames,
   plainlyTakes,
   verbIs,
@@ -56,6 +59,8 @@ import type { AdjudicationDecisionInput } from './decisions';
 
 export interface LocalRuling {
   readonly rule:
+    | 'improvised-fire'
+    | 'invitation'
     | 'look'
     | 'mechanism'
     | 'interaction'
@@ -63,6 +68,7 @@ export interface LocalRuling {
     | 'already-open'
     | 'which-door'
     | 'open-door'
+    | 'close-door'
     | 'no-door'
     | 'inspect'
     | 'move';
@@ -933,6 +939,52 @@ export function localRuling(
   const text = lower(`${record.text} ${record.clarification?.answer ?? ''}`);
   const aimsAtCreature = record.targetIds.some((id) => state.creatures[id] !== undefined);
 
+  // Resolve a direct invitation to an authored companion without asking a model to
+  // guess whether the NPC can follow. The session still checks reach and willingness.
+  const target = record.targetIds.length === 1 ? state.creatures[record.targetIds[0]!] : undefined;
+  const addressee = target && lower(shownName(world, state, target)).split(' ')[0];
+  const request =
+    (addressee && text.startsWith(addressee + ' ')) ||
+    (addressee && text.startsWith(addressee + ','))
+      ? text.slice(addressee.length).replace(/^[, ]+/, '')
+      : text;
+  if (
+    !state.encounter &&
+    !record.clarification &&
+    target &&
+    target.faction === 'neutral' &&
+    isCreatureVisibleToParty(world, state, target) &&
+    target.locationId === actor.locationId &&
+    regionIdsOf(world, actor).some((id) => regionIdsOf(world, target).includes(id)) &&
+    world.adventure.interactions.some((i) =>
+      i.success.some((c) => c.category === 'escort' && c.npcId === target.entityId),
+    ) &&
+    (/^are you (?:coming with (?:me|us)|joining (?:me|us|my party|our party))[?.!]?$/i.test(
+      request.trim(),
+    ) ||
+      plainRequest(request, [
+        'join my party',
+        'join our party',
+        'join me',
+        'join us',
+        'come with me',
+        'come with us',
+        'come along',
+      ]) === 'request')
+  ) {
+    const name = shownName(world, state, target);
+    if (target.escortedBy === record.actorId)
+      return noRoll('invitation', name + ': "I’m right here. Lead on."', 'converse');
+    if (
+      !target.escortedBy &&
+      escortWilling(world, state, target.entityId) &&
+      !escortRestrained(world, state, target.entityId)
+    )
+      return noRoll('invitation', name + ': "I’m coming with you. Lead on."', 'other', [
+        { category: 'escort', npcId: target.entityId, leaderId: record.actorId },
+      ]);
+  }
+
   // 1. A question about the obvious surroundings, asked of the GM.
   if (!aimsAtCreature && isSurroundingsQuestion(record.text)) {
     const regionId = primaryRegionOf(world, state, actor.entityId);
@@ -953,6 +1005,67 @@ export function localRuling(
   // Beyond a look at the room, a question is the GM's to answer: it never works a mechanism,
   // finds a secret or walks anywhere by itself.
   if (isQuestion(record.text)) return undefined;
+
+  if (!record.clarification && !state.encounter && !NEGATION.test(text)) {
+    const normalize = (s: string) =>
+      lower(s)
+        .trim()
+        .replace(/[.!]+$/, '')
+        .replace(/^okay,? (?:so )?/, '')
+        .replace(/^i[’']?ll /, 'i will ')
+        .replace(/\s+/g, ' ');
+    const phrase = normalize(record.text);
+    const match = availableInteractions(world, state, record.actorId, record.targetIds).filter(
+      (i) => {
+        if (!i.phrases || i.resolution !== 'no-roll') return false;
+        let said = phrase;
+        if ('npc' in i.on) {
+          if (!record.targetIds.includes(i.on.npc)) return false;
+          const name = subjectWords(world, state, i)[0]?.split(' ')[0];
+          if (name && said.startsWith(name + ', ')) said = said.slice(name.length + 2);
+        } else if (!('room' in i.on) || record.targetIds.length) return false;
+        return i.phrases.some((p) => normalize(p) === said);
+      },
+    );
+    if (match.length === 1) {
+      const i = match[0]!;
+      return {
+        rule: 'interaction',
+        decision: {
+          kind: 'resolve_without_roll',
+          interactionId: i.id,
+          purpose: i.purpose,
+          consequences: [],
+          ...(i.text.success ? { narration: i.text.success } : {}),
+        },
+      };
+    }
+  }
+
+  // A simple environmental improvisation. This records what witnesses see, never
+  // damage, an inventory grant or an attack. More complex attempts go to the GM.
+  if (
+    !state.encounter &&
+    !record.clarification &&
+    !record.targetIds.length &&
+    /^(?:i )?(?:pour|spill|dump) (?:some |my |the )?(?:lamp )?oil (?:on|onto|across) (?:the )?(?:floor|ground)[, ]+(?:(?:and |then )*)(?:i )?(?:(?:strike|stirke|light) a match(?:,? (?:and|then) (?:toss|throw|drop) it (?:on|onto|into) (?:the )?(?:oil|puddle|floor|it))|(?:light|ignite) (?:it|the oil)(?: with a match)?|(?:toss|throw|drop) a lit match (?:on|onto|into) (?:it|the oil))[.!]?$/i.test(
+      text.trim(),
+    )
+  ) {
+    const room = primaryRegionOf(world, state, actor.entityId);
+    if (room) {
+      const place = regionName(world, actor.locationId, room);
+      const fact =
+        'Lamp oil caught fire on the floor in the ' + place + '. Smoke began to fill the air.';
+      return noRoll(
+        'improvised-fire',
+        fact + ' The flames are spreading. What do you do?',
+        'other',
+        [{ category: 'narrative-event', subjectIds: [actor.entityId], text: fact }],
+      );
+    }
+  }
+
   // A second action or condition needs adjudication as part of the same request.
   if (
     VERTICAL_PHRASE.test(text) &&
@@ -992,6 +1105,28 @@ export function localRuling(
   if (!aimsAtCreature) {
     const unlocked = keyedUnlock(world, state, record, nearby, text);
     if (unlocked) return unlocked;
+  }
+
+  // A deliberate toggle only closes the named ordinary door. Never convert a question,
+  // negation, complicated action, or a broken aperture into a state change.
+  if (record.intentType === 'interact' && record.targetIds.length === 1 && !record.clarification) {
+    const door = nearby.find((o) => o.id === record.targetIds[0] && o.place.kind === 'door');
+    if (
+      door &&
+      !door.fixed &&
+      door.use !== 'passage' &&
+      !door.mechanism &&
+      stateOf(state, door) === 'open' &&
+      !world.adventure.interactions.some((i) => 'object' in i.on && i.on.object === door.id) &&
+      lower(record.text).trim().replace(/[.!]$/, '') === 'i close the ' + lower(door.name)
+    ) {
+      const plan = approachPlan(world, state, record.actorId, door);
+      if (!plan.ok) return noRoll('close-door', 'You cannot reach it from here.', 'operate');
+      if (!plan.move || !threatNearby(world, state, record.actorId))
+        return noRoll('close-door', 'You close the ' + lower(door.name) + '.', 'operate', [
+          { category: 'environment', objectId: door.id, state: 'closed' },
+        ]);
+    }
   }
 
   // 3. The door the player means: walked to and opened, asked about, or already open (task #86).

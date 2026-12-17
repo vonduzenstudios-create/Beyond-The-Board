@@ -1145,7 +1145,29 @@ export class GmOrchestrator {
     }
     let text: string;
     let source: 'model' | 'held' | 'template';
-    if (held && !heldProblem && (!held.requireAllApplied || context.unapplied === 0)) {
+    // Speak a single confirmed answer verbatim. A second narration pass tends to
+    // repeat the NPC's gesture, invent motives and paraphrase the same fact twice.
+    const answers = context.outcomes.filter((o) => o.kind === 'told');
+    const answer = answers[0];
+    if (
+      this.config.directDialogue &&
+      holder.kind === 'party' &&
+      context.ending.status === 'resolved' &&
+      !context.roll &&
+      !context.unapplied &&
+      !context.interactionText &&
+      context.objectivesCompleted.length === 0 &&
+      answers.length === 1 &&
+      answer &&
+      !answer.private &&
+      context.outcomes.every(
+        (o) => o.kind === 'told' || (o.kind === 'discovery' && !o.private && o.handouts?.length),
+      )
+    ) {
+      text = deterministicSummary({ ...context, outcomes: [answer] });
+      source = 'template';
+      this.port.streamNarration(adjudicationId, holder, text, false);
+    } else if (held && !heldProblem && (!held.requireAllApplied || context.unapplied === 0)) {
       text = held.text;
       source = 'held';
       this.port.streamNarration(adjudicationId, holder, text, false);
@@ -1167,7 +1189,15 @@ export class GmOrchestrator {
       payload: { adjudicationId, text: text.slice(0, 4000), private: holder.kind === 'character' },
     });
     const elapsed = this.clock.now() - shownAt;
-    await sleep(this.clock, Math.max(0, readingTimeMs(text, this.config.pacing) - elapsed));
+    // Interactive clients speak dialogue separately. Never hold movement for a silent
+    // action confirmation, or lock the input for the duration of a long written handout.
+    const duration = readingTimeMs(text, this.config.pacing);
+    const delay = this.config.directDialogue
+      ? source === 'held' && !/["“]/.test(text)
+        ? 0
+        : Math.min(1500, duration)
+      : duration;
+    await sleep(this.clock, Math.max(0, delay - elapsed));
     this.submit({
       id: `adj:${adjudicationId}:narration:complete`,
       type: 'CompletePresentation',

@@ -502,6 +502,11 @@ export function suggestIntent(
   if (question && (verb === 'interact' || verb === 'search') && ASKS_POSSIBILITY.test(lower)) {
     verb = undefined;
   }
+  const commitment =
+    /^(?:okay,? (?:so )?)?(?:[a-z]+,\s*)?(?:i(?:['’]?ll| will)?|we(?:'ll|’ll| will)?) (?:(?:head|go) down (?:to the [a-z]+ )?and look for (?:him|her|them)|(?:decline|refuse) the job|accept(?: the (?:job|quest))?|take (?:it|the job)|bring [a-z]+ home|find [a-z]+)\b/.test(
+      lower,
+    );
+  if (commitment && (partner || targets.some((t) => t.kind === 'creature'))) verb = 'talk';
   const addressing = ADDRESS.test(lower) || verb === 'talk' || (verb && SOCIAL_SKILLS.has(verb));
   if (!targets.some((target) => target.kind === 'creature') && addressing) {
     // "Him", "sir" or a plain question: the person this player is already talking to, or else
@@ -604,7 +609,7 @@ export function currentRegion(view: PlayerView, actor: string | undefined) {
 
 type VisibleObject = PlayerView['objects'][number];
 
-function doorDestination(view: PlayerView, actor: string | undefined, door: VisibleObject) {
+export function doorDestination(view: PlayerView, actor: string | undefined, door: VisibleObject) {
   const here = currentRegion(view, actor);
   if (!here || (door.state !== 'open' && door.state !== 'broken')) return;
   const sides = door.cells.map((cell) => ({
@@ -616,13 +621,27 @@ function doorDestination(view: PlayerView, actor: string | undefined, door: Visi
   if (!other) return;
   return {
     cell: other.cell,
+    regionId: other.id,
     name: view.location?.map.regions.find((r) => r.id === other.id)?.name,
   };
+}
+
+export function objectsHere(view: PlayerView, actor: string | undefined) {
+  const here = currentRegion(view, actor);
+  return view.objects.filter(
+    (o) =>
+      !here ||
+      o.carriedBy === actor ||
+      o.cells.some(
+        (cell) => regionAt(view, { x: cell.col * CELL_UNITS, z: cell.row * CELL_UNITS }) === here,
+      ),
+  );
 }
 
 export function doorAction(view: PlayerView, actor: string | undefined, door: VisibleObject) {
   if (door.state === 'locked') return door.name + ' (locked)';
   if (door.state !== 'open' && door.state !== 'broken') return 'Open ' + door.name;
+  if (door.state === 'open') return 'Close ' + door.name;
   const to = doorDestination(view, actor, door)?.name;
   return to ? 'Go to ' + to + ' via ' + door.name : 'Walk through ' + door.name;
 }
@@ -658,7 +677,7 @@ export interface PlayModel {
   readonly canSkip: ReadonlySignal<boolean>;
   readonly hostNow: () => number;
   readonly toggleTarget: (id: string) => void;
-  readonly useDoor: (id: string, actor?: string) => void;
+  readonly useDoor: (id: string, actor?: string, cross?: boolean) => void;
   readonly declare: () => void;
   readonly answer: () => void;
   readonly rollVirtual: () => void;
@@ -690,7 +709,11 @@ export function createPlayModel(deps: PlayDeps): PlayModel {
   const actorId = computed(() => view()?.you.characterIds[0]);
   const targets = computed(() => {
     const current = view();
-    return current ? targetsIn(current) : [];
+    if (!current) return [];
+    const here = objectsHere(current, actorId.value);
+    return targetsIn(current).filter((t) =>
+      t.kind === 'creature' ? present(current, t.id) : here.some((o) => o.id === t.id),
+    );
   });
   const suggestion = computed(() => {
     const current = view();
@@ -1003,7 +1026,7 @@ export function createPlayModel(deps: PlayDeps): PlayModel {
       chosenTargets.value = target ? [target] : null;
       return true;
     },
-    useDoor(id, actor = actorId.value) {
+    useDoor(id, actor = actorId.value, cross = false) {
       const current = view();
       if (!current || !actor || !current.you.characterIds.includes(actor)) return;
       const door = current.objects.find((o) => o.id === id && o.kind === 'door');
@@ -1012,11 +1035,15 @@ export function createPlayModel(deps: PlayDeps): PlayModel {
         ui.notify(blocked.value ?? 'Use your combat actions during a fight.');
         return;
       }
+      if (!cross && door.use === 'passage') {
+        ui.notify('Walk through the opening or choose a destination.');
+        return;
+      }
       if (door.state === 'locked') {
         ui.notify('Locked. Tell the GM how you want to get through.');
         return;
       }
-      if (door.state === 'open' || door.state === 'broken') {
+      if (cross || door.state === 'broken') {
         const destination = doorDestination(current, actor, door)?.cell;
         if (!destination) {
           ui.notify('Walk closer to the doorway to cross it.');
@@ -1025,13 +1052,17 @@ export function createPlayModel(deps: PlayDeps): PlayModel {
         deps.submit({ type: 'MoveCharacter', payload: { characterId: actor, destination } });
         return;
       }
+      if (door.state === 'open' && door.cells.length !== 2) return;
       deps.submit({
         type: 'DeclareIntent',
         payload: {
           actorId: actor,
           intentType: 'interact',
           targetIds: [id],
-          text: 'I open the ' + door.name.toLowerCase() + '.',
+          text:
+            (door.state === 'open' ? 'I close the ' : 'I open the ') +
+            door.name.toLowerCase() +
+            '.',
         },
       });
     },

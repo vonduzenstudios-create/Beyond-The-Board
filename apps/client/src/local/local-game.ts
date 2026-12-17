@@ -81,7 +81,7 @@ export function startLocalGame(
       delay: (ms) => browserClock.after(ms).done,
     }),
     clock: browserClock,
-    config: gmConfig,
+    config: { ...gmConfig, directDialogue: true },
     // The mock is free; the ledger still runs so local play exercises the same path as the server.
     spend: new SpendLedger(memorySpendStore(), SpendLimitsSchema.parse({}), sessionId, Date.now),
     onError: (error, where) => console.error('[btb] GM error', where, error),

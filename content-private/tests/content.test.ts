@@ -99,7 +99,7 @@ describe('The Ratcatcher module', () => {
     const sizes: Record<string, number> = {};
     for (const richness of ['full', 'lean'] as const) {
       const { t, gm } = table('aldric', richness);
-      await new Steps(t, gm).act('I tell Mabel I will bring Edmund home.', 'talk', ['mabel']);
+      await new Steps(t, gm).act('Mabel, how did the trouble begin?', 'talk', ['mabel']);
       expect(gm.ruled.length).toBeGreaterThan(0);
       sizes[richness] = JSON.stringify(gm.ruled[0]).length;
     }

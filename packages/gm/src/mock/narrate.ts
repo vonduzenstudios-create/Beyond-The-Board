@@ -49,7 +49,8 @@ export function mockNarration(context: NarrationContext, notes: MockNotes = {}):
       .filter((paragraph) => paragraph.length > 0)
       .join('\n\n');
 
-  if (!concise) lead.push(say(voice.opener, 'opener'));
+  const conversation = context.intent.type === 'talk';
+  if (!concise && !conversation) lead.push(say(voice.opener, 'opener'));
 
   if (context.ending.reason === 'declined') {
     result.push(context.declineReason ?? say(voice.decline, 'decline'));
@@ -105,7 +106,7 @@ export function mockNarration(context: NarrationContext, notes: MockNotes = {}):
   }
   if (context.objectivesCompleted.length > 0) end.push(say(voice.objective, 'objective'));
   if (context.adventureEnding) end.push(context.adventureEnding);
-  end.push(say(voice.closer, 'closer'));
+  if (!conversation) end.push(say(voice.closer, 'closer'));
   return paragraphs();
 }
 

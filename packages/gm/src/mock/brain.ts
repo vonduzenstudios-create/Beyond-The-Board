@@ -1311,6 +1311,10 @@ const REQUEST = {
   // the person spoken to comes with the speaker ("come with me"), or the speaker offers to take
   // them ("let me take you home").
   come: [
+    'join my party',
+    'join our party',
+    'join me',
+    'join us',
     'come with me',
     'come with us',
     'come along',

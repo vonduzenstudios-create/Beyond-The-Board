@@ -18,10 +18,23 @@ import { ConditionSchema, type Condition } from './conditions';
 export const FactionSchema = z.enum(['party', 'hostile', 'neutral']);
 export type Faction = z.infer<typeof FactionSchema>;
 
+const CellTuple = z.tuple([z.number().int().nonnegative(), z.number().int().nonnegative()]);
+
 export const LocationSchema = z.object({
   id: ContentIdSchema,
   name: NonEmptyTextSchema,
   map: MapDefinitionSchema,
+  /** A short connector between floors. Each landing is reached by ordinary validated movement. */
+  stairs: z
+    .array(
+      z.strictObject({
+        via: ContentIdSchema,
+        from: ContentIdSchema,
+        landing: CellTuple,
+        label: NonEmptyTextSchema,
+      }),
+    )
+    .optional(),
 });
 export type LocationDefinition = z.infer<typeof LocationSchema>;
 
@@ -221,8 +234,6 @@ export const PlacementSchema = z.object({
 });
 export type Placement = z.infer<typeof PlacementSchema>;
 
-const CellTuple = z.tuple([z.number().int().nonnegative(), z.number().int().nonnegative()]);
-
 /**
  * A working control of an object that anyone who knows it is there can use, with no roll: an
  * authored story beat played locally (docs/AI_GM_SPEC.md, "Authored beats"). Using it sets the
@@ -268,6 +279,8 @@ export const InteractiveObjectSchema = z.object({
   state: ObjectStateSchema,
   /** Server-only. Creatures (placement ids) who carry a key to it. */
   keyHolders: z.array(ContentIdSchema).default([]),
+  /** Optional public action for readable features and openings without a swinging door. */
+  use: z.enum(['read', 'passage']).optional(),
   /** Other words players use for it ("seam", "stone door"), lower case. */
   aliases: z.array(NonEmptyTextSchema).default([]),
   /**
@@ -405,6 +418,8 @@ export const InteractionSchema = z.object({
   label: NonEmptyTextSchema,
   /** Plain verbs and nouns that recognize an obvious action locally, lower case. Never required. */
   words: z.array(NonEmptyTextSchema).default([]),
+  /** Unambiguous full sentences for an authored response. Never substring matched. */
+  phrases: z.array(NonEmptyTextSchema).max(32).optional(),
   /** Server-only: when the interaction is available. Always, if omitted. */
   requires: ConditionSchema.optional(),
   /** What the actor is doing (ADR 0023), for the roll and the record. Never a question. */
@@ -499,6 +514,13 @@ export const EncounterSchema = z.strictObject({
   locationId: ContentIdSchema,
   /** Placed creatures that fight the party, each with combat numbers. */
   foes: z.array(ContentIdSchema).min(1).max(12),
+  /** Entering the guarded area while this state holds provokes the encounter. */
+  approach: z
+    .strictObject({
+      cells: z.array(CellTuple).min(1),
+      when: z.tuple([ContentIdSchema, ContentIdSchema]),
+    })
+    .optional(),
   /**
    * When the foes give up: once at least this share of them is down, the rest flee toward the
    * region on their turns, and each that reaches it leaves the scene. One still cornered fights.

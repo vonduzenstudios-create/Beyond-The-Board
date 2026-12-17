@@ -27,6 +27,8 @@ export interface DirectorDeps {
   readonly engine: SpeechEngine | undefined;
   readonly settings: SettingsStore;
   readonly recordings?: boolean;
+  /** During play, voice only authored room introductions and the speakers at the table. */
+  readonly dialogueOnly?: boolean;
   /** How long to wait for the browser to list its voices before calling them missing. */
   readonly voiceWaitMs?: number;
 }
@@ -330,7 +332,9 @@ export class SpeechDirector implements VoiceModel {
     }
     const { lines, groups } = plan(stream.text, final, this.castFor(adjudicationId), stream.spoken);
     stream.spoken = groups;
-    this.player.enqueue(lines.map((line) => this.job(`narration-${adjudicationId}`, line)));
+    const replies = this.deps.dialogueOnly ? lines.filter((line) => line.speaker !== null) : lines;
+    if (replies.length)
+      this.player.enqueue(replies.map((line) => this.job(`narration-${adjudicationId}`, line)));
   }
 
   /**
@@ -352,7 +356,8 @@ export class SpeechDirector implements VoiceModel {
     if (!speak) return;
     for (const entry of rooms) {
       if (entry.item.kind !== 'room') continue;
-      const { lines } = plan(entry.item.text, true, this.castFor(0));
+      if (this.deps.dialogueOnly && entry.item.mode !== 'first') continue;
+      const { lines } = plan(entry.item.spoken ?? entry.item.text, true, this.castFor(0));
       this.player?.enqueue(lines.map((line) => this.job(`room-${entry.seq}`, line)));
     }
   }

@@ -132,6 +132,7 @@ function moveEvents(
   mover: CreatureRecord,
   destination: GridCell,
   turnId: number | undefined,
+  allowStairs = true,
 ): HandlerOutcome {
   const size = footprintCells(requireTemplate(world, mover.templateId).size);
   const notNow = combatMoveProblem(world, state, mover, undefined, turnId);
@@ -195,6 +196,39 @@ function moveEvents(
     // fight everyone moves on their own turn instead.
     if (!state.encounter) {
       events.push(...followEvents(world, state, applyPending(state, events), mover.entityId));
+    }
+  }
+  // Resolve both legs atomically. Only the first leg can reveal the far landing, and
+  // each leg must pass occupancy, visibility, walls and companion following.
+  const stairs = world.locations.get(mover.locationId)?.definition.stairs;
+  if (allowStairs && stairs && mover.faction === 'party') {
+    const via = regionIdsOf(world, { ...mover, position: to });
+    // A cross-map click can approach the connector from a different room than it started in.
+    const flights = stairs.filter((s) => via.includes(s.via));
+    const entry =
+      flights.length &&
+      [start, ...path.cells]
+        .reverse()
+        .map((cell) => known.regions[regionIndexAt(known, cell)]?.id)
+        .find((id) => id && !via.includes(id));
+    const flight = flights.find((s) => entry === s.from);
+    if (flights.length && !flight)
+      return reject('unreachable', 'Choose a landing at the top or bottom of the stairs.');
+    if (flight) {
+      const middle = applyPending(state, events);
+      const [col, row] = flight.landing;
+      const finish = moveEvents(
+        world,
+        middle,
+        middle.creatures[mover.entityId]!,
+        { col, row },
+        turnId,
+        false,
+      );
+      if (!finish.ok && state.encounter) return finish;
+      if (!finish.ok)
+        return reject('unreachable', 'The stairs are blocked. Clear the landing first.');
+      events.push(...finish.events);
     }
   }
   return accept(...events);

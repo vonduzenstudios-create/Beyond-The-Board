@@ -435,7 +435,25 @@ function checkAdventure(
   for (const location of adventure.locations) {
     const mapProblems = validateMapDefinition(location.map);
     for (const message of mapProblems) problems.push({ path: `${path}/${location.id}`, message });
-    if (mapProblems.length === 0) maps.set(location.id, buildGridMap(location.map));
+    if (mapProblems.length === 0) {
+      const map = buildGridMap(location.map);
+      maps.set(location.id, map);
+      for (const {
+        from,
+        via,
+        landing: [col, row],
+      } of location.stairs ?? []) {
+        if (
+          !isFloor(map, { col, row }) ||
+          from === via ||
+          ![from, via].every((id) => map.regions.some((r) => r.id === id))
+        )
+          problems.push({
+            path,
+            message: 'Stairs require two distinct regions and a landing on floor.',
+          });
+      }
+    }
   }
   const entityIds = new Set<string>();
   const occupied = new Map<string, string>();
@@ -514,6 +532,18 @@ function checkEncounters(
     const map = maps.get(encounter.locationId);
     if (!adventure.locations.some((location) => location.id === encounter.locationId)) {
       problems.push({ path: at, message: `unknown location "${encounter.locationId}"` });
+    }
+    if (encounter.approach) {
+      const [id, value] = encounter.approach.when;
+      if (
+        !adventure.state.some((s) => s.id === id && s.values.includes(value)) ||
+        (map && encounter.approach.cells.some(([col, row]) => !isFloor(map, { col, row })))
+      ) {
+        problems.push({
+          path: at,
+          message: 'Encounter approach requires floor cells and a known state value.',
+        });
+      }
     }
     for (const foe of encounter.foes) {
       const placement = placements.get(foe);

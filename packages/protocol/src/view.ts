@@ -86,6 +86,7 @@ export const ObjectViewSchema = z.object({
   /** A door sits between two cells; a feature in one. */
   cells: z.array(GridCellSchema).min(1).max(2),
   kind: z.enum(['door', 'feature']),
+  use: z.enum(['read', 'passage']).optional(),
   /** Who carries it, when someone does (ADR 0023); `cells` are then where they stand. */
   carriedBy: ContentIdSchema.optional(),
 });
@@ -173,6 +174,7 @@ export const TranscriptItemSchema = z.discriminatedUnion('kind', [
     regionName: z.string(),
     /** First entry, a changed room on return, or a description the player asked for. */
     mode: z.enum(['first', 'changed', 'requested']),
+    spoken: z.string().optional(),
     text: z.string(),
   }),
   /**
@@ -303,6 +305,10 @@ export const PlayerViewSchema = z.object({
     id: ContentIdSchema,
     name: z.string(),
     map: MapViewSchema,
+    /** Available floor changes, only after both the approach and stairs are visible. */
+    stairs: z
+      .array(z.object({ from: ContentIdSchema, via: ContentIdSchema, label: z.string() }))
+      .optional(),
   }),
   creatures: z.array(CreatureViewSchema),
   objects: z.array(ObjectViewSchema),
