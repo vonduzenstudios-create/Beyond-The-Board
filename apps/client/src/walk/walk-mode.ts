@@ -77,19 +77,25 @@ export class WalkMode {
         background: unknown;
       }
     | undefined;
+  private mouseLook = false;
   private drag: { id: number; x: number; y: number; travel: number; lock: boolean } | undefined;
   private readonly hint: HTMLDivElement;
 
   constructor(private readonly deps: WalkModeDeps) {
     window.addEventListener('keydown', this.onKeyDown, { capture: true });
     window.addEventListener('keyup', this.onKeyUp, { capture: true });
-    window.addEventListener('blur', () => this.clearInput());
+    window.addEventListener('blur', () => {
+      this.clearInput();
+      this.releaseMouse();
+    });
+    deps.canvas.addEventListener('mousemove', this.onMouseMove);
     deps.canvas.addEventListener('pointerdown', this.onPointerDown);
     window.addEventListener('pointermove', this.onPointerMove);
     window.addEventListener('pointerup', this.onPointerUp);
     window.addEventListener('pointercancel', () => (this.drag = undefined));
     document.addEventListener('pointerlockchange', () => {
-      if (!this.walking && this.locked) document.exitPointerLock();
+      if (!this.locked) this.mouseLook = false;
+      else if (!this.mouseLook) document.exitPointerLock();
       this.drag = undefined;
     });
     this.hint = document.createElement('div');
@@ -170,7 +176,9 @@ export class WalkMode {
     world.sync(view, character.entityId);
     scene.board.setCreatureHidden(character.entityId);
     this.applySky(world);
-    this.hint.textContent = `Walking as ${character.name}. WASD to move, Shift to hurry, drag or arrows to look. Outside combat, click for mouse look, Esc to release. Shift-click to select. F to return.`;
+    // Request capture synchronously while F still carries the browser's user activation.
+    if (!view.encounter) this.startMouseLook();
+    this.hint.textContent = `Walking as ${character.name}. WASD to move, Shift to hurry. Mouse look outside combat. Esc frees cursor, click to resume. Drag or arrows to look. Shift-click to select. F to return.`;
     this.hint.style.display = 'block';
   }
 
@@ -180,7 +188,7 @@ export class WalkMode {
     this.pending = undefined;
     this.walking = false;
     this.clearInput();
-    if (this.locked) document.exitPointerLock();
+    this.releaseMouse();
     const { scene } = this.deps;
     const world = scene.worldPresentation;
     world?.setWalking(false);
@@ -211,7 +219,7 @@ export class WalkMode {
       this.exit();
       return;
     }
-    if (view.encounter && this.locked) document.exitPointerLock();
+    if (view.encounter || typing(document.activeElement) || ui.helpOpen.value) this.releaseMouse();
     const turn = view.encounter?.turn;
     if (
       this.turnId !== turn?.turnId ||
@@ -387,7 +395,7 @@ export class WalkMode {
     }
     if (!this.walking) return;
     if (key === 'escape') {
-      if (this.locked) document.exitPointerLock();
+      if (this.mouseLook || this.locked) this.releaseMouse();
       else this.exit();
     } else if (key.startsWith('arrow')) {
       this.looking.add(key);
@@ -448,33 +456,51 @@ export class WalkMode {
     if (!this.walking || !drag || drag.id !== e.pointerId) return;
     this.drag = undefined;
     if (drag.lock && drag.travel <= 5 && !this.deps.ui.view.value?.encounter) {
-      if (!this.deps.canvas.requestPointerLock) {
-        this.deps.ui.notify('Drag to look around.');
-        return;
-      }
-      try {
-        this.deps.canvas
-          .requestPointerLock()
-          ?.catch(() => this.deps.ui.notify('Drag to look around.'));
-      } catch {
-        this.deps.ui.notify('Drag to look around.');
-      }
+      this.startMouseLook();
     }
   };
 
-  private readonly onPointerMove = (e: PointerEvent): void => {
-    if (!this.walking) return;
-    let dx = e.movementX,
-      dy = e.movementY;
-    if (!this.locked) {
-      const d = this.drag;
-      if (!d || d.id !== e.pointerId) return;
-      dx = e.clientX - d.x;
-      dy = e.clientY - d.y;
-      d.x = e.clientX;
-      d.y = e.clientY;
-      d.travel += Math.abs(dx) + Math.abs(dy);
+  private startMouseLook(): void {
+    this.mouseLook = true;
+    // Sandboxed browsers can deny capture. Hovering the canvas still turns the eye
+    // until Escape, without requiring a button or following the cursor over the UI.
+    try {
+      this.deps.canvas.requestPointerLock?.()?.catch(() => {});
+    } catch {
+      // Older browsers may throw synchronously. Use the same hover fallback.
     }
-    this.walker.look(-dx * LOOK_RADIANS_PER_PIXEL, -dy * LOOK_RADIANS_PER_PIXEL);
+  }
+
+  private releaseMouse(): void {
+    this.mouseLook = false;
+    if (this.locked) document.exitPointerLock();
+  }
+
+  private readonly onMouseMove = (e: MouseEvent): void => {
+    if (
+      !this.walking ||
+      !this.mouseLook ||
+      this.drag ||
+      this.deps.ui.view.value?.encounter ||
+      typing(document.activeElement) ||
+      this.deps.ui.helpOpen.value
+    )
+      return;
+    this.lookBy(e.movementX, e.movementY);
   };
+
+  private readonly onPointerMove = (e: PointerEvent): void => {
+    const d = this.drag;
+    if (!this.walking || this.locked || !d || d.id !== e.pointerId) return;
+    const dx = e.clientX - d.x;
+    const dy = e.clientY - d.y;
+    d.x = e.clientX;
+    d.y = e.clientY;
+    d.travel += Math.abs(dx) + Math.abs(dy);
+    this.lookBy(dx, dy);
+  };
+
+  private lookBy(dx: number, dy: number): void {
+    this.walker.look(-dx * LOOK_RADIANS_PER_PIXEL, -dy * LOOK_RADIANS_PER_PIXEL);
+  }
 }

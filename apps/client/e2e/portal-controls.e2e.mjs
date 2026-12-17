@@ -89,6 +89,15 @@ try {
     assert.ok(!last.equals(next), gesture + ' left the map still');
     last = next;
   }
+  await page.keyboard.down('Shift');
+  await page.mouse.move(490, 458);
+  await page.mouse.down();
+  await page.mouse.move(490, 540, { steps: 5 });
+  await page.mouse.up();
+  await page.keyboard.up('Shift');
+  assert.ok(fixed.equals(await hall()), 'Shift tilt moved the tavern');
+  const tilted = await town();
+  assert.ok(!last.equals(tilted), 'Shift tilt left the map still');
   await page.keyboard.press('t');
   const painted = () =>
     page.evaluate(
@@ -105,32 +114,40 @@ try {
   assert.ok(!fixed.equals(await hall()), 'T did not change the view');
   await page.keyboard.press('f');
   await page.locator('.walk-hint').waitFor();
-  const facing = await town();
-  await drag('left');
-  assert.ok(!facing.equals(await town()), 'first-person drag did not look around');
-  await page.mouse.click(486, 397);
   await page.waitForFunction(
     () => document.pointerLockElement === document.querySelector('#scene'),
     null,
     { timeout: 4500 },
   );
+  await painted();
+  const facing = await town();
+  await page.mouse.move(620, 465, { steps: 4 });
+  await painted();
+  assert.ok(!facing.equals(await town()), 'moving the mouse after F did not look around');
   await page.keyboard.press('Escape');
   await page.waitForFunction(() => !document.pointerLockElement);
   assert.ok(
     await page.locator('.walk-hint').isVisible(),
     'releasing the mouse also closed first person',
   );
+  const released = await town();
+  await drag('left');
+  assert.ok(!released.equals(await town()), 'first-person drag did not look around after Esc');
   await page.keyboard.press('f');
   await page.locator('.walk-hint').waitFor({ state: 'hidden' });
   await painted();
   assert.ok(overhead.equals(await rail()), 'F lost the overhead framing');
   await page.keyboard.press('t');
   assert.ok(fixed.equals(await hall()), 'T did not restore the seat');
-  assert.ok(last.equals(await town()), 'returning moved the map');
+  assert.ok(tilted.equals(await town()), 'returning lost the tilt');
+  await page.keyboard.press('Home');
+  assert.ok(last.equals(await town()), 'Home did not level the map');
   await button(/^Reset board$/i).click();
   assert.ok(home.equals(await town()), 'Reset did not recenter the map');
   assert.deepEqual(errors, []);
-  console.info('PASS ' + mode + ': Aldric, pan, turn, zoom, overhead, walk, return, reset');
+  console.info(
+    'PASS ' + mode + ': Aldric, pan, turn, zoom, tilt, overhead, click-free look, return, reset',
+  );
 } finally {
   await browser.close();
 }

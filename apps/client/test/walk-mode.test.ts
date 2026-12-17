@@ -17,7 +17,7 @@ import { afterEach, it, expect, vi } from 'vitest';
 import { GameClient } from '../src/net/game-client';
 import { WalkMode } from '../src/walk/walk-mode';
 afterEach(() => vi.unstubAllGlobals());
-function table(combat = false) {
+function table(combat = false, requestPointerLock?: () => Promise<void>) {
   const result = loadContent(roomsRawContent());
   if (!result.ok) throw new Error(result.problems.map((p) => p.message).join('\n'));
   const world = createWorld(result.bundle, 'test-rooms');
@@ -75,7 +75,11 @@ function table(combat = false) {
     },
     ui,
   );
-  const target = Object.assign(new EventTarget(), { focus: vi.fn(), setPointerCapture: vi.fn() });
+  const target = Object.assign(new EventTarget(), {
+    focus: vi.fn(),
+    setPointerCapture: vi.fn(),
+    requestPointerLock,
+  });
   const cancelPress = vi.fn();
   vi.stubGlobal('window', target);
   vi.stubGlobal('document', {
@@ -142,6 +146,34 @@ function table(combat = false) {
       receive(JSON.stringify({ type: 'command-result', commandId: sent[0]!.id, outcome })),
   };
 }
+function moveMouse(t: ReturnType<typeof table>) {
+  const q = t.scene.camera.quaternion.clone();
+  t.target.dispatchEvent(Object.assign(new Event('mousemove'), { movementX: 50, movementY: 0 }));
+  t.frames(1);
+  return t.scene.camera.quaternion.angleTo(q);
+}
+
+it('looks without a press even if capture is denied, then frees the pointer on Escape', async () => {
+  const request = vi.fn().mockRejectedValue(new Error('denied'));
+  const t = table(false, request);
+  await Promise.resolve();
+  expect(request).toHaveBeenCalledOnce();
+  expect(moveMouse(t)).toBeCloseTo(50 * 0.00356);
+  t.target.dispatchEvent(Object.assign(new Event('keydown'), { key: 'Escape' }));
+  expect(t.walk.active).toBe(true);
+  expect(moveMouse(t)).toBeCloseTo(0);
+  expect(t.sent).toHaveLength(1);
+  t.walk.exit();
+});
+
+it('leaves the mouse available for combat targeting on entry', () => {
+  const request = vi.fn();
+  const t = table(true, request);
+  expect(request).not.toHaveBeenCalled();
+  expect(moveMouse(t)).toBeCloseTo(0);
+  t.walk.exit();
+});
+
 it('reserves a mouse-look click without pointer lock support and allows Shift-click picking', () => {
   const t = table();
   const down = (shiftKey: boolean) =>

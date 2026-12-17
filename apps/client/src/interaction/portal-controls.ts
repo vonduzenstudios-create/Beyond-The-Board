@@ -33,7 +33,7 @@ function controlKey(e: KeyboardEvent): string {
   return e.key === '+' ? '=' : e.key === '_' ? '-' : e.key.toLowerCase();
 }
 
-/** Hearth's desktop controls. Only a deliberate tilt or a view change moves the eye.
+/** Hearth's desktop controls. The seat and overhead cameras stay fixed during map gestures.
  * Map positions are local to the well, independent of the player's seat and session. */
 export class PortalControls {
   private readonly ray = new Raycaster();
@@ -41,8 +41,8 @@ export class PortalControls {
   private drag:
     { id: number; x: number; y: number; moving: boolean; pivot: Vector3 | undefined } | undefined;
   private overhead = false;
-  private tilt = 90;
-  private lift = 0;
+  private overheadPitch = 0;
+  private seatPitch = 0;
   private aspect = 0;
   private sceneId: string | undefined;
   private readonly defaultLens: { near: number; far: number; fov: number };
@@ -73,7 +73,8 @@ export class PortalControls {
     return this.scene.worldPresentation && this.ready();
   }
 
-  suspend(): void {
+  suspend(levelBoard = false): void {
+    if (levelBoard) this.scene.worldPresentation?.boardAnchor.rotation.set(0, 0, 0);
     this.drag = undefined;
     this.keys.clear();
     this.cancelPress();
@@ -85,7 +86,7 @@ export class PortalControls {
   }
 
   detach(): void {
-    this.suspend();
+    this.suspend(true);
     const world = this.scene.worldPresentation;
     if (world) {
       const { center, depth } = world.manifest.hall.portal;
@@ -101,7 +102,7 @@ export class PortalControls {
     this.sceneId = world.activeSceneId;
     if (reset) {
       this.overhead = false;
-      this.lift = 0;
+      this.seatPitch = 0;
     }
     if (reset || newScene) this.center(world);
     this.frame(world);
@@ -115,7 +116,7 @@ export class PortalControls {
   }
 
   private center(world: WorldPresentation): void {
-    this.tilt = 90;
+    this.overheadPitch = 0;
     const { board } = this.scene;
     const id = this.character();
     const focus = id && board.creatureFramePosition(id);
@@ -135,38 +136,22 @@ export class PortalControls {
     this.aspect = camera.aspect;
     Object.assign(camera, this.defaultLens);
     if (this.overhead) {
-      // Fit the projected octagon, including the wider near corners after a tilt.
-      const angle = this.tilt * DEG;
-      const s = Math.sin(angle),
-        c = Math.cos(angle);
+      // Fit the glass. Only the board beneath it can tilt.
       const edge = portal.apothem;
-      const range = edge * Math.max(5.13, 5.45 / camera.aspect, 5.17 * s + 1.25);
-      const high = (edge * s) / (range + c * edge),
-        low = (-edge * s) / (range - c * edge);
-      const width = edge / (range - c * edge * Math.tan(Math.PI / 8));
+      const range = edge * Math.max(6.42, 5.45 / camera.aspect);
       const view = this.viewport();
-      const half =
-        Math.max((high - low) / (2 * view.height), width / (camera.aspect * view.width)) / 0.97;
-      camera.position.set(x, y + range * s, z + range * c);
-      camera.rotation.set(-angle, 0, 0, 'YXZ');
+      const half = edge / (range * Math.min(view.height, camera.aspect * view.width) * 0.97);
+      camera.position.set(x, y + range, z);
+      camera.rotation.set(-Math.PI / 2, 0, 0, 'YXZ');
       camera.fov = (2 * Math.atan(half)) / DEG;
       // Look past the ceiling and near wall of the enclosing hall.
-      camera.near = range - edge * (1.1 * c + 0.55);
+      camera.near = range - edge * 0.55;
       camera.updateProjectionMatrix();
       camera.projectionMatrix.elements[8] = 1 - view.width;
-      camera.projectionMatrix.elements[9] = (high + low) / 2 / half + 1 - view.height;
+      camera.projectionMatrix.elements[9] = 1 - view.height;
       camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
     } else {
-      const delta = new Vector3(...seat.eye).sub(new Vector3(x, y, z));
-      const start = Math.atan2(delta.y, Math.hypot(delta.x, delta.z));
-      const angle = clamp(start + this.lift, 12.8 * DEG, 64 * DEG);
-      this.lift = angle - start;
-      const range = delta.length() + Math.max(0, Math.sin(angle) - Math.sin(start)) * 0.81;
-      delta
-        .setY(0)
-        .setLength(range * Math.cos(angle))
-        .setY(range * Math.sin(angle));
-      camera.position.set(x, y, z).add(delta);
+      camera.position.set(...seat.eye);
       camera.lookAt(...seat.target);
       camera.fov = clamp((2 * Math.atan(0.78 / camera.aspect)) / DEG, 53, 92);
       camera.updateProjectionMatrix();
@@ -175,22 +160,27 @@ export class PortalControls {
     this.alignWell(world);
   }
 
-  /** Project the map's focal height through the middle of the glass at any seat angle. */
+  /** Pitch the whole diorama about the focal height seen through the centre of the glass.
+   * Yaw, pan and zoom stay local to this frame. The mask and the hall are its siblings. */
   private alignWell(world: WorldPresentation): void {
     const { camera, board } = this.scene;
-    const { center, depth } = world.manifest.hall.portal;
+    const { center, depth, apothem } = world.manifest.hall.portal;
+    const pitch = this.overhead ? this.overheadPitch : this.seatPitch;
     const scale = board.root.scale.x;
-    const below = Math.max(
-      depth,
-      (3.81 * world.manifest.hall.portal.apothem) / 8.777,
-      4.25 * scale,
-    );
-    const k = (below - 1.856 * scale) / (camera.position.y - center[1]);
-    world.boardAnchor.position.set(
-      center[0] - (camera.position.x - center[0]) * k,
-      center[1] - below,
-      center[2] - (camera.position.z - center[2]) * k,
-    );
+    const focus = 1.856 * scale;
+    // Keep the raised edge clear of the overhead camera's ceiling cut.
+    const clearance = this.overhead
+      ? apothem * (Math.abs(Math.tan(pitch)) - 0.55) + (4.25 * scale) / Math.cos(pitch)
+      : 0;
+    const below = Math.max(depth, (3.81 * apothem) / 8.777, 4.25 * scale, clearance);
+    const anchor = world.boardAnchor;
+    const right = new Vector3(1, 0, 0).applyQuaternion(camera.quaternion);
+    anchor.setRotationFromAxisAngle(right, pitch);
+    const eye = camera.position.clone().sub(new Vector3(...center));
+    anchor.position
+      .set(...center)
+      .addScaledVector(eye, -(below - focus) / eye.y)
+      .addScaledVector(new Vector3(0, 1, 0).applyQuaternion(anchor.quaternion), -focus);
   }
 
   private ground(x: number, y: number, clip = false): Vector3 | undefined {
@@ -203,10 +193,15 @@ export class PortalControls {
     );
     if (clip && board.portalMask && !this.ray.intersectObject(board.portalMask, false).length)
       return;
-    const anchor = world.boardAnchor.position;
-    return this.ray.ray
-      .intersectPlane(new Plane(new Vector3(0, 1, 0), -anchor.y), new Vector3())
-      ?.sub(anchor);
+    const anchor = world.boardAnchor;
+    anchor.updateWorldMatrix(true, false);
+    // Leave the world ray intact for mesh hits. Intersect y=0 in the tilted frame.
+    return (
+      this.ray.ray
+        .clone()
+        .applyMatrix4(anchor.matrixWorld.clone().invert())
+        .intersectPlane(new Plane(new Vector3(0, 1, 0), 0), new Vector3()) ?? undefined
+    );
   }
 
   private landmark(x: number, y: number): Vector3 {
@@ -214,6 +209,7 @@ export class PortalControls {
     const ground = this.ground(x, y, true);
     if (!ground || !world) return new Vector3();
     // Only on grab. A hidden roof or unrevealed room must never influence the pivot.
+    board.mapFrame.updateWorldMatrix(true, true);
     const surfaces: Mesh[] = [];
     board.mapFrame.traverseVisible((obj) => {
       if (!(obj instanceof Mesh)) return;
@@ -222,7 +218,7 @@ export class PortalControls {
       if (materials.some((m) => m.visible && !m.transparent)) surfaces.push(surface);
     });
     const hit = this.ray.intersectObjects(surfaces, false)[0];
-    return hit ? hit.point.sub(world.boardAnchor.position) : ground;
+    return hit ? world.boardAnchor.worldToLocal(hit.point) : ground;
   }
 
   private pan(dx: number, dz: number): void {
@@ -261,9 +257,21 @@ export class PortalControls {
   }
 
   private angle(degrees: number, reset = false): void {
-    if (this.overhead) this.tilt = reset ? 90 : clamp(this.tilt + degrees, 29, 90);
-    else this.lift = reset ? 0 : this.lift + degrees * DEG;
-    this.frame(this.scene.worldPresentation!);
+    const world = this.scene.worldPresentation!;
+    if (this.overhead) {
+      this.overheadPitch = reset
+        ? 0
+        : clamp(this.overheadPitch + degrees * DEG, -40 * DEG, 40 * DEG);
+    } else {
+      const { seat, portal } = world.manifest.hall;
+      const eye = new Vector3(...seat.eye).sub(new Vector3(...portal.center));
+      const elevation = Math.atan2(eye.y, Math.hypot(eye.x, eye.z));
+      // Keep the sightline above the ground even at the shallow end.
+      this.seatPitch = reset
+        ? 0
+        : clamp(this.seatPitch + degrees * DEG, 12.8 * DEG - elevation, 64 * DEG - elevation);
+    }
+    this.alignWell(world);
   }
 
   private readonly down = (e: PointerEvent): void => {
@@ -326,7 +334,7 @@ export class PortalControls {
     if (key === 't') {
       if (!e.repeat) {
         this.overhead = !this.overhead;
-        this.tilt = 90;
+        this.overheadPitch = 0;
         this.frame(this.scene.worldPresentation!);
       }
     } else if (key === 'r') this.reset();

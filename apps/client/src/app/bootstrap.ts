@@ -285,7 +285,7 @@ export async function bootstrap({
     ui,
     client,
     canvas,
-    onModeChange: () => portal.suspend(),
+    onModeChange: () => portal.suspend(walk.active),
     cancelPress: pointer.cancelPress,
   });
   wireXrMode({
