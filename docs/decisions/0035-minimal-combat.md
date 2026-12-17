@@ -1,0 +1,140 @@
+# ADR 0035: Minimal combat for the first playable slice
+
+Status: **Accepted** (owner goal for the first playable slice, task #95, approved by Matthew on
+2026-12-16 23:34Z: "have a mock combat"). Implemented for slice part S4: one authored fight with
+Initiative, turns, movement, the Attack action, damage and Hit Points, enemy tactics and an end.
+Date: 2026-12-16
+
+## Context
+
+The first playable slice ends its quest's opening with a small fight: the hero and the escorted
+companion against two giant rats in an adventure's cellar. The engine had positions, paths,
+manual and virtual dice (ADR 0019), derived attack numbers (C3c), Armor Class (C2a) and a record
+of Hit Points spent (C5b, ADR 0032), but nothing to start a fight, order turns, limit movement,
+roll an attack or deal damage. The full combat system (phase 7: reactions, conditions, spells,
+cover, death saves) is far larger. The slice needs a fight that is correct as far as it goes,
+validated by the session like every other consequence, and honest about what it leaves out.
+
+## Decision
+
+1. **Encounters are authored.** An adventure lists `encounters`: id, name, location, foes (placed
+   entity ids, one encounter each), an optional `retreat` rule (`whenDownAtLeastPercent`,
+   `toRegion`), optional `onEnd` (declared state to set for chosen outcomes, only along allowed
+   transitions), GM notes and provenance. The bundle checks every reference. Combatants are the
+   foes plus every standing creature with combat numbers in the location on the party's side:
+   party characters and NPCs escorted by one of them.
+2. **Combat numbers come from one place.** `combatProfile(template, catalog)` in `content`: a
+   built character derives AC, Hit Point maximum, Initiative, Speed and weapon attacks from its
+   character section (C1 to C3); any other creature needs a `combat` stat block (AC, Hit Points,
+   Initiative, attacks with bonus, reach or range, average damage, pack Advantage), with
+   values as written. A template may not have both.
+3. **Session-owned, command → validation → events → reducer.** New commands: `StartEncounter`
+   (a player for their own character, or the GM), `CombatAttack`, `CombatDash`, `EndTurn`,
+   `RollCombat`, `EndEncounter` (host or GM: ends it as `stopped`) and the system's
+   `AutoRollCombat`. Attacking a foe outside a fight starts that foe's encounter (aggression rolls
+   Initiative). Events record every roll with its dice and modifiers, so replay reproduces the
+   fight without the RNG. State keeps one `encounter` record and the list of ended ones; an ended
+   encounter never restarts.
+4. **The session waits only on players.** Player-controlled creatures roll their own Initiative,
+   attacks and damage through the existing roll prompt (virtual or manual dice, ADR 0019), with a
+   deadline after which the system rolls virtually. Every other combatant (foes, the escorted
+   companion) acts automatically in the same batch with the session's RNG: approach the nearest
+   opponent by a legal path within its Speed, attack with its first usable attack, average damage
+   for stat blocks. The GM issues no combat commands beyond starting and stopping; it narrates
+   from the events.
+5. **Hit Points are the C5b record.** Damage raises `expended.hitPointsLost` up to the maximum; a
+   creature at 0 is down (derived, not stored), lies on its side, and is passable but cannot be a
+   stopping place. Players still correct their own Hit Points by hand (ADR 0032).
+6. **Retreat and end.** With the retreat rule, once that share of the foes is down the standing
+   ones move toward the region on their turns and leave the board (`CombatantFled` then the
+   existing `NpcDeparted`); cornered, they fight. The fight ends as `victory` (no foe standing or
+   left), `foes-fled` (some fled), `defeat` (no party combatant standing) or `stopped`. When only
+   automated combatants are left standing and a whole round passes with nobody able to move or
+   attack (a wall between them), the fight stops, unsettled (`stopped`, not recorded as ended),
+   instead of turning forever; the command that led there is kept.
+7. **Secrets stay on the server.** Foes' Hit Points and AC never reach a player; players see a
+   health word (unhurt, hurt, bloodied, down) and the damage dealt, never a foe's running total
+   or maximum (projection drops them from `DamageDealt`). Party combatants show numbers. Only foes
+   the party can see join a fight; a hidden one stays out of it and of every view. A combat event
+   about a foe out of sight at the time is server-only (`unseen`) and adds no transcript line,
+   and the encounter view leaves such a foe and its turn out. A command naming a creature the
+   party cannot see is refused exactly as if it did not exist. Someone else's move reaches a
+   player only as far as the party can see it: the path is cut at the last visible cell, the
+   endpoints and distance follow the cut, region ids are never sent, and a creature that has left
+   the board sends nothing at all (a retreat into an unrevealed room, live or replayed).
+   A hidden foe still counts: when the party beats every foe it could see while an authored foe
+   of the encounter is still alive there, the fight ends for the players as usual, but the
+   encounter is not recorded as ended and sets nothing (`EncounterEnded.unfinished`, server-only).
+   Once that foe is found the encounter can start again, and it ends, and sets its state, once.
+   The encounter is accounted over its whole authored roster: the retreat share counts every
+   authored foe that is down (hidden ones included), and a foe that fled an earlier, unfinished
+   fight still makes the final outcome `foes-fled` (`encountersFled`, server-only state).
+8. **Choices are bound to the moment.** `RollCombat` names the prompt (`rollId`). `EndTurn`,
+   `CombatDash`, an in-fight `CombatAttack` and a combatant's `MoveCharacter` or `EnterRegion`
+   name the turn (`turnId`, the sequence number of its `CombatTurnStarted`, unique to one turn of
+   one fight). A combatant's move off its turn (or during Initiative) is refused at once, before
+   it could wait in the queue behind the GM and later run as ordinary movement; the client does
+   not send it. A late or repeated submission is refused and changes nothing (no dice drawn): one
+   from an earlier turn or an earlier fight, a combatant's move without a turn, and a choice that
+   names a turn when no fight is under way (it never starts a new one). Ordinary movement and an
+   attack that starts a fight name no turn.
+9. **One ruling at a time.** A fight does not start while the GM is deciding (for the GM's own
+   call too); combat choices wait while the GM decides; during a fight a character in it may
+   still talk or read someone (`talk`, `insight`), but any other action for the GM is refused
+   until the fight is over, and nothing goes to the GM from anywhere while a combat roll waits.
+   Talking is not acting: the GM's ruling for someone in the fight applies no authored
+   interaction (with or without a check) and changes only what people know, say and feel
+   (`tell`, `discovery`, `npc-attitude`); anything else is refused, and the words are still
+   answered.
+   A move by a combatant waits behind the GM like any consequential command and is judged by the
+   fight's limits when released. While the GM decides, the fight itself holds: no automated turn,
+   no automatic roll at a deadline, no moving past a character a correction left at 0. Hit Point
+   corrections are still taken (ADR 0032); the fight goes on from where it held after the next
+   accepted command once the GM is free (`settleCombatEvents`).
+10. **Down means down.** A character at 0 Hit Points cannot move, act, declare anything, help
+    with someone else's check (no Help Advantage, even if they went down after offering it) or
+    answer the GM's call to join in, in a fight or after it, until healed or corrected. One
+    policy (`vitality.ts`: knocked out or at 0 Hit Points) also backs the engine's `conscious`
+    precondition, so a ruling whose actor drops to 0 before the roll resolves ends `stale` and
+    applies nothing, whether the roll is made by hand or at the deadline. The same policy ends
+    an escort (`EscortEnded` reason `unconscious`) when the companion drops and refuses a new one
+    while either side is down, so a downed companion never follows its leader. A creature built as a
+    character outside the party has its Hit Points tracked like a stat block's. When a Hit Point correction leaves the creature
+    whose turn or roll it is at 0, the fight moves on past it (its attack or damage roll lapses
+    with the turn) or ends.
+11. **Protocol 17.** New commands, events, a `not-your-turn` rejection, transcript items and an
+    `encounter` view (with `turn.turnId`); `turnId` on `MoveCharacter` and `EnterRegion`.
+
+## What is implemented, with provenance
+
+SRD 5.2.1 as written: Initiative as a Dexterity check (p. 13), highest first, rounds; one action
+and Speed per turn, Dash doubling movement (p. 9); the Attack action: d20 + bonus against AC, a
+natural 20 always hits and is a Critical Hit, a natural 1 always misses (pp. 7, 14 to 16); reach
+and adjacency for melee, normal and long range with Disadvantage beyond normal range and when a
+Hostile creature is within 5 feet of a ranged attacker (p. 15); damage dice plus modifiers,
+doubled dice on a Critical Hit, never below 0 (p. 16); Bloodied (p. 16); a creature at 0 Hit
+Points is down (p. 17). Campaign or homebrew, labelled on the content: stat blocks, pack
+Advantage, the retreat rule and `onEnd`. `implementation`: Initiative ties broken by Dexterity,
+then the party, then id (the SRD leaves ties to the GM and players); stat blocks deal average
+damage, and a Critical Hit with an average-damage attack deals that same average (no dice to
+double: an approximation, not the SRD rule); automated combatants' simple tactics (approach the
+nearest opponent to a spot from which the attack really reaches, walls included, then attack).
+
+## Not implemented (left out on purpose)
+
+Death saving throws and stabilising (a down character simply stays down), conditions,
+spells and cantrips in combat, reactions and opportunity attacks, bonus actions and two-weapon
+fighting, other actions (Disengage, Dodge, Help, Hide, Ready, Search, Use an Object, grapple and
+shove), cover and line of sight, surprise, Sneak Attack and other class features, weapon mastery,
+ammunition counts, thrown weapons, difficult terrain, healing, and NPC abilities beyond one attack
+(the companion's heal and damage reduction in the Ratcatcher). The phase 7 combat system replaces
+the automated tactics with GM-directed turns.
+
+## Consequences
+
+- One fight per encounter, one encounter at a time; a module opts in per fight.
+- Ordinary movement outside a fight is unchanged; inside one, a move is refused when it is not
+  your turn or costs more than your movement left.
+- Escorts do not follow while a fight is under way; they fight instead.
+- An authored departure (`departsWhen`) of a combatant waits until the fight is over, then
+  happens in the batch that ends it.

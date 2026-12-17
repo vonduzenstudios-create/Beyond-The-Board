@@ -78,6 +78,13 @@ export class MiniatureView {
   snapTo(creature: CreatureView): void {
     this.waypoints.length = 0;
     positionToMeters(creature.position, this.root.position);
+    this.setDown(creature.down === true);
+  }
+
+  /** At 0 Hit Points (ADR 0035) the figure lies on its side on its base. */
+  setDown(down: boolean): void {
+    this.figure.root.rotation.z = down ? Math.PI / 2 : 0;
+    this.figure.root.position.y = down ? 0.12 + 0.25 * this.size : 0.12;
   }
 
   /**

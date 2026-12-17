@@ -5,6 +5,7 @@ import {
   CampaignSettingOverridesSchema,
   CampaignSettingsSchema,
   CreatureSizeSchema,
+  DamageTypeSchema,
   DiceRequestSchema,
   IntentTypeSchema,
   ObjectStateSchema,
@@ -17,6 +18,13 @@ import {
 import { MapViewSchema } from '@btb/spatial';
 import { z } from 'zod';
 import { AdjudicationIdSchema, AdjudicationStatusSchema, QueueIdSchema } from './adjudication';
+import {
+  AttackOptionSchema,
+  CombatDiceSchema,
+  CombatSideSchema,
+  EncounterOutcomeSchema,
+  PendingCombatRollSchema,
+} from './combat';
 import { CommandSchema } from './commands';
 import { EXPENDED_MAX, ExpendedResourcesSchema, GridCellSchema, ResourceRefSchema } from './shared';
 
@@ -57,6 +65,8 @@ export const CreatureViewSchema = z.object({
    * table sees it (shared storytelling); the limits come from content.
    */
   expended: ExpendedResourcesSchema.optional(),
+  /** At 0 Hit Points (combat, ADR 0035): dead for a monster, Unconscious for anyone else. */
+  down: z.boolean().optional(),
 });
 export type CreatureView = z.infer<typeof CreatureViewSchema>;
 
@@ -190,8 +200,81 @@ export const TranscriptItemSchema = z.discriminatedUnion('kind', [
     to: z.number().int().min(0).max(EXPENDED_MAX),
     maximum: z.number().int().min(0).max(EXPENDED_MAX),
   }),
+  /** An encounter started or ended (ADR 0035). */
+  z.object({
+    kind: z.literal('encounter'),
+    encounterId: ContentIdSchema,
+    name: z.string(),
+    change: z.enum(['started', 'ended']),
+    outcome: EncounterOutcomeSchema.optional(),
+  }),
+  z.object({
+    kind: z.literal('initiative'),
+    creatureId: ContentIdSchema,
+    dice: CombatDiceSchema,
+  }),
+  z.object({
+    kind: z.literal('attack'),
+    attackerId: ContentIdSchema,
+    targetId: ContentIdSchema,
+    attackName: z.string(),
+    dice: CombatDiceSchema,
+    edge: z.enum(['advantage', 'disadvantage', 'none']),
+    armorClass: z.number().int().optional(),
+    hit: z.boolean(),
+    critical: z.boolean(),
+  }),
+  z.object({
+    kind: z.literal('damage'),
+    attackerId: ContentIdSchema,
+    targetId: ContentIdSchema,
+    amount: z.number().int().nonnegative(),
+    damageType: DamageTypeSchema,
+    dice: CombatDiceSchema.optional(),
+    critical: z.boolean(),
+    down: z.boolean(),
+  }),
+  z.object({ kind: z.literal('fled'), creatureId: ContentIdSchema }),
 ]);
 export type TranscriptItem = z.infer<typeof TranscriptItemSchema>;
+
+/**
+ * The fight under way, as one player sees it (ADR 0035). Foes show how hurt they look, never
+ * their Hit Points; the party's side shows exact Hit Points.
+ */
+export const EncounterViewSchema = z.object({
+  encounterId: ContentIdSchema,
+  name: z.string(),
+  /** 0 while Initiative is being rolled. */
+  round: z.number().int().nonnegative(),
+  /** In Initiative order once it is set; until then, as they joined. */
+  combatants: z.array(
+    z.object({
+      creatureId: ContentIdSchema,
+      side: CombatSideSchema,
+      initiative: z.number().int().optional(),
+      status: z.enum(['fighting', 'down', 'fled']),
+      health: z.enum(['unhurt', 'hurt', 'bloodied', 'down']),
+      hitPoints: z.object({ current: z.number().int(), maximum: z.number().int() }).optional(),
+      armorClass: z.number().int().optional(),
+    }),
+  ),
+  turn: z
+    .object({
+      /** Names this turn of this fight; combat choices and moves made in it carry it. */
+      turnId: z.number().int().positive(),
+      creatureId: ContentIdSchema,
+      movementLeftFeet: z.number().int().nonnegative(),
+      actionUsed: z.boolean(),
+      /** True when you control the creature whose turn it is. */
+      yours: z.boolean(),
+    })
+    .nullable(),
+  roll: PendingCombatRollSchema.extend({ yours: z.boolean() }).nullable(),
+  /** The attacks of the character whose turn it is, when it is yours. */
+  attacks: z.array(AttackOptionSchema),
+});
+export type EncounterView = z.infer<typeof EncounterViewSchema>;
 
 export const PlayerViewSchema = z.object({
   /** Sequence number of the last event reflected in this view. */
@@ -281,6 +364,8 @@ export const PlayerViewSchema = z.object({
       seq: z.number().int().positive().optional(),
     }),
   ),
+  /** The fight under way (ADR 0035); absent or null outside combat. */
+  encounter: EncounterViewSchema.nullable().optional(),
   /** Actions, rolls and room descriptions you received, oldest first, by event sequence. */
   transcript: z.array(
     z.object({

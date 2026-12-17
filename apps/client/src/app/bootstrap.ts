@@ -16,6 +16,7 @@ import {
 import {
   App,
   characterSheet,
+  createCombatModel,
   createCharacterChoiceModel,
   createGmSelectionModel,
   createPlayModel,
@@ -204,12 +205,24 @@ export async function bootstrap({
       : undefined,
   });
 
+  // The fight (ADR 0035): its panel and a click on a foe both go through this model.
+  const combat = createCombatModel({ ui, submit: (command) => client.submit(command) });
+
   // Input. Clicking a door or feature toggles it as a target, like its chip (the play model is
   // created below; the board is only clicked once the page is running).
-  const interaction = new BoardInteraction(scene.board, ui, client, (objectId) =>
-    play.toggleTarget(objectId),
+  const interaction = new BoardInteraction(
+    scene.board,
+    ui,
+    client,
+    (objectId) => play.toggleTarget(objectId),
+    combat,
   );
   const pointer = new DesktopPointer(canvas, scene.camera, interaction);
+  // Your turn in a fight selects your character, so a click on the board moves it.
+  effect(() => {
+    const yours = combat.yourTurn.value;
+    if (yours) interaction.selectCreature(yours);
+  });
   const orbit = new OrbitCamera(scene.camera, canvas, DESKTOP_VIEW.target);
   const controllers = new XrControllers(renderer, scene.rig, interaction);
   const xr = new XrSessionController(renderer);
@@ -227,9 +240,14 @@ export async function bootstrap({
     cancel: () => interaction.cancel(),
   });
 
-  // The grid is contextual: shown while a character is selected, or when toggled on.
+  // The grid is contextual: shown while a character is selected, during a fight, or when
+  // toggled on.
   effect(() =>
-    scene.board.setGridVisible(ui.gridVisible.value || ui.selectedCreatureId.value !== null),
+    scene.board.setGridVisible(
+      ui.gridVisible.value ||
+        ui.selectedCreatureId.value !== null ||
+        combat.encounter.value !== undefined,
+    ),
   );
   effect(() => {
     scene.perfPanel.mesh.visible = ui.perfVisible.value && ui.xrStatus.value === 'active';
@@ -318,6 +336,7 @@ export async function bootstrap({
       profiles: content.gameMasters,
       keyBindings: KEY_BINDINGS,
       play,
+      combat,
       character,
       newGame,
       voice: speech,

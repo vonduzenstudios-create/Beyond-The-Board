@@ -38,6 +38,7 @@ import { z } from 'zod';
 import { characterBuild, hasOrigins, type CharacterBuild, type OriginCatalog } from './build';
 import { NonEmptyTextSchema } from './common';
 import { FigureSchema } from './figure';
+import { CombatStatBlockSchema } from './stat-block';
 import type { ItemDefinition } from './item';
 
 /**
@@ -161,12 +162,22 @@ export const CreatureTemplateSchema = z
     toolProficiencies: z.array(ToolProficiencySchema).default([]),
     /** A player character's level, class and Expertise (C1b). */
     character: CharacterSchema.optional(),
+    /**
+     * A stat block's combat numbers (ADR 0035): Armor Class, Hit Points, Initiative and attacks.
+     * Only for a template without a `character` section, which derives them.
+     */
+    combat: CombatStatBlockSchema.optional(),
   })
   .superRefine((template, context) => {
     const character = template.character;
-    if (!character) return;
     const problem = (message: string, path: (string | number)[]) =>
       context.addIssue({ code: 'custom', message, path });
+    if (character && template.combat) {
+      problem('a character derives its combat numbers from its character section: remove combat', [
+        'combat',
+      ]);
+    }
+    if (!character) return;
     if (template.kind !== 'character') {
       problem(
         `only a player character can have a character section, not a ${template.kind} template`,

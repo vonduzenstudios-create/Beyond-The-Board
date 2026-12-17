@@ -12,6 +12,7 @@ import {
   type TranscriptEntry,
   type AdjudicationRecord,
   type CreatureRecord,
+  type EncounterRecord,
   type KnowledgeRecord,
   type SessionState,
 } from './state';
@@ -315,6 +316,219 @@ export function applyEvent(
         ...creature,
         name: event.payload.name,
       }));
+    case 'EncounterStarted': {
+      const p = event.payload;
+      return withTranscript(
+        {
+          ...next,
+          encounter: {
+            encounterId: p.encounterId,
+            name: p.name,
+            locationId: p.locationId,
+            round: 0,
+            combatants: p.combatants.map((c) => ({
+              creatureId: c.creatureId,
+              side: c.side,
+              initiative: null,
+              fled: false,
+            })),
+            order: [],
+            turn: null,
+            roll: null,
+          },
+        },
+        {
+          seq: event.seq,
+          holder: { kind: 'party' },
+          item: { kind: 'encounter', encounterId: p.encounterId, name: p.name, change: 'started' },
+        },
+      );
+    }
+    case 'CombatRollRequested': {
+      const { encounterId: _id, ...roll } = event.payload;
+      return withEncounter(next, (encounter) => ({
+        ...encounter,
+        roll: { rollId: event.seq, ...roll },
+        turn:
+          roll.kind === 'attack' && encounter.turn?.creatureId === roll.creatureId
+            ? { ...encounter.turn, actionUsed: true }
+            : encounter.turn,
+      }));
+    }
+    case 'InitiativeRolled': {
+      const { encounterId: _id, creatureId, ...dice } = event.payload;
+      return withTranscript(
+        withEncounter(next, (encounter) => ({
+          ...encounter,
+          combatants: encounter.combatants.map((c) =>
+            c.creatureId === creatureId ? { ...c, initiative: dice.total } : c,
+          ),
+          roll: settled(encounter.roll, 'initiative', creatureId),
+        })),
+        {
+          seq: event.seq,
+          holder: { kind: 'party' },
+          item: { kind: 'initiative', creatureId, dice },
+        },
+      );
+    }
+    case 'InitiativeOrderSet':
+      return withEncounter(next, (encounter) => ({
+        ...encounter,
+        order: [...event.payload.order],
+      }));
+    case 'CombatTurnStarted': {
+      const p = event.payload;
+      return withEncounter(next, (encounter) => ({
+        ...encounter,
+        round: p.round,
+        turn: {
+          turnId: event.seq,
+          creatureId: p.creatureId,
+          movementLeftFeet: p.movementFeet,
+          actionUsed: false,
+        },
+        // A new turn ends anything the last one left waiting (ADR 0035).
+        roll: null,
+      }));
+    }
+    case 'CombatDashed': {
+      const p = event.payload;
+      return withEncounter(next, (encounter) => ({
+        ...encounter,
+        turn: encounter.turn
+          ? { ...encounter.turn, movementLeftFeet: p.movementFeet, actionUsed: true }
+          : null,
+      }));
+    }
+    case 'AttackRolled': {
+      const {
+        encounterId: _id,
+        attackerId,
+        targetId,
+        attackId: _attack,
+        attackName,
+        edge,
+        armorClass,
+        hit,
+        critical,
+        modifiers: _m,
+        unseen,
+        ...dice
+      } = event.payload;
+      return withTranscriptUnless(
+        unseen,
+        withEncounter(next, (encounter) => ({
+          ...encounter,
+          roll: settled(encounter.roll, 'attack', attackerId),
+          turn:
+            encounter.turn?.creatureId === attackerId
+              ? { ...encounter.turn, actionUsed: true }
+              : encounter.turn,
+        })),
+        {
+          seq: event.seq,
+          holder: { kind: 'party' },
+          item: {
+            kind: 'attack',
+            attackerId,
+            targetId,
+            attackName,
+            dice,
+            edge,
+            ...(armorClass !== undefined ? { armorClass } : {}),
+            hit,
+            critical,
+          },
+        },
+      );
+    }
+    case 'DamageDealt': {
+      const p = event.payload;
+      const target = next.creatures[p.targetId];
+      if (!target) throw new Error(`Event for unknown creature ${p.targetId}`);
+      if (p.hitPointsLost === undefined) throw new Error('DamageDealt without its Hit Points');
+      const expended = withExpended(target.expended, { kind: 'hit-points' }, p.hitPointsLost);
+      const { expended: _old, ...rest } = target;
+      return withTranscriptUnless(
+        p.unseen,
+        withEncounter(
+          {
+            ...next,
+            creatures: {
+              ...next.creatures,
+              [p.targetId]: {
+                ...(isEmptyExpended(expended) ? rest : { ...rest, expended }),
+                rev: target.rev + 1,
+              },
+            },
+          },
+          (encounter) => ({ ...encounter, roll: settled(encounter.roll, 'damage', p.attackerId) }),
+        ),
+        {
+          seq: event.seq,
+          holder: { kind: 'party' },
+          item: {
+            kind: 'damage',
+            attackerId: p.attackerId,
+            targetId: p.targetId,
+            amount: p.amount,
+            damageType: p.damageType,
+            ...(p.dice ? { dice: p.dice } : {}),
+            critical: p.critical,
+            down: p.down,
+          },
+        },
+      );
+    }
+    case 'CombatantFled': {
+      const { encounterId, creatureId, unseen } = event.payload;
+      const fled = next.encountersFled[encounterId] ?? [];
+      return withTranscriptUnless(
+        unseen,
+        withEncounter(
+          {
+            ...next,
+            encountersFled: {
+              ...next.encountersFled,
+              [encounterId]: fled.includes(creatureId) ? fled : [...fled, creatureId],
+            },
+          },
+          (encounter) => ({
+            ...encounter,
+            combatants: encounter.combatants.map((c) =>
+              c.creatureId === creatureId
+                ? { ...c, fled: true, ...(!unseen ? { witnessedFlight: true as const } : {}) }
+                : c,
+            ),
+          }),
+        ),
+        { seq: event.seq, holder: { kind: 'party' }, item: { kind: 'fled', creatureId } },
+      );
+    }
+    case 'EncounterEnded': {
+      const p = event.payload;
+      return withTranscript(
+        {
+          ...next,
+          encounter: null,
+          encountersEnded: p.unfinished
+            ? next.encountersEnded
+            : [...next.encountersEnded, { encounterId: p.encounterId, outcome: p.outcome }],
+        },
+        {
+          seq: event.seq,
+          holder: { kind: 'party' },
+          item: {
+            kind: 'encounter',
+            encounterId: p.encounterId,
+            name: p.name,
+            change: 'ended',
+            outcome: p.outcome,
+          },
+        },
+      );
+    }
     case 'CharacterResourceCorrected': {
       // Bookkeeping the GM does not read (ADR 0032): the creature's revision is left alone, so a
       // correction never makes a ruling in progress stale.
@@ -574,6 +788,32 @@ export function applyEvent(
   }
 }
 
+function withEncounter(
+  state: SessionState,
+  change: (encounter: EncounterRecord) => EncounterRecord,
+): SessionState {
+  if (!state.encounter) throw new Error('Combat event with no encounter under way');
+  return { ...state, encounter: change(state.encounter) };
+}
+
+/** The pending roll, cleared if this result settles it. */
+function settled(
+  roll: EncounterRecord['roll'],
+  kind: NonNullable<EncounterRecord['roll']>['kind'],
+  creatureId: string,
+): EncounterRecord['roll'] {
+  return roll && roll.kind === kind && roll.creatureId === creatureId ? null : roll;
+}
+
+/** A combat event about a foe nobody on the party's side can see adds nothing (ADR 0035). */
+function withTranscriptUnless(
+  unseen: true | undefined,
+  state: SessionState,
+  entry: TranscriptEntry,
+): SessionState {
+  return unseen ? state : withTranscript(state, entry);
+}
+
 function withTranscript(state: SessionState, entry: TranscriptEntry): SessionState {
   return { ...state, transcript: [...state.transcript, entry].slice(-TRANSCRIPT_KEPT) };
 }
@@ -595,7 +835,19 @@ function applyCreatureMoved(
   event: GameEventOf<'CreatureMoved'>,
 ): SessionState {
   const { entityId, to, fromRegions, toRegions, locationId } = event.payload;
-  const moved = updateCreature(state, entityId, (creature) => ({ ...creature, position: to }));
+  const placed = updateCreature(state, entityId, (creature) => ({ ...creature, position: to }));
+  // On its turn in a fight, a move spends movement (ADR 0035).
+  const turn = placed.encounter?.turn;
+  const moved =
+    turn && turn.creatureId === entityId
+      ? withEncounter(placed, (encounter) => ({
+          ...encounter,
+          turn: {
+            ...turn,
+            movementLeftFeet: Math.max(0, turn.movementLeftFeet - event.payload.distanceFeet),
+          },
+        }))
+      : placed;
   // Presence revisions catch arrivals and departures that no entity's own revision shows.
   const from = new Set(fromRegions);
   const into = new Set(toRegions);

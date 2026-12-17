@@ -46,6 +46,13 @@ mock GM on a neutral fixture. **Implemented** on the existing cut-away walls wit
 geometry; the full-height walls, final art and first person remain phase 4 (task #77). Choosing,
 approaching and opening the intended door is task #86.
 
+Mock combat for the first playable slice (2026-12-16, task #95, part S4, part of phase 7
+brought forward): one authored fight at a time with Initiative, turns, movement by Speed, the
+Attack action through the roll prompt, damage and Hit Points (the C5b record), authored retreat
+and an end that can set adventure state; foes and companions act automatically. **Implemented**,
+see ADR 0035 and `docs/RULES_COVERAGE.md`. Death saves, conditions, spells, reactions and other
+actions stay in phase 7, which is otherwise unchanged.
+
 Interim voice for playtesting (2026-12-15, owner request): the browser reads narration, character
 dialogue and room introductions with the device's own voices, a distinct voice per Game Master and
 character, with a settings panel, skip, replay and interrupt. Client only, no cost; **implemented**,

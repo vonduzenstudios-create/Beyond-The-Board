@@ -45,6 +45,15 @@ export interface CommandDefinition<T extends CommandType> {
    */
   readonly consequential?: {
     readonly actingCharacter: (command: CommandOf<T>) => string | undefined;
+    /**
+     * Why the command may not even wait in the queue, if it may not: a choice already out of
+     * its moment (ADR 0035, a combatant's move for a turn that is not its own) is refused at
+     * once rather than released later under other circumstances.
+     */
+    readonly beforeQueue?: (
+      context: HandlerContext,
+      command: CommandOf<T>,
+    ) => HandlerOutcome | undefined;
   };
   /** Rejection message for an issuer the policy does not allow. */
   readonly notPermitted: string;

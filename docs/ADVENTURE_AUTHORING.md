@@ -122,7 +122,8 @@ The first pilot review found each of these missing or contradictory. Check every
 | Rescue or escort                        | `escort` consequence, placement `escort` settings      | Implemented (R6)  |
 | Quests, rewards, endings                | `objectives`, `endings`, custody of reward items       | Implemented (R2)  |
 | Handouts                                | `handouts/<id>.md`                                     | Implemented (R7)  |
-| Stat blocks, encounter rows             | GM notes with provenance until phases 6 and 7          | Later             |
+| One small fight, foes' stat blocks      | `encounters`, template `combat` block (ADR 0035)       | Implemented (S4)  |
+| Other stat block traits, big fights     | GM notes with provenance until phases 6 and 7          | Later             |
 | Timelines, deadlines                    | GM notes until the clock exists                        | Later             |
 
 Files for one adventure (implemented in R7; only `adventure.json` is required, and a single
@@ -663,6 +664,54 @@ A party slot may offer other characters besides its authored default (schema ver
 
 Options must be public `character` templates of the same footprint as the default. Write the
 module for any of them: check DCs and NPC lines should not assume the default's skills or name.
+
+### 4.8e A small fight (implemented, slice S4, ADR 0035)
+
+A foe needs combat numbers. A built character derives them from its character section; any other
+template gets a `combat` stat block, values as written in the manuscript:
+
+```json
+"combat": {
+  "armorClass": 12,
+  "hitPoints": 7,
+  "initiative": 2,
+  "attacks": [
+    { "id": "bite", "name": "Bite", "type": "melee", "bonus": 4,
+      "damage": { "average": 3, "type": "piercing" }, "allyAdjacentAdvantage": true }
+  ]
+}
+```
+
+Then list the fight in `adventure.json`:
+
+```json
+"encounters": [
+  {
+    "id": "pit-rats",
+    "name": "Rats in the pit",
+    "locationId": "old-mill",
+    "foes": ["rat-1", "rat-2"],
+    "retreat": { "whenDownAtLeastPercent": 50, "toRegion": "millrace" },
+    "onEnd": [{ "when": ["victory", "foes-fled"], "setState": ["mill-rats", "gone"] }],
+    "gmNotes": "They fight only when cornered.",
+    "provenance": "homebrew"
+  }
+]
+```
+
+- Foes are placed entity ids in that location, hostile or neutral, one encounter each. Party
+  characters and NPCs they escort in the location fight on the party's side.
+- Only foes the party can see when it starts join the fight; one hidden elsewhere in the location
+  stays out of it. If the party beats the others while that foe lives, the encounter is not over:
+  it sets nothing, and it starts again once the foe is found. During a fight a character may still
+  talk, but other actions wait until it ends.
+- It starts when a player attacks one of the foes or the GM calls for Initiative; once it is over
+  it never restarts. Ranged attacks need `range` (`normal`, `long`); melee may give `reachFeet`.
+- `retreat`: once that share of the foes is down, the rest move to the region and leave for good,
+  like a departure (4.8c). `onEnd` sets declared state for the listed outcomes (`victory`,
+  `foes-fled`, `defeat`, `stopped`) when the state's transitions allow it.
+- Stat blocks deal their average damage. Anything else on the stat block (spells, reactions,
+  healing) stays in GM notes: see ADR 0035 for what combat leaves out.
 
 ### 4.9 Consequences
 

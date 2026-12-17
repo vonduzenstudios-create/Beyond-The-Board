@@ -1,0 +1,133 @@
+import { edgeOf, type DiceRequest, type RollEdge, type RollModifier } from './dice';
+import type { Provenance } from './provenance';
+import type { DamageDice, DamageType } from './weapons';
+
+/**
+ * Minimal combat (ADR 0035): Initiative, the Attack action, damage and Hit Points, as pure
+ * functions the session calls. Page numbers are SRD 5.2.1.
+ *
+ * - Initiative is a Dexterity check (p. 13); its request is a d20 plus the creature's Initiative
+ *   modifier parts.
+ * - An attack roll hits if it equals or exceeds the target's Armor Class; a natural 20 always hits
+ *   and is a Critical Hit, a natural 1 always misses ("Rolling 20 or 1", p. 7).
+ * - Damage is the attack's dice plus its modifier, never below 0; a Critical Hit rolls the
+ *   attack's damage dice twice (pp. 16).
+ * - A monster dies at 0 Hit Points; a character falls Unconscious (p. 17). Death Saving Throws are
+ *   not implemented yet: a character at 0 Hit Points is out of the fight until healed.
+ */
+export const COMBAT_PROVENANCE: Provenance = 'srd-5.2.1';
+
+/**
+ * How ties in Initiative are broken: the SRD leaves it to the GM and the players (p. 13). This
+ * engine orders tied combatants by higher Dexterity score, then party before foes, then by id, so
+ * the order is the same on every replay.
+ */
+export const INITIATIVE_TIE_PROVENANCE: Provenance = 'implementation';
+
+/**
+ * Stat-block damage is the stated average ("Use average damage for speed"), never rolled. The SRD
+ * lets the GM choose either for monsters; this engine always takes the average.
+ */
+export const AVERAGE_DAMAGE_PROVENANCE: Provenance = 'srd-5.2.1';
+
+/** The d20 term of a D20 Test with this edge: 2d20 keep one for Advantage or Disadvantage. */
+function d20Term(edges: readonly RollEdge[]): DiceRequest['terms'][number] {
+  const edge = edgeOf(edges);
+  return edge === 'none'
+    ? { count: 1, sides: 20 }
+    : {
+        count: 2,
+        sides: 20,
+        keep: { which: edge === 'advantage' ? 'highest' : 'lowest', count: 1 },
+      };
+}
+
+export function initiativeRequest(
+  modifiers: readonly RollModifier[],
+  edges: readonly RollEdge[] = [],
+): DiceRequest {
+  return {
+    purpose: 'initiative',
+    terms: [d20Term(edges)],
+    modifiers: [...modifiers],
+    ...(edges.length > 0 ? { edges: [...edges] } : {}),
+  };
+}
+
+export function attackRequest(
+  modifiers: readonly RollModifier[],
+  edges: readonly RollEdge[] = [],
+): DiceRequest {
+  return {
+    purpose: 'attack',
+    terms: [d20Term(edges)],
+    modifiers: [...modifiers],
+    ...(edges.length > 0 ? { edges: [...edges] } : {}),
+  };
+}
+
+/** A damage roll: the dice (twice as many on a Critical Hit) plus the modifier. */
+export function damageRequest(
+  dice: DamageDice,
+  modifiers: readonly RollModifier[],
+  critical: boolean,
+): DiceRequest {
+  return {
+    purpose: 'damage',
+    terms: [{ count: dice.count * (critical ? 2 : 1), sides: dice.die }],
+    modifiers: [...modifiers],
+  };
+}
+
+export interface AttackOutcome {
+  readonly hit: boolean;
+  readonly critical: boolean;
+  /** The d20 kept, for "natural 20" and "natural 1". */
+  readonly natural: number;
+}
+
+/** Whether an attack roll hits (p. 7): natural 20 hits and crits, natural 1 misses. */
+export function attackOutcome(natural: number, total: number, armorClass: number): AttackOutcome {
+  if (natural === 20) return { hit: true, critical: true, natural };
+  if (natural === 1) return { hit: false, critical: false, natural };
+  return { hit: total >= armorClass, critical: false, natural };
+}
+
+/** Damage dealt by a rolled total: never negative (p. 16). */
+export function damageDealt(total: number): number {
+  return Math.max(0, total);
+}
+
+/** Bloodied: half its Hit Points or fewer (p. 16). Display only; it has no effect by itself. */
+export function isBloodied(hitPointsLost: number, maximum: number): boolean {
+  return maximum - hitPointsLost <= Math.floor(maximum / 2);
+}
+
+/** A creature's attack as combat reads it, from a weapon (C3c) or a stat block. */
+export interface CombatAttack {
+  readonly id: string;
+  readonly name: string;
+  readonly type: 'melee' | 'ranged';
+  readonly provenance: Provenance;
+  readonly attackBonus: { readonly total: number; readonly parts: readonly RollModifier[] };
+  /** Rolled damage (weapons) or a fixed average (stat blocks). */
+  readonly damage:
+    | {
+        readonly kind: 'dice';
+        readonly dice: DamageDice;
+        readonly modifier: readonly RollModifier[];
+        readonly type: DamageType;
+      }
+    | { readonly kind: 'average'; readonly amount: number; readonly type: DamageType };
+  /** Melee: 5 ft, or 10 with Reach (p. 15). */
+  readonly reachFeet?: number | undefined;
+  /** Ranged: normal and long range in feet (p. 15). */
+  readonly range?: { readonly normal: number; readonly long: number } | undefined;
+  /** Disadvantage or Advantage that always applies, such as a Heavy weapon below 13. */
+  readonly edges: readonly RollEdge[];
+  /**
+   * A stat block's pack rule: Advantage when a conscious ally of the attacker is within 5 feet of
+   * the target (the Ratcatcher's giant rats).
+   */
+  readonly allyAdjacentAdvantage?: boolean | undefined;
+}

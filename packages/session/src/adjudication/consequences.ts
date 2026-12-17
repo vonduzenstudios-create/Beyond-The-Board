@@ -39,6 +39,7 @@ import { departureEvents } from '../departure';
 import { escortLapseEvents, escortRestrained, escortWilling, followRoute } from '../escort';
 import { holderKey, knowledgeOf, type HolderKey, type SessionState } from '../state';
 import { findGameMaster, type SessionWorld } from '../world';
+import { isConscious } from '../vitality';
 
 export interface NotApplied {
   readonly consequence: Consequence;
@@ -604,10 +605,10 @@ function escortProblem(
   if (state.endingId !== null) {
     return impossible('The adventure has reached its ending: no one sets out with the party now.');
   }
-  if (npc.effects.includes('knocked-out')) {
+  if (!isConscious(world, npc)) {
     return impossible(`${name} is knocked out and cannot go anywhere.`);
   }
-  if (leader.effects.includes('knocked-out')) {
+  if (!isConscious(world, leader)) {
     return impossible(`${leaderName} is knocked out and cannot lead anyone.`);
   }
   for (const id of [npc.entityId, leader.entityId]) {

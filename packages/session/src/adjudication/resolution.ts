@@ -22,6 +22,7 @@ import {
   type RollModifier,
 } from '@btb/rules';
 import { createSeededRng } from '@btb/core';
+import { isConscious } from '../vitality';
 import type { PendingEvent } from '../handlers/types';
 import type { AdjudicationRecord, CreatureRecord, SessionState } from '../state';
 import { requireTemplate, type SessionWorld } from '../world';
@@ -189,8 +190,10 @@ export function checkAdvantage(
   for (const participant of record.participants) {
     if (participant.kind !== 'assist' || !check.skill) continue;
     const helper = state.creatures[participant.characterId];
+    // Someone at 0 Hit Points (or knocked out) by the time of the roll helps no one (ADR 0035).
     if (
       helper !== undefined &&
+      isConscious(world, helper) &&
       skillProficiency(statisticsOf(world, helper.templateId), check.skill) !== 'none'
     ) {
       helpers.push(requireTemplate(world, helper.templateId).name);

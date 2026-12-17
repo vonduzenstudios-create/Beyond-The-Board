@@ -12,6 +12,7 @@ import type { PendingEvent } from '../handlers/types';
 import { stateRev, stateValue } from '../adventure-state';
 import { objectCellsNow } from '../access';
 import { approachPlan } from '../approach';
+import { isConscious } from '../vitality';
 import {
   creatureFootprint,
   distanceFeet,
@@ -151,8 +152,9 @@ export function holds(
     case 'present':
       return state.creatures[precondition.entityId]?.locationId === precondition.locationId;
     case 'conscious': {
+      // Knocked out, or at 0 Hit Points (ADR 0035): one policy for every ruling.
       const creature = state.creatures[precondition.entityId];
-      return creature !== undefined && !creature.effects.includes('knocked-out');
+      return creature !== undefined && isConscious(world, creature);
     }
     case 'not-effect': {
       const creature = state.creatures[precondition.entityId];
