@@ -96,7 +96,9 @@ validated by the session like every other consequence, and honest about what it 
     answer the GM's call to join in, in a fight or after it, until healed or corrected. One
     policy (`vitality.ts`: knocked out or at 0 Hit Points) also backs the engine's `conscious`
     precondition, so a ruling whose actor drops to 0 before the roll resolves ends `stale` and
-    applies nothing, whether the roll is made by hand or at the deadline. A creature built as a
+    applies nothing, whether the roll is made by hand or at the deadline. The same policy ends
+    an escort (`EscortEnded` reason `unconscious`) when the companion drops and refuses a new one
+    while either side is down, so a downed companion never follows its leader. A creature built as a
     character outside the party has its Hit Points tracked like a stat block's. When a Hit Point correction leaves the creature
     whose turn or roll it is at 0, the fight moves on past it (its attack or damage roll lapses
     with the turn) or ends.

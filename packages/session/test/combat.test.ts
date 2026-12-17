@@ -197,7 +197,11 @@ const RAT = creatureData('rat', {
 });
 
 function content(
-  options: { adventure?: Record<string, unknown>; rat?: Record<string, unknown> } = {},
+  options: {
+    adventure?: Record<string, unknown>;
+    rat?: Record<string, unknown>;
+    creatures?: Record<string, unknown>[];
+  } = {},
 ): ContentBundle {
   const raw = rawContent();
   const origins = originFiles();
@@ -209,6 +213,10 @@ function content(
       { path: 'creatures/hero.json', data: HERO },
       { path: 'creatures/fighter.json', data: FIGHTER },
       { path: 'creatures/rat.json', data: options.rat ?? RAT },
+      ...(options.creatures ?? []).map((data) => ({
+        path: `creatures/${String(data['id'])}.json`,
+        data,
+      })),
     ].filter((file, index, all) => all.findLastIndex((f) => f.path === file.path) === index),
     adventures: [{ path: 'adventures/test/adventure.json', data: options.adventure ?? arena() }],
     backgrounds: origins.backgrounds,
@@ -2140,5 +2148,111 @@ describe('participation and late corrections (review round 3, Codex)', () => {
     });
     if (result.outcome !== 'rejected') expect(t.record(a).status).toBe('stale');
     expect(t.state.adventureState['gate']?.value ?? 'closed').toBe('closed');
+  });
+});
+
+describe('a companion at 0 Hit Points (review round 3, Codex)', () => {
+  /** A frail companion beside both rats, friendly, ready to go with hero-1. */
+  const SQUIRE = creatureData('squire', {
+    kind: 'character',
+    abilities: HERO['abilities'],
+    combat: { ...(HERO['combat'] as Record<string, unknown>), armorClass: 5, hitPoints: 1 },
+  });
+  const bundle = content({
+    creatures: [SQUIRE],
+    adventure: arena({
+      placements: [
+        ...(arena()['placements'] as Record<string, unknown>[]),
+        {
+          entityId: 'squire',
+          templateId: 'squire',
+          locationId: 'pit',
+          cell: [5, 2],
+          faction: 'neutral',
+          npc: { attitude: 'friendly', description: 'A squire.', gmNotes: 'Brave.' },
+        },
+      ],
+    }),
+  });
+
+  /** hero-1 asks the squire along; the GM rules it goes (no roll). */
+  function escortSquire(t: Table) {
+    const a = t.declare('host', 'hero-1', 'talk', ['squire'], 'Come with me, squire.')!;
+    const ref = t.start(a, 'adjudication');
+    t.ok(
+      t.gm({
+        type: 'ResolveWithoutRoll',
+        payload: {
+          ref,
+          consequences: [{ category: 'escort', npcId: 'squire', leaderId: 'hero-1' }],
+          purpose: 'other',
+        },
+      }),
+    );
+    t.narrateAndComplete(a);
+  }
+
+  it('stops following its leader once it drops, and stays behind after the fight', () => {
+    const t = table(1, bundle);
+    escortSquire(t);
+    expect(t.state.creatures['squire']!.escortedBy).toBe('hero-1');
+    startFight(t, { 'hero-1': 1, 'hero-2': 1 });
+    expect(t.state.encounter!.combatants.some((c) => c.creatureId === 'squire')).toBe(true);
+    // The rats bite the squire (AC 5, 1 Hit Point) until it drops.
+    for (let i = 0; i < 12 && t.state.encounter; i += 1) {
+      if ((t.state.creatures['squire']!.expended?.hitPointsLost ?? 0) >= 1) break;
+      const turn = t.state.encounter.turn!;
+      t.ok(
+        t.player(PLAYER_OF[turn.creatureId]!, {
+          type: 'EndTurn',
+          payload: { characterId: turn.creatureId, turnId: turn.turnId },
+        }),
+      );
+    }
+    expect(t.state.creatures['squire']!.expended?.hitPointsLost).toBe(1);
+    expect(t.state.creatures['squire']!.escortedBy).toBeUndefined();
+    expect(
+      t.session
+        .getEventLog()
+        .some(
+          (r) =>
+            r.event.type === 'EscortEnded' &&
+            r.event.payload.npcId === 'squire' &&
+            r.event.payload.reason === 'unconscious',
+        ),
+    ).toBe(true);
+    // hero-2 finishes a rat; the other flees and the fight ends.
+    untilTurnOf(t, 'hero-2');
+    t.ok(
+      t.player('guest', {
+        type: 'MoveCharacter',
+        payload: { characterId: 'hero-2', destination: { col: 3, row: 1 }, ...turnOf(t, 'hero-2') },
+      }),
+    );
+    critOn(t, 'rat-1');
+    for (let i = 0; i < 8 && t.state.encounter; i += 1) {
+      const turn = t.state.encounter.turn!;
+      t.ok(
+        t.player(PLAYER_OF[turn.creatureId]!, {
+          type: 'EndTurn',
+          payload: { characterId: turn.creatureId, turnId: turn.turnId },
+        }),
+      );
+    }
+    expect(t.state.encounter).toBeNull();
+    // hero-1 walks into the tunnel: the squire, down on the floor, does not follow.
+    const before = t.state.creatures['squire']!.position;
+    t.ok(
+      t.player('host', {
+        type: 'MoveCharacter',
+        payload: { characterId: 'hero-1', destination: { col: 7, row: 2 } },
+      }),
+    );
+    expect(t.state.creatures['squire']!.position).toEqual(before);
+    // Nor can anyone ask it along again while it is down.
+    expect(() => t.declare('host', 'hero-1', 'talk', ['squire'], 'Up you get.')).toThrow(
+      /cannot respond/,
+    );
+    expect(checkInvariants(t.session.world, t.state, t.session.getCommandLedger())).toEqual([]);
   });
 });

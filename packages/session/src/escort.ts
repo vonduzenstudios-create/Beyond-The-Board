@@ -14,6 +14,7 @@ import type { PendingEvent } from './handlers/types';
 import { creatureFootprint, partyKnownMap, regionIdsOf } from './knowledge';
 import { applyEvent } from './reducers';
 import type { CreatureRecord, SessionState } from './state';
+import { isConscious } from './vitality';
 import { requireTemplate, type SessionWorld } from './world';
 import type { GameEvent } from '@btb/protocol';
 
@@ -59,7 +60,8 @@ export function escortLapse(
   npc: CreatureRecord,
 ): EscortEndReason | undefined {
   if (state.endingId !== null) return 'adventure-ended';
-  if (npc.effects.includes('knocked-out')) return 'unconscious';
+  // Down at 0 Hit Points counts as knocked out (ADR 0035 vitality policy).
+  if (!isConscious(world, npc)) return 'unconscious';
   if (escortRestrained(world, state, npc.entityId)) return 'restrained';
   if (!escortWilling(world, state, npc.entityId)) return 'unwilling';
   return undefined;
