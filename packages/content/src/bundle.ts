@@ -528,6 +528,13 @@ function checkEncounters(
         problems.push({ path: at, message: `foe "${foe}" is also in encounter "${other}"` });
       fighting.set(foe, encounter.id);
     }
+    for (const end of encounter.onEnd) {
+      const [id, value] = end.setState;
+      const variable = adventure.state.find((candidate) => candidate.id === id);
+      if (!variable?.values.includes(value)) {
+        problems.push({ path: at, message: `onEnd sets unknown state "${id}" = "${value}"` });
+      }
+    }
     if (
       encounter.retreat &&
       map &&

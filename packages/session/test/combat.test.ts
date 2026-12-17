@@ -72,7 +72,18 @@ function arena(overrides: Record<string, unknown> = {}): Record<string, unknown>
         locationId: 'pit',
         foes: ['rat-1', 'rat-2'],
         retreat: { whenDownAtLeastPercent: 50, toRegion: 'tunnel' },
+        onEnd: [{ when: ['victory', 'foes-fled'], setState: ['pit-rats', 'gone'] }],
         provenance: 'homebrew',
+      },
+    ],
+    state: [
+      {
+        id: 'pit-rats',
+        label: 'Rats in the pit',
+        values: ['nesting', 'gone'],
+        initial: 'nesting',
+        visibility: 'gm',
+        setBy: 'gm',
       },
     ],
     ...overrides,
@@ -259,6 +270,7 @@ describe('combat content', () => {
                 locationId: 'pit',
                 foes: ['rat-1', 'ghost'],
                 retreat: { whenDownAtLeastPercent: 50, toRegion: 'nowhere' },
+                onEnd: [{ when: ['victory'], setState: ['pit-rats', 'eaten'] }],
                 provenance: 'homebrew',
               },
             ],
@@ -274,6 +286,7 @@ describe('combat content', () => {
         expect.stringContaining('foe "ghost" is not placed'),
         expect.stringContaining('has no combat numbers'),
         expect.stringContaining('retreat region "nowhere"'),
+        expect.stringContaining('onEnd sets unknown state "pit-rats" = "eaten"'),
       ]),
     );
   });
@@ -550,6 +563,7 @@ describe('enemy tactics and the end of the fight', () => {
     }
     expect(t.state.encounter).toBeNull();
     expect(t.state.encountersEnded).toEqual([{ encounterId: 'rats', outcome: 'foes-fled' }]);
+    expect(t.state.adventureState['pit-rats']?.value).toBe('gone');
     expect(t.state.creatures['rat-2']).toBeUndefined();
     expect(t.state.departed?.['rat-2']).toBeDefined();
     const kinds = t.session.projectFor('host').transcript.map((e) => e.item.kind);
@@ -589,6 +603,7 @@ describe('enemy tactics and the end of the fight', () => {
       );
     }
     expect(t.state.encountersEnded.at(-1)?.outcome).toBe('defeat');
+    expect(t.state.adventureState['pit-rats']?.value).toBe('nesting');
   });
 });
 

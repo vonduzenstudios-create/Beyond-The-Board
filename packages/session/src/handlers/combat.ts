@@ -3,7 +3,7 @@ import {
   attackRollRequest,
   continueCombat,
   encounterToStart,
-  endEncounterEvent,
+  endEncounterEvents,
   findAttack,
   isDown,
   nextTurnEvents,
@@ -193,11 +193,11 @@ export const rollCombat: CommandDefinition<'RollCombat'> = {
 export const endEncounter: CommandDefinition<'EndEncounter'> = {
   issuers: { player: 'host', gm: true },
   notPermitted: 'Only the Game Master or the host stops a fight.',
-  handle: ({ state }, command) => {
+  handle: ({ world, state }, command) => {
     if (state.encounter?.encounterId !== command.payload.encounterId) {
       return reject('not-now', 'That fight is not under way.');
     }
-    return accept(endEncounterEvent(state, 'stopped'));
+    return accept(...endEncounterEvents(world, state, 'stopped'));
   },
 };
 

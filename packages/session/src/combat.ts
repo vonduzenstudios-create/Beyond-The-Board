@@ -37,6 +37,7 @@ import {
   type GridMap,
 } from '@btb/spatial';
 import { effectiveSettings } from './adjudication/common';
+import { stateChangedEvent, stateChangeProblem } from './adventure-state';
 import { applyPending } from './adjudication/consequences';
 import type { PendingEvent } from './handlers/types';
 import {
@@ -217,13 +218,31 @@ function outcomeOf(world: SessionWorld, state: SessionState): EncounterOutcome |
   return undefined;
 }
 
-export function endEncounterEvent(state: SessionState, outcome: EncounterOutcome): PendingEvent {
+/** EncounterEnded, then the declared state the module sets for that ending (`onEnd`). */
+export function endEncounterEvents(
+  world: SessionWorld,
+  state: SessionState,
+  outcome: EncounterOutcome,
+): PendingEvent[] {
   const encounter = state.encounter!;
-  return {
-    type: 'EncounterEnded',
-    payload: { encounterId: encounter.encounterId, name: encounter.name, outcome },
-    audience: { kind: 'party' },
-  };
+  const events: PendingEvent[] = [
+    {
+      type: 'EncounterEnded',
+      payload: { encounterId: encounter.encounterId, name: encounter.name, outcome },
+      audience: { kind: 'party' },
+    },
+  ];
+  const authored = world.adventure.encounters.find((e) => e.id === encounter.encounterId);
+  let current = applyPending(state, events);
+  for (const end of authored?.onEnd ?? []) {
+    if (!end.when.includes(outcome)) continue;
+    const [id, value] = end.setState;
+    if (stateChangeProblem(world, current, id, value)) continue;
+    const changed = stateChangedEvent(world, current, id, value);
+    events.push(changed);
+    current = applyPending(current, [changed]);
+  }
+  return events;
 }
 
 /** Initiative order (SRD 5.2.1 p. 13): highest first; ties by Dexterity, party, then id. */
@@ -264,7 +283,7 @@ export function continueCombat(
     if (!encounter || encounter.roll) return events;
     const outcome = outcomeOf(world, current);
     if (outcome) {
-      push(endEncounterEvent(current, outcome));
+      push(...endEncounterEvents(world, current, outcome));
       return events;
     }
     if (encounter.order.length === 0) {

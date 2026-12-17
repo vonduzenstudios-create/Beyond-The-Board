@@ -503,6 +503,19 @@ export const EncounterSchema = z.strictObject({
       toRegion: ContentIdSchema,
     })
     .optional(),
+  /**
+   * Declared state the end of the fight sets, by how it ended: rats that fled set "fled". Applied
+   * when the transition is allowed from the current value; otherwise left as it is.
+   */
+  onEnd: z
+    .array(
+      z.strictObject({
+        when: z.array(z.enum(['victory', 'foes-fled', 'defeat', 'stopped'])).min(1),
+        setState: z.tuple([ContentIdSchema, ContentIdSchema]),
+      }),
+    )
+    .max(4)
+    .default([]),
   /** Server-only notes: what starts it, what ends it, what the GM should say. */
   gmNotes: NonEmptyTextSchema.optional(),
   provenance: ProvenanceSchema,
