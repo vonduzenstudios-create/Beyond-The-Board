@@ -39,7 +39,7 @@ import {
 } from 'three';
 import { CUP, DiceCup } from './cup';
 import { CRIMSON, IVORY, createDieMesh } from './die-mesh';
-import { ROLL_MODES, type RollMode, groupOutcome, targetsFor } from './group-roll';
+import { ROLL_MODES, type RollMode, groupOutcome, keptPair, targetsFor } from './group-roll';
 import { PlaybackClock } from './playback-clock';
 import {
   type CancelReason,
@@ -901,8 +901,9 @@ async function runBatch(
   const durations: number[] = [];
   const rests: Record<string, number> = {};
   const mode = rollMode();
-  // Every outcome in turn: each value of one die; for two d20s, pairs that include a tie every
-  // tenth roll; for percentile, every result from 1 to 100.
+  // Every outcome in turn: each value of one die; for two d20s, every kept result from 1 to 20 in
+  // turn, with the other die varying below it (Advantage) or above it (Disadvantage), ties
+  // included, and the kept die alternating between the two; for percentile, every result 1 to 100.
   const outcomes =
     mode === 'single'
       ? dieValues(shape)
@@ -914,7 +915,7 @@ async function runBatch(
       ? [outcomes[i % outcomes.length]!]
       : mode === 'percentile'
         ? targetsFor(mode, [(i % 100) + 1])
-        : targetsFor(mode, [(i % 20) + 1, ((i * 7) % 20) + 1]);
+        : targetsFor(mode, keptPair(mode, i));
   const perTarget = new Array<number>(outcomes.length).fill(0);
   let mismatches = 0;
   let guided = 0;

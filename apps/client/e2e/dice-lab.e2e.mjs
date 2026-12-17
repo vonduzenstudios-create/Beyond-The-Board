@@ -739,6 +739,12 @@ for (const mode of ['advantage', 'disadvantage', 'percentile']) {
     summary.mismatches === 0,
     `${mode}: Run check 200 rolls, ${summary.mismatches} mismatches, ${summary.ties} ties, pre-sim p95 ${summary.ms.p95.toFixed(1)} ms`,
   );
+  check(
+    summary.perTarget.length === (mode === 'percentile' ? 100 : 20) &&
+      summary.perTarget.every((n) => n > 0) &&
+      (mode === 'percentile' || summary.ties > 0),
+    `${mode}: every result of the roll came up (fewest ${Math.min(...summary.perTarget)})`,
+  );
 }
 await idle();
 await page.evaluate(() => globalThis.diceLab.setRoll('single'));

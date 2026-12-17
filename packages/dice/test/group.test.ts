@@ -1,6 +1,8 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
+  DEFAULT_LIMITS,
   DEFAULT_TABLE,
+  IDENTITY,
   DiceTable,
   type DieShape,
   type GroupRollPlan,
@@ -15,6 +17,7 @@ import {
   readPercentile,
   splitPercentile,
   sub,
+  vec,
 } from '../src';
 
 let table: DiceTable;
@@ -60,7 +63,8 @@ function values(plan: GroupRollPlan): number[] {
 function expectNoOverlap(plan: GroupRollPlan): void {
   const [a, b] = plan.dice;
   if (!a || !b) return;
-  const frames = Math.min(a.trajectory.frames, b.trajectory.frames);
+  // Every frame of the longer one: playback holds a finished die at its last pose.
+  const frames = Math.max(a.trajectory.frames, b.trajectory.frames);
   let closest = Infinity;
   for (let f = 0; f < frames; f++) {
     const d = length(sub(a.trajectory.pose(f).position, b.trajectory.pose(f).position));
@@ -169,5 +173,81 @@ describe('mixed dice', () => {
         expect(values(plan)).toEqual([a, b]);
         expectNoOverlap(plan);
       }
+  });
+});
+
+describe('the guided settle for several dice (forced timeouts)', () => {
+  const d20 = createDie('d20');
+  const short = { ...DEFAULT_LIMITS, maxSeconds: 0.05 };
+
+  /** Both dice end flat on the felt at their true height, apart, and showing their results. */
+  function expectSettledApart(plan: GroupRollPlan, targets: readonly number[]): void {
+    expect(plan.dice.map((d) => d.method)).toEqual(plan.dice.map(() => 'guided'));
+    const ends = plan.dice.map((d) => d.trajectory.pose(d.trajectory.frames - 1).position);
+    plan.dice.forEach((d, i) => {
+      const s = shown(d.shape, d.trajectory.finalOrientation(), d.symmetry);
+      expect(s.value).toBe(targets[i]);
+      expect(s.tiltDegrees).toBeLessThan(0.5);
+      expect(ends[i]!.y).toBeCloseTo(d.shape.inradius, 4);
+      expect(table.contains(ends[i]!, d.shape.inradius * 0.9)).toBe(true);
+    });
+    const [a, b] = plan.dice;
+    const apart = Math.hypot(ends[0]!.x - ends[1]!.x, ends[0]!.z - ends[1]!.z);
+    expect(apart).toBeGreaterThanOrEqual(a!.shape.circumradius + b!.shape.circumradius);
+    expectNoOverlap(plan);
+  }
+
+  it('separates two dice stopped one above the other at the same spot', () => {
+    for (const [a, b] of [
+      [17, 4],
+      [12, 12],
+      [1, 20],
+    ] as const) {
+      const still = {
+        orientation: IDENTITY,
+        linearVelocity: vec(0, 0, 0),
+        angularVelocity: vec(0, 0, 0),
+      };
+      const plan = planGroupRollNow(
+        table,
+        [
+          { shape: d20, target: a },
+          { shape: d20, target: b },
+        ],
+        () => [
+          { ...still, position: vec(0.01, 0.03, -0.02) },
+          { ...still, position: vec(0.01, 0.08, -0.02) },
+        ],
+        { limits: short, maxAttempts: 1 },
+      );
+      expectSettledApart(plan, [a, b]);
+    }
+  });
+
+  it('keeps thrown dice apart when every attempt times out', () => {
+    const random = cosmeticRandom(77);
+    const cases: [DieShape, DieShape, number, number][] = [];
+    for (let k = 0; k < 30; k++)
+      cases.push([d20, d20, 1 + Math.floor(random() * 20), 1 + Math.floor(random() * 20)]);
+    for (let r = 1; r <= 100; r += 9) {
+      const { tens, units } = splitPercentile(r);
+      cases.push([createDie('d%'), createD10({ zero: 0 }), tens, units]);
+    }
+    for (const [p, q, a, b] of cases) {
+      const plan = planGroupRollNow(
+        table,
+        [
+          { shape: p, target: a },
+          { shape: q, target: b },
+        ],
+        groupThrowSequence(
+          table.settings.tray,
+          [p, q],
+          cosmeticRandom(Math.floor(random() * 2 ** 32)),
+        ),
+        { limits: { ...DEFAULT_LIMITS, maxSeconds: 0.15 }, maxAttempts: 2 },
+      );
+      expectSettledApart(plan, [a, b]);
+    }
   });
 });

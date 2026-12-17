@@ -39,9 +39,13 @@ production build, and the client-build guard. GitHub Actions runs the same comma
 - `dice` group throws (D3 part B, `group.test.ts`): two d20s for every tie and 80 random pairs,
   the percentile pair for every result 1 to 100, and a d4 with a d6 for every pair; each die read
   back from its drawn orientation, flat inside the tray, and the dice never overlapping (their
-  inscribed spheres stay apart at every step); dice start apart, from their thrown poses.
-  `apps/client` `group-roll.test.ts`: Advantage keeps the higher and Disadvantage the lower for
-  every pair (through the rules package), ties count either die, percentile 00 and 0 is 100.
+  inscribed spheres stay apart at every step); dice start apart, from their thrown poses. Forced
+  timeouts (two d20s stopped one above the other, and thrown d20 and percentile pairs) check the
+  joint guided settle: every die flat at its true height showing its result, the dice ending
+  clear of each other and never overlapping on the way. `apps/client` `group-roll.test.ts`:
+  Advantage keeps the higher and Disadvantage the lower for every pair (through the rules
+  package), ties count either die, percentile 00 and 0 is 100, and the pairs a Run check throws
+  cover every kept result, ties and both sides.
 - `dice` gestures (D2, ADR 0026): release velocity in 16 directions, jitter smoothing, still and
   sparse input, stopped flicks; gentle drops, flick strength and roll direction, absurd speeds
   capped and the release kept inside the tray; the same gesture gives the same path for any result;
@@ -257,8 +261,9 @@ thrown with the cup, with the same frame-by-frame concealment checks, plus a Thr
 die, with the Die menu locked while a roll plays. D3 part B adds two d20s with Advantage and
 Disadvantage (ties included) and the percentile pair by cup and button, checking frame by frame
 that the other die fades out without moving and first appears inside the cup, the kept-die
-marker, and Run check for each (200 rolls, 0 mismatches); the controls stay locked while a check runs,
-also one started mid-roll. 366 of 366 checks passed on 2026-12-17.
+marker, and Run check for each (200 rolls, 0 mismatches, every result of the roll coming up);
+the controls stay locked while a check runs, also one started mid-roll. 369 of 369 checks passed
+on 2026-12-17.
 
 Handout reader check (task #87): with `pnpm build` and `pnpm preview` running, `node
 apps/client/e2e/handouts.e2e.mjs` drives the development page `handouts.html` (made-up views, no

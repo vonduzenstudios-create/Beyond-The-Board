@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { groupOutcome, targetsFor } from '../src/dev/dice-lab/group-roll';
+import { groupOutcome, keptPair, targetsFor } from '../src/dev/dice-lab/group-roll';
 
 describe('reading a group roll in the dice lab', () => {
   it('keeps the higher d20 with Advantage and the lower with Disadvantage', () => {
@@ -44,4 +44,26 @@ describe('reading a group roll in the dice lab', () => {
     expect(targetsFor('single', [5])).toEqual([5]);
     expect(targetsFor('advantage', [5, 9])).toEqual([5, 9]);
   });
+});
+
+describe('the pairs a dice lab check throws for two d20s', () => {
+  for (const mode of ['advantage', 'disadvantage'] as const) {
+    it(`covers every kept result with ${mode}, ties and both sides included`, () => {
+      const kept = new Set<number>();
+      const keptSide = new Set<number>();
+      let ties = 0;
+      for (let i = 0; i < 200; i++) {
+        const pair = keptPair(mode, i);
+        pair.forEach((v) => expect(v >= 1 && v <= 20).toBe(true));
+        const outcome = groupOutcome(mode, pair);
+        expect(outcome.result).toBe((i % 20) + 1);
+        if (i < 20) kept.add(outcome.result);
+        if (outcome.tie) ties++;
+        else keptSide.add(outcome.counted[0]!);
+      }
+      expect(kept.size).toBe(20); // every result within the first twenty rolls
+      expect(ties).toBeGreaterThan(0);
+      expect([...keptSide].sort()).toEqual([0, 1]);
+    });
+  }
 });

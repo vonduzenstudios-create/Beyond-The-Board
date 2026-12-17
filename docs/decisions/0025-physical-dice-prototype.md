@@ -198,8 +198,11 @@ integrated**.
   into each other, and `planGroupRoll` gives each die the symmetry rotation that carries its own
   target onto the face it landed on. A die's symmetry maps its own volume onto itself, so every
   collision is the same with or without the rotations. If any die ends cocked or still moving,
-  the whole group is thrown again with nudged throws before anything is shown; after the attempts
-  run out each unsettled die gets the guided settle. `groupThrows` starts the dice side by side
+  the whole group is thrown again with nudged throws before anything is shown. After the attempts
+  run out, the unsettled dice get a joint guided settle (`guidedSettleGroup`): one at a time, the
+  highest first, each rises straight up until it clears every other die, turns flat, moves across
+  to the nearest free spot and comes down, so no two dice pass through or end inside each other,
+  even when one was left on top of the other. `groupThrows` starts the dice side by side
   across the direction of travel, never overlapping, inside the cup's mouth.
 - **Every result is decided first**, die by die (for percentile, 1 to 100 split into tens and
   units). The lab reads two d20s with the rules package's `resolveRoll` (SRD 5.2.1: Advantage keeps

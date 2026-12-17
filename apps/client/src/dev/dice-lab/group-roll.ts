@@ -79,3 +79,16 @@ export function targetsFor(mode: RollMode, chosen: readonly number[]): number[] 
   }
   return mode === 'single' ? [chosen[0]!] : [chosen[0]!, chosen[1]!];
 }
+
+/**
+ * The pair of d20 results for roll `i` of a check: the kept result is `i mod 20 + 1`, the other
+ * die anywhere from 1 up to it (Advantage) or from it up to 20 (Disadvantage), so a tie comes up
+ * too; every twenty rolls the kept die swaps sides.
+ */
+export function keptPair(mode: 'advantage' | 'disadvantage', i: number): [number, number] {
+  const kept = (i % 20) + 1;
+  const spread = mode === 'advantage' ? kept : 21 - kept;
+  const offset = (i * 7 + Math.floor(i / 20)) % spread;
+  const other = mode === 'advantage' ? 1 + offset : kept + offset;
+  return Math.floor(i / 20) % 2 === 0 ? [kept, other] : [other, kept];
+}
