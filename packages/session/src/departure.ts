@@ -9,7 +9,9 @@ import type { SessionWorld } from './world';
  * good. Checked after every accepted command, after objectives, the ending and escort lapses, so
  * whatever made it true (an authored outcome, a ruling, a move) takes the NPC off the board in the
  * same batch. An escort under way ends first. The record moves to `departed` with whatever the NPC
- * carries and the keys it holds; nothing brings it back. Provenance `implementation`. Pure.
+ * carries and the keys it holds; nothing brings it back. A combatant of the fight under way stays
+ * until the fight is over (ADR 0035): it leaves in the batch that ends it. Provenance
+ * `implementation`. Pure.
  */
 export function departureEvents(world: SessionWorld, state: SessionState): PendingEvent[] {
   const events: PendingEvent[] = [];
@@ -19,6 +21,7 @@ export function departureEvents(world: SessionWorld, state: SessionState): Pendi
   for (const placement of leaving) {
     const npc = state.creatures[placement.entityId];
     if (!npc || !conditionHolds(world, state, placement.departsWhen!)) continue;
+    if (state.encounter?.combatants.some((c) => c.creatureId === npc.entityId)) continue;
     if (npc.escortedBy !== undefined) {
       events.push({
         type: 'EscortEnded',

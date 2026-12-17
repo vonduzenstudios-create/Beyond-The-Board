@@ -14,6 +14,7 @@ import chainMail from '../../../content/items/chain-mail.json';
 import club from '../../../content/items/club.json';
 import longsword from '../../../content/items/longsword.json';
 import shortbow from '../../../content/items/shortbow.json';
+import { departureEvents } from '../src/departure';
 import { Table } from './table';
 
 /**
@@ -62,8 +63,24 @@ function arena(overrides: Record<string, unknown> = {}): Record<string, unknown>
         cell: [1, 1],
         faction: 'party',
       },
-      { entityId: 'rat-1', templateId: 'rat', locationId: 'pit', cell: [4, 1], faction: 'hostile' },
-      { entityId: 'rat-2', templateId: 'rat', locationId: 'pit', cell: [4, 3], faction: 'hostile' },
+      {
+        entityId: 'rat-1',
+        templateId: 'rat',
+        locationId: 'pit',
+        cell: [4, 1],
+        faction: 'hostile',
+        npc: { attitude: 'hostile', description: 'A big rat.', gmNotes: 'Hungry.' },
+        departsWhen: { 'state-is': ['pit-rats', 'gone'] },
+      },
+      {
+        entityId: 'rat-2',
+        templateId: 'rat',
+        locationId: 'pit',
+        cell: [4, 3],
+        faction: 'hostile',
+        npc: { attitude: 'hostile', description: 'A big rat.', gmNotes: 'Hungry.' },
+        departsWhen: { 'state-is': ['pit-rats', 'gone'] },
+      },
     ],
     encounters: [
       {
@@ -564,11 +581,27 @@ describe('enemy tactics and the end of the fight', () => {
     expect(t.state.encounter).toBeNull();
     expect(t.state.encountersEnded).toEqual([{ encounterId: 'rats', outcome: 'foes-fled' }]);
     expect(t.state.adventureState['pit-rats']?.value).toBe('gone');
+    // Both rats leave once the fight is over: the one that fled, and the one that went down.
     expect(t.state.creatures['rat-2']).toBeUndefined();
+    expect(t.state.creatures['rat-1']).toBeUndefined();
+    expect(t.state.departed?.['rat-1']).toBeDefined();
     expect(t.state.departed?.['rat-2']).toBeDefined();
     const kinds = t.session.projectFor('host').transcript.map((e) => e.item.kind);
     expect(kinds).toContain('fled');
     expect(kinds.at(-1)).toBe('encounter');
+  });
+
+  it('holds a combatant’s authored departure until the fight is over', () => {
+    const t = table();
+    startFight(t, { 'hero-1': 1, 'hero-2': 20 });
+    const gone = {
+      ...t.state,
+      adventureState: { ...t.state.adventureState, 'pit-rats': { value: 'gone', rev: 1 } },
+    };
+    expect(departureEvents(t.session.world, gone)).toEqual([]);
+    expect(
+      departureEvents(t.session.world, { ...gone, encounter: null }).map((e) => e.type),
+    ).toEqual(['NpcDeparted', 'NpcDeparted']);
   });
 
   it('ends in defeat when everyone on the party side is down', () => {

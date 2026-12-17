@@ -83,3 +83,5 @@ the automated tactics with GM-directed turns.
 - Ordinary movement outside a fight is unchanged; inside one, a move is refused when it is not
   your turn or costs more than your movement left.
 - Escorts do not follow while a fight is under way; they fight instead.
+- An authored departure (`departsWhen`) of a combatant waits until the fight is over, then
+  happens in the batch that ends it.
