@@ -1,7 +1,10 @@
+import { footprintCells, isBloodied } from '@btb/rules';
+import { anchorCellAt, positionForAnchor } from '@btb/spatial';
 import { eligibleCharacterTemplates } from '@btb/content';
 import type {
   AdjudicationView,
   CreatureView,
+  EncounterView,
   GameEvent,
   ObjectView,
   PlayerSummary,
@@ -9,6 +12,7 @@ import type {
 } from '@btb/protocol';
 import { stateValue } from './adventure-state';
 import { canSee, type RecordedEvent } from './audience';
+import { attackOptions, hitPointsOf, involvesUnseenFoe, isDown, profileOf } from './combat';
 import { effectiveSettings } from './adjudication/common';
 import { disguiseHolds, disguiseOf, shownName } from './disguise';
 import { keyHoldersOf } from './adjudication/consequences';
@@ -24,6 +28,7 @@ import {
   activeAdjudication,
   holderKey,
   knowledgeOf,
+  type CreatureRecord,
   type HolderKey,
   type PlayerRecord,
   type SessionState,
@@ -119,6 +124,7 @@ export function projectForPlayer(
         ...(npc ? { description: npc.description } : {}),
         effects: [...creature.effects],
         ...(creature.escortedBy !== undefined ? { escortedBy: creature.escortedBy } : {}),
+        ...(isDown(world, creature) ? { down: true } : {}),
         ...(creature.faction === 'party' && creature.expended
           ? {
               expended: {
@@ -269,6 +275,7 @@ export function projectForPlayer(
         }
       : null,
     adjudication: adjudicationView(state, playerId),
+    ...(state.encounter ? { encounter: encounterView(world, state, playerId) } : {}),
     queue: state.actionQueue.map((entry) =>
       entry.playerId === playerId
         ? { characterId: entry.characterId, queueId: entry.queueId, command: entry.command }
@@ -291,6 +298,73 @@ export function projectForPlayer(
         private: entry.holder.kind !== 'party',
         item: JSON.parse(JSON.stringify(entry.item)) as typeof entry.item,
       })),
+  };
+}
+
+/**
+ * The fight as one player sees it (ADR 0035): the party's side with exact Hit Points and Armor
+ * Class, foes only as hurt as they look (Bloodied is half or fewer, SRD 5.2.1 p. 16).
+ */
+function encounterView(world: SessionWorld, state: SessionState, playerId: string): EncounterView {
+  const encounter = state.encounter!;
+  const byId = new Map(encounter.combatants.map((c) => [c.creatureId, c]));
+  const ordered =
+    encounter.order.length > 0 ? encounter.order.map((id) => byId.get(id)!) : encounter.combatants;
+  const turn = encounter.turn;
+  const controls = (id: string) => state.creatures[id]?.controlledBy === playerId;
+  const turnCreature = turn ? state.creatures[turn.creatureId] : undefined;
+  // A foe out of the party's sight is left out, and so is its turn (ADR 0035).
+  const unseen = (id: string) => involvesUnseenFoe(world, state, id);
+  const fledOrSeen = (c: (typeof ordered)[number]) =>
+    c.fled ? c.witnessedFlight === true : !unseen(c.creatureId);
+  return {
+    encounterId: encounter.encounterId,
+    name: encounter.name,
+    round: encounter.round,
+    combatants: ordered.filter(fledOrSeen).map((c) => {
+      const creature = state.creatures[c.creatureId];
+      const hp = creature ? hitPointsOf(world, creature) : undefined;
+      const down = hp !== undefined && hp.lost >= hp.maximum;
+      const status = c.fled ? 'fled' : down ? 'down' : 'fighting';
+      const health = down
+        ? 'down'
+        : !hp || hp.lost === 0
+          ? 'unhurt'
+          : isBloodied(hp.lost, hp.maximum)
+            ? 'bloodied'
+            : 'hurt';
+      return {
+        creatureId: c.creatureId,
+        side: c.side,
+        ...(c.initiative !== null ? { initiative: c.initiative } : {}),
+        status,
+        health,
+        ...(c.side === 'party' && hp && creature
+          ? {
+              hitPoints: { current: hp.maximum - hp.lost, maximum: hp.maximum },
+              armorClass: profileOf(world, creature)!.armorClass,
+            }
+          : {}),
+      };
+    }),
+    turn:
+      turn && !unseen(turn.creatureId)
+        ? {
+            turnId: turn.turnId,
+            creatureId: turn.creatureId,
+            movementLeftFeet: turn.movementLeftFeet,
+            actionUsed: turn.actionUsed,
+            yours: controls(turn.creatureId),
+          }
+        : null,
+    roll: encounter.roll
+      ? {
+          ...(JSON.parse(JSON.stringify(encounter.roll)) as typeof encounter.roll),
+          yours: controls(encounter.roll.creatureId),
+        }
+      : null,
+    attacks:
+      turnCreature && controls(turnCreature.entityId) ? attackOptions(world, turnCreature) : [],
   };
 }
 
@@ -355,12 +429,10 @@ export function projectEventFor(
   switch (event.type) {
     case 'CreatureMoved': {
       const creature = state.creatures[event.payload.entityId];
-      if (!creature || creature.faction === 'party') return event;
-      const seen = (cell: { col: number; row: number }) =>
-        isCellVisibleToParty(world, state, event.payload.locationId, cell);
-      const path = event.payload.path.filter(seen);
-      if (path.length === 0 && !creatureVisible(creature.entityId)) return undefined;
-      return { ...event, payload: { ...event.payload, path, fromRegions: [], toRegions: [] } };
+      if (creature?.faction === 'party') return event;
+      // A creature no longer here (departed) gives nothing away about where it went: fail closed.
+      if (!creature) return undefined;
+      return movementSeenByParty(world, state, event, creature);
     }
     case 'NpcAttitudeChanged':
     case 'EntityRenamed':
@@ -387,6 +459,17 @@ export function projectEventFor(
       });
       return { ...event, payload: { ...event.payload, changedSinceBasis: changed } };
     }
+    case 'DamageDealt': {
+      // A foe's running Hit Point total, which gives away its maximum, stays on the server.
+      if (event.payload.maximum !== undefined) return event;
+      const { hitPointsLost: _lost, ...payload } = event.payload;
+      return { ...event, payload };
+    }
+    case 'EncounterEnded': {
+      // Whether an unseen foe is still about stays on the server (ADR 0035).
+      const { unfinished: _unfinished, ...payload } = event.payload;
+      return { ...event, payload };
+    }
     case 'ActionQueued': {
       if (own) return event;
       const { command: _command, ...payload } = event.payload;
@@ -400,6 +483,48 @@ export function projectEventFor(
     default:
       return event;
   }
+}
+
+/**
+ * Someone else's move as the party saw it: only the cells it can see, starting and ending at the
+ * first and last of them, with the distance covered there. Where it came from or went beyond the
+ * party's sight, and the regions it crossed, stay on the server (ADR 0035, a retreat into an
+ * unrevealed room). Undefined when the party saw none of it.
+ */
+function movementSeenByParty(
+  world: SessionWorld,
+  state: SessionState,
+  event: Extract<GameEvent, { type: 'CreatureMoved' }>,
+  creature: CreatureRecord,
+): GameEvent | undefined {
+  const p = event.payload;
+  const size = footprintCells(requireTemplate(world, creature.templateId).size);
+  const seen = (cell: { col: number; row: number }) =>
+    isCellVisibleToParty(world, state, p.locationId, cell);
+  const fromCell = anchorCellAt(p.from, size);
+  const toCell = anchorCellAt(p.to, size);
+  const fromSeen = seen(fromCell);
+  const toSeen = seen(toCell);
+  const path = p.path.filter(seen);
+  if (fromSeen && toSeen && path.length === p.path.length) {
+    return { ...event, payload: { ...p, fromRegions: [], toRegions: [] } };
+  }
+  const visible = [...(fromSeen ? [fromCell] : []), ...path];
+  if (visible.length === 0) return undefined;
+  const first = visible[0]!;
+  const last = visible.at(-1)!;
+  return {
+    ...event,
+    payload: {
+      ...p,
+      from: fromSeen ? p.from : positionForAnchor(first, size, p.from.y),
+      to: toSeen ? p.to : positionForAnchor(last, size, p.to.y),
+      path: path.map((cell) => ({ col: cell.col, row: cell.row })),
+      distanceFeet: Math.max(0, visible.length - 1) * 5,
+      fromRegions: [],
+      toRegions: [],
+    },
+  };
 }
 
 function withoutCause(event: GameEvent): GameEvent {

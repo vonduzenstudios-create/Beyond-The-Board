@@ -313,6 +313,49 @@ describe('the play view-model', () => {
     expect(sent.at(-1)).toMatchObject({ type: 'EnterRegion', payload: { characterId: 'hero' } });
   });
 
+  it('keeps chat movement drafts until an owned combat turn can be named', () => {
+    const encounter = {
+      encounterId: 'fight',
+      name: 'Fight',
+      round: 0,
+      roll: null,
+      attacks: [],
+      turn: null,
+      combatants: [
+        {
+          creatureId: 'hero',
+          side: 'party' as const,
+          status: 'fighting' as const,
+          health: 'unhurt' as const,
+        },
+      ],
+    };
+    const { model, ui, sent } = setup(view({ encounter }));
+    model.draft.value = 'Enter the room.';
+    model.declare();
+    expect(model.draft.value).toBe('Enter the room.');
+    const turn = {
+      turnId: 3,
+      creatureId: 'foe',
+      movementLeftFeet: 30,
+      actionUsed: false,
+      yours: false,
+    };
+    ui.view.value = view({ encounter: { ...encounter, round: 1, turn } });
+    model.chosenRoute.value = 'move';
+    model.declare();
+    expect(sent).toEqual([]);
+    ui.view.value = view({
+      encounter: {
+        ...encounter,
+        round: 1,
+        turn: { ...turn, creatureId: 'hero', turnId: 4, yours: true },
+      },
+    });
+    model.declare();
+    expect(sent).toEqual([{ type: 'EnterRegion', payload: { characterId: 'hero', turnId: 4 } }]);
+  });
+
   it('keeps the actual request in a mixed sentence (turn 22)', () => {
     const v = view();
     const line = 'I need to search for clues. I beg you let me enter the vault.';

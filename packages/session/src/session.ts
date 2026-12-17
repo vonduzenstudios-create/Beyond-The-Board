@@ -7,6 +7,7 @@ import type { RecordedEvent } from './audience';
 import { definitionFor, type PendingEvent } from './handlers';
 import { authorizeIssuer, playerIssuer, type Issuer } from './issuer';
 import { checkInvariants } from './invariants';
+import { settleCombatEvents } from './combat';
 import {
   applyLedgerChange,
   commandFingerprint,
@@ -272,6 +273,11 @@ function run(
     if (issuer.kind !== 'player' || character.controlledBy !== issuer.playerId) {
       return refuse(rejection('not-authorized', 'You can only act for characters you control.'));
     }
+    const early = definition.consequential.beforeQueue?.(
+      { world, state: work.state, issuer, at },
+      command,
+    );
+    if (early && !early.ok) return refuse(early.rejection);
     const replaced = work.state.actionQueue.find((entry) => entry.characterId === characterId);
     const pending: PendingEvent[] = [];
     if (replaced) {
@@ -299,7 +305,7 @@ function run(
   const outcome = definition.handle({ world, state: work.state, issuer, at }, command);
   if (!outcome.ok) return refuse(outcome.rejection);
 
-  const events = withOutcomes(world, work.state, outcome.events);
+  const events = withOutcomes(world, work.state, outcome.events, at);
   const afterSeq = work.state.lastSeq;
   const pendingCount = events.length;
   const entry: LedgerEntry = {
@@ -418,7 +424,7 @@ function advanceQueue(world: SessionWorld, work: Work, at: number): void {
       continue;
     }
     const afterSeq = work.state.lastSeq;
-    const events = withOutcomes(world, work.state, [release(), ...outcome.events]);
+    const events = withOutcomes(world, work.state, [release(), ...outcome.events], at);
     commitBatch(work, issuer, head.commandId, at, events, [
       {
         issuer,
@@ -440,9 +446,15 @@ function advanceQueue(world: SessionWorld, work: Work, at: number): void {
 function withOutcomes(
   world: SessionWorld,
   state: SessionState,
-  events: readonly PendingEvent[],
+  accepted: readonly PendingEvent[],
+  at: number,
 ): readonly PendingEvent[] {
-  if (events.length === 0) return events;
+  if (accepted.length === 0) return accepted;
+  // A Hit Point correction can leave the creature whose turn or roll it is down: the fight moves
+  // on past it (ADR 0035), before anything else is judged.
+  const events = state.encounter
+    ? [...accepted, ...settleCombatEvents(world, applyPending(state, accepted), at)]
+    : accepted;
   const progress =
     world.objectives.length === 0 && world.adventure.endings.length === 0
       ? []

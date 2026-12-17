@@ -489,6 +489,46 @@ export const EndingSchema = z.object({
 export type Ending = z.infer<typeof EndingSchema>;
 
 /**
+ * A fight the module plans (ADR 0035): who the foes are, where, and their authored tactics. It
+ * starts when a player attacks or the GM calls for Initiative, and runs once. Version 2.
+ */
+export const EncounterSchema = z.strictObject({
+  id: ContentIdSchema,
+  /** What the table calls it: "Rats in the cellar". Shown to players once it starts. */
+  name: NonEmptyTextSchema,
+  locationId: ContentIdSchema,
+  /** Placed creatures that fight the party, each with combat numbers. */
+  foes: z.array(ContentIdSchema).min(1).max(12),
+  /**
+   * When the foes give up: once at least this share of them is down, the rest flee toward the
+   * region on their turns, and each that reaches it leaves the scene. One still cornered fights.
+   */
+  retreat: z
+    .strictObject({
+      whenDownAtLeastPercent: z.number().int().min(1).max(100),
+      toRegion: ContentIdSchema,
+    })
+    .optional(),
+  /**
+   * Declared state the end of the fight sets, by how it ended: rats that fled set "fled". Applied
+   * when the transition is allowed from the current value; otherwise left as it is.
+   */
+  onEnd: z
+    .array(
+      z.strictObject({
+        when: z.array(z.enum(['victory', 'foes-fled', 'defeat', 'stopped'])).min(1),
+        setState: z.tuple([ContentIdSchema, ContentIdSchema]),
+      }),
+    )
+    .max(4)
+    .default([]),
+  /** Server-only notes: what starts it, what ends it, what the GM should say. */
+  gmNotes: NonEmptyTextSchema.optional(),
+  provenance: ProvenanceSchema,
+});
+export type Encounter = z.infer<typeof EncounterSchema>;
+
+/**
  * An adventure: locations, maps and initial placements. Secret facts (hidden regions today; NPC
  * motives and clues later) are marked in the data so the server can withhold them from clients.
  */
@@ -551,6 +591,8 @@ export const AdventureSchema = z.object({
   endings: z.array(EndingSchema).default([]),
   /** Version 2. Authored interactions (R3); everything but what happened is server-only. */
   interactions: z.array(InteractionSchema).default([]),
+  /** Version 2. Planned fights (ADR 0035); server-only until one starts. */
+  encounters: z.array(EncounterSchema).default([]),
 });
 export type Adventure = z.infer<typeof AdventureSchema>;
 

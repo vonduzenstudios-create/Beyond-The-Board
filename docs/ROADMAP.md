@@ -46,6 +46,13 @@ mock GM on a neutral fixture. **Implemented** on the existing cut-away walls wit
 geometry; the full-height walls, final art and first person remain phase 4 (task #77). Choosing,
 approaching and opening the intended door is task #86.
 
+Mock combat for the first playable slice (2026-12-16, task #95, part S4, part of phase 7
+brought forward): one authored fight at a time with Initiative, turns, movement by Speed, the
+Attack action through the roll prompt, damage and Hit Points (the C5b record), authored retreat
+and an end that can set adventure state; foes and companions act automatically. **Implemented**,
+see ADR 0035 and `docs/RULES_COVERAGE.md`. Death saves, conditions, spells, reactions and other
+actions stay in phase 7, which is otherwise unchanged.
+
 Interim voice for playtesting (2026-12-15, owner request): the browser reads narration, character
 dialogue and room introductions with the device's own voices, a distinct voice per Game Master and
 character, with a settings panel, skip, replay and interrupt. Client only, no cost; **implemented**,
@@ -59,6 +66,12 @@ ADR 0025. Phase 5 itself stays planned and in its place in the sequence.
 Desktop dice throwing D2 (2026-12-15, owner request): pick the die up in an opaque dice cup with
 the mouse, carry it and release to throw, with the gesture shaping only the path; **implemented in
 the dice lab, not integrated**, see ADR 0026.
+
+Dice D3 (2026-12-16, owner approval, task #76), in the dice lab: part A, the rest of the set (d4,
+d6, d8, d10, d12 and the percentile tens die), landing any supplied result by the same symmetry
+method, with the d4 read at its top point: **implemented in the dice lab, not integrated**, see
+ADR 0025 "Addendum: D3 part A". Part B (several dice thrown at once: advantage, disadvantage and
+the percentile pair) and the desktop octagon integration: **planned**.
 
 Character mechanics C1 to C5 (2026-12-16, owner request, part of phase 6 brought forward): a
 parallel rules track toward character sheets. C1a, one shared derivation of ability, skill, tool

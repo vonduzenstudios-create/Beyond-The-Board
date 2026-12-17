@@ -1,9 +1,10 @@
-import { type Quat, UP, quatFromUnitVectors, quatMultiply, rotate, slerp, lerp, vec } from './math';
+import { type Quat, quatFromUnitVectors, quatMultiply, rotate, slerp, lerp, vec } from './math';
 import {
   type DieShape,
   faceWithLabel,
+  restingFace,
+  resultFace,
   symmetryTaking,
-  upFace,
   visualOrientation,
 } from './polyhedron';
 import {
@@ -22,7 +23,7 @@ import type { Pose, Trajectory } from './trajectory';
  * or a player's manual entry). Physics only chooses the path; it never chooses the number.
  *
  * 1. Simulate the throw from its starting pose to rest, recording every step.
- * 2. Read which face of the body ended up on top.
+ * 2. Read which face of the body gives the result: the one on top (the one it rests on for a d4).
  * 3. Choose the rotational symmetry `g` of the die that carries the target face onto that face, and
  *    draw the die at `body · g` throughout. The die is symmetric under `g` (same collider, same
  *    isotropic inertia), so this is the same physical throw started in a different, equally valid
@@ -134,7 +135,7 @@ export function* planRoll(
     trajectory = guidedSettle(table, shape, trajectory, options.guidedSeconds ?? 0.4);
     method = 'guided';
   }
-  const landed = upFace(shape, trajectory.finalOrientation()).face;
+  const landed = resultFace(shape, trajectory.finalOrientation()).face;
   const symmetry = symmetryTaking(shape, targetFace, landed, options.twist ?? 0);
   return checked(shape, {
     target,
@@ -149,7 +150,10 @@ export function* planRoll(
 
 /** Refuses a plan whose drawn die would not show the target. */
 function checked(shape: DieShape, plan: RollPlan): RollPlan {
-  const shown = upFace(shape, visualOrientation(plan.trajectory.finalOrientation(), plan.symmetry));
+  const shown = resultFace(
+    shape,
+    visualOrientation(plan.trajectory.finalOrientation(), plan.symmetry),
+  );
   if (shown.label !== plan.target) {
     throw new Error(`dice plan would show ${shown.label}, not ${plan.target}`);
   }
@@ -167,9 +171,11 @@ export function planRollNow(...args: Parameters<typeof planRoll>): RollPlan {
 
 /**
  * Fallback when physics did not produce a clean rest: from the last recorded pose, tip the die onto
- * its nearest face and slide it clear of the walls, with an eased blend. The face that ends up is
- * whichever was already most nearly up, so the motion is small.
+ * the face nearest the felt and slide it clear of the walls, with an eased blend. The face that ends down is
+ * whichever was already most nearly down, so the motion is small.
  */
+const DOWN = vec(0, -1, 0);
+
 export function guidedSettle(
   table: DiceTable,
   shape: DieShape,
@@ -177,8 +183,8 @@ export function guidedSettle(
   seconds: number,
 ): Trajectory {
   const start = trajectory.pose(trajectory.frames - 1);
-  const top = upFace(shape, start.orientation);
-  const align = quatFromUnitVectors(rotate(start.orientation, shape.normals[top.face]!), UP);
+  const bottom = restingFace(shape, start.orientation);
+  const align = quatFromUnitVectors(rotate(start.orientation, shape.normals[bottom.face]!), DOWN);
   const flat = quatMultiply(align, start.orientation);
   const { width, depth } = table.settings.tray;
   const margin = shape.circumradius * 1.05;

@@ -19,7 +19,7 @@ describe('d20 geometry and numbering', () => {
   it('is a regular icosahedron of the requested size', () => {
     expect(d20.vertices).toHaveLength(12);
     expect(d20.faces).toHaveLength(20);
-    const edges = d20.faces.flatMap(([a, b, c]) =>
+    const edges = d20.faces.flatMap(([a = 0, b = 0, c = 0]) =>
       [
         [a, b],
         [b, c],
@@ -28,7 +28,7 @@ describe('d20 geometry and numbering', () => {
     );
     for (const e of edges) expect(e).toBeCloseTo(edges[0]!, 12);
     // Every face plane is `inradius` from the centre and its normal points outward.
-    d20.faces.forEach(([a], i) => {
+    d20.faces.forEach(([a = 0], i) => {
       const n = d20.normals[i]!;
       expect(length(n)).toBeCloseTo(1, 12);
       expect(dot(n, d20.vertices[a]!)).toBeCloseTo(d20.inradius, 12);

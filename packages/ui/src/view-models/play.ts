@@ -16,6 +16,7 @@ import {
 } from '@btb/rules';
 import { computed, signal, type ReadonlySignal, type Signal } from '@preact/signals-core';
 import { ownTemplateId } from './adventure';
+import { combatLogText, combatRollLabel } from './combat';
 import { resourceCorrectionText, resourceTracker, type ResourceTracker } from './resources';
 import type { UiState } from './ui-state';
 
@@ -72,7 +73,10 @@ export interface Target {
 }
 
 export interface RollPrompt {
+  /** The check's adjudication; for a combat roll (ADR 0035), its roll id. */
   readonly adjudicationId: number;
+  /** A combat roll: Initiative, attack or damage, for this character. */
+  readonly combat?: { readonly characterId: string; readonly rollId: number };
   readonly label: string;
   readonly dc: number | undefined;
   readonly dice: string;
@@ -716,7 +720,26 @@ export function createPlayModel(deps: PlayDeps): PlayModel {
     };
   });
 
+  /** Names seen so far: a creature that fled the board is still named in the record. */
+  const names = new Map<string, string>();
+
   const rollPrompt = computed<RollPrompt | null>(() => {
+    // A combat roll waiting for you comes first: the fight waits for it (ADR 0035).
+    const combatRoll = view()?.encounter?.roll;
+    if (combatRoll?.yours) {
+      return {
+        adjudicationId: combatRoll.rollId,
+        combat: { characterId: combatRoll.creatureId, rollId: combatRoll.rollId },
+        label: combatRollLabel(combatRoll, view()),
+        dc: undefined,
+        dice: describeDice(combatRoll.request),
+        slots: diceSlots(combatRoll.request),
+        modifiers: combatRoll.request.modifiers.map((m) => ({ label: m.label, value: m.value })),
+        advantage: advantageOf(combatRoll.request),
+        edges: (combatRoll.request.edges ?? []).map((e) => ({ effect: e.effect, label: e.label })),
+        deadlineAt: combatRoll.deadlineAt,
+      };
+    }
     const adjudication = view()?.adjudication;
     const roll = adjudication?.roll;
     if (!adjudication || !roll || adjudication.status !== 'awaiting-roll' || !roll.yours)
@@ -745,16 +768,18 @@ export function createPlayModel(deps: PlayDeps): PlayModel {
 
   const manualProblem = computed(() => {
     const prompt = rollPrompt.value;
-    const adjudication = view()?.adjudication;
+    const request = prompt?.combat
+      ? view()?.encounter?.roll?.request
+      : view()?.adjudication?.roll?.request;
     const dice = manualDice();
-    if (!prompt || !adjudication?.roll || !dice) return null;
+    if (!prompt || !request || !dice) return null;
     if (
       manualValues.value.length < prompt.slots.length ||
       manualValues.value.some((v) => v.trim() === '')
     ) {
       return 'Enter every die.';
     }
-    return manualDiceProblem(adjudication.roll.request, dice) ?? null;
+    return manualDiceProblem(request, dice) ?? null;
   });
 
   /**
@@ -764,8 +789,11 @@ export function createPlayModel(deps: PlayDeps): PlayModel {
    */
   const log = computed<readonly LogEntry[]>(() => {
     const current = view();
+    for (const creature of current?.creatures ?? []) names.set(creature.entityId, creature.name);
     const nameOf = (id: string): string =>
-      current?.creatures.find((creature) => creature.entityId === id)?.name ?? 'Someone';
+      current?.creatures.find((creature) => creature.entityId === id)?.name ??
+      names.get(id) ??
+      'Someone';
     const entries: (LogEntry & { order: number })[] = [];
     for (const { seq, item, private: isPrivate } of current?.transcript ?? []) {
       const shared = { order: seq, ...(isPrivate ? { private: true } : {}) };
@@ -811,6 +839,18 @@ export function createPlayModel(deps: PlayDeps): PlayModel {
             key: `resource-${seq}`,
             kind: 'notice',
             text: resourceCorrectionText(item, nameOf(item.characterId)),
+          });
+          break;
+        case 'encounter':
+        case 'initiative':
+        case 'attack':
+        case 'damage':
+        case 'fled':
+          entries.push({
+            ...shared,
+            key: `combat-${seq}`,
+            kind: item.kind === 'encounter' || item.kind === 'fled' ? 'notice' : 'roll',
+            text: combatLogText(item, nameOf),
           });
           break;
       }
@@ -905,11 +945,22 @@ export function createPlayModel(deps: PlayDeps): PlayModel {
         if (where.kind === 'look') {
           deps.submit({ type: 'LookAround', payload: { characterId: actor } });
         } else {
+          // On the character's own turn in a fight, the move names that turn (ADR 0035).
+          const encounter = ui.view.value?.encounter;
+          const turn = encounter?.turn;
+          if (
+            turn?.creatureId !== actor &&
+            encounter?.combatants.some((c) => c.creatureId === actor && c.status !== 'fled')
+          ) {
+            ui.notify('In a fight you move on your turn.');
+            return;
+          }
           deps.submit({
             type: 'EnterRegion',
             payload: {
               characterId: actor,
               ...(where.regionId ? { regionId: where.regionId } : {}),
+              ...(turn?.creatureId === actor ? { turnId: turn.turnId } : {}),
             },
           });
         }
@@ -959,6 +1010,17 @@ export function createPlayModel(deps: PlayDeps): PlayModel {
       const prompt = rollPrompt.value;
       // A second press sends a second command; the session refuses it (one roll per check).
       if (!prompt) return;
+      if (prompt.combat) {
+        deps.submit({
+          type: 'RollCombat',
+          payload: {
+            characterId: prompt.combat.characterId,
+            rollId: prompt.combat.rollId,
+            input: { method: 'virtual' },
+          },
+        });
+        return;
+      }
       deps.submit({
         type: 'RollCheck',
         payload: { adjudicationId: prompt.adjudicationId, input: { method: 'virtual' } },
@@ -968,6 +1030,18 @@ export function createPlayModel(deps: PlayDeps): PlayModel {
       const prompt = rollPrompt.value;
       const dice = manualDice();
       if (!prompt || !dice || manualProblem.value) return;
+      if (prompt.combat) {
+        deps.submit({
+          type: 'RollCombat',
+          payload: {
+            characterId: prompt.combat.characterId,
+            rollId: prompt.combat.rollId,
+            input: { method: 'manual', dice },
+          },
+        });
+        manualValues.value = [];
+        return;
+      }
       deps.submit({
         type: 'RollCheck',
         payload: {
@@ -987,7 +1061,7 @@ export function createPlayModel(deps: PlayDeps): PlayModel {
     },
     receive(events) {
       for (const event of events) {
-        if (event.type === 'RollRequested') {
+        if (event.type === 'RollRequested' || event.type === 'CombatRollRequested') {
           manualValues.value = [];
           rollMethod.value = defaultMethod.value;
         }

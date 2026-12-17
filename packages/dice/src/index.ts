@@ -1,6 +1,7 @@
 export * from './math';
 export * from './polyhedron';
 export { createD20 } from './d20';
+export * from './dice-set';
 export * from './table';
 export * from './trajectory';
 export * from './simulate';

@@ -12,7 +12,11 @@ import { forceConclusion } from '../adjudication/resolution';
 import { creatureFootprint, distanceFeet } from '../knowledge';
 import { accept, reject, type CommandDefinition, type HandlerOutcome } from './types';
 import type { HandlerContext } from './types';
-import type { AdjudicationRecord } from '../state';
+import type { IntentType } from '@btb/rules';
+import { isDown } from '../combat';
+import { isConscious } from '../vitality';
+import type { AdjudicationRecord, CreatureRecord, SessionState } from '../state';
+import type { SessionWorld } from '../world';
 
 /**
  * A creative action for the GM (ADR 0016). The session only records it: waiting for the AI
@@ -38,6 +42,8 @@ export const declareIntent: CommandDefinition<'DeclareIntent'> = {
       // be a bug in that routing.
       return reject('not-now', `The ${TERMS.gameMaster} is busy.`);
     }
+    const fight = combatIntentProblem(world, state, actor, intentType);
+    if (fight) return fight;
     const engine = enginePreconditions(world, actor, intentType, targetIds, state);
     if (!engine.ok) return { ok: false, rejection: engine.rejection };
     const failed = failingPrecondition(world, state, engine.value);
@@ -61,6 +67,35 @@ export const declareIntent: CommandDefinition<'DeclareIntent'> = {
     });
   },
 };
+
+/**
+ * During a fight (ADR 0035) a character still talks and reads people, which cost nothing; any
+ * other action for the GM waits until the fight is over, since the fight has no action for it
+ * yet. Nothing starts while a combat roll waits, so two mechanical rulings never run at once. A
+ * character at 0 Hit Points does nothing until healed or corrected.
+ */
+function combatIntentProblem(
+  world: SessionWorld,
+  state: SessionState,
+  actor: CreatureRecord,
+  intentType: IntentType,
+): HandlerOutcome | undefined {
+  if (isDown(world, actor)) return reject('not-now', 'A character at 0 Hit Points cannot act.');
+  const encounter = state.encounter;
+  if (!encounter) return undefined;
+  // A combat roll waiting anywhere comes first, wherever this character is.
+  if (encounter.roll) return reject('not-now', 'A roll is waiting first.');
+  if (encounter.locationId !== actor.locationId) return undefined;
+  if (!COMBAT_FREE_INTENTS.has(intentType)) {
+    return reject(
+      'not-now',
+      'In a fight you can attack, Dash, move on your turn or end it; you can still talk or read someone.',
+    );
+  }
+  return undefined;
+}
+
+const COMBAT_FREE_INTENTS: ReadonlySet<IntentType> = new Set(['talk', 'insight']);
 
 function mayControl(context: HandlerContext, record: AdjudicationRecord): boolean {
   const { issuer, state } = context;
@@ -149,7 +184,8 @@ function participantProblem(
   }
   if (characterId === record.actorId)
     return reject('not-now', 'The actor cannot assist themselves.');
-  if (character.effects.includes('knocked-out'))
+  // Down means down (ADR 0035): at 0 Hit Points a character neither helps nor joins in.
+  if (!isConscious(world, character))
     return reject('precondition-failed', 'That character cannot act.');
   const actor = state.creatures[record.actorId];
   if (!actor || actor.locationId !== character.locationId) {
@@ -215,6 +251,10 @@ export const participate: CommandDefinition<'Participate'> = {
       character.controlledBy !== context.issuer.playerId
     ) {
       return reject('not-authorized', 'You can only act for characters you control.');
+    }
+    // Down means down (ADR 0035): at 0 Hit Points a character does not answer the GM either.
+    if (!isConscious(context.world, character)) {
+      return reject('precondition-failed', 'That character cannot act.');
     }
     if (
       record.participants.some(
