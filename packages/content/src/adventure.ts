@@ -134,6 +134,8 @@ export const NpcSchema = z.object({
   voice: z.array(z.string().trim().min(1).max(200)).max(4).default([]),
   /** Public manner of speech for narration. No motives, knowledge, plot facts or sample lines. */
   speechStyle: z.string().trim().min(1).max(220).optional(),
+  /** Stable, freely shareable identity for this speaker. Never secrets, gated topics or current state. */
+  publicRole: z.string().trim().min(1).max(320).optional(),
 });
 export type Npc = z.infer<typeof NpcSchema>;
 

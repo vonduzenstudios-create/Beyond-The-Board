@@ -29,6 +29,12 @@ const addressedToGM = /^(?:gm|dm|game master)[,\s:]+/;
 
 function asksAboutCombat(part: string): boolean {
   const question = part.replace(addressedToGM, '');
+  if (
+    /^who(?:'s| is| are) (?:fighting )?(?:on (?:my|our) side|with (?:me|us)|my allies|our allies)$/.test(
+      question,
+    )
+  )
+    return true;
   if (!startsQuestion.test(question)) return false;
   if (!addressedToGM.test(part) && /\b(?:you|your|yours)\b/.test(question)) return false;
   if (/\b(?:talk|speak) (?:with|to)\b|\b(?:ask|call) for help\b/.test(question)) return false;
@@ -37,6 +43,7 @@ function asksAboutCombat(part: string): boolean {
   }
   return (
     /^what (?:can|could|should) (?:i|we) do\b/.test(question) ||
+    /^what are (?:my|our) options\b/.test(question) ||
     /^how far can (?:i|we) go\b/.test(question) ||
     /\b(?:attacks?|actions?|turn|round|reach|combat|retreat)\b/.test(question) ||
     Object.values(combatTerms).some((term) => term.test(question))

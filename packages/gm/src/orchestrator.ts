@@ -1255,7 +1255,12 @@ export class GmOrchestrator {
     let firstTokenMs: number | undefined;
     let firstShownMs: number | undefined;
     let text = '';
-    const gate = new SentenceGate(ungrounded);
+    // A spoken offer and its accompanying handout form one answer. If the last
+    // sentence fails grounding, do not leave a half-quote before the authored offer.
+    const holdOffer =
+      context.outcomes.some((o) => o.kind === 'told') &&
+      context.outcomes.some((o) => o.kind === 'discovery' && o.handouts?.length);
+    const gate = new SentenceGate(ungrounded, holdOffer);
     const show = (piece: string): void => {
       if (piece.length === 0) return;
       firstShownMs ??= this.clock.now() - startedAt;
@@ -1358,12 +1363,16 @@ export class SentenceGate {
   shown = '';
   problem: string | undefined;
 
-  constructor(private readonly check: (prose: string) => string | undefined) {}
+  constructor(
+    private readonly check: (prose: string) => string | undefined,
+    private readonly holdUntilComplete = false,
+  ) {}
 
   /** Adds streamed text; returns the part that may be shown now. */
   push(delta: string): string {
     if (this.problem !== undefined) return '';
     this.pending += delta;
+    if (this.holdUntilComplete) return '';
     const end = lastSentenceEnd(this.pending);
     return end > 0 ? this.release(end) : '';
   }

@@ -2,12 +2,13 @@ import { loadContent } from '@btb/content';
 import { roomsRawContent } from '@btb/content/testing';
 
 /** Neutral rooms with an articulate porter, a visible foe and a second foe behind a locked door. */
-export function tableFixture() {
+export function tableFixture(twins = false) {
   const raw = roomsRawContent();
   const adventure = raw.adventures[0]!.data as Record<string, unknown>;
   const placements = adventure.placements as Record<string, unknown>[];
   const porter = placements.find((p) => p.entityId === 'porter')!.npc as Record<string, unknown>;
   porter.speechStyle = 'Dry and weary. Give a short answer, then ask a practical question.';
+  porter.publicRole = 'I keep the front door. The gardener is my sister.';
   porter.voice = ['CANARY-PRIVATE-VOICE'];
   porter.goals = ['CANARY-PRIVATE-GOAL'];
   for (const file of raw.creatures) {
@@ -23,7 +24,7 @@ export function tableFixture() {
           name: 'Club',
           type: 'melee',
           bonus: 4,
-          damage: { average: 5, type: 'bludgeoning' },
+          damage: { average: twins ? 12 : 5, type: 'bludgeoning' },
         },
       ],
     };
@@ -40,12 +41,21 @@ export function tableFixture() {
       faction: 'hostile',
     });
   }
+  if (twins) {
+    placements.push({
+      entityId: 'brute-2',
+      templateId: 'brute',
+      locationId: 'house',
+      cell: [1, 1],
+      faction: 'hostile',
+    });
+  }
   adventure.encounters = [
     {
       id: 'house-fight',
       name: 'House fight',
       locationId: 'house',
-      foes: ['brute-1', 'unseen'],
+      foes: twins ? ['brute-1', 'brute-2', 'unseen'] : ['brute-1', 'unseen'],
       provenance: 'homebrew',
     },
   ];

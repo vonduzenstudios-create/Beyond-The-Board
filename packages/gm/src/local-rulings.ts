@@ -1046,7 +1046,8 @@ export function localRuling(
         if ('npc' in i.on) {
           if (!record.targetIds.includes(i.on.npc)) return false;
           const name = subjectWords(world, state, i)[0]?.split(' ')[0];
-          if (name && said.startsWith(name + ', ')) said = said.slice(name.length + 2);
+          // A leading contraction is still a contraction after the spoken name.
+          if (name && said.startsWith(name + ', ')) said = normalize(said.slice(name.length + 2));
         } else if (!('room' in i.on) || record.targetIds.length) return false;
         return i.phrases.some((p) => normalize(p) === said);
       },
