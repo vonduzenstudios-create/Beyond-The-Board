@@ -851,6 +851,8 @@ describe('the play view-model', () => {
       'GM, how does Dash work?',
       'Can I Help?',
       'Can I Ready?',
+      'How does the Help action work?',
+      'What does Ready mean?',
       'Can I talk?',
       'What is a crit?',
       'How does my shortbow work?',
@@ -873,6 +875,22 @@ describe('the play view-model', () => {
     }
     expect(suggestIntent('Tobin, what can I do?', fight).targetIds).toEqual(['warden']);
     expect(suggestIntent('Can I Ready, Tobin?', fight).targetIds).toEqual(['warden']);
+    for (const request of [
+      'Is the porter ready?',
+      'Does the porter need help?',
+      'Is Tobin ready?',
+      'Does Tobin need help?',
+      'Can I help him?',
+      'Will he help me?',
+      'Is help coming?',
+      'Is he ready to move?',
+      'Can I get help?',
+      'Can I talk to Tobin?',
+    ]) {
+      expect(suggestIntent(request, fight, 'warden'), request).toEqual(
+        suggestIntent(request, view(), 'warden'),
+      );
+    }
     expect(suggestIntent('Tobin, can I Help?', fight).targetIds).toEqual(['warden']);
     for (const request of [
       'Can I Dodge? Then I attack the restless bones.',

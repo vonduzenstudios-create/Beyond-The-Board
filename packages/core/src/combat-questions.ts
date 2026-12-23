@@ -1,3 +1,11 @@
+/** These action names are also everyday English. Match an action request or a
+ * question about the rule, not the word in isolation ("Is the porter ready?"). */
+function actionQuestion(action: 'help' | 'ready'): RegExp {
+  const direct = String.raw`\b(?:i|we) (?:still |also )?(?:use (?:the )?|take (?:the )?)?${action}(?=$|[?.,!;]| (?:if|when|before|after|instead|now|this turn|an? (?:attack|action|spell))\b)`;
+  const rule = String.raw`\b(?:(?:how|what) (?:does|is|about)|explain) (?:the )?${action}\b|\b(?:does|is) (?:the )?${action} (?:work|cost|use|available|allowed|possible|implemented)\b|\b${action} action\b`;
+  return new RegExp(direct + '|' + rule, 'i');
+}
+
 /** Single vocabulary for the client, referee routing and SRD reference selection. */
 export const combatTerms = {
   initiative: /\binitiative\b/i,
@@ -10,8 +18,8 @@ export const combatTerms = {
   speech: /\b(?:talk(?:ing)?|speak(?:ing)?|shout(?:ing)?|persua(?:de|ding|sion)|influence)\b/i,
   opportunity: /\b(?:opportunity|disengage|provoke)\b/i,
   dodge: /\bdodge\b/i,
-  ready: /\bready\b/i,
-  help: /\bhelp\b/i,
+  ready: actionQuestion('ready'),
+  help: actionQuestion('help'),
   bonus: /\b(?:bonus actions?|reactions?)\b/i,
 } as const;
 
@@ -23,8 +31,10 @@ function asksAboutCombat(part: string): boolean {
   const question = part.replace(addressedToGM, '');
   if (!startsQuestion.test(question)) return false;
   if (!addressedToGM.test(part) && /\b(?:you|your|yours)\b/.test(question)) return false;
-  // A word about speech or help is not itself a combat request to a person.
   if (/\b(?:talk|speak) (?:with|to)\b|\b(?:ask|call) for help\b/.test(question)) return false;
+  if (/\b(?:ready|help)\b/.test(question)) {
+    return combatTerms.ready.test(question) || combatTerms.help.test(question);
+  }
   return (
     /^what (?:can|could|should) (?:i|we) do\b/.test(question) ||
     /^how far can (?:i|we) go\b/.test(question) ||

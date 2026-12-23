@@ -184,6 +184,8 @@ describe('running the table with the live provider prompts, offline', () => {
       /within 5 feet.*Advantage until your next turn starts.*Combat Help is not implemented/,
     );
     const ready = await ask(t, 'Can I Ready?');
+    const how = await ask(t, 'How does the Help action work?');
+    expect(how.text).toMatch(/within 5 feet.*Advantage.*Help is not implemented/);
     expect(ready.text).toMatch(/trigger.*Reaction.*Ready and reactions are not implemented/);
     const hypothetical = await ask(t, 'Can I Dodge if I attack?');
     expect(hypothetical.text).toContain('Dodge is not implemented');
@@ -209,6 +211,9 @@ describe('running the table with the live provider prompts, offline', () => {
   it.each([
     { text: 'Can I Dodge? Then I attack the enemy.', targets: [] },
     { text: 'Can I Ready, Porter?', targets: ['porter'] },
+    { text: 'Is the porter ready?', targets: [] },
+    { text: 'Does the porter need help?', targets: [] },
+    { text: 'Can I help him?', targets: [] },
   ])(
     'keeps the complete request and listeners for normal adjudication of "$text"',
     async ({ text, targets }) => {
