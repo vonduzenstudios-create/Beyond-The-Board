@@ -871,7 +871,15 @@ export function deterministicSummary(context: NarrationContext): string {
             (c) => c.id === context.intent.targetIds[0] && c.inRoom && c.publicRole,
           )
         : undefined;
-    if (speaker) return speaker.name + ': "I can’t say for certain."';
+    if (speaker) {
+      // A coin word may also name concealed treasure. If the guard cuts the
+      // answer, quote only payments this speaker has actually settled.
+      if (/\b(?:owe[ds]?|paid|pay|payment|fees?|reward)\b/i.test(context.intent.text)) {
+        const paid = speaker.remembered?.filter((m) => m.value === 'paid').map((m) => m.label);
+        if (paid?.length) return speaker.name + ': "I have ' + listed(paid) + ' marked as paid."';
+      }
+      return speaker.name + ': "I can’t say for certain."';
+    }
     const targeted = context.scene.objects.filter((o) => context.intent.targetIds.includes(o.id));
     if (isObservation(context)) {
       if (targeted.length) {

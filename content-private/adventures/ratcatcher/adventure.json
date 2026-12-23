@@ -14,7 +14,7 @@
       "Approach or combat controls can start the cask cellar rat fight. The table runs Initiative, turns, attacks and damage. Skipping is no victory. Other aggression gets a bounded complication or stop and record it. No clock or extended travel.",
       "If lost at supper, point to the notice or let the innkeeper ask for help. Later, build on what the party has seen or promised.",
       "One shut door muffles speech; two pass only shouts or bells; three block both. Noise alone never creates reinforcements.",
-      "Each payment is made once: 20 gp when Mabel sees Edmund alive and safe, 5 gp when the thefts verifiably stop. No other reward.",
+      "Mabel pays once each: 20 gp on seeing Edmund safe and alive, 5 gp for verified end of thefts. No other reward. Only at explicit job end, use set-state job-closed = leaving (leave the inn) or staying (stay overnight).",
       "Hilda joins only a solo hero, follows the player's lead and gives hints only when asked.",
       "Never give a speaker the contents of a handout somebody else found in private."
     ],

@@ -177,6 +177,31 @@ describe('running the table with the live provider prompts, offline', () => {
     );
   });
 
+  it('uses only settled payments from the current speaker if the answer is blocked', async () => {
+    const { narration } = await ask(play(), 'How big is the house?', 'porter');
+    const recalled = {
+      ...narration,
+      outcomes: [],
+      scene: {
+        ...narration.scene,
+        creatures: narration.scene.creatures.map((c) => ({
+          ...c,
+          remembered: [
+            { label: c.id === 'porter' ? 'Portage (3 gp)' : 'Another speaker', value: 'paid' },
+            { label: 'Lodgings', value: 'unpaid' },
+          ],
+        })),
+      },
+    };
+    const reply = deterministicSummary({
+      ...recalled,
+      intent: { ...recalled.intent, text: 'What have you paid?' },
+    });
+    expect(reply).toContain('Portage (3 gp)');
+    expect(reply).not.toMatch(/Another speaker|Lodgings/);
+    expect(deterministicSummary(recalled)).not.toContain('Portage');
+  });
+
   it('answers a hint as the referee without letting a bystander speak for the party', async () => {
     const t = play();
     await ask(t, 'How big is the house?', 'porter');
