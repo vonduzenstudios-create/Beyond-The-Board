@@ -1,6 +1,6 @@
 import { TERMS } from '@btb/core';
 import type { IntentType } from '@btb/rules';
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { AdventureChoice } from '@btb/protocol';
 import type { HandoutReader } from '../view-models/adventure';
 import { signed, type CharacterSheet } from '../view-models/character';
@@ -206,14 +206,39 @@ function Status({ play }: { readonly play: PlayModel }) {
 }
 
 function Log({ play, actor }: { readonly play: PlayModel; readonly actor: string }) {
-  const end = useRef<HTMLLIElement>(null);
+  const log = useRef<HTMLOListElement>(null);
+  const atEnd = useRef(true);
   const entries = play.log.value;
   const last = entries[entries.length - 1];
-  useEffect(() => {
-    end.current?.scrollIntoView({ block: 'end' });
+  useLayoutEffect(() => {
+    const list = log.current;
+    if (!list) return;
+    // A roll, a new turn or a different input method changes the height available
+    // to the log even if the transcript is identical. Respect someone reading back.
+    let height = list.clientHeight;
+    const remember = () => {
+      // A changing layout can clamp scrollTop and fire scroll before ResizeObserver.
+      // Keep the reader's previous choice until the new height has settled.
+      if (list.clientHeight !== height) return;
+      atEnd.current = list.scrollHeight - list.clientHeight - list.scrollTop < 2;
+    };
+    const resize = new ResizeObserver(() => {
+      height = list.clientHeight;
+      if (atEnd.current) list.scrollTop = list.scrollHeight;
+    });
+    resize.observe(list);
+    list.addEventListener('scroll', remember);
+    return () => {
+      resize.disconnect();
+      list.removeEventListener('scroll', remember);
+    };
+  }, []);
+  useLayoutEffect(() => {
+    // Follow new entries inside the log without scrolling the player's controls away.
+    if (atEnd.current && log.current) log.current.scrollTop = log.current.scrollHeight;
   }, [entries.length, last?.text.length]);
   return (
-    <ol class="play__log" aria-label="What has happened" aria-live="polite">
+    <ol ref={log} class="play__log" aria-label="What has happened" aria-live="polite">
       {entries.length === 0 && (
         <li class="play__empty">
           Describe what {actor} does in your own words. The {TERMS.gameMaster} decides what happens.
@@ -226,7 +251,6 @@ function Log({ play, actor }: { readonly play: PlayModel; readonly actor: string
           {entry.text}
         </li>
       ))}
-      <li ref={end} class="play__end" aria-hidden="true" />
     </ol>
   );
 }
@@ -381,12 +405,16 @@ function RollPanel({ play, prompt }: { readonly play: PlayModel; readonly prompt
   const values = play.manualValues.value;
   const problem = play.manualProblem.value;
   const first = useRef<HTMLInputElement>(null);
-  useEffect(() => {
-    if (manual) first.current?.focus();
-  }, [manual, prompt.adjudicationId]);
+  const panel = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    if (manual) first.current?.focus({ preventScroll: true });
+    // A long combat roster or an open character sheet can push even the first
+    // roll below the fold. Reveal it once per prompt or method, never on a timer tick.
+    panel.current?.scrollIntoView({ block: 'nearest' });
+  }, [manual, prompt.adjudicationId, prompt.combat?.characterId]);
   const total = prompt.modifiers.reduce((sum, m) => sum + m.value, 0);
   return (
-    <section class="roll" aria-labelledby="roll-title">
+    <section ref={panel} class="roll" aria-labelledby="roll-title">
       <h2 id="roll-title" class="roll__title">
         Roll {prompt.label}
         {prompt.dc !== undefined && <span class="roll__dc">DC {prompt.dc}</span>}
