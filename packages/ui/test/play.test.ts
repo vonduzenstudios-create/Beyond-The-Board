@@ -161,6 +161,44 @@ describe('the play view-model', () => {
       { type: 'MoveCharacter', payload: { characterId: 'hero', destination: { col: 0, row: 1 } } },
     ]);
   });
+  it('lets the session find a legal stop inside an open passage, even when its first cell is occupied', () => {
+    const current = view({
+      objects: [
+        {
+          id: 'arch',
+          name: 'Arch',
+          kind: 'door',
+          use: 'passage',
+          state: 'open',
+          description: '',
+          cells: [
+            { col: 0, row: 0 },
+            { col: 1, row: 0 },
+          ],
+        },
+      ],
+    });
+    const { model, sent } = setup({
+      ...current,
+      creatures: [
+        current.creatures[0]!,
+        { ...current.creatures[1]!, position: { x: 900, y: 0, z: 300 }, down: true },
+      ],
+      location: {
+        map: {
+          rows: ['ABB'],
+          regions: [
+            { key: 'A', id: 'inside' },
+            { key: 'B', id: 'archway' },
+          ],
+        },
+      },
+    } as PlayerView);
+    model.useDoor('arch', 'hero', true);
+    expect(sent).toEqual([
+      { type: 'EnterRegion', payload: { characterId: 'hero', regionId: 'archway' } },
+    ]);
+  });
   it('travels only to a different projected region outside combat', () => {
     const current = view();
     const { model, sent, ui } = setup({

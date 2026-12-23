@@ -269,8 +269,9 @@ portal controls and walk mode (ADR 0034), the character and travel panels and th
 model (ADR 0035). Walking currently commits cell moves. P4.2 still needs free positions and
 the session-wide movement freeze. P4.4 should test the existing controls and finish the
 remaining camera and interface work. The current travel panel moves between regions of one
-location. P4.6 covers distinct maps. The dice lab still needs the separate #76 tabletop
-integration before P4.5. Every task stays gated by #71 and its own approval.
+location. P4.6 covers distinct maps. P4.5 should reuse the desktop roll presentation (#114)
+and keep its interruption and reconnect guarantees. Every task stays gated by #71 and its
+own approval.
 
 Each is one reviewable PR with its own tests, in this order. Sessions per `CLAUDE.md`.
 
@@ -350,5 +351,5 @@ All ten were decided on 2026-12-16.
   sets the rate limit and P4.7 measures it.
 - First-person draw calls with full-height walls; P4.7 measures on desktop. Quest stays unmeasured
   until VR work resumes.
-- The octagon size and glass height come from #76's desktop integration step; this plan cites
-  them once that step settles them.
+- The desktop octagon uses the portal centre and apothem with a 0.40 m simulation across
+  the flats (#114). P4.5 still needs its own clearance tests against visible surfaces.
