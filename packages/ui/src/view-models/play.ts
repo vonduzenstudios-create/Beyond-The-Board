@@ -537,13 +537,20 @@ export function suggestIntent(
   let verb = verbOf(lower);
   // "What do I see when I open it?" is a question for the GM. A nearby listener
   // or a previous conversation shouldn't turn it into speech or operate the door.
-  if (
-    question &&
-    !secondPerson &&
-    !targets.some((target) => target.kind === 'creature') &&
-    details !== undefined
-  ) {
-    return { intentType: 'improvise', targetIds: targets.slice(0, 3).map((target) => target.id) };
+  if (question && !secondPerson && details !== undefined && verb !== 'talk') {
+    // "Beside Tobin" places the door. "What can I see, Tobin?" addresses him.
+    const called = /,\s*([^,?!.]+)[.!?]*$/.exec(details)?.[1]?.trim();
+    const listener = targets.find((target) => {
+      const name = target.name.toLowerCase();
+      return (
+        target.kind === 'creature' &&
+        called &&
+        (called === name || name.split(' ').includes(called))
+      );
+    });
+    if (listener) return { intentType: 'talk', targetIds: [listener.id] };
+    const objects = targets.filter((target) => target.kind === 'object');
+    return { intentType: 'improvise', targetIds: objects.slice(0, 3).map((target) => target.id) };
   }
   // Asking whether something can be done does not do it: the GM answers the question.
   if (question && (verb === 'interact' || verb === 'search') && ASKS_POSSIBILITY.test(lower)) {

@@ -339,6 +339,15 @@ describe('questions about the surroundings', () => {
     expect(detail.narration).toContain('A rusted winch bolted to the floor.');
   });
 
+  it('does not turn a visible landmark into a conversation partner', async () => {
+    const t = table();
+    const answer = await say(t, 'What do I see on the winch beside the guard?', 'improvise', [
+      'winch',
+    ]);
+    expect(answer.narration).toContain('A rusted winch bolted to the floor.');
+    expect(t.state.adventureState['winch']?.value).toBe('jammed');
+  });
+
   it('describes the named feature without operating it or exposing concealed details', async () => {
     for (const gm of GM_IDS) {
       const t = table(gm);

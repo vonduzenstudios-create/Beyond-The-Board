@@ -598,6 +598,20 @@ describe('the play view-model', () => {
     ]);
   });
 
+  it('distinguishes a person beside an object from someone the player addresses', () => {
+    const v = view();
+    expect(suggestIntent('What do I see on the iron door beside Tobin?', v, 'warden')).toEqual({
+      intentType: 'improvise',
+      targetIds: ['iron-door'],
+    });
+    for (const name of ['Tobin', 'Old Tobin']) {
+      expect(suggestIntent('What do I see on the iron door, ' + name + '?', v)).toEqual({
+        intentType: 'talk',
+        targetIds: ['warden'],
+      });
+    }
+  });
+
   it('preserves follow-up actions, explicit speech and choices on a room question', () => {
     const { model, sent } = setup(view());
     const text = 'Describe the room and ask the innkeeper about work.';

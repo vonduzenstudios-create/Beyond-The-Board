@@ -199,7 +199,14 @@ function analyze(context: AdjudicationContext): Analysis {
   const text = lower(`${context.intent.text} ${clarification}`);
   const targets = new Set(context.intent.targetIds);
   const npcs = context.scene.creatures.filter((creature) => creature.kind === 'npc');
-  const npc = npcs.find((c) => targets.has(c.id)) ?? mentioned(text, npcs);
+  // The name in "what do I see beside the guard?" is a reference. Only an
+  // explicit listener should turn an observation for the GM into dialogue.
+  const observation =
+    context.intent.type === 'improvise' &&
+    isQuestion(text) &&
+    roomRequestDetails(text) !== undefined;
+  const npc =
+    npcs.find((c) => targets.has(c.id)) ?? (observation ? undefined : mentioned(text, npcs));
   const object =
     context.scene.objects.find((o) => targets.has(o.id)) ?? mentioned(text, context.scene.objects);
   return {
