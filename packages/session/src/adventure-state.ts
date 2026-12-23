@@ -111,6 +111,10 @@ export function stateRulingProblem(
   if (variable.setBy !== 'gm') {
     return `"${id}" changes only through the adventure's own interactions, not a ruling.`;
   }
+  const reserved = values.find((value) => variable.authoredValues?.includes(value));
+  if (reserved !== undefined) {
+    return `"${id}" value "${reserved}" requires an authored interaction. Cite the matching interactionId to apply its consequences together.`;
+  }
   const undeclared = values.find((value) => !variable.values.includes(value));
   return undeclared === undefined
     ? undefined

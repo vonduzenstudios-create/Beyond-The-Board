@@ -1,5 +1,5 @@
 import type { GameEvent, Holder } from '@btb/protocol';
-import { isCombatQuestion, isLeadQuestion } from '@btb/core';
+import { attackResultQuestion, isCombatQuestion, isLeadQuestion } from '@btb/core';
 import { adventurePrimer, npcTopic, SHORTHAND_OBJECTIVE_ID } from '@btb/content';
 import {
   ABILITY_NAMES,
@@ -14,6 +14,7 @@ import {
 import {
   disguiseHolds,
   effectiveSettings,
+  interactionSucceeded,
   isCreatureVisibleToParty,
   isObjectVisibleToParty,
   knowledgeOf,
@@ -22,6 +23,7 @@ import {
   regionIdsOf,
   regionName as regionNameOf,
   shownDescription,
+  stateValue,
   type AdjudicationRecord,
   type HolderKey,
   type RecordedEvent,
@@ -150,6 +152,8 @@ export interface NarrationContext {
       introduced?: true;
       speechStyle?: string;
       publicRole?: string;
+      /** Still-current public results of this speaker's successful interactions. */
+      remembered?: { label: string; value: string }[];
       attitude?: Attitude;
       /** Conditions on it now ("knocked-out", "fleeing" and the like). */
       effects: string[];
@@ -547,10 +551,32 @@ export function narrationContext(
   const speech = (id: string) => {
     if (richness !== 'full' || disguiseHolds(world, state, id, holders)) return {};
     const npc = world.adventure.placements.find((p) => p.entityId === id)?.npc;
+    const speaking =
+      record.intentType === 'talk' && record.targetIds.length === 1 && record.targetIds[0] === id;
+    // Match by placement, even when two speakers share a name. Do not infer
+    // knowledge from an offer that was merely available or a result since reversed.
+    const remembered = speaking
+      ? world.adventure.state.flatMap((variable) => {
+          if (variable.visibility !== 'party') return [];
+          const value = stateValue(world, state, variable.id);
+          if (value === undefined) return [];
+          const witnessed = world.adventure.interactions.some(
+            (i) =>
+              'npc' in i.on &&
+              i.on.npc === id &&
+              interactionSucceeded(state, i.id) &&
+              i.success.some(
+                (c) => c.category === 'set-state' && c.id === variable.id && c.value === value,
+              ),
+          );
+          return witnessed ? [{ label: variable.label, value }] : [];
+        })
+      : [];
     // Introductions suppress appearance, never the current speaker's own identity.
     // A bystander's background must not become the listener's personal knowledge.
     return {
       ...(npc?.speechStyle ? { speechStyle: npc.speechStyle } : {}),
+      ...(remembered.length ? { remembered } : {}),
       ...(record.intentType === 'talk' && record.targetIds.includes(id) && npc?.publicRole
         ? { publicRole: npc.publicRole }
         : {}),
@@ -839,6 +865,13 @@ export function deterministicSummary(context: NarrationContext): string {
   }
   if (lines.length === 0) {
     // Nothing changed: answer from the committed state instead of a generic notice.
+    const speaker =
+      context.intent.type === 'talk' && context.intent.targetIds.length === 1
+        ? context.scene.creatures.find(
+            (c) => c.id === context.intent.targetIds[0] && c.inRoom && c.publicRole,
+          )
+        : undefined;
+    if (speaker) return speaker.name + ': "I can’t say for certain."';
     const targeted = context.scene.objects.filter((o) => context.intent.targetIds.includes(o.id));
     if (isObservation(context)) {
       if (targeted.length) {
@@ -947,7 +980,12 @@ export function combatGuidance(context: NarrationContext): string | undefined {
   const attack = combat.yourAttack;
   if (attack) {
     const result = !attack.hit ? 'missed' : attack.down ? 'hit and took the target down' : 'hit';
-    facts.push('Your ' + attack.weapon + ' attack against ' + attack.target + ' ' + result + '.');
+    const damage = attack.damage === undefined ? '' : ' Damage: ' + attack.damage + '.';
+    facts.push(
+      'Your ' + attack.weapon + ' attack against ' + attack.target + ' ' + result + '.' + damage,
+    );
+  } else if (attackResultQuestion.test(context.intent.text)) {
+    facts.push('There is no attack result to report for you this turn.');
   }
   const allies = combat.combatants.filter((c) => c.side === 'party' && c.status === 'fighting');
   if (!allies.some((c) => !c.isActor)) {

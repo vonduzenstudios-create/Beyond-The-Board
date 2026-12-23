@@ -1041,7 +1041,7 @@ function resolveInteraction(
       'out-of-bounds',
       labelled(
         'permission',
-        `${interactionId} applies exactly its authored outcomes (${authored.map(describeConsequence).join('; ') || 'none'}). Send no consequences with it, or rule without the interaction.`,
+        `${interactionId} applies exactly its authored outcomes. For that action return only ${JSON.stringify({ kind: 'resolve_without_roll', purpose: interaction!.purpose, interactionId, consequences: [] })}. The engine supplies all effects.`,
       ),
     );
   }

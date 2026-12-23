@@ -13,6 +13,7 @@ import {
 import { describe, expect, it } from 'vitest';
 import { adjudicationContext, adventureNarrationSafe } from '../src/context';
 import { narrationContext, outcomeEvents } from '../src/narration';
+import { mockNarration } from '../src/mock/narrate';
 
 /**
  * ADR 0024 R2 in the GM's contexts, on the neutral fixture cave: the adjudication context carries
@@ -41,7 +42,8 @@ function session(): GameSession {
             {
               id: 'guard-deal',
               label: 'Deal',
-              values: ['none', 'agreed'],
+              values: ['none', 'agreed', 'settled'],
+              authoredValues: ['settled'],
               initial: 'none',
               visibility: 'gm',
               setBy: 'gm',
@@ -96,6 +98,20 @@ function rule(s: GameSession, consequences: unknown[]): number {
 }
 
 describe('declared state in GM contexts (ADR 0024)', () => {
+  it('rejects an entire improvised batch if a value requires an interaction', () => {
+    const s = session();
+    submit(s, false, { type: 'SelectGameMaster', payload: { gameMasterId: 'alpha' } });
+    expect(() =>
+      rule(s, [
+        { category: 'set-state', id: 'bell', value: 'rung' },
+        { category: 'set-state', id: 'guard-deal', value: 'settled' },
+      ]),
+    ).toThrow(/interactionId/);
+    expect(s.getState().adventureState['bell']?.value).toBe('silent');
+    expect(s.getState().adventureState['guard-deal']?.value).toBe('none');
+    expect(s.getState().endingId).toBeNull();
+  });
+
   it('gives the adjudication declarations, values now and a basis that covers them', () => {
     const s = session();
     submit(s, false, { type: 'SelectGameMaster', payload: { gameMasterId: 'alpha' } });
@@ -113,6 +129,7 @@ describe('declared state in GM contexts (ADR 0024)', () => {
       endingId: 'rang',
     });
     expect(basis.state).toEqual({ bell: 1, 'guard-deal': 0 });
+    expect(context.adventure.state[1]?.authoredValues).toEqual(['settled']);
   });
 
   it('narrates party state, completed objectives and the ending, never GM-only state', () => {
@@ -146,6 +163,9 @@ describe('declared state in GM contexts (ADR 0024)', () => {
     expect(told.outcomes).toEqual([{ kind: 'state', label: 'Bell', value: 'rung' }]);
     expect(told.objectivesCompleted).toEqual(['Ring the bell.']);
     expect(told.adventureEnding).toBe('The bell rang.');
+    const line = mockNarration(told);
+    expect(line).toContain('Ring the bell.');
+    expect(line).not.toMatch(/reliquary|shiny box/i);
   });
 });
 

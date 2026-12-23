@@ -109,6 +109,7 @@
       "id": "oswald-terms",
       "label": "Terms with Oswald",
       "values": ["none", "counteroffer", "truce", "refused", "broken"],
+      "authoredValues": ["truce"],
       "initial": "none",
       "visibility": "gm",
       "setBy": "gm",

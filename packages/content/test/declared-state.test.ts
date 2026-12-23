@@ -56,6 +56,15 @@ describe('adventure schema version 2', () => {
   });
 
   it('rejects malformed declarations', () => {
+    for (const invalid of [
+      { authoredValues: ['missing'] },
+      { authoredValues: ['rung', 'rung'] },
+      { authoredValues: ['rung'], setBy: 'authored' },
+    ]) {
+      expect(problems({ schemaVersion: 2, state: [{ ...bell, ...invalid }] }).join()).toMatch(
+        /authoredValues/,
+      );
+    }
     expect(problems({ schemaVersion: 2, state: [{ ...bell, initial: 'gone' }] }).join()).toMatch(
       /starts at undeclared value "gone"/,
     );

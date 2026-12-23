@@ -27,8 +27,19 @@ const startsQuestion =
   /^(?:can|may|could|would|should|does|do|did|is|are|why|when|which|how|what|whose|have|will|explain|remind me)\b/;
 const addressedToGM = /^(?:gm|dm|game master)[,\s:]+/;
 
+/** Short follow-ups that refer to the player's last attack this turn. */
+export const attackResultQuestion =
+  /\bdid (?:i (?:hit|miss)(?: (?:it|them|him|her))?|(?:that|it|my attack) (?:hit|miss)|i take it down)(?=\s*[?!.;]|$)/i;
+
 function asksAboutCombat(part: string): boolean {
   const question = part.replace(addressedToGM, '');
+  if (
+    (/^did /.test(question) && attackResultQuestion.test(question)) ||
+    /^(?:who can i hit|which (?:one|foe|enemy) can i hit|can i (?:still )?hit (?:it|them|him|her))(?: from here| again| now)?$/.test(
+      question,
+    )
+  )
+    return true;
   if (
     /^who(?:'s| is| are) (?:fighting )?(?:on (?:my|our) side|with (?:me|us)|my allies|our allies)$/.test(
       question,

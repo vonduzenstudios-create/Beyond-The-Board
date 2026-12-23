@@ -850,6 +850,10 @@ describe('the play view-model', () => {
       'Do I have any movement left?',
       'GM, how does Dash work?',
       'Who is fighting on my side?',
+      'Did I hit?',
+      'Did I miss it? Can I hit it again?',
+      'Who can I hit from here?',
+      'Which one can I hit?',
       'Whose turn is it? What are my options and who is fighting on my side?',
       'Can I Help?',
       'Can I Ready?',
@@ -889,6 +893,8 @@ describe('the play view-model', () => {
       'Is he ready to move?',
       'Can I get help?',
       'Can I talk to Tobin?',
+      'Did I hit a nerve?',
+      'Did you hit it?',
     ]) {
       expect(suggestIntent(request, fight, 'warden'), request).toEqual(
         suggestIntent(request, view(), 'warden'),
@@ -899,6 +905,7 @@ describe('the play view-model', () => {
       'Can I Dodge? Then I attack the restless bones.',
       'Can I Dodge and then I attack the restless bones.',
       'Can I Dodge? Then I attack the enemy.',
+      'Did I hit? Then I run for the door.',
     ]) {
       expect(suggestIntent(request, fight, 'warden')).not.toEqual({
         intentType: 'talk',

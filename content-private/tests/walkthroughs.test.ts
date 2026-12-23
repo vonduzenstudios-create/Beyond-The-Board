@@ -94,8 +94,33 @@ describe('The Ratcatcher walkthroughs', () => {
       expect(available(s, 'collect-rescue-fee'), where).toBe(false);
       expect(available(s, 'collect-pest-fee'), where).toBe(false);
 
-      await s.act('That settles it. Goodnight, Mabel.', 'talk', ['mabel'], close('leaving'));
+      const goodbye = await s.act(
+        'That settles it. Goodnight, Mabel.',
+        'talk',
+        ['mabel'],
+        close('leaving'),
+      );
       expect(s.state.endingId, where).toBe('safe-and-settled');
+      const ending = s.world.adventure.endings.find((e) => e.id === s.state.endingId)!;
+      expect(goodbye.narration, where).toContain(ending.text);
+      const entry = s.t.diagnostics.find(
+        (d) => d.kind === 'narration' && d.adjudicationId === goodbye.id,
+      );
+      if (entry?.kind !== 'narration') throw new Error('Missing closing narration');
+      expect(entry.source, where).toBe('template');
+      const speaker = entry.context.scene.creatures.find((c) => c.id === 'mabel')!;
+      if (speaker.publicRole) {
+        const paid = speaker.remembered?.filter((m) => m.value === 'paid');
+        expect(paid, where).toHaveLength(2);
+        expect(
+          speaker.remembered?.some((m) => m.value === 'truce'),
+          where,
+        ).toBe(false);
+      }
+      expect(
+        entry.context.scene.creatures.every((c) => c.id === 'mabel' || !c.remembered),
+        where,
+      ).toBe(true);
     },
   );
 

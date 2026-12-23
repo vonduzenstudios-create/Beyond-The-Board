@@ -74,7 +74,7 @@ const MAGNUS: Voice = {
   ],
   clarify: ['Paint me the picture! What exactly does {actor} do, and to whom?'],
   closer: ['What does our hero do next?', 'The stage is yours. What now?'],
-  objective: ['The reliquary is won! Let the bells of the village ring for {actor}!'],
+  objective: ['Victory for {actor}! {objective}'],
   conversation: [
     '{target} hears {actor} out, then answers: "Ask what you will, traveller. Whether the answer pleases you is another verse."',
   ],
@@ -124,7 +124,7 @@ const SERAPHINA: Voice = {
   ],
   clarify: ['Tell me more. What is {actor} hoping to accomplish, and who are they reaching for?'],
   closer: ['What do you do?', 'Where does your heart lead you next?'],
-  objective: ['The reliquary opens. Inside, silver light, and the long-kept promise of a saint.'],
+  objective: ['A goal fulfilled. {objective}'],
   conversation: [
     '{target} listens, and answers in kind: "I hear you. Tell me more, and I will tell you what I can."',
   ],
@@ -160,7 +160,7 @@ const ALDRIC: Voice = {
     'Please clarify: what exactly does {actor} do, and which creature or object is the target?',
   ],
   closer: ['What is your next action?'],
-  objective: ['Objective complete: the reliquary is open.'],
+  objective: ['Objective complete: {objective}'],
   conversation: [
     '{target} replies: "Say what you came to say." The conversation goes on; no check is needed.',
   ],
@@ -211,7 +211,7 @@ const GRIMBLE: Voice = {
   ],
   clarify: ['Wait wait wait. What are you actually doing? Who are we doing it to?'],
   closer: ['What next? Something silly, I hope.', 'Your move, troublemaker.'],
-  objective: ['YOU GOT IT! The shiny box is open! Shiny shiny shiny!'],
+  objective: ['SHINY! YOU DID IT! {objective}'],
   conversation: [
     '{target} looks at {actor} as if they were a talking turnip, then answers: "Well? Go on, then."',
   ],
@@ -237,7 +237,7 @@ const MORVANE: Voice = {
   noCombat: ['Not here. Not that way. Choose again.'],
   clarify: ['Be precise. What do you do?'],
   closer: ['And now?', 'What do you do.'],
-  objective: ['The reliquary opens. Whatever slept here, you have woken it.'],
+  objective: ['It is done. {objective}'],
   conversation: [
     '{target} answers slowly, low: "Few come down here to talk. Fewer leave content."',
   ],

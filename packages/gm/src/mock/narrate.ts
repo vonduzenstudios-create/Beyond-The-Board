@@ -108,7 +108,9 @@ export function mockNarration(context: NarrationContext, notes: MockNotes = {}):
           : say(voice.success, 'no-roll'),
     );
   }
-  if (context.objectivesCompleted.length > 0) end.push(say(voice.objective, 'objective'));
+  for (const objective of context.objectivesCompleted) {
+    end.push(say(voice.objective, 'objective', { objective }));
+  }
   if (context.adventureEnding) end.push(context.adventureEnding);
   if (!conversation) end.push(say(voice.closer, 'closer'));
   return paragraphs();

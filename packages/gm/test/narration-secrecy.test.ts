@@ -189,7 +189,7 @@ describe('narration-safe contexts with declared state (ADR 0024)', () => {
     expect(seen.map(leaks)).toEqual([[]]);
   });
 
-  it('path C interprets a check about GM-only state alone and narrates it separately', async () => {
+  it('path C interprets a check about GM-only state alone and reads the confirmed ending', async () => {
     const provider = new ScriptedProvider();
     const seen = recording(provider);
     provider.adjudicateOnce.push(checkOn('warden-deal', 'agreed'));
@@ -198,12 +198,12 @@ describe('narration-safe contexts with declared state (ADR 0024)', () => {
     await t.settle();
     t.rollManual(a, 15);
     await t.settle();
-    expect(provider.calls).toEqual(['adjudicate', 'interpret', 'narrate']);
+    expect(provider.calls).toEqual(['adjudicate', 'interpret']);
     expect(t.state.adventureState['warden-deal']?.value).toBe('agreed');
     expect(t.state.endingId).toBe('canary-ending');
     // The ending reached is told; nothing else hidden is.
-    const narrated = seen.map(leaks);
-    expect(narrated).toEqual([['CANARY-ENDING']]);
+    expect(seen).toEqual([]);
+    expect(leaks(t.narrationFor(a))).toEqual(['CANARY-ENDING']);
     expect(t.narrationFor(a)).not.toMatch(/warden-deal|CANARY-HIDDEN-GOAL/);
   });
 
