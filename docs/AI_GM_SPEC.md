@@ -1,5 +1,10 @@
 # AI Game Master specification
 
+**Owner rule, 2026-12-23.** Only Aldric on live Claude Haiku is in scope. Disregard all
+offline GM output and comparisons with other profiles or models. Without verified live
+Aldric-on-Haiku evidence, GM behavior is unverified. See [Appendix A](../PROJECT_VISION.md).
+Earlier provider and profile descriptions below document existing code or past work only.
+
 Status: **planned** for phase 3. Nothing in this document calls an AI model yet. What exists today:
 GM profiles as data, campaign settings, the closed list of ruling categories, and a session that
 only changes through validated commands. Authority rules are fixed in ADR 0009. How adjudication
@@ -547,31 +552,18 @@ transition rules, an item that cannot be carried) rejects the whole ruling (ADR 
   with sorted keys. No tools: structured answers use structured outputs (Sonnet 5.5 refuses forced
   tool use).
 
-## Phase 3 benchmark (owner decision Q3)
+## Phase 3 measurements for Aldric on Haiku
 
 **Latency target (owner, 2026-12-15):** routine GM responses should eventually take **1 to 3
 seconds**, with streamed narration starting as early as possible. This is a target to benchmark in
 phase 3, not a measured result. It matters more because other players wait while one player has the
-GM's attention (ADR 0016). Report, per model and GM, the share of routine responses within 3 s and
+GM's attention (ADR 0016). For Aldric on Haiku, report the share of routine responses within 3 s and
 the time to first narration token. Measure the time from the player's action to the roll prompt and
 from the roll to the first narration token separately, since the player's own roll sits between
 them, and compare execution paths A to E above.
 
-**Tooling (implemented):** `pnpm bench:gm --estimate` prices a full run offline from the real
-requests; `pnpm bench:gm --profile <haiku|sonnet> --live --confirm-spend` runs it against the API.
-Offline estimate at 2026-12-15 prices for 120 actions (5 GMs, paths A to C): Haiku about USD 0.11
-(worst case 0.71), Sonnet about USD 2.11 (worst case 14.19). Expected figures assume about 3.5
-characters a token, cached system prompts and typical answer lengths; they are estimates, not
-measurements.
-
-**Scenario (owner, 2026-12-15):** the experiential comparison and the five-GM human playtests run on
-The Ratcatcher once it is playable (roadmap phase 3 step 5); the Old Crypt stays an automated
-regression and technical-benchmark scenario. The full versus lean context experiment (ADR 0024 §5)
-is a separate evaluation.
-
-Run identical scenarios with Haiku and Sonnet-class models across all five GMs and measure:
-latency, time to first streamed narration, total resolution time, input and output tokens, prompt
-cache effectiveness, cost per creative action, estimated cost per hour, ruling accuracy against the
-committed-check rules, personality consistency, creativity, and whether the five GMs give
-meaningfully different play. Scenarios must include unusual requests, social interaction,
-unexpected solutions, failed checks, exceptional rolls and persistent consequences.
+Use only verified live Aldric-on-Haiku turns from authorized play for GM measurements.
+Record the build, GM, provider and outcome. Separate scripted introductions and fallbacks.
+Assess unusual requests, social interaction, unexpected solutions, failed checks and lasting
+consequences in The Ratcatcher (#71, held). The context experiment (#72) remains separate
+and on hold. Prior comparisons and mock outputs have no evidentiary role.

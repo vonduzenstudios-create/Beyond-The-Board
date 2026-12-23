@@ -1,6 +1,6 @@
 # Beyond the Board
 
-A WebXR and desktop tabletop fantasy RPG with selectable AI Game Masters. Built with three.js,
+A WebXR and desktop tabletop fantasy RPG with Aldric as Game Master. Built with three.js,
 TypeScript, Vite and Preact; rules based on the System Reference Document 5.2.1.
 
 **[Play Beyond the Board](https://vonduzenstudios-create.github.io/Beyond-The-Board/)** on desktop.
@@ -8,13 +8,16 @@ Choose **Enter the hall · Free scripted GM**, pick a character and sit down wit
 Explore the first adventure, talk to the people you meet and play through a turn-based fight.
 The free session runs in your browser without a server or API key.
 
+**GM development focuses exclusively on Aldric on live Claude Haiku.** The free scripted
+session cannot establish how Aldric plays. See [the owner rule in Appendix A](PROJECT_VISION.md).
+
 Click to move at the table or press **F** to walk with **WASD**. Face a nearby door and press
 **E** to open or close it. **T** starts a conversation on foot. Type **I look around** for a
 room description. For a roll, choose **Roll**, enter your own dice or select **Throw on glass**
 at the table. Close any open handout first. The gold ring marks the kept d20. Press **Esc** or
 switch views to skip the animation. The result stays in chat.
 
-The [roadmap](docs/ROADMAP.md) separates this slice from the live GM comparison, the physical
+The [roadmap](docs/ROADMAP.md) separates this slice from live play with Aldric, the physical
 dice lab and the rest of the combat rules.
 
 ## Run it
@@ -27,8 +30,7 @@ pnpm dev        # http://localhost:5173
 pnpm check      # typecheck, lint, boundaries, format, content, tests, build
 pnpm game-server   # hosts a session at ws://127.0.0.1:8787/play?player=player-1 (data in .data/)
 pnpm play          # server and client together, free mock GM: open the URL it prints
-pnpm play:live     # GMs on Claude Haiku or Sonnet (paid; see docs/LIVE_AI_SETUP.md)
-pnpm bench:gm      # GM benchmark with the mock; --estimate prices a live run offline
+pnpm play:live     # Aldric on Claude Haiku (requires authorization, see docs/LIVE_AI_SETUP.md)
 ```
 
 `pnpm game-server --reset` sets the stored session aside and starts the scenario afresh; see

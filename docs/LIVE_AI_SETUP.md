@@ -1,8 +1,11 @@
 # Playing with Claude as the Game Master
 
-How to run the game with the five GMs on Claude Haiku 5.5 and Claude Sonnet 5.5, on your own
-computer. The credential stays on that computer, in the game server; the browser never sees it
-(ADR 0021). Nothing here is needed for the free mock GM.
+**Owner rule, 2026-12-23.** Only Aldric on live Claude Haiku is in scope. Disregard all
+offline GM output and comparisons with other profiles or models. Without verified live
+Aldric-on-Haiku evidence, GM behavior is unverified. See [Appendix A](../PROJECT_VISION.md).
+
+The server keeps the credential on the host computer (ADR 0021). Confirm current owner
+authorization and the applicable budget before any live play. #71 and #72 remain on hold.
 
 **Status:** implemented and tested without any paid call. The first paid request happens only when
 you start the server with `--live` and play an action, or run the benchmark with
@@ -52,34 +55,29 @@ run `/login` in Claude Code first.
 
 From the repository folder (`C:\Games\Beyond-The-Board`), after `git pull` and `pnpm install`:
 
-| Command                        | What runs                                                            |
-| ------------------------------ | -------------------------------------------------------------------- |
-| `pnpm play`                    | Server and client with the free mock GM. No request reaches the API. |
-| `pnpm play:live`               | Paid models allowed; starts on Haiku. Switch to Sonnet in the game.  |
-| `pnpm play --live --gm sonnet` | Starts on Sonnet.                                                    |
-| `pnpm play --live --reset`     | Sets the stored game aside and starts the scenario afresh.           |
+| Command                    | What runs                                                            |
+| -------------------------- | -------------------------------------------------------------------- |
+| `pnpm play`                | Server and client with the free mock GM. No request reaches the API. |
+| `pnpm play:live`           | Start on Haiku only with authorization. Select Aldric.               |
+| `pnpm play --live --reset` | Sets the stored game aside and starts the scenario afresh.           |
 
 Then open **http://localhost:5173/?server=ws://127.0.0.1:8787**.
 
 - With `--live`, the server first runs a free check for each paid model (the API's token counter,
   which costs nothing) and prints `[preflight] haiku: ready`. A model that fails the check is shown
   as unavailable in the game, with the reason in the server window.
-- **Choose the GM** as usual. **Choose the model** in the top bar (`GM model`): Mock, Claude Haiku
-  5.5 or Claude Sonnet 5.5. The change applies from the next action; it is refused while the GM is
-  in the middle of one.
+- Choose **Aldric** and verify **Claude Haiku** on the server for the turns being assessed.
+  Exclude scripted lines, fallback responses and turns with an unknown source.
 - The top bar shows **AI today: $x / $5** (hover for this session and this month). Notices appear
   at 80% of a limit; at a limit the GM declines further actions until the next day, session or
   month.
-- **New game** starts a fresh scenario on the server for everyone; pick another GM and play again.
+- **New game** starts a fresh scenario on the server for everyone; select Aldric.
   When the server has more than one adventure, New game also offers a choice of adventure (by
   title). Adventures in the private content root (`content-private/` in the repository folder,
   or `--content-private <dir>`) appear there too; they are played only through the server.
 - The server window prints one line per Claude request: stage, time, time to first token, tokens
   (input, cache read, cache write, output) and cost.
 - Stop with Ctrl+C. Restarting resumes the game where it was.
-
-To play all five GMs on both models, a practical order is: Haiku with each GM (New game between),
-then Sonnet with each GM.
 
 ### Playing from GitHub Pages instead
 
@@ -157,20 +155,11 @@ read. The free mock GM costs nothing, so the round neither restricts nor counts 
 Prices are in the same file, with the date they were checked. If Anthropic changes its prices,
 update them there (the server refuses to start with a missing or zero price).
 
-## 4. Benchmark
+## 4. GM evaluation
 
-```sh
-pnpm bench:gm                      # mock, free, no network
-pnpm bench:gm --estimate           # cost of a live run, computed offline
-pnpm bench:gm --profile haiku --live --confirm-spend --out bench-haiku.json
-pnpm bench:gm --profile sonnet --live --confirm-spend --out bench-sonnet.json
-```
-
-A live run plays 8 scripted actions for each of the 5 GMs on paths A, B and C (120 actions), prints
-the estimate first, and counts against the same ledger and limits as play. Narrow it with `--gm`
-and `--path` (for example `--gm magnus --path C`). Estimated cost (2026-12-15 prices, offline
-estimate): Haiku about USD 0.11 per run (worst case 0.71), Sonnet about USD 2.11 per run (worst
-case 14.19, which the USD 5 daily limit would stop first). See `docs/AI_GM_SPEC.md`.
+Use only verified Aldric responses from live Haiku. Keep model calls out of tests.
+The existing benchmark defaults include retired profiles. Do not run the default matrix.
+See `docs/GM_EVALUATION_PLAN.md` for the held evaluation.
 
 ## 5. Troubleshooting
 

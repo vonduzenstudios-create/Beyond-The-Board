@@ -1,5 +1,11 @@
 # GM evaluation rubric (R9)
 
+**Owner rule, 2026-12-23.** Only Aldric on live Claude Haiku is in scope. Disregard all
+offline GM output and comparisons with other profiles or models. Without verified live
+Aldric-on-Haiku evidence, GM behavior is unverified. See [Appendix A](../PROJECT_VISION.md).
+Apply this rubric only to verified live Aldric turns. Scripted examples and mock sheets
+cannot establish quality, defects or acceptance. The evaluation in #72 remains on hold.
+
 Status: **implemented for offline use** (issue #72). The rubric and the blind sheet exist; no live
 run has been scored with them yet. A live run needs the owner's separate authorization.
 
@@ -74,7 +80,7 @@ live model's quality, latency or reliability.
 
 ## Reading the result
 
-- Compare arms **within** each GM, never across GMs: the GMs are meant to differ.
+- Compare settings within Aldric on Haiku only.
 - Report per criterion and per flag: means for the 1 to 5 scores, counts for flags and mechanical
   scores, with the number of pairs. Small sets give wide uncertainty; say so rather than declare a
   winner from a difference of one or two items.

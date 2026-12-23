@@ -1,5 +1,10 @@
 # Roadmap
 
+**Owner rule, 2026-12-23.** Only Aldric on live Claude Haiku is in scope. Disregard all
+offline GM output and comparisons with other profiles or models. Without verified live
+Aldric-on-Haiku evidence, GM behavior is unverified. See [Appendix A](../PROJECT_VISION.md).
+Other profiles and past comparisons below describe history only. No roster work is planned.
+
 Phases follow `docs/ARCHITECTURE_REVIEW.md` section 7, as approved on 2026-12-15.
 
 ## Desktop checkpoint, 2026-12-22
@@ -13,7 +18,7 @@ manual dice. Keep the recording and screenshots local. See [the repeatable check
 
 ### Order of work
 
-1. **#95, desktop slice, verified.** Keep the free path playable through the first fight.
+1. **#95, desktop slice, verified.** The recorded run covers desktop mechanics only.
    The Pages exception (#106, ADR 0034) and Aldric-only opening (#110) supersede the
    original delivery instructions. Recheck post-combat travel through an occupied passage
    when movement changes (#115).
@@ -21,12 +26,10 @@ manual dice. Keep the recording and screenshots local. See [the repeatable check
    throws (#102). #114 added the optional **Throw on glass** action at the table.
    Keep Roll and manual entry available. Mouse pickup stays in the lab. First-person throws
    belong to P4.5.
-3. **#71, human comparison, on hold.** The prerequisite door and room work (#86, #87, #90)
-   merged. Preserve the original round ledger and fixed character. Verify the comparison
-   setup separately before a human run. An Aldric-only scripted session cannot provide
-   five-GM results. Sonnet needs a separate decision.
-4. **#67 then #68.** Release the GM character-awareness timing hold only after the five Haiku
-   results are recorded. Reconcile the remaining selection work with ADR 0033 before #68.
+3. **#71, Aldric on Haiku, on hold.** Preserve the original ledger, budget and fixed
+   character. Only the owner's authorized live play with Aldric counts.
+4. **#67 then #68.** Keep the timing hold until the Aldric playtest in #71 is recorded.
+   Reconcile the remaining selection work with ADR 0033 before #68.
 5. **#77, desktop planning.** The [phase 4 plan](PHASE_4_DESKTOP_PLAN.md#4-proposed-tasks)
    lists the seven work packages and their dependencies. Implementation still requires
    #71 and individual approvals. The separate live evaluation (#72) and tier B (#73) stay held.
@@ -42,7 +45,7 @@ with multiplayer in phase 12. These are design checkpoints. Implementation remai
 | ----- | --------------------------------------------------------------------------------------------------- | -------------------------------- |
 | 1     | Foundation: monorepo, tooling, CI, docs, core, protocol, session, content schemas, five GM profiles | **done**                         |
 | 2     | First playable tabletop                                                                             | **done** (headset unverified)    |
-| 3     | Text-only AI GM slice with server, mock and real providers, cost limits, Haiku vs Sonnet benchmark  | **in progress** (playtests held) |
+| 3     | Text-only AI GM slice with Aldric on live Haiku, server and cost limits                             | **in progress** (playtests held) |
 | 4     | Desktop: miniatures, movement, first person, travel between locations                               | planned                          |
 | 5     | Physical dice                                                                                       | planned                          |
 | 6     | Rules engine core, effect system, four characters                                                   | planned                          |
@@ -215,10 +218,8 @@ Phase 3 order of work:
    routine talk; see `docs/AI_GM_SPEC.md`, "Conversation and intent labels"). A second Haiku
    playtest found more (a found door treated as open, the GM losing track of the room, room
    questions sent to the NPC, rolls hidden, retries blaming the player); fixed next, protocol
-   version 6 (`docs/AI_GM_SPEC.md`, "Grounding, authored interactions and retries"). The remaining
-   five-GM human playtests and the experiential Haiku versus Sonnet comparison moved to The
-   Ratcatcher (owner, 2026-12-15; step 5). The technical benchmark (`pnpm bench:gm`: latency, time
-   to first narration token, tokens, cost, paths A to E) stays available on every scenario.
+   version 6 (`docs/AI_GM_SPEC.md`, "Grounding, authored interactions and retries").
+   The current playtest scope is Aldric on live Haiku only.
 5. **In progress (ADR 0024, accepted 2026-12-15): first authored module, text only.** The pilot
    module The Ratcatcher becomes the phase 3 playtest scenario; the Old Crypt stays as the
    automated regression scenario and technical reference (owner, 2026-12-15). Generic engine work
@@ -270,7 +271,7 @@ Phase 3 order of work:
      check answers (tier A merged in PR 33; tier B proposed in ADR 0030) and the compact answer format experiment, per
      `docs/GM_EVALUATION_PLAN.md`. For the context arm the offline preparation is
      **implemented** (issue #72: probe sets, paired runner, scoring, blind rubric, cost estimate,
-     `pnpm eval:gm`); live runs are planned and need separate authorization.
+     `pnpm eval:gm`); #72 stays on hold. Only live Haiku with Aldric can supply GM evidence.
 
    Scope (owner decision D4): one player with a new level 3 test character (thieves' tools, no
    darkvision; Wren stays with the Old Crypt), no combat (violence is ruled as a bounded
@@ -283,25 +284,16 @@ Phase 5 adds physical virtual dice as another way to make a virtual roll; manual
 
 No paid API usage until the owner authorizes it; no test or CI run can spend.
 
-### Phase 3 acceptance (owner, 2026-12-15; revised the same day)
+### Phase 3 acceptance (owner scope amended 2026-12-23)
 
-Phase 3 ends when the owner has played a small, self-contained single-player scenario with an
-AI GM and compared the models on it. Since the revision, that scenario is **The Ratcatcher**
-(step 5), not the Old Crypt: human playtesting showed the Old Crypt lacks the narrative structure,
-context and player motivation needed to judge the GM experience.
+The owner plays **The Ratcatcher** with Aldric on live Haiku when #71 resumes. Use the
+fixed character and a recorded build. Check that the player can pursue the objective in
+several ways, type actions, receive rulings, roll when warranted and continue in the
+changed world. Record only verified Aldric-on-Haiku turns as GM evidence. No additional
+profiles, model comparisons or scripted playthroughs are acceptance requirements.
 
-- **The Ratcatcher, once playable (after R8):** one predefined level 3 test character, a clear
-  objective, interactive objects, several NPCs and several ways through. The owner picks any of
-  the five GMs, types actions in plain language, gets rulings, rolls and consequences, keeps
-  playing in the changed world, and can reset to replay with another GM. It runs with the mock GM
-  first and with live models through the server when authorized. The five-GM human playtests and
-  the experiential Haiku versus Sonnet comparison happen here.
-- **The full versus lean context experiment** (R9) is a separate evaluation on identical mechanics.
-- **The Old Crypt** stays as an automated regression scenario and technical reference: its replay
-  tests and the mock playthrough must keep passing, and it remains playable, but no further human
-  playtesting of it is required.
-- **The technical benchmark** (`pnpm bench:gm`) and its measurements (latency, time to first token,
-  tokens, cost, execution paths) stay available for every scenario.
+The separate context evaluation (#72) stays on hold. The Old Crypt remains a technical
+fixture for testing the engine. No automated test may spend credits.
 
 Not in phase 3: the full character system, combat, an in-game clock, more environments, movement
 between locations, permanent companions.
@@ -410,7 +402,7 @@ a server. Six headless packages hold all game logic; boundaries are enforced in 
    compaction.
 7. **Toolchain pin.** TypeScript is held at 6.0.3 until typescript-eslint supports newer versions.
 
-### 8. Recommended next milestone
+### 8. Original milestone recommendation (historical)
 
 1. Owner runs the headset checklist in `docs/TESTING.md` (about 15 minutes) and a fresh Claude
    session audits the repository against the vision, as planned.
@@ -418,8 +410,7 @@ a server. Six headless packages hold all game logic; boundaries are enforced in 
    WebSocket transport and the same session host; `packages/gm` with context retrieval, committed
    checks, separate adjudication and narration contexts, mock provider by default, Anthropic
    provider behind owner-supplied credentials, configurable spending limits; plain (non-3D) rolls;
-   the Haiku versus Sonnet benchmark across all five GMs. No paid calls until the owner authorizes
-   them.
+   live Aldric on Haiku only with the owner's authorization.
 
 ## Items and ownership (recommendation, 2026-12-16)
 

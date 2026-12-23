@@ -1,14 +1,14 @@
 # Game Master profiles
 
-Five GM profiles ship as data in `content/game-masters/`, validated by `GameMasterProfileSchema`
-(`packages/content/src/game-master.ts`). A profile is pure data: no code, no prompts that bypass
-the engine. Adding a GM means adding a JSON file; `pnpm validate:content` checks it.
+**Owner rule, 2026-12-23.** Only Aldric on live Claude Haiku is in scope. Disregard all
+offline GM output and comparisons with other profiles or models. Without verified live
+Aldric-on-Haiku evidence, GM behavior is unverified. See [Appendix A](../PROJECT_VISION.md).
 
-Status: the profiles, the selection screen and the seated avatar are **implemented**. GM behaviour
-(rulings and narration driven by the profile) is **planned** for phase 3; until then the example
-dialogue and rulings shown on the selection screen are prewritten in the profile files.
+Aldric the Lawgiver is the only active GM. Other files and default flags in
+`content/game-masters/` are historical data. They do not define a roadmap or require
+additional design, assets, voice, tuning, playtesting or comparisons.
 
-## The five GMs
+## Existing data (historical inventory)
 
 | GM        | Title           | Default | Leniency  | Difficulty | Tone     | DC visibility  | Strictness | Rule of Cool | Humor |
 | --------- | --------------- | ------- | --------- | ---------- | -------- | -------------- | ---------- | ------------ | ----- |
@@ -20,7 +20,7 @@ dialogue and rulings shown on the selection screen are prewritten in the profile
 
 - **Aldric, The Lawgiver.** A meticulous scholar who runs the game exactly as written, fairly and consistently.
 - **Grimble, The Mischievous.** A gleeful goblin who loves ridiculous plans and makes sure every table leaves with a story.
-- **Magnus, The Grand.** A charismatic traveling bard who turns every session into a heroic legend. The recommended first choice.
+- **Magnus, The Grand.** A charismatic traveling bard who turns every session into a heroic legend.
 - **Morvane, The Merciless.** A cold, calculating skeletal noble who runs a dangerous world that rewards careful players.
 - **Seraphina, The Storyweaver.** An empathetic elven storyteller who builds the game around your characters' journeys.
 
@@ -45,8 +45,6 @@ dialogue and rulings shown on the selection screen are prewritten in the profile
 `content/game-masters/scenarios/` holds situations every profile answers: _The skeleton in disguise_
 and _The chandelier swing_. All five profiles cover both scenarios; the validator checks that each example ruling names a
 real scenario.
-Phase 3 runs the same scenarios through the live AI to test whether the five GMs actually play
-differently (owner decision Q3).
 
 ## Rules every GM follows
 

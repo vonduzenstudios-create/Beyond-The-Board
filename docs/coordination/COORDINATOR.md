@@ -1,5 +1,17 @@
 # Beyond the Board coordination
 
+## GM scope and evidence
+
+Build for **Aldric on live Claude Haiku only**. Other GMs are outside the plan. Do not
+schedule, build, tune, compare or require them for acceptance. Never use offline, mock,
+scripted or other-model GM output to draw conclusions, file GM findings, set priorities
+or judge the player experience. Without verified Aldric-on-Haiku evidence, report GM
+behavior as unverified. Automated tests stay free and can verify software mechanics only.
+See `PROJECT_VISION.md` Appendix A. Existing holds and spending limits still apply.
+
+Apply this rule to every assignment, review and handoff. Correct stale instructions
+before routing a task. Never require an additional GM or a mock playthrough to clear a hold.
+
 Use one coordinator conversation for assignments and decisions. GitHub holds the durable
 implementation record. Existing specialist chats keep their assignments until handoff.
 

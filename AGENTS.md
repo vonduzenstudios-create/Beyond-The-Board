@@ -1,5 +1,14 @@
 # Beyond the Board
 
+## GM scope and evidence
+
+Build for **Aldric on live Claude Haiku only**. Other GMs are outside the plan. Do not
+schedule, build, tune, compare or require them for acceptance. Never use offline, mock,
+scripted or other-model GM output to draw conclusions, file GM findings, set priorities
+or judge the player experience. Without verified Aldric-on-Haiku evidence, report GM
+behavior as unverified. Automated tests stay free and can verify software mechanics only.
+See `PROJECT_VISION.md` Appendix A. Existing holds and spending limits still apply.
+
 ## One official playtest
 
 The owner wants each working update pushed promptly to GitHub and released at
