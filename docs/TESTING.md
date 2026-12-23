@@ -369,6 +369,11 @@ Keep the files local. Never use a hosted invitation or a paid provider for this 
 
 **GM questions and combat (#128)**
 
+After a conversation, try “GM, where should I start?” with no listener. Expect one possible
+next step without a roll, movement or invented NPC reply. Address the same question to the
+person by name and check that the listener is selected. For a combat rule that differs from
+the board, the GM gives the checked rule and limitation together without a model call (#130).
+
 In the free session, finish rolling Initiative. On your turn ask “Whose turn is it and what
 can I do?” with no listener selected. Check the name, remaining movement and action against
 the panel. Ask “Can I Dodge?” and check the reply distinguishes the

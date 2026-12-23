@@ -1,5 +1,10 @@
 import type { Interaction, InteractiveObject } from '@btb/content';
-import { isCombatQuestion, isSurroundingsQuestion, roomRequestDetails } from '@btb/core';
+import {
+  isCombatQuestion,
+  isLeadQuestion,
+  isSurroundingsQuestion,
+  roomRequestDetails,
+} from '@btb/core';
 import { objectBlocksPassage, type ActionPurpose, type ConsequenceInput } from '@btb/rules';
 import {
   shownName,
@@ -59,6 +64,7 @@ import type { AdjudicationDecisionInput } from './decisions';
 export interface LocalRuling {
   readonly rule:
     | 'combat-question'
+    | 'lead-question'
     | 'invitation'
     | 'look'
     | 'mechanism'
@@ -935,16 +941,16 @@ export function localRuling(
   const text = lower(`${record.text} ${record.clarification?.answer ?? ''}`);
   const aimsAtCreature = record.targetIds.some((id) => state.creatures[id] !== undefined);
 
-  // A tactical question never spends an action or lets a model attempt a combat change.
-  // The narrator answers from the projected fight after the empty ruling is committed.
-  if (
+  // A question for the referee never spends an action or lets a model change the world.
+  // The narrator answers from the projected scene after the empty ruling is committed.
+  const tactical =
     state.encounter?.locationId === actor.locationId &&
     record.intentType === 'talk' &&
-    !record.targetIds.length &&
-    isCombatQuestion(record.text)
-  ) {
+    isCombatQuestion(record.text);
+  const hint = !state.encounter && record.intentType === 'improvise' && isLeadQuestion(record.text);
+  if (!record.targetIds.length && !record.clarification && (hint || tactical)) {
     return {
-      rule: 'combat-question',
+      rule: hint ? 'lead-question' : 'combat-question',
       decision: {
         kind: 'resolve_without_roll',
         purpose: 'question',

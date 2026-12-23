@@ -62,6 +62,31 @@ describe('running the table with the live provider prompts, offline', () => {
     );
   });
 
+  it('answers a hint as the referee without letting a bystander speak for the party', async () => {
+    const t = play();
+    await ask(t, 'How big is the house?', 'porter');
+    const before = t.metrics.length;
+    const id = t.declare(
+      'I am stuck. Which lead should I follow, and why?',
+      'improvise',
+      [],
+      'hero-1',
+    );
+    await t.settle();
+    const result = t.diagnostics.find((d) => d.kind === 'narration' && d.adjudicationId === id);
+    if (result?.kind !== 'narration') throw new Error('Missing hint');
+    expect(t.metrics.slice(before).map((m) => m.stage)).toEqual(['narration']);
+    expect(result.context.outcomes).toEqual([]);
+    expect(t.narrationFor(id)).toMatch(/Reach the cell.*Oak door/);
+    const prompt = narrationPrompt(result.context);
+    expect(prompt.instructions).toContain('No NPC dialogue');
+    expect(prompt.turn).toContain('Reach the cell');
+    expect(prompt.turn).not.toMatch(/recent|speechStyle|CANARY-PRIVATE|CANARY-COT|completeWhen/);
+    expect(narrationPrompt({ ...result.context, interactionText: 'It clicked.' }).turn).toContain(
+      'It clicked.',
+    );
+  });
+
   it('grounds a room answer in visible detail and an open player objective', async () => {
     const t = play();
     t.declare('What is the oak door like?', 'improvise', ['oak-door'], 'hero-1');
@@ -142,11 +167,14 @@ describe('running the table with the live provider prompts, offline', () => {
     expect(reference).toHaveLength(1);
     expect(reference?.[0]?.source).toBe('srd-5.2.1');
     expect(reference?.[0]?.rule).toMatch(/split movement.*Speed/);
+    const beforeRules = t.metrics.length;
     const dodge = await ask(t, 'Can I Dodge?');
+    expect(dodge.text).toMatch(/attackers you see.*zero Speed/);
     expect(dodge.text).toMatch(/Disadvantage.*Dodge is not implemented/);
     expect(dodge.context.scene.combat?.reference).toEqual(dodge.narration.scene.combat?.reference);
     const speech = await ask(t, 'Does talking cost an action?');
     expect(speech.text).toMatch(/persuasion costs an action.*permits dialogue/);
+    expect(t.metrics).toHaveLength(beforeRules);
     expect(t.state.encounter).toEqual(dashed);
     expect(t.errors).toEqual([]);
   });

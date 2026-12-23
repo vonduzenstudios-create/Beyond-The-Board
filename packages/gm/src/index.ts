@@ -36,6 +36,7 @@ export {
 } from './decisions';
 export {
   deterministicSummary,
+  refereeQuestion,
   narrationContext,
   outcomeEvents,
   readingTimeMs,

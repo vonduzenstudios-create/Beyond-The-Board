@@ -807,6 +807,29 @@ describe('the play view-model', () => {
     });
   });
 
+  it('asks the GM for a nudge even after conversation and keeps personal follow-ups addressed', () => {
+    for (const request of [
+      'GM, where should I start?',
+      'I’m stuck. Which lead should I follow, and why?',
+      'Can I have a hint?',
+    ]) {
+      expect(suggestIntent(request, view(), 'warden')).toEqual({
+        intentType: 'improvise',
+        targetIds: [],
+      });
+    }
+    for (const request of [
+      'Tobin, where should I start?',
+      'Where should I start, Tobin?',
+      'What about you?',
+    ]) {
+      expect(suggestIntent(request, view(), 'warden').targetIds).toEqual(['warden']);
+    }
+    expect(suggestIntent('I’m stuck. I open the iron-bound door.', view()).targetIds).toContain(
+      'iron-door',
+    );
+  });
+
   it('routes tactical questions to the GM, preserving named listeners and action declarations', () => {
     const fight = view({
       encounter: {
