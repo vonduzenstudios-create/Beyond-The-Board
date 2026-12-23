@@ -107,8 +107,7 @@ describe('running the table with the live provider prompts, offline', () => {
     expect(prompt.instructions).toContain('concrete next opportunity');
   });
 
-  it('answers before and after Dash from the projected fight, without rolling or spending the turn', async () => {
-    const t = play();
+  function startFight(t: Playtest) {
     const characterId = 'hero-1';
     expect(t.player({ type: 'StartEncounter', payload: { characterId } }).outcome).toBe('accepted');
     const rollId = t.state.encounter!.roll!.rollId;
@@ -122,6 +121,12 @@ describe('running the table with the live provider prompts, offline', () => {
         },
       }).outcome,
     ).toBe('accepted');
+    return characterId;
+  }
+
+  it('answers before and after Dash from the projected fight, without rolling or spending the turn', async () => {
+    const t = play();
+    const characterId = startFight(t);
     const before = t.state.encounter!;
     const first = await ask(t, 'Whose turn is it and what can I do?');
     expect(t.state.encounter).toEqual(before);
@@ -174,8 +179,53 @@ describe('running the table with the live provider prompts, offline', () => {
     expect(dodge.context.scene.combat?.reference).toEqual(dodge.narration.scene.combat?.reference);
     const speech = await ask(t, 'Does talking cost an action?');
     expect(speech.text).toMatch(/persuasion costs an action.*permits dialogue/);
+    const help = await ask(t, 'Can I Help?');
+    expect(help.text).toMatch(
+      /within 5 feet.*Advantage until your next turn starts.*Combat Help is not implemented/,
+    );
+    const ready = await ask(t, 'Can I Ready?');
+    expect(ready.text).toMatch(/trigger.*Reaction.*Ready and reactions are not implemented/);
+    const hypothetical = await ask(t, 'Can I Dodge if I attack?');
+    expect(hypothetical.text).toContain('Dodge is not implemented');
     expect(t.metrics).toHaveLength(beforeRules);
     expect(t.state.encounter).toEqual(dashed);
     expect(t.errors).toEqual([]);
   });
+
+  it('keeps Help and Ready out of a prior conversation without spending the action', async () => {
+    const t = play();
+    await ask(t, 'How big is this house?', 'porter');
+    startFight(t);
+    const before = t.state.encounter;
+    const count = t.metrics.length;
+    expect((await ask(t, 'Can I Help?')).text).toMatch(/Advantage.*Help is not implemented/);
+    expect((await ask(t, 'Can I Ready?')).text).toMatch(
+      /trigger.*Ready and reactions are not implemented/,
+    );
+    expect(t.metrics).toHaveLength(count);
+    expect(t.state.encounter).toEqual(before);
+  });
+
+  it.each([
+    { text: 'Can I Dodge? Then I attack the enemy.', targets: [] },
+    { text: 'Can I Ready, Porter?', targets: ['porter'] },
+  ])(
+    'keeps the complete request and listeners for normal adjudication of "$text"',
+    async ({ text, targets }) => {
+      const t = play();
+      startFight(t);
+      const before = t.state.encounter;
+      const start = t.metrics.length;
+      const id = t.declare(text, 'talk', targets, 'hero-1');
+      const record = t.state.adjudications[id]!;
+      const { context } = adjudicationContext(t.session.world, t.state, record, 1, 'C');
+      await t.settle();
+      expect(t.metrics[start]?.stage).toBe('adjudication');
+      expect(context.intent.text).toBe(text);
+      expect(context.intent.targetIds).toEqual(targets);
+      expect(context.scene.combat?.reference).toBeUndefined();
+      expect(t.state.encounter).toEqual(before);
+      expect(t.errors).toEqual([]);
+    },
+  );
 });

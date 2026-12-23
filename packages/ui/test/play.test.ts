@@ -849,17 +849,41 @@ describe('the play view-model', () => {
       'Can I still attack the restless bones?',
       'Do I have any movement left?',
       'GM, how does Dash work?',
+      'Can I Help?',
+      'Can I Ready?',
+      'Can I talk?',
+      'What is a crit?',
+      'How does my shortbow work?',
+      'Can I Dodge?',
+      'Can I Dodge if I attack?',
+      'Can I Dash? How far can I move?',
       'What does Disengage do?',
       'Can I split movement around my attack?',
       'Why do I have disadvantage?',
       'Does talking cost an action?',
     ]) {
+      expect(suggestIntent(question, fight), question).toEqual({
+        intentType: 'talk',
+        targetIds: [],
+      });
       expect(suggestIntent(question, fight, 'warden'), question).toEqual({
         intentType: 'talk',
         targetIds: [],
       });
     }
     expect(suggestIntent('Tobin, what can I do?', fight).targetIds).toEqual(['warden']);
+    expect(suggestIntent('Can I Ready, Tobin?', fight).targetIds).toEqual(['warden']);
+    expect(suggestIntent('Tobin, can I Help?', fight).targetIds).toEqual(['warden']);
+    for (const request of [
+      'Can I Dodge? Then I attack the restless bones.',
+      'Can I Dodge and then I attack the restless bones.',
+      'Can I Dodge? Then I attack the enemy.',
+    ]) {
+      expect(suggestIntent(request, fight, 'warden')).not.toEqual({
+        intentType: 'talk',
+        targetIds: [],
+      });
+    }
     expect(suggestIntent('What can I do for you?', fight, 'warden').targetIds).toEqual(['warden']);
     expect(suggestIntent('What can I do, Tobin?', fight).targetIds).toEqual(['warden']);
     expect(suggestIntent('I attack the restless bones.', fight).targetIds).toContain('bones');
