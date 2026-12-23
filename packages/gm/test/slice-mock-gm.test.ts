@@ -323,6 +323,45 @@ describe('promises and going places (slice browser run)', () => {
 });
 
 describe('questions about the surroundings', () => {
+  it('does not infer an unrelated target from the verb in an untargeted observation', async () => {
+    const t = table(
+      'aldric',
+      cave({
+        objects: (interactionAdventureData()['objects'] as Record<string, unknown>[]).map(
+          (object) =>
+            object['id'] === 'winch' ? { ...object, name: 'Winch with notice' } : object,
+        ),
+      }),
+    );
+    const room = await say(t, 'What can we notice in the distance?', 'improvise');
+    expect(room.narration).not.toContain('A rusted winch bolted to the floor.');
+    const detail = await say(t, 'What can we notice on that notice?', 'improvise');
+    expect(detail.narration).toContain('A rusted winch bolted to the floor.');
+  });
+
+  it('describes the named feature without operating it or exposing concealed details', async () => {
+    for (const gm of GM_IDS) {
+      const t = table(gm);
+      const winch = await say(t, 'What do I see on the winch?', 'improvise', ['winch']);
+      expect(winch.narration, gm).toContain('A rusted winch bolted to the floor.');
+      expect(winch.narration, gm).not.toMatch(
+        /loose stone|flagstone|coin|DC \d+|Fixture briefing/i,
+      );
+      expect(t.state.adventureState['winch']?.value, gm).toBe('jammed');
+      expect(t.move(5, 2, 'hero-1').outcome).toBe('accepted');
+      t.state.objects['gate'] = { ...t.state.objects['gate']!, state: 'closed' };
+      for (const text of [
+        'What can we notice about the gate?',
+        'What do I see when I open the gate?',
+      ]) {
+        const reply = await say(t, text, 'improvise', ['gate']);
+        expect(reply.narration, gm).toContain('An iron gate between the arch and the den.');
+        expect(reply.narration, gm).toContain('It is shut.');
+        expect(t.state.objects['gate'].state, gm).toBe('closed');
+      }
+    }
+  });
+
   it('answers from what the party can see: a named object, the ways out, the room', async () => {
     for (const gm of GM_IDS) {
       const t = table(gm);

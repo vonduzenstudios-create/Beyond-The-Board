@@ -1,4 +1,4 @@
-import { TERMS } from '@btb/core';
+import { isSurroundingsQuestion, roomRequestDetails, TERMS } from '@btb/core';
 import type { ResourceLimits } from '@btb/content';
 import type { Command, GameEvent, PlayerView, ResourceRef, TranscriptItem } from '@btb/protocol';
 import {
@@ -382,9 +382,6 @@ function mentionsCreature(lower: string, view: PlayerView): boolean {
   );
 }
 
-const SURROUNDINGS =
-  /^(?:\/me\s+)?(?:so\s+|ok(?:ay)?[,\s]+|and\s+)?(?:what\s+(?:do|can)\s+(?:i|we)\s+(?:see|notice)|what(?:'s| is)\s+(?:in\s+)?(?:here|around(?:\s+(?:me|us))?|in\s+(?:this|the)\s+(?:room|place|chamber))|what\s+does\s+(?:this|the)\s+(?:room|place|chamber)\s+look\s+like|where\s+am\s+i|where\s+are\s+we|describe\s+(?:the|this)\s+(?:room|place|chamber|area)|(?:i\s+)?look\s+at\s+(?:the|this)\s+room)\b/;
-
 // Keep "look around for tracks" and other directed searches with the GM.
 const PLAIN_LOOK = /^(?:\/me\s+)?(?:(?:i|we)\s+)?look around(?: (?:the|this) room)?[.!?]?$/;
 
@@ -444,7 +441,7 @@ export function suggestRoute(text: string, view: PlayerView): Route {
     /\b(you|your|sir|madam|ma'am|friend)\b|["“]/.test(lower) ||
     words(lower).some((word) => names.includes(word));
   if (addressesSomeone) return { kind: 'intent' };
-  if (PLAIN_LOOK.test(lower) || SURROUNDINGS.test(lower)) return { kind: 'look' };
+  if (PLAIN_LOOK.test(lower) || isSurroundingsQuestion(lower)) return { kind: 'look' };
   const plain = MOVEMENT.exec(lower);
   if (plain || VERTICAL_MOVEMENT.test(lower)) {
     if (HEDGED.test(lower)) return { kind: 'intent' };
@@ -499,11 +496,13 @@ export function suggestIntent(
     .toLowerCase()
     .replace(/^\/me\s+/, '')
     .trim();
-  const said = new Set(words(text));
+  const details = roomRequestDetails(lower);
+  const subject = details ?? lower;
+  const said = new Set(words(subject));
   const targets = targetsIn(view).filter(
     (target) =>
       (target.kind === 'object'
-        ? namesObject(beforeLandmark(lower), target.name)
+        ? namesObject(beforeLandmark(subject), target.name)
         : words(`${target.id.replace(/-/g, ' ')} ${target.name}`).some(
             (word) => said.has(word) && !['door', 'wall', 'room'].includes(word),
           )) &&
@@ -536,6 +535,16 @@ export function suggestIntent(
     }
   }
   let verb = verbOf(lower);
+  // "What do I see when I open it?" is a question for the GM. A nearby listener
+  // or a previous conversation shouldn't turn it into speech or operate the door.
+  if (
+    question &&
+    !secondPerson &&
+    !targets.some((target) => target.kind === 'creature') &&
+    details !== undefined
+  ) {
+    return { intentType: 'improvise', targetIds: targets.slice(0, 3).map((target) => target.id) };
+  }
   // Asking whether something can be done does not do it: the GM answers the question.
   if (question && (verb === 'interact' || verb === 'search') && ASKS_POSSIBILITY.test(lower)) {
     verb = undefined;

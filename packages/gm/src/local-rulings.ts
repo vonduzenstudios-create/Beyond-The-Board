@@ -1,4 +1,5 @@
 import type { Interaction, InteractiveObject } from '@btb/content';
+import { isSurroundingsQuestion } from '@btb/core';
 import { objectBlocksPassage, type ActionPurpose, type ConsequenceInput } from '@btb/rules';
 import {
   shownName,
@@ -81,13 +82,7 @@ function hasWord(text: string, words: readonly string[]): boolean {
   });
 }
 
-/** A question about the obvious surroundings, for the GM rather than anyone in the room. */
-export const SURROUNDINGS_QUESTION =
-  /^(?:\/me\s+)?(?:so\s+|ok(?:ay)?[,\s]+|and\s+)?(?:what\s+(?:do|can)\s+(?:i|we)\s+(?:see|notice)|what(?:'s| is)\s+(?:in\s+)?(?:here|around(?:\s+(?:me|us))?|in\s+(?:this|the)\s+(?:room|place|chamber))|what\s+does\s+(?:this|the)\s+(?:room|place|chamber)\s+look\s+like|where\s+am\s+i|where\s+are\s+we|describe\s+(?:the|this)\s+(?:room|place|chamber|area)|(?:i\s+)?look\s+at\s+(?:the|this)\s+room)\b/;
-
-export function isSurroundingsQuestion(text: string): boolean {
-  return SURROUNDINGS_QUESTION.test(lower(text).trim());
-}
+export { isSurroundingsQuestion, SURROUNDINGS_QUESTION } from '@btb/core';
 
 const OPEN_VERBS = ['open', 'push', 'pull', 'force', 'shove', 'kick', 'break', 'pry', 'heave'];
 const INSPECT_VERBS = [

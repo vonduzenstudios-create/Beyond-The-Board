@@ -1,3 +1,4 @@
+import { roomRequestDetails } from '@btb/core';
 import {
   ATTITUDES,
   attitudeRank,
@@ -1699,7 +1700,8 @@ function surroundingsAnswer(context: AdjudicationContext, a: Analysis): string {
     (object) => object.inRoom && !object.unseen && object.carriedBy === undefined,
   );
   const aimed = new Set(context.intent.targetIds);
-  const named = inView.find((object) => aimed.has(object.id)) ?? mentioned(a.text, inView);
+  const subject = roomRequestDetails(a.text) ?? a.text;
+  const named = inView.find((object) => aimed.has(object.id)) ?? mentioned(subject, inView);
   if (named) {
     // The committed state, as the rules read passage: open and broken let people through.
     const state =

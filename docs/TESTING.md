@@ -351,8 +351,11 @@ Keep the files local. Never use a hosted invitation or a paid provider for this 
 1. Let the welcome and captioned introduction finish. Open the character sheet and return
    to the table. Switch to first person, use E twice on a nearby door and check that the
    character stays on the same side. Return to the table.
-2. Send “I look around.” Expect a room description without a check. Type “I walk to the bar
-   and ask the innkeeper about the job.” Expect **Talk**, the full sentence and an answer. A conditional
+2. Send “I look around.” Expect a room description without a check. Ask “What do I see on
+   the …?” using a visible door's full name. Check that the GM describes that door and its
+   current state without a roll or an interaction, even after talking to someone (#125).
+   Type “I walk to the bar and ask the innkeeper about the job.” Expect **Talk**, the full
+   sentence and an answer. A conditional
    move should stay an action for the GM. A direct move to a known room should show **Move**.
 3. Read the notice, talk to the job giver, accept the job and check the objective and party.
    Open the way down, traverse separately and walk into the encounter.
