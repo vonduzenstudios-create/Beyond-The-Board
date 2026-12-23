@@ -17,7 +17,7 @@ production build, and the client-build guard. GitHub Actions runs the same comma
 | `pnpm build`            | Vite production build of `apps/client`                                   |
 | `pnpm check:bundle`     | No private content in the build (ADR 0024 §6): canary and private texts  |
 
-### What the tests cover (228 tests, 30 files)
+### What the tests cover
 
 - `core`: seeded RNG determinism and range, unit conversions.
 - `rules`: sizes, campaign settings resolution, dice (`dice.test.ts`: advantage 8 and 17 with +5
@@ -336,10 +336,29 @@ and repeat with `skip` and `reduced` to check the rendered scene and camera hand
 
 Check that loading shows only the title until the hall is ready. F walks with WASD, arrows
 or drag turn the view. Outside combat, move the mouse immediately after F without clicking to look.
-Escape frees the cursor. Shift-click selects and a plain click resumes mouse look. F or Escape with the mouse free returns to the table. Use Replay to repeat the voice. Check the other GMs, reduced
-motion and muting. Use `?adventure=proving-grounds` for the original test dungeon.
+Escape frees the cursor. Shift-click selects and a plain click resumes mouse look. F or Escape with the mouse free returns to the table. Use Replay to repeat the voice. Check reduced
+motion and muting. Only Aldric is enabled for this opening (#110). Use
+`?adventure=proving-grounds` for the original test dungeon.
 The published adventure data can be inspected in the download. The game still reveals
 discoveries through the session. No separate server or credentials are needed.
+
+### Desktop slice acceptance (#95)
+
+Use the free entry at the root URL in a fresh browser context. Record one continuous session
+and take screenshots at the choices, introduction, conversation, initiative and outcome.
+Keep the files local. Never use a hosted invitation or a paid provider for this check.
+
+1. Let the welcome and captioned introduction finish. Open the character sheet and return
+   to the table. Switch to first person, use E twice on a nearby door and check that the
+   character stays on the same side. Return to the table.
+2. Send “I look around.” Expect a room description without a check. Type “I walk to the bar
+   and ask the innkeeper about the job.” Expect **Talk**, the full sentence and an answer. A conditional
+   move should stay an action for the GM. A direct move to a known room should show **Move**.
+3. Read the notice, talk to the job giver, accept the job and check the objective and party.
+   Open the way down, traverse separately and walk into the encounter.
+4. Check initiative, turn order, a player attack, damage, an automated turn and the outcome.
+   Continue into another room and check the current location in Travel. Record the revision,
+   input method, errors and the outcome. Verify Pages for the merged commit before reporting.
 
 One-time setup by the owner: **Settings → Pages → Build and deployment → Source: GitHub Actions**.
 

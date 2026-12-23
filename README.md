@@ -3,9 +3,17 @@
 A WebXR and desktop tabletop fantasy RPG with selectable AI Game Masters. Built with three.js,
 TypeScript, Vite and Preact; rules based on the System Reference Document 5.2.1.
 
-**Status:** first playable milestone (phases 1 and 2). You can choose one of five Game Masters, sit
-at a table in a tavern, and move a miniature through a test dungeon with fog of war, on desktop or
-in WebXR. There is no AI, dice or combat yet. See [`docs/ROADMAP.md`](docs/ROADMAP.md).
+**[Play Beyond the Board](https://vonduzenstudios-create.github.io/Beyond-The-Board/)** on desktop.
+Choose **Enter the hall · Free scripted GM**, pick a character and sit down with Aldric.
+Explore the first adventure, talk to the people you meet and play through a turn-based fight.
+The free session runs in your browser without a server or API key.
+
+Click to move at the table or press **F** to walk with **WASD**. Face a nearby door and press
+**E** to open or close it. **T** starts a conversation on foot. Type **I look around** for a
+room description. In combat, use the Roll button or enter your own dice.
+
+The [roadmap](docs/ROADMAP.md) separates this slice from the live GM comparison, the physical
+dice lab and the rest of the combat rules.
 
 ## Run it
 
@@ -48,5 +56,4 @@ the Coast LLC, available at https://www.dndbeyond.com/srd. The SRD 5.2.1 is lice
 Creative Commons Attribution 4.0 International License, available at
 https://creativecommons.org/licenses/by/4.0/legalcode.
 
-All art in this repository is generated procedurally in code; see
-[`docs/ASSET_LICENSES.md`](docs/ASSET_LICENSES.md).
+See [`docs/ASSET_LICENSES.md`](docs/ASSET_LICENSES.md) for asset provenance.

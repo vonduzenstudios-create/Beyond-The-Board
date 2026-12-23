@@ -1,9 +1,8 @@
 # Phase 4 desktop plan: miniatures, movement and first person
 
-Status: **all owner decisions made** (task #77, 2026-12-16; section 5). Nothing here is
-implemented, and approving the plan authorizes no implementation: each task needs its own approval
-and #71 stays a prerequisite. The existing private world and interface references (decisions 5, 7 and 9) were opened and
-verified on 2026-12-16 (section 2.1); their integration into the game is not started.
+Status: **design questions answered** (task #77, section 5). The baseline in section 2
+predates the desktop slice. See section 4 for what to reuse. Each implementation task needs
+its own approval and #71 stays a prerequisite.
 
 Scope: desktop only. New VR engineering, controller work, VR throwing, Quest packaging and headset
 testing are deferred (owner, 2026-12-16). No VR milestone is a prerequisite for anything here, and
@@ -87,10 +86,9 @@ Access and verification, recorded here without private detail:
   audits record their desktop checks.
 - **Verified:** `node creative/verify.cjs` passed ("Snapshot verified including four world/UI
   pages, 99 WAVs and 54 Aldric clips"): every reference file matches its recorded SHA-256.
-- **Status:** the references are private desktop prototypes with their own movement, collisions,
-  object actions and simulated character. **None of it is integrated into the game.** On `main`,
-  only the existing scene synchroniser reads the player view (maps, creatures, figures,
-  committed movement). Nothing private is copied into this repository.
+- **At the time of the audit** the references were standalone prototypes with simulated
+  characters, movement, collisions and object actions. See ADR 0034 for subsequent integration
+  and the publication exception for the single playtest module.
 
 **What to reuse (owner-approved direction in the references):** the octagonal viewing surface,
 table framing and fog, independent personal views, static stylised miniatures, full-height walls,
@@ -268,13 +266,13 @@ settled when the tasks are split.
 
 ## 4. Proposed tasks
 
-**Relationship to the first playable slice (#95).** #95 proposes a first integration of the
-world references into the game (a private world pack with a public renderer and today's
-procedural scene as fallback, an arrival and table flow, and a mock grid combat). This plan does
-not approve that scope or any exception to #71. If the owner approves #95 and its work merges,
-the phase 4 tasks below build on what merged and do not duplicate it: P4.4 would extend that
-renderer and walk mode, and the combat grid rules in section 3.3 would follow its encounter
-model. Either way, every phase 4 task here stays gated by #71 and its own approval.
+**Reuse from the first playable slice (#95), checked at `8402d0f`.** Extend the world pack,
+portal controls and walk mode (ADR 0034), the character and travel panels and the encounter
+model (ADR 0035). Walking currently commits cell moves. P4.2 still needs free positions and
+the session-wide movement freeze. P4.4 should test the existing controls and finish the
+remaining camera and interface work. The current travel panel moves between regions of one
+location. P4.6 covers distinct maps. The dice lab still needs the separate #76 tabletop
+integration before P4.5. Every task stays gated by #71 and its own approval.
 
 Each is one reviewable PR with its own tests, in this order. Sessions per `CLAUDE.md`.
 

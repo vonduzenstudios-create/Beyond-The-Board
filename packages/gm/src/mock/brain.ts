@@ -539,6 +539,25 @@ function asksForInformation(text: string): boolean {
 }
 
 /**
+ * Routine approach followed by a request. Only the request names the topic. The destination
+ * might itself be something the NPC knows about. This grants no movement or disclosure.
+ */
+function questionAfterApproach(text: string): string | undefined {
+  const said = lower(text)
+    .replace(/[’]/g, "'")
+    .replace(/^\/me\s+/, '')
+    .trim();
+  const [, destination, request] =
+    /^(?:(?:i|we)\s+)?(?:walk|go|step|head|move)\s+(?:up\s+|over\s+)?to\s+([a-z' -]+?)\s+(?:and|then)\s+((?:ask|inquire|enquire)\s+[^.!?;]+[.!?]?)$/.exec(
+      said,
+    ) ?? [];
+  if (!destination || !request || NEGATION.test(said) || QUALIFIES.test(said.replace(/\?$/, '')))
+    return undefined;
+  if (/\b(?:and|then)\b/.test(destination) || !ASKS_FOR.test(request)) return undefined;
+  return request;
+}
+
+/**
  * What an NPC brings up unprompted when greeted or spoken to about nothing in particular (the
  * slice, issue #95): the first topic, in authored order, it has not told yet and would tell with
  * no roll. Never a topic the author withholds or puts behind a check, never a guarded truth (one
@@ -579,11 +598,14 @@ function askAbout(
   // A plain statement that mentions a topic ("I promise I'll catch the missing thief.") asks for
   // nothing: it is acknowledged, not answered (review of PR 101). A persuasion attempt keeps its
   // topic: the player is trying to get it told.
-  if (context.intent.type !== 'persuade' && !asksForInformation(context.intent.text)) {
+  const request =
+    context.intent.type === 'talk' ? questionAfterApproach(context.intent.text) : undefined;
+  if (!request && context.intent.type !== 'persuade' && !asksForInformation(context.intent.text)) {
     return undefined;
   }
-  const named = namedTopic(a.text, [...mind.topics.map((t) => t.topic), ...mind.doesNotKnow]);
-  const about = named === undefined ? aboutTopic(a.text, mind.topics) : undefined;
+  const question = request ?? a.text;
+  const named = namedTopic(question, [...mind.topics.map((t) => t.topic), ...mind.doesNotKnow]);
+  const about = named === undefined ? aboutTopic(question, mind.topics) : undefined;
   // Several topics answer the question equally well: the NPC asks which is meant, and nothing is
   // volunteered, not even a friendly NPC's usual gift (task #74, review of PR 83).
   if (about === 'ambiguous') return resolve([], a, 'converse');

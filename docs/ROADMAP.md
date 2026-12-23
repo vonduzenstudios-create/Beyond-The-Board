@@ -2,32 +2,62 @@
 
 Phases follow `docs/ARCHITECTURE_REVIEW.md` section 7, as approved on 2026-12-15.
 
+## Desktop checkpoint, 2026-12-22
+
+The [official playtest](https://vonduzenstudios-create.github.io/Beyond-The-Board/)
+runs The Ratcatcher with a free scripted GM. On `8402d0f` (#112), one recorded Chromium
+session covered the hall, character choice, Aldric's captioned opening, tabletop and first
+person, a door opening and closing, a room question, an NPC conversation, accepting a job,
+stairs, initiative, an attack, damage, the encounter ending and onward travel. The run used
+manual dice. Keep the recording and screenshots local. See [the repeatable check](TESTING.md#hosted-test-build-github-pages).
+
+### Order of work
+
+1. **#95, desktop slice.** Keep the free path playable through the first fight. Verify changes
+   on the official deployment before closing the task. The Pages exception (#106, ADR 0034)
+   and Aldric-only opening (#110) supersede the original delivery instructions.
+2. **#76, desktop dice.** The full set (#88) and simultaneous throws (#102) work in the lab.
+   The separate tabletop step still needs an octagonal surface, one committed session result,
+   skip and reconnect checks, and evidence of an actual throw above the board. Keep manual
+   entry and the Roll button. First-person throws belong to P4.5.
+3. **#71, human comparison, on hold.** The prerequisite door and room work (#86, #87, #90)
+   merged. Preserve the original round ledger and fixed character. Verify the comparison
+   setup separately before a human run. An Aldric-only scripted session cannot provide
+   five-GM results. Sonnet needs a separate decision.
+4. **#67 then #68.** Release the GM character-awareness timing hold only after the five Haiku
+   results are recorded. Reconcile the remaining selection work with ADR 0033 before #68.
+5. **#77, desktop planning.** The [phase 4 plan](PHASE_4_DESKTOP_PLAN.md#4-proposed-tasks)
+   lists the seven work packages and their dependencies. Implementation still requires
+   #71 and individual approvals. The separate live evaluation (#72) and tier B (#73) stay held.
+
+## Phase overview
+
 **Future human GM support** (approved direction, see `PROJECT_VISION.md` Appendix A). Keep the
 current AI GM demo and its acceptance criteria unchanged. Revisit private copilot suggestions and
 human approval when planning phase 8. Review GM permissions, private information and disconnects
 with multiplayer in phase 12. These are design checkpoints. Implementation remains unscheduled.
 
-| Phase | Scope                                                                                               | Status                            |
-| ----- | --------------------------------------------------------------------------------------------------- | --------------------------------- |
-| 1     | Foundation: monorepo, tooling, CI, docs, core, protocol, session, content schemas, five GM profiles | **done**                          |
-| 2     | First playable tabletop                                                                             | **done** (headset unverified)     |
-| 3     | Text-only AI GM slice with server, mock and real providers, cost limits, Haiku vs Sonnet benchmark  | **in progress** (steps 1, 2 done) |
-| 4     | Desktop: miniatures, movement, first person, travel between locations                               | planned                           |
-| 5     | Physical dice                                                                                       | planned                           |
-| 6     | Rules engine core, effect system, four characters                                                   | planned                           |
-| 7     | Encounters, initiative, enemy tactics, interaction system, six more characters                      | planned                           |
-| 8     | Full GM: all consequence types, memory, companions, tuning                                          | planned                           |
-| 9     | Voice                                                                                               | planned                           |
-| 10    | Traditions (demonstration adventure, formerly The Hollow Bell)                                      | planned                           |
-| 11    | Polish, audio, accessibility, optimization                                                          | planned                           |
-| 12    | Multiplayer networking                                                                              | planned                           |
-| 13    | Store packaging                                                                                     | planned                           |
+| Phase | Scope                                                                                               | Status                           |
+| ----- | --------------------------------------------------------------------------------------------------- | -------------------------------- |
+| 1     | Foundation: monorepo, tooling, CI, docs, core, protocol, session, content schemas, five GM profiles | **done**                         |
+| 2     | First playable tabletop                                                                             | **done** (headset unverified)    |
+| 3     | Text-only AI GM slice with server, mock and real providers, cost limits, Haiku vs Sonnet benchmark  | **in progress** (playtests held) |
+| 4     | Desktop: miniatures, movement, first person, travel between locations                               | planned                          |
+| 5     | Physical dice                                                                                       | planned                          |
+| 6     | Rules engine core, effect system, four characters                                                   | planned                          |
+| 7     | Encounters, initiative, enemy tactics, interaction system, six more characters                      | planned                          |
+| 8     | Full GM: all consequence types, memory, companions, tuning                                          | planned                          |
+| 9     | Voice                                                                                               | planned                          |
+| 10    | Traditions (demonstration adventure, formerly The Hollow Bell)                                      | planned                          |
+| 11    | Polish, audio, accessibility, optimization                                                          | planned                          |
+| 12    | Multiplayer networking                                                                              | planned                          |
+| 13    | Store packaging                                                                                     | planned                          |
 
 First playable slice (2026-12-16, task #95, approved by the owner): one milestone covering the
 whole desktop flow from arrival at the table to a mock combat. Implemented: world packs (ADR
 0034), so the hall, table and the pilot module's places from Codex's private references render in the
-game; the walk-in and welcome, character then GM choice (ADR 0033), the GM's portal introduction
-and walk mode. Planned in the same milestone: mock combat with GM lines and a recorded browser run.
+game, the welcome, character then GM choice (ADR 0033), the GM's portal introduction,
+walk mode, dialogue and mock combat (ADR 0035). See the recorded run above.
 
 Phase 4 desktop plan (2026-12-16, task #77): a draft for the owner's review in
 `docs/PHASE_4_DESKTOP_PLAN.md` covering miniatures, movement, first person, F9 and the dice
@@ -35,7 +65,8 @@ surface on desktop, with VR work deferred. The owner answered all its questions 
 phase 4 is desktop only (the Quest smoke test moves to the deferred VR work), free first-person
 movement outside combat and grid-based combat, movement frozen while the GM decides, giant dice in
 first person, and travel between maps in scope. The existing private world and interface
-references are the baseline (opened and checksum-verified 2026-12-16; not yet integrated). Phase 4 implementation stays gated by the Ratcatcher live playtests (#71) and by a
+references are the baseline. The slice integrates the world pack and a subset of the controls.
+Phase 4 implementation stays gated by the Ratcatcher live playtests (#71) and by a
 separate approval for each task.
 
 Deferred VR work (owner, 2026-12-16): new VR engineering, controller work, VR first person and
@@ -202,7 +233,7 @@ Phase 3 order of work:
      and server diagnostics, plus four live playtest corrections (dialogue presentation, ownership
      in prose, keys settle locks, disclosure) (**done**, PR 25; protocol unchanged). Disclosure
      conditions for NPC topics (`about`, `shareWhen`, `guarded`) are **implemented** (task #74,
-     awaiting merge; protocol unchanged);
+     merged in PR 83; protocol unchanged);
    - R4b corrections from live play: requests made in dialogue (purpose is the aim, not the
      delivery), null read as an absent optional field, unreadable-answer diagnostics, a key
      holder's lock outside the room in context, one clarification when every answer is invalid

@@ -490,6 +490,89 @@ describe('the play view-model', () => {
     expect(sent.at(-1)).toMatchObject({ type: 'EnterRegion', payload: { characterId: 'hero' } });
   });
 
+  it('keeps a request made on the way to someone intact for the GM', () => {
+    const { model, sent } = setup(view());
+    const line = 'I walk to the bar and ask about the job.';
+    model.draft.value = line;
+    model.declare();
+    expect(sent).toEqual([
+      {
+        type: 'DeclareIntent',
+        payload: { actorId: 'hero', intentType: 'talk', targetIds: ['warden'], text: line },
+      },
+    ]);
+  });
+
+  it('addresses the person described by the player after an approach', () => {
+    const { model, sent } = setup(view());
+    const text = 'I walk to the counter and ask the caretaker about the job.';
+    model.draft.value = text;
+    model.declare();
+    expect(sent).toEqual([
+      {
+        type: 'DeclareIntent',
+        payload: { actorId: 'hero', intentType: 'talk', targetIds: ['warden'], text },
+      },
+    ]);
+  });
+
+  it('does not turn a condition, an unrelated destination or a second action into a move', () => {
+    const mapped = view({
+      location: {
+        map: {
+          rows: ['acsw'],
+          regions: [
+            { key: 'a', id: 'taproom', name: 'Taproom' },
+            { key: 'c', id: 'cellar', name: 'Cellar' },
+            { key: 's', id: 'cellar-store', name: 'Cellar store' },
+            { key: 'w', id: 'wine-cellar', name: 'Wine cellar' },
+          ],
+        },
+      },
+    } as unknown as Partial<PlayerView>);
+    for (const line of [
+      'I go to the cellar if it is safe.',
+      'Enter the cellar?',
+      'I walk through the door and listen.',
+      'I walk to the cellar to search for tracks.',
+      'I go to the bar.',
+      'I step into the cellar. I open the door.',
+      'I go to the cellar door.',
+      'I go to the taproom.',
+    ]) {
+      expect(suggestRoute(line, mapped), line).toEqual({ kind: 'intent' });
+    }
+    expect(suggestRoute('I go to the cellar.', mapped)).toEqual({
+      kind: 'move',
+      regionId: 'cellar',
+    });
+    expect(suggestRoute('Walk into the cellar store!', mapped)).toEqual({
+      kind: 'move',
+      regionId: 'cellar-store',
+    });
+    expect(suggestRoute('I go through the door.', mapped)).toEqual({ kind: 'move' });
+    expect(suggestRoute('Enter the store.', mapped)).toEqual({
+      kind: 'move',
+      regionId: 'cellar-store',
+    });
+  });
+
+  it('describes a plain look without a check and leaves a deliberate search to the GM', () => {
+    const { model, sent } = setup(view());
+    for (const line of ['Look around', 'I look around.', 'We look around the room.']) {
+      model.draft.value = line;
+      model.declare();
+      expect(sent.at(-1), line).toEqual({ type: 'LookAround', payload: { characterId: 'hero' } });
+    }
+    const search = 'I look around for hidden tracks.';
+    model.draft.value = search;
+    model.declare();
+    expect(sent.at(-1)).toMatchObject({
+      type: 'DeclareIntent',
+      payload: { intentType: 'search', text: search },
+    });
+  });
+
   it('keeps chat movement drafts until an owned combat turn can be named', () => {
     const encounter = {
       encounterId: 'fight',
