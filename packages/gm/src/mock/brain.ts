@@ -1,4 +1,4 @@
-import { splitRoomRequest, roomRequestDetails } from '@btb/core';
+import { addressedListeners, splitRoomRequest, roomRequestDetails } from '@btb/core';
 import {
   ATTITUDES,
   attitudeRank,
@@ -199,14 +199,7 @@ function analyze(context: AdjudicationContext): Analysis {
   const text = lower(`${context.intent.text} ${clarification}`);
   const targets = new Set(context.intent.targetIds);
   const npcs = context.scene.creatures.filter((creature) => creature.kind === 'npc');
-  // The name in "what do I see beside the guard?" is a reference. Only an
-  // explicit listener should turn an observation for the GM into dialogue.
-  const observation =
-    context.intent.type === 'improvise' &&
-    isQuestion(text) &&
-    roomRequestDetails(text) !== undefined;
-  const npc =
-    npcs.find((c) => targets.has(c.id)) ?? (observation ? undefined : mentioned(text, npcs));
+  const npc = npcs.find((c) => targets.has(c.id)) ?? mentioned(text, npcs);
   const object =
     context.scene.objects.find((o) => targets.has(o.id)) ?? mentioned(text, context.scene.objects);
   return {
@@ -1741,7 +1734,11 @@ export function mockAdjudicate(
   notes: MockNotes = {},
 ): AdjudicationDecision {
   const parts = splitRoomRequest(context.intent.text);
-  if (!parts) return adjudicateOne(context, notes);
+  if (!parts) {
+    return roomRequestDetails(context.intent.text) !== undefined
+      ? answerObservation(context, notes)
+      : adjudicateOne(context, notes);
+  }
 
   // One ruling at a time. Keep the original declaration in the session and wait
   // for an explicit choice before using either clause or its targets.
@@ -1756,23 +1753,47 @@ export function mockAdjudicate(
         'Which should we do first? Reply “look” for your observation or “second” for your next request. Send the other separately.',
     };
   }
-  if (answer === 'look' || answer === 'first') {
-    const room = { ...context, intent: { ...context.intent, text: parts.look, targetIds: [] } };
-    const a = analyze(room);
-    notes.answer = surroundingsAnswer(room, { ...a, text: parts.look });
-    return resolve([], a, 'other');
+  const first = answer === 'look' || answer === 'first';
+  if (!first && answer !== 'second')
+    return { kind: 'decline', reason: 'Please send just the one action you want to try first.' };
+  const text = first ? parts.look : parts.followUp;
+  const chosen = {
+    ...context,
+    intent: { ...context.intent, text, targetIds: first ? [] : context.intent.targetIds },
+  };
+  if (first || isQuestion(text) || roomRequestDetails(text) !== undefined) {
+    return answerObservation(chosen, notes);
   }
-  if (
-    answer === 'second' &&
-    !splitRoomRequest(parts.followUp) &&
-    !QUALIFIES.test(parts.followUp.replace(/\?$/, ''))
-  ) {
-    return adjudicateOne(
-      { ...context, intent: { ...context.intent, text: parts.followUp } },
-      notes,
-    );
+  if (!splitRoomRequest(text) && !QUALIFIES.test(text)) {
+    return adjudicateOne(chosen, notes);
   }
   return { kind: 'decline', reason: 'Please send just the one action you want to try first.' };
+}
+
+/** An observation can request information, never an operation. An explicit listener
+ * receives the question. Someone mentioned as a landmark is not a listener. */
+function answerObservation(chosen: AdjudicationContext, notes: MockNotes): AdjudicationDecision {
+  const text = lower(chosen.intent.text);
+  const npcs = chosen.scene.creatures.filter((c) => c.kind === 'npc' && c.inRoom);
+  const selected = npcs.filter((c) => chosen.intent.targetIds.includes(c.id));
+  const listeners = selected.length ? selected : addressedListeners(text, npcs);
+  const npc = listeners?.length === 1 ? listeners[0] : undefined;
+  const a = { ...analyze(chosen), text };
+  if (npc) {
+    const reply = askAbout(chosen, { ...a, npc }, npc, notes);
+    if (reply) return reply;
+  }
+  if (listeners || /\b(?:you|your)\b/.test(text)) {
+    return { kind: 'decline', reason: 'Please ask that person directly in a separate action.' };
+  }
+  if (roomRequestDetails(text) === undefined && !asksAboutSurroundings(chosen)) {
+    return {
+      kind: 'decline',
+      reason: 'Do you want to try that? Send the action separately if you do.',
+    };
+  }
+  notes.answer = surroundingsAnswer(chosen, a);
+  return resolve([], a, 'other');
 }
 
 function adjudicateOne(context: AdjudicationContext, notes: MockNotes): AdjudicationDecision {

@@ -1,4 +1,10 @@
-import { isSurroundingsQuestion, splitRoomRequest, roomRequestDetails, TERMS } from '@btb/core';
+import {
+  addressedListeners,
+  isSurroundingsQuestion,
+  splitRoomRequest,
+  roomRequestDetails,
+  TERMS,
+} from '@btb/core';
 import type { ResourceLimits } from '@btb/content';
 import type { Command, GameEvent, PlayerView, ResourceRef, TranscriptItem } from '@btb/protocol';
 import {
@@ -527,41 +533,38 @@ export function suggestIntent(
   }
   // A question about someone ("Why is there a skeleton here?") is about them, not to them: they
   // are a reference, and the question goes to whoever the player is talking with, or the GM.
-  const question = isQuestion(followUp ?? lower);
-  const secondPerson = /\b(?:you|your|yours|sir|madam|ma'am|friend)\b/.test(lower);
+  const action = followUp ?? lower;
+  const question = isQuestion(action);
+  const secondPerson = /\b(?:you|your|yours|sir|madam|ma'am|friend)\b/.test(action);
   if (question && !secondPerson) {
     for (let i = targets.length - 1; i >= 0; i -= 1) {
       const target = targets[i]!;
-      if (target.kind === 'creature' && referredTo(lower, view, target.id)) targets.splice(i, 1);
+      if (target.kind === 'creature' && referredTo(action, view, target.id)) targets.splice(i, 1);
     }
   }
-  let verb = verbOf(followUp ?? lower);
+  let verb = verbOf(action);
   // "What do I see when I open it?" is a question for the GM. A nearby listener
   // or a previous conversation shouldn't turn it into speech or operate the door.
-  if (!followUp && question && !secondPerson && details !== undefined && verb !== 'talk') {
-    // "Beside Tobin" places the door. "What can I see, Tobin?" addresses him.
-    const called = /,\s*([^,?!.]+)[.!?]*$/.exec(details)?.[1]?.trim();
-    if (called) {
-      const listeners = targetsIn(view).filter((target) => {
-        const name = target.name.toLowerCase();
-        return target.kind === 'creature' && (called === name || name.split(' ').includes(called));
-      });
-      if (listeners.length === 1) return { intentType: 'talk', targetIds: [listeners[0]!.id] };
-    }
+  const observation = !followUp || question || roomRequestDetails(action) !== undefined;
+  if (details !== undefined && observation && !secondPerson) {
+    const listeners = addressedListeners(
+      action,
+      targetsIn(view).filter((t) => t.kind === 'creature'),
+    );
+    if (listeners?.length === 1) return { intentType: 'talk', targetIds: [listeners[0]!.id] };
     const objects = targets.filter((target) => target.kind === 'object');
     return { intentType: 'improvise', targetIds: objects.slice(0, 3).map((target) => target.id) };
   }
   // Asking whether something can be done does not do it: the GM answers the question.
-  if (question && (verb === 'interact' || verb === 'search') && ASKS_POSSIBILITY.test(lower)) {
+  if (question && (verb === 'interact' || verb === 'search') && ASKS_POSSIBILITY.test(action)) {
     verb = undefined;
   }
   const commitment =
     /^(?:okay,? (?:so )?)?(?:[a-z]+,\s*)?(?:i(?:['’]?ll| will)?|we(?:'ll|’ll| will)?) (?:(?:head|go) down (?:to the [a-z]+ )?and look for (?:him|her|them)|(?:decline|refuse) the job|accept(?: the (?:job|quest))?|take (?:it|the job)|bring [a-z]+ home|find [a-z]+)\b/.test(
-      lower,
+      action,
     );
   if (commitment && (partner || targets.some((t) => t.kind === 'creature'))) verb = 'talk';
-  const addressing =
-    ADDRESS.test(followUp ?? lower) || verb === 'talk' || (verb && SOCIAL_SKILLS.has(verb));
+  const addressing = ADDRESS.test(action) || verb === 'talk' || (verb && SOCIAL_SKILLS.has(verb));
   if (!targets.some((target) => target.kind === 'creature') && addressing) {
     // "Him", "sir" or a plain question: the person this player is already talking to, or else
     // the nearest one within earshot.
@@ -569,7 +572,9 @@ export function suggestIntent(
     // talks about someone in the third person goes to the GM when no conversation is going on.
     const others = targetsIn(view).filter((target) => target.kind === 'creature');
     const aboutSomeone =
-      question && !secondPerson && (mentionsCreature(lower, view) || ASKS_POSSIBILITY.test(lower));
+      question &&
+      !secondPerson &&
+      (mentionsCreature(action, view) || ASKS_POSSIBILITY.test(action));
     const continued =
       others.find((target) => target.id === partner && present(view, target.id)) ??
       (aboutSomeone ? undefined : nearestCreature(view));

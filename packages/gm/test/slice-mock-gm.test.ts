@@ -323,6 +323,21 @@ describe('promises and going places (slice browser run)', () => {
 });
 
 describe('questions about the surroundings', () => {
+  it('treats an imperative description as an observation even under an interaction override', async () => {
+    const t = table();
+    expect(t.move(5, 2, 'hero-1').outcome).toBe('accepted');
+    t.state.objects['gate'] = { ...t.state.objects['gate']!, state: 'closed' };
+    for (const text of [
+      'Describe the room when I open the iron gate.',
+      '/me look at this room if I open the gate.',
+    ]) {
+      const { id, narration } = await say(t, text, 'interact', ['gate']);
+      expect(t.state.objects['gate'].state).toBe('closed');
+      expect(t.state.adjudications[String(id)]?.check).toBeNull();
+      expect(narration).toContain('It is shut.');
+    }
+  });
+
   it('clarifies a second search before applying the ordinary search ruling', async () => {
     const t = table();
     const text = 'What do I see here? Then I search the winch.';
@@ -339,6 +354,56 @@ describe('questions about the surroundings', () => {
     expect(result.check?.purpose).toBe('search');
     expect(t.state.adventureState['winch']?.value).toBe('jammed');
   });
+
+  it.each(['interact', 'improvise'] as const)(
+    'never operates a gate for a selected question (%s)',
+    async (intent) => {
+      const t = table();
+      expect(t.move(5, 2, 'hero-1').outcome).toBe('accepted');
+      t.state.objects['gate'] = { ...t.state.objects['gate']!, state: 'closed' };
+      const text = 'What do I see here? Can I open the gate?';
+      const { id } = await say(t, text, intent, ['gate']);
+      expect(t.state.adjudications[String(id)]?.status).toBe('clarifying');
+      expect(t.state.objects['gate'].state).toBe('closed');
+      t.answer(id, 'second');
+      await t.settle();
+      expect(t.state.objects['gate'].state).toBe('closed');
+      expect(t.state.adjudications[String(id)]).toMatchObject({
+        text,
+        check: null,
+        intentType: intent,
+      });
+      expect(t.narrationFor(id)).toMatch(/try|intend/i);
+
+      const next = await say(t, 'What do I see here? Then I open the gate.', 'interact', ['gate']);
+      expect(t.state.adjudications[String(next.id)]?.status).toBe('clarifying');
+      t.answer(next.id, 'second');
+      await t.settle();
+      expect(t.state.objects['gate'].state).toBe('open');
+    },
+  );
+
+  it.each(['Ada', 'Ada Vale'])(
+    'keeps a first question addressed to %s separate from the search',
+    async (name) => {
+      const bundle = talkative();
+      const creatures = new Map(bundle.creatures);
+      creatures.set('hero', { ...creatures.get('hero')!, name });
+      const t = table('aldric', { ...bundle, creatures });
+      const text = 'What do I see about the pay, ' + name + '? Then I search the winch.';
+      const { id } = await say(t, text, 'search', ['winch']);
+      expect(t.state.adjudications[String(id)]?.status).toBe('clarifying');
+      t.answer(id, 'first');
+      await t.settle();
+      expect(t.narrationFor(id)).toContain('Nobody has paid me in a month.');
+      expect(t.state.adjudications[String(id)]).toMatchObject({
+        text,
+        targetIds: ['winch'],
+        check: null,
+      });
+      expect(t.state.adventureState['winch']?.value).toBe('jammed');
+    },
+  );
 
   it('keeps a specific first question distinct from the second target', async () => {
     const t = table();

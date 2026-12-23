@@ -615,6 +615,34 @@ describe('the play view-model', () => {
     }
   });
 
+  it('recognizes an observation even without a question word or question mark', () => {
+    for (const text of [
+      'Describe the room when I open the iron door.',
+      '/me look at this room if I open the iron door.',
+    ]) {
+      expect(suggestRoute(text, view())).toEqual({ kind: 'intent' });
+      expect(suggestIntent(text, view(), 'warden')).toEqual({
+        intentType: 'improvise',
+        targetIds: ['iron-door'],
+      });
+    }
+  });
+
+  it('keeps a follow-up possibility question with the GM even with an active listener', () => {
+    const text = 'What do I see here? Can I open the iron door?';
+    expect(suggestIntent(text, view(), 'warden')).toEqual({
+      intentType: 'improvise',
+      targetIds: ['iron-door'],
+    });
+    const { model, sent } = setup(view());
+    model.draft.value = text;
+    model.chosenIntent.value = 'interact';
+    model.declare();
+    expect(sent[0]).toMatchObject({
+      payload: { text, intentType: 'interact', targetIds: ['iron-door'] },
+    });
+  });
+
   it('resolves a short direct address independently of a prior partner or a landmark', () => {
     const base = view();
     const ada = { ...base.creatures[1]!, entityId: 'ab', name: 'Ada' };
