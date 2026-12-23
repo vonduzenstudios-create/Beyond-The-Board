@@ -357,7 +357,9 @@ Keep the files local. Never use a hosted invitation or a paid provider for this 
 3. Read the notice, talk to the job giver, accept the job and check the objective and party.
    Open the way down, traverse separately and walk into the encounter.
 4. Check initiative, turn order, a player attack, damage, an automated turn and the outcome.
-   Continue into another room and check the current location in Travel. Record the revision,
+   Use **Go to** on an open passage and check the current location in Travel. A downed
+   creature in the first space allows passage if there is a legal stopping place beyond it
+   (#115). An exact click on the occupied space must still fail. Record the revision,
    input method, errors and the outcome. Verify Pages for the merged commit before reporting.
 
 **Optional desktop throws (#76)**

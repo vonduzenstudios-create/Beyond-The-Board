@@ -248,6 +248,86 @@ function table(seed = 1, bundle = CONTENT): Table {
   });
 }
 
+describe('crossing a passage after combat (#115)', () => {
+  function passage(hasSpace: boolean) {
+    const adventure = arena({
+      encounters: [],
+      locations: [
+        {
+          id: 'pit',
+          name: 'Pit',
+          map: {
+            layout: ['#####', hasSpace ? '#ABB#' : '#AB##', '#####'],
+            regions: { A: { id: 'floor', name: 'Floor' }, B: { id: 'tunnel', name: 'Tunnel' } },
+            edges: [
+              {
+                between: [
+                  [1, 1],
+                  [2, 1],
+                ],
+                kind: 'doorway',
+              },
+            ],
+          },
+        },
+      ],
+      placements: [
+        {
+          entityId: 'hero-1',
+          templateId: 'hero',
+          locationId: 'pit',
+          cell: [1, 1],
+          faction: 'party',
+        },
+        {
+          entityId: 'hero-2',
+          templateId: 'fighter',
+          locationId: 'pit',
+          cell: [2, 1],
+          faction: 'party',
+        },
+      ],
+    });
+    const t = table(1, content({ adventure }));
+    t.ok(
+      t.player('guest', {
+        type: 'CorrectCharacterResource',
+        payload: { characterId: 'hero-2', resource: { kind: 'hit-points' }, expended: 12 },
+      }),
+    );
+    return t;
+  }
+  const enter = {
+    type: 'EnterRegion',
+    payload: { characterId: 'hero-1', regionId: 'tunnel' },
+  } as const;
+  it('can walk through a downed creature and stop beyond it, but never on it', () => {
+    const t = passage(true);
+    t.rejected(
+      t.player('host', {
+        type: 'MoveCharacter',
+        payload: { characterId: 'hero-1', destination: { col: 2, row: 1 } },
+      }),
+      'occupied',
+    );
+    t.ok(t.player('host', enter));
+    const move = t.session.getEventLog().find((r) => r.event.type === 'CreatureMoved');
+    expect(move?.event.payload).toMatchObject({
+      path: [
+        { col: 2, row: 1 },
+        { col: 3, row: 1 },
+      ],
+      toRegions: ['tunnel'],
+    });
+  });
+  it('refuses a passage with nowhere legal to stop', () => {
+    const t = passage(false);
+    const before = t.state;
+    t.rejected(t.player('host', enter), 'unreachable');
+    expect(t.state).toBe(before);
+  });
+});
+
 const d20 = (value: number): RollInput => ({ method: 'manual', dice: [{ sides: 20, value }] });
 
 /** The turn a move names when it is that character's turn in a fight, as the client sends it. */

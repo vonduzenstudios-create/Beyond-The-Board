@@ -14,10 +14,11 @@ manual dice. Keep the recording and screenshots local. See [the repeatable check
 ### Order of work
 
 1. **#95, desktop slice, verified.** Keep the free path playable through the first fight.
-   The Pages exception (#106, ADR 0034)
-   and Aldric-only opening (#110) supersede the original delivery instructions.
+   The Pages exception (#106, ADR 0034) and Aldric-only opening (#110) supersede the
+   original delivery instructions. Recheck post-combat travel through an occupied passage
+   when movement changes (#115).
 2. **#76, desktop dice.** The tabletop playtest builds on the full set (#88) and simultaneous
-   throws (#102). Verify the optional **Throw on glass** action on Pages after deployment.
+   throws (#102). #114 added the optional **Throw on glass** action at the table.
    Keep Roll and manual entry available. Mouse pickup stays in the lab. First-person throws
    belong to P4.5.
 3. **#71, human comparison, on hold.** The prerequisite door and room work (#86, #87, #90)

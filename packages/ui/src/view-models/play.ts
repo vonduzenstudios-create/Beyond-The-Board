@@ -1099,12 +1099,24 @@ export function createPlayModel(deps: PlayDeps): PlayModel {
         return;
       }
       if (cross || door.state === 'broken') {
-        const destination = doorDestination(current, actor, door)?.cell;
+        const destination = doorDestination(current, actor, door);
         if (!destination) {
           ui.notify('Walk closer to the doorway to cross it.');
           return;
         }
-        deps.submit({ type: 'MoveCharacter', payload: { characterId: actor, destination } });
+        // “Go to” a passage names a region. Its first cell may be passable but
+        // occupied after a fight. A specific door still crosses at that door.
+        if (door.use === 'passage' && door.state === 'open' && destination.regionId) {
+          deps.submit({
+            type: 'EnterRegion',
+            payload: { characterId: actor, regionId: destination.regionId },
+          });
+        } else {
+          deps.submit({
+            type: 'MoveCharacter',
+            payload: { characterId: actor, destination: destination.cell },
+          });
+        }
         return;
       }
       if (door.state === 'open' && door.cells.length !== 2) return;
