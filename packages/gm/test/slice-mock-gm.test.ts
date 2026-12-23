@@ -218,6 +218,10 @@ describe('a statement that names a topic is heard, not answered (review 2 of PR 
     'I will not ask about the missing thief.',
     "I'll ask about the pay tomorrow.",
     'I do not ask about the pay.',
+    'I go to the counter and do not ask about the pay.',
+    'I walk to the counter and ask about the pay only if the guard smiles.',
+    'I walk to the counter and promise to ask about the pay tomorrow.',
+    'I walk to the counter and ask about the weather. I promise to recover the pay.',
     'I will get you your pay.',
     'The missing thief will be caught.',
   ]) {
@@ -237,6 +241,7 @@ describe('a statement that names a topic is heard, not answered (review 2 of PR 
     'I ask about the missing thief.',
     'I ask the village guard about the missing thief.',
     'I ask Captain Reed about the missing thief.',
+    'I go to the counter and ask the guard about the missing thief.',
     'Tell me about the missing thief.',
   ]) {
     it(`"${line}" asks: the guarded topic takes a check`, async () => {
@@ -253,6 +258,8 @@ describe('a statement that names a topic is heard, not answered (review 2 of PR 
     'I ask the guard about the pay.',
     'I ask Captain Reed about the pay.',
     'I ask the village guard about the pay.',
+    'I walk to the counter and ask the guard about the pay.',
+    'We go up to the missing thief and ask the guard about the pay.',
     'Hello there!',
   ]) {
     it(`"${line}" asks: the free topic is told`, async () => {

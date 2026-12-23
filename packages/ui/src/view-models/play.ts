@@ -380,6 +380,9 @@ function mentionsCreature(lower: string, view: PlayerView): boolean {
 const SURROUNDINGS =
   /^(?:\/me\s+)?(?:so\s+|ok(?:ay)?[,\s]+|and\s+)?(?:what\s+(?:do|can)\s+(?:i|we)\s+(?:see|notice)|what(?:'s| is)\s+(?:in\s+)?(?:here|around(?:\s+(?:me|us))?|in\s+(?:this|the)\s+(?:room|place|chamber))|what\s+does\s+(?:this|the)\s+(?:room|place|chamber)\s+look\s+like|where\s+am\s+i|where\s+are\s+we|describe\s+(?:the|this)\s+(?:room|place|chamber|area)|(?:i\s+)?look\s+at\s+(?:the|this)\s+room)\b/;
 
+// Keep "look around for tracks" and other directed searches with the GM.
+const PLAIN_LOOK = /^(?:\/me\s+)?(?:(?:i|we)\s+)?look around(?: (?:the|this) room)?[.!?]?$/;
+
 const MOVEMENT =
   /^(?:\/me\s+)?(?:(?:i|we)\s+(?:\w+ly\s+)?)?(?:enter|go\s+(?:in|into|through|inside|to)|walk\s+(?:in|into|through|inside|to)|step\s+(?:in|into|through|inside)|head\s+(?:in|into|to|through)|move\s+(?:in|into|to))\b/;
 
@@ -399,6 +402,29 @@ const HEDGED =
 const VERTICAL_MOVEMENT =
   /^(?:\/me\s+)?(?:(?:i|we)\s+(?:\w+ly\s+)?)?(?:go\s+(?:down|up|out)|walk\s+(?:down|up|out)|step\s+(?:down|out)|head\s+(?:down|up|out)|climb\s+(?:down|up|in|into|through|out)|descend|clamber\s+(?:down|up|in|into|through))\b/;
 
+/** Compare the whole destination first so "cellar" wins over "wine cellar". */
+function walkingRoute(destination: string, view: PlayerView, here: string | undefined): Route {
+  // EnterRegion without an id can walk through the only available exit. Reserve that
+  // shortcut for generic directions. A prop, a plan or an unknown place needs the GM.
+  if (!destination || /^(?:next )?(?:room|door|doorway|exit)$/.test(destination)) {
+    return { kind: 'move' };
+  }
+  const regions = view.location?.map.regions ?? [];
+  const exact = regions.filter((region) =>
+    [region.name, region.id.replace(/-/g, ' ')].some(
+      (name) => name.toLowerCase().replace(/^the\s+/, '') === destination,
+    ),
+  );
+  // A short name like "hall" still works if only one known place has that name.
+  const matches = exact.length
+    ? exact
+    : regions.filter((region) => region.name.toLowerCase().endsWith(' ' + destination));
+  const [match] = matches;
+  return match && matches.length === 1 && match.id !== here
+    ? { kind: 'move', regionId: match.id }
+    : { kind: 'intent' };
+}
+
 /**
  * Whether the words are for the engine rather than an action for the GM: a question about the
  * obvious surroundings (answered with a description, no roll, no one targeted), or walking into
@@ -413,11 +439,21 @@ export function suggestRoute(text: string, view: PlayerView): Route {
     /\b(you|your|sir|madam|ma'am|friend)\b|["“]/.test(lower) ||
     words(lower).some((word) => names.includes(word));
   if (addressesSomeone) return { kind: 'intent' };
-  if (SURROUNDINGS.test(lower)) return { kind: 'look' };
-  const plain = MOVEMENT.test(lower);
+  if (PLAIN_LOOK.test(lower) || SURROUNDINGS.test(lower)) return { kind: 'look' };
+  const plain = MOVEMENT.exec(lower);
   if (plain || VERTICAL_MOVEMENT.test(lower)) {
+    if (HEDGED.test(lower)) return { kind: 'intent' };
     const me = view.creatures.find((creature) => view.you.characterIds.includes(creature.entityId));
     const here = me ? regionAt(view, me.position) : undefined;
+    if (plain) {
+      const destination = lower
+        .slice(plain[0].length)
+        .replace(/[.!]$/, '')
+        .trim()
+        .replace(/^the\s+/, '')
+        .replace(/\s+/g, ' ');
+      return walkingRoute(destination, view, here);
+    }
     const said = new Set(words(lower));
     const named = (view.location?.map.regions ?? []).filter(
       (region) =>
@@ -426,12 +462,9 @@ export function suggestRoute(text: string, view: PlayerView): Route {
           (word) => said.has(word) && !['room', 'door'].includes(word),
         ),
     );
-    if (plain) {
-      return named.length === 1 ? { kind: 'move', regionId: named[0]!.id } : { kind: 'move' };
-    }
     // Climbing or going down or up: only along a way to a known room the words lead to, never
     // over something ("I climb up the wall beside the Gallery."). The session checks the route.
-    if (CLIMBED.test(lower) || HEDGED.test(lower)) return { kind: 'intent' };
+    if (CLIMBED.test(lower)) return { kind: 'intent' };
     const leads = named.filter((region) =>
       [region.name, region.id.replace(/-/g, ' ')].some((name) =>
         new RegExp(
