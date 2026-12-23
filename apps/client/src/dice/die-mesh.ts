@@ -17,8 +17,8 @@ import {
  * that vertex. A d4 instead shows three numbers per face, one at each corner and upright toward it:
  * the number at the top point is the same on every face you can see, and is the result.
  *
- * Prototype only. At integration this moves to `packages/rendering` (which then needs the dice
- * package as an allowed import; ADR 0025).
+ * Both the lab and the optional desktop presentation use this atlas. Keep the physics dependency
+ * on the client side of the rendering boundary (ADR 0025).
  */
 
 export interface DieStyle {
@@ -34,7 +34,10 @@ const CELL = 256;
 
 type Point = readonly [number, number];
 
-export function createDieMesh(shape: DieShape, style: DieStyle = CRIMSON): Mesh {
+export function createDieMesh(
+  shape: DieShape,
+  style: DieStyle = CRIMSON,
+): Mesh<BufferGeometry, MeshStandardMaterial> {
   const columns = Math.ceil(Math.sqrt(shape.faces.length));
   const rows = Math.ceil(shape.faces.length / columns);
   const canvas = document.createElement('canvas');

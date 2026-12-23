@@ -2,6 +2,7 @@ import { loadPublishedWorld, publishedLocation } from './published-world';
 import { openingFor, recordedEngine, tableWelcome } from '../speech/recordings';
 import { openingCaptions } from './opening-captions';
 import { WorldRequest } from './world-request';
+import { fitsGlass, GlassRoll } from './glass-roll';
 import {
   DesktopPointer,
   KEY_BINDINGS,
@@ -41,7 +42,7 @@ import {
   type RawContentFile,
 } from '@btb/content';
 import type { RollMethod } from '@btb/rules';
-import { computed, effect } from '@preact/signals';
+import { computed, effect, signal } from '@preact/signals';
 import { h, render } from 'preact';
 import { Timer, type Vector3 } from 'three';
 import { installXrEmulatorIfRequested } from '../dev/xr-emulator';
@@ -324,6 +325,17 @@ export async function bootstrap({
       };
     },
   );
+  const glassAvailable = signal(false);
+  const glass = new GlassRoll(async (dice) => {
+    const { prepareThrow } = await import('../dice/throw');
+    return prepareThrow(dice, renderer, scene);
+  });
+  client.onUpdate((update) => glass.receive(update));
+  client.onSessionChange(() => glass.skip());
+  window.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' || (event.code === 'KeyT' && event.defaultPrevented)) glass.skip();
+  });
+  document.addEventListener('visibilitychange', () => glass.skip());
   const walk = new WalkMode({
     useDoor: (id, actor) => play.useDoor(id, actor),
     talk: (id) => {
@@ -343,7 +355,10 @@ export async function bootstrap({
     ui,
     client,
     canvas,
-    onModeChange: () => portal.suspend(walk.active),
+    onModeChange: () => {
+      glass.skip();
+      portal.suspend(walk.active);
+    },
     cancelPress: pointer.cancelPress,
   });
   wireXrMode({
@@ -572,8 +587,16 @@ export async function bootstrap({
   // Interface.
   const play = createPlayModel({
     ui,
+    glass: {
+      available: (slots) => glassAvailable.value && fitsGlass(slots),
+      submit: (command) => {
+        speech.noteLocalCommand(command.type);
+        client.submit(command, (id) => glass.expect(id));
+      },
+    },
     submit: (command) => {
       // Acting cuts off whoever is talking.
+      glass.skip();
       speech.noteLocalCommand(command.type);
       client.submit(command);
     },
@@ -720,6 +743,15 @@ export async function bootstrap({
     perf.beginFrame(performance.now());
     timer.update(timestamp);
     const dt = Math.min(timer.getDelta(), 0.1);
+    glassAvailable.value =
+      !!scene.worldPresentation &&
+      cameraReady() &&
+      !walk.active &&
+      !handouts.current.value &&
+      !ui.helpOpen.value &&
+      ui.connection.value === 'connected';
+    if (!glassAvailable.value) glass.skip();
+    portal.setThrowView(glass.active);
     // The procedural board is a fallback, never a loading frame for the hall.
     if (gated && gate?.isConnected && !scene.worldPresentation) return;
     if (desktop()) {
@@ -731,6 +763,7 @@ export async function bootstrap({
     scene.update(dt);
     walk.update(dt);
     renderer.render(scene.scene, scene.camera);
+    glass.draw(dt);
     if (gated && gate?.isConnected && enter?.disabled && enter.onclick && scene.worldPresentation) {
       gate.classList.add('hall-ready');
       const model = ui.server.value?.gm;

@@ -10,7 +10,9 @@ The free session runs in your browser without a server or API key.
 
 Click to move at the table or press **F** to walk with **WASD**. Face a nearby door and press
 **E** to open or close it. **T** starts a conversation on foot. Type **I look around** for a
-room description. In combat, use the Roll button or enter your own dice.
+room description. For a roll, choose **Roll**, enter your own dice or select **Throw on glass**
+at the table. Close any open handout first. The gold ring marks the kept d20. Press **Esc** or
+switch views to skip the animation. The result stays in chat.
 
 The [roadmap](docs/ROADMAP.md) separates this slice from the live GM comparison, the physical
 dice lab and the rest of the combat rules.

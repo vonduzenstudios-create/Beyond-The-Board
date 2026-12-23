@@ -62,8 +62,9 @@ export class GameClient {
     return () => this.refusals.delete(id);
   }
 
-  submit(command: CommandInput): void {
+  submit(command: CommandInput, beforeSend?: (commandId: string) => void): void {
     const full = { ...command, id: crypto.randomUUID() } as Command;
+    beforeSend?.(full.id);
     this.transport.send(encodeMessage({ type: 'command', command: full }));
   }
 

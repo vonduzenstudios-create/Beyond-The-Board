@@ -479,9 +479,21 @@ function RollPanel({ play, prompt }: { readonly play: PlayModel; readonly prompt
           </button>
         </form>
       ) : (
-        <button type="button" class="button roll__button" onClick={play.rollVirtual}>
-          Roll {prompt.dice}
-        </button>
+        <div class="roll__methods">
+          <button type="button" class="button roll__button" onClick={play.rollVirtual}>
+            Roll {prompt.dice}
+          </button>
+          {play.rollOnGlass.value && (
+            <button
+              type="button"
+              class="button"
+              onClick={play.rollOnGlass.value}
+              title="Watch the dice land on the table. Press Escape to skip."
+            >
+              Throw on glass
+            </button>
+          )}
+        </div>
       )}
       <p class="roll__footer">
         {left !== null && <span>Rolls itself in {left} s.</span>}{' '}
