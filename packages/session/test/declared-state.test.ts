@@ -36,6 +36,7 @@ const DECLARED = {
       id: 'guard-deal',
       label: 'Deal with the guard',
       values: ['none', 'agreed', 'refused'],
+      authoredValues: ['refused'],
       initial: 'none',
       visibility: 'gm',
       setBy: 'gm',
@@ -267,6 +268,22 @@ describe('declared state (ADR 0024)', () => {
     moveTo(t, 'hero-1', 6, 2);
     expect(count(t, 'ObjectiveCompleted')).toBe(3);
     expect(count(t, 'EndingReached')).toBe(1);
+  });
+
+  it('rejects a mixed bound containing an interaction-only value before rolling', () => {
+    const t = table();
+    const a = t.declare('host', 'hero-1', 'persuade', ['guard'], 'A bargain?')!;
+    expect(
+      t.commit(a, {
+        ability: 'charisma',
+        skill: 'persuasion',
+        permitted: [{ category: 'set-state', id: 'guard-deal', values: ['agreed', 'refused'] }],
+        outcomes: { success: [], failure: [] },
+      }),
+    ).toMatchObject({
+      outcome: 'rejected',
+      rejection: { code: 'out-of-bounds' },
+    });
   });
 
   it('commits checks with set-state bounds and state-is preconditions', () => {

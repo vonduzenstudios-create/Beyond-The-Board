@@ -154,11 +154,13 @@
         "knows": [
           {
             "topic": "the job",
+            "about": "What work is offered and what it pays. When asked to pay for completed work, use the available fee interaction.",
             "text": "Twenty gold for bringing Edmund back alive, five more if the thefts stop. One purse for the company. I'll honor work already done.",
             "secretId": "job-notice"
           },
           {
             "topic": "Edmund",
+            "about": "What I personally saw of his departure and the aftermath. I cannot say what happened to him out of sight.",
             "text": "He went down after the rats two days ago and never came up. I found the bin shoved over afterwards."
           },
           {
@@ -215,10 +217,12 @@
         "knows": [
           {
             "topic": "Edmund's chalk marks",
+            "about": "Recognising his handwriting or a mark someone shows me.",
             "text": "He always draws the tail of the arrow twice. Says it stops him following someone else's way home."
           },
           {
             "topic": "the prints in the yard",
+            "about": "What I personally saw when I came home this afternoon. I was away for the disappearance. This is my only firsthand observation on returning.",
             "text": "I saw tiny wet tracks in the rear yard on my way in, by the drain."
           },
           {
@@ -229,6 +233,7 @@
         "believes": [
           {
             "topic": "where Edmund went",
+            "about": "My guess at his motive, never an eyewitness account.",
             "text": "He went after a bounty too big for one man. That's Edmund."
           }
         ],
@@ -253,7 +258,7 @@
       "npc": {
         "attitude": "indifferent",
         "description": "A precise, indignant professional in stocking feet.",
-        "publicRole": "I am the ratcatcher. Hilda is my wife. I take my work seriously and prefer to finish my own sentences.",
+        "publicRole": "I am the ratcatcher. I was hired to catch rats. Hilda is my wife. I want my freedom, my kit and my good name. I prefer to finish my own sentences.",
         "speechStyle": "Answer precisely. When flustered, correct the smallest technical point before returning to the real question.",
         "gmNotes": "The missing ratcatcher (page 3, 19). Faces south. Two days ago he followed the rats, widened the gap and set off the alarm; Oswald tied him to a chair to keep his home secret, and feeds him and lets him stretch under watch. He wants his freedom, then his kit, then his professional reputation, and the courtesy of being allowed to finish a sentence. He will bargain for privacy, never permanent silence about abuse. Once free, conscious and willing he accepts escort. Threats make him call for Hilda. He cannot bind Mabel to terms. His practiced bellow carries into the workshop.",
         "knows": [
@@ -272,6 +277,7 @@
           },
           {
             "topic": "the terms",
+            "about": "What I want to do once free, my offer to help and the limits of my promise.",
             "text": "I'll mortar that gap myself and keep his address private while the thefts stop. But I tell my wife the truth, and if he takes anyone else, I report it."
           }
         ],
@@ -344,6 +350,7 @@
           },
           {
             "topic": "his offer",
+            "about": "Why I am holding him, what I fear, and what it would take to release him. Asking for terms alone makes no deal.",
             "text": "I let him go, he tells somebody, and tomorrow there's a man down here with a dog. Help me make this a good idea: seal the cellar, keep quiet, and I call off the rats and let him go."
           }
         ],

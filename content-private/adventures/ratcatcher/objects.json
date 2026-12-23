@@ -769,7 +769,7 @@
       "on": {
         "npc": "mabel"
       },
-      "label": "Collect the rescue fee from Mabel",
+      "label": "Ask Mabel to pay for bringing Edmund home alive (collect rescue fee now)",
       "words": ["collect", "pay", "fee", "reward"],
       "requires": {
         "all": [
@@ -811,7 +811,7 @@
       "on": {
         "npc": "mabel"
       },
-      "label": "Collect the pest control fee from Mabel",
+      "label": "Ask Mabel to check and pay for stopping the thefts (collect pest control fee now)",
       "words": ["collect", "pay", "fee"],
       "requires": {
         "all": [
@@ -1537,7 +1537,7 @@
         }
       ],
       "text": {
-        "success": "The bells are packed tight. They will not ring now."
+        "success": "The bells are packed tight. They will stay silent."
       },
       "provenance": "homebrew"
     },
@@ -1706,7 +1706,7 @@
         }
       ],
       "text": {
-        "success": "Oswald lets out a long breath, calls a sharp word into the dark, and somewhere the scratching stops. He loosens Edmund's knots. \"Take anything you agreed with the lady upstairs. Just leave the chest. It has a better set of teeth than I do.\""
+        "success": "Oswald lets out a long breath, calls a sharp word into the dark, and somewhere the scratching stops. He loosens Edmund's knots. \"Take anything you agreed with the lady upstairs.\""
       },
       "provenance": "homebrew"
     },
@@ -1914,7 +1914,7 @@
         }
       ],
       "text": {
-        "success": "Oswald lets out a long breath, calls a sharp word into the dark, and somewhere the scratching stops. He loosens Edmund's knots. \"Take anything you agreed with the lady upstairs. Just leave the chest. It has a better set of teeth than I do.\"",
+        "success": "Oswald lets out a long breath, calls a sharp word into the dark, and somewhere the scratching stops. He loosens Edmund's knots. \"Take anything you agreed with the lady upstairs.\"",
         "failure": "Oswald shakes his head. \"Plug the cellar first. Then you lead him out through the yard, and I'll know you meant it.\""
       },
       "provenance": "homebrew"
@@ -2131,7 +2131,7 @@
         }
       ],
       "text": {
-        "success": "Oswald lets out a long breath, calls a sharp word into the dark, and somewhere the scratching stops. He loosens Edmund's knots. \"Take anything you agreed with the lady upstairs. Just leave the chest. It has a better set of teeth than I do.\"",
+        "success": "Oswald lets out a long breath, calls a sharp word into the dark, and somewhere the scratching stops. He loosens Edmund's knots. \"Take anything you agreed with the lady upstairs.\"",
         "failure": "Oswald shakes his head. \"Plug the cellar first. Then you lead him out through the yard, and I'll know you meant it.\""
       },
       "provenance": "homebrew"

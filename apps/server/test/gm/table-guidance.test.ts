@@ -36,6 +36,55 @@ async function ask(t: Playtest, text: string, target?: string) {
 }
 
 describe('running the table with the live provider prompts, offline', () => {
+  it('shows complete proposals for available actions and checks with reserved outcomes', async () => {
+    const { context, narration } = await ask(play(), 'What would you accept?', 'porter');
+    const grant = { id: 'safe-passage', value: 'granted' };
+    const offer = {
+      id: 'bargain',
+      on: 'porter',
+      label: 'Offer a trade',
+      grants: [grant],
+      words: [],
+      resolution: 'no-roll',
+      purpose: 'converse',
+      done: false,
+    } as const;
+    const prompt = rulingPrompt('adjudication', {
+      ...context,
+      scene: {
+        ...context.scene,
+        interactions: [
+          offer,
+          { ...offer, id: 'repair', label: 'Repair the door', purpose: 'operate', grants: [] },
+          { ...offer, id: 'old-deal', done: true },
+          { ...offer, id: 'bluff', label: 'Bluff', resolution: { ability: 'charisma', dc: 12 } },
+        ],
+      },
+    });
+    expect(JSON.parse(prompt.turn) as unknown).toHaveProperty('authoredActions.options', [
+      {
+        when: 'Offer a trade',
+        returnExactly: {
+          kind: 'resolve_without_roll',
+          purpose: 'converse',
+          interactionId: 'bargain',
+          consequences: [],
+        },
+      },
+      {
+        when: 'Repair the door',
+        returnExactly: {
+          kind: 'resolve_without_roll',
+          purpose: 'operate',
+          interactionId: 'repair',
+          consequences: [],
+        },
+      },
+      { when: 'Bluff', returnExactly: { kind: 'request_check', interactionId: 'bluff' } },
+    ]);
+    expect(narrationPrompt(narration).turn).not.toContain('authoredActions');
+  });
+
   it('keeps the speaker’s cadence through a follow-up without giving them the adventure or private notes', async () => {
     const t = play();
     const first = await ask(t, 'How big is this house?', 'porter');
@@ -67,12 +116,38 @@ describe('running the table with the live provider prompts, offline', () => {
       // The mock records a narrative event. A simple conversational follow-up
       // has no event to present and uses only this listener's prior statements.
       outcomes: [],
+      recent: [
+        ...next.narration.recent,
+        { actor: 'Hero', said: 'Other conversation', heard: 'UNRELATED-SPEAKER' },
+      ],
       known: [...next.narration.known, { title: 'Porter said', text: 'UNRELATED-NAMESAKE' }],
     });
     expect(focused.turn).not.toContain('UNRELATED-NAMESAKE');
+    expect(focused.turn).not.toContain('UNRELATED-SPEAKER');
+    expect(focused.turn).toContain('How big is this house?');
     expect(focused.turn).toContain('four rooms in a row');
     expect(narrationPrompt(next.narration).turn).toContain('narrative-event');
     expect(focused.instructions).toContain('state your relationship first');
+    const fresh = JSON.parse(narrationPrompt(first.narration).turn) as {
+      previouslySaid: string[];
+      confirmed: Array<{ text: string }>;
+    };
+    expect(fresh.confirmed[0]?.text).toMatch(/four rooms in a row/);
+    expect(fresh.previouslySaid).toEqual([]);
+    const joining = narrationPrompt({
+      ...first.narration,
+      scene: {
+        ...first.narration.scene,
+        creatures: first.narration.scene.creatures.map((c) =>
+          c.id === 'porter' ? { ...c, following: first.narration.actor.name } : c,
+        ),
+      },
+      outcomes: [
+        { kind: 'escort', change: 'started', name: 'Porter', leader: first.narration.actor.name },
+      ],
+    });
+    expect(joining.turn).toContain('You agreed to accompany');
+    expect(joining.turn).not.toContain('oak-door');
   });
 
   it('presents a speaker’s statements with one public copy of the same handout', async () => {
@@ -100,6 +175,31 @@ describe('running the table with the live provider prompts, offline', () => {
     expect(narrationPrompt({ ...narration, interactionText: 'The gate opens.' }).turn).toContain(
       'The gate opens.',
     );
+  });
+
+  it('uses only settled payments from the current speaker if the answer is blocked', async () => {
+    const { narration } = await ask(play(), 'How big is the house?', 'porter');
+    const recalled = {
+      ...narration,
+      outcomes: [],
+      scene: {
+        ...narration.scene,
+        creatures: narration.scene.creatures.map((c) => ({
+          ...c,
+          remembered: [
+            { label: c.id === 'porter' ? 'Portage (3 gp)' : 'Another speaker', value: 'paid' },
+            { label: 'Lodgings', value: 'unpaid' },
+          ],
+        })),
+      },
+    };
+    const reply = deterministicSummary({
+      ...recalled,
+      intent: { ...recalled.intent, text: 'What have you paid?' },
+    });
+    expect(reply).toContain('Portage (3 gp)');
+    expect(reply).not.toMatch(/Another speaker|Lodgings/);
+    expect(deterministicSummary(recalled)).not.toContain('Portage');
   });
 
   it('answers a hint as the referee without letting a bystander speak for the party', async () => {
@@ -226,6 +326,10 @@ describe('running the table with the live provider prompts, offline', () => {
     expect(far.text).not.toMatch(/choose an attack|unseen/i);
     expect(t.state.encounter).toEqual(before);
     expect(t.metrics.map((m) => m.stage)).toEqual(['narration', 'narration']);
+    const early = await ask(t, 'Did I hit?');
+    expect(early.text).toMatch(/no attack result/i);
+    expect(early.narration.scene.combat?.yourAttack).toBeUndefined();
+    expect(t.state.encounter).toEqual(before);
     const { scene } = far.narration;
     const combat = scene.combat!;
     const ally = {
@@ -299,6 +403,12 @@ describe('running the table with the live provider prompts, offline', () => {
       down: true,
     });
     expect(answer.text).toMatch(/took .* down.*used your action/is);
+    const short = await ask(t, 'Did I hit? Can I hit it again?');
+    expect(short.text).toContain(
+      'Damage: ' + answer.narration.scene.combat!.yourAttack!.damage + '.',
+    );
+    expect(short.text).toMatch(/took .* down.*used your action/is);
+    expect(t.state.encounter).toEqual(after);
     expect(narrationPrompt(answer.narration).turn).toContain('"down":true');
     expect(JSON.stringify(answer.narration.scene.combat)).not.toMatch(
       /unseen|brute-[12]|hitPoints|armorClass|targetId|attackId/,

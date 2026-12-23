@@ -1133,7 +1133,16 @@ export class GmOrchestrator {
       this.config.contextRichness,
     );
     const holder = context.audience;
-    const held = this.held.get(adjudicationId);
+    // A closing or authored no-roll result can settle more than the speaker
+    // proposed. Use the confirmed text before considering any earlier draft.
+    const confirmed =
+      context.adventureEnding ||
+      (context.interactionText &&
+        !context.roll &&
+        !context.unapplied &&
+        context.intent.type === 'talk' &&
+        context.outcomes.some((o) => o.kind === 'state' || o.kind === 'told'));
+    const held = confirmed ? undefined : this.held.get(adjudicationId);
     this.held.delete(adjudicationId);
     this.declineReasons.delete(adjudicationId);
     const templated =
@@ -1160,8 +1169,8 @@ export class GmOrchestrator {
     const reference = context.scene.combat?.reference?.some((r) => r.implementation)
       ? combatGuidance(context)
       : undefined;
-    if (reference) {
-      text = reference;
+    if (confirmed || reference) {
+      text = reference ?? deterministicSummary(context);
       source = 'template';
       this.port.streamNarration(adjudicationId, holder, text, false);
     } else if (
@@ -1260,7 +1269,13 @@ export class GmOrchestrator {
     const holdOffer =
       context.outcomes.some((o) => o.kind === 'told') &&
       context.outcomes.some((o) => o.kind === 'discovery' && o.handouts?.length);
-    const gate = new SentenceGate(ungrounded, holdOffer);
+    const shortReply =
+      context.intent.type === 'talk' &&
+      context.intent.targetIds.length === 1 &&
+      context.scene.creatures.some(
+        (c) => c.id === context.intent.targetIds[0] && c.publicRole && c.inRoom,
+      );
+    const gate = new SentenceGate(ungrounded, holdOffer || shortReply);
     const show = (piece: string): void => {
       if (piece.length === 0) return;
       firstShownMs ??= this.clock.now() - startedAt;

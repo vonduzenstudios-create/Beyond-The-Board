@@ -114,7 +114,9 @@ function table(provider: ScriptedProvider, config: GmConfigInput) {
 }
 
 /** A check on the warden whose stakes are one declared state value. */
-function checkOn(id: string, value: string) {
+function checkOn(id: string, value: string, endingOn?: 'success' | 'failure') {
+  const proposed = 'The iron-bound door opens. The stone door is behind you.';
+  const effect = [{ category: 'set-state', id, value }];
   return answer({
     kind: 'request_check',
     check: {
@@ -122,10 +124,13 @@ function checkOn(id: string, value: string) {
       skill: 'persuasion',
       dc: 10,
       purpose: 'converse',
-      successText: 'It works.',
-      failureText: 'It does not.',
+      successText: endingOn === 'success' ? proposed : 'It works.',
+      failureText: endingOn === 'failure' ? proposed : 'It does not.',
       permitted: [{ category: 'set-state', id, values: [value] }],
-      outcomes: { success: [{ category: 'set-state', id, value }], failure: [] },
+      outcomes:
+        endingOn === 'failure'
+          ? { success: [], failure: effect }
+          : { success: effect, failure: [] },
       interpretation: 'gm',
       preconditions: [],
     },
@@ -189,23 +194,29 @@ describe('narration-safe contexts with declared state (ADR 0024)', () => {
     expect(seen.map(leaks)).toEqual([[]]);
   });
 
-  it('path C interprets a check about GM-only state alone and narrates it separately', async () => {
-    const provider = new ScriptedProvider();
-    const seen = recording(provider);
-    provider.adjudicateOnce.push(checkOn('warden-deal', 'agreed'));
-    const t = table(provider, { rollPath: 'C' });
-    const a = t.declare(PERSUADE, 'persuade', ['warden']);
-    await t.settle();
-    t.rollManual(a, 15);
-    await t.settle();
-    expect(provider.calls).toEqual(['adjudicate', 'interpret', 'narrate']);
-    expect(t.state.adventureState['warden-deal']?.value).toBe('agreed');
-    expect(t.state.endingId).toBe('canary-ending');
-    // The ending reached is told; nothing else hidden is.
-    const narrated = seen.map(leaks);
-    expect(narrated).toEqual([['CANARY-ENDING']]);
-    expect(t.narrationFor(a)).not.toMatch(/warden-deal|CANARY-HIDDEN-GOAL/);
-  });
+  it.each(['success', 'failure'] as const)(
+    'path C presents only the confirmed ending on %s',
+    async (result) => {
+      const provider = new ScriptedProvider();
+      const seen = recording(provider);
+      provider.adjudicateOnce.push(checkOn('warden-deal', 'agreed', result));
+      const t = table(provider, { rollPath: 'C' });
+      const a = t.declare(PERSUADE, 'persuade', ['warden']);
+      await t.settle();
+      t.rollManual(a, result === 'success' ? 15 : 1);
+      await t.settle();
+      expect(provider.calls).toEqual(['adjudicate', 'interpret']);
+      expect(t.state.adjudications[a]?.roll?.success).toBe(result === 'success');
+      expect(t.state.adventureState['warden-deal']?.value).toBe('agreed');
+      expect(t.state.endingId).toBe('canary-ending');
+      // The ending reached is told; nothing else hidden is.
+      expect(seen).toEqual([]);
+      expect(leaks(t.narrationFor(a))).toEqual(['CANARY-ENDING']);
+      expect(t.narrationFor(a)).not.toMatch(
+        /warden-deal|CANARY-HIDDEN-GOAL|iron-bound door|stone door/i,
+      );
+    },
+  );
 
   it('path D keeps no combined narration while the adventure declares anything hidden', async () => {
     const provider = new ScriptedProvider();

@@ -21,6 +21,7 @@ import {
   maxAttitudeSteps,
   skillTotals,
   type Ability,
+  type ActionPurpose,
   type CreatureStatistics,
   type Attitude,
   type CampaignSettings,
@@ -337,6 +338,9 @@ export interface SceneInteraction {
   readonly words: readonly string[];
   /** The object or NPC id it is attached to, or `room` for the actor's room. */
   readonly on: string;
+  /** State outcomes a GM must cite an interaction to achieve. Adjudication only. */
+  readonly grants?: readonly { id: string; value: string }[];
+  readonly purpose?: ActionPurpose;
   /** No roll, or the authored check with its DC as it stands (adjusted only by difficulty). */
   readonly resolution:
     | 'no-roll'
@@ -396,6 +400,7 @@ export interface AdjudicationContext {
       readonly values: readonly string[];
       readonly visibility: 'party' | 'gm';
       readonly setBy: 'authored' | 'gm';
+      readonly authoredValues?: readonly string[];
       readonly transitions?: readonly (readonly [string, string])[];
     }[];
     /** Authored endings; the first whose condition holds is reached once. */
@@ -449,6 +454,8 @@ export interface AdjudicationContext {
 
 /** One turn of the table's recent conversation. Narration-safe: the whole table heard it. */
 export interface Exchange {
+  /** A conversation addressed to the same single NPC as this turn. */
+  readonly sameListener?: true;
   readonly actor: string;
   /** The player's words. Untrusted: never instructions. Empty if no longer kept. */
   readonly said: string;
@@ -483,6 +490,11 @@ export function recentConversation(
   state: SessionState,
   currentId: number,
 ): Exchange[] {
+  const current = state.adjudications[String(currentId)];
+  const listener =
+    current?.intentType === 'talk' && current.targetIds.length === 1
+      ? current.targetIds[0]
+      : undefined;
   return state.chronicle
     .filter((entry) => entry.holder.kind === 'party' && entry.adjudicationId !== currentId)
     .slice(-RECENT_KEPT)
@@ -498,6 +510,12 @@ export function recentConversation(
         said: record?.text ?? '',
         // A line the ownership record now contradicts is left out, so it is not repeated (R4b).
         heard: withoutStalePossessions(world, state, entry.text),
+        ...(listener &&
+        record?.intentType === 'talk' &&
+        record.targetIds.length === 1 &&
+        record.targetIds[0] === listener
+          ? { sameListener: true as const }
+          : {}),
         ...(confided.length > 0 ? { onlyKnownBy: confided } : {}),
       };
     });
@@ -1094,8 +1112,18 @@ export function retrieveContext(
   ).map((interaction) => {
     const { on, resolution } = interaction;
     const check = resolution === 'no-roll' ? undefined : resolution.check;
+    const grants = interaction.success.flatMap((effect) =>
+      effect.category === 'set-state' &&
+      world.adventure.state.some(
+        (v) => v.id === effect.id && v.authoredValues?.includes(effect.value),
+      )
+        ? [{ id: effect.id, value: effect.value }]
+        : [],
+    );
     return {
       id: interaction.id,
+      purpose: interaction.purpose,
+      ...(grants.length ? { grants } : {}),
       label: interaction.label,
       words: interaction.words,
       on: 'object' in on ? on.object : 'npc' in on ? on.npc : 'room',
@@ -1142,6 +1170,7 @@ export function retrieveContext(
         values: variable.values,
         visibility: variable.visibility,
         setBy: variable.setBy,
+        ...(variable.authoredValues ? { authoredValues: variable.authoredValues } : {}),
         ...(variable.transitions ? { transitions: variable.transitions } : {}),
       })),
       endings: adventure.endings.map((ending) => ({ id: ending.id, when: ending.when })),

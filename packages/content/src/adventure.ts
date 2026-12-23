@@ -460,11 +460,24 @@ export const StateVariableSchema = z
     initial: ContentIdSchema,
     visibility: z.enum(['party', 'gm']),
     setBy: z.enum(['authored', 'gm']),
+    /** Values reserved for an interaction even when other rulings are allowed. */
+    authoredValues: z.array(ContentIdSchema).min(1).optional(),
     /** Allowed changes as [from, to] pairs. Omitted: any declared value to any other. */
     transitions: z.array(z.tuple([ContentIdSchema, ContentIdSchema])).optional(),
   })
   .superRefine((variable, context) => {
     const values = new Set(variable.values);
+    if (
+      variable.authoredValues &&
+      (variable.setBy !== 'gm' ||
+        new Set(variable.authoredValues).size !== variable.authoredValues.length ||
+        variable.authoredValues.some((value) => !values.has(value)))
+    ) {
+      context.addIssue({
+        code: 'custom',
+        message: `state "${variable.id}" requires distinct declared authoredValues and setBy gm`,
+      });
+    }
     if (values.size !== variable.values.length) {
       context.addIssue({ code: 'custom', message: `state "${variable.id}" repeats a value` });
     }

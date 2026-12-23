@@ -50,12 +50,14 @@ describe('The Ratcatcher walkthroughs', () => {
       expect(s.regionOf('hero'), where).toBe('strongroom');
 
       // Offer privacy and repair: a feasible plan needs no roll. Oswald warns of the chest.
-      await s.act(
+      const agreement = await s.act(
         'I tell Oswald: Edmund mortars the gap, nobody hears where you live, and you call off the rats and let him go.',
         'talk',
         ['oswald'],
         cite('offer-oswald-a-plan', 'converse'),
       );
+      const plan = s.world.adventure.interactions.find((i) => i.id === 'offer-oswald-a-plan')!;
+      expect(agreement.narration, where).toContain(plan.text.success);
       expect(s.value('oswald-terms'), where).toBe('truce');
       expect(s.value('cellar-rats'), where).toBe('recalled');
       expect(s.state.creatures['cellar-rat-1'], where).toBeUndefined();
@@ -94,8 +96,33 @@ describe('The Ratcatcher walkthroughs', () => {
       expect(available(s, 'collect-rescue-fee'), where).toBe(false);
       expect(available(s, 'collect-pest-fee'), where).toBe(false);
 
-      await s.act('That settles it. Goodnight, Mabel.', 'talk', ['mabel'], close('leaving'));
+      const goodbye = await s.act(
+        'That settles it. Goodnight, Mabel.',
+        'talk',
+        ['mabel'],
+        close('leaving'),
+      );
       expect(s.state.endingId, where).toBe('safe-and-settled');
+      const ending = s.world.adventure.endings.find((e) => e.id === s.state.endingId)!;
+      expect(goodbye.narration, where).toContain(ending.text);
+      const entry = s.t.diagnostics.find(
+        (d) => d.kind === 'narration' && d.adjudicationId === goodbye.id,
+      );
+      if (entry?.kind !== 'narration') throw new Error('Missing closing narration');
+      expect(entry.source, where).toBe('template');
+      const speaker = entry.context.scene.creatures.find((c) => c.id === 'mabel')!;
+      if (speaker.publicRole) {
+        const paid = speaker.remembered?.filter((m) => m.value === 'paid');
+        expect(paid, where).toHaveLength(2);
+        expect(
+          speaker.remembered?.some((m) => m.value === 'truce'),
+          where,
+        ).toBe(false);
+      }
+      expect(
+        entry.context.scene.creatures.every((c) => c.id === 'mabel' || !c.remembered),
+        where,
+      ).toBe(true);
     },
   );
 

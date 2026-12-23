@@ -274,14 +274,20 @@ can change it; `gm` lets a GM ruling set it too, within the declared values and 
 
 Rules the loader enforces: the file declares `"schemaVersion": 2`; ids and values are lowercase
 kebab-case; a variable has at least two distinct values, starts at one of them, and every
-transition joins two different declared values. Omitting `transitions` allows any change. Until
-authored interactions land (R3) nothing changes a `setBy: authored` value, so declare state a GM
-should be able to set in play as `gm`. A ruling sets state with
+transition joins two different declared values. Omitting `transitions` allows any change.
+A ruling sets state with
 `{ "category": "set-state", "id": "warden-deal", "value": "agreed" }`; a check can bound it with
 `{ "category": "set-state", "id": "warden-deal", "values": ["agreed", "refused"] }` and require it
 with the precondition `{ "kind": "state-is", "id": "winch", "values": ["freed"] }`. Every GM may use
 `set-state`; the adventure's declarations are its limits. Players see party values beside the
 objectives.
+
+To reserve only the successful deal for an interaction, add `"authoredValues": ["agreed"]`
+to the `warden-deal` declaration above. The GM can still rule that the warden refused.
+Direct rulings and GM-designed check bounds that include `agreed` are rejected in full.
+Use this when granting one value should also apply other effects, such as returning a key.
+The list must be nonempty, contain distinct declared values and appear only on a
+`setBy: gm` variable. Supply an interaction for each intended way to reach the reserved value.
 
 ### 4.6 Conditions (implemented, R2)
 
@@ -346,6 +352,22 @@ Players are never limited to the list: when nothing fits, the GM improvises with
 and facts. A check may name a `tool` instead of, or as well as, a skill (`"thieves-tools"`;
 SRD 5.2.1 tools). In an outcome, `"to": "actor"` (custody) or `"targetId": "actor"`
 (temporary effect) means whoever acts; no placement may then be called `actor`.
+
+For a no-roll deal with purpose `converse`, the GM can submit the following proposal.
+The session supplies the consequences from the selected interaction.
+
+```json
+{
+  "kind": "resolve_without_roll",
+  "purpose": "converse",
+  "interactionId": "make-deal",
+  "consequences": []
+}
+```
+
+For an interaction with an authored check, use
+`{ "kind": "request_check", "interactionId": "persuade-warden" }`. Asking about the
+terms alone should leave both interactions available.
 
 What the session does with it:
 
