@@ -11,6 +11,7 @@ import {
 } from '../src/view-models/play';
 import { expendedFor, resourceCorrectionText } from '../src/view-models/resources';
 import { createUiState } from '../src/view-models/ui-state';
+import { createCombatModel } from '../src/view-models/combat';
 
 const ADVANTAGE: DiceRequest = {
   purpose: 'ability-check',
@@ -828,6 +829,163 @@ describe('the play view-model', () => {
     expect(suggestIntent('I’m stuck. I open the iron-bound door.', view()).targetIds).toContain(
       'iron-door',
     );
+  });
+
+  function fight() {
+    const ui = createUiState();
+    const sent: CommandInput[] = [];
+    const deps = { ui, submit: (command: CommandInput) => sent.push(command) };
+    const combat = createCombatModel(deps);
+    const play = createPlayModel({ ...deps, combat, hostNow: () => 0 });
+    const state = view();
+    const hero = state.creatures[0]!;
+    hero.size = 'medium';
+    const rat = (entityId: string, x: number) => ({
+      ...hero,
+      entityId,
+      name: 'Giant rat',
+      position: { ...hero.position, x },
+      faction: 'hostile' as const,
+    });
+    state.creatures = [hero, rat('far', 1500), rat('near', 900)];
+    const encounter: NonNullable<PlayerView['encounter']> = {
+      encounterId: 'test-fight',
+      name: 'Fight',
+      round: 1,
+      roll: null,
+      turn: { creatureId: 'hero', turnId: 78, yours: true, actionUsed: false, movementLeftFeet: 0 },
+      combatants: state.creatures.map(({ entityId }, index) => ({
+        creatureId: entityId,
+        side: index ? 'foes' : 'party',
+        initiative: index ? 7 : 14,
+        status: 'fighting',
+        health: 'unhurt',
+      })),
+      attacks: [
+        {
+          attackId: 'blade',
+          name: 'Dagger',
+          attackBonus: 5,
+          damage: '1d4',
+          damageType: 'piercing',
+          type: 'melee',
+        },
+        {
+          attackId: 'bow',
+          name: 'Shortbow',
+          attackBonus: 5,
+          damage: '1d6',
+          damageType: 'piercing',
+          type: 'ranged',
+          range: { normal: 80, long: 320 },
+        },
+      ],
+    };
+    ui.view.value = { ...state, encounter };
+    return { play, combat, ui, sent, state, encounter };
+  }
+
+  it('keeps initiative in turn order with visible distances and lets the book attack even at zero movement', () => {
+    const { combat, sent, state, encounter, ui } = fight();
+    expect(combat.rows.value.map((r) => [r.initiative, r.active, r.feet])).toEqual([
+      [14, true, undefined],
+      [7, false, 10],
+      [7, false, 5],
+    ]);
+    combat.attack('far', 'blade');
+    combat.attack('near', 'unknown');
+    combat.attack('hero', 'blade');
+    expect(sent).toEqual([]);
+    combat.attack('far', 'bow');
+    expect(sent).toEqual([
+      {
+        type: 'CombatAttack',
+        payload: { characterId: 'hero', turnId: 78, targetId: 'far', attackId: 'bow' },
+      },
+    ]);
+    ui.view.value = {
+      ...state,
+      encounter: { ...encounter, turn: { ...encounter.turn!, actionUsed: true } },
+    };
+    combat.attack('near', 'blade');
+    expect(sent).toHaveLength(1);
+  });
+
+  it.each([
+    'I am attacking the rat.',
+    'I’m attacking the rat!',
+    "I'm attacking the rat with my dagger.",
+  ])('offers clickable targets for %s and keeps the draft until a legal choice', (text) => {
+    const { play, sent } = fight();
+    play.draft.value = text;
+    const route = play.route.value;
+    if (route.kind !== 'combat' || !route.choices) throw Error('expected combat choices');
+    expect(route.choices.map((c) => [c.slot, c.feet])).toEqual([
+      [2, 10],
+      [3, 5],
+    ]);
+    expect(route.choices[0]?.problem).toContain('10 ft');
+    play.declare();
+    play.declare(route.choices[0]);
+    expect(sent).toEqual([]);
+    expect(play.draft.value).toBe(text);
+    play.declare(route.choices[1]);
+    expect(sent).toEqual([
+      {
+        type: 'CombatAttack',
+        payload: { characterId: 'hero', targetId: 'near', turnId: 78, attackId: 'blade' },
+      },
+    ]);
+    expect(play.draft.value).toBe('');
+  });
+
+  it('rejects stale target clicks and uses the requested ranged attack, never a default melee attack', () => {
+    const { play, sent } = fight();
+    play.draft.value = 'I am shooting the rat.';
+    const order = play.route.value;
+    if (order.kind !== 'combat' || !order.choices) throw Error('expected targets');
+    play.draft.value = 'I am attacking the rat with my shortbow.';
+    play.declare(order.choices[0]);
+    expect(sent).toEqual([]);
+    const current = play.route.value;
+    if (current.kind !== 'combat' || !current.choices) throw Error('expected current targets');
+    play.declare(current.choices[0]);
+    expect(sent[0]).toMatchObject({
+      type: 'CombatAttack',
+      payload: { targetId: 'far', attackId: 'bow' },
+    });
+  });
+
+  it('starts initiative before combat, attacks a sole matching foe on turn and leaves questions alone', () => {
+    const { play, ui, state, encounter, sent } = fight();
+    const line = 'I am attacking the rat.';
+    ui.view.value = state;
+    play.draft.value = line;
+    play.declare();
+    expect(sent).toEqual([{ type: 'StartEncounter', payload: { characterId: 'hero' } }]);
+    ui.view.value = {
+      ...state,
+      encounter: {
+        ...encounter,
+        combatants: encounter.combatants.filter((c) => c.creatureId !== 'far'),
+      },
+    };
+    play.draft.value = line;
+    play.declare();
+    expect(sent.at(-1)).toMatchObject({
+      type: 'CombatAttack',
+      payload: { targetId: 'near', turnId: 78 },
+    });
+    for (const text of [
+      'I am attacking the rat?',
+      'I am not attacking the rat.',
+      "I'm attacking the rat if it moves.",
+      'What happens if I attack the rat?',
+      'I am attacking the rat and then running.',
+    ]) {
+      expect(suggestRoute(text, ui.view.value).kind).not.toBe('combat');
+      expect(suggestRoute(text, state).kind).not.toBe('combat');
+    }
   });
 
   it('sends explicit combat orders to the current turn, using visible slots and the requested weapon', () => {

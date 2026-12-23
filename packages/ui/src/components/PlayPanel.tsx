@@ -65,17 +65,18 @@ export function PlayPanel({
       ),
   );
   return (
-    <aside class="play" aria-label="Play">
+    <aside class={view.encounter ? 'play play--battle' : 'play'} aria-label="Play">
+      {combat && <CombatPanel combat={combat} play={play} />}
       {character && <CharacterCard sheet={character} play={play} />}
       <AdventureTools
         key={view.adventureId}
         view={view}
+        combat={combat}
         character={character}
         play={play}
         handouts={handouts}
       />
       {!view.encounter && <Status play={play} />}
-      {combat && <CombatPanel combat={combat} />}
       {!view.encounter &&
         nearby
           .filter((o) => o.kind === 'feature' && o.use === 'read')
@@ -182,7 +183,7 @@ export function PlayPanel({
       {play.rollPrompt.value ? (
         <RollPanel play={play} prompt={play.rollPrompt.value} />
       ) : (
-        <ActionEntry play={play} quiet={quiet} />
+        <ActionEntry play={play} quiet={quiet} fighting={!!view.encounter} />
       )}
       {!view.encounter && (
         <NewGame
@@ -258,9 +259,11 @@ function Log({ play, actor }: { readonly play: PlayModel; readonly actor: string
 function ActionEntry({
   play,
   quiet,
+  fighting,
 }: {
   readonly play: PlayModel;
   quiet?: (() => void) | undefined;
+  readonly fighting: boolean;
 }) {
   const question = play.clarification.value;
   const blocked = question ? null : play.blocked.value;
@@ -274,6 +277,7 @@ function ActionEntry({
   const chosen = new Set(play.targetIds.value);
   const suggested = play.route.value;
   const route = suggested.kind;
+  const order = !question && suggested.kind === 'combat' ? suggested : undefined;
   return (
     <form
       class="play__entry-form"
@@ -297,7 +301,11 @@ function ActionEntry({
         rows={2}
         maxLength={500}
         placeholder={
-          question ? 'Answer in your own words…' : 'Say something or describe an action…'
+          question
+            ? 'Answer in your own words…'
+            : fighting
+              ? 'Try “I attack the nearest foe” or ask a question…'
+              : 'Say something or describe an action…'
         }
         value={play.draft.value}
         disabled={blocked !== null}
@@ -360,31 +368,58 @@ function ActionEntry({
               ))}
             </div>
           </details>
-          {route === 'intent' && play.targets.value.length > 0 && (
-            <div class="play__chips" role="group" aria-label="Aimed at">
-              {play.targets.value.map((target) => (
-                <button
-                  key={target.id}
-                  type="button"
-                  class="chip chip--target"
-                  aria-pressed={chosen.has(target.id)}
-                  onClick={() => play.toggleTarget(target.id)}
-                >
-                  {target.name}
-                </button>
-              ))}
-            </div>
-          )}
+          {route === 'intent' &&
+            (!fighting || play.draft.value.trim()) &&
+            play.targets.value.length > 0 && (
+              <div class="play__chips" role="group" aria-label="Aimed at">
+                {play.targets.value.map((target) => (
+                  <button
+                    key={target.id}
+                    type="button"
+                    class="chip chip--target"
+                    aria-pressed={chosen.has(target.id)}
+                    onClick={() => play.toggleTarget(target.id)}
+                  >
+                    {target.name}
+                  </button>
+                ))}
+              </div>
+            )}
         </>
       )}
+      {order?.choices && (
+        <div class="play__chips" role="group" aria-label="Choose attack target">
+          {order.choices.map((target) => (
+            <button
+              type="button"
+              key={target.slot}
+              class="chip chip--target"
+              title={target.problem}
+              disabled={!!blocked || !!target.problem}
+              onClick={() => play.declare(target)}
+            >
+              {target.name} · {target.slot}
+              {target.feet !== undefined && ' · ' + target.feet + ' ft'}
+              {target.problem && ' · Out of reach'}
+            </button>
+          ))}
+        </div>
+      )}
       <div class="play__send">
-        <span class="play__hint">{blocked ?? 'Enter to send, Shift+Enter for a new line.'}</span>
+        <span class="play__hint">
+          {blocked ??
+            (order?.choices
+              ? 'Pick a target above or name its slot.'
+              : 'Enter to send, Shift+Enter for a new line.')}
+        </span>
         <button
           type="submit"
           class="button"
-          disabled={blocked !== null || play.draft.value.trim() === ''}
+          disabled={
+            blocked !== null || play.draft.value.trim() === '' || (!!order && !order.command)
+          }
         >
-          {question ? 'Answer' : 'Act'}
+          {question ? 'Answer' : order?.command?.type === 'CombatAttack' ? 'Attack' : 'Act'}
         </button>
       </div>
     </form>

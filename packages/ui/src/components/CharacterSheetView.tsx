@@ -235,7 +235,9 @@ function Rest({ details }: { readonly details: CharacterDetails }) {
             </li>
           ))}
         </ul>
-        <p class="play__small">During combat, choose a weapon and target on your turn.</p>
+        <p class="play__small">
+          On your turn, open Spellbook and click a target under a weapon to attack.
+        </p>
       </Section>
       {details.spellcasting.map((source) => (
         <Section key={source.label} title={`Spellcasting: ${source.label}`}>

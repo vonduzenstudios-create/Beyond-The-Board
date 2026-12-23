@@ -1,6 +1,7 @@
 import type { PlayerView } from '@btb/protocol';
 import { useEffect, useState } from 'preact/hooks';
-import type { CharacterSheet } from '../view-models/character';
+import { signed, type CharacterSheet } from '../view-models/character';
+import { reachHint, type CombatModel } from '../view-models/combat';
 import type { HandoutReader } from '../view-models/adventure';
 import { currentRegion, type PlayModel } from '../view-models/play';
 import { ResourceTrackerView } from './ResourceTrackerView';
@@ -9,11 +10,15 @@ interface Props {
   view: PlayerView;
   play: PlayModel;
   character: CharacterSheet | undefined;
+  combat: CombatModel | undefined;
   handouts: HandoutReader;
 }
 
-export function AdventureTools({ view, play, character, handouts }: Props) {
+export function AdventureTools({ view, play, character, handouts, combat }: Props) {
   const [tab, setTab] = useState('');
+  const fighting = !!view.encounter;
+  const roll = view.encounter?.roll?.rollId;
+  useEffect(() => setTab(''), [fighting, roll]);
   useEffect(() => {
     const keydown = (event: KeyboardEvent) => {
       if (
@@ -64,7 +69,7 @@ export function AdventureTools({ view, play, character, handouts }: Props) {
   const tabs = [
     'Inventory',
     'Equipment',
-    ...(details?.spellcasting.length ? ['Spells'] : []),
+    ...(fighting ? ['Spellbook'] : details?.spellcasting.length ? ['Spells'] : []),
     'Journal',
     'Travel',
   ];
@@ -142,15 +147,17 @@ export function AdventureTools({ view, play, character, handouts }: Props) {
                 ))}
             </>
           )}
-          {tab === 'Spells' && (
+          {tab === 'Spellbook' && combat && <AttackBook combat={combat} close={() => setTab('')} />}
+          {(tab === 'Spells' || tab === 'Spellbook') && !!details?.spellcasting.length && (
             <>
               <h3>Spell slots</h3>
               {tracker && (
                 <ResourceTrackerView tracker={tracker} correct={play.correctResource} slotsOnly />
               )}
               <p>
-                Draft a spell, add a target, then send it to the GM. Record any slot spent after the
-                ruling.
+                {fighting
+                  ? 'Spell casting is not available in combat yet.'
+                  : 'Draft a spell, add a target, then send it to the GM. Record any slot spent after the ruling.'}
               </p>
               {details?.spellcasting.map((s) => (
                 <div key={s.label}>
@@ -166,12 +173,12 @@ export function AdventureTools({ view, play, character, handouts }: Props) {
                           {spell.alwaysPrepared ? ' · Always prepared' : ''}
                         </small>
                       </span>
-                      {draft('Draft', 'I cast ' + spell.name + ' ')}
+                      {!fighting && draft('Draft', 'I cast ' + spell.name + ' ')}
                     </div>
                   ))}
                   {s.spellbook?.length ? (
                     <details>
-                      <summary>Spellbook</summary>
+                      <summary>{fighting ? 'Known spells' : 'Spellbook'}</summary>
                       {s.spellbook.map((spell) => (
                         <p key={spell.name}>
                           {spell.name} · Level {spell.level}
@@ -259,6 +266,65 @@ export function AdventureTools({ view, play, character, handouts }: Props) {
           )}
         </div>
       )}
+    </section>
+  );
+}
+
+/** Only attacks the session actually offers are actionable here. No local
+ * rolls, slot spending or guesses based on names on the character sheet. */
+function AttackBook({ combat, close }: { combat: CombatModel; close: () => void }) {
+  const encounter = combat.encounter.value;
+  if (!encounter) return null;
+  if (!combat.yourTurn.value) return <p>{combat.status.value}</p>;
+  if (encounter.turn?.actionUsed) return <p>Action spent. Move or end your turn.</p>;
+  return (
+    <section aria-label="Weapon attacks">
+      <h3>Weapon attacks</h3>
+      <p>Choose a target under a weapon to roll its attack.</p>
+      {encounter.attacks.map((weapon) => (
+        <div class="combat__weapon" key={weapon.attackId}>
+          <strong>
+            {weapon.name} {signed(weapon.attackBonus)}
+          </strong>
+          <small>
+            {weapon.damage} ·{' '}
+            {weapon.type === 'melee'
+              ? 'Reach ' + (weapon.reachFeet ?? 5) + ' ft'
+              : 'Range ' + weapon.range?.normal + '/' + weapon.range?.long + ' ft'}
+          </small>
+          <div class="play__chips">
+            {combat.rows.value.map((row, i) => {
+              if (row.side !== 'foes' || row.status !== 'fighting') return null;
+              const problem = reachHint(weapon, row.feet);
+              const label =
+                row.name +
+                ' · ' +
+                (i + 1) +
+                (row.feet === undefined ? '' : ' · ' + row.feet + ' ft');
+              return (
+                <button
+                  key={row.creatureId}
+                  type="button"
+                  class="chip chip--target"
+                  disabled={!!problem}
+                  title={problem}
+                  aria-label={
+                    weapon.name + ' attack against ' + label + (problem ? ' · Out of reach' : '')
+                  }
+                  onClick={() => {
+                    combat.chooseAttack(weapon.attackId);
+                    combat.attack(row.creatureId, weapon.attackId);
+                    close();
+                  }}
+                >
+                  {label}
+                  {problem && ' · Out of reach'}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      ))}
     </section>
   );
 }

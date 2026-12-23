@@ -25,8 +25,17 @@ export function HelpPanel({
         </dd>
         <dt>T</dt>
         <dd>Face someone to talk. Type or dictate, then press Enter. Esc frees the mouse.</dd>
+        <dt>Attack</dt>
+        <dd>
+          Roll initiative first. On your turn, open Spellbook and click a foe under a weapon, or
+          type or dictate “I attack the nearest foe” and press Enter. If asked, pick a target. Roll
+          the attack, then damage on a hit. Choose End turn when finished.
+        </dd>
         <dt>Click a miniature</dt>
-        <dd>Select it (your own characters only can move)</dd>
+        <dd>
+          On your turn, clicking a foe attacks with the selected weapon. Otherwise, select a
+          miniature.
+        </dd>
         <dt>Click a square</dt>
         <dd>Move the selected character there</dd>
         <dt>Left drag / wheel</dt>

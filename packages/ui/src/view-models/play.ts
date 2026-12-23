@@ -29,6 +29,7 @@ import {
   combatOrder,
   combatRollLabel,
   type CombatOrder,
+  type TargetChoice,
   type CombatModel,
 } from './combat';
 import { resourceCorrectionText, resourceTracker, type ResourceTracker } from './resources';
@@ -757,7 +758,7 @@ export interface PlayModel {
   readonly hostNow: () => number;
   readonly toggleTarget: (id: string) => void;
   readonly useDoor: (id: string, actor?: string, cross?: boolean) => void;
-  readonly declare: () => void;
+  readonly declare: (target?: TargetChoice) => void;
   readonly answer: () => void;
   readonly rollVirtual: () => void;
   readonly rollOnGlass: ReadonlySignal<(() => void) | null>;
@@ -1176,18 +1177,21 @@ export function createPlayModel(deps: PlayDeps): PlayModel {
         },
       });
     },
-    declare() {
+    declare(target) {
       const text = draft.value.trim();
       const actor = actorId.value;
       if (!text || !actor || blocked.value) return;
       const where = route.value;
+      // Never apply a choice to a revised draft, another turn or a different weapon.
+      if (target && (where.kind !== 'combat' || !where.choices?.includes(target))) return;
       if (where.kind !== 'intent') {
         if (where.kind === 'combat') {
-          if (!where.command) {
-            ui.notify(where.label);
+          const command = target?.command ?? where.command;
+          if (!command || target?.problem) {
+            ui.notify(target?.problem ?? where.label);
             return;
           }
-          deps.submit(where.command);
+          deps.submit(command);
         } else if (where.kind === 'look') {
           deps.submit({ type: 'LookAround', payload: { characterId: actor } });
         } else {
