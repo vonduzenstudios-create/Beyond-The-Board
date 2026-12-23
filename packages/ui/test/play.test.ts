@@ -849,6 +849,8 @@ describe('the play view-model', () => {
       'Can I still attack the restless bones?',
       'Do I have any movement left?',
       'GM, how does Dash work?',
+      'Who is fighting on my side?',
+      'Whose turn is it? What are my options and who is fighting on my side?',
       'Can I Help?',
       'Can I Ready?',
       'How does the Help action work?',
@@ -878,6 +880,7 @@ describe('the play view-model', () => {
     for (const request of [
       'Is the porter ready?',
       'Does the porter need help?',
+      'Who is talking?',
       'Is Tobin ready?',
       'Does Tobin need help?',
       'Can I help him?',

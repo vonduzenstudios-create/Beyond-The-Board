@@ -37,6 +37,7 @@ export {
 export {
   deterministicSummary,
   refereeQuestion,
+  isObservation,
   narrationContext,
   outcomeEvents,
   readingTimeMs,

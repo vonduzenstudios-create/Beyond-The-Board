@@ -149,6 +149,7 @@ export interface NarrationContext {
       /** The table already met it in an earlier turn: let it speak and act, do not re-describe it. */
       introduced?: true;
       speechStyle?: string;
+      publicRole?: string;
       attitude?: Attitude;
       /** Conditions on it now ("knocked-out", "fleeing" and the like). */
       effects: string[];
@@ -177,7 +178,11 @@ export interface NarrationContext {
     }[];
   };
   /** What the party already knows. A failed attempt never undoes any of it. */
-  readonly known: readonly { readonly title: string; readonly text: string }[];
+  readonly known: readonly {
+    readonly title: string;
+    readonly text: string;
+    readonly fromListener?: true;
+  }[];
   /** Party objectives this action completed, recorded by the engine (ADR 0023, ADR 0024). */
   readonly objectivesCompleted: readonly string[];
   /** Only open objectives already in the player view, without completion conditions. */
@@ -494,6 +499,11 @@ export function narrationContext(
         inRoom(objectRegionIds(world, object)) ||
         (state.objects[object.id]?.carriedBy ?? null) !== null),
   );
+  // Associate speech by entity, never a display name shared by two characters.
+  const origin = (npcId: string) =>
+    record.intentType === 'talk' && record.targetIds.length === 1 && record.targetIds[0] === npcId
+      ? { fromListener: true as const }
+      : {};
   const known = [
     ...knowledgeOf(state, 'party').discoveredSecrets.flatMap((secretId) => {
       const secret = world.adventure.secrets.find((candidate) => candidate.id === secretId);
@@ -502,12 +512,14 @@ export function narrationContext(
     // What NPCs already told the party or the actor, so a repeated question is answered the same
     // way (ADR 0024, R4). The actor's privately presented words only in a private narration.
     ...knowledgeOf(state, 'party').told.map((told) => ({
+      ...origin(told.npcId),
       title: `${nameOf(told.npcId)} said`,
       text: told.text,
     })),
     ...knowledgeOf(state, `character:${record.actorId}`)
       .told.filter((told) => audience.kind === 'character' || !told.private)
       .map((told) => ({
+        ...origin(told.npcId),
         title: `${nameOf(told.npcId)} said to ${actor ? nameOf(actor.entityId) : record.actorId}`,
         text: told.text,
       })),
@@ -534,8 +546,15 @@ export function narrationContext(
   };
   const speech = (id: string) => {
     if (richness !== 'full' || disguiseHolds(world, state, id, holders)) return {};
-    const speechStyle = world.adventure.placements.find((p) => p.entityId === id)?.npc?.speechStyle;
-    return speechStyle ? { speechStyle } : {};
+    const npc = world.adventure.placements.find((p) => p.entityId === id)?.npc;
+    // Introductions suppress appearance, never the current speaker's own identity.
+    // A bystander's background must not become the listener's personal knowledge.
+    return {
+      ...(npc?.speechStyle ? { speechStyle: npc.speechStyle } : {}),
+      ...(record.intentType === 'talk' && record.targetIds.includes(id) && npc?.publicRole
+        ? { publicRole: npc.publicRole }
+        : {}),
+    };
   };
   const openObjectives = state.endingId
     ? []
@@ -777,7 +796,42 @@ export function deterministicSummary(context: NarrationContext): string {
   } else if (context.check && context.roll) {
     lines.push(context.roll.success ? context.check.successText : context.check.failureText);
   }
-  for (const outcome of context.outcomes) lines.push(outcomeLine(outcome));
+  // A single speaker may deliver several facts with one handout. Preserve the
+  // audience and the actual words, but read them as one reply. A shared copy
+  // of an identical discovery already covers the individual recipient too.
+  const replies = context.outcomes.filter((o) => o.kind === 'told');
+  const first = replies[0];
+  const combine =
+    first &&
+    !first.private &&
+    replies.length > 1 &&
+    replies.every((o) => o.name === first.name && o.knownBy === first.knownBy && !o.private) &&
+    context.outcomes.some((o) => o.kind === 'discovery' && o.handouts?.length) &&
+    context.outcomes.every((o) => o.kind === 'told' || o.kind === 'discovery');
+  for (const outcome of context.outcomes) {
+    if (combine && outcome.kind === 'told') {
+      if (outcome === first)
+        lines.push(outcomeLine({ ...first, text: replies.map((o) => o.text).join(' ') }));
+      continue;
+    }
+    if (
+      outcome.kind === 'discovery' &&
+      !outcome.private &&
+      outcome.knownBy &&
+      outcome.handouts?.length &&
+      context.outcomes.some(
+        (o) =>
+          o.kind === 'discovery' &&
+          !o.private &&
+          !o.knownBy &&
+          o.name === outcome.name &&
+          o.clue === outcome.clue &&
+          JSON.stringify(o.handouts) === JSON.stringify(outcome.handouts),
+      )
+    )
+      continue;
+    lines.push(outcomeLine(outcome));
+  }
   for (const text of context.objectivesCompleted) lines.push(`Objective complete: ${text}`);
   if (context.adventureEnding) lines.push(context.adventureEnding);
   if (context.unapplied > 0 && context.outcomes.length === 0) {
@@ -786,6 +840,23 @@ export function deterministicSummary(context: NarrationContext): string {
   if (lines.length === 0) {
     // Nothing changed: answer from the committed state instead of a generic notice.
     const targeted = context.scene.objects.filter((o) => context.intent.targetIds.includes(o.id));
+    if (isObservation(context)) {
+      if (targeted.length) {
+        const details = targeted
+          .map((o) =>
+            [
+              o.looksLike,
+              o.kind === 'door' ? 'The ' + o.name.toLowerCase() + ' is ' + o.state + '.' : '',
+            ]
+              .filter(Boolean)
+              .join(' '),
+          )
+          .filter(Boolean);
+        if (details.length) return details.join(' ');
+      } else if (!context.intent.targetIds.length && context.scene.room?.description) {
+        return context.scene.room.description;
+      }
+    }
     for (const object of targeted) {
       lines.push(`The ${object.name.toLowerCase()} is ${object.state}.`);
     }
@@ -798,6 +869,26 @@ export function deterministicSummary(context: NarrationContext): string {
     );
   }
   return lines.join(' ');
+}
+
+/** A plain question about what is visible, with no result or dialogue to present. */
+export function isObservation(context: NarrationContext): boolean {
+  const { intent, scene } = context;
+  return (
+    !scene.combat &&
+    context.ending.status === 'resolved' &&
+    !context.roll &&
+    !context.unapplied &&
+    !context.outcomes.length &&
+    !context.interactionText &&
+    !context.objectivesCompleted.length &&
+    !context.adventureEnding &&
+    (intent.type === 'improvise' || intent.type === 'search') &&
+    intent.targetIds.every((id) => scene.objects.some((o) => o.id === id)) &&
+    /^(?:what (?:can (?:i|we) see|do (?:i|we) see)|what (?:is|does) .+? (?:look like|like)|how does .+? look|describe)\b/i.test(
+      intent.text.trim(),
+    )
+  );
 }
 
 /** Only a resolved request with no consequences can take a referee shortcut.
@@ -852,15 +943,48 @@ export function combatGuidance(context: NarrationContext): string | undefined {
     )
     .join(' ');
   const turn = combat.turn;
-  const prefix = rules ? rules + ' ' : '';
+  const facts: string[] = rules ? [rules] : [];
+  const attack = combat.yourAttack;
+  if (attack) {
+    const result = !attack.hit ? 'missed' : attack.down ? 'hit and took the target down' : 'hit';
+    facts.push('Your ' + attack.weapon + ' attack against ' + attack.target + ' ' + result + '.');
+  }
+  const allies = combat.combatants.filter((c) => c.side === 'party' && c.status === 'fighting');
+  if (!allies.some((c) => !c.isActor)) {
+    facts.push('You have no other standing allies in this fight.');
+  } else {
+    facts.push('On your side: ' + allies.map((c) => c.name).join(', ') + '.');
+  }
+  // Reach is projected only for visible opponents on an unspent player turn.
+  // Missing reach while waiting is not evidence that a weapon falls short.
+  const canAct = turn?.actorTurn && !turn.actionUsed;
+  const foes = combat.combatants.filter((c) => c.side === 'foes' && c.status === 'fighting');
+  const targets = canAct ? foes.filter((c) => c.inReachOf?.length) : [];
+  for (const foe of targets) {
+    if (!foe.inReachOf) continue;
+    facts.push(
+      listed(foe.inReachOf) + ' can reach ' + foe.name + ' (' + foe.distanceFeet + ' ft).',
+    );
+  }
+  if (
+    canAct &&
+    combat.attacks.length &&
+    !targets.length &&
+    foes.every((c) => c.inReachOf !== undefined)
+  ) {
+    facts.push('No visible foe is in reach of your attacks right now.');
+  }
+  const prefix = facts.length ? facts.join(' ') + ' ' : '';
   if (!turn) return prefix + 'Wait for your turn to move or take an action.';
   if (!turn.actorTurn)
     return prefix + `It is ${turn.name}’s turn. You can still talk while you wait.`;
   const actions = turn.actionUsed
     ? 'You have used your action.'
-    : combat.attacks.length
+    : targets.length
       ? 'You can choose an attack and a target, or Dash for extra movement.'
-      : 'You can Dash for extra movement.';
+      : (turn.movementLeftFeet > 0 && combat.attacks.length
+          ? 'You can move into reach if a path is open. '
+          : '') + 'You can Dash for extra movement.';
   return (
     prefix +
     `Round ${combat.round}. It is your turn with ${turn.movementLeftFeet} feet of movement left. ${actions} Choose End turn when you are done.`

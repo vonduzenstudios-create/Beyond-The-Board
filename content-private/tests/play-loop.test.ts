@@ -29,6 +29,7 @@ describe('Unscripted desktop actions', () => {
     await s.act('I might take the job if you pay me more.', 'talk', ['mabel']);
     expect(s.value('job')).toBe('open');
     const reply = await s.act("Mabel, I'll take the job.", 'talk', ['mabel']);
+    expect(s.t.metrics.filter((m) => m.adjudicationId === reply.id)).toEqual([]);
     expect(s.value('job')).toBe('accepted');
     expect(s.state.creatures.hilda?.escortedBy).toBe('hero');
     expect(reply.narration).toMatch(/Hilda.*coming/i);

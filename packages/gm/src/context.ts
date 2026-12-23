@@ -52,6 +52,7 @@ import {
   distanceFeet,
   effectiveSettings,
   encounterView,
+  attackReaches,
   isCreatureVisibleToParty,
   isObjectVisibleToParty,
   visiblePossessions,
@@ -542,6 +543,38 @@ export function creatureName(
   return shownName(world, state, creature, holders);
 }
 
+/** Only a visible result from this actor's current turn. Old attacks, private entries
+ * and an opponent's current health are not evidence of what the player hit. */
+function turnAttack(
+  state: SessionState,
+  actorId: string,
+  turnId: number,
+  visible: ReadonlySet<string>,
+  name: (id: string) => string,
+) {
+  const recent = state.transcript.filter((e) => e.seq > turnId && e.holder.kind === 'party');
+  for (let i = recent.length - 1; i >= 0; i--) {
+    const attack = recent[i]!.item;
+    if (attack.kind !== 'attack' || attack.attackerId !== actorId) continue;
+    if (!visible.has(attack.targetId)) return;
+    const damage = recent
+      .slice(i + 1)
+      .map((e) => e.item)
+      .find(
+        (e) => e.kind === 'damage' && e.attackerId === actorId && e.targetId === attack.targetId,
+      );
+    return {
+      weapon: attack.attackName,
+      target: name(attack.targetId),
+      hit: attack.hit,
+      ...(attack.hit && damage?.kind === 'damage'
+        ? { damage: damage.amount, down: damage.down }
+        : {}),
+    };
+  }
+  return;
+}
+
 /** Use exactly the table's visibility and turn ownership. Never send raw encounter state,
  * attack ids, hidden turns, foe statistics or encounter triggers to the narrator (ADR 0035). */
 export function combatScene(world: SessionWorld, state: SessionState, record: AdjudicationRecord) {
@@ -555,18 +588,46 @@ export function combatScene(world: SessionWorld, state: SessionState, record: Ad
   };
   const turn = view.turn;
   const acting = turn?.creatureId === actorId && turn.yours && !view.roll;
+  const yourAttack =
+    acting && turn.actionUsed
+      ? turnAttack(
+          state,
+          actorId,
+          turn.turnId,
+          new Set(view.combatants.map((c) => c.creatureId)),
+          name,
+        )
+      : undefined;
   return {
     combat: {
       round: view.round,
       ...(record.intentType === 'talk' && !record.targetIds.length && isCombatQuestion(record.text)
         ? { reference: combatReference(record.text) }
         : {}),
-      combatants: view.combatants.map(({ creatureId, side, status, health }) => ({
-        name: name(creatureId),
-        side,
-        status,
-        health,
-      })),
+      ...(yourAttack ? { yourAttack } : {}),
+      combatants: view.combatants.map(({ creatureId, side, status, health }) => {
+        const foe = state.creatures[creatureId];
+        const targetable =
+          acting && !turn.actionUsed && side === 'foes' && status === 'fighting' && foe;
+        return {
+          name: name(creatureId),
+          isActor: creatureId === actorId,
+          side,
+          status,
+          health,
+          ...(targetable
+            ? {
+                distanceFeet: distanceFeet(
+                  creatureFootprint(world, actor),
+                  creatureFootprint(world, foe),
+                ),
+                inReachOf: view.attacks
+                  .filter((a) => attackReaches(world, state, actor, foe, a.attackId))
+                  .map((a) => a.name),
+              }
+            : {}),
+        };
+      }),
       turn: turn
         ? {
             name: name(turn.creatureId),

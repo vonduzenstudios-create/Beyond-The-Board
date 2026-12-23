@@ -494,6 +494,20 @@ function adjacentOpen(map: GridMap, a: readonly GridCell[], b: readonly GridCell
   return a.some((p) => b.some((q) => canStep(map, p, q)));
 }
 
+/** Reuse the command's weapon and geometry checks for an already visible opponent. */
+export function attackReaches(
+  world: SessionWorld,
+  state: SessionState,
+  attacker: CreatureRecord,
+  target: CreatureRecord,
+  attackId: string,
+): boolean {
+  const attack = findAttack(world, attacker, attackId);
+  return (
+    !!attack && isConscious(world, target) && !reachProblem(world, state, attacker, target, attack)
+  );
+}
+
 /** Why an attack cannot reach its target from where the attacker stands, if it cannot. */
 export function reachProblem(
   world: SessionWorld,

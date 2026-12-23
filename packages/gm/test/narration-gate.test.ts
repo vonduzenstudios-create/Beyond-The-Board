@@ -108,6 +108,19 @@ describe('sentence-gated narration (chat, replay and speech see the same text)',
 });
 
 describe('SentenceGate', () => {
+  it('keeps a handout reply whole when its last sentence fails grounding', () => {
+    const check = (text: string) => (text.includes('secret') ? 'hidden' : undefined);
+    const cut = new SentenceGate(check, true);
+    expect(cut.push('Porter: "I can help. ')).toBe('');
+    expect(cut.push('Here is a secret."')).toBe('');
+    expect(cut.finish()).toBe('');
+    expect(cut.problem).toBe('hidden');
+    expect(cut.shown).toBe('');
+    const ok = new SentenceGate(check, true);
+    expect(ok.push('Porter: "I can help. ')).toBe('');
+    expect(ok.push('Read this."')).toBe('');
+    expect(ok.finish()).toBe('Porter: "I can help. Read this."');
+  });
   it('holds partial sentences and stops after the first failure', () => {
     const gate = new SentenceGate((prose) => (/forbidden/.test(prose) ? 'no' : undefined));
     expect(gate.push('One. Tw')).toBe('One. ');

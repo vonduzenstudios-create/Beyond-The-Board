@@ -42,6 +42,9 @@ describe('The Ratcatcher module', () => {
       expect(speaker.voice.length).toBeGreaterThan(0);
       expect(speaker.limits).toBeTruthy();
       expect(speaker.speechStyle).toBeTruthy();
+      expect(speaker.publicRole).toBeTruthy();
+      for (const word of SECRET_WORDS)
+        expect(speaker.publicRole!.toLowerCase()).not.toContain(word.toLowerCase());
       for (const word of SECRET_WORDS)
         expect(speaker.speechStyle!.toLowerCase()).not.toContain(word.toLowerCase());
       styles.add(speaker.speechStyle!);
