@@ -1,6 +1,20 @@
 // The client can send LookAround without the player's words. The local GM can also
 // answer a declared intent directly. Both shortcuts need the same complete request.
 const ROOM = '(?:this|the) (?:room|place|chamber|area)';
+
+/** Whole requests for a nudge. Leave named listeners, other follow-ups and actual
+ * declarations alone. A hint should never accept an offer or move the party. */
+export function isLeadQuestion(text: string): boolean {
+  const request = normalize(text)
+    .replace(/^(?:gm|dm|game master)[,:\s]+/, '')
+    .replace(/[?.!]+$/, '');
+  const stuck = /^(?:i am|i'm|we are|we're) (?:stuck|lost)\b/;
+  const question = request.replace(stuck, '').replace(/^[,!. ]+/, '');
+  if (!question) return stuck.test(request);
+  return /^(?:what next|what now|where (?:should|can) (?:i|we) (?:start|begin|go next)|what should (?:i|we) do next|which lead should (?:i|we) follow(?:,? and why)?|(?:can|could) i (?:get|have) a hint|give (?:me|us) a hint|(?:a )?hint please)$/.test(
+    question,
+  );
+}
 const HERE = `(?:in here|here|around(?: me| us)?|in ${ROOM})`;
 const requests = [
   `what (?:do|can) (?:i|we) (?:see|notice)(?: ${HERE})?`,

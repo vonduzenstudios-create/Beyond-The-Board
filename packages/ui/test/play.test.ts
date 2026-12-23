@@ -807,6 +807,29 @@ describe('the play view-model', () => {
     });
   });
 
+  it('asks the GM for a nudge even after conversation and keeps personal follow-ups addressed', () => {
+    for (const request of [
+      'GM, where should I start?',
+      'I’m stuck. Which lead should I follow, and why?',
+      'Can I have a hint?',
+    ]) {
+      expect(suggestIntent(request, view(), 'warden')).toEqual({
+        intentType: 'improvise',
+        targetIds: [],
+      });
+    }
+    for (const request of [
+      'Tobin, where should I start?',
+      'Where should I start, Tobin?',
+      'What about you?',
+    ]) {
+      expect(suggestIntent(request, view(), 'warden').targetIds).toEqual(['warden']);
+    }
+    expect(suggestIntent('I’m stuck. I open the iron-bound door.', view()).targetIds).toContain(
+      'iron-door',
+    );
+  });
+
   it('routes tactical questions to the GM, preserving named listeners and action declarations', () => {
     const fight = view({
       encounter: {
@@ -826,17 +849,59 @@ describe('the play view-model', () => {
       'Can I still attack the restless bones?',
       'Do I have any movement left?',
       'GM, how does Dash work?',
+      'Can I Help?',
+      'Can I Ready?',
+      'How does the Help action work?',
+      'What does Ready mean?',
+      'Can I talk?',
+      'What is a crit?',
+      'How does my shortbow work?',
+      'Can I Dodge?',
+      'Can I Dodge if I attack?',
+      'Can I Dash? How far can I move?',
       'What does Disengage do?',
       'Can I split movement around my attack?',
       'Why do I have disadvantage?',
       'Does talking cost an action?',
     ]) {
+      expect(suggestIntent(question, fight), question).toEqual({
+        intentType: 'talk',
+        targetIds: [],
+      });
       expect(suggestIntent(question, fight, 'warden'), question).toEqual({
         intentType: 'talk',
         targetIds: [],
       });
     }
     expect(suggestIntent('Tobin, what can I do?', fight).targetIds).toEqual(['warden']);
+    expect(suggestIntent('Can I Ready, Tobin?', fight).targetIds).toEqual(['warden']);
+    for (const request of [
+      'Is the porter ready?',
+      'Does the porter need help?',
+      'Is Tobin ready?',
+      'Does Tobin need help?',
+      'Can I help him?',
+      'Will he help me?',
+      'Is help coming?',
+      'Is he ready to move?',
+      'Can I get help?',
+      'Can I talk to Tobin?',
+    ]) {
+      expect(suggestIntent(request, fight, 'warden'), request).toEqual(
+        suggestIntent(request, view(), 'warden'),
+      );
+    }
+    expect(suggestIntent('Tobin, can I Help?', fight).targetIds).toEqual(['warden']);
+    for (const request of [
+      'Can I Dodge? Then I attack the restless bones.',
+      'Can I Dodge and then I attack the restless bones.',
+      'Can I Dodge? Then I attack the enemy.',
+    ]) {
+      expect(suggestIntent(request, fight, 'warden')).not.toEqual({
+        intentType: 'talk',
+        targetIds: [],
+      });
+    }
     expect(suggestIntent('What can I do for you?', fight, 'warden').targetIds).toEqual(['warden']);
     expect(suggestIntent('What can I do, Tobin?', fight).targetIds).toEqual(['warden']);
     expect(suggestIntent('I attack the restless bones.', fight).targetIds).toContain('bones');

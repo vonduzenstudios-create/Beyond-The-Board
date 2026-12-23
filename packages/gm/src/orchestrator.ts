@@ -37,6 +37,7 @@ import {
 import { groundingProblem } from './grounding';
 import { localRuling } from './local-rulings';
 import {
+  combatGuidance,
   deterministicSummary,
   narrationContext,
   narrationReport,
@@ -1154,7 +1155,16 @@ export class GmOrchestrator {
     // repeat the NPC's gesture, invent motives and paraphrase the same fact twice.
     const answers = context.outcomes.filter((o) => o.kind === 'told');
     const answer = answers[0];
-    if (
+    // When tabletop rules differ from the board, keep both the rule's qualifications
+    // and the implementation limit intact. Tactical advice can still use the live GM.
+    const reference = context.scene.combat?.reference?.some((r) => r.implementation)
+      ? combatGuidance(context)
+      : undefined;
+    if (reference) {
+      text = reference;
+      source = 'template';
+      this.port.streamNarration(adjudicationId, holder, text, false);
+    } else if (
       this.config.directDialogue &&
       holder.kind === 'party' &&
       context.ending.status === 'resolved' &&

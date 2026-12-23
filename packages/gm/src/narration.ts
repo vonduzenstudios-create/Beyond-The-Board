@@ -1,5 +1,5 @@
 import type { GameEvent, Holder } from '@btb/protocol';
-import { isCombatQuestion } from '@btb/core';
+import { isCombatQuestion, isLeadQuestion } from '@btb/core';
 import { adventurePrimer, npcTopic, SHORTHAND_OBJECTIVE_ID } from '@btb/content';
 import {
   ABILITY_NAMES,
@@ -763,7 +763,7 @@ export function rollLine(context: NarrationContext): string | undefined {
  * available. Built only from the narration context, so it is always safe to show.
  */
 export function deterministicSummary(context: NarrationContext): string {
-  const guidance = combatGuidance(context);
+  const guidance = combatGuidance(context) ?? leadGuidance(context);
   if (guidance) return guidance;
   const lines: string[] = [];
   if (context.ending.reason === 'declined') {
@@ -800,23 +800,51 @@ export function deterministicSummary(context: NarrationContext): string {
   return lines.join(' ');
 }
 
-/** Free GM and narration fallback for a question addressed to the referee (ADR 0035). */
-export function combatGuidance(context: NarrationContext): string | undefined {
-  const {
-    intent,
-    scene: { combat },
-  } = context;
+/** Only a resolved request with no consequences can take a referee shortcut.
+ * Never hide a roll, an authored result or a change of state behind a hint. */
+export function refereeQuestion(context: NarrationContext): 'lead' | 'combat' | undefined {
+  const { intent, scene } = context;
   if (
-    !combat ||
-    intent.type !== 'talk' ||
-    intent.targetIds.length ||
-    context.ending.status !== 'resolved' ||
     context.outcomes.length ||
+    context.ending.status !== 'resolved' ||
+    intent.targetIds.length ||
     context.roll ||
+    context.interactionText ||
     context.unapplied ||
-    !isCombatQuestion(intent.text)
+    context.adventureEnding ||
+    context.objectivesCompleted.length
   )
     return undefined;
+  if (scene.combat && intent.type === 'talk' && isCombatQuestion(intent.text)) return 'combat';
+  if (!scene.combat && intent.type === 'improvise' && isLeadQuestion(intent.text)) return 'lead';
+  return undefined;
+}
+
+/** A single public lead if the narrator is offline. Make no claim about the answer
+ * someone will give, what lies behind a door or how to complete an objective. */
+export function leadGuidance(context: NarrationContext): string | undefined {
+  const { scene, openObjectives } = context;
+  if (refereeQuestion(context) !== 'lead') return undefined;
+  const goal = openObjectives?.find((o) => !o.optional) ?? openObjectives?.[0];
+  const door = scene.objects.find((o) => o.inRoom && o.kind === 'door' && o.state === 'open');
+  const contact = scene.creatures.find(
+    (c) =>
+      c.inRoom &&
+      (c.attitude === 'friendly' || c.attitude === 'indifferent') &&
+      !c.effects.includes('knocked-out'),
+  );
+  const next = door
+    ? 'You could look through the ' + door.name + '.'
+    : contact
+      ? 'You could ask ' + contact.name + ' what they know.'
+      : scene.room?.description;
+  return [goal?.text, next].filter(Boolean).join(' ') || undefined;
+}
+
+/** Free GM and narration fallback for a question addressed to the referee (ADR 0035). */
+export function combatGuidance(context: NarrationContext): string | undefined {
+  const { combat } = context.scene;
+  if (!combat || refereeQuestion(context) !== 'combat') return undefined;
   const rules = combat.reference
     ?.map(
       ({ rule, implementation }) =>

@@ -1,6 +1,7 @@
 import {
   addressedListeners,
   isCombatQuestion,
+  isLeadQuestion,
   isSurroundingsQuestion,
   splitRoomRequest,
   roomRequestDetails,
@@ -504,6 +505,7 @@ export function suggestIntent(
     .replace(/^\/me\s+/, '')
     .trim();
   const details = roomRequestDetails(lower);
+  if (!view.encounter && isLeadQuestion(lower)) return { intentType: 'improvise', targetIds: [] };
   if (view.encounter && isCombatQuestion(lower)) {
     const listeners = addressedListeners(
       lower,
