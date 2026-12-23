@@ -1,5 +1,5 @@
 import type { Interaction, InteractiveObject } from '@btb/content';
-import { isSurroundingsQuestion } from '@btb/core';
+import { isSurroundingsQuestion, splitRoomRequest } from '@btb/core';
 import { objectBlocksPassage, type ActionPurpose, type ConsequenceInput } from '@btb/rules';
 import {
   shownName,
@@ -1003,7 +1003,7 @@ export function localRuling(
 
   // Beyond a look at the room, a question is the GM's to answer: it never works a mechanism,
   // finds a secret or walks anywhere by itself.
-  if (isQuestion(record.text)) return undefined;
+  if (isQuestion(record.text) || splitRoomRequest(record.text)) return undefined;
 
   if (!record.clarification && !state.encounter && !NEGATION.test(text)) {
     const normalize = (s: string) =>

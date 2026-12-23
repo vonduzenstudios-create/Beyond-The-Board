@@ -323,6 +323,77 @@ describe('promises and going places (slice browser run)', () => {
 });
 
 describe('questions about the surroundings', () => {
+  it('clarifies a second search before applying the ordinary search ruling', async () => {
+    const t = table();
+    const text = 'What do I see here? Then I search the winch.';
+    const { id } = await say(t, text, 'search', ['winch']);
+    const record = t.state.adjudications[String(id)]!;
+    expect(record.status).toBe('clarifying');
+    expect(record.text).toBe(text);
+    expect(record.clarification?.question).toMatch(/first/i);
+    expect(record.check).toBeNull();
+    t.answer(id, 'second');
+    await t.settle();
+    const result = t.state.adjudications[String(id)]!;
+    expect(result.status).toBe('awaiting-roll');
+    expect(result.check?.purpose).toBe('search');
+    expect(t.state.adventureState['winch']?.value).toBe('jammed');
+  });
+
+  it('keeps a specific first question distinct from the second target', async () => {
+    const t = table();
+    const { id } = await say(
+      t,
+      'What do I see on the winch? Then I search the strongbox.',
+      'search',
+      ['strongbox'],
+    );
+    expect(t.state.adjudications[String(id)]?.status).toBe('clarifying');
+    t.answer(id, 'first');
+    await t.settle();
+    expect(t.narrationFor(id)).toContain('A rusted winch bolted to the floor.');
+    expect(t.narrationFor(id)).not.toContain('An iron strongbox with a stiff lock.');
+    expect(t.state.adjudications[String(id)]?.check).toBeNull();
+  });
+
+  it('can choose just the look without executing the next action', async () => {
+    const t = table();
+    const { id } = await say(t, 'What do I see here? Then I turn the winch.', 'interact', [
+      'winch',
+    ]);
+    expect(t.state.adjudications[String(id)]?.status).toBe('clarifying');
+    t.answer(id, 'look');
+    await t.settle();
+    expect(t.narrationFor(id)).toContain('winch');
+    expect(t.state.adventureState['winch']?.value).toBe('jammed');
+    expect(t.state.adjudications[String(id)]?.check).toBeNull();
+  });
+
+  it('distinguishes a question to a short-named listener from one about nearby scenery', async () => {
+    const bundle = talkative();
+    const hero = bundle.creatures.get('hero')!;
+    const creatures = new Map(bundle.creatures);
+    creatures.set('hero', { ...hero, name: 'Ada' });
+    const t = table('aldric', { ...bundle, creatures });
+    const described = await say(t, 'What do I see on the winch beside Ada?', 'improvise', [
+      'winch',
+    ]);
+    expect(described.narration).toContain('A rusted winch bolted to the floor.');
+    const heard = await say(t, 'What do I see about the pay, Ada?', 'talk', ['guard']);
+    expect(heard.narration).toContain('Nobody has paid me in a month.');
+  });
+
+  it('clarifies a room request followed by an NPC question and answers the chosen topic', async () => {
+    const t = table('aldric', talkative());
+    const text = 'Describe the room and ask the guard about pay.';
+    const { id } = await say(t, text, 'talk', ['guard']);
+    expect(t.state.adjudications[String(id)]?.status).toBe('clarifying');
+    expect(t.state.knowledge['party']?.told ?? []).toEqual([]);
+    t.answer(id, 'second');
+    await t.settle();
+    expect(t.narrationFor(id)).toContain('Nobody has paid me in a month.');
+  });
+
   it('does not infer an unrelated target from the verb in an untargeted observation', async () => {
     const t = table(
       'aldric',

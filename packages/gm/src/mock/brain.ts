@@ -1,4 +1,4 @@
-import { roomRequestDetails } from '@btb/core';
+import { splitRoomRequest, roomRequestDetails } from '@btb/core';
 import {
   ATTITUDES,
   attitudeRank,
@@ -1740,6 +1740,42 @@ export function mockAdjudicate(
   context: AdjudicationContext,
   notes: MockNotes = {},
 ): AdjudicationDecision {
+  const parts = splitRoomRequest(context.intent.text);
+  if (!parts) return adjudicateOne(context, notes);
+
+  // One ruling at a time. Keep the original declaration in the session and wait
+  // for an explicit choice before using either clause or its targets.
+  const answer = context.intent.clarification?.answer
+    ?.trim()
+    .toLowerCase()
+    .replace(/[.!]+$/, '');
+  if (!context.intent.clarification) {
+    return {
+      kind: 'ask_clarification',
+      question:
+        'Which should we do first? Reply “look” for your observation or “second” for your next request. Send the other separately.',
+    };
+  }
+  if (answer === 'look' || answer === 'first') {
+    const room = { ...context, intent: { ...context.intent, text: parts.look, targetIds: [] } };
+    const a = analyze(room);
+    notes.answer = surroundingsAnswer(room, { ...a, text: parts.look });
+    return resolve([], a, 'other');
+  }
+  if (
+    answer === 'second' &&
+    !splitRoomRequest(parts.followUp) &&
+    !QUALIFIES.test(parts.followUp.replace(/\?$/, ''))
+  ) {
+    return adjudicateOne(
+      { ...context, intent: { ...context.intent, text: parts.followUp } },
+      notes,
+    );
+  }
+  return { kind: 'decline', reason: 'Please send just the one action you want to try first.' };
+}
+
+function adjudicateOne(context: AdjudicationContext, notes: MockNotes): AdjudicationDecision {
   const a = analyze(context);
   const type = context.intent.type;
   const { npc, object } = a;

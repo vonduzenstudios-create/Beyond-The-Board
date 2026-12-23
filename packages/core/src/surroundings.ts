@@ -31,3 +31,15 @@ export function roomRequestDetails(text: string): string | undefined {
 export function isSurroundingsQuestion(text: string): boolean {
   return SURROUNDINGS_QUESTION.test(normalize(text));
 }
+
+/** A separate request after a complete look. "When I open it" still qualifies the look. */
+export function splitRoomRequest(text: string): { look: string; followUp: string } | undefined {
+  const said = normalize(text);
+  const rest = roomRequestDetails(said);
+  if (!rest) return undefined;
+  // A sentence boundary also works after a specific feature. Only split "and"
+  // immediately after a plain look, never between two objects in a question.
+  const match = /(?:[.!?;]+\s*|^,?\s*(?:and|then)\s+)(?:then\s+)?([a-z].*)$/.exec(rest);
+  if (!match?.[1]) return undefined;
+  return { look: said.slice(0, match.index - rest.length).trim(), followUp: match[1] };
+}

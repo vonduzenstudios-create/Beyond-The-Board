@@ -598,6 +598,43 @@ describe('the play view-model', () => {
     ]);
   });
 
+  it('keeps the words and intent of a second action, not a hypothetical one', () => {
+    const { model, sent } = setup(view());
+    for (const [text, intentType, targetIds] of [
+      ['What do I see here? Then I search the iron door.', 'search', ['iron-door']],
+      ['What do I see here? Then I ask Tobin about pay.', 'talk', ['warden']],
+      ['What do I see here? Then I open the iron door.', 'interact', ['iron-door']],
+      ['What do I see when I open the iron door?', 'improvise', ['iron-door']],
+    ] as const) {
+      model.draft.value = text;
+      model.declare();
+      expect(sent.at(-1), text).toMatchObject({
+        type: 'DeclareIntent',
+        payload: { text, intentType, targetIds },
+      });
+    }
+  });
+
+  it('resolves a short direct address independently of a prior partner or a landmark', () => {
+    const base = view();
+    const ada = { ...base.creatures[1]!, entityId: 'ab', name: 'Ada' };
+    const v = view({ creatures: [...base.creatures, ada] });
+    const question = 'What do I see on the iron door, Ada?';
+    expect(suggestIntent(question, v, 'warden')).toEqual({ intentType: 'talk', targetIds: ['ab'] });
+    expect(suggestIntent('What do I see on the iron door beside Ada?', v, 'warden')).toEqual({
+      intentType: 'improvise',
+      targetIds: ['iron-door'],
+    });
+    const both = view({ creatures: [...v.creatures, { ...ada, entityId: 'ac' }] });
+    expect(suggestIntent(question, both, 'warden').targetIds).toEqual(['iron-door']);
+    const { model, sent } = setup(v);
+    model.draft.value = question;
+    model.chosenIntent.value = 'talk';
+    model.chosenTargets.value = ['warden'];
+    model.declare();
+    expect(sent[0]).toMatchObject({ payload: { targetIds: ['warden'] } });
+  });
+
   it('distinguishes a person beside an object from someone the player addresses', () => {
     const v = view();
     expect(suggestIntent('What do I see on the iron door beside Tobin?', v, 'warden')).toEqual({

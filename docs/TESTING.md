@@ -355,8 +355,10 @@ Keep the files local. Never use a hosted invitation or a paid provider for this 
    the …?” using a visible door's full name. Check that the GM describes that door and its
    current state without a roll or an interaction, even after talking to someone (#125).
    Type “I walk to the bar and ask the innkeeper about the job.” Expect **Talk**, the full
-   sentence and an answer. A conditional
-   move should stay an action for the GM. A direct move to a known room should show **Move**.
+   sentence and an answer. A conditional move should stay an action for the GM. A direct
+   move to a known room should show **Move**. Try “What do I see here? Then I search the
+   floor.” Expect **Search** and a choice before any roll. Reply **look** for the room
+   or **second** for the search. Send the other request separately.
 3. Read the notice, talk to the job giver, accept the job and check the objective and party.
    Open the way down, traverse separately and walk into the encounter.
 4. Check initiative, turn order, a player attack, damage, an automated turn and the outcome.

@@ -1,4 +1,4 @@
-import { isSurroundingsQuestion, roomRequestDetails, TERMS } from '@btb/core';
+import { isSurroundingsQuestion, splitRoomRequest, roomRequestDetails, TERMS } from '@btb/core';
 import type { ResourceLimits } from '@btb/content';
 import type { Command, GameEvent, PlayerView, ResourceRef, TranscriptItem } from '@btb/protocol';
 import {
@@ -497,7 +497,8 @@ export function suggestIntent(
     .replace(/^\/me\s+/, '')
     .trim();
   const details = roomRequestDetails(lower);
-  const subject = details ?? lower;
+  const followUp = splitRoomRequest(lower)?.followUp;
+  const subject = followUp ?? details ?? lower;
   const said = new Set(words(subject));
   const targets = targetsIn(view).filter(
     (target) =>
@@ -526,7 +527,7 @@ export function suggestIntent(
   }
   // A question about someone ("Why is there a skeleton here?") is about them, not to them: they
   // are a reference, and the question goes to whoever the player is talking with, or the GM.
-  const question = isQuestion(lower);
+  const question = isQuestion(followUp ?? lower);
   const secondPerson = /\b(?:you|your|yours|sir|madam|ma'am|friend)\b/.test(lower);
   if (question && !secondPerson) {
     for (let i = targets.length - 1; i >= 0; i -= 1) {
@@ -534,21 +535,19 @@ export function suggestIntent(
       if (target.kind === 'creature' && referredTo(lower, view, target.id)) targets.splice(i, 1);
     }
   }
-  let verb = verbOf(lower);
+  let verb = verbOf(followUp ?? lower);
   // "What do I see when I open it?" is a question for the GM. A nearby listener
   // or a previous conversation shouldn't turn it into speech or operate the door.
-  if (question && !secondPerson && details !== undefined && verb !== 'talk') {
+  if (!followUp && question && !secondPerson && details !== undefined && verb !== 'talk') {
     // "Beside Tobin" places the door. "What can I see, Tobin?" addresses him.
     const called = /,\s*([^,?!.]+)[.!?]*$/.exec(details)?.[1]?.trim();
-    const listener = targets.find((target) => {
-      const name = target.name.toLowerCase();
-      return (
-        target.kind === 'creature' &&
-        called &&
-        (called === name || name.split(' ').includes(called))
-      );
-    });
-    if (listener) return { intentType: 'talk', targetIds: [listener.id] };
+    if (called) {
+      const listeners = targetsIn(view).filter((target) => {
+        const name = target.name.toLowerCase();
+        return target.kind === 'creature' && (called === name || name.split(' ').includes(called));
+      });
+      if (listeners.length === 1) return { intentType: 'talk', targetIds: [listeners[0]!.id] };
+    }
     const objects = targets.filter((target) => target.kind === 'object');
     return { intentType: 'improvise', targetIds: objects.slice(0, 3).map((target) => target.id) };
   }
@@ -561,7 +560,8 @@ export function suggestIntent(
       lower,
     );
   if (commitment && (partner || targets.some((t) => t.kind === 'creature'))) verb = 'talk';
-  const addressing = ADDRESS.test(lower) || verb === 'talk' || (verb && SOCIAL_SKILLS.has(verb));
+  const addressing =
+    ADDRESS.test(followUp ?? lower) || verb === 'talk' || (verb && SOCIAL_SKILLS.has(verb));
   if (!targets.some((target) => target.kind === 'creature') && addressing) {
     // "Him", "sir" or a plain question: the person this player is already talking to, or else
     // the nearest one within earshot.
