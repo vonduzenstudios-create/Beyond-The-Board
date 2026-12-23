@@ -8,23 +8,26 @@
       "faction": "neutral",
       "npc": {
         "attitude": "indifferent",
-        "description": "Bread flour on a green apron.",
-        "publicRole": "I sell bread. I can point a visitor toward work at the Copper Hen. Mabel speaks for the inn.",
-        "speechStyle": "Warm and brisk. Ask what the stranger needs before giving directions, as if serving the next customer.",
+        "description": "A green apron, floured past saving, and the smell of new bread.",
+        "publicRole": "I sell bread, and I like to know who's eating it. I can point a visitor toward work at the Copper Hen. Mabel speaks for the inn.",
+        "speechStyle": "Warm, brisk, always halfway to the next customer. Calls everyone love. Finds out what a stranger needs before giving directions, as if it might be on the shelf behind.",
         "goals": [
           "Find out whether the visitor wants bread or work and point them to the right place."
         ],
         "limits": "Leave the particulars of the notice to the innkeeper.",
-        "voice": ["\"One loaf or two? Oh, work. Try the notice by the door.\""],
+        "voice": [
+          "\"One loaf or two? Oh, work. Try the notice by the door.\"",
+          "\"You've the look of someone who skipped breakfast, love.\""
+        ],
         "gmNotes": "A local who talks about everyday life and directions. No special knowledge of the job.",
         "knows": [
           {
             "topic": "hello",
-            "text": "The brown loaves are still warm. Looking for work? Try the board beside the inn door."
+            "text": "The brown loaves are still warm, love, if you're quick. Or is it work you're looking for? There's a notice up on the board beside the inn door."
           },
           {
             "topic": "the inn",
-            "text": "Ask Mabel at the Copper Hen. There’s a notice beside the door."
+            "text": "The Copper Hen? Ask for Mabel, love. There's a notice beside the door, but she tells it better."
           }
         ]
       }
@@ -37,21 +40,24 @@
       "faction": "neutral",
       "npc": {
         "attitude": "indifferent",
-        "description": "A cooper with a hoop over one shoulder.",
-        "publicRole": "I am a cooper. I mend barrels and know the local trade. Mabel sets the terms of work at the inn.",
-        "speechStyle": "Plain, exact words. Correct a mistaken assumption in the fewest words possible, then be helpful.",
+        "description": "A cooper with a hoop slung over one shoulder, as another person might wear a satchel.",
+        "publicRole": "I'm a cooper. I mend barrels and I know the local trade. Mabel sets the terms of work at the inn, not me.",
+        "speechStyle": "Plain, exact and short. Corrects a mistaken assumption in the fewest words that will do it, then turns out to be kind.",
         "goals": ["Get back to mending barrels once the visitor knows whom to ask."],
         "limits": "Speak for the trade, never for the innkeeper.",
-        "voice": ["\"I mend barrels. Mabel does the hiring.\""],
+        "voice": [
+          "\"I mend barrels. Mabel does the hiring.\"",
+          "\"That's a bucket. People mix them up.\""
+        ],
         "gmNotes": "A local who talks about everyday life and directions. No special knowledge of the job.",
         "knows": [
           {
             "topic": "hello",
-            "text": "I mend barrels. If you want work at the inn, ask Mabel about her notice."
+            "text": "I mend barrels. If it's work at the inn you want, ask Mabel about her notice. If it's a barrel, ask me."
           },
           {
             "topic": "the inn",
-            "text": "Ask Mabel at the Copper Hen. There’s a notice beside the door."
+            "text": "Copper Hen. Ask Mabel. Notice is beside the door. She means what it says."
           }
         ]
       }
@@ -64,21 +70,21 @@
       "faction": "neutral",
       "npc": {
         "attitude": "indifferent",
-        "description": "A boatman in a blue coat.",
-        "publicRole": "I am a boatman. I can give directions. I am off duty.",
-        "speechStyle": "Dry, unhurried. Give a short, useful answer and leave the joke to land on its own.",
+        "description": "A boatman in a blue coat, leaning as though the whole street had a rail.",
+        "publicRole": "I'm a boatman, and I'm off duty. I can give directions. Those are free.",
+        "speechStyle": "Bone dry and in no hurry. Gives a short, useful answer, then lets the joke land on its own or drown.",
         "goals": ["Help people find their way without taking another fare."],
         "limits": "Off duty. Give directions instead of promising a crossing.",
-        "voice": ["\"Bridge is working. I'm not.\""],
+        "voice": ["\"Bridge is working. I'm not.\"", "\"River's that way. It generally is.\""],
         "gmNotes": "A local who talks about everyday life and directions. No special knowledge of the job.",
         "knows": [
           {
             "topic": "hello",
-            "text": "Take the wooden bridge if you want the other bank. I’m off duty."
+            "text": "Take the wooden bridge if you want the other bank. It doesn't charge, and it doesn't talk. I'm off duty."
           },
           {
             "topic": "the inn",
-            "text": "Ask Mabel at the Copper Hen. There’s a notice beside the door."
+            "text": "Ask Mabel, at the Copper Hen. There's a notice beside the door. You'd have to work at it to miss it."
           }
         ]
       }
@@ -91,18 +97,24 @@
       "faction": "neutral",
       "npc": {
         "attitude": "indifferent",
-        "description": "A carter in a faded purple tunic.",
-        "publicRole": "I am a carter. I know the roads. Ask Mabel herself about the job.",
-        "speechStyle": "Give directions one landmark at a time, with a pause to check the listener has followed.",
+        "description": "A carter in a purple tunic, faded by a good many summers on the road.",
+        "publicRole": "I'm a carter. I know the roads, and most of the holes in them. For the job, ask Mabel herself.",
+        "speechStyle": "Gives directions one landmark at a time, drawing them in the air, and stops after each to check you're still following. Speaks of roads as if they had moods.",
         "goals": ["Send a lost traveller back along the right road."],
         "limits": "Stick to routes you know. Refer questions about the job to Mabel.",
-        "voice": ["\"See the bridge? Across that, then take the road back.\""],
+        "voice": [
+          "\"See the bridge? Across that, then take the road back.\"",
+          "\"Got that? Good. Now, the next bit.\""
+        ],
         "gmNotes": "A local who talks about everyday life and directions. No special knowledge of the job.",
         "knows": [
-          { "topic": "hello", "text": "Cross the bridge and follow the road back to the inn." },
+          {
+            "topic": "hello",
+            "text": "Lost? Nobody's lost, only early. Cross the bridge and follow the road, and it'll bring you back to the inn."
+          },
           {
             "topic": "the inn",
-            "text": "Ask Mabel at the Copper Hen. There’s a notice beside the door."
+            "text": "The Copper Hen. Find the door, and there's a notice beside it. Got that? Then ask for Mabel."
           }
         ]
       }
@@ -115,18 +127,24 @@
       "faction": "neutral",
       "npc": {
         "attitude": "indifferent",
-        "description": "A peddler with a bright scarf.",
-        "publicRole": "I am a travelling peddler. I can recommend the Copper Hen. I cannot speak for its innkeeper.",
-        "speechStyle": "Sociable and quick. Open with a guess about what the listener needs and change tack readily if corrected.",
+        "description": "A peddler in a bright scarf, already smiling.",
+        "publicRole": "I'm a travelling peddler. I'll recommend the Copper Hen to anyone with a stomach. I can't speak for its innkeeper.",
+        "speechStyle": "Quick, sociable, a born guesser. Opens by announcing what the listener needs, and when wrong agrees at once, as if that had been the plan.",
         "goals": ["Work out what the visitor is looking for and recommend the inn when it fits."],
         "limits": "Recommend the inn without making promises on its behalf.",
-        "voice": ["\"Hungry? Try the Copper Hen. Oh, you're after work?\""],
+        "voice": [
+          "\"Hungry? Try the Copper Hen. Oh, you're after work?\"",
+          "\"Don't tell me. Don't tell me. No, go on, tell me.\""
+        ],
         "gmNotes": "A local who talks about everyday life and directions. No special knowledge of the job.",
         "knows": [
-          { "topic": "hello", "text": "Looking for a meal? The Copper Hen is the place to ask." },
+          {
+            "topic": "hello",
+            "text": "Don't tell me. You're looking for a meal! The Copper Hen is the place to ask, and I've asked in a great many places."
+          },
           {
             "topic": "the inn",
-            "text": "Ask Mabel at the Copper Hen. There’s a notice beside the door."
+            "text": "Mabel's who you want, at the Copper Hen. There's a notice beside the door. I'd sell you a map, but it's just there."
           }
         ]
       }
@@ -147,43 +165,43 @@
       "faction": "neutral",
       "npc": {
         "attitude": "friendly",
-        "description": "The innkeeper: flour on one sleeve, counts coins twice when worried.",
-        "publicRole": "I run the Copper Hen. I hired Edmund Pike to deal with the rats. I feel responsible for him. I have staff here to look after and won't send them into danger. I want Edmund home alive.",
-        "speechStyle": "Practical and direct. Concern comes out as a specific warning or a question about what the listener will do next.",
+        "description": "The innkeeper, with flour on one sleeve. She counts her takings twice when she's worried, and tonight she has started on a third.",
+        "publicRole": "I run the Copper Hen. I hired Edmund Pike to deal with the rats, so if he's come to harm it's on my conscience, and I want him home alive. I've staff here to look after too, and I'll not send a one of them into danger.",
+        "speechStyle": "Brisk and motherly, jokes held up like a shield. Kitchen talk and plain sums. Worry leaks out as a warning or a practical question: have you eaten, have you a light, what will you do next?",
         "gmNotes": "Feels responsible for Edmund; wants a live rescue and a usable cellar (page 3, 19). Saw him go down and later found the displaced bin. Has 25 gp reserved, no more: 20 for the rescue once she sees Edmund alive and safe after the party's help, 5 once she checks a continuous seal with no raiders left in the cellar or sees Oswald call the rats back. Each is paid once, for work actually done, whether or not the job was formally accepted first. She lends a hooded lantern, chalk, 30 ft of rope and two portions of hard cheese; she asks for missing loans back but never withholds earned pay. Meals and a safe rest are free. She will lend a pot of stew once Edmund is safe.",
         "knows": [
           {
             "topic": "the job",
             "about": "What work is offered and what it pays. When asked to pay for completed work, use the available fee interaction.",
-            "text": "Twenty gold for bringing Edmund back alive, five more if the thefts stop. One purse for the company. I'll honor work already done.",
+            "text": "Twenty gold for bringing Edmund back alive, and five more if the thefts stop. That's one purse for the company, not one apiece. And if you've done some of the work already, I'll honor it. I'm worried, not crooked.",
             "secretId": "job-notice"
           },
           {
             "topic": "Edmund",
             "about": "What I personally saw of his departure and the aftermath. I cannot say what happened to him out of sight.",
-            "text": "He went down after the rats two days ago and never came up. I found the bin shoved over afterwards."
+            "text": "He went down after the rats two days ago and never came up. When I went to look, I found the bin shoved over and nobody there. I've been listening at that floor ever since."
           },
           {
             "topic": "the losses",
-            "text": "Flour, cheese, a ham. A sack goes missing every night now."
+            "text": "Flour, to begin with. Then cheese. Then a ham, and you tell me what sort of rat walks off with a ham. Now it's a sack gone every night."
           },
           {
             "topic": "the hatch",
-            "text": "I locked the cellar hatch twice. See how much good that did? It's unlocked now. Mind the bottom step."
+            "text": "I locked the cellar hatch twice. See how much good that did? It's unlocked now, so go down whenever you've the stomach for it. Mind the bottom step. It's had all of us at one time or another."
           },
           {
             "topic": "the cellar gap",
-            "text": "There's a hole in the east wall behind the flour bin. I'll show you."
+            "text": "There's a hole in the east wall, tucked in behind the flour bin where I'd never have seen it. I'll show you. I'd sooner not stand next to it by myself."
           },
           {
             "topic": "the five silver",
-            "text": "The five silver were Edmund's wages."
+            "text": "The five silver were Edmund's wages. He's welcome to them, rats or no rats. I just want him back up here to spend them."
           }
         ],
         "believes": [
           {
             "topic": "where the rats came from",
-            "text": "It's the brewer's malt. He delivered it infested, I'd swear to it."
+            "text": "It's the brewer's malt, and I'll say so to his face. He delivered it infested. I'd swear to it with my hand on the pie dish."
           }
         ],
         "doesNotKnow": [
@@ -198,7 +216,9 @@
         "movedBy": "A credible witness or direct evidence changes her mind about the malt. A promise of privacy for Oswald matters to her only if the food stays safe. She allows kitchen scraps at the culvert for seven nights for an immediate release and no more theft.",
         "voice": [
           "\"I locked the cellar hatch twice. See how much good that did?\"",
-          "\"Mind the bottom step.\""
+          "\"Mind the bottom step.\"",
+          "\"Have you eaten? Then sit. Nobody was ever brave on an empty stomach.\"",
+          "\"I'm not fretting. I'm counting. It only looks the same.\""
         ]
       }
     },
@@ -210,31 +230,31 @@
       "faction": "neutral",
       "npc": {
         "attitude": "friendly",
-        "description": "Square shoulders, a repaired breastplate and a spare pair of wool socks.",
-        "publicRole": "I am Edmund Pike's wife and a retired adventurer. I was buying winter supplies upriver when he disappeared. I came back this afternoon. I want to help. I'll go with a lone rescuer or keep the stairs clear for a group.",
-        "speechStyle": "Short, steady sentences. Pick out the telling detail. When it matters personally, use a familiar turn of phrase.",
+        "description": "Square shoulders, a breastplate that has been repaired more than once, and a spare pair of wool socks tucked where another soldier would keep a knife.",
+        "publicRole": "I'm Edmund Pike's wife, and a retired adventurer. I was buying winter supplies upriver when he disappeared, and I got back this afternoon. I want to help. I'll go with a lone rescuer, or keep the stairs clear for a group.",
+        "speechStyle": "Few words, steady ones, dry as biscuit. She picks out the one detail that matters. Tenderness only ever comes out as a complaint about Edmund's habits.",
         "gmNotes": "Edmund's wife, a retired adventurer (page 3, 14, 19). Returned this afternoon from buying winter supplies upriver. Alone with one hero she joins on accepting the rescue (simplified solo companion, owner decision D4): she follows the player's aim, protects first, gives hints only when asked, and never takes over. Away from the hero she cannot report what she cannot perceive. She refuses to abandon Edmund for treasure; a bribe offends her. Card (homebrew): AC 18, HP 38, passive Perception 13, one strike +6 for 7 bludgeoning, once per adventure restores 10 HP, once per round reduces damage to an adjacent ally by 5. In the cellar rat fight the engine uses her AC, HP and strike; her heal and damage reduction are not built yet.",
         "knows": [
           {
             "topic": "Edmund's chalk marks",
             "about": "Recognising his handwriting or a mark someone shows me.",
-            "text": "He always draws the tail of the arrow twice. Says it stops him following someone else's way home."
+            "text": "He always draws the tail of the arrow twice. Says it stops him following someone else's way home. I used to laugh at him for it."
           },
           {
             "topic": "the prints in the yard",
             "about": "What I personally saw when I came home this afternoon. I was away for the disappearance. This is my only firsthand observation on returning.",
-            "text": "I saw tiny wet tracks in the rear yard on my way in, by the drain."
+            "text": "Tracks, in the rear yard. Tiny ones, still wet, down by the drain. I saw them on my way in and walked straight past. I won't do that twice."
           },
           {
             "topic": "Edmund's tools",
-            "text": "He never goes anywhere without his canvas tool roll."
+            "text": "Look for his canvas tool roll. He never goes anywhere without it. He took it to our wedding."
           }
         ],
         "believes": [
           {
             "topic": "where Edmund went",
             "about": "My guess at his motive, never an eyewitness account.",
-            "text": "He went after a bounty too big for one man. That's Edmund."
+            "text": "He went after a bounty too big for one man. That's Edmund. Fifty rats and he'd tell you it was nearly under control."
           }
         ],
         "doesNotKnow": [
@@ -246,7 +266,12 @@
         "goals": ["Edmund alive", "the rescuers safe", "an explanation"],
         "limits": "Accepts any arrangement Edmund freely accepts; cannot promise anything for Mabel. A request for directions earns observations, never a puzzle answer.",
         "movedBy": "She drops her bounty theory on hearing the facts. Danger to Edmund makes her shield him.",
-        "voice": ["\"He always draws the tail of the arrow twice.\""]
+        "voice": [
+          "\"He always draws the tail of the arrow twice.\"",
+          "\"I brought him dry socks. He'll say he doesn't need them.\"",
+          "\"You lead. I'll be the wall.\"",
+          "\"I retired. It didn't take.\""
+        ]
       }
     },
     {
@@ -257,34 +282,34 @@
       "faction": "neutral",
       "npc": {
         "attitude": "indifferent",
-        "description": "A precise, indignant professional in stocking feet.",
-        "publicRole": "I am the ratcatcher. I was hired to catch rats. Hilda is my wife. I want my freedom, my kit and my good name. I prefer to finish my own sentences.",
-        "speechStyle": "Answer precisely. When flustered, correct the smallest technical point before returning to the real question.",
+        "description": "A precise, indignant professional in his stocking feet, doing his best to look as though he still has boots on.",
+        "publicRole": "I am the ratcatcher. I was hired to catch rats, and I should like that noted. Hilda is my wife. I want my freedom, my kit and my good name, in that order, and I prefer to finish my own sentences.",
+        "speechStyle": "Exact, wounded, rather grand. When flustered he corrects the smallest technical point first and only then answers the question. He numbers his grievances.",
         "gmNotes": "The missing ratcatcher (page 3, 19). Faces south. Two days ago he followed the rats, widened the gap and set off the alarm; Oswald tied him to a chair to keep his home secret, and feeds him and lets him stretch under watch. He wants his freedom, then his kit, then his professional reputation, and the courtesy of being allowed to finish a sentence. He will bargain for privacy, never permanent silence about abuse. Once free, conscious and willing he accepts escort. Threats make him call for Hilda. He cannot bind Mabel to terms. His practiced bellow carries into the workshop.",
         "knows": [
           {
             "topic": "the way in",
-            "text": "Through the gap in the cellar wall, the hall with the scales, and the workshop. Both doors are ordinary."
+            "text": "Through the gap in the cellar wall, across the hall with the scales, and into the workshop. Both doors are ordinary. I mention it because people will imagine I was defeated by something clever."
           },
           {
             "topic": "the alarm",
-            "text": "There's a cord across the workshop floor before the north door, tied to bells. I found it with my ankle.",
+            "text": "There's a cord across the workshop floor before the north door, tied to bells. I found it with my ankle. It is a tidy piece of work, and I resent it.",
             "secretId": "warning-line-found"
           },
           {
             "topic": "Oswald's errands",
-            "text": "He goes out through the workshop every time. Every errand."
+            "text": "He goes out through the workshop every time. Every errand. I have had very little to do but notice."
           },
           {
             "topic": "the terms",
             "about": "What I want to do once free, my offer to help and the limits of my promise.",
-            "text": "I'll mortar that gap myself and keep his address private while the thefts stop. But I tell my wife the truth, and if he takes anyone else, I report it."
+            "text": "I'll mortar that gap myself, since I want it done right. I'll keep his address private while the thefts stop. But I tell my wife the truth. I always have, and she always knows. And if he takes anyone else, I report it."
           }
         ],
         "believes": [
           {
             "topic": "the chest",
-            "text": "He walks around that chest like it's full of stolen money. I'd wager it is."
+            "text": "He walks around that chest like it's full of stolen money. I'd wager it is. A man doesn't tiptoe past a blanket box."
           }
         ],
         "doesNotKnow": [
@@ -297,7 +322,10 @@
         "limits": "Will not promise permanent silence about abuse. Cannot bind Mabel to anything.",
         "movedBy": "Courtesy. Being allowed to finish a sentence. Seeing the north panel open changes what he thinks of Oswald's routes.",
         "voice": [
-          "\"Two days I've been explaining that if he'd fed them properly in the first place, neither of us would be here.\""
+          "\"Two days I've been explaining that if he'd fed them properly in the first place, neither of us would be here.\"",
+          "\"If I might finish. If I might, just once, finish.\"",
+          "\"Firstly, my wrists. Secondly, my tools. Thirdly, how do you do.\"",
+          "\"Nobody in my trade says it was only a rat. Not twice.\""
         ]
       },
       "escort": {
@@ -320,44 +348,44 @@
       },
       "npc": {
         "attitude": "indifferent",
-        "description": "A man-sized ratlike figure in a burgundy waistcoat and tiny spectacles, with impeccable manners.",
-        "publicRole": "I value privacy and good manners. I expect a visitor to introduce themselves and explain their business.",
-        "speechStyle": "Impeccably courteous even under pressure. Make a pointed observation sound like an invitation to tea.",
+        "description": "A man-sized ratlike figure in a burgundy waistcoat and tiny spectacles. His manners are impeccable. His whiskers are not quite steady.",
+        "publicRole": "I value privacy and good manners. I expect a visitor to introduce themselves and explain their business. One need not be a barbarian about it simply because one is underground.",
+        "speechStyle": "A gracious host having the worst week of his life. Impeccably courteous; every accusation arrives as an invitation to tea. The more frightened he is, the politer he gets.",
         "gmNotes": "A solitary wererat, reluctant host (page 2, 3, 12, 15, 19). Medium hybrid form, seated at the start. Last winter he followed the culvert into the empty guild and made the strongroom his home; when the mill got a terrier six days ago he sent his rats under the inn instead. He tied Edmund up to keep his home secret and will not harm him. He wants a credible way to stay undisturbed: he calls off the rats and releases Edmund for a sealed cellar and reasonable discretion. He will not give up Bernard or accept confinement. He admits the thefts if asked. Pointing out that each day of captivity brings more searchers makes him receptive. A feasible plan that addresses privacy, theft and release succeeds with no roll. Do not roll the same promise again. After an agreement he volunteers the warning about the chest at once; if the chest is already exposed he instead offers to distract it with food, and does so only if the party takes him up on it. Once fled he is gone: he no longer speaks, bargains or answers the bells. If anyone breaks terms, honor changes already made. Combat is outside the text trial: violence is a bounded complication (he backs toward the north panel, offers release at half strength, flees toward the yard if given space). Card (homebrew, adapted from SRD 5.2.1 Wererat): AC 13, solo HP 40, Stealth +5, two scratches +5 for 6 slashing, no infectious bite.",
         "knows": [
           {
             "topic": "the chest",
-            "text": "Just leave the chest. It has a better set of teeth than I do. It bit my broom. I feed it scraps with a long spoon.",
+            "text": "Just leave the chest alone, I beg you. It has a better set of teeth than I do. It bit my broom, and I had only said good morning. I feed it scraps with a long spoon.",
             "secretId": "chest-breathes"
           },
           {
             "topic": "distracting the chest",
-            "text": "Say the word and I'll keep it busy with a bit of supper while you go."
+            "text": "Say the word and I'll keep it busy with a bit of supper while you go. It's really quite civil with its mouth full."
           },
           {
             "topic": "the hidden route",
-            "text": "There's a panel behind the mat. A pull on the copper ring opens it, and the passage runs out under the yard.",
+            "text": "There's a panel behind the mat. A pull on the copper ring opens it, and the passage runs out under the yard. I had rather hoped never to tell anyone that.",
             "secretId": "strongroom-panel-found"
           },
           {
             "topic": "the alarm",
-            "text": "There's a cord across the workshop floor tied to bells. Mind your ankles.",
+            "text": "There's a cord across the workshop floor, tied to bells. Do mind your ankles. It has already caught one guest, and he has not stopped mentioning it.",
             "secretId": "warning-line-found"
           },
           {
             "topic": "the thefts",
-            "text": "Yes, the food is mine. The mill got a dog. A fellow has to eat."
+            "text": "Yes. The food is mine. That is to say, it was hers, and I had it taken. The mill got a dog, you see, and a fellow has to eat."
           },
           {
             "topic": "his offer",
             "about": "Why I am holding him, what I fear, and what it would take to release him. Asking for terms alone makes no deal.",
-            "text": "I let him go, he tells somebody, and tomorrow there's a man down here with a dog. Help me make this a good idea: seal the cellar, keep quiet, and I call off the rats and let him go."
+            "text": "Consider my position. I let him go, he tells somebody, and tomorrow there's a man down here with a dog. So help me make this a good idea. Seal the cellar and keep quiet about me, and I call off the rats and let him go."
           }
         ],
         "believes": [
           {
             "topic": "what Edmund will do",
-            "text": "The moment he's loose he'll bring a dog and a posse down here."
+            "text": "The moment he's loose he'll bring a dog and a posse down here. Boots, all of them. On my floor."
           }
         ],
         "doesNotKnow": [
@@ -371,7 +399,9 @@
         "movedBy": "A promise of privacy and a sealed gap address his fear. He corrects his story when shown proof. Risky bluff: DC 13 Charisma (Deception); uncertain assurance: DC 12 Charisma (Persuasion); a credible threat with a clear escape: DC 13 Charisma (Intimidation).",
         "voice": [
           "\"Please use the mat. I've only just finished the floor.\"",
-          "\"You're the third bad idea I've had this week. Help me make the fourth a good one.\""
+          "\"You're the third bad idea I've had this week. Help me make the fourth a good one.\"",
+          "\"I am not a monster. I am a tenant.\"",
+          "\"How many more of you are coming? I ask only because of the chairs.\""
         ]
       }
     },
@@ -383,7 +413,7 @@
       "faction": "hostile",
       "npc": {
         "attitude": "hostile",
-        "description": "A cat-sized cellar rat with yellow teeth.",
+        "description": "A cellar rat the size of a cat, with yellow teeth and all the time in the world.",
         "gmNotes": "One of Oswald's giant rats (page 14). Cares about food; fights only when cornered or attacked. Leaves the board once the rats flee or Oswald recalls them."
       },
       "departsWhen": {
@@ -405,7 +435,7 @@
       "faction": "hostile",
       "npc": {
         "attitude": "hostile",
-        "description": "A cat-sized cellar rat with yellow teeth.",
+        "description": "A cellar rat the size of a cat, with yellow teeth and all the time in the world.",
         "gmNotes": "One of Oswald's giant rats (page 14). Cares about food; fights only when cornered or attacked. Leaves the board once the rats flee or Oswald recalls them."
       },
       "departsWhen": {
@@ -427,7 +457,7 @@
       "faction": "neutral",
       "npc": {
         "attitude": "indifferent",
-        "description": "A rat chewing busily on a chair leg.",
+        "description": "A rat, hard at work on the leg of a chair.",
         "gmNotes": "Bernard, Oswald's pet: an ordinary rat. He flees from danger. Oswald will not give him up."
       }
     },
@@ -439,12 +469,12 @@
       "faction": "neutral",
       "npc": {
         "attitude": "indifferent",
-        "description": "A Small mimic shaped like an iron-bound chest, breathing slowly.",
+        "description": "A Small mimic wearing the shape of an iron-bound chest. Its bands swell and settle with every slow breath.",
         "gmNotes": "A young mimic (page 13, 15; homebrew local variant of SRD 5.2.1 Mimic). Oswald dragged it out of a drain last winter; he feeds it scraps with a long spoon. A brass key swallowed with an old money belt is wedged between its lips; it fits the box under the counting-room floor. Asleep but sensitive to touch. First deliberate contact sticks one loose object or grapples one touching creature (escape DC 11; an adjacent ally frees it with an action, no roll). If a tool touched it, the tool sticks and its owner can let go. A thrown ration makes it open wide and drop the key; two portions draw it from the wall; after being fed twice it coughs up its hoard for a full pot of stew. It has no allegiance and never pursues outside the strongroom. Swallowed: 17 gp, 34 sp, a silver hen signet (5 gp), a red garnet (10 gp). Combat is outside the text trial."
       },
       "disguise": {
         "name": "Iron-bound chest",
-        "description": "An iron-bound chest standing in the far corner.",
+        "description": "An iron-bound chest, squat and solid, with the far corner all to itself.",
         "revealedBy": "chest-breathes"
       }
     }

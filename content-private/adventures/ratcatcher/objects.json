@@ -3,7 +3,7 @@
     {
       "id": "cellar-hatch",
       "name": "Cellar hatch",
-      "description": "A square hatch in the floor behind the bar, with stairs down to the cask cellar.",
+      "description": "A square hatch in the floor behind the bar, its edges worn round by years of boots. Stairs go down from it to the cask cellar.",
       "locationId": "copper-hen",
       "place": {
         "kind": "door",
@@ -16,15 +16,15 @@
       "keyHolders": ["mabel"],
       "aliases": ["hatch", "trapdoor", "trap door"],
       "stateDescriptions": {
-        "open": "The cellar hatch behind the bar stands open.",
-        "locked": "The cellar hatch is locked."
+        "open": "The cellar hatch behind the bar stands open, breathing cold air over everybody's ankles.",
+        "locked": "The cellar hatch is locked, and looks smug about it."
       },
       "gmNotes": "Closed and unlocked at the start (page 20). Mabel locked it twice between searches and unlocked it before the party arrived; only Mabel has its key, and it locks from above."
     },
     {
       "id": "front-door",
       "name": "Street door",
-      "description": "The inn's street door.",
+      "description": "The inn's street door, stout enough for winter and scuffed at boot height.",
       "locationId": "copper-hen",
       "place": {
         "kind": "door",
@@ -36,13 +36,13 @@
       "state": "closed",
       "aliases": ["door", "front door"],
       "stateDescriptions": {
-        "open": "The street door stands open."
+        "open": "The street door stands open, letting the evening in."
       }
     },
     {
       "id": "west-window",
       "name": "West front window",
-      "description": "A front window of the common room.",
+      "description": "A front window of the common room, its glass thick and a little green.",
       "locationId": "copper-hen",
       "place": {
         "kind": "door",
@@ -60,7 +60,7 @@
     {
       "id": "east-window",
       "name": "East front window",
-      "description": "A front window of the common room.",
+      "description": "A front window of the common room, its glass thick and a little green.",
       "locationId": "copper-hen",
       "place": {
         "kind": "door",
@@ -79,7 +79,7 @@
       "id": "brick-gap",
       "use": "passage",
       "name": "Gap in the brickwork",
-      "description": "A hole in the cellar's east wall, widened just enough for one adult at a time.",
+      "description": "A ragged hole in the cellar's east wall. Someone has widened it just enough for one adult at a time, and not an inch more.",
       "locationId": "copper-hen",
       "place": {
         "kind": "door",
@@ -98,7 +98,7 @@
     {
       "id": "receiving-hall-north-door",
       "name": "North door",
-      "description": "A plain wooden door in the north wall of the receiving hall.",
+      "description": "A plain wooden door in the north wall of the receiving hall, giving nothing away.",
       "locationId": "copper-hen",
       "place": {
         "kind": "door",
@@ -134,7 +134,7 @@
     {
       "id": "receiving-hall-east-door",
       "name": "East door",
-      "description": "A plain wooden door in the east wall of the receiving hall, with a chalk arrow beside it.",
+      "description": "A plain wooden door in the east wall of the receiving hall. Somebody has chalked an arrow beside it, and gone over the tail twice.",
       "locationId": "copper-hen",
       "place": {
         "kind": "door",
@@ -152,7 +152,7 @@
     {
       "id": "workshop-north-door",
       "name": "Workshop north door",
-      "description": "A wooden door in the workshop's north wall, an iron bracket above it.",
+      "description": "A wooden door in the workshop's north wall. An iron bracket hangs over it.",
       "locationId": "copper-hen",
       "place": {
         "kind": "door",
@@ -170,7 +170,7 @@
     {
       "id": "strongroom-door",
       "name": "Strongroom door",
-      "description": "A heavy wooden door into the strongroom.",
+      "description": "A heavy wooden door into the strongroom, built by people who did not trust one another.",
       "locationId": "copper-hen",
       "place": {
         "kind": "door",
@@ -188,7 +188,7 @@
     {
       "id": "yard-slab",
       "name": "Pivoting slab",
-      "description": "A slab of stone in the drain's bank whose lower edge pivots.",
+      "description": "A slab of stone in the drain's bank, passing itself off as part of the wall. Its lower edge pivots.",
       "locationId": "copper-hen",
       "place": {
         "kind": "door",
@@ -201,21 +201,21 @@
       "concealedBy": "yard-slab-found",
       "aliases": ["slab", "stone", "dry stone", "lever"],
       "stateDescriptions": {
-        "open": "The slab in the bank stands swung clear, a stair running down into the dark."
+        "open": "The slab in the bank stands swung clear, and a stair runs down into the dark behind it."
       },
       "mechanism": {
         "name": "the slab's pivoting edge",
         "verbs": ["press", "pull", "push", "swing", "open"],
         "words": ["slab", "stone", "edge", "lever"],
         "opensTo": "open",
-        "text": "The slab swings clear on a hidden pivot. A five-foot-wide stair descends into the dark."
+        "text": "For something so heavy it goes without a fuss. The slab swings clear on a hidden pivot, and behind it a five-foot-wide stair descends into the dark."
       },
       "gmNotes": "No strength check (page 10): pressing the right side or pulling the left swings it clear; from inside a worn lever opens it. It can be closed from either side."
     },
     {
       "id": "counting-room-panel",
       "name": "Counting room panel",
-      "description": "A section of the counting room's north wall that turns on a pivot.",
+      "description": "A section of the counting room's north wall that turns on a pivot, so neatly made that it is hard to believe in even now.",
       "locationId": "copper-hen",
       "place": {
         "kind": "door",
@@ -235,7 +235,7 @@
         "verbs": ["press", "push", "pull", "lift"],
         "words": ["thumb bar", "bar"],
         "opensTo": "open",
-        "text": "The thumb bar lifts and the panel swings inward."
+        "text": "The thumb bar lifts, and the panel swings inward as if it had been oiled yesterday."
       },
       "gmNotes": "Opened by the hens (middle, left, right), by sliding the badge or any thin blade into the exposed seam to lift the latch, or from the passage by its thumb bar (page 8, 10). A shove is audible in the counting room. Breaking it with a pry bar takes ten noisy minutes and leaves a permanent open route."
     },
@@ -262,7 +262,7 @@
         "verbs": ["pull", "tug", "press", "lift"],
         "words": ["ring", "copper ring", "thumb bar", "bar"],
         "opensTo": "open",
-        "text": "The panel releases and swings open."
+        "text": "Something gives inside the wall with a soft clunk. The panel releases and swings open."
       },
       "gmNotes": "A pull on the copper ring releases it (page 10). Oswald knows this route and uses it if he flees, leaving it swinging (driven off by a threat, he goes in sight of the party: the panel is found and open). Anyone may shut it again later. He has not used it in Edmund's sight."
     },
@@ -270,7 +270,7 @@
       "id": "job-board",
       "use": "read",
       "name": "Job notice",
-      "description": "A notice pinned on the board beside the street door.",
+      "description": "A notice pinned to the board beside the street door, in a firm hand that has pressed rather too hard on the pen.",
       "locationId": "copper-hen",
       "place": {
         "kind": "feature",
@@ -283,7 +283,7 @@
     {
       "id": "yard-drain",
       "name": "Stone drain",
-      "description": "A stone drain cut into the bank behind the inn.",
+      "description": "A stone drain cut into the bank behind the inn, furred green with age.",
       "locationId": "copper-hen",
       "place": {
         "kind": "feature",
@@ -296,7 +296,7 @@
     {
       "id": "flour-bin",
       "name": "Flour bin",
-      "description": "A flour bin shoved hard against the east wall.",
+      "description": "A heavy flour bin, shoved hard against the east wall by somebody who was not thinking about flour.",
       "locationId": "copper-hen",
       "place": {
         "kind": "feature",
@@ -309,7 +309,7 @@
     {
       "id": "edmunds-cap",
       "name": "Flat cap",
-      "description": "A flat cap snagged on the broken brick.",
+      "description": "A flat cap, snagged on the broken brick as if hung there by someone who meant to come straight back.",
       "locationId": "copper-hen",
       "place": {
         "kind": "feature",
@@ -323,7 +323,7 @@
     {
       "id": "brass-scales",
       "name": "Brass scales",
-      "description": "A row of little brass scales on a long bench, fixed in place.",
+      "description": "A row of little brass scales on a long bench, fixed in place. Thieves, it seems, did not trust thieves.",
       "locationId": "copper-hen",
       "place": {
         "kind": "feature",
@@ -336,7 +336,7 @@
     {
       "id": "bess-remains",
       "name": "Skeleton",
-      "description": "A human skeleton propped against the bench's leg, one hand inside an empty money bag.",
+      "description": "A human skeleton propped against the bench's leg, one hand still inside an empty money bag. Whatever was owed, it never came.",
       "locationId": "copper-hen",
       "place": {
         "kind": "feature",
@@ -350,7 +350,7 @@
     {
       "id": "guild-badge",
       "name": "Bent guild badge",
-      "description": "A bent brass badge lying among worthless brass counters on the table.",
+      "description": "A bent brass badge, lying among some worthless brass counters on the table.",
       "locationId": "copper-hen",
       "place": {
         "kind": "feature",
@@ -364,7 +364,7 @@
     {
       "id": "oak-desk",
       "name": "Oak desk",
-      "description": "A heavy oak desk, wiped clean down to the grain, bolted to the floor.",
+      "description": "A heavy oak desk, wiped clean down to the grain and bolted to the floor. Someone has been looking after it.",
       "locationId": "copper-hen",
       "place": {
         "kind": "feature",
@@ -377,7 +377,7 @@
     {
       "id": "guild-ledger",
       "name": "Old ledger",
-      "description": "An old guild ledger lying on the desk.",
+      "description": "An old guild ledger lying on the desk, its spine cracked from use.",
       "locationId": "copper-hen",
       "place": {
         "kind": "feature",
@@ -391,7 +391,7 @@
     {
       "id": "brass-hens",
       "name": "Three brass hens",
-      "description": "Three little brass hens on a wooden plinth on the desk's back edge.",
+      "description": "Three little brass hens on a wooden plinth at the back edge of the desk, side by side, like aunts at a wedding.",
       "locationId": "copper-hen",
       "place": {
         "kind": "feature",
@@ -405,7 +405,7 @@
     {
       "id": "southwest-cabinet",
       "name": "Cabinet",
-      "description": "A cabinet in the southwest corner.",
+      "description": "A cabinet in the southwest corner, stuffed with other people's paperwork.",
       "locationId": "copper-hen",
       "place": {
         "kind": "feature",
@@ -418,7 +418,7 @@
     {
       "id": "floor-box",
       "name": "Locked box",
-      "description": "A small locked box under a short, loose floorboard.",
+      "description": "A small locked box, tucked under a short, loose floorboard.",
       "locationId": "copper-hen",
       "place": {
         "kind": "feature",
@@ -430,14 +430,14 @@
       "aliases": ["box", "lockbox", "floorboard", "board"],
       "stateDescriptions": {
         "open": "The little box under the floorboard stands open.",
-        "broken": "The little box under the floorboard has been forced open."
+        "broken": "The little box under the floorboard has been forced, and shows it."
       },
       "gmNotes": "Opens with the brass key the chest swallowed, or a DC 12 Dexterity check with thieves' tools; a failed pick jams the pick route but the key still works. Ten noisy minutes with a pry bar force it and warn Oswald. It weighs 12 lb and can be carried."
     },
     {
       "id": "reserve-coins",
       "name": "Eight gold coins",
-      "description": "Eight gold coins, tarnished.",
+      "description": "Eight gold coins, gone dull with tarnish.",
       "locationId": "copper-hen",
       "place": {
         "kind": "feature",
@@ -452,7 +452,7 @@
     {
       "id": "iven-letter",
       "name": "Folded letter",
-      "description": "A letter folded twice, specked with tarnish where coins lay against it.",
+      "description": "A letter folded twice, specked with tarnish where coins lay against it for a very long time.",
       "locationId": "copper-hen",
       "place": {
         "kind": "feature",
@@ -467,7 +467,7 @@
     {
       "id": "warning-line",
       "name": "Warning line",
-      "description": "A taut ankle cord across the approach to the north door, running to a cluster of small bells.",
+      "description": "A cord stretched taut at ankle height across the approach to the north door. It runs to a cluster of small bells.",
       "locationId": "copper-hen",
       "place": {
         "kind": "feature",
@@ -481,7 +481,7 @@
     {
       "id": "workshop-pry-bar",
       "name": "Pry bar",
-      "description": "A pry bar on the northwest bench.",
+      "description": "A pry bar on the northwest bench, heavy and honest, with no opinion about whose door it opens.",
       "locationId": "copper-hen",
       "place": {
         "kind": "feature",
@@ -495,7 +495,7 @@
     {
       "id": "edmunds-tool-roll",
       "name": "Canvas tool roll",
-      "description": "A canvas tool roll under the southeast workbench, initials inked on the flap.",
+      "description": "A canvas tool roll under the southeast workbench. The initials inked on the flap have been gone over more than once.",
       "locationId": "copper-hen",
       "place": {
         "kind": "feature",
@@ -509,7 +509,7 @@
     {
       "id": "strongroom-mat",
       "name": "Mat",
-      "description": "A mat by the north wall, curled against a curved scrape in the floor.",
+      "description": "A mat by the north wall, kept very clean. One edge has curled up against a curved scrape in the floor.",
       "locationId": "copper-hen",
       "place": {
         "kind": "feature",
@@ -527,7 +527,7 @@
       "kind": "lore",
       "locationId": "copper-hen",
       "discoverableFrom": ["common-room"],
-      "clue": "The notice offers twenty gold for bringing Edmund Pike home alive, and five more once the way in is sealed or the rats are called off.",
+      "clue": "Mabel's notice offers twenty gold for bringing Edmund Pike home alive, and five more once the way in is sealed or the rats are called off.",
       "revealedByInspecting": ["notice", "job notice", "board"],
       "gmNotes": "Public: player slip 0. Give it to anyone who reads the board or asks Mabel about the job."
     },
@@ -537,7 +537,7 @@
       "kind": "lore",
       "locationId": "copper-hen",
       "discoverableFrom": ["cask-cellar"],
-      "clue": "Two parallel heel marks follow the white streak to the broken brick, where a chalk arrow with a doubled tail points east.",
+      "clue": "Two parallel heel marks follow the white streak across the floor to the broken brick. Beside them, in chalk, an arrow points east. Its tail has been drawn twice.",
       "revealedByInspecting": ["streak", "flour", "heel marks", "marks", "arrow", "chalk"],
       "gmNotes": "Easy to find, no check (page 6). Hilda knows the doubled tail as Edmund's mark."
     },
@@ -552,7 +552,7 @@
       ],
       "revealsRegions": ["treasurers-passage", "culvert", "counting-room-spur", "strongroom-spur"],
       "discoverableFrom": ["rear-yard", "culvert"],
-      "clue": "The paw prints end at a dry stone whose lower edge pivots: a slab, not part of the bank.",
+      "clue": "The paw prints end at a dry stone whose lower edge pivots under your hand. It was never part of the bank. It is a slab, and it was made to move.",
       "revealedByInspecting": [
         "drain",
         "paw prints",
@@ -575,7 +575,7 @@
       ],
       "revealsRegions": ["treasurers-passage", "culvert", "counting-room-spur", "strongroom-spur"],
       "discoverableFrom": ["counting-room", "counting-room-spur"],
-      "clue": "Air moves at the counting room's north baseboard, where scuffs run along a seam: part of the wall is a panel with a latch in the gap, and a plain thumb bar on the passage side.",
+      "clue": "A thread of cold air moves at the counting room's north baseboard, where scuffs run along a seam. Part of this wall is a panel. There is a latch in the gap, and on the passage side a plain thumb bar.",
       "revealedByInspecting": [
         "moving air",
         "air",
@@ -598,7 +598,7 @@
       ],
       "revealsRegions": ["treasurers-passage", "culvert", "counting-room-spur", "strongroom-spur"],
       "discoverableFrom": ["strongroom", "strongroom-spur"],
-      "clue": "A curved scrape marks where part of the strongroom's north wall swings on a pivot. Under the curled mat a copper finger ring releases it from the strongroom side; a plain thumb bar opens it from the passage.",
+      "clue": "A curved scrape in the floor marks where part of the strongroom's north wall swings on a pivot. Under the curled mat lies the way to work it from this side, a copper finger ring. From the passage, a plain thumb bar does the job.",
       "revealedByInspecting": ["mat", "scrape", "curved scrape", "copper ring", "thumb bar"],
       "gmNotes": "Inspecting the mat exposes the ring (page 10). Oswald knows it. Edmund has never seen it used."
     },
@@ -608,7 +608,7 @@
       "kind": "lore",
       "locationId": "copper-hen",
       "discoverableFrom": ["receiving-hall"],
-      "clue": "Under each scale is the maker's mark: a small brass hen.",
+      "clue": "Turned over, each scale shows the same maker's mark: a small brass hen, no bigger than a thumbnail.",
       "revealedByInspecting": ["underside", "maker's mark", "mark"],
       "gmNotes": "Flavour linking the hall to the hens in the counting room (page 7)."
     },
@@ -618,7 +618,7 @@
       "kind": "lore",
       "locationId": "copper-hen",
       "foundOn": "guild-badge",
-      "clue": "The bent badge shows a hen above three nests holding two, one and three eggs.",
+      "clue": "The bent badge shows a hen above three nests. The nests hold two eggs, one egg and three eggs.",
       "revealedByInspecting": ["badge", "table", "counters", "brass counters"],
       "gmNotes": "Player slip 1. Show it only when somebody examines the table (page 7)."
     },
@@ -628,7 +628,7 @@
       "kind": "lore",
       "locationId": "copper-hen",
       "discoverableFrom": ["counting-room"],
-      "clue": "The plinth under the brass hens reads: Second out of bed, first at table, last to work.",
+      "clue": "Words are cut into the plinth under the brass hens: Second out of bed, first at table, last to work.",
       "revealedByInspecting": ["hens", "hen", "plinth", "inscription", "nests"],
       "gmNotes": "Player slip 2 (page 8)."
     },
@@ -638,7 +638,7 @@
       "kind": "lore",
       "locationId": "copper-hen",
       "foundOn": "guild-ledger",
-      "clue": "On the ledger's last page all six names share one steep slant and one curled stroke, certified by Iven Rusk, treasurer.",
+      "clue": "Six names fill the ledger's last page, and all six share one steep slant and one curled stroke. Beneath them it is certified by Iven Rusk, treasurer.",
       "revealedByInspecting": ["ledger", "signatures", "last page"],
       "gmNotes": "Player slip 3. Iven forged every signature (page 8)."
     },
@@ -648,7 +648,7 @@
       "kind": "lore",
       "locationId": "copper-hen",
       "discoverableFrom": ["counting-room"],
-      "clue": "Tucked in a receipt book in the cabinet is a folded wage claim: six weeks without pay.",
+      "clue": "Tucked into a receipt book in the cabinet is a wage claim, folded small. Six weeks without pay, it says.",
       "revealedByInspecting": ["cabinet", "receipt book", "receipts"],
       "gmNotes": "Player slip 5. Give it separately, only if they search the southwest cabinet (page 8). Its date differs from the ledger's on purpose."
     },
@@ -658,7 +658,7 @@
       "kind": "hidden-object",
       "locationId": "copper-hen",
       "discoverableFrom": ["counting-room"],
-      "clue": "A short floorboard squeaks underfoot; under its loose end sits a small locked box.",
+      "clue": "A short floorboard squeaks underfoot, the only one in the room that does. Under its loose end sits a small locked box.",
       "revealedByInspecting": ["squeak", "floorboard", "loose board", "floor"],
       "gmNotes": "Finding it shows the box, closed and locked (page 8). Discovering it does not take or open it."
     },
@@ -668,7 +668,7 @@
       "kind": "lore",
       "locationId": "copper-hen",
       "foundOn": "iven-letter",
-      "clue": "The letter is Iven Rusk's to his brother: he took the guild's fund out under the yard, one sack a night, and left eight coins behind in case he had to come back.",
+      "clue": "The letter is from Iven Rusk to his brother. He took the guild's fund out under the yard, one sack a night, and left eight coins behind in case he had to come back.",
       "gmNotes": "Player slip 4. Only by reading the letter once the box is open (interaction read-iven-letter); a search never finds this. The missing fortune is long gone and no new hoard lies under the inn."
     },
     {
@@ -677,7 +677,7 @@
       "kind": "hidden-object",
       "locationId": "copper-hen",
       "discoverableFrom": ["workshop"],
-      "clue": "A taut ankle cord runs across the approach to the north door, to a cluster of small bells.",
+      "clue": "A cord runs across the approach to the north door, taut and ankle high, to a cluster of small bells. Somebody likes to know when there are visitors.",
       "revealedByInspecting": ["cord", "line", "bells", "bracket", "draught", "floor"],
       "gmNotes": "With light the bells are obvious: reveal on entry or any look. Following the cord or feeling ahead with a pole finds it. Only rushing in poor light rolls DC 11 Wisdom (Perception) (page 9)."
     },
@@ -687,7 +687,7 @@
       "kind": "lore",
       "locationId": "copper-hen",
       "discoverableFrom": ["strongroom"],
-      "clue": "The little key tilts down a fraction, rises again, then settles, and the iron bands widen and narrow with it: the chest is breathing.",
+      "clue": "The little key tilts down a fraction, rises again, then settles. The iron bands widen and narrow with it, slow and even. The chest is breathing.",
       "revealedByInspecting": ["key", "brass key", "bands", "iron bands", "breathing"],
       "gmNotes": "Give this to anyone watching the key or examining the chest at a safe distance: no roll (page 13). Declaring a look is safe. Oswald knows it; Edmund only knows Oswald walks around it."
     }
@@ -701,7 +701,9 @@
       "purpose": "other",
       "resolution": "no-roll",
       "success": [{ "category": "escort", "npcId": "hilda", "leaderId": "actor" }],
-      "text": { "success": "Hilda: \"I’m coming with you. Lead on.\"" },
+      "text": {
+        "success": "Hilda: \"I’m coming with you. Lead on, and mind your feet. I’ll mind the rest.\""
+      },
       "provenance": "homebrew"
     },
     {
@@ -747,7 +749,7 @@
         }
       ],
       "text": {
-        "success": "Mabel: \"Bring Edmund home. Take the lantern, rope, chalk and cheese.\" Hilda: \"You’re not going down there alone. He’s my husband. I’m coming with you.\""
+        "success": "Mabel: \"Then bring Edmund home. Take the lantern, and the rope, and the chalk. And the cheese. Don’t argue with me about the cheese.\" Hilda: \"You’re not going down there alone. He’s my husband. I’m coming with you.\""
       },
       "provenance": "homebrew"
     },
@@ -761,7 +763,9 @@
       "purpose": "converse",
       "resolution": "no-roll",
       "success": [{ "category": "set-state", "id": "job", "value": "refused" }],
-      "text": { "success": "Mabel: \"If you change your mind, you know where to find me.\"" },
+      "text": {
+        "success": "Mabel: \"Well. I’d not think less of anyone for it. If you change your mind, you know where to find me. I’m not going anywhere, and nor are the rats.\""
+      },
       "provenance": "homebrew"
     },
     {
@@ -802,7 +806,7 @@
         }
       ],
       "text": {
-        "success": "Mabel counts twenty gold onto the counter, twice."
+        "success": "Mabel counts twenty gold onto the counter. Then she counts it again, because the first time she couldn't see it very well."
       },
       "provenance": "homebrew"
     },
@@ -875,7 +879,7 @@
         }
       ],
       "text": {
-        "success": "Mabel takes five minutes to see for herself, then pays five gold more."
+        "success": "Mabel goes to see for herself. Five minutes later she is back with a cobweb in her hair, and she pays five gold more without being asked twice."
       },
       "provenance": "homebrew"
     },
@@ -916,7 +920,7 @@
         }
       ],
       "text": {
-        "success": "Below the hatch Oswald gives a low whistle. Bernard scampers up two steps, looks at Mabel, and goes straight back down; nothing else stirs among the casks. Mabel watches for a long minute, then nods."
+        "success": "Below the hatch Oswald gives a low whistle. Bernard scampers up two steps, takes a long look at Mabel, thinks better of it, and goes straight back down. Nothing else stirs among the casks. Mabel watches the dark for a full minute. Then, slowly, she nods."
       },
       "provenance": "homebrew"
     },
@@ -958,7 +962,7 @@
         }
       ],
       "text": {
-        "success": "Mabel fetches a full pot of stew from the kitchen and hands it over with a cloth for the handle."
+        "success": "Mabel fetches a full pot of stew from the kitchen and hands it over with a cloth for the handle and a look that says the pot is a loan."
       },
       "provenance": "homebrew"
     },
@@ -991,7 +995,7 @@
         }
       ],
       "text": {
-        "success": "Mabel purses her lips, then nods. \"Kitchen scraps at the culvert, seven nights, if he lets Edmund go now and the thieving stops.\""
+        "success": "Mabel purses her lips for a good long while, then nods. \"Kitchen scraps at the culvert. Seven nights. That's if he lets Edmund go now, and the thieving stops. I've fed worse company.\""
       },
       "provenance": "homebrew"
     },
@@ -1020,7 +1024,7 @@
         }
       ],
       "text": {
-        "success": "The knots give. Edmund rubs his sore wrists. \"Thank you. Now, about my tools.\""
+        "success": "The knots give. Edmund rubs his sore wrists, then tugs his collar straight, as if that had been the worst of it. \"Thank you. Now, about my tools.\""
       },
       "provenance": "homebrew"
     },
@@ -1049,7 +1053,7 @@
         }
       ],
       "text": {
-        "success": "With the mallet and the loose bricks you stack a plug into the gap. It takes ten minutes and it will hold."
+        "success": "You fit the loose bricks into the gap one by one and knock them home with the mallet. It takes ten minutes. It will win no prizes, but it will hold."
       },
       "provenance": "homebrew"
     },
@@ -1078,7 +1082,7 @@
         }
       ],
       "text": {
-        "success": "The loose bricks come out one by one, and the gap is open again."
+        "success": "The loose bricks come out one by one, and cold air comes after them. The gap is open again."
       },
       "provenance": "homebrew"
     },
@@ -1123,7 +1127,7 @@
         }
       ],
       "text": {
-        "success": "Edmund rolls up his sleeves and mortars the gap properly, muttering about amateurs."
+        "success": "Edmund rolls up his sleeves and mortars the gap properly, muttering about amateurs. He seems happier than he has been in days."
       },
       "provenance": "homebrew"
     },
@@ -1150,7 +1154,7 @@
         }
       ],
       "text": {
-        "success": "The rats forget you at once and crowd round the food among the casks. The path is clear for a minute."
+        "success": "The rats forget you at once. They crowd round the food among the casks, all elbows and tails, and the path is clear for a minute."
       },
       "provenance": "homebrew"
     },
@@ -1174,7 +1178,7 @@
         }
       ],
       "text": {
-        "success": "The middle hen dips and stays down."
+        "success": "The middle hen dips under your finger and stays down."
       },
       "provenance": "homebrew"
     },
@@ -1198,7 +1202,7 @@
         }
       ],
       "text": {
-        "success": "The left hen dips and stays down."
+        "success": "The left hen dips and stays down beside her sister."
       },
       "provenance": "homebrew"
     },
@@ -1231,7 +1235,7 @@
         }
       ],
       "text": {
-        "success": "The right hen dips. Something clicks inside the north wall, and a panel swings inward onto a dark passage."
+        "success": "The right hen dips. For a moment, nothing. Then something clicks inside the north wall, and a panel swings inward onto a dark passage."
       },
       "provenance": "homebrew"
     },
@@ -1264,7 +1268,7 @@
         }
       ],
       "text": {
-        "success": "Middle, left, right: each hen dips and stays down. Something clicks inside the north wall, and a panel swings inward onto a dark passage."
+        "success": "Middle, left, right. Each hen dips and stays down. For a moment, nothing. Then something clicks inside the north wall, and a panel swings inward onto a dark passage."
       },
       "provenance": "homebrew"
     },
@@ -1295,7 +1299,7 @@
         }
       ],
       "text": {
-        "success": "Cluck. All three hens spring back up."
+        "success": "Cluck. All three hens spring back up, and you could swear they look pleased about it."
       },
       "provenance": "homebrew"
     },
@@ -1329,7 +1333,7 @@
         }
       ],
       "text": {
-        "success": "The catches snap with a clatter. Whatever the hens once did, they will not do it now."
+        "success": "The catches snap with a clatter that seems to go on far too long. Whatever the hens once did, they will not do it now."
       },
       "provenance": "homebrew"
     },
@@ -1360,7 +1364,7 @@
         }
       ],
       "text": {
-        "success": "The thin edge finds the latch and lifts it. The panel swings inward."
+        "success": "The thin edge slides in, finds the latch and lifts it. The panel swings inward with hardly a sigh."
       },
       "provenance": "homebrew"
     },
@@ -1405,7 +1409,7 @@
         }
       ],
       "text": {
-        "success": "Ten minutes of splintering, grinding work with the workshop's pry bar and the panel gives for good. The noise carries through the stonework."
+        "success": "It takes ten minutes of splintering, grinding work with the workshop's pry bar before the panel gives for good. It has not been a quiet ten minutes. The noise carries through the stonework."
       },
       "provenance": "homebrew"
     },
@@ -1449,8 +1453,8 @@
         }
       ],
       "text": {
-        "success": "The little lock gives with a click.",
-        "failure": "Something inside the lock bends and jams. No pick will turn it now, though a key might."
+        "success": "One pin, then another, and the little lock gives with a click.",
+        "failure": "Something inside the lock bends, grates and jams. No pick will turn it now, though a key might."
       },
       "provenance": "homebrew"
     },
@@ -1492,7 +1496,7 @@
         }
       ],
       "text": {
-        "success": "Ten noisy minutes with the workshop's pry bar, and the box springs open, jammed lock or not. The racket carries through the stonework."
+        "success": "Ten noisy minutes with the workshop's pry bar, and the box springs open, jammed lock or not. The racket carries through the stonework. Anyone at home has heard it."
       },
       "provenance": "homebrew"
     },
@@ -1513,7 +1517,7 @@
         }
       ],
       "text": {
-        "success": "You unfold the letter and read it."
+        "success": "You unfold the letter along its old creases and read it."
       },
       "provenance": "homebrew"
     },
@@ -1537,7 +1541,7 @@
         }
       ],
       "text": {
-        "success": "The bells are packed tight. They will stay silent."
+        "success": "You pack the bells tight, one by one, until they have nothing left to say. They will stay silent."
       },
       "provenance": "homebrew"
     },
@@ -1578,7 +1582,7 @@
         }
       ],
       "text": {
-        "success": "The cord parts with a twang and the bells jangle once, loud in the quiet. Beyond the north door a voice calls, \"Edmund, are we expecting anyone?\""
+        "success": "The cord parts with a twang and the bells jangle once, dreadfully loud in the quiet. There is a pause. Beyond the north door a voice calls, perfectly politely, \"Edmund, are we expecting anyone?\""
       },
       "provenance": "homebrew"
     },
@@ -1616,7 +1620,7 @@
         }
       ],
       "text": {
-        "success": "The cord parts with a twang and the bells jangle once, loud in the quiet. Nobody answers."
+        "success": "The cord parts with a twang and the bells jangle once, dreadfully loud in the quiet. Nobody answers."
       },
       "provenance": "homebrew"
     },
@@ -1640,7 +1644,7 @@
         }
       ],
       "text": {
-        "success": "The cord parts. The packed bells stay silent."
+        "success": "The cord parts and drops to the floor. The packed bells stay silent."
       },
       "provenance": "homebrew"
     },
@@ -1706,7 +1710,7 @@
         }
       ],
       "text": {
-        "success": "Oswald lets out a long breath, calls a sharp word into the dark, and somewhere the scratching stops. He loosens Edmund's knots. \"Take anything you agreed with the lady upstairs.\""
+        "success": "Oswald lets out a long breath, and a good deal of his height seems to go with it. He calls a sharp word into the dark, and somewhere the scratching stops. Then he bends to Edmund's knots and loosens them, one after another. \"Take anything you agreed with the lady upstairs.\""
       },
       "provenance": "homebrew"
     },
@@ -1779,7 +1783,7 @@
         }
       ],
       "text": {
-        "success": "Oswald lets out a long breath, calls a sharp word into the dark, and somewhere the scratching stops. He loosens Edmund's knots, then nods at the chest. \"You've met, I see. Say the word and I'll keep it busy with a bit of supper while you go.\""
+        "success": "Oswald lets out a long breath, and a good deal of his height seems to go with it. He calls a sharp word into the dark, and somewhere the scratching stops. Then he bends to Edmund's knots and loosens them, one after another, and nods at the chest. \"You've met, I see. Say the word and I'll keep it busy with a bit of supper while you go.\""
       },
       "provenance": "homebrew"
     },
@@ -1845,7 +1849,7 @@
         }
       ],
       "text": {
-        "success": "Oswald lets out a long breath, calls a sharp word into the dark, and somewhere the scratching stops. He loosens Edmund's knots and glances at the chest, still busy with its second portion where it shuffled off to. \"Well. It won't be hungry for a while.\""
+        "success": "Oswald lets out a long breath, and a good deal of his height seems to go with it. He calls a sharp word into the dark, and somewhere the scratching stops. Then he bends to Edmund's knots and loosens them, one after another, and glances at the chest, still busy with its second portion where it shuffled off to. \"Well. It won't be hungry for a while.\""
       },
       "provenance": "homebrew"
     },
@@ -1914,8 +1918,8 @@
         }
       ],
       "text": {
-        "success": "Oswald lets out a long breath, calls a sharp word into the dark, and somewhere the scratching stops. He loosens Edmund's knots. \"Take anything you agreed with the lady upstairs.\"",
-        "failure": "Oswald shakes his head. \"Plug the cellar first. Then you lead him out through the yard, and I'll know you meant it.\""
+        "success": "Oswald lets out a long breath, and a good deal of his height seems to go with it. He calls a sharp word into the dark, and somewhere the scratching stops. Then he bends to Edmund's knots and loosens them, one after another. \"Take anything you agreed with the lady upstairs.\"",
+        "failure": "Oswald shakes his head, almost sadly. \"I should so like to believe you. Plug the cellar first. Then you lead him out through the yard, and I'll know you meant it.\""
       },
       "provenance": "homebrew"
     },
@@ -1991,8 +1995,8 @@
         }
       ],
       "text": {
-        "success": "Oswald lets out a long breath, calls a sharp word into the dark, and somewhere the scratching stops. He loosens Edmund's knots, then nods at the chest. \"You've met, I see. Say the word and I'll keep it busy with a bit of supper while you go.\"",
-        "failure": "Oswald shakes his head. \"Plug the cellar first. Then you lead him out through the yard, and I'll know you meant it.\""
+        "success": "Oswald lets out a long breath, and a good deal of his height seems to go with it. He calls a sharp word into the dark, and somewhere the scratching stops. Then he bends to Edmund's knots and loosens them, one after another, and nods at the chest. \"You've met, I see. Say the word and I'll keep it busy with a bit of supper while you go.\"",
+        "failure": "Oswald shakes his head, almost sadly. \"I should so like to believe you. Plug the cellar first. Then you lead him out through the yard, and I'll know you meant it.\""
       },
       "provenance": "homebrew"
     },
@@ -2061,8 +2065,8 @@
         }
       ],
       "text": {
-        "success": "Oswald lets out a long breath, calls a sharp word into the dark, and somewhere the scratching stops. He loosens Edmund's knots and glances at the chest, still busy with its second portion where it shuffled off to. \"Well. It won't be hungry for a while.\"",
-        "failure": "Oswald shakes his head. \"Plug the cellar first. Then you lead him out through the yard, and I'll know you meant it.\""
+        "success": "Oswald lets out a long breath, and a good deal of his height seems to go with it. He calls a sharp word into the dark, and somewhere the scratching stops. Then he bends to Edmund's knots and loosens them, one after another, and glances at the chest, still busy with its second portion where it shuffled off to. \"Well. It won't be hungry for a while.\"",
+        "failure": "Oswald shakes his head, almost sadly. \"I should so like to believe you. Plug the cellar first. Then you lead him out through the yard, and I'll know you meant it.\""
       },
       "provenance": "homebrew"
     },
@@ -2131,8 +2135,8 @@
         }
       ],
       "text": {
-        "success": "Oswald lets out a long breath, calls a sharp word into the dark, and somewhere the scratching stops. He loosens Edmund's knots. \"Take anything you agreed with the lady upstairs.\"",
-        "failure": "Oswald shakes his head. \"Plug the cellar first. Then you lead him out through the yard, and I'll know you meant it.\""
+        "success": "Oswald lets out a long breath, and a good deal of his height seems to go with it. He calls a sharp word into the dark, and somewhere the scratching stops. Then he bends to Edmund's knots and loosens them, one after another. \"Take anything you agreed with the lady upstairs.\"",
+        "failure": "Oswald shakes his head, almost sadly. \"I should so like to believe you. Plug the cellar first. Then you lead him out through the yard, and I'll know you meant it.\""
       },
       "provenance": "homebrew"
     },
@@ -2208,8 +2212,8 @@
         }
       ],
       "text": {
-        "success": "Oswald lets out a long breath, calls a sharp word into the dark, and somewhere the scratching stops. He loosens Edmund's knots, then nods at the chest. \"You've met, I see. Say the word and I'll keep it busy with a bit of supper while you go.\"",
-        "failure": "Oswald shakes his head. \"Plug the cellar first. Then you lead him out through the yard, and I'll know you meant it.\""
+        "success": "Oswald lets out a long breath, and a good deal of his height seems to go with it. He calls a sharp word into the dark, and somewhere the scratching stops. Then he bends to Edmund's knots and loosens them, one after another, and nods at the chest. \"You've met, I see. Say the word and I'll keep it busy with a bit of supper while you go.\"",
+        "failure": "Oswald shakes his head, almost sadly. \"I should so like to believe you. Plug the cellar first. Then you lead him out through the yard, and I'll know you meant it.\""
       },
       "provenance": "homebrew"
     },
@@ -2278,8 +2282,8 @@
         }
       ],
       "text": {
-        "success": "Oswald lets out a long breath, calls a sharp word into the dark, and somewhere the scratching stops. He loosens Edmund's knots and glances at the chest, still busy with its second portion where it shuffled off to. \"Well. It won't be hungry for a while.\"",
-        "failure": "Oswald shakes his head. \"Plug the cellar first. Then you lead him out through the yard, and I'll know you meant it.\""
+        "success": "Oswald lets out a long breath, and a good deal of his height seems to go with it. He calls a sharp word into the dark, and somewhere the scratching stops. Then he bends to Edmund's knots and loosens them, one after another, and glances at the chest, still busy with its second portion where it shuffled off to. \"Well. It won't be hungry for a while.\"",
+        "failure": "Oswald shakes his head, almost sadly. \"I should so like to believe you. Plug the cellar first. Then you lead him out through the yard, and I'll know you meant it.\""
       },
       "provenance": "homebrew"
     },
@@ -2326,7 +2330,7 @@
         }
       ],
       "text": {
-        "success": "Oswald fetches the long spoon and a heel of his supper. The chest gapes for it, lets go of whatever it held, and the brass key clatters onto the flagstones."
+        "success": "Oswald fetches the long spoon and a heel of his supper, and holds it out at the full stretch of his arm. The chest gapes for it and lets go of whatever it held, and the brass key clatters onto the flagstones."
       },
       "provenance": "homebrew"
     },
@@ -2368,7 +2372,7 @@
         }
       ],
       "text": {
-        "success": "Oswald fetches the long spoon and a heel of his supper. The chest shuffles away from the wall after it, chewing."
+        "success": "Oswald fetches the long spoon and a heel of his supper, and backs away with it, coaxing. The chest shuffles away from the wall after it, chewing."
       },
       "provenance": "homebrew"
     },
@@ -2433,8 +2437,8 @@
         }
       ],
       "text": {
-        "success": "Oswald looks at the way out, then at you. He yanks a copper ring under the mat, part of the north wall swings open, and he is gone into the dark beyond, leaving the panel swinging.",
-        "failure": "Oswald backs toward the north wall, bristling. \"Give me room. Give me room!\""
+        "success": "Oswald looks at the way out, then at you, and does the sum. He yanks a copper ring under the mat, part of the north wall swings open, and he is gone into the dark beyond, leaving the panel swinging.",
+        "failure": "Oswald backs toward the north wall, every hair on end, his manners gone. \"Give me room. Give me room!\""
       },
       "provenance": "homebrew"
     },
@@ -2472,7 +2476,7 @@
         }
       ],
       "text": {
-        "success": "The lid gapes wide for the food, a ring of little teeth flashing, letting go of whatever it held, and the brass key clatters onto the flagstones in front of it."
+        "success": "The lid gapes wide for the food, and for an instant there is a ring of little teeth where a lock should be. It lets go of whatever it held, and the brass key clatters onto the flagstones in front of it."
       },
       "provenance": "homebrew"
     },
@@ -2496,7 +2500,7 @@
         }
       ],
       "text": {
-        "success": "The chest shuffles away from the wall after the second portion, chewing."
+        "success": "The chest shuffles away from the wall after the second portion, chewing, with the look of a dog who has found a soft touch."
       },
       "provenance": "homebrew"
     },
@@ -2537,7 +2541,7 @@
         }
       ],
       "text": {
-        "success": "You pick up the small brass key while the chest is busy eating."
+        "success": "You pick up the small brass key while the chest is busy eating. It is warm, and rather damp."
       },
       "provenance": "homebrew"
     },
@@ -2571,7 +2575,7 @@
         }
       ],
       "text": {
-        "success": "The chest empties the pot with a sound like a drain clearing, then coughs. Coins, a silver signet and a red stone spill out in a wet heap."
+        "success": "The chest empties the pot with a sound like a drain clearing, and goes very still. Then it coughs. Coins, a silver signet and a red stone spill out in a wet heap."
       },
       "provenance": "homebrew"
     },
@@ -2606,7 +2610,7 @@
         }
       ],
       "text": {
-        "success": "The chest clamps shut on what touched it and holds fast. It is breathing."
+        "success": "The chest clamps shut on what touched it and holds fast. The iron is warm. It is breathing."
       },
       "provenance": "homebrew"
     },
@@ -2636,8 +2640,8 @@
         }
       ],
       "text": {
-        "success": "You wrench free.",
-        "failure": "It holds on."
+        "success": "You set your feet, heave, and wrench free.",
+        "failure": "You heave. It holds on, and seems to be enjoying itself."
       },
       "provenance": "homebrew"
     },
@@ -2667,8 +2671,8 @@
         }
       ],
       "text": {
-        "success": "You twist free.",
-        "failure": "It holds on."
+        "success": "You turn with the grip instead of against it, and twist free.",
+        "failure": "You twist. It holds on, and seems to be enjoying itself."
       },
       "provenance": "homebrew"
     },
@@ -2695,7 +2699,7 @@
         }
       ],
       "text": {
-        "success": "You gather a money belt with 17 gold and 34 silver, a silver hen signet and a red garnet."
+        "success": "You gather it up and wipe off the worst: a money belt with 17 gold and 34 silver, a silver hen signet and a red garnet."
       },
       "provenance": "homebrew"
     }
