@@ -50,12 +50,14 @@ describe('The Ratcatcher walkthroughs', () => {
       expect(s.regionOf('hero'), where).toBe('strongroom');
 
       // Offer privacy and repair: a feasible plan needs no roll. Oswald warns of the chest.
-      await s.act(
+      const agreement = await s.act(
         'I tell Oswald: Edmund mortars the gap, nobody hears where you live, and you call off the rats and let him go.',
         'talk',
         ['oswald'],
         cite('offer-oswald-a-plan', 'converse'),
       );
+      const plan = s.world.adventure.interactions.find((i) => i.id === 'offer-oswald-a-plan')!;
+      expect(agreement.narration, where).toContain(plan.text.success);
       expect(s.value('oswald-terms'), where).toBe('truce');
       expect(s.value('cellar-rats'), where).toBe('recalled');
       expect(s.state.creatures['cellar-rat-1'], where).toBeUndefined();

@@ -819,7 +819,9 @@ export function deterministicSummary(context: NarrationContext): string {
   // The roll itself is shown once, by the table's transcript, before this text.
   if (context.interactionText !== undefined) {
     lines.push(context.interactionText);
-  } else if (context.check && context.roll) {
+  } else if (context.check && context.roll && !context.adventureEnding) {
+    // A proposed check's prose can predict effects the roll never produced.
+    // At the close, read only the authored result, applied outcomes and ending.
     lines.push(context.roll.success ? context.check.successText : context.check.failureText);
   }
   // A single speaker may deliver several facts with one handout. Preserve the
