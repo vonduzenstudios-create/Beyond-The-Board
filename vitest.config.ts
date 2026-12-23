@@ -1,8 +1,8 @@
 import { defineConfig } from 'vitest/config';
 
 /**
- * One Vitest run for the whole workspace. Everything runs in Node: the headless packages must,
- * and rendering/input/ui tests only touch logic that does not need a GPU or a DOM.
+ * Node by default, including all headless packages. UI component tests
+ * opt into happy-dom per file to exercise the rendered controls.
  */
 export default defineConfig({
   test: {
