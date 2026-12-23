@@ -1,5 +1,11 @@
 # Testing
 
+**Owner rule, 2026-12-23.** Only Aldric on live Claude Haiku is in scope. Disregard all
+offline GM output and comparisons with other profiles or models. Without verified live
+Aldric-on-Haiku evidence, GM behavior is unverified. See [Appendix A](../PROJECT_VISION.md).
+Automated checks cover software behavior only. A scripted client can verify controls,
+rendering, transport and state transitions. Never report its GM replies as findings.
+
 ## Automated checks
 
 `pnpm check` runs, in order: type checking for every package and the tools, ESLint, the package
@@ -112,16 +118,8 @@ production build, and the client-build guard. GitHub Actions runs the same comma
 - `ui`: `play.test.ts` (guessing the kind of action and target, declaring, blocking while the GM
   considers your action, manual dice validated with the session's rule and sent raw, streamed
   narration replaced by the chronicle); GM selection.
-- `pnpm bench:gm` runs the phase 3 benchmark with the mock provider and lifelike simulated latency
-  and prints a table per path and GM. `--estimate` prices a live run offline. With
-  `--profile <haiku|sonnet> --live --confirm-spend` (owner authorization needed) the same harness
-  produces the Haiku versus Sonnet comparison (`docs/LIVE_AI_SETUP.md`).
-- `pnpm eval:gm` plays an R9 probe set under the `full` and `lean` context arms for every GM, with
-  the mock (default) or each probe's reference ruling (`--reference`), checks that every pair
-  started alike, and scores what the session committed; `--estimate` prices a live run offline and
-  `--out <dir>` writes results, the blind sheet and the baseline pin. It has no live mode
-  (`docs/GM_EVALUATION_PLAN.md`, `docs/GM_EVALUATION_RUBRIC.md`). Private sets read `content-private/` by default (or
-  `--content-private <dir>`).
+- Benchmarks and R9 tooling are documented in `docs/GM_EVALUATION_PLAN.md`. The offline
+  runner cannot evaluate Aldric. Live evaluation is on hold and tests never make paid calls.
 - Still missing: a two-player random-command property test checking invariants, replay equality
   and leaks; hidden blockers once line of sight lands (F11).
 - `server` (ADR 0017 journal and recovery):
@@ -171,8 +169,7 @@ These are checked by the browser smoke test below.
 ## Browser smoke test (desktop)
 
 1. `pnpm dev` and open http://localhost:5173.
-2. The GM selection screen lists five GMs with Magnus marked recommended. Choose one, then
-   **Play with ...**.
+2. Use Aldric for the desktop controls check. A scripted session is no evidence of GM quality.
 3. The tavern appears with the GM seated at the head of the table and the crypt on the board.
 4. Click the adventurer, hover a lit floor cell (a green path appears; red means unreachable), and
    click to move. The miniature walks the path and new rooms are revealed as you enter them.

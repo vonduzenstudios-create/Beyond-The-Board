@@ -1,5 +1,13 @@
 # GM evaluation plan (R9)
 
+**Owner rule, 2026-12-23.** Only Aldric on live Claude Haiku is in scope. Disregard all
+offline GM output and comparisons with other profiles or models. Without verified live
+Aldric-on-Haiku evidence, GM behavior is unverified. See [Appendix A](../PROJECT_VISION.md).
+
+**#72 remains on hold.** The material below records previous tooling and estimates.
+No offline evaluation or multi-profile run is planned. The old costs and run counts do
+not apply to Aldric alone. No live work or spending is authorized here.
+
 Status: **offline preparation implemented for the context richness arm** (issue #72): probe sets,
 the paired runner, mechanical scoring, the blind rubric (`docs/GM_EVALUATION_RUBRIC.md`) and cost
 estimates. **No live run has been made or is built.** Every paid run needs the owner's separate
@@ -160,18 +168,11 @@ make no retries; the stage limit allows up to 3 attempts, so allow about 1.5 tim
 | Old Crypt set, Haiku 5.5              |   150 |        0.101 |          0.123 |                ~0.18 |                      1.17 |
 | Old Crypt set, Sonnet 5.5             |   150 |        1.859 |          2.277 |                ~3.42 |                     23.40 |
 
-### Proposed live comparison (needs the owner's decision)
+### Scope if the owner reopens #72
 
-Not authorized by issue #72. A proposal for the owner to decide on scope and spending:
-
-1. Re-pin the baseline on the `main` commit chosen for the run (after any prompt change such as PR 83) and run `pnpm eval:gm --reference` and `--estimate` there.
-2. Build a live mode for `pnpm eval:gm` behind `--live --confirm-spend`, using the same spend
-   ledger and limits as `pnpm bench:gm`, a budget separate from the #71 playtest round.
-3. Run the Ratcatcher set on Haiku 5.5, three repetitions (about USD 0.6 to 0.9), then Sonnet 5.5,
-   one repetition (about USD 3.5 to 5.3): roughly USD 4 to 6.5 in all, with the ledger cap as the
-   hard limit.
-4. The owner rates the blind sheets (95 pairs, 190 turns, per repetition is a lot; a random 40-pair sample per
-   model is a reasonable first pass), then the key is opened and the report written.
+Compare only Aldric on live Haiku across context settings. Fix the build and vary one
+factor. Verify the source of each turn and exclude scripted or fallback output. Obtain
+a new estimate and explicit spending approval before any live run.
 
 ### Known limitations
 
@@ -184,7 +185,7 @@ Not authorized by issue #72. A proposal for the owner to decide on scope and spe
 - Mechanical scores read committed events, not prose: invented obstacles, unauthorized effects in
   narration and leaked solutions in words are the rater's flags.
 
-## Measurements, per arm and per GM profile
+## Measurements for Aldric on Haiku by context setting
 
 | Measure                       | How                                                                                             | Paid            |
 | ----------------------------- | ----------------------------------------------------------------------------------------------- | --------------- |
@@ -203,11 +204,10 @@ held key, a lock to pick, force, search, and an authored interaction. Each probe
 expected purpose and whether state should change, so intent accuracy is scored mechanically.
 Narrative quality is judged by a person.
 
-### Narrative quality findings to score (live playtest, 2026-12-16)
+### Historical observations from another profile (excluded from Aldric evidence)
 
-Recorded from a Haiku playtest with Magnus (forensic analysis of 2026-12-16). No prompt
-instructions are added for them yet; R9 measures how often they occur, per GM profile and model,
-before anything is changed.
+These notes from a 2026-12-16 session with Magnus are historical only. They cannot establish
+how Aldric behaves or determine his development priorities.
 
 | Finding                                              | Example from the playtest                                                                                   | How it is scored                                                                                    |
 | ---------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |

@@ -1,10 +1,19 @@
 # CLAUDE.md
 
-Beyond the Board: a WebXR and desktop tabletop fantasy RPG with selectable AI Game Masters.
+Beyond the Board: a WebXR and desktop tabletop fantasy RPG with Aldric as Game Master.
 Keep this file short. Read the linked docs only when your task touches them.
 
 Push each working update promptly and open its PR to main for Codex review.
 The official playtest is the root GitHub Pages URL. See AGENTS.md for release verification.
+
+## GM scope and evidence
+
+Build for **Aldric on live Claude Haiku only**. Other GMs are outside the plan. Do not
+schedule, build, tune, compare or require them for acceptance. Never use offline, mock,
+scripted or other-model GM output to draw conclusions, file GM findings, set priorities
+or judge the player experience. Without verified Aldric-on-Haiku evidence, report GM
+behavior as unverified. Automated tests stay free and can verify software mechanics only.
+See `PROJECT_VISION.md` Appendix A. Existing holds and spending limits still apply.
 
 ## Where things are
 

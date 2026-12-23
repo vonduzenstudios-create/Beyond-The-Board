@@ -1,7 +1,8 @@
 # Adventure authoring standard
 
-How to write an adventure module that any of the five Game Masters (GMs) can run on any supported
-model, without adventure-specific engine code. The format is decided in ADR 0024 (accepted 2026-12-15; implemented step by step, R2 to R7 so far).
+Write for Aldric on live Claude Haiku only. Keep adventure-specific logic out of the engine.
+Offline GM output cannot establish how an adventure plays. See [Appendix A](../PROJECT_VISION.md).
+The format is decided in ADR 0024 (accepted 2026-12-15; implemented step by step, R2 to R7 so far).
 
 Status of what this guide describes:
 
@@ -848,6 +849,6 @@ with `pnpm test:content`.
 - [ ] Every consequential rule is state, a condition or an interaction, not only prose.
 - [ ] Every NPC has knowledge lists, goals and limits.
 - [ ] Every non-SRD mechanic is labelled.
-- [ ] Walkthroughs are written as tests and pass with the mock GM.
+- [ ] Automated checks cover the module's state transitions, conditions and outcomes without paid calls.
 - [ ] Content validation passes (`pnpm validate:content`, which includes `content-private/` when
       present, or `--content-private <dir>`), and `pnpm test:content` passes.

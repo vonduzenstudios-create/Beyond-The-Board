@@ -1,4 +1,8 @@
-> **Document status (updated 2026-12-16).** This is the original product vision, preserved as the
+> **Current GM rule · 2026-12-23 · See Appendix A.** Build only Aldric on live Claude Haiku.
+> Other GMs are outside the plan. Never draw conclusions from offline or mock GM output.
+> Earlier conflicting instructions in the original vision are historical.
+>
+> **Document status (updated 2026-12-23).** This is the original product vision, preserved as the
 > long-term source of intent. Two kinds of change have been made since it was written:
 >
 > 1. **Terminology.** "Dungeon Master" / "DM" now read "Game Master" / "GM" throughout, at the
@@ -24,19 +28,16 @@ Read this entire specification before implementing anything.
 
 Beyond the Board is an immersive virtual tabletop RPG that combines
 traditional tabletop roleplaying, a persistent 3D game world,
-physical dice interactions, selectable AI Game Masters, and
+physical dice interactions, Aldric as the AI Game Master, and
 independent tabletop and first-person perspectives.
 
 The primary differentiating feature is the freedom for players to
 attempt creative actions that have never been explicitly scripted
 by a developer.
 
-Each AI Game Master has a distinct personality, storytelling
-style, appearance, voice, temperament and interpretation of the rules.
-
-The selected Game Master interprets player intent, determines
-when discretionary checks are appropriate, improvises narrative
-outcomes, and responds to the evolving world.
+Aldric uses Claude Haiku to interpret player intent, determine
+when discretionary checks are appropriate, improvise narrative
+outcomes, and respond to the evolving world.
 
 The game engine maintains authoritative mechanical state.
 
@@ -362,7 +363,7 @@ differently through a separately validated adjudication system.
 
 Implement an AI Game Master using the Anthropic API.
 
-Support configurable Claude Haiku and Claude Sonnet models.
+Use Claude Haiku for Aldric. Keep the model ID in configuration.
 
 Do not hardcode model version identifiers throughout the codebase.
 
@@ -446,8 +447,13 @@ Implement a mock Game Master provider so the application and
 automated tests can function without a paid API connection.
 
 ============================================================
-7. SELECTABLE GAME MASTERS
+7. GAME MASTER CONCEPTS (ORIGINAL ROSTER SUPERSEDED)
 ============================================================
+
+Only Aldric is in scope. The roster and selection proposals below
+are preserved as design history. Appendix A governs all work.
+
+Original proposal (superseded)
 
 One of the defining features of Beyond the Board is the ability
 to choose from a roster of distinct AI Game Masters.
@@ -490,7 +496,7 @@ Game Masters should be entirely data-driven.
 Adding a new Game Master should not require rewriting the
 rules engine, AI infrastructure or gameplay systems.
 
-Implement the following five initial Game Master profiles.
+Only the Aldric profile below is in scope.
 
 All names and appearances are working creative concepts and may
 be refined later.
@@ -745,7 +751,7 @@ across the hall as every eye in the room turns toward you."
 Recommended for players who enjoy heroic adventures, creative
 solutions, spectacular moments and the Rule of Cool.
 
-Magnus is the recommended default Game Master.
+The original recommendation of Magnus is retired. Use Aldric.
 
 ------------------------------------------------------------
 GAME MASTER PROFILE ARCHITECTURE
@@ -1455,12 +1461,8 @@ locations, clues and important events.
 
 The AI may improvise within that framework.
 
-The same adventure must be playable with all five Game Masters.
-
-Each Game Master may emphasize different aspects of the story
-while preserving established facts, objectives and world state.
-
-Do not create five separate versions of the adventure.
+Design this adventure for Aldric on Haiku. Preserve established
+facts, objectives and world state.
 
 The adventure should demonstrate:
 
@@ -1834,12 +1836,36 @@ large quantities of unfinished features.
 Begin.
 
 ============================================================
-APPENDIX A. APPROVED AMENDMENTS (updated 2026-12-16)
+APPENDIX A. APPROVED AMENDMENTS (updated 2026-12-23)
 ============================================================
 
 Summary only. Full reasoning: docs/ARCHITECTURE_REVIEW.md. Decisions:
 docs/decisions/. Status of each item: approved, not necessarily
 implemented.
+
+Aldric on Haiku only (owner decision, 2026-12-23)
+
+- Build one Game Master, Aldric the Lawgiver, powered by live Claude Haiku.
+  Focus GM design, implementation, writing, art, voice, adventures, research,
+  playtesting, reviews and acceptance on Aldric alone. Other GMs have no
+  place in the plan, backlog, estimates, dependencies or release criteria.
+  Revisit them only if the owner explicitly reopens that direction.
+- The offline, scripted or mock GM has no value as evidence about Aldric.
+  Do not develop or evaluate it as a GM, use it as a proxy, or infer anything
+  about GM behavior, quality, failures, performance or player experience from
+  its output. Disregard earlier inferences based on it. This includes a
+  scripted session that displays Aldric's name, portrait or recorded voice.
+- Base GM findings and recommendations about actual play only on verified
+  live Aldric responses from Haiku. Identify the build, GM and model, and
+  distinguish generated turns from scripted lines or fallbacks. If the
+  source is unknown or no such evidence exists, say "unverified". General
+  research can suggest questions to test. It cannot establish what Aldric did.
+- Free automated tests may verify code, rules, state, privacy and UI mechanics.
+  Never treat their output as GM evidence. Tests must never spend credits.
+  This decision does not authorize paid runs, lift holds or change budgets.
+- This amendment supersedes earlier roster, selection, default GM, model
+  comparison and mock playtest instructions throughout the project. Existing
+  profiles, tools and historical records create no development obligations.
 
 Terminology
 - "Game Master (GM)" everywhere: code, docs, schemas and UI.
@@ -1848,8 +1874,8 @@ Terminology
 Runtime and authority
 - Production play with a real AI GM always uses a backend,
   including single-player. Local development, automated tests,
-  offline mechanical testing and the mock GM provider must work
-  without a backend or paid credentials.
+  and mechanical checks must work without a backend or paid
+  credentials. Their results say nothing about GM behavior.
 - The AI GM acts only through a closed, validated set of GM
   commands, like any other command issuer.
 - The authoritative package is named "session" (not
@@ -1940,12 +1966,9 @@ Dice
   to settle.
 
 Roadmap
-- Phase 3 is a text-only AI GM slice comparing supported Haiku and
-  Sonnet models on identical scenarios: latency, time to first
-  streamed narration, total resolution time, input/output tokens,
-  cache effectiveness, cost per creative action, cost per hour,
-  ruling accuracy, personality consistency, creativity, and whether
-  the five GMs differ meaningfully.
+- Phase 3 evaluates Aldric on live Haiku in owner-authorized play.
+  Assess player agency, fair rulings, character continuity, creativity,
+  latency and cost. No other profile or model comparison is required.
 - An early integration test runs two simulated clients against one
   authoritative session (views, simultaneous commands, hidden
   information, rejection, synchronization). Full multiplayer stays
@@ -2018,8 +2041,8 @@ Audience, cost and hosting
   friends; then invited testers; public release later. Basic
   protections before exposing paid AI to remote clients; no
   complex account or subscription system early.
-- Development AI ceiling: USD 50 per month, configurable. Mock
-  provider by default. No paid API use until credentials and
+- Development AI ceiling: USD 50 per month, configurable.
+  Paid calls are off by default. No paid API use until credentials and
   spending authorization are explicitly provided. Configurable
   monthly, daily, per-session and per-request cost limits, request
   frequency and concurrency limits, threshold warnings. TTS and STT
