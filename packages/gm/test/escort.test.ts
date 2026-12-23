@@ -213,6 +213,45 @@ describe('escort requests are read conservatively (ADR 0024 R6 review)', () => {
     t.declare('Thank you for your help, friend.', 'talk', ['guard'], 'hero-1');
   }
 
+  it('keeps unspoken plans out of an authored bluff result and later conversation', async () => {
+    const { t, provider } = table(
+      'aldric',
+      content({
+        interactions: [
+          {
+            id: 'bluff-guard',
+            on: { npc: 'guard' },
+            label: 'Bluff the guard',
+            words: ['bluff'],
+            purpose: 'converse',
+            resolution: { check: { ability: 'charisma', skill: 'deception', dc: 14 } },
+            success: [{ category: 'npc-attitude', npcId: 'guard', attitude: 'friendly' }],
+            text: { success: 'The guard nods.', failure: 'The guard asks for proof.' },
+            provenance: 'homebrew',
+          },
+        ],
+      }),
+    );
+    provider.adjudicateOnce.push(answer({ kind: 'request_check', interactionId: 'bluff-guard' }));
+    const id = t.declare(
+      'I bluff the guard. I promise to stay, but secretly plan to slip away.',
+      'deceive',
+      ['guard'],
+      'hero-1',
+    );
+    await t.settle();
+    expect(t.rollManual(id, 1).outcome).toBe('accepted');
+    await t.settle();
+    expect(provider.narrated).toHaveLength(0);
+    expect(t.narrationFor(id)).toBe('The guard asks for proof.');
+    const next = t.declare('What proof do you need?', 'talk', ['guard'], 'hero-1');
+    await t.settle();
+    const recent = provider.narrated.find((c) => c.adjudicationId === next)?.recent;
+    expect(recent).toContainEqual(
+      expect.objectContaining({ said: '', heard: 'The guard asks for proof.' }),
+    );
+  });
+
   it.each(['available', 'gated', 'check'])(
     'honors an authored invitation when %s',
     async (mode) => {

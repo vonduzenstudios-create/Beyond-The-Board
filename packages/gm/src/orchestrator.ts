@@ -1133,15 +1133,16 @@ export class GmOrchestrator {
       this.config.contextRichness,
     );
     const holder = context.audience;
-    // A closing or authored no-roll result can settle more than the speaker
-    // proposed. Use the confirmed text before considering any earlier draft.
+    // A bluff can include private intentions. Deliver its authored response
+    // without letting a second pass put that information in the NPC's mouth.
     const confirmed =
       context.adventureEnding ||
       (context.interactionText &&
-        !context.roll &&
         !context.unapplied &&
-        context.intent.type === 'talk' &&
-        context.outcomes.some((o) => o.kind === 'state' || o.kind === 'told'));
+        ((context.roll && context.check?.skill === 'deception') ||
+          (!context.roll &&
+            context.intent.type === 'talk' &&
+            context.outcomes.some((o) => o.kind === 'state' || o.kind === 'told'))));
     const held = confirmed ? undefined : this.held.get(adjudicationId);
     this.held.delete(adjudicationId);
     this.declineReasons.delete(adjudicationId);

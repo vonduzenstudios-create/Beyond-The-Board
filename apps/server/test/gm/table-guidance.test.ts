@@ -4,6 +4,7 @@ import {
   adjudicationContext,
   deterministicSummary,
   groundingProblem,
+  narrationContext,
 } from '@btb/gm';
 import { describe, expect, it } from 'vitest';
 import { narrationPrompt, rulingPrompt } from '../../src/gm/prompts';
@@ -57,7 +58,13 @@ describe('running the table with the live provider prompts, offline', () => {
           offer,
           { ...offer, id: 'repair', label: 'Repair the door', purpose: 'operate', grants: [] },
           { ...offer, id: 'old-deal', done: true },
-          { ...offer, id: 'bluff', label: 'Bluff', resolution: { ability: 'charisma', dc: 12 } },
+          {
+            ...offer,
+            id: 'bluff',
+            label: 'Bluff',
+            grants: [],
+            resolution: { ability: 'charisma', skill: 'deception', dc: 12 },
+          },
         ],
       },
     });
@@ -83,6 +90,50 @@ describe('running the table with the live provider prompts, offline', () => {
       { when: 'Bluff', returnExactly: { kind: 'request_check', interactionId: 'bluff' } },
     ]);
     expect(narrationPrompt(narration).turn).not.toContain('authoredActions');
+    expect(prompt.turn).not.toContain('negotiation');
+  });
+
+  it('suggests relevant offer terms only to the adjudicator when discussing price', async () => {
+    const { context, narration } = await ask(play(), 'Can you double the reward?', 'porter');
+    const creatures = context.scene.creatures.map((c) =>
+      c.id === 'porter' && c.mind
+        ? {
+            ...c,
+            mind: {
+              ...c.mind,
+              topics: [
+                { topic: 'work', about: 'What the job pays', truth: 'fact' as const, heard: false },
+                {
+                  topic: 'reward',
+                  truth: 'fact' as const,
+                  heard: false,
+                  disclosure: 'withheld' as const,
+                },
+                {
+                  topic: 'fee',
+                  truth: 'fact' as const,
+                  heard: true,
+                  heardInPrivate: true as const,
+                },
+              ],
+            },
+          }
+        : c,
+    );
+    const prompt = rulingPrompt('adjudication', {
+      ...context,
+      scene: { ...context.scene, creatures },
+    });
+    expect(JSON.parse(prompt.turn) as unknown).toHaveProperty('negotiation.options', [
+      { category: 'tell', npcId: 'porter', topic: 'work', knownBy: 'actor', private: false },
+    ]);
+    expect(narrationPrompt(narration).turn).not.toContain('negotiation');
+    const secret = rulingPrompt('adjudication', {
+      ...context,
+      scene: { ...context.scene, creatures },
+      intent: { ...context.intent, text: 'I whisper about the reward.' },
+    });
+    expect(secret.turn).not.toContain('negotiation');
   });
 
   it('keeps the speaker’s cadence through a follow-up without giving them the adventure or private notes', async () => {
@@ -148,6 +199,47 @@ describe('running the table with the live provider prompts, offline', () => {
     });
     expect(joining.turn).toContain('You agreed to accompany');
     expect(joining.turn).not.toContain('oak-door');
+  });
+
+  it('keeps a repeated public answer with the witness without exposing rejected topics', async () => {
+    const t = play();
+    const { context } = await ask(t, 'How big is this house?', 'porter');
+    const adjudicationId = context.adjudicationId;
+    const record = t.state.adjudications[adjudicationId]!;
+    const repeat = (...topics: string[]) =>
+      narrationContext(
+        t.session.world,
+        t.state,
+        { ...record, text: 'What evidence do you have?' },
+        topics.map((topic, seq) => ({
+          seq,
+          type: 'ConsequenceNotApplied' as const,
+          payload: {
+            adjudicationId,
+            reason: 'CANARY-REASON',
+            consequence: {
+              category: 'tell' as const,
+              npcId: 'porter',
+              topic,
+              knownBy: 'actor' as const,
+              private: false,
+            },
+          },
+        })),
+      );
+    const spoken = repeat('house');
+    expect(spoken).toMatchObject({ unapplied: 1, repeatedTestimony: true });
+    const prompt = narrationPrompt(spoken);
+    expect(prompt.turn).toContain('previouslySaid":["The house has four rooms in a row.');
+    expect(prompt.turn).toContain('distinguish what you can prove');
+    expect(
+      narrationPrompt({ ...spoken, intent: { ...spoken.intent, text: 'Could they go for me?' } })
+        .turn,
+    ).toContain('cannot speak for other people');
+    expect(prompt.turn).not.toMatch(/CANARY-(?:REASON|PRIVATE|PORTER-NOTES)/);
+    const mixed = repeat('house', 'CANARY-WITHHELD');
+    expect(mixed.repeatedTestimony).toBeUndefined();
+    expect(narrationPrompt(mixed).turn).not.toMatch(/previouslySaid|CANARY-(?:REASON|WITHHELD)/);
   });
 
   it('presents a speaker’s statements with one public copy of the same handout', async () => {
@@ -369,6 +461,10 @@ describe('running the table with the live provider prompts, offline', () => {
     expect(t.metrics.map((m) => m.stage)).toEqual(['narration']);
     const scene = first.narration.scene.combat!;
     expect(scene.combatants.filter((c) => c.side === 'foes')).toHaveLength(2);
+    scene.combatants.forEach((c, index) => {
+      if (c.side === 'foes') expect(c.name.endsWith(' · ' + (index + 1))).toBe(true);
+      else expect(c.name).not.toContain(' · ');
+    });
     expect(scene.combatants.filter((c) => c.inReachOf?.includes('Club'))).toHaveLength(1);
     expect(first.text).toMatch(/Club.*reach/i);
     expect(first.text).toMatch(/choose an attack/i);
@@ -398,6 +494,7 @@ describe('running the table with the live provider prompts, offline', () => {
     const answer = await ask(t, 'Did my attack take it down? Can I attack again this turn?');
     expect(t.state.encounter).toEqual(after);
     expect(answer.narration.scene.combat?.yourAttack).toMatchObject({
+      target: scene.combatants.find((c) => c.inReachOf?.includes('Club'))!.name,
       weapon: 'Club',
       hit: true,
       down: true,
@@ -460,6 +557,8 @@ describe('running the table with the live provider prompts, offline', () => {
     expect(check('Your action is still unspent.')).toMatch(/already spent/);
     expect(check('You can still attack.')).toMatch(/already spent/);
     expect(check('You cannot attack again.')).toBeUndefined();
+    expect(check('You missed because yourAttack shows hit: false.')).toMatch(/internal wording/);
+    expect(check('Your attack missed.')).toBeUndefined();
     expect(t.metrics.map((m) => m.stage)).toEqual(['narration', 'narration']);
     const rules = await ask(t, 'Can I split my movement around an attack?');
     const reference = rules.narration.scene.combat?.reference;
@@ -486,6 +585,36 @@ describe('running the table with the live provider prompts, offline', () => {
     expect(t.metrics).toHaveLength(beforeRules);
     expect(t.state.encounter).toEqual(dashed);
     expect(t.errors).toEqual([]);
+  });
+
+  it('keeps SRD alternatives and movement risks separate from available controls', async () => {
+    const t = play();
+    startFight(t);
+    const before = t.state.encounter;
+    const count = t.metrics.length;
+    for (const [text, rules] of [
+      [
+        'Can I shove a foe away instead of stabbing?',
+        /one size larger.*Strength or Dexterity.*push.*5 feet.*Prone.*Shove is not implemented/,
+      ],
+      ['Can I grapple it?', /DC 8.*free hand.*Speed is 0.*Grapple is not implemented/],
+      [
+        'Can I knock it out without killing it?',
+        /melee attack.*1 HP and Unconscious.*no nonlethal/,
+      ],
+      ['Can I end this fight by surrendering?', /both sides agree.*no surrender action/],
+      [
+        'If I back away now, can it hit me as I leave?',
+        /Reaction.*before it leaves.*Opportunity Attacks are not implemented/,
+      ],
+    ] as const) {
+      const result = await ask(t, text);
+      expect(result.narration.scene.combat?.reference?.[0]?.source).toBe('srd-5.2.1');
+      expect(result.text).toMatch(rules);
+      expect(rulingPrompt('adjudication', result.context).turn).toContain('Only Attack and Dash');
+    }
+    expect(t.metrics).toHaveLength(count);
+    expect(t.state.encounter).toEqual(before);
   });
 
   it('keeps Help and Ready out of a prior conversation without spending the action', async () => {
