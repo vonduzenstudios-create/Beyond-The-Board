@@ -296,6 +296,29 @@ it('waits for the confirmed player view before taking another step', () => {
   expect(t.sent).toHaveLength(2);
 });
 
+it('passes a foe miniature click to the same attack choice as the tracker', () => {
+  const { ui } = table(true);
+  const submit = vi.fn();
+  const attack = vi.fn();
+  ui.view.value!.encounter!.combatants.push({
+    creatureId: 'foe',
+    side: 'foes',
+    status: 'fighting',
+    health: 'unhurt',
+  });
+  const board = { pick: () => ({ kind: 'creature', entityId: 'foe' }) };
+  const interaction = new BoardInteraction(
+    board as unknown as TabletopScene['board'],
+    ui,
+    { submit } as unknown as GameClient,
+    vi.fn(),
+    attack,
+  );
+  interaction.select(new Ray());
+  expect(attack).toHaveBeenCalledWith('foe');
+  expect(submit).not.toHaveBeenCalled();
+});
+
 it('moves the sole explorer on a floor click with no preliminary selection', () => {
   const { ui } = table();
   const submit = vi.fn();

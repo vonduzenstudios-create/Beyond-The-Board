@@ -956,6 +956,45 @@ describe('the play view-model', () => {
     });
   });
 
+  it('matches a visible hostile even with unrelated foes before initiative', () => {
+    const { state } = fight();
+    state.creatures[1]!.name = 'Wolf';
+    const attack = () => suggestRoute('I am attacking the rat.', state);
+    expect(attack()).toMatchObject({ kind: 'combat', command: { type: 'StartEncounter' } });
+    state.creatures[2]!.down = true;
+    expect(attack().kind).toBe('intent');
+  });
+
+  it('uses the draft weapon for miniature and tracker clicks without changing the default', () => {
+    const { play, combat, sent } = fight();
+    expect(combat.attackId.value).toBe('blade');
+    play.draft.value = 'I am shooting the rat.';
+    expect(play.route.value).toMatchObject({ fixedWeapon: 'bow' });
+    play.attackFoe('near');
+    expect(sent[0]).toMatchObject({
+      type: 'CombatAttack',
+      payload: { attackId: 'bow', targetId: 'near' },
+    });
+    expect(play.draft.value).toBe('');
+    play.draft.value = 'I shoot slot 2.';
+    play.attackFoe('near');
+    expect(sent).toHaveLength(1);
+    play.attackFoe('far');
+    expect(sent[1]).toMatchObject({
+      type: 'CombatAttack',
+      payload: { attackId: 'bow', targetId: 'far' },
+    });
+    play.draft.value = 'I attack slot 2 with my dagger.';
+    play.attackFoe('near');
+    expect(sent).toHaveLength(2);
+    play.draft.value = '';
+    play.attackFoe('near');
+    expect(sent[2]).toMatchObject({
+      type: 'CombatAttack',
+      payload: { attackId: 'blade', targetId: 'near' },
+    });
+  });
+
   it('starts initiative before combat, attacks a sole matching foe on turn and leaves questions alone', () => {
     const { play, ui, state, encounter, sent } = fight();
     const line = 'I am attacking the rat.';

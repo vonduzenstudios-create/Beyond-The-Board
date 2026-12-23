@@ -279,7 +279,7 @@ export async function bootstrap({
         play.useDoor(objectId);
       else play.toggleTarget(objectId);
     },
-    combat,
+    (targetId) => play.attackFoe(targetId),
   );
   const pointer = new DesktopPointer(canvas, scene.camera, interaction);
   // Your turn in a fight selects your character, so a click on the board moves it.

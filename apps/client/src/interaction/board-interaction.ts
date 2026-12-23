@@ -14,7 +14,7 @@ import {
   type GridCell,
   type GridMap,
 } from '@btb/spatial';
-import type { CombatModel, UiState } from '@btb/ui';
+import type { UiState } from '@btb/ui';
 import { Raycaster, type Ray } from 'three';
 import type { GameClient } from '../net/game-client';
 
@@ -38,7 +38,7 @@ export class BoardInteraction implements PointerIntentHandlers {
     private readonly client: GameClient,
     /** Toggles an object as a target of the action being written (the play model's chips). */
     private readonly toggleTarget: (objectId: string) => void,
-    private readonly combat?: CombatModel,
+    private readonly attackFoe?: (targetId: string) => void,
   ) {
     window.addEventListener('pointermove', (event) => {
       this.pointer = { x: event.clientX, y: event.clientY };
@@ -84,8 +84,8 @@ export class BoardInteraction implements PointerIntentHandlers {
       const foe = view.encounter?.combatants.find(
         (c) => c.creatureId === pick.entityId && c.side === 'foes' && c.status === 'fighting',
       );
-      if (foe && this.combat?.yourTurn.value) {
-        this.combat.attack(foe.creatureId);
+      if (foe && view.encounter?.turn?.yours && !view.encounter.roll && this.attackFoe) {
+        this.attackFoe(foe.creatureId);
         return;
       }
       if (creature?.controlledBy === view.you.playerId) {

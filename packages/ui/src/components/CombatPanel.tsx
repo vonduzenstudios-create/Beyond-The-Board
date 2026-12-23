@@ -118,10 +118,7 @@ export function CombatPanel({
                       (weapon?.name ?? 'weapon') +
                       (problem ? ' · Out of reach' : '')
                     }
-                    onClick={() => {
-                      if (choice || attack) play.declare(choice);
-                      else combat.attack(row.creatureId, chosen);
-                    }}
+                    onClick={() => play.attackFoe(row.creatureId)}
                   >
                     {problem ? 'Too far' : 'Attack'}
                   </button>

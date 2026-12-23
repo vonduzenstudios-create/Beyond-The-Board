@@ -120,7 +120,7 @@ export function combatOrder(
     const subject = attack?.[3];
     const aggression =
       subject &&
-      foes.every(
+      foes.some(
         (c) =>
           ['foe', 'enemy'].includes(subject) ||
           (' ' + c.name.toLowerCase()).endsWith(' ' + subject),

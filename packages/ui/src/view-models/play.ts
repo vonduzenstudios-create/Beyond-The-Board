@@ -49,7 +49,7 @@ export type CommandInput = Command extends infer C
 
 export interface PlayDeps {
   readonly ui: UiState;
-  readonly combat?: Pick<CombatModel, 'attackId'>;
+  readonly combat?: Pick<CombatModel, 'attackId' | 'attack'>;
   readonly submit: (command: CommandInput) => void;
   /** The optional desktop presentation submits exactly the same virtual command. */
   readonly glass?: {
@@ -759,6 +759,8 @@ export interface PlayModel {
   readonly toggleTarget: (id: string) => void;
   readonly useDoor: (id: string, actor?: string, cross?: boolean) => void;
   readonly declare: (target?: TargetChoice) => void;
+  /** Clicking a foe on the board or in initiative completes a pending attack draft. */
+  readonly attackFoe: (targetId: string) => void;
   readonly answer: () => void;
   readonly rollVirtual: () => void;
   readonly rollOnGlass: ReadonlySignal<(() => void) | null>;
@@ -1054,7 +1056,7 @@ export function createPlayModel(deps: PlayDeps): PlayModel {
     return Boolean(current?.you.isHost && current.attention?.phase === 'presenting');
   });
 
-  return {
+  const model: PlayModel = {
     draft,
     chosenIntent,
     chosenTargets,
@@ -1176,6 +1178,27 @@ export function createPlayModel(deps: PlayDeps): PlayModel {
             '.',
         },
       });
+    },
+    attackFoe(targetId) {
+      const order = route.value;
+      if (order.kind === 'combat') {
+        if (order.choices) {
+          const choice = order.choices.find((t) => t.command.payload.targetId === targetId);
+          if (choice) model.declare(choice);
+          else ui.notify('Choose a target matching your attack.');
+          return;
+        }
+        if (order.command?.type === 'CombatAttack') {
+          if (order.command.payload.targetId === targetId) model.declare();
+          else ui.notify('Choose the target named in your attack.');
+          return;
+        }
+        if (!order.command) {
+          ui.notify(order.label);
+          return;
+        }
+      }
+      deps.combat?.attack(targetId);
     },
     declare(target) {
       const text = draft.value.trim();
@@ -1312,6 +1335,7 @@ export function createPlayModel(deps: PlayDeps): PlayModel {
       streaming.value = done && text.length === 0 ? null : { adjudicationId, text };
     },
   };
+  return model;
 }
 
 /** Seconds left until a host-time deadline, never negative. */
