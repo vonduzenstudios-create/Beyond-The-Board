@@ -684,6 +684,22 @@ export function applyEvent(state: SessionState, event: GameEvent): SessionState 
     }
     case 'NarrationDelivered': {
       const p = event.payload;
+      const record = next.adjudications[p.adjudicationId];
+      // Retain only an actual, public exchange. An attempted bluff can contain
+      // a private plan. A failed or cancelled declaration was never testimony.
+      const listener = record?.targetIds[0];
+      const conversation =
+        p.holder.kind === 'party' &&
+        record?.intentType === 'talk' &&
+        record.targetIds.length === 1 &&
+        listener &&
+        next.creatures[listener] &&
+        next.creatures[listener]?.faction !== 'party' &&
+        record.status === 'resolved' &&
+        record.terminal?.reason !== 'declined' &&
+        record.check?.skill !== 'deception'
+          ? { actorId: record.actorId, listenerId: listener, said: record.text }
+          : undefined;
       const narrated = updateRecord(next, p.adjudicationId, (record) => ({
         ...record,
         narrated: true,
@@ -692,7 +708,13 @@ export function applyEvent(state: SessionState, event: GameEvent): SessionState 
         ...narrated,
         chronicle: [
           ...narrated.chronicle,
-          { adjudicationId: p.adjudicationId, text: p.text, holder: p.holder, seq: event.seq },
+          {
+            adjudicationId: p.adjudicationId,
+            text: p.text,
+            holder: p.holder,
+            seq: event.seq,
+            ...(conversation ? { conversation } : {}),
+          },
         ].slice(-CHRONICLE_KEPT),
       };
     }

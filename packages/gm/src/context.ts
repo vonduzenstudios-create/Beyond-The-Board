@@ -445,6 +445,8 @@ export interface AdjudicationContext {
    * heard back. The current action continues it.
    */
   readonly recent: readonly Exchange[];
+  /** Player claims to this listener, never an independent source of world facts. */
+  readonly playerStatements?: readonly string[];
   /**
    * Present on a retry: why this stage's earlier answers were rejected, with legal alternatives.
    * Strict validation stands; fix the answer, do not repeat it.
@@ -483,6 +485,37 @@ export interface InterpretationContext extends AdjudicationContext {
 }
 
 const RECENT_KEPT = 6;
+
+/** Preserve concrete statements beyond the short rolling exchange window. Scope
+ * by both participants and take no evidence from another NPC's or the GM's prose. */
+export function conversationMemory(state: SessionState, current: AdjudicationRecord) {
+  if (current.intentType !== 'talk' || current.targetIds.length !== 1) return {};
+  const statements: string[] = [];
+  let remaining = 1800;
+  for (let i = state.chronicle.length - 1; i >= 0 && statements.length < 12; i--) {
+    const entry = state.chronicle[i]!;
+    const speech = entry.conversation;
+    if (
+      !speech ||
+      entry.holder.kind !== 'party' ||
+      entry.adjudicationId === current.id ||
+      speech.actorId !== current.actorId ||
+      speech.listenerId !== current.targetIds[0]
+    )
+      continue;
+    // Keep declarations, including the opening of a multi-sentence question.
+    // A later "did I promise you X?" is not a replacement for an earlier promise.
+    const words = speech.said
+      .split(/(?<=[.!?])\s+/)
+      .filter((s) => !s.endsWith('?'))
+      .join(' ')
+      .trim();
+    if (!words || words.length > remaining || statements.includes(words)) continue;
+    statements.unshift(words);
+    remaining -= words.length;
+  }
+  return statements.length ? { playerStatements: statements } : {};
+}
 
 /** The last turns of the party's conversation, from the chronicle and the records still kept. */
 export function recentConversation(
@@ -1235,6 +1268,7 @@ export function retrieveContext(
       interactions,
     },
     known: knownThings(world, state, actor.entityId),
+    ...conversationMemory(state, record),
     recent: recentConversation(world, state, record.id),
   };
   // Every declared value is in the context, so every one is in the basis (ADR 0024; R4 scopes it).

@@ -106,7 +106,9 @@ export function CombatPanel({ combat }: { readonly combat: CombatModel }) {
             </div>
           )}
           <p class="combat__hint">
-            Click a foe on the board (or Attack above) to attack. Click a square to move.
+            {turn?.actionUsed
+              ? 'Action spent. Click a square to move or end your turn.'
+              : 'Click a square to move. Choose Attack or type “I attack the nearest foe”, “Dash” or “End turn”.'}
           </p>
           <div class="combat__buttons">
             <button

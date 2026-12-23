@@ -150,6 +150,40 @@ describe('running the table with the live provider prompts, offline', () => {
     expect(secret.turn).not.toContain('negotiation');
   });
 
+  it('offers only freely shared outdoor facts to the adjudicator for an alternative lead', async () => {
+    const { context } = await ask(play(), 'Can we start outside?', 'porter');
+    const topic = { topic: 'courtyard', heard: false, truth: 'fact' as const };
+    const creatures = context.scene.creatures.map((c) =>
+      c.id === 'porter' && c.mind
+        ? {
+            ...c,
+            mind: {
+              ...c.mind,
+              topics: [
+                topic,
+                { ...topic, topic: 'yard', disclosure: 'withheld' as const },
+                { ...topic, topic: 'alley', heardInPrivate: true as const },
+                { ...topic, topic: 'street', heard: true },
+                { ...topic, topic: 'attic' },
+              ],
+            },
+          }
+        : c,
+    );
+    const prompt = (text: string) =>
+      rulingPrompt('adjudication', {
+        ...context,
+        scene: { ...context.scene, creatures },
+        intent: { ...context.intent, text },
+      }).turn;
+    expect(JSON.parse(prompt('Can we start outside?')) as unknown).toHaveProperty(
+      'observations.options',
+      [{ category: 'tell', npcId: 'porter', topic: 'courtyard', knownBy: 'actor', private: false }],
+    );
+    expect(prompt('I whisper, can we start outside?')).not.toContain('observations');
+    expect(prompt('Can we start upstairs?')).not.toContain('observations');
+  });
+
   it('keeps the speaker’s cadence through a follow-up without giving them the adventure or private notes', async () => {
     const t = play();
     const first = await ask(t, 'How big is this house?', 'porter');
@@ -243,9 +277,18 @@ describe('running the table with the live provider prompts, offline', () => {
       );
     const spoken = repeat('house');
     expect(spoken).toMatchObject({ unapplied: 1, repeatedTestimony: true });
+    expect(spoken.recalledLines).toEqual(['The house has four rooms in a row.']);
     const prompt = narrationPrompt(spoken);
     expect(prompt.turn).toContain('previouslySaid":["The house has four rooms in a row.');
     expect(prompt.turn).toContain('distinguish what you can prove');
+    const followUp = narrationPrompt({
+      ...spoken,
+      intent: { ...spoken.intent, text: 'How many rooms again?' },
+    });
+    expect(JSON.parse(followUp.turn) as unknown).toMatchObject({
+      recalledLines: ['The house has four rooms in a row.'],
+      delivery: expect.stringContaining('just the relevant sentence') as unknown,
+    });
     expect(
       narrationPrompt({ ...spoken, intent: { ...spoken.intent, text: 'Could they go for me?' } })
         .turn,
@@ -253,7 +296,41 @@ describe('running the table with the live provider prompts, offline', () => {
     expect(prompt.turn).not.toMatch(/CANARY-(?:REASON|PRIVATE|PORTER-NOTES)/);
     const mixed = repeat('house', 'CANARY-WITHHELD');
     expect(mixed.repeatedTestimony).toBeUndefined();
+    expect(mixed.recalledLines).toBeUndefined();
     expect(narrationPrompt(mixed).turn).not.toMatch(/previouslySaid|CANARY-(?:REASON|WITHHELD)/);
+  });
+
+  it('uses only the listener’s player statements on recall without ruling on a new fact', async () => {
+    const t = play();
+    await ask(t, 'Call me Sparrow.', 'porter');
+    await ask(t, 'I changed my mind. Call me Robin instead.', 'porter');
+    const before = t.metrics.length;
+    const answer = await ask(
+      t,
+      'What name did I give you? What did I promise to bring you?',
+      'porter',
+    );
+    expect(t.metrics.slice(before).map((m) => m.stage)).toEqual(['narration']);
+    expect(answer.narration.outcomes).toEqual([]);
+    const prompt = narrationPrompt(answer.narration);
+    expect(JSON.parse(prompt.turn) as unknown).toHaveProperty('playerStatements', [
+      'Call me Sparrow.',
+      'I changed my mind. Call me Robin instead.',
+    ]);
+    expect(prompt.turn).toContain('Recall the player');
+    const general = narrationPrompt({
+      ...answer.narration,
+      interactionText: 'The gate opens.',
+      recent: [
+        { actor: 'Hero', said: 'Call me Hawk.', heard: 'Hello.' },
+        { actor: 'Hero', said: 'Call me Robin instead.', heard: 'Hello.', sameListener: true },
+      ],
+    });
+    expect(general.turn).not.toContain('Hawk');
+    expect(general.turn).toContain('Robin');
+    const count = t.metrics.length;
+    await ask(t, 'What name did I give you? I hand over the key.', 'porter');
+    expect(t.metrics.slice(count).map((m) => m.stage)).toContain('adjudication');
   });
 
   it('presents a speaker’s statements with one public copy of the same handout', async () => {
@@ -372,6 +449,47 @@ describe('running the table with the live provider prompts, offline', () => {
     ).toBe('accepted');
     return characterId;
   }
+
+  it('reports only the completed public fight on a follow-up and never turns a stop into victory', async () => {
+    const t = play(true);
+    const characterId = startFight(t);
+    const turnId = t.state.encounter!.turn!.turnId;
+    expect(
+      t.player({
+        type: 'CombatAttack',
+        payload: { characterId, turnId, targetId: 'brute-2', attackId: 'club' },
+      }).outcome,
+    ).toBe('accepted');
+    expect(
+      t.player({
+        type: 'RollCombat',
+        payload: {
+          characterId,
+          rollId: t.state.encounter!.roll!.rollId,
+          input: { method: 'manual', dice: [{ sides: 20, value: 1 }] },
+        },
+      }).outcome,
+    ).toBe('accepted');
+    expect(
+      t.player({ type: 'EndEncounter', payload: { encounterId: 'house-fight' } }).outcome,
+    ).toBe('accepted');
+    const before = t.metrics.length;
+    const id = t.declare('Did we win? What should I do next?', 'improvise', [], characterId);
+    await t.settle();
+    const entry = t.diagnostics.find((d) => d.kind === 'narration' && d.adjudicationId === id);
+    if (entry?.kind !== 'narration') throw Error('No fight summary');
+    expect(t.metrics.slice(before).map((m) => m.stage)).toEqual(['narration']);
+    expect(entry.context.lastFight).toEqual({
+      name: 'House fight',
+      outcome: 'stopped',
+      lastAttack: { weapon: 'Club', hit: false },
+    });
+    const hint = narrationPrompt(entry.context);
+    expect(hint.turn).toContain('Stopped means no decision');
+    expect(hint.turn).not.toMatch(/unseen|brute-2|\btargetId\b/);
+    expect(deterministicSummary(entry.context)).toContain('without a decision');
+    expect(t.state.encounter).toBeNull();
+  });
 
   it('keeps visible door state and combat information when a listener answers a question', async () => {
     const t = play();

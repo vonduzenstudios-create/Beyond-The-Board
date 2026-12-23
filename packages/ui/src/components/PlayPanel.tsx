@@ -272,7 +272,8 @@ function ActionEntry({
     }
   };
   const chosen = new Set(play.targetIds.value);
-  const route = play.route.value.kind;
+  const suggested = play.route.value;
+  const route = suggested.kind;
   return (
     <form
       class="play__entry-form"
@@ -310,11 +311,13 @@ function ActionEntry({
           <details class="play__intent">
             <summary>
               Action ·{' '}
-              {route === 'intent'
-                ? INTENT_LABELS[play.intentType.value]
-                : route === 'look'
-                  ? 'Look around'
-                  : 'Move'}
+              {suggested.kind === 'combat'
+                ? suggested.label
+                : route === 'intent'
+                  ? INTENT_LABELS[play.intentType.value]
+                  : route === 'look'
+                    ? 'Look around'
+                    : 'Move'}
             </summary>
             <div class="play__chips" role="group" aria-label="Kind of action">
               <button

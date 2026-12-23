@@ -830,6 +830,117 @@ describe('the play view-model', () => {
     );
   });
 
+  it('sends explicit combat orders to the current turn, using visible slots and the requested weapon', () => {
+    const current = view({
+      encounter: {
+        encounterId: 'fight',
+        name: 'Fight',
+        round: 1,
+        combatants: ['hero', 'bones', 'warden', 'other'].map((creatureId, i) => ({
+          creatureId,
+          side: i % 2 ? 'foes' : 'party',
+          status: 'fighting',
+          health: 'unhurt',
+        })),
+        turn: {
+          creatureId: 'hero',
+          turnId: 42,
+          yours: true,
+          actionUsed: false,
+          movementLeftFeet: 25,
+        },
+        roll: null,
+        attacks: [
+          {
+            attackId: 'knife',
+            name: 'Dagger',
+            attackBonus: 4,
+            damage: '1d4',
+            damageType: 'piercing',
+            type: 'melee',
+          },
+          {
+            attackId: 'bow',
+            name: 'Shortbow',
+            attackBonus: 4,
+            damage: '1d6',
+            damageType: 'piercing',
+            type: 'ranged',
+          },
+        ],
+      },
+    });
+    for (const c of current.creatures) c.size = 'medium';
+    current.creatures.push({
+      ...current.creatures[2]!,
+      entityId: 'other',
+      position: { x: 900, y: 0, z: 360 },
+    });
+    const { model, sent, ui } = setup(current);
+    const issue = (text: string) => {
+      model.draft.value = text;
+      model.declare();
+    };
+    const turn = { characterId: 'hero', turnId: 42 };
+    issue('I attack the nearest bones with my dagger.');
+    issue('I shoot the restless bones · 2!');
+    issue('I attack slot 4 with my dagger.');
+    issue('I Dash.');
+    issue('I end my turn.');
+    expect(sent).toEqual([
+      { type: 'CombatAttack', payload: { ...turn, targetId: 'other', attackId: 'knife' } },
+      { type: 'CombatAttack', payload: { ...turn, targetId: 'bones', attackId: 'bow' } },
+      { type: 'CombatAttack', payload: { ...turn, targetId: 'other', attackId: 'knife' } },
+      { type: 'CombatDash', payload: turn },
+      { type: 'EndTurn', payload: turn },
+    ]);
+    const selected = suggestRoute('Attack the nearest foe', current, 'bow');
+    expect(selected).toMatchObject({
+      kind: 'combat',
+      command: { payload: { targetId: 'other', attackId: 'bow' } },
+    });
+    for (const text of ['I shoot the bones.', 'I shoot slot 3.', 'I attack slot 4 with my wand.']) {
+      issue(text);
+      expect(model.draft.value).toBe(text);
+    }
+    const encounter = current.encounter!;
+    ui.view.value = {
+      ...current,
+      encounter: { ...encounter, turn: { ...encounter.turn!, actionUsed: true } },
+    };
+    issue('Dash');
+    issue('I shoot slot 2');
+    ui.view.value = {
+      ...current,
+      encounter: { ...encounter, turn: { ...encounter.turn!, yours: false } },
+    };
+    issue('End turn');
+    expect(sent).toHaveLength(5);
+    for (const text of [
+      'Can I shoot the bones?',
+      'I attack if it moves.',
+      'I attack slot 2 and then Dash.',
+      'I do not attack.',
+      'I say “End turn”.',
+    ]) {
+      expect(suggestRoute(text, current).kind).not.toBe('combat');
+    }
+    ui.view.value = current;
+    model.chosenRoute.value = 'intent';
+    issue('I shoot slot 2');
+    expect(sent.at(-1)?.type).toBe('DeclareIntent');
+    const free = view();
+    free.creatures[2]!.faction = 'hostile';
+    expect(suggestRoute('Roll initiative.', free)).toMatchObject({
+      command: { type: 'StartEncounter', payload: { characterId: 'hero' } },
+    });
+    expect(suggestIntent('Did we win? What should I do next?', free, 'warden')).toEqual({
+      intentType: 'improvise',
+      targetIds: [],
+    });
+    expect(suggestRoute('End turn', free).kind).not.toBe('combat');
+  });
+
   it('routes tactical questions to the GM, preserving named listeners and action declarations', () => {
     const fight = view({
       encounter: {

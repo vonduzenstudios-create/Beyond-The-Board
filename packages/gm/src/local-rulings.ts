@@ -64,6 +64,7 @@ import type { AdjudicationDecisionInput } from './decisions';
 export interface LocalRuling {
   readonly rule:
     | 'combat-question'
+    | 'recall-question'
     | 'lead-question'
     | 'invitation'
     | 'look'
@@ -979,6 +980,27 @@ export function localRuling(
             .replace(/^[, ]+/, '')
             .trim()
         : text.trim();
+    // A request to repeat the player's words cannot disclose a new topic or
+    // commit a deal. Only match complete questions, not an attached action.
+    const parts = request
+      .split(/[?]+/)
+      .map((s) => s.trim())
+      .filter(Boolean);
+    if (
+      record.intentType === 'talk' &&
+      parts.length &&
+      !target.effects.includes('knocked-out') &&
+      parts.every((s) =>
+        /^(?:what name did i give you|what did i (?:ask you to call me|promise(?: to bring)? you|tell you my name was)|do you (?:know|remember) what i promised(?: [\p{L}'-]+)?|did i tell you that|do you remember my name)$/u.test(
+          s,
+        ),
+      )
+    ) {
+      return {
+        rule: 'recall-question',
+        decision: { kind: 'resolve_without_roll', purpose: 'question', consequences: [] },
+      };
+    }
     const status =
       /^are you (?:coming with (?:me|us)|joining (?:me|us|my party|our party))[?.!]?$/.test(
         request,
