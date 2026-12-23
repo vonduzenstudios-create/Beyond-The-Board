@@ -1,5 +1,5 @@
 import type { Interaction, InteractiveObject } from '@btb/content';
-import { isSurroundingsQuestion, roomRequestDetails } from '@btb/core';
+import { isCombatQuestion, isSurroundingsQuestion, roomRequestDetails } from '@btb/core';
 import { objectBlocksPassage, type ActionPurpose, type ConsequenceInput } from '@btb/rules';
 import {
   shownName,
@@ -58,6 +58,7 @@ import type { AdjudicationDecisionInput } from './decisions';
 
 export interface LocalRuling {
   readonly rule:
+    | 'combat-question'
     | 'invitation'
     | 'look'
     | 'mechanism'
@@ -933,6 +934,24 @@ export function localRuling(
   if (!actor) return undefined;
   const text = lower(`${record.text} ${record.clarification?.answer ?? ''}`);
   const aimsAtCreature = record.targetIds.some((id) => state.creatures[id] !== undefined);
+
+  // A tactical question never spends an action or lets a model attempt a combat change.
+  // The narrator answers from the projected fight after the empty ruling is committed.
+  if (
+    state.encounter?.locationId === actor.locationId &&
+    record.intentType === 'talk' &&
+    !record.targetIds.length &&
+    isCombatQuestion(record.text)
+  ) {
+    return {
+      rule: 'combat-question',
+      decision: {
+        kind: 'resolve_without_roll',
+        purpose: 'question',
+        consequences: [],
+      },
+    };
+  }
 
   // A status question never starts an escort. A direct invitation can only cite
   // an available authored invitation, including its check and all side effects.

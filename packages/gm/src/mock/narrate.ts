@@ -2,6 +2,7 @@ import { attitudeRank, type Consequence } from '@btb/rules';
 import type { Condition } from '@btb/content';
 import type { InterpretationContext } from '../context';
 import {
+  combatGuidance,
   handoutPointer,
   outcomeLine,
   type NarratedOutcome,
@@ -16,6 +17,8 @@ import { fill, pick, voiceFor, type Voice } from './voices';
  * context, so it can say nothing the recipients may not know.
  */
 export function mockNarration(context: NarrationContext, notes: MockNotes = {}): string {
+  const guidance = combatGuidance(context);
+  if (guidance) return guidance;
   const recall = notes.recall;
   const voice = voiceFor(context.gm);
   const seed = `${context.gm.id}:${context.adjudicationId}`;

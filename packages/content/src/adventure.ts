@@ -132,6 +132,8 @@ export const NpcSchema = z.object({
   movedBy: z.string().trim().min(1).max(400).optional(),
   /** Server-only (R4): sample lines in their own voice. */
   voice: z.array(z.string().trim().min(1).max(200)).max(4).default([]),
+  /** Public manner of speech for narration. No motives, knowledge, plot facts or sample lines. */
+  speechStyle: z.string().trim().min(1).max(220).optional(),
 });
 export type Npc = z.infer<typeof NpcSchema>;
 

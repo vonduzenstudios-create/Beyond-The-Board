@@ -4,5 +4,6 @@ export * from './result';
 export * from './rng';
 export * from './units';
 export * from './surroundings';
+export * from './combat-questions';
 export * from './terminology';
 export * from './versioning';

@@ -1202,7 +1202,8 @@ export class GmOrchestrator {
       !context.interactionText &&
       context.outcomes.every((o) => o.kind === 'discovery' && o.handouts?.length);
     const silent =
-      this.config.directDialogue && ((source === 'held' && held?.routine) || writtenOnly);
+      (this.config.directDialogue || this.config.skipRoutinePacing) &&
+      ((source === 'held' && held?.routine) || writtenOnly);
     const delay = silent ? 0 : readingTimeMs(text, this.config.pacing);
     await sleep(this.clock, Math.max(0, delay - elapsed));
     this.submit({

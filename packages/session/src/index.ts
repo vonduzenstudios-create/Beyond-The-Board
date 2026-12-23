@@ -59,7 +59,7 @@ export {
 export { AudienceSchema, RecordedEventSchema, type Audience, type RecordedEvent } from './audience';
 export { checkInvariants } from './invariants';
 export { dueTimers, nextDeadline } from './timers';
-export { projectEventFor } from './projection';
+export { encounterView, projectEventFor } from './projection';
 export {
   creatureFootprint,
   currentMap,

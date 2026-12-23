@@ -311,7 +311,12 @@ export function projectForPlayer(
  * The fight as one player sees it (ADR 0035): the party's side with exact Hit Points and Armor
  * Class, foes only as hurt as they look (Bloodied is half or fewer, SRD 5.2.1 p. 16).
  */
-function encounterView(world: SessionWorld, state: SessionState, playerId: string): EncounterView {
+/** Shared player projection. Only call while an encounter is active. */
+export function encounterView(
+  world: SessionWorld,
+  state: SessionState,
+  playerId: string,
+): EncounterView {
   const encounter = state.encounter!;
   const byId = new Map(encounter.combatants.map((c) => [c.creatureId, c]));
   const ordered =

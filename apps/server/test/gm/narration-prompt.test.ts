@@ -2,6 +2,7 @@ import { loadContent, type RawContent } from '@btb/content';
 import { knowledgeRawContent } from '@btb/content/testing';
 import {
   MockGmProvider,
+  memorySpendStore,
   Playtest,
   type AdjudicationContext,
   type NarrationContext,
@@ -11,6 +12,11 @@ import {
 import { describe, expect, it } from 'vitest';
 import { narrationPrompt } from '../../src/gm/prompts';
 import { realContent } from './fake-api';
+import { ServerGm } from '../../src/gm/runtime';
+import { DEFAULT_GM_CONFIG_PATH, loadGmConfig } from '../../src/gm/config';
+import { realClock } from '../../src/gm/clock';
+import { startGameServer } from '../../src/server';
+import { fixtureSetup, selectGm, tempSessionDir, TestClient } from '../helpers';
 
 /**
  * What a live narrator receives (PR 52 review): an NPC's spoken words reach it, the topic key an
@@ -55,6 +61,59 @@ function content() {
 }
 
 describe('live narration prompts carry spoken words, not topic keys', () => {
+  it('lets the live profile play a whole conversation even with a single confirmed tell', async () => {
+    const loaded = loadGmConfig(DEFAULT_GM_CONFIG_PATH);
+    if (!loaded.ok) throw new Error(loaded.problems.join('\n'));
+    const provider = new Recording({});
+    provider.scripted.push({
+      kind: 'resolve_without_roll',
+      purpose: 'converse',
+      consequences: [{ category: 'tell', npcId: 'guard', topic: LABEL, knownBy: 'party' }],
+    });
+    const gm = new ServerGm({
+      config: loaded.config,
+      initialProfile: 'haiku',
+      clock: realClock,
+      unavailable: {},
+      spend: memorySpendStore(),
+      paidProvider: () => provider,
+    });
+    const server = await startGameServer({
+      content: content(),
+      sessionDir: tempSessionDir(),
+      newSession: fixtureSetup,
+      port: 0,
+      gm,
+      log: () => undefined,
+    });
+    try {
+      const host = await TestClient.connect(server.port, 'host');
+      try {
+        await host.next('welcome');
+        host.send(selectGm('magnus', 'gm-1'));
+        expect(await host.result('gm-1')).toMatchObject({ outcome: 'accepted' });
+        const text = 'Where were you, and why do you look so tired?';
+        host.send({
+          id: 'ask',
+          type: 'DeclareIntent',
+          payload: { actorId: 'hero-1', intentType: 'talk', targetIds: ['guard'], text },
+        });
+        expect(await host.result('ask')).toMatchObject({ outcome: 'accepted' });
+        await host.next('narration', (m) => m.done);
+        expect(provider.narrated).toHaveLength(1);
+        expect(provider.narrated[0]).toMatchObject({
+          intent: { text },
+          outcomes: [{ kind: 'told', text: SPOKEN }],
+        });
+        expect(narrationPrompt(provider.narrated[0]!).turn).not.toContain(LABEL);
+      } finally {
+        await host.close();
+      }
+    } finally {
+      await server.close();
+    }
+  });
+
   it('keeps the label out of every narration turn while the words survive', async () => {
     for (const knownBy of ['party', 'actor'] as const) {
       const provider = new Recording();

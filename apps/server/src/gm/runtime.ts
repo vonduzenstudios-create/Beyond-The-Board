@@ -153,7 +153,13 @@ export class ServerGm {
       clock: this.options.clock,
       spend: this.ledger,
       responses: this.responses,
-      config: { ...this.options.config.orchestrator, directDialogue: true },
+      // A confirmed topic may answer just one part of a conversation. Let live GMs
+      // play the whole reply from the safe, committed facts, even on a single tell.
+      config: {
+        ...this.options.config.orchestrator,
+        directDialogue: this.options.config.profiles[this.profileId]!.provider === 'mock',
+        skipRoutinePacing: true,
+      },
       onError: (error, where) =>
         this.log(`[gm] ${where}: ${error instanceof Error ? error.message : String(error)}`),
       onMetric: (metric) => {

@@ -1,5 +1,6 @@
 import {
   addressedListeners,
+  isCombatQuestion,
   isSurroundingsQuestion,
   splitRoomRequest,
   roomRequestDetails,
@@ -503,6 +504,13 @@ export function suggestIntent(
     .replace(/^\/me\s+/, '')
     .trim();
   const details = roomRequestDetails(lower);
+  if (view.encounter && isCombatQuestion(lower)) {
+    const listeners = addressedListeners(
+      lower,
+      targetsIn(view).filter((t) => t.kind === 'creature'),
+    );
+    if (!listeners?.length) return { intentType: 'talk', targetIds: [] };
+  }
   const followUp = splitRoomRequest(lower)?.followUp;
   const subject = followUp ?? details ?? lower;
   const said = new Set(words(subject));

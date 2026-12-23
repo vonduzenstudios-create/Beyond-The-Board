@@ -31,6 +31,23 @@ const normalise = (text: string) =>
   text.replace(/[“”]/g, '"').replace(/[‘’]/g, "'").replace(/\s+/g, ' ').trim();
 
 describe('The Ratcatcher module', () => {
+  it('gives every speaking role a distinct public delivery and private direction', () => {
+    const speakers = content()
+      .adventures.get('ratcatcher')!
+      .placements.flatMap(({ npc }) => (npc?.knows.length ? [npc] : []));
+    expect(speakers.length).toBeGreaterThanOrEqual(9);
+    const styles = new Set<string>();
+    for (const speaker of speakers) {
+      expect(speaker.goals.length).toBeGreaterThan(0);
+      expect(speaker.voice.length).toBeGreaterThan(0);
+      expect(speaker.limits).toBeTruthy();
+      expect(speaker.speechStyle).toBeTruthy();
+      for (const word of SECRET_WORDS)
+        expect(speaker.speechStyle!.toLowerCase()).not.toContain(word.toLowerCase());
+      styles.add(speaker.speechStyle!);
+    }
+    expect(styles.size).toBe(speakers.length);
+  });
   it('lets the player choose Tamsin or a level 3 demonstration character (slice S3)', () => {
     const hero = content()
       .adventures.get('ratcatcher')

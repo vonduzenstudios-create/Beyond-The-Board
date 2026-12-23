@@ -1,4 +1,5 @@
 import type { InteractiveObject } from '@btb/content';
+import { isCombatQuestion } from '@btb/core';
 import type { GameEvent, Holder } from '@btb/protocol';
 import { objectBlocksPassage } from '@btb/rules';
 import {
@@ -66,6 +67,21 @@ export function groundingProblem(
   const prose = text.toLowerCase().replace(/[’']/g, "'");
   const actor = state.creatures[record.actorId];
   if (!actor) return undefined;
+  // Catch a stale answer after Dash or an attack before it reaches chat or speech.
+  // A general SRD explanation may mention either action, so reject only direct offers.
+  const turn = state.encounter?.turn;
+  if (
+    turn?.creatureId === record.actorId &&
+    turn.actionUsed &&
+    record.intentType === 'talk' &&
+    !record.targetIds.length &&
+    isCombatQuestion(record.text) &&
+    /\b(?:your action (?:is |remains )(?:still )?(?:unspent|unused|available)|you (?:still )?(?:can|may) (?:still )?(?:attack|dash|take (?:the |an? )?(?:attack|dash) action))\b/.test(
+      prose,
+    )
+  ) {
+    return 'It offers an action already spent this turn.';
+  }
   const opened = new Set(
     outcomes.flatMap((event) =>
       event.type === 'ObjectStateChanged' && !objectBlocksPassage(event.payload.to)

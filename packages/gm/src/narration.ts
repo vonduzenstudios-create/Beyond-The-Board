@@ -1,4 +1,5 @@
 import type { GameEvent, Holder } from '@btb/protocol';
+import { isCombatQuestion } from '@btb/core';
 import { adventurePrimer, npcTopic, SHORTHAND_OBJECTIVE_ID } from '@btb/content';
 import {
   ABILITY_NAMES,
@@ -30,6 +31,7 @@ import {
 import type { Pacing } from './config';
 import { estimateTokens } from './tokens';
 import {
+  combatScene,
   creatureName,
   possessionFields,
   personaOf,
@@ -41,6 +43,7 @@ import {
   type Exchange,
   type GmPersona,
   type SceneRoom,
+  type SceneCombat,
 } from './context';
 
 /**
@@ -130,6 +133,7 @@ export interface NarrationContext {
     readonly locationName: string;
     /** The actor's room as the party sees it now. Engine facts outrank earlier prose. */
     readonly room: SceneRoom | null;
+    readonly combat?: SceneCombat;
     /**
      * Who is there to speak: what anyone can see of them, their visible attitude, and where they
      * are. A creature not `inRoom` is elsewhere: it stays there and cannot see this room.
@@ -144,6 +148,7 @@ export interface NarrationContext {
       description?: string;
       /** The table already met it in an earlier turn: let it speak and act, do not re-describe it. */
       introduced?: true;
+      speechStyle?: string;
       attitude?: Attitude;
       /** Conditions on it now ("knocked-out", "fleeing" and the like). */
       effects: string[];
@@ -161,6 +166,10 @@ export interface NarrationContext {
       id: string;
       name: string;
       state: ObjectState;
+      kind?: 'feature' | 'door';
+      fixed?: true;
+      /** Visible appearance, with the current state taking precedence. */
+      looksLike?: string;
       inRoom: boolean;
       regionNames: string[];
       /** Who carries it now; a carried object is with them, not where it was found. */
@@ -171,6 +180,8 @@ export interface NarrationContext {
   readonly known: readonly { readonly title: string; readonly text: string }[];
   /** Party objectives this action completed, recorded by the engine (ADR 0023, ADR 0024). */
   readonly objectivesCompleted: readonly string[];
+  /** Only open objectives already in the player view, without completion conditions. */
+  readonly openObjectives?: readonly { text: string; optional: boolean }[];
   /** The authored ending this action reached, if it reached one (ADR 0024). */
   readonly adventureEnding: string | null;
   /**
@@ -521,6 +532,16 @@ export function narrationContext(
     const creature = carrier ? state.creatures[carrier] : undefined;
     return creature ? { carriedBy: nameOf(creature.entityId) } : {};
   };
+  const speech = (id: string) => {
+    if (richness !== 'full' || disguiseHolds(world, state, id, holders)) return {};
+    const speechStyle = world.adventure.placements.find((p) => p.entityId === id)?.npc?.speechStyle;
+    return speechStyle ? { speechStyle } : {};
+  };
+  const openObjectives = state.endingId
+    ? []
+    : world.objectives
+        .filter((o) => o.visibility === 'party' && !state.objectivesCompleted.includes(o.id))
+        .map(({ text, optional }) => ({ text, optional }));
   return {
     adjudicationId: record.id,
     gm: personaOf(profile),
@@ -566,9 +587,11 @@ export function narrationContext(
     scene: {
       locationName: world.locations.get(record.locationId)?.definition.name ?? record.locationId,
       room: actor ? sceneRoom(world, state, actor.entityId) : null,
+      ...combatScene(world, state, record),
       creatures: visibleCreatures.map((creature) => ({
         id: creature.entityId,
         name: nameOf(creature.entityId),
+        ...speech(creature.entityId),
         // A creature seen through this turn is described anew: the table has met only its
         // disguise (ADR 0024, R5).
         ...(introduced.has(creature.entityId) && !unmasked.has(creature.entityId)
@@ -589,6 +612,11 @@ export function narrationContext(
         id: object.id,
         name: object.name,
         state: state.objects[object.id]?.state ?? object.state,
+        kind: object.place.kind,
+        ...(object.fixed ? { fixed: true as const } : {}),
+        looksLike:
+          object.stateDescriptions[state.objects[object.id]?.state ?? object.state] ??
+          object.description,
         inRoom: inRoom(objectRegionIds(world, object)),
         regionNames: objectRegionIds(world, object).map((id) =>
           regionNameOf(world, object.locationId, id),
@@ -599,6 +627,10 @@ export function narrationContext(
     known,
     // Completion is an engine fact recorded once (ADR 0023), never inferred from a state change.
     objectivesCompleted,
+    // Referee leads are not a speaker's knowledge. Never prime a listener with a quest log.
+    ...(openObjectives.length && !record.targetIds.some((id) => state.creatures[id])
+      ? { openObjectives }
+      : {}),
     adventureEnding,
     ...(interactionText !== undefined ? { interactionText } : {}),
     recent: recentConversation(world, state, record.id),
@@ -731,6 +763,8 @@ export function rollLine(context: NarrationContext): string | undefined {
  * available. Built only from the narration context, so it is always safe to show.
  */
 export function deterministicSummary(context: NarrationContext): string {
+  const guidance = combatGuidance(context);
+  if (guidance) return guidance;
   const lines: string[] = [];
   if (context.ending.reason === 'declined') {
     lines.push(context.declineReason ?? context.ending.notice);
@@ -764,6 +798,45 @@ export function deterministicSummary(context: NarrationContext): string {
     );
   }
   return lines.join(' ');
+}
+
+/** Free GM and narration fallback for a question addressed to the referee (ADR 0035). */
+export function combatGuidance(context: NarrationContext): string | undefined {
+  const {
+    intent,
+    scene: { combat },
+  } = context;
+  if (
+    !combat ||
+    intent.type !== 'talk' ||
+    intent.targetIds.length ||
+    context.ending.status !== 'resolved' ||
+    context.outcomes.length ||
+    context.roll ||
+    context.unapplied ||
+    !isCombatQuestion(intent.text)
+  )
+    return undefined;
+  const rules = combat.reference
+    ?.map(
+      ({ rule, implementation }) =>
+        `SRD 5.2.1 — ${rule}${implementation ? ' ' + implementation : ''}`,
+    )
+    .join(' ');
+  const turn = combat.turn;
+  const prefix = rules ? rules + ' ' : '';
+  if (!turn) return prefix + 'Wait for your turn to move or take an action.';
+  if (!turn.actorTurn)
+    return prefix + `It is ${turn.name}’s turn. You can still talk while you wait.`;
+  const actions = turn.actionUsed
+    ? 'You have used your action.'
+    : combat.attacks.length
+      ? 'You can choose an attack and a target, or Dash for extra movement.'
+      : 'You can Dash for extra movement.';
+  return (
+    prefix +
+    `Round ${combat.round}. It is your turn with ${turn.movementLeftFeet} feet of movement left. ${actions} Choose End turn when you are done.`
+  );
 }
 
 /** How long presentation should hold attention for a text, once it is complete. */
