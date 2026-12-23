@@ -124,18 +124,20 @@ export function CombatPanel({ combat }: { readonly combat: CombatModel }) {
           </div>
         </div>
       )}
-      {combat.isHost.value && (
-        <button
-          type="button"
-          class="button button--small button--ghost combat__stop"
-          onClick={combat.stop}
-        >
-          Stop the fight
-        </button>
-      )}
-      <p class="combat__rules">
-        Mock combat: Attack and Dash only. No death saves, conditions, spells or reactions yet.
-      </p>
+      <div class="combat__footer">
+        {combat.isHost.value && (
+          <button
+            type="button"
+            class="button button--small button--ghost combat__stop"
+            onClick={combat.stop}
+          >
+            Stop the fight
+          </button>
+        )}
+        <p class="combat__rules">
+          Mock combat: Attack and Dash only. No death saves, conditions, spells or reactions yet.
+        </p>
+      </div>
     </section>
   );
 }

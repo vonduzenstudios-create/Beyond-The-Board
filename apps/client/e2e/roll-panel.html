@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Roll panel test</title>
+  </head>
+  <body>
+    <div id="app"><div id="ui"></div></div>
+    <script type="module">
+      // Neutral views for roll-panel.e2e.mjs. Vite development only.
+      import '@btb/ui/styles.css';
+      import '@preact/signals';
+      import { h, render } from 'preact';
+      import {
+        createCombatModel,
+        createHandoutReader,
+        createPlayModel,
+        createUiState,
+        PlayPanel,
+      } from '@btb/ui';
+      import { demoView } from '../src/dev/handouts/views';
+
+      const ui = createUiState();
+      ui.connection.value = 'connected';
+      const base = demoView('roll-panel', []);
+      const combatants = ['hero', 'ally', 'guard', 'scout'].map((creatureId, i) => ({
+        creatureId,
+        side: i < 2 ? 'party' : 'foes',
+        initiative: 17 - i,
+        status: 'fighting',
+        health: 'unhurt',
+      }));
+      const attack = {
+        kind: 'attack',
+        rollId: 2,
+        creatureId: 'hero',
+        yours: true,
+        targetId: 'guard',
+        attackName: 'Shortbow',
+        deadlineAt: Date.now() + 120000,
+        request: {
+          purpose: 'attack',
+          terms: [{ count: 2, sides: 20, keep: { which: 'lowest', count: 1 } }],
+          edges: [{ effect: 'disadvantage', label: 'Ranged attack with a foe within 5 ft' }],
+          modifiers: [
+            { label: 'Dexterity modifier', value: 3 },
+            { label: 'Proficiency Bonus (weapon proficiency)', value: 2 },
+          ],
+        },
+      };
+      const initiative = {
+        ...attack,
+        kind: 'initiative',
+        rollId: 1,
+        request: { purpose: 'initiative', terms: [{ count: 1, sides: 20 }], modifiers: [] },
+      };
+      function show(roll) {
+        ui.view.value = {
+          ...base,
+          creatures: combatants.map(({ creatureId }, i) => ({
+            entityId: creatureId,
+            name: creatureId === 'guard' ? 'Courtyard guard' : creatureId,
+            controlledBy: i === 0 ? 'host' : undefined,
+            position: { x: 300, y: 0, z: 300 },
+          })),
+          encounter: {
+            encounterId: 'demo',
+            name: 'The courtyard',
+            round: 1,
+            combatants,
+            turn: {
+              turnId: 1,
+              creatureId: 'hero',
+              yours: true,
+              movementLeftFeet: 30,
+              actionUsed: false,
+            },
+            attacks: [
+              {
+                attackId: 'bow',
+                name: 'Shortbow',
+                type: 'ranged',
+                attackBonus: 5,
+                damage: '1d6 + 3 piercing',
+              },
+            ],
+            roll,
+          },
+          transcript: Array.from({ length: 16 }, (_, i) => ({ ...base.transcript[0], seq: i + 1 })),
+        };
+      }
+      const submit = (command) => show(command.type === 'CombatAttack' ? attack : null);
+      const play = createPlayModel({
+        ui,
+        submit,
+        hostNow: Date.now,
+        glass: { available: () => true, submit },
+      });
+      show(initiative);
+      render(
+        h(PlayPanel, {
+          ui,
+          play,
+          combat: createCombatModel({ ui, submit }),
+          handouts: createHandoutReader(),
+        }),
+        document.getElementById('ui'),
+      );
+    </script>
+  </body>
+</html>

@@ -620,9 +620,6 @@ summary:focus-visible {
 .play__entry .badge {
   margin-right: 0.4rem;
 }
-.play__end {
-  height: 0;
-}
 .play__empty,
 .play__small,
 .play__hint {
@@ -825,6 +822,7 @@ summary:focus-visible {
 }
 .roll {
   padding: 0.6rem;
+  scroll-margin-block: 0.6rem;
   border: 1px solid var(--accent);
   border-radius: 10px;
   background: rgba(224, 178, 60, 0.08);
@@ -897,7 +895,7 @@ summary:focus-visible {
   border-color: var(--accent);
 }
 .roll__problem {
-  min-height: 1.2em;
+  min-height: 1lh;
   margin: 0;
   color: var(--warn);
   font-size: 0.84rem;
@@ -1266,6 +1264,49 @@ summary:focus-visible {
 }
 .combat__stop {
   align-self: flex-start;
+  flex-shrink: 0;
+}
+.combat__footer {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+/* Keep roll choices and the countdown together on short desktop displays. */
+@media (max-height: 54rem) {
+  .play:has(.combat) {
+    gap: 0.35rem;
+    padding-block: 0.55rem;
+  }
+  .combat {
+    gap: 0.25rem;
+    padding-block: 0.45rem;
+  }
+  .combat__row {
+    padding-block: 0.1rem;
+  }
+  .play:has(.roll) .play__log {
+    min-height: 5.5rem;
+  }
+  .roll {
+    gap: 0.3rem;
+  }
+  .roll__manual {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+  .roll__slots {
+    flex: 1 1 auto;
+  }
+  .roll__slot {
+    flex-direction: row;
+    gap: 0.45rem;
+  }
+  .roll__problem {
+    order: 1;
+    flex-basis: 100%;
+  }
 }
 
 .gm-card:disabled {

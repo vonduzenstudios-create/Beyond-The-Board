@@ -376,6 +376,15 @@ chat entry and no replay. Repeat with **Esc**. Keep screenshots local.
 during playback, a failed load, a late load, the kept dice and 100. `octagon.test.ts` covers the
 eight walls, collisions and forced settles. `portal-controls.test.ts` checks camera restoration.
 
+**Combat panel on short screens (#124)**
+
+With Playwright and Chromium installed, run `node apps/client/e2e/roll-panel.e2e.mjs`.
+It starts a temporary loopback server and uses neutral views. At 1280×720 and 1280×600 it
+checks the bounds of the prompt before a click can scroll the buttons into view. It also
+checks keyboard focus, validation, switching dice methods and following the latest result
+without losing a player's place in the log. On Pages, check the countdown and both roll
+buttons at normal browser zoom during the first fight.
+
 One-time setup by the owner: **Settings → Pages → Build and deployment → Source: GitHub Actions**.
 
 Pages serves HTTPS, which WebXR accepts as a secure context, so a headset can open the URL directly
