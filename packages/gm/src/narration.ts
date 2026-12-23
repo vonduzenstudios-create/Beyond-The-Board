@@ -805,9 +805,9 @@ export function deterministicSummary(context: NarrationContext): string {
 export function refereeQuestion(context: NarrationContext): 'lead' | 'combat' | undefined {
   const { intent, scene } = context;
   if (
-    intent.targetIds.length ||
-    context.ending.status !== 'resolved' ||
     context.outcomes.length ||
+    context.ending.status !== 'resolved' ||
+    intent.targetIds.length ||
     context.roll ||
     context.interactionText ||
     context.unapplied ||
