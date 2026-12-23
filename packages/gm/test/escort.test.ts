@@ -1,5 +1,5 @@
 import { loadContent, type ContentBundle } from '@btb/content';
-import { escortRawContent } from '@btb/content/testing';
+import { escortAdventureData, escortRawContent } from '@btb/content/testing';
 import { describe, expect, it } from 'vitest';
 import {
   deterministicSummary,
@@ -14,7 +14,7 @@ import {
 } from '../src';
 import { regionIdsOf } from '@btb/session';
 import { GM_IDS, realContent } from './content';
-import { answer, ScriptedProvider } from './scripted';
+import { answer, says, ScriptedProvider } from './scripted';
 
 /**
  * ADR 0024 §2 R6 through the orchestrator with the mock GM and all five real GM profiles, on the
@@ -212,6 +212,42 @@ describe('escort requests are read conservatively (ADR 0024 R6 review)', () => {
     );
     t.declare('Thank you for your help, friend.', 'talk', ['guard'], 'hero-1');
   }
+
+  it.each([true, false])(
+    'checks the full counterproposal reply before delivery (terms present = %s)',
+    async (include) => {
+      const terms = 'Bring a letter and I will let you through.';
+      const placements = escortAdventureData().placements as Record<string, unknown>[];
+      const guard = placements.find((p) => p.entityId === 'guard')!;
+      guard.npc = { ...(guard.npc as object), knows: [{ topic: 'my offer', text: terms }] };
+      const { t, provider } = table('aldric', content({ placements }));
+      provider.adjudicateOnce.push(
+        answer({
+          kind: 'resolve_without_roll',
+          purpose: 'converse',
+          consequences: [
+            {
+              category: 'tell',
+              npcId: 'guard',
+              topic: 'my offer',
+              knownBy: 'party',
+              private: false,
+            },
+          ],
+        }),
+      );
+      const line = include
+        ? 'I cannot take that. ' + terms
+        : 'I have another idea. Bring a horse instead.';
+      provider.narrateOnce.push(says(line));
+      const id = t.declare('What if I bring food instead?', 'talk', ['guard'], 'hero-1');
+      await t.settle();
+      expect(t.narrationFor(id)).toContain(terms);
+      expect(t.narrationFor(id)).not.toContain('another idea');
+      expect(t.metrics.some((m) => m.outcome === 'ungrounded')).toBe(!include);
+      if (include) expect(t.narrationFor(id)).toBe(line);
+    },
+  );
 
   it('keeps unspoken plans out of an authored bluff result and later conversation', async () => {
     const { t, provider } = table(

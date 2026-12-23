@@ -1,4 +1,4 @@
-import { isObservation, refereeQuestion } from '@btb/gm';
+import { isObservation, negotiationSubject, refereeQuestion } from '@btb/gm';
 import type {
   AdjudicationContext,
   InterpretationContext,
@@ -196,13 +196,9 @@ export function rulingPrompt(
   const { progress, ...adventureFixed } = adventure;
   // A counterproposal may be the first question about an offer. Give the
   // adjudicator the matching tell shape. Only validated effects reach narration.
-  const price = /\b(?:pay(?:s|ment)?|pric(?:e|ing)|reward|fees?|wages?)\b/i;
+  const subject = negotiationSubject(intent.text);
   const listener =
-    stage === 'adjudication' &&
-    intent.type === 'talk' &&
-    intent.targetIds.length === 1 &&
-    !/\b(?:whisper|privately|secretly|in private)\b/i.test(intent.text) &&
-    price.test(intent.text)
+    stage === 'adjudication' && intent.type === 'talk' && intent.targetIds.length === 1 && subject
       ? turn.scene.creatures.find((c) => c.id === intent.targetIds[0] && c.inRoom)
       : undefined;
   const terms = listener?.mind?.topics
@@ -210,7 +206,7 @@ export function rulingPrompt(
       (t) =>
         !t.heard &&
         (!t.disclosure || t.disclosure === 'free') &&
-        price.test(t.topic + ' ' + (t.about ?? '')),
+        subject?.test(t.topic + ' ' + (t.about ?? '')),
     )
     .map(({ topic }) => ({
       category: 'tell',
@@ -276,7 +272,7 @@ export function rulingPrompt(
           ? {
               negotiation: {
                 instruction:
-                  'For a question about pay, including a proposed change, include the relevant freely offered terms below in consequences even when the answer to the change is no. The speaker cannot quote an offer otherwise. Respect willingness and privacy. Do not add anything to a committed interaction.',
+                  'For a question or counterproposal, include the relevant freely offered terms below in consequences even when the answer to the change is no. The speaker cannot explain what they want otherwise. Respect willingness and privacy. Never commit a deal for a hypothetical. Do not add anything to a committed interaction.',
                 options: terms,
               },
             }
@@ -319,6 +315,8 @@ function delivery(context: NarrationContext): string | undefined {
 function speakerDelivery(context: NarrationContext, joining: boolean) {
   if (joining)
     return 'You agreed to accompany the player. Confirm in a single short sentence in your voice, then stop. No warning, equipment, actions or travel.';
+  if (negotiationSubject(context.intent.text) && context.outcomes.some((o) => o.kind === 'told'))
+    return 'Respond to the proposed change in one short sentence in character. Then copy the entire text of each confirmed line word for word inside the same quotation, even if longer than four sentences. Those are your terms. No additional conditions or promises.';
   if (
     /\b(?:proof|evidence|theory|confess(?:ed)?|witness|you (?:see|saw)|how do you know)\b/i.test(
       context.intent.text,

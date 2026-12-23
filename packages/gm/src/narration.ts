@@ -713,6 +713,25 @@ export function checkLabel(check: { ability: Ability; skill?: Skill }): string {
     : ABILITY_NAMES[check.ability];
 }
 
+/** Match price questions separately from proposals to change the terms of a bargain. */
+export function negotiationSubject(text: string): RegExp | undefined {
+  if (/\b(?:whisper|privately|secretly|in private)\b/i.test(text)) return;
+  const price = /\b(?:pay(?:s|ment)?|pric(?:e|ing)|reward|fees?|wages?)\b/i;
+  if (price.test(text)) return price;
+  const bargain = /\b(?:bargain|offer|terms|counteroffer|deal|what it would take)\b/i;
+  if (
+    bargain.test(text) ||
+    /\b(?:what would it take|what if .+ instead|won['’]t promise)\b/i.test(text)
+  )
+    return bargain;
+  return;
+}
+
+/** Never replace a confirmed offer with a different price or release condition. */
+export function omitsTerms(context: NarrationContext, prose: string): boolean {
+  return context.outcomes.some((o) => o.kind === 'told' && !says(prose.slice(0, 4000), o.text));
+}
+
 /** Whether `text` already says all of `clue`: the same words, ignoring case and punctuation. */
 function says(text: string, clue: string): boolean {
   const plain = (value: string) =>

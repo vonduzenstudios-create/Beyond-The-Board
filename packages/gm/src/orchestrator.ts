@@ -41,6 +41,8 @@ import {
   deterministicSummary,
   narrationContext,
   narrationReport,
+  negotiationSubject,
+  omitsTerms,
   outcomeEvents,
   readingTimeMs,
   type NarrationContext,
@@ -1151,8 +1153,16 @@ export class GmOrchestrator {
       (context.ending.reason === 'declined' || context.ending.status !== 'resolved');
 
     const shownAt = this.clock.now();
+    const offer =
+      context.intent.type === 'talk' &&
+      !context.roll &&
+      !context.interactionText &&
+      negotiationSubject(context.intent.text) !== undefined &&
+      context.outcomes.some((o) => o.kind === 'told');
     const ungrounded = (prose: string): string | undefined =>
-      groundingProblem(this.port.world, this.port.state(), record, prose, events, holder);
+      offer && omitsTerms(context, prose)
+        ? 'It drops or changes the confirmed offer.'
+        : groundingProblem(this.port.world, this.port.state(), record, prose, events, holder);
     const heldProblem = held ? ungrounded(held.text) : undefined;
     if (held && heldProblem) {
       // A combined reply that contradicts the engine is not shown (docs/AI_GM_SPEC.md).
@@ -1204,7 +1214,7 @@ export class GmOrchestrator {
       // Streamed prose is checked sentence by sentence before anyone reads or hears it, so what
       // was shown is exactly what is committed (chat, replay and speech agree).
       source = 'model';
-      text = await this.streamFromProvider(context, holder, ungrounded, report);
+      text = await this.streamFromProvider(context, holder, ungrounded, report, offer);
     }
     this.onDiagnostic({ kind: 'narration', adjudicationId, source, report, context, text });
     this.port.streamNarration(adjudicationId, holder, '', true);
@@ -1244,6 +1254,7 @@ export class GmOrchestrator {
     holder: Holder,
     ungrounded: (prose: string) => string | undefined,
     report: ContextReport,
+    offer: boolean,
   ): Promise<string> {
     const adjudicationId = context.adjudicationId;
     const key = `adj:${adjudicationId}:narration:1`;
@@ -1276,7 +1287,7 @@ export class GmOrchestrator {
       context.scene.creatures.some(
         (c) => c.id === context.intent.targetIds[0] && c.publicRole && c.inRoom,
       );
-    const gate = new SentenceGate(ungrounded, holdOffer || shortReply);
+    const gate = new SentenceGate(ungrounded, offer || holdOffer || shortReply);
     const show = (piece: string): void => {
       if (piece.length === 0) return;
       firstShownMs ??= this.clock.now() - startedAt;

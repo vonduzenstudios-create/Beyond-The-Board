@@ -93,7 +93,7 @@ describe('running the table with the live provider prompts, offline', () => {
     expect(prompt.turn).not.toContain('negotiation');
   });
 
-  it('suggests relevant offer terms only to the adjudicator when discussing price', async () => {
+  it('suggests relevant terms only to the adjudicator for prices and counterproposals', async () => {
     const { context, narration } = await ask(play(), 'Can you double the reward?', 'porter');
     const creatures = context.scene.creatures.map((c) =>
       c.id === 'porter' && c.mind
@@ -103,6 +103,12 @@ describe('running the table with the live provider prompts, offline', () => {
               ...c.mind,
               topics: [
                 { topic: 'work', about: 'What the job pays', truth: 'fact' as const, heard: false },
+                {
+                  topic: 'my offer',
+                  about: 'What it takes to pass',
+                  truth: 'fact' as const,
+                  heard: false,
+                },
                 {
                   topic: 'reward',
                   truth: 'fact' as const,
@@ -128,6 +134,14 @@ describe('running the table with the live provider prompts, offline', () => {
       { category: 'tell', npcId: 'porter', topic: 'work', knownBy: 'actor', private: false },
     ]);
     expect(narrationPrompt(narration).turn).not.toContain('negotiation');
+    const trade = rulingPrompt('adjudication', {
+      ...context,
+      scene: { ...context.scene, creatures },
+      intent: { ...context.intent, text: 'What if I bring supplies instead?' },
+    });
+    expect(JSON.parse(trade.turn) as unknown).toHaveProperty('negotiation.options', [
+      { category: 'tell', npcId: 'porter', topic: 'my offer', knownBy: 'actor', private: false },
+    ]);
     const secret = rulingPrompt('adjudication', {
       ...context,
       scene: { ...context.scene, creatures },
