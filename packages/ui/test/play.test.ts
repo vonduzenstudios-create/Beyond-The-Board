@@ -807,6 +807,42 @@ describe('the play view-model', () => {
     });
   });
 
+  it('routes tactical questions to the GM, preserving named listeners and action declarations', () => {
+    const fight = view({
+      encounter: {
+        encounterId: 'fight',
+        name: 'Fight',
+        round: 1,
+        combatants: [],
+        turn: null,
+        roll: null,
+        attacks: [],
+      },
+    });
+    for (const question of [
+      'Whose turn is it?',
+      'What can I do?',
+      'How far can I move?',
+      'Can I still attack the restless bones?',
+      'Do I have any movement left?',
+      'GM, how does Dash work?',
+      'What does Disengage do?',
+      'Can I split movement around my attack?',
+      'Why do I have disadvantage?',
+      'Does talking cost an action?',
+    ]) {
+      expect(suggestIntent(question, fight, 'warden'), question).toEqual({
+        intentType: 'talk',
+        targetIds: [],
+      });
+    }
+    expect(suggestIntent('Tobin, what can I do?', fight).targetIds).toEqual(['warden']);
+    expect(suggestIntent('What can I do for you?', fight, 'warden').targetIds).toEqual(['warden']);
+    expect(suggestIntent('What can I do, Tobin?', fight).targetIds).toEqual(['warden']);
+    expect(suggestIntent('I attack the restless bones.', fight).targetIds).toContain('bones');
+    expect(suggestIntent('What can I do?', view(), 'warden').targetIds).toEqual(['warden']);
+  });
+
   it('keeps chat movement drafts until an owned combat turn can be named', () => {
     const encounter = {
       encounterId: 'fight',

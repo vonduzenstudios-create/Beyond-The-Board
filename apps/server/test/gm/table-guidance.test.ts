@@ -1,0 +1,153 @@
+import {
+  MockGmProvider,
+  Playtest,
+  adjudicationContext,
+  deterministicSummary,
+  groundingProblem,
+} from '@btb/gm';
+import { describe, expect, it } from 'vitest';
+import { narrationPrompt, rulingPrompt } from '../../src/gm/prompts';
+import { tableFixture } from './table-fixture';
+import { realContent } from './fake-api';
+
+function play() {
+  return new Playtest({
+    content: { ...tableFixture(), gameMasters: realContent().gameMasters },
+    gameMasterId: 'aldric',
+    adventureId: 'test-rooms',
+    characterIds: ['hero-1'],
+    provider: new MockGmProvider({}),
+  });
+}
+
+async function ask(t: Playtest, text: string, target?: string) {
+  const id = t.declare(text, 'talk', target ? [target] : [], 'hero-1');
+  const { context } = adjudicationContext(
+    t.session.world,
+    t.state,
+    t.state.adjudications[id]!,
+    1,
+    'C',
+  );
+  await t.settle();
+  const entry = t.diagnostics.find((d) => d.kind === 'narration' && d.adjudicationId === id);
+  if (entry?.kind !== 'narration') throw new Error('Missing narration');
+  return { context, narration: entry.context, text: t.narrationFor(id) };
+}
+
+describe('running the table with the live provider prompts, offline', () => {
+  it('keeps the speaker’s cadence through a follow-up without giving them the adventure or private notes', async () => {
+    const t = play();
+    const first = await ask(t, 'How big is this house?', 'porter');
+    const next = await ask(t, 'And how do you like working here?', 'porter');
+    const ruling = rulingPrompt('adjudication', next.context);
+    expect(ruling.turn).toContain('CANARY-PRIVATE-GOAL');
+    expect(ruling.instructions).toContain('each freely shared relevant topic');
+    for (const turn of [ruling.turn, narrationPrompt(next.narration).turn]) {
+      expect(turn.indexOf('And how do you like working here?')).toBeGreaterThan(
+        turn.indexOf('How big is this house?'),
+      );
+    }
+    for (const { narration } of [first, next]) {
+      const prompt = narrationPrompt(narration);
+      expect(prompt.turn).toContain('Dry and weary');
+      expect(prompt.turn).not.toMatch(
+        /CANARY-PRIVATE|CANARY-PORTER-NOTES|CANARY-SCRIBE|Reach the cell/,
+      );
+      expect(prompt.turn).toContain('Answer every question');
+      expect(narration.scene.combat).toBeUndefined();
+    }
+    expect(next.narration.recent).toContainEqual(
+      expect.objectContaining({ said: 'How big is this house?' }),
+    );
+  });
+
+  it('grounds a room answer in visible detail and an open player objective', async () => {
+    const t = play();
+    t.declare('What is the oak door like?', 'improvise', ['oak-door'], 'hero-1');
+    await t.settle();
+    const entry = t.diagnostics.find((d) => d.kind === 'narration');
+    if (entry?.kind !== 'narration') throw new Error('Missing narration');
+    const prompt = narrationPrompt(entry.context);
+    expect(prompt.turn).toContain('A heavy oak door.');
+    const scene = (JSON.parse(prompt.turn) as { scene: { objects: Array<{ id: string }> } }).scene;
+    expect(scene.objects.find((o) => o.id === 'bench')).not.toHaveProperty('state');
+    expect(scene.objects.find((o) => o.id === 'oak-door')).toMatchObject({
+      kind: 'door',
+      state: 'open',
+    });
+    expect(prompt.turn).toContain('Lamplight spills in from the study.');
+    expect(prompt.turn).toContain('Reach the cell.');
+    expect(prompt.turn).not.toMatch(/completeWhen|CANARY-BRIEFING|CANARY-COT|CANARY-STUDY-GMNOTES/);
+    expect(prompt.instructions).toContain('concrete next opportunity');
+  });
+
+  it('answers before and after Dash from the projected fight, without rolling or spending the turn', async () => {
+    const t = play();
+    const characterId = 'hero-1';
+    expect(t.player({ type: 'StartEncounter', payload: { characterId } }).outcome).toBe('accepted');
+    const rollId = t.state.encounter!.roll!.rollId;
+    expect(
+      t.player({
+        type: 'RollCombat',
+        payload: {
+          characterId,
+          rollId,
+          input: { method: 'manual', dice: [{ sides: 20, value: 20 }] },
+        },
+      }).outcome,
+    ).toBe('accepted');
+    const before = t.state.encounter!;
+    const first = await ask(t, 'Whose turn is it and what can I do?');
+    expect(t.state.encounter).toEqual(before);
+    expect(first.context.scene.combat).toEqual(first.narration.scene.combat);
+    const combat = first.narration.scene.combat!;
+    expect(combat.turn).toMatchObject({ actorTurn: true, actionUsed: false, movementLeftFeet: 30 });
+    expect(combat.attacks).toEqual([{ name: 'Club', type: 'melee', reachFeet: 5 }]);
+    expect(combat.combatants).toHaveLength(2);
+    expect(JSON.stringify(combat)).not.toMatch(
+      /unseen|armorClass|hitPoints|attackId|attackBonus|turnId/,
+    );
+    expect(first.text).toContain('Dash');
+    expect(
+      t.player({ type: 'CombatDash', payload: { characterId, turnId: before.turn!.turnId } })
+        .outcome,
+    ).toBe('accepted');
+    const dashed = t.state.encounter;
+    const next = await ask(t, 'Can I still attack?');
+    expect(t.state.encounter).toEqual(dashed);
+    expect(next.narration.scene.combat).toMatchObject({
+      attacks: [],
+      turn: { actionUsed: true, movementLeftFeet: 60 },
+    });
+    const prompt = narrationPrompt(next.narration);
+    expect(prompt.instructions).toContain('no attack or Dash remains');
+    expect(prompt.turn).toContain('"actionUsed":true');
+    expect(prompt.turn).not.toMatch(/Porter|Whose turn|recent|openObjectives/);
+    expect(next.text).toMatch(/60 feet.*used your action/);
+    expect(deterministicSummary(next.narration)).toBe(next.text);
+    const check = (line: string) =>
+      groundingProblem(
+        t.session.world,
+        t.state,
+        t.state.adjudications[next.context.adjudicationId]!,
+        line,
+      );
+    expect(check('Your action is still unspent.')).toMatch(/already spent/);
+    expect(check('You can still attack.')).toMatch(/already spent/);
+    expect(check('You cannot attack again.')).toBeUndefined();
+    expect(t.metrics.map((m) => m.stage)).toEqual(['narration', 'narration']);
+    const rules = await ask(t, 'Can I split my movement around an attack?');
+    const reference = rules.narration.scene.combat?.reference;
+    expect(reference).toHaveLength(1);
+    expect(reference?.[0]?.source).toBe('srd-5.2.1');
+    expect(reference?.[0]?.rule).toMatch(/split movement.*Speed/);
+    const dodge = await ask(t, 'Can I Dodge?');
+    expect(dodge.text).toMatch(/Disadvantage.*Dodge is not implemented/);
+    expect(dodge.context.scene.combat?.reference).toEqual(dodge.narration.scene.combat?.reference);
+    const speech = await ask(t, 'Does talking cost an action?');
+    expect(speech.text).toMatch(/persuasion costs an action.*permits dialogue/);
+    expect(t.state.encounter).toEqual(dashed);
+    expect(t.errors).toEqual([]);
+  });
+});

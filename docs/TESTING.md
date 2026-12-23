@@ -367,6 +367,23 @@ Keep the files local. Never use a hosted invitation or a paid provider for this 
    (#115). An exact click on the occupied space must still fail. Record the revision,
    input method, errors and the outcome. Verify Pages for the merged commit before reporting.
 
+**GM questions and combat (#128)**
+
+In the free session, finish rolling Initiative. On your turn ask “Whose turn is it and what
+can I do?” with no listener selected. Check the name, remaining movement and action against
+the panel. Ask “Can I Dodge?” and check the reply distinguishes the
+[SRD 5.2.1 combat rules and Rules Glossary](https://media.dndbeyond.com/compendium-images/srd/5.2/SRD_CC_v5.2.1.pdf)
+from the [actions this build supports](decisions/0035-minimal-combat.md). Dash, then ask
+“Can I still attack?” Expect the extra movement and spent action. No question should change
+initiative, spend movement, pick a target, require a roll or end the turn.
+
+The server tests use a neutral house and an offline provider. They check an NPC's follow-up,
+visible objects and public leads, a single confirmed fact in a longer conversation, hidden
+foes and the prompts on either side of Dash. A live profile can use a separate narration
+call for a single confirmed fact. It receives the NPC's public speaking style and authorized
+words. Keep motives, voice examples and private knowledge out of that field. The free
+playtest still uses scripted dialogue. Automated checks never need an API key.
+
 **Optional desktop throws (#76)**
 
 Use the same free scripted session. Close any handout. At an initiative prompt on foot, check

@@ -1,4 +1,6 @@
 import { withoutStalePossessions } from './possession-prose';
+import { combatReference } from './combat-reference';
+import { isCombatQuestion } from '@btb/core';
 import {
   adventurePrimer,
   primerIsPublic,
@@ -49,6 +51,7 @@ import {
   observerOf,
   distanceFeet,
   effectiveSettings,
+  encounterView,
   isCreatureVisibleToParty,
   isObjectVisibleToParty,
   visiblePossessions,
@@ -131,6 +134,7 @@ export interface SceneCreature {
   readonly name: string;
   readonly kind: 'party' | 'npc';
   readonly description: string;
+  readonly speechStyle?: string;
   readonly attitude?: Attitude;
   readonly effects: readonly TemporaryEffect[];
   readonly distanceFeet: number;
@@ -422,6 +426,7 @@ export interface AdjudicationContext {
     readonly locationName: string;
     /** The actor's room. Engine facts here outrank anything earlier prose said. */
     readonly room: SceneRoom | null;
+    readonly combat?: SceneCombat;
     readonly creatures: readonly SceneCreature[];
     readonly objects: readonly SceneObject[];
     readonly secrets: readonly SceneSecret[];
@@ -536,6 +541,54 @@ export function creatureName(
 ): string {
   return shownName(world, state, creature, holders);
 }
+
+/** Use exactly the table's visibility and turn ownership. Never send raw encounter state,
+ * attack ids, hidden turns, foe statistics or encounter triggers to the narrator (ADR 0035). */
+export function combatScene(world: SessionWorld, state: SessionState, record: AdjudicationRecord) {
+  const { actorId } = record;
+  const actor = state.creatures[actorId];
+  if (!actor?.controlledBy || state.encounter?.locationId !== actor.locationId) return {};
+  const view = encounterView(world, state, actor.controlledBy);
+  const name = (id: string) => {
+    const creature = state.creatures[id];
+    return creature ? shownName(world, state, creature) : 'Combatant';
+  };
+  const turn = view.turn;
+  const acting = turn?.creatureId === actorId && turn.yours && !view.roll;
+  return {
+    combat: {
+      round: view.round,
+      ...(record.intentType === 'talk' && !record.targetIds.length && isCombatQuestion(record.text)
+        ? { reference: combatReference(record.text) }
+        : {}),
+      combatants: view.combatants.map(({ creatureId, side, status, health }) => ({
+        name: name(creatureId),
+        side,
+        status,
+        health,
+      })),
+      turn: turn
+        ? {
+            name: name(turn.creatureId),
+            actorTurn: acting,
+            movementLeftFeet: turn.movementLeftFeet,
+            actionUsed: turn.actionUsed,
+          }
+        : null,
+      attacks:
+        acting && !turn.actionUsed
+          ? view.attacks.map(({ name, type, reachFeet, range }) => ({
+              name,
+              type,
+              ...(reachFeet !== undefined ? { reachFeet } : {}),
+              ...(range ? { range } : {}),
+            }))
+          : [],
+    },
+  };
+}
+
+export type SceneCombat = NonNullable<ReturnType<typeof combatScene>['combat']>;
 
 function regionNames(world: SessionWorld, creature: CreatureRecord): string[] {
   const location = world.locations.get(creature.locationId);
@@ -811,6 +864,9 @@ export function retrieveContext(
       name: creatureName(world, state, creature),
       kind: creature.faction === 'party' ? 'party' : 'npc',
       description: shownDescription(world, state, creature),
+      ...(options.richness === 'full' && !disguise && placement?.npc?.speechStyle
+        ? { speechStyle: placement.npc.speechStyle }
+        : {}),
       ...(disguise
         ? {
             disguise: {
@@ -1065,6 +1121,7 @@ export function retrieveContext(
       locationId: actor.locationId,
       locationName: location?.definition.name ?? actor.locationId,
       room: gmRoom(world, state, actor.entityId),
+      ...combatScene(world, state, record),
       creatures,
       objects,
       secrets,
@@ -1452,7 +1509,7 @@ export function leanContext<T extends RulingBase>(context: T): T {
     scene: {
       ...context.scene,
       room: context.scene.room ? room : null,
-      creatures: context.scene.creatures.map((creature) =>
+      creatures: context.scene.creatures.map(({ speechStyle: _style, ...creature }) =>
         creature.mind
           ? {
               ...creature,
