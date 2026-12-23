@@ -2,12 +2,12 @@
   "schemaVersion": 2,
   "id": "ratcatcher",
   "title": "The Ratcatcher",
-  "summary": "A rescue beneath the Copper Hen. Mabel paid five silver to get rid of the rats. Two days later the rats are still here, Edmund Pike is missing, and his wife has arrived in her old armor.",
+  "summary": "A rescue beneath the Copper Hen. Two days ago Mabel paid five silver to be rid of the rats. The rats are still here. Edmund Pike, the man she paid, is missing, and his wife has just walked in wearing her old armor.",
   "provenance": "homebrew",
   "startLocationId": "copper-hen",
   "primer": {
     "premise": "Two days ago Edmund Pike, ratcatcher, followed Mabel's cellar rats through a gap into the bricked-up rooms of an old thieves' guild under the Copper Hen. Oswald Crumb, a solitary, well-mannered wererat who lives in the guild's strongroom, tied him to a chair to keep his home secret; he feeds him and will not harm him. Oswald's rats steal Mabel's food because the mill got a terrier. The heart of the adventure is the rescue and a bargain: Oswald wants privacy and a sealed cellar, Edmund wants out, Mabel wants Edmund home and the thefts stopped. A chest in the strongroom is a young mimic. The guild's own mystery (a treasurer who forged the payroll and fled with the fund) is optional and never gates the rescue.",
-    "tone": "Warm, wry small-town rescue. Nobody is evil; several people are frightened or embarrassed. Danger is real but talking usually works better than fighting.",
+    "tone": "Warm, wry, lived-in, told by someone fond of them all. Small details carry the feeling. Nobody is evil; several are frightened or embarrassed. Danger is real, but talking usually works better than fighting.",
     "rules": [
       "Start at supper. Never supply the hero's words, feelings or choices, and never narrate the hero agreeing to a bargain, taking an item or crossing a threshold without a choice.",
       "A feasible plan that already works needs no roll. No roll for conversation, sound deductions or ordinary inspection. Authored DCs stand; for a genuinely new uncertain approach use DC 10, or 15 if difficult.",
@@ -361,7 +361,7 @@
           }
         ]
       },
-      "text": "That night Mabel sets down a lidded pot beside the culvert. The following morning the pot is clean, with a folded napkin tucked through the handle."
+      "text": "That night Mabel sets down a lidded pot beside the culvert and goes back inside without looking round. In the morning the pot is still there. It has been scrubbed cleaner than she ever got it, and there is a folded napkin tucked through the handle."
     },
     {
       "id": "oswald-gone",
@@ -383,7 +383,7 @@
           }
         ]
       },
-      "text": "Below, Oswald's supper has cooled, and the north panel stands open. Bernard noses an empty sleeve."
+      "text": "Below, Oswald's supper has gone cold, and the north panel stands open on the dark. Bernard, whom nobody thought to consult, noses an empty sleeve."
     },
     {
       "id": "oswald-gone-panel-shut",
@@ -402,7 +402,7 @@
           }
         ]
       },
-      "text": "Below, Oswald's supper has cooled. Bernard noses an empty sleeve."
+      "text": "Below, Oswald's supper has gone cold. Bernard, whom nobody thought to consult, noses an empty sleeve."
     },
     {
       "id": "safe-and-settled",
@@ -456,7 +456,7 @@
           }
         ]
       },
-      "text": "Edmund objects to being carried. Hilda sits him on the nearest stool and takes a dry pair of socks out of her breastplate. Mabel turns the job notice over and writes \"Paid\" on the back."
+      "text": "Edmund objects to being carried. He objects to the stool as well, but Hilda sits him down on it and takes a dry pair of socks out of her breastplate, and after that he has no further objections. Mabel turns the job notice over and writes \"Paid\" on the back."
     },
     {
       "id": "saved-still-infested",
@@ -512,7 +512,7 @@
           }
         ]
       },
-      "text": "A sack turns a slow corner behind Mabel while she counts the reward. She puts the last five coins back into her apron."
+      "text": "While Mabel counts out the reward, a sack turns a slow corner behind her and is gone. She doesn't look round. She puts the last five coins back into her apron."
     }
   ],
   "encounters": [

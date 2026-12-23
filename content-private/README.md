@@ -66,6 +66,12 @@ character, Tamsin Reed (D7), not the manuscript's own preset on page 23.
   half are down, and a won or fled fight sets `cellar-rats` to `fled`. Hilda's heal and damage
   reduction, and every other fight, are still out of scope. The rest of the swarm lives in state
   and room lines.
+- **The module's prose is its own.** On the owner's request (2026-12-23) the room text, NPC lines
+  and manner, clues, outcome texts and closing images were rewritten for voice and flavour, so
+  they no longer quote the manuscript. Facts, clues, checks, fees and conditions are the
+  manuscript's. The player slips in `handouts/` stay word for word (a test checks them). In room
+  and NPC text, avoid the names of things not yet found ("stone", "line", "ring", "coins"): the
+  engine's grounding check cuts Game Master prose that repeats them.
 - **The alarm cord does not fire from board movement.** Stepping on it is a matter for the GM's
   next ruling (no trap triggers in the engine yet).
 

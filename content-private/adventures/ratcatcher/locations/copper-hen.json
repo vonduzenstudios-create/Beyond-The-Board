@@ -315,13 +315,13 @@
   "rooms": [
     {
       "regionId": "common-room",
-      "description": "The Copper Hen's common room: a bar faces two long tables, and a square hatch lies in the floor behind the bar. A job notice is pinned on a board beside the door.",
+      "description": "Onions and woodsmoke hang thick in the air. Two long tables run the length of the room, their tops polished by years of elbows, and the bar faces them like a schoolmistress who has heard every excuse. Behind it, set into the floor, is a square hatch. A job notice is pinned to the board beside the door, a little crooked, as if whoever put it up was in a hurry.",
       "gmNotes": "At supper (page 4). Mabel at the bar, Hilda buckling a battered breastplate. Something beneath the floor gives three quick scratches and both women look down. Meals and a safe rest are free. No shop, hidden valuables or combat here. The street door and two front windows are shut but unlatched. Upper lodgings and the kitchen are off the map; there is no secret way from the kitchen.",
       "searchFinds": "Tables, benches, the bar, Mabel's supplies. Nothing hidden and nothing of value here."
     },
     {
       "regionId": "rear-yard",
-      "description": "A muddy rear yard behind the inn, walled in by the bank. A stone drain cuts into the bank on the north side. Side paths run round both sides of the inn to the street.",
+      "description": "Behind the inn the ground gives up and turns to mud. A steep bank walls the yard in, shaggy with weeds, and on the north side a stone drain cuts into it. Side paths squeeze round both flanks of the inn and back to the street.",
       "lines": [
         {
           "when": {
@@ -329,7 +329,7 @@
               "object-state": ["yard-slab", "open"]
             }
           },
-          "text": "A few wet paw prints climb the bank of the drain and end halfway up a dry stone, where a crescent of bare earth shows that the weeds no longer meet its edge."
+          "text": "A few wet paw prints climb the bank of the drain and end, quite suddenly, halfway up a dry stone. The weeds no longer meet its edge. They have drawn back from a crescent of bare earth."
         }
       ],
       "gmNotes": "The prints at the drain (inn A4) lead to the hidden slab (page 10). Looking closely at the drain, the prints or the stone reveals that the slab's lower edge pivots: no check. The yard is ordinary otherwise.",
@@ -337,12 +337,12 @@
     },
     {
       "regionId": "street",
-      "description": "The street in front of the Copper Hen. Ordinary homes and the mill lie beyond.",
+      "description": "Outside the Copper Hen the street wanders off between ordinary homes toward the mill. It is the sort of street where a curtain twitches once, decides you are none of its business, and falls still.",
       "gmNotes": "Off-map policy (page 20): the street leads to ordinary homes and the mill. The watch takes a report but arrives at dawn and supplies no help or lore."
     },
     {
       "regionId": "cask-cellar",
-      "description": "A cask cellar: racks of casks flank a central aisle between the stairs and the back wall. A lamp burns by the west wall. A deep white streak of flour runs across the floor to a bin shoved hard against the east wall, beside a patch of crumbled brick.",
+      "description": "The cellar is cold and smells of old beer. Racks of casks crowd both sides of a central aisle that runs from the stairs to the back wall, and the lamp by the west wall leaves plenty of dark between them. A deep white streak of flour crosses the floor, as if someone had dragged a ghost through here by the heels. It ends at a bin shoved hard against the east wall, beside a patch of crumbled brick.",
       "lines": [
         {
           "when": {
@@ -352,25 +352,25 @@
               }
             ]
           },
-          "text": "Something scrapes between the casks. A big rat drags a sack behind a cask while others freeze to watch you."
+          "text": "Something scrapes between the casks. A big rat is hauling a sack backwards behind a barrel, with the air of someone moving house. The others have frozen where they stand, watching to see what sort of person you are."
         },
         {
           "when": {
             "state-is": ["cellar-rats", "lured"]
           },
-          "text": "The rats have drawn off the path and crowd round the food among the casks."
+          "text": "The rats have lost all interest in you. They have left the path and piled in around the food among the casks, squabbling like cousins at a wake."
         },
         {
           "when": {
             "state-is": ["cellar-seal", "plugged"]
           },
-          "text": "Loose bricks have been stacked into the gap in the east wall."
+          "text": "Loose bricks have been stacked into the gap in the east wall, tight as teeth."
         },
         {
           "when": {
             "state-is": ["cellar-seal", "mortared"]
           },
-          "text": "The gap in the east wall has been bricked up and mortared."
+          "text": "New brick and mortar close the gap in the east wall, every joint neat enough to sign."
         }
       ],
       "gmNotes": "Rats per the solo row (page 14): two giant cellar rats. If given space they care about food; a dropped portion of food draws them off the path for a minute. Cornered, they fight until they can retreat; their retreat east through the gap can show the way. Combat is outside the text trial: resolve aggression as a complication (rats flee east) and note it. A mallet and loose bricks beside the gap allow a temporary plug in ten minutes; keep track of which side everyone is on. The barrels are Mabel's; no cache here.",
@@ -378,37 +378,37 @@
     },
     {
       "regionId": "receiving-hall",
-      "description": "A receiving hall with an old guild emblem cut into the west wall. A long bench carries a row of little brass scales; a human skeleton sits propped against its leg, one hand inside an empty money bag. Doors lead north and east, and someone has drawn a chalk arrow with a doubled tail near the eastern one. A table stands in the southeast corner and crates in the southwest.",
+      "description": "The room still seems to be waiting for its next customer. An old guild emblem is cut into the west wall, and on a long bench stands a row of little brass scales with nothing left to weigh. A human skeleton sits propped against the bench's leg, one hand inside an empty money bag, as though still checking. One door leads north and another east, and near the eastern one somebody has drawn a chalk arrow with a doubled tail. A table stands in the southeast corner, crates in the southwest.",
       "gmNotes": "Lamps here and in the office were lit by Oswald while fetching food; he uses the guild rooms every day. Anyone who listens at the east door hears a man complaining faintly only if the workshop doors are open. The skeleton is Bess, who died by the scales; the remains are inert. Fleeing rats reach a dead-end nest five feet deep through a low gap beneath the bench (Small creatures only): no treasure, route or extra combatants there.",
       "searchFinds": "Six worthless brass counters and a bent guild badge on the southeast table; dry packing straw and two lengths of twine in the southwest crates. No loose coins and no trap."
     },
     {
       "regionId": "counting-room",
-      "description": "A counting room. Three nests are carved into the edge of a heavy oak desk that has been wiped clean down to the grain; its lamp burns beside an old ledger and a much newer list of cheeses. Three little brass hens stand in a row on the desk's back edge. Empty binders fill the eastern shelves and a cabinet stands in the southwest corner.",
+      "description": "Somebody has been keeping house down here. The heavy oak desk has been wiped clean down to the grain, and a lamp burns on it beside an old ledger and a much newer list of cheeses. Three nests are carved into the desk's edge. Along the back of it three little brass hens stand in a row, looking as pleased with themselves as only hens can. Empty binders fill the eastern shelves, and a cabinet lurks in the southwest corner.",
       "lines": [
         {
           "when": {
             "state-is": ["hens", "middle"]
           },
-          "text": "The middle brass hen is pressed down."
+          "text": "The middle brass hen has settled down onto her catch and stayed there."
         },
         {
           "when": {
             "state-is": ["hens", "middle-left"]
           },
-          "text": "The middle and left brass hens are pressed down."
+          "text": "The middle and left brass hens have settled down onto their catches. The right one is still standing."
         },
         {
           "when": {
             "state-is": ["hens", "released"]
           },
-          "text": "All three brass hens sit pressed down on the desk."
+          "text": "All three brass hens sit pressed down on the desk, broody and content."
         },
         {
           "when": {
             "state-is": ["hens", "broken"]
           },
-          "text": "The three brass hens have been wrenched off their catches."
+          "text": "The three brass hens have been wrenched off their catches. They will not be laying again."
         }
       ],
       "gmNotes": "Optional mystery (page 8); nothing here gates the rescue. The wordplay on the plinth and the badge's numerals are independent clues to the order: middle, left, right. A wrong press resets all three with a cluck: no damage, no roll, no attempt limit. Looking for moving air or inspecting the north baseboard reveals the panel's seam without pressing anything. A short floorboard at I15 squeaks. Noisy work here reaches Oswald through the stonework after ten minutes. The desk and shelves are bolted down. No guard.",
@@ -416,7 +416,7 @@
     },
     {
       "regionId": "workshop",
-      "description": "A locksmith's workshop. An iron bracket juts out above the north door. Benches line the walls: brass rings and tools on the northwest bench, an empty strongbox with its hinges removed on the east side, a workbench in the southeast corner.",
+      "description": "This was a locksmith's workshop, and the benches along the walls still carry the scars of the work. Brass rings and tools lie across the northwest one. Over on the east side sits an empty strongbox with its hinges removed, robbed of even the pleasure of being locked. A workbench fills the southeast corner. Above the north door an iron bracket juts out like a crooked finger.",
       "lines": [
         {
           "when": {
@@ -429,7 +429,7 @@
               }
             ]
           },
-          "text": "A draught passes through the doorway, and somewhere ahead a little bell gives half a note."
+          "text": "A draught slips through the doorway, and somewhere ahead a little bell gives half a note, then seems to think better of it."
         }
       ],
       "gmNotes": "No fixed light (page 9). A taut ankle cord runs across the north door's approach (N24 to N26) to bells at N27. With light the bells are obvious: reveal the line on entry. Following the cord or feeling ahead with a pole finds it automatically. Only someone rushing in poor light who could still see it rolls DC 11 Wisdom (Perception). In darkness use touch. Crossing blindly rings the bells once (no damage) and, while Oswald is home, alerts him: set bells rung and Oswald alerted. On the first full ring he calls once, \"Edmund, are we expecting anyone?\"; if he has fled, nobody answers. Movement on the board does not ring them by itself: apply it at the next ruling. A shout from Edmund carries here through the north door; never through the further door to the receiving hall.",
@@ -437,7 +437,7 @@
     },
     {
       "regionId": "strongroom",
-      "description": "A strongroom: a vaulted ceiling arches over a room built to hold a fortune. A cot fills the northeast corner, a low table holds supper in the southeast, and shelves line the west walls, hard cheese and lamp oil to the north and patched clothes to the south. A mat lies by the north wall. In the far east corner stands an iron-bound chest, and little tracks in the dust give it a wide berth.",
+      "description": "The vaulted ceiling was raised to guard a fortune. What it shelters now is somebody's home. A cot fills the northeast corner, supper is laid on a low table in the southeast, and the shelves along the west wall hold the makings of a quiet life: hard cheese and lamp oil to the north, patched clothes to the south. A mat lies by the north wall. In the far east corner stands an iron-bound chest, and the little tracks in the dust go a long way round to avoid it.",
       "lines": [
         {
           "when": {
@@ -447,7 +447,7 @@
               }
             ]
           },
-          "text": "A small brass key sticks out of the chest's lid."
+          "text": "A small brass key sticks out of the chest's lid, all but asking to be taken."
         },
         {
           "when": {
@@ -466,25 +466,25 @@
               }
             ]
           },
-          "text": "A small brass key lies on the flagstones in front of the chest."
+          "text": "A small brass key lies on the flagstones in front of the chest, still wet."
         },
         {
           "when": {
             "state-is": ["chest-hoard", "coughed-up"]
           },
-          "text": "A wet heap lies before the chest: coins, a silver signet and a red stone."
+          "text": "A wet heap glistens in front of the chest: coins, a silver signet and a red stone."
         },
         {
           "when": {
             "state-is": ["edmund-bonds", "tied"]
           },
-          "text": "A man is tied to a chair in his stocking feet."
+          "text": "A man in his stocking feet is tied to a chair. He looks less frightened than offended."
         },
         {
           "when": {
             "state-is": ["oswald-whereabouts", "fled"]
           },
-          "text": "Supper cools on the low table, and nobody sits opposite the chair."
+          "text": "Supper is going cold on the low table, and nobody sits opposite the chair."
         }
       ],
       "gmNotes": "Edmund sits tied at G22 facing south; Oswald begins seated in Medium hybrid form at H25 watching the south door; the chest is at H29 (page 11). If warned, Oswald stands at F25, bedroll packed, looking south. If no one has interrupted, Edmund complains about Bernard and Oswald answers \"He's teething.\" On seeing the party Oswald asks how many more are coming: stop there. Untying Edmund takes an action next to him, no roll unless someone actively interferes. It takes no bargain to rescue him. If Oswald has fled he is gone: describe only those present; he no longer speaks, bargains or answers the bells. Bernard is an ordinary pet rat who flees danger. Nothing here is treasure except what the chest swallowed.",
@@ -492,24 +492,24 @@
     },
     {
       "regionId": "treasurers-passage",
-      "description": "A low passage of fitted stone. Cold air moves along it. No lamps.",
+      "description": "A low passage of fitted stone, the work of someone who took great care and told nobody. Cold air moves along it. No lamp has ever been hung here.",
       "gmNotes": "The hidden route (page 10). From B4 the passage runs east to B25; at B14 a spur reaches the back of the counting-room panel, at B25 a spur reaches the strongroom panel. Both panels have plain thumb bars on this side: opening one by hand is deliberate and quiet, a shove is audible in that room. While Oswald is home and unalerted, a spoon taps twice against a cup somewhere behind the wall. No random checks, patrols or treasure.",
       "searchFinds": "Bare stone and dust. Nothing else."
     },
     {
       "regionId": "counting-room-spur",
-      "description": "A short spur of the passage ends at the back of a wooden panel with a plain thumb bar.",
+      "description": "The passage puts out a short spur, which stops at the back of a wooden panel. A plain thumb bar is fixed to this side of it.",
       "searchFinds": "Bare stone and dust. Nothing else."
     },
     {
       "regionId": "strongroom-spur",
-      "description": "A short spur of the passage ends at the back of a wooden panel with a plain thumb bar.",
+      "description": "A short spur of the passage runs up against the back of a wooden panel. There is a plain thumb bar on this side.",
       "gmNotes": "While Oswald is home and unalerted, a spoon taps twice against a cup behind this panel (page 10).",
       "searchFinds": "Bare stone and dust. Nothing else."
     },
     {
       "regionId": "culvert",
-      "description": "A five-foot-wide stair and a long covered culvert of old stone, dry underfoot.",
+      "description": "A five-foot-wide stair and a long covered culvert of old stone. It ought to be wet, and it isn't. The way is dry underfoot, and every step you take runs on ahead to see what's there.",
       "gmNotes": "105 ft of covered approach outside the room grid (page 20): passable both ways, no branches or contents. At the yard end a worn lever opens the slab from inside.",
       "searchFinds": "Nothing: bare stone."
     }
