@@ -559,6 +559,171 @@ describe('the play view-model', () => {
     expect(sent.at(-1)).toMatchObject({ type: 'EnterRegion', payload: { characterId: 'hero' } });
   });
 
+  it('uses the room shortcut only for a complete request about the surroundings', () => {
+    for (const text of [
+      'What can we notice around us?',
+      'What’s in this room?',
+      '/me look at the room.',
+      'Okay, what do I see here?',
+      'What does the chamber look like?',
+    ]) {
+      expect(suggestRoute(text, view()), text).toEqual({ kind: 'look' });
+    }
+    for (const text of [
+      'What do I see on the iron-bound door?',
+      'What can we notice about the iron door?',
+      'What do I see when I open the iron door?',
+      'What’s in this room with the iron door?',
+    ]) {
+      const { model, sent } = setup(view());
+      const guess = { intentType: 'improvise', targetIds: ['iron-door'] };
+      expect(suggestIntent(text, view(), 'warden'), text).toEqual(guess);
+      model.draft.value = text;
+      model.declare();
+      expect(sent, text).toEqual([
+        { type: 'DeclareIntent', payload: { actorId: 'hero', text, ...guess } },
+      ]);
+    }
+  });
+
+  it('matches the subject of an observation even when an object shares the verb', () => {
+    const v = view({
+      objects: [...view().objects, { id: 'paper', name: 'Posted notice' }],
+    } as Partial<PlayerView>);
+    expect(suggestIntent('What can we notice about the iron door?', v).targetIds).toEqual([
+      'iron-door',
+    ]);
+    expect(suggestIntent('What can we notice on the posted notice?', v).targetIds).toEqual([
+      'paper',
+    ]);
+  });
+
+  it('keeps the words and intent of a second action, not a hypothetical one', () => {
+    const { model, sent } = setup(view());
+    for (const [text, intentType, targetIds] of [
+      ['What do I see here? Then I search the iron door.', 'search', ['iron-door']],
+      ['What do I see here? Then I ask Tobin about pay.', 'talk', ['warden']],
+      ['What do I see here? Then I open the iron door.', 'interact', ['iron-door']],
+      ['What do I see when I open the iron door?', 'improvise', ['iron-door']],
+    ] as const) {
+      model.draft.value = text;
+      model.declare();
+      expect(sent.at(-1), text).toMatchObject({
+        type: 'DeclareIntent',
+        payload: { text, intentType, targetIds },
+      });
+    }
+  });
+
+  it('keeps a trailing location with the observation and a clear next action separate', () => {
+    const v = view();
+    for (const text of [
+      'What do I see on the iron door, from here?',
+      'Describe the room around the iron door and the table.',
+    ]) {
+      expect(suggestIntent(text, v, 'warden')).toEqual({
+        intentType: 'improvise',
+        targetIds: ['iron-door'],
+      });
+    }
+    const { model, sent } = setup(v);
+    for (const join of [', then I', ' and then I', ' and I', ' and', '; then I']) {
+      const text = 'Describe the room around the iron door' + join + ' search the floor.';
+      model.draft.value = text;
+      model.declare();
+      expect(sent.at(-1), text).toMatchObject({
+        type: 'DeclareIntent',
+        payload: { text, intentType: 'search', targetIds: [] },
+      });
+    }
+  });
+
+  it('recognizes an observation even without a question word or question mark', () => {
+    for (const text of [
+      'Describe the room when I open the iron door.',
+      '/me look at this room if I open the iron door.',
+    ]) {
+      expect(suggestRoute(text, view())).toEqual({ kind: 'intent' });
+      expect(suggestIntent(text, view(), 'warden')).toEqual({
+        intentType: 'improvise',
+        targetIds: ['iron-door'],
+      });
+    }
+  });
+
+  it('keeps a follow-up possibility question with the GM even with an active listener', () => {
+    const text = 'What do I see here? Can I open the iron door?';
+    expect(suggestIntent(text, view(), 'warden')).toEqual({
+      intentType: 'improvise',
+      targetIds: ['iron-door'],
+    });
+    const { model, sent } = setup(view());
+    model.draft.value = text;
+    model.chosenIntent.value = 'interact';
+    model.declare();
+    expect(sent[0]).toMatchObject({
+      payload: { text, intentType: 'interact', targetIds: ['iron-door'] },
+    });
+  });
+
+  it('resolves a short direct address independently of a prior partner or a landmark', () => {
+    const base = view();
+    const ada = { ...base.creatures[1]!, entityId: 'ab', name: 'Ada' };
+    const v = view({ creatures: [...base.creatures, ada] });
+    const question = 'What do I see on the iron door, Ada?';
+    expect(suggestIntent(question, v, 'warden')).toEqual({ intentType: 'talk', targetIds: ['ab'] });
+    expect(suggestIntent('What do I see on the iron door beside Ada?', v, 'warden')).toEqual({
+      intentType: 'improvise',
+      targetIds: ['iron-door'],
+    });
+    const both = view({ creatures: [...v.creatures, { ...ada, entityId: 'ac' }] });
+    expect(suggestIntent(question, both, 'warden').targetIds).toEqual(['iron-door']);
+    const { model, sent } = setup(v);
+    model.draft.value = question;
+    model.chosenIntent.value = 'talk';
+    model.chosenTargets.value = ['warden'];
+    model.declare();
+    expect(sent[0]).toMatchObject({ payload: { targetIds: ['warden'] } });
+  });
+
+  it('distinguishes a person beside an object from someone the player addresses', () => {
+    const v = view();
+    expect(suggestIntent('What do I see on the iron door beside Tobin?', v, 'warden')).toEqual({
+      intentType: 'improvise',
+      targetIds: ['iron-door'],
+    });
+    for (const name of ['Tobin', 'Old Tobin']) {
+      expect(suggestIntent('What do I see on the iron door, ' + name + '?', v)).toEqual({
+        intentType: 'talk',
+        targetIds: ['warden'],
+      });
+    }
+  });
+
+  it('preserves follow-up actions, explicit speech and choices on a room question', () => {
+    const { model, sent } = setup(view());
+    const text = 'Describe the room and ask the innkeeper about work.';
+    model.draft.value = text;
+    model.declare();
+    expect(sent[0]).toMatchObject({
+      type: 'DeclareIntent',
+      payload: { text, intentType: 'talk', targetIds: ['warden'] },
+    });
+    expect(suggestIntent('What do I see from your window?', view())).toEqual({
+      intentType: 'talk',
+      targetIds: ['warden'],
+    });
+    const question = 'What do I see on the iron door?';
+    model.draft.value = question;
+    model.chosenIntent.value = 'talk';
+    model.chosenTargets.value = ['warden'];
+    model.declare();
+    expect(sent[1]).toMatchObject({
+      type: 'DeclareIntent',
+      payload: { text: question, intentType: 'talk', targetIds: ['warden'] },
+    });
+  });
+
   it('keeps a request made on the way to someone intact for the GM', () => {
     const { model, sent } = setup(view());
     const line = 'I walk to the bar and ask about the job.';

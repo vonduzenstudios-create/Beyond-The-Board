@@ -323,6 +323,253 @@ describe('promises and going places (slice browser run)', () => {
 });
 
 describe('questions about the surroundings', () => {
+  it.each(['attack the guard', 'cast Light'])(
+    'keeps a new action after a plain look even for "%s"',
+    async (action) => {
+      const t = table();
+      const text = 'Describe the room and ' + action + '.';
+      const { id } = await say(t, text, 'improvise');
+      expect(t.state.adjudications[String(id)]).toMatchObject({
+        text,
+        status: 'clarifying',
+        check: null,
+      });
+    },
+  );
+
+  it('keeps spatial qualifiers and lists of objects in the description', async () => {
+    const t = table();
+    expect(t.move(5, 2, 'hero-1').outcome).toBe('accepted');
+    t.state.objects['gate'] = { ...t.state.objects['gate']!, state: 'closed' };
+    for (const text of [
+      'What do I see on the gate, from here?',
+      'What do I see on the gate and the floor?',
+      'Describe the room around the gate, near the stairs.',
+    ]) {
+      const { id, narration } = await say(t, text, 'improvise', ['gate']);
+      expect(narration, text).toContain('It is shut.');
+      expect(t.state.objects['gate'].state).toBe('closed');
+      expect(t.state.adjudications[String(id)]?.check).toBeNull();
+    }
+  });
+
+  it.each(['first', 'second'])(
+    'keeps the chosen part of a detailed look followed by a search (%s)',
+    async (choice) => {
+      const t = table();
+      expect(t.move(5, 2, 'hero-1').outcome).toBe('accepted');
+      t.state.objects['gate'] = { ...t.state.objects['gate']!, state: 'closed' };
+      const text = 'Describe the room around the gate, then I search the floor.';
+      const { id } = await say(t, text, 'search');
+      expect(t.state.adjudications[String(id)]).toMatchObject({
+        text,
+        status: 'clarifying',
+        check: null,
+      });
+      t.answer(id, choice);
+      await t.settle();
+      expect(t.state.objects['gate'].state).toBe('closed');
+      const record = t.state.adjudications[String(id)]!;
+      if (choice === 'first') {
+        expect(t.narrationFor(id)).toContain('It is shut.');
+        expect(record.check).toBeNull();
+      } else {
+        const control = table();
+        expect(control.move(5, 2, 'hero-1').outcome).toBe('accepted');
+        control.state.objects['gate'] = { ...control.state.objects['gate']!, state: 'closed' };
+        const plain = await say(control, 'I search the floor.', 'search');
+        const expected = control.state.adjudications[String(plain.id)]!;
+        expect(record.status).toBe(expected.status);
+        expect(record.check).toEqual(expected.check);
+        expect(t.narrationFor(id)).toEqual(plain.narration);
+      }
+    },
+  );
+  it('treats an imperative description as an observation even under an interaction override', async () => {
+    const t = table();
+    expect(t.move(5, 2, 'hero-1').outcome).toBe('accepted');
+    t.state.objects['gate'] = { ...t.state.objects['gate']!, state: 'closed' };
+    for (const text of [
+      'Describe the room when I open the iron gate.',
+      'Describe the room if I turn the winch and open the gate.',
+      '/me look at this room if I open the gate.',
+    ]) {
+      const { id, narration } = await say(t, text, 'interact', ['gate']);
+      expect(t.state.objects['gate'].state).toBe('closed');
+      expect(t.state.adjudications[String(id)]?.check).toBeNull();
+      expect(narration).toContain('It is shut.');
+    }
+  });
+
+  it('clarifies a second search before applying the ordinary search ruling', async () => {
+    const t = table();
+    const text = 'What do I see here? Then I search the winch.';
+    const { id } = await say(t, text, 'search', ['winch']);
+    const record = t.state.adjudications[String(id)]!;
+    expect(record.status).toBe('clarifying');
+    expect(record.text).toBe(text);
+    expect(record.clarification?.question).toMatch(/first/i);
+    expect(record.check).toBeNull();
+    t.answer(id, 'second');
+    await t.settle();
+    const result = t.state.adjudications[String(id)]!;
+    expect(result.status).toBe('awaiting-roll');
+    expect(result.check?.purpose).toBe('search');
+    expect(t.state.adventureState['winch']?.value).toBe('jammed');
+  });
+
+  it.each(['interact', 'improvise'] as const)(
+    'never operates a gate for a selected question (%s)',
+    async (intent) => {
+      const t = table();
+      expect(t.move(5, 2, 'hero-1').outcome).toBe('accepted');
+      t.state.objects['gate'] = { ...t.state.objects['gate']!, state: 'closed' };
+      const text = 'What do I see here? Can I open the gate?';
+      const { id } = await say(t, text, intent, ['gate']);
+      expect(t.state.adjudications[String(id)]?.status).toBe('clarifying');
+      expect(t.state.objects['gate'].state).toBe('closed');
+      t.answer(id, 'second');
+      await t.settle();
+      expect(t.state.objects['gate'].state).toBe('closed');
+      expect(t.state.adjudications[String(id)]).toMatchObject({
+        text,
+        check: null,
+        intentType: intent,
+      });
+      expect(t.narrationFor(id)).toMatch(/try|intend/i);
+
+      const next = await say(t, 'What do I see here? Then I open the gate.', 'interact', ['gate']);
+      expect(t.state.adjudications[String(next.id)]?.status).toBe('clarifying');
+      t.answer(next.id, 'second');
+      await t.settle();
+      expect(t.state.objects['gate'].state).toBe('open');
+    },
+  );
+
+  it.each(['Ada', 'Ada Vale'])(
+    'keeps a first question addressed to %s separate from the search',
+    async (name) => {
+      const bundle = talkative();
+      const creatures = new Map(bundle.creatures);
+      creatures.set('hero', { ...creatures.get('hero')!, name });
+      const t = table('aldric', { ...bundle, creatures });
+      const text = 'What do I see about the pay, ' + name + '? Then I search the winch.';
+      const { id } = await say(t, text, 'search', ['winch']);
+      expect(t.state.adjudications[String(id)]?.status).toBe('clarifying');
+      t.answer(id, 'first');
+      await t.settle();
+      expect(t.narrationFor(id)).toContain('Nobody has paid me in a month.');
+      expect(t.state.adjudications[String(id)]).toMatchObject({
+        text,
+        targetIds: ['winch'],
+        check: null,
+      });
+      expect(t.state.adventureState['winch']?.value).toBe('jammed');
+    },
+  );
+
+  it('keeps a specific first question distinct from the second target', async () => {
+    const t = table();
+    const { id } = await say(
+      t,
+      'What do I see on the winch? Then I search the strongbox.',
+      'search',
+      ['strongbox'],
+    );
+    expect(t.state.adjudications[String(id)]?.status).toBe('clarifying');
+    t.answer(id, 'first');
+    await t.settle();
+    expect(t.narrationFor(id)).toContain('A rusted winch bolted to the floor.');
+    expect(t.narrationFor(id)).not.toContain('An iron strongbox with a stiff lock.');
+    expect(t.state.adjudications[String(id)]?.check).toBeNull();
+  });
+
+  it('can choose just the look without executing the next action', async () => {
+    const t = table();
+    const { id } = await say(t, 'What do I see here? Then I turn the winch.', 'interact', [
+      'winch',
+    ]);
+    expect(t.state.adjudications[String(id)]?.status).toBe('clarifying');
+    t.answer(id, 'look');
+    await t.settle();
+    expect(t.narrationFor(id)).toContain('winch');
+    expect(t.state.adventureState['winch']?.value).toBe('jammed');
+    expect(t.state.adjudications[String(id)]?.check).toBeNull();
+  });
+
+  it('distinguishes a question to a short-named listener from one about nearby scenery', async () => {
+    const bundle = talkative();
+    const hero = bundle.creatures.get('hero')!;
+    const creatures = new Map(bundle.creatures);
+    creatures.set('hero', { ...hero, name: 'Ada' });
+    const t = table('aldric', { ...bundle, creatures });
+    const described = await say(t, 'What do I see on the winch beside Ada?', 'improvise', [
+      'winch',
+    ]);
+    expect(described.narration).toContain('A rusted winch bolted to the floor.');
+    const heard = await say(t, 'What do I see about the pay, Ada?', 'talk', ['guard']);
+    expect(heard.narration).toContain('Nobody has paid me in a month.');
+  });
+
+  it('clarifies a room request followed by an NPC question and answers the chosen topic', async () => {
+    const t = table('aldric', talkative());
+    const text = 'Describe the room and ask the guard about pay.';
+    const { id } = await say(t, text, 'talk', ['guard']);
+    expect(t.state.adjudications[String(id)]?.status).toBe('clarifying');
+    expect(t.state.knowledge['party']?.told ?? []).toEqual([]);
+    t.answer(id, 'second');
+    await t.settle();
+    expect(t.narrationFor(id)).toContain('Nobody has paid me in a month.');
+  });
+
+  it('does not infer an unrelated target from the verb in an untargeted observation', async () => {
+    const t = table(
+      'aldric',
+      cave({
+        objects: (interactionAdventureData()['objects'] as Record<string, unknown>[]).map(
+          (object) =>
+            object['id'] === 'winch' ? { ...object, name: 'Winch with notice' } : object,
+        ),
+      }),
+    );
+    const room = await say(t, 'What can we notice in the distance?', 'improvise');
+    expect(room.narration).not.toContain('A rusted winch bolted to the floor.');
+    const detail = await say(t, 'What can we notice on that notice?', 'improvise');
+    expect(detail.narration).toContain('A rusted winch bolted to the floor.');
+  });
+
+  it('does not turn a visible landmark into a conversation partner', async () => {
+    const t = table();
+    const answer = await say(t, 'What do I see on the winch beside the guard?', 'improvise', [
+      'winch',
+    ]);
+    expect(answer.narration).toContain('A rusted winch bolted to the floor.');
+    expect(t.state.adventureState['winch']?.value).toBe('jammed');
+  });
+
+  it('describes the named feature without operating it or exposing concealed details', async () => {
+    for (const gm of GM_IDS) {
+      const t = table(gm);
+      const winch = await say(t, 'What do I see on the winch?', 'improvise', ['winch']);
+      expect(winch.narration, gm).toContain('A rusted winch bolted to the floor.');
+      expect(winch.narration, gm).not.toMatch(
+        /loose stone|flagstone|coin|DC \d+|Fixture briefing/i,
+      );
+      expect(t.state.adventureState['winch']?.value, gm).toBe('jammed');
+      expect(t.move(5, 2, 'hero-1').outcome).toBe('accepted');
+      t.state.objects['gate'] = { ...t.state.objects['gate']!, state: 'closed' };
+      for (const text of [
+        'What can we notice about the gate?',
+        'What do I see when I open the gate?',
+      ]) {
+        const reply = await say(t, text, 'improvise', ['gate']);
+        expect(reply.narration, gm).toContain('An iron gate between the arch and the den.');
+        expect(reply.narration, gm).toContain('It is shut.');
+        expect(t.state.objects['gate'].state, gm).toBe('closed');
+      }
+    }
+  });
+
   it('answers from what the party can see: a named object, the ways out, the room', async () => {
     for (const gm of GM_IDS) {
       const t = table(gm);
