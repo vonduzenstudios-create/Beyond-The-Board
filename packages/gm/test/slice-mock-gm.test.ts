@@ -323,6 +323,20 @@ describe('promises and going places (slice browser run)', () => {
 });
 
 describe('questions about the surroundings', () => {
+  it.each(['attack the guard', 'cast Light'])(
+    'keeps a new action after a plain look even for "%s"',
+    async (action) => {
+      const t = table();
+      const text = 'Describe the room and ' + action + '.';
+      const { id } = await say(t, text, 'improvise');
+      expect(t.state.adjudications[String(id)]).toMatchObject({
+        text,
+        status: 'clarifying',
+        check: null,
+      });
+    },
+  );
+
   it('keeps spatial qualifiers and lists of objects in the description', async () => {
     const t = table();
     expect(t.move(5, 2, 'hero-1').outcome).toBe('accepted');

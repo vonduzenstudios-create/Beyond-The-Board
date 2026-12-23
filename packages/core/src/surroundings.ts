@@ -62,7 +62,9 @@ export function splitRoomRequest(text: string): { look: string; followUp: string
   if (!rest) return undefined;
   // In "if I turn the winch and open the gate" both verbs are hypothetical.
   // Only a separate sentence can end that condition.
-  let match = NEXT_REQUEST.exec(rest);
+  // Immediately after a complete room request any new clause counts, including
+  // freeform actions. Only a detailed observation can continue an object list.
+  let match = /^,?\s*and (?:then[, ]+)?/.exec(rest) ?? NEXT_REQUEST.exec(rest);
   if (
     match &&
     /\b(?:if|when|unless|while|whether|assuming|before|after)\b/.test(rest.slice(0, match.index))
