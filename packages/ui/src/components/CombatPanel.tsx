@@ -1,5 +1,6 @@
 import { signed } from '../view-models/character';
-import type { CombatModel, CombatantRow } from '../view-models/combat';
+import type { PlayModel } from '../view-models/play';
+import { reachHint, type CombatModel, type CombatantRow } from '../view-models/combat';
 
 const HEALTH: Readonly<Record<CombatantRow['health'], string>> = {
   unhurt: 'Unhurt',
@@ -13,7 +14,13 @@ const HEALTH: Readonly<Record<CombatantRow['health'], string>> = {
  * attacks, Dash and End turn. Rolls use the ordinary roll panel. Click a foe on the board, or a
  * name here, to attack it with the chosen attack.
  */
-export function CombatPanel({ combat }: { readonly combat: CombatModel }) {
+export function CombatPanel({
+  combat,
+  play,
+}: {
+  readonly combat: CombatModel;
+  readonly play: PlayModel;
+}) {
   const encounter = combat.encounter.value;
   if (!encounter) {
     if (!combat.canStart.value) return null;
@@ -28,63 +35,102 @@ export function CombatPanel({ combat }: { readonly combat: CombatModel }) {
   }
   const yourTurn = combat.yourTurn.value;
   const turn = encounter.turn;
-  const chosen = combat.attackId.value;
+  const route = play.route.value;
+  const order = route.kind === 'combat' ? route : undefined;
+  const attack = order?.command?.type === 'CombatAttack' ? order.command : undefined;
+  const chosen = order?.fixedWeapon ?? combat.attackId.value;
+  const weapon = encounter.attacks.find((a) => a.attackId === chosen);
+  const canAttack = !!yourTurn && !turn?.actionUsed;
   return (
-    <section class="combat" aria-labelledby="combat-title">
-      <h2 id="combat-title" class="combat__title">
-        {encounter.name}
-        {encounter.round > 0 && <span class="badge">Round {encounter.round}</span>}
-      </h2>
-      <p class="combat__status" role="status" aria-live="polite">
-        {combat.status.value}
-      </p>
-      <ol class="combat__order" aria-label="Initiative order">
-        {combat.rows.value.map((row, index) => (
-          <li
-            key={row.creatureId}
-            class={[
-              'combat__row',
-              `combat__row--${row.side}`,
-              row.active ? 'combat__row--active' : '',
-              row.status !== 'fighting' ? 'combat__row--out' : '',
-            ].join(' ')}
-            aria-current={row.active ? 'true' : undefined}
-          >
-            <span class="combat__init" title="Initiative">
-              {row.initiative ?? '–'}
-            </span>
-            <span class="combat__name">
-              {row.name}
-              {combat.rows.value.filter((r) => r.name === row.name).length > 1
-                ? ' · ' + (index + 1)
-                : ''}
-              {row.yours && <span class="badge">You</span>}
-            </span>
-            <span class="combat__health">
-              {row.status === 'fled'
-                ? 'Fled'
-                : row.hitPoints
-                  ? `${row.hitPoints.current}/${row.hitPoints.maximum} HP`
-                  : HEALTH[row.health]}
-              {row.armorClass !== undefined && ` · AC ${row.armorClass}`}
-            </span>
-            {yourTurn && row.side === 'foes' && row.status === 'fighting' && (
-              <button
-                type="button"
-                class="chip chip--target"
-                disabled={turn?.actionUsed}
-                aria-label={'Attack ' + row.name + ' in slot ' + (index + 1)}
-                onClick={() => combat.attack(row.creatureId)}
+    <>
+      <section class="combat combat--active" aria-labelledby="combat-title">
+        <h2 id="combat-title" class="combat__title" title={encounter.name}>
+          Initiative
+          <span class="combat__round">
+            {encounter.round > 0 ? 'Round ' + encounter.round : 'Rolling'}
+          </span>
+          <span class="combat__who" role="status">
+            {encounter.roll
+              ? combat.status.value
+              : yourTurn
+                ? 'Your turn'
+                : turn && combat.rows.value.find((c) => c.active)?.name}
+          </span>
+        </h2>
+        {yourTurn && (
+          <p class="combat__status" role="status" aria-live="polite">
+            <strong>{turn?.movementLeftFeet} ft left</strong> ·{' '}
+            {turn?.actionUsed ? 'Action spent' : 'Action ready'}
+            {canAttack && weapon ? ' · ' + weapon.name : ''}
+          </p>
+        )}
+        <ol class="combat__order" aria-label="Initiative order">
+          {combat.rows.value.map((row, index) => {
+            const choice = order?.choices?.find(
+              (t) => t.command.payload.targetId === row.creatureId,
+            );
+            const mismatch =
+              (order?.choices && !choice) || (attack && attack.payload.targetId !== row.creatureId);
+            const problem = weapon && reachHint(weapon, row.feet);
+            return (
+              <li
+                key={row.creatureId}
+                class={[
+                  'combat__row',
+                  `combat__row--${row.side}`,
+                  row.active ? 'combat__row--active' : '',
+                  row.status !== 'fighting' ? 'combat__row--out' : '',
+                ].join(' ')}
+                aria-current={row.active ? 'true' : undefined}
               >
-                Attack
-              </button>
-            )}
-          </li>
-        ))}
-      </ol>
+                <span class="combat__init" title="Initiative">
+                  {row.active && <span aria-hidden="true">▸ </span>}
+                  {row.initiative ?? '–'}
+                </span>
+                <span class="combat__name">
+                  {row.name}
+                  {combat.rows.value.filter((r) => r.name === row.name).length > 1
+                    ? ' · ' + (index + 1)
+                    : ''}
+                  {row.yours && <span class="badge">You</span>}
+                </span>
+                <span class="combat__health">
+                  {row.status === 'fled'
+                    ? 'Fled'
+                    : row.hitPoints
+                      ? `${row.hitPoints.current}/${row.hitPoints.maximum} HP`
+                      : HEALTH[row.health]}
+                  {row.feet !== undefined && row.status === 'fighting' && ' · ' + row.feet + ' ft'}
+                  {row.armorClass !== undefined && ` · AC ${row.armorClass}`}
+                </span>
+                {yourTurn && row.side === 'foes' && row.status === 'fighting' && (
+                  <button
+                    type="button"
+                    class="chip chip--target"
+                    disabled={!canAttack || !!mismatch || !weapon}
+                    title={problem ?? weapon?.name}
+                    aria-label={
+                      'Attack ' +
+                      row.name +
+                      ' in slot ' +
+                      (index + 1) +
+                      ' with ' +
+                      (weapon?.name ?? 'weapon') +
+                      (problem ? ' · Out of reach' : '')
+                    }
+                    onClick={() => play.attackFoe(row.creatureId)}
+                  >
+                    {problem ? 'Too far' : 'Attack'}
+                  </button>
+                )}
+              </li>
+            );
+          })}
+        </ol>
+      </section>
       {yourTurn && (
         <div class="combat__turn">
-          {encounter.attacks.length > 0 && (
+          {canAttack && encounter.attacks.length > 0 && (
             <div class="play__chips" role="radiogroup" aria-label="Attack with">
               {encounter.attacks.map((attack) => (
                 <button
@@ -93,6 +139,7 @@ export function CombatPanel({ combat }: { readonly combat: CombatModel }) {
                   role="radio"
                   class="chip"
                   aria-checked={chosen === attack.attackId}
+                  disabled={!!order?.fixedWeapon && chosen !== attack.attackId}
                   title={
                     attack.type === 'melee'
                       ? `Reach ${attack.reachFeet ?? 5} ft`
@@ -100,17 +147,19 @@ export function CombatPanel({ combat }: { readonly combat: CombatModel }) {
                   }
                   onClick={() => combat.chooseAttack(attack.attackId)}
                 >
-                  {attack.name} {signed(attack.attackBonus)}, {attack.damage}
+                  {attack.name} {signed(attack.attackBonus)}
                 </button>
               ))}
             </div>
           )}
-          <p class="combat__hint">
-            {turn?.actionUsed
-              ? 'Action spent. Click a square to move or end your turn.'
-              : 'Click a square to move. Choose Attack or type “I attack the nearest foe”, “Dash” or “End turn”.'}
-          </p>
           <div class="combat__buttons">
+            <p class="combat__hint">
+              {turn?.actionUsed
+                ? 'Move or end your turn.'
+                : order?.fixedWeapon
+                  ? 'Edit your order to change weapons.'
+                  : 'Pick a weapon, then Attack beside a foe.'}
+            </p>
             <button
               type="button"
               class="button button--small button--ghost"
@@ -126,8 +175,13 @@ export function CombatPanel({ combat }: { readonly combat: CombatModel }) {
           </div>
         </div>
       )}
-      <div class="combat__footer">
-        {combat.isHost.value && (
+      {combat.isHost.value && (
+        <details class="combat__footer">
+          <summary>Combat rules &amp; host controls</summary>
+          <p class="combat__rules">
+            Attack and Dash are available. Spells, reactions, conditions and death saves are not
+            supported yet.
+          </p>
           <button
             type="button"
             class="button button--small button--ghost combat__stop"
@@ -135,11 +189,8 @@ export function CombatPanel({ combat }: { readonly combat: CombatModel }) {
           >
             Stop the fight
           </button>
-        )}
-        <p class="combat__rules">
-          Mock combat: Attack and Dash only. No death saves, conditions, spells or reactions yet.
-        </p>
-      </div>
-    </section>
+        </details>
+      )}
+    </>
   );
 }

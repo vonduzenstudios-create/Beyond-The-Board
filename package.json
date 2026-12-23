@@ -36,6 +36,7 @@
     "dependency-cruiser": "18.9.1",
     "eslint": "10.17.0",
     "globals": "17.15.0",
+    "happy-dom": "21.0.4",
     "prettier": "3.10.3",
     "tsx": "4.23.16",
     "typescript": "6.0.3",

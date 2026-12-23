@@ -1,4 +1,6 @@
 import type {
+  AttackOption,
+  CreatureView,
   Command,
   CombatDice,
   EncounterOutcome,
@@ -21,7 +23,19 @@ import type { UiState } from './ui-state';
 /** A command as the model sends it: the client adds the id. */
 type CommandInput = Command extends infer C ? (C extends Command ? Omit<C, 'id'> : never) : never;
 
+/** A disambiguation stays bound to the attack and turn that produced it. */
+export interface TargetChoice {
+  readonly name: string;
+  readonly slot: number;
+  readonly feet: number | undefined;
+  readonly problem: string | undefined;
+  readonly command: Extract<CommandInput, { type: 'CombatAttack' }>;
+}
+
 export interface CombatOrder {
+  readonly choices?: readonly TargetChoice[];
+  /** An explicit weapon or attack verb can override the panel selection. */
+  readonly fixedWeapon?: string;
   readonly kind: 'combat';
   readonly label: string;
   /** Missing when the player must choose a target or wait. Never send a guess. */
@@ -30,6 +44,43 @@ export interface CombatOrder {
     { type: 'CombatAttack' | 'CombatDash' | 'EndTurn' | 'StartEncounter' }
   >;
 }
+
+// Visible single-cell creatures only. The session still checks reach, walls
+// and every other condition when the player actually requests a roll.
+function separation(actor: CreatureView | undefined, target: CreatureView | undefined) {
+  if (!actor || !target || footprintCells(actor.size) > 1 || footprintCells(target.size) > 1)
+    return undefined;
+  const cell = (n: number) => Math.floor(n / UNITS_PER_CELL);
+  return (
+    5 *
+    Math.max(
+      Math.abs(cell(actor.position.x) - cell(target.position.x)),
+      Math.abs(cell(actor.position.z) - cell(target.position.z)),
+    )
+  );
+}
+
+export function reachHint(weapon: AttackOption, feet: number | undefined) {
+  const limit = weapon.type === 'melee' ? (weapon.reachFeet ?? 5) : weapon.range?.long;
+  if (feet !== undefined && limit !== undefined && feet > limit)
+    return (
+      weapon.name +
+      ' reaches ' +
+      limit +
+      ' ft. Target is ' +
+      feet +
+      ' ft away. Move closer or switch weapons.'
+    );
+  return undefined;
+}
+
+const ATTACK_VERBS: Readonly<Record<string, string>> = {
+  attacking: 'attack',
+  shooting: 'shoot',
+  stabbing: 'stab',
+  striking: 'strike',
+  hitting: 'hit',
+};
 
 /** Short direct orders use the same turn-bound commands as the buttons. No
  * partial matches on questions, dialogue, negation or compound requests. */
@@ -43,22 +94,13 @@ export function combatOrder(
     .toLowerCase()
     .replace(/\s+/g, ' ')
     .replace(/[.!]$/, '')
-    .replace(/^i /, '');
-  const fight = view.encounter;
-  if (!fight) {
-    const actor = view.creatures.find((c) => view.you.characterIds.includes(c.entityId) && !c.down);
-    if (
-      actor &&
-      /^(?:roll initiative|start combat)$/.test(line) &&
-      view.creatures.some((c) => c.faction === 'hostile' && !c.down)
+    .replace(/’/g, "'")
+    .replace(
+      /^i(?: am|'m) (attacking|shooting|stabbing|striking|hitting) /,
+      (_, verb: string) => (ATTACK_VERBS[verb] ?? verb) + ' ',
     )
-      return {
-        kind: 'combat',
-        label: 'Roll initiative',
-        command: { type: 'StartEncounter', payload: { characterId: actor.entityId } },
-      };
-    return;
-  }
+    .replace(/^i(?:'ll| will| want to| am going to|'m going to)? /, '');
+  const fight = view.encounter;
   const dash = /^(?:dash|(?:take|use) (?:the )?dash action)$/.test(line);
   const end = /^end (?:my |the )?turn$/.test(line);
   const attack =
@@ -70,6 +112,29 @@ export function combatOrder(
     /\b(?:if|when|unless|then|after|before|and|or|not|without|until|instead)\b/.test(line)
   )
     return;
+  if (!fight) {
+    const actor = view.creatures.find((c) => view.you.characterIds.includes(c.entityId) && !c.down);
+    const foes = view.creatures.filter((c) => c.faction === 'hostile' && !c.down);
+    // Start only initiative. Position, targets and action availability can
+    // all change before this character's turn. Never queue an attack here.
+    const subject = attack?.[3];
+    const aggression =
+      subject &&
+      foes.some(
+        (c) =>
+          ['foe', 'enemy'].includes(subject) ||
+          (' ' + c.name.toLowerCase()).endsWith(' ' + subject),
+      );
+    if (actor && foes.length && (/^(?:roll initiative|start combat)$/.test(line) || aggression))
+      return {
+        kind: 'combat',
+        label: aggression
+          ? 'Roll initiative first. Choose your attack on your turn.'
+          : 'Roll initiative',
+        command: { type: 'StartEncounter', payload: { characterId: actor.entityId } },
+      };
+    return;
+  }
   if (!dash && !end && !attack) return;
   const wait = (label: string): CombatOrder => ({ kind: 'combat', label });
   const turn = fight.turn;
@@ -85,6 +150,7 @@ export function combatOrder(
   const [, verb, nearest, subject, weapon] = attack;
   const slot = /^(?:(.+?) (?:in )?)??(?:slot |#|· ?)?(\d+)$/.exec(subject!);
   const noun = slot ? slot[1] : subject;
+  const actor = view.creatures.find((c) => c.entityId === turn.creatureId);
   const targets = fight.combatants.flatMap((c, index) => {
     if (c.side !== 'foes' || c.status !== 'fighting') return [];
     const creature = view.creatures.find((v) => v.entityId === c.creatureId);
@@ -97,34 +163,18 @@ export function combatOrder(
       !name.endsWith(' ' + noun)
     )
       return [];
-    return [{ creature, number: index + 1 }];
+    return [{ creature, number: index + 1, feet: separation(actor, creature) }];
   });
   if (!targets.length && noun) return;
   let matches = targets;
   if (nearest) {
-    const actor = view.creatures.find((c) => c.entityId === turn.creatureId);
-    // For larger footprints let the player select a slot. Distances are
-    // only for identifying the intended foe, never deciding attack legality.
-    if (
-      !actor ||
-      footprintCells(actor.size) > 1 ||
-      targets.some((t) => footprintCells(t.creature.size) > 1)
-    )
+    if (targets.some((t) => t.feet === undefined))
       return wait('Choose a target by its initiative number.');
-    const cell = (n: number) => Math.floor(n / UNITS_PER_CELL);
-    const distance = (t: (typeof targets)[number]) =>
-      Math.max(
-        Math.abs(cell(actor.position.x) - cell(t.creature.position.x)),
-        Math.abs(cell(actor.position.z) - cell(t.creature.position.z)),
-      );
-    const min = Math.min(...targets.map(distance));
-    matches = targets.filter((t) => distance(t) === min);
+    const min = Math.min(...targets.map((t) => t.feet!));
+    matches = targets.filter((t) => t.feet === min);
   }
   if (slot) matches = matches.filter((t) => t.number === Number(slot[2]));
   if (!matches.length) return wait('No matching foe in that slot. Check the initiative order.');
-  if (matches.length > 1)
-    return wait('Which target? Use slot ' + matches.map((t) => t.number).join(' or ') + '.');
-  const target = matches[0]!;
   const attacks = fight.attacks.filter(
     (a) =>
       (!weapon || a.name.toLowerCase() === weapon) &&
@@ -134,13 +184,32 @@ export function combatOrder(
   const choice = attacks.length === 1 ? attacks[0] : attacks.find((a) => a.attackId === selected);
   if (turn.actionUsed) return wait('Action spent. Move or end your turn.');
   if (!choice) return wait('Choose a weapon from the combat panel or name it after “with”.');
-  return {
-    kind: 'combat',
-    label: choice.name + ' → ' + target.creature.name + ' · ' + target.number,
+  const fixed =
+    attacks.length === 1 && fight.attacks.length > 1 ? { fixedWeapon: choice.attackId } : {};
+  const choices = matches.map(({ creature, number, feet }): TargetChoice => ({
+    name: creature.name,
+    slot: number,
+    feet,
+    problem: reachHint(choice, feet),
     command: {
       type: 'CombatAttack',
-      payload: { ...payload, targetId: target.creature.entityId, attackId: choice.attackId },
+      payload: { ...payload, targetId: creature.entityId, attackId: choice.attackId },
     },
+  }));
+  if (choices.length > 1)
+    return {
+      kind: 'combat',
+      label: 'Which target? Attack with ' + choice.name + '.',
+      choices,
+      ...fixed,
+    };
+  const target = choices[0]!;
+  if (target.problem) return { ...wait(target.problem), ...fixed };
+  return {
+    kind: 'combat',
+    ...fixed,
+    label: choice.name + ' → ' + target.name + ' · ' + target.slot,
+    command: target.command,
   };
 }
 
@@ -221,6 +290,7 @@ export interface CombatantRow {
   readonly name: string;
   readonly side: 'party' | 'foes';
   readonly initiative: number | undefined;
+  readonly feet: number | undefined;
   readonly status: 'fighting' | 'down' | 'fled';
   readonly health: 'unhurt' | 'hurt' | 'bloodied' | 'down';
   readonly hitPoints: { readonly current: number; readonly maximum: number } | undefined;
@@ -245,7 +315,7 @@ export interface CombatModel {
   readonly canStart: ReadonlySignal<boolean>;
   readonly isHost: ReadonlySignal<boolean>;
   readonly start: () => void;
-  readonly attack: (targetId: string) => void;
+  readonly attack: (targetId: string, weaponId?: string) => void;
   readonly dash: () => void;
   readonly endTurn: () => void;
   readonly stop: () => void;
@@ -270,7 +340,16 @@ export function createCombatModel(deps: {
   const rows = computed<readonly CombatantRow[]>(() => {
     const current = encounter.value;
     if (!current) return [];
+    const creatures = view()?.creatures;
+    const actor = creatures?.find((c) => c.entityId === current.turn?.creatureId);
     return current.combatants.map((c) => ({
+      feet:
+        current.turn?.yours && c.side === 'foes'
+          ? separation(
+              actor,
+              creatures?.find((t) => t.entityId === c.creatureId),
+            )
+          : undefined,
       creatureId: c.creatureId,
       name: nameOf(c.creatureId),
       side: c.side,
@@ -353,15 +432,25 @@ export function createCombatModel(deps: {
       const characterId = ownCharacter();
       if (characterId) deps.submit({ type: 'StartEncounter', payload: { characterId } });
     },
-    attack(targetId) {
+    attack(targetId, weaponId) {
       const characterId = yourTurn.value;
-      const chosen = attackId.value;
-      const turnId = encounter.value?.turn?.turnId;
-      if (!characterId || !chosen || !turnId) return;
+      const chosen = weaponId ?? attackId.value;
+      const current = encounter.value;
+      const turnId = current?.turn?.turnId;
+      const weapon = current?.attacks.find((a) => a.attackId === chosen);
+      const target = rows.value.find(
+        (r) => r.creatureId === targetId && r.side === 'foes' && r.status === 'fighting',
+      );
+      if (!characterId || !weapon || !target || !turnId || current?.turn?.actionUsed) return;
+      const problem = reachHint(weapon, target.feet);
+      if (problem) {
+        deps.ui.notify(problem);
+        return;
+      }
       // The turn id binds the choice to this turn: sent late, it is refused, not replayed.
       deps.submit({
         type: 'CombatAttack',
-        payload: { characterId, targetId, attackId: chosen, turnId },
+        payload: { characterId, targetId, attackId: weapon.attackId, turnId },
       });
     },
     dash() {

@@ -29,6 +29,7 @@ import {
   combatOrder,
   combatRollLabel,
   type CombatOrder,
+  type TargetChoice,
   type CombatModel,
 } from './combat';
 import { resourceCorrectionText, resourceTracker, type ResourceTracker } from './resources';
@@ -48,7 +49,7 @@ export type CommandInput = Command extends infer C
 
 export interface PlayDeps {
   readonly ui: UiState;
-  readonly combat?: Pick<CombatModel, 'attackId'>;
+  readonly combat?: Pick<CombatModel, 'attackId' | 'attack'>;
   readonly submit: (command: CommandInput) => void;
   /** The optional desktop presentation submits exactly the same virtual command. */
   readonly glass?: {
@@ -757,7 +758,9 @@ export interface PlayModel {
   readonly hostNow: () => number;
   readonly toggleTarget: (id: string) => void;
   readonly useDoor: (id: string, actor?: string, cross?: boolean) => void;
-  readonly declare: () => void;
+  readonly declare: (target?: TargetChoice) => void;
+  /** Clicking a foe on the board or in initiative completes a pending attack draft. */
+  readonly attackFoe: (targetId: string) => void;
   readonly answer: () => void;
   readonly rollVirtual: () => void;
   readonly rollOnGlass: ReadonlySignal<(() => void) | null>;
@@ -1053,7 +1056,7 @@ export function createPlayModel(deps: PlayDeps): PlayModel {
     return Boolean(current?.you.isHost && current.attention?.phase === 'presenting');
   });
 
-  return {
+  const model: PlayModel = {
     draft,
     chosenIntent,
     chosenTargets,
@@ -1176,18 +1179,42 @@ export function createPlayModel(deps: PlayDeps): PlayModel {
         },
       });
     },
-    declare() {
+    attackFoe(targetId) {
+      const order = route.value;
+      if (order.kind === 'combat') {
+        if (order.choices) {
+          const choice = order.choices.find((t) => t.command.payload.targetId === targetId);
+          if (choice) model.declare(choice);
+          else ui.notify('Choose a target matching your attack.');
+          return;
+        }
+        if (order.command?.type === 'CombatAttack') {
+          if (order.command.payload.targetId === targetId) model.declare();
+          else ui.notify('Choose the target named in your attack.');
+          return;
+        }
+        if (!order.command) {
+          ui.notify(order.label);
+          return;
+        }
+      }
+      deps.combat?.attack(targetId);
+    },
+    declare(target) {
       const text = draft.value.trim();
       const actor = actorId.value;
       if (!text || !actor || blocked.value) return;
       const where = route.value;
+      // Never apply a choice to a revised draft, another turn or a different weapon.
+      if (target && (where.kind !== 'combat' || !where.choices?.includes(target))) return;
       if (where.kind !== 'intent') {
         if (where.kind === 'combat') {
-          if (!where.command) {
-            ui.notify(where.label);
+          const command = target?.command ?? where.command;
+          if (!command || target?.problem) {
+            ui.notify(target?.problem ?? where.label);
             return;
           }
-          deps.submit(where.command);
+          deps.submit(command);
         } else if (where.kind === 'look') {
           deps.submit({ type: 'LookAround', payload: { characterId: actor } });
         } else {
@@ -1308,6 +1335,7 @@ export function createPlayModel(deps: PlayDeps): PlayModel {
       streaming.value = done && text.length === 0 ? null : { adjudicationId, text };
     },
   };
+  return model;
 }
 
 /** Seconds left until a host-time deadline, never negative. */

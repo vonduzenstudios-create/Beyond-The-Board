@@ -1187,6 +1187,83 @@ summary:focus-visible {
 }
 
 /* Combat (ADR 0035). */
+.play.play--battle {
+  isolation: isolate;
+  scroll-padding-block-start: min(13rem, 35vh);
+  gap: 0.35rem;
+}
+.play--battle > * {
+  flex-shrink: 0;
+}
+.play--battle .play__log {
+  flex: 1 1 10rem;
+  min-height: 5.5rem;
+}
+.play--battle .play__entry-form {
+  gap: 0.3rem;
+  padding-top: 0.3rem;
+}
+.play--battle .adventure-nav .chip {
+  padding: 0.25rem;
+}
+.play--battle .play__text {
+  padding: 0.35rem;
+}
+.combat--active {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  max-height: min(17rem, 38vh);
+  box-shadow:
+    0 -1rem #22180f,
+    0 5px 10px #10090555;
+}
+.combat.combat--active {
+  background: #251b11;
+  border-color: var(--panel-edge);
+  gap: 0.2rem;
+  padding: 0.45rem;
+}
+.combat__round {
+  color: var(--ink-dim);
+  font-weight: 500;
+  font-size: 0.82rem;
+}
+.combat__who {
+  margin-left: auto;
+  color: var(--accent);
+}
+.combat__weapon {
+  border-top: 1px solid var(--panel-edge);
+  padding: 0.5rem 0;
+}
+.combat__weapon small {
+  margin: 0.15rem 0 0.3rem;
+}
+.combat__turn .chip {
+  flex: auto;
+}
+.combat__turn .chip:disabled,
+.combat__row .chip:disabled {
+  cursor: default;
+  opacity: 0.55;
+}
+.combat__turn .button {
+  white-space: nowrap;
+}
+.combat__buttons .combat__hint {
+  margin-right: auto;
+  line-height: 1.2;
+}
+.combat__row .chip,
+.combat__weapon .chip:not(:disabled) {
+  color: var(--accent);
+  border-color: #b78c3d;
+}
+.combat__weapon .chip:disabled {
+  cursor: default;
+  opacity: 0.65;
+}
 .combat {
   display: flex;
   flex-direction: column;
@@ -1214,6 +1291,8 @@ summary:focus-visible {
   color: var(--ink-dim);
 }
 .combat__order {
+  overflow-y: auto;
+  overflow-x: hidden;
   display: flex;
   flex-direction: column;
   gap: 0.2rem;
@@ -1223,12 +1302,15 @@ summary:focus-visible {
 }
 .combat__row {
   display: grid;
-  grid-template-columns: 2rem 1fr auto auto;
+  grid-template-columns: 2rem minmax(0, 1fr) auto auto;
   align-items: center;
   gap: 0.4rem;
   padding: 0.2rem 0.35rem;
   border-radius: 6px;
-  font-size: 0.9rem;
+  font-size: 0.84rem;
+}
+.combat__name {
+  overflow-wrap: anywhere;
 }
 .combat__row--party .combat__name {
   color: #9fd8a8;
@@ -1260,6 +1342,7 @@ summary:focus-visible {
 .combat__buttons {
   display: flex;
   gap: 0.4rem;
+  align-items: center;
   justify-content: flex-end;
 }
 .combat__stop {
@@ -1267,9 +1350,23 @@ summary:focus-visible {
   flex-shrink: 0;
 }
 .combat__footer {
-  display: flex;
-  align-items: center;
-  gap: 0.6rem;
+  color: var(--ink-dim);
+  font-size: 0.8rem;
+}
+.combat__footer summary {
+  cursor: pointer;
+}
+@media (max-width: 760px) {
+  .play.play--battle {
+    height: min(75vh, calc(100vh - 4rem));
+  }
+}
+@media (max-width: 1000px) {
+  .combat__row {
+    column-gap: 0.2rem;
+    grid-template-columns: 1.7rem minmax(0, 1fr) auto auto;
+    padding-inline: 0;
+  }
 }
 
 /* Keep roll choices and the countdown together on short desktop displays. */
