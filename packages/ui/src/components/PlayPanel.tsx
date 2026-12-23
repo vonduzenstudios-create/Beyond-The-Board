@@ -207,6 +207,7 @@ function Status({ play }: { readonly play: PlayModel }) {
 
 function Log({ play, actor }: { readonly play: PlayModel; readonly actor: string }) {
   const log = useRef<HTMLOListElement>(null);
+  const atEnd = useRef(true);
   const entries = play.log.value;
   const last = entries[entries.length - 1];
   useLayoutEffect(() => {
@@ -214,12 +215,16 @@ function Log({ play, actor }: { readonly play: PlayModel; readonly actor: string
     if (!list) return;
     // A roll, a new turn or a different input method changes the height available
     // to the log even if the transcript is identical. Respect someone reading back.
-    let atEnd = true;
+    let height = list.clientHeight;
     const remember = () => {
-      atEnd = list.scrollHeight - list.clientHeight - list.scrollTop < 2;
+      // A changing layout can clamp scrollTop and fire scroll before ResizeObserver.
+      // Keep the reader's previous choice until the new height has settled.
+      if (list.clientHeight !== height) return;
+      atEnd.current = list.scrollHeight - list.clientHeight - list.scrollTop < 2;
     };
     const resize = new ResizeObserver(() => {
-      if (atEnd) list.scrollTop = list.scrollHeight;
+      height = list.clientHeight;
+      if (atEnd.current) list.scrollTop = list.scrollHeight;
     });
     resize.observe(list);
     list.addEventListener('scroll', remember);
@@ -230,7 +235,7 @@ function Log({ play, actor }: { readonly play: PlayModel; readonly actor: string
   }, []);
   useLayoutEffect(() => {
     // Follow new entries inside the log without scrolling the player's controls away.
-    if (log.current) log.current.scrollTop = log.current.scrollHeight;
+    if (atEnd.current && log.current) log.current.scrollTop = log.current.scrollHeight;
   }, [entries.length, last?.text.length]);
   return (
     <ol ref={log} class="play__log" aria-label="What has happened" aria-live="polite">

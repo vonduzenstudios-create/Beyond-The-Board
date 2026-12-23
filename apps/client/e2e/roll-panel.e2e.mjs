@@ -28,6 +28,7 @@ try {
     });
   const checkPrompt = async (label) => {
     await roll.waitFor({ timeout: 5000 });
+    assert.match(await roll.locator('.roll__footer').innerText(), /Rolls itself in/);
     // Check actual clipping before Playwright can scroll a hidden button into view.
     const clipped = await roll.evaluate((panel) => {
       const bounds = panel.closest('.play').getBoundingClientRect();
@@ -37,46 +38,73 @@ try {
     assert.equal(clipped, 0, label + ' must fit inside the play panel');
     assert(await atEnd(), label + ' must keep the latest outcome in view');
   };
-  await checkPrompt('Initiative');
-  await page.getByRole('button', { name: 'Throw on glass' }).click();
-  await page.getByRole('button', { name: 'End turn' }).waitFor();
-  await page.getByRole('button', { name: /Attack Courtyard guard/ }).click();
-  await checkPrompt('Two-die attack');
-  await page.getByRole('radio', { name: 'Enter my own dice' }).click();
-  const first = page.getByRole('spinbutton').first();
-  await page.waitForFunction(() => document.activeElement?.matches('.roll input[type=number]'));
-  assert(await first.evaluate((input) => input === document.activeElement));
-  await checkPrompt('Manual input');
-  await page.getByRole('spinbutton').last().fill('18');
-  await first.fill('21');
-  await page.locator('.roll__problem').getByText(/20/).waitFor();
-  await checkPrompt('Invalid die');
-  await first.fill('9');
-  await checkPrompt('Ready to confirm');
-  await page.getByRole('radio', { name: 'Roll for me' }).click();
-  await checkPrompt('Virtual roll');
-  const play = page.locator('.play');
-  await play.evaluate((panel) => {
-    panel.scrollTop = 0;
-  });
-  await page.setViewportSize({ width: 1280, height: 600 });
-  await page.getByRole('radio', { name: 'Enter my own dice' }).click();
-  await checkPrompt('Short screen');
-  await page.getByRole('radio', { name: 'Roll for me' }).click();
-  await checkPrompt('Short screen after changing methods');
-  await page.locator('.roll__button').click();
-  await page.getByRole('button', { name: 'End turn' }).waitFor();
-  await page.setViewportSize({ width: 1440, height: 900 });
-  await log.evaluate((list) => {
-    list.scrollTop = 0;
-  });
-  assert.equal(await atEnd(), false);
-  await page.getByRole('button', { name: /Attack Courtyard guard/ }).click();
-  await roll.waitFor();
-  assert.equal(await atEnd(), false, 'Reading an earlier entry should survive a layout change');
-  assert.equal(await log.evaluate((list) => list.scrollTop), 0);
+  const end = page.getByRole('button', { name: 'End turn' });
+  const attack = page.getByRole('button', { name: /Attack Courtyard guard/ });
+  const entries = log.locator('.play__entry');
+  for (const [width, height] of [
+    [1280, 720],
+    [1280, 600],
+    [1440, 900],
+  ]) {
+    await page.setViewportSize({ width, height });
+    if (height !== 720) await page.reload();
+    await checkPrompt('Initiative');
+    await page.getByRole('button', { name: 'Throw on glass' }).click();
+    await end.waitFor();
+    await attack.click();
+    await checkPrompt('Two-die attack');
+    await page.getByRole('radio', { name: 'Enter my own dice' }).click();
+    const first = page.getByRole('spinbutton').first();
+    await page.waitForFunction(() => document.activeElement?.matches('.roll input[type=number]'));
+    assert(await first.evaluate((input) => input === document.activeElement));
+    await checkPrompt('Manual input');
+    await page.getByRole('spinbutton').last().fill('18');
+    await first.fill('21');
+    await page.locator('.roll__problem').getByText(/20/).waitFor();
+    await checkPrompt('Invalid die');
+    await first.fill('9');
+    await checkPrompt('Ready to confirm');
+    await page.getByRole('radio', { name: 'Roll for me' }).click();
+    await checkPrompt('Virtual roll');
+    await page.getByRole('radio', { name: 'Enter my own dice' }).click();
+    await checkPrompt('Keyboard confirmation');
+    await first.press('Enter');
+    await end.waitFor();
+    assert.equal(await entries.count(), 18);
+    assert.match(await entries.last().innerText(), /9.*18.*own dice/);
+    assert(await atEnd(), 'Submitted dice must keep the latest outcome in view');
+    await end.click();
+    await page.getByText('Round 2', { exact: true }).waitFor();
+    await attack.click();
+    await checkPrompt('Next turn');
+    await page.getByRole('radio', { name: 'Roll for me' }).click();
+    await checkPrompt('Next virtual roll');
+    await page.locator('.roll__button').click();
+    await end.waitFor();
+    assert.equal(await entries.count(), 19);
+    assert(await atEnd(), 'Virtual roll must follow the outcome');
+
+    // Read back before a new turn, a new prompt and an outcome that removes it.
+    await log.evaluate((list) => {
+      list.scrollTop = 36;
+    });
+    const checkHistory = async () => {
+      assert.equal(await atEnd(), false, 'Reading back should survive a combat update');
+      assert.equal(await log.evaluate((list) => list.scrollTop), 36);
+    };
+    await checkHistory();
+    await end.click();
+    await page.getByText('Round 3', { exact: true }).waitFor();
+    await attack.click();
+    await roll.waitFor();
+    await checkHistory();
+    await page.locator('.roll__button').click();
+    await end.waitFor();
+    assert.equal(await entries.count(), 20);
+    await checkHistory();
+  }
   assert.deepEqual(errors, []);
-  console.info('Combat roll controls and focus passed at 1280×720 and 1280×600.');
+  console.info('Combat turns, rolls and log passed at 1280×720, 1280×600 and 1440×900.');
 } finally {
   await browser?.close();
   await server.close();

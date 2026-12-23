@@ -32,7 +32,6 @@
       }));
       const attack = {
         kind: 'attack',
-        rollId: 2,
         creatureId: 'hero',
         yours: true,
         targetId: 'guard',
@@ -54,6 +53,13 @@
         rollId: 1,
         request: { purpose: 'initiative', terms: [{ count: 1, sides: 20 }], modifiers: [] },
       };
+      let turnId = 1;
+      let rollId = 1;
+      let actionUsed = false;
+      const history = Array.from({ length: 16 }, (_, i) => ({
+        ...base.transcript[0],
+        seq: i + 1,
+      }));
       function show(roll) {
         ui.view.value = {
           ...base,
@@ -66,14 +72,14 @@
           encounter: {
             encounterId: 'demo',
             name: 'The courtyard',
-            round: 1,
+            round: turnId,
             combatants,
             turn: {
-              turnId: 1,
+              turnId,
               creatureId: 'hero',
               yours: true,
               movementLeftFeet: 30,
-              actionUsed: false,
+              actionUsed,
             },
             attacks: [
               {
@@ -86,10 +92,46 @@
             ],
             roll,
           },
-          transcript: Array.from({ length: 16 }, (_, i) => ({ ...base.transcript[0], seq: i + 1 })),
+          transcript: [...history],
         };
       }
-      const submit = (command) => show(command.type === 'CombatAttack' ? attack : null);
+      function submit({ type, payload }) {
+        if (type === 'RollCombat') {
+          if (payload.rollId !== rollId) throw new Error('Stale roll');
+          const first = rollId === 1;
+          const rawDice = payload.input.dice ?? [{ sides: 20, value: first ? 17 : 5 }];
+          const kept = Math.min(...rawDice.map((die) => die.value));
+          const modifierTotal = first ? 0 : 5;
+          const dice = {
+            rawDice,
+            method: payload.input.method,
+            kept: [kept],
+            modifierTotal,
+            total: kept + modifierTotal,
+          };
+          const item = first
+            ? { kind: 'initiative', creatureId: 'hero', dice }
+            : {
+                kind: 'attack',
+                attackerId: 'hero',
+                targetId: 'guard',
+                attackName: 'Shortbow',
+                edge: 'disadvantage',
+                hit: false,
+                dice,
+              };
+          history.push({ seq: history.length + 1, private: false, item });
+          rollId++;
+          actionUsed = !first;
+          return show(null);
+        }
+        if (payload.turnId !== turnId) throw new Error('Stale turn');
+        if (type === 'CombatAttack') return show({ ...attack, rollId });
+        if (type !== 'EndTurn') throw new Error('Unexpected combat command');
+        turnId++;
+        actionUsed = false;
+        show(null);
+      }
       const play = createPlayModel({
         ui,
         submit,
