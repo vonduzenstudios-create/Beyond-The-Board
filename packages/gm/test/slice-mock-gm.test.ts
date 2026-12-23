@@ -323,12 +323,61 @@ describe('promises and going places (slice browser run)', () => {
 });
 
 describe('questions about the surroundings', () => {
+  it('keeps spatial qualifiers and lists of objects in the description', async () => {
+    const t = table();
+    expect(t.move(5, 2, 'hero-1').outcome).toBe('accepted');
+    t.state.objects['gate'] = { ...t.state.objects['gate']!, state: 'closed' };
+    for (const text of [
+      'What do I see on the gate, from here?',
+      'What do I see on the gate and the floor?',
+      'Describe the room around the gate, near the stairs.',
+    ]) {
+      const { id, narration } = await say(t, text, 'improvise', ['gate']);
+      expect(narration, text).toContain('It is shut.');
+      expect(t.state.objects['gate'].state).toBe('closed');
+      expect(t.state.adjudications[String(id)]?.check).toBeNull();
+    }
+  });
+
+  it.each(['first', 'second'])(
+    'keeps the chosen part of a detailed look followed by a search (%s)',
+    async (choice) => {
+      const t = table();
+      expect(t.move(5, 2, 'hero-1').outcome).toBe('accepted');
+      t.state.objects['gate'] = { ...t.state.objects['gate']!, state: 'closed' };
+      const text = 'Describe the room around the gate, then I search the floor.';
+      const { id } = await say(t, text, 'search');
+      expect(t.state.adjudications[String(id)]).toMatchObject({
+        text,
+        status: 'clarifying',
+        check: null,
+      });
+      t.answer(id, choice);
+      await t.settle();
+      expect(t.state.objects['gate'].state).toBe('closed');
+      const record = t.state.adjudications[String(id)]!;
+      if (choice === 'first') {
+        expect(t.narrationFor(id)).toContain('It is shut.');
+        expect(record.check).toBeNull();
+      } else {
+        const control = table();
+        expect(control.move(5, 2, 'hero-1').outcome).toBe('accepted');
+        control.state.objects['gate'] = { ...control.state.objects['gate']!, state: 'closed' };
+        const plain = await say(control, 'I search the floor.', 'search');
+        const expected = control.state.adjudications[String(plain.id)]!;
+        expect(record.status).toBe(expected.status);
+        expect(record.check).toEqual(expected.check);
+        expect(t.narrationFor(id)).toEqual(plain.narration);
+      }
+    },
+  );
   it('treats an imperative description as an observation even under an interaction override', async () => {
     const t = table();
     expect(t.move(5, 2, 'hero-1').outcome).toBe('accepted');
     t.state.objects['gate'] = { ...t.state.objects['gate']!, state: 'closed' };
     for (const text of [
       'Describe the room when I open the iron gate.',
+      'Describe the room if I turn the winch and open the gate.',
       '/me look at this room if I open the gate.',
     ]) {
       const { id, narration } = await say(t, text, 'interact', ['gate']);

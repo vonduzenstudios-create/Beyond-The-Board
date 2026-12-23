@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import {
   adjudicationContext,
   leanContext,
+  MockGmProvider,
   Playtest,
   turnPart,
   type AdjudicationContext,
@@ -127,6 +128,24 @@ function mechanics(context: AdjudicationContext) {
 }
 
 describe('room-scoped context (ADR 0024 R4b)', () => {
+  it('allows an explicitly addressed listener in earshot to answer across rooms', async () => {
+    const t = new Playtest({
+      content: withRealGms(),
+      gameMasterId: 'aldric',
+      adventureId: 'test-rooms',
+      characterIds: ['hero-1'],
+      provider: new MockGmProvider(),
+    });
+    const question = 'What do I see about the weather, Scribe?';
+    const unaddressed = t.declare(question, 'improvise', [], 'hero-1');
+    await t.settle();
+    expect(t.narrationFor(unaddressed)).not.toContain('Rain all week');
+    const id = t.declare(question, 'talk', ['scribe'], 'hero-1');
+    await t.settle();
+    expect(t.narrationFor(id)).toContain('Rain all week, and no end to it.');
+    expect(t.state.adjudications[String(id)]?.check).toBeNull();
+  });
+
   it('holds the room, who can hear, and what the action names; not distant rooms', async () => {
     const { t } = playtest();
     await lookAround(t);

@@ -615,6 +615,29 @@ describe('the play view-model', () => {
     }
   });
 
+  it('keeps a trailing location with the observation and a clear next action separate', () => {
+    const v = view();
+    for (const text of [
+      'What do I see on the iron door, from here?',
+      'Describe the room around the iron door and the table.',
+    ]) {
+      expect(suggestIntent(text, v, 'warden')).toEqual({
+        intentType: 'improvise',
+        targetIds: ['iron-door'],
+      });
+    }
+    const { model, sent } = setup(v);
+    for (const join of [', then I', ' and then I', ' and I', ' and', '; then I']) {
+      const text = 'Describe the room around the iron door' + join + ' search the floor.';
+      model.draft.value = text;
+      model.declare();
+      expect(sent.at(-1), text).toMatchObject({
+        type: 'DeclareIntent',
+        payload: { text, intentType: 'search', targetIds: [] },
+      });
+    }
+  });
+
   it('recognizes an observation even without a question word or question mark', () => {
     for (const text of [
       'Describe the room when I open the iron door.',

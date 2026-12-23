@@ -41,20 +41,37 @@ export function addressedListeners<T extends { readonly name: string }>(
   const subject = roomRequestDetails(text) ?? normalize(text);
   const called = /,\s*([^,?!.]+)[.!?]*$/.exec(subject)?.[1]?.trim();
   if (!called || called === 'please') return undefined;
-  return candidates.filter((candidate) => {
+  const matches = candidates.filter((candidate) => {
     const name = normalize(candidate.name);
     return called === name || name.split(' ').includes(called);
   });
+  // A location such as ", from here" is not a listener. Multiple real matches
+  // remain ambiguous and the GM must not choose one on the player's behalf.
+  return matches.length ? matches : undefined;
 }
+
+// "And the floor" continues a list. A new subject or an explicit imperative
+// after "and" starts another request, even after a named object.
+const NEXT_REQUEST =
+  /[.!?;]+\s*(?:(?:and )?then[, ]+)?|(?:^|,\s*|\s+)(?:and )?then[, ]+|(?:^|,\s*|\s+)and (?=(?:i|we|search|ask|open|close|take|use|look|inspect|examine|investigate|speak|talk|tell|go|move|walk|step|try|check|what|where|who|how|can|could)\b)/;
 
 /** A separate request after a complete look. "When I open it" still qualifies the look. */
 export function splitRoomRequest(text: string): { look: string; followUp: string } | undefined {
   const said = normalize(text);
   const rest = roomRequestDetails(said);
   if (!rest) return undefined;
-  // A sentence boundary also works after a specific feature. Only split "and"
-  // immediately after a plain look, never between two objects in a question.
-  const match = /(?:[.!?;]+\s*|^,?\s*(?:and|then)\s+)(?:then\s+)?([a-z].*)$/.exec(rest);
-  if (!match?.[1]) return undefined;
-  return { look: said.slice(0, match.index - rest.length).trim(), followUp: match[1] };
+  // In "if I turn the winch and open the gate" both verbs are hypothetical.
+  // Only a separate sentence can end that condition.
+  let match = NEXT_REQUEST.exec(rest);
+  if (
+    match &&
+    /\b(?:if|when|unless|while|whether|assuming|before|after)\b/.test(rest.slice(0, match.index))
+  ) {
+    match = /[.!?;]+\s*(?:(?:and )?then[, ]+)?/.exec(rest);
+  }
+  if (!match) return undefined;
+  const followUp = rest.slice(match.index + match[0].length).trim();
+  if (!followUp) return undefined;
+  const end = said.length - rest.length + match.index;
+  return { look: said.slice(0, end).trim(), followUp };
 }

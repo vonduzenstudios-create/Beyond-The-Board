@@ -1774,7 +1774,10 @@ export function mockAdjudicate(
  * receives the question. Someone mentioned as a landmark is not a listener. */
 function answerObservation(chosen: AdjudicationContext, notes: MockNotes): AdjudicationDecision {
   const text = lower(chosen.intent.text);
-  const npcs = chosen.scene.creatures.filter((c) => c.kind === 'npc' && c.inRoom);
+  // Match the session's dealsWith rule. A name alone cannot reach across rooms.
+  const npcs = chosen.scene.creatures.filter(
+    (c) => c.kind === 'npc' && (c.inRoom || (c.canHear && chosen.intent.targetIds.includes(c.id))),
+  );
   const selected = npcs.filter((c) => chosen.intent.targetIds.includes(c.id));
   const listeners = selected.length ? selected : addressedListeners(text, npcs);
   const npc = listeners?.length === 1 ? listeners[0] : undefined;
