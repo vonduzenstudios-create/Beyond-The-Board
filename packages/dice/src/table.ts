@@ -35,6 +35,8 @@ export interface DieMaterial extends SurfaceMaterial {
 }
 
 export interface TraySpec {
+  /** A regular octagon has the same width and depth across its opposite flat edges. */
+  readonly outline?: 'rectangle' | 'octagon';
   /** Inner size along x and z. */
   readonly width: number;
   readonly depth: number;
@@ -106,6 +108,8 @@ export class DiceTable {
   private busy = false;
 
   constructor(settings: TableSettings = DEFAULT_TABLE) {
+    if (settings.tray.outline === 'octagon' && settings.tray.width !== settings.tray.depth)
+      throw new Error('A regular octagon must have equal width and depth');
     this.settings = settings;
     const k = WORLD_SCALE;
     const world = new RAPIER.World({ x: 0, y: -9.81 * k, z: 0 });
@@ -123,9 +127,11 @@ export class DiceTable {
       y: number,
       z: number,
       m: SurfaceMaterial,
+      yaw = 0,
     ) =>
       world.createCollider(
         RAPIER.ColliderDesc.cuboid(hx * k, hy * k, hz * k)
+          .setRotation({ x: 0, y: Math.sin(yaw / 2), z: 0, w: Math.cos(yaw / 2) })
           .setTranslation(x * k, y * k, z * k)
           .setFriction(m.friction)
           .setRestitution(m.restitution),
@@ -138,6 +144,24 @@ export class DiceTable {
     fixed(t / 2, h / 2, depth / 2 + t, width / 2 + t / 2, h / 2, 0, wall);
     fixed(width / 2 + t, h / 2, t / 2, 0, h / 2, -(depth / 2 + t / 2), wall);
     fixed(width / 2 + t, h / 2, t / 2, 0, h / 2, depth / 2 + t / 2, wall);
+    if (settings.tray.outline === 'octagon') {
+      // The four bevels overlap the straight walls outside the throwing area.
+      const radius = (width + t) / 2;
+      const halfEdge = (width / 2) * Math.tan(Math.PI / 8);
+      for (let i = 0; i < 4; i++) {
+        const yaw = Math.PI / 4 + (i * Math.PI) / 2;
+        fixed(
+          halfEdge + t,
+          h / 2,
+          t / 2,
+          radius * Math.sin(yaw),
+          h / 2,
+          radius * Math.cos(yaw),
+          wall,
+          yaw,
+        );
+      }
+    }
     // Lid.
     fixed(width / 2 + t, 0.01, depth / 2 + t, 0, h + 0.01, 0, wall);
   }
@@ -151,6 +175,8 @@ export class DiceTable {
     return (
       Math.abs(p.x) <= width / 2 - margin &&
       Math.abs(p.z) <= depth / 2 - margin &&
+      (this.settings.tray.outline !== 'octagon' ||
+        Math.abs(p.x) + Math.abs(p.z) <= Math.SQRT2 * (width / 2 - margin)) &&
       p.y >= 0 &&
       p.y <= containmentHeight
     );

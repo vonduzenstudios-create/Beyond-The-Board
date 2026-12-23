@@ -38,7 +38,7 @@ import {
   Vector3,
 } from 'three';
 import { CUP, DiceCup } from './cup';
-import { CRIMSON, IVORY, createDieMesh } from './die-mesh';
+import { CRIMSON, IVORY, createDieMesh } from '../../dice/die-mesh';
 import { ROLL_MODES, type RollMode, groupOutcome, keptPair, targetsFor } from './group-roll';
 import { PlaybackClock } from './playback-clock';
 import {

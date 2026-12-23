@@ -17,6 +17,7 @@ import {
   simulateThrows,
 } from './simulate';
 import type { DiceTable } from './table';
+import { clampToTray } from './gesture';
 import type { Pose, Trajectory } from './trajectory';
 
 /**
@@ -187,14 +188,9 @@ export function guidedSettle(
   const bottom = restingFace(shape, start.orientation);
   const align = quatFromUnitVectors(rotate(start.orientation, shape.normals[bottom.face]!), DOWN);
   const flat = quatMultiply(align, start.orientation);
-  const { width, depth } = table.settings.tray;
   const margin = shape.circumradius * 1.05;
-  const clamp = (v: number, half: number) => Math.max(-half + margin, Math.min(half - margin, v));
-  const end = vec(
-    clamp(start.position.x, width / 2),
-    shape.inradius,
-    clamp(start.position.z, depth / 2),
-  );
+  const spot = clampToTray(start.position.x, start.position.z, table.settings.tray, margin);
+  const end = vec(spot.x, shape.inradius, spot.z);
   const frames = Math.max(1, Math.round(seconds * trajectory.hz));
   const poses: Pose[] = [];
   for (let k = 1; k <= frames; k++) {
@@ -233,7 +229,6 @@ export function guidedSettleGroup(
     .filter((i) => guided[i])
     .sort((a, b) => last(out[b]!).position.y - last(out[a]!).position.y);
   if (order.length === 0) return out;
-  const { width, depth } = table.settings.tray;
   const gap = 0.001;
   const clock = () => Math.max(...out.map((t) => t.frames));
   const step = Math.max(3, Math.round((seconds / 3) * out[0]!.hz));
@@ -249,17 +244,19 @@ export function guidedSettleGroup(
       ...others.map((o) => o.pose.position.y + o.r + shape.circumradius + gap),
     );
     const margin = shape.circumradius * 1.05;
-    const inside = (x: number, z: number) =>
-      Math.abs(x) <= width / 2 - margin && Math.abs(z) <= depth / 2 - margin;
     const free = (x: number, z: number) =>
-      inside(x, z) &&
+      table.contains({ x, y: 0, z }, margin) &&
       others.every(
         (o) =>
           Math.hypot(x - o.pose.position.x, z - o.pose.position.z) >=
           o.r + shape.circumradius + gap,
       );
-    const clampX = Math.max(-width / 2 + margin, Math.min(width / 2 - margin, start.position.x));
-    const clampZ = Math.max(-depth / 2 + margin, Math.min(depth / 2 - margin, start.position.z));
+    const { x: clampX, z: clampZ } = clampToTray(
+      start.position.x,
+      start.position.z,
+      table.settings.tray,
+      margin,
+    );
     let spot: { x: number; z: number } | undefined = free(clampX, clampZ)
       ? { x: clampX, z: clampZ }
       : undefined;

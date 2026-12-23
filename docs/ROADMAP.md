@@ -5,7 +5,7 @@ Phases follow `docs/ARCHITECTURE_REVIEW.md` section 7, as approved on 2026-12-15
 ## Desktop checkpoint, 2026-12-22
 
 The [official playtest](https://vonduzenstudios-create.github.io/Beyond-The-Board/)
-runs The Ratcatcher with a free scripted GM. On `8402d0f` (#112), one recorded Chromium
+runs The Ratcatcher with a free scripted GM. On `229c21c` (#113), one recorded Chromium
 session covered the hall, character choice, Aldric's captioned opening, tabletop and first
 person, a door opening and closing, a room question, an NPC conversation, accepting a job,
 stairs, initiative, an attack, damage, the encounter ending and onward travel. The run used
@@ -13,13 +13,13 @@ manual dice. Keep the recording and screenshots local. See [the repeatable check
 
 ### Order of work
 
-1. **#95, desktop slice.** Keep the free path playable through the first fight. Verify changes
-   on the official deployment before closing the task. The Pages exception (#106, ADR 0034)
+1. **#95, desktop slice, verified.** Keep the free path playable through the first fight.
+   The Pages exception (#106, ADR 0034)
    and Aldric-only opening (#110) supersede the original delivery instructions.
-2. **#76, desktop dice.** The full set (#88) and simultaneous throws (#102) work in the lab.
-   The separate tabletop step still needs an octagonal surface, one committed session result,
-   skip and reconnect checks, and evidence of an actual throw above the board. Keep manual
-   entry and the Roll button. First-person throws belong to P4.5.
+2. **#76, desktop dice.** The tabletop playtest builds on the full set (#88) and simultaneous
+   throws (#102). Verify the optional **Throw on glass** action on Pages after deployment.
+   Keep Roll and manual entry available. Mouse pickup stays in the lab. First-person throws
+   belong to P4.5.
 3. **#71, human comparison, on hold.** The prerequisite door and room work (#86, #87, #90)
    merged. Preserve the original round ledger and fixed character. Verify the comparison
    setup separately before a human run. An Aldric-only scripted session cannot provide
@@ -97,8 +97,8 @@ see ADR 0022. This is not phase 9: no provider voices, speech input or cost trac
 
 Physical dice prototype D1 (2026-12-15, owner request, brought forward from phase 5): a
 development-only page with one d20 that lands on a supplied result by pre-simulation and rotational
-symmetry, with automated checks and desktop measurements; **implemented, not integrated**, see
-ADR 0025. Phase 5 itself stays planned and in its place in the sequence.
+symmetry, with automated checks and desktop measurements. See ADR 0025. Phase 5 itself stays
+planned and in its place in the sequence.
 
 Desktop dice throwing D2 (2026-12-15, owner request): pick the die up in an opaque dice cup with
 the mouse, carry it and release to throw, with the gesture shaping only the path; **implemented in
@@ -106,10 +106,10 @@ the dice lab, not integrated**, see ADR 0026.
 
 Dice D3 (2026-12-16, owner approval, task #76), in the dice lab: part A, the rest of the set (d4,
 d6, d8, d10, d12 and the percentile tens die), landing any supplied result by the same symmetry
-method, with the d4 read at its top point: **implemented in the dice lab, not integrated**, see
-ADR 0025 "Addendum: D3 part A". Part B, several dice thrown at once (two d20s with Advantage or
-Disadvantage, ties included, and the percentile pair): **implemented in the dice lab, not
-integrated**, see ADR 0025 "Addendum: D3 part B". The desktop octagon integration: **planned**.
+method, with the d4 read at its top point. Part B adds simultaneous throws, including two d20s
+with Advantage or Disadvantage, ties and the percentile pair. See the D3 addenda to ADR 0025.
+The desktop playtest uses those shapes and throws for groups of up to four physical dice
+on the octagon. The session supplies the faces before any dice appear.
 
 Character mechanics C1 to C5 (2026-12-16, owner request, part of phase 6 brought forward): a
 parallel rules track toward character sheets. C1a, one shared derivation of ability, skill, tool

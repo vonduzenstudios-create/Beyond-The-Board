@@ -360,6 +360,20 @@ Keep the files local. Never use a hosted invitation or a paid provider for this 
    Continue into another room and check the current location in Travel. Record the revision,
    input method, errors and the outcome. Verify Pages for the merged commit before reporting.
 
+**Optional desktop throws (#76)**
+
+Use the same free scripted session. Close any handout. At an initiative prompt on foot, check
+that Roll and manual entry work as before. Press **F** to return to the table. Pan, rotate and
+zoom the board, then select **Throw on glass**. The whole octagon should fit beside the panel.
+Compare the top face and readout with the raw die in chat, before modifiers. Check the framing
+returns. On a two-d20 attack check both values and the gold marker on the kept die. For a tie,
+both match. On another throw press **F** during flight, then return. Check for one unchanged
+chat entry and no replay. Repeat with **Esc**. Keep screenshots local.
+
+`glass-roll.test.ts` checks the command match, all four roll event types, resync before and
+during playback, a failed load, a late load, the kept dice and 100. `octagon.test.ts` covers the
+eight walls, collisions and forced settles. `portal-controls.test.ts` checks camera restoration.
+
 One-time setup by the owner: **Settings → Pages → Build and deployment → Source: GitHub Actions**.
 
 Pages serves HTTPS, which WebXR accepts as a secure context, so a headset can open the URL directly

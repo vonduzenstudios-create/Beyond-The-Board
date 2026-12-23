@@ -19,6 +19,25 @@ import { PortalControls } from '../src/interaction/portal-controls';
 
 afterEach(() => vi.unstubAllGlobals());
 
+it('fits the glass during a throw and returns to the same seat and map transform afterward', () => {
+  const { camera, portal, board, send } = table();
+  send('wheel', 500, 350, 0, -120);
+  send('pointerdown', 400, 420, 2);
+  send('pointermove', 480, 395, 2);
+  send('pointerup', 480, 395, 2);
+  const seat = camera.matrixWorld.clone();
+  const map = board.getTransform();
+  portal.setThrowView(true);
+  portal.update(0.016);
+  expect(camera.matrixWorld.equals(seat)).toBe(false);
+  expect(new Vector3(1.2, 0.8, 0).project(camera).x).toBeLessThan(0.3);
+  expect(new Vector3(0, 0.8, -1.2).project(camera).y).toBeLessThan(0.84);
+  portal.setThrowView(false);
+  portal.update(0.016);
+  expect(camera.matrixWorld.equals(seat)).toBe(true);
+  expect(board.getTransform()).toEqual(map);
+});
+
 function table() {
   const window = new EventTarget();
   vi.stubGlobal('window', window);

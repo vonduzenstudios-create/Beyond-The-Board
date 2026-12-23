@@ -56,8 +56,8 @@ connects that presentation to the authoritative session.
    movement goes square by square so distances can be measured, and the grid is shown. First
    person still works in combat, but the tabletop is the natural view for seeing the whole fight.
 9. **Theater of the mind still leads.** Outside combat nobody has to walk anywhere precisely. "I
-   go to the bar and ask the keeper" works by text exactly as today (`EnterRegion`, assumed routine
-   movement). First person is for being there, not a new obligation. Exact positions matter when
+   go to the bar and ask the keeper" stays one conversation with routine movement assumed.
+   First person is optional. Exact positions matter when
    the stakes depend on them, and in combat (phase 7).
 
 ## 2. What exists today (grounded in `main` at dca5ed5)
@@ -217,19 +217,17 @@ not exist yet.
 Agreed with the D3 thread on 2026-12-16:
 
 - One **dice surface** description in `packages/dice`: a flat floor, a convex outline (an octagon
-  is eight vertices; the lab's rectangle is four) and invisible containment walls and lid. Today
-  `TraySpec` is a rectangle (0.44 m × 0.30 m, 3.5 cm walls, 0.40 m containment and lid);
-  generalising it to a polygon is part of #76's **desktop integration step**, not its lab PRs A
-  and B. Rapier stays cosmetic and client-side.
+  is eight vertices; the lab's rectangle is four) and invisible containment walls and lid.
+  The lab keeps a 0.44 m × 0.30 m rectangle. The desktop tabletop step of #76 adds a regular
+  octagon 0.40 m across the flats. Rapier stays cosmetic and client-side.
 - **Dice always simulate at real size** (a d20 is 20 mm across, 120 Hz) in their own dice frame,
   about 0.4 m to 0.6 m across, drawn into the scene with one uniform scale. The surface is never
   a full-scale-map-sized floor, or the dice become tiny and the physics tolerances break. It needs
   room for two to four dice at once (advantage, disadvantage, percentile).
 - **Tabletop:** the octagon is invisible glass above the miniature world, attached to the table,
-  not to the personal board transform. Its height clears the tallest thing on the board at the
-  current zoom (`TABLETOP_WALL_HEIGHT` and figure height times board scale, plus a margin), so
-  rotating, moving or zooming the board never makes a die touch the world. A faint rim marks the
-  edge. The tabletop integration belongs to #76.
+  independent of the personal board transform. The tabletop playtest draws a separate depth
+  pass at the hall's portal, with a faint rim. The hall camera temporarily frames the entire
+  glass. No miniature or building enters the physics world or occludes a die at any board zoom.
 - **First person (this plan):** the dice frame sits on a flat patch of floor in front of the
   character. Colliders come only from walls and objects in the player's projected view near that
   patch, mapped into the dice frame, plus invisible containment so a die cannot roll into the

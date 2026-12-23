@@ -62,6 +62,37 @@ function setup(current: PlayerView) {
 }
 
 describe('the play view-model', () => {
+  it('offers the same virtual command on glass and ignores a stale throw button', () => {
+    const ui = createUiState();
+    ui.view.value = view({
+      adjudication: {
+        adjudicationId: 7,
+        actorId: 'hero',
+        status: 'awaiting-roll',
+        roll: { ability: 'charisma', request: ADVANTAGE, deadlineAt: 120_000, yours: true },
+      } as PlayerView['adjudication'],
+    });
+    const normal: CommandInput[] = [],
+      glass: CommandInput[] = [];
+    const play = createPlayModel({
+      ui,
+      hostNow: () => 0,
+      submit: (command) => normal.push(command),
+      glass: { available: (slots) => slots.length === 2, submit: (command) => glass.push(command) },
+    });
+    const press = play.rollOnGlass.value!;
+    press();
+    expect(normal).toEqual([]);
+    play.rollVirtual();
+    expect(glass).toEqual(normal);
+    expect(glass).toEqual([
+      { type: 'RollCheck', payload: { adjudicationId: 7, input: { method: 'virtual' } } },
+    ]);
+    ui.view.value = view();
+    press();
+    expect(play.rollOnGlass.value).toBeNull();
+    expect(glass).toHaveLength(1);
+  });
   it('requests the visible door through the session without losing a draft', () => {
     const { model, sent } = setup(
       view({

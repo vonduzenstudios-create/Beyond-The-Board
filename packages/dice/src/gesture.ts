@@ -91,7 +91,13 @@ export function releaseVelocity(
 export function clampToTray(x: number, z: number, tray: TraySpec, margin: number): Vec3 {
   const hx = tray.width / 2 - margin;
   const hz = tray.depth / 2 - margin;
-  return vec(Math.max(-hx, Math.min(hx, x)), 0, Math.max(-hz, Math.min(hz, z)));
+  const px = Math.max(-hx, Math.min(hx, x));
+  const pz = Math.max(-hz, Math.min(hz, z));
+  if (tray.outline !== 'octagon') return vec(px, 0, pz);
+  // Each diagonal edge is the line |x| + |z| = sqrt(2) * apothem. Project
+  // points outside a cut corner back along its inward normal.
+  const over = Math.max(0, Math.abs(px) + Math.abs(pz) - Math.SQRT2 * hx) / 2;
+  return vec(px - Math.sign(px) * over, 0, pz - Math.sign(pz) * over);
 }
 
 export interface ReleasedGesture {

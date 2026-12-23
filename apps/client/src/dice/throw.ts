@@ -1,0 +1,198 @@
+import {
+  DEFAULT_TABLE,
+  DiceTable,
+  createD10,
+  createDie,
+  groupThrows,
+  initPhysics,
+  planGroupRollNow,
+  randomThrow,
+  splitPercentile,
+  vec,
+  visualOrientation,
+  type DieRequest,
+} from '@btb/dice';
+import type { CombatDice } from '@btb/protocol';
+import type { TabletopScene } from '@btb/rendering';
+import {
+  CanvasTexture,
+  CircleGeometry,
+  DirectionalLight,
+  Group,
+  HemisphereLight,
+  Mesh,
+  MeshBasicMaterial,
+  PlaneGeometry,
+  RingGeometry,
+  Scene,
+  SRGBColorSpace,
+  type WebGLRenderer,
+} from 'three';
+import type { ThrowAnimation } from '../app/glass-roll';
+import { CRIMSON, IVORY, createDieMesh } from './die-mesh';
+
+const EDGE = 0.2; // metres from the centre to a flat edge, independent of map scale
+const tray = {
+  ...DEFAULT_TABLE.tray,
+  outline: 'octagon' as const,
+  width: EDGE * 2,
+  depth: EDGE * 2,
+};
+
+export function planThrow(result: CombatDice, random: () => number) {
+  const requests = result.rawDice.flatMap(({ sides, value }): DieRequest[] => {
+    if (sides !== 100) return [{ shape: createDie(`d${sides}`), target: value }];
+    const { tens, units } = splitPercentile(value);
+    return [
+      { shape: createDie('d%'), target: tens },
+      { shape: createD10({ zero: 0 }), target: units },
+    ];
+  });
+  const table = new DiceTable({ ...DEFAULT_TABLE, tray });
+  try {
+    // Start below the hall camera's near cut. Only the toss varies, never the result.
+    const toss = randomThrow(tray, random, 1.15);
+    const release = { ...toss, position: vec(-0.108, 0.068, toss.position.z) };
+    const throws = groupThrows(
+      release,
+      requests.map((r) => r.shape),
+      random,
+    );
+    const plan = planGroupRollNow(table, requests, throws);
+    const choice =
+      result.rawDice.length === 2 &&
+      result.rawDice.every((d) => d.sides === 20) &&
+      result.kept.length === 1;
+    return plan.dice.map((die) => ({
+      ...die,
+      kept: choice && die.target === result.kept[0],
+      tie: choice && result.rawDice[0]!.value === result.rawDice[1]!.value,
+    }));
+  } finally {
+    table.dispose();
+  }
+}
+
+/** A d20 face can be just a few pixels wide. Show the raw dice together on a clear
+ * strip of glass, in throw order, with the same colours and kept markers as the meshes. */
+function readout(plan: ReturnType<typeof planThrow>) {
+  const canvas = document.createElement('canvas');
+  canvas.width = 260 * plan.length;
+  canvas.height = 110;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) throw new Error('2D canvas unavailable');
+  plan.forEach(({ shape, target, kept, tie }, i) => {
+    const style = i % 2 === 0 ? IVORY : CRIMSON;
+    const x = i * 260;
+    ctx.beginPath();
+    ctx.roundRect(x + 7, 5, 246, 100, 28);
+    ctx.fillStyle = style.body;
+    ctx.fill();
+    ctx.strokeStyle = kept ? '#ffd363' : '#47362b';
+    ctx.lineWidth = kept ? 10 : 5;
+    ctx.stroke();
+    ctx.fillStyle = style.ink;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = 'bold 34px system-ui';
+    ctx.fillText(tie ? 'TIE' : kept ? 'KEPT' : shape.name, x + 74, 54);
+    ctx.font = 'bold 70px Georgia';
+    const value = shape.name === 'd%' && target === 0 ? '00' : String(target);
+    ctx.fillText(value, x + 181, 56);
+  });
+  const texture = new CanvasTexture(canvas);
+  texture.colorSpace = SRGBColorSpace;
+  const strip = new Mesh(
+    new PlaneGeometry(0.055 * plan.length, 0.023),
+    new MeshBasicMaterial({ map: texture, transparent: true, depthWrite: false }),
+  );
+  strip.rotation.x = -Math.PI / 2;
+  strip.renderOrder = 1;
+  const ends = plan.map(({ trajectory }) => trajectory.pose(trajectory.frames - 1).position.z);
+  const distance = (z: number) => Math.min(...ends.map((end) => Math.abs(z - end)));
+  strip.position.z = [0.14, -0.14, 0.07, -0.07, 0].reduce((best, z) =>
+    distance(best) >= 0.035 || distance(best) >= distance(z) ? best : z,
+  );
+  return strip;
+}
+
+/** A separate depth pass anchored to the hall, never to the zoomable board. Only the
+ * eight rails, floor, lid and other dice exist in the cosmetic simulation. */
+export async function prepareThrow(
+  result: CombatDice,
+  renderer: WebGLRenderer,
+  table: TabletopScene,
+): Promise<ThrowAnimation> {
+  await initPhysics();
+  const plan = planThrow(result, Math.random);
+  const overlay = new Scene();
+  const light = new DirectionalLight(0xffefd6, 2.2);
+  light.position.set(-2, 5, 2);
+  const frame = new Group();
+  overlay.add(frame, light, new HemisphereLight(0xfff9eb, 0xbca897, 1.65));
+  const radius = EDGE / Math.cos(Math.PI / 8);
+  const surfaces: Mesh<CircleGeometry | RingGeometry, MeshBasicMaterial>[] = [];
+  function flat(geometry: CircleGeometry | RingGeometry, color: number, opacity: number) {
+    const mesh = new Mesh(
+      geometry,
+      new MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false }),
+    );
+    mesh.rotation.x = -Math.PI / 2;
+    surfaces.push(mesh);
+    frame.add(mesh);
+    return mesh;
+  }
+  flat(new CircleGeometry(radius, 8, Math.PI / 8), 0x07171e, 0.27);
+  flat(new RingGeometry(radius - 0.0015, radius, 8, 1, Math.PI / 8), 0xffd586, 0.9);
+  const parts = plan.map((die, i) => {
+    const mesh = createDieMesh(die.shape, i % 2 === 0 ? IVORY : CRIMSON);
+    frame.add(mesh);
+    const r = die.shape.circumradius;
+    const shadow = flat(new CircleGeometry(r, 32), 0x090805, 0.6);
+    const ring = die.kept ? flat(new RingGeometry(r * 1.08, r * 1.26, 48), 0xffd363, 1) : undefined;
+    return { die, mesh, shadow, ring };
+  });
+  const duration = Math.max(...plan.map((d) => d.trajectory.duration));
+  const strip = readout(plan);
+  frame.add(strip);
+  let time = 0;
+  return {
+    draw(dt) {
+      const portal = table.worldPresentation?.manifest.hall.portal;
+      if (!portal) return false;
+      frame.position.set(...portal.center);
+      frame.scale.setScalar(portal.apothem / EDGE);
+      strip.visible = time >= duration;
+      for (const { die, mesh, shadow, ring } of parts) {
+        const pose = die.trajectory.sample(time);
+        const { x, y, z } = pose.position;
+        const q = visualOrientation(pose.orientation, die.symmetry);
+        mesh.position.set(x, y, z);
+        mesh.quaternion.set(q.x, q.y, q.z, q.w);
+        shadow.position.set(x, 0.0001, z);
+        shadow.material.opacity = Math.min(0.65, 0.006 / y);
+        if (ring) {
+          ring.visible = time >= duration;
+          ring.position.set(x, 0.0002, z);
+        }
+      }
+      const autoClear = renderer.autoClear;
+      try {
+        renderer.autoClear = false;
+        renderer.clearDepth();
+        renderer.render(overlay, table.camera);
+      } finally {
+        renderer.autoClear = autoClear;
+      }
+      time += dt;
+      return time < duration + 2.5;
+    },
+    dispose() {
+      for (const mesh of [strip, ...surfaces, ...parts.map((part) => part.mesh)]) {
+        mesh.material.map?.dispose();
+        mesh.geometry.dispose();
+        mesh.material.dispose();
+      }
+    },
+  };
+}

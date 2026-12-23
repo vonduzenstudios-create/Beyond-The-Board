@@ -41,6 +41,7 @@ export class PortalControls {
   private drag:
     { id: number; x: number; y: number; moving: boolean; pivot: Vector3 | undefined } | undefined;
   private overhead = false;
+  private throwing = false;
   private overheadPitch = 0;
   private seatPitch = 0;
   private aspect = 0;
@@ -83,6 +84,13 @@ export class PortalControls {
 
   invalidate(): void {
     this.aspect = 0;
+  }
+
+  /** Temporarily fit all eight edges without changing the player's camera preference. */
+  setThrowView(active: boolean): void {
+    if (this.throwing === active) return;
+    this.throwing = active;
+    this.invalidate();
   }
 
   detach(): void {
@@ -135,7 +143,7 @@ export class PortalControls {
     const [x, y, z] = portal.center;
     this.aspect = camera.aspect;
     Object.assign(camera, this.defaultLens);
-    if (this.overhead) {
+    if (this.overhead || this.throwing) {
       // Fit the glass. Only the board beneath it can tilt.
       const edge = portal.apothem;
       const range = edge * Math.max(6.42, 5.45 / camera.aspect);
@@ -169,9 +177,10 @@ export class PortalControls {
     const scale = board.root.scale.x;
     const focus = 1.856 * scale;
     // Keep the raised edge clear of the overhead camera's ceiling cut.
-    const clearance = this.overhead
-      ? apothem * (Math.abs(Math.tan(pitch)) - 0.55) + (4.25 * scale) / Math.cos(pitch)
-      : 0;
+    const clearance =
+      this.overhead || this.throwing
+        ? apothem * (Math.abs(Math.tan(pitch)) - 0.55) + (4.25 * scale) / Math.cos(pitch)
+        : 0;
     const below = Math.max(depth, (3.81 * apothem) / 8.777, 4.25 * scale, clearance);
     const anchor = world.boardAnchor;
     const right = new Vector3(1, 0, 0).applyQuaternion(camera.quaternion);

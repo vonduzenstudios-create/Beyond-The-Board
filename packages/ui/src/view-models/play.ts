@@ -35,6 +35,11 @@ export type CommandInput = Command extends infer C
 export interface PlayDeps {
   readonly ui: UiState;
   readonly submit: (command: CommandInput) => void;
+  /** The optional desktop presentation submits exactly the same virtual command. */
+  readonly glass?: {
+    available(slots: readonly DieSides[]): boolean;
+    readonly submit: (command: CommandInput) => void;
+  };
   /** Where the player's own roll method preference is kept between sessions. */
   readonly preferences?: { get(): RollMethod | undefined; set(method: RollMethod): void };
   /** The host's clock, estimated from the last message (for countdowns). */
@@ -714,6 +719,7 @@ export interface PlayModel {
   readonly declare: () => void;
   readonly answer: () => void;
   readonly rollVirtual: () => void;
+  readonly rollOnGlass: ReadonlySignal<(() => void) | null>;
   readonly submitManual: () => void;
   readonly setDefaultMethod: (method: RollMethod) => void;
   readonly skip: () => void;
@@ -845,6 +851,22 @@ export function createPlayModel(deps: PlayDeps): PlayModel {
       deadlineAt: roll.deadlineAt,
     };
   });
+
+  function virtualRoll(submit: PlayDeps['submit']): void {
+    const prompt = rollPrompt.value;
+    if (!prompt) return;
+    if (prompt.combat) {
+      submit({
+        type: 'RollCombat',
+        payload: { ...prompt.combat, input: { method: 'virtual' } },
+      });
+    } else {
+      submit({
+        type: 'RollCheck',
+        payload: { adjudicationId: prompt.adjudicationId, input: { method: 'virtual' } },
+      });
+    }
+  }
 
   const manualDice = (): RawDie[] | undefined => {
     const prompt = rollPrompt.value;
@@ -1169,26 +1191,15 @@ export function createPlayModel(deps: PlayDeps): PlayModel {
       draft.value = '';
       chosenTargets.value = null;
     },
-    rollVirtual() {
+    rollVirtual: () => virtualRoll(deps.submit),
+    rollOnGlass: computed(() => {
+      const glass = deps.glass;
       const prompt = rollPrompt.value;
-      // A second press sends a second command; the session refuses it (one roll per check).
-      if (!prompt) return;
-      if (prompt.combat) {
-        deps.submit({
-          type: 'RollCombat',
-          payload: {
-            characterId: prompt.combat.characterId,
-            rollId: prompt.combat.rollId,
-            input: { method: 'virtual' },
-          },
-        });
-        return;
-      }
-      deps.submit({
-        type: 'RollCheck',
-        payload: { adjudicationId: prompt.adjudicationId, input: { method: 'virtual' } },
-      });
-    },
+      if (!glass || !prompt || !glass.available(prompt.slots)) return null;
+      return () => {
+        if (rollPrompt.value === prompt && glass.available(prompt.slots)) virtualRoll(glass.submit);
+      };
+    }),
     submitManual() {
       const prompt = rollPrompt.value;
       const dice = manualDice();
