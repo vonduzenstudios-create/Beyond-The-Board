@@ -507,7 +507,12 @@ export function recentConversation(
       });
       return {
         actor: actor ? creatureName(world, state, actor) : '',
-        said: record?.text ?? '',
+        // A bluff declaration may include the player's unspoken plan. Keep
+        // the public result without turning that plan into quoted dialogue.
+        said:
+          record?.intentType === 'deceive' || record?.check?.skill === 'deception'
+            ? ''
+            : (record?.text ?? ''),
         // A line the ownership record now contradicts is left out, so it is not repeated (R4b).
         heard: withoutStalePossessions(world, state, entry.text),
         ...(listener &&
@@ -600,10 +605,22 @@ export function combatScene(world: SessionWorld, state: SessionState, record: Ad
   const actor = state.creatures[actorId];
   if (!actor?.controlledBy || state.encounter?.locationId !== actor.locationId) return {};
   const view = encounterView(world, state, actor.controlledBy);
-  const name = (id: string) => {
-    const creature = state.creatures[id];
+  // Match the initiative panel's visible slot for namesakes. Number only
+  // projected rows so unseen opponents cannot create gaps in the order.
+  const names = view.combatants.map(({ creatureId }) => {
+    const creature = state.creatures[creatureId];
     return creature ? shownName(world, state, creature) : 'Combatant';
-  };
+  });
+  const labels = new Map(
+    view.combatants.map(({ creatureId }, index) => {
+      const label = names[index]!;
+      return [
+        creatureId,
+        names.indexOf(label) === names.lastIndexOf(label) ? label : `${label} · ${index + 1}`,
+      ];
+    }),
+  );
+  const name = (id: string) => labels.get(id) ?? 'Combatant';
   const turn = view.turn;
   const acting = turn?.creatureId === actorId && turn.yours && !view.roll;
   const yourAttack =

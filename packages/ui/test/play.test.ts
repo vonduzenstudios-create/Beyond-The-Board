@@ -864,6 +864,11 @@ describe('the play view-model', () => {
       'How does my shortbow work?',
       'Can I Dodge?',
       'Can I Dodge if I attack?',
+      'Can I shove the restless bones away instead of stabbing?',
+      'Can I grapple it?',
+      'Can I knock it out without killing it?',
+      'Can I end this fight by surrendering?',
+      'If I back away now, can it hit me as I leave?',
       'Can I Dash? How far can I move?',
       'What does Disengage do?',
       'Can I split movement around my attack?',
@@ -895,6 +900,9 @@ describe('the play view-model', () => {
       'Can I talk to Tobin?',
       'Did I hit a nerve?',
       'Did you hit it?',
+      'Will you surrender?',
+      'Can you shove him?',
+      'If I retreat, cover me.',
     ]) {
       expect(suggestIntent(request, fight, 'warden'), request).toEqual(
         suggestIntent(request, view(), 'warden'),
@@ -906,6 +914,7 @@ describe('the play view-model', () => {
       'Can I Dodge and then I attack the restless bones.',
       'Can I Dodge? Then I attack the enemy.',
       'Did I hit? Then I run for the door.',
+      'Can I grapple it? Then I attack the enemy.',
     ]) {
       expect(suggestIntent(request, fight, 'warden')).not.toEqual({
         intentType: 'talk',

@@ -131,6 +131,8 @@ export interface NarrationContext {
   readonly outcomes: readonly NarratedOutcome[];
   /** Consequences that could not apply; narration must not describe them as happening. */
   readonly unapplied: number;
+  /** Every skipped effect was a repeat of this listener's already audible testimony. */
+  readonly repeatedTestimony?: true;
   readonly scene: {
     readonly locationName: string;
     /** The actor's room as the party sees it now. Engine facts outrank earlier prose. */
@@ -303,6 +305,7 @@ export function narrationContext(
   let adventureEnding: string | null = null;
   let interactionText: string | undefined;
   let unapplied = 0;
+  let repeats = 0;
   let ending: NarrationContext['ending'] = {
     status: record.status,
     reason: record.terminal?.reason ?? 'resolved',
@@ -469,9 +472,27 @@ export function narrationContext(
         }
         break;
       }
-      case 'ConsequenceNotApplied':
+      case 'ConsequenceNotApplied': {
         unapplied += 1;
+        const c = event.payload.consequence;
+        // Keep a follow-up with its speaker. Do not send rejected topics, rejection
+        // reasons or a privately heard answer into a public conversation.
+        if (
+          c.category === 'tell' &&
+          record.intentType === 'talk' &&
+          record.targetIds.length === 1 &&
+          record.targetIds[0] === c.npcId &&
+          !state.creatures[c.npcId]?.effects.includes('knocked-out')
+        ) {
+          const heard = (key: HolderKey) =>
+            knowledgeOf(state, key).told.some(
+              (t) => t.npcId === c.npcId && t.topic === c.topic && (!t.private || isPrivate),
+            );
+          if (heard('party') || (c.knownBy === 'actor' && heard(`character:${record.actorId}`)))
+            repeats++;
+        }
         break;
+      }
       case 'AdjudicationEnded':
         ending = {
           status: event.payload.status,
@@ -629,6 +650,7 @@ export function narrationContext(
       : {}),
     outcomes,
     unapplied,
+    ...(unapplied && unapplied === repeats ? { repeatedTestimony: true as const } : {}),
     scene: {
       locationName: world.locations.get(record.locationId)?.definition.name ?? record.locationId,
       room: actor ? sceneRoom(world, state, actor.entityId) : null,
@@ -689,6 +711,25 @@ export function checkLabel(check: { ability: Ability; skill?: Skill }): string {
   return check.skill
     ? `${ABILITY_NAMES[check.ability]} (${skillName(check.skill)})`
     : ABILITY_NAMES[check.ability];
+}
+
+/** Match price questions separately from proposals to change the terms of a bargain. */
+export function negotiationSubject(text: string): RegExp | undefined {
+  if (/\b(?:whisper|privately|secretly|in private)\b/i.test(text)) return;
+  const price = /\b(?:pay(?:s|ment)?|pric(?:e|ing)|reward|fees?|wages?)\b/i;
+  if (price.test(text)) return price;
+  const bargain = /\b(?:bargain|offer|terms|counteroffer|deal|what it would take)\b/i;
+  if (
+    bargain.test(text) ||
+    /\b(?:what would it take|what if .+ instead|won['’]t promise)\b/i.test(text)
+  )
+    return bargain;
+  return;
+}
+
+/** Never replace a confirmed offer with a different price or release condition. */
+export function omitsTerms(context: NarrationContext, prose: string): boolean {
+  return context.outcomes.some((o) => o.kind === 'told' && !says(prose.slice(0, 4000), o.text));
 }
 
 /** Whether `text` already says all of `clue`: the same words, ignoring case and punctuation. */

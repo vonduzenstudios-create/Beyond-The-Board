@@ -16,7 +16,13 @@ export const combatTerms = {
   ranged: /\b(?:ranged?|shoot|bow|shortbow|longbow)\b/i,
   bloodied: /\bbloodied\b/i,
   speech: /\b(?:talk(?:ing)?|speak(?:ing)?|shout(?:ing)?|persua(?:de|ding|sion)|influence)\b/i,
-  opportunity: /\b(?:opportunity|disengage|provoke)\b/i,
+  opportunity:
+    /\b(?:opportunity|disengage|provoke|back away|move away|retreat|leave (?:its|their|his|her) reach)\b/i,
+  shove: /\b(?:shove(?! (?:off|through|open)\b)|shoving)\b/i,
+  grapple: /\b(?:grapple|grappling)\b(?! with\b)/i,
+  knockout:
+    /\b(?:non[ -]?lethal(?:ly)?|knockout|knock (?:out|(?:it|them|him|her|(?:an?|the) [\w -]+) out))\b/i,
+  surrender: /\b(?:surrender(?:ing)?|call a truce)\b/i,
   dodge: /\bdodge\b/i,
   ready: actionQuestion('ready'),
   help: actionQuestion('help'),
@@ -46,7 +52,12 @@ function asksAboutCombat(part: string): boolean {
     )
   )
     return true;
-  if (!startsQuestion.test(question)) return false;
+  // A conditional alone could be an order. Require a question after the retreat.
+  const leaving =
+    /^if (?:i|we) (?:back away|retreat|move away|leave (?:its|their|his|her) reach)(?: now)?,? (?:can|could|will|would|does|do)\b/.test(
+      question,
+    );
+  if (!startsQuestion.test(question) && !leaving) return false;
   if (!addressedToGM.test(part) && /\b(?:you|your|yours)\b/.test(question)) return false;
   if (/\b(?:talk|speak) (?:with|to)\b|\b(?:ask|call) for help\b/.test(question)) return false;
   if (/\b(?:ready|help)\b/.test(question)) {

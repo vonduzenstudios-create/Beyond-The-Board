@@ -3,9 +3,12 @@ import { COMBAT_PROVENANCE } from '@btb/rules';
 
 /**
  * Short rules reminders for the question at hand, not a second combat resolver.
- * SRD 5.2.1 pp. 7–17 and Rules Glossary (named actions). Implementation notes
+ * SRD 5.2.1 pp. 7–17 and Rules Glossary (including Unarmed Strike, p. 190). Implementation notes
  * describe ADR 0035 only. The session, never this text, decides legality and costs.
  */
+const unarmed =
+  'To shove or grapple with an Unarmed Strike, target a creature within 5 feet and no more than one size larger than you. It chooses a Strength or Dexterity save (DC 8 + your Strength modifier + Proficiency Bonus).';
+
 const topics: readonly [RegExp, string, string?][] = [
   [
     combatTerms.initiative,
@@ -42,6 +45,28 @@ const topics: readonly [RegExp, string, string?][] = [
     combatTerms.opportunity,
     'When a visible creature leaves your reach, you may spend your Reaction for a melee attack just before it leaves. Teleportation and being moved without spending movement, an action, Bonus Action or Reaction avoid this. Disengage uses an action to prevent these attacks against your movement this turn.',
     'Disengage and Opportunity Attacks are not implemented here.',
+  ],
+  [
+    combatTerms.shove,
+    unarmed +
+      ' On a failed save against Shove, you choose to push the target 5 feet away or knock it Prone.',
+    'Shove is not implemented here.',
+  ],
+  [
+    combatTerms.grapple,
+    unarmed +
+      ' Grapple requires a free hand. On a failed save, the target is Grappled and its Speed is 0.',
+    'Grapple is not implemented here.',
+  ],
+  [
+    combatTerms.knockout,
+    'When a melee attack would reduce a creature to 0 HP, you can instead leave it at 1 HP and Unconscious. It starts a Short Rest and wakes when it finishes, or earlier with healing or a successful DC 10 Wisdom (Medicine) check as an action by another creature.',
+    'This build has no nonlethal knockout option. At 0 HP the target goes down.',
+  ],
+  [
+    combatTerms.surrender,
+    'Combat ends when one side is defeated, which can include surrender or flight, or when both sides agree to stop.',
+    'You can speak, but this build has no surrender action. A request alone does not end the fight.',
   ],
   [
     combatTerms.dodge,
