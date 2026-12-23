@@ -611,6 +611,7 @@ export function combatScene(world: SessionWorld, state: SessionState, record: Ad
           acting && !turn.actionUsed && side === 'foes' && status === 'fighting' && foe;
         return {
           name: name(creatureId),
+          isActor: creatureId === actorId,
           side,
           status,
           health,

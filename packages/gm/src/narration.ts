@@ -950,12 +950,29 @@ export function combatGuidance(context: NarrationContext): string | undefined {
     facts.push('Your ' + attack.weapon + ' attack against ' + attack.target + ' ' + result + '.');
   }
   const allies = combat.combatants.filter((c) => c.side === 'party' && c.status === 'fighting');
-  if (allies.length > 1) facts.push('On your side: ' + allies.map((c) => c.name).join(', ') + '.');
-  for (const foe of combat.combatants) {
-    if (!foe.inReachOf?.length) continue;
+  if (!allies.some((c) => !c.isActor)) {
+    facts.push('You have no other standing allies in this fight.');
+  } else {
+    facts.push('On your side: ' + allies.map((c) => c.name).join(', ') + '.');
+  }
+  // Reach is projected only for visible opponents on an unspent player turn.
+  // Missing reach while waiting is not evidence that a weapon falls short.
+  const canAct = turn?.actorTurn && !turn.actionUsed;
+  const foes = combat.combatants.filter((c) => c.side === 'foes' && c.status === 'fighting');
+  const targets = canAct ? foes.filter((c) => c.inReachOf?.length) : [];
+  for (const foe of targets) {
+    if (!foe.inReachOf) continue;
     facts.push(
       listed(foe.inReachOf) + ' can reach ' + foe.name + ' (' + foe.distanceFeet + ' ft).',
     );
+  }
+  if (
+    canAct &&
+    combat.attacks.length &&
+    !targets.length &&
+    foes.every((c) => c.inReachOf !== undefined)
+  ) {
+    facts.push('No visible foe is in reach of your attacks right now.');
   }
   const prefix = facts.length ? facts.join(' ') + ' ' : '';
   if (!turn) return prefix + 'Wait for your turn to move or take an action.';
@@ -963,9 +980,11 @@ export function combatGuidance(context: NarrationContext): string | undefined {
     return prefix + `It is ${turn.name}’s turn. You can still talk while you wait.`;
   const actions = turn.actionUsed
     ? 'You have used your action.'
-    : combat.attacks.length
+    : targets.length
       ? 'You can choose an attack and a target, or Dash for extra movement.'
-      : 'You can Dash for extra movement.';
+      : (turn.movementLeftFeet > 0 && combat.attacks.length
+          ? 'You can move into reach if a path is open. '
+          : '') + 'You can Dash for extra movement.';
   return (
     prefix +
     `Round ${combat.round}. It is your turn with ${turn.movementLeftFeet} feet of movement left. ${actions} Choose End turn when you are done.`

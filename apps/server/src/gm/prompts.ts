@@ -268,6 +268,16 @@ export function narrationPrompt(context: NarrationContext): PromptParts {
   const objects = turn.scene.objects.map(({ state, ...object }) =>
     object.fixed && object.kind === 'feature' ? object : { ...object, state },
   );
+  // A speaker can look around too. Share observable details, not another
+  // person's biography or voice directions. The board remains authoritative.
+  const visibleScene = {
+    room: turn.scene.room,
+    objects: objects.filter((o) => o.inRoom || intent.targetIds.includes(o.id)),
+    people: turn.scene.creatures
+      .filter((c) => c.inRoom)
+      .map(({ publicRole: _role, speechStyle: _style, ...visible }) => visible),
+    combat,
+  };
   // A personal question is best played from the listener's point of view.
   // Keep other speakers' biographies, quest text and unrelated disclosures out.
   const speaker =
@@ -293,6 +303,7 @@ export function narrationPrompt(context: NarrationContext): PromptParts {
         {
           actor: turn.actor.name,
           recent: turn.recent.slice(-2),
+          scene: visibleScene,
           speaker,
           previouslySaid: turn.known.filter((k) => k.fromListener).map((k) => k.text),
           confirmed: turn.outcomes,
@@ -309,11 +320,7 @@ export function narrationPrompt(context: NarrationContext): PromptParts {
       persona: stableJson({ tone, verbosity, style: gm.narrativeStyle }),
       turn: currentTurn(
         {
-          scene: {
-            room: turn.scene.room,
-            objects: objects.filter((o) => o.inRoom || intent.targetIds.includes(o.id)),
-            people: turn.scene.creatures.filter((c) => c.inRoom).map((c) => c.name),
-          },
+          scene: visibleScene,
           openObjectives: turn.openObjectives,
           delivery: delivery(context),
         },

@@ -167,6 +167,92 @@ describe('running the table with the live provider prompts, offline', () => {
     return characterId;
   }
 
+  it('keeps visible door state and combat information when a listener answers a question', async () => {
+    const t = play();
+    const first = await ask(t, 'How big is this house?', 'porter');
+    const prompt = narrationPrompt({
+      ...first.narration,
+      outcomes: [],
+      intent: { ...first.narration.intent, text: 'Is the oak door open?' },
+    });
+    const { scene } = JSON.parse(prompt.turn);
+    expect(scene.objects).toContainEqual(
+      expect.objectContaining({ id: 'oak-door', state: 'open' }),
+    );
+    expect(scene.objects.find((o: { id: string }) => o.id === 'bench')).not.toHaveProperty('state');
+    expect(prompt.turn).not.toMatch(
+      /CANARY-PRIVATE|CANARY-PORTER-NOTES|CANARY-SCRIBE|Reach the cell/,
+    );
+    startFight(t);
+    const fight = await ask(t, 'Porter, who is fighting on my side?', 'porter');
+    expect(fight.narration.scene.combat?.combatants).toHaveLength(2);
+    const spoken = narrationPrompt({ ...fight.narration, outcomes: [] });
+    expect(JSON.parse(spoken.turn).scene.combat).toEqual(fight.narration.scene.combat);
+    expect(spoken.turn).not.toContain('unseen');
+  });
+
+  it('keeps appearances, belongings and current effects for an observation about the people here', async () => {
+    const t = play();
+    const { narration } = await ask(t, 'How big is this house?', 'porter');
+    const prompt = narrationPrompt({
+      ...narration,
+      intent: { text: 'Describe the people in this room.', type: 'improvise', targetIds: [] },
+      outcomes: [],
+    });
+    const { scene } = JSON.parse(prompt.turn);
+    expect(scene.people).toContainEqual(
+      expect.objectContaining({
+        name: 'Porter',
+        description: expect.stringMatching(/grey coat/),
+        carrying: expect.arrayContaining([expect.stringMatching(/ring of iron keys/)]),
+        effects: [],
+        attitude: 'friendly',
+      }),
+    );
+    expect(prompt.turn).not.toMatch(
+      /speechStyle|publicRole|CANARY-PRIVATE|CANARY-SCRIBE|CANARY-PORTER-NOTES/,
+    );
+  });
+
+  it('answers solo and out-of-reach questions without offering an unavailable attack', async () => {
+    const t = play();
+    startFight(t);
+    const before = t.state.encounter;
+    const solo = await ask(t, 'Who is fighting on my side?');
+    expect(solo.text).toMatch(/no other standing allies/i);
+    const far = await ask(t, 'Can I reach the enemy with my attack?');
+    expect(far.text).toMatch(/no visible foe is in reach/i);
+    expect(far.text).toMatch(/move.*Dash.*End turn/is);
+    expect(far.text).not.toMatch(/choose an attack|unseen/i);
+    expect(t.state.encounter).toEqual(before);
+    expect(t.metrics.map((m) => m.stage)).toEqual(['narration', 'narration']);
+    const { scene } = far.narration;
+    const combat = scene.combat!;
+    const ally = {
+      ...combat.combatants.find((c) => c.side === 'party')!,
+      name: 'Escort',
+      isActor: false,
+    };
+    const assisted = [...combat.combatants, ally];
+    const answer = (actorTurn: boolean) =>
+      deterministicSummary({
+        ...far.narration,
+        scene: {
+          ...scene,
+          combat: {
+            ...combat,
+            combatants: assisted,
+            turn: { ...combat.turn!, name: actorTurn ? 'hero' : 'Escort', actorTurn },
+          },
+        },
+      });
+    expect(answer(true)).toMatch(/On your side.*Escort/);
+    expect(answer(false)).toMatch(/Escort.*turn/);
+    expect(answer(false)).not.toMatch(
+      /choose an attack|no visible foe|Dash|no other standing allies/i,
+    );
+  });
+
   it('answers about allies and tracks the actual target among identical visible foes', async () => {
     const t = play(true);
     const characterId = startFight(t);
@@ -181,6 +267,7 @@ describe('running the table with the live provider prompts, offline', () => {
     expect(scene.combatants.filter((c) => c.side === 'foes')).toHaveLength(2);
     expect(scene.combatants.filter((c) => c.inReachOf?.includes('Club'))).toHaveLength(1);
     expect(first.text).toMatch(/Club.*reach/i);
+    expect(first.text).toMatch(/choose an attack/i);
     expect(narrationPrompt(first.narration).turn).toContain('inReachOf');
     expect(
       t.player({
@@ -251,6 +338,7 @@ describe('running the table with the live provider prompts, offline', () => {
     expect(prompt.turn).toContain('"actionUsed":true');
     expect(prompt.turn).not.toMatch(/Porter|Whose turn|recent|openObjectives/);
     expect(next.text).toMatch(/60 feet.*used your action/);
+    expect(next.text).not.toMatch(/no visible foe|choose an attack/i);
     expect(deterministicSummary(next.narration)).toBe(next.text);
     const check = (line: string) =>
       groundingProblem(
