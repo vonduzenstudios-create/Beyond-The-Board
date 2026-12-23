@@ -175,11 +175,11 @@ describe('running the table with the live provider prompts, offline', () => {
       outcomes: [],
       intent: { ...first.narration.intent, text: 'Is the oak door open?' },
     });
-    const { scene } = JSON.parse(prompt.turn);
+    const { scene } = JSON.parse(prompt.turn) as { scene: { objects: { id: string }[] } };
     expect(scene.objects).toContainEqual(
       expect.objectContaining({ id: 'oak-door', state: 'open' }),
     );
-    expect(scene.objects.find((o: { id: string }) => o.id === 'bench')).not.toHaveProperty('state');
+    expect(scene.objects.find((o) => o.id === 'bench')).not.toHaveProperty('state');
     expect(prompt.turn).not.toMatch(
       /CANARY-PRIVATE|CANARY-PORTER-NOTES|CANARY-SCRIBE|Reach the cell/,
     );
@@ -187,7 +187,10 @@ describe('running the table with the live provider prompts, offline', () => {
     const fight = await ask(t, 'Porter, who is fighting on my side?', 'porter');
     expect(fight.narration.scene.combat?.combatants).toHaveLength(2);
     const spoken = narrationPrompt({ ...fight.narration, outcomes: [] });
-    expect(JSON.parse(spoken.turn).scene.combat).toEqual(fight.narration.scene.combat);
+    expect(JSON.parse(spoken.turn) as unknown).toHaveProperty(
+      'scene.combat',
+      fight.narration.scene.combat,
+    );
     expect(spoken.turn).not.toContain('unseen');
   });
 
@@ -199,16 +202,13 @@ describe('running the table with the live provider prompts, offline', () => {
       intent: { text: 'Describe the people in this room.', type: 'improvise', targetIds: [] },
       outcomes: [],
     });
-    const { scene } = JSON.parse(prompt.turn);
-    expect(scene.people).toContainEqual(
-      expect.objectContaining({
-        name: 'Porter',
-        description: expect.stringMatching(/grey coat/),
-        carrying: expect.arrayContaining([expect.stringMatching(/ring of iron keys/)]),
-        effects: [],
-        attitude: 'friendly',
-      }),
-    );
+    const { scene } = JSON.parse(prompt.turn) as {
+      scene: { people: typeof narration.scene.creatures };
+    };
+    const porter = scene.people.find((p) => p.name === 'Porter');
+    expect(porter).toMatchObject({ effects: [], attitude: 'friendly' });
+    expect(porter?.description).toMatch(/grey coat/);
+    expect(porter?.carrying?.join(' ')).toMatch(/ring of iron keys/);
     expect(prompt.turn).not.toMatch(
       /speechStyle|publicRole|CANARY-PRIVATE|CANARY-SCRIBE|CANARY-PORTER-NOTES/,
     );
