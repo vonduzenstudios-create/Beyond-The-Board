@@ -587,6 +587,7 @@ export async function bootstrap({
   // Interface.
   const play = createPlayModel({
     ui,
+    combat,
     glass: {
       available: (slots) => glassAvailable.value && fitsGlass(slots),
       submit: (command) => {

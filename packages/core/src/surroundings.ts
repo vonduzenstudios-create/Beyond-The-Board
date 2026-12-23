@@ -9,8 +9,13 @@ export function isLeadQuestion(text: string): boolean {
     .replace(/^(?:gm|dm|game master)[,:\s]+/, '')
     .replace(/[?.!]+$/, '');
   const stuck = /^(?:i am|i'm|we are|we're) (?:stuck|lost)\b/;
-  const question = request.replace(stuck, '').replace(/^[,!. ]+/, '');
-  if (!question) return stuck.test(request);
+  const result =
+    /^(?:did (?:we|i) win|how did the fight end|is the fight over|what happened in the (?:last )?fight)(?=$|[?.!])/;
+  const question = request
+    .replace(result, '')
+    .replace(stuck, '')
+    .replace(/^[,?!. ]+/, '');
+  if (!question) return stuck.test(request) || result.test(request);
   return /^(?:what next|what now|where (?:should|can) (?:i|we) (?:start|begin|go next)|what should (?:i|we) do next|which lead should (?:i|we) follow(?:,? and why)?|(?:can|could) i (?:get|have) a hint|give (?:me|us) a hint|(?:a )?hint please)$/.test(
     question,
   );

@@ -271,6 +271,11 @@ export const ChronicleEntrySchema = z.object({
   adjudicationId: AdjudicationIdSchema,
   text: z.string(),
   holder: HolderSchema,
+  /** Server-only attribution for ordinary dialogue after the action record expires.
+   * Older saves have only the narration. Never infer the listener from display names. */
+  conversation: z
+    .object({ actorId: ContentIdSchema, listenerId: ContentIdSchema, said: z.string() })
+    .optional(),
   /** The NarrationDelivered event's sequence number; absent in saves from before it was kept. */
   seq: z.number().int().positive().optional(),
 });

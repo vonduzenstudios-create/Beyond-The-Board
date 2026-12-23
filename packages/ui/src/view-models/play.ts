@@ -24,7 +24,13 @@ import {
 } from '@btb/rules';
 import { computed, signal, type ReadonlySignal, type Signal } from '@preact/signals-core';
 import { ownTemplateId } from './adventure';
-import { combatLogText, combatRollLabel } from './combat';
+import {
+  combatLogText,
+  combatOrder,
+  combatRollLabel,
+  type CombatOrder,
+  type CombatModel,
+} from './combat';
 import { resourceCorrectionText, resourceTracker, type ResourceTracker } from './resources';
 import type { UiState } from './ui-state';
 
@@ -42,6 +48,7 @@ export type CommandInput = Command extends infer C
 
 export interface PlayDeps {
   readonly ui: UiState;
+  readonly combat?: Pick<CombatModel, 'attackId'>;
   readonly submit: (command: CommandInput) => void;
   /** The optional desktop presentation submits exactly the same virtual command. */
   readonly glass?: {
@@ -75,6 +82,7 @@ export interface LogEntry {
  * movement, the same as a click on the board.
  */
 export type Route =
+  | CombatOrder
   | { readonly kind: 'intent' }
   | { readonly kind: 'look' }
   | { readonly kind: 'move'; readonly regionId?: string };
@@ -440,7 +448,9 @@ function walkingRoute(destination: string, view: PlayerView, here: string | unde
  * obvious surroundings (answered with a description, no roll, no one targeted), or walking into
  * a room (normal movement). Anything addressed to someone stays an action.
  */
-export function suggestRoute(text: string, view: PlayerView): Route {
+export function suggestRoute(text: string, view: PlayerView, selectedAttack?: string): Route {
+  const order = combatOrder(text, view, selectedAttack);
+  if (order) return order;
   const lower = text.toLowerCase().replace(/[’']/g, "'").trim();
   const names = view.creatures
     .filter((creature) => !view.you.characterIds.includes(creature.entityId))
@@ -724,7 +734,7 @@ export interface PlayModel {
   readonly chosenTargets: Signal<readonly string[] | null>;
   readonly suggestion: ReadonlySignal<{ intentType: IntentType; targetIds: string[] }>;
   /** Null: follow the guess. The player's own choice always wins. */
-  readonly chosenRoute: Signal<Route['kind'] | null>;
+  readonly chosenRoute: Signal<Exclude<Route['kind'], 'combat'> | null>;
   /** Where the words will go: the GM, a description of the room, or movement. */
   readonly route: ReadonlySignal<Route>;
   readonly intentType: ReadonlySignal<IntentType>;
@@ -770,7 +780,7 @@ export function createPlayModel(deps: PlayDeps): PlayModel {
   const defaultMethod = signal<RollMethod>(deps.preferences?.get() ?? 'virtual');
   const rollMethod = signal<RollMethod>(defaultMethod.value);
   const manualValues = signal<readonly string[]>([]);
-  const chosenRoute = signal<Route['kind'] | null>(null);
+  const chosenRoute = signal<Exclude<Route['kind'], 'combat'> | null>(null);
   const streaming = signal<{ adjudicationId: number; text: string } | null>(null);
   /** The creature this player last spoke to; a reply with no one named continues with them. */
   const partner = signal<string | undefined>(undefined);
@@ -793,7 +803,9 @@ export function createPlayModel(deps: PlayDeps): PlayModel {
   });
   const route = computed<Route>(() => {
     const current = view();
-    const guessed: Route = current ? suggestRoute(draft.value, current) : { kind: 'intent' };
+    const guessed: Route = current
+      ? suggestRoute(draft.value, current, deps.combat?.attackId.value)
+      : { kind: 'intent' };
     const chosen = chosenRoute.value ?? (chosenIntent.value !== null ? 'intent' : null);
     if (chosen === null) return guessed;
     if (chosen === 'move') return guessed.kind === 'move' ? guessed : { kind: 'move' };
@@ -1170,7 +1182,13 @@ export function createPlayModel(deps: PlayDeps): PlayModel {
       if (!text || !actor || blocked.value) return;
       const where = route.value;
       if (where.kind !== 'intent') {
-        if (where.kind === 'look') {
+        if (where.kind === 'combat') {
+          if (!where.command) {
+            ui.notify(where.label);
+            return;
+          }
+          deps.submit(where.command);
+        } else if (where.kind === 'look') {
           deps.submit({ type: 'LookAround', payload: { characterId: actor } });
         } else {
           // On the character's own turn in a fight, the move names that turn (ADR 0035).

@@ -8,6 +8,8 @@ import type {
   TranscriptItem,
 } from '@btb/protocol';
 import { computed, signal, type ReadonlySignal } from '@preact/signals-core';
+import { UNITS_PER_CELL } from '@btb/core';
+import { footprintCells } from '@btb/rules';
 import type { UiState } from './ui-state';
 
 /**
@@ -18,6 +20,129 @@ import type { UiState } from './ui-state';
 
 /** A command as the model sends it: the client adds the id. */
 type CommandInput = Command extends infer C ? (C extends Command ? Omit<C, 'id'> : never) : never;
+
+export interface CombatOrder {
+  readonly kind: 'combat';
+  readonly label: string;
+  /** Missing when the player must choose a target or wait. Never send a guess. */
+  readonly command?: Extract<
+    CommandInput,
+    { type: 'CombatAttack' | 'CombatDash' | 'EndTurn' | 'StartEncounter' }
+  >;
+}
+
+/** Short direct orders use the same turn-bound commands as the buttons. No
+ * partial matches on questions, dialogue, negation or compound requests. */
+export function combatOrder(
+  text: string,
+  view: PlayerView,
+  selected?: string,
+): CombatOrder | undefined {
+  const line = text
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, ' ')
+    .replace(/[.!]$/, '')
+    .replace(/^i /, '');
+  const fight = view.encounter;
+  if (!fight) {
+    const actor = view.creatures.find((c) => view.you.characterIds.includes(c.entityId) && !c.down);
+    if (
+      actor &&
+      /^(?:roll initiative|start combat)$/.test(line) &&
+      view.creatures.some((c) => c.faction === 'hostile' && !c.down)
+    )
+      return {
+        kind: 'combat',
+        label: 'Roll initiative',
+        command: { type: 'StartEncounter', payload: { characterId: actor.entityId } },
+      };
+    return;
+  }
+  const dash = /^(?:dash|(?:take|use) (?:the )?dash action)$/.test(line);
+  const end = /^end (?:my |the )?turn$/.test(line);
+  const attack =
+    /^(attack|shoot|stab|strike|hit) (?:the )?(?:(nearest|closest) )?([\p{L}\d #·'-]+?)(?: with (?:my |the )?([\p{L} '-]+))?$/u.exec(
+      line,
+    );
+  if (
+    attack &&
+    /\b(?:if|when|unless|then|after|before|and|or|not|without|until|instead)\b/.test(line)
+  )
+    return;
+  if (!dash && !end && !attack) return;
+  const wait = (label: string): CombatOrder => ({ kind: 'combat', label });
+  const turn = fight.turn;
+  if (fight.roll) return wait('Finish the pending roll first.');
+  if (!turn?.yours) return wait('Wait for your turn.');
+  const payload = { characterId: turn.creatureId, turnId: turn.turnId };
+  if (end) return { kind: 'combat', label: 'End turn', command: { type: 'EndTurn', payload } };
+  if (dash)
+    return turn.actionUsed
+      ? wait('Action spent. Move or end your turn.')
+      : { kind: 'combat', label: 'Dash', command: { type: 'CombatDash', payload } };
+  if (!attack) return;
+  const [, verb, nearest, subject, weapon] = attack;
+  const slot = /^(?:(.+?) (?:in )?)??(?:slot |#|· ?)?(\d+)$/.exec(subject!);
+  const noun = slot ? slot[1] : subject;
+  const targets = fight.combatants.flatMap((c, index) => {
+    if (c.side !== 'foes' || c.status !== 'fighting') return [];
+    const creature = view.creatures.find((v) => v.entityId === c.creatureId);
+    if (!creature) return [];
+    const name = creature.name.toLowerCase();
+    if (
+      noun &&
+      !['it', 'foe', 'enemy'].includes(noun) &&
+      name !== noun &&
+      !name.endsWith(' ' + noun)
+    )
+      return [];
+    return [{ creature, number: index + 1 }];
+  });
+  if (!targets.length && noun) return;
+  let matches = targets;
+  if (nearest) {
+    const actor = view.creatures.find((c) => c.entityId === turn.creatureId);
+    // For larger footprints let the player select a slot. Distances are
+    // only for identifying the intended foe, never deciding attack legality.
+    if (
+      !actor ||
+      footprintCells(actor.size) > 1 ||
+      targets.some((t) => footprintCells(t.creature.size) > 1)
+    )
+      return wait('Choose a target by its initiative number.');
+    const cell = (n: number) => Math.floor(n / UNITS_PER_CELL);
+    const distance = (t: (typeof targets)[number]) =>
+      Math.max(
+        Math.abs(cell(actor.position.x) - cell(t.creature.position.x)),
+        Math.abs(cell(actor.position.z) - cell(t.creature.position.z)),
+      );
+    const min = Math.min(...targets.map(distance));
+    matches = targets.filter((t) => distance(t) === min);
+  }
+  if (slot) matches = matches.filter((t) => t.number === Number(slot[2]));
+  if (!matches.length) return wait('No matching foe in that slot. Check the initiative order.');
+  if (matches.length > 1)
+    return wait('Which target? Use slot ' + matches.map((t) => t.number).join(' or ') + '.');
+  const target = matches[0]!;
+  const attacks = fight.attacks.filter(
+    (a) =>
+      (!weapon || a.name.toLowerCase() === weapon) &&
+      (verb !== 'shoot' || a.type === 'ranged') &&
+      (verb !== 'stab' || a.type === 'melee'),
+  );
+  const choice = attacks.length === 1 ? attacks[0] : attacks.find((a) => a.attackId === selected);
+  if (turn.actionUsed) return wait('Action spent. Move or end your turn.');
+  if (!choice) return wait('Choose a weapon from the combat panel or name it after “with”.');
+  return {
+    kind: 'combat',
+    label: choice.name + ' → ' + target.creature.name + ' · ' + target.number,
+    command: {
+      type: 'CombatAttack',
+      payload: { ...payload, targetId: target.creature.entityId, attackId: choice.attackId },
+    },
+  };
+}
 
 type CombatItem = Extract<
   TranscriptItem,

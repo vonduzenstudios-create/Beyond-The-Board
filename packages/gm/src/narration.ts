@@ -38,6 +38,7 @@ import {
   possessionFields,
   personaOf,
   recentConversation,
+  conversationMemory,
   requireProfile,
   sceneRoom,
   type ContextReport,
@@ -133,6 +134,8 @@ export interface NarrationContext {
   readonly unapplied: number;
   /** Every skipped effect was a repeat of this listener's already audible testimony. */
   readonly repeatedTestimony?: true;
+  /** Already audible answers selected again in this exchange, never undisclosed topics. */
+  readonly recalledLines?: readonly string[];
   readonly scene: {
     readonly locationName: string;
     /** The actor's room as the party sees it now. Engine facts outrank earlier prose. */
@@ -203,6 +206,17 @@ export interface NarrationContext {
   readonly interactionText?: string;
   /** The conversation so far, oldest first; the narration continues it. */
   readonly recent: readonly Exchange[];
+  readonly playerStatements?: readonly string[];
+  /** Only the public result, never encounter ids, triggers or unseen combatants. */
+  readonly lastFight?: {
+    readonly name: string;
+    readonly outcome: string;
+    readonly lastAttack?: {
+      readonly weapon: string;
+      readonly hit: boolean;
+      readonly damage?: number;
+    };
+  };
   /** The GM's own words for a declined action (path E). */
   readonly declineReason?: string;
   /** The adventure primer's tone (ADR 0024, R4b): player-safe, cached with the persona. */
@@ -305,7 +319,7 @@ export function narrationContext(
   let adventureEnding: string | null = null;
   let interactionText: string | undefined;
   let unapplied = 0;
-  let repeats = 0;
+  const repeats: string[] = [];
   let ending: NarrationContext['ending'] = {
     status: record.status,
     reason: record.terminal?.reason ?? 'resolved',
@@ -485,11 +499,13 @@ export function narrationContext(
           !state.creatures[c.npcId]?.effects.includes('knocked-out')
         ) {
           const heard = (key: HolderKey) =>
-            knowledgeOf(state, key).told.some(
+            knowledgeOf(state, key).told.find(
               (t) => t.npcId === c.npcId && t.topic === c.topic && (!t.private || isPrivate),
             );
-          if (heard('party') || (c.knownBy === 'actor' && heard(`character:${record.actorId}`)))
-            repeats++;
+          const previous =
+            heard('party') ??
+            (c.knownBy === 'actor' ? heard(`character:${record.actorId}`) : undefined);
+          if (previous) repeats.push(previous.text);
         }
         break;
       }
@@ -650,7 +666,9 @@ export function narrationContext(
       : {}),
     outcomes,
     unapplied,
-    ...(unapplied && unapplied === repeats ? { repeatedTestimony: true as const } : {}),
+    ...(unapplied && unapplied === repeats.length
+      ? { repeatedTestimony: true as const, recalledLines: repeats }
+      : {}),
     scene: {
       locationName: world.locations.get(record.locationId)?.definition.name ?? record.locationId,
       room: actor ? sceneRoom(world, state, actor.entityId) : null,
@@ -700,6 +718,13 @@ export function narrationContext(
       : {}),
     adventureEnding,
     ...(interactionText !== undefined ? { interactionText } : {}),
+    ...(record.intentType === 'improvise' &&
+    !record.targetIds.length &&
+    !state.encounter &&
+    isLeadQuestion(record.text)
+      ? lastFight(state, record.actorId)
+      : {}),
+    ...conversationMemory(state, record),
     recent: recentConversation(world, state, record.id),
     // The GM's reason for declining, unless it names what a disguised creature really is (R5).
     ...(declineReason && !unmasksTruth(declineReason) ? { declineReason } : {}),
@@ -711,6 +736,39 @@ export function checkLabel(check: { ability: Ability; skill?: Skill }): string {
   return check.skill
     ? `${ABILITY_NAMES[check.ability]} (${skillName(check.skill)})`
     : ABILITY_NAMES[check.ability];
+}
+
+/** Walk back only within the last completed fight. The transcript is bounded,
+ * so an absent attack means unknown, never a miss. */
+function lastFight(state: SessionState, actorId: string): Pick<NarrationContext, 'lastFight'> {
+  const entries = state.transcript.filter((e) => e.holder.kind === 'party').map((e) => e.item);
+  const end = entries.findLastIndex((e) => e.kind === 'encounter');
+  const result = entries[end];
+  if (result?.kind !== 'encounter' || result.change !== 'ended' || !result.outcome) return {};
+  let lastAttack: NonNullable<NarrationContext['lastFight']>['lastAttack'];
+  for (let i = end - 1; i >= 0; i--) {
+    const event = entries[i]!;
+    if (event.kind === 'encounter') break;
+    if (event.kind !== 'attack' || event.attackerId !== actorId) continue;
+    const damage = entries
+      .slice(i + 1, end)
+      .find(
+        (e) => e.kind === 'damage' && e.attackerId === actorId && e.targetId === event.targetId,
+      );
+    lastAttack = {
+      weapon: event.attackName,
+      hit: event.hit,
+      ...(event.hit && damage?.kind === 'damage' ? { damage: damage.amount } : {}),
+    };
+    break;
+  }
+  return {
+    lastFight: {
+      name: result.name,
+      outcome: result.outcome,
+      ...(lastAttack ? { lastAttack } : {}),
+    },
+  };
 }
 
 /** Match price questions separately from proposals to change the terms of a bargain. */
@@ -1013,7 +1071,17 @@ export function leadGuidance(context: NarrationContext): string | undefined {
     : contact
       ? 'You could ask ' + contact.name + ' what they know.'
       : scene.room?.description;
-  return [goal?.text, next].filter(Boolean).join(' ') || undefined;
+  const result = context.lastFight;
+  const recap = result
+    ? result.outcome === 'foes-fled'
+      ? 'The remaining foes fled.'
+      : result.outcome === 'victory'
+        ? 'Your side won the fight.'
+        : result.outcome === 'defeat'
+          ? 'Your side lost the fight.'
+          : 'The fight stopped without a decision.'
+    : undefined;
+  return [recap, goal?.text, next].filter(Boolean).join(' ') || undefined;
 }
 
 /** Free GM and narration fallback for a question addressed to the referee (ADR 0035). */

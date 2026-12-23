@@ -2,7 +2,7 @@ import { loadContent, type ContentBundle } from '@btb/content';
 import { knowledgeRawContent } from '@btb/content/testing';
 import { createSaveFile, restoreSession } from '@btb/session';
 import { describe, expect, it } from 'vitest';
-import { knownThings } from '../src/context';
+import { conversationMemory, knownThings } from '../src/context';
 import {
   adjudicationContext,
   isNarrationSafe,
@@ -39,6 +39,7 @@ function playtest(gameMasterId = 'alpha', content = fixture()) {
     gameMasterId,
     adventureId: 'test-dungeon',
     characterIds: ['hero-1', 'hero-2'],
+    limits: { requestsPerMinute: 100 },
     provider,
   });
   return { t, provider };
@@ -78,6 +79,37 @@ async function talk(
 const MILLER = 'It was the miller who rang the bell, to warn us.';
 
 describe('shared storytelling: audience, character knowledge and world state (ADR 0027)', () => {
+  it('retains the speaker and listener through pruning and restore without projecting their memory', async () => {
+    const content = withRealGms();
+    const { t, provider } = playtest('aldric', content);
+    const first = await talk(
+      t,
+      provider,
+      'hero-1',
+      'keeper',
+      'Call me Archer. Why are you here?',
+      [],
+    );
+    await talk(t, provider, 'hero-1', 'guard', 'Call me River.', []);
+    await talk(t, provider, 'hero-2', 'keeper', 'Call me Meadow.', []);
+    await talk(t, provider, 'hero-1', 'keeper', 'This is private.', [
+      tell('keeper', 'bell ringer', 'actor', true),
+    ]);
+    for (let i = 0; i < 17; i++) await talk(t, provider, 'hero-1', 'guard', 'I am still here.', []);
+    expect(t.state.adjudications[first.id]).toBeUndefined();
+    const last = await talk(t, provider, 'hero-1', 'keeper', 'Which name did I use?', []);
+    expect(last.narration.playerStatements).toEqual(['Call me Archer.']);
+    const record = t.state.adjudications[last.id]!;
+    expect(
+      adjudicationContext(t.session.world, t.state, record, 1, 'C').context.playerStatements,
+    ).toEqual(['Call me Archer.']);
+    expect(t.session.projectFor('player').chronicle.some((e) => 'conversation' in e)).toBe(false);
+    const saved = restoreSession(JSON.parse(JSON.stringify(createSaveFile(t.session))), content);
+    if (!saved.ok) throw new Error(saved.problems.join('\n'));
+    expect(conversationMemory(saved.session.getState(), record).playerStatements).toEqual([
+      'Call me Archer.',
+    ]);
+  });
   it('a whisper to one character is narrated to the table and learned by that character alone', async () => {
     for (const gameMasterId of GM_IDS) {
       const { t, provider } = playtest(gameMasterId, withRealGms());
