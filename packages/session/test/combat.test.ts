@@ -3600,6 +3600,34 @@ describe('SRD rogue combat and actions', () => {
         ?.status,
     ).toBe('down');
   });
+  it('counters a provoking attack at the old square before moving, only once', () => {
+    const { t, payload, close } = scout();
+    close();
+    t.ok(
+      t.player('host', {
+        type: 'CombatAction',
+        payload: { ...payload, action: 'ready-counter', detail: 'shortsword' },
+      }),
+    );
+    const result = t.ok(
+      t.player('host', {
+        type: 'MoveCharacter',
+        payload: { ...payload, destination: { col: 2, row: 2 } },
+      }),
+    );
+    const attacks = result.batches.flatMap((batch) =>
+      batch.events.flatMap(({ event: e }) => (e.type === 'AttackRolled' ? [e.payload] : [])),
+    );
+    expect(attacks.filter((a) => a.attackerId === 'hero-1')).toHaveLength(1);
+    expect(attacks[1]).toMatchObject({
+      attackerId: 'hero-1',
+      targetId: attacks[0]!.attackerId,
+      reaction: true,
+    });
+    const types = t.eventTypes(result);
+    expect(types.lastIndexOf('AttackRolled')).toBeLessThan(types.indexOf('CreatureMoved'));
+    expect(t.state.encounter?.effects?.some((e) => e.kind === 'ready')).toBe(false);
+  });
   it('waits for the enemy attack before a readied counterattack and spends only one reaction', () => {
     const { t, payload, close } = scout();
     close();
@@ -3712,6 +3740,52 @@ describe('turn-bound rulings and grapples (#148)', () => {
       );
       expect(t.state.encounter?.turn?.actionUsed).toBe(true);
       expect(everythingSent(t, bundle)).not.toContain('pit-rats');
+    },
+  );
+  it.each(['check', 'direct', 'committed'] as const)(
+    'invalidates a stopped fight before applying a %s ruling',
+    (mode) => {
+      const t = table();
+      startFight(t);
+      const turn = t.state.encounter!.turn!;
+      t.ok(
+        t.player('host', {
+          type: 'CombatAction',
+          payload: {
+            turnId: turn.turnId,
+            characterId: 'hero-1',
+            action: 'study',
+            detail: 'Recall their habits',
+          },
+        }),
+      );
+      const id = t.state.attention!.adjudicationId;
+      const check = {
+        interpretation: 'committed' as const,
+        ability: 'intelligence' as const,
+        skill: 'nature' as const,
+        dc: 10,
+        successText: 'Recall',
+        failureText: 'Nothing',
+        permitted: [],
+        outcomes: { success: [], failure: [] },
+      };
+      const ref = mode === 'committed' ? undefined : t.start(id, 'adjudication');
+      if (mode === 'committed') t.ok(t.commit(id, check));
+      t.ok(t.player('host', { type: 'EndEncounter', payload: { encounterId: 'rats' } }));
+      const result = t.ok(
+        mode === 'committed'
+          ? t.roll('host', id)
+          : mode === 'check'
+            ? t.gm({ type: 'CommitCheck', payload: { ref: ref!, check } })
+            : t.gm({
+                type: 'ResolveWithoutRoll',
+                payload: { ref: ref!, purpose: 'other', consequences: [] },
+              }),
+      );
+      expect(t.record(id).status).toBe('stale');
+      expect(t.eventTypes(result)).not.toContain('CombatActionTaken');
+      expect(t.state.encounter).toBeNull();
     },
   );
   it('commits Study once and cannot cancel after seeing the check', () => {

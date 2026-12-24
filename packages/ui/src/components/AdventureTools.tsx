@@ -160,7 +160,7 @@ export function AdventureTools({ view, play, character, handouts, combat }: Prop
             !!view.encounter?.spells?.length && (
               <section aria-label="Combat spells">
                 <h3>Combat spells</h3>
-                <p>Select a spell, then a target. Casting spends the slot automatically.</p>
+                <p>Choose a spell, then its target or effect. Casting pays the listed cost.</p>
                 {view.encounter.spells.map((spell) => (
                   <SpellRow
                     key={view.encounter!.turn!.turnId + ':' + spell.source + ':' + spell.id}

@@ -32,6 +32,7 @@ import {
   endEvent,
   enginePreconditions,
   failingPrecondition,
+  expiredCombatChoice,
   type NOTICES,
 } from './common';
 import { applyConsequences, applyPending, notAppliedEvents } from './consequences';
@@ -63,7 +64,7 @@ export function resolveWith(
     !engine || !engine.ok
       ? true
       : failingPrecondition(world, state, [...engine.value, ...record.preconditions]) !== undefined;
-  if (failed) {
+  if (failed || expiredCombatChoice(state, record)) {
     return [
       ...notAppliedEvents(
         record.id,

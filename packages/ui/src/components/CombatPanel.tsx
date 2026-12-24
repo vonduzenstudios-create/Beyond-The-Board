@@ -216,7 +216,6 @@ export function CombatPanel({
                       ? `${row.hitPoints.current}/${row.hitPoints.maximum} HP`
                       : HEALTH[row.health]}
                   {row.feet !== undefined && row.status === 'fighting' && ' · ' + row.feet + ' ft'}
-                  {!!row.conditions?.length && ' · ' + row.conditions.join(', ')}
                   {canAttack && weapon?.sneak?.targets.includes(row.creatureId) && (
                     <strong class="combat__sneak"> · Sneak Attack +{weapon.sneak.dice}d6</strong>
                   )}
@@ -261,6 +260,9 @@ export function CombatPanel({
                   >
                     {problem ? 'Too far' : 'Attack'}
                   </button>
+                )}
+                {!!row.conditions?.length && (
+                  <span class="combat__conditions">{row.conditions.join(' · ')}</span>
                 )}
               </li>
             );

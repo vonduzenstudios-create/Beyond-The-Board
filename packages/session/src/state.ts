@@ -184,6 +184,9 @@ export const AdjudicationRecordSchema = z.object({
   declaredBy: RuntimeIdSchema,
   intentType: IntentTypeSchema,
   combatChoice: CombatChoiceSchema.optional(),
+  combatBinding: z
+    .object({ encounterId: ContentIdSchema, turnId: z.number().int().positive() })
+    .optional(),
   targetIds: z.array(ContentIdSchema),
   text: z.string(),
   locationId: ContentIdSchema,

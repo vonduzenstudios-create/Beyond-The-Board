@@ -1343,6 +1343,79 @@ function wardStops(
   return !result.success;
 }
 
+/** Resolve a readied weapon at the trigger's position before any subsequent move. */
+function readiedAttacks(
+  world: SessionWorld,
+  state: SessionState,
+  attacker: CreatureRecord,
+  at: number,
+  trigger: { approachFrom: CreatureRecord } | { attackedId: string },
+): PendingEvent[] {
+  const events: PendingEvent[] = [];
+  let current = state;
+  const push = (...more: PendingEvent[]) => {
+    events.push(...more);
+    current = applyPending(current, more);
+  };
+  const encounter = state.encounter!;
+  const side = sideOfCombatant(state, attacker.entityId);
+  const attackedId = 'attackedId' in trigger ? trigger.attackedId : undefined;
+  if (!isCreatureVisibleToParty(world, current, attacker)) return events;
+  for (const ready of current.encounter?.effects ?? []) {
+    if (
+      ready.kind !== 'ready' ||
+      (attackedId
+        ? ready.source !== 'counter' || ready.creatureId !== attackedId
+        : ready.source === 'counter') ||
+      !ready.detail ||
+      sideOfCombatant(current, ready.creatureId) === side ||
+      current.encounter?.effects?.some(
+        (e) => e.kind === 'reaction' && e.creatureId === ready.creatureId,
+      )
+    )
+      continue;
+    const reactor = current.creatures[ready.creatureId];
+    if (!reactor || !isConscious(world, reactor)) continue;
+    const weapon = findAttack(world, reactor, ready.detail);
+    if (
+      !weapon ||
+      ('approachFrom' in trigger &&
+        !reachProblem(world, state, reactor, trigger.approachFrom, weapon)) ||
+      reachProblem(world, current, reactor, attacker, weapon)
+    )
+      continue;
+    const request = attackRollRequest(world, current, reactor, attacker, weapon);
+    const reaction: PendingEvent[] = [
+      activity(current, reactor.entityId, 'uses a readied attack against', {
+        cost: 'reaction',
+        targetId: attacker.entityId,
+        remove: ['ready'],
+        effect: { ...ready, kind: 'reaction', round: encounter.round },
+      }),
+    ];
+    const dice = diceOf(request, virtualDice(current, request, reaction), 'virtual', 'system');
+    push(...reaction);
+    push(
+      ...attackResultEvents(
+        world,
+        current,
+        {
+          creatureId: reactor.entityId,
+          targetId: attacker.entityId,
+          attackId: weapon.id,
+          request,
+          reaction: true,
+          sneakDice: sneakDice(world, current, reactor, attacker, weapon) || undefined,
+        },
+        dice,
+        at,
+      ),
+    );
+    if (!isConscious(world, current.creatures[attacker.entityId]!)) return events;
+  }
+  return events;
+}
+
 /** A visible automated foe may spend its reaction immediately before the step
  * out of its reach. Test every step, including an approach followed by a retreat
  * within a single board click. A lethal hit stops the path at the last safe cell. */
@@ -1414,6 +1487,11 @@ export function opportunityAttacks(
       events.push(...more);
       current = applyPending(current, more);
       if (!isConscious(world, current.creatures[targetId]!)) return { events, steps: index };
+      const counter = readiedAttacks(world, current, current.creatures[creatureId]!, 0, {
+        attackedId: targetId,
+      });
+      events.push(...counter);
+      current = applyPending(current, counter);
     }
     current = {
       ...current,
@@ -1774,61 +1852,8 @@ function automatedTurnEvents(world: SessionWorld, state: SessionState, at: numbe
     if (steps.length > 0) push(moveEvent(world, current, mover, steps));
   }
   const attacker = current.creatures[mover.entityId]!;
-  function triggerReady(attackedId?: string) {
-    if (!isCreatureVisibleToParty(world, current, attacker)) return;
-    for (const ready of current.encounter?.effects ?? []) {
-      if (
-        ready.kind !== 'ready' ||
-        (attackedId
-          ? ready.source !== 'counter' || ready.creatureId !== attackedId
-          : ready.source === 'counter') ||
-        !ready.detail ||
-        sideOfCombatant(current, ready.creatureId) === side ||
-        current.encounter?.effects?.some(
-          (e) => e.kind === 'reaction' && e.creatureId === ready.creatureId,
-        )
-      )
-        continue;
-      const reactor = current.creatures[ready.creatureId];
-      if (!reactor || !isConscious(world, reactor)) continue;
-      const weapon = findAttack(world, reactor, ready.detail);
-      if (
-        !weapon ||
-        (!attackedId && !reachProblem(world, state, reactor, mover!, weapon)) ||
-        reachProblem(world, current, reactor, attacker, weapon)
-      )
-        continue;
-      const request = attackRollRequest(world, current, reactor, attacker, weapon);
-      const reaction: PendingEvent[] = [
-        activity(current, reactor.entityId, 'uses a readied attack against', {
-          cost: 'reaction',
-          targetId: attacker.entityId,
-          remove: ['ready'],
-          effect: { ...ready, kind: 'reaction', round: encounter.round },
-        }),
-      ];
-      const dice = diceOf(request, virtualDice(current, request, reaction), 'virtual', 'system');
-      push(...reaction);
-      push(
-        ...attackResultEvents(
-          world,
-          current,
-          {
-            creatureId: reactor.entityId,
-            targetId: attacker.entityId,
-            attackId: weapon.id,
-            request,
-            reaction: true,
-            sneakDice: sneakDice(world, current, reactor, attacker, weapon) || undefined,
-          },
-          dice,
-          at,
-        ),
-      );
-      if (!isConscious(world, current.creatures[attacker.entityId]!)) return;
-    }
-  }
-  if (current !== state) triggerReady();
+  if (current !== state)
+    push(...readiedAttacks(world, current, attacker, at, { approachFrom: mover }));
   if (!isConscious(world, current.creatures[attacker.entityId]!)) return events;
   const target = current.creatures[choice.target.entityId]!;
   if (reachProblem(world, current, attacker, target, attack)) return events;
@@ -1849,7 +1874,7 @@ function automatedTurnEvents(world: SessionWorld, state: SessionState, at: numbe
       at,
     ),
   );
-  triggerReady(target.entityId);
+  push(...readiedAttacks(world, current, attacker, at, { attackedId: target.entityId }));
   return events;
 }
 

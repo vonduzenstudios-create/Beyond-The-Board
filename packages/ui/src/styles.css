@@ -1189,7 +1189,7 @@ summary:focus-visible {
 /* Combat (ADR 0035). */
 .play.play--battle {
   isolation: isolate;
-  scroll-padding-block-start: min(13rem, 35vh);
+  scroll-padding-block-start: min(18rem, 40vh);
   gap: 0.35rem;
 }
 .play--battle > * {
@@ -1311,6 +1311,17 @@ summary:focus-visible {
 }
 .combat__name {
   overflow-wrap: anywhere;
+}
+.combat__name .badge {
+  display: inline-block;
+  white-space: nowrap;
+}
+.combat__conditions {
+  grid-column: 2 / -1;
+  font-size: 0.78rem;
+  color: var(--accent);
+  overflow-wrap: anywhere;
+  line-height: 1.15;
 }
 .combat__row--party .combat__name {
   color: #9fd8a8;
@@ -1597,6 +1608,14 @@ summary:focus-visible {
 }
 .combat__extras summary {
   cursor: pointer;
+}
+.combat__extras select,
+.combat__weapon select {
+  border-radius: 0.4rem;
+  border: 1px solid var(--panel-edge);
+  background: #251b11;
+  color: inherit;
+  padding: 0.25rem;
 }
 .combat__sneak {
   color: var(--accent, inherit);

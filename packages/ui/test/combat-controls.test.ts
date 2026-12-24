@@ -424,6 +424,16 @@ it('submits turn bound utility, tactical actions, an escape and counter by name,
     detail: 'to make a distant growl',
   });
 });
+it('keeps long conditions out of the initiative name and health columns', async () => {
+  await mountFight((f) => {
+    f.combatants[0]!.conditions = ['protection from evil and good'];
+  });
+  const row = root.querySelector('.combat__row')!;
+  expect(row.querySelector('.combat__conditions')?.textContent).toContain(
+    'protection from evil and good',
+  );
+  expect(row.querySelector('.combat__health')?.textContent).not.toContain('protection');
+});
 it('does not offer Dash or walking when Speed is zero after an attack', async () => {
   await mountFight((fight) => {
     Object.assign(fight.turn!, { speedFeet: 0, actionUsed: true, aimed: true, bonusUsed: true });

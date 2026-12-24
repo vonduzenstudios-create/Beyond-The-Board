@@ -56,7 +56,15 @@ export function applyEvent(state: SessionState, event: GameEvent): SessionState 
         actorId: p.actorId,
         declaredBy: p.declaredBy,
         intentType: p.intentType,
-        ...(p.combatChoice ? { combatChoice: p.combatChoice } : {}),
+        ...(p.combatChoice && next.encounter?.turn
+          ? {
+              combatChoice: p.combatChoice,
+              combatBinding: {
+                encounterId: next.encounter.encounterId,
+                turnId: next.encounter.turn.turnId,
+              },
+            }
+          : {}),
         targetIds: [...p.targetIds],
         text: p.text,
         locationId: p.locationId,

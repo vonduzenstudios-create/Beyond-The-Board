@@ -61,6 +61,19 @@ export function findRecord(
   return { ok: true, value: record };
 }
 
+/** A host can stop a fight even while its adjudication holds attention. */
+export function expiredCombatChoice(state: SessionState, record: AdjudicationRecord) {
+  if (!record.combatChoice) return false;
+  const fight = state.encounter,
+    binding = record.combatBinding;
+  return (
+    !binding ||
+    fight?.encounterId !== binding.encounterId ||
+    fight.turn?.turnId !== binding.turnId ||
+    fight.turn.creatureId !== record.actorId
+  );
+}
+
 export function isTerminal(record: AdjudicationRecord): boolean {
   return TERMINAL_STATUSES.has(record.status);
 }

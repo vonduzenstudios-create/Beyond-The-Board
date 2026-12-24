@@ -21,6 +21,7 @@ import {
   endEvent,
   enginePreconditions,
   failingPrecondition,
+  expiredCombatChoice,
   findRecord,
   isTerminal,
   requiredBasisKeys,
@@ -729,6 +730,8 @@ export const commitCheck: CommandDefinition<'CommitCheck'> = {
     const checked = checkStageRef(state, command.payload.ref, ['pending']);
     if (!checked.ok) return { ok: false, rejection: checked.rejection };
     const record = checked.value;
+    if (expiredCombatChoice(state, record))
+      return accept(endEvent(state, record, 'stale', 'stale', at));
     const { interactionId } = command.payload;
     const proposed = command.payload.check;
     const fight = fightRulingProblem(
@@ -1025,6 +1028,8 @@ export const resolveWithoutRoll: CommandDefinition<'ResolveWithoutRoll'> = {
     const checked = checkStageRef(state, command.payload.ref, ['pending']);
     if (!checked.ok) return { ok: false, rejection: checked.rejection };
     const record = checked.value;
+    if (expiredCombatChoice(state, record))
+      return accept(endEvent(state, record, 'stale', 'stale', at));
     const { consequences, purpose, interactionId } = command.payload;
     const fight = fightRulingProblem(state, [record.actorId], interactionId, consequences, record);
     if (fight) return fight;

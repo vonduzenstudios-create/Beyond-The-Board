@@ -18,6 +18,7 @@ import {
   characterResourceLimits,
   characterInitiative,
   characterLoad,
+  startingCarriedEntries,
   characterWeaponAttacks,
   characterWeaponProficiencies,
   creatureStatistics,
@@ -49,6 +50,13 @@ function bundle(): ContentBundle {
 }
 
 const loaded = bundle();
+it('the level three cleric starts with a usable flask in the Priest’s Pack', () => {
+  const supplies = startingCarriedEntries(template('demo-cleric-3'), loaded.items)!;
+  expect(
+    supplies.filter((e) => e.itemId === 'holy-water').reduce((n, e) => n + e.quantity, 0),
+  ).toBe(1);
+  expect(loaded.items.get('holy-water')?.costCp).toBeGreaterThanOrEqual(2500);
+});
 
 interface Expected {
   readonly id: string;
