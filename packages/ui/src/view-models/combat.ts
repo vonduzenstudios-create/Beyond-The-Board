@@ -116,7 +116,7 @@ function actionOrder(
   )
     return;
   const cast =
-    /^(?:cast|casting|use) (?:my )?([\p{L} '-]+?)(?: (?:at|on|against|targeting|toward|towards) (?:the )?(?:(nearest|closest) )?([\p{L}\d #·'-]+?))?(?: (?:at |using (?:a )?)?level (\d)(?: slot)?)?$/u.exec(
+    /^(?:cast|casting|use) (?:my )?([\p{L} '-]+?)(?: (?:at|on|against|targeting|toward|towards) (?:the )?(?:(nearest|closest|closer) )?([\p{L}\d #·'-]+?))?(?: (?:at |using (?:a )?)?level (\d)(?: slot)?)?$/u.exec(
       line,
     );
   const tactic =

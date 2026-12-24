@@ -246,3 +246,15 @@ it('accepts spoken ordinal targets and a quoted label while leaving questions al
   await act(() => button('Cast').click());
   expect(sent).toEqual([bolt, bolt]);
 });
+
+it('accepts the exact target-slot declaration given to Aldric', async () => {
+  const sent = await mountFight();
+  await draft('I cast Magic Missile on slot 3 at level 2.');
+  await act(() => button('Cast').click());
+  await draft('I cast Fire Bolt at the closer wolf.');
+  await act(() => button('Cast').click());
+  expect(sent).toMatchObject([
+    { payload: { targetId: 'c2', spellId: 'magic-missile', level: 2 } },
+    { payload: { targetId: 'c1', spellId: 'fire-bolt' } },
+  ]);
+});

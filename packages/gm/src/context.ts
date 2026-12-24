@@ -717,7 +717,15 @@ export function combatScene(world: SessionWorld, state: SessionState, record: Ad
                     .map(
                       ({ name: spellName, level, slots, rangeFeet, bonus, summary, targets }) => ({
                         name: spellName,
-                        targets: targets?.map((id) => name(id)),
+                        targets: targets?.map((id) => {
+                          const slot = view.combatants.findIndex((c) => c.creatureId === id) + 1;
+                          const who = id === actorId ? 'myself' : 'slot ' + slot;
+                          const upcast = slots.includes(level) ? '' : ' at level ' + slots[0];
+                          return {
+                            name: name(id),
+                            declaration: 'I cast ' + spellName + ' on ' + who + upcast + '.',
+                          };
+                        }),
                         level,
                         slots,
                         rangeFeet,

@@ -82,6 +82,20 @@ export function groundingProblem(
   ) {
     return 'It offers an action already spent this turn.';
   }
+  // Spell selection also works through text and Dictate. Never tell a player
+  // that the only way to cast is to click through the Spellbook.
+  if (
+    turn?.creatureId === record.actorId &&
+    record.intentType === 'talk' &&
+    !record.targetIds.length &&
+    isCombatQuestion(record.text) &&
+    /\b(?:cast|casting|spells?|cantrips?|spellbook)\b/i.test(record.text) &&
+    /\b(?:you (?:can't|cannot) cast [^.!?\n]{0,55}by (?:speaking|saying|typing|dictating)|(?:must|have to|can only|need to) click|only (?:works? )?by clicking|(?:can't|cannot) (?:type|dictate|tell me|say) [^.!?\n]{0,32}(?:cast|spell))\b/.test(
+      prose,
+    )
+  ) {
+    return 'It incorrectly requires clicking to cast.';
+  }
   const opened = new Set(
     outcomes.flatMap((event) =>
       event.type === 'ObjectStateChanged' && !objectBlocksPassage(event.payload.to)

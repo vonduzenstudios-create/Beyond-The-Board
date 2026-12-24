@@ -719,6 +719,27 @@ describe('running the table with the live provider prompts, offline', () => {
     expect(t.errors).toEqual([]);
   });
 
+  it('supports dictated spell declarations in referee prompts and rejects click-only instructions', async () => {
+    const t = play();
+    startFight(t);
+    const question = await ask(t, 'Aldric, what exact words can I say to cast a spell?');
+    const prompt = narrationPrompt(question.narration);
+    expect(prompt.instructions).toContain('type or use Dictate');
+    expect(prompt.instructions).toContain('exact declaration');
+    const check = (line: string) =>
+      groundingProblem(
+        t.session.world,
+        t.state,
+        t.state.adjudications[question.context.adjudicationId]!,
+        line,
+      );
+    expect(check("You can't cast Magic Missile by speaking words to me.")).toMatch(
+      /requires clicking/,
+    );
+    expect(check('You have to click the spell.')).toMatch(/requires clicking/);
+    expect(check('Type or dictate the spell and target.')).toBeUndefined();
+  });
+
   it('keeps SRD alternatives and movement risks separate from available controls', async () => {
     const t = play();
     startFight(t);

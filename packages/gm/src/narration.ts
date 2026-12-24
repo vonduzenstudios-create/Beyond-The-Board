@@ -1108,6 +1108,13 @@ export function combatGuidance(context: NarrationContext): string | undefined {
         '.',
     );
   }
+  const requestedSpell = turn?.spells?.find((s) =>
+    context.intent.text.toLowerCase().includes(s.name.toLowerCase()),
+  );
+  if (requestedSpell?.targets?.length) {
+    const orders = requestedSpell.targets.map((t) => t.name + ' — “' + t.declaration + '”');
+    facts.push('Type or dictate one of these, then press Enter. ' + orders.join(' '));
+  }
   const attack = combat.yourAttack;
   if (attack) {
     const result = !attack.hit ? 'missed' : attack.down ? 'hit and took the target down' : 'hit';
