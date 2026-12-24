@@ -4,6 +4,8 @@ import {
   activity,
   armorClassOf,
   blessRoll,
+  guidedCheck,
+  statsOf,
   effectOn,
   unarmed,
   virtualDice,
@@ -24,6 +26,7 @@ import {
   damageDealt,
   damageRequest,
   edgeOf,
+  skillModifiers,
   footprintCells,
   initiativeRequest,
   manualDiceProblem,
@@ -654,6 +657,15 @@ export function attackEdges(
   attack: CombatAttack,
 ): RollEdge[] {
   const edges: RollEdge[] = [...attack.edges];
+  if (effectOn(state, target.entityId, 'protection-from-evil-and-good')) {
+    const type = requireTemplate(world, attacker.templateId).creatureType;
+    if (type && ['aberration', 'celestial', 'elemental', 'fey', 'fiend', 'undead'].includes(type))
+      edges.push({
+        effect: 'disadvantage',
+        label: 'Protection from Evil and Good',
+        provenance: 'srd-5.2.1',
+      });
+  }
   if (effectOn(state, attacker.entityId, 'aim'))
     edges.push({ effect: 'advantage', label: 'Steady Aim', provenance: 'srd-5.2.1' });
   if (
@@ -1350,6 +1362,8 @@ export function opportunityAttacks(
     const before = current.creatures[mover.entityId]!;
     const after = { ...before, position: positionForAnchor(cell, size, mover.position.y) };
     for (const enemy of opponentsOf(world, current, 'party')) {
+      // A creature being dragged stays beside the mover throughout the path.
+      if (effectOn(current, enemy.entityId, 'grapple')?.creatureId === mover.entityId) continue;
       if (
         !automated(current, enemy.entityId) ||
         !isCreatureVisibleToParty(world, current, enemy) ||
@@ -1422,7 +1436,7 @@ function retreating(world: SessionWorld, state: SessionState): Encounter['retrea
   const foes = world.adventure.encounters.find((e) => e.id === encounter.encounterId)!.foes;
   const down = foes.filter((id) => {
     const creature = state.creatures[id] ?? state.departed?.[id];
-    return creature !== undefined && isDown(world, creature);
+    return creature !== undefined && !isConscious(world, creature);
   }).length;
   return down * 100 >= authored.whenDownAtLeastPercent * foes.length ? authored : undefined;
 }
@@ -1542,6 +1556,52 @@ function approach(
   return best;
 }
 
+/** SRD 5.2.1, Grappling. An escape check costs the action even on failure. */
+export function escapeGrapple(
+  world: SessionWorld,
+  state: SessionState,
+  actor: CreatureRecord,
+  dc: number,
+  detail: 'athletics' | 'acrobatics',
+): PendingEvent[] {
+  const id = actor.entityId,
+    encounter = state.encounter!,
+    turn = encounter.turn!;
+  const events: PendingEvent[] = [];
+  const request = guidedCheck(
+    state,
+    id,
+    detail,
+    attackRequest(skillModifiers(statsOf(world, actor), detail)),
+  );
+  const result = resolveRoll(request, virtualDice(state, request, events));
+  const escaped = result.total >= dc;
+  const speed = turn.aimed
+    ? 0
+    : combatSpeed(
+        world,
+        state,
+        actor,
+        encounter.effects?.filter((e) => e.kind !== 'grapple' || e.targetId !== id),
+      );
+  const check = detail === 'athletics' ? 'Athletics' : 'Acrobatics';
+  return [
+    ...events,
+    activity(
+      state,
+      id,
+      'tries to escape · ' +
+        check +
+        ' ' +
+        result.total +
+        ' vs DC ' +
+        dc +
+        (escaped ? ' · escaped' : ' · held'),
+      { cost: 'action', ...(escaped ? { escaped: true, movementFeet: speed } : {}) },
+    ),
+  ];
+}
+
 /** One automated combatant's turn: retreat if its side gives up, else close in and attack. */
 function automatedTurnEvents(world: SessionWorld, state: SessionState, at: number): PendingEvent[] {
   const encounter = state.encounter!;
@@ -1622,6 +1682,23 @@ function automatedTurnEvents(world: SessionWorld, state: SessionState, at: numbe
   }
   const retreat = side === 'foes' ? retreating(world, state) : undefined;
   if (retreat) {
+    const hold = effectOn(current, mover.entityId, 'grapple');
+    if (hold?.dc && isCreatureVisibleToParty(world, current, mover)) {
+      const stats = statsOf(world, mover);
+      const modifier = (skill: 'athletics' | 'acrobatics') =>
+        skillModifiers(stats, skill).reduce((n, m) => n + m.value, 0);
+      push(
+        ...escapeGrapple(
+          world,
+          current,
+          mover,
+          hold.dc,
+          modifier('athletics') >= modifier('acrobatics') ? 'athletics' : 'acrobatics',
+        ),
+      );
+      // Escape spent the action, so wait until a later turn to disengage and flee.
+      return events;
+    }
     const index = map.regions.findIndex((region) => region.id === retreat.toRegion);
     const size = footprintCells(requireTemplate(world, mover.templateId).size);
     const start = anchorCellAt(mover.position, size);
@@ -1697,10 +1774,14 @@ function automatedTurnEvents(world: SessionWorld, state: SessionState, at: numbe
     if (steps.length > 0) push(moveEvent(world, current, mover, steps));
   }
   const attacker = current.creatures[mover.entityId]!;
-  if (current !== state && isCreatureVisibleToParty(world, current, attacker)) {
+  function triggerReady(attackedId?: string) {
+    if (!isCreatureVisibleToParty(world, current, attacker)) return;
     for (const ready of current.encounter?.effects ?? []) {
       if (
         ready.kind !== 'ready' ||
+        (attackedId
+          ? ready.source !== 'counter' || ready.creatureId !== attackedId
+          : ready.source === 'counter') ||
         !ready.detail ||
         sideOfCombatant(current, ready.creatureId) === side ||
         current.encounter?.effects?.some(
@@ -1713,7 +1794,7 @@ function automatedTurnEvents(world: SessionWorld, state: SessionState, at: numbe
       const weapon = findAttack(world, reactor, ready.detail);
       if (
         !weapon ||
-        !reachProblem(world, state, reactor, mover, weapon) ||
+        (!attackedId && !reachProblem(world, state, reactor, mover!, weapon)) ||
         reachProblem(world, current, reactor, attacker, weapon)
       )
         continue;
@@ -1744,9 +1825,11 @@ function automatedTurnEvents(world: SessionWorld, state: SessionState, at: numbe
           at,
         ),
       );
-      if (!isConscious(world, current.creatures[attacker.entityId]!)) return events;
+      if (!isConscious(world, current.creatures[attacker.entityId]!)) return;
     }
   }
+  if (current !== state) triggerReady();
+  if (!isConscious(world, current.creatures[attacker.entityId]!)) return events;
   const target = current.creatures[choice.target.entityId]!;
   if (reachProblem(world, current, attacker, target, attack)) return events;
   const ward: PendingEvent[] = [];
@@ -1766,6 +1849,7 @@ function automatedTurnEvents(world: SessionWorld, state: SessionState, at: numbe
       at,
     ),
   );
+  triggerReady(target.entityId);
   return events;
 }
 

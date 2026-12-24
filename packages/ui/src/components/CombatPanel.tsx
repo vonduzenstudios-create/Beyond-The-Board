@@ -1,7 +1,92 @@
+import { useState } from 'preact/hooks';
 import type { CommandOf } from '@btb/protocol';
 import { signed } from '../view-models/character';
 import type { PlayModel } from '../view-models/play';
 import { reachHint, type CombatModel, type CombatantRow } from '../view-models/combat';
+
+const maneuvers = {
+  search: 'Search for signs of danger',
+  study: 'Study a detail or recall lore',
+  utilize: 'Utilize a nearby object',
+  influence: 'Influence a creature',
+} as const;
+type Maneuver = keyof typeof maneuvers;
+function TacticalChoice({ combat }: { combat: CombatModel }) {
+  const [action, setAction] = useState<Maneuver>('search');
+  const [detail, setDetail] = useState('');
+  const [target, setTarget] = useState('');
+  const turn = combat.encounter.value!.turn!;
+  const targets =
+    action === 'influence'
+      ? combat.rows.value.flatMap((r, i) =>
+          r.side === 'foes' && r.status === 'fighting'
+            ? [{ id: r.creatureId, name: r.name + ' · ' + (i + 1) }]
+            : [],
+        )
+      : action === 'utilize'
+        ? combat.objects.value
+        : [];
+  const needsTarget = action === 'utilize' || action === 'influence';
+  return (
+    <div class="play__chips">
+      <select
+        aria-label="Tactical action"
+        value={action}
+        onChange={(e) => {
+          setAction(e.currentTarget.value as Maneuver);
+          setTarget('');
+          setDetail('');
+        }}
+      >
+        {Object.entries(maneuvers).map(([id, name]) => (
+          <option key={id} value={id}>
+            {name}
+          </option>
+        ))}
+      </select>
+      {needsTarget && (
+        <select
+          aria-label="Action target"
+          value={target}
+          onChange={(e) => setTarget(e.currentTarget.value)}
+        >
+          <option value="">{targets.length ? 'Choose target' : 'No visible target'}</option>
+          {targets.map((o) => (
+            <option key={o.id} value={o.id}>
+              {o.name}
+            </option>
+          ))}
+        </select>
+      )}
+      <input
+        aria-label="Describe your action"
+        placeholder="What do you try?"
+        value={detail}
+        onInput={(e) => setDetail(e.currentTarget.value)}
+        maxLength={120}
+      />
+      <button
+        type="button"
+        class="chip"
+        disabled={!detail.trim() || (needsTarget && !targets.some((t) => t.id === target))}
+        onClick={() =>
+          combat.act({
+            type: 'CombatAction',
+            payload: {
+              characterId: turn.creatureId,
+              turnId: turn.turnId,
+              action,
+              detail: detail.trim(),
+              ...(needsTarget ? { targetId: target } : {}),
+            },
+          })
+        }
+      >
+        Ask Aldric · 1 action
+      </button>
+    </div>
+  );
+}
 
 const HEALTH: Readonly<Record<CombatantRow['health'], string>> = {
   unhurt: 'Unhurt',
@@ -240,6 +325,7 @@ export function CombatPanel({
                   Steady Aim{weapon?.afterAim?.length ? ' · Sneak Attack' : ''}
                 </button>
               )}
+              {turn.grappling && <small>Move to drag your target, or release first.</small>}
               {turn.grappling && (
                 <button type="button" class="chip" onClick={() => tactic('release')}>
                   Release
@@ -265,6 +351,7 @@ export function CombatPanel({
                   <button
                     type="button"
                     class="chip"
+                    disabled={turn.speedFeet === 0}
                     title="Visible attackers have Disadvantage until your next turn"
                     onClick={() => tactic('dodge')}
                   >
@@ -282,10 +369,31 @@ export function CombatPanel({
                   )}
                   <details class="combat__extras">
                     <summary>More actions</summary>
+                    <TacticalChoice key={turn.turnId} combat={combat} />
+                    {turn.canEscape &&
+                      (['athletics', 'acrobatics'] as const).map((skill) => (
+                        <button
+                          type="button"
+                          class="chip"
+                          key={skill}
+                          onClick={() => tactic('escape', false, undefined, skill)}
+                        >
+                          Escape · {skill}
+                        </button>
+                      ))}
                     <div class="play__chips">
                       <button type="button" class="chip" onClick={() => tactic('hide')}>
                         Hide behind cover
                       </button>
+                      {weapon && (
+                        <button
+                          type="button"
+                          class="chip"
+                          onClick={() => tactic('ready-counter', false, undefined, weapon.attackId)}
+                        >
+                          Ready {weapon.name} after I’m attacked
+                        </button>
+                      )}
                       {weapon && (
                         <button
                           type="button"
@@ -381,7 +489,12 @@ export function CombatPanel({
               )}
               {turn.cunningAction && !turn.bonusUsed && (
                 <>
-                  <button type="button" class="chip" onClick={() => tactic('dash', true)}>
+                  <button
+                    type="button"
+                    class="chip"
+                    disabled={turn.speedFeet === 0}
+                    onClick={() => tactic('dash', true)}
+                  >
                     Bonus Dash
                   </button>
                   <button type="button" class="chip" onClick={() => tactic('hide', true)}>
@@ -406,12 +519,20 @@ export function CombatPanel({
                   ? 'Steady Aim grants Advantage but leaves 0 ft.'
                   : actionOrder
                     ? order?.label
-                    : encounter.spells?.some((s) =>
-                          s.bonus ? !turn?.bonusUsed && !turn?.slotUsed : !turn?.actionUsed,
+                    : encounter.spells?.some(
+                          (s) =>
+                            !s.unavailable &&
+                            (s.bonus
+                              ? !turn?.bonusUsed && (!s.level || s.repeat || !turn?.slotUsed)
+                              : !turn?.actionUsed),
                         )
                       ? 'Open Spellbook or type “I cast … on …”.'
                       : turn?.actionUsed
-                        ? 'Move or end your turn.'
+                        ? turn.movementLeftFeet > 0
+                          ? 'Move or end your turn.'
+                          : turn.cunningAction && !turn.bonusUsed && turn.speedFeet
+                            ? 'Bonus Dash to move, or end your turn.'
+                            : 'No movement left. End your turn when ready.'
                         : order?.fixedWeapon
                           ? 'Edit your order to change weapons.'
                           : 'Pick a weapon, then Attack beside a foe.'}
@@ -419,7 +540,7 @@ export function CombatPanel({
             <button
               type="button"
               class="button button--small button--ghost"
-              disabled={turn?.actionUsed || turn?.aimed}
+              disabled={turn?.actionUsed || turn?.speedFeet === 0 || turn?.aimed}
               onClick={combat.dash}
               title="Use your action to double your movement this turn."
             >

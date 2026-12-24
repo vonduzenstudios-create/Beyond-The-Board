@@ -11,7 +11,9 @@ export const combatTerms = {
   fighter: /\b(?:action surge|second wind)\b/i,
   sneak: /\b(?:sneak attack|steady aim|off[ -]?hand)\b/i,
   initiative: /\binitiative\b/i,
-  movement: /\b(?:move|movement|dash|feet)\b/i,
+  movement: /\b(?:move|movement|dash|feet|speed)\b/i,
+  tactics: /\b(?:search|study|utilize|influence) action\b/i,
+  support: /\b(?:guidance spell|cast guidance|lesser restoration|protection from evil and good)\b/i,
   attacks:
     /\b(?:attack rolls?|armor class|armour class|criticals?|crit|damage|natural (?:1|20))\b/i,
   advantage: /\b(?:disadvantage|advantage)\b/i,

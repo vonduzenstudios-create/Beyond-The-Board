@@ -63,7 +63,7 @@ const topics: readonly [RegExp, string, string?][] = [
     combatTerms.grapple,
     unarmed +
       ' Grapple requires a free hand. On a failed save, the target is Grappled and its Speed is 0.',
-    'Choose Grapple under More actions. Moving releases the hold.',
+    'Choose Grapple under More actions. Dragging costs an extra foot per foot, unless the target is Tiny or at least two sizes smaller. Escape uses an action and Athletics or Acrobatics against the escape DC.',
   ],
   [
     combatTerms.knockout,
@@ -83,12 +83,22 @@ const topics: readonly [RegExp, string, string?][] = [
   [
     combatTerms.ready,
     'Ready spends your action now. Name a perceptible trigger and choose an action or movement up to Speed. Before your next turn you can spend your Reaction just after that trigger or ignore it.',
-    'Ready can trigger a weapon attack when a foe moves into reach.',
+    'Ready can trigger a weapon attack when a foe moves into reach or just after a foe attacks you.',
   ],
   [
     combatTerms.help,
     'To assist an attack, use Help to distract an enemy within 5 feet. The next allied attack roll against it has Advantage until your next turn starts.',
     'Combat Help needs an ally and a nearby foe.',
+  ],
+  [
+    combatTerms.tactics,
+    'Search uses Wisdom to notice something. Study uses Intelligence to analyze or recall. Influence depends on whether the creature is willing, hesitant or unwilling. Utilize operates an object.',
+    'More actions lets you describe an attempt. Choose a visible target for Influence or a nearby object for Utilize. Spend an action when the check or ruling is committed.',
+  ],
+  [
+    combatTerms.support,
+    'Guidance adds one d4 to checks using a chosen skill while concentrating. Lesser Restoration ends one of Blinded, Deafened, Paralyzed or Poisoned. Protection from Evil and Good consumes Holy Water worth at least 25 GP.',
+    'Use only the available spells and legal targets. Explain a missing requirement if listed.',
   ],
   [
     combatTerms.magic,

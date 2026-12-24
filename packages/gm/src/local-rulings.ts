@@ -937,6 +937,7 @@ export function localRuling(
   state: SessionState,
   record: AdjudicationRecord,
 ): LocalRuling | undefined {
+  if (record.combatChoice) return undefined;
   const actor = state.creatures[record.actorId];
   if (!actor) return undefined;
   const text = lower(`${record.text} ${record.clarification?.answer ?? ''}`);

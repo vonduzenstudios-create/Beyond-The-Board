@@ -54,7 +54,7 @@ const ARRIVES =
 
 /** Words of the machinery, never of the world. Generic, not tied to any adventure. */
 const INTERNAL =
-  /\b(?:outcomes? (?:list|array)|consequences? (?:list|array)|the engine|schema|json|adjudications?|preconditions?|successtext|failuretext|targetids|stageref|yourattack|sneakattacknow|sneakonlyaftersteadyaim|cansteadyaim|inreachof|actorturn|actionused|movementleftfeet|distancefeet|hit:\s*(?:false|true)|permitted consequences?|ruling notice)\b/;
+  /\b(?:outcomes? (?:list|array)|consequences? (?:list|array)|the engine|schema|json|adjudications?|preconditions?|successtext|failuretext|targetids|stageref|yourattack|sneakattacknow|sneakonlyaftersteadyaim|cansteadyaim|inreachof|actorturn|actionused|movementleftfeet|canmovenow|availabledash|speedfeet|declaredaction|distancefeet|hit:\s*(?:false|true)|permitted consequences?|ruling notice)\b/;
 
 export function groundingProblem(
   world: SessionWorld,
@@ -70,6 +70,32 @@ export function groundingProblem(
   // Catch a stale answer after Dash or an attack before it reaches chat or speech.
   // A general SRD explanation may mention either action, so reject only direct offers.
   const turn = state.encounter?.turn;
+  if (
+    turn?.creatureId === record.actorId &&
+    !turn.movementLeftFeet &&
+    record.intentType === 'talk' &&
+    !record.targetIds.length &&
+    isCombatQuestion(record.text)
+  ) {
+    const fixed =
+      turn.aimed ||
+      state.encounter?.effects?.some((e) => e.kind === 'grapple' && e.targetId === record.actorId);
+    const offer =
+      /\byou (?:still )?(?:can|may|could) (?:still |now )?(?:move|walk|step|reposition|retreat)\b|\b(?:move|walk|reposition) or end your turn\b/;
+    if (
+      prose
+        .split(/[.!?]/)
+        .some(
+          (sentence) =>
+            offer.test(sentence) &&
+            !/\b(?:next turn|on your next|if|once|after|when|teleport|misty step)\b/.test(
+              sentence,
+            ) &&
+            (fixed || !/\bdash\b/.test(sentence)),
+        )
+    )
+      return 'It offers movement with zero feet remaining this turn.';
+  }
   if (
     turn?.creatureId === record.actorId &&
     turn.actionUsed &&

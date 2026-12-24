@@ -1,4 +1,4 @@
-import { combatSpellRule } from '@btb/rules';
+import { combatSpellRule, SkillSchema, skillName } from '@btb/rules';
 import type { PlayerView, CombatSpell } from '@btb/protocol';
 import { useEffect, useState } from 'preact/hooks';
 import { signed, type CharacterSheet } from '../view-models/character';
@@ -305,6 +305,7 @@ function SpellRow({
 }) {
   const [open, setOpen] = useState(false);
   const [selected, setSelected] = useState(spell.level);
+  const [description, setDescription] = useState('');
   const turn = combat.encounter.value!.turn!;
   const levels = spell.slots;
   const level = levels.includes(selected) ? selected : (levels[0] ?? spell.level);
@@ -312,26 +313,34 @@ function SpellRow({
   const [picks, setPicks] = useState<string[]>([]);
   const [split, setSplit] = useState(false);
   const [word, setWord] = useState(
-    spell.kind === 'command' ? 'halt' : spell.kind === 'teleport' ? '' : 'piercing',
+    spell.id === 'guidance'
+      ? 'perception'
+      : spell.kind === 'command'
+        ? 'halt'
+        : spell.kind === 'teleport'
+          ? ''
+          : 'piercing',
   );
   const choices =
-    spell.kind === 'command'
-      ? ['halt', 'grovel', 'flee', 'approach', 'drop']
-      : spell.kind === 'resistance'
-        ? [
-            'piercing',
-            'bludgeoning',
-            'slashing',
-            'acid',
-            'cold',
-            'fire',
-            'lightning',
-            'necrotic',
-            'poison',
-            'radiant',
-            'thunder',
-          ]
-        : [];
+    spell.id === 'guidance'
+      ? SkillSchema.options
+      : spell.kind === 'command'
+        ? ['halt', 'grovel', 'flee', 'approach', 'drop']
+        : spell.kind === 'resistance'
+          ? [
+              'piercing',
+              'bludgeoning',
+              'slashing',
+              'acid',
+              'cold',
+              'fire',
+              'lightning',
+              'necrotic',
+              'poison',
+              'radiant',
+              'thunder',
+            ]
+          : [];
   const rule = combatSpellRule(spell.id, level, 1);
   const count = rule?.rays ?? rule?.extra;
   const max = split && count ? count : (rule?.limit ?? 1);
@@ -408,11 +417,13 @@ function SpellRow({
           'Out of slots'
         )}
         <small>
-          {spell.bonus ? 'Bonus Action' : 'Action'} · {spell.rangeFeet} ft
+          {spell.kind === 'lengthy' ? 'Extended casting' : spell.bonus ? 'Bonus Action' : 'Action'}{' '}
+          · {spell.rangeFeet} ft
         </small>
       </div>
       <small>
         {summary}
+        {spell.freeInitiate && level === 1 && ' · Magic Initiate · no slot'}
         {spell.concentration && ' · Concentration'}
         {spell.concentration &&
           !spell.repeat &&
@@ -464,12 +475,18 @@ function SpellRow({
           {!!choices.length && (
             <select
               value={word}
-              aria-label={spell.kind === 'command' ? 'Command word' : 'Damage type'}
+              aria-label={
+                spell.id === 'guidance'
+                  ? 'Guidance skill'
+                  : spell.kind === 'command'
+                    ? 'Command word'
+                    : 'Damage type'
+              }
               onChange={(e) => setWord(e.currentTarget.value)}
             >
               {choices.map((c) => (
                 <option key={c} value={c}>
-                  {c}
+                  {spell.id === 'guidance' ? skillName(SkillSchema.parse(c)) : c}
                 </option>
               ))}
             </select>
@@ -511,7 +528,31 @@ function SpellRow({
               </button>
             </>
           )}
-          {!spell.destinations &&
+          {spell.kind === 'ruling' && (
+            <>
+              <small>
+                Describe the effect for Aldric to rule on. This spends your Magic action when
+                resolved. It cannot move pieces or change the map.
+              </small>
+              <input
+                aria-label={spell.name + ' effect'}
+                maxLength={120}
+                placeholder="What do you want to do?"
+                value={description}
+                onInput={(e) => setDescription(e.currentTarget.value)}
+              />
+              <button
+                type="button"
+                class="chip"
+                disabled={!description.trim()}
+                onClick={() => cast(undefined, description.trim())}
+              >
+                Cast {spell.name}
+              </button>
+            </>
+          )}
+          {spell.kind !== 'ruling' &&
+            !spell.destinations &&
             !spell.areas &&
             combat.rows.value.map((row, i) => {
               if (
@@ -528,6 +569,17 @@ function SpellRow({
                 ' · ' +
                 (i + 1) +
                 (row.feet !== undefined ? ' · ' + row.feet + ' ft' : '');
+              if (spell.cures)
+                return spell.cures[row.creatureId]?.map((condition) => (
+                  <button
+                    type="button"
+                    key={row.creatureId + condition}
+                    class="chip chip--target"
+                    onClick={() => cast(row.creatureId, condition)}
+                  >
+                    End {condition} · {label}
+                  </button>
+                ));
               return (
                 <button
                   type="button"

@@ -6,6 +6,7 @@ import {
   savingThrowModifiers,
   resolveRoll,
   rollVirtualDice,
+  type Skill,
   type Ability,
   type CombatAttack,
   type DiceRequest,
@@ -21,6 +22,24 @@ import { requireTemplate, type SessionWorld } from './world';
 export function effectOn(state: SessionState, id: string, kind: CombatEffect['kind']) {
   return state.encounter?.effects?.find((e) => e.kind === kind && e.targetId === id);
 }
+/** SRD 5.2.1 p.138. Guidance applies to every check using the selected skill.
+ * Duplicate castings never add more than one die. The d4 is separate from advantage. */
+export function guidedCheck(
+  state: SessionState,
+  actorId: string,
+  skill: Skill | undefined,
+  request: DiceRequest,
+): DiceRequest {
+  if (
+    !skill ||
+    !state.encounter?.effects?.some(
+      (e) => e.kind === 'guidance' && e.targetId === actorId && e.detail === skill,
+    )
+  )
+    return request;
+  return { ...request, terms: [...request.terms, { count: 1, sides: 4 }] };
+}
+
 export function activity(
   state: SessionState,
   id: string,

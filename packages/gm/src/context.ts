@@ -15,7 +15,7 @@ import {
   type Npc,
   type TopicDisclosure,
 } from '@btb/content';
-import type { Basis } from '@btb/protocol';
+import type { Basis, EncounterView } from '@btb/protocol';
 import {
   abilitySummary,
   maxAttitudeSteps,
@@ -631,6 +631,36 @@ function turnAttack(
   return;
 }
 
+/** Spendable movement and current Speed differ after Dash, a normal move or Steady Aim. */
+export function movementOptions(
+  turn: Pick<
+    NonNullable<EncounterView['turn']>,
+    'speedFeet' | 'movementLeftFeet' | 'actionUsed' | 'cunningAction' | 'bonusUsed'
+  >,
+) {
+  const { speedFeet, movementLeftFeet } = turn;
+  const dash =
+    speedFeet && !turn.actionUsed
+      ? 'Dash'
+      : speedFeet && turn.cunningAction && !turn.bonusUsed
+        ? 'Bonus Dash'
+        : undefined;
+  return {
+    speedFeet,
+    canMoveNow: movementLeftFeet > 0 && speedFeet !== 0,
+    availableDash: dash ?? null,
+    ...(speedFeet === 0
+      ? { movement: 'Speed zero. No walking or Dash now. Do not offer either.' }
+      : movementLeftFeet === 0
+        ? {
+            movement: dash
+              ? 'No movement left. Only after ' + dash + ' could you move ' + speedFeet + ' ft.'
+              : 'No movement left. No Dash available now. Do not suggest moving.',
+          }
+        : {}),
+  };
+}
+
 /** Use exactly the table's visibility and turn ownership. Never send raw encounter state,
  * attack ids, hidden turns, foe statistics or encounter triggers to the narrator (ADR 0035). */
 export function combatScene(world: SessionWorld, state: SessionState, record: AdjudicationRecord) {
@@ -670,6 +700,7 @@ export function combatScene(world: SessionWorld, state: SessionState, record: Ad
   return {
     combat: {
       round: view.round,
+      ...(record.combatChoice ? { declaredAction: record.combatChoice } : {}),
       ...(record.intentType === 'talk' && !record.targetIds.length && isCombatQuestion(record.text)
         ? { reference: combatReference(record.text) }
         : {}),
@@ -714,6 +745,8 @@ export function combatScene(world: SessionWorld, state: SessionState, record: Ad
             actionUsed: turn.actionUsed,
             ...(acting
               ? {
+                  ...movementOptions(turn),
+                  canTryEscape: !!turn.canEscape && !turn.actionUsed,
                   bonusUsed: !!turn.bonusUsed,
                   slotUsed: !!turn.slotUsed,
                   disengaged: !!turn.disengaged,
@@ -750,19 +783,25 @@ export function combatScene(world: SessionWorld, state: SessionState, record: Ad
                     : {}),
                   concentration: turn.concentration,
                   automaticShield: turn.shieldAuto,
+                  unavailableSpells: view.spells?.flatMap((s) =>
+                    s.unavailable ? [{ name: s.name, reason: s.unavailable }] : [],
+                  ),
                   spells: (view.spells ?? [])
                     .filter(
                       (s) =>
+                        !s.unavailable &&
                         (s.kind === 'shield' ||
                           (s.bonus ? !turn.bonusUsed : !turn.actionUsed && !turn.surged)) &&
                         (!s.level ||
                           s.repeat ||
                           (s.kind === 'shield' && s.slots.length > 0) ||
+                          s.freeInitiate ||
                           (!turn.slotUsed && s.slots.length > 0)),
                     )
                     .map(
                       ({
                         name: spellName,
+                        freeInitiate,
                         level,
                         slots,
                         rangeFeet,
@@ -797,6 +836,7 @@ export function combatScene(world: SessionWorld, state: SessionState, record: Ad
                             };
                           }),
                         name: spellName,
+                        ...(freeInitiate ? { slotFreeAtLevel: 1 } : {}),
                         targets: targets?.map((id) => {
                           const slot = view.combatants.findIndex((c) => c.creatureId === id) + 1;
                           const who = id === actorId ? 'myself' : 'slot ' + slot;
@@ -806,11 +846,13 @@ export function combatScene(world: SessionWorld, state: SessionState, record: Ad
                             declaration:
                               'I cast ' +
                               spellName +
-                              (kind === 'command'
-                                ? ' halt'
-                                : kind === 'resistance'
-                                  ? ' piercing'
-                                  : '') +
+                              (spellName === 'Guidance'
+                                ? ' perception'
+                                : kind === 'command'
+                                  ? ' halt'
+                                  : kind === 'resistance'
+                                    ? ' piercing'
+                                    : '') +
                               ' on ' +
                               who +
                               upcast +

@@ -6,6 +6,7 @@ import {
   BasisSchema,
   CombatSideSchema,
   CombatEffectSchema,
+  CombatChoiceSchema,
   CommandSchema,
   EncounterOutcomeSchema,
   ExpendedResourcesSchema,
@@ -74,6 +75,8 @@ export const CreatureRecordSchema = z.object({
   expended: ExpendedResourcesSchema.optional(),
   aid: z.number().int().positive().optional(),
   mageArmor: z.boolean().optional(),
+  holyWaterSpent: z.number().int().nonnegative().optional(),
+  spentInitiate: z.array(z.string()).optional(),
 });
 export type CreatureRecord = z.infer<typeof CreatureRecordSchema>;
 
@@ -180,6 +183,7 @@ export const AdjudicationRecordSchema = z.object({
   actorId: ContentIdSchema,
   declaredBy: RuntimeIdSchema,
   intentType: IntentTypeSchema,
+  combatChoice: CombatChoiceSchema.optional(),
   targetIds: z.array(ContentIdSchema),
   text: z.string(),
   locationId: ContentIdSchema,

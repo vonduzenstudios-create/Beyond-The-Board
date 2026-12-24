@@ -1602,6 +1602,19 @@ summary:focus-visible {
   color: var(--accent, inherit);
   white-space: normal;
 }
-.combat__weapon select {
+.combat__weapon select,
+.combat__extras select,
+.combat__extras input,
+.combat__weapon input {
+  min-width: 0;
   max-width: 100%;
+}
+.combat__extras input,
+.combat__weapon input {
+  flex: 1 1 10rem;
+  padding: 0.35rem 0.5rem;
+  border-radius: 0.4rem;
+  border: 1px solid currentColor;
+  color: inherit;
+  background: transparent;
 }

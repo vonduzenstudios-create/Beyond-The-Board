@@ -7,8 +7,17 @@ import {
   savingThrowModifiers,
 } from '@btb/rules';
 import type { CommandOf } from '@btb/protocol';
-import { activity, effectOn, statsOf, save, virtualDice, unarmed } from '../combat-tools';
 import {
+  activity,
+  guidedCheck,
+  effectOn,
+  statsOf,
+  save,
+  virtualDice,
+  unarmed,
+} from '../combat-tools';
+import {
+  escapeGrapple,
   rollDeadline,
   clearPath,
   combatSpeed,
@@ -74,6 +83,10 @@ export function tactics(
         audience: { kind: 'party' },
       });
     }
+    case 'search':
+    case 'study':
+    case 'utilize':
+    case 'influence':
     case 'cast':
     case 'dash':
     case 'dodge':
@@ -129,16 +142,37 @@ export function tactics(
     return invalid('That requires an action.');
   if (bonus ? turn.bonusUsed : turn.actionUsed)
     return invalid(bonus ? 'Bonus Action already spent.' : 'Action already spent.');
-  if (action === 'ready') {
+  if (action === 'escape') {
+    const hold = on('grapple');
+    if (!hold?.dc) return invalid('You are not held by an escapable grapple.');
+    if (detail !== 'athletics' && detail !== 'acrobatics')
+      return invalid('Choose Athletics or Acrobatics.');
+    return accept(...escapeGrapple(world, state, actor, hold.dc, detail));
+  }
+  if (action === 'ready' || action === 'ready-counter') {
     const weapon = detail && findAttack(world, actor, detail);
     if (!weapon) return invalid('Choose a weapon for the readied attack.');
     if (encounter.effects?.some((e) => e.kind === 'reaction' && e.creatureId === id))
       return invalid('Your Reaction is spent.');
     return accept(
-      activity(state, id, 'readies ' + weapon.name + ' for a foe moving into reach', {
-        cost: 'action',
-        effect: { ...self, kind: 'ready', detail },
-      }),
+      activity(
+        state,
+        id,
+        'readies ' +
+          weapon.name +
+          (action === 'ready-counter'
+            ? ' after a foe attacks them'
+            : ' for a foe moving into reach'),
+        {
+          cost: 'action',
+          effect: {
+            ...self,
+            kind: 'ready',
+            detail,
+            ...(action === 'ready-counter' ? { source: 'counter' } : {}),
+          },
+        },
+      ),
     );
   }
   const events: PendingEvent[] = [];
@@ -157,7 +191,12 @@ export function tactics(
       })
     )
       return invalid('Move behind total cover and out of enemy sight to Hide.');
-    const request = attackRequest(skillModifiers(stats, 'stealth'));
+    const request = guidedCheck(
+      state,
+      id,
+      'stealth',
+      attackRequest(skillModifiers(stats, 'stealth')),
+    );
     const total = resolveRoll(request, virtualDice(state, request, events)).total;
     return accept(
       ...events,

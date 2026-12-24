@@ -56,6 +56,7 @@ export function applyEvent(state: SessionState, event: GameEvent): SessionState 
         actorId: p.actorId,
         declaredBy: p.declaredBy,
         intentType: p.intentType,
+        ...(p.combatChoice ? { combatChoice: p.combatChoice } : {}),
         targetIds: [...p.targetIds],
         text: p.text,
         locationId: p.locationId,
@@ -405,6 +406,16 @@ export function applyEvent(state: SessionState, event: GameEvent): SessionState 
           expended: withExpended(c.expended, resource, expendedOf(c.expended, resource) + 1),
         }));
       }
+      if (p.initiateSource)
+        paid = updateCreature(paid, p.creatureId, (c) => ({
+          ...c,
+          spentInitiate: [...(c.spentInitiate ?? []), p.initiateSource!],
+        }));
+      if (p.consumeHolyWater)
+        paid = updateCreature(paid, p.creatureId, (c) => ({
+          ...c,
+          holyWaterSpent: (c.holyWaterSpent ?? 0) + 1,
+        }));
       if (p.targetId && (p.aid || p.mageArmor))
         paid = updateCreature(paid, p.targetId, (c) => ({
           ...c,
@@ -417,6 +428,8 @@ export function applyEvent(state: SessionState, event: GameEvent): SessionState 
           ...encounter,
           effects: [
             ...(encounter.effects ?? []).filter((e) => {
+              if (p.escaped && e.kind === 'grapple' && e.targetId === p.creatureId) return false;
+              if (p.cure === e.kind && p.targetId === e.targetId) return false;
               if (e.creatureId === p.creatureId && p.breakConcentration && e.concentration)
                 return false;
               if (

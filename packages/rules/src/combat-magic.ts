@@ -3,7 +3,16 @@ import type { DamageDice, DamageType } from './weapons';
 /** SRD 5.2.1, Spells, individual entries. */
 export interface SpellRule {
   readonly mode: 'attack' | 'automatic' | 'dexterity' | 'healing' | 'effect' | 'area';
-  readonly kind?: 'party' | 'teleport' | 'cube' | 'shield' | 'command' | 'weapon' | 'resistance';
+  readonly kind?:
+    | 'party'
+    | 'teleport'
+    | 'cube'
+    | 'shield'
+    | 'command'
+    | 'weapon'
+    | 'resistance'
+    | 'ruling'
+    | 'lengthy';
   readonly limit?: number;
   readonly concentration?: boolean;
   readonly rangeFeet: number;
@@ -34,6 +43,44 @@ export function combatSpellRule(
     ...extra,
   });
   switch (id) {
+    case 'light':
+      return effect(5, 'Touch an object · 20 ft bright and 20 ft dim light · 1 hour', {
+        kind: 'ruling',
+      });
+    case 'mage-hand':
+      return effect(30, 'Manipulate an object up to 10 lb · no attacks or magic items · 1 minute', {
+        kind: 'ruling',
+      });
+    case 'minor-illusion':
+      return effect(30, 'Create a sound or an image of an object up to a 5-foot Cube · 1 minute', {
+        kind: 'ruling',
+      });
+    case 'thaumaturgy':
+      return effect(30, 'A minor wonder such as a booming voice or flickering flames', {
+        kind: 'ruling',
+      });
+    case 'mending':
+    case 'prayer-of-healing':
+    case 'find-familiar':
+      return effect(
+        id === 'mending' ? 5 : id === 'find-familiar' ? 10 : 30,
+        id === 'mending' ? '1 minute' : id === 'find-familiar' ? '1 hour or Ritual' : '10 minutes',
+        { kind: 'lengthy' },
+      );
+    case 'guidance':
+      return effect(5, 'Choose a skill · +1d4 to each matching check · 1 minute', {
+        concentration: true,
+      });
+    case 'lesser-restoration':
+      return effect(5, 'End one condition · Blinded, Deafened, Paralyzed or Poisoned', {
+        bonus: true,
+      });
+    case 'protection-from-evil-and-good':
+      return effect(
+        5,
+        'Consumes Holy Water · Disadvantage on attacks by Aberrations, Celestials, Elementals, Fey, Fiends and Undead · 10 minutes',
+        { concentration: true },
+      );
     case 'aid':
       return effect(30, 'Up to three · +' + 5 * (level - 1) + ' current and maximum HP · 8 hours', {
         limit: 3,

@@ -332,3 +332,104 @@ it('can split darts and only commits the completed assignment', async () => {
   await act(() => button('Cast Magic Missile').click());
   expect(sent).toMatchObject([{ payload: { targets: ['c1', 'c2', 'c1'], level: 1 } }]);
 });
+
+it('casts Guidance on the same ally with the same skill by name or Spellbook', async () => {
+  const sent = await mountFight((fight) => {
+    fight.spells!.push({
+      ...fight.spells![0]!,
+      id: 'guidance',
+      name: 'Guidance',
+      kind: 'party',
+      rangeFeet: 5,
+      concentration: true,
+      targets: ['c0'],
+    });
+  });
+  await draft('I cast Guidance on myself');
+  expect(root.textContent).toContain('Choose a skill');
+  await draft('I cast Guidance on myself for Sleight of Hand.');
+  await act(() => button('Cast').click());
+  await act(() => button('Spellbook').click());
+  await act(() => button('Guidance').click());
+  const pick = root.querySelector<HTMLSelectElement>('[aria-label="Guidance skill"]')!;
+  await act(() => {
+    pick.value = 'sleight-of-hand';
+    pick.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+  await act(() => button('Cast Guidance on Hero · 1').click());
+  expect(sent).toHaveLength(2);
+  expect(sent[0]).toEqual(sent[1]);
+  expect(sent[0]).toMatchObject({
+    payload: { targetId: 'c0', detail: 'sleight-of-hand', spellId: 'guidance', turnId: 45 },
+  });
+});
+it('keeps a missing material or unavailable cure out of both submit paths', async () => {
+  const sent = await mountFight((fight) => {
+    fight.spells!.push({
+      ...fight.spells![1]!,
+      id: 'protection-from-evil-and-good',
+      name: 'Protection from Evil and Good',
+      kind: 'party',
+      unavailable: 'Needs Holy Water.',
+    });
+    fight.spells!.push({
+      ...fight.spells![1]!,
+      id: 'lesser-restoration',
+      name: 'Lesser Restoration',
+      kind: 'party',
+      unavailable: 'No condition to cure.',
+    });
+  });
+  await draft('I cast Protection from Evil and Good on myself');
+  expect(root.textContent).toContain('Needs Holy Water.');
+  await draft('I cast Lesser Restoration on myself');
+  expect(root.textContent).toContain('No condition to cure.');
+  await act(() => button('Spellbook').click());
+  expect(button('Protection from Evil and Good').disabled).toBe(true);
+  expect(button('Lesser Restoration').disabled).toBe(true);
+  expect(sent).toEqual([]);
+});
+it('submits turn bound utility, tactical actions, an escape and counter by name, leaving questions alone', async () => {
+  const sent = await mountFight((fight) => {
+    fight.spells!.push({
+      ...fight.spells![0]!,
+      id: 'minor-illusion',
+      name: 'Minor Illusion',
+      kind: 'ruling',
+    });
+  });
+  await draft('I study the claw marks if I have time.');
+  await draft('Could I search for tracks?');
+  await draft('I influence the wolf to leave');
+  expect(sent).toEqual([]);
+  for (const text of [
+    'I study the claw marks',
+    'I search the floor for tracks',
+    'I influence slot three to leave',
+    'I escape the grapple with acrobatics',
+    'I ready my shortbow when a foe attacks me',
+    'I cast Minor Illusion to make a distant growl',
+  ]) {
+    await draft(text);
+    await act(() => button(text.includes('cast') ? 'Cast' : 'Act').click());
+  }
+  expect(sent).toMatchObject(
+    ['study', 'search', 'influence', 'escape', 'ready-counter', 'cast'].map((action) => ({
+      payload: { turnId: 45, action },
+    })),
+  );
+  expect(sent[2]?.payload).toMatchObject({ targetId: 'c2' });
+  expect(sent[5]?.payload).toMatchObject({
+    spellId: 'minor-illusion',
+    detail: 'to make a distant growl',
+  });
+});
+it('does not offer Dash or walking when Speed is zero after an attack', async () => {
+  await mountFight((fight) => {
+    Object.assign(fight.turn!, { speedFeet: 0, actionUsed: true, aimed: true, bonusUsed: true });
+    fight.spells = [];
+  });
+  expect(button('Dash').disabled).toBe(true);
+  expect(root.textContent).toContain('No movement left');
+  expect(root.textContent).not.toContain('Move or end');
+});

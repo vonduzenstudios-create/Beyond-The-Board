@@ -1,3 +1,5 @@
+import { payTactic } from './tactical-ruling';
+import { guidedCheck } from '../combat-tools';
 import { checkStakes } from '../adjudication/stakes';
 import { npcTopic } from '@btb/content';
 import {
@@ -671,15 +673,19 @@ function outsideBounds(
 const FIGHT_RULING_CATEGORIES: ReadonlySet<string> = new Set(['tell', 'discovery', 'npc-attitude']);
 
 /**
- * During a fight (ADR 0035) a character there may only talk or read someone, so the ruling for
- * it performs no authored interaction (a lever "pulled" by talking) and changes nothing but what
- * people know, say and feel. The GM answers the words, or declines the rest.
+ * Speech and tactical rulings cannot run authored interactions in combat.
+ * Only a validated Utilize action may change its selected object.
  */
 function fightRulingProblem(
   state: SessionState,
   actorIds: readonly string[],
   interactionId: string | undefined,
-  items: readonly { readonly category: string }[],
+  items: readonly {
+    readonly category: string;
+    readonly objectId?: string;
+    readonly by?: string | undefined;
+  }[],
+  ruling?: AdjudicationRecord,
 ): HandlerOutcome | undefined {
   const encounter = state.encounter;
   const inFight = actorIds.some((id) => state.creatures[id]?.locationId === encounter?.locationId);
@@ -689,17 +695,27 @@ function fightRulingProblem(
       'out-of-bounds',
       labelled(
         'purpose',
-        `In a fight the character can only talk or read someone; ${interactionId} is an action the fight has no rule for. Answer what they say, or decline the rest.`,
+        `This combat action cannot run the authored interaction ${interactionId}. Answer the supported part or decline.`,
       ),
     );
   }
-  const other = items.find((item) => !FIGHT_RULING_CATEGORIES.has(item.category));
+  const other = items.find((item) => {
+    if (
+      item.category === 'environment' &&
+      ruling?.combatChoice === 'utilize' &&
+      item.objectId &&
+      item.objectId === ruling.targetIds[0] &&
+      (!item.by || item.by === ruling.actorId)
+    )
+      return false;
+    return !FIGHT_RULING_CATEGORIES.has(item.category);
+  });
   if (other) {
     return reject(
       'out-of-bounds',
       labelled(
         'purpose',
-        `In a fight the character can only talk or read someone: a ${other.category} change is not part of that. Answer what they say, or decline the rest.`,
+        `This combat action cannot cause a ${other.category} change. Answer the supported part or decline.`,
       ),
     );
   }
@@ -715,16 +731,35 @@ export const commitCheck: CommandDefinition<'CommitCheck'> = {
     const record = checked.value;
     const { interactionId } = command.payload;
     const proposed = command.payload.check;
-    const fight = fightRulingProblem(state, [record.actorId], interactionId, [
-      ...(proposed?.permitted ?? []),
-      ...(proposed?.outcomes.success ?? []),
-      ...(proposed?.outcomes.failure ?? []),
-    ]);
+    const fight = fightRulingProblem(
+      state,
+      [record.actorId],
+      interactionId,
+      [
+        ...(proposed?.permitted ?? []),
+        ...(proposed?.outcomes.success ?? []),
+        ...(proposed?.outcomes.failure ?? []),
+      ],
+      record,
+    );
     if (fight) return fight;
     if (interactionId !== undefined) {
       return commitInteraction(world, state, record, interactionId, command.payload.check, at);
     }
     const check = command.payload.check!;
+    if (
+      record.combatChoice === 'search' &&
+      (check.ability !== 'wisdom' ||
+        (check.skill && !['insight', 'medicine', 'perception', 'survival'].includes(check.skill)))
+    )
+      return reject('out-of-bounds', 'Search uses Wisdom. For deduction use Study.');
+    if (
+      record.combatChoice === 'study' &&
+      (check.ability !== 'intelligence' ||
+        (check.skill &&
+          !['arcana', 'history', 'investigation', 'nature', 'religion'].includes(check.skill)))
+    )
+      return reject('out-of-bounds', 'Study uses Intelligence.');
     const unknown = unknownReference(world, state, check.preconditions);
     if (unknown) {
       return reject(
@@ -842,11 +877,17 @@ function commitEvents(
 ): PendingEvent[] {
   const actor = state.creatures[record.actorId]!;
   const { edges, consumed } = checkAdvantage(world, state, record, check);
-  const request = diceRequestFor(checkModifiers(world, actor, check), edges);
+  const request = guidedCheck(
+    state,
+    actor.entityId,
+    check.skill,
+    diceRequestFor(checkModifiers(world, actor, check), edges),
+  );
   const timeout = effectiveSettings(world, state).rollTimeoutSeconds;
   const rollDeadlineAt = timeout > 0 ? Math.min(at + timeout * 1000, record.capAt) : null;
   const dc = shownDc(world, state, check);
   return [
+    ...payTactic(state, record),
     {
       type: 'CheckCommitted',
       payload: {
@@ -985,7 +1026,7 @@ export const resolveWithoutRoll: CommandDefinition<'ResolveWithoutRoll'> = {
     if (!checked.ok) return { ok: false, rejection: checked.rejection };
     const record = checked.value;
     const { consequences, purpose, interactionId } = command.payload;
-    const fight = fightRulingProblem(state, [record.actorId], interactionId, consequences);
+    const fight = fightRulingProblem(state, [record.actorId], interactionId, consequences, record);
     if (fight) return fight;
     if (interactionId !== undefined) {
       return resolveInteraction(world, state, record, interactionId, consequences, purpose, at);
@@ -1007,7 +1048,10 @@ export const resolveWithoutRoll: CommandDefinition<'ResolveWithoutRoll'> = {
       );
       if (problem) return reject('precondition-failed', problem);
     }
-    return accept(...resolveWith(world, state, record, consequences, 'no-roll', at));
+    return accept(
+      ...(stale ? [] : payTactic(state, record)),
+      ...resolveWith(world, state, record, consequences, 'no-roll', at),
+    );
   },
 };
 
@@ -1081,6 +1125,8 @@ export const resolveAdjudication: CommandDefinition<'ResolveAdjudication'> = {
     if (!checked.ok) return { ok: false, rejection: checked.rejection };
     const record = checked.value;
     const { consequences } = command.payload;
+    const fight = fightRulingProblem(state, [record.actorId], undefined, consequences, record);
+    if (fight) return fight;
     const outside = outsideBounds(state, consequences, record.check!.permitted);
     if (outside) {
       return reject(

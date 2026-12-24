@@ -141,6 +141,25 @@ export const CreatureTemplateSchema = z
     kind: z.enum(['character', 'monster', 'npc']),
     provenance: ProvenanceSchema,
     size: CreatureSizeSchema,
+    /** Explicit SRD type for effects such as Protection from Evil and Good. Never inferred from a name. */
+    creatureType: z
+      .enum([
+        'aberration',
+        'beast',
+        'celestial',
+        'construct',
+        'dragon',
+        'elemental',
+        'fey',
+        'fiend',
+        'giant',
+        'humanoid',
+        'monstrosity',
+        'ooze',
+        'plant',
+        'undead',
+      ])
+      .optional(),
     speedFeet: z.number().int().positive().multipleOf(5),
     description: NonEmptyTextSchema,
     miniature: FigureSchema,

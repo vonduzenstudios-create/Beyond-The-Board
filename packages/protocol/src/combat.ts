@@ -13,10 +13,34 @@ export const CombatRollIdSchema = z.number().int().positive();
 
 export const CombatRollKindSchema = z.enum(['initiative', 'attack', 'damage', 'healing']);
 
+export const CombatChoiceSchema = z.enum([
+  'search',
+  'study',
+  'utilize',
+  'influence',
+  'light',
+  'minor-illusion',
+  'mage-hand',
+  'thaumaturgy',
+]);
+export type CombatChoice = z.infer<typeof CombatChoiceSchema>;
 export const CombatSpellSchema = z.object({
   kind: z
-    .enum(['party', 'teleport', 'cube', 'shield', 'command', 'weapon', 'resistance'])
+    .enum([
+      'party',
+      'teleport',
+      'cube',
+      'shield',
+      'command',
+      'weapon',
+      'resistance',
+      'ruling',
+      'lengthy',
+    ])
     .optional(),
+  unavailable: z.string().optional(),
+  freeInitiate: z.boolean().optional(),
+  cures: z.record(ContentIdSchema, z.array(z.string())).optional(),
   concentration: z.boolean().optional(),
   repeat: z.boolean().optional(),
   destinations: z
@@ -57,6 +81,12 @@ export const CombatEffectSchema = z.object({
     'ready',
     'aim',
     'vex',
+    'guidance',
+    'protection-from-evil-and-good',
+    'blinded',
+    'deafened',
+    'paralyzed',
+    'poisoned',
   ]),
   dc: z.number().int().optional(),
   value: z.number().int().optional(),
