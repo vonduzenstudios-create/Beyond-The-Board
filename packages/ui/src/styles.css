@@ -1581,3 +1581,27 @@ summary:focus-visible {
   border-color: #856439;
   cursor: progress;
 }
+
+.combat__extras[open] {
+  flex: 1 0 100%;
+  max-height: min(24vh, 14rem);
+  overflow-y: auto;
+  padding-inline: 0.25rem;
+}
+.combat__extras fieldset {
+  margin: 0.25rem 0;
+  padding: 0.3rem;
+  min-width: 0;
+  border: 1px solid currentColor;
+  border-radius: 0.45rem;
+}
+.combat__extras summary {
+  cursor: pointer;
+}
+.combat__sneak {
+  color: var(--accent, inherit);
+  white-space: normal;
+}
+.combat__weapon select {
+  max-width: 100%;
+}

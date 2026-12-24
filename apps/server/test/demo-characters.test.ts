@@ -503,11 +503,12 @@ describe('class and subclass features at level 5', () => {
     });
   });
 
-  it('Rogue (Thief): Sneak Attack 3d6 and Uncanny Dodge are listed but wait for combat', () => {
+  it('Rogue (Thief): Sneak Attack and the level-three combat features are available', () => {
     const features = statusOf('demo-rogue');
     expect(features.get('Expertise')).toBe('applied');
     expect(features.get('Thieves’ Cant')).toBe('applied');
-    expect(features.get('Sneak Attack')).toBe('unavailable');
+    for (const name of ['Sneak Attack', 'Cunning Action', 'Steady Aim'])
+      expect(features.get(name)).toBe('applied');
     expect(features.get('Uncanny Dodge')).toBe('unavailable');
     expect(features.get('Cunning Strike')).toBe('unavailable');
     expect(features.get('Second-Story Work: Climber')).toBe('calculated');

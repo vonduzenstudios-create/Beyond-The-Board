@@ -89,7 +89,7 @@ function combatIntentProblem(
   if (!COMBAT_FREE_INTENTS.has(intentType)) {
     return reject(
       'not-now',
-      'In a fight you can attack, Dash, move on your turn or end it; you can still talk or read someone.',
+      'Use the initiative panel or Spellbook for combat actions. You can also name a weapon or spell and its target, talk or read someone.',
     );
   }
   return undefined;

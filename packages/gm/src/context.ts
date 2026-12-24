@@ -656,8 +656,9 @@ export function combatScene(world: SessionWorld, state: SessionState, record: Ad
   const name = (id: string) => labels.get(id) ?? 'Combatant';
   const turn = view.turn;
   const acting = turn?.creatureId === actorId && turn.yours && !view.roll;
+  const usedSneak = state.encounter?.turn?.sneakUsed?.includes(actorId);
   const yourAttack =
-    acting && turn.actionUsed
+    acting && (turn.actionUsed || !!turn.bonusUsed)
       ? turnAttack(
           state,
           actorId,
@@ -673,16 +674,21 @@ export function combatScene(world: SessionWorld, state: SessionState, record: Ad
         ? { reference: combatReference(record.text) }
         : {}),
       ...(yourAttack ? { yourAttack } : {}),
-      combatants: view.combatants.map(({ creatureId, side, status, health }) => {
+      combatants: view.combatants.map(({ creatureId, side, status, health, conditions }) => {
         const foe = state.creatures[creatureId];
         const targetable =
-          acting && !turn.actionUsed && side === 'foes' && status === 'fighting' && foe;
+          acting &&
+          (!turn.actionUsed || view.attacks.some((a) => a.offhand)) &&
+          side === 'foes' &&
+          status === 'fighting' &&
+          foe;
         return {
           name: name(creatureId),
           isActor: creatureId === actorId,
           side,
           status,
           health,
+          ...(conditions?.length ? { conditions } : {}),
           ...(targetable
             ? {
                 distanceFeet: distanceFeet(
@@ -690,7 +696,11 @@ export function combatScene(world: SessionWorld, state: SessionState, record: Ad
                   creatureFootprint(world, foe),
                 ),
                 inReachOf: view.attacks
-                  .filter((a) => attackReaches(world, state, actor, foe, a.attackId))
+                  .filter(
+                    (a) =>
+                      (!turn.actionUsed || a.offhand) &&
+                      attackReaches(world, state, actor, foe, a.attackId),
+                  )
                   .map((a) => a.name),
               }
             : {}),
@@ -708,14 +718,84 @@ export function combatScene(world: SessionWorld, state: SessionState, record: Ad
                   slotUsed: !!turn.slotUsed,
                   disengaged: !!turn.disengaged,
                   cunningAction: !!turn.cunningAction,
+                  secondWindUses: turn.secondWind,
+                  actionSurgeUses: turn.actionSurge,
+                  surged: turn.surged,
+                  canSteadyAim: !!turn.canAim,
+                  ...(turn.aimed
+                    ? {
+                        steadyAim: turn.actionUsed
+                          ? 'Speed remains zero this turn'
+                          : 'Already used and ACTIVE. Advantage on next attack, Speed zero. Bonus Action spent.',
+                      }
+                    : {}),
+                  ...(turn.cunningAction
+                    ? {
+                        'Sneak Attack now': usedSneak
+                          ? 'Already applied to a hit this turn. Once per turn, including another creature’s turn if a qualifying reaction attack hits.'
+                          : view.attacks.flatMap((a) =>
+                              !turn.actionUsed || a.offhand
+                                ? (a.sneak?.targets.map(
+                                    (id) =>
+                                      a.name +
+                                      ' vs ' +
+                                      name(id) +
+                                      ' adds ' +
+                                      a.sneak!.dice +
+                                      'd6 on hit',
+                                  ) ?? [])
+                                : [],
+                            ),
+                      }
+                    : {}),
+                  concentration: turn.concentration,
+                  automaticShield: turn.shieldAuto,
                   spells: (view.spells ?? [])
                     .filter(
                       (s) =>
-                        (s.bonus ? !turn.bonusUsed : !turn.actionUsed) &&
-                        (!s.level || (!turn.slotUsed && s.slots.length > 0)),
+                        (s.kind === 'shield' ||
+                          (s.bonus ? !turn.bonusUsed : !turn.actionUsed && !turn.surged)) &&
+                        (!s.level ||
+                          s.repeat ||
+                          (s.kind === 'shield' && s.slots.length > 0) ||
+                          (!turn.slotUsed && s.slots.length > 0)),
                     )
                     .map(
-                      ({ name: spellName, level, slots, rangeFeet, bonus, summary, targets }) => ({
+                      ({
+                        name: spellName,
+                        level,
+                        slots,
+                        rangeFeet,
+                        bonus,
+                        summary,
+                        targets,
+                        kind,
+                        areas,
+                        repeat,
+                      }) => ({
+                        kind,
+                        repeat,
+                        areas: areas
+                          ?.filter((a) => a.targets.length)
+                          .map((a) => {
+                            const allies = a.targets.filter((id) =>
+                              view.combatants.some(
+                                (c) => c.creatureId === id && c.side === 'party',
+                              ),
+                            );
+                            const enemies = a.targets.filter((id) => !allies.includes(id));
+                            return {
+                              direction: a.direction,
+                              foes: enemies.map(name),
+                              allies: allies.map(name),
+                              ...(enemies.length && !allies.length
+                                ? {
+                                    safeDeclaration:
+                                      'I cast ' + spellName + ' ' + a.direction + '.',
+                                  }
+                                : {}),
+                            };
+                          }),
                         name: spellName,
                         targets: targets?.map((id) => {
                           const slot = view.combatants.findIndex((c) => c.creatureId === id) + 1;
@@ -723,7 +803,18 @@ export function combatScene(world: SessionWorld, state: SessionState, record: Ad
                           const upcast = slots.includes(level) ? '' : ' at level ' + slots[0];
                           return {
                             name: name(id),
-                            declaration: 'I cast ' + spellName + ' on ' + who + upcast + '.',
+                            declaration:
+                              'I cast ' +
+                              spellName +
+                              (kind === 'command'
+                                ? ' halt'
+                                : kind === 'resistance'
+                                  ? ' piercing'
+                                  : '') +
+                              ' on ' +
+                              who +
+                              upcast +
+                              '.',
                           };
                         }),
                         level,
@@ -737,15 +828,40 @@ export function combatScene(world: SessionWorld, state: SessionState, record: Ad
               : {}),
           }
         : null,
-      attacks:
-        acting && !turn.actionUsed
-          ? view.attacks.map(({ name, type, reachFeet, range }) => ({
-              name,
-              type,
-              ...(reachFeet !== undefined ? { reachFeet } : {}),
-              ...(range ? { range } : {}),
-            }))
-          : [],
+      attacks: acting
+        ? view.attacks
+            .filter(
+              (a) =>
+                !turn.actionUsed ||
+                (a.offhand &&
+                  view.combatants.some((c) => {
+                    const target = state.creatures[c.creatureId];
+                    return (
+                      c.side === 'foes' &&
+                      c.status === 'fighting' &&
+                      target &&
+                      attackReaches(world, state, actor, target, a.attackId)
+                    );
+                  })),
+            )
+            .map(
+              ({ name: weaponName, type, reachFeet, range, sneak, offhand, afterAim, nick }) => ({
+                name: weaponName,
+                ...(afterAim ? { 'Sneak Attack after Steady Aim': afterAim.map(name) } : {}),
+                ...(offhand
+                  ? nick
+                    ? { nick: 'Extra Light attack without spending a Bonus Action' }
+                    : { bonusAttack: true }
+                  : {}),
+                ...(sneak
+                  ? { sneakAttack: { extra: sneak.dice + 'd6', targets: sneak.targets.map(name) } }
+                  : {}),
+                type,
+                ...(reachFeet !== undefined ? { reachFeet } : {}),
+                ...(range ? { range } : {}),
+              }),
+            )
+        : [],
     },
   };
 }

@@ -1,6 +1,15 @@
-import type { Encounter } from '@btb/content';
+import { characterBuild, type Encounter } from '@btb/content';
 import { pendingSpellAttack } from './combat-magic';
-import { createSeededRng } from '@btb/core';
+import {
+  activity,
+  armorClassOf,
+  blessRoll,
+  effectOn,
+  unarmed,
+  virtualDice,
+  save,
+} from './combat-tools';
+import { combatLoadout } from './combat-magic';
 import type {
   AttackOption,
   CombatDice,
@@ -19,7 +28,6 @@ import {
   initiativeRequest,
   manualDiceProblem,
   resolveRoll,
-  rollVirtualDice,
   type CombatAttack,
   type DiceRequest,
   type RawDie,
@@ -64,8 +72,7 @@ import { hitPointsOf, isConscious, isDown, profileOf } from './vitality';
  * batch, so the fight only ever waits for a player. Hit Points are the C5b record.
  *
  * Not implemented yet, and labelled so: Death Saving Throws (a character at 0 Hit Points is out
- * of the fight until healed), general conditions, cover, surprise, class features
- * such as Sneak Attack, ammunition, thrown weapons.
+ * of the fight until healed), general conditions, cover, surprise, some class features, ammunition, thrown weapons.
  */
 
 /** The most turns one submission may run before it stops (a guard against a loop). */
@@ -193,22 +200,6 @@ export function startEncounterEvents(
     },
   ];
   return [...events, ...continueCombat(world, applyPending(state, events), at)];
-}
-
-/** Draws virtual dice for a request and records the new RNG state. */
-export function virtualDice(
-  state: SessionState,
-  request: DiceRequest,
-  events: PendingEvent[],
-): RawDie[] {
-  const rng = createSeededRng(state.rng);
-  const dice = rollVirtualDice(request, rng);
-  events.push({
-    type: 'RngAdvanced',
-    payload: { state: rng.getState() },
-    audience: { kind: 'server' },
-  });
-  return dice;
 }
 
 function diceOf(
@@ -521,6 +512,13 @@ export function combatSpeed(
   creature: CreatureRecord,
   effects = state.encounter?.effects,
 ) {
+  if (
+    state.encounter?.turn?.creatureId === creature.entityId &&
+    state.encounter.turn.aimed &&
+    effects === state.encounter.effects
+  )
+    return 0;
+  if (effects?.some((e) => e.kind === 'grapple' && e.targetId === creature.entityId)) return 0;
   const slow = effects?.some((e) => e.kind === 'ray-of-frost' && e.targetId === creature.entityId);
   return Math.max(0, profileOf(world, creature)!.speedFeet - (slow ? 10 : 0));
 }
@@ -656,6 +654,31 @@ export function attackEdges(
   attack: CombatAttack,
 ): RollEdge[] {
   const edges: RollEdge[] = [...attack.edges];
+  if (effectOn(state, attacker.entityId, 'aim'))
+    edges.push({ effect: 'advantage', label: 'Steady Aim', provenance: 'srd-5.2.1' });
+  if (
+    state.encounter?.effects?.some(
+      (e) =>
+        e.kind === 'vex' && e.targetId === target.entityId && e.creatureId === attacker.entityId,
+    )
+  )
+    edges.push({ effect: 'advantage', label: 'Vex', provenance: 'srd-5.2.1' });
+  if (effectOn(state, attacker.entityId, 'hidden'))
+    edges.push({ effect: 'advantage', label: 'Hidden', provenance: 'srd-5.2.1' });
+  if (effectOn(state, attacker.entityId, 'prone'))
+    edges.push({ effect: 'disadvantage', label: 'Prone attacker', provenance: 'srd-5.2.1' });
+  if (effectOn(state, target.entityId, 'prone'))
+    edges.push({
+      effect:
+        distanceFeet(cellsOf(world, attacker), cellsOf(world, target)) <= 5
+          ? 'advantage'
+          : 'disadvantage',
+      label: 'Prone target',
+      provenance: 'srd-5.2.1',
+    });
+  const held = effectOn(state, attacker.entityId, 'grapple');
+  if (held && held.creatureId !== target.entityId)
+    edges.push({ effect: 'disadvantage', label: 'Grappled', provenance: 'srd-5.2.1' });
   const side = sideOfCombatant(state, attacker.entityId);
   const effects = state.encounter?.effects?.filter((e) => e.targetId === target.entityId) ?? [];
   if (
@@ -713,11 +736,67 @@ export function attackEdges(
   return edges;
 }
 
+/** SRD 5.2.1, Rogue. Eligibility is locked at declaration, use is recorded only on a hit. */
+export function sneakDice(
+  world: SessionWorld,
+  state: SessionState,
+  actor: CreatureRecord,
+  target: CreatureRecord,
+  weapon: CombatAttack,
+): number {
+  const level = requireTemplate(world, actor.templateId).character?.classes.find(
+    (c) => c.class === 'rogue',
+  )?.level;
+  if (
+    !level ||
+    !characterBuild(requireTemplate(world, actor.templateId), world.content)?.combatFeatures.has(
+      'sneak-attack',
+    ) ||
+    !(weapon.finesse || weapon.type === 'ranged') ||
+    state.encounter?.turn?.sneakUsed?.includes(actor.entityId)
+  )
+    return 0;
+  const edge = edgeOf(attackEdges(world, state, actor, target, weapon));
+  if (edge === 'disadvantage') return 0;
+  const side = sideOfCombatant(state, actor.entityId);
+  const ally = state.encounter?.combatants.some(
+    (c) =>
+      c.side === side &&
+      c.creatureId !== actor.entityId &&
+      standing(world, state, c) &&
+      distanceFeet(cellsOf(world, state.creatures[c.creatureId]!), cellsOf(world, target)) <= 5,
+  );
+  return edge === 'advantage' || ally ? Math.ceil(level / 2) : 0;
+}
+/** A different copy also qualifies. Nick spends this extra attack without a Bonus Action. */
+export function lightAttack(
+  world: SessionWorld,
+  state: SessionState,
+  actor: CreatureRecord,
+  attack: CombatAttack,
+) {
+  const turn = state.encounter?.turn;
+  if (
+    !turn?.lightWeapon ||
+    turn.lightAttackUsed ||
+    !attack.light ||
+    (!attack.nick && turn.bonusUsed)
+  )
+    return false;
+  return (
+    turn.lightWeapon !== attack.id ||
+    (requireTemplate(world, actor.templateId).character?.equipment ?? []).reduce(
+      (n, e) => n + (e.item === attack.id ? (e.quantity ?? 1) : 0),
+      0,
+    ) > 1
+  );
+}
 export function findAttack(
   world: SessionWorld,
   creature: CreatureRecord,
   attackId: string,
 ): CombatAttack | undefined {
+  if (attackId === 'unarmed-strike') return unarmed(world, creature);
   return profileOf(world, creature)?.attacks.find((attack) => attack.id === attackId);
 }
 
@@ -729,9 +808,10 @@ export function attackRollRequest(
   target: CreatureRecord,
   attack: CombatAttack,
 ): DiceRequest {
-  return attackRequest(
-    attack.attackBonus.parts,
-    attackEdges(world, state, attacker, target, attack),
+  return blessRoll(
+    state,
+    attacker.entityId,
+    attackRequest(attack.attackBonus.parts, attackEdges(world, state, attacker, target, attack)),
   );
 }
 
@@ -789,9 +869,71 @@ export function resolveCombatRoll(
       const attack = roll.spell
         ? pendingSpellAttack(world, actor, roll)
         : findAttack(world, actor, roll.attackId!)!;
-      if (now.creatures[roll.targetId!]) {
+      if (roll.spell?.targets && roll.attackId === 'thunderwave') {
+        const prepared = combatLoadout(world, actor).spells.find(
+          (s) => s.option.id === roll.attackId && s.option.source === roll.spell!.source,
+        )!;
+        const dc = prepared.numbers.saveDc.total;
+        const distance = (id: string) =>
+          distanceFeet(cellsOf(world, actor), cellsOf(world, now.creatures[id]!));
+        // Resolve farthest first so a row of creatures can be pushed together.
+        for (const id of [...roll.spell.targets].sort((a, b) => distance(b) - distance(a))) {
+          const target = now.creatures[id]!;
+          const check = save(world, now, target, 'constitution', dc, events);
+          events.push(
+            activity(
+              now,
+              id,
+              'makes a Constitution save · ' +
+                check.total +
+                ' vs DC ' +
+                dc +
+                (check.success ? ' succeeds, half damage' : ' fails'),
+            ),
+          );
+          events.push(
+            ...damageEvent(
+              world,
+              after([]),
+              actor.entityId,
+              id,
+              attack,
+              check.success ? Math.floor(dice.total / 2) : dice.total,
+              dice,
+              false,
+            ),
+          );
+          if (!check.success) events.push(...forcedMove(world, after([]), actor, target, 2));
+        }
+        // Check final positions only. A wave can move both ends together.
+        events.push(...separatedHolds(world, after([])));
+      } else if (roll.attackId === 'magic-missile' && roll.spell?.targets) {
+        const darts = roll.spell.targets;
+        for (const id of new Set(darts)) {
+          const hits = rawDice.filter((_, i) => darts[i] === id);
+          const total = hits.reduce((n, d) => n + 1 + d.value, 0);
+          events.push(
+            ...damageEvent(
+              world,
+              after([]),
+              actor.entityId,
+              id,
+              attack,
+              total,
+              {
+                ...dice,
+                total,
+                rawDice: hits,
+                kept: hits.map((d) => d.value),
+                modifierTotal: hits.length,
+              },
+              false,
+            ),
+          );
+        }
+      } else if (now.creatures[roll.targetId!]) {
         events.push(
-          damageEvent(
+          ...damageEvent(
             world,
             now,
             roll.creatureId,
@@ -800,6 +942,7 @@ export function resolveCombatRoll(
             roll.spell?.half ? Math.floor(dice.total / 2) : dice.total,
             dice,
             roll.critical ?? false,
+            roll.nonlethal,
           ),
         );
       }
@@ -810,7 +953,11 @@ export function resolveCombatRoll(
   const now = after([]);
   if (roll.spell && roll.spell.rays > 1 && !now.encounter?.roll) {
     const actor = now.creatures[roll.creatureId]!;
-    const target = now.creatures[roll.targetId!];
+    const remaining =
+      roll.spell.targets?.slice(1) ?? Array<string>(roll.spell.rays - 1).fill(roll.targetId!);
+    while (remaining.length && !isConscious(world, now.creatures[remaining[0]!]!))
+      remaining.shift();
+    const target = now.creatures[remaining[0]!];
     if (target && isConscious(world, target)) {
       const attack = pendingSpellAttack(world, actor, roll);
       events.push({
@@ -822,7 +969,7 @@ export function resolveCombatRoll(
           targetId: target.entityId,
           attackId: attack.id,
           attackName: attack.name,
-          spell: { ...roll.spell, rays: roll.spell.rays - 1 },
+          spell: { ...roll.spell, rays: remaining.length, targets: remaining },
           request: attackRollRequest(world, now, actor, target, attack),
           deadlineAt: rollDeadline(world, now, at),
         },
@@ -837,9 +984,10 @@ export function resolveCombatRoll(
 function attackResultEvents(
   world: SessionWorld,
   state: SessionState,
-  roll: Pick<PendingCombatRoll, 'creatureId' | 'targetId' | 'attackId' | 'spell'> & {
-    request: DiceRequest;
-  },
+  roll: Pick<
+    PendingCombatRoll,
+    'creatureId' | 'targetId' | 'attackId' | 'spell' | 'sneakDice' | 'bonusAttack' | 'nonlethal'
+  > & { reaction?: boolean; request: DiceRequest },
   dice: CombatDice & { natural: number },
   at: number,
 ): PendingEvent[] {
@@ -851,8 +999,49 @@ function attackResultEvents(
     : findAttack(world, attacker, roll.attackId!)!;
   const events: PendingEvent[] = [];
   if (!target) return events;
-  const profile = profileOf(world, target)!;
-  const { hit, critical } = attackOutcome(dice.natural, dice.total, profile.armorClass);
+  let ac = armorClassOf(world, state, target);
+  const marker = effectOn(state, target.entityId, 'shield-auto');
+  const reactionSpent = encounter.effects?.some(
+    (e) => e.kind === 'reaction' && e.creatureId === target.entityId,
+  );
+  if (
+    marker &&
+    !reactionSpent &&
+    !effectOn(state, target.entityId, 'shield') &&
+    dice.natural !== 20 &&
+    dice.natural !== 1 &&
+    dice.total >= ac &&
+    dice.total < ac + 5 &&
+    !(encounter.turn?.creatureId === target.entityId && encounter.turn.slotUsed)
+  ) {
+    const slot = combatLoadout(world, target).spells.find((s) => s.option.id === 'shield')?.option
+      .slots[0];
+    if (slot) {
+      ac += 5;
+      const base = {
+        creatureId: target.entityId,
+        targetId: target.entityId,
+        round: encounter.round,
+      };
+      events.push(
+        activity(state, target.entityId, 'casts Shield · +5 AC until next turn', {
+          cost: 'reaction',
+          slot,
+          casting: true,
+          effects: [
+            { ...base, kind: 'shield' },
+            { ...base, kind: 'reaction' },
+          ],
+        }),
+      );
+    }
+  }
+  const { hit, critical } = attackOutcome(dice.natural, dice.total, ac);
+  const attackName =
+    attack.name +
+    (hit && roll.sneakDice
+      ? ' + Sneak Attack (' + roll.sneakDice * (critical ? 2 : 1) + 'd6)'
+      : '');
   const { natural: _natural, ...shown } = dice;
   const seen = combatAudience(world, state, attacker.entityId, target.entityId);
   events.push({
@@ -862,7 +1051,13 @@ function attackResultEvents(
       attackerId: attacker.entityId,
       targetId: target.entityId,
       attackId: attack.id,
-      attackName: attack.name,
+      attackName,
+      ...(roll.sneakDice && hit ? { sneakDice: roll.sneakDice } : {}),
+      ...(attack.light && !roll.bonusAttack ? { lightWeapon: true } : {}),
+      ...((roll.bonusAttack && !attack.nick) || attack.id === 'spiritual-weapon'
+        ? { bonusAttack: true }
+        : {}),
+      ...(roll.reaction ? { reaction: true } : {}),
       ...(hit && roll.spell && (attack.id === 'guiding-bolt' || attack.id === 'ray-of-frost')
         ? {
             effect: {
@@ -876,9 +1071,7 @@ function attackResultEvents(
       ...shown,
       modifiers: roll.request.modifiers.map((m) => ({ label: m.label, value: m.value })),
       edge: edgeOf(roll.request.edges ?? []),
-      ...(sideOfCombatant(state, target.entityId) === 'party'
-        ? { armorClass: profile.armorClass }
-        : {}),
+      ...(sideOfCombatant(state, target.entityId) === 'party' ? { armorClass: ac } : {}),
       hit,
       critical,
       ...(seen.unseen ? { unseen: true as const } : {}),
@@ -889,7 +1082,7 @@ function attackResultEvents(
   const damage = attack.damage;
   if (damage.kind === 'average') {
     events.push(
-      damageEvent(
+      ...damageEvent(
         world,
         applyPending(state, events),
         attacker.entityId,
@@ -898,12 +1091,18 @@ function attackResultEvents(
         damage.amount,
         undefined,
         critical,
+        roll.nonlethal,
       ),
     );
     return events;
   }
-  const request = damageRequest(damage.dice, damage.modifier, critical);
-  if (automated(state, attacker.entityId)) {
+  const request = damageRequest(
+    damage.dice,
+    roll.bonusAttack ? damage.modifier.filter((m) => m.value < 0) : damage.modifier,
+    critical,
+  );
+  if (roll.sneakDice) request.terms.push({ count: roll.sneakDice * (critical ? 2 : 1), sides: 6 });
+  if (roll.reaction || automated(state, attacker.entityId)) {
     const rolled: PendingEvent[] = [];
     const damageDice = diceOf(
       request,
@@ -913,7 +1112,7 @@ function attackResultEvents(
     );
     events.push(...rolled);
     events.push(
-      damageEvent(
+      ...damageEvent(
         world,
         applyPending(state, events),
         attacker.entityId,
@@ -934,7 +1133,8 @@ function attackResultEvents(
       creatureId: attacker.entityId,
       targetId: target.entityId,
       attackId: attack.id,
-      attackName: attack.name,
+      attackName,
+      ...(roll.nonlethal ? { nonlethal: true } : {}),
       critical,
       ...(roll.spell ? { spell: { ...roll.spell, half: !hit } } : {}),
       request,
@@ -954,12 +1154,31 @@ function damageEvent(
   total: number,
   dice: (CombatDice & { natural?: number }) | undefined,
   critical: boolean,
-): PendingEvent {
+  nonlethal = false,
+): PendingEvent[] {
+  const events: PendingEvent[] = [];
   const encounter = state.encounter!;
   const target = state.creatures[targetId]!;
   const hp = hitPointsOf(world, target)!;
-  const amount = damageDealt(total);
-  const lost = Math.min(hp.maximum, hp.lost + amount);
+  let amount = damageDealt(total);
+  const resist = effectOn(state, targetId, 'resistance');
+  if (
+    resist &&
+    resist.detail === attack.damage.type &&
+    resist.turnId !== encounter.turn?.turnId &&
+    amount > 0
+  ) {
+    const reduction = virtualDice(state, damageRequest({ count: 1, die: 4 }, [], false), events)[0]!
+      .value;
+    amount = Math.max(0, amount - reduction);
+    events.push(
+      activity(state, targetId, 'reduces damage by ' + reduction + ' with Resistance', {
+        effect: { ...resist, turnId: encounter.turn?.turnId },
+      }),
+    );
+  }
+  const knockout = nonlethal && hp.lost + amount >= hp.maximum;
+  const lost = knockout ? hp.maximum - 1 : Math.min(hp.maximum, hp.lost + amount);
   const party = sideOfCombatant(state, targetId) === 'party';
   const seen = combatAudience(world, state, attackerId, targetId);
   let shown: CombatDice | undefined;
@@ -967,7 +1186,7 @@ function damageEvent(
     const { natural: _natural, ...rest } = dice;
     shown = rest;
   }
-  return {
+  events.push({
     type: 'DamageDealt',
     payload: {
       encounterId: encounter.encounterId,
@@ -981,14 +1200,136 @@ function damageEvent(
       // A foe's running total and maximum stay on the server: projection drops them (ADR 0035).
       hitPointsLost: lost,
       ...(party ? { maximum: hp.maximum } : {}),
-      down: lost >= hp.maximum,
+      down: knockout || lost >= hp.maximum,
       ...(seen.unseen ? { unseen: true as const } : {}),
     },
     audience: seen.audience,
-  };
+  });
+  if (knockout)
+    events.push({
+      type: 'TemporaryEffectChanged',
+      payload: { entityId: targetId, effect: 'knocked-out', applied: true },
+      audience: seen.audience,
+    });
+  if (amount && encounter.effects?.some((e) => e.creatureId === targetId && e.concentration)) {
+    if (knockout || lost >= hp.maximum)
+      events.push(activity(state, targetId, 'loses Concentration', { breakConcentration: true }));
+    else {
+      const dc = Math.min(30, Math.max(10, Math.floor(amount / 2)));
+      const check = save(world, state, target, 'constitution', dc, events);
+      events.push(
+        activity(
+          state,
+          targetId,
+          (check.success ? 'keeps' : 'loses') +
+            ' Concentration · Con ' +
+            check.total +
+            ' vs DC ' +
+            dc,
+          { breakConcentration: !check.success },
+        ),
+      );
+    }
+  }
+  if (amount && lost < hp.maximum && !knockout && attack.vex) {
+    events.push(
+      activity(state, attackerId, 'gains Advantage on the next attack against', {
+        targetId,
+        effect: { creatureId: attackerId, targetId, kind: 'vex', round: encounter.round },
+      }),
+    );
+  }
+  return events;
+}
+
+/** Forced movement never spends the target's movement or provokes an attack. */
+function forcedMove(
+  world: SessionWorld,
+  state: SessionState,
+  actor: CreatureRecord,
+  target: CreatureRecord,
+  count: number,
+): PendingEvent[] {
+  const map = currentMap(world, state, target.locationId);
+  const { impassable, noStopping } = moverObstacles(world, state, target);
+  const size = footprintCells(requireTemplate(world, target.templateId).size);
+  const from = creatureFootprint(world, actor)[0]!;
+  let to = anchorCellAt(target.position, size);
+  const dx = Math.sign(to.col - from.col),
+    dy = Math.sign(to.row - from.row);
+  const steps: GridCell[] = [];
+  for (let i = 0; i < count; i++) {
+    const next = { col: to.col + dx, row: to.row + dy };
+    if (
+      !canStep(map, to, next) ||
+      !findPath(map, to, next, { footprint: size, impassable, noStopping, maxCostFeet: 5 })
+    )
+      break;
+    steps.push(next);
+    to = next;
+  }
+  if (!steps.length) return [];
+  const move = moveEvent(world, state, target, steps);
+  if (move.type === 'CreatureMoved') move.payload.distanceFeet = 0;
+  return [move];
+}
+
+function separatedHolds(world: SessionWorld, state: SessionState): PendingEvent[] {
+  return (state.encounter?.effects ?? []).flatMap((e) => {
+    if (e.kind !== 'grapple') return [];
+    const source = state.creatures[e.creatureId],
+      target = state.creatures[e.targetId];
+    if (
+      source &&
+      target &&
+      adjacentOpen(
+        currentMap(world, state, source.locationId),
+        cellsOf(world, source),
+        cellsOf(world, target),
+      )
+    )
+      return [];
+    return [activity(state, e.creatureId, 'releases the grapple', { remove: ['grapple'] })];
+  });
+}
+
+export function pushAway(
+  world: SessionWorld,
+  state: SessionState,
+  actor: CreatureRecord,
+  target: CreatureRecord,
+  count: number,
+) {
+  const events = forcedMove(world, state, actor, target, count);
+  return [...events, ...separatedHolds(world, applyPending(state, events))];
 }
 
 // Automated turns: authored tactics.
+
+/** The attacker loses the attack on a failed Sanctuary save. */
+function wardStops(
+  world: SessionWorld,
+  state: SessionState,
+  attacker: CreatureRecord,
+  target: CreatureRecord,
+  events: PendingEvent[],
+) {
+  const ward = effectOn(state, target.entityId, 'sanctuary');
+  if (!ward?.dc) return false;
+  const result = save(world, state, attacker, 'wisdom', ward.dc, events);
+  const event = activity(
+    state,
+    attacker.entityId,
+    'tests Sanctuary · Wisdom ' +
+      result.total +
+      ' vs DC ' +
+      ward.dc +
+      (result.success ? ' succeeds' : ' fails, attack lost'),
+  );
+  event.audience = combatAudience(world, state, attacker.entityId, target.entityId).audience;
+  events.push(event);
+  return !result.success;
+}
 
 /** A visible automated foe may spend its reaction immediately before the step
  * out of its reach. Test every step, including an approach followed by a retreat
@@ -1041,12 +1382,17 @@ export function opportunityAttacks(
           },
         },
       ];
+      if (wardStops(world, current, enemy, before, more)) {
+        events.push(...more);
+        current = applyPending(current, more);
+        continue;
+      }
       const dice = diceOf(request, virtualDice(current, request, more), 'virtual', 'system');
       more.push(
         ...attackResultEvents(
           world,
           applyPending(current, more),
-          { creatureId, targetId, attackId: attack.id, request },
+          { creatureId, targetId, attackId: attack.id, request, reaction: true },
           dice,
           0,
         ),
@@ -1082,7 +1428,7 @@ function retreating(world: SessionWorld, state: SessionState): Encounter['retrea
 }
 
 /** Occupancy for an automated mover; creatures that are down can be passed but not stopped on. */
-function moverObstacles(world: SessionWorld, state: SessionState, mover: CreatureRecord) {
+export function moverObstacles(world: SessionWorld, state: SessionState, mover: CreatureRecord) {
   const here = Object.values(state.creatures).filter(
     (other) => other.locationId === mover.locationId,
   );
@@ -1135,7 +1481,7 @@ export function affordable(
   return [];
 }
 
-function moveEvent(
+export function moveEvent(
   world: SessionWorld,
   state: SessionState,
   mover: CreatureRecord,
@@ -1212,6 +1558,68 @@ function automatedTurnEvents(world: SessionWorld, state: SessionState, at: numbe
     current = applyPending(current, more);
   };
 
+  let budget = turn.movementLeftFeet;
+  const command = effectOn(state, mover.entityId, 'command');
+  const self = { creatureId: mover.entityId, targetId: mover.entityId, round: encounter.round };
+  if (command) {
+    push(
+      activity(state, mover.entityId, 'obeys Command · ' + command.detail, {
+        remove: ['command'],
+        ...(command.detail === 'grovel' ? { effect: { ...self, kind: 'prone' } } : {}),
+      }),
+    );
+    if (command.detail !== 'approach' && command.detail !== 'flee') return events;
+  }
+  if (effectOn(current, mover.entityId, 'prone') && budget > 0) {
+    budget -= Math.floor(budget / 2);
+    const stands = activity(current, mover.entityId, 'stands up', {
+      remove: ['prone'],
+      movementFeet: budget,
+    });
+    stands.audience = combatAudience(world, state, mover.entityId).audience;
+    push(stands);
+  }
+  if (command) {
+    const source = current.creatures[command.creatureId];
+    if (!source || !budget) return events;
+    const size = footprintCells(requireTemplate(world, mover.templateId).size);
+    const obstacles = moverObstacles(world, current, mover);
+    if (command.detail === 'approach') {
+      const path = approach(world, current, map, mover, source, unarmed(world, mover));
+      const steps = path ? affordable(path, budget, obstacles.noStopping, size) : [];
+      if (steps.length) push(moveEvent(world, current, mover, steps));
+    } else {
+      const start = anchorCellAt(mover.position, size);
+      let best: GridCell[] = [];
+      const distance = (c: GridCell) => distanceFeet(cellsAt(c, size), cellsOf(world, source));
+      let greatest = distance(start);
+      const radius = Math.floor((2 * budget) / 5);
+      for (
+        let row = Math.max(0, start.row - radius);
+        row <= Math.min(map.height - 1, start.row + radius);
+        row++
+      )
+        for (
+          let col = Math.max(0, start.col - radius);
+          col <= Math.min(map.width - 1, start.col + radius);
+          col++
+        ) {
+          const dest = { col, row };
+          if (distance(dest) <= greatest) continue;
+          const path = findPath(map, start, dest, {
+            ...obstacles,
+            footprint: size,
+            maxCostFeet: 2 * budget,
+          });
+          if (path) {
+            best = [...path.cells];
+            greatest = distance(dest);
+          }
+        }
+      if (best.length) push(moveEvent(world, current, mover, best));
+    }
+    return events;
+  }
   const retreat = side === 'foes' ? retreating(world, state) : undefined;
   if (retreat) {
     const index = map.regions.findIndex((region) => region.id === retreat.toRegion);
@@ -1233,7 +1641,7 @@ function automatedTurnEvents(world: SessionWorld, state: SessionState, at: numbe
     }
     if (best !== undefined) {
       // Retreating foes Disengage before moving.
-      const steps = affordable(best, turn.movementLeftFeet, noStopping, size);
+      const steps = affordable(best, budget, noStopping, size);
       if (steps.length > 0) push(moveEvent(world, current, mover, steps));
       const moved = current.creatures[mover.entityId]!;
       const arrived = best.length === 0 || steps.length === best.length;
@@ -1261,7 +1669,13 @@ function automatedTurnEvents(world: SessionWorld, state: SessionState, at: numbe
     // Cornered: no way out, so it fights.
   }
 
-  const opponents = opponentsOf(world, current, side);
+  for (const other of opponentsOf(world, current, side)) {
+    if (effectOn(current, other.entityId, 'hidden') && clearPath(world, current, mover, other))
+      push(activity(current, other.entityId, 'is spotted', { remove: ['hidden'] }));
+  }
+  const opponents = opponentsOf(world, current, side).filter(
+    (c) => !effectOn(current, c.entityId, 'hidden'),
+  );
   if (opponents.length === 0) return events;
   const attack = profile.attacks.find((a) => a.type === 'melee') ?? profile.attacks[0];
   if (!attack) return events;
@@ -1279,12 +1693,66 @@ function automatedTurnEvents(world: SessionWorld, state: SessionState, at: numbe
   if (choice.path.length > 0) {
     const { noStopping } = moverObstacles(world, current, mover);
     const size = footprintCells(requireTemplate(world, mover.templateId).size);
-    const steps = affordable(choice.path, turn.movementLeftFeet, noStopping, size);
+    const steps = affordable(choice.path, budget, noStopping, size);
     if (steps.length > 0) push(moveEvent(world, current, mover, steps));
   }
   const attacker = current.creatures[mover.entityId]!;
+  if (current !== state && isCreatureVisibleToParty(world, current, attacker)) {
+    for (const ready of current.encounter?.effects ?? []) {
+      if (
+        ready.kind !== 'ready' ||
+        !ready.detail ||
+        sideOfCombatant(current, ready.creatureId) === side ||
+        current.encounter?.effects?.some(
+          (e) => e.kind === 'reaction' && e.creatureId === ready.creatureId,
+        )
+      )
+        continue;
+      const reactor = current.creatures[ready.creatureId];
+      if (!reactor || !isConscious(world, reactor)) continue;
+      const weapon = findAttack(world, reactor, ready.detail);
+      if (
+        !weapon ||
+        !reachProblem(world, state, reactor, mover, weapon) ||
+        reachProblem(world, current, reactor, attacker, weapon)
+      )
+        continue;
+      const request = attackRollRequest(world, current, reactor, attacker, weapon);
+      const reaction: PendingEvent[] = [
+        activity(current, reactor.entityId, 'uses a readied attack against', {
+          cost: 'reaction',
+          targetId: attacker.entityId,
+          remove: ['ready'],
+          effect: { ...ready, kind: 'reaction', round: encounter.round },
+        }),
+      ];
+      const dice = diceOf(request, virtualDice(current, request, reaction), 'virtual', 'system');
+      push(...reaction);
+      push(
+        ...attackResultEvents(
+          world,
+          current,
+          {
+            creatureId: reactor.entityId,
+            targetId: attacker.entityId,
+            attackId: weapon.id,
+            request,
+            reaction: true,
+            sneakDice: sneakDice(world, current, reactor, attacker, weapon) || undefined,
+          },
+          dice,
+          at,
+        ),
+      );
+      if (!isConscious(world, current.creatures[attacker.entityId]!)) return events;
+    }
+  }
   const target = current.creatures[choice.target.entityId]!;
   if (reachProblem(world, current, attacker, target, attack)) return events;
+  const ward: PendingEvent[] = [];
+  const blocked = wardStops(world, current, attacker, target, ward);
+  push(...ward);
+  if (blocked) return events;
   const request = attackRollRequest(world, current, attacker, target, attack);
   const rolled: PendingEvent[] = [];
   const dice = diceOf(request, virtualDice(current, request, rolled), 'virtual', 'system');

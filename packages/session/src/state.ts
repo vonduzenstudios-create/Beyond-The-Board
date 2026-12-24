@@ -72,6 +72,8 @@ export const CreatureRecordSchema = z.object({
    * when nothing is spent, and in saves from before tracking.
    */
   expended: ExpendedResourcesSchema.optional(),
+  aid: z.number().int().positive().optional(),
+  mageArmor: z.boolean().optional(),
 });
 export type CreatureRecord = z.infer<typeof CreatureRecordSchema>;
 
@@ -318,6 +320,12 @@ export const EncounterRecordSchema = z.object({
       creatureId: ContentIdSchema,
       movementLeftFeet: z.number().int().nonnegative(),
       actionUsed: z.boolean(),
+      moved: z.boolean().optional(),
+      surged: z.boolean().optional(),
+      aimed: z.boolean().optional(),
+      lightWeapon: z.string().optional(),
+      lightAttackUsed: z.boolean().optional(),
+      sneakUsed: z.array(ContentIdSchema).optional(),
       bonusUsed: z.boolean().optional(),
       slotUsed: z.boolean().optional(),
       disengaged: z.boolean().optional(),
@@ -338,7 +346,9 @@ export function effectsAtTurn(encounter: EncounterRecord, id: string, round: num
   return encounter.effects?.filter((effect) => {
     const source = order.indexOf(effect.creatureId);
     if (source < 0) return false;
-    if (effect.kind === 'reaction') {
+    if (['shield-auto', 'grapple', 'prone', 'hidden'].includes(effect.kind)) return true;
+    if (effect.kind === 'aim') return false;
+    if (effect.kind === 'reaction' || effect.kind === 'shield' || effect.kind === 'command') {
       // Unlike an action, a reaction may have been spent before its owner's
       // turn in this very round. Refresh as soon as that position passes.
       const passed =
@@ -347,10 +357,15 @@ export function effectsAtTurn(encounter: EncounterRecord, id: string, round: num
           : source > previous || source <= next;
       return !passed;
     }
+    if (effect.duration)
+      return (
+        round < effect.round + effect.duration ||
+        (round === effect.round + effect.duration && next < source)
+      );
     if (round === effect.round) return true;
     if (round !== effect.round + 1) return false;
     // Guiding Bolt lasts through that turn. Other effects end at its start.
-    return effect.kind === 'guiding-bolt' ? next <= source : next < source;
+    return effect.kind === 'guiding-bolt' || effect.kind === 'vex' ? next <= source : next < source;
   });
 }
 

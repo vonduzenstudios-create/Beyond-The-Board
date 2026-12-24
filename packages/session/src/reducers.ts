@@ -31,7 +31,7 @@ export function applyEvent(state: SessionState, event: GameEvent): SessionState 
       // Same entity in the same place (options share the slot's footprint). Anything tracked for
       // the previous character no longer applies.
       return updateCreature(next, event.payload.characterId, (creature) => {
-        const { expended: _cleared, ...rest } = creature;
+        const { expended: _cleared, aid: _aid, mageArmor: _armor, ...rest } = creature;
         return { ...rest, templateId: event.payload.templateId };
       });
     case 'CampaignSettingsChanged':
@@ -329,8 +329,17 @@ export function applyEvent(state: SessionState, event: GameEvent): SessionState 
         ...encounter,
         roll: { rollId: event.seq, ...roll },
         turn:
-          roll.kind === 'attack' && encounter.turn?.creatureId === roll.creatureId
-            ? { ...encounter.turn, actionUsed: true }
+          roll.kind === 'attack' && !roll.spell && encounter.turn?.creatureId === roll.creatureId
+            ? {
+                ...encounter.turn,
+                ...(roll.bonusAttack
+                  ? {
+                      lightAttackUsed: true,
+                      lightWeapon: undefined,
+                      ...(roll.nick ? {} : { bonusUsed: true }),
+                    }
+                  : { actionUsed: true }),
+              }
             : encounter.turn,
       }));
     }
@@ -376,7 +385,7 @@ export function applyEvent(state: SessionState, event: GameEvent): SessionState 
       const p = event.payload;
       const actor = next.creatures[p.creatureId]!;
       const slot = { kind: 'spell-slot' as const, level: p.slot ?? 0 };
-      const paid = p.slot
+      let paid = p.slot
         ? {
             ...next,
             creatures: {
@@ -389,15 +398,59 @@ export function applyEvent(state: SessionState, event: GameEvent): SessionState 
             },
           }
         : next;
+      if (p.use) {
+        const resource = { kind: 'uses' as const, resourceId: p.use };
+        paid = updateCreature(paid, p.creatureId, (c) => ({
+          ...c,
+          expended: withExpended(c.expended, resource, expendedOf(c.expended, resource) + 1),
+        }));
+      }
+      if (p.targetId && (p.aid || p.mageArmor))
+        paid = updateCreature(paid, p.targetId, (c) => ({
+          ...c,
+          ...(p.aid ? { aid: p.aid } : {}),
+          ...(p.mageArmor ? { mageArmor: true } : {}),
+        }));
+      const added = p.effects ?? (p.effect ? [p.effect] : []);
       return withTranscript(
         withEncounter(paid, (encounter) => ({
           ...encounter,
-          effects: p.effect ? [...(encounter.effects ?? []), p.effect] : encounter.effects,
+          effects: [
+            ...(encounter.effects ?? []).filter((e) => {
+              if (e.creatureId === p.creatureId && p.breakConcentration && e.concentration)
+                return false;
+              if (
+                p.casting &&
+                e.targetId === p.creatureId &&
+                (e.kind === 'hidden' || e.kind === 'sanctuary')
+              )
+                return false;
+              if (
+                p.remove?.includes(e.kind) &&
+                (e.kind === 'grapple' ? e.creatureId === p.creatureId : e.targetId === p.creatureId)
+              )
+                return false;
+              return !added.some(
+                (a) =>
+                  a.kind === e.kind &&
+                  a.targetId === e.targetId &&
+                  (a.creatureId === e.creatureId ||
+                    ['prone', 'sanctuary', 'command', 'grapple'].includes(e.kind)),
+              );
+            }),
+            ...added,
+          ],
           turn:
-            encounter.turn && p.cost !== 'reaction'
+            encounter.turn?.creatureId === p.creatureId
               ? {
                   ...encounter.turn,
-                  ...(p.cost === 'bonus' ? { bonusUsed: true } : { actionUsed: true }),
+                  ...(p.use === 'action-surge' ? { actionUsed: false, surged: true } : {}),
+                  ...(p.cost === 'bonus'
+                    ? { bonusUsed: true }
+                    : p.cost === 'action'
+                      ? { actionUsed: true }
+                      : {}),
+                  ...(p.effect?.kind === 'aim' ? { aimed: true } : {}),
                   ...(p.slot ? { slotUsed: true } : {}),
                   ...(p.disengaged ? { disengaged: true } : {}),
                   ...(p.movementFeet !== undefined ? { movementLeftFeet: p.movementFeet } : {}),
@@ -465,6 +518,10 @@ export function applyEvent(state: SessionState, event: GameEvent): SessionState 
         attackerId,
         targetId,
         attackId: _attack,
+        bonusAttack,
+        sneakDice,
+        lightWeapon,
+        reaction,
         effect,
         attackName,
         edge,
@@ -483,15 +540,36 @@ export function applyEvent(state: SessionState, event: GameEvent): SessionState 
           effects: [
             ...(encounter.effects ?? []).filter(
               (e) =>
-                e.targetId !== targetId ||
-                !(e.kind === 'guiding-bolt' || (e.kind === 'help' && e.creatureId !== attackerId)),
+                !(e.targetId === attackerId && ['hidden', 'sanctuary', 'aim'].includes(e.kind)) &&
+                (e.targetId !== targetId ||
+                  !(
+                    e.kind === 'guiding-bolt' ||
+                    (e.kind === 'vex' && e.creatureId === attackerId) ||
+                    (e.kind === 'help' && e.creatureId !== attackerId)
+                  )),
             ),
             ...(effect ? [effect] : []),
           ],
-          turn:
-            encounter.turn?.creatureId === attackerId
-              ? { ...encounter.turn, actionUsed: true }
-              : encounter.turn,
+          turn: encounter.turn
+            ? {
+                ...encounter.turn,
+                ...(sneakDice
+                  ? { sneakUsed: [...(encounter.turn.sneakUsed ?? []), attackerId] }
+                  : {}),
+                // The Light attack's cost was settled at declaration. Nick never spends
+                // the action made available by Action Surge, even on a miss.
+                ...(encounter.turn.creatureId === attackerId && !reaction && !encounter.roll?.nick
+                  ? bonusAttack
+                    ? { bonusUsed: true }
+                    : {
+                        actionUsed: true,
+                        ...(lightWeapon && !encounter.turn.lightAttackUsed
+                          ? { lightWeapon: _attack }
+                          : {}),
+                      }
+                  : {}),
+              }
+            : null,
         })),
         {
           seq: event.seq,
@@ -530,7 +608,11 @@ export function applyEvent(state: SessionState, event: GameEvent): SessionState 
               },
             },
           },
-          (encounter) => ({ ...encounter, roll: settled(encounter.roll, 'damage', p.attackerId) }),
+          (encounter) => ({
+            ...encounter,
+            roll: settled(encounter.roll, 'damage', p.attackerId),
+            effects: p.down ? effectsAfterDown(encounter, p.targetId) : encounter.effects,
+          }),
         ),
         {
           seq: event.seq,
@@ -604,9 +686,18 @@ export function applyEvent(state: SessionState, event: GameEvent): SessionState 
       if (!creature) throw new Error(`Event for unknown creature ${p.characterId}`);
       const { expended: _old, ...rest } = creature;
       const expended = withExpended(creature.expended, p.resource, p.to);
+      const down = p.resource.kind === 'hit-points' && p.to >= p.maximum;
       return withTranscript(
         {
           ...next,
+          ...(down && next.encounter
+            ? {
+                encounter: {
+                  ...next.encounter,
+                  effects: effectsAfterDown(next.encounter, p.characterId),
+                },
+              }
+            : {}),
           creatures: {
             ...state.creatures,
             [creature.entityId]: isEmptyExpended(expended) ? rest : { ...rest, expended },
@@ -878,6 +969,20 @@ export function applyEvent(state: SessionState, event: GameEvent): SessionState 
   }
 }
 
+/** Zero HP through damage or bookkeeping ends the same sustained effects. */
+function effectsAfterDown(encounter: EncounterRecord, id: string) {
+  return encounter.effects?.filter(
+    (e) =>
+      !(
+        e.creatureId === id &&
+        (e.concentration ||
+          e.kind === 'grapple' ||
+          e.kind === 'ready' ||
+          e.kind === 'dodge' ||
+          e.kind === 'hidden')
+      ) && !(e.targetId === id && e.kind === 'grapple'),
+  );
+}
 function withEncounter(
   state: SessionState,
   change: (encounter: EncounterRecord) => EncounterRecord,
@@ -934,6 +1039,7 @@ function applyCreatureMoved(
           ...encounter,
           turn: {
             ...turn,
+            moved: true,
             movementLeftFeet: Math.max(0, turn.movementLeftFeet - event.payload.distanceFeet),
           },
         }))

@@ -14,6 +14,16 @@ export const CombatRollIdSchema = z.number().int().positive();
 export const CombatRollKindSchema = z.enum(['initiative', 'attack', 'damage', 'healing']);
 
 export const CombatSpellSchema = z.object({
+  kind: z
+    .enum(['party', 'teleport', 'cube', 'shield', 'command', 'weapon', 'resistance'])
+    .optional(),
+  concentration: z.boolean().optional(),
+  repeat: z.boolean().optional(),
+  destinations: z
+    .array(z.object({ col: z.number().int(), row: z.number().int(), feet: z.number().int() }))
+    .optional(),
+  areas: z.array(z.object({ direction: z.string(), targets: z.array(ContentIdSchema) })).optional(),
+  limit: z.number().int().optional(),
   id: ContentIdSchema,
   name: z.string(),
   source: z.string(),
@@ -28,11 +38,40 @@ export const CombatSpellSchema = z.object({
 export type CombatSpell = z.infer<typeof CombatSpellSchema>;
 
 export const CombatEffectSchema = z.object({
-  kind: z.enum(['dodge', 'help', 'guiding-bolt', 'ray-of-frost', 'reaction']),
+  kind: z.enum([
+    'dodge',
+    'help',
+    'guiding-bolt',
+    'ray-of-frost',
+    'reaction',
+    'bless',
+    'sanctuary',
+    'shield',
+    'shield-auto',
+    'spiritual-weapon',
+    'resistance',
+    'command',
+    'grapple',
+    'prone',
+    'hidden',
+    'ready',
+    'aim',
+    'vex',
+  ]),
+  dc: z.number().int().optional(),
+  value: z.number().int().optional(),
+  detail: z.string().optional(),
+  source: z.string().optional(),
+  col: z.number().int().optional(),
+  row: z.number().int().optional(),
+  duration: z.number().int().positive().optional(),
+  concentration: z.boolean().optional(),
+  turnId: z.number().int().optional(),
   creatureId: ContentIdSchema,
   targetId: ContentIdSchema,
   round: z.number().int(),
 });
+export type CombatEffect = z.infer<typeof CombatEffectSchema>;
 export type CombatRollKind = z.infer<typeof CombatRollKindSchema>;
 
 export const EncounterOutcomeSchema = z.enum([
@@ -65,12 +104,17 @@ export const PendingCombatRollSchema = z.object({
   targetId: ContentIdSchema.optional(),
   attackId: ContentIdSchema.optional(),
   attackName: z.string().optional(),
+  sneakDice: z.number().int().positive().optional(),
+  nick: z.boolean().optional(),
+  bonusAttack: z.boolean().optional(),
+  nonlethal: z.boolean().optional(),
   /** Server-selected prepared source, paid level and remaining attacks against this target. */
   spell: z
     .object({
       source: z.string(),
       level: z.number().int(),
       rays: z.number().int(),
+      targets: z.array(ContentIdSchema).optional(),
       potent: z.boolean().optional(),
       half: z.boolean().optional(),
     })
@@ -84,6 +128,10 @@ export type PendingCombatRoll = z.infer<typeof PendingCombatRollSchema>;
 
 /** One way a character you control can attack, for the combat panel. */
 export const AttackOptionSchema = z.object({
+  sneak: z.object({ dice: z.number().int(), targets: z.array(ContentIdSchema) }).optional(),
+  afterAim: z.array(ContentIdSchema).optional(),
+  nick: z.boolean().optional(),
+  offhand: z.boolean().optional(),
   attackId: ContentIdSchema,
   name: z.string(),
   type: z.enum(['melee', 'ranged']),

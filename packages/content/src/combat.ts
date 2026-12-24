@@ -1,3 +1,4 @@
+import { characterBuild } from './build';
 import {
   initiativeModifiers,
   type CombatAttack,
@@ -31,13 +32,17 @@ export interface CombatProfile {
   readonly attacks: readonly CombatAttack[];
 }
 
-function fromWeapon(attack: WeaponAttack): CombatAttack | undefined {
+function fromWeapon(attack: WeaponAttack, mastered: boolean): CombatAttack | undefined {
   const { weapon, damage } = attack;
   // A Melee weapon is used in melee; throwing it is not supported yet.
   const type = weapon.spec.type;
   if (type === 'ranged' && !attack.range) return undefined;
   return {
     id: weapon.id,
+    vex: mastered && weapon.spec.mastery === 'vex',
+    nick: mastered && weapon.spec.mastery === 'nick',
+    finesse: weapon.spec.properties.finesse,
+    light: weapon.spec.properties.light,
     name: weapon.name,
     type,
     provenance: weapon.provenance,
@@ -60,9 +65,10 @@ export function combatProfile(
     const defenses = characterDefenses(template, catalog);
     const hitPoints = characterHitPoints(template, catalog);
     if (!defenses || !hitPoints) return undefined;
+    const masteries = characterBuild(template, catalog)?.weaponMasteries;
     const attacks: CombatAttack[] = [];
     for (const weaponAttack of characterWeaponAttacks(template, catalog) ?? []) {
-      const attack = fromWeapon(weaponAttack);
+      const attack = fromWeapon(weaponAttack, !!masteries?.has(weaponAttack.weapon.id));
       // Two daggers are one way to attack.
       if (attack && !attacks.some((known) => known.id === attack.id)) attacks.push(attack);
     }

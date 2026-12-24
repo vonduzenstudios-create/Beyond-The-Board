@@ -1,4 +1,5 @@
-import { encounterOnApproach, opportunityAttacks } from '../combat';
+import { activity, effectOn } from '../combat-tools';
+import { clearPath, encounterOnApproach, opportunityAttacks } from '../combat';
 import { footprintCells, GRID_STEP_COST_FEET } from '@btb/rules';
 import {
   anchorCellAt,
@@ -172,6 +173,7 @@ function moveEvents(
       path = { cells: path.cells.slice(0, index + 1), costFeet: (index + 1) * GRID_STEP_COST_FEET };
     }
   }
+  if (effectOn(state, mover.entityId, 'prone')) path = { ...path, costFeet: path.costFeet * 2 };
   const tooFar = combatMoveProblem(world, state, mover, path.costFeet, turnId);
   if (tooFar) return tooFar;
 
@@ -195,6 +197,11 @@ function moveEvents(
   const fromRegions = regionIdsOf(world, mover);
   const events: PendingEvent[] = [
     ...reactions.events,
+    ...(state.encounter?.effects?.some(
+      (e) => e.kind === 'grapple' && e.creatureId === mover.entityId,
+    )
+      ? [activity(state, mover.entityId, 'releases the grapple to move', { remove: ['grapple'] })]
+      : []),
     {
       type: 'CreatureMoved',
       payload: {
@@ -211,6 +218,23 @@ function moveEvents(
     },
   ];
 
+  if (
+    effectOn(state, mover.entityId, 'hidden') &&
+    path.cells.some((cell) => {
+      const walking = { ...mover, position: positionForAnchor(cell, size, mover.position.y) };
+      return state.encounter?.combatants.some((c) => {
+        const foe = state.creatures[c.creatureId];
+        return (
+          c.side === 'foes' &&
+          !c.fled &&
+          foe &&
+          isConscious(world, foe) &&
+          clearPath(world, state, foe, walking)
+        );
+      });
+    })
+  )
+    events.push(activity(state, mover.entityId, 'steps into view', { remove: ['hidden'] }));
   if (mover.faction === 'party') {
     const covered: GridCell[] = [];
     for (const anchor of [start, ...path.cells]) {

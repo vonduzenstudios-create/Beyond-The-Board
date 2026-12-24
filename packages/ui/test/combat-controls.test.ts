@@ -16,7 +16,7 @@ afterEach(() => {
   root.remove();
 });
 
-async function mountFight() {
+async function mountFight(adjust?: (fight: NonNullable<PlayerView['encounter']>) => void) {
   const ui = createUiState();
   const sent: CommandInput[] = [];
   const deps = { ui, submit: (command: CommandInput) => sent.push(command) };
@@ -109,6 +109,7 @@ async function mountFight() {
       ],
     },
   } as unknown as PlayerView;
+  adjust?.(ui.view.value.encounter!);
   document.body.append(root);
   await act(() =>
     render(
@@ -257,4 +258,77 @@ it('accepts the exact target-slot declaration given to Aldric', async () => {
     { payload: { targetId: 'c2', spellId: 'magic-missile', level: 2 } },
     { payload: { targetId: 'c1', spellId: 'fire-bolt' } },
   ]);
+});
+
+it('shows the exact Sneak Attack dice on a legal foe and sends the same weapon by declaration', async () => {
+  const sent = await mountFight((f) => {
+    f.attacks[0]!.sneak = { dice: 2, targets: ['c1'] };
+    f.turn!.canAim = true;
+  });
+  expect(root.querySelector('.combat__sneak')?.textContent).toContain('Sneak Attack +2d6');
+  await draft('Aldric, I sneak attack the nearest wolf with my dagger.');
+  await act(() => button('Attack').click());
+  expect(sent).toMatchObject([
+    { type: 'CombatAttack', payload: { attackId: 'blade', targetId: 'c1', sneak: true } },
+  ]);
+  await draft('Can I Sneak Attack the wolf?');
+  expect(sent).toHaveLength(1);
+});
+it('routes aiming, unarmed actions and commands by name without guessing a target', async () => {
+  const sent = await mountFight((f) => {
+    f.spells!.push({
+      ...f.spells![0]!,
+      id: 'command',
+      name: 'Command',
+      kind: 'command',
+      level: 1,
+      slots: [1],
+      limit: 1,
+    });
+  });
+  await draft('I use Steady Aim.');
+  await act(() => button('Act').click());
+  await draft('I grapple the wolf 2');
+  await act(() => button('Act').click());
+  await draft('I cast Command Halt on slot 3');
+  await act(() => button('Cast').click());
+  expect(sent).toMatchObject([
+    { payload: { action: 'aim' } },
+    { payload: { action: 'grapple', targetId: 'c1' } },
+    { payload: { spellId: 'command', detail: 'halt', targetId: 'c2' } },
+  ]);
+});
+it('previews a cube before casting, including allies, and supports the same direction in chat', async () => {
+  const sent = await mountFight((f) => {
+    f.spells!.push({
+      ...f.spells![0]!,
+      id: 'thunderwave',
+      name: 'Thunderwave',
+      level: 1,
+      slots: [1],
+      kind: 'cube',
+      areas: [{ direction: 'east', targets: ['c1', 'c0'] }],
+    });
+  });
+  await act(() => button('Spellbook').click());
+  await act(() => button('Thunderwave').click());
+  expect(sent).toEqual([]);
+  await act(() => button('east · Wolf · 2, Ally · Hero · 1').click());
+  await draft('I cast Thunderwave east.');
+  await act(() => button('Cast').click());
+  expect(sent[0]).toEqual(sent[1]);
+  expect(sent[0]).toMatchObject({ payload: { detail: 'east', spellId: 'thunderwave' } });
+});
+it('can split darts and only commits the completed assignment', async () => {
+  const sent = await mountFight();
+  await act(() => button('Spellbook').click());
+  await act(() => button('Magic Missile').click());
+  await act(() => button('Split darts').click());
+  for (const name of ['Wolf · 2 · 5 ft', 'Wolf · 3 · 10 ft', 'Wolf · 2 · 5 ft']) {
+    expect(button('Cast Magic Missile').disabled).toBe(true);
+    await act(() => button('Select Magic Missile on ' + name).click());
+  }
+  expect(sent).toEqual([]);
+  await act(() => button('Cast Magic Missile').click());
+  expect(sent).toMatchObject([{ payload: { targets: ['c1', 'c2', 'c1'], level: 1 } }]);
 });

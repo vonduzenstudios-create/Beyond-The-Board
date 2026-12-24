@@ -166,7 +166,7 @@ describe('feature statuses that matter at the table', () => {
     expect(status('demo-fighter', 'Remarkable Athlete')?.label).toBe('In play');
     expect(status('demo-fighter', 'Extra Attack')?.label).toBe('Not yet');
     expect(status('demo-fighter', 'Extra Attack')?.needs).toContain('attacks');
-    expect(status('demo-rogue', 'Sneak Attack')?.status).toBe('unavailable');
+    expect(status('demo-rogue', 'Sneak Attack')?.status).toBe('applied');
     expect(status('demo-cleric', 'Divine Order: Thaumaturge')?.label).toBe('In play');
     expect(status('demo-wizard', 'Darkvision')?.label).toBe('GM rules on it');
     expect(status('demo-wizard', 'Scholar')?.label).toBe('In play');
