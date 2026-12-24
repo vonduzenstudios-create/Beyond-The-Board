@@ -1,4 +1,5 @@
 import { TERMS } from '@btb/core';
+import type { CombatChoice, CommandOf } from '@btb/protocol';
 import {
   ASSIST_RANGE_FEET,
   endEvent,
@@ -27,51 +28,57 @@ export const declareIntent: CommandDefinition<'DeclareIntent'> = {
   issuers: { player: 'any' },
   notPermitted: 'Only players declare actions.',
   consequential: { actingCharacter: (command) => command.payload.actorId },
-  handle: ({ world, state, issuer, at }, command) => {
-    const { actorId, intentType, targetIds, text } = command.payload;
-    const actor = state.creatures[actorId];
-    if (!actor) return reject('unknown-target', `No character "${actorId}".`);
-    if (issuer.kind !== 'player' || actor.controlledBy !== issuer.playerId) {
-      return reject('not-authorized', 'You can only act for characters you control.');
-    }
-    if (state.gameMasterId === null) {
-      return reject('not-now', `Choose a ${TERMS.gameMaster} first.`);
-    }
-    if (state.attention !== null) {
-      // The session queues consequential commands while attention is held; reaching here would
-      // be a bug in that routing.
-      return reject('not-now', `The ${TERMS.gameMaster} is busy.`);
-    }
-    const fight = combatIntentProblem(world, state, actor, intentType);
-    if (fight) return fight;
-    const engine = enginePreconditions(world, actor, intentType, targetIds, state);
-    if (!engine.ok) return { ok: false, rejection: engine.rejection };
-    const failed = failingPrecondition(world, state, engine.value);
-    if (failed) return reject('precondition-failed', preconditionMessage(world, state, failed));
-    return accept({
-      type: 'IntentDeclared',
-      payload: {
-        // The record's id is this event's sequence number (ADR 0016 section 5).
-        adjudicationId: state.lastSeq + 1,
-        actorId,
-        declaredBy: issuer.playerId,
-        intentType,
-        targetIds: [...targetIds],
-        text,
-        locationId: actor.locationId,
-        createdAt: at,
-        capAt: at + state.timing.capMs,
-        deadlineAt: at + state.timing.startMs,
-      },
-      audience: { kind: 'party' },
-    });
-  },
+  handle: (context, command) => declare(context, command.payload),
 };
 
+/** Only validated combat commands may reserve a turn for a tactical ruling. */
+export function declare(
+  { world, state, issuer, at }: HandlerContext,
+  { actorId, intentType, targetIds, text }: CommandOf<'DeclareIntent'>['payload'],
+  combatChoice?: CombatChoice,
+): HandlerOutcome {
+  const actor = state.creatures[actorId];
+  if (!actor) return reject('unknown-target', `No character "${actorId}".`);
+  if (issuer.kind !== 'player' || actor.controlledBy !== issuer.playerId) {
+    return reject('not-authorized', 'You can only act for characters you control.');
+  }
+  if (state.gameMasterId === null) {
+    return reject('not-now', `Choose a ${TERMS.gameMaster} first.`);
+  }
+  if (state.attention !== null) {
+    // The session queues consequential commands while attention is held; reaching here would
+    // be a bug in that routing.
+    return reject('not-now', `The ${TERMS.gameMaster} is busy.`);
+  }
+  const fight = !combatChoice && combatIntentProblem(world, state, actor, intentType);
+  if (fight) return fight;
+  const engine = enginePreconditions(world, actor, intentType, targetIds, state);
+  if (!engine.ok) return { ok: false, rejection: engine.rejection };
+  const failed = failingPrecondition(world, state, engine.value);
+  if (failed) return reject('precondition-failed', preconditionMessage(world, state, failed));
+  return accept({
+    type: 'IntentDeclared',
+    payload: {
+      // The record's id is this event's sequence number (ADR 0016 section 5).
+      adjudicationId: state.lastSeq + 1,
+      actorId,
+      declaredBy: issuer.playerId,
+      ...(combatChoice ? { combatChoice } : {}),
+      intentType,
+      targetIds: [...targetIds],
+      text,
+      locationId: actor.locationId,
+      createdAt: at,
+      capAt: at + state.timing.capMs,
+      deadlineAt: at + state.timing.startMs,
+    },
+    audience: { kind: 'party' },
+  });
+}
+
 /**
- * During a fight (ADR 0035) a character still talks and reads people, which cost nothing; any
- * other action for the GM waits until the fight is over, since the fight has no action for it
- * yet. Nothing starts while a combat roll waits, so two mechanical rulings never run at once. A
+ * Free speech and reading people still use DeclareIntent. Paid actions enter
+ * through CombatAction only, bound to their own turn. Nothing starts during a roll. A
  * character at 0 Hit Points does nothing until healed or corrected.
  */
 function combatIntentProblem(
@@ -140,6 +147,8 @@ export const answerClarification: CommandDefinition<'AnswerClarification'> = {
     // Anything picked on the board with the answer is checked like a declared target (task #86).
     const picked = command.payload.targetIds ?? [];
     const actor = context.state.creatures[record.actorId];
+    if (record.combatChoice && picked.some((id) => !record.targetIds.includes(id)))
+      return reject('not-now', 'Cancel and choose the new target on your turn.');
     if (picked.length > 0) {
       if (!actor) return reject('unknown-target', 'The actor is not in play.');
       const engine = enginePreconditions(

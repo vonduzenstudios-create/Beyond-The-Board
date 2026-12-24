@@ -40,6 +40,12 @@ export function combatLoadout(world: SessionWorld, actor: CreatureRecord) {
         const { id, name, level } = spell;
         const rule = combatSpellRule(id, level, total);
         if (!rule) continue;
+        // The current origin feat can cast its prepared ward once without a slot.
+        // It still consumes the material component (SRD 5.2.1, pp.87,157).
+        const freeInitiate =
+          id === 'protection-from-evil-and-good' &&
+          source.slots.length === 0 &&
+          !actor.spentInitiate?.includes(source.key);
         spells.push({
           numbers: source.numbers,
           life: feature('Disciple of Life'),
@@ -50,7 +56,12 @@ export function combatLoadout(world: SessionWorld, actor: CreatureRecord) {
             name,
             level,
             source: source.key,
-            slots: level ? slots.filter((n) => n >= level) : [0],
+            slots: freeInitiate
+              ? [1, ...slots.filter((n) => n > 1)]
+              : level
+                ? slots.filter((n) => n >= level)
+                : [0],
+            ...(freeInitiate ? { freeInitiate: true } : {}),
             rangeFeet: rule.rangeFeet,
             ...(rule.kind ? { kind: rule.kind } : {}),
             ...(rule.limit ? { limit: rule.limit } : {}),

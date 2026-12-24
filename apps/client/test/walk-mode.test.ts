@@ -379,7 +379,7 @@ it('binds a walk step to its turn and drops the prediction on turn change', () =
   t.frames(25);
   expect(t.sent).toHaveLength(1);
 });
-it('accepts the casting protocol and refuses a host without combat spells', () => {
+it('accepts tactical rulings and refuses a host missing those commands', () => {
   const t = table();
   const error = vi.spyOn(console, 'error').mockImplementation(() => {});
   try {
@@ -392,9 +392,9 @@ it('accepts the casting protocol and refuses a host without combat spells', () =
           hostTime: 1,
         }),
       );
-    welcome(19);
-    expect(t.ui.connection.value).toBe('error');
     welcome(20);
+    expect(t.ui.connection.value).toBe('error');
+    welcome(21);
     expect(t.ui.connection.value).toBe('connected');
   } finally {
     error.mockRestore();

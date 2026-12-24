@@ -11,6 +11,10 @@ import {
   projectEventFor,
   restoreSession,
 } from '../src';
+import holyWater from '../../../content/items/holy-water.json';
+import { combatAction } from '../src/handlers/combat';
+import { playerIssuer } from '../src';
+import { attackEdges, findAttack, continueCombat } from '../src/combat';
 import chainMail from '../../../content/items/chain-mail.json';
 import club from '../../../content/items/club.json';
 import longsword from '../../../content/items/longsword.json';
@@ -244,7 +248,7 @@ function content(
     ],
     classes: classes.classes,
     subclasses: classes.subclasses,
-    items: [chainMail, club, longsword, shortbow, dagger, shortsword].map((data) => ({
+    items: [chainMail, club, longsword, shortbow, dagger, shortsword, holyWater].map((data) => ({
       path: `items/${data.id}.json`,
       data,
     })),
@@ -2484,13 +2488,25 @@ describe('a companion at 0 Hit Points (review round 3, Codex)', () => {
 });
 
 describe('SRD combat actions', () => {
-  function magic(which: typeof wizard | typeof cleric = wizard, allyDown = false, seed = 1) {
+  function magic(
+    which: typeof wizard | typeof cleric = wizard,
+    allyDown = false,
+    seed = 1,
+    water = false,
+  ) {
     const caster = {
       ...which,
       id: 'hero',
-      character: { ...which.character, equipment: [{ item: 'club' }] },
+      character: {
+        ...which.character,
+        equipment: [{ item: 'club' }, ...(water ? [{ item: 'holy-water' }] : [])],
+      },
     };
-    const t = table(seed, content({ creatures: [caster] }));
+    const bundle = content({
+      creatures: [caster],
+      ...(water ? { rat: { ...RAT, creatureType: 'undead' } } : {}),
+    });
+    const t = table(seed, bundle);
     if (allyDown)
       t.ok(
         t.player('guest', {
@@ -2518,12 +2534,171 @@ describe('SRD combat actions', () => {
         },
       });
     };
-    return { t, cast, turn };
+    return { t, cast, turn, bundle };
   }
   const manual = (sides: 4 | 6 | 8 | 10, count: number, value: number): RollInput => ({
     method: 'manual',
     dice: Array.from({ length: count }, () => ({ sides, value })),
   });
+  it('concentrates on one skill, validates it and adds a single replayable d4 only to matching checks', () => {
+    const { t, turn, bundle } = magic(cleric);
+    const option = t.session
+      .projectFor('host')
+      .encounter!.spells!.find((s) => s.id === 'guidance')!;
+    const use = (detail: string) =>
+      t.player('host', {
+        type: 'CombatAction',
+        payload: {
+          action: 'cast',
+          characterId: 'hero-1',
+          turnId: turn.turnId,
+          spellId: option.id,
+          source: option.source,
+          targetId: 'hero-2',
+          detail,
+        },
+      });
+    t.rejected(use('wisdom'), 'not-now');
+    expect(t.state.encounter?.turn?.actionUsed).toBe(false);
+    t.ok(use('perception'));
+    expect(t.session.projectFor('guest').encounter?.spells).toBeUndefined();
+    expect(t.state.encounter?.effects).toContainEqual(
+      expect.objectContaining({
+        kind: 'guidance',
+        detail: 'perception',
+        duration: 10,
+        concentration: true,
+      }),
+    );
+    const id = t.declare('guest', 'hero-2', 'insight', [], 'I watch for movement.')!;
+    t.ok(
+      t.commit(id, {
+        ability: 'wisdom',
+        skill: 'perception',
+        permitted: [],
+        outcomes: { success: [], failure: [] },
+      }),
+    );
+    expect(t.record(id).request?.terms).toEqual([
+      { count: 1, sides: 20 },
+      { count: 1, sides: 4 },
+    ]);
+    t.ok(
+      t.roll('guest', id, {
+        method: 'manual',
+        dice: [
+          { sides: 20, value: 10 },
+          { sides: 4, value: 4 },
+        ],
+      }),
+    );
+    expect(t.record(id).roll?.total).toBeGreaterThanOrEqual(14);
+    expect(everythingSent(t, bundle)).toContain('guidance');
+  });
+  it('checks expensive materials before paying, then consumes one and wards only against listed types', () => {
+    const missing = magic(cleric);
+    missing.t.rejected(missing.cast('protection-from-evil-and-good', 'hero-1'), 'not-now');
+    expect(missing.t.state.encounter?.turn?.actionUsed).toBe(false);
+    const { t, cast, bundle } = magic(cleric, false, 1, true);
+    t.ok(cast('protection-from-evil-and-good', 'hero-1'));
+    const actor = t.state.creatures['hero-1']!;
+    expect(actor.holyWaterSpent).toBe(1);
+    expect(actor.expended?.spellSlots['1'] ?? 0).toBe(0);
+    expect(t.state.encounter?.turn?.slotUsed).toBeFalsy();
+    expect(actor.spentInitiate).toEqual(['background.feat']);
+    const foe = t.state.creatures['rat-1']!;
+    const weapon = findAttack(t.session.world, actor, 'club')!;
+    const against = (attacker: typeof foe) =>
+      attackEdges(t.session.world, t.state, attacker, actor, weapon).map((e) => e.label);
+    expect(against(foe)).toContain('Protection from Evil and Good');
+    expect(against(t.state.creatures['hero-2']!)).not.toContain('Protection from Evil and Good');
+    expect(
+      t.session
+        .projectFor('host')
+        .encounter?.spells?.find((s) => s.id === 'protection-from-evil-and-good')?.unavailable,
+    ).toContain('25 GP');
+    const restored = restoreSession(JSON.parse(JSON.stringify(createSaveFile(t.session))), bundle);
+    expect(restored.ok && restored.session.getState().creatures['hero-1']?.holyWaterSpent).toBe(1);
+  });
+  it('requires one actual condition and ends only that condition with a bonus action', () => {
+    const { t, cast, turn } = magic(cleric);
+    t.rejected(cast('lesser-restoration', 'hero-2'), 'not-now');
+    const option = t.session
+      .projectFor('host')
+      .encounter!.spells!.find((s) => s.id === 'lesser-restoration')!;
+    const state = SessionStateSchema.parse({
+      ...t.state,
+      encounter: {
+        ...t.state.encounter,
+        effects: ['blinded', 'poisoned', 'prone'].map((kind) => ({
+          kind,
+          targetId: 'hero-2',
+          creatureId: 'rat-1',
+          round: 1,
+          duration: 10,
+        })),
+      },
+    });
+    const use = (detail?: string) =>
+      combatAction.handle(
+        { state, world: t.session.world, issuer: playerIssuer('host'), at: t.now },
+        {
+          id: 'test',
+          type: 'CombatAction',
+          payload: {
+            characterId: 'hero-1',
+            turnId: turn.turnId,
+            action: 'cast',
+            spellId: option.id,
+            source: option.source,
+            targetId: 'hero-2',
+            detail,
+          },
+        },
+      );
+    expect(use().ok).toBe(false);
+    expect(use('prone').ok).toBe(false);
+    const accepted = use('poisoned');
+    if (!accepted.ok) throw Error(accepted.rejection.message);
+    const result = applyPending(state, accepted.events);
+    expect(result.encounter?.turn).toMatchObject({
+      bonusUsed: true,
+      slotUsed: true,
+      actionUsed: false,
+    });
+    expect(result.encounter?.effects?.map((e) => e.kind)).toEqual(['blinded', 'prone']);
+  });
+  it.each(['minor-illusion', 'light', 'mage-hand', 'thaumaturgy'])(
+    'binds %s to a prepared caster, turn and accepted ruling',
+    (id) => {
+      const { t, turn, bundle } = magic(id === 'thaumaturgy' ? cleric : wizard);
+      const option = t.session.projectFor('host').encounter!.spells!.find((s) => s.id === id)!;
+      const pay = (source: string) =>
+        t.player('host', {
+          type: 'CombatAction',
+          payload: {
+            characterId: 'hero-1',
+            turnId: turn.turnId,
+            action: 'cast',
+            source,
+            spellId: id,
+            detail: 'Distract the visible foe.',
+          },
+        });
+      t.rejected(pay('invalid'), 'not-now');
+      t.ok(pay(option.source));
+      const a = t.state.attention!.adjudicationId;
+      expect(t.record(a).combatChoice).toBe(id);
+      expect(t.state.encounter?.turn?.actionUsed).toBe(false);
+      const ref = t.start(a, 'adjudication');
+      t.ok(
+        t.gm({ type: 'ResolveWithoutRoll', payload: { ref, purpose: 'other', consequences: [] } }),
+      );
+      expect(t.state.encounter?.turn?.actionUsed).toBe(true);
+      expect(t.state.creatures['hero-1']?.expended?.spellSlots ?? {}).toEqual({});
+      expect(everythingSent(t, bundle)).toContain(id);
+    },
+  );
   it('keeps unprepared pages out, checks teleport spaces and leaves movement and the action intact', () => {
     const { t, turn } = magic();
     const spells = t.session.projectFor('host').encounter!.spells!;
@@ -3425,6 +3600,54 @@ describe('SRD rogue combat and actions', () => {
         ?.status,
     ).toBe('down');
   });
+  it('counters a provoking attack at the old square before moving, only once', () => {
+    const { t, payload, close } = scout();
+    close();
+    t.ok(
+      t.player('host', {
+        type: 'CombatAction',
+        payload: { ...payload, action: 'ready-counter', detail: 'shortsword' },
+      }),
+    );
+    const result = t.ok(
+      t.player('host', {
+        type: 'MoveCharacter',
+        payload: { ...payload, destination: { col: 2, row: 2 } },
+      }),
+    );
+    const attacks = result.batches.flatMap((batch) =>
+      batch.events.flatMap(({ event: e }) => (e.type === 'AttackRolled' ? [e.payload] : [])),
+    );
+    expect(attacks.filter((a) => a.attackerId === 'hero-1')).toHaveLength(1);
+    expect(attacks[1]).toMatchObject({
+      attackerId: 'hero-1',
+      targetId: attacks[0]!.attackerId,
+      reaction: true,
+    });
+    const types = t.eventTypes(result);
+    expect(types.lastIndexOf('AttackRolled')).toBeLessThan(types.indexOf('CreatureMoved'));
+    expect(t.state.encounter?.effects?.some((e) => e.kind === 'ready')).toBe(false);
+  });
+  it('waits for the enemy attack before a readied counterattack and spends only one reaction', () => {
+    const { t, payload, close } = scout();
+    close();
+    t.ok(
+      t.player('host', {
+        type: 'CombatAction',
+        payload: { ...payload, action: 'ready-counter', detail: 'shortsword' },
+      }),
+    );
+    t.ok(t.player('host', { type: 'EndTurn', payload }));
+    const rolls = t.session
+      .getEventLog()
+      .flatMap(({ event }) => (event.type === 'AttackRolled' ? [event.payload] : []));
+    const reactions = rolls.filter((r) => r.attackerId === 'hero-1' && r.reaction);
+    expect(reactions).toHaveLength(1);
+    expect(rolls[rolls.indexOf(reactions[0]!) - 1]).toMatchObject({
+      attackerId: reactions[0]!.targetId,
+      targetId: 'hero-1',
+    });
+  });
   it('resolves a readied melee weapon only on approach and consumes the reaction', () => {
     const { t, payload } = scout();
     t.ok(
@@ -3466,4 +3689,235 @@ describe('SRD rogue combat and actions', () => {
       ).toBe(true);
     },
   );
+});
+
+describe('turn-bound rulings and grapples (#148)', () => {
+  it.each(['search', 'study', 'influence', 'utilize'] as const)(
+    'validates %s before reserving the turn and pays only for a ruling',
+    (action) => {
+      const bundle = content({ adventure: LEVER_ADVENTURE() });
+      const t = table(1, bundle);
+      startFight(t);
+      const turn = t.state.encounter!.turn!;
+      const targetId =
+        action === 'influence' ? 'rat-1' : action === 'utilize' ? 'lever' : undefined;
+      const use = (turnId: number, target = targetId) =>
+        t.player('host', {
+          type: 'CombatAction',
+          payload: {
+            turnId,
+            characterId: 'hero-1',
+            action,
+            detail: 'Look for a way out',
+            targetId: target,
+          },
+        });
+      t.rejected(use(turn.turnId - 1), 'not-your-turn');
+      t.rejected(use(turn.turnId, 'missing'), 'unknown-target');
+      expect(t.state.attention).toBeNull();
+      t.ok(use(turn.turnId));
+      const a = t.state.attention!.adjudicationId;
+      expect(t.record(a).combatChoice).toBe(action);
+      t.rejected(use(turn.turnId), 'not-now');
+      t.ok(t.player('host', { type: 'CancelIntent', payload: { adjudicationId: a } }));
+      expect(t.state.encounter?.turn?.actionUsed).toBe(false);
+      t.narrateAndComplete(a);
+      t.ok(use(turn.turnId));
+      const ref = t.start(t.state.attention!.adjudicationId, 'adjudication');
+      t.rejected(
+        t.gm({
+          type: 'ResolveWithoutRoll',
+          payload: {
+            ref,
+            purpose: 'operate',
+            consequences: [{ category: 'environment', objectId: 'wrong', state: 'open' }],
+          },
+        }),
+        'out-of-bounds',
+      );
+      t.ok(
+        t.gm({ type: 'ResolveWithoutRoll', payload: { ref, purpose: 'other', consequences: [] } }),
+      );
+      expect(t.state.encounter?.turn?.actionUsed).toBe(true);
+      expect(everythingSent(t, bundle)).not.toContain('pit-rats');
+    },
+  );
+  it.each(['check', 'direct', 'committed'] as const)(
+    'invalidates a stopped fight before applying a %s ruling',
+    (mode) => {
+      const t = table();
+      startFight(t);
+      const turn = t.state.encounter!.turn!;
+      t.ok(
+        t.player('host', {
+          type: 'CombatAction',
+          payload: {
+            turnId: turn.turnId,
+            characterId: 'hero-1',
+            action: 'study',
+            detail: 'Recall their habits',
+          },
+        }),
+      );
+      const id = t.state.attention!.adjudicationId;
+      const check = {
+        interpretation: 'committed' as const,
+        ability: 'intelligence' as const,
+        skill: 'nature' as const,
+        dc: 10,
+        successText: 'Recall',
+        failureText: 'Nothing',
+        permitted: [],
+        outcomes: { success: [], failure: [] },
+      };
+      const ref = mode === 'committed' ? undefined : t.start(id, 'adjudication');
+      if (mode === 'committed') t.ok(t.commit(id, check));
+      t.ok(t.player('host', { type: 'EndEncounter', payload: { encounterId: 'rats' } }));
+      const result = t.ok(
+        mode === 'committed'
+          ? t.roll('host', id)
+          : mode === 'check'
+            ? t.gm({ type: 'CommitCheck', payload: { ref: ref!, check } })
+            : t.gm({
+                type: 'ResolveWithoutRoll',
+                payload: { ref: ref!, purpose: 'other', consequences: [] },
+              }),
+      );
+      expect(t.record(id).status).toBe('stale');
+      expect(t.eventTypes(result)).not.toContain('CombatActionTaken');
+      expect(t.state.encounter).toBeNull();
+    },
+  );
+  it('commits Study once and cannot cancel after seeing the check', () => {
+    const t = table();
+    startFight(t);
+    const turn = t.state.encounter!.turn!;
+    t.ok(
+      t.player('host', {
+        type: 'CombatAction',
+        payload: {
+          turnId: turn.turnId,
+          characterId: 'hero-1',
+          action: 'study',
+          detail: 'Recall their habits',
+        },
+      }),
+    );
+    const id = t.state.attention!.adjudicationId;
+    t.ok(
+      t.commit(id, {
+        ability: 'intelligence',
+        skill: 'nature',
+        permitted: [],
+        outcomes: { success: [], failure: [] },
+      }),
+    );
+    t.rejected(
+      t.player('host', { type: 'CancelIntent', payload: { adjudicationId: id } }),
+      'not-now',
+    );
+    expect(t.state.encounter?.turn?.actionUsed).toBe(true);
+    t.ok(t.roll('host', id));
+    expect(
+      t.session
+        .getEventLog()
+        .filter((r) => r.event.type === 'CombatActionTaken' && r.event.payload.cost === 'action'),
+    ).toHaveLength(1);
+  });
+  it.each([1, 100])(
+    'resolves a grapple escape against the actual DC %i, restoring speed only on success',
+    (dc) => {
+      const t = table();
+      startFight(t);
+      const state = SessionStateSchema.parse({
+        ...t.state,
+        encounter: {
+          ...t.state.encounter,
+          turn: { ...t.state.encounter!.turn, movementLeftFeet: 0 },
+          effects: [{ kind: 'grapple', dc, round: 1, creatureId: 'rat-1', targetId: 'hero-1' }],
+        },
+      });
+      const result = combatAction.handle(
+        { state, world: t.session.world, issuer: playerIssuer('host'), at: t.now },
+        {
+          id: 'escape',
+          type: 'CombatAction',
+          payload: {
+            action: 'escape',
+            detail: 'acrobatics',
+            characterId: 'hero-1',
+            turnId: state.encounter!.turn!.turnId,
+          },
+        },
+      );
+      if (!result.ok) throw Error(result.rejection.message);
+      const next = applyPending(state, result.events);
+      expect(next.encounter?.turn?.actionUsed).toBe(true);
+      expect(next.encounter?.turn?.movementLeftFeet).toBe(dc === 1 ? 30 : 0);
+      expect(next.encounter?.effects?.length).toBe(dc === 1 ? 0 : 1);
+    },
+  );
+  it('lets a retreating foe attempt escape without also disengaging, attacking or fleeing', () => {
+    const t = table();
+    startFight(t);
+    const state = SessionStateSchema.parse({
+      ...t.state,
+      creatures: {
+        ...t.state.creatures,
+        'rat-2': { ...t.state.creatures['rat-2'], effects: ['knocked-out'] },
+      },
+      encounter: {
+        ...t.state.encounter,
+        turn: { ...t.state.encounter!.turn, creatureId: 'rat-1', movementLeftFeet: 0 },
+        effects: [{ kind: 'grapple', round: 1, creatureId: 'hero-1', targetId: 'rat-1', dc: 1 }],
+      },
+    });
+    const events = continueCombat(t.session.world, state, t.now);
+    expect(
+      events.some((e) => e.type === 'CombatActionTaken' && e.payload.label.includes('escaped')),
+    ).toBe(true);
+    expect(events.map((e) => e.type)).not.toContain('CombatantFled');
+    expect(events.map((e) => e.type)).not.toContain('AttackRolled');
+  });
+  it('drags a grappled target along the vacated trail at double cost, without an Opportunity Attack by that target', () => {
+    const adventure = arena();
+    (adventure['placements'] as { cell: number[] }[])[2]!.cell = [2, 1];
+    const bundle = content({ adventure });
+    for (let seed = 1; seed <= 30; seed++) {
+      const t = table(seed, bundle);
+      startFight(t);
+      const turn = t.state.encounter!.turn!;
+      const base = { characterId: 'hero-1', turnId: turn.turnId };
+      t.ok(
+        t.player('host', {
+          type: 'CombatAction',
+          payload: { ...base, action: 'grapple', targetId: 'rat-1' },
+        }),
+      );
+      if (!t.state.encounter?.effects?.some((e) => e.kind === 'grapple')) continue;
+      const move = (col: number) =>
+        t.player('host', {
+          type: 'MoveCharacter',
+          payload: { ...base, destination: { col, row: 2 } },
+        });
+      t.rejected(move(5), 'out-of-bounds');
+      t.ok(move(3));
+      expect(t.state.encounter?.turn?.movementLeftFeet).toBe(turn.movementLeftFeet - 20);
+      const trail = t.session
+        .getEventLog()
+        .flatMap(({ event: e }) =>
+          e.type === 'CreatureMoved' && e.payload.entityId === 'rat-1' ? [e.payload.path] : [],
+        );
+      expect(trail).toEqual([
+        [
+          { col: 1, row: 2 },
+          { col: 2, row: 2 },
+        ],
+      ]);
+      expect(t.state.encounter?.effects?.map((e) => e.kind)).toEqual(['grapple']);
+      expect(everythingSent(t, bundle)).toContain('grapple');
+      return;
+    }
+    throw Error('No failed save');
+  });
 });

@@ -283,6 +283,8 @@ export const EncounterViewSchema = z.object({
       concentration: z.string().optional(),
       shieldAuto: z.boolean().optional(),
       grappling: z.boolean().optional(),
+      speedFeet: z.number().int().nonnegative().optional(),
+      canEscape: z.boolean().optional(),
       canAim: z.boolean().optional(),
       secondWind: z.number().int().optional(),
       actionSurge: z.number().int().optional(),

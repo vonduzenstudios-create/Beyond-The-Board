@@ -688,6 +688,22 @@ describe('running the table with the live provider prompts, offline', () => {
         t.state.adjudications[next.context.adjudicationId]!,
         line,
       );
+    const aimed = {
+      ...t.state,
+      encounter: {
+        ...dashed!,
+        turn: { ...dashed!.turn!, movementLeftFeet: 0, aimed: true, bonusUsed: true },
+      },
+    };
+    const movement = (line: string) =>
+      groundingProblem(
+        t.session.world,
+        aimed,
+        t.state.adjudications[next.context.adjudicationId]!,
+        line,
+      );
+    expect(movement('You can still move or end your turn.')).toMatch(/zero feet/);
+    expect(movement('You cannot move. You can move next turn.')).toBeUndefined();
     expect(check('Your action is still unspent.')).toMatch(/already spent/);
     expect(check('You can still attack.')).toMatch(/already spent/);
     expect(check('You cannot attack again.')).toBeUndefined();

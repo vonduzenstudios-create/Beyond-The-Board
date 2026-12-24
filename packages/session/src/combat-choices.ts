@@ -1,4 +1,4 @@
-import { startingWornEquipment } from '@btb/content';
+import { startingCarriedEntries, startingWornEquipment } from '@btb/content';
 import type { CombatSpell } from '@btb/protocol';
 import { anchorCellAt, isFloor, positionForAnchor, findPath, type GridCell } from '@btb/spatial';
 import { footprintCells } from '@btb/rules';
@@ -97,6 +97,24 @@ export function spellChoices(
   actor: CreatureRecord,
   option: CombatSpell,
 ): CombatSpell {
+  if (option.kind === 'lengthy')
+    return { ...option, unavailable: 'Long casting times cannot be resolved in one turn.' };
+  if (option.kind === 'ruling') return option;
+  if (option.id === 'protection-from-evil-and-good') {
+    const water = world.content.items.get('holy-water');
+    const carried = startingCarriedEntries(
+      requireTemplate(world, actor.templateId),
+      world.content.items,
+    );
+    const flasks =
+      carried?.reduce((n, e) => n + (e.itemId === 'holy-water' ? e.quantity : 0), 0) ?? 0;
+    if ((water?.costCp ?? 0) < 2500 || flasks <= (actor.holyWaterSpent ?? 0))
+      return {
+        ...option,
+        targets: [],
+        unavailable: 'Requires a flask of Holy Water worth at least 25 GP. Casting consumes it.',
+      };
+  }
   if (option.kind === 'teleport')
     return { ...option, destinations: teleportSpaces(world, state, actor) };
   if (option.kind === 'cube') return { ...option, areas: waveAreas(world, state, actor) };
@@ -118,12 +136,33 @@ export function spellChoices(
       startingWornEquipment(requireTemplate(world, target.templateId), world.content.items).armor
     )
       return [];
+    if (
+      (option.id === 'guidance' || option.id === 'protection-from-evil-and-good') &&
+      !isConscious(world, target)
+    )
+      return [];
     if (repeat) return weaponPosition(world, state, actor, target, true) ? [target.entityId] : [];
     return distanceFeet(creatureFootprint(world, actor), creatureFootprint(world, target)) <=
       option.rangeFeet && clearPath(world, state, actor, target)
       ? [target.entityId]
       : [];
   });
+  if (option.id === 'lesser-restoration') {
+    const cures: Record<string, string[]> = {};
+    for (const id of targets) {
+      const conditions = ['blinded', 'deafened', 'paralyzed', 'poisoned'] as const;
+      const eligible = conditions.filter((kind) => effectOn(state, id, kind));
+      if (eligible.length) cures[id] = eligible;
+    }
+    return {
+      ...option,
+      cures,
+      targets: Object.keys(cures),
+      ...(!Object.keys(cures).length
+        ? { unavailable: 'No ally within touch has a condition this spell can end.' }
+        : {}),
+    };
+  }
   return {
     ...option,
     ...(repeat && marker

@@ -12,7 +12,7 @@ import type {
 } from '@btb/protocol';
 import { computed, signal, type ReadonlySignal } from '@preact/signals-core';
 import { UNITS_PER_CELL } from '@btb/core';
-import { footprintCells } from '@btb/rules';
+import { SkillSchema, skillName, footprintCells } from '@btb/rules';
 import type { UiState } from './ui-state';
 
 /**
@@ -77,11 +77,12 @@ export function reachHint(weapon: AttackOption, feet: number | undefined) {
 
 type Turn = NonNullable<EncounterView['turn']>;
 export function spellProblem(spell: CombatSpell, turn: Turn, level: number) {
+  if (spell.unavailable) return spell.unavailable;
   if (spell.kind === 'shield') return;
   if (turn.surged && !spell.bonus) return 'Action Surge cannot grant a Magic action.';
   if (spell.bonus ? turn.bonusUsed : turn.actionUsed)
     return spell.bonus ? 'Bonus Action spent.' : 'Action spent.';
-  if (spell.level && !spell.repeat && turn.slotUsed)
+  if (spell.level && !spell.repeat && !(spell.freeInitiate && level === 1) && turn.slotUsed)
     return 'One spell slot per turn. You can still use a cantrip if you have an action.';
   if (!spell.slots.includes(level))
     return spell.slots.length && spell.level
@@ -163,6 +164,64 @@ function specialOrder(
             payload: { characterId: turn.creatureId, turnId: turn.turnId, action, ...extra },
           },
         };
+  const escape =
+    /^(?:escape|break free (?:from|of)) (?:the )?grapple(?: (?:with|using) (athletics|acrobatics))?$/.exec(
+      line,
+    );
+  if (escape)
+    return escape[1]
+      ? send('escape', { detail: escape[1] })
+      : wait('Choose Athletics or Acrobatics to escape.');
+  const tactic = /^(?:use (?:the )?)?(search|study|utilize|influence)(?: action)?(?: (.+))?$/.exec(
+    line,
+  );
+  const utility =
+    /^(?:cast|use) (?:my )?(mage hand|minor illusion|thaumaturgy|light)(?: (.+))?$/.exec(line);
+  if (tactic || utility) {
+    if (!turn?.yours || fight.roll)
+      return wait(fight.roll ? 'Finish the pending roll first.' : 'Wait for your turn.');
+    if (turn.actionUsed) return wait('Action spent.');
+    const detail = (tactic ?? utility)![2];
+    if (!detail || detail.length > 120 || /\b(?:and|also)\b/.test(detail))
+      return wait('Describe one action in up to 120 characters.');
+    if (utility) {
+      const spells =
+        fight.spells?.filter((s) => s.kind === 'ruling' && s.name.toLowerCase() === utility[1]) ??
+        [];
+      const spell = spells[0];
+      if (!spell || spells.length !== 1)
+        return wait('Choose a prepared cantrip in your Spellbook.');
+      const problem = spellProblem(spell, turn, 0);
+      return problem
+        ? wait(problem)
+        : send('cast', { spellId: spell.id, source: spell.source, level: 0, detail });
+    }
+    if (tactic?.[1] === 'influence') {
+      const match = /^(?:the )?(?:slot |#)?(\d+|[\p{L}' -]+?) (?:to|by|with) (.+)$/u.exec(detail);
+      const targets = fight.combatants.filter((c, i) => {
+        const name = view.creatures.find((v) => v.entityId === c.creatureId)?.name.toLowerCase();
+        return (
+          c.status === 'fighting' &&
+          c.side === 'foes' &&
+          (String(i + 1) === match?.[1] ||
+            (name && match && (name === match[1] || name.endsWith(' ' + match[1]))))
+        );
+      });
+      if (!match || targets.length !== 1)
+        return wait('Name one target and request. Try “I influence slot 2 to surrender”.');
+      return send('influence', { targetId: targets[0]!.creatureId, detail: match[3]! });
+    }
+    if (tactic?.[1] === 'utilize') {
+      const match = /^(?:the )?(.+?) to (.+)$/.exec(detail);
+      const objects = view.objects.filter((o) => o.name.toLowerCase() === match?.[1]);
+      if (!match || objects.length !== 1)
+        return wait(
+          'Name one visible object and what to do. Try “I utilize the lever to open the door”.',
+        );
+      return send('utilize', { targetId: objects[0]!.id, detail: match[2]! });
+    }
+    return send(tactic?.[1] === 'search' ? 'search' : 'study', { detail });
+  }
   if (Object.hasOwn(simpleActions, line)) return send(simpleActions[line]!);
   if (/^(?:use |cast |enable |disable )shield$/.test(line)) {
     if (!fight.spells?.some((s) => s.kind === 'shield')) return wait('Shield is not prepared.');
@@ -178,12 +237,17 @@ function specialOrder(
   }
   if (/^(?:bonus (?:action )?)?hide$/.test(line))
     return send('hide', { bonus: line.startsWith('bonus') });
-  const ready = /^ready (?:an? )?(?:attack(?: with )?)?(?:my )?([\p{L} -]+)?$/u.exec(line);
+  const counter = / (?:in response to an attack|against an attack|to counterattack)$/.test(line);
+  const ready = /^ready (?:an? )?(?:attack(?: with )?)?(?:my )?([\p{L} -]+)?$/u.exec(
+    line.replace(/ (?:in response to an attack|against an attack|to counterattack)$/, ''),
+  );
   if (ready) {
     const weapon = fight.attacks.find((a) =>
       ready[1] ? a.name.toLowerCase() === ready[1] : a.attackId === selected,
     );
-    return weapon ? send('ready', { detail: weapon.attackId }) : wait('Choose a weapon to ready.');
+    return weapon
+      ? send(counter ? 'ready-counter' : 'ready', { detail: weapon.attackId })
+      : wait('Choose a weapon to ready.');
   }
   const area =
     /^(?:cast|use) thunderwave(?: (?:to the |toward the |facing )?(north|south|east|west))(?: at level (\d))?$/.exec(
@@ -252,15 +316,30 @@ function actionOrder(
   // Direct orders only. Questions and conditional plans stay with Aldric.
   if (
     /[?"“”]|\b(if|when|unless|then|after|before|and|or|not|without|until|instead|might|would|could)\b/.test(
-      line,
+      line.replace(/^((?:cast|casting|use) (?:my )?protection from evil) and good\b/, '$1 good'),
     )
   )
     return;
+  const guidance =
+    /^(?:cast|casting|use) (?:my )?guidance(?: (?:for |with )?([a-z ]+?))? (?:on|at) (.+?)(?: (?:for|with) ([a-z ]+))?$/.exec(
+      line,
+    );
+  const skill =
+    guidance &&
+    SkillSchema.options.find((s) => skillName(s).toLowerCase() === (guidance[1] ?? guidance[3]));
+  if (guidance && skill && !(guidance[1] && guidance[3])) line = 'cast guidance on ' + guidance[2];
+  const cure =
+    /^(?:cast|casting|use) lesser restoration (?:to end )?(blinded|deafened|paralyzed|poisoned) (?:on|at) /.exec(
+      line,
+    )?.[1];
+  if (cure) line = line.replace(' ' + cure + ' ', ' ').replace(' to end on ', ' on ');
   const detail =
+    skill ||
+    cure ||
     /^(?:cast|use) (?:command|resistance) (halt|grovel|approach|flee|drop|acid|bludgeoning|cold|fire|lightning|necrotic|piercing|poison|radiant|slashing|thunder) (?:on|at) /.exec(
       line,
     )?.[1];
-  if (detail) line = line.replace(' ' + detail + ' ', ' ');
+  if (detail && !cure && !skill) line = line.replace(' ' + detail + ' ', ' ');
   const cast =
     /^(?:cast|casting|use) (?:my )?([\p{L} '-]+?)(?: (?:at|on|against|targeting|toward|towards) (?:the )?(?:(nearest|closest|closer) )?([\p{L}\d #·'-]+?))?(?: (?:at |using (?:a )?)?level (\d)(?: slot)?)?$/u.exec(
       line,
@@ -291,6 +370,10 @@ function actionOrder(
   if (tactic) {
     const action = tactic[2] as 'dash' | 'disengage' | 'dodge';
     const bonus = !!tactic[1];
+    if (action === 'dodge' && turn.speedFeet === 0)
+      return wait('Dodge gives no benefit at zero Speed.');
+    if (action === 'dash' && turn.speedFeet === 0)
+      return wait('Speed is zero. Dash cannot add movement.');
     if (bonus && (!turn.cunningAction || action === 'dodge'))
       return wait('Cunning Action is required for a bonus Dash or Disengage.');
     if (bonus ? turn.bonusUsed : turn.actionUsed)
@@ -305,6 +388,9 @@ function actionOrder(
   if (!spell && !help)
     return wait('That spell is not available here. Check the Spellbook for combat spells.');
   if (spells.length > 1) return wait('Choose the casting source in your Spellbook.');
+  if (spell?.unavailable) return wait(spell.unavailable);
+  if (spell?.id === 'guidance' && !skill)
+    return wait('Choose a skill. Try “I cast Guidance on myself for Perception”.');
   if (spell?.kind === 'shield')
     return wait('Use “Enable Shield” to react automatically when it will block a hit.');
   if (spell?.kind === 'cube') return wait('Choose north, south, east or west for Thunderwave.');
@@ -357,8 +443,15 @@ function actionOrder(
           feet !== undefined && feet > range
             ? label + ' reaches ' + range + ' ft. Target is ' + feet + ' ft away.'
             : spell?.targets && !spell.targets.includes(target.entityId)
-              ? 'Out of range or blocked.'
-              : undefined,
+              ? spell.cures
+                ? 'No condition to cure on that target.'
+                : 'Out of range or blocked.'
+              : spell?.cures &&
+                  (cure
+                    ? !spell.cures[target.entityId]?.includes(cure)
+                    : spell.cures[target.entityId]?.length !== 1)
+                ? 'Choose one condition to cure in the Spellbook.'
+                : undefined,
         command: spell
           ? castCommand(turn, spell, level, target.entityId, detail ? { detail } : {})
           : {
@@ -414,10 +507,14 @@ export function combatOrder(
     .replace(/[.!]$/, '')
     .replace(/’/g, "'")
     .replace(/^aldric,? (?:please )?/, '')
+    .replace(
+      /^(.*ready .+?) (?:when|after) (?:a foe attacks me|i(?: am|'m) attacked)$/,
+      '$1 to counterattack',
+    )
     .replace(/^i(?:'d| would) like to cast /, 'cast ')
     .replace(/^(.*?cast(?:ing)? .+?), targeting /, '$1 targeting ')
     .replace(
-      / (?:number |slot )?(one|two|three|four|five|six|seven|eight|nine)(?=$| at level )/g,
+      / (?:number |slot )?(one|two|three|four|five|six|seven|eight|nine)(?=$| at level | (?:to|by|with) )/g,
       (_, word: string) =>
         ' ' +
         (1 +
@@ -483,9 +580,10 @@ export function combatOrder(
   if (!turn?.yours) return wait('Wait for your turn.');
   const payload = { characterId: turn.creatureId, turnId: turn.turnId };
   if (end) return { kind: 'combat', label: 'End turn', command: { type: 'EndTurn', payload } };
+  if (dash && turn.speedFeet === 0) return wait('Speed is zero. Dash cannot add movement.');
   if (dash)
     return turn.actionUsed
-      ? wait('Action spent. Move or end your turn.')
+      ? wait('Action spent.')
       : { kind: 'combat', label: 'Dash', command: { type: 'CombatDash', payload } };
   if (!attack) return;
   const [, verb, nearest, subject, weapon] = attack;
@@ -699,6 +797,7 @@ export interface CombatantRow {
 export interface CombatModel {
   readonly encounter: ReadonlySignal<EncounterView | undefined>;
   readonly rows: ReadonlySignal<readonly CombatantRow[]>;
+  readonly objects: ReadonlySignal<PlayerView['objects']>;
   /** The line under the title: whose turn, or what everyone is waiting for. */
   readonly status: ReadonlySignal<string>;
   /** Your character whose turn it is, when it is your turn and nothing is waiting to be rolled. */
@@ -819,6 +918,7 @@ export function createCombatModel(deps: {
   return {
     encounter,
     rows,
+    objects: computed(() => view()?.objects ?? []),
     status,
     yourTurn,
     attackId,

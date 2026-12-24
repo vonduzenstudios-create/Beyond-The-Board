@@ -1,4 +1,5 @@
 import { cast } from './cast';
+import { tacticalRuling } from './tactical-ruling';
 import { tactics } from './tactics';
 import { combatLoadout } from '../combat-magic';
 import { creatureFootprint, distanceFeet } from '../knowledge';
@@ -221,6 +222,8 @@ export const combatAction: CommandDefinition<'CombatAction'> = {
         'not-your-turn',
         bonus ? 'Bonus Action already spent.' : 'Action already spent.',
       );
+    if (action === 'search' || action === 'study' || action === 'utilize' || action === 'influence')
+      return tacticalRuling(context, actor, action, p);
     if (prepared) return cast(context, actor, p, prepared);
     const cost = bonus ? ('bonus' as const) : ('action' as const);
     const base = { encounterId, creatureId: characterId, cost };

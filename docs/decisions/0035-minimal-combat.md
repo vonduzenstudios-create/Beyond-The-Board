@@ -163,3 +163,11 @@ Protocol 20 adds optional combat state and new actions. Use the same build for t
 The session computes the legal targets, including the effects of Steady Aim, from the current encounter. The player and Aldric receive only visible choices. The session rechecks declarations and clicks at the bound turn before a cost is committed. A miss leaves Sneak Attack available. The turn stores its use by attacker, so a readied attack on another turn gets a fresh check. A reaction never takes the acting creature’s action.
 
 A spell with several targets pays once after the entire selection is validated. Pending rolls store the assignment. Each saving throw advances the same journaled random sequence. Concentration and short effects expire by initiative or at encounter end. Aid and Mage Armor also affect later encounters on the same character. The campaign has no world clock to expire eight-hour effects yet.
+
+## Turn-bound rulings and combat choices (#148)
+
+Protocol 21 requires matching builds. The [coverage table](../RULES_COVERAGE.md#tactical-actions-and-prepared-spells-148-adr-0035) supersedes the earlier exclusions for these actions.
+
+The normal CombatAction handler checks control, turn, visibility, casting source and action availability. Search, Study, Influence, Utilize and four utility cantrips can then reserve the turn through the existing adjudication flow. The session records the validated choice on IntentDeclared. Free speech cannot set that field. Only Utilize can additionally request an environment change, restricted to its selected reachable object. No ruling can perform a scripted interaction in combat. A committed check pays once even if its result is interpreted later. Declining, cancelling before commitment and stale rulings preserve the action.
+
+The server also supplies current Speed separately from movement remaining, selects eligible cures, tracks Holy Water and the prepared Magic Initiate ward, and validates the cost and trail of a dragged target before taking reactions. Prepared spells with longer casting times explain that requirement in the Spellbook.

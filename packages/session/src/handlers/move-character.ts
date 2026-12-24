@@ -1,8 +1,9 @@
 import { activity, effectOn } from '../combat-tools';
-import { clearPath, encounterOnApproach, opportunityAttacks } from '../combat';
+import { clearPath, encounterOnApproach, opportunityAttacks, moveEvent } from '../combat';
 import { footprintCells, GRID_STEP_COST_FEET } from '@btb/rules';
 import {
   anchorCellAt,
+  canStep,
   cellKey,
   edgeKey,
   findPath,
@@ -173,7 +174,29 @@ function moveEvents(
       path = { cells: path.cells.slice(0, index + 1), costFeet: (index + 1) * GRID_STEP_COST_FEET };
     }
   }
-  if (effectOn(state, mover.entityId, 'prone')) path = { ...path, costFeet: path.costFeet * 2 };
+  // SRD 5.2.1 Grappled, Movable. One-cell targets follow in the vacated
+  // squares. Validate the entire trail before rolling any opportunity attacks.
+  const hold = state.encounter?.effects?.find(
+    (e) => e.kind === 'grapple' && e.creatureId === mover.entityId,
+  );
+  const dragged = hold && state.creatures[hold.targetId];
+  let multiplier = effectOn(state, mover.entityId, 'prone') ? 2 : 1;
+  if (dragged) {
+    const targetSize = requireTemplate(world, dragged.templateId).size;
+    const previous = creatureFootprint(world, dragged)[0]!;
+    if (
+      size !== 1 ||
+      footprintCells(targetSize) !== 1 ||
+      !canStep(known, previous, start) ||
+      path.cells.slice(0, -1).some((cell) => noStopping.has(cellKey(cell)))
+    )
+      return reject(
+        'unreachable',
+        'No clear trail to drag the target. Release the grapple to move alone.',
+      );
+    if (targetSize !== 'tiny') multiplier++;
+  }
+  path = { ...path, costFeet: path.costFeet * multiplier };
   const tooFar = combatMoveProblem(world, state, mover, path.costFeet, turnId);
   if (tooFar) return tooFar;
 
@@ -190,18 +213,16 @@ function moveEvents(
       steps--;
     if (!steps) return accept(...reactions.events);
     destination = path.cells[steps - 1]!;
-    path = { cells: path.cells.slice(0, steps), costFeet: steps * GRID_STEP_COST_FEET };
+    path = {
+      cells: path.cells.slice(0, steps),
+      costFeet: steps * GRID_STEP_COST_FEET * multiplier,
+    };
     allowStairs = false;
   }
   const to = positionForAnchor(destination, size, mover.position.y);
   const fromRegions = regionIdsOf(world, mover);
   const events: PendingEvent[] = [
     ...reactions.events,
-    ...(state.encounter?.effects?.some(
-      (e) => e.kind === 'grapple' && e.creatureId === mover.entityId,
-    )
-      ? [activity(state, mover.entityId, 'releases the grapple to move', { remove: ['grapple'] })]
-      : []),
     {
       type: 'CreatureMoved',
       payload: {
@@ -218,6 +239,7 @@ function moveEvents(
     },
   ];
 
+  if (dragged) events.push(moveEvent(world, state, dragged, [start, ...path.cells.slice(0, -1)]));
   if (
     effectOn(state, mover.entityId, 'hidden') &&
     path.cells.some((cell) => {

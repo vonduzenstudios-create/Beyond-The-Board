@@ -1,6 +1,7 @@
+import { tacticalRuling } from './tactical-ruling';
 import { applyPending } from '../adjudication/consequences';
 import type { CommandOf, CombatEffect } from '@btb/protocol';
-import { combatSpellRule, damageRequest } from '@btb/rules';
+import { combatSpellRule, damageRequest, SkillSchema, skillName } from '@btb/rules';
 import { creatureFootprint } from '../knowledge';
 import { activity, save } from '../combat-tools';
 import { attackRollRequest, moveEvent, rollDeadline } from '../combat';
@@ -10,11 +11,12 @@ import type { CreatureRecord } from '../state';
 import { accept, reject, type HandlerContext, type PendingEvent } from './types';
 
 export function cast(
-  { state, world, at }: HandlerContext,
+  context: HandlerContext,
   actor: CreatureRecord,
   p: CommandOf<'CombatAction'>['payload'],
   prepared: Prepared,
 ) {
+  const { state, world, at } = context;
   const { numbers } = prepared;
   const option = spellChoices(world, state, actor, prepared.option);
   const { id, bonus, repeat, source } = option;
@@ -23,23 +25,30 @@ export function cast(
     turn = encounter.turn!;
   const level = p.level ?? option.level;
   const invalid = (reason: string) => reject('not-now', reason);
+  if (option.unavailable) return invalid(option.unavailable);
   if (turn.surged && !bonus) return invalid('Action Surge cannot grant a Magic action.');
   if (id === 'shield') return invalid('Enable Shield as a Reaction in your Spellbook.');
   if (!!repeat !== !!p.repeat) return invalid('Select the current Spiritual Weapon option.');
   if (!option.slots.includes(level)) return invalid('No available spell slot at that level.');
-  if (!repeat && level && turn.slotUsed) return invalid('Only one spell slot per turn.');
+  const freeInitiate = option.freeInitiate && level === 1;
+  if (!repeat && !freeInitiate && level && turn.slotUsed)
+    return invalid('Only one spell slot per turn.');
+  if (id === 'light' || id === 'mage-hand' || id === 'thaumaturgy' || id === 'minor-illusion')
+    return tacticalRuling(context, actor, id, p);
   const rule = combatSpellRule(id, level, prepared.characterLevel)!;
   const base = { creatureId, round: encounter.round };
   const cost = bonus ? ('bonus' as const) : ('action' as const);
   const spend = {
     cost,
     casting: !repeat,
-    ...(!repeat && level ? { slot: level } : {}),
+    ...(freeInitiate ? { initiateSource: source } : !repeat && level ? { slot: level } : {}),
     breakConcentration: !!rule.concentration && !repeat,
   };
   const label = repeat
     ? 'moves Spiritual Weapon and attacks'
-    : 'casts ' + option.name + (level ? ' (level ' + level + ')' : '');
+    : 'casts ' +
+      option.name +
+      (freeInitiate ? ' (Magic Initiate · no slot)' : level ? ' (level ' + level + ')' : '');
   const events: PendingEvent[] = [];
   const dc = numbers.saveDc.total;
   if (option.kind === 'teleport') {
@@ -81,6 +90,45 @@ export function cast(
       : ids.length > (rule.limit ?? 1) || new Set(ids).size !== ids.length)
   )
     return invalid('Check the number of targets for this slot.');
+  if (id === 'lesser-restoration') {
+    const conditions = option.cures?.[targetId] ?? [];
+    const cure = p.detail ?? (conditions.length === 1 ? conditions[0] : undefined);
+    if (
+      !cure ||
+      !conditions.includes(cure) ||
+      (cure !== 'blinded' && cure !== 'deafened' && cure !== 'paralyzed' && cure !== 'poisoned')
+    )
+      return invalid('Choose one condition that the target has.');
+    return accept(
+      activity(state, creatureId, label + ' · ends ' + cure + ' on', { ...spend, targetId, cure }),
+    );
+  }
+  if (id === 'guidance' || id === 'protection-from-evil-and-good') {
+    const skill = SkillSchema.safeParse(p.detail);
+    if (id === 'guidance' && !skill.success) return invalid('Choose a skill for Guidance.');
+    const guidance = id === 'guidance' && skill.success ? skill.data : undefined;
+    const effect: CombatEffect = {
+      ...base,
+      targetId,
+      kind: id,
+      concentration: true,
+      duration: guidance ? 10 : 100,
+      ...(guidance ? { detail: guidance } : {}),
+    };
+    return accept(
+      activity(
+        state,
+        creatureId,
+        label + (guidance ? ' · ' + skillName(guidance) : ' · consumes Holy Water') + ' on',
+        {
+          ...spend,
+          targetId,
+          effect,
+          ...(!guidance ? { consumeHolyWater: true } : {}),
+        },
+      ),
+    );
+  }
   if (rule.mode === 'effect') {
     events.push(activity(state, creatureId, label, spend));
     for (const tid of ids) {

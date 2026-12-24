@@ -17,6 +17,7 @@ import type {
 import { stateValue } from './adventure-state';
 import { canSee, type RecordedEvent } from './audience';
 import {
+  combatSpeed,
   sneakDice,
   lightAttack,
   findAttack,
@@ -369,7 +370,11 @@ export function encounterView(
             .filter(
               (e) => e.targetId === c.creatureId && !['reaction', 'shield-auto'].includes(e.kind),
             )
-            .map((e) => e.kind.replaceAll('-', ' ')),
+            .map((e) =>
+              e.kind === 'guidance'
+                ? 'guidance · ' + e.detail?.replaceAll('-', ' ')
+                : e.kind.replaceAll('-', ' '),
+            ),
           ...(creature?.aid ? ['aid'] : []),
           ...(creature?.mageArmor ? ['mage armor'] : []),
         ],
@@ -390,6 +395,12 @@ export function encounterView(
             turnId: turn.turnId,
             creatureId: turn.creatureId,
             movementLeftFeet: turn.movementLeftFeet,
+            ...(turnCreature && loadout
+              ? {
+                  speedFeet: combatSpeed(world, state, turnCreature),
+                  canEscape: !!effectOn(state, turn.creatureId, 'grapple')?.dc,
+                }
+              : {}),
             actionUsed: turn.actionUsed,
             bonusUsed: turn.bonusUsed,
             slotUsed: turn.slotUsed,
