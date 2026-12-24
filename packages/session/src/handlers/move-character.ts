@@ -1,4 +1,4 @@
-import { encounterOnApproach } from '../combat';
+import { encounterOnApproach, opportunityAttacks } from '../combat';
 import { footprintCells, GRID_STEP_COST_FEET } from '@btb/rules';
 import {
   anchorCellAt,
@@ -175,9 +175,26 @@ function moveEvents(
   const tooFar = combatMoveProblem(world, state, mover, path.costFeet, turnId);
   if (tooFar) return tooFar;
 
+  const reactions = opportunityAttacks(world, state, mover, path.cells);
+  if (reactions.steps < path.cells.length) {
+    let steps = reactions.steps;
+    while (
+      steps &&
+      creatureFootprint(world, {
+        ...mover,
+        position: positionForAnchor(path.cells[steps - 1]!, size, mover.position.y),
+      }).some((c) => noStopping.has(cellKey(c)))
+    )
+      steps--;
+    if (!steps) return accept(...reactions.events);
+    destination = path.cells[steps - 1]!;
+    path = { cells: path.cells.slice(0, steps), costFeet: steps * GRID_STEP_COST_FEET };
+    allowStairs = false;
+  }
   const to = positionForAnchor(destination, size, mover.position.y);
   const fromRegions = regionIdsOf(world, mover);
   const events: PendingEvent[] = [
+    ...reactions.events,
     {
       type: 'CreatureMoved',
       payload: {

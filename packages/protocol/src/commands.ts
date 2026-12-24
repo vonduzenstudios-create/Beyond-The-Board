@@ -326,6 +326,19 @@ export const StartEncounterCommandSchema = command(
  * fight. A choice sent for an earlier turn, or an earlier fight, is refused (ADR 0035).
  */
 const CombatTurnIdSchema = z.number().int().positive();
+export const CombatActionCommandSchema = command(
+  'CombatAction',
+  z.object({
+    characterId: ContentIdSchema,
+    turnId: CombatTurnIdSchema,
+    action: z.enum(['cast', 'dodge', 'help', 'disengage', 'dash']),
+    targetId: ContentIdSchema.optional(),
+    bonus: z.boolean().optional(),
+    spellId: ContentIdSchema.optional(),
+    source: z.string().max(256).optional(),
+    level: z.number().int().min(0).max(9).optional(),
+  }),
+);
 
 /**
  * The Attack action on your turn (`turnId` = the current turn), or outside a fight an attack on a
@@ -405,6 +418,7 @@ export const CommandSchema = z.discriminatedUnion('type', [
   StartEncounterCommandSchema,
   CombatAttackCommandSchema,
   CombatDashCommandSchema,
+  CombatActionCommandSchema,
   EndTurnCommandSchema,
   RollCombatCommandSchema,
   EndEncounterCommandSchema,

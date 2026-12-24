@@ -251,7 +251,8 @@ function Rest({ details }: { readonly details: CharacterDetails }) {
           <SpellList title="Prepared" spells={source.prepared} />
           {source.spellbook && <SpellList title="Spellbook" spells={source.spellbook} />}
           <p class="play__small">
-            Use Spells to draft a request for the GM and track slots manually.
+            In combat, choose a spell and target in Spellbook. Slots are spent automatically.
+            Outside combat, draft a request under Spells and track slots manually.
           </p>
         </Section>
       ))}

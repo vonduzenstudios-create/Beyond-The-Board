@@ -1,7 +1,8 @@
-import type { PlayerView } from '@btb/protocol';
+import { combatSpellRule } from '@btb/rules';
+import type { PlayerView, CombatSpell } from '@btb/protocol';
 import { useEffect, useState } from 'preact/hooks';
 import { signed, type CharacterSheet } from '../view-models/character';
-import { reachHint, type CombatModel } from '../view-models/combat';
+import { reachHint, castCommand, spellProblem, type CombatModel } from '../view-models/combat';
 import type { HandoutReader } from '../view-models/adventure';
 import { currentRegion, type PlayModel } from '../view-models/play';
 import { ResourceTrackerView } from './ResourceTrackerView';
@@ -147,6 +148,23 @@ export function AdventureTools({ view, play, character, handouts, combat }: Prop
                 ))}
             </>
           )}
+          {tab === 'Spellbook' &&
+            combat &&
+            combat.yourTurn.value &&
+            !!view.encounter?.spells?.length && (
+              <section aria-label="Combat spells">
+                <h3>Combat spells</h3>
+                <p>Select a spell, then a target. Casting spends the slot automatically.</p>
+                {view.encounter.spells.map((spell) => (
+                  <SpellRow
+                    key={view.encounter!.turn!.turnId + ':' + spell.source + ':' + spell.id}
+                    spell={spell}
+                    combat={combat}
+                    close={() => setTab('')}
+                  />
+                ))}
+              </section>
+            )}
           {tab === 'Spellbook' && combat && <AttackBook combat={combat} close={() => setTab('')} />}
           {(tab === 'Spells' || tab === 'Spellbook') && !!details?.spellcasting.length && (
             <>
@@ -156,7 +174,7 @@ export function AdventureTools({ view, play, character, handouts, combat }: Prop
               )}
               <p>
                 {fighting
-                  ? 'Spell casting is not available in combat yet.'
+                  ? 'Your full spell list is below. Only combat spells above can be cast here.'
                   : 'Draft a spell, add a target, then send it to the GM. Record any slot spent after the ruling.'}
               </p>
               {details?.spellcasting.map((s) => (
@@ -270,13 +288,104 @@ export function AdventureTools({ view, play, character, handouts, combat }: Prop
   );
 }
 
+function SpellRow({
+  combat,
+  spell,
+  close,
+}: {
+  combat: CombatModel;
+  spell: CombatSpell;
+  close: () => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [selected, setSelected] = useState(spell.level);
+  const turn = combat.encounter.value!.turn!;
+  const levels = spell.slots;
+  const level = levels.includes(selected) ? selected : (levels[0] ?? spell.level);
+  const problem = spellProblem(spell, turn, level);
+  const summary =
+    level === spell.level ? spell.summary : combatSpellRule(spell.id, level, 1)?.summary;
+  return (
+    <div class="combat__weapon">
+      <div class="play__chips">
+        <button
+          type="button"
+          class="chip"
+          aria-expanded={open}
+          disabled={!!problem}
+          onClick={() => setOpen(!open)}
+        >
+          {spell.name}
+        </button>
+        {spell.level === 0 ? (
+          'Cantrip'
+        ) : levels.length ? (
+          <select
+            aria-label={spell.name + ' slot'}
+            value={level}
+            onChange={(e) => setSelected(Number(e.currentTarget.value))}
+          >
+            {levels.map((n) => (
+              <option key={n} value={n}>
+                Level {n}
+              </option>
+            ))}
+          </select>
+        ) : (
+          'Out of slots'
+        )}
+        <small>
+          {spell.bonus ? 'Bonus Action' : 'Action'} · {spell.rangeFeet} ft
+        </small>
+      </div>
+      <small>
+        {summary}
+        {problem ? ' · ' + problem : ''}
+      </small>
+      {open && !problem && (
+        <div class="play__chips" role="group" aria-label={spell.name + ' targets'}>
+          {combat.rows.value.map((row, i) => {
+            if (
+              row.side !== (spell.healing ? 'party' : 'foes') ||
+              row.status === 'fled' ||
+              (!spell.healing && row.status !== 'fighting')
+            )
+              return null;
+            const far = spell.targets
+              ? !spell.targets.includes(row.creatureId)
+              : row.feet !== undefined && row.feet > spell.rangeFeet;
+            const label =
+              row.name + ' · ' + (i + 1) + (row.feet !== undefined ? ' · ' + row.feet + ' ft' : '');
+            return (
+              <button
+                type="button"
+                key={row.creatureId}
+                class="chip chip--target"
+                disabled={far}
+                aria-label={'Cast ' + spell.name + ' on ' + label}
+                onClick={() => {
+                  combat.act(castCommand(turn, spell, level, row.creatureId));
+                  close();
+                }}
+              >
+                {label}
+                {far ? ' · Out of range or blocked' : ''}
+              </button>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
+
 /** Only attacks the session actually offers are actionable here. No local
  * rolls, slot spending or guesses based on names on the character sheet. */
 function AttackBook({ combat, close }: { combat: CombatModel; close: () => void }) {
   const encounter = combat.encounter.value;
   if (!encounter) return null;
   if (!combat.yourTurn.value) return <p>{combat.status.value}</p>;
-  if (encounter.turn?.actionUsed) return <p>Action spent. Move or end your turn.</p>;
+  if (encounter.turn?.actionUsed) return <p>Action spent.</p>;
   return (
     <section aria-label="Weapon attacks">
       <h3>Weapon attacks</h3>

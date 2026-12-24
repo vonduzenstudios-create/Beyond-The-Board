@@ -40,7 +40,23 @@ export function CombatPanel({
   const attack = order?.command?.type === 'CombatAttack' ? order.command : undefined;
   const chosen = order?.fixedWeapon ?? combat.attackId.value;
   const weapon = encounter.attacks.find((a) => a.attackId === chosen);
-  const canAttack = !!yourTurn && !turn?.actionUsed;
+  const actionOrder =
+    order?.command?.type === 'CombatAction' || order?.choices?.[0]?.command.type === 'CombatAction';
+  const selectedCommand = order?.command ?? order?.choices?.[0]?.command;
+  const actionKind =
+    selectedCommand?.type === 'CombatAction' ? selectedCommand.payload.action : undefined;
+  const canAttack = !!yourTurn && !turn?.actionUsed && !actionOrder;
+  const tactic = (
+    action: 'dodge' | 'disengage' | 'dash' | 'help',
+    bonus = false,
+    targetId?: string,
+  ) => {
+    if (turn)
+      combat.act({
+        type: 'CombatAction',
+        payload: { characterId: turn.creatureId, turnId: turn.turnId, action, bonus, targetId },
+      });
+  };
   return (
     <>
       <section class="combat combat--active" aria-labelledby="combat-title">
@@ -61,6 +77,8 @@ export function CombatPanel({
           <p class="combat__status" role="status" aria-live="polite">
             <strong>{turn?.movementLeftFeet} ft left</strong> ·{' '}
             {turn?.actionUsed ? 'Action spent' : 'Action ready'}
+            {turn?.bonusUsed ? ' · Bonus spent' : ''}
+            {turn?.disengaged ? ' · Disengaged' : ''}
             {canAttack && weapon ? ' · ' + weapon.name : ''}
           </p>
         )}
@@ -103,7 +121,21 @@ export function CombatPanel({
                   {row.feet !== undefined && row.status === 'fighting' && ' · ' + row.feet + ' ft'}
                   {row.armorClass !== undefined && ` · AC ${row.armorClass}`}
                 </span>
-                {yourTurn && row.side === 'foes' && row.status === 'fighting' && (
+                {yourTurn &&
+                  actionOrder &&
+                  (choice ||
+                    (order?.command?.type === 'CombatAction' &&
+                      order.command.payload.targetId === row.creatureId)) && (
+                    <button
+                      type="button"
+                      class="chip chip--target"
+                      disabled={!!choice?.problem}
+                      onClick={() => play.declare(choice)}
+                    >
+                      {choice?.problem ? 'Too far' : actionKind === 'help' ? 'Help' : 'Cast'}
+                    </button>
+                  )}
+                {yourTurn && !actionOrder && row.side === 'foes' && row.status === 'fighting' && (
                   <button
                     type="button"
                     class="chip chip--target"
@@ -152,13 +184,80 @@ export function CombatPanel({
               ))}
             </div>
           )}
+          {turn && (
+            <div class="play__chips" role="group" aria-label="Combat actions">
+              {!turn.actionUsed && (
+                <>
+                  <button
+                    type="button"
+                    class="chip"
+                    title="Visible attackers have Disadvantage until your next turn"
+                    onClick={() => tactic('dodge')}
+                  >
+                    Dodge
+                  </button>
+                  {!turn.disengaged && (
+                    <button
+                      type="button"
+                      class="chip"
+                      title="Move without provoking Opportunity Attacks this turn"
+                      onClick={() => tactic('disengage')}
+                    >
+                      Disengage
+                    </button>
+                  )}
+                  {combat.rows.value.some(
+                    (r) => r.side === 'party' && !r.active && r.status === 'fighting',
+                  ) && (
+                    <details>
+                      <summary>Help</summary>
+                      <p>Distract a foe within 5 ft for an ally’s next attack.</p>
+                      {combat.rows.value.map(
+                        (r, i) =>
+                          r.side === 'foes' &&
+                          r.status === 'fighting' && (
+                            <button
+                              type="button"
+                              class="chip"
+                              key={r.creatureId}
+                              disabled={(r.feet ?? 0) > 5}
+                              onClick={() => tactic('help', false, r.creatureId)}
+                            >
+                              {r.name} · {i + 1}
+                            </button>
+                          ),
+                      )}
+                    </details>
+                  )}
+                </>
+              )}
+              {turn.cunningAction && !turn.bonusUsed && (
+                <>
+                  <button type="button" class="chip" onClick={() => tactic('dash', true)}>
+                    Bonus Dash
+                  </button>
+                  {!turn.disengaged && (
+                    <button type="button" class="chip" onClick={() => tactic('disengage', true)}>
+                      Bonus Disengage
+                    </button>
+                  )}
+                </>
+              )}
+            </div>
+          )}
           <div class="combat__buttons">
             <p class="combat__hint">
-              {turn?.actionUsed
-                ? 'Move or end your turn.'
-                : order?.fixedWeapon
-                  ? 'Edit your order to change weapons.'
-                  : 'Pick a weapon, then Attack beside a foe.'}
+              {actionOrder
+                ? order?.label
+                : encounter.spells?.some((s) =>
+                      s.bonus ? !turn?.bonusUsed && !turn?.slotUsed : !turn?.actionUsed,
+                    )
+                  ? 'Open Spellbook or type “I cast … on …”.'
+                  : turn?.actionUsed
+                    ? 'Move or end your turn.'
+                    : order?.fixedWeapon
+                      ? 'Edit your order to change weapons.'
+                      : 'Pick a weapon, then Attack beside a foe.'}
             </p>
             <button
               type="button"
@@ -179,8 +278,8 @@ export function CombatPanel({
         <details class="combat__footer">
           <summary>Combat rules &amp; host controls</summary>
           <p class="combat__rules">
-            Attack and Dash are available. Spells, reactions, conditions and death saves are not
-            supported yet.
+            Use the Spellbook for attacks and available spells. Leaving melee reach can provoke an
+            Opportunity Attack. Disengage to move safely. Death saves are not supported yet.
           </p>
           <button
             type="button"

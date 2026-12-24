@@ -23,6 +23,7 @@ export const combatTerms = {
   knockout:
     /\b(?:non[ -]?lethal(?:ly)?|knockout|knock (?:out|(?:it|them|him|her|(?:an?|the) [\w -]+) out))\b/i,
   surrender: /\b(?:surrender(?:ing)?|call a truce)\b/i,
+  magic: /\b(?:spells?|spellcasting|cantrips?|cast|casting|spellbook)\b/i,
   dodge: /\bdodge\b/i,
   ready: actionQuestion('ready'),
   help: actionQuestion('help'),
@@ -31,7 +32,7 @@ export const combatTerms = {
 
 const startsQuestion =
   /^(?:can|may|could|would|should|does|do|did|is|are|why|when|which|how|what|whose|have|will|explain|remind me)\b/;
-const addressedToGM = /^(?:gm|dm|game master)[,\s:]+/;
+const addressedToGM = /^(?:gm|dm|game master|aldric)[,\s:]+/;
 
 /** Short follow-ups that refer to the player's last attack this turn. */
 export const attackResultQuestion =

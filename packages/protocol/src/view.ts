@@ -20,6 +20,7 @@ import { z } from 'zod';
 import { AdjudicationIdSchema, AdjudicationStatusSchema, QueueIdSchema } from './adjudication';
 import {
   AttackOptionSchema,
+  CombatSpellSchema,
   CombatDiceSchema,
   CombatSideSchema,
   EncounterOutcomeSchema,
@@ -227,6 +228,12 @@ export const TranscriptItemSchema = z.discriminatedUnion('kind', [
     critical: z.boolean(),
   }),
   z.object({
+    kind: z.literal('combat-action'),
+    creatureId: ContentIdSchema,
+    label: z.string(),
+    targetId: ContentIdSchema.optional(),
+  }),
+  z.object({
     kind: z.literal('damage'),
     attackerId: ContentIdSchema,
     targetId: ContentIdSchema,
@@ -268,6 +275,10 @@ export const EncounterViewSchema = z.object({
       creatureId: ContentIdSchema,
       movementLeftFeet: z.number().int().nonnegative(),
       actionUsed: z.boolean(),
+      bonusUsed: z.boolean().optional(),
+      slotUsed: z.boolean().optional(),
+      disengaged: z.boolean().optional(),
+      cunningAction: z.boolean().optional(),
       /** True when you control the creature whose turn it is. */
       yours: z.boolean(),
     })
@@ -275,6 +286,7 @@ export const EncounterViewSchema = z.object({
   roll: PendingCombatRollSchema.extend({ yours: z.boolean() }).nullable(),
   /** The attacks of the character whose turn it is, when it is yours. */
   attacks: z.array(AttackOptionSchema),
+  spells: z.array(CombatSpellSchema).optional(),
 });
 export type EncounterView = z.infer<typeof EncounterViewSchema>;
 

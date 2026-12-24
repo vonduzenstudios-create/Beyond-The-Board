@@ -1001,6 +1001,7 @@ export function createPlayModel(deps: PlayDeps): PlayModel {
         case 'encounter':
         case 'initiative':
         case 'attack':
+        case 'combat-action':
         case 'damage':
         case 'fled':
           entries.push({
@@ -1188,7 +1189,7 @@ export function createPlayModel(deps: PlayDeps): PlayModel {
           else ui.notify('Choose a target matching your attack.');
           return;
         }
-        if (order.command?.type === 'CombatAttack') {
+        if (order.command?.type === 'CombatAttack' || order.command?.type === 'CombatAction') {
           if (order.command.payload.targetId === targetId) model.declare();
           else ui.notify('Choose the target named in your attack.');
           return;

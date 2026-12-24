@@ -11,7 +11,28 @@ export type CombatSide = z.infer<typeof CombatSideSchema>;
 
 export const CombatRollIdSchema = z.number().int().positive();
 
-export const CombatRollKindSchema = z.enum(['initiative', 'attack', 'damage']);
+export const CombatRollKindSchema = z.enum(['initiative', 'attack', 'damage', 'healing']);
+
+export const CombatSpellSchema = z.object({
+  id: ContentIdSchema,
+  name: z.string(),
+  source: z.string(),
+  level: z.number().int(),
+  slots: z.array(z.number().int()),
+  rangeFeet: z.number().int(),
+  bonus: z.boolean(),
+  healing: z.boolean(),
+  summary: z.string(),
+  targets: z.array(ContentIdSchema).optional(),
+});
+export type CombatSpell = z.infer<typeof CombatSpellSchema>;
+
+export const CombatEffectSchema = z.object({
+  kind: z.enum(['dodge', 'help', 'guiding-bolt', 'ray-of-frost', 'reaction']),
+  creatureId: ContentIdSchema,
+  targetId: ContentIdSchema,
+  round: z.number().int(),
+});
 export type CombatRollKind = z.infer<typeof CombatRollKindSchema>;
 
 export const EncounterOutcomeSchema = z.enum([
@@ -44,6 +65,16 @@ export const PendingCombatRollSchema = z.object({
   targetId: ContentIdSchema.optional(),
   attackId: ContentIdSchema.optional(),
   attackName: z.string().optional(),
+  /** Server-selected prepared source, paid level and remaining attacks against this target. */
+  spell: z
+    .object({
+      source: z.string(),
+      level: z.number().int(),
+      rays: z.number().int(),
+      potent: z.boolean().optional(),
+      half: z.boolean().optional(),
+    })
+    .optional(),
   critical: z.boolean().optional(),
   request: DiceRequestSchema,
   /** When the system rolls it virtually; null when the campaign sets no roll timeout. */

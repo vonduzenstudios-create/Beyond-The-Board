@@ -2,6 +2,7 @@ import { SHORTHAND_OBJECTIVE_ID } from '@btb/content';
 import type { GameEvent, GameEventOf, Holder } from '@btb/protocol';
 import {
   CHRONICLE_KEPT,
+  effectsAtTurn,
   emptyKnowledge,
   holderKey,
   MEMORY_KEPT,
@@ -14,7 +15,7 @@ import {
   type KnowledgeRecord,
   type SessionState,
 } from './state';
-import { isEmptyExpended, withExpended } from './resources';
+import { expendedOf, isEmptyExpended, withExpended } from './resources';
 
 /**
  * Applies a committed event to state. Pure and total: every event type has exactly one case, and
@@ -360,6 +361,7 @@ export function applyEvent(state: SessionState, event: GameEvent): SessionState 
       return withEncounter(next, (encounter) => ({
         ...encounter,
         round: p.round,
+        effects: effectsAtTurn(encounter, p.creatureId, p.round),
         turn: {
           turnId: event.seq,
           creatureId: p.creatureId,
@@ -369,6 +371,84 @@ export function applyEvent(state: SessionState, event: GameEvent): SessionState 
         // A new turn ends anything the last one left waiting (ADR 0035).
         roll: null,
       }));
+    }
+    case 'CombatActionTaken': {
+      const p = event.payload;
+      const actor = next.creatures[p.creatureId]!;
+      const slot = { kind: 'spell-slot' as const, level: p.slot ?? 0 };
+      const paid = p.slot
+        ? {
+            ...next,
+            creatures: {
+              ...next.creatures,
+              [p.creatureId]: {
+                ...actor,
+                rev: actor.rev + 1,
+                expended: withExpended(actor.expended, slot, expendedOf(actor.expended, slot) + 1),
+              },
+            },
+          }
+        : next;
+      return withTranscript(
+        withEncounter(paid, (encounter) => ({
+          ...encounter,
+          effects: p.effect ? [...(encounter.effects ?? []), p.effect] : encounter.effects,
+          turn:
+            encounter.turn && p.cost !== 'reaction'
+              ? {
+                  ...encounter.turn,
+                  ...(p.cost === 'bonus' ? { bonusUsed: true } : { actionUsed: true }),
+                  ...(p.slot ? { slotUsed: true } : {}),
+                  ...(p.disengaged ? { disengaged: true } : {}),
+                  ...(p.movementFeet !== undefined ? { movementLeftFeet: p.movementFeet } : {}),
+                }
+              : encounter.turn,
+        })),
+        {
+          seq: event.seq,
+          holder: { kind: 'party' },
+          item: {
+            kind: 'combat-action',
+            creatureId: p.creatureId,
+            label: p.label,
+            targetId: p.targetId,
+          },
+        },
+      );
+    }
+    case 'CombatHealing': {
+      const p = event.payload;
+      const target = next.creatures[p.targetId]!;
+      const { expended: old, ...rest } = target;
+      const expended = withExpended(old, { kind: 'hit-points' }, p.hitPointsLost);
+      return withTranscript(
+        withEncounter(
+          {
+            ...next,
+            creatures: {
+              ...next.creatures,
+              [p.targetId]: {
+                ...rest,
+                rev: target.rev + 1,
+                ...(isEmptyExpended(expended) ? {} : { expended }),
+              },
+            },
+          },
+          (encounter) => ({
+            ...encounter,
+            roll: settled(encounter.roll, 'healing', p.creatureId),
+          }),
+        ),
+        {
+          seq: event.seq,
+          holder: { kind: 'party' },
+          item: {
+            kind: 'combat-action',
+            creatureId: p.targetId,
+            label: 'regains ' + p.amount + ' HP (rolled ' + p.total + ')',
+          },
+        },
+      );
     }
     case 'CombatDashed': {
       const p = event.payload;
@@ -385,6 +465,7 @@ export function applyEvent(state: SessionState, event: GameEvent): SessionState 
         attackerId,
         targetId,
         attackId: _attack,
+        effect,
         attackName,
         edge,
         armorClass,
@@ -399,6 +480,14 @@ export function applyEvent(state: SessionState, event: GameEvent): SessionState 
         withEncounter(next, (encounter) => ({
           ...encounter,
           roll: settled(encounter.roll, 'attack', attackerId),
+          effects: [
+            ...(encounter.effects ?? []).filter(
+              (e) =>
+                e.targetId !== targetId ||
+                !(e.kind === 'guiding-bolt' || (e.kind === 'help' && e.creatureId !== attackerId)),
+            ),
+            ...(effect ? [effect] : []),
+          ],
           turn:
             encounter.turn?.creatureId === attackerId
               ? { ...encounter.turn, actionUsed: true }

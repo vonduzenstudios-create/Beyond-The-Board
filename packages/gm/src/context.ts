@@ -702,6 +702,39 @@ export function combatScene(world: SessionWorld, state: SessionState, record: Ad
             actorTurn: acting,
             movementLeftFeet: turn.movementLeftFeet,
             actionUsed: turn.actionUsed,
+            ...(acting
+              ? {
+                  bonusUsed: !!turn.bonusUsed,
+                  slotUsed: !!turn.slotUsed,
+                  disengaged: !!turn.disengaged,
+                  cunningAction: !!turn.cunningAction,
+                  spells: (view.spells ?? [])
+                    .filter(
+                      (s) =>
+                        (s.bonus ? !turn.bonusUsed : !turn.actionUsed) &&
+                        (!s.level || (!turn.slotUsed && s.slots.length > 0)),
+                    )
+                    .map(
+                      ({ name: spellName, level, slots, rangeFeet, bonus, summary, targets }) => ({
+                        name: spellName,
+                        targets: targets?.map((id) => {
+                          const slot = view.combatants.findIndex((c) => c.creatureId === id) + 1;
+                          const who = id === actorId ? 'myself' : 'slot ' + slot;
+                          const upcast = slots.includes(level) ? '' : ' at level ' + slots[0];
+                          return {
+                            name: name(id),
+                            declaration: 'I cast ' + spellName + ' on ' + who + upcast + '.',
+                          };
+                        }),
+                        level,
+                        slots,
+                        rangeFeet,
+                        bonus,
+                        summary,
+                      }),
+                    ),
+                }
+              : {}),
           }
         : null,
       attacks:

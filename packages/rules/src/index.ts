@@ -16,3 +16,4 @@ export * from './languages';
 export * from './weapons';
 export * from './spells';
 export * from './combat';
+export * from './combat-magic';

@@ -147,3 +147,11 @@ traversed path for position, distance, room entry, discovery, followers and
 progress. Initiative then uses the existing visible, active foes and the ordinary
 turn rules. The unused path is discarded. An approach with no eligible encounter
 remains ordinary movement. Both legs of a stair move use the same turn budget.
+
+## Combat spellcasting and actions (#144)
+
+A player can now cast the prepared spells in the [coverage table](../RULES_COVERAGE.md#combat-casting-and-actions-144-adr-0035), Dodge, Disengage or Help an ally attack. Cunning Action also allows a bonus Dash or Disengage. This supersedes the earlier exclusions for those actions. Protocol 19 requires a matching host and client.
+
+The Spellbook and direct player declarations send the same turn-bound command. Only the controlling player receives the casting options. The session checks the character build, turn, resources, visible target and geometry before committing the cost. A failed save or a missed attack does not refund a slot. Pending rolls preserve the paid level, casting source and remaining rays. Timed effects belong to this encounter. Spell use and healing update the existing resource ledger. Manual corrections remain available under ADR 0032.
+
+The game checks each step out of a visible foe’s melee reach. A foe may attack once before its next turn. Disengage protects the mover for this turn. A hit that drops the mover stops the path. Player reactions, split targets, unlisted spells and actions remain outside this implementation.

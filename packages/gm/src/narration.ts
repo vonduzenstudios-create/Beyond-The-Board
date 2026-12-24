@@ -1,5 +1,5 @@
 import type { GameEvent, Holder } from '@btb/protocol';
-import { attackResultQuestion, isCombatQuestion, isLeadQuestion } from '@btb/core';
+import { combatTerms, attackResultQuestion, isCombatQuestion, isLeadQuestion } from '@btb/core';
 import { adventurePrimer, npcTopic, SHORTHAND_OBJECTIVE_ID } from '@btb/content';
 import {
   ABILITY_NAMES,
@@ -1096,6 +1096,25 @@ export function combatGuidance(context: NarrationContext): string | undefined {
     .join(' ');
   const turn = combat.turn;
   const facts: string[] = rules ? [rules] : [];
+  if (turn?.actorTurn && turn.spells?.length && combatTerms.magic.test(context.intent.text)) {
+    facts.push(
+      'Available in Spellbook — ' +
+        turn.spells
+          .map(
+            (s) =>
+              s.name + ' (' + (s.bonus ? 'Bonus Action' : 'Action') + ', ' + s.rangeFeet + ' ft)',
+          )
+          .join(', ') +
+        '.',
+    );
+  }
+  const requestedSpell = turn?.spells?.find((s) =>
+    context.intent.text.toLowerCase().includes(s.name.toLowerCase()),
+  );
+  if (requestedSpell?.targets?.length) {
+    const orders = requestedSpell.targets.map((t) => t.name + ' — “' + t.declaration + '”');
+    facts.push('Type or dictate one of these, then press Enter. ' + orders.join(' '));
+  }
   const attack = combat.yourAttack;
   if (attack) {
     const result = !attack.hit ? 'missed' : attack.down ? 'hit and took the target down' : 'hit';
