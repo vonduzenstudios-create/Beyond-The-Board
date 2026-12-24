@@ -155,3 +155,11 @@ A player can now cast the prepared spells in the [coverage table](../RULES_COVER
 The Spellbook and direct player declarations send the same turn-bound command. Only the controlling player receives the casting options. The session checks the character build, turn, resources, visible target and geometry before committing the cost. A failed save or a missed attack does not refund a slot. Pending rolls preserve the paid level, casting source and remaining rays. Timed effects belong to this encounter. Spell use and healing update the existing resource ledger. Manual corrections remain available under ADR 0032.
 
 The game checks each step out of a visible foe’s melee reach. A foe may attack once before its next turn. Disengage protects the mover for this turn. A hit that drops the mover stops the path. Player reactions, split targets, unlisted spells and actions remain outside this implementation.
+
+## Class actions, tactical choices and spells (#146)
+
+Protocol 20 adds optional combat state and new actions. Use the same build for the host and client. This supersedes the earlier exclusions for the entries in [Combat extensions](../RULES_COVERAGE.md#combat-extensions-146-adr-0035).
+
+The session computes the legal targets, including the effects of Steady Aim, from the current encounter. The player and Aldric receive only visible choices. The session rechecks declarations and clicks at the bound turn before a cost is committed. A miss leaves Sneak Attack available. The turn stores its use by attacker, so a readied attack on another turn gets a fresh check. A reaction never takes the acting creature’s action.
+
+A spell with several targets pays once after the entire selection is validated. Pending rolls store the assignment. Each saving throw advances the same journaled random sequence. Concentration and short effects expire by initiative or at encounter end. Aid and Mage Armor also affect later encounters on the same character. The campaign has no world clock to expire eight-hour effects yet.

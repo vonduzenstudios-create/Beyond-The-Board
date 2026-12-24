@@ -145,6 +145,7 @@ export interface CharacterBuild {
     readonly source: GrantSource;
   }[];
   /** Weapon definition ids whose mastery properties the character can use (C3d), by answer key. */
+  readonly combatFeatures: ReadonlySet<Extract<Grant, { kind: 'combat-feature' }>['feature']>;
   readonly weaponMasteries: ReadonlyMap<string, GrantSource>;
   /**
    * The class features and subclass features that apply at the character's level, in level order,
@@ -245,6 +246,7 @@ class Builder {
   /** Every answer read for a choice point, by key, with fixed (preset) answers included. */
   readonly chosen = new Map<string, unknown>();
   readonly expertise = new Map<Skill, GrantSource>();
+  readonly combatFeatures = new Set<Extract<Grant, { kind: 'combat-feature' }>['feature']>();
   readonly weaponMasteries = new Map<string, GrantSource>();
   readonly features: CharacterBuild['features'][number][] = [];
   readonly coverage: string[] = [];
@@ -770,6 +772,9 @@ class Builder {
 
   applyGrant(grant: Grant, label: string, provenance: Provenance): void {
     switch (grant.kind) {
+      case 'combat-feature':
+        this.combatFeatures.add(grant.feature);
+        return;
       case 'initiative-bonus':
         this.contributions.push({
           target: 'initiative',
@@ -1091,6 +1096,7 @@ export function characterBuild(
     expertise: builder.expertise,
     weaponProficiencies: builder.weaponProficiencies,
     armorTraining: builder.armorTraining,
+    combatFeatures: builder.combatFeatures,
     weaponMasteries: builder.weaponMasteries,
     features: builder.features,
     resources: builder.resources,

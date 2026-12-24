@@ -52,6 +52,9 @@ export function combatLoadout(world: SessionWorld, actor: CreatureRecord) {
             source: source.key,
             slots: level ? slots.filter((n) => n >= level) : [0],
             rangeFeet: rule.rangeFeet,
+            ...(rule.kind ? { kind: rule.kind } : {}),
+            ...(rule.limit ? { limit: rule.limit } : {}),
+            ...(rule.concentration ? { concentration: true } : {}),
             bonus: !!rule.bonus,
             healing: rule.mode === 'healing',
             summary: rule.summary,
@@ -60,7 +63,18 @@ export function combatLoadout(world: SessionWorld, actor: CreatureRecord) {
       }
     }
   }
-  return { spells, cunningAction: feature('Cunning Action') };
+  const useCount = (resourceId: 'second-wind' | 'action-surge') => {
+    if (!build?.combatFeatures.has(resourceId)) return 0;
+    const max = resourceLimitsOf(world, actor)?.uses.find((r) => r.id === resourceId)?.uses ?? 0;
+    return Math.max(0, max - expendedOf(actor.expended, { kind: 'uses', resourceId }));
+  };
+  return {
+    secondWind: useCount('second-wind'),
+    actionSurge: useCount('action-surge'),
+    spells,
+    steadyAim: !!build?.combatFeatures.has('steady-aim'),
+    cunningAction: !!build?.combatFeatures.has('cunning-action'),
+  };
 }
 
 export function healingModifiers(prepared: Prepared, level: number): RollModifier[] {
@@ -78,7 +92,7 @@ export function spellAttack(prepared: Prepared, rule: SpellRule): CombatAttack {
   return {
     id,
     name,
-    type: 'ranged',
+    type: rule.kind === 'weapon' ? 'melee' : 'ranged',
     provenance: 'srd-5.2.1',
     edges: [],
     range: { normal: rule.rangeFeet, long: rule.rangeFeet },
@@ -87,9 +101,12 @@ export function spellAttack(prepared: Prepared, rule: SpellRule): CombatAttack {
       kind: 'dice',
       type: rule.type,
       dice: rule.dice,
-      modifier: rule.extra
-        ? [{ label: 'Magic Missile darts', value: rule.extra, provenance: 'srd-5.2.1' }]
-        : [],
+      modifier:
+        rule.kind === 'weapon'
+          ? [prepared.numbers.attackBonus.parts[0]!]
+          : rule.extra
+            ? [{ label: 'Magic Missile darts', value: rule.extra, provenance: 'srd-5.2.1' }]
+            : [],
     },
   };
 }

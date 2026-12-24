@@ -673,7 +673,9 @@ describe('running the table with the live provider prompts, offline', () => {
     });
     expect(next.narration.scene.combat?.yourAttack).toBeUndefined();
     const prompt = narrationPrompt(next.narration);
-    expect(prompt.instructions).toContain('only listed bonus spells or Cunning Action');
+    expect(prompt.instructions).toContain(
+      'only offer listed bonus attacks, bonus spells or Cunning Action',
+    );
     expect(prompt.turn).toContain('"actionUsed":true');
     expect(prompt.turn).not.toMatch(/Porter|Whose turn|recent|openObjectives/);
     expect(next.text).toMatch(/60 feet.*used your action/);
@@ -711,7 +713,7 @@ describe('running the table with the live provider prompts, offline', () => {
     const ready = await ask(t, 'Can I Ready?');
     const how = await ask(t, 'How does the Help action work?');
     expect(how.text).toMatch(/within 5 feet.*Advantage.*Help needs an ally/);
-    expect(ready.text).toMatch(/trigger.*Reaction.*Ready and reactions are not implemented/);
+    expect(ready.text).toMatch(/trigger.*Reaction.*Ready can trigger/);
     const hypothetical = await ask(t, 'Can I Dodge if I attack?');
     expect(hypothetical.text).toContain('Dodge is available');
     expect(t.metrics).toHaveLength(beforeRules);
@@ -748,12 +750,12 @@ describe('running the table with the live provider prompts, offline', () => {
     for (const [text, rules] of [
       [
         'Can I shove a foe away instead of stabbing?',
-        /one size larger.*Strength or Dexterity.*push.*5 feet.*Prone.*Shove is not implemented/,
+        /one size larger.*Strength or Dexterity.*push.*5 feet.*Prone.*Choose Shove or Trip/,
       ],
-      ['Can I grapple it?', /DC 8.*free hand.*Speed is 0.*Grapple is not implemented/],
+      ['Can I grapple it?', /DC 8.*free hand.*Speed is 0.*Choose Grapple/],
       [
         'Can I knock it out without killing it?',
-        /melee attack.*1 HP and Unconscious.*no nonlethal/,
+        /melee attack.*1 HP and Unconscious.*Choose Knock out/,
       ],
       ['Can I end this fight by surrendering?', /both sides agree.*no surrender action/],
       [
@@ -777,9 +779,7 @@ describe('running the table with the live provider prompts, offline', () => {
     const before = t.state.encounter;
     const count = t.metrics.length;
     expect((await ask(t, 'Can I Help?')).text).toMatch(/Advantage.*Help needs an ally/);
-    expect((await ask(t, 'Can I Ready?')).text).toMatch(
-      /trigger.*Ready and reactions are not implemented/,
-    );
+    expect((await ask(t, 'Can I Ready?')).text).toMatch(/trigger.*Ready can trigger/);
     expect(t.metrics).toHaveLength(count);
     expect(t.state.encounter).toEqual(before);
   });

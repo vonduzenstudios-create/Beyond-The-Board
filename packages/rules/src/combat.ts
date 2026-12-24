@@ -105,6 +105,10 @@ export function isBloodied(hitPointsLost: number, maximum: number): boolean {
 
 /** A creature's attack as combat reads it, from a weapon (C3c) or a stat block. */
 export interface CombatAttack {
+  readonly nick?: boolean;
+  readonly vex?: boolean;
+  readonly finesse?: boolean;
+  readonly light?: boolean;
   readonly id: string;
   readonly name: string;
   readonly type: 'melee' | 'ranged';

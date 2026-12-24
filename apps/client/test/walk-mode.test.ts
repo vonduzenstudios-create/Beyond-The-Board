@@ -392,9 +392,9 @@ it('accepts the casting protocol and refuses a host without combat spells', () =
           hostTime: 1,
         }),
       );
-    welcome(18);
-    expect(t.ui.connection.value).toBe('error');
     welcome(19);
+    expect(t.ui.connection.value).toBe('error');
+    welcome(20);
     expect(t.ui.connection.value).toBe('connected');
   } finally {
     error.mockRestore();

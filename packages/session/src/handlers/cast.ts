@@ -1,0 +1,247 @@
+import { applyPending } from '../adjudication/consequences';
+import type { CommandOf, CombatEffect } from '@btb/protocol';
+import { combatSpellRule, damageRequest } from '@btb/rules';
+import { creatureFootprint } from '../knowledge';
+import { activity, save } from '../combat-tools';
+import { attackRollRequest, moveEvent, rollDeadline } from '../combat';
+import { spellChoices, weaponPosition } from '../combat-choices';
+import { spellAttack, healingModifiers, type Prepared } from '../combat-magic';
+import type { CreatureRecord } from '../state';
+import { accept, reject, type HandlerContext, type PendingEvent } from './types';
+
+export function cast(
+  { state, world, at }: HandlerContext,
+  actor: CreatureRecord,
+  p: CommandOf<'CombatAction'>['payload'],
+  prepared: Prepared,
+) {
+  const { numbers } = prepared;
+  const option = spellChoices(world, state, actor, prepared.option);
+  const { id, bonus, repeat, source } = option;
+  const creatureId = actor.entityId,
+    encounter = state.encounter!,
+    turn = encounter.turn!;
+  const level = p.level ?? option.level;
+  const invalid = (reason: string) => reject('not-now', reason);
+  if (turn.surged && !bonus) return invalid('Action Surge cannot grant a Magic action.');
+  if (id === 'shield') return invalid('Enable Shield as a Reaction in your Spellbook.');
+  if (!!repeat !== !!p.repeat) return invalid('Select the current Spiritual Weapon option.');
+  if (!option.slots.includes(level)) return invalid('No available spell slot at that level.');
+  if (!repeat && level && turn.slotUsed) return invalid('Only one spell slot per turn.');
+  const rule = combatSpellRule(id, level, prepared.characterLevel)!;
+  const base = { creatureId, round: encounter.round };
+  const cost = bonus ? ('bonus' as const) : ('action' as const);
+  const spend = {
+    cost,
+    casting: !repeat,
+    ...(!repeat && level ? { slot: level } : {}),
+    breakConcentration: !!rule.concentration && !repeat,
+  };
+  const label = repeat
+    ? 'moves Spiritual Weapon and attacks'
+    : 'casts ' + option.name + (level ? ' (level ' + level + ')' : '');
+  const events: PendingEvent[] = [];
+  const dc = numbers.saveDc.total;
+  if (option.kind === 'teleport') {
+    const to = option.destinations?.find(
+      (c) => c.col === p.destination?.col && c.row === p.destination.row,
+    );
+    if (
+      !to ||
+      Object.values(state.creatures).some(
+        (c) =>
+          c.locationId === actor.locationId &&
+          creatureFootprint(world, c).some((cell) => cell.col === to.col && cell.row === to.row),
+      )
+    )
+      return invalid('Choose a visible, empty space within 30 ft.');
+    const move = moveEvent(world, state, actor, [to]);
+    if (move.type === 'CreatureMoved') move.payload.distanceFeet = 0;
+    return accept(activity(state, creatureId, label, { ...spend, remove: ['grapple'] }), move);
+  }
+  const area = option.areas?.find((a) => a.direction === p.detail);
+  const ids =
+    option.kind === 'cube'
+      ? (area?.targets ?? [])
+      : (p.targets ?? (p.targetId ? [p.targetId] : []));
+  const targetId = ids[0],
+    target = targetId && state.creatures[targetId];
+  if (!target || !targetId || (!area && ids.some((x) => !option.targets?.includes(x))))
+    return reject(
+      'unknown-target',
+      area || option.kind === 'cube'
+        ? 'Choose a direction containing a creature.'
+        : 'Choose a visible target in range with a clear path.',
+    );
+  const split = rule.rays ?? rule.extra;
+  if (
+    !area &&
+    (split
+      ? ids.length !== 1 && ids.length !== split
+      : ids.length > (rule.limit ?? 1) || new Set(ids).size !== ids.length)
+  )
+    return invalid('Check the number of targets for this slot.');
+  if (rule.mode === 'effect') {
+    events.push(activity(state, creatureId, label, spend));
+    for (const tid of ids) {
+      const current = state.creatures[tid]!;
+      if (id === 'aid') {
+        const aid = 5 * (level - 1);
+        if ((current.aid ?? 0) >= aid)
+          return invalid('Aid does not stack. Choose a different target.');
+        events.push(
+          activity(state, creatureId, 'grants +' + aid + ' maximum and current HP to', {
+            targetId: tid,
+            aid,
+          }),
+        );
+        continue;
+      }
+      if (id === 'mage-armor') {
+        if (current.mageArmor) return invalid('Mage Armor is already active.');
+        events.push(
+          activity(state, creatureId, 'wards with Mage Armor', { targetId: tid, mageArmor: true }),
+        );
+        continue;
+      }
+      if (id === 'command') {
+        if (!p.detail || !['halt', 'grovel', 'approach', 'flee', 'drop'].includes(p.detail))
+          return invalid('Choose a command.');
+        const check = save(world, state, current, 'wisdom', dc, events);
+        events.push(
+          activity(
+            state,
+            creatureId,
+            'commands ' +
+              p.detail +
+              ' · Wisdom ' +
+              check.total +
+              ' vs DC ' +
+              dc +
+              (check.success ? ' succeeds' : ' fails'),
+            {
+              targetId: tid,
+              ...(!check.success
+                ? { effect: { ...base, targetId: tid, kind: 'command', detail: p.detail } }
+                : {}),
+            },
+          ),
+        );
+        continue;
+      }
+      if (id !== 'resistance' && id !== 'sanctuary' && id !== 'bless')
+        return invalid('No automatic resolution for this spell.');
+      if (
+        id === 'resistance' &&
+        (!p.detail ||
+          ![
+            'acid',
+            'bludgeoning',
+            'cold',
+            'fire',
+            'lightning',
+            'necrotic',
+            'piercing',
+            'poison',
+            'radiant',
+            'slashing',
+            'thunder',
+          ].includes(p.detail))
+      )
+        return invalid('Choose a damage type.');
+      const effect: CombatEffect = {
+        ...base,
+        targetId: tid,
+        kind: id,
+        concentration: !!rule.concentration,
+        duration: 10,
+        dc,
+        ...(id === 'resistance' ? { detail: p.detail } : {}),
+      };
+      events.push(
+        activity(
+          state,
+          creatureId,
+          'grants ' + option.name + (effect.detail ? ' (' + effect.detail + ')' : '') + ' to',
+          { targetId: tid, effect },
+        ),
+      );
+    }
+    return accept(...events);
+  }
+  let saved = false,
+    description = label;
+  if (rule.mode === 'dexterity') {
+    const result = save(world, state, target, 'dexterity', dc, events);
+    saved = result.success;
+    description +=
+      ' · Dex save ' +
+      result.total +
+      ' vs DC ' +
+      dc +
+      (saved ? (prepared.potent ? ' succeeds, half damage' : ' succeeds, no damage') : ' fails');
+  }
+  let effect: CombatEffect | undefined;
+  if (option.kind === 'weapon') {
+    const pos = weaponPosition(world, state, actor, target, !!repeat);
+    if (!pos) return invalid('Your Spiritual Weapon cannot reach that target.');
+    const old = encounter.effects?.find(
+      (e) => e.kind === 'spiritual-weapon' && e.creatureId === creatureId,
+    );
+    effect = {
+      ...base,
+      targetId: creatureId,
+      kind: 'spiritual-weapon',
+      source,
+      value: level,
+      ...pos,
+      duration: 10,
+      concentration: true,
+      round: old?.round ?? base.round,
+    };
+  }
+  events.push(
+    activity(state, creatureId, description + (area ? ' ' + area.direction : ''), {
+      ...spend,
+      ...(area ? {} : { targetId }),
+      effect,
+    }),
+  );
+  if (saved && !prepared.potent) return accept(...events);
+  const attack = option.healing ? undefined : spellAttack(prepared, rule);
+  const request =
+    rule.mode === 'attack'
+      ? attackRollRequest(world, applyPending(state, events), actor, target, attack!)
+      : damageRequest(
+          rule.dice,
+          option.healing
+            ? healingModifiers(prepared, level)
+            : attack?.damage.kind === 'dice'
+              ? attack.damage.modifier
+              : [],
+          false,
+        );
+  if (option.healing) request.purpose = 'healing';
+  return accept(...events, {
+    type: 'CombatRollRequested',
+    audience: { kind: 'party' },
+    payload: {
+      encounterId: encounter.encounterId,
+      kind: option.healing ? 'healing' : rule.mode === 'attack' ? 'attack' : 'damage',
+      creatureId,
+      targetId,
+      attackId: id,
+      attackName: option.name,
+      request,
+      spell: {
+        level,
+        source,
+        rays: rule.rays ?? 1,
+        potent: prepared.potent,
+        half: saved,
+        ...(area || ids.length > 1 ? { targets: ids } : {}),
+      },
+      deadlineAt: rollDeadline(world, state, at),
+    },
+  });
+}

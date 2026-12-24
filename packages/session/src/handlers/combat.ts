@@ -1,22 +1,14 @@
-import { creatureStatistics } from '@btb/content';
-import {
-  combatSpellRule,
-  damageRequest,
-  attackRequest,
-  savingThrowModifiers,
-  resolveRoll,
-  type DiceRequest,
-} from '@btb/rules';
-import { combatLoadout, spellAttack, healingModifiers } from '../combat-magic';
-import { requireTemplate } from '../world';
+import { cast } from './cast';
+import { tactics } from './tactics';
+import { combatLoadout } from '../combat-magic';
 import { creatureFootprint, distanceFeet } from '../knowledge';
 import { applyPending } from '../adjudication/consequences';
 import {
   attackRollRequest,
   clearPath,
   combatSpeed,
-  virtualDice,
-  rollDeadline,
+  sneakDice,
+  lightAttack,
   continueCombat,
   encounterToStart,
   endEncounterEvents,
@@ -36,7 +28,6 @@ import {
   type CommandDefinition,
   type HandlerContext,
   type HandlerOutcome,
-  type PendingEvent,
 } from './types';
 
 /** Combat commands (ADR 0035). The session runs the fight; these are a player's choices in it. */
@@ -147,10 +138,15 @@ export const combatAttack: CommandDefinition<'CombatAttack'> = {
     const problem = onTurn(context, attacker, command.payload.turnId);
     if (problem) return problem;
     const encounter = state.encounter;
-    if (encounter.turn!.actionUsed)
+    const { bonusAttack, nonlethal, sneak } = command.payload;
+    if (!bonusAttack && encounter.turn!.actionUsed)
       return reject('not-your-turn', 'You have used your action this turn.');
     const attack = findAttack(world, attacker, attackId);
     if (!attack) return reject('unknown-target', 'Your character has no such attack.');
+    if (bonusAttack && !lightAttack(world, state, attacker, attack))
+      return reject('not-now', 'First attack with a different Light weapon this turn.');
+    if (nonlethal && attack.type !== 'melee')
+      return reject('not-now', 'Only a melee attack can knock a creature out.');
     const mine = encounter.combatants.find((c) => c.creatureId === characterId)!;
     const theirs = encounter.combatants.find((c) => c.creatureId === targetId);
     if (!theirs || theirs.fled)
@@ -161,6 +157,12 @@ export const combatAttack: CommandDefinition<'CombatAttack'> = {
       return reject('unknown-target', 'That creature is already down.');
     const reach = reachProblem(world, state, attacker, target, attack);
     if (reach) return reject('unreachable', reach);
+    const extra = sneak === false ? 0 : sneakDice(world, state, attacker, target, attack);
+    if (sneak && !extra)
+      return reject(
+        'not-now',
+        'Sneak Attack needs a Finesse or Ranged weapon, Advantage or an ally next to the target, no Disadvantage and an unused Sneak Attack this turn.',
+      );
     const timeout = effectiveSettings(world, state).rollTimeoutSeconds;
     return accept({
       type: 'CombatRollRequested',
@@ -170,7 +172,10 @@ export const combatAttack: CommandDefinition<'CombatAttack'> = {
         creatureId: characterId,
         targetId,
         attackId,
-        attackName: attack.name,
+        attackName: attack.name + (extra ? ' + Sneak Attack (' + extra + 'd6)' : ''),
+        ...(extra ? { sneakDice: extra } : {}),
+        ...(bonusAttack ? { bonusAttack: true, nick: attack.nick } : {}),
+        ...(nonlethal ? { nonlethal: true } : {}),
         request: attackRollRequest(world, state, attacker, target, attack),
         deadlineAt: timeout > 0 ? at + timeout * 1000 : null,
       },
@@ -183,7 +188,7 @@ export const combatAction: CommandDefinition<'CombatAction'> = {
   issuers: { player: 'any' },
   notPermitted: 'Only players act for their characters.',
   handle: (context, { payload: p }) => {
-    const { world, state, at } = context;
+    const { world, state } = context;
     const { characterId, action, targetId } = p;
     const actor = ownCharacter(context, characterId);
     if (isOutcome(actor)) return actor;
@@ -193,6 +198,11 @@ export const combatAction: CommandDefinition<'CombatAction'> = {
     const { encounterId, round } = encounter;
     const turn = encounter.turn!;
     const loadout = combatLoadout(world, actor);
+    const special = tactics(context, actor, p, {
+      ...loadout,
+      shield: loadout.spells.some((s) => s.option.id === 'shield'),
+    });
+    if (special) return special;
     const prepared =
       action === 'cast'
         ? loadout.spells.find((s) => s.option.id === p.spellId && s.option.source === p.source)
@@ -211,6 +221,7 @@ export const combatAction: CommandDefinition<'CombatAction'> = {
         'not-your-turn',
         bonus ? 'Bonus Action already spent.' : 'Action already spent.',
       );
+    if (prepared) return cast(context, actor, p, prepared);
     const cost = bonus ? ('bonus' as const) : ('action' as const);
     const base = { encounterId, creatureId: characterId, cost };
     const audience = { kind: 'party' as const };
@@ -237,19 +248,10 @@ export const combatAction: CommandDefinition<'CombatAction'> = {
     }
     const target = targetId && seenTarget(context, targetId);
     const other = encounter.combatants.find((c) => c.creatureId === targetId && !c.fled);
-    const healing = !!prepared?.option.healing;
-    if (
-      !target ||
-      !other ||
-      other.side !== (healing ? 'party' : 'foes') ||
-      (!healing && !isConscious(world, target))
-    )
-      return reject(
-        'unknown-target',
-        healing ? 'Choose a visible party member.' : 'Choose a visible foe still fighting.',
-      );
+    if (!target || !other || other.side !== 'foes' || !isConscious(world, target))
+      return reject('unknown-target', 'Choose a visible foe still fighting.');
     const feet = distanceFeet(creatureFootprint(world, actor), creatureFootprint(world, target));
-    const range = prepared?.option.rangeFeet ?? 5;
+    const range = 5;
     if (feet > range)
       return reject(
         'unreachable',
@@ -279,74 +281,7 @@ export const combatAction: CommandDefinition<'CombatAction'> = {
         },
       });
     }
-    const { option, numbers } = prepared!;
-    const level = p.level ?? option.level;
-    if (!option.slots.includes(level))
-      return reject('not-now', 'No available spell slot at that level.');
-    if (level && turn.slotUsed) return reject('not-now', 'Only one spell slot per turn.');
-    const rule = combatSpellRule(option.id, level, prepared!.characterLevel)!;
-    const events: PendingEvent[] = [];
-    let label = 'casts ' + option.name + (level ? ' (level ' + level + ')' : '');
-    let saved = false;
-    if (rule.mode === 'dexterity') {
-      const stats = creatureStatistics(requireTemplate(world, target.templateId), world.content);
-      const save: DiceRequest = {
-        ...attackRequest(savingThrowModifiers(stats, 'dexterity'), []),
-        purpose: 'saving-throw',
-      };
-      const total = resolveRoll(save, virtualDice(state, save, events)).total;
-      saved = total >= numbers.saveDc.total;
-      label +=
-        ' · Dex save ' +
-        total +
-        ' vs DC ' +
-        numbers.saveDc.total +
-        (saved ? (prepared!.potent ? ' succeeds, half damage' : ' succeeds, no damage') : ' fails');
-    }
-    events.push({
-      type: 'CombatActionTaken',
-      audience,
-      payload: { ...base, label, targetId, ...(level ? { slot: level } : {}) },
-    });
-    if (saved && !prepared!.potent) return accept(...events);
-    let request: DiceRequest;
-    if (healing)
-      request = {
-        ...damageRequest(rule.dice, healingModifiers(prepared, level), false),
-        purpose: 'healing',
-      };
-    else {
-      const attack = spellAttack(prepared!, rule);
-      request =
-        rule.mode === 'attack'
-          ? attackRollRequest(world, state, actor, target, attack)
-          : damageRequest(
-              rule.dice,
-              attack.damage.kind === 'dice' ? attack.damage.modifier : [],
-              false,
-            );
-    }
-    return accept(...events, {
-      type: 'CombatRollRequested',
-      audience,
-      payload: {
-        encounterId,
-        kind: healing ? 'healing' : rule.mode === 'attack' ? 'attack' : 'damage',
-        creatureId: characterId,
-        targetId,
-        attackId: option.id,
-        attackName: option.name,
-        request,
-        spell: {
-          level,
-          source: option.source,
-          rays: rule.rays ?? 1,
-          potent: prepared!.potent,
-          half: saved,
-        },
-        deadlineAt: rollDeadline(world, state, at),
-      },
-    });
+    return reject('not-now', 'Unknown combat action.');
   },
 };
 
@@ -362,6 +297,7 @@ export const combatDash: CommandDefinition<'CombatDash'> = {
     const turn = state.encounter!.turn!;
     if (turn.actionUsed) return reject('not-your-turn', 'You have used your action this turn.');
     const speed = combatSpeed(world, state, character);
+    if (!speed) return reject('not-now', 'Your Speed is zero.');
     return accept({
       type: 'CombatDashed',
       payload: {

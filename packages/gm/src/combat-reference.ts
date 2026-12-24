@@ -11,6 +11,14 @@ const unarmed =
 
 const topics: readonly [RegExp, string, string?][] = [
   [
+    combatTerms.fighter,
+    'Second Wind spends a Bonus Action and one use to regain 1d10 plus Fighter level HP. Action Surge gives a second action except Magic on your turn once per Short or Long Rest. Use only the remaining listed uses.',
+  ],
+  [
+    combatTerms.sneak,
+    'Sneak Attack adds damage once per turn on a Finesse or Ranged weapon hit with Advantage, or with a conscious ally within 5 feet of the target and no Disadvantage. A miss leaves it available. Each creature’s turn is a new chance including a qualifying reaction attack. Nick mastery allows the extra Light attack once on your turn without a Bonus Action. Steady Aim spends a Bonus Action before moving, sets Speed to 0 and grants Advantage on the next attack this turn. A Light weapon attack allows a Bonus Action attack with a different Light weapon, without a positive ability modifier on damage.',
+  ],
+  [
     combatTerms.initiative,
     'Initiative is a Dexterity check. Higher totals act first and the order repeats each round.',
   ],
@@ -30,7 +38,6 @@ const topics: readonly [RegExp, string, string?][] = [
   [
     combatTerms.ranged,
     'Beyond normal range you have Disadvantage. Beyond long range you cannot hit. A non-incapacitated enemy within 5 feet who can see you also imposes Disadvantage on ranged attacks.',
-    'Close enemies must have a clear path to you.',
   ],
   [
     combatTerms.bloodied,
@@ -44,24 +51,24 @@ const topics: readonly [RegExp, string, string?][] = [
   [
     combatTerms.opportunity,
     'When a visible creature leaves your reach, you may spend your Reaction for a melee attack just before it leaves. Teleportation and being moved without spending movement, an action, Bonus Action or Reaction avoid this. Disengage uses an action to prevent these attacks against your movement this turn.',
-    'Disengage prevents automatic Opportunity Attacks by visible foes. Players cannot take reactions yet.',
+    'Disengage prevents automatic Opportunity Attacks by visible foes. Player reactions cover readied attacks and Shield.',
   ],
   [
     combatTerms.shove,
     unarmed +
       ' On a failed save against Shove, you choose to push the target 5 feet away or knock it Prone.',
-    'Shove is not implemented here.',
+    'Choose Shove or Trip under More actions.',
   ],
   [
     combatTerms.grapple,
     unarmed +
       ' Grapple requires a free hand. On a failed save, the target is Grappled and its Speed is 0.',
-    'Grapple is not implemented here.',
+    'Choose Grapple under More actions. Moving releases the hold.',
   ],
   [
     combatTerms.knockout,
     'When a melee attack would reduce a creature to 0 HP, you can instead leave it at 1 HP and Unconscious. It starts a Short Rest and wakes when it finishes, or earlier with healing or a successful DC 10 Wisdom (Medicine) check as an action by another creature.',
-    'This build has no nonlethal knockout option. At 0 HP the target goes down.',
+    'Choose Knock out under More actions with a melee weapon. Recovery from a knockout needs a host ruling.',
   ],
   [
     combatTerms.surrender,
@@ -76,7 +83,7 @@ const topics: readonly [RegExp, string, string?][] = [
   [
     combatTerms.ready,
     'Ready spends your action now. Name a perceptible trigger and choose an action or movement up to Speed. Before your next turn you can spend your Reaction just after that trigger or ignore it.',
-    'Ready and reactions are not implemented here.',
+    'Ready can trigger a weapon attack when a foe moves into reach.',
   ],
   [
     combatTerms.help,
@@ -90,7 +97,7 @@ const topics: readonly [RegExp, string, string?][] = [
   [
     combatTerms.bonus,
     'A Bonus Action requires a specific feature and is limited to one per turn. A Reaction needs its trigger and refreshes at the start of your turn.',
-    'Use Healing Word or Cunning Action when available. Player reactions are unavailable.',
+    'Use a listed Bonus Action when available. Player reactions cover readied attacks and Shield.',
   ],
 ];
 

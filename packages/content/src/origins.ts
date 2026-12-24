@@ -70,6 +70,16 @@ export type Automation = z.infer<typeof AutomationSchema>;
 
 /** A grant a benefit gives without a choice, or that an option of a choice gives. */
 export const GrantSchema = z.discriminatedUnion('kind', [
+  z.strictObject({
+    kind: z.literal('combat-feature'),
+    feature: z.enum([
+      'sneak-attack',
+      'steady-aim',
+      'cunning-action',
+      'action-surge',
+      'second-wind',
+    ]),
+  }),
   /** A bonus to Initiative (Alert, C3a). */
   z.strictObject({
     kind: z.literal('initiative-bonus'),

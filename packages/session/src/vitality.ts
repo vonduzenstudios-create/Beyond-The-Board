@@ -1,3 +1,4 @@
+import { abilityModifier } from '@btb/rules';
 import { combatProfile, type CombatProfile } from '@btb/content';
 import type { CreatureRecord } from './state';
 import { requireTemplate, type SessionWorld } from './world';
@@ -11,7 +12,15 @@ export function profileOf(
   world: SessionWorld,
   creature: CreatureRecord,
 ): CombatProfile | undefined {
-  return combatProfile(requireTemplate(world, creature.templateId), world.content);
+  const profile = combatProfile(requireTemplate(world, creature.templateId), world.content);
+  if (!profile || (!creature.aid && !creature.mageArmor)) return profile;
+  return {
+    ...profile,
+    hitPointMaximum: profile.hitPointMaximum + (creature.aid ?? 0),
+    armorClass: creature.mageArmor
+      ? Math.max(profile.armorClass, 13 + abilityModifier(profile.dexterity))
+      : profile.armorClass,
+  };
 }
 
 /** Hit Points lost and the maximum, for a creature with combat numbers. */

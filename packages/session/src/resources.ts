@@ -23,11 +23,17 @@ export function resourceLimitsOf(
     // A party character tracks everything; anyone else built as a character (a foe or an NPC
     // with a class) only the Hit Points combat damage records (ADR 0035).
     return creature.faction === 'party'
-      ? limits
-      : { hitPointMaximum: limits.hitPointMaximum, spellSlots: [], uses: [] };
+      ? creature.aid
+        ? { ...limits, hitPointMaximum: limits.hitPointMaximum + creature.aid }
+        : limits
+      : { hitPointMaximum: limits.hitPointMaximum + (creature.aid ?? 0), spellSlots: [], uses: [] };
   }
   if (template.combat)
-    return { hitPointMaximum: template.combat.hitPoints, spellSlots: [], uses: [] };
+    return {
+      hitPointMaximum: template.combat.hitPoints + (creature.aid ?? 0),
+      spellSlots: [],
+      uses: [],
+    };
   return undefined;
 }
 

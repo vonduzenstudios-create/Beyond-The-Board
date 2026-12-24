@@ -1,9 +1,11 @@
 import type { DamageDice, DamageType } from './weapons';
 
-/** SRD 5.2.1, Spells (individual entries). Creature targets only.
- * All darts or rays use the same chosen target for now. */
+/** SRD 5.2.1, Spells, individual entries. */
 export interface SpellRule {
-  readonly mode: 'attack' | 'automatic' | 'dexterity' | 'healing';
+  readonly mode: 'attack' | 'automatic' | 'dexterity' | 'healing' | 'effect' | 'area';
+  readonly kind?: 'party' | 'teleport' | 'cube' | 'shield' | 'command' | 'weapon' | 'resistance';
+  readonly limit?: number;
+  readonly concentration?: boolean;
   readonly rangeFeet: number;
   readonly dice: DamageDice;
   readonly type?: DamageType;
@@ -19,7 +21,70 @@ export function combatSpellRule(
   characterLevel: number,
 ): SpellRule | undefined {
   const count = 1 + [5, 11, 17].filter((n) => characterLevel >= n).length;
+  const effect = (
+    rangeFeet: number,
+    summary: string,
+    extra: Partial<SpellRule> = {},
+  ): SpellRule => ({
+    mode: 'effect',
+    kind: 'party',
+    rangeFeet,
+    summary,
+    dice: { count: 0, die: 4 },
+    ...extra,
+  });
   switch (id) {
+    case 'aid':
+      return effect(30, 'Up to three · +' + 5 * (level - 1) + ' current and maximum HP · 8 hours', {
+        limit: 3,
+      });
+    case 'mage-armor':
+      return effect(5, 'Unarmored ally · base AC 13 + Dex · 8 hours');
+    case 'bless':
+      return effect(30, 'Add 1d4 to attacks and saves · 1 minute', {
+        limit: level + 2,
+        concentration: true,
+      });
+    case 'shield':
+      return effect(0, 'Automatically spend the lowest slot and Reaction when +5 AC blocks a hit', {
+        kind: 'shield',
+      });
+    case 'sanctuary':
+      return effect(30, 'Attackers must pass a Wisdom save · 1 minute', { bonus: true });
+    case 'command':
+      return effect(60, 'Wisdom save or obey one word next turn', {
+        kind: 'command',
+        limit: level,
+      });
+    case 'resistance':
+      return effect(5, 'Reduce one damage type by 1d4 once per turn', {
+        kind: 'resistance',
+        concentration: true,
+      });
+    case 'misty-step':
+      return effect(30, 'Teleport to a visible empty space', { kind: 'teleport', bonus: true });
+    case 'thunderwave':
+      return {
+        kind: 'cube',
+        mode: 'area',
+        type: 'thunder',
+        rangeFeet: 15,
+        dice: { count: level + 1, die: 8 },
+        summary:
+          '15 ft cube · ' + (level + 1) + 'd8 thunder and push 10 ft · Con save for half, no push',
+      };
+    case 'spiritual-weapon':
+      return {
+        kind: 'weapon',
+        mode: 'attack',
+        bonus: true,
+        concentration: true,
+        rangeFeet: 60,
+        dice: { count: level - 1, die: 8 },
+        type: 'force',
+        summary:
+          'Melee spell attack · ' + (level - 1) + 'd8 + modifier force · repeat on later turns',
+      };
     case 'fire-bolt':
       return {
         mode: 'attack',
@@ -59,7 +124,7 @@ export function combatSpellRule(
         dice: { count: level + 2, die: 4 },
         extra: level + 2,
         type: 'force',
-        summary: level + 2 + ' automatic hits on one target · 1d4 + 1 force each',
+        summary: level + 2 + ' automatic hits · 1d4 + 1 force each',
       };
     case 'scorching-ray':
       return {
@@ -68,7 +133,7 @@ export function combatSpellRule(
         dice: { count: 2, die: 6 },
         rays: level + 1,
         type: 'fire',
-        summary: level + 1 + ' attacks at one target · 2d6 fire each',
+        summary: level + 1 + ' separate attacks · 2d6 fire each',
       };
     case 'healing-word':
       return {

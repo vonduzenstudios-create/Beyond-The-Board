@@ -1,3 +1,5 @@
+import { spellChoices } from './combat-choices';
+import { armorClassOf, effectOn } from './combat-tools';
 import { footprintCells, isBloodied } from '@btb/rules';
 import { isConscious } from './vitality';
 import { combatLoadout } from './combat-magic';
@@ -15,20 +17,20 @@ import type {
 import { stateValue } from './adventure-state';
 import { canSee, type RecordedEvent } from './audience';
 import {
-  clearPath,
+  sneakDice,
+  lightAttack,
+  findAttack,
+  reachProblem,
   attackOptions,
   hitPointsOf,
   involvesUnseenFoe,
   isDown,
-  profileOf,
 } from './combat';
 import { effectiveSettings } from './adjudication/common';
 import { disguiseHolds, disguiseOf, shownName } from './disguise';
 import { keyHoldersOf } from './adjudication/consequences';
 import { objectCellsNow } from './access';
 import {
-  distanceFeet,
-  creatureFootprint,
   isCellVisibleToParty,
   isCreatureVisibleToParty,
   isObjectVisibleToParty,
@@ -350,7 +352,7 @@ export function encounterView(
     combatants: ordered.filter(fledOrSeen).map((c) => {
       const creature = state.creatures[c.creatureId];
       const hp = creature ? hitPointsOf(world, creature) : undefined;
-      const down = hp !== undefined && hp.lost >= hp.maximum;
+      const down = !!creature && !isConscious(world, creature);
       const status = c.fled ? 'fled' : down ? 'down' : 'fighting';
       const health = down
         ? 'down'
@@ -362,13 +364,22 @@ export function encounterView(
       return {
         creatureId: c.creatureId,
         side: c.side,
+        conditions: [
+          ...(encounter.effects ?? [])
+            .filter(
+              (e) => e.targetId === c.creatureId && !['reaction', 'shield-auto'].includes(e.kind),
+            )
+            .map((e) => e.kind.replaceAll('-', ' ')),
+          ...(creature?.aid ? ['aid'] : []),
+          ...(creature?.mageArmor ? ['mage armor'] : []),
+        ],
         ...(c.initiative !== null ? { initiative: c.initiative } : {}),
         status,
         health,
         ...(c.side === 'party' && hp && creature
           ? {
               hitPoints: { current: hp.maximum - hp.lost, maximum: hp.maximum },
-              armorClass: profileOf(world, creature)!.armorClass,
+              armorClass: armorClassOf(world, state, creature),
             }
           : {}),
       };
@@ -384,6 +395,21 @@ export function encounterView(
             slotUsed: turn.slotUsed,
             disengaged: turn.disengaged,
             cunningAction: loadout?.cunningAction,
+            ...(loadout?.secondWind ? { secondWind: loadout.secondWind } : {}),
+            ...(loadout?.actionSurge ? { actionSurge: loadout.actionSurge } : {}),
+            surged: turn.surged,
+            canAim: !!loadout?.steadyAim && !turn.moved && !turn.bonusUsed,
+            aimed: turn.aimed,
+            prone: !!effectOn(state, turn.creatureId, 'prone'),
+            hidden: !!effectOn(state, turn.creatureId, 'hidden'),
+            ready: !!effectOn(state, turn.creatureId, 'ready'),
+            shieldAuto: !!effectOn(state, turn.creatureId, 'shield-auto'),
+            grappling: encounter.effects?.some(
+              (e) => e.kind === 'grapple' && e.creatureId === turn.creatureId,
+            ),
+            concentration: encounter.effects
+              ?.find((e) => e.creatureId === turn.creatureId && e.concentration)
+              ?.kind.replaceAll('-', ' '),
             yours: controls(turn.creatureId),
           }
         : null,
@@ -395,31 +421,60 @@ export function encounterView(
       : null,
     ...(loadout && turnCreature
       ? {
-          spells: loadout.spells.map(({ option }) => ({
-            ...option,
-            targets: ordered.flatMap((c) => {
-              if (c.fled || c.side !== (option.healing ? 'party' : 'foes') || unseen(c.creatureId))
-                return [];
-              const target = state.creatures[c.creatureId];
-              if (
-                !target ||
-                !isCreatureVisibleToParty(world, state, target) ||
-                (!option.healing && !isConscious(world, target))
-              )
-                return [];
-              const distance = distanceFeet(
-                creatureFootprint(world, turnCreature),
-                creatureFootprint(world, target),
-              );
-              return distance <= option.rangeFeet && clearPath(world, state, turnCreature, target)
-                ? [target.entityId]
-                : [];
-            }),
-          })),
+          spells: loadout.spells.map(({ option }) =>
+            spellChoices(world, state, turnCreature, option),
+          ),
         }
       : {}),
     attacks:
-      turnCreature && controls(turnCreature.entityId) ? attackOptions(world, turnCreature) : [],
+      turnCreature && controls(turnCreature.entityId)
+        ? attackOptions(world, turnCreature).map((option) => {
+            const weapon = findAttack(world, turnCreature, option.attackId)!;
+            const offhand = lightAttack(world, state, turnCreature, weapon);
+            const afterAim: string[] = [];
+            const aimed =
+              loadout?.steadyAim && turn && !turn.moved && !turn.bonusUsed && !turn.actionUsed
+                ? {
+                    ...state,
+                    encounter: {
+                      ...encounter,
+                      effects: [
+                        ...(encounter.effects ?? []),
+                        {
+                          kind: 'aim' as const,
+                          creatureId: turn.creatureId,
+                          targetId: turn.creatureId,
+                          round: encounter.round,
+                        },
+                      ],
+                    },
+                  }
+                : undefined;
+            let dice = 0;
+            const targets = ordered.flatMap((c) => {
+              if (c.side !== 'foes' || c.fled || unseen(c.creatureId)) return [];
+              const target = state.creatures[c.creatureId];
+              if (
+                !target ||
+                !isConscious(world, target) ||
+                reachProblem(world, state, turnCreature, target, weapon)
+              )
+                return [];
+              if (aimed && sneakDice(world, aimed, turnCreature, target, weapon))
+                afterAim.push(c.creatureId);
+              const count = sneakDice(world, state, turnCreature, target, weapon);
+              if (!count) return [];
+              dice = count;
+              return [c.creatureId];
+            });
+            return {
+              ...option,
+              ...(dice ? { sneak: { targets, dice } } : {}),
+              ...(afterAim.length ? { afterAim } : {}),
+              ...(offhand ? { offhand: true, nick: weapon.nick } : {}),
+            };
+          })
+        : [],
   };
 }
 

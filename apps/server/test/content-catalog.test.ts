@@ -626,7 +626,7 @@ describe('the content catalog matches SRD 5.2.1', () => {
     }
     expect(
       loaded.classes.get('rogue')!.features.find((f) => f.name === 'Sneak Attack')!.automation,
-    ).toEqual({ status: 'unavailable', needs: ['attacks', 'damage'] });
+    ).toEqual({ status: 'applied', needs: [] });
   });
 
   it('loads the nine SRD species from disk (C3b)', () => {

@@ -1,0 +1,134 @@
+import { startingWornEquipment } from '@btb/content';
+import type { CombatSpell } from '@btb/protocol';
+import { anchorCellAt, isFloor, positionForAnchor, findPath, type GridCell } from '@btb/spatial';
+import { footprintCells } from '@btb/rules';
+import {
+  currentMap,
+  creatureFootprint,
+  distanceFeet,
+  isCellVisibleToParty,
+  isCreatureVisibleToParty,
+} from './knowledge';
+import { clearPath } from './combat';
+import { effectOn } from './combat-tools';
+import { isConscious } from './vitality';
+import type { CreatureRecord, SessionState } from './state';
+import { requireTemplate, type SessionWorld } from './world';
+
+export function teleportSpaces(world: SessionWorld, state: SessionState, actor: CreatureRecord) {
+  const map = currentMap(world, state, actor.locationId),
+    size = footprintCells(requireTemplate(world, actor.templateId).size);
+  const here = anchorCellAt(actor.position, size);
+  const occupied = Object.values(state.creatures)
+    .filter((c) => c.locationId === actor.locationId && isCreatureVisibleToParty(world, state, c))
+    .flatMap((c) => creatureFootprint(world, c));
+  const spaces = [];
+  for (let row = here.row - 6; row <= here.row + 6; row++)
+    for (let col = here.col - 6; col <= here.col + 6; col++) {
+      const to = { col, row };
+      const moved = { ...actor, position: positionForAnchor(to, size, actor.position.y) };
+      const feet = distanceFeet([here], [to]);
+      if (
+        !feet ||
+        feet > 30 ||
+        !creatureFootprint(world, moved).every(
+          (c) =>
+            isFloor(map, c) &&
+            isCellVisibleToParty(world, state, actor.locationId, c) &&
+            !occupied.some((o) => o.col === c.col && o.row === c.row),
+        )
+      )
+        continue;
+      if (clearPath(world, state, actor, moved)) spaces.push({ ...to, feet });
+    }
+  return spaces.sort((a, b) => a.feet - b.feet);
+}
+
+export function waveAreas(world: SessionWorld, state: SessionState, actor: CreatureRecord) {
+  const origin = creatureFootprint(world, actor)[0]!;
+  return ['north', 'east', 'south', 'west'].map((direction, index) => {
+    const dx = [0, 1, 0, -1][index]!,
+      dy = [-1, 0, 1, 0][index]!;
+    const targets = state.encounter!.combatants.flatMap((c) => {
+      const target = state.creatures[c.creatureId];
+      if (
+        c.fled ||
+        !target ||
+        !isConscious(world, target) ||
+        !isCreatureVisibleToParty(world, state, target)
+      )
+        return [];
+      return creatureFootprint(world, target).some((cell) => {
+        const x = cell.col - origin.col,
+          y = cell.row - origin.row;
+        const forward = x * dx + y * dy;
+        return forward >= 1 && forward <= 3 && Math.abs(x * dy - y * dx) <= 1;
+      }) && clearPath(world, state, actor, target)
+        ? [target.entityId]
+        : [];
+    });
+    return { direction, targets };
+  });
+}
+
+/** Move the force by at most 20 ft, stopping within reach of the chosen target. */
+export function weaponPosition(
+  world: SessionWorld,
+  state: SessionState,
+  actor: CreatureRecord,
+  target: CreatureRecord,
+  repeat: boolean,
+): GridCell | undefined {
+  const goal = creatureFootprint(world, target)[0]!;
+  if (!repeat) return goal;
+  const marker = effectOn(state, actor.entityId, 'spiritual-weapon');
+  if (marker?.col === undefined || marker.row === undefined) return;
+  const map = currentMap(world, state, actor.locationId),
+    from = { col: marker.col, row: marker.row };
+  const path = findPath(map, from, goal, { maxCostFeet: 25 });
+  if (!path) return;
+  return path.cells.length > 4 ? path.cells[3] : goal;
+}
+
+/** Use the same list for player choices and authoritative command validation. */
+export function spellChoices(
+  world: SessionWorld,
+  state: SessionState,
+  actor: CreatureRecord,
+  option: CombatSpell,
+): CombatSpell {
+  if (option.kind === 'teleport')
+    return { ...option, destinations: teleportSpaces(world, state, actor) };
+  if (option.kind === 'cube') return { ...option, areas: waveAreas(world, state, actor) };
+  if (option.kind === 'shield') return option;
+  const party = option.healing || option.kind === 'party' || option.kind === 'resistance';
+  const marker = option.kind === 'weapon' && effectOn(state, actor.entityId, 'spiritual-weapon');
+  const repeat = !!marker && marker.source === option.source;
+  const targets = state.encounter!.combatants.flatMap((c) => {
+    if (c.fled || c.side !== (party ? 'party' : 'foes')) return [];
+    const target = state.creatures[c.creatureId];
+    if (
+      !target ||
+      !isCreatureVisibleToParty(world, state, target) ||
+      (!party && !isConscious(world, target))
+    )
+      return [];
+    if (
+      option.id === 'mage-armor' &&
+      startingWornEquipment(requireTemplate(world, target.templateId), world.content.items).armor
+    )
+      return [];
+    if (repeat) return weaponPosition(world, state, actor, target, true) ? [target.entityId] : [];
+    return distanceFeet(creatureFootprint(world, actor), creatureFootprint(world, target)) <=
+      option.rangeFeet && clearPath(world, state, actor, target)
+      ? [target.entityId]
+      : [];
+  });
+  return {
+    ...option,
+    ...(repeat && marker
+      ? { repeat: true, slots: [marker.value!], summary: 'Move up to 20 ft and strike · no slot' }
+      : {}),
+    targets,
+  };
+}

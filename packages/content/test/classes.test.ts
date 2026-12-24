@@ -195,9 +195,9 @@ describe('Fighter and Champion (C3d)', () => {
     ).toEqual([
       'Skill Proficiencies@1:applied',
       'Fighting Style@1:applied',
-      'Second Wind@1:unavailable',
+      'Second Wind@1:applied',
       'Weapon Mastery@1:unavailable',
-      'Action Surge@2:unavailable',
+      'Action Surge@2:applied',
       'Tactical Mind@2:unavailable',
       'Fighter Subclass@3:applied',
       'Improved Critical@3:unavailable',
@@ -447,11 +447,11 @@ describe('class resources (C3f)', () => {
     expect(secondWind!.source).toBe('Fighter');
     expect(secondWind!.provenance).toBe('srd-5.2.1');
     expect(secondWind!.resource.reference).toEqual({ document: 'srd-5.2.1', page: 48 });
-    // The features that spend them stay unavailable: there are no counters yet.
+    // The combat actions spend the same counters.
     const statuses = characterBuild(bundle.creatures.get('champion')!, bundle)!
       .features.filter((f) => ['Second Wind', 'Action Surge'].includes(f.feature.name))
       .map((f) => f.feature.automation.status);
-    expect(statuses).toEqual(['unavailable', 'unavailable']);
+    expect(statuses).toEqual(['applied', 'applied']);
   });
 
   it('gives no resource numbers past the defined levels, with a coverage note', () => {
@@ -561,12 +561,12 @@ describe('Rogue and Thief (C3d)', () => {
       'Skill Proficiencies:applied',
       'Tool Proficiencies:applied',
       'Expertise:applied',
-      'Sneak Attack:unavailable',
+      'Sneak Attack:applied',
       'Thieves’ Cant:applied',
       'Weapon Mastery:unavailable',
-      'Cunning Action:unavailable',
+      'Cunning Action:applied',
       'Rogue Subclass:applied',
-      'Steady Aim:unavailable',
+      'Steady Aim:applied',
       'Fast Hands:unavailable',
       'Second-Story Work: Climber:calculated',
       'Second-Story Work: Jumper:described',

@@ -1,3 +1,4 @@
+import type { CommandOf } from '@btb/protocol';
 import { signed } from '../view-models/character';
 import type { PlayModel } from '../view-models/play';
 import { reachHint, type CombatModel, type CombatantRow } from '../view-models/combat';
@@ -45,16 +46,24 @@ export function CombatPanel({
   const selectedCommand = order?.command ?? order?.choices?.[0]?.command;
   const actionKind =
     selectedCommand?.type === 'CombatAction' ? selectedCommand.payload.action : undefined;
-  const canAttack = !!yourTurn && !turn?.actionUsed && !actionOrder;
+  const canAttack = !!yourTurn && (!turn?.actionUsed || !!weapon?.offhand) && !actionOrder;
   const tactic = (
-    action: 'dodge' | 'disengage' | 'dash' | 'help',
+    action: CommandOf<'CombatAction'>['payload']['action'],
     bonus = false,
     targetId?: string,
+    detail?: string,
   ) => {
     if (turn)
       combat.act({
         type: 'CombatAction',
-        payload: { characterId: turn.creatureId, turnId: turn.turnId, action, bonus, targetId },
+        payload: {
+          characterId: turn.creatureId,
+          turnId: turn.turnId,
+          action,
+          bonus,
+          targetId,
+          detail,
+        },
       });
   };
   return (
@@ -78,6 +87,9 @@ export function CombatPanel({
             <strong>{turn?.movementLeftFeet} ft left</strong> ·{' '}
             {turn?.actionUsed ? 'Action spent' : 'Action ready'}
             {turn?.bonusUsed ? ' · Bonus spent' : ''}
+            {turn?.concentration && ' · Concentrating on ' + turn.concentration}
+            {turn?.aimed && ' · Steady Aim'}
+            {weapon?.offhand && (weapon.nick ? ' · Nick' : ' · Light bonus attack')}
             {turn?.disengaged ? ' · Disengaged' : ''}
             {canAttack && weapon ? ' · ' + weapon.name : ''}
           </p>
@@ -119,6 +131,10 @@ export function CombatPanel({
                       ? `${row.hitPoints.current}/${row.hitPoints.maximum} HP`
                       : HEALTH[row.health]}
                   {row.feet !== undefined && row.status === 'fighting' && ' · ' + row.feet + ' ft'}
+                  {!!row.conditions?.length && ' · ' + row.conditions.join(', ')}
+                  {canAttack && weapon?.sneak?.targets.includes(row.creatureId) && (
+                    <strong class="combat__sneak"> · Sneak Attack +{weapon.sneak.dice}d6</strong>
+                  )}
                   {row.armorClass !== undefined && ` · AC ${row.armorClass}`}
                 </span>
                 {yourTurn &&
@@ -132,7 +148,13 @@ export function CombatPanel({
                       disabled={!!choice?.problem}
                       onClick={() => play.declare(choice)}
                     >
-                      {choice?.problem ? 'Too far' : actionKind === 'help' ? 'Help' : 'Cast'}
+                      {choice?.problem
+                        ? 'Too far'
+                        : actionKind === 'cast'
+                          ? 'Cast'
+                          : actionKind === 'help'
+                            ? 'Help'
+                            : actionKind}
                     </button>
                   )}
                 {yourTurn && !actionOrder && row.side === 'foes' && row.status === 'fighting' && (
@@ -164,28 +186,80 @@ export function CombatPanel({
         <div class="combat__turn">
           {canAttack && encounter.attacks.length > 0 && (
             <div class="play__chips" role="radiogroup" aria-label="Attack with">
-              {encounter.attacks.map((attack) => (
-                <button
-                  key={attack.attackId}
-                  type="button"
-                  role="radio"
-                  class="chip"
-                  aria-checked={chosen === attack.attackId}
-                  disabled={!!order?.fixedWeapon && chosen !== attack.attackId}
-                  title={
-                    attack.type === 'melee'
-                      ? `Reach ${attack.reachFeet ?? 5} ft`
-                      : `Range ${attack.range?.normal}/${attack.range?.long} ft`
-                  }
-                  onClick={() => combat.chooseAttack(attack.attackId)}
-                >
-                  {attack.name} {signed(attack.attackBonus)}
-                </button>
-              ))}
+              {encounter.attacks
+                .filter((a) => !turn?.actionUsed || a.offhand)
+                .map((attack) => (
+                  <button
+                    key={attack.attackId}
+                    type="button"
+                    role="radio"
+                    class="chip"
+                    aria-checked={chosen === attack.attackId}
+                    disabled={!!order?.fixedWeapon && chosen !== attack.attackId}
+                    title={
+                      attack.type === 'melee'
+                        ? `Reach ${attack.reachFeet ?? 5} ft`
+                        : `Range ${attack.range?.normal}/${attack.range?.long} ft`
+                    }
+                    onClick={() => combat.chooseAttack(attack.attackId)}
+                  >
+                    {attack.name} {signed(attack.attackBonus)}
+                  </button>
+                ))}
             </div>
           )}
           {turn && (
             <div class="play__chips" role="group" aria-label="Combat actions">
+              {!!turn.actionSurge && turn.actionUsed && !turn.surged && (
+                <button
+                  type="button"
+                  class="chip"
+                  title="Gain another action except Magic"
+                  onClick={() => tactic('action-surge')}
+                >
+                  Action Surge · {turn.actionSurge}
+                </button>
+              )}
+              {!!turn.secondWind && !turn.bonusUsed && (
+                <button
+                  type="button"
+                  class="chip"
+                  title="Bonus Action · recover 1d10 + Fighter level HP"
+                  onClick={() => tactic('second-wind')}
+                >
+                  Second Wind · {turn.secondWind}
+                </button>
+              )}
+              {turn.canAim && !turn.actionUsed && (
+                <button
+                  type="button"
+                  class="chip"
+                  title="Spend your Bonus Action. Speed becomes 0 and your next attack has Advantage."
+                  onClick={() => tactic('aim')}
+                >
+                  Steady Aim{weapon?.afterAim?.length ? ' · Sneak Attack' : ''}
+                </button>
+              )}
+              {turn.grappling && (
+                <button type="button" class="chip" onClick={() => tactic('release')}>
+                  Release
+                </button>
+              )}
+              {turn.prone && (
+                <button type="button" class="chip" onClick={() => tactic('stand')}>
+                  Stand up
+                </button>
+              )}
+              {turn.ready && (
+                <button type="button" class="chip" onClick={() => tactic('cancel-ready')}>
+                  Cancel Ready
+                </button>
+              )}
+              {turn.concentration && (
+                <button type="button" class="chip" onClick={() => tactic('drop-concentration')}>
+                  End Concentration
+                </button>
+              )}
               {!turn.actionUsed && (
                 <>
                   <button
@@ -206,6 +280,80 @@ export function CombatPanel({
                       Disengage
                     </button>
                   )}
+                  <details class="combat__extras">
+                    <summary>More actions</summary>
+                    <div class="play__chips">
+                      <button type="button" class="chip" onClick={() => tactic('hide')}>
+                        Hide behind cover
+                      </button>
+                      {weapon && (
+                        <button
+                          type="button"
+                          class="chip"
+                          onClick={() => tactic('ready', false, undefined, weapon.attackId)}
+                        >
+                          Ready {weapon.name} for approach
+                        </button>
+                      )}
+                    </div>
+                    <small>
+                      Unarmed strikes and knockouts need a target within 5 ft. Grapple needs a free
+                      hand.
+                    </small>
+                    {combat.rows.value.map(
+                      (r, i) =>
+                        r.side === 'foes' &&
+                        r.status === 'fighting' && (
+                          <fieldset
+                            key={r.creatureId}
+                            disabled={(r.feet ?? 0) > 5}
+                            class="play__chips"
+                          >
+                            <legend>
+                              {r.name} · {i + 1}{' '}
+                              {r.feet !== undefined ? ' · ' + r.feet + ' ft' : ''}
+                            </legend>
+                            <button
+                              type="button"
+                              class="chip"
+                              onClick={() => combat.attack(r.creatureId, 'unarmed-strike')}
+                            >
+                              Punch
+                            </button>
+                            <button
+                              type="button"
+                              class="chip"
+                              onClick={() => tactic('shove', false, r.creatureId)}
+                            >
+                              Shove
+                            </button>
+                            <button
+                              type="button"
+                              class="chip"
+                              onClick={() => tactic('trip', false, r.creatureId)}
+                            >
+                              Trip
+                            </button>
+                            <button
+                              type="button"
+                              class="chip"
+                              onClick={() => tactic('grapple', false, r.creatureId)}
+                            >
+                              Grapple
+                            </button>
+                            {weapon?.type === 'melee' && (
+                              <button
+                                type="button"
+                                class="chip"
+                                onClick={() => combat.attack(r.creatureId, weapon.attackId, true)}
+                              >
+                                Knock out · {weapon.name}
+                              </button>
+                            )}
+                          </fieldset>
+                        ),
+                    )}
+                  </details>
                   {combat.rows.value.some(
                     (r) => r.side === 'party' && !r.active && r.status === 'fighting',
                   ) && (
@@ -236,6 +384,9 @@ export function CombatPanel({
                   <button type="button" class="chip" onClick={() => tactic('dash', true)}>
                     Bonus Dash
                   </button>
+                  <button type="button" class="chip" onClick={() => tactic('hide', true)}>
+                    Bonus Hide
+                  </button>
                   {!turn.disengaged && (
                     <button type="button" class="chip" onClick={() => tactic('disengage', true)}>
                       Bonus Disengage
@@ -247,22 +398,28 @@ export function CombatPanel({
           )}
           <div class="combat__buttons">
             <p class="combat__hint">
-              {actionOrder
-                ? order?.label
-                : encounter.spells?.some((s) =>
-                      s.bonus ? !turn?.bonusUsed && !turn?.slotUsed : !turn?.actionUsed,
-                    )
-                  ? 'Open Spellbook or type “I cast … on …”.'
-                  : turn?.actionUsed
-                    ? 'Move or end your turn.'
-                    : order?.fixedWeapon
-                      ? 'Edit your order to change weapons.'
-                      : 'Pick a weapon, then Attack beside a foe.'}
+              {weapon?.offhand
+                ? weapon.nick
+                  ? 'Nick · Extra Light attack, no bonus cost.'
+                  : 'Bonus attack with a different Light weapon.'
+                : turn?.canAim && weapon?.afterAim?.length
+                  ? 'Steady Aim grants Advantage but leaves 0 ft.'
+                  : actionOrder
+                    ? order?.label
+                    : encounter.spells?.some((s) =>
+                          s.bonus ? !turn?.bonusUsed && !turn?.slotUsed : !turn?.actionUsed,
+                        )
+                      ? 'Open Spellbook or type “I cast … on …”.'
+                      : turn?.actionUsed
+                        ? 'Move or end your turn.'
+                        : order?.fixedWeapon
+                          ? 'Edit your order to change weapons.'
+                          : 'Pick a weapon, then Attack beside a foe.'}
             </p>
             <button
               type="button"
               class="button button--small button--ghost"
-              disabled={turn?.actionUsed}
+              disabled={turn?.actionUsed || turn?.aimed}
               onClick={combat.dash}
               title="Use your action to double your movement this turn."
             >

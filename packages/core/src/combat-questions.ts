@@ -8,6 +8,8 @@ function actionQuestion(action: 'help' | 'ready'): RegExp {
 
 /** Single vocabulary for the client, referee routing and SRD reference selection. */
 export const combatTerms = {
+  fighter: /\b(?:action surge|second wind)\b/i,
+  sneak: /\b(?:sneak attack|steady aim|off[ -]?hand)\b/i,
   initiative: /\binitiative\b/i,
   movement: /\b(?:move|movement|dash|feet)\b/i,
   attacks:

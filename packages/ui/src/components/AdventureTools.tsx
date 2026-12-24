@@ -2,7 +2,13 @@ import { combatSpellRule } from '@btb/rules';
 import type { PlayerView, CombatSpell } from '@btb/protocol';
 import { useEffect, useState } from 'preact/hooks';
 import { signed, type CharacterSheet } from '../view-models/character';
-import { reachHint, castCommand, spellProblem, type CombatModel } from '../view-models/combat';
+import {
+  spellSide,
+  reachHint,
+  castCommand,
+  spellProblem,
+  type CombatModel,
+} from '../view-models/combat';
 import type { HandoutReader } from '../view-models/adventure';
 import { currentRegion, type PlayModel } from '../view-models/play';
 import { ResourceTrackerView } from './ResourceTrackerView';
@@ -303,6 +309,68 @@ function SpellRow({
   const levels = spell.slots;
   const level = levels.includes(selected) ? selected : (levels[0] ?? spell.level);
   const problem = spellProblem(spell, turn, level);
+  const [picks, setPicks] = useState<string[]>([]);
+  const [split, setSplit] = useState(false);
+  const [word, setWord] = useState(
+    spell.kind === 'command' ? 'halt' : spell.kind === 'teleport' ? '' : 'piercing',
+  );
+  const choices =
+    spell.kind === 'command'
+      ? ['halt', 'grovel', 'flee', 'approach', 'drop']
+      : spell.kind === 'resistance'
+        ? [
+            'piercing',
+            'bludgeoning',
+            'slashing',
+            'acid',
+            'cold',
+            'fire',
+            'lightning',
+            'necrotic',
+            'poison',
+            'radiant',
+            'thunder',
+          ]
+        : [];
+  const rule = combatSpellRule(spell.id, level, 1);
+  const count = rule?.rays ?? rule?.extra;
+  const max = split && count ? count : (rule?.limit ?? 1);
+  const multi = max > 1;
+  const cast = (id?: string, detail?: string, destination?: { col: number; row: number }) => {
+    combat.act(
+      castCommand(turn, spell, level, id, {
+        ...(multi ? { targets: picks } : {}),
+        ...(detail ? { detail } : {}),
+        ...(destination ? { destination } : {}),
+      }),
+    );
+    close();
+  };
+  const name = (id: string) => {
+    const i = combat.rows.value.findIndex((r) => r.creatureId === id);
+    const row = combat.rows.value[i];
+    return (row?.side === 'party' ? 'Ally · ' : '') + row?.name + ' · ' + (i + 1);
+  };
+  if (spell.kind === 'shield')
+    return (
+      <div class="combat__weapon">
+        <button
+          type="button"
+          class="chip"
+          aria-pressed={!!turn.shieldAuto}
+          disabled={!levels.length && !turn.shieldAuto}
+          onClick={() =>
+            combat.act({
+              type: 'CombatAction',
+              payload: { action: 'shield-auto', characterId: turn.creatureId, turnId: turn.turnId },
+            })
+          }
+        >
+          Shield · {turn.shieldAuto ? 'Automatic' : 'Off'}
+        </button>
+        <small>{levels.length ? spell.summary + ' this encounter.' : 'No slots left.'}</small>
+      </div>
+    );
   const summary =
     level === spell.level ? spell.summary : combatSpellRule(spell.id, level, 1)?.summary;
   return (
@@ -317,13 +385,18 @@ function SpellRow({
         >
           {spell.name}
         </button>
-        {spell.level === 0 ? (
+        {spell.repeat ? (
+          'No slot'
+        ) : spell.level === 0 ? (
           'Cantrip'
         ) : levels.length ? (
           <select
             aria-label={spell.name + ' slot'}
             value={level}
-            onChange={(e) => setSelected(Number(e.currentTarget.value))}
+            onChange={(e) => {
+              setSelected(Number(e.currentTarget.value));
+              setPicks([]);
+            }}
           >
             {levels.map((n) => (
               <option key={n} value={n}>
@@ -340,39 +413,141 @@ function SpellRow({
       </div>
       <small>
         {summary}
+        {spell.concentration && ' · Concentration'}
+        {spell.concentration &&
+          !spell.repeat &&
+          turn.concentration &&
+          ' · Replaces ' + turn.concentration}
         {problem ? ' · ' + problem : ''}
       </small>
       {open && !problem && (
         <div class="play__chips" role="group" aria-label={spell.name + ' targets'}>
-          {combat.rows.value.map((row, i) => {
-            if (
-              row.side !== (spell.healing ? 'party' : 'foes') ||
-              row.status === 'fled' ||
-              (!spell.healing && row.status !== 'fighting')
-            )
-              return null;
-            const far = spell.targets
-              ? !spell.targets.includes(row.creatureId)
-              : row.feet !== undefined && row.feet > spell.rangeFeet;
-            const label =
-              row.name + ' · ' + (i + 1) + (row.feet !== undefined ? ' · ' + row.feet + ' ft' : '');
-            return (
+          {spell.areas?.map((a) => (
+            <button
+              type="button"
+              class="chip"
+              key={a.direction}
+              disabled={!a.targets.length}
+              onClick={() => cast(undefined, a.direction)}
+            >
+              {a.direction} · {a.targets.map(name).join(', ') || 'Empty'}
+            </button>
+          ))}
+          {spell.destinations && (
+            <label>
+              Column, row · distance
+              <select
+                aria-label="Misty Step destination"
+                value={word}
+                onChange={(e) => setWord(e.currentTarget.value)}
+              >
+                <option value="">Pick a square</option>
+                {spell.destinations.map((d) => (
+                  <option value={d.col + ',' + d.row} key={d.col + ',' + d.row}>
+                    {d.col}, {d.row} · {d.feet} ft
+                  </option>
+                ))}
+              </select>
               <button
                 type="button"
-                key={row.creatureId}
-                class="chip chip--target"
-                disabled={far}
-                aria-label={'Cast ' + spell.name + ' on ' + label}
+                class="chip"
+                disabled={!spell.destinations.some((d) => d.col + ',' + d.row === word)}
                 onClick={() => {
-                  combat.act(castCommand(turn, spell, level, row.creatureId));
-                  close();
+                  const d = spell.destinations?.find((d) => d.col + ',' + d.row === word);
+                  if (d) cast(undefined, undefined, { col: d.col, row: d.row });
                 }}
               >
-                {label}
-                {far ? ' · Out of range or blocked' : ''}
+                Teleport
               </button>
-            );
-          })}
+            </label>
+          )}
+          {!!choices.length && (
+            <select
+              value={word}
+              aria-label={spell.kind === 'command' ? 'Command word' : 'Damage type'}
+              onChange={(e) => setWord(e.currentTarget.value)}
+            >
+              {choices.map((c) => (
+                <option key={c} value={c}>
+                  {c}
+                </option>
+              ))}
+            </select>
+          )}
+          {!!count && (
+            <button
+              type="button"
+              class="chip"
+              aria-pressed={split}
+              onClick={() => {
+                setSplit(!split);
+                setPicks([]);
+              }}
+            >
+              {split ? 'Use one target' : 'Split ' + (rule?.rays ? 'rays' : 'darts')}
+            </button>
+          )}
+          {multi && (
+            <>
+              <small>
+                {split ? 'Assign each hit' : 'Choose up to ' + max} · {picks.length}/{max}{' '}
+                {picks.map(name).join(', ')}
+              </small>
+              <button
+                type="button"
+                class="chip"
+                disabled={!picks.length}
+                onClick={() => setPicks(picks.slice(0, -1))}
+              >
+                Undo
+              </button>
+              <button
+                type="button"
+                class="chip"
+                disabled={!picks.length || (split && picks.length !== max)}
+                onClick={() => cast(picks[0], choices.length ? word : undefined)}
+              >
+                Cast {spell.name}
+              </button>
+            </>
+          )}
+          {!spell.destinations &&
+            !spell.areas &&
+            combat.rows.value.map((row, i) => {
+              if (
+                row.side !== spellSide(spell) ||
+                row.status === 'fled' ||
+                (spellSide(spell) !== 'party' && row.status !== 'fighting')
+              )
+                return null;
+              const far = spell.targets
+                ? !spell.targets.includes(row.creatureId)
+                : row.feet !== undefined && row.feet > spell.rangeFeet;
+              const label =
+                row.name +
+                ' · ' +
+                (i + 1) +
+                (row.feet !== undefined ? ' · ' + row.feet + ' ft' : '');
+              return (
+                <button
+                  type="button"
+                  key={row.creatureId}
+                  class="chip chip--target"
+                  disabled={
+                    far ||
+                    (multi && (picks.length >= max || (!split && picks.includes(row.creatureId))))
+                  }
+                  aria-label={(multi ? 'Select ' : 'Cast ') + spell.name + ' on ' + label}
+                  onClick={() => {
+                    if (multi) setPicks([...picks, row.creatureId]);
+                    else cast(row.creatureId, choices.length ? word : undefined);
+                  }}
+                >
+                  {label}
+                  {far ? ' · Out of range or blocked' : ''}
+                </button>
+              );
+            })}
         </div>
       )}
     </div>
@@ -385,55 +560,64 @@ function AttackBook({ combat, close }: { combat: CombatModel; close: () => void 
   const encounter = combat.encounter.value;
   if (!encounter) return null;
   if (!combat.yourTurn.value) return <p>{combat.status.value}</p>;
-  if (encounter.turn?.actionUsed) return <p>Action spent.</p>;
+  if (encounter.turn?.actionUsed && !encounter.attacks.some((a) => a.offhand))
+    return <p>Action spent.</p>;
   return (
     <section aria-label="Weapon attacks">
       <h3>Weapon attacks</h3>
       <p>Choose a target under a weapon to roll its attack.</p>
-      {encounter.attacks.map((weapon) => (
-        <div class="combat__weapon" key={weapon.attackId}>
-          <strong>
-            {weapon.name} {signed(weapon.attackBonus)}
-          </strong>
-          <small>
-            {weapon.damage} ·{' '}
-            {weapon.type === 'melee'
-              ? 'Reach ' + (weapon.reachFeet ?? 5) + ' ft'
-              : 'Range ' + weapon.range?.normal + '/' + weapon.range?.long + ' ft'}
-          </small>
-          <div class="play__chips">
-            {combat.rows.value.map((row, i) => {
-              if (row.side !== 'foes' || row.status !== 'fighting') return null;
-              const problem = reachHint(weapon, row.feet);
-              const label =
-                row.name +
-                ' · ' +
-                (i + 1) +
-                (row.feet === undefined ? '' : ' · ' + row.feet + ' ft');
-              return (
-                <button
-                  key={row.creatureId}
-                  type="button"
-                  class="chip chip--target"
-                  disabled={!!problem}
-                  title={problem}
-                  aria-label={
-                    weapon.name + ' attack against ' + label + (problem ? ' · Out of reach' : '')
-                  }
-                  onClick={() => {
-                    combat.chooseAttack(weapon.attackId);
-                    combat.attack(row.creatureId, weapon.attackId);
-                    close();
-                  }}
-                >
-                  {label}
-                  {problem && ' · Out of reach'}
-                </button>
-              );
-            })}
+      {encounter.attacks
+        .filter((w) => !encounter.turn?.actionUsed || w.offhand)
+        .map((weapon) => (
+          <div class="combat__weapon" key={weapon.attackId}>
+            <strong>
+              {weapon.name} {signed(weapon.attackBonus)}
+            </strong>
+            <small>
+              {weapon.offhand
+                ? (weapon.nick ? 'Nick · ' : 'Bonus attack · ') +
+                  weapon.damage.replace(/ \+ \d+/, '')
+                : weapon.damage}{' '}
+              ·{' '}
+              {weapon.type === 'melee'
+                ? 'Reach ' + (weapon.reachFeet ?? 5) + ' ft'
+                : 'Range ' + weapon.range?.normal + '/' + weapon.range?.long + ' ft'}
+            </small>
+            <div class="play__chips">
+              {combat.rows.value.map((row, i) => {
+                if (row.side !== 'foes' || row.status !== 'fighting') return null;
+                const problem = reachHint(weapon, row.feet);
+                const label =
+                  row.name +
+                  ' · ' +
+                  (i + 1) +
+                  (row.feet === undefined ? '' : ' · ' + row.feet + ' ft');
+                return (
+                  <button
+                    key={row.creatureId}
+                    type="button"
+                    class="chip chip--target"
+                    disabled={!!problem}
+                    title={problem}
+                    aria-label={
+                      weapon.name + ' attack against ' + label + (problem ? ' · Out of reach' : '')
+                    }
+                    onClick={() => {
+                      combat.chooseAttack(weapon.attackId);
+                      combat.attack(row.creatureId, weapon.attackId);
+                      close();
+                    }}
+                  >
+                    {label}
+                    {weapon.sneak?.targets.includes(row.creatureId) &&
+                      ' · Sneak Attack +' + weapon.sneak.dice + 'd6'}
+                    {problem && ' · Out of reach'}
+                  </button>
+                );
+              })}
+            </div>
           </div>
-        </div>
-      ))}
+        ))}
     </section>
   );
 }

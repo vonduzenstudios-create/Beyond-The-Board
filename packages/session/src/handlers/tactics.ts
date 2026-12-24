@@ -1,0 +1,225 @@
+import {
+  abilityModifier,
+  damageRequest,
+  attackRequest,
+  resolveRoll,
+  skillModifiers,
+  savingThrowModifiers,
+} from '@btb/rules';
+import type { CommandOf } from '@btb/protocol';
+import { activity, effectOn, statsOf, save, virtualDice, unarmed } from '../combat-tools';
+import {
+  rollDeadline,
+  clearPath,
+  combatSpeed,
+  findAttack,
+  pushAway,
+  reachProblem,
+} from '../combat';
+import { isCreatureVisibleToParty } from '../knowledge';
+import { isConscious, hitPointsOf } from '../vitality';
+import type { CreatureRecord } from '../state';
+import { requireTemplate } from '../world';
+import { accept, reject, type HandlerContext, type PendingEvent } from './types';
+
+export function tactics(
+  { world, state, at }: HandlerContext,
+  actor: CreatureRecord,
+  p: CommandOf<'CombatAction'>['payload'],
+  features: {
+    secondWind: number;
+    actionSurge: number;
+    steadyAim: boolean;
+    cunningAction: boolean;
+    shield: boolean;
+  },
+) {
+  const { characterId: id, action, detail } = p;
+  const encounter = state.encounter!,
+    turn = encounter.turn!;
+  const self = { creatureId: id, targetId: id, round: encounter.round };
+  const on = (kind: Parameters<typeof effectOn>[2]) => effectOn(state, id, kind);
+  const held = encounter.effects?.find((e) => e.kind === 'grapple' && e.creatureId === id);
+  const invalid = (message: string) => reject('not-now', message);
+  switch (action) {
+    case 'action-surge':
+      if (!features.actionSurge || !turn.actionUsed || turn.surged)
+        return invalid('Action Surge requires an available use and a spent action.');
+      return accept(
+        activity(state, id, 'uses Action Surge · one extra action except Magic', { use: action }),
+      );
+    case 'second-wind': {
+      const level = requireTemplate(world, actor.templateId).character?.classes.find(
+        (c) => c.class === 'fighter',
+      )?.level;
+      if (!level || !features.secondWind || turn.bonusUsed)
+        return invalid('Second Wind requires an available use and a free Bonus Action.');
+      if (!hitPointsOf(world, actor)?.lost) return invalid('You already have full Hit Points.');
+      const request = damageRequest(
+        { count: 1, die: 10 },
+        [{ value: level, label: 'Fighter level', provenance: 'srd-5.2.1' }],
+        false,
+      );
+      return accept(activity(state, id, 'uses Second Wind', { use: action, cost: 'bonus' }), {
+        type: 'CombatRollRequested',
+        payload: {
+          encounterId: encounter.encounterId,
+          creatureId: id,
+          kind: 'healing',
+          targetId: id,
+          attackName: 'Second Wind',
+          request: { ...request, purpose: 'healing' },
+          deadlineAt: rollDeadline(world, state, at),
+        },
+        audience: { kind: 'party' },
+      });
+    }
+    case 'cast':
+    case 'dash':
+    case 'dodge':
+    case 'disengage':
+    case 'help':
+      return;
+    case 'shield-auto':
+      if (!features.shield) return invalid('Shield must be prepared.');
+      return accept(
+        activity(
+          state,
+          id,
+          on('shield-auto') ? 'stops automatic Shield' : 'will use Shield when it can block a hit',
+          on('shield-auto')
+            ? { remove: ['shield-auto'] }
+            : { effect: { ...self, kind: 'shield-auto' } },
+        ),
+      );
+    case 'drop-concentration':
+      if (!encounter.effects?.some((e) => e.creatureId === id && e.concentration))
+        return invalid('You are not concentrating.');
+      return accept(activity(state, id, 'ends Concentration', { breakConcentration: true }));
+    case 'release':
+      if (!held) return invalid('You are not grappling a creature.');
+      return accept(activity(state, id, 'releases the grapple', { remove: ['grapple'] }));
+    case 'cancel-ready':
+      if (!on('ready')) return invalid('No attack is readied.');
+      return accept(activity(state, id, 'cancels the readied attack', { remove: ['ready'] }));
+    case 'stand': {
+      const speed = combatSpeed(world, state, actor);
+      if (!on('prone') || !speed || turn.movementLeftFeet < Math.floor(speed / 2))
+        return invalid('Standing from Prone needs half your Speed available.');
+      return accept(
+        activity(state, id, 'stands up', {
+          remove: ['prone'],
+          movementFeet: turn.movementLeftFeet - Math.floor(speed / 2),
+        }),
+      );
+    }
+    case 'aim':
+      if (!features.steadyAim || turn.moved || turn.bonusUsed)
+        return invalid('Steady Aim needs a free Bonus Action and no movement this turn.');
+      return accept(
+        activity(state, id, 'uses Steady Aim · Advantage on next attack, Speed 0', {
+          cost: 'bonus',
+          movementFeet: 0,
+          effect: { ...self, kind: 'aim' },
+        }),
+      );
+  }
+  const bonus = !!p.bonus;
+  if (bonus && !(action === 'hide' && features.cunningAction))
+    return invalid('That requires an action.');
+  if (bonus ? turn.bonusUsed : turn.actionUsed)
+    return invalid(bonus ? 'Bonus Action already spent.' : 'Action already spent.');
+  if (action === 'ready') {
+    const weapon = detail && findAttack(world, actor, detail);
+    if (!weapon) return invalid('Choose a weapon for the readied attack.');
+    if (encounter.effects?.some((e) => e.kind === 'reaction' && e.creatureId === id))
+      return invalid('Your Reaction is spent.');
+    return accept(
+      activity(state, id, 'readies ' + weapon.name + ' for a foe moving into reach', {
+        cost: 'action',
+        effect: { ...self, kind: 'ready', detail },
+      }),
+    );
+  }
+  const events: PendingEvent[] = [];
+  const stats = statsOf(world, actor);
+  if (action === 'hide') {
+    if (
+      encounter.combatants.some((c) => {
+        const enemy = state.creatures[c.creatureId];
+        return (
+          c.side === 'foes' &&
+          !c.fled &&
+          enemy &&
+          isConscious(world, enemy) &&
+          clearPath(world, state, enemy, actor)
+        );
+      })
+    )
+      return invalid('Move behind total cover and out of enemy sight to Hide.');
+    const request = attackRequest(skillModifiers(stats, 'stealth'));
+    const total = resolveRoll(request, virtualDice(state, request, events)).total;
+    return accept(
+      ...events,
+      activity(
+        state,
+        id,
+        'tries to Hide · Stealth ' +
+          total +
+          ' vs DC 15' +
+          (total >= 15 ? ' · hidden' : ' · failed'),
+        {
+          cost: bonus ? 'bonus' : 'action',
+          ...(total >= 15 ? { effect: { ...self, kind: 'hidden', value: total } } : {}),
+        },
+      ),
+    );
+  }
+  const target = p.targetId && state.creatures[p.targetId];
+  if (
+    !target ||
+    !encounter.combatants.some(
+      (c) => c.creatureId === target.entityId && c.side === 'foes' && !c.fled,
+    ) ||
+    !isConscious(world, target) ||
+    !isCreatureVisibleToParty(world, state, target)
+  )
+    return invalid('Choose a visible enemy still fighting.');
+  const problem = reachProblem(world, state, actor, target, unarmed(world, actor));
+  if (problem) return reject('unreachable', problem);
+  const sizes = ['tiny', 'small', 'medium', 'large', 'huge', 'gargantuan'];
+  const size = (c: CreatureRecord) => sizes.indexOf(requireTemplate(world, c.templateId).size);
+  if (size(target) > size(actor) + 1) return invalid('The target is more than one size larger.');
+  if (action === 'grapple' && (held || effectOn(state, target.entityId, 'grapple')))
+    return invalid('Already grappling. Release the grapple first.');
+  const dc = 8 + stats.proficiencyBonus + abilityModifier(stats.abilities?.strength ?? 10);
+  const defense = statsOf(world, target);
+  const mod = (ability: 'strength' | 'dexterity') =>
+    savingThrowModifiers(defense, ability).reduce((n, m) => n + m.value, 0);
+  const ability = mod('strength') >= mod('dexterity') ? 'strength' : 'dexterity';
+  const result = save(world, state, target, ability, dc, events);
+  const kind = action === 'trip' ? ('prone' as const) : ('grapple' as const);
+  const label =
+    'uses ' +
+    (action === 'trip' ? 'Shove Prone' : action === 'grapple' ? 'Grapple' : 'Shove') +
+    ' · ' +
+    ability +
+    ' save ' +
+    result.total +
+    ' vs DC ' +
+    dc +
+    (result.success ? ' succeeds' : ' fails');
+  events.push(
+    activity(state, id, label, {
+      cost: 'action',
+      targetId: target.entityId,
+      remove: ['hidden'],
+      ...(!result.success && action !== 'shove'
+        ? { effect: { ...self, kind, targetId: target.entityId, dc } }
+        : {}),
+    }),
+  );
+  if (!result.success && action === 'shove')
+    events.push(...pushAway(world, state, actor, target, 1));
+  return accept(...events);
+}

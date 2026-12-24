@@ -54,7 +54,7 @@ const ARRIVES =
 
 /** Words of the machinery, never of the world. Generic, not tied to any adventure. */
 const INTERNAL =
-  /\b(?:outcomes? (?:list|array)|consequences? (?:list|array)|the engine|schema|json|adjudications?|preconditions?|successtext|failuretext|targetids|stageref|yourattack|inreachof|actorturn|actionused|movementleftfeet|distancefeet|hit:\s*(?:false|true)|permitted consequences?|ruling notice)\b/;
+  /\b(?:outcomes? (?:list|array)|consequences? (?:list|array)|the engine|schema|json|adjudications?|preconditions?|successtext|failuretext|targetids|stageref|yourattack|sneakattacknow|sneakonlyaftersteadyaim|cansteadyaim|inreachof|actorturn|actionused|movementleftfeet|distancefeet|hit:\s*(?:false|true)|permitted consequences?|ruling notice)\b/;
 
 export function groundingProblem(
   world: SessionWorld,
@@ -73,6 +73,7 @@ export function groundingProblem(
   if (
     turn?.creatureId === record.actorId &&
     turn.actionUsed &&
+    !(turn.lightWeapon && /\b(?:light weapon|nick|off[ -]?hand)\b/.test(prose)) &&
     record.intentType === 'talk' &&
     !record.targetIds.length &&
     isCombatQuestion(record.text) &&

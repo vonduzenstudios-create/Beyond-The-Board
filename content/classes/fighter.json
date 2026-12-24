@@ -73,10 +73,8 @@
     {
       "name": "Second Wind",
       "summary": "Bonus Action: regain 1d10 + Fighter level Hit Points. Uses: 2 at levels 1–3, 3 at levels 4–5; one back on a Short Rest, all on a Long Rest.",
-      "automation": {
-        "status": "unavailable",
-        "needs": ["hit-points", "action-economy", "rests", "resources"]
-      },
+      "automation": { "status": "applied" },
+      "grants": [{ "kind": "combat-feature", "feature": "second-wind" }],
       "level": 1
     },
     {
@@ -92,10 +90,8 @@
     {
       "name": "Action Surge",
       "summary": "Once per Short or Long Rest, take one additional action on your turn (not Magic).",
-      "automation": {
-        "status": "unavailable",
-        "needs": ["action-economy", "rests", "resources"]
-      },
+      "automation": { "status": "applied" },
+      "grants": [{ "kind": "combat-feature", "feature": "action-surge" }],
       "level": 2
     },
     {
