@@ -5,6 +5,7 @@ import {
   AdjudicationStatusSchema,
   BasisSchema,
   CombatSideSchema,
+  CombatEffectSchema,
   CommandSchema,
   EncounterOutcomeSchema,
   ExpendedResourcesSchema,
@@ -317,10 +318,14 @@ export const EncounterRecordSchema = z.object({
       creatureId: ContentIdSchema,
       movementLeftFeet: z.number().int().nonnegative(),
       actionUsed: z.boolean(),
+      bonusUsed: z.boolean().optional(),
+      slotUsed: z.boolean().optional(),
+      disengaged: z.boolean().optional(),
     })
     .nullable(),
   /** The roll waiting for a player, if any. Nothing else happens in the fight until it is made. */
   roll: PendingCombatRollSchema.nullable(),
+  effects: z.array(CombatEffectSchema).optional(),
 });
 export type EncounterRecord = z.infer<typeof EncounterRecordSchema>;
 

@@ -1,0 +1,110 @@
+import { characterBuild, characterDefenses } from '@btb/content';
+import type { CombatSpell, PendingCombatRoll } from '@btb/protocol';
+import {
+  characterLevel,
+  combatSpellRule,
+  type CombatAttack,
+  type RollModifier,
+  type SpellcastingNumbers,
+  type SpellRule,
+} from '@btb/rules';
+import { expendedOf, resourceLimitsOf } from './resources';
+import type { CreatureRecord } from './state';
+import { requireTemplate, type SessionWorld } from './world';
+
+export interface Prepared {
+  option: CombatSpell;
+  numbers: SpellcastingNumbers;
+  life: boolean;
+  potent: boolean;
+  characterLevel: number;
+}
+
+/** Never promote an unprepared book entry or accept numbers sent by the client. */
+export function combatLoadout(world: SessionWorld, actor: CreatureRecord) {
+  const template = requireTemplate(world, actor.templateId);
+  const build = characterBuild(template, world.content);
+  const spells: Prepared[] = [];
+  const feature = (name: string) => !!build?.features.some((f) => f.feature.name === name);
+  if (
+    build?.spellcasting.length &&
+    template.character &&
+    !characterDefenses(template, world.content)?.penalties.some((p) => p.target === 'spellcasting')
+  ) {
+    const total = characterLevel(template.character.classes);
+    const slots = (resourceLimitsOf(world, actor)?.spellSlots ?? []).flatMap((max, i) =>
+      max > expendedOf(actor.expended, { kind: 'spell-slot', level: i + 1 }) ? [i + 1] : [],
+    );
+    for (const source of build.spellcasting) {
+      for (const { spell } of [...source.cantrips, ...source.prepared]) {
+        const { id, name, level } = spell;
+        const rule = combatSpellRule(id, level, total);
+        if (!rule) continue;
+        spells.push({
+          numbers: source.numbers,
+          life: feature('Disciple of Life'),
+          potent: !level && feature('Potent Cantrip'),
+          characterLevel: total,
+          option: {
+            id,
+            name,
+            level,
+            source: source.key,
+            slots: level ? slots.filter((n) => n >= level) : [0],
+            rangeFeet: rule.rangeFeet,
+            bonus: !!rule.bonus,
+            healing: rule.mode === 'healing',
+            summary: rule.summary,
+          },
+        });
+      }
+    }
+  }
+  return { spells, cunningAction: feature('Cunning Action') };
+}
+
+export function healingModifiers(prepared: Prepared, level: number): RollModifier[] {
+  const modifiers = [prepared.numbers.attackBonus.parts[0]!];
+  if (prepared.life && level > 0)
+    modifiers.push({ value: 2 + level, label: 'Disciple of Life', provenance: 'srd-5.2.1' });
+  return modifiers;
+}
+
+/** This adapter is reachable only from validated casts and their pending rolls.
+ * A weapon command cannot bypass a slot or turn cost by naming a spell. */
+export function spellAttack(prepared: Prepared, rule: SpellRule): CombatAttack {
+  if (!rule.type) throw new Error('Healing is never an attack');
+  const { id, name } = prepared.option;
+  return {
+    id,
+    name,
+    type: 'ranged',
+    provenance: 'srd-5.2.1',
+    edges: [],
+    range: { normal: rule.rangeFeet, long: rule.rangeFeet },
+    attackBonus: prepared.numbers.attackBonus,
+    damage: {
+      kind: 'dice',
+      type: rule.type,
+      dice: rule.dice,
+      modifier: rule.extra
+        ? [{ label: 'Magic Missile darts', value: rule.extra, provenance: 'srd-5.2.1' }]
+        : [],
+    },
+  };
+}
+
+export function pendingSpellAttack(
+  world: SessionWorld,
+  actor: CreatureRecord,
+  roll: Pick<PendingCombatRoll, 'spell' | 'attackId'>,
+) {
+  const spell = roll.spell!;
+  const prepared = combatLoadout(world, actor).spells.find(
+    (s) => s.option.id === roll.attackId && s.option.source === spell.source,
+  )!;
+  return spellAttack(
+    prepared,
+    combatSpellRule(prepared.option.id, spell.level, prepared.characterLevel)!,
+  );
+}

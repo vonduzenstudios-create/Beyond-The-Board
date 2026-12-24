@@ -53,6 +53,41 @@ async function mountFight() {
         health: 'unhurt',
         initiative: 15 - i,
       })),
+      spells: [
+        {
+          id: 'fire-bolt',
+          source: 'wizard',
+          name: 'Fire Bolt',
+          level: 0,
+          slots: [0],
+          rangeFeet: 120,
+          bonus: false,
+          healing: false,
+          summary: '1d10 fire',
+        },
+        {
+          id: 'magic-missile',
+          source: 'wizard',
+          name: 'Magic Missile',
+          level: 1,
+          slots: [1, 2],
+          rangeFeet: 120,
+          bonus: false,
+          healing: false,
+          summary: '3 darts',
+        },
+        {
+          id: 'healing-word',
+          source: 'cleric',
+          name: 'Healing Word',
+          level: 1,
+          slots: [1],
+          rangeFeet: 60,
+          bonus: true,
+          healing: true,
+          summary: 'Healing',
+        },
+      ],
       attacks: [
         {
           attackId: 'blade',
@@ -141,4 +176,73 @@ it('uses the drafted shot when the player clicks Attack in the tracker', async (
     },
   ]);
   expect(text.value).toBe('');
+});
+
+async function draft(value: string) {
+  const text = root.querySelector('textarea')!;
+  await act(() => {
+    text.value = value;
+    text.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+}
+const bolt = {
+  type: 'CombatAction',
+  payload: {
+    turnId: 45,
+    characterId: 'c0',
+    action: 'cast',
+    spellId: 'fire-bolt',
+    source: 'wizard',
+    level: 0,
+    targetId: 'c2',
+  },
+};
+it('clicks a spell and a numbered foe without spending anything on the first click', async () => {
+  const sent = await mountFight();
+  await act(() => button('Spellbook').click());
+  await act(() => button('Fire Bolt').click());
+  expect(sent).toEqual([]);
+  await act(() => button('Cast Fire Bolt on Wolf · 3 · 10 ft').click());
+  expect(sent).toEqual([bolt]);
+});
+it('resolves the same command from a declaration and does not substitute a weapon on ambiguity', async () => {
+  const sent = await mountFight();
+  await draft('Aldric, I am casting Fire Bolt at the wolf.');
+  expect(root.querySelectorAll('[aria-label="Choose action target"] button')).toHaveLength(2);
+  expect(sent).toEqual([]);
+  await draft("I'm casting Fire Bolt on wolf 3!");
+  await act(() => button('Cast').click());
+  expect(sent).toEqual([bolt]);
+});
+it('selects a higher slot explicitly and supports self healing', async () => {
+  const sent = await mountFight();
+  await draft('I cast Magic Missile at the closest wolf at level 2.');
+  await act(() => button('Cast').click());
+  await draft('I cast Healing Word on myself');
+  await act(() => button('Cast').click());
+  expect(sent).toMatchObject([
+    { payload: { level: 2, targetId: 'c1', spellId: 'magic-missile' } },
+    { payload: { level: 1, targetId: 'c0', spellId: 'healing-word' } },
+  ]);
+});
+it('binds tactics to the current turn', async () => {
+  const sent = await mountFight();
+  await act(() => button('Dodge').click());
+  await act(() => button('Disengage').click());
+  expect(sent).toMatchObject([
+    { payload: { turnId: 45, action: 'dodge' } },
+    { payload: { turnId: 45, action: 'disengage' } },
+  ]);
+});
+
+it('accepts spoken ordinal targets and a quoted label while leaving questions alone', async () => {
+  const sent = await mountFight();
+  await draft('Can I cast Fire Bolt on wolf three?');
+  expect(root.querySelectorAll('[aria-label="Choose action target"] button')).toHaveLength(0);
+  expect(sent).toEqual([]);
+  await draft("Aldric, I'd like to cast Fire Bolt on wolf number three.");
+  await act(() => button('Cast').click());
+  await draft('I cast Fire Bolt at “Wolf · 3”.');
+  await act(() => button('Cast').click());
+  expect(sent).toEqual([bolt, bolt]);
 });

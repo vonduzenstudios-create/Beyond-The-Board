@@ -673,7 +673,7 @@ describe('running the table with the live provider prompts, offline', () => {
     });
     expect(next.narration.scene.combat?.yourAttack).toBeUndefined();
     const prompt = narrationPrompt(next.narration);
-    expect(prompt.instructions).toContain('no attack or Dash remains');
+    expect(prompt.instructions).toContain('only listed bonus spells or Cunning Action');
     expect(prompt.turn).toContain('"actionUsed":true');
     expect(prompt.turn).not.toMatch(/Porter|Whose turn|recent|openObjectives/);
     expect(next.text).toMatch(/60 feet.*used your action/);
@@ -700,20 +700,20 @@ describe('running the table with the live provider prompts, offline', () => {
     const beforeRules = t.metrics.length;
     const dodge = await ask(t, 'Can I Dodge?');
     expect(dodge.text).toMatch(/attackers you see.*zero Speed/);
-    expect(dodge.text).toMatch(/Disadvantage.*Dodge is not implemented/);
+    expect(dodge.text).toMatch(/Disadvantage.*Dodge is available/);
     expect(dodge.context.scene.combat?.reference).toEqual(dodge.narration.scene.combat?.reference);
     const speech = await ask(t, 'Does talking cost an action?');
     expect(speech.text).toMatch(/persuasion costs an action.*permits dialogue/);
     const help = await ask(t, 'Can I Help?');
     expect(help.text).toMatch(
-      /within 5 feet.*Advantage until your next turn starts.*Combat Help is not implemented/,
+      /within 5 feet.*Advantage until your next turn starts.*Combat Help needs an ally/,
     );
     const ready = await ask(t, 'Can I Ready?');
     const how = await ask(t, 'How does the Help action work?');
-    expect(how.text).toMatch(/within 5 feet.*Advantage.*Help is not implemented/);
+    expect(how.text).toMatch(/within 5 feet.*Advantage.*Help needs an ally/);
     expect(ready.text).toMatch(/trigger.*Reaction.*Ready and reactions are not implemented/);
     const hypothetical = await ask(t, 'Can I Dodge if I attack?');
-    expect(hypothetical.text).toContain('Dodge is not implemented');
+    expect(hypothetical.text).toContain('Dodge is available');
     expect(t.metrics).toHaveLength(beforeRules);
     expect(t.state.encounter).toEqual(dashed);
     expect(t.errors).toEqual([]);
@@ -737,13 +737,13 @@ describe('running the table with the live provider prompts, offline', () => {
       ['Can I end this fight by surrendering?', /both sides agree.*no surrender action/],
       [
         'If I back away now, can it hit me as I leave?',
-        /Reaction.*before it leaves.*Opportunity Attacks are not implemented/,
+        /Reaction.*before it leaves.*Disengage prevents automatic Opportunity Attacks/,
       ],
     ] as const) {
       const result = await ask(t, text);
       expect(result.narration.scene.combat?.reference?.[0]?.source).toBe('srd-5.2.1');
       expect(result.text).toMatch(rules);
-      expect(rulingPrompt('adjudication', result.context).turn).toContain('Only Attack and Dash');
+      expect(rulingPrompt('adjudication', result.context).turn).toContain('Attack, Dash, Dodge');
     }
     expect(t.metrics).toHaveLength(count);
     expect(t.state.encounter).toEqual(before);
@@ -755,7 +755,7 @@ describe('running the table with the live provider prompts, offline', () => {
     startFight(t);
     const before = t.state.encounter;
     const count = t.metrics.length;
-    expect((await ask(t, 'Can I Help?')).text).toMatch(/Advantage.*Help is not implemented/);
+    expect((await ask(t, 'Can I Help?')).text).toMatch(/Advantage.*Help needs an ally/);
     expect((await ask(t, 'Can I Ready?')).text).toMatch(
       /trigger.*Ready and reactions are not implemented/,
     );

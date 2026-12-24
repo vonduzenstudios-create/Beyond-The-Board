@@ -30,7 +30,7 @@ const topics: readonly [RegExp, string, string?][] = [
   [
     combatTerms.ranged,
     'Beyond normal range you have Disadvantage. Beyond long range you cannot hit. A non-incapacitated enemy within 5 feet who can see you also imposes Disadvantage on ranged attacks.',
-    'This build checks proximity to standing enemies without testing their sight.',
+    'Close enemies must have a clear path to you.',
   ],
   [
     combatTerms.bloodied,
@@ -44,7 +44,7 @@ const topics: readonly [RegExp, string, string?][] = [
   [
     combatTerms.opportunity,
     'When a visible creature leaves your reach, you may spend your Reaction for a melee attack just before it leaves. Teleportation and being moved without spending movement, an action, Bonus Action or Reaction avoid this. Disengage uses an action to prevent these attacks against your movement this turn.',
-    'Disengage and Opportunity Attacks are not implemented here.',
+    'Disengage prevents automatic Opportunity Attacks by visible foes. Players cannot take reactions yet.',
   ],
   [
     combatTerms.shove,
@@ -71,7 +71,7 @@ const topics: readonly [RegExp, string, string?][] = [
   [
     combatTerms.dodge,
     'Dodge costs an action. Until your next turn starts, attackers you see have Disadvantage against you and you have Advantage on Dexterity saves. Incapacitation or zero Speed ends the benefit.',
-    'Dodge is not implemented here.',
+    'Dodge is available with an unspent action.',
   ],
   [
     combatTerms.ready,
@@ -81,12 +81,16 @@ const topics: readonly [RegExp, string, string?][] = [
   [
     combatTerms.help,
     'To assist an attack, use Help to distract an enemy within 5 feet. The next allied attack roll against it has Advantage until your next turn starts.',
-    'Combat Help is not implemented here.',
+    'Combat Help needs an ally and a nearby foe.',
+  ],
+  [
+    combatTerms.magic,
+    'Spend at most one spell slot per turn. Cantrips cost no slot. A spell uses its listed action or Bonus Action. A ranged spell attack has Disadvantage with a capable enemy within 5 feet who can see you.',
   ],
   [
     combatTerms.bonus,
     'A Bonus Action requires a specific feature and is limited to one per turn. A Reaction needs its trigger and refreshes at the start of your turn.',
-    'This build has no Bonus Action or Reaction controls.',
+    'Use Healing Word or Cunning Action when available. Player reactions are unavailable.',
   ],
 ];
 

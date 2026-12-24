@@ -379,7 +379,7 @@ it('binds a walk step to its turn and drops the prediction on turn change', () =
   t.frames(25);
   expect(t.sent).toHaveLength(1);
 });
-it('accepts the integrated protocol and refuses the earlier combat-only handshake', () => {
+it('accepts the casting protocol and refuses a host without combat spells', () => {
   const t = table();
   const error = vi.spyOn(console, 'error').mockImplementation(() => {});
   try {
@@ -392,9 +392,9 @@ it('accepts the integrated protocol and refuses the earlier combat-only handshak
           hostTime: 1,
         }),
       );
-    welcome(17);
-    expect(t.ui.connection.value).toBe('error');
     welcome(18);
+    expect(t.ui.connection.value).toBe('error');
+    welcome(19);
     expect(t.ui.connection.value).toBe('connected');
   } finally {
     error.mockRestore();

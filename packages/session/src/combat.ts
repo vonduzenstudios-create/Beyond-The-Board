@@ -1,4 +1,5 @@
 import type { Encounter } from '@btb/content';
+import { pendingSpellAttack } from './combat-magic';
 import { createSeededRng } from '@btb/core';
 import type {
   AttackOption,
@@ -58,8 +59,7 @@ import { hitPointsOf, isConscious, isDown, profileOf } from './vitality';
  * batch, so the fight only ever waits for a player. Hit Points are the C5b record.
  *
  * Not implemented yet, and labelled so: Death Saving Throws (a character at 0 Hit Points is out
- * of the fight until healed), conditions, spells, reactions and Opportunity Attacks, Bonus
- * Actions, cover and line of sight, surprise, actions other than Attack and Dash, class features
+ * of the fight until healed), general conditions, cover, surprise, class features
  * such as Sneak Attack, ammunition, thrown weapons.
  */
 
@@ -175,7 +175,11 @@ export function startEncounterEvents(
 }
 
 /** Draws virtual dice for a request and records the new RNG state. */
-function virtualDice(state: SessionState, request: DiceRequest, events: PendingEvent[]): RawDie[] {
+export function virtualDice(
+  state: SessionState,
+  request: DiceRequest,
+  events: PendingEvent[],
+): RawDie[] {
   const rng = createSeededRng(state.rng);
   const dice = rollVirtualDice(request, rng);
   events.push({
@@ -204,7 +208,7 @@ function diceOf(
   };
 }
 
-function rollDeadline(world: SessionWorld, state: SessionState, at: number): number | null {
+export function rollDeadline(world: SessionWorld, state: SessionState, at: number): number | null {
   const timeout = effectiveSettings(world, state).rollTimeoutSeconds;
   return timeout > 0 ? at + timeout * 1000 : null;
 }
@@ -474,7 +478,7 @@ export function nextTurnEvents(world: SessionWorld, state: SessionState): Pendin
           encounterId: encounter.encounterId,
           creatureId: id,
           round,
-          movementFeet: profileOf(world, creature)!.speedFeet,
+          movementFeet: combatSpeed(world, state, creature),
         },
         audience: combatAudience(world, state, id).audience,
       },
@@ -484,6 +488,42 @@ export function nextTurnEvents(world: SessionWorld, state: SessionState): Pendin
 }
 
 // Reach, range and attack modifiers.
+
+export function combatSpeed(world: SessionWorld, state: SessionState, creature: CreatureRecord) {
+  const slow = state.encounter?.effects?.some(
+    (e) => e.kind === 'ray-of-frost' && e.targetId === creature.entityId,
+  );
+  return Math.max(0, profileOf(world, creature)!.speedFeet - (slow ? 10 : 0));
+}
+
+/** Trace between cell centres, checking each crossed wall, including diagonal corners. */
+export function clearPath(
+  world: SessionWorld,
+  state: SessionState,
+  a: CreatureRecord,
+  b: CreatureRecord,
+) {
+  if (a.locationId !== b.locationId) return false;
+  const map = currentMap(world, state, a.locationId);
+  return cellsOf(world, a).some((from) =>
+    cellsOf(world, b).some((to) => {
+      const dx = to.col - from.col,
+        dy = to.row - from.row;
+      let x = 0,
+        y = 0,
+        current = from;
+      while (x < Math.abs(dx) || y < Math.abs(dy)) {
+        const diff = (1 + 2 * x) * Math.abs(dy) - (1 + 2 * y) * Math.abs(dx);
+        if (diff <= 0) x++;
+        if (diff >= 0) y++;
+        const next = { col: from.col + x * Math.sign(dx), row: from.row + y * Math.sign(dy) };
+        if (!canStep(map, current, next)) return false;
+        current = next;
+      }
+      return true;
+    }),
+  );
+}
 
 function cellsOf(world: SessionWorld, creature: CreatureRecord): GridCell[] {
   return creatureFootprint(world, creature);
@@ -588,13 +628,34 @@ export function attackEdges(
 ): RollEdge[] {
   const edges: RollEdge[] = [...attack.edges];
   const side = sideOfCombatant(state, attacker.entityId);
+  const effects = state.encounter?.effects?.filter((e) => e.targetId === target.entityId) ?? [];
+  if (
+    effects.some((e) => e.kind === 'dodge') &&
+    isConscious(world, target) &&
+    combatSpeed(world, state, target) > 0 &&
+    clearPath(world, state, target, attacker)
+  )
+    edges.push({ effect: 'disadvantage', label: 'Dodge', provenance: 'srd-5.2.1' });
+  if (
+    effects.some(
+      (e) =>
+        e.kind === 'help' &&
+        e.creatureId !== attacker.entityId &&
+        sideOfCombatant(state, e.creatureId) === side,
+    )
+  )
+    edges.push({ effect: 'advantage', label: 'Help', provenance: 'srd-5.2.1' });
+  if (effects.some((e) => e.kind === 'guiding-bolt'))
+    edges.push({ effect: 'advantage', label: 'Guiding Bolt', provenance: 'srd-5.2.1' });
   if (attack.type === 'ranged' && side) {
     const distance = distanceFeet(cellsOf(world, attacker), cellsOf(world, target));
     if (distance > attack.range!.normal) {
       edges.push({ effect: 'disadvantage', label: 'Beyond normal range', provenance: 'srd-5.2.1' });
     }
     const close = opponentsOf(world, state, side).some(
-      (enemy) => distanceFeet(cellsOf(world, attacker), cellsOf(world, enemy)) <= 5,
+      (enemy) =>
+        distanceFeet(cellsOf(world, attacker), cellsOf(world, enemy)) <= 5 &&
+        clearPath(world, state, enemy, attacker),
     );
     if (close) {
       edges.push({
@@ -675,9 +736,30 @@ export function resolveCombatRoll(
     case 'attack':
       events.push(...attackResultEvents(world, after([]), roll, dice, at));
       break;
+    case 'healing': {
+      const hp = hitPointsOf(world, state.creatures[roll.targetId!]!)!;
+      const amount = Math.min(hp.lost, Math.max(0, dice.total));
+      const { natural: _natural, ...shown } = dice;
+      events.push({
+        type: 'CombatHealing',
+        payload: {
+          ...shown,
+          encounterId: encounter.encounterId,
+          creatureId: roll.creatureId,
+          targetId: roll.targetId!,
+          amount,
+          hitPointsLost: hp.lost - amount,
+        },
+        audience: { kind: 'party' },
+      });
+      break;
+    }
     case 'damage': {
       const now = after([]);
-      const attack = findAttack(world, now.creatures[roll.creatureId]!, roll.attackId!)!;
+      const actor = now.creatures[roll.creatureId]!;
+      const attack = roll.spell
+        ? pendingSpellAttack(world, actor, roll)
+        : findAttack(world, actor, roll.attackId!)!;
       if (now.creatures[roll.targetId!]) {
         events.push(
           damageEvent(
@@ -686,13 +768,37 @@ export function resolveCombatRoll(
             roll.creatureId,
             roll.targetId!,
             attack,
-            dice.total,
+            roll.spell?.half ? Math.floor(dice.total / 2) : dice.total,
             dice,
             roll.critical ?? false,
           ),
         );
       }
       break;
+    }
+  }
+  // A miss or completed damage roll advances one ray. No extra action or slot.
+  const now = after([]);
+  if (roll.spell && roll.spell.rays > 1 && !now.encounter?.roll) {
+    const actor = now.creatures[roll.creatureId]!;
+    const target = now.creatures[roll.targetId!];
+    if (target && isConscious(world, target)) {
+      const attack = pendingSpellAttack(world, actor, roll);
+      events.push({
+        type: 'CombatRollRequested',
+        payload: {
+          encounterId: encounter.encounterId,
+          kind: 'attack',
+          creatureId: actor.entityId,
+          targetId: target.entityId,
+          attackId: attack.id,
+          attackName: attack.name,
+          spell: { ...roll.spell, rays: roll.spell.rays - 1 },
+          request: attackRollRequest(world, now, actor, target, attack),
+          deadlineAt: rollDeadline(world, now, at),
+        },
+        audience: { kind: 'party' },
+      });
     }
   }
   return [...events, ...continueCombat(world, after([]), at)];
@@ -702,14 +808,18 @@ export function resolveCombatRoll(
 function attackResultEvents(
   world: SessionWorld,
   state: SessionState,
-  roll: Pick<PendingCombatRoll, 'creatureId' | 'targetId' | 'attackId'> & { request: DiceRequest },
+  roll: Pick<PendingCombatRoll, 'creatureId' | 'targetId' | 'attackId' | 'spell'> & {
+    request: DiceRequest;
+  },
   dice: CombatDice & { natural: number },
   at: number,
 ): PendingEvent[] {
   const encounter = state.encounter!;
   const attacker = state.creatures[roll.creatureId]!;
   const target = state.creatures[roll.targetId!];
-  const attack = findAttack(world, attacker, roll.attackId!)!;
+  const attack = roll.spell
+    ? pendingSpellAttack(world, attacker, roll)
+    : findAttack(world, attacker, roll.attackId!)!;
   const events: PendingEvent[] = [];
   if (!target) return events;
   const profile = profileOf(world, target)!;
@@ -724,6 +834,16 @@ function attackResultEvents(
       targetId: target.entityId,
       attackId: attack.id,
       attackName: attack.name,
+      ...(hit && roll.spell && (attack.id === 'guiding-bolt' || attack.id === 'ray-of-frost')
+        ? {
+            effect: {
+              kind: attack.id,
+              creatureId: attacker.entityId,
+              targetId: target.entityId,
+              round: encounter.round,
+            },
+          }
+        : {}),
       ...shown,
       modifiers: roll.request.modifiers.map((m) => ({ label: m.label, value: m.value })),
       edge: edgeOf(roll.request.edges ?? []),
@@ -736,7 +856,7 @@ function attackResultEvents(
     },
     audience: seen.audience,
   });
-  if (!hit) return events;
+  if (!hit && !roll.spell?.potent) return events;
   const damage = attack.damage;
   if (damage.kind === 'average') {
     events.push(
@@ -787,6 +907,7 @@ function attackResultEvents(
       attackId: attack.id,
       attackName: attack.name,
       critical,
+      ...(roll.spell ? { spell: { ...roll.spell, half: !hit } } : {}),
       request,
       deadlineAt: rollDeadline(world, state, at),
     },
@@ -841,6 +962,82 @@ function damageEvent(
 // Automated turns: authored tactics.
 
 /** Whether the foes' authored retreat is on: enough of them are down. */
+/** A visible automated foe may spend its reaction immediately before the step
+ * out of its reach. Test every step, including an approach followed by a retreat
+ * within a single board click. A lethal hit stops the path at the last safe cell. */
+export function opportunityAttacks(
+  world: SessionWorld,
+  state: SessionState,
+  mover: CreatureRecord,
+  path: readonly GridCell[],
+) {
+  const events: PendingEvent[] = [];
+  const encounter = state.encounter;
+  if (!encounter || encounter.turn?.creatureId !== mover.entityId || encounter.turn.disengaged)
+    return { events, steps: path.length };
+  const size = footprintCells(requireTemplate(world, mover.templateId).size);
+  let current = state;
+  for (const [index, cell] of path.entries()) {
+    const before = current.creatures[mover.entityId]!;
+    const after = { ...before, position: positionForAnchor(cell, size, mover.position.y) };
+    for (const enemy of opponentsOf(world, current, 'party')) {
+      if (
+        !automated(current, enemy.entityId) ||
+        !isCreatureVisibleToParty(world, current, enemy) ||
+        current.encounter?.effects?.some(
+          (e) => e.creatureId === enemy.entityId && e.kind === 'reaction',
+        )
+      )
+        continue;
+      const attack = profileOf(world, enemy)?.attacks.find(
+        (a) =>
+          a.type === 'melee' &&
+          !reachProblem(world, current, enemy, before, a) &&
+          !!reachProblem(world, current, enemy, after, a),
+      );
+      if (!attack || !clearPath(world, current, enemy, before)) continue;
+      const creatureId = enemy.entityId,
+        targetId = mover.entityId;
+      const request = attackRollRequest(world, current, enemy, before, attack);
+      const more: PendingEvent[] = [
+        {
+          type: 'CombatActionTaken',
+          audience: { kind: 'party' },
+          payload: {
+            encounterId: encounter.encounterId,
+            creatureId,
+            targetId,
+            cost: 'reaction',
+            label: 'makes an Opportunity Attack against',
+            effect: { kind: 'reaction', creatureId, targetId, round: encounter.round },
+          },
+        },
+      ];
+      const dice = diceOf(request, virtualDice(current, request, more), 'virtual', 'system');
+      more.push(
+        ...attackResultEvents(
+          world,
+          applyPending(current, more),
+          { creatureId, targetId, attackId: attack.id, request },
+          dice,
+          0,
+        ),
+      );
+      events.push(...more);
+      current = applyPending(current, more);
+      if (!isConscious(world, current.creatures[targetId]!)) return { events, steps: index };
+    }
+    current = {
+      ...current,
+      creatures: {
+        ...current.creatures,
+        [mover.entityId]: { ...current.creatures[mover.entityId]!, position: after.position },
+      },
+    };
+  }
+  return { events, steps: path.length };
+}
+
 function retreating(world: SessionWorld, state: SessionState): Encounter['retreat'] | undefined {
   const encounter = state.encounter!;
   const authored = world.adventure.encounters.find((e) => e.id === encounter.encounterId)?.retreat;
@@ -1006,7 +1203,7 @@ function automatedTurnEvents(world: SessionWorld, state: SessionState, at: numbe
       }
     }
     if (best !== undefined) {
-      // Disengage, then move (the SRD's Disengage; Opportunity Attacks are not implemented).
+      // Retreating foes Disengage before moving.
       const steps = affordable(best, turn.movementLeftFeet, noStopping, size);
       if (steps.length > 0) push(moveEvent(world, current, mover, steps));
       const moved = current.creatures[mover.entityId]!;

@@ -702,6 +702,31 @@ export function combatScene(world: SessionWorld, state: SessionState, record: Ad
             actorTurn: acting,
             movementLeftFeet: turn.movementLeftFeet,
             actionUsed: turn.actionUsed,
+            ...(acting
+              ? {
+                  bonusUsed: !!turn.bonusUsed,
+                  slotUsed: !!turn.slotUsed,
+                  disengaged: !!turn.disengaged,
+                  cunningAction: !!turn.cunningAction,
+                  spells: (view.spells ?? [])
+                    .filter(
+                      (s) =>
+                        (s.bonus ? !turn.bonusUsed : !turn.actionUsed) &&
+                        (!s.level || (!turn.slotUsed && s.slots.length > 0)),
+                    )
+                    .map(
+                      ({ name: spellName, level, slots, rangeFeet, bonus, summary, targets }) => ({
+                        name: spellName,
+                        targets: targets?.map((id) => name(id)),
+                        level,
+                        slots,
+                        rangeFeet,
+                        bonus,
+                        summary,
+                      }),
+                    ),
+                }
+              : {}),
           }
         : null,
       attacks:

@@ -3,6 +3,7 @@ import type {
   CreatureView,
   Command,
   CombatDice,
+  CombatSpell,
   EncounterOutcome,
   EncounterView,
   PendingCombatRoll,
@@ -29,7 +30,7 @@ export interface TargetChoice {
   readonly slot: number;
   readonly feet: number | undefined;
   readonly problem: string | undefined;
-  readonly command: Extract<CommandInput, { type: 'CombatAttack' }>;
+  readonly command: Extract<CommandInput, { type: 'CombatAttack' | 'CombatAction' }>;
 }
 
 export interface CombatOrder {
@@ -41,7 +42,7 @@ export interface CombatOrder {
   /** Missing when the player must choose a target or wait. Never send a guess. */
   readonly command?: Extract<
     CommandInput,
-    { type: 'CombatAttack' | 'CombatDash' | 'EndTurn' | 'StartEncounter' }
+    { type: 'CombatAttack' | 'CombatAction' | 'CombatDash' | 'EndTurn' | 'StartEncounter' }
   >;
 }
 
@@ -74,6 +75,162 @@ export function reachHint(weapon: AttackOption, feet: number | undefined) {
   return undefined;
 }
 
+type Turn = NonNullable<EncounterView['turn']>;
+export function spellProblem(spell: CombatSpell, turn: Turn, level: number) {
+  if (spell.bonus ? turn.bonusUsed : turn.actionUsed)
+    return spell.bonus ? 'Bonus Action spent.' : 'Action spent.';
+  if (spell.level && turn.slotUsed)
+    return 'One spell slot per turn. You can still use a cantrip if you have an action.';
+  if (!spell.slots.includes(level))
+    return spell.slots.length && spell.level
+      ? 'No slot at that level. Choose an available level in the Spellbook.'
+      : 'No slot available at that level.';
+  return undefined;
+}
+
+export function castCommand(turn: Turn, spell: CombatSpell, level: number, targetId: string) {
+  return {
+    type: 'CombatAction' as const,
+    payload: {
+      characterId: turn.creatureId,
+      turnId: turn.turnId,
+      action: 'cast' as const,
+      spellId: spell.id,
+      source: spell.source,
+      level,
+      targetId,
+    },
+  };
+}
+
+function actionOrder(
+  line: string,
+  view: PlayerView,
+  fight: EncounterView,
+): CombatOrder | undefined {
+  // Direct orders only. Questions and conditional plans stay with Aldric.
+  if (
+    /[?"“”]|\b(if|when|unless|then|after|before|and|or|not|without|until|instead|might|would|could)\b/.test(
+      line,
+    )
+  )
+    return;
+  const cast =
+    /^(?:cast|casting|use) (?:my )?([\p{L} '-]+?)(?: (?:at|on|against|targeting|toward|towards) (?:the )?(?:(nearest|closest) )?([\p{L}\d #·'-]+?))?(?: (?:at |using (?:a )?)?level (\d)(?: slot)?)?$/u.exec(
+      line,
+    );
+  const tactic =
+    /^(?:(?:take|use) (?:the |my )?)?(?:(bonus) (?:action (?:to )?)?)?(dodge|disengage|dash)(?: action)?$/.exec(
+      line,
+    );
+  const help =
+    /^(?:help (?:attack|against)|distract|(?:use |take )(?:the )?help(?: action)?(?: to distract)?) (?:the )?(?:(nearest|closest) )?([\p{L}\d #·'-]+)$/u.exec(
+      line,
+    );
+  if (tactic?.[2] === 'dash' && !tactic[1]) return;
+  const name = cast?.[1]?.trim().replace(/[- ]/g, '');
+  const spells =
+    fight.spells?.filter((s) => s.name.toLowerCase().replace(/[- ]/g, '') === name) ?? [];
+  const spell = spells[0];
+  if (!tactic && !help && !spell && !/^cast(?:ing)? /.test(line)) return;
+  const wait = (label: string): CombatOrder => ({ kind: 'combat', label });
+  const turn = fight.turn;
+  if (fight.roll) return wait('Finish the pending roll first.');
+  if (!turn?.yours) return wait('Wait for your turn.');
+  const payload = { characterId: turn.creatureId, turnId: turn.turnId };
+  if (tactic) {
+    const action = tactic[2] as 'dash' | 'disengage' | 'dodge';
+    const bonus = !!tactic[1];
+    if (bonus && (!turn.cunningAction || action === 'dodge'))
+      return wait('Cunning Action is required for a bonus Dash or Disengage.');
+    if (bonus ? turn.bonusUsed : turn.actionUsed)
+      return wait(bonus ? 'Bonus Action spent.' : 'Action spent.');
+    if (action === 'disengage' && turn.disengaged) return wait('Already disengaged.');
+    return {
+      kind: 'combat',
+      label: line,
+      command: { type: 'CombatAction', payload: { ...payload, action, bonus } },
+    };
+  }
+  if (!spell && !help)
+    return wait('That spell is not available here. Check the Spellbook for combat spells.');
+  if (spells.length > 1) return wait('Choose the casting source in your Spellbook.');
+  const level = cast?.[4] ? Number(cast[4]) : (spell?.level ?? 0);
+  const problem = spell
+    ? spellProblem(spell, turn, level)
+    : turn.actionUsed
+      ? 'Action spent.'
+      : undefined;
+  if (problem) return wait(problem);
+  const subject = help?.[2] ?? cast?.[3],
+    nearest = help?.[1] ?? cast?.[2];
+  const slot = subject && /^(?:(.+?) (?:in )?)??(?:slot |#|· ?)?(\d+)$/.exec(subject);
+  const noun = slot ? slot[1] : subject;
+  const actor = view.creatures.find((c) => c.entityId === turn.creatureId);
+  const range = spell?.rangeFeet ?? 5;
+  const label = spell ? spell.name + (level ? ' · Level ' + level : '') : 'Help';
+  let choices = fight.combatants.flatMap((c, i): TargetChoice[] => {
+    if (
+      c.side !== (spell?.healing ? 'party' : 'foes') ||
+      c.status === 'fled' ||
+      (!spell?.healing && c.status !== 'fighting')
+    )
+      return [];
+    const target = view.creatures.find((t) => t.entityId === c.creatureId);
+    if (!target || (slot && i + 1 !== Number(slot[2]))) return [];
+    const name = target.name.toLowerCase();
+    if (noun) {
+      if (['me', 'myself', 'self'].includes(noun)) {
+        if (c.creatureId !== turn.creatureId) return [];
+      } else if (
+        !(spell?.healing ? ['ally', 'friend'] : ['it', 'foe', 'enemy']).includes(noun) &&
+        !(' ' + name).endsWith(' ' + noun) &&
+        !name.startsWith(noun + ' ')
+      )
+        return [];
+    }
+    const feet = separation(actor, target);
+    return [
+      {
+        name: target.name,
+        slot: i + 1,
+        feet,
+        problem:
+          feet !== undefined && feet > range
+            ? label + ' reaches ' + range + ' ft. Target is ' + feet + ' ft away.'
+            : spell?.targets && !spell.targets.includes(target.entityId)
+              ? 'Out of range or blocked.'
+              : undefined,
+        command: spell
+          ? castCommand(turn, spell, level, target.entityId)
+          : {
+              type: 'CombatAction',
+              payload: { ...payload, action: 'help', targetId: target.entityId },
+            },
+      },
+    ];
+  });
+  if (!choices.length)
+    return wait(
+      'No matching visible ' +
+        (spell?.healing ? 'party member.' : 'foe. Check the initiative order.'),
+    );
+  if (nearest && choices.every((c) => c.feet !== undefined)) {
+    const min = Math.min(...choices.map((c) => c.feet!));
+    choices = choices.filter((c) => c.feet === min);
+  }
+  if (choices.length > 1 || !subject)
+    return { kind: 'combat', choices, label: 'Choose a target for ' + label + '.' };
+  const choice = choices[0]!;
+  return choice.problem
+    ? wait(choice.problem)
+    : {
+        kind: 'combat',
+        label: label + ' → ' + choice.name + ' · ' + choice.slot,
+        command: choice.command,
+      };
+}
+
 const ATTACK_VERBS: Readonly<Record<string, string>> = {
   attacking: 'attack',
   shooting: 'shoot',
@@ -95,6 +252,19 @@ export function combatOrder(
     .replace(/\s+/g, ' ')
     .replace(/[.!]$/, '')
     .replace(/’/g, "'")
+    .replace(/^aldric,? (?:please )?/, '')
+    .replace(/^i(?:'d| would) like to cast /, 'cast ')
+    .replace(/^(.*?cast(?:ing)? .+?), targeting /, '$1 targeting ')
+    .replace(
+      / (?:number |slot )?(one|two|three|four|five|six|seven|eight|nine)(?=$| at level )/g,
+      (_, word: string) =>
+        ' ' +
+        (1 +
+          ['one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine'].indexOf(word)),
+    )
+    .replace(/ number (\d+)$/, ' $1')
+    .replace(/^(.*?cast(?:ing)? .+? (?:on|at|targeting|against) )["“]([^"“”]+)["”]$/, '$1$2')
+    .replace(/^i(?: am|'m) casting /, 'cast ')
     .replace(
       /^i(?: am|'m) (attacking|shooting|stabbing|striking|hitting) /,
       (_, verb: string) => (ATTACK_VERBS[verb] ?? verb) + ' ',
@@ -135,6 +305,8 @@ export function combatOrder(
       };
     return;
   }
+  const action = actionOrder(line, view, fight);
+  if (action) return action;
   if (!dash && !end && !attack) return;
   const wait = (label: string): CombatOrder => ({ kind: 'combat', label });
   const turn = fight.turn;
@@ -215,7 +387,7 @@ export function combatOrder(
 
 type CombatItem = Extract<
   TranscriptItem,
-  { kind: 'encounter' | 'initiative' | 'attack' | 'damage' | 'fled' }
+  { kind: 'combat-action' | 'encounter' | 'initiative' | 'attack' | 'damage' | 'fled' }
 >;
 
 const OUTCOMES: Readonly<Record<EncounterOutcome, string>> = {
@@ -261,6 +433,14 @@ export function combatLogText(item: CombatItem, nameOf: (id: string) => string):
       const ac = item.armorClass !== undefined ? ` against AC ${item.armorClass}` : '';
       return `${nameOf(item.attackerId)} attacks ${nameOf(item.targetId)} with ${item.attackName}${edge}: ${diceText(item.dice)}${ac}, ${result}`;
     }
+    case 'combat-action':
+      return (
+        nameOf(item.creatureId) +
+        ' ' +
+        item.label +
+        (item.targetId ? ' → ' + nameOf(item.targetId) : '') +
+        '.'
+      );
     case 'damage': {
       const how = item.dice ? ` (${diceText(item.dice)})` : '';
       const down = item.down ? ` ${nameOf(item.targetId)} goes down.` : '';
@@ -280,8 +460,10 @@ export function combatRollLabel(roll: PendingCombatRoll, view: PlayerView | unde
       return 'Initiative';
     case 'attack':
       return `${roll.attackName ?? 'Attack'} against ${name(roll.targetId)}`;
+    case 'healing':
+      return roll.attackName + ' healing for ' + name(roll.targetId);
     case 'damage':
-      return `${roll.attackName ?? ''} damage${roll.critical ? ' (Critical Hit: dice doubled)' : ''}`.trim();
+      return `${roll.attackName ?? ''} damage${roll.spell?.half ? ' (Potent Cantrip, half damage)' : ''}${roll.critical ? ' (Critical Hit: dice doubled)' : ''}`.trim();
   }
 }
 
@@ -316,6 +498,7 @@ export interface CombatModel {
   readonly isHost: ReadonlySignal<boolean>;
   readonly start: () => void;
   readonly attack: (targetId: string, weaponId?: string) => void;
+  readonly act: (command: Extract<CommandInput, { type: 'CombatAction' }>) => void;
   readonly dash: () => void;
   readonly endTurn: () => void;
   readonly stop: () => void;
@@ -344,7 +527,7 @@ export function createCombatModel(deps: {
     const actor = creatures?.find((c) => c.entityId === current.turn?.creatureId);
     return current.combatants.map((c) => ({
       feet:
-        current.turn?.yours && c.side === 'foes'
+        current.turn?.yours && current.turn.creatureId !== c.creatureId
           ? separation(
               actor,
               creatures?.find((t) => t.entityId === c.creatureId),
@@ -452,6 +635,11 @@ export function createCombatModel(deps: {
         type: 'CombatAttack',
         payload: { characterId, targetId, attackId: weapon.attackId, turnId },
       });
+    },
+    act(command) {
+      const { characterId, turnId } = command.payload;
+      if (characterId === yourTurn.value && turnId === encounter.value?.turn?.turnId)
+        deps.submit(command);
     },
     dash() {
       const characterId = yourTurn.value;

@@ -1,4 +1,6 @@
 import { footprintCells, isBloodied } from '@btb/rules';
+import { isConscious } from './vitality';
+import { combatLoadout } from './combat-magic';
 import { anchorCellAt, positionForAnchor } from '@btb/spatial';
 import { eligibleCharacterTemplates } from '@btb/content';
 import type {
@@ -12,12 +14,21 @@ import type {
 } from '@btb/protocol';
 import { stateValue } from './adventure-state';
 import { canSee, type RecordedEvent } from './audience';
-import { attackOptions, hitPointsOf, involvesUnseenFoe, isDown, profileOf } from './combat';
+import {
+  clearPath,
+  attackOptions,
+  hitPointsOf,
+  involvesUnseenFoe,
+  isDown,
+  profileOf,
+} from './combat';
 import { effectiveSettings } from './adjudication/common';
 import { disguiseHolds, disguiseOf, shownName } from './disguise';
 import { keyHoldersOf } from './adjudication/consequences';
 import { objectCellsNow } from './access';
 import {
+  distanceFeet,
+  creatureFootprint,
   isCellVisibleToParty,
   isCreatureVisibleToParty,
   isObjectVisibleToParty,
@@ -324,6 +335,10 @@ export function encounterView(
   const turn = encounter.turn;
   const controls = (id: string) => state.creatures[id]?.controlledBy === playerId;
   const turnCreature = turn ? state.creatures[turn.creatureId] : undefined;
+  const loadout =
+    turnCreature && controls(turnCreature.entityId)
+      ? combatLoadout(world, turnCreature)
+      : undefined;
   // A foe out of the party's sight is left out, and so is its turn (ADR 0035).
   const unseen = (id: string) => involvesUnseenFoe(world, state, id);
   const fledOrSeen = (c: (typeof ordered)[number]) =>
@@ -365,6 +380,10 @@ export function encounterView(
             creatureId: turn.creatureId,
             movementLeftFeet: turn.movementLeftFeet,
             actionUsed: turn.actionUsed,
+            bonusUsed: turn.bonusUsed,
+            slotUsed: turn.slotUsed,
+            disengaged: turn.disengaged,
+            cunningAction: loadout?.cunningAction,
             yours: controls(turn.creatureId),
           }
         : null,
@@ -374,6 +393,31 @@ export function encounterView(
           yours: controls(encounter.roll.creatureId),
         }
       : null,
+    ...(loadout && turnCreature
+      ? {
+          spells: loadout.spells.map(({ option }) => ({
+            ...option,
+            targets: ordered.flatMap((c) => {
+              if (c.fled || c.side !== (option.healing ? 'party' : 'foes') || unseen(c.creatureId))
+                return [];
+              const target = state.creatures[c.creatureId];
+              if (
+                !target ||
+                !isCreatureVisibleToParty(world, state, target) ||
+                (!option.healing && !isConscious(world, target))
+              )
+                return [];
+              const distance = distanceFeet(
+                creatureFootprint(world, turnCreature),
+                creatureFootprint(world, target),
+              );
+              return distance <= option.rangeFeet && clearPath(world, state, turnCreature, target)
+                ? [target.entityId]
+                : [];
+            }),
+          })),
+        }
+      : {}),
     attacks:
       turnCreature && controls(turnCreature.entityId) ? attackOptions(world, turnCreature) : [],
   };

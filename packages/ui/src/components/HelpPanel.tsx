@@ -31,6 +31,17 @@ export function HelpPanel({
           type or dictate “I attack the nearest foe” and press Enter. If asked, pick a target. Roll
           the attack, then damage on a hit. Choose End turn when finished.
         </dd>
+        <dt>Cast in combat</dt>
+        <dd>
+          Open Spellbook, choose a spell and slot level, then click a target. Or type or dictate “I
+          cast Fire Bolt at the nearest foe” and press Enter. Casting spends the listed action and
+          slot. Cantrips cost no slot.
+        </dd>
+        <dt>Defend or assist</dt>
+        <dd>
+          Dodge makes you harder to hit. Disengage before leaving melee reach to avoid an
+          Opportunity Attack. Help distracts a foe within 5 ft for an ally’s attack.
+        </dd>
         <dt>Click a miniature</dt>
         <dd>
           On your turn, clicking a foe attacks with the selected weapon. Otherwise, select a

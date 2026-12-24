@@ -5,6 +5,7 @@ import { chooseCharacter } from './choose-character';
 import {
   autoRollCombat,
   combatAttack,
+  combatAction,
   combatDash,
   endEncounter,
   endTurn,
@@ -78,6 +79,7 @@ const COMMANDS: { readonly [T in CommandType]: CommandDefinition<T> } = {
   StartEncounter: startEncounter,
   CombatAttack: combatAttack,
   CombatDash: combatDash,
+  CombatAction: combatAction,
   EndTurn: endTurn,
   RollCombat: rollCombat,
   EndEncounter: endEncounter,

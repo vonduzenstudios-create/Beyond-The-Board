@@ -388,7 +388,15 @@ function ActionEntry({
         </>
       )}
       {order?.choices && (
-        <div class="play__chips" role="group" aria-label="Choose attack target">
+        <div
+          class="play__chips"
+          role="group"
+          aria-label={
+            order.choices[0]?.command.type === 'CombatAction'
+              ? 'Choose action target'
+              : 'Choose attack target'
+          }
+        >
           {order.choices.map((target) => (
             <button
               type="button"
@@ -419,7 +427,13 @@ function ActionEntry({
             blocked !== null || play.draft.value.trim() === '' || (!!order && !order.command)
           }
         >
-          {question ? 'Answer' : order?.command?.type === 'CombatAttack' ? 'Attack' : 'Act'}
+          {question
+            ? 'Answer'
+            : order?.command?.type === 'CombatAttack'
+              ? 'Attack'
+              : order?.command?.type === 'CombatAction' && order.command.payload.action === 'cast'
+                ? 'Cast'
+                : 'Act'}
         </button>
       </div>
     </form>

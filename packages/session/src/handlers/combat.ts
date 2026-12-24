@@ -1,12 +1,27 @@
+import { creatureStatistics } from '@btb/content';
+import {
+  combatSpellRule,
+  damageRequest,
+  attackRequest,
+  savingThrowModifiers,
+  resolveRoll,
+  type DiceRequest,
+} from '@btb/rules';
+import { combatLoadout, spellAttack, healingModifiers } from '../combat-magic';
+import { requireTemplate } from '../world';
+import { creatureFootprint, distanceFeet } from '../knowledge';
 import { applyPending } from '../adjudication/consequences';
 import {
   attackRollRequest,
+  clearPath,
+  combatSpeed,
+  virtualDice,
+  rollDeadline,
   continueCombat,
   encounterToStart,
   endEncounterEvents,
   findAttack,
   nextTurnEvents,
-  profileOf,
   reachProblem,
   resolveCombatRoll,
   startEncounterEvents,
@@ -21,6 +36,7 @@ import {
   type CommandDefinition,
   type HandlerContext,
   type HandlerOutcome,
+  type PendingEvent,
 } from './types';
 
 /** Combat commands (ADR 0035). The session runs the fight; these are a player's choices in it. */
@@ -163,6 +179,177 @@ export const combatAttack: CommandDefinition<'CombatAttack'> = {
   },
 };
 
+export const combatAction: CommandDefinition<'CombatAction'> = {
+  issuers: { player: 'any' },
+  notPermitted: 'Only players act for their characters.',
+  handle: (context, { payload: p }) => {
+    const { world, state, at } = context;
+    const { characterId, action, targetId } = p;
+    const actor = ownCharacter(context, characterId);
+    if (isOutcome(actor)) return actor;
+    const problem = onTurn(context, actor, p.turnId);
+    if (problem) return problem;
+    const encounter = state.encounter!;
+    const { encounterId, round } = encounter;
+    const turn = encounter.turn!;
+    const loadout = combatLoadout(world, actor);
+    const prepared =
+      action === 'cast'
+        ? loadout.spells.find((s) => s.option.id === p.spellId && s.option.source === p.source)
+        : undefined;
+    if (action === 'cast' && !prepared)
+      return reject('not-now', 'That spell is not prepared for combat.');
+    const bonus = prepared ? prepared.option.bonus : !!p.bonus;
+    if (
+      !prepared &&
+      bonus &&
+      (!loadout.cunningAction || (action !== 'dash' && action !== 'disengage'))
+    )
+      return reject('not-now', 'You cannot use that as a Bonus Action.');
+    if (bonus ? turn.bonusUsed : turn.actionUsed)
+      return reject(
+        'not-your-turn',
+        bonus ? 'Bonus Action already spent.' : 'Action already spent.',
+      );
+    const cost = bonus ? ('bonus' as const) : ('action' as const);
+    const base = { encounterId, creatureId: characterId, cost };
+    const audience = { kind: 'party' as const };
+    if (action === 'dodge' || action === 'disengage' || action === 'dash') {
+      const speed = combatSpeed(world, state, actor);
+      if (!speed && action !== 'disengage') return reject('not-now', 'Your Speed is zero.');
+      if (turn.disengaged && action === 'disengage')
+        return reject('not-now', 'Already disengaged.');
+      return accept({
+        type: 'CombatActionTaken',
+        audience,
+        payload: {
+          ...base,
+          label:
+            (bonus ? 'uses Cunning Action to ' : 'uses ') +
+            { dodge: 'Dodge', dash: 'Dash', disengage: 'Disengage' }[action],
+          ...(action === 'dodge'
+            ? { effect: { kind: 'dodge', creatureId: characterId, targetId: characterId, round } }
+            : action === 'dash'
+              ? { movementFeet: turn.movementLeftFeet + speed }
+              : { disengaged: true }),
+        },
+      });
+    }
+    const target = targetId && seenTarget(context, targetId);
+    const other = encounter.combatants.find((c) => c.creatureId === targetId && !c.fled);
+    const healing = !!prepared?.option.healing;
+    if (
+      !target ||
+      !other ||
+      other.side !== (healing ? 'party' : 'foes') ||
+      (!healing && !isConscious(world, target))
+    )
+      return reject(
+        'unknown-target',
+        healing ? 'Choose a visible party member.' : 'Choose a visible foe still fighting.',
+      );
+    const feet = distanceFeet(creatureFootprint(world, actor), creatureFootprint(world, target));
+    const range = prepared?.option.rangeFeet ?? 5;
+    if (feet > range)
+      return reject(
+        'unreachable',
+        'Range is ' + range + ' ft. That target is ' + feet + ' ft away.',
+      );
+    if (!clearPath(world, state, actor, target))
+      return reject('unreachable', 'A wall blocks the target.');
+    if (action === 'help') {
+      if (
+        !encounter.combatants.some(
+          (c) =>
+            c.side === 'party' &&
+            !c.fled &&
+            c.creatureId !== characterId &&
+            isConscious(world, state.creatures[c.creatureId]!),
+        )
+      )
+        return reject('not-now', 'Help needs an ally who can attack.');
+      return accept({
+        type: 'CombatActionTaken',
+        audience,
+        payload: {
+          ...base,
+          targetId,
+          label: 'uses Help to distract',
+          effect: { kind: 'help', creatureId: characterId, targetId: target.entityId, round },
+        },
+      });
+    }
+    const { option, numbers } = prepared!;
+    const level = p.level ?? option.level;
+    if (!option.slots.includes(level))
+      return reject('not-now', 'No available spell slot at that level.');
+    if (level && turn.slotUsed) return reject('not-now', 'Only one spell slot per turn.');
+    const rule = combatSpellRule(option.id, level, prepared!.characterLevel)!;
+    const events: PendingEvent[] = [];
+    let label = 'casts ' + option.name + (level ? ' (level ' + level + ')' : '');
+    let saved = false;
+    if (rule.mode === 'dexterity') {
+      const stats = creatureStatistics(requireTemplate(world, target.templateId), world.content);
+      const save: DiceRequest = {
+        ...attackRequest(savingThrowModifiers(stats, 'dexterity'), []),
+        purpose: 'saving-throw',
+      };
+      const total = resolveRoll(save, virtualDice(state, save, events)).total;
+      saved = total >= numbers.saveDc.total;
+      label +=
+        ' · Dex save ' +
+        total +
+        ' vs DC ' +
+        numbers.saveDc.total +
+        (saved ? (prepared!.potent ? ' succeeds, half damage' : ' succeeds, no damage') : ' fails');
+    }
+    events.push({
+      type: 'CombatActionTaken',
+      audience,
+      payload: { ...base, label, targetId, ...(level ? { slot: level } : {}) },
+    });
+    if (saved && !prepared!.potent) return accept(...events);
+    let request: DiceRequest;
+    if (healing)
+      request = {
+        ...damageRequest(rule.dice, healingModifiers(prepared, level), false),
+        purpose: 'healing',
+      };
+    else {
+      const attack = spellAttack(prepared!, rule);
+      request =
+        rule.mode === 'attack'
+          ? attackRollRequest(world, state, actor, target, attack)
+          : damageRequest(
+              rule.dice,
+              attack.damage.kind === 'dice' ? attack.damage.modifier : [],
+              false,
+            );
+    }
+    return accept(...events, {
+      type: 'CombatRollRequested',
+      audience,
+      payload: {
+        encounterId,
+        kind: healing ? 'healing' : rule.mode === 'attack' ? 'attack' : 'damage',
+        creatureId: characterId,
+        targetId,
+        attackId: option.id,
+        attackName: option.name,
+        request,
+        spell: {
+          level,
+          source: option.source,
+          rays: rule.rays ?? 1,
+          potent: prepared!.potent,
+          half: saved,
+        },
+        deadlineAt: rollDeadline(world, state, at),
+      },
+    });
+  },
+};
+
 export const combatDash: CommandDefinition<'CombatDash'> = {
   issuers: { player: 'any' },
   notPermitted: 'Only players act for their characters.',
@@ -174,7 +361,7 @@ export const combatDash: CommandDefinition<'CombatDash'> = {
     if (problem) return problem;
     const turn = state.encounter!.turn!;
     if (turn.actionUsed) return reject('not-your-turn', 'You have used your action this turn.');
-    const speed = profileOf(world, character)!.speedFeet;
+    const speed = combatSpeed(world, state, character);
     return accept({
       type: 'CombatDashed',
       payload: {

@@ -18,6 +18,15 @@ import shortbow from '../../../content/items/shortbow.json';
 import { affordable } from '../src/combat';
 import { departureEvents } from '../src/departure';
 import { Table } from './table';
+import rogue from '../../../content/creatures/demo-rogue-3.json';
+import wizard from '../../../content/creatures/demo-wizard-3.json';
+import cleric from '../../../content/creatures/demo-cleric-3.json';
+import extra0 from '../../../content/spells/minor-illusion.json';
+import extra1 from '../../../content/spells/find-familiar.json';
+import extra2 from '../../../content/spells/mending.json';
+import extra3 from '../../../content/spells/resistance.json';
+import extra4 from '../../../content/spells/protection-from-evil-and-good.json';
+import extra5 from '../../../content/spells/prayer-of-healing.json';
 
 /**
  * Minimal combat (ADR 0035) on a neutral fixture: an open pit with a tunnel to the east, two
@@ -222,7 +231,13 @@ function content(
     backgrounds: origins.backgrounds,
     feats: [...origins.feats, ...classes.feats],
     species: origins.species,
-    spells: origins.spells,
+    spells: [
+      ...origins.spells,
+      ...[extra0, extra1, extra2, extra3, extra4, extra5].map((data) => ({
+        path: 'spells/' + data.id + '.json',
+        data,
+      })),
+    ],
     classes: classes.classes,
     subclasses: classes.subclasses,
     items: [chainMail, club, longsword, shortbow].map((data) => ({
@@ -2461,5 +2476,270 @@ describe('a companion at 0 Hit Points (review round 3, Codex)', () => {
       /cannot respond/,
     );
     expect(checkInvariants(t.session.world, t.state, t.session.getCommandLedger())).toEqual([]);
+  });
+});
+
+describe('SRD combat actions', () => {
+  function magic(which: typeof wizard | typeof cleric = wizard) {
+    const caster = {
+      ...which,
+      id: 'hero',
+      character: { ...which.character, equipment: [{ item: 'club' }] },
+    };
+    const t = table(1, content({ creatures: [caster] }));
+    startFight(t);
+    const turn = t.state.encounter!.turn!;
+    expect(turn.creatureId).toBe('hero-1');
+    const view = PlayerViewSchema.parse(t.session.projectFor('host')).encounter!;
+    expect(t.session.projectFor('guest').encounter?.spells).toBeUndefined();
+    const cast = (spellId: string, targetId = 'rat-1', level?: number) => {
+      const option = view.spells?.find((s) => s.id === spellId);
+      return t.player('host', {
+        type: 'CombatAction',
+        payload: {
+          characterId: 'hero-1',
+          turnId: turn.turnId,
+          action: 'cast',
+          spellId,
+          targetId,
+          level: level ?? option?.level,
+          source: option?.source,
+        },
+      });
+    };
+    return { t, cast, turn };
+  }
+  const manual = (sides: 4 | 6 | 8 | 10, count: number, value: number): RollInput => ({
+    method: 'manual',
+    dice: Array.from({ length: count }, () => ({ sides, value })),
+  });
+  it('checks preparation, side, slots and minimum level before spending a single upcast slot', () => {
+    const { t, cast, turn } = magic();
+    t.rejected(cast('scorching-ray', 'rat-1', 1), 'not-now');
+    t.rejected(cast('fire-bolt', 'hero-2'), 'unknown-target');
+    t.rejected(cast('healing-word', 'hero-1'), 'not-now');
+    t.rejected(cast('magic-missile', 'rat-1', 3), 'not-now');
+    t.rejected(
+      t.player('host', {
+        type: 'CombatAttack',
+        payload: {
+          turnId: turn.turnId,
+          characterId: 'hero-1',
+          attackId: 'fire-bolt',
+          targetId: 'rat-1',
+        },
+      }),
+      'unknown-target',
+    );
+    expect(t.state.encounter!.turn!.actionUsed).toBe(false);
+    t.ok(cast('magic-missile', 'rat-2', 2));
+    expect(t.state.creatures['hero-1']?.expended?.spellSlots).toEqual({ '2': 1 });
+    expect(t.state.encounter?.roll).toMatchObject({
+      kind: 'damage',
+      targetId: 'rat-2',
+      request: { terms: [{ count: 4, sides: 4 }] },
+    });
+    t.rejected(cast('fire-bolt'), 'not-now');
+    rollPending(t, manual(4, 4, 1));
+    expect(t.state.creatures['rat-2']?.expended?.hitPointsLost).toBe(7);
+    t.rejected(cast('fire-bolt'), 'not-your-turn');
+  });
+  it('rolls each ray, including misses and criticals, for one action and slot', () => {
+    const { t, cast } = magic();
+    t.ok(cast('scorching-ray'));
+    rollPending(t, d20(1));
+    expect(t.state.encounter?.roll?.spell?.rays).toBe(2);
+    rollPending(t, d20(20));
+    rollPending(t, manual(6, 4, 1));
+    expect(t.state.encounter?.roll?.spell?.rays).toBe(1);
+    rollPending(t, d20(1));
+    expect(t.state.encounter?.roll).toBeNull();
+    expect(t.state.creatures['rat-1']?.expended?.hitPointsLost).toBe(4);
+    expect(t.state.creatures['hero-1']?.expended?.spellSlots).toEqual({ '2': 1 });
+  });
+  it('applies Potent Cantrip on a miss without slowing or spending a slot', () => {
+    const { t, cast } = magic();
+    t.ok(cast('ray-of-frost'));
+    rollPending(t, d20(1));
+    expect(t.state.encounter?.roll?.spell?.half).toBe(true);
+    rollPending(t, manual(8, 1, 5));
+    expect(t.state.creatures['rat-1']?.expended?.hitPointsLost).toBe(2);
+    expect(t.state.encounter?.effects).toEqual([]);
+    expect(t.state.encounter?.turn?.slotUsed).toBeFalsy();
+  });
+  it('heals an ally, applying Disciple of Life and preserving an action but no second slot', () => {
+    const { t, cast } = magic(cleric);
+    t.ok(
+      t.player('guest', {
+        type: 'CorrectCharacterResource',
+        payload: { characterId: 'hero-2', resource: { kind: 'hit-points' }, expended: 10 },
+      }),
+    );
+    t.ok(cast('healing-word', 'hero-2'));
+    expect(t.state.encounter?.roll?.request.modifiers).toContainEqual(
+      expect.objectContaining({ label: 'Disciple of Life', value: 3 }),
+    );
+    rollPending(t, manual(4, 2, 4));
+    expect(t.state.creatures['hero-2']?.expended).toBeUndefined();
+    expect(t.state.encounter?.turn).toMatchObject({
+      actionUsed: false,
+      bonusUsed: true,
+      slotUsed: true,
+    });
+    t.rejected(cast('guiding-bolt'), 'not-now');
+    t.ok(cast('sacred-flame'));
+    expect(t.state.encounter?.roll?.kind ?? 'save').not.toBe('attack');
+    expect(t.state.encounter?.turn?.actionUsed).toBe(true);
+    expect(t.state.creatures['hero-1']?.expended?.spellSlots).toEqual({ '1': 1 });
+  });
+  it('grants Advantage on the next attack after a hit with Guiding Bolt, even if the attack misses', () => {
+    const { t, cast, turn } = magic(cleric);
+    t.ok(cast('guiding-bolt'));
+    rollPending(t, {
+      method: 'manual',
+      dice: [
+        { sides: 20, value: 17 },
+        { sides: 20, value: 17 },
+      ],
+    });
+    rollPending(t, manual(6, 4, 1));
+    t.ok(
+      t.player('host', {
+        type: 'EndTurn',
+        payload: { characterId: 'hero-1', turnId: turn.turnId },
+      }),
+    );
+    expect(t.state.encounter?.turn?.creatureId).toBe('hero-2');
+    const payload = { characterId: 'hero-2', turnId: t.state.encounter!.turn!.turnId };
+    t.ok(
+      t.player('guest', {
+        type: 'MoveCharacter',
+        payload: { ...payload, destination: { col: 3, row: 1 } },
+      }),
+    );
+    t.ok(
+      t.player('guest', {
+        type: 'CombatAttack',
+        payload: { ...payload, attackId: 'longsword', targetId: 'rat-1' },
+      }),
+    );
+    const request = t.state.encounter!.roll!.request;
+    expect(request.edges).toContainEqual(
+      expect.objectContaining({ label: 'Guiding Bolt', effect: 'advantage' }),
+    );
+    rollPending(t, {
+      method: 'manual',
+      dice: [
+        { sides: 20, value: 1 },
+        { sides: 20, value: 1 },
+      ],
+    });
+    expect(t.state.encounter?.effects?.some((e) => e.kind === 'guiding-bolt')).toBe(false);
+  });
+  it('uses Cure Wounds at touch range and can return a downed ally to the fight', () => {
+    const { t, cast } = magic(cleric);
+    t.ok(
+      t.player('guest', {
+        type: 'CorrectCharacterResource',
+        payload: { characterId: 'hero-2', resource: { kind: 'hit-points' }, expended: 12 },
+      }),
+    );
+    t.ok(cast('cure-wounds', 'hero-2', 2));
+    rollPending(t, manual(8, 4, 3));
+    expect(t.state.creatures['hero-2']?.expended).toBeUndefined();
+    expect(
+      t.session.projectFor('host').encounter?.combatants.find((c) => c.creatureId === 'hero-2')
+        ?.status,
+    ).toBe('fighting');
+  });
+  it('permits a rogue to Disengage and still Help an ally, without a second bonus action', () => {
+    const hero = {
+      ...rogue,
+      id: 'hero',
+      character: {
+        ...rogue.character,
+        equipment: [{ item: 'club' }],
+        choices: { ...rogue.character.choices, 'rogue.weapon-mastery': ['club', 'shortbow'] },
+      },
+    };
+    const t = table(1, content({ creatures: [hero] }));
+    startFight(t);
+    const payload = { characterId: 'hero-1', turnId: t.state.encounter!.turn!.turnId };
+    expect(t.session.projectFor('host').encounter?.turn?.cunningAction).toBe(true);
+    t.ok(
+      t.player('host', {
+        type: 'CombatAction',
+        payload: { ...payload, action: 'disengage', bonus: true },
+      }),
+    );
+    t.rejected(
+      t.player('host', {
+        type: 'CombatAction',
+        payload: { ...payload, action: 'dash', bonus: true },
+      }),
+      'not-your-turn',
+    );
+    t.ok(
+      t.player('host', {
+        type: 'MoveCharacter',
+        payload: { ...payload, destination: { col: 3, row: 2 } },
+      }),
+    );
+    t.ok(
+      t.player('host', {
+        type: 'CombatAction',
+        payload: { ...payload, action: 'help', targetId: 'rat-1' },
+      }),
+    );
+    expect(t.state.encounter?.turn).toMatchObject({
+      bonusUsed: true,
+      actionUsed: true,
+      disengaged: true,
+    });
+    expect(t.state.encounter?.effects?.[0]?.kind).toBe('help');
+  });
+  it('keeps Dodge through the enemy attacks and uses Help only within 5 feet', () => {
+    const t = table();
+    startFight(t);
+    const turnId = t.state.encounter!.turn!.turnId;
+    const payload = { characterId: 'hero-1', turnId };
+    t.rejected(
+      t.player('host', {
+        type: 'CombatAction',
+        payload: { ...payload, action: 'help', targetId: 'rat-1' },
+      }),
+      'unreachable',
+    );
+    t.ok(t.player('host', { type: 'CombatAction', payload: { ...payload, action: 'dodge' } }));
+    t.ok(t.player('host', { type: 'EndTurn', payload }));
+    const attacks = t.session
+      .getEventLog()
+      .map((r) => r.event)
+      .filter((e) => e.type === 'AttackRolled' && e.payload.targetId === 'hero-1');
+    expect(
+      attacks.some((e) => e.type === 'AttackRolled' && e.payload.edge === 'disadvantage'),
+    ).toBe(true);
+  });
+  it.each([true, false])('respects Disengage when leaving reach, disengaged=%s', (disengaged) => {
+    const t = table();
+    startFight(t);
+    const payload = { characterId: 'hero-1', turnId: t.state.encounter!.turn!.turnId };
+    const move = (col: number) =>
+      t.ok(
+        t.player('host', {
+          type: 'MoveCharacter',
+          payload: { ...payload, destination: { col, row: 2 } },
+        }),
+      );
+    move(3);
+    if (disengaged)
+      t.ok(
+        t.player('host', { type: 'CombatAction', payload: { ...payload, action: 'disengage' } }),
+      );
+    move(2);
+    expect(t.state.encounter?.effects?.filter((e) => e.kind === 'reaction') ?? []).toHaveLength(
+      disengaged ? 0 : 2,
+    );
+    expect(t.state.encounter?.turn?.actionUsed).toBe(disengaged);
   });
 });

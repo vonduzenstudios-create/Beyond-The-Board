@@ -28,6 +28,7 @@ import {
 } from './adjudication';
 import {
   CombatDiceSchema,
+  CombatEffectSchema,
   CombatSideSchema,
   EncounterOutcomeSchema,
   PendingCombatRollSchema,
@@ -572,6 +573,30 @@ export const CombatTurnStartedEventSchema = event(
 );
 
 /** The Dash action: the movement left for the rest of the turn. */
+export const CombatActionTakenEventSchema = event(
+  'CombatActionTaken',
+  z.object({
+    encounterId: ContentIdSchema,
+    creatureId: ContentIdSchema,
+    targetId: ContentIdSchema.optional(),
+    label: z.string(),
+    cost: z.enum(['action', 'bonus', 'reaction']),
+    slot: z.number().int().positive().optional(),
+    movementFeet: z.number().int().optional(),
+    disengaged: z.boolean().optional(),
+    effect: CombatEffectSchema.optional(),
+  }),
+);
+export const CombatHealingEventSchema = event(
+  'CombatHealing',
+  CombatDiceSchema.extend({
+    encounterId: ContentIdSchema,
+    creatureId: ContentIdSchema,
+    targetId: ContentIdSchema,
+    amount: z.number().int().nonnegative(),
+    hitPointsLost: z.number().int().nonnegative(),
+  }),
+);
 export const CombatDashedEventSchema = event(
   'CombatDashed',
   z.object({
@@ -589,6 +614,7 @@ export const AttackRolledEventSchema = event(
     targetId: ContentIdSchema,
     attackId: ContentIdSchema,
     attackName: z.string(),
+    effect: CombatEffectSchema.optional(),
     modifiers: z.array(z.object({ label: z.string(), value: z.number().int() })),
     edge: z.enum(['advantage', 'disadvantage', 'none']),
     /** Only when the target fights on the party's side; a foe's Armor Class stays unknown. */
@@ -690,6 +716,8 @@ export const GameEventSchema = z.discriminatedUnion('type', [
   InitiativeOrderSetEventSchema,
   CombatTurnStartedEventSchema,
   CombatDashedEventSchema,
+  CombatActionTakenEventSchema,
+  CombatHealingEventSchema,
   AttackRolledEventSchema,
   DamageDealtEventSchema,
   CombatantFledEventSchema,
