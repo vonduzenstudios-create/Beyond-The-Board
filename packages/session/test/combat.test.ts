@@ -19,7 +19,7 @@ import shortsword from '../../../content/items/shortsword.json';
 import shortbow from '../../../content/items/shortbow.json';
 import { SessionStateSchema } from '../src/state';
 import { applyPending } from '../src/adjudication/consequences';
-import { affordable, nextTurnEvents, combatSpeed } from '../src/combat';
+import { pushAway, affordable, nextTurnEvents, combatSpeed } from '../src/combat';
 import { departureEvents } from '../src/departure';
 import { Table } from './table';
 import rogue from '../../../content/creatures/demo-rogue-3.json';
@@ -3136,48 +3136,85 @@ describe('SRD combat actions', () => {
   });
 });
 
-it('a surged action cannot grant a second extra Light attack, even with Nick', () => {
-  const base = (FIGHTER as { character: { choices: object } }).character;
-  const hero = {
-    ...FIGHTER,
-    id: 'hero',
-    character: {
-      ...base,
-      classes: [{ class: 'fighter', level: 2 }],
-      equipment: [{ item: 'shortsword' }, { item: 'dagger' }],
-      choices: { ...base.choices, 'fighter.weapon-mastery': ['shortsword', 'dagger', 'club'] },
-    },
-  };
-  const t = table(1, content({ creatures: [hero] }));
-  startFight(t);
-  const payload = { characterId: 'hero-1', turnId: t.state.encounter!.turn!.turnId };
-  t.ok(
-    t.player('host', {
-      type: 'MoveCharacter',
-      payload: { ...payload, destination: { col: 3, row: 2 } },
-    }),
-  );
-  const attack = (bonusAttack: boolean) =>
-    t.player('host', {
-      type: 'CombatAttack',
-      payload: {
-        ...payload,
-        attackId: bonusAttack ? 'dagger' : 'shortsword',
-        targetId: 'rat-1',
-        bonusAttack,
+it.each([true, false])(
+  'a forced move breaks a grapple when either end is pushed away (grappler %s)',
+  (grappler) => {
+    const adventure = arena();
+    const placements = adventure['placements'] as { cell: number[] }[];
+    placements[1]!.cell = [3, 2];
+    placements[2]!.cell = [2, 1];
+    const t = table(1, content({ adventure }));
+    startFight(t);
+    const creatureId = grappler ? 'hero-2' : 'rat-1',
+      targetId = grappler ? 'rat-1' : 'hero-2';
+    const state = SessionStateSchema.parse({
+      ...t.state,
+      encounter: {
+        ...t.state.encounter,
+        effects: [{ creatureId, targetId, kind: 'grapple', round: 1 }],
       },
     });
-  t.ok(attack(false));
-  rollPending(t, d20(1));
-  t.ok(attack(true));
-  rollPending(t, d20(1));
-  expect(t.state.encounter!.turn!.bonusUsed).toBeFalsy();
-  t.ok(t.player('host', { type: 'CombatAction', payload: { ...payload, action: 'action-surge' } }));
-  t.ok(attack(false));
-  rollPending(t, d20(1));
-  expect(t.session.projectFor('host').encounter?.attacks.some((a) => a.offhand)).toBe(false);
-  t.rejected(attack(true), 'not-now');
-});
+    const world = t.session.world;
+    expect(combatSpeed(world, state, state.creatures[targetId]!)).toBe(0);
+    const next = applyPending(
+      state,
+      pushAway(world, state, state.creatures['hero-1']!, state.creatures['hero-2']!, 2),
+    );
+    expect(next.encounter!.effects?.some((e) => e.kind === 'grapple')).toBe(false);
+    expect(combatSpeed(world, next, next.creatures[targetId]!)).toBeGreaterThan(0);
+  },
+);
+it.each([true, false])(
+  'Action Surge and Nick preserve the action and grant just one extra Light attack (surge first %s)',
+  (surgeFirst) => {
+    const base = (FIGHTER as { character: { choices: object } }).character;
+    const hero = {
+      ...FIGHTER,
+      id: 'hero',
+      character: {
+        ...base,
+        classes: [{ class: 'fighter', level: 2 }],
+        equipment: [{ item: 'shortsword' }, { item: 'dagger' }],
+        choices: { ...base.choices, 'fighter.weapon-mastery': ['shortsword', 'dagger', 'club'] },
+      },
+    };
+    const t = table(1, content({ creatures: [hero] }));
+    startFight(t);
+    const payload = { characterId: 'hero-1', turnId: t.state.encounter!.turn!.turnId };
+    t.ok(
+      t.player('host', {
+        type: 'MoveCharacter',
+        payload: { ...payload, destination: { col: 3, row: 2 } },
+      }),
+    );
+    const attack = (bonusAttack: boolean) =>
+      t.player('host', {
+        type: 'CombatAttack',
+        payload: {
+          ...payload,
+          attackId: bonusAttack ? 'dagger' : 'shortsword',
+          targetId: 'rat-1',
+          bonusAttack,
+        },
+      });
+    t.ok(attack(false));
+    rollPending(t, d20(1));
+    const surge = () =>
+      t.ok(
+        t.player('host', { type: 'CombatAction', payload: { ...payload, action: 'action-surge' } }),
+      );
+    if (surgeFirst) surge();
+    t.ok(attack(true));
+    rollPending(t, d20(1));
+    expect(t.state.encounter!.turn!.bonusUsed).toBeFalsy();
+    if (!surgeFirst) surge();
+    expect(t.state.encounter!.turn!.actionUsed).toBe(false);
+    t.ok(attack(false));
+    rollPending(t, d20(1));
+    expect(t.session.projectFor('host').encounter?.attacks.some((a) => a.offhand)).toBe(false);
+    t.rejected(attack(true), 'not-now');
+  },
+);
 it('spends Second Wind and Action Surge once and limits healing to the missing HP', () => {
   const hero = {
     ...FIGHTER,

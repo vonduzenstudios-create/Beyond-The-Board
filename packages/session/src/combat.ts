@@ -903,8 +903,10 @@ export function resolveCombatRoll(
               false,
             ),
           );
-          if (!check.success) events.push(...pushAway(world, after([]), actor, target, 2));
+          if (!check.success) events.push(...forcedMove(world, after([]), actor, target, 2));
         }
+        // Check final positions only. A wave can move both ends together.
+        events.push(...separatedHolds(world, after([])));
       } else if (roll.attackId === 'magic-missile' && roll.spell?.targets) {
         const darts = roll.spell.targets;
         for (const id of new Set(darts)) {
@@ -1241,7 +1243,7 @@ function damageEvent(
 }
 
 /** Forced movement never spends the target's movement or provokes an attack. */
-export function pushAway(
+function forcedMove(
   world: SessionWorld,
   state: SessionState,
   actor: CreatureRecord,
@@ -1269,16 +1271,37 @@ export function pushAway(
   if (!steps.length) return [];
   const move = moveEvent(world, state, target, steps);
   if (move.type === 'CreatureMoved') move.payload.distanceFeet = 0;
-  const events = [move];
-  const grapple = effectOn(state, target.entityId, 'grapple');
-  if (
-    grapple &&
-    distanceFeet(cellsOf(world, state.creatures[grapple.creatureId]!), cellsAt(to, size)) > 5
-  )
-    events.push(
-      activity(state, grapple.creatureId, 'releases the grapple', { remove: ['grapple'] }),
-    );
-  return events;
+  return [move];
+}
+
+function separatedHolds(world: SessionWorld, state: SessionState): PendingEvent[] {
+  return (state.encounter?.effects ?? []).flatMap((e) => {
+    if (e.kind !== 'grapple') return [];
+    const source = state.creatures[e.creatureId],
+      target = state.creatures[e.targetId];
+    if (
+      source &&
+      target &&
+      adjacentOpen(
+        currentMap(world, state, source.locationId),
+        cellsOf(world, source),
+        cellsOf(world, target),
+      )
+    )
+      return [];
+    return [activity(state, e.creatureId, 'releases the grapple', { remove: ['grapple'] })];
+  });
+}
+
+export function pushAway(
+  world: SessionWorld,
+  state: SessionState,
+  actor: CreatureRecord,
+  target: CreatureRecord,
+  count: number,
+) {
+  const events = forcedMove(world, state, actor, target, count);
+  return [...events, ...separatedHolds(world, applyPending(state, events))];
 }
 
 // Automated turns: authored tactics.

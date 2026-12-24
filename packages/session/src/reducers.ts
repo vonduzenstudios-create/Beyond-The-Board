@@ -556,7 +556,9 @@ export function applyEvent(state: SessionState, event: GameEvent): SessionState 
                 ...(sneakDice
                   ? { sneakUsed: [...(encounter.turn.sneakUsed ?? []), attackerId] }
                   : {}),
-                ...(encounter.turn.creatureId === attackerId && !reaction
+                // The Light attack's cost was settled at declaration. Nick never spends
+                // the action made available by Action Surge, even on a miss.
+                ...(encounter.turn.creatureId === attackerId && !reaction && !encounter.roll?.nick
                   ? bonusAttack
                     ? { bonusUsed: true }
                     : {
