@@ -333,7 +333,11 @@ export function applyEvent(state: SessionState, event: GameEvent): SessionState 
             ? {
                 ...encounter.turn,
                 ...(roll.bonusAttack
-                  ? { lightWeapon: undefined, ...(roll.nick ? {} : { bonusUsed: true }) }
+                  ? {
+                      lightAttackUsed: true,
+                      lightWeapon: undefined,
+                      ...(roll.nick ? {} : { bonusUsed: true }),
+                    }
                   : { actionUsed: true }),
               }
             : encounter.turn,
@@ -555,7 +559,12 @@ export function applyEvent(state: SessionState, event: GameEvent): SessionState 
                 ...(encounter.turn.creatureId === attackerId && !reaction
                   ? bonusAttack
                     ? { bonusUsed: true }
-                    : { actionUsed: true, ...(lightWeapon ? { lightWeapon: _attack } : {}) }
+                    : {
+                        actionUsed: true,
+                        ...(lightWeapon && !encounter.turn.lightAttackUsed
+                          ? { lightWeapon: _attack }
+                          : {}),
+                      }
                   : {}),
               }
             : null,
@@ -600,14 +609,7 @@ export function applyEvent(state: SessionState, event: GameEvent): SessionState 
           (encounter) => ({
             ...encounter,
             roll: settled(encounter.roll, 'damage', p.attackerId),
-            effects: encounter.effects?.filter(
-              (e) =>
-                !(
-                  p.down &&
-                  e.creatureId === p.targetId &&
-                  (e.concentration || e.kind === 'grapple' || e.kind === 'ready')
-                ),
-            ),
+            effects: p.down ? effectsAfterDown(encounter, p.targetId) : encounter.effects,
           }),
         ),
         {
@@ -682,9 +684,18 @@ export function applyEvent(state: SessionState, event: GameEvent): SessionState 
       if (!creature) throw new Error(`Event for unknown creature ${p.characterId}`);
       const { expended: _old, ...rest } = creature;
       const expended = withExpended(creature.expended, p.resource, p.to);
+      const down = p.resource.kind === 'hit-points' && p.to >= p.maximum;
       return withTranscript(
         {
           ...next,
+          ...(down && next.encounter
+            ? {
+                encounter: {
+                  ...next.encounter,
+                  effects: effectsAfterDown(next.encounter, p.characterId),
+                },
+              }
+            : {}),
           creatures: {
             ...state.creatures,
             [creature.entityId]: isEmptyExpended(expended) ? rest : { ...rest, expended },
@@ -956,6 +967,20 @@ export function applyEvent(state: SessionState, event: GameEvent): SessionState 
   }
 }
 
+/** Zero HP through damage or bookkeeping ends the same sustained effects. */
+function effectsAfterDown(encounter: EncounterRecord, id: string) {
+  return encounter.effects?.filter(
+    (e) =>
+      !(
+        e.creatureId === id &&
+        (e.concentration ||
+          e.kind === 'grapple' ||
+          e.kind === 'ready' ||
+          e.kind === 'dodge' ||
+          e.kind === 'hidden')
+      ) && !(e.targetId === id && e.kind === 'grapple'),
+  );
+}
 function withEncounter(
   state: SessionState,
   change: (encounter: EncounterRecord) => EncounterRecord,

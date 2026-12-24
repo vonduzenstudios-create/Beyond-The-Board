@@ -324,6 +324,7 @@ export const EncounterRecordSchema = z.object({
       surged: z.boolean().optional(),
       aimed: z.boolean().optional(),
       lightWeapon: z.string().optional(),
+      lightAttackUsed: z.boolean().optional(),
       sneakUsed: z.array(ContentIdSchema).optional(),
       bonusUsed: z.boolean().optional(),
       slotUsed: z.boolean().optional(),

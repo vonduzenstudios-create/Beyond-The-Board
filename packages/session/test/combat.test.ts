@@ -2840,6 +2840,24 @@ describe('SRD combat actions', () => {
     rollPending(t, d20(1));
     expect(t.state.encounter?.roll).toBeNull();
   });
+  it('ends every Concentration benefit when an HP correction drops the caster', () => {
+    const { t, cast } = magic(cleric);
+    t.ok(cast('bless', 'hero-2'));
+    expect(
+      t.state.encounter?.effects?.some((e) => e.kind === 'bless' && e.targetId === 'hero-2'),
+    ).toBe(true);
+    const hp = t.session
+      .projectFor('host')
+      .encounter!.combatants.find((c) => c.creatureId === 'hero-1')!.hitPoints!;
+    t.ok(
+      t.player('host', {
+        type: 'CorrectCharacterResource',
+        payload: { characterId: 'hero-1', resource: { kind: 'hit-points' }, expended: hp.maximum },
+      }),
+    );
+    expect(t.state.encounter).toBeTruthy();
+    expect(t.state.encounter?.effects?.some((e) => e.concentration)).toBe(false);
+  });
   it('checks preparation, side, slots and minimum level before spending a single upcast slot', () => {
     const { t, cast, turn } = magic();
     t.rejected(cast('scorching-ray', 'rat-1', 1), 'not-now');
@@ -3118,6 +3136,48 @@ describe('SRD combat actions', () => {
   });
 });
 
+it('a surged action cannot grant a second extra Light attack, even with Nick', () => {
+  const base = (FIGHTER as { character: { choices: object } }).character;
+  const hero = {
+    ...FIGHTER,
+    id: 'hero',
+    character: {
+      ...base,
+      classes: [{ class: 'fighter', level: 2 }],
+      equipment: [{ item: 'shortsword' }, { item: 'dagger' }],
+      choices: { ...base.choices, 'fighter.weapon-mastery': ['shortsword', 'dagger', 'club'] },
+    },
+  };
+  const t = table(1, content({ creatures: [hero] }));
+  startFight(t);
+  const payload = { characterId: 'hero-1', turnId: t.state.encounter!.turn!.turnId };
+  t.ok(
+    t.player('host', {
+      type: 'MoveCharacter',
+      payload: { ...payload, destination: { col: 3, row: 2 } },
+    }),
+  );
+  const attack = (bonusAttack: boolean) =>
+    t.player('host', {
+      type: 'CombatAttack',
+      payload: {
+        ...payload,
+        attackId: bonusAttack ? 'dagger' : 'shortsword',
+        targetId: 'rat-1',
+        bonusAttack,
+      },
+    });
+  t.ok(attack(false));
+  rollPending(t, d20(1));
+  t.ok(attack(true));
+  rollPending(t, d20(1));
+  expect(t.state.encounter!.turn!.bonusUsed).toBeFalsy();
+  t.ok(t.player('host', { type: 'CombatAction', payload: { ...payload, action: 'action-surge' } }));
+  t.ok(attack(false));
+  rollPending(t, d20(1));
+  expect(t.session.projectFor('host').encounter?.attacks.some((a) => a.offhand)).toBe(false);
+  t.rejected(attack(true), 'not-now');
+});
 it('spends Second Wind and Action Surge once and limits healing to the missing HP', () => {
   const hero = {
     ...FIGHTER,

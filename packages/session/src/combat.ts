@@ -776,7 +776,13 @@ export function lightAttack(
   attack: CombatAttack,
 ) {
   const turn = state.encounter?.turn;
-  if (!turn?.lightWeapon || !attack.light || (!attack.nick && turn.bonusUsed)) return false;
+  if (
+    !turn?.lightWeapon ||
+    turn.lightAttackUsed ||
+    !attack.light ||
+    (!attack.nick && turn.bonusUsed)
+  )
+    return false;
   return (
     turn.lightWeapon !== attack.id ||
     (requireTemplate(world, actor.templateId).character?.equipment ?? []).reduce(
