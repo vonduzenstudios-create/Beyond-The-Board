@@ -15,7 +15,9 @@ import chainMail from '../../../content/items/chain-mail.json';
 import club from '../../../content/items/club.json';
 import longsword from '../../../content/items/longsword.json';
 import shortbow from '../../../content/items/shortbow.json';
-import { affordable } from '../src/combat';
+import { SessionStateSchema } from '../src/state';
+import { applyPending } from '../src/adjudication/consequences';
+import { affordable, nextTurnEvents, combatSpeed } from '../src/combat';
 import { departureEvents } from '../src/departure';
 import { Table } from './table';
 import rogue from '../../../content/creatures/demo-rogue-3.json';
@@ -2480,13 +2482,20 @@ describe('a companion at 0 Hit Points (review round 3, Codex)', () => {
 });
 
 describe('SRD combat actions', () => {
-  function magic(which: typeof wizard | typeof cleric = wizard) {
+  function magic(which: typeof wizard | typeof cleric = wizard, allyDown = false) {
     const caster = {
       ...which,
       id: 'hero',
       character: { ...which.character, equipment: [{ item: 'club' }] },
     };
     const t = table(1, content({ creatures: [caster] }));
+    if (allyDown)
+      t.ok(
+        t.player('guest', {
+          type: 'CorrectCharacterResource',
+          payload: { characterId: 'hero-2', resource: { kind: 'hit-points' }, expended: 12 },
+        }),
+      );
     startFight(t);
     const turn = t.state.encounter!.turn!;
     expect(turn.creatureId).toBe('hero-1');
@@ -2635,6 +2644,53 @@ describe('SRD combat actions', () => {
       ],
     });
     expect(t.state.encounter?.effects?.some((e) => e.kind === 'guiding-bolt')).toBe(false);
+  });
+  it.each([
+    ['cure-wounds', 8],
+    ['healing-word', 4],
+  ] as const)(
+    'offers %s to an ally who entered at zero HP and gives them their next turn',
+    (id, sides) => {
+      const { t, cast } = magic(cleric, true);
+      const view = PlayerViewSchema.parse(t.session.projectFor('host')).encounter!;
+      expect(view.combatants.find((c) => c.creatureId === 'hero-2')?.status).toBe('down');
+      expect(view.spells!.find((s) => s.id === id)!.targets).toContain('hero-2');
+      expect(view.spells!.find((s) => s.id === 'guiding-bolt')!.targets).not.toContain('hero-2');
+      expect(
+        t.session
+          .getEventLog()
+          .some(
+            (r) =>
+              r.event.type === 'CombatRollRequested' && r.event.payload.creatureId === 'hero-2',
+          ),
+      ).toBe(false);
+      t.ok(cast(id, 'hero-2'));
+      rollPending(t, manual(sides, 2, 4));
+      untilTurnOf(t, 'hero-2');
+      expect(t.state.encounter?.turn?.creatureId).toBe('hero-2');
+    },
+  );
+  it('expires effects before computing Speed when the next turn skips a downed caster', () => {
+    const { t, cast } = magic();
+    t.ok(cast('ray-of-frost'));
+    rollPending(t, d20(16));
+    rollPending(t, manual(8, 1, 1));
+    const state = SessionStateSchema.parse(t.state);
+    const encounter = state.encounter!;
+    const rat = state.creatures['rat-1']!;
+    expect(combatSpeed(t.session.world, state, rat)).toBe(20);
+    encounter.order = ['hero-1', 'rat-1', 'rat-2', 'hero-2'];
+    encounter.turn!.creatureId = 'hero-2';
+    state.creatures['hero-1']!.effects.push('knocked-out');
+    encounter.effects!.push({
+      kind: 'guiding-bolt',
+      targetId: 'rat-2',
+      creatureId: 'hero-1',
+      round: encounter.round,
+    });
+    const next = applyPending(state, nextTurnEvents(t.session.world, state));
+    expect(next.encounter?.turn).toMatchObject({ creatureId: 'rat-1', movementLeftFeet: 30 });
+    expect(next.encounter?.effects).toEqual([]);
   });
   it('uses Cure Wounds at touch range and can return a downed ally to the fight', () => {
     const { t, cast } = magic(cleric);

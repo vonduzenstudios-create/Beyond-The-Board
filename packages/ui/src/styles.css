@@ -1382,6 +1382,9 @@ summary:focus-visible {
   .combat__row {
     padding-block: 0.1rem;
   }
+  .combat__turn .chip {
+    padding-inline: 0.32rem;
+  }
   .play:has(.roll) .play__log {
     min-height: 5.5rem;
   }

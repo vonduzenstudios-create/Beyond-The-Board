@@ -2,6 +2,7 @@ import { SHORTHAND_OBJECTIVE_ID } from '@btb/content';
 import type { GameEvent, GameEventOf, Holder } from '@btb/protocol';
 import {
   CHRONICLE_KEPT,
+  effectsAtTurn,
   emptyKnowledge,
   holderKey,
   MEMORY_KEPT,
@@ -360,16 +361,7 @@ export function applyEvent(state: SessionState, event: GameEvent): SessionState 
       return withEncounter(next, (encounter) => ({
         ...encounter,
         round: p.round,
-        effects: encounter.effects?.filter((effect) => {
-          // Guiding Bolt lasts through the end of the caster's following turn.
-          if (effect.kind === 'guiding-bolt')
-            return (
-              !(
-                encounter.turn?.creatureId === effect.creatureId && encounter.round > effect.round
-              ) && p.round <= effect.round + 1
-            );
-          return effect.creatureId !== p.creatureId && p.round <= effect.round + 1;
-        }),
+        effects: effectsAtTurn(encounter, p.creatureId, p.round),
         turn: {
           turnId: event.seq,
           creatureId: p.creatureId,

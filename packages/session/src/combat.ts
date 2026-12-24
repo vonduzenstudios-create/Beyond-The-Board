@@ -48,7 +48,12 @@ import {
   isCreatureVisibleToParty,
   regionIdsOf,
 } from './knowledge';
-import type { CreatureRecord, EncounterRecord, SessionState } from './state';
+import {
+  effectsAtTurn,
+  type CreatureRecord,
+  type EncounterRecord,
+  type SessionState,
+} from './state';
 import { requireTemplate, type SessionWorld } from './world';
 import { hitPointsOf, isConscious, isDown, profileOf } from './vitality';
 
@@ -144,7 +149,19 @@ export function startEncounterEvents(
     a.entityId.localeCompare(b.entityId),
   )) {
     if (creature.locationId !== encounter.locationId) continue;
-    if (!profileOf(world, creature) || !isConscious(world, creature)) continue;
+    if (!profileOf(world, creature)) continue;
+    // At 0 HP a visible ally still has a place in initiative and may be healed.
+    // Keep explicit knockouts, dead monsters and unseen bystanders out.
+    if (
+      !isConscious(world, creature) &&
+      !(
+        partySide(creature) &&
+        !encounter.foes.includes(creature.entityId) &&
+        !creature.effects.includes('knocked-out') &&
+        isCreatureVisibleToParty(world, state, creature)
+      )
+    )
+      continue;
     if (encounter.foes.includes(creature.entityId)) {
       // Only foes the party can see join: a hidden one stays out of the fight and out of every
       // player's view (ADR 0035).
@@ -155,7 +172,11 @@ export function startEncounterEvents(
     }
   }
   if (!combatants.some((c) => c.side === 'foes')) return 'There is nobody here to fight.';
-  if (!combatants.some((c) => c.side === 'party')) {
+  if (
+    !combatants.some(
+      (c) => c.side === 'party' && isConscious(world, state.creatures[c.creatureId]!),
+    )
+  ) {
     return 'Nobody on your side can fight yet: no character here has combat numbers.';
   }
   const events: PendingEvent[] = [
@@ -345,7 +366,7 @@ export function continueCombat(
       if (next) {
         const creature = current.creatures[next.creatureId]!;
         const request = initiativeRequest(profileOf(world, creature)!.initiative);
-        if (!automated(current, next.creatureId)) {
+        if (!automated(current, next.creatureId) && standing(world, current, next)) {
           push({
             type: 'CombatRollRequested',
             payload: {
@@ -478,7 +499,12 @@ export function nextTurnEvents(world: SessionWorld, state: SessionState): Pendin
           encounterId: encounter.encounterId,
           creatureId: id,
           round,
-          movementFeet: combatSpeed(world, state, creature),
+          movementFeet: combatSpeed(
+            world,
+            state,
+            creature,
+            effectsAtTurn(encounter, id, round) ?? [],
+          ),
         },
         audience: combatAudience(world, state, id).audience,
       },
@@ -489,10 +515,13 @@ export function nextTurnEvents(world: SessionWorld, state: SessionState): Pendin
 
 // Reach, range and attack modifiers.
 
-export function combatSpeed(world: SessionWorld, state: SessionState, creature: CreatureRecord) {
-  const slow = state.encounter?.effects?.some(
-    (e) => e.kind === 'ray-of-frost' && e.targetId === creature.entityId,
-  );
+export function combatSpeed(
+  world: SessionWorld,
+  state: SessionState,
+  creature: CreatureRecord,
+  effects = state.encounter?.effects,
+) {
+  const slow = effects?.some((e) => e.kind === 'ray-of-frost' && e.targetId === creature.entityId);
   return Math.max(0, profileOf(world, creature)!.speedFeet - (slow ? 10 : 0));
 }
 
@@ -961,7 +990,6 @@ function damageEvent(
 
 // Automated turns: authored tactics.
 
-/** Whether the foes' authored retreat is on: enough of them are down. */
 /** A visible automated foe may spend its reaction immediately before the step
  * out of its reach. Test every step, including an approach followed by a retreat
  * within a single board click. A lethal hit stops the path at the last safe cell. */
@@ -1038,6 +1066,7 @@ export function opportunityAttacks(
   return { events, steps: path.length };
 }
 
+/** Whether the foes' authored retreat is on: enough of them are down. */
 function retreating(world: SessionWorld, state: SessionState): Encounter['retreat'] | undefined {
   const encounter = state.encounter!;
   const authored = world.adventure.encounters.find((e) => e.id === encounter.encounterId)?.retreat;

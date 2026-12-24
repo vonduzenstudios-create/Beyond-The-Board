@@ -329,6 +329,31 @@ export const EncounterRecordSchema = z.object({
 });
 export type EncounterRecord = z.infer<typeof EncounterRecordSchema>;
 
+/** Resolve expiry against initiative positions, including slots skipped while down.
+ * Use the same boundary before computing movement and when replaying the turn. */
+export function effectsAtTurn(encounter: EncounterRecord, id: string, round: number) {
+  const order = encounter.order;
+  const next = order.indexOf(id);
+  const previous = encounter.turn ? order.indexOf(encounter.turn.creatureId) : -1;
+  return encounter.effects?.filter((effect) => {
+    const source = order.indexOf(effect.creatureId);
+    if (source < 0) return false;
+    if (effect.kind === 'reaction') {
+      // Unlike an action, a reaction may have been spent before its owner's
+      // turn in this very round. Refresh as soon as that position passes.
+      const passed =
+        round === encounter.round
+          ? previous < source && source <= next
+          : source > previous || source <= next;
+      return !passed;
+    }
+    if (round === effect.round) return true;
+    if (round !== effect.round + 1) return false;
+    // Guiding Bolt lasts through that turn. Other effects end at its start.
+    return effect.kind === 'guiding-bolt' ? next <= source : next < source;
+  });
+}
+
 /** Terminal adjudication records kept after presentation ends; older ones are pruned. */
 export const TERMINAL_RECORDS_KEPT = 16;
 /** Narration entries kept in state for views; the event log keeps all of them. */
