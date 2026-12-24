@@ -2484,13 +2484,13 @@ describe('a companion at 0 Hit Points (review round 3, Codex)', () => {
 });
 
 describe('SRD combat actions', () => {
-  function magic(which: typeof wizard | typeof cleric = wizard, allyDown = false) {
+  function magic(which: typeof wizard | typeof cleric = wizard, allyDown = false, seed = 1) {
     const caster = {
       ...which,
       id: 'hero',
       character: { ...which.character, equipment: [{ item: 'club' }] },
     };
-    const t = table(1, content({ creatures: [caster] }));
+    const t = table(seed, content({ creatures: [caster] }));
     if (allyDown)
       t.ok(
         t.player('guest', {
@@ -2691,6 +2691,154 @@ describe('SRD combat actions', () => {
     t.ok(cast('sacred-flame'));
     expect(t.state.encounter?.effects?.some((e) => e.kind === 'sanctuary')).toBe(false);
     expect(t.state.encounter?.turn?.turnId).toBe(turn.turnId);
+  });
+  it('spends Shield at most once for a blockable hit and resolves that hit against raised AC', () => {
+    let blocks = 0,
+      hits = 0;
+    for (let seed = 1; seed <= 8; seed++) {
+      const { t, turn } = magic(wizard, false, seed);
+      const payload = { characterId: 'hero-1', turnId: turn.turnId };
+      const ac = t.session
+        .projectFor('host')
+        .encounter!.combatants.find((c) => c.creatureId === 'hero-1')!.armorClass!;
+      t.ok(
+        t.player('host', { type: 'CombatAction', payload: { ...payload, action: 'shield-auto' } }),
+      );
+      t.ok(t.player('host', { type: 'EndTurn', payload }));
+      const events = t.session
+        .getEventLog()
+        .map(({ event }) => event)
+        .filter((e) => e.seq > turn.turnId);
+      const uses = events.filter(
+        (e) => e.type === 'CombatActionTaken' && e.payload.label.startsWith('casts Shield'),
+      );
+      expect(uses.length).toBeLessThanOrEqual(1);
+      for (const event of events) {
+        if (event.type !== 'AttackRolled' || event.payload.targetId !== 'hero-1') continue;
+        const p = event.payload;
+        if (p.total >= ac && p.total < ac + 5) {
+          expect(p.armorClass).toBe(ac + 5);
+          expect(p.hit).toBe(false);
+          blocks++;
+        } else if (p.total >= ac + 5) {
+          expect(p.hit).toBe(true);
+          hits++;
+        }
+      }
+      expect(t.state.creatures['hero-1']?.expended?.spellSlots['1'] ?? 0).toBe(uses.length);
+    }
+    expect(blocks).toBeGreaterThan(0);
+    expect(hits).toBeGreaterThan(0);
+  });
+  it('uses a separate save on each hit and clears every Bless target on a failed Concentration save', () => {
+    let saves = 0,
+      losses = 0;
+    for (let seed = 1; seed <= 8; seed++) {
+      const { t, turn } = magic(cleric, false, seed);
+      const payload = { characterId: 'hero-1', turnId: turn.turnId };
+      const spell = t.session.projectFor('host').encounter!.spells!.find((s) => s.id === 'bless')!;
+      t.ok(
+        t.player('host', {
+          type: 'CombatAction',
+          payload: {
+            ...payload,
+            action: 'cast',
+            spellId: 'bless',
+            source: spell.source,
+            targets: ['hero-1', 'hero-2'],
+          },
+        }),
+      );
+      t.ok(t.player('host', { type: 'EndTurn', payload }));
+      for (const { event } of t.session.getEventLog()) {
+        if (event.type !== 'CombatActionTaken' || !event.payload.label.includes('Concentration'))
+          continue;
+        saves++;
+        if (event.payload.breakConcentration) {
+          losses++;
+          expect(t.state.encounter?.effects?.some((e) => e.kind === 'bless')).toBe(false);
+        }
+      }
+    }
+    expect(saves).toBeGreaterThan(0);
+    expect(losses).toBeGreaterThan(0);
+  });
+  it('prevents Command Halt targets from taking an automated attack when they fail their Wisdom save', () => {
+    const { t, turn } = magic(cleric);
+    const payload = { characterId: 'hero-1', turnId: turn.turnId };
+    const spell = t.session.projectFor('host').encounter!.spells!.find((s) => s.id === 'command')!;
+    t.ok(
+      t.player('host', {
+        type: 'CombatAction',
+        payload: {
+          ...payload,
+          action: 'cast',
+          spellId: 'command',
+          source: spell.source,
+          level: 2,
+          targets: ['rat-1', 'rat-2'],
+          detail: 'halt',
+        },
+      }),
+    );
+    const halted = t.state
+      .encounter!.effects!.filter((e) => e.kind === 'command')
+      .map((e) => e.targetId);
+    expect(halted.length).toBeGreaterThan(0);
+    t.ok(t.player('host', { type: 'EndTurn', payload }));
+    const other = t.state.encounter?.turn;
+    if (other?.creatureId === 'hero-2')
+      t.ok(
+        t.player('guest', {
+          type: 'EndTurn',
+          payload: { characterId: 'hero-2', turnId: other.turnId },
+        }),
+      );
+    const events = t.session
+      .getEventLog()
+      .map(({ event }) => event)
+      .filter((e) => e.seq > turn.turnId);
+    for (const id of halted) {
+      expect(
+        events.some(
+          (e) =>
+            e.type === 'CombatActionTaken' &&
+            e.payload.creatureId === id &&
+            e.payload.label.includes('obeys Command'),
+        ),
+      ).toBe(true);
+      expect(events.some((e) => e.type === 'AttackRolled' && e.payload.attackerId === id)).toBe(
+        false,
+      );
+    }
+  });
+  it('continues split rays at the next assigned target after the first one goes down', () => {
+    const { t, turn } = magic();
+    const spell = t.session
+      .projectFor('host')
+      .encounter!.spells!.find((s) => s.id === 'scorching-ray')!;
+    t.ok(
+      t.player('host', {
+        type: 'CombatAction',
+        payload: {
+          characterId: 'hero-1',
+          turnId: turn.turnId,
+          action: 'cast',
+          spellId: spell.id,
+          source: spell.source,
+          targets: ['rat-1', 'rat-1', 'rat-2'],
+        },
+      }),
+    );
+    rollPending(t, d20(17));
+    rollPending(t, manual(6, 2, 6));
+    expect(t.state.encounter?.roll).toMatchObject({
+      kind: 'attack',
+      targetId: 'rat-2',
+      spell: { rays: 1 },
+    });
+    rollPending(t, d20(1));
+    expect(t.state.encounter?.roll).toBeNull();
   });
   it('checks preparation, side, slots and minimum level before spending a single upcast slot', () => {
     const { t, cast, turn } = magic();

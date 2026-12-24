@@ -109,7 +109,7 @@ async function mountFight(adjust?: (fight: NonNullable<PlayerView['encounter']>)
       ],
     },
   } as unknown as PlayerView;
-  adjust?.(ui.view.value!.encounter!);
+  adjust?.(ui.view.value.encounter!);
   document.body.append(root);
   await act(() =>
     render(
