@@ -1,5 +1,6 @@
 import {
   addressedListeners,
+  isTacticQuestion,
   isCombatQuestion,
   isExtendedQuestion,
   isLeadQuestion,
@@ -385,7 +386,14 @@ function namedQuestion(line: string, view: PlayerView) {
   const match = /^([^,.!?:;]+)[,:]\s*(.+)$/.exec(line);
   if (!match) return;
   const name = match[1]!.trim();
-  const question = match[2]!.replace(
+  // Do not discard "and I open it" along with a statement of intent.
+  const body = match[2]!;
+  if (
+    /\b(?:and|then|so|but|also|before|after|next)\b/.test(body.split(/[.,?!;]/, 1)[0]!) &&
+    /^(?:i|we)\b/.test(body)
+  )
+    return;
+  const question = body.replace(
     /^(?:i|we)(?:['’]d rather| would rather| won['’]t| don['’]t want to| do not want to| refuse to) [^.,?!;]+[.,]\s+/,
     '',
   );
@@ -394,7 +402,12 @@ function namedQuestion(line: string, view: PlayerView) {
     /[.!?;]|\b(?:and then|then i|then we|and i|and we)\b/.test(question.slice(0, -1))
   )
     return;
-  if (!isQuestion(question.slice(0, -1)) && !/^if (?:i|we)\b/.test(question)) return;
+  if (
+    !isQuestion(question.slice(0, -1)) &&
+    !/^if (?:i|we)\b/.test(question) &&
+    !isTacticQuestion(question)
+  )
+    return;
   const people = targetsIn(view).filter((t) => t.kind === 'creature');
   if (addressedListeners(question, people)) return;
   const listeners = people.filter(

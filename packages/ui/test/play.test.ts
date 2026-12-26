@@ -702,6 +702,7 @@ describe('the play view-model', () => {
     for (const text of [
       line,
       'Tobin, if we use a blanket, would that work?',
+      'Tobin, instead of hurting anyone, could we use a blanket?',
       'Old Tobin, how would you get started outside without a fight?',
       'Tobin, could we ask Adaline about the iron door?',
       'Tobin, did that solve it or are they just distracted?',
@@ -709,6 +710,8 @@ describe('the play view-model', () => {
       expect(suggestIntent(text, v, 'ab'), text).toEqual(listener);
     for (const action of [
       'Tobin, I open the iron door. Can we get through?',
+      'Tobin, I won’t hurt anyone and I open the iron door. Can we get through?',
+      'Tobin, I won’t hurt anyone so I open the iron door. Can we get through?',
       'Tobin, I use the iron door.',
       'Tobin, could we use a rope? Then I open the iron door.',
     ])

@@ -3,6 +3,7 @@ import {
   isCombatQuestion,
   isExtendedQuestion,
   isLeadQuestion,
+  isTacticQuestion,
   isSurroundingsQuestion,
   roomRequestDetails,
 } from '@btb/core';
@@ -66,6 +67,7 @@ export interface LocalRuling {
   readonly rule:
     | 'combat-question'
     | 'recall-question'
+    | 'tactic-question'
     | 'lead-question'
     | 'invitation'
     | 'look'
@@ -982,6 +984,20 @@ export function localRuling(
             .replace(/^[, ]+/, '')
             .trim()
         : text.trim();
+    // No world action is authorized by asking about one's own tactic.
+    // Leave the answer itself to the narrator, with no held speech.
+    const question = text.trim();
+    const full = lower(name) + ',';
+    if (
+      record.intentType === 'talk' &&
+      !target.effects.includes('knocked-out') &&
+      isTacticQuestion(question.startsWith(full) ? question.slice(full.length) : request)
+    ) {
+      return {
+        rule: 'tactic-question',
+        decision: { kind: 'resolve_without_roll', purpose: 'question', consequences: [] },
+      };
+    }
     // A request to repeat the player's words cannot disclose a new topic or
     // commit a deal. Only match complete questions, not an attached action.
     const parts = request

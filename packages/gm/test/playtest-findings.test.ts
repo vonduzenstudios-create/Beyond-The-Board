@@ -392,6 +392,35 @@ describe('review: a discovery cannot bypass willingness (PR 25 review, finding 1
   });
 });
 
+describe('asking a present witness about a tactic', () => {
+  function question(text: string) {
+    const { t } = playtest();
+    const id = t.declare(text, 'talk', ['porter'], 'hero-1');
+    return localRuling(t.session.world, t.state, t.state.adjudications[String(id)]!);
+  }
+  it.each([
+    'Porter, instead of hurting anyone, could we use a blanket?',
+    'Could we leave a trail of fruit instead of fighting?',
+    'If we use a blanket without hurting anyone, would that work?',
+  ])('leaves the reply to the narrator and takes no action for %s', (text) => {
+    expect(question(text)).toEqual({
+      rule: 'tactic-question',
+      decision: { kind: 'resolve_without_roll', purpose: 'question', consequences: [] },
+    });
+  });
+  it.each([
+    'I leave the fruit instead of fighting.',
+    'Could you use your key instead of fighting?',
+    'Could we leave some fruit instead of fighting, and how much will you pay?',
+    'Instead of fighting, could we use a blanket? I open the door.',
+    'I open the door. Could we use a blanket instead of fighting?',
+    'Could we use a blanket instead of fighting and then take the key?',
+    'Could we use your blanket instead of fighting?',
+  ])('preserves a separate request or action for %s', (text) => {
+    expect(question(text)?.rule).not.toBe('tactic-question');
+  });
+});
+
 describe('review: a method the player names is kept (PR 25 review, finding 2)', () => {
   async function atTheCell() {
     const { t, provider } = playtest();

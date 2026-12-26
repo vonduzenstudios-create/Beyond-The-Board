@@ -151,6 +151,26 @@ describe('running the table with the live provider prompts, offline', () => {
       intent: { ...context.intent, text },
     });
     expect(result.turn).toContain('present result');
+    for (const mixed of [
+      'Porter, did that buy us time, and where did you last see the courier?',
+      'Did that buy us time? What was she carrying?',
+      'Did that buy us time or where was the courier?',
+      'Who saw the courier, did that buy us time?',
+    ]) {
+      expect(
+        rulingPrompt('adjudication', { ...context, intent: { ...context.intent, text: mixed } })
+          .turn,
+        mixed,
+      ).not.toContain('present result');
+      expect(
+        narrationPrompt({
+          ...narration,
+          outcomes: [],
+          intent: { ...narration.intent, text: mixed },
+        }).turn,
+        mixed,
+      ).not.toContain('"visibleResult":');
+    }
     const source = {
       ...narration,
       intent: { ...narration.intent, text },
