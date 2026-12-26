@@ -1755,6 +1755,68 @@ describe('running the table with the live provider prompts, offline', () => {
     });
   });
 
+  it('gives the listener only the player’s own background on a personal question', async () => {
+    const t = play();
+    const family = 'Porter, my family runs a print shop.';
+    const childhood = 'I grew up near the sea.';
+    for (const text of [family, childhood]) {
+      const sent = await ask(t, text, 'porter');
+      expect(sent.narration.outcomes).toEqual([]);
+      const response = narrationPrompt(sent.narration);
+      expect(JSON.parse(response.turn)).toMatchObject({ address: 'Porter:', intent: { text } });
+      expect(response.turn).not.toMatch(/publicRole|scene|recent|previouslySaid|playerCommitments/);
+    }
+    for (const text of [
+      'Porter, what did I tell you about my family?',
+      'Where did I tell you I grew up?',
+    ]) {
+      const asked = await ask(t, text, 'porter');
+      const response = narrationPrompt(asked.narration);
+      expect(JSON.parse(response.turn)).toMatchObject({
+        address: 'Porter:',
+        playerStatements: [family, childhood],
+      });
+      expect(response.turn).not.toMatch(/scene|recent|publicRole/);
+      expect(response.instructions).toContain('cannot recall');
+      expect(asked.narration.outcomes).toEqual([]);
+    }
+    expect(t.metrics.map((m) => m.stage)).toEqual(Array(4).fill('narration'));
+  });
+
+  it('answers a simple promise question from this listener’s memory alone', async () => {
+    const t = play();
+    const text = 'Porter, did I promise you anything?';
+    const { narration } = await ask(t, text, 'porter');
+    const prompt = (playerStatements: string[], extra = {}) =>
+      narrationPrompt({
+        ...narration,
+        playerStatements,
+        recent: [{ actor: 'Other', said: 'I promised you a singing lesson.', heard: 'CANARY' }],
+        ...extra,
+      });
+    for (const history of [[], ['Call me Ash.'], ['I grew up by the sea.']]) {
+      const answer = prompt(history);
+      expect(JSON.parse(answer.turn)).toMatchObject({ recall: { promise: 'none recorded' } });
+      expect(answer.turn).not.toMatch(/CANARY|publicRole|speechStyle|nameRule|singing lesson/);
+      expect(answer.instructions).toContain('No names inside the quote');
+    }
+    const incomplete = prompt([], { playerStatementsIncomplete: true });
+    expect(incomplete.turn).not.toContain('none recorded');
+    expect(incomplete.instructions).toContain('cannot recall');
+    for (const line of [
+      'I can help tomorrow.',
+      'If he leaves, I will stay.',
+      'You can count on me.',
+      'I promise you a blanket.',
+    ]) {
+      expect(prompt([line]).turn).not.toContain('none recorded');
+    }
+    const compound = prompt([], {
+      intent: { ...narration.intent, text: text + ' What did you offer?' },
+    });
+    expect(compound.turn).not.toContain('none recorded');
+  });
+
   it('uses only the listener’s player statements on recall without ruling on a new fact', async () => {
     const t = play();
     const greeting = await ask(t, 'Call me Sparrow.', 'porter');

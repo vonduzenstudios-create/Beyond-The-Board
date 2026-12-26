@@ -21,3 +21,32 @@ function peacefulPreference(text: string) {
     text,
   );
 }
+
+/** Recognize one statement of background or intent. This only scopes
+ * dialogue. A claim about carrying something never creates inventory. */
+export function personalStatement(text: string) {
+  const line = text.trim().replaceAll('’', "'").replace(/\s+/g, ' ');
+  const match = /^(?:([\p{L}'-]+(?: [\p{L}'-]+)?),\s*)?([^,.?!;:]+)[.!]?$/u.exec(line);
+  if (!match) return;
+  const body = match[2]!.toLowerCase();
+  if (
+    /\b(?:and|or|but|then|now|you|please|unless|if|promis\w*|swear|vow|agreed?|will|shall|won't|i'll|we'll|pledge|accept|pay|in exchange|whisper|privately|secretly|instead|actually|before|after|so|must|tell|attack|open|give|take)\b/.test(
+      body,
+    )
+  )
+    return;
+  const detail = body.replace(
+    /^(?:my (?:family|parents|father|mother|sister|brother) (?:runs?|owns?|works? (?:in|at)|thinks? we should|was|were)|i (?:grew up (?:near|in|by|on|at)|was born (?:near|in|by|on|at)|come from|used to (?:live|work) (?:near|in|by|on|at|as)|always carry|don't have|do not have|once (?:rescued|saved|helped)|prefer to avoid|want to leave (?:them|everyone|him|her) a way)|i(?:'m| am) (?:more )?(?:worried|nervous|afraid|concerned) (?:about|of)|i (?:don't|do not) think every) /,
+    '',
+  );
+  if (detail === body || !/^[\p{L}'-]+(?: [\p{L}'-]+){0,8}$/u.test(detail)) return;
+  return { address: match[1]?.toLowerCase() };
+}
+
+/** Ask for the player's own words, not for a fact about the world. */
+export function personalRecallQuestion(text: string) {
+  const line = text.trim().toLowerCase();
+  return /^(?:where did i tell you i (?:grew up|was born|come from)|what did i tell you about (?:my(?:self| (?:family|parents|brother|sister|childhood|past|father|mother|background|plans?))|where i (?:grew up|come from|was born)))\??$/.test(
+    line,
+  );
+}

@@ -1,6 +1,6 @@
 import { withoutStalePossessions } from './possession-prose';
 import { combatReference } from './combat-reference';
-import { combatTerms, isCombatQuestion } from '@btb/core';
+import { combatTerms, isCombatQuestion, spokenIntroduction } from '@btb/core';
 import {
   adventurePrimer,
   primerIsPublic,
@@ -497,11 +497,10 @@ const RECENT_KEPT = 6;
  * by both participants and take no evidence from another NPC's or the GM's prose. */
 export function conversationMemory(state: SessionState, current: AdjudicationRecord) {
   if (current.intentType !== 'talk' || current.targetIds.length !== 1) return {};
-  const statements: string[] = [];
-  // Narrations share a rolling chronicle. Once full, even a listener
-  // with a single retained introduction may have heard an older promise.
+  // Work newest first. Keep one complete copy of each statement and
+  // preserve the original order when returning it to the speaker.
+  const candidates: string[] = [];
   let incomplete = state.chronicle.length >= CHRONICLE_KEPT;
-  let remaining = 1800;
   for (let i = state.chronicle.length - 1; i >= 0; i--) {
     const entry = state.chronicle[i]!;
     const speech = entry.conversation;
@@ -513,25 +512,47 @@ export function conversationMemory(state: SessionState, current: AdjudicationRec
       speech.listenerId !== current.targetIds[0]
     )
       continue;
-    // Keep declarations, including the opening of a multi-sentence question.
-    // A later "did I promise you X?" is not a replacement for an earlier promise.
     const words = speech.said
       .split(/(?<=[.!?])\s+/)
       .filter((s) => !s.endsWith('?'))
       .join(' ')
       .trim();
-    if (!words || statements.includes(words)) continue;
-    if (statements.length === 12) {
+    if (words && !candidates.includes(words)) candidates.push(words);
+  }
+  const retained = new Set<string>();
+  let remaining = 1800;
+  function keep(words: string) {
+    if (retained.has(words)) return;
+    if (retained.size >= 12 || words.length > remaining) {
       incomplete = true;
-      break;
+      return;
     }
-    if (words.length > remaining) {
-      incomplete = true;
-      continue;
-    }
-    statements.unshift(words);
+    retained.add(words);
     remaining -= words.length;
   }
+  // Reserve the newest introduction and the newest commitment or
+  // correction before filling with recent dialogue. These are priorities
+  // only. Never label a promise or discard the player's conditions here.
+  const latestName = candidates.find((s) =>
+    s.split(/(?<=[.!?])\s+/).some((part) => spokenIntroduction(part)),
+  );
+  const latestCommitment = candidates.find((s) =>
+    /\b(?:i|we)(?:['’]ll| (?:will|won['’]t|promised?|pledge|swear|agreed?|take (?:it|that) back|changed my mind))\b/i.test(
+      s,
+    ),
+  );
+  // A later promise to a third party shouldn't displace the one
+  // this listener received. Preserve the actual words of both.
+  const toListener = candidates.find((s) =>
+    /\b(?:i|we)(?:['’]ll| (?:will|promised?|pledge|swear|agreed?)) (?:to )?(?:(?:bring|give|pay|get|make|buy|send|find) )?you\b/i.test(
+      s,
+    ),
+  );
+  if (latestName) keep(latestName);
+  if (latestCommitment) keep(latestCommitment);
+  if (toListener) keep(toListener);
+  for (const words of candidates) keep(words);
+  const statements = candidates.filter((words) => retained.has(words)).reverse();
   return {
     ...(statements.length ? { playerStatements: statements } : {}),
     ...(incomplete ? { playerStatementsIncomplete: true as const } : {}),

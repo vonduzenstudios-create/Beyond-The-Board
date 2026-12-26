@@ -749,6 +749,17 @@ describe('the play view-model', () => {
       'Tobin, I promised Adaline a painted jug.',
       'Tobin, I promised Adaline a key.',
       'Tobin, my name is Summer.',
+      'Tobin, my family runs a bakery.',
+      'Tobin, I grew up by the sea.',
+      'Old Tobin, I grew up near a mill.',
+      'Tobin, I always carry a bit of flour for luck.',
+      'Tobin, I prefer to avoid a fight.',
+      'Tobin, my brother thinks we should wait.',
+      'Tobin, I’m more worried about the missing man.',
+      "Tobin, I don't think every animal down there is a threat.",
+      'Tobin, I want to leave everyone a way out.',
+      'Tobin, I once rescued an injured bird.',
+      "Tobin, I don't have a sword.",
     ]) {
       expect(suggestIntent(line, v, 'ab'), line).toEqual(listener);
     }
@@ -765,6 +776,7 @@ describe('the play view-model', () => {
       'Tobin, I promised Adaline a key. I open the iron door.',
       'Tobin, call me Juniper, then I search the iron door.',
       'Tobin, call me Juniper. I open the iron door.',
+      'Tobin, I grew up near a mill. I open the iron door.',
       'Tobin, call me Juniper. I want to avoid a fight and I open the iron door.',
     ]) {
       expect(suggestIntent(action, v, 'ab').intentType, action).not.toBe('talk');

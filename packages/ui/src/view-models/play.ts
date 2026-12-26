@@ -2,6 +2,7 @@ import {
   addressedListeners,
   isTacticQuestion,
   spokenIntroduction,
+  personalStatement,
   isCombatQuestion,
   isExtendedQuestion,
   isLeadQuestion,
@@ -622,14 +623,19 @@ export function suggestIntent(
   // "Ada, I promised Bran a cup" is a statement to Ada. Bran and the cup
   // are the subject, even if both are visible. A narrow introduction can include
   // a peaceful preference. Other actions and groups keep their normal path.
-  if (!followUp && !view.encounter && (!verb || verb === 'talk')) {
+  const background = !followUp && !view.encounter && personalStatement(action);
+  if (!followUp && !view.encounter && (background || !verb || verb === 'talk')) {
     const greeting = spokenIntroduction(action);
     const statement =
       /^(?:([^,.?!;:]+),\s*)?(?:call me|my name is|i go by|(?:i|we) promised) [^,.?!;:]+[.!]?$/.exec(
         action,
       );
-    if (greeting || statement) {
-      const address = greeting ? greeting.address : statement?.[1]?.trim();
+    if (greeting || statement || background) {
+      const address = background
+        ? background.address
+        : greeting
+          ? greeting.address
+          : statement?.[1]?.trim();
       const listeners = targetsIn(view).filter(
         (t) =>
           t.kind === 'creature' &&
@@ -638,7 +644,8 @@ export function suggestIntent(
               t.name.toLowerCase().split(/\s+/).includes(address)
             : t.id === partner && present(view, t.id)),
       );
-      if (listeners.length === 1) return { intentType: 'talk', targetIds: [listeners[0]!.id] };
+      if (listeners.length === 1 && (!background || present(view, listeners[0]!.id)))
+        return { intentType: 'talk', targetIds: [listeners[0]!.id] };
     }
   }
   // "What do I see when I open it?" is a question for the GM. A nearby listener

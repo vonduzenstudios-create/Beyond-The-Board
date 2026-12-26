@@ -138,7 +138,39 @@ describe('shared storytelling: audience, character knowledge and world state (AD
     const limited = earlier('I promised you a ring.');
     expect(limited.playerStatementsIncomplete).toBe(true);
     expect(limited.playerStatements).toHaveLength(12);
+    expect(limited.playerStatements?.[0]).toBe('I promised you a ring.');
+    expect(limited.playerStatements?.at(-1)).toBe('Call me Reed.');
+    expect(earlier('Call me Ash. I won’t hurt anyone.').playerStatements?.[0]).toBe(
+      'Call me Ash. I won’t hurt anyone.',
+    );
+    expect(earlier('Call me Fern.').playerStatements).not.toContain('Call me Fern.');
+    const background = state.chronicle.map((e, i) =>
+      e.conversation?.said.startsWith('Call me')
+        ? { ...e, conversation: { ...e.conversation, said: 'I grew up near field ' + i + '.' } }
+        : e,
+    );
+    const remembered = conversationMemory({ ...state, chronicle: [entry, ...background] }, record);
+    expect(remembered.playerStatements?.[0]).toBe('Call me Ash.');
+    expect(remembered.playerStatementsIncomplete).toBe(true);
     expect(limited.playerStatements?.join(' ')).not.toMatch(/key|map/);
+    const earlierGift = 'I promised you a blue ribbon.';
+    const laterGift = 'I promised the baker a loaf.';
+    const both = conversationMemory(
+      {
+        ...state,
+        chronicle: [
+          ...[earlierGift, laterGift].map((said) => ({
+            ...entry,
+            conversation: { ...entry.conversation!, said },
+          })),
+          ...state.chronicle,
+        ],
+      },
+      record,
+    );
+    expect(both.playerStatements?.slice(0, 2)).toEqual([earlierGift, laterGift]);
+    expect(both.playerStatementsIncomplete).toBe(true);
+    expect(both.playerStatements).toHaveLength(12);
     const oversized = conversationMemory(
       {
         ...state,
