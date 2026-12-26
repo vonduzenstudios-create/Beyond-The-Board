@@ -1805,6 +1805,8 @@ describe('running the table with the live provider prompts, offline', () => {
       expect(response.turn).toContain('appearance');
       expect(response.turn).toContain('only nouns from their statement');
       expect(response.turn).toContain('No interpretations');
+      expect(response.instructions).toContain('second person');
+      expect(response.instructions).toContain('No extra clause');
       expect(response.instructions).not.toContain('Assume no prior knowledge');
       expect(response.instructions).toContain('whether you already knew');
       expect(response.instructions).toContain('Stop at the closing quote');
@@ -1836,6 +1838,7 @@ describe('running the table with the live provider prompts, offline', () => {
     ]) {
       const reply = narrationPrompt((await ask(play(), text, 'porter')).narration);
       expect(reply.turn).toContain('opinion alone');
+      expect(reply.instructions).not.toContain('second person');
       expect(reply.turn).toContain('no evidence of a visit');
       expect(reply.turn).not.toMatch(/publicRole|recent|scene/);
     }

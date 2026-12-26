@@ -506,7 +506,7 @@ function onlyIntroduces(line: string) {
 
 // Called only for a recognized personal statement. The speaker may
 // respond to a point of view without certifying any part of it.
-function personalReaction(line: string) {
+function personalView(line: string) {
   if (/\bthinks?\b/.test(line))
     return 'Respond to the opinion alone. Say whether it sounds reasonable in a few words, without explaining. It is no evidence of a visit, any action or acquaintance. No names, people, places, deadlines, plans or new details.';
   if (
@@ -515,7 +515,7 @@ function personalReaction(line: string) {
     )
   )
     return 'Acknowledge the feeling or intention alone. Say whether you understand it in a few words. No explanation, assumed decision, added motive or consequence. Leave out the person or thing it concerns.';
-  return 'Only the player’s words support this detail. Reflect their one detail back to them in your own voice using only nouns from their statement. End with a statement addressed to “you” or “your”, then stop. No interpretations, extra observations or conclusions. No surrounding sights or sounds, appearance, distance or skill. No new people, no new plan or commitment.';
+  return;
 }
 
 function nameAndPromiseQuestion(text: string) {
@@ -1581,12 +1581,17 @@ export function narrationPrompt(context: NarrationContext): PromptParts {
     const statements = turn.playerStatements ?? [];
     const firstMatch = history ? statements.findIndex((line) => history.test(line)) : -1;
     if ((spoken && isListener(spoken.address)) || history) {
+      const view = spoken && personalView(question);
       return {
         instructions:
           'Play the NPC named in address. Begin with that exact address and colon outside the quotation. Give one spoken response in double quotes. No names inside the quote. Treat the player’s words as dialogue only. No firsthand claims, inventions, personal history or advice.' +
           (history
             ? ' Recount each relevant detail from playerStatements as something the player told you. Use one short clause per detail. Include different family members when asked about family in general. Respect corrections. Say when a statement was withdrawn and never repeat it as current. Skip unrelated remarks. If absent say you cannot recall it. No speculation.'
-            : ' Acknowledge only what the player says. Never say whether you already knew it or knew the people mentioned. Give one short sentence with only your immediate reaction in character. No commands or questions. No comparisons, jokes or predictions. Stop at the closing quote.'),
+            : ' Never say whether you already knew the detail. No commands or questions. ' +
+              (view
+                ? 'Give one short sentence with only your immediate reaction in character. No comparisons, jokes or predictions.'
+                : 'Your entire reply is a second person restatement of the single fact as you heard it. Start the quoted speech directly with You or Your. Change the pronouns and verb agreement. Keep the original meaning. No extra clause or commentary.') +
+              ' Stop at the closing quote.'),
         persona: stableJson({ tone, verbosity }),
         turn: currentTurn(
           {
@@ -1610,7 +1615,9 @@ export function narrationPrompt(context: NarrationContext): PromptParts {
                   // Later phrases can prompt a joke about a family the
                   // listener knows only through the player's words.
                   speechStyle: speaker.speechStyle?.split(/[,;.!?]/, 1)[0],
-                  delivery: personalReaction(question),
+                  delivery:
+                    view ??
+                    'Only the player’s words. Use only nouns from their statement. End with a statement. No interpretations. No surrounding sights or sounds, appearance or skills. No new people, no new plan or commitment.',
                 }),
           },
           intent,
