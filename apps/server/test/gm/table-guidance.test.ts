@@ -729,6 +729,7 @@ describe('running the table with the live provider prompts, offline', () => {
       target: scene.combatants.find((c) => c.inReachOf?.includes('Club'))!.name,
       weapon: 'Club',
       hit: true,
+      helpStillActive: false,
       down: true,
     });
     expect(answer.text).toMatch(/took .* down.*used your action/is);
@@ -801,6 +802,9 @@ describe('running the table with the live provider prompts, offline', () => {
         },
       }).turn;
     expect(options(false, ['Enemy · 2'])).toContain('Help · Enemy (initiative slot 2)');
+    expect(options(false, ['Enemy · 2'])).toContain('already within 5 feet');
+    expect(options(false, [])).toContain('No legal Help target');
+    expect(options(true, ['Enemy · 2'])).toContain('No action available');
     expect(options(true, ['Enemy · 2'])).not.toContain('Help · Enemy');
     expect(options(false, [])).not.toContain('Help ·');
   });

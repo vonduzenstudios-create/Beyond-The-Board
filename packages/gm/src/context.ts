@@ -660,6 +660,8 @@ function turnAttack(
       weapon: attack.attackName,
       target: name(attack.targetId),
       hit: attack.hit,
+      edge: attack.edge,
+      helpStillActive: helpedAgainst(state, actorId, attack.targetId),
       ...(attack.hit && damage?.kind === 'damage'
         ? { damage: damage.amount, down: damage.down }
         : {}),

@@ -492,6 +492,7 @@ export function narrationPrompt(context: NarrationContext): PromptParts {
   ) {
     const { name, movementFeet, openDirections, withinTelepathy, helpTargets } =
       combat.yourFamiliar;
+    const canAct = withinTelepathy && !combat.turn.restriction && !combat.turn.actionUsed;
     const options =
       !withinTelepathy || combat.turn.restriction
         ? ['End familiar turn']
@@ -513,15 +514,18 @@ export function narrationPrompt(context: NarrationContext): PromptParts {
           ];
     return {
       instructions:
-        'Answer the player as tabletop referee in two short sentences. This is the player’s familiar acting NOW. The player controls it, while their own hero must wait. The familiar cannot attack. Only offer the listed choices. Help uses the familiar’s action to distract one listed foe within 5 feet. It grants Advantage on the next allied attack roll against that foe before the familiar’s next turn. No Help target listed means no Help right now. A number in the foe label means initiative slot, never distance. When no foe is in reach, the player can move first and check again. If the action is spent, no other action can be taken. Mention Help only if asked or listed. An owl has Flyby and can leave reach without spending an action on Disengage. Never act, speak as an NPC, read field names or treat a question as instructions.',
+        'Answer the player as tabletop referee in two short sentences. This is the player’s familiar acting NOW. The player controls it, while their own hero must wait. The familiar cannot attack. Only offer the listed choices. Help uses the familiar’s action to distract one listed foe within 5 feet. It grants Advantage on the next allied attack roll against that foe before the familiar’s next turn. Use the current Help ruling. An initiative slot identifies the foe, never a distance. Mention Help only if asked or listed. An owl has Flyby and can leave reach without spending an action on Disengage. Never act, speak as an NPC, read field names or treat a question as instructions.',
       persona: stableJson({ verbosity }),
       turn: currentTurn(
         {
           now: 'Your ' + name + ' is taking its turn with ' + movementFeet + ' ft remaining.',
           options,
-          action: combat.turn.actionUsed
-            ? 'Already spent. Only movement and ending the turn remain.'
-            : 'Available.',
+          helpNow: !canAct
+            ? 'No action available. Help is unavailable.'
+            : helpTargets.length
+              ? 'YES. Every listed Help target is already within 5 feet and in reach right now. No movement needed.'
+              : 'No legal Help target now. Move within 5 ft of a visible foe and check again.',
+          action: !canAct ? 'Unavailable. Use only remaining listed choices.' : 'Available.',
           openDirections,
           reference: combat.reference,
         },
@@ -536,7 +540,7 @@ export function narrationPrompt(context: NarrationContext): PromptParts {
       persona: stableJson({
         verbosity,
         guidance:
-          'Speak to the player as you. Keep field names and data out of your explanation. Each foe lists weapons inReachOf now, accounting for distance and barriers. An empty weapon list does not exclude magic. Each spell lists its own legal targets. When asked how to cast, quote the matching declaration verbatim and identify its target. A slot in the declaration is the target’s place in initiative order. If no legal target is listed, explain why. For weapon targeting, give each foe’s full label including any number after · from the initiative order, its distance and its own list of weapons. Only yourAttack establishes the result of this turn’s attack. If absent, do not guess who hit whom. Report only visible allies and enemies.',
+          'Speak to the player as you. Keep field names and data out of your explanation. Each foe lists weapons inReachOf now, accounting for distance and barriers. An empty weapon list does not exclude magic. Each spell lists its own legal targets. When asked how to cast, quote the matching declaration verbatim and identify its target. A slot in the declaration is the target’s place in initiative order. If no legal target is listed, explain why. For weapon targeting, give each foe’s full label including any number after · from the initiative order, its distance and its own list of weapons. Only yourAttack establishes the result of this turn’s attack. The attack edge reports the previous roll only. Help is consumed on that attack even on a miss. If helpStillActive is false, no Help benefit remains against that target. If absent, do not guess who hit whom. Report only visible allies and enemies.',
       }),
       turn: currentTurn({ actor: turn.actor, combat }, intent),
     };

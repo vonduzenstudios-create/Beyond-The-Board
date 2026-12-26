@@ -583,6 +583,9 @@ it('addresses the referee about the familiar and selects only a single legal Hel
       combatants: [{ creatureId: 'owl' }, { creatureId: 'a' }, { creatureId: 'b' }],
     },
   } as unknown as PlayerView;
+  const result =
+    'Aldric, did I miss the rat? Does the owl still give me Advantage for my next attack?';
+  expect(suggestIntent(result, view)).toEqual({ intentType: 'talk', targetIds: [] });
   const question = 'Aldric, can my familiar use Help on its turn to distract the rat?';
   expect(suggestIntent(question, view)).toEqual({ intentType: 'talk', targetIds: [] });
   expect(combatOrder(question, view)?.command).toBeUndefined();

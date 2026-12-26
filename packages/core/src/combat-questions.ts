@@ -51,6 +51,8 @@ function asksAboutCombat(part: string): boolean {
   const question = part.replace(addressedToGM, '');
   if (
     (/^did /.test(question) && attackResultQuestion.test(question)) ||
+    (addressedToGM.test(part) &&
+      /^did i (?:hit|miss) (?:the |that )?[\p{L}0-9 ·#'-]+$/u.test(question)) ||
     /^(?:who can i hit|which (?:one|foe|enemy) can i hit|can i (?:still )?hit (?:it|them|him|her))(?: from here| again| now)?$/.test(
       question,
     )
