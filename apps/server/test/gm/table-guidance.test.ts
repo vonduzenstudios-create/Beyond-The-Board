@@ -909,16 +909,13 @@ describe('running the table with the live provider prompts, offline', () => {
     const follow = await ask(t, 'Aldric, did it save at the end of its turn? What was the DC?');
     const prompt = narrationPrompt(follow.narration);
     const { saves } = JSON.parse(prompt.turn) as { saves: { rolledBy: string; result: string }[] };
-    expect(saves).toEqual([
-      expect.objectContaining({
-        rolledBy: expect.any(String),
-        result: expect.stringContaining('save 10 vs DC 13'),
-      }),
-      expect.objectContaining({
-        rolledBy: saves[0]?.rolledBy,
-        result: expect.stringContaining('save 15 vs DC 13'),
-      }),
+    expect(saves.map((s) => s.result)).toEqual([
+      'Constitution save 10 vs DC 13 · blinded',
+      'end of turn · constitution save 15 vs DC 13 · ends blinded',
     ]);
+    expect(saves[0]?.rolledBy).toBeTruthy();
+    expect(JSON.parse(prompt.turn) as unknown).toHaveProperty('latestTarget', saves[1]?.rolledBy);
+    expect(saves[1]?.rolledBy).toBe(saves[0]?.rolledBy);
     expect(prompt.turn).not.toMatch(/HIDDEN|PRIVATE|OTHER|OLD|brute-2/);
     expect(t.state.encounter).toEqual(before);
     expect(t.metrics.slice(start).map((m) => m.stage)).toEqual(['narration']);
