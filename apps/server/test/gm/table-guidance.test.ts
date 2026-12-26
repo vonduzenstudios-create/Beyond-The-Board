@@ -133,6 +133,16 @@ describe('running the table with the live provider prompts, offline', () => {
     expect(JSON.parse(prompt.turn) as unknown).toHaveProperty('negotiation.options', [
       { category: 'tell', npcId: 'porter', topic: 'work', knownBy: 'actor', private: false },
     ]);
+    expect(prompt.turn).not.toContain('earlier terms');
+    const revisit = rulingPrompt('adjudication', {
+      ...context,
+      scene: {
+        ...context.scene,
+        creatures: creatures.map((c) => (c.mind ? { ...c, mind: { ...c.mind, topics: [] } } : c)),
+      },
+    });
+    expect(revisit.turn).toContain('purpose converse and empty consequences');
+    expect(revisit.turn).not.toContain('negotiation');
     expect(narrationPrompt(narration).turn).not.toContain('negotiation');
     const text = 'What still needs doing, and what can I get paid for now?';
     const paid = rulingPrompt('adjudication', {
@@ -406,6 +416,70 @@ describe('running the table with the live provider prompts, offline', () => {
         interactionText: 'The gate opens.',
       }).turn,
     ).toContain('The gate opens.');
+  });
+
+  it('keeps money in earlier speaker terms apart from counteroffers and fresh disclosures', async () => {
+    const t = play();
+    const { narration } = await ask(t, 'What did I tell you?', 'porter');
+    const terms = 'Ten gold for the parcel and 2 gold pieces if dry. The price is for everyone.';
+    const offer = {
+      ...narration,
+      outcomes: [],
+      intent: { ...narration.intent, text: 'How much is that per person?' },
+      playerStatements: ['Make that fifty gold each!'],
+      known: [
+        { fromListener: true as const, title: 'job', text: terms },
+        { fromListener: true as const, title: 'goods', text: 'I have two gold rings.' },
+        { title: 'Other', text: 'OTHER-TELLING' },
+      ],
+      recent: [
+        {
+          actor: 'Hero',
+          said: 'Make that fifty gold each!',
+          heard: terms,
+          sameListener: true as const,
+        },
+      ],
+      recalledLines: [terms],
+    };
+    const prior = 'Ten gp for the parcel and 2 gp if dry. The price is for everyone.';
+    const prompt = narrationPrompt(offer);
+    const turn = JSON.parse(prompt.turn) as Record<string, unknown>;
+    expect(turn.previouslySaid).toEqual([prior, 'I have two gold rings.']);
+    expect(turn.recalledLines).toEqual([prior]);
+    expect(turn.playerStatements).toEqual(offer.playerStatements);
+    expect(turn.recent).toEqual([{ ...offer.recent[0], heard: prior }]);
+    expect(turn.delivery).toContain('proposals only');
+    const claim = { ...offer.intent, text: 'You said fifty gold each. Right?' };
+    const correction = narrationPrompt({ ...offer, intent: claim });
+    expect(JSON.parse(correction.turn) as unknown).toMatchObject({
+      intent: { ...claim, text: 'You said fifty gp each. Right?' },
+      previouslySaid: [prior, 'I have two gold rings.'],
+    });
+    expect(claim.text).toBe('You said fifty gold each. Right?');
+    expect(prompt.turn).not.toContain('OTHER-TELLING');
+    expect(offer.known[0]?.text).toEqual(terms);
+    const fresh = narrationPrompt({
+      ...offer,
+      intent: { ...offer.intent, text: 'What are your terms?' },
+      outcomes: [{ kind: 'told', name: 'Porter', text: terms, private: false }],
+      recalledLines: [],
+    });
+    expect(JSON.parse(fresh.turn) as unknown).toMatchObject({
+      previouslySaid: ['I have two gold rings.'],
+      confirmed: [{ text: terms }],
+    });
+    expect(fresh.turn).toContain('confirmed line word for word');
+    const personal = narrationPrompt({
+      ...offer,
+      intent: narration.intent,
+      recalledLines: [],
+      playerStatements: ['Call me Grey.'],
+    });
+    expect(personal.turn).toContain('Call me Grey.');
+    expect(personal.turn).not.toMatch(/parcel|gold rings|OTHER-TELLING/);
+    expect(personal.turn).toContain('Recall the player');
+    expect(personal.turn).toContain('Never revisit an earlier question');
   });
 
   it('uses only the listener’s player statements on recall without ruling on a new fact', async () => {
