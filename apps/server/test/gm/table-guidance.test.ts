@@ -745,7 +745,11 @@ describe('running the table with the live provider prompts, offline', () => {
   });
 
   it('treats introductions as dialogue without suppressing a request in the same turn', async () => {
-    const { context } = await ask(play(), "Call me Grey. I'll bring you a cap.", 'porter');
+    const { context, narration } = await ask(
+      play(),
+      "Call me Grey. I'll bring you a cap.",
+      'porter',
+    );
     const read = (text: string, targets = context.intent.targetIds) =>
       JSON.parse(
         rulingPrompt('adjudication', {
@@ -762,6 +766,43 @@ describe('running the table with the live provider prompts, offline', () => {
     expect(mixed.intent.text).toBe(request);
     expect(read(request, []).conversation).toBeUndefined();
     expect(read(request, ['porter', 'baker']).conversation).toBeUndefined();
+    const spoken = {
+      ...narration,
+      ending: { ...narration.ending, reason: 'no-roll' as const },
+      outcomes: [
+        {
+          kind: 'fact' as const,
+          category: 'promise',
+          text: 'A cap for the porter.',
+          private: false,
+        },
+      ],
+      unapplied: 0,
+    };
+    const reply = narrationPrompt(spoken);
+    expect(reply.turn).toContain('A cap for the porter.');
+    expect(reply.turn).toContain('Stay with this introduction');
+    expect(reply.turn).not.toMatch(/oak-door|CANARY/);
+    for (const outcome of [
+      { kind: 'fact' as const, category: 'promise', text: 'Private.', private: true },
+      { kind: 'told' as const, name: 'Porter', text: 'New lead.', private: false },
+    ]) {
+      const extra = narrationPrompt({ ...spoken, outcomes: [...spoken.outcomes, outcome] });
+      expect(extra.turn).not.toContain('Stay with this introduction');
+      expect(extra.turn).toContain(outcome.text);
+    }
+    expect(
+      narrationPrompt({ ...spoken, intent: { ...spoken.intent, text: request } }).turn,
+    ).not.toContain('Stay with this introduction');
+    const rename = narrationPrompt({
+      ...spoken,
+      outcomes: [],
+      playerStatements: ["Call me Grey. I'll bring you a cap.", 'Actually call me Robin.'],
+      intent: { ...spoken.intent, text: 'What name did I give you? What did I promise you?' },
+    });
+    expect(rename.turn).toContain('Answer both questions');
+    expect(rename.turn).toContain('Actually call me Robin.');
+    expect(rename.turn).toContain("I'll bring you a cap.");
   });
 
   it('uses only the listener’s player statements on recall without ruling on a new fact', async () => {
