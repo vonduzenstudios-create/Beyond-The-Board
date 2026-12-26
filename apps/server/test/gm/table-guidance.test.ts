@@ -437,10 +437,10 @@ describe('running the table with the live provider prompts, offline', () => {
         },
       },
     });
-    const facts = JSON.parse(prompt.turn);
-    expect(facts.currentPreparations).toEqual(['Command', 'Prayer of Healing']);
-    expect(facts.availableReplacements).toEqual(['Blindness/Deafness', 'Hold Person']);
-    expect(facts.extendedCasting).toEqual([
+    const facts = JSON.parse(prompt.turn) as Record<string, unknown>;
+    expect(facts['currentPreparations']).toEqual(['Command', 'Prayer of Healing']);
+    expect(facts['availableReplacements']).toEqual(['Blindness/Deafness', 'Hold Person']);
+    expect(facts['extendedCasting']).toEqual([
       { name: 'Prayer of Healing', slots: [2] },
       { name: 'Mending', slots: [0] },
     ]);
