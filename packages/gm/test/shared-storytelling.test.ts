@@ -224,6 +224,39 @@ describe('shared storytelling: audience, character knowledge and world state (AD
       expect(canceled.playerStatements?.slice(0, 3)).toEqual([earlierGift, correction, laterGift]);
       expect(canceled.playerStatementsIncomplete).toBe(true);
     }
+    const detail = 'My family runs a print shop.';
+    const takeBack = 'I take that back.';
+    const beforeAliases = (lines: string[]) =>
+      conversationMemory(
+        {
+          ...state,
+          chronicle: [
+            ...lines.map((said) => ({ ...entry, conversation: { ...entry.conversation!, said } })),
+            ...state.chronicle,
+          ],
+        },
+        { ...record, text: 'What did I promise you?' },
+      );
+    const grouped = [earlierGift, detail, takeBack];
+    for (const sequence of [
+      grouped,
+      [earlierGift, takeBack, detail, takeBack],
+      [...grouped, detail],
+    ]) {
+      const kept = beforeAliases(sequence);
+      expect(kept.playerStatements?.slice(0, sequence.length)).toEqual(sequence);
+      expect(kept.playerStatements).toHaveLength(12);
+      expect(kept.playerStatementsIncomplete).toBe(true);
+    }
+    const asked = beforeAliases([earlierGift, 'Did I promise you a book?', takeBack]);
+    expect(asked.playerStatements).toContain(earlierGift);
+    expect(asked.playerStatements?.join(' ')).not.toMatch(/book|take that back/);
+    expect(asked.playerStatementsIncomplete).toBe(true);
+    const cannotPair = beforeAliases([earlierGift, detail.repeat(80), takeBack, laterGift]);
+    expect(cannotPair.playerStatements).not.toContain(earlierGift);
+    expect(cannotPair.playerStatements).not.toContain(takeBack);
+    expect(cannotPair.playerStatements).toContain(laterGift);
+    expect(cannotPair.playerStatementsIncomplete).toBe(true);
     const tooLong = withdrawn('I take that back. ' + 'Whatever '.repeat(215));
     expect(tooLong.playerStatements).not.toContain(earlierGift);
     expect(tooLong.playerStatements).toContain(laterGift);

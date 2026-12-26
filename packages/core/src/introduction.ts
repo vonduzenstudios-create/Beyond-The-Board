@@ -99,3 +99,10 @@ export function spokenRetraction(text: string) {
     );
   return match ? { address: match[1]?.toLowerCase() } : undefined;
 }
+
+/** These refer to the preceding remark, unlike a named promise or gift. */
+export function withdrawsPrevious(line: string): boolean {
+  return /^(?:[\p{L}'’-]+(?: [\p{L}'’-]+)?,\s*)?(?:(?:i|we) (?:take (?:that|it) back|(?:withdraw|retract) (?:my|our|that) statement)|scratch that|forget (?:that|what i (?:just )?said)|never ?mind)[.!]?$/iu.test(
+    line.trim(),
+  );
+}

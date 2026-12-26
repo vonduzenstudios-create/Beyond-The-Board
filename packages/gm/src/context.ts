@@ -5,6 +5,7 @@ import {
   isCombatQuestion,
   personalRecallQuestion,
   possibleRetraction,
+  withdrawsPrevious,
   spokenIntroduction,
 } from '@btb/core';
 import {
@@ -503,9 +504,10 @@ const RECENT_KEPT = 6;
  * by both participants and take no evidence from another NPC's or the GM's prose. */
 export function conversationMemory(state: SessionState, current: AdjudicationRecord) {
   if (current.intentType !== 'talk' || current.targetIds.length !== 1) return {};
-  // Work newest first. Keep one complete copy of each statement and
-  // preserve the original order when returning it to the speaker.
-  const candidates: string[] = [];
+  // Work newest first. Repeated statements either side of a withdrawal
+  // are different events. Deduplicate only independent repetitions.
+  const candidates: { text: string }[] = [];
+  const seen = new Set<string>();
   let incomplete = state.chronicle.length >= CHRONICLE_KEPT;
   for (let i = state.chronicle.length - 1; i >= 0; i--) {
     const entry = state.chronicle[i]!;
@@ -523,45 +525,69 @@ export function conversationMemory(state: SessionState, current: AdjudicationRec
       .filter((s) => !s.endsWith('?'))
       .join(' ')
       .trim();
-    if (words && !candidates.includes(words)) candidates.push(words);
-  }
-  const retained = new Set<string>();
-  let remaining = 1800;
-  function keep(words: string) {
-    if (retained.has(words)) return;
-    if (retained.size >= 12 || words.length > remaining) {
-      incomplete = true;
-      return;
+    const previousNeeded = withdrawsPrevious(candidates.at(-1)?.text ?? '');
+    if (!words) {
+      // Never turn a question into evidence, or attach its withdrawal
+      // to an older remark by removing just the question.
+      if (previousNeeded) {
+        while (withdrawsPrevious(candidates.at(-1)?.text ?? '')) candidates.pop();
+        incomplete = true;
+      }
+      continue;
     }
-    retained.add(words);
-    remaining -= words.length;
+    if (!previousNeeded && seen.has(words) && !possibleRetraction(words)) continue;
+    candidates.push({ text: words });
+    seen.add(words);
   }
-  // A promise cannot safely outlive a correction that no longer fits.
-  // Reserve amendments newest first. On overflow omit everything older,
-  // including any original offer that would otherwise be prioritized.
+  type Entry = (typeof candidates)[number];
+  const retained = new Set<Entry>();
+  let remaining = 1800;
+  function keep(...entries: Entry[]) {
+    const fresh = entries.filter((entry) => !retained.has(entry));
+    const cost = fresh.reduce((total, entry) => total + entry.text.length, 0);
+    if (retained.size + fresh.length > 12 || cost > remaining) {
+      incomplete = true;
+      return false;
+    }
+    fresh.forEach((entry) => retained.add(entry));
+    remaining -= cost;
+    return true;
+  }
+  // A withdrawal and the remark it refers to are indivisible. If an
+  // amendment no longer fits, older words could be misleading in isolation.
   for (let index = 0; index < candidates.length; index++) {
-    const line = candidates[index]!;
-    if (!possibleRetraction(line)) continue;
-    keep(line);
-    if (!retained.has(line)) {
+    if (!possibleRetraction(candidates[index]!.text)) continue;
+    let end = index;
+    while (end + 1 < candidates.length && withdrawsPrevious(candidates[end]!.text)) end++;
+    const group = candidates.slice(index, end + 1);
+    // A statement repeated after it was withdrawn can reinstate it.
+    // Preserve that occurrence too, or omit the earlier pair.
+    if (end > index) {
+      const newer = candidates
+        .slice(0, index)
+        .find((entry) => entry.text === candidates[end]!.text);
+      if (newer) group.push(newer);
+    }
+    if (!keep(...group)) {
       candidates.length = index;
       break;
     }
+    index = end;
   }
   // Reserve the newest introduction and the newest commitment or
   // correction before filling with recent dialogue. These are priorities
   // only. Never label a promise or discard the player's conditions here.
-  const latestName = candidates.find((s) =>
+  const latestName = candidates.find(({ text: s }) =>
     s.split(/(?<=[.!?])\s+/).some((part) => spokenIntroduction(part)),
   );
-  const latestCommitment = candidates.find((s) =>
+  const latestCommitment = candidates.find(({ text: s }) =>
     /\b(?:i|we)(?:['’]ll| (?:will|won['’]t|promised?|pledge|swear|agreed?|take (?:it|that) back|changed my mind))\b/i.test(
       s,
     ),
   );
   // A later promise to a third party shouldn't displace the one
   // this listener received. Preserve the actual words of both.
-  const toListener = candidates.find((s) =>
+  const toListener = candidates.find(({ text: s }) =>
     /\b(?:i|we)(?:['’]ll| (?:will|promised?|pledge|swear|agreed?)) (?:to )?(?:(?:bring|give|pay|get|make|buy|send|find) )?you\b/i.test(
       s,
     ),
@@ -575,10 +601,13 @@ export function conversationMemory(state: SessionState, current: AdjudicationRec
     current.text.replace(/^[\p{L}'’-]+(?: [\p{L}'’-]+)?,\s*/u, ''),
   );
   if (subject) {
-    for (const words of candidates) if (subject.test(words)) keep(words);
+    for (const words of candidates) if (subject.test(words.text)) keep(words);
   }
   for (const words of candidates) keep(words);
-  const statements = candidates.filter((words) => retained.has(words)).reverse();
+  const statements = candidates
+    .filter((entry) => retained.has(entry))
+    .reverse()
+    .map((entry) => entry.text);
   return {
     ...(statements.length ? { playerStatements: statements } : {}),
     ...(incomplete ? { playerStatementsIncomplete: true as const } : {}),

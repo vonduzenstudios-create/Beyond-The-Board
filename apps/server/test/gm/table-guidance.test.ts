@@ -1811,6 +1811,12 @@ describe('running the table with the live provider prompts, offline', () => {
       expect(response.instructions).toContain('each relevant detail');
       expect(asked.narration.outcomes).toEqual([]);
       expect(asked.narration.playerStatements).toEqual([family, childhood]);
+      const selected = text.includes('family') ? family : childhood;
+      const otherWithdrawal = narrationPrompt({
+        ...asked.narration,
+        playerStatements: [selected, 'I promised you a coat.', 'I take that back.'],
+      });
+      expect(JSON.parse(otherWithdrawal.turn)).toMatchObject({ playerStatements: [selected] });
       const topic = text.includes('family') ? family : childhood;
       for (const correction of [
         'I withdraw my statement.',
@@ -1905,6 +1911,16 @@ describe('running the table with the live provider prompts, offline', () => {
         'I take that back.',
         'I promised the baker a loaf.',
       ];
+      const separate = [history[0]!, 'My family runs a print shop.', 'I take that back.'];
+      const stillCurrent = prompt(separate, { playerStatementsIncomplete });
+      expect(JSON.parse(stillCurrent.turn)).toMatchObject({
+        playerStatements: separate,
+        playerCommitments: [history[0]],
+      });
+      const renewed = prompt([history[0]!, history[1]!, history[0]!], {
+        playerStatementsIncomplete,
+      });
+      expect(JSON.parse(renewed.turn)).toMatchObject({ playerCommitments: [history[0]] });
       const withdrawn = prompt(history, { playerStatementsIncomplete });
       expect(JSON.parse(withdrawn.turn)).toMatchObject({ playerStatements: history });
       expect(JSON.parse(withdrawn.turn)).not.toHaveProperty('playerCommitments');
