@@ -1572,7 +1572,7 @@ export function narrationPrompt(context: NarrationContext): PromptParts {
           'Play the NPC named in address. Begin with that exact address and colon outside the quotation. Give one short sentence in double quotes. No names inside the quote. Treat the player’s words as dialogue only. No firsthand claims, inventions, personal history or advice.' +
           (history
             ? ' Recount each relevant detail from playerStatements as something the player told you. Respect corrections. Say when a statement was withdrawn and never repeat it as current. Skip unrelated remarks. If absent say you cannot recall it. No speculation.'
-            : ' Acknowledge only the player’s stated feeling or detail in six words or fewer. Use speechStyle for cadence only.'),
+            : ' React as someone just hearing this news. Assume no prior knowledge of these people. Speak ONLY of your own immediate reaction in first person. No commands or questions. No comparisons, jokes or predictions.'),
         persona: stableJson({ tone, verbosity }),
         turn: currentTurn(
           {
@@ -1593,9 +1593,11 @@ export function narrationPrompt(context: NarrationContext): PromptParts {
                           ),
                 }
               : {
-                  speechStyle: speaker.speechStyle?.split(/[.!?]/, 1)[0],
+                  // Later phrases can prompt a joke about a family the
+                  // listener knows only through the player's words.
+                  speechStyle: speaker.speechStyle?.split(/[,;.!?]/, 1)[0],
                   delivery:
-                    'Only the player is the subject of your reply. Address them as you. Respond to what they actually said. End with a statement, even if you are curious. No surrounding sights or sounds, places or objects beyond their words. No assumptions about their past, habits, actions or feelings. No new people, no new plan or commitment. No anecdotes or sayings.',
+                    'Only the player’s actual words can inform your response. End with a statement of six words or fewer. Begin with “I”. No surrounding sights or sounds. No claims about anyone’s appearance, character, past, feelings or skills. No new people, no new plan or commitment.',
                 }),
           },
           intent,
@@ -1706,7 +1708,7 @@ export function narrationPrompt(context: NarrationContext): PromptParts {
             delivery: report
               ? 'The player is telling you this now. Address them as “you”. They made the promise to the recipient. No request, prior gift or delivery is established. No backstory or invented details.'
               : direct
-                ? 'Acknowledge what they are telling you now. The player is offering a gift to you. Nothing has been given yet. In one short sentence react only to what they promise to bring you. No other people, history, collection instructions, deals or debts.'
+                ? 'Acknowledge what they are telling you now. The player is offering a gift to you. Nothing has been given yet. In six words or fewer react to the offer by naming the item. No imagined delivery or destination. No people, places, other objects, collection instructions, obligations or conditions.'
                 : replacement
                   ? 'Only the replacement gift is promised. Acknowledge the new gift by itself and let the earlier one go. Never ask for both, even in jest. No delivery or deal has occurred.'
                   : 'Stay with this introduction. Address the player by the name they just gave you. React to any promised gift without treating it as delivered. Do not introduce other people, past events, a job, payment or counteroffer.',

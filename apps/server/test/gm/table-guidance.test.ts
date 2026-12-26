@@ -1270,6 +1270,7 @@ describe('running the table with the live provider prompts, offline', () => {
       expect(direct.speaker).toEqual({ name: 'Porter', speechStyle: 'Dry and weary' });
       expect(direct.promisedGift).toEqual({ giver: 'player', recipient: 'Porter' });
       expect(direct.delivery).toContain('Nothing has been given yet');
+      expect(direct.delivery).toContain('No imagined delivery');
     }
     for (const text of [
       'Did I promise you a cup?',
@@ -1800,6 +1801,20 @@ describe('running the table with the live provider prompts, offline', () => {
       expect(response.turn).toContain('Only the player');
       expect(response.turn).toContain('No surrounding sights or sounds');
       expect(response.turn).toContain('End with a statement');
+      expect(response.instructions).toContain('No commands or questions');
+      expect(response.turn).toContain('appearance');
+      expect(response.instructions).toContain('no prior knowledge');
+      const vivid = narrationPrompt({
+        ...sent.narration,
+        scene: {
+          ...sent.narration.scene,
+          creatures: sent.narration.scene.creatures.map((c) =>
+            c.id === 'porter' ? { ...c, speechStyle: 'Dry and direct, INVENTED-ACQUAINTANCE' } : c,
+          ),
+        },
+      });
+      expect(JSON.parse(vivid.turn)).toHaveProperty('speechStyle', 'Dry and direct');
+      expect(vivid.turn).not.toContain('INVENTED-ACQUAINTANCE');
     }
     for (const text of [
       'Porter, what did I tell you about my family?',
