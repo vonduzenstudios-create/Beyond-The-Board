@@ -394,7 +394,9 @@ describe('running the table with the live provider prompts, offline', () => {
     expect(result.context.outcomes).toEqual([]);
     const prompt = narrationPrompt(result.context);
     expect(prompt.instructions).toContain('never a ritual');
-    expect(prompt.turn).toContain('eligible to receive Prayer of Healing');
+    expect(prompt.turn).toContain('eligible to receive Prayer of Healing once.');
+    expect(prompt.instructions).toContain('Each recipient can benefit only once per Long Rest');
+    expect(prompt.instructions).toContain('Never infer a number of prayers from slot count');
     expect(prompt.turn).not.toMatch(/receivedPrayer|camp\.rested/);
     expect(prompt.instructions).toContain('Spells compass');
     expect(prompt.instructions).toContain('level 1 slots, which can never pay for it');
