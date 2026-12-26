@@ -489,7 +489,7 @@ function delivery(context: NarrationContext): string | undefined {
 }
 
 function playerRecall(text: string) {
-  return /\b(?:what (?:did i|name|have i)|do you remember|did i (?:tell|ask|promise)|remind me|what i (?:told|promised))\b/i.test(
+  return /\b(?:what (?:did i|name|have i)|do you remember|did i (?:ever )?(?:tell|ask|promise)|remind me|what i (?:told|promised))\b/i.test(
     text,
   );
 }
@@ -587,7 +587,7 @@ function priorTerms(context: NarrationContext) {
     !context.unapplied &&
     !context.scene.combat &&
     playerRecall(question) &&
-    /\b(?:what name (?:did i|should you|do you)|what did i (?:ask you to call me|tell you my name was)|do you remember my name|what (?:did i promise|i promised)|did i promise)\b/i.test(
+    /\b(?:what name (?:did i|should you|do you)|what did i (?:ask you to call me|tell you my name was)|do you remember my name|did i (?:ever )?ask you to call me|what (?:did i promise|i promised)|did i promise)\b/i.test(
       question,
     );
   const personal =
@@ -1559,11 +1559,12 @@ export function narrationPrompt(context: NarrationContext): PromptParts {
             speaker: { name: speaker.name, speechStyle: speaker.speechStyle },
             address: speaker.name + ':',
             confirmed,
+            ...(direct ? { promisedGift: { giver: 'player', recipient: speaker.name } } : {}),
             ...(report ? { reportedPromise: { recipient: report[1], gift: report[2] } } : {}),
             delivery: report
               ? 'The player is telling you this now. Address them as “you”. They made the promise to the recipient. No request, prior gift or delivery is established. No backstory or invented details.'
               : direct
-                ? 'Acknowledge what they are telling you now. You are the recipient. Respond directly to the gift in character. This establishes no previous conversation, delivery, agreement or trade. No invented debts or demands.'
+                ? 'Acknowledge what they are telling you now. The player is offering a gift to you. Nothing has been given yet. In one short sentence react only to what they promise to bring you. No other people, history, collection instructions, deals or debts.'
                 : replacement
                   ? 'Only the replacement gift is promised. Acknowledge the new gift by itself and let the earlier one go. Never ask for both, even in jest. No delivery or deal has occurred.'
                   : 'Stay with this introduction. Address the player by the name they just gave you. React to any promised gift without treating it as delivered. Do not introduce other people, past events, a job, payment or counteroffer.',
@@ -1645,10 +1646,14 @@ export function narrationPrompt(context: NarrationContext): PromptParts {
           /\byou (?:offered|promised|agreed|said)\b.+\bgp\b/i.test(line),
       );
       const wantsName = /\b(?:name|call me)\b/i.test(intent.text);
+      // Highlight clear names, but an unfamiliar introduction is not evidence
+      // of absence. Keep the listener’s own history for ambiguous questions.
       const introductions = wantsName
         ? statements
             ?.flatMap((line) => line.split(/(?<=[.!?])\s+/))
-            .filter((line) => /\b(?:call me|go by|my name(?: is|['’]s))\b/i.test(line))
+            .filter((line) =>
+              /\b(?:call me|go by|my name(?: is|['’]s)|i(?: am|['’]m))\b/i.test(line),
+            )
         : undefined;
       // Do not repeat a superseded alias in the highlighted gift. Keep
       // playerStatements verbatim for context and for ambiguous corrections.
@@ -1662,8 +1667,7 @@ export function narrationPrompt(context: NarrationContext): PromptParts {
         !reports && playerRecall(intent.text) && wantsName
           ? {
               name:
-                currentIntroduction ||
-                (introductions?.length ? 'check playerStatements' : 'unknown'),
+                currentIntroduction || (statements?.length ? 'check playerStatements' : 'unknown'),
               ...(/\bpromis\w*\b/i.test(intent.text)
                 ? { promise: commitments?.length ? 'check playerStatements' : 'unknown' }
                 : {}),
@@ -1671,7 +1675,7 @@ export function narrationPrompt(context: NarrationContext): PromptParts {
           : undefined;
       const nameOnly =
         recall &&
-        (currentIntroduction || !introductions?.length) &&
+        (currentIntroduction || !statements?.length) &&
         /^(?:[\p{L}'’-]+(?: [\p{L}'’-]+)?,\s*)?(?:what name did i give you|what name should you use(?: now)?|what did i (?:ask you to call me|tell you my name was)|do you remember my name)\??$/iu.test(
           intent.text.trim(),
         );
@@ -1725,7 +1729,7 @@ export function narrationPrompt(context: NarrationContext): PromptParts {
                   introductions,
                   ...(currentIntroduction ? { currentIntroduction } : {}),
                   nameRule:
-                    'Use the latest name this player asked you to use. Give currentIntroduction exactly when present, even if the player used a different name when promising a gift. A correction about a gift does not rename the player. A new name never cancels an earlier promise.' +
+                    'Use the latest name this player asked you to use. Give currentIntroduction exactly when present, even if the player used a different name when promising a gift. A correction about a gift does not rename the player. A new name never cancels an earlier promise. For “did I ask”, check all playerStatements. A name in the question alone proves nothing.' +
                     (/\bpromis\w*\b/i.test(intent.text)
                       ? ' Answer both questions. Give the newest name and the most recent promise separately, even when made at different times.'
                       : ''),
