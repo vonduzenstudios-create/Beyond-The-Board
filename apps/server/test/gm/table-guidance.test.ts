@@ -561,6 +561,56 @@ describe('running the table with the live provider prompts, offline', () => {
       playerStatements: [...memory.playerStatements, 'I promised the baker a cup.'],
     });
     expect(shared.turn).toContain('I promised the baker a cup.');
+    expect(JSON.parse(shared.turn) as unknown).toHaveProperty('reportsToRecall', [
+      'I promised the baker a cup.',
+    ]);
+    expect(shared.turn).not.toContain('If the player never told you');
+    const original = [
+      "Call me Grey. I'll bring you a hat.",
+      'Call me Robin instead.',
+      'I promised Mina a lantern.',
+      'I promised Min a jug.',
+    ];
+    const recall = (text: string, playerStatements = original) =>
+      JSON.parse(
+        narrationPrompt({ ...memory, playerStatements, intent: { ...memory.intent, text } }).turn,
+      ) as Record<string, unknown>;
+    const aboutMin = 'Did I tell you what I promised Min?';
+    expect(recall(aboutMin).reportsToRecall).toEqual(['I promised Min a jug.']);
+    const tell = narrationPrompt({
+      ...memory,
+      intent: { ...memory.intent, text: 'Porter, I promised Min a jug.' },
+      recent: [{ actor: 'Grey', said: aboutMin, heard: 'You never told me.', sameListener: true }],
+    });
+    expect(tell.turn).toContain('The player is telling you this now');
+    expect(tell.turn).not.toMatch(/You never told me|OTHER-TESTIMONY/);
+    const more = narrationPrompt({
+      ...memory,
+      intent: { ...memory.intent, text: 'Porter, I promised Min a jug. Can you get one?' },
+    });
+    expect(more.turn).not.toContain('The player is telling you this now');
+    expect(recall(aboutMin, ['Porter, I promised Min a jug.']).reportsToRecall).toEqual([
+      'Porter, I promised Min a jug.',
+    ]);
+    expect(recall(aboutMin, ['Suppose, I promised Min a jug.']).reportsToRecall).toBeUndefined();
+    expect(
+      recall(aboutMin, ['I never promised Min a jug.', 'If I promised Min a hat.']).reportsToRecall,
+    ).toBeUndefined();
+    expect(recall(aboutMin, ['I promised Mina a lantern.']).reportsToRecall).toBeUndefined();
+    const direct = recall('What did I promise you? What name did I give you?');
+    expect(direct.playerCommitments).toEqual([original[0]]);
+    expect(direct.delivery).toContain('Speak as the recipient');
+    expect(direct.introductions).toContain(original[1]);
+    expect(direct.playerStatements).toEqual(original);
+    expect(direct.reportsToRecall).toBeUndefined();
+    const updated = recall('What did I promise you?', [
+      ...original,
+      "I'll bring you a pen instead.",
+    ]);
+    expect(updated.playerCommitments).toEqual([original[0], "I'll bring you a pen instead."]);
+    expect(
+      recall(aboutMin, ['I promised Min a jug. I promised Min a box instead.']).reportsToRecall,
+    ).toEqual(['I promised Min a jug.', 'I promised Min a box instead.']);
     const ordinary = narrationPrompt({
       ...memory,
       intent: { ...memory.intent, text: 'What did I see in the hall?' },
