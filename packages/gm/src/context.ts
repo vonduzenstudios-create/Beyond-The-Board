@@ -840,7 +840,7 @@ export function combatScene(world: SessionWorld, state: SessionState, record: Ad
                         helpAction: turn.paralyzed
                           ? 'Paralyzed. Help is unavailable.'
                           : turn.actionUsed
-                            ? 'Already spent. No Help action available this turn.'
+                            ? 'Your action is spent. You cannot GIVE Help now. This says nothing about receiving Help. Never infer another character’s actions.'
                             : !turn.hasAttackAlly
                               ? 'No ally can attack. Help is unavailable.'
                               : 'You can Help an ally against a foe within 5 ft of you. Only the ally gets Advantage.',

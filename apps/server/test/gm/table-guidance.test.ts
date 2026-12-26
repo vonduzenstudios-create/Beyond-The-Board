@@ -400,6 +400,9 @@ describe('running the table with the live provider prompts, offline', () => {
     expect(prompt.turn).not.toMatch(/receivedPrayer|camp\.rested/);
     expect(prompt.instructions).toContain('Spells compass');
     expect(prompt.instructions).toContain('Exploration has no turns');
+    expect(prompt.instructions).toContain(
+      'Receiving it never prevents casting it on a different eligible recipient',
+    );
     const context = result.context;
     if (!context.scene.casting) throw Error('Expected casting context');
     const scene = {
@@ -415,6 +418,20 @@ describe('running the table with the live provider prompts, offline', () => {
     const actual = request('How much did my Prayer of Healing restore?');
     expect(actual).toContain('Mara +8 HP');
     expect(actual).not.toContain('2d8');
+    const initiate = narrationPrompt({
+      ...context,
+      scene: {
+        ...scene,
+        casting: {
+          ...scene.casting,
+          receivedPrayer: true,
+          prepared: [{ name: 'Find Familiar', slots: [1], magicInitiate: 'Available once.' }],
+        },
+      },
+    });
+    expect(initiate.turn).toContain('You cannot receive another');
+    expect(initiate.turn).toContain('60 minutes using Magic Initiate without a slot');
+    expect(initiate.turn).not.toContain('60 minutes using a level 1 slot');
     expect(request('What did I roll for Prayer of Healing?')).toContain('2d8 [1, 8]');
     expect(prompt.instructions).toContain('level 1 slots, which can never pay for it');
     expect(prompt.instructions).not.toContain('End familiar turn');
@@ -810,7 +827,8 @@ describe('running the table with the live provider prompts, offline', () => {
       /within 5 feet.*Advantage until the helper.s next turn starts.*Combat Help needs an ally/,
     );
     expect(help.narration.scene.combat?.turn).toMatchObject({
-      helpAction: 'Already spent. No Help action available this turn.',
+      helpAction:
+        'Your action is spent. You cannot GIVE Help now. This says nothing about receiving Help. Never infer another character’s actions.',
     });
     const ready = await ask(t, 'Can I Ready?');
     const how = await ask(t, 'How does the Help action work?');
