@@ -1,3 +1,4 @@
+import { hitDieHealing } from '@btb/rules';
 import { virtualDice } from '../combat-tools';
 import { requireTemplate } from '../world';
 import { withExpended } from '../resources';
@@ -54,7 +55,7 @@ export const recover: CommandDefinition<'Recover'> = {
             { purpose: 'healing', terms: [{ count: 1, sides: die }], modifiers: [] },
             events,
           )[0]!.value;
-        const healed = Math.min(info.missing, Math.max(1, roll + info.constitution));
+        const healed = hitDieHealing(roll, info.constitution, info.missing);
         out.expended = withExpended(actor.expended, { kind: 'hit-points' }, info.missing - healed);
         out.die = die;
         out.roll = roll;

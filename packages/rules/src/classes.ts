@@ -258,6 +258,15 @@ export function hitPointDice(
   return [...pools.entries()].sort(([a], [b]) => b - a).map(([die, count]) => ({ die, count }));
 }
 
+/** SRD 5.2.1 pp. 22, 187. Each Hit Die heals separately, up to full HP. */
+export function hitDieHealing(
+  roll: number,
+  constitutionModifier: number,
+  missingHP: number,
+): number {
+  return Math.min(missingHP, Math.max(1, roll + constitutionModifier));
+}
+
 /** SRD 5.2.1 pp. 22, 25, 187. Classes with the same die share a pool. */
 export function remainingHitDice(classes: readonly ClassLevel[], spent: readonly number[] = []) {
   return hitPointDice(classes).map(({ die, count }) => ({
