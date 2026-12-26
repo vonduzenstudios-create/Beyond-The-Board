@@ -4,7 +4,20 @@
  * This classifies the question only. It never decides whether a plan works.
  */
 export function isTacticQuestion(text: string): boolean {
-  const line = text.toLowerCase().replaceAll('’', "'").trim().replace(/\s+/g, ' ');
+  const request = text.toLowerCase().replaceAll('’', "'").trim().replace(/\s+/g, ' ');
+  // Both phrasings describe one method. Leave offers in exchange
+  // for something, commitments and compound questions to adjudication.
+  const line = request.replace(
+    /^((?:could|can|should) (?:we|i)) avoid a fight and (?:just |simply )?offer (?!to )([\p{L} '-]+)\?$/u,
+    'without fighting, $1 offer $2?',
+  );
+  if (
+    /\boffer\b/.test(line) &&
+    /\b(?:for|or|but|to|gold|silver|money|gp|coins?|payment|share|worth|exchange|in return)\b/.test(
+      line,
+    )
+  )
+    return false;
   if (
     !/^[^.!?;:]+\?$/.test(line) ||
     /\b(?:you|your|and|then|also|pay|paid|fee|reward|wages?|offer me|terms|deal|price|promise|accept|whisper|privately|tell|show|give me|now)\b/.test(

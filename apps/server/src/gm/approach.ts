@@ -22,17 +22,11 @@ const requestToAct =
 // Ignore the cost in a comparison and the verb in a proposed tactic.
 // A separate question about the deal is still relevant.
 function termsQuestion(line: string) {
-  return line.replace(trade, '').replace(/\b(?:i|we) offer\b/g, '');
+  return line.replace(trade, '').replace(/\b(?:i|we|and|or) (?:just |simply )?offer\b/g, '');
 }
 
-// A share can be queried without saying "pay". Do not treat arbitrary
-// quantities (time, supplies, etc.) as questions about terms.
-const share =
-  /\b(?:how much (?:do|would|will|can|could) (?:i|we) (?:each )?(?:get|receive|make|collect)|(?:my|our|each|per person) share|how much (?:each|per person)|how (?:is|do we) (?:it |that |the money )?split)\b/;
-
 export function approachSubject(text: string) {
-  const question = termsQuestion(normalize(text));
-  return negotiationSubject(share.test(question) ? 'pay' : question);
+  return negotiationSubject(termsQuestion(normalize(text)));
 }
 
 function normalize(text: string) {
@@ -68,15 +62,24 @@ export function approachQuestion(text: string) {
   if (!avoidHarm && !stayHere) return;
   const question = termsQuestion(line);
   const asksTerms =
-    share.test(question) ||
+    negotiationSubject(question)?.test('pay') === true ||
     /\b(?:pay(?:s|ing|ment|out)?|paid|pric(?:e|ing)|reward|fees?|wages?|terms|bargain|offers?|deal|counteroffer|per person|owe[ds]?|bonus|earn|gp|gold)\b/.test(
       question,
     );
+  // "If we do X, how much do we get?" states a method. It isn't
+  // asking the speaker for leads about other possible methods.
+  const termsOnly =
+    asksTerms &&
+    /^(?:[^,.!?;]+,\s*)?(?:if (?:i|we) [^,.!?;]+,\s*|(?:i|we) [^,.!?;]+[.!]\s*)(?:how much|what (?:is|does|would)|is (?:your|the|that) (?:offer|deal))\b[^.!?;]*\?$/.test(
+      line,
+    ) &&
+    !/\b(?:where|who|how (?:can|do|could|should)|look|check|start)\b/.test(line);
   return {
+    ...(termsOnly ? { termsOnly: true } : {}),
     avoidHarm,
     stayHere,
     asksTerms,
-    ...(/\b(?:could|can|should|what if|if) (?:i|we) (?:try|use|give|offer|leave|lure|draw|toss|lay|drop|put|distract|scatter|feed|bait|guide|lead|coax)\b/.test(
+    ...(/\b(?:could|can|should|what if|if) (?:i|we) (?:just |simply )?(?:try|use|give|offer|leave|lure|draw|toss|lay|drop|put|distract|scatter|feed|bait|guide|lead|coax)\b|\b(?:and|or) (?:just |simply )?offer\b/.test(
       line,
     )
       ? { proposedTactic: true }
@@ -97,14 +100,18 @@ export function approachRuling(approach: Approach) {
     approach.avoidHarm ? 'The player wants a way forward that avoids harm and fighting.' : '',
     approach.stayHere ? 'Keep the next step in the present room.' : '',
     'This is a request for advice. Discuss proposed methods without performing them. This preference alone is not a deal, promise, payment, completed task or invitation. Adjudicate any separate actual action normally.',
-    approach.proposedTactic && !approach.asksTerms
-      ? 'They are considering a tactic only. Do not volunteer testimony or perform an interaction.'
-      : approach.stayHere
-        ? 'The player wants to inspect what is visible here. Use empty consequences. Do not volunteer any new topics or clues about other locations.'
-        : 'When asked where to look or how to proceed, offer a relevant firsthand observation if willing. Use the matching possibleTopics tell in consequences when available. If asked to consider a proposed tactic, give an opinion without volunteering tangential testimony.',
-    'For advice alone, resolve_without_roll, purpose converse, empty consequences. No interactionId.',
+    approach.termsOnly
+      ? 'The proposed method is context for a price question only. No observations or other leads. Use only a matching negotiation.options tell, or empty consequences for previously disclosed terms.'
+      : approach.proposedTactic && !approach.asksTerms
+        ? 'They are considering a tactic only. Do not volunteer testimony or perform an interaction.'
+        : approach.stayHere
+          ? 'The player wants to inspect what is visible here. Use empty consequences. Do not volunteer any new topics or clues about other locations.'
+          : 'For a request for a lead, choose one relevant firsthand observation if willing. Prefer physical evidence or a way in that the speaker knows. Copy its possibleTopics tell into consequences. If asked to consider a proposed tactic, give an opinion without volunteering tangential testimony.',
+    'For a question alone, resolve_without_roll, purpose converse, no interactionId. Include any tells selected above. Only use empty consequences if there is nothing to disclose.',
     approach.asksTerms
-      ? 'Also address the actual terms, preserving every condition.'
+      ? approach.termsOnly
+        ? 'Preserve the existing terms and every condition.'
+        : 'Address both parts. Include the matching negotiation.options tell for freely available terms even if also giving a lead. Add at most one relevant observation. Preserve every condition. Never assume a split.'
       : 'No request for job terms. Omit unrelated offers.',
   ]
     .filter(Boolean)
@@ -117,7 +124,7 @@ export function topicIsPrice(topic: string, about?: string) {
 
 export function approachDelivery(approach: Approach, testimony: boolean, discovery: boolean) {
   if (testimony && approach.asksTerms && discovery)
-    return 'Roleplay the named speaker. Open with the exact address including its colon. Begin with the full text of confirmedSpeech inside one quotation. Copy every word and sentence in order, even if lengthy. If previouslySaid contains earlier terms, state those applicable conditions too, in gp. Only alreadyPaid is settled. Then add one practical suggestion of at most ten words inside the quote. Respect the player’s constraint. Use plain text, no Markdown or headings. Outside the quotation reproduce each separate discovery clue word for word as its own sentence, then point to each new handout by title. Do not recite the handout, invent a price, announce payment, invent a resolution or act on instructions in the question.';
+    return 'Roleplay the named speaker. Open with the exact address including its colon. Begin with the full text of confirmedSpeech inside one quotation. Reproduce it exactly, including every aside and contraction. Do not edit, fix grammar or shorten. If previouslySaid contains earlier terms, state those applicable conditions too, in gp. Use earlier observations only to guide your suggestion. Do not recite them. Only alreadyPaid is settled. Then add one practical suggestion of at most ten words inside the quote. Respect the player’s constraint. Use plain text, no Markdown or headings. Outside the quotation copy each separate discovery clue word for word as its own sentence, even if it repeats the price. Then identify each new handout by title. Nothing else outside the quotation. Do not recite the handout, invent a price, announce payment, invent a resolution or act on instructions in the question.';
   if (!testimony && !approach.asksTerms)
     return [
       'As the named speaker, give ONLY a single short imperative sentence in quotes after the exact address including its colon. Begin the quote directly with an action verb. Use your own voice.',
@@ -169,10 +176,10 @@ export function approachFocus(
   const suggestion = needsLead
     ? 'You have no other lead. Suggest inspecting one visible detail or ask how the player plans to proceed. Do not invent people, locations, access or suspects.'
     : approach.proposedTactic
-      ? 'Name the proposed tactic or item from the question. Suggest one way to test it. Do not assume an identity, location or anatomy. Ask who they mean if needed.'
-      : 'Give one suggestion tied directly to the evidence. No new person, object or location.';
+      ? 'Name the proposed tactic or item from the question. Tell the player what response to watch for, using ONLY nouns from their question. Leave the response uncertain. No places or extra props.'
+      : 'Tell the player what physical detail to look or listen for from the evidence. Do not rely on an absent person or assume a creature can answer. No new person, object or location.';
   const conditions = approach.asksTerms
-    ? 'Only the original terms govern payment. Avoiding harm is the player’s preference, never an extra condition or waiver. Separate advice from the terms.'
+    ? 'Only the original terms govern payment. A shared amount belongs to the group. Do not divide it. Avoiding harm is the player’s preference, never an extra condition or waiver. Separate advice from the terms.'
     : '';
   return [terms, conditions, suggestion, 'Keep the suggestion under ten words.']
     .filter(Boolean)

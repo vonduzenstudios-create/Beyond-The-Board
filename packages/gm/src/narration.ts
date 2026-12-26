@@ -852,7 +852,19 @@ function lastFight(state: SessionState, actorId: string): Pick<NarrationContext,
 export function negotiationSubject(text: string): RegExp | undefined {
   if (/\b(?:whisper|privately|secretly|in private)\b/i.test(text)) return;
   const price = /\b(?:pay(?:s|ing|ment|out)?|paid|pric(?:e|ing)|reward|fees?|wages?)\b/i;
-  if (price.test(text)) return price;
+  // Use the same subject for directions to the adjudicator and the
+  // verbatim-offer check. "Is this job worth it?" is a question of risk.
+  const line = text.toLowerCase().replaceAll('’', "'").replace(/\s+/g, ' ');
+  const worth =
+    /\bwhat(?:'s| (?:is|was|would)) (?:this|the|that|your) (?:work|job|task|assignment) (?:be )?worth\b/;
+  const wager = /\b(?:bets?|wagers?|wagering|betting)\b/i;
+  if (wager.test(line) && !price.test(text)) return wager;
+  const share =
+    /\b(?:how much (?:do|would|will|can|could) (?:i|we) (?:each )?(?:get|receive|make|collect)(?! to\b)|(?:my|our|each|per person) share(?! of (?:the |this |that )?(?:work|watch|risk|load|chores|blame|food)\b)|how much (?:each|per person)|how (?:is (?:it|that|the money) split|do we split (?:it|that|the money)))\b/;
+  const sharedOffer =
+    /\b(?:deal|offer|terms)\b (?:still |(?:is|are|apply|good) )?(?:per (?:person|head)|each|one purse|for (?:all of us|everyone|(?:our |the )?(?:whole |entire )?(?:group|party|team)))\b/;
+  if (price.test(text) || worth.test(line) || share.test(line) || sharedOffer.test(line))
+    return price;
   const bargain = /\b(?:bargain|offer|terms|counteroffer|deal|what it would take)\b/i;
   if (
     bargain.test(text) ||
