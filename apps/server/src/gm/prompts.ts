@@ -266,6 +266,11 @@ export function rulingPrompt(
       {
         ...turn,
         progress,
+        // An introduction needs this listener's history only. Otherwise a ruling
+        // can join two aliases into a new fact before we filter the narration.
+        ...(listener && !turn.scene.combat && plainIntroduction(intent.text)
+          ? { recent: turn.recent.filter((entry) => entry.sameListener) }
+          : {}),
         ...(intent.type === 'talk' && intent.targetIds.length === 1
           ? {
               conversation:

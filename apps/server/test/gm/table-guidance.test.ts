@@ -823,6 +823,32 @@ describe('running the table with the live provider prompts, offline', () => {
     expect(changed.turn).toContain('I’ll bring a cap instead.');
   });
 
+  it('keeps an alias given to another listener out of an introduction before a fact can be proposed', async () => {
+    const { context } = await ask(play(), 'My name is Red Fern.', 'porter');
+    const other = { actor: 'Ash', said: 'Call me Grey.', heard: 'Grey you are.' };
+    const prior = {
+      actor: 'Ash',
+      said: 'Good morning.',
+      heard: 'Hello.',
+      sameListener: true as const,
+    };
+    const recent = [other, prior];
+    const read = (text: string, targets = context.intent.targetIds) =>
+      JSON.parse(
+        rulingPrompt('adjudication', {
+          ...context,
+          recent,
+          intent: { ...context.intent, text, targetIds: targets },
+        }).turn,
+      ) as { recent: unknown[] };
+    expect(read('Porter, my name is Red Fern.').recent).toEqual([prior]);
+    expect(read("Call me Robin. I'll bring you a cap.").recent).toEqual([prior]);
+    expect(read('My name is not Grey.').recent).toEqual(recent);
+    expect(read('My name is Robin. Will you take us there?').recent).toEqual(recent);
+    expect(read('Call me Robin.', ['porter', 'baker']).recent).toEqual(recent);
+    expect(recent).toEqual([other, prior]);
+  });
+
   it('treats introductions as dialogue without suppressing a request in the same turn', async () => {
     const { context, narration } = await ask(
       play(),
