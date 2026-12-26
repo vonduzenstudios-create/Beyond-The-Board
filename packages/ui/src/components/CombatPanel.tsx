@@ -163,14 +163,14 @@ export function CombatPanel({
             {encounter.round > 0 ? 'Round ' + encounter.round : 'Rolling'}
           </span>
           <span class="combat__who" role="status">
-            {encounter.roll
+            {encounter.roll || view?.attention
               ? combat.status.value
               : yourTurn
                 ? 'Your turn'
                 : turn && combat.rows.value.find((c) => c.active)?.name}
           </span>
         </h2>
-        {spirit && view && !encounter.roll && (
+        {spirit && view && !encounter.roll && !view.attention && (
           <CompanionPanel companion={spirit} view={view} combat={combat} />
         )}
         {yourTurn && (

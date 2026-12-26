@@ -14,7 +14,7 @@ import type {
 } from '@btb/protocol';
 import { campOrder, extendedOrder } from './extended';
 import { computed, signal, type ReadonlySignal } from '@preact/signals-core';
-import { UNITS_PER_CELL } from '@btb/core';
+import { TERMS, UNITS_PER_CELL } from '@btb/core';
 import { SkillSchema, skillName, footprintCells } from '@btb/rules';
 import type { UiState } from './ui-state';
 
@@ -913,7 +913,7 @@ export function createCombatModel(deps: {
 
   const yourTurn = computed(() => {
     const current = encounter.value;
-    if (!current?.turn?.yours || current.roll) return undefined;
+    if (!current?.turn?.yours || current.roll || view()?.attention) return undefined;
     return current.turn.creatureId;
   });
 
@@ -932,6 +932,11 @@ export function createCombatModel(deps: {
       return current.roll.yours ? 'Your roll.' : `Waiting for ${who} to roll.`;
     }
     if (current.round === 0) return 'Rolling Initiative…';
+    const attention = view()?.attention;
+    if (attention)
+      return (
+        TERMS.gameMasterShort + (attention.phase === 'presenting' ? ' narrating…' : ' deciding…')
+      );
     const turn = current.turn;
     if (!turn) return '';
     if (turn.yours) {

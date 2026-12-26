@@ -102,6 +102,24 @@ it('recognizes the owner’s current form and reported interruptions without swa
   expect(isExtendedQuestion('Can I dismiss my familiar, then recall it?')).toBe(true);
   expect(isExtendedQuestion('Can I resume my Long Rest and I finish it.')).toBe(false);
 });
+it('distinguishes asking about Steady Aim from using it or declaring an attack', () => {
+  for (const text of [
+    'Aldric, if I use Steady Aim now, which weapons can I use for Sneak Attack and on whom?',
+    'If I take Steady Aim, can I still move?',
+    'I used Steady Aim. Can I move or shoot, and who can I Sneak Attack now?',
+    'Aldric, I used Steady Aim. Can I still shoot?',
+  ])
+    expect(isCombatQuestion(text), text).toBe(true);
+  for (const text of [
+    'I use Steady Aim. Can I attack?',
+    'Aldric, I use Steady Aim, then I attack.',
+    'Aldric, I used Steady Aim. Can I attack? I attack now.',
+    'I used Steady Aim. I attack slot two.',
+    'If I use Steady Aim, I shoot the wolf.',
+    'If I use Steady Aim, can I hit? Then I shoot.',
+  ])
+    expect(isCombatQuestion(text), text).toBe(false);
+});
 it('recognizes whole saving throw questions without swallowing an order or rescue attempt', () => {
   for (const text of [
     'Aldric, did my target save?',
