@@ -426,7 +426,20 @@ function spokenName(line: string) {
     /^(?:[\p{L}'’-]+,\s*)?(?:actually,?\s+)?(?:call me|my name is|i go by) ([\p{L}'’-]+(?: [\p{L}'’-]+){0,2}?)(?: instead)?[.!]?$/iu.exec(
       line.trim(),
     );
-  return match && !/\b(?:and|but|or|then|instead)\b/i.test(match[1]!) ? match[1] : undefined;
+  const name = match?.[1];
+  if (!name || /\b(?:not|no|never|neither|nor|and|but|or|then|instead)\b|n['’]t\b/i.test(name))
+    return;
+  return name;
+}
+
+function plainIntroduction(text: string): boolean {
+  const [first, next, ...rest] = text.trim().split(/(?<=[.!?])\s+/);
+  return (
+    !!first &&
+    !!spokenName(first) &&
+    !rest.length &&
+    (!next || /^i(?:['’]ll| will| promise to) bring you [^.!?]+[.!]?$/i.test(next))
+  );
 }
 
 function promiseDelivery(
@@ -1231,11 +1244,7 @@ export function narrationPrompt(context: NarrationContext): PromptParts {
         !o.private,
     ) &&
     !negotiationSubject(intent.text);
-  const introduction =
-    simpleSpeech &&
-    /^(?:[\p{L}'’-]+,\s+)?(?:call me|my name is|i go by) [\p{L}'’-]+(?: [\p{L}'’-]+){0,2}(?:[.!]\s+i(?:['’]ll| will| promise to) bring you [^.!?]+)?[.!]?$/iu.test(
-      intent.text.trim(),
-    );
+  const introduction = simpleSpeech && plainIntroduction(intent.text);
   const replacement =
     simpleSpeech &&
     /^(?:[\p{L}'’-]+,\s+)?(?:i changed my mind[.,!]\s+)?i(?:['’]ll| will| promise to) bring you [^.!?,]+ instead of [^.!?,]+[.!]?$/iu.test(

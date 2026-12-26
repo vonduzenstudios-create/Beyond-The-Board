@@ -611,9 +611,23 @@ describe('running the table with the live provider prompts, offline', () => {
     expect(names.currentIntroduction).toBe('Red Fern');
     expect(names.playerCommitments).toEqual(["I'll bring you a hat."]);
     expect(names.introductions).toEqual(['Porter, call me Grey.', 'Porter, call me Red Fern.']);
+    for (const denial of [
+      'Do not call me Grey.',
+      'My name is not Grey.',
+      'Porter, my name is NOT Grey.',
+      'My name is no longer Grey.',
+      'My name is never Grey.',
+      'My name is not Grey. I will bring you a hat.',
+    ]) {
+      const denied = recall('What name did I give you?', ['Call me Robin.', denial]);
+      expect(denied.currentIntroduction, denial).toBeUndefined();
+      expect(denied.playerStatements, denial).toEqual(['Call me Robin.', denial]);
+      const first = narrationPrompt({ ...memory, intent: { ...memory.intent, text: denial } });
+      expect(first.turn, denial).not.toContain('Stay with this introduction');
+    }
     expect(
-      recall('What name did I give you?', ['Do not call me Grey.']).currentIntroduction,
-    ).toBeUndefined();
+      recall('What name did I give you?', ['My name is Norton Grey.']).currentIntroduction,
+    ).toBe('Norton Grey');
     expect(direct.playerStatements).toEqual(original);
     expect(direct.reportsToRecall).toBeUndefined();
     const updated = recall('What did I promise you?', [
