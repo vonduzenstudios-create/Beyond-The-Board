@@ -1712,6 +1712,30 @@ describe('running the table with the live provider prompts, offline', () => {
         expect(limited.turn).not.toContain('none recorded');
         expect(limited.instructions).toContain('incomplete');
         expect(JSON.parse(limited.turn)).toMatchObject({ playerStatements: [greeting] });
+        const kept = [
+          'I promised you a pocket watch.',
+          'I grew up by a mill.',
+          'Actually, call me Moss instead.',
+        ];
+        const afterLimit = narrationPrompt({
+          ...answer.narration,
+          playerStatementsIncomplete: true,
+          playerStatements: kept,
+        });
+        expect(JSON.parse(afterLimit.turn)).toMatchObject({
+          playerStatements: kept,
+          currentIntroduction: 'Moss',
+          playerCommitments: [kept[0]],
+        });
+        expect(afterLimit.instructions).toContain('still remember');
+        expect(afterLimit.turn).not.toContain('none recorded');
+        const aboutOther = narrationPrompt({
+          ...answer.narration,
+          intent: { ...answer.narration.intent, text: 'What did I promise Ada?' },
+          playerStatementsIncomplete: true,
+          playerStatements: kept,
+        });
+        expect(JSON.parse(aboutOther.turn)).not.toHaveProperty('playerCommitments');
         const pledge = "Call me Reed. I won't hurt anyone.";
         const committed = narrationPrompt({ ...answer.narration, playerStatements: [pledge] });
         expect(JSON.parse(committed.turn)).toMatchObject({ playerStatements: [pledge] });
@@ -1768,6 +1792,7 @@ describe('running the table with the live provider prompts, offline', () => {
       expect(response.instructions).toContain('No firsthand claims');
       expect(response.turn).toContain('no new plan');
       expect(response.turn).toContain('Only the player');
+      expect(response.turn).toContain('ask a short question');
     }
     for (const text of [
       'Porter, what did I tell you about my family?',
@@ -1782,6 +1807,7 @@ describe('running the table with the live provider prompts, offline', () => {
       expect(response.turn).not.toMatch(/scene|recent|publicRole/);
       expect(response.instructions).toContain('cannot recall');
       expect(response.instructions).toContain('No names inside');
+      expect(response.instructions).toContain('each relevant detail');
       expect(asked.narration.outcomes).toEqual([]);
       expect(asked.narration.playerStatements).toEqual([family, childhood]);
       const unrelated = narrationPrompt({

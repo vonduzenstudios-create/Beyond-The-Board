@@ -556,14 +556,13 @@ export function conversationMemory(state: SessionState, current: AdjudicationRec
   if (latestName) keep(latestName);
   if (latestCommitment) keep(latestCommitment);
   if (toListener) keep(toListener);
-  // If the question names an earlier detail, reserve the most recent
-  // account of it. This changes selection only within this speaker pair.
+  // Several details can share a topic. Keep related statements and
+  // corrections before unrelated ones, most recent first.
   const subject = personalRecallQuestion(
     current.text.replace(/^[\p{L}'’-]+(?: [\p{L}'’-]+)?,\s*/u, ''),
   );
   if (subject) {
-    const detail = candidates.find((s) => subject.test(s));
-    if (detail) keep(detail);
+    for (const words of candidates) if (subject.test(words)) keep(words);
   }
   for (const words of candidates) keep(words);
   const statements = candidates.filter((words) => retained.has(words)).reverse();
