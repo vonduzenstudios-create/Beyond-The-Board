@@ -1804,6 +1804,8 @@ describe('running the table with the live provider prompts, offline', () => {
       expect(response.instructions).toContain('No commands or questions');
       expect(response.turn).toContain('appearance');
       expect(response.instructions).toContain('no prior knowledge');
+      expect(response.instructions).toContain('Stop at the closing quote');
+      expect(response.turn).not.toContain('Begin with');
       const vivid = narrationPrompt({
         ...sent.narration,
         scene: {
