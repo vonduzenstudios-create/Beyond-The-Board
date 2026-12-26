@@ -171,3 +171,11 @@ Protocol 21 requires matching builds. The [coverage table](../RULES_COVERAGE.md#
 The normal CombatAction handler checks control, turn, visibility, casting source and action availability. Search, Study, Influence, Utilize and four utility cantrips can then reserve the turn through the existing adjudication flow. The session records the validated choice on IntentDeclared. Free speech cannot set that field. Only Utilize can additionally request an environment change, restricted to its selected reachable object. No ruling can perform a scripted interaction in combat. A committed check pays once even if its result is interpreted later. Declining, cancelling before commitment and stale rulings preserve the action.
 
 The server also supplies current Speed separately from movement remaining, selects eligible cures, tracks Holy Water and the prepared Magic Initiate ward, and validates the cost and trail of a dragged target before taking reactions. Prepared spells with longer casting times explain that requirement in the Spellbook.
+
+## Condition corrections and spells between fights (#150)
+
+Protocol 22 requires a matching host and client. The [coverage table](../RULES_COVERAGE.md#conditions-and-extended-casting-150-adr-0035) supersedes the earlier exclusions for the listed effects.
+
+The host can correct a visible combatant’s condition during an open turn. Corrections use the existing combat action event. The session rechecks the target, turn, authority and absence of a pending roll or ruling. Conditions use the existing encounter effect list.
+
+Extended casting is a separate two-step declaration between fights. The session validates the current view sequence, actor, preparation, targets and resources. A completion command names the original casting event. The table confirms elapsed time as it confirms manual dice. An interruption invalidates the pending casting. Only a validated completion can spend a slot or component, advance the journaled healing roll, update tracked resources or replace a familiar. These commands neither advance the adventure nor grant control of another creature.

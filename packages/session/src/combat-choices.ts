@@ -97,8 +97,16 @@ export function spellChoices(
   actor: CreatureRecord,
   option: CombatSpell,
 ): CombatSpell {
+  if (
+    effectOn(state, actor.entityId, 'blinded') &&
+    ['command', 'healing-word', 'magic-missile', 'misty-step', 'sacred-flame'].includes(option.id)
+  )
+    return { ...option, targets: [], unavailable: 'Blinded. This spell requires sight.' };
   if (option.kind === 'lengthy')
-    return { ...option, unavailable: 'Long casting times cannot be resolved in one turn.' };
+    return {
+      ...option,
+      unavailable: 'Long casting times cannot be resolved in one turn. Use Spells between fights.',
+    };
   if (option.kind === 'ruling') return option;
   if (option.id === 'protection-from-evil-and-good') {
     const water = world.content.items.get('holy-water');

@@ -1,5 +1,11 @@
 import type { GameEvent, Holder } from '@btb/protocol';
-import { combatTerms, attackResultQuestion, isCombatQuestion, isLeadQuestion } from '@btb/core';
+import {
+  combatTerms,
+  attackResultQuestion,
+  isCombatQuestion,
+  isExtendedQuestion,
+  isLeadQuestion,
+} from '@btb/core';
 import { adventurePrimer, npcTopic, SHORTHAND_OBJECTIVE_ID } from '@btb/content';
 import {
   ABILITY_NAMES,
@@ -12,6 +18,7 @@ import {
   type TemporaryEffect,
 } from '@btb/rules';
 import {
+  extendedBook,
   disguiseHolds,
   effectiveSettings,
   interactionSucceeded,
@@ -141,6 +148,16 @@ export interface NarrationContext {
     /** The actor's room as the party sees it now. Engine facts outrank earlier prose. */
     readonly room: SceneRoom | null;
     readonly combat?: SceneCombat;
+    readonly casting?: {
+      readonly prepared: readonly {
+        name: string;
+        unavailable?: string | undefined;
+        slots: readonly number[];
+      }[];
+      readonly receivedPrayer: boolean;
+      readonly lastPrayer?: string | undefined;
+      readonly familiar?: string | undefined;
+    };
     /**
      * Who is there to speak: what anyone can see of them, their visible attitude, and where they
      * are. A creature not `inRoom` is elsewhere: it stays there and cannot see this room.
@@ -673,6 +690,35 @@ export function narrationContext(
       locationName: world.locations.get(record.locationId)?.definition.name ?? record.locationId,
       room: actor ? sceneRoom(world, state, actor.entityId) : null,
       ...combatScene(world, state, record),
+      ...(!state.encounter &&
+      actor?.controlledBy &&
+      !record.targetIds.length &&
+      record.intentType === 'talk' &&
+      isExtendedQuestion(record.text)
+        ? {
+            casting: {
+              prepared: (extendedBook(world, state, actor)?.spells ?? []).map((s) => ({
+                name: s.name,
+                slots: s.slots,
+                unavailable: s.unavailable,
+              })),
+              receivedPrayer: !!actor.prayerReceived,
+              lastPrayer: state.transcript
+                .flatMap(({ item, holder }) =>
+                  holder.kind === 'party' &&
+                  item.kind === 'combat-action' &&
+                  item.creatureId === actor.entityId &&
+                  item.label.startsWith('casts Prayer of Healing (')
+                    ? [item.label]
+                    : [],
+                )
+                .at(-1),
+              familiar: actor.familiar
+                ? actor.familiar.spirit + ' ' + actor.familiar.form
+                : undefined,
+            },
+          }
+        : {}),
       creatures: visibleCreatures.map((creature) => ({
         id: creature.entityId,
         name: nameOf(creature.entityId),
@@ -1035,7 +1081,9 @@ export function isObservation(context: NarrationContext): boolean {
 
 /** Only a resolved request with no consequences can take a referee shortcut.
  * Never hide a roll, an authored result or a change of state behind a hint. */
-export function refereeQuestion(context: NarrationContext): 'lead' | 'combat' | undefined {
+export function refereeQuestion(
+  context: NarrationContext,
+): 'lead' | 'combat' | 'casting' | undefined {
   const { intent, scene } = context;
   if (
     context.outcomes.length ||
@@ -1048,6 +1096,7 @@ export function refereeQuestion(context: NarrationContext): 'lead' | 'combat' | 
     context.objectivesCompleted.length
   )
     return undefined;
+  if (scene.casting && intent.type === 'talk' && isExtendedQuestion(intent.text)) return 'casting';
   if (scene.combat && intent.type === 'talk' && isCombatQuestion(intent.text)) return 'combat';
   if (!scene.combat && intent.type === 'improvise' && isLeadQuestion(intent.text)) return 'lead';
   return undefined;

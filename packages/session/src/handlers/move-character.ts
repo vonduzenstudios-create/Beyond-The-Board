@@ -112,6 +112,8 @@ function combatMoveProblem(
   if (!encounter || !combatant) return undefined;
   if (state.attention) return reject('not-now', 'Wait until the Game Master is free.');
   if (encounter.roll) return reject('not-now', 'A roll is waiting first.');
+  if (effectOn(state, mover.entityId, 'paralyzed'))
+    return reject('not-now', 'Paralyzed. Your Speed is zero.');
   const left = encounter.turn!.movementLeftFeet;
   if (costFeet !== undefined && costFeet > left) {
     return reject(

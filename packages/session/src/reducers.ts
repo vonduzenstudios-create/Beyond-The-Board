@@ -24,14 +24,87 @@ import { expendedOf, isEmptyExpended, withExpended } from './resources';
  */
 export function applyEvent(state: SessionState, event: GameEvent): SessionState {
   const next: SessionState = { ...state, lastSeq: event.seq };
+  // Interrupt only on play at the table, never on network traffic or a hidden foe's step.
+  if (
+    next.casting &&
+    (event.type === 'EncounterStarted' ||
+      event.type === 'IntentDeclared' ||
+      event.type === 'CharacterResourceCorrected' ||
+      event.type === 'CharacterChosen' ||
+      (event.type === 'CreatureMoved' &&
+        state.creatures[event.payload.entityId]?.faction === 'party'))
+  )
+    delete next.casting;
   switch (event.type) {
+    case 'CastingStarted': {
+      const { characterId, choice, minutes } = event.payload;
+      return withTranscript(
+        { ...next, casting: { ...event.payload, castingId: event.seq } },
+        {
+          seq: event.seq,
+          holder: { kind: 'party' },
+          item: {
+            kind: 'combat-action',
+            creatureId: characterId,
+            label:
+              'begins ' +
+              choice.spellId.replaceAll('-', ' ') +
+              ' · ' +
+              minutes +
+              ' min of concentration. Finish or cancel in Spells.',
+          },
+        },
+      );
+    }
+    case 'CastingEnded': {
+      const p = event.payload;
+      delete next.casting;
+      let result = next;
+      for (const row of p.recoveries ?? [])
+        result = updateCreature(result, row.targetId, (c) => ({
+          ...c,
+          prayerReceived: true,
+          expended: row.expended,
+        }));
+      if (p.slot || p.familiar)
+        result = updateCreature(result, p.characterId, (c) => {
+          const slot = { kind: 'spell-slot' as const, level: p.slot ?? 0 };
+          return {
+            ...c,
+            ...(p.slot
+              ? { expended: withExpended(c.expended, slot, expendedOf(c.expended, slot) + 1) }
+              : {}),
+            ...(p.familiar
+              ? { familiar: p.familiar, incenseSpent: (c.incenseSpent ?? 0) + 1 }
+              : {}),
+            ...(p.initiateSource
+              ? { spentInitiate: [...(c.spentInitiate ?? []), p.initiateSource] }
+              : {}),
+          };
+        });
+      return withTranscript(result, {
+        seq: event.seq,
+        holder: { kind: 'party' },
+        item: { kind: 'combat-action', creatureId: p.characterId, label: p.label },
+      });
+    }
     case 'GameMasterSelected':
       return { ...next, gameMasterId: event.payload.gameMasterId };
     case 'CharacterChosen':
       // Same entity in the same place (options share the slot's footprint). Anything tracked for
       // the previous character no longer applies.
       return updateCreature(next, event.payload.characterId, (creature) => {
-        const { expended: _cleared, aid: _aid, mageArmor: _armor, ...rest } = creature;
+        const {
+          expended: _cleared,
+          aid: _aid,
+          mageArmor: _armor,
+          incenseSpent: _incense,
+          familiar: _familiar,
+          prayerReceived: _prayer,
+          spentInitiate: _initiate,
+          holyWaterSpent: _water,
+          ...rest
+        } = creature;
         return { ...rest, templateId: event.payload.templateId };
       });
     case 'CampaignSettingsChanged':
@@ -431,11 +504,18 @@ export function applyEvent(state: SessionState, event: GameEvent): SessionState 
           ...(p.mageArmor ? { mageArmor: true } : {}),
         }));
       const added = p.effects ?? (p.effect ? [p.effect] : []);
+      // Incapacitation immediately ends concentration and grapples held by this creature.
+      const disabled = new Set(added.filter((e) => e.kind === 'paralyzed').map((e) => e.targetId));
       return withTranscript(
         withEncounter(paid, (encounter) => ({
           ...encounter,
           effects: [
             ...(encounter.effects ?? []).filter((e) => {
+              if (
+                disabled.has(e.creatureId) &&
+                (e.concentration || ['ready', 'dodge', 'grapple'].includes(e.kind))
+              )
+                return false;
               if (p.escaped && e.kind === 'grapple' && e.targetId === p.creatureId) return false;
               if (p.cure === e.kind && p.targetId === e.targetId) return false;
               if (e.creatureId === p.creatureId && p.breakConcentration && e.concentration)

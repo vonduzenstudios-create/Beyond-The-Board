@@ -1,3 +1,5 @@
+import { CastingSchema, FamiliarSchema } from './extended';
+import { ExpendedResourcesSchema } from './shared';
 import { ContentIdSchema, PositionSchema, RngStateSchema, RuntimeIdSchema } from '@btb/core';
 import {
   AbilitySchema,
@@ -575,6 +577,20 @@ export const CombatTurnStartedEventSchema = event(
 );
 
 /** The Dash action: the movement left for the rest of the turn. */
+export const CastingStartedEventSchema = event('CastingStarted', CastingSchema);
+export const CastingEndedEventSchema = event(
+  'CastingEnded',
+  z.object({
+    characterId: ContentIdSchema,
+    label: z.string(),
+    recoveries: z
+      .array(z.object({ targetId: ContentIdSchema, expended: ExpendedResourcesSchema }))
+      .optional(),
+    slot: z.number().int().positive().optional(),
+    initiateSource: z.string().optional(),
+    familiar: FamiliarSchema.optional(),
+  }),
+);
 export const CombatActionTakenEventSchema = event(
   'CombatActionTaken',
   z.object({
@@ -733,6 +749,8 @@ export const GameEventSchema = z.discriminatedUnion('type', [
   InitiativeOrderSetEventSchema,
   CombatTurnStartedEventSchema,
   CombatDashedEventSchema,
+  CastingStartedEventSchema,
+  CastingEndedEventSchema,
   CombatActionTakenEventSchema,
   CombatHealingEventSchema,
   AttackRolledEventSchema,

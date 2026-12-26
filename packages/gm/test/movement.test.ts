@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { movementOptions } from '../src/context';
+import { movementOptions, turnSpells } from '../src/context';
 
 it('distinguishes Speed zero from exhausted movement without generating a GM answer', () => {
   const spent = { speedFeet: 30, movementLeftFeet: 0, actionUsed: false, cunningAction: true };
@@ -11,4 +11,26 @@ it('distinguishes Speed zero from exhausted movement without generating a GM ans
   expect(movementOptions({ ...spent, actionUsed: true }).availableDash).toBe('Bonus Dash');
   expect(movementOptions({ ...spent, actionUsed: true, bonusUsed: true }).availableDash).toBeNull();
   expect(movementOptions({ ...spent, movementLeftFeet: 10 }).canMoveNow).toBe(true);
+});
+it('keeps current public spell results for Aldric without earlier turns, other actors or concealed targets', () => {
+  const entry = {
+    seq: 5,
+    holder: { kind: 'party' as const },
+    item: {
+      kind: 'combat-action' as const,
+      creatureId: 'hero',
+      label: 'casts Lesser Restoration · ends blinded on',
+      targetId: 'hero',
+    },
+  };
+  const entries = [
+    entry,
+    { ...entry, seq: 4 },
+    { ...entry, item: { ...entry.item, targetId: 'hidden' } },
+    { ...entry, item: { ...entry.item, creatureId: 'other' } },
+    { ...entry, holder: { kind: 'character' as const, characterId: 'hero' } },
+  ];
+  expect(turnSpells(entries, 'hero', 4, new Map([['hero', 'Cleric']]))).toEqual([
+    'casts Lesser Restoration · ends blinded on Cleric',
+  ]);
 });

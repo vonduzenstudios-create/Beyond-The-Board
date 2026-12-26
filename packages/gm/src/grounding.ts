@@ -67,17 +67,21 @@ export function groundingProblem(
   const prose = text.toLowerCase().replace(/[’']/g, "'");
   const actor = state.creatures[record.actorId];
   if (!actor) return undefined;
+  const paralyzed = state.encounter?.effects?.some(
+    (e) => e.kind === 'paralyzed' && e.targetId === record.actorId,
+  );
   // Catch a stale answer after Dash or an attack before it reaches chat or speech.
   // A general SRD explanation may mention either action, so reject only direct offers.
   const turn = state.encounter?.turn;
   if (
     turn?.creatureId === record.actorId &&
-    !turn.movementLeftFeet &&
+    (paralyzed || !turn.movementLeftFeet) &&
     record.intentType === 'talk' &&
     !record.targetIds.length &&
     isCombatQuestion(record.text)
   ) {
     const fixed =
+      paralyzed ||
       turn.aimed ||
       state.encounter?.effects?.some((e) => e.kind === 'grapple' && e.targetId === record.actorId);
     const offer =

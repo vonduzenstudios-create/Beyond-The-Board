@@ -1,3 +1,4 @@
+import { activity, effectOn } from '../combat-tools';
 import { cast } from './cast';
 import { tacticalRuling } from './tactical-ruling';
 import { tactics } from './tactics';
@@ -57,6 +58,7 @@ function onTurn(
   { world, state }: HandlerContext,
   character: CreatureRecord,
   turnId: number | undefined,
+  ending = false,
 ): HandlerOutcome | undefined {
   const encounter = state.encounter;
   if (!encounter) return reject('not-now', 'No fight is under way.');
@@ -67,6 +69,8 @@ function onTurn(
   }
   if (!isConscious(world, character))
     return reject('not-now', 'An unconscious character cannot act.');
+  if (!ending && effectOn(state, character.entityId, 'paralyzed'))
+    return reject('not-now', 'Paralyzed. You can only end your turn.');
   return undefined;
 }
 
@@ -320,7 +324,7 @@ export const endTurn: CommandDefinition<'EndTurn'> = {
     const { world, state, at } = context;
     const character = ownCharacter(context, command.payload.characterId);
     if (isOutcome(character)) return character;
-    const problem = onTurn(context, character, command.payload.turnId);
+    const problem = onTurn(context, character, command.payload.turnId, true);
     if (problem) return problem;
     const next = nextTurnEvents(world, state);
     return accept(...next, ...continueCombat(world, applyPending(state, next), at));
@@ -346,6 +350,39 @@ export const rollCombat: CommandDefinition<'RollCombat'> = {
   },
 };
 
+/** Explicit table correction. No arbitrary effect, target, cost or duration from a client. */
+export const setCombatCondition: CommandDefinition<'SetCombatCondition'> = {
+  issuers: { player: 'host' },
+  notPermitted: 'Only the host can correct a condition.',
+  handle: (context, { payload: p }) => {
+    const { state, world } = context;
+    const encounter = state.encounter;
+    if (!encounter?.turn || encounter.turn.turnId !== p.turnId || encounter.roll || state.attention)
+      return reject('not-now', 'Wait for an open turn.');
+    const id = p.targetId;
+    const target = seenTarget(context, id);
+    if (
+      !target ||
+      !encounter.combatants.some((c) => c.creatureId === id && !c.fled) ||
+      !isConscious(world, target)
+    )
+      return reject('unknown-target', 'Choose a visible, standing combatant.');
+    if (!!effectOn(state, id, p.condition) === p.active)
+      return reject('not-now', 'That condition is already set this way.');
+    return accept(
+      activity(
+        state,
+        id,
+        (p.active ? 'gains ' : 'loses ') + p.condition + ' (host correction)',
+        p.active
+          ? {
+              effect: { kind: p.condition, creatureId: id, targetId: id, round: encounter.round },
+            }
+          : { targetId: id, cure: p.condition },
+      ),
+    );
+  },
+};
 export const endEncounter: CommandDefinition<'EndEncounter'> = {
   issuers: { player: 'host', gm: true },
   notPermitted: 'Only the Game Master or the host stops a fight.',

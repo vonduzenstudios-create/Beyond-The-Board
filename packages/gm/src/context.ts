@@ -601,6 +601,28 @@ export function creatureName(
 
 /** Only a visible result from this actor's current turn. Old attacks, private entries
  * and an opponent's current health are not evidence of what the player hit. */
+/** Only public, committed spell actions this turn. Never infer a cure from missing conditions. */
+export function turnSpells(
+  entries: SessionState['transcript'],
+  actorId: string,
+  turnId: number,
+  labels: ReadonlyMap<string, string>,
+) {
+  return entries
+    .flatMap(({ seq, holder, item }) => {
+      if (
+        seq <= turnId ||
+        holder.kind !== 'party' ||
+        item.kind !== 'combat-action' ||
+        item.creatureId !== actorId ||
+        !item.label.startsWith('casts ')
+      )
+        return [];
+      if (item.targetId && !labels.has(item.targetId)) return [];
+      return [item.label + (item.targetId ? ' ' + labels.get(item.targetId) : '')];
+    })
+    .slice(-3);
+}
 function turnAttack(
   state: SessionState,
   actorId: string,
@@ -687,6 +709,7 @@ export function combatScene(world: SessionWorld, state: SessionState, record: Ad
   const turn = view.turn;
   const acting = turn?.creatureId === actorId && turn.yours && !view.roll;
   const usedSneak = state.encounter?.turn?.sneakUsed?.includes(actorId);
+  const spellsCast = acting ? turnSpells(state.transcript, actorId, turn.turnId, labels) : [];
   const yourAttack =
     acting && (turn.actionUsed || !!turn.bonusUsed)
       ? turnAttack(
@@ -705,6 +728,7 @@ export function combatScene(world: SessionWorld, state: SessionState, record: Ad
         ? { reference: combatReference(record.text) }
         : {}),
       ...(yourAttack ? { yourAttack } : {}),
+      ...(spellsCast.length ? { yourSpellsThisTurn: spellsCast } : {}),
       combatants: view.combatants.map(({ creatureId, side, status, health, conditions }) => {
         const foe = state.creatures[creatureId];
         const targetable =
@@ -741,6 +765,12 @@ export function combatScene(world: SessionWorld, state: SessionState, record: Ad
         ? {
             name: name(turn.creatureId),
             actorTurn: acting,
+            ...(turn.paralyzed
+              ? {
+                  restriction:
+                    'Paralyzed. No actions, Bonus Actions, reactions, movement or speech. End turn or ask the table a rules question.',
+                }
+              : {}),
             movementLeftFeet: turn.movementLeftFeet,
             actionUsed: turn.actionUsed,
             ...(acting

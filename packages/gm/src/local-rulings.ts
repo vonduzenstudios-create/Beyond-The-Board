@@ -1,6 +1,7 @@
 import type { Interaction, InteractiveObject } from '@btb/content';
 import {
   isCombatQuestion,
+  isExtendedQuestion,
   isLeadQuestion,
   isSurroundingsQuestion,
   roomRequestDetails,
@@ -946,9 +947,9 @@ export function localRuling(
   // A question for the referee never spends an action or lets a model change the world.
   // The narrator answers from the projected scene after the empty ruling is committed.
   const tactical =
-    state.encounter?.locationId === actor.locationId &&
     record.intentType === 'talk' &&
-    isCombatQuestion(record.text);
+    ((state.encounter?.locationId === actor.locationId && isCombatQuestion(record.text)) ||
+      (!state.encounter && isExtendedQuestion(record.text)));
   const hint = !state.encounter && record.intentType === 'improvise' && isLeadQuestion(record.text);
   if (!record.targetIds.length && !record.clarification && (hint || tactical)) {
     return {

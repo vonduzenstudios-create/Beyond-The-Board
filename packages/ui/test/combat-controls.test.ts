@@ -6,7 +6,7 @@ import { act } from 'preact/test-utils';
 import { afterEach, expect, it } from 'vitest';
 import { PlayPanel } from '../src/components/PlayPanel';
 import { createHandoutReader } from '../src/view-models/adventure';
-import { createCombatModel } from '../src/view-models/combat';
+import { createCombatModel, combatOrder } from '../src/view-models/combat';
 import { createPlayModel, type CommandInput } from '../src/view-models/play';
 import { createUiState } from '../src/view-models/ui-state';
 
@@ -442,4 +442,54 @@ it('does not offer Dash or walking when Speed is zero after an attack', async ()
   expect(button('Dash').disabled).toBe(true);
   expect(root.textContent).toContain('No movement left');
   expect(root.textContent).not.toContain('Move or end');
+});
+it('targets an extended cast by name and never starts a cast from questions or uncertain targets', () => {
+  const view = {
+    seq: 31,
+    you: { characterIds: ['p'] },
+    creatures: [
+      { entityId: 'p', name: 'Ava Marsh' },
+      { entityId: 'h', name: 'Hilda Pike' },
+    ],
+    extendedBooks: [
+      {
+        characterId: 'p',
+        spells: [
+          { name: 'Prayer of Healing', id: 'prayer-of-healing', slots: [2], targets: ['p', 'h'] },
+          { name: 'Mending', id: 'mending', slots: [0] },
+          { name: 'Find Familiar', id: 'find-familiar', unavailable: 'Requires incense.' },
+        ],
+      },
+    ],
+  } as unknown as PlayerView;
+  expect(combatOrder('I cast Prayer of Healing on myself and Hilda.', view)?.command).toMatchObject(
+    {
+      type: 'BeginCasting',
+      payload: { seq: 31, characterId: 'p', choice: { targets: ['p', 'h'], level: 2 } },
+    },
+  );
+  expect(combatOrder('I cast Mending on a 3-inch tear in my cloak.', view)?.command).toMatchObject({
+    type: 'BeginCasting',
+    payload: { choice: { inches: 3, spellId: 'mending' } },
+  });
+  expect(combatOrder('I cast Find Familiar.', view)?.label).toMatch(/incense/);
+  for (const text of [
+    'Can I cast Mending?',
+    'I cast Prayer of Healing on me and me',
+    'I cast Prayer of Healing on nobody',
+    'I cast Mending on a 16-inch tear in the tent',
+    'I cast Mending if the door is stuck.',
+  ])
+    expect(combatOrder(text, view)?.command).toBeUndefined();
+});
+it('keeps End turn available under paralysis without offering tactical actions', async () => {
+  const sent = await mountFight((fight) => {
+    fight.turn!.paralyzed = true;
+    fight.attacks = [];
+    fight.spells = [];
+  });
+  expect(root.querySelector('.combat__status')?.textContent).toContain('Paralyzed');
+  expect(root.querySelector('.combat__extras')).toBeNull();
+  await act(() => button('End turn').click());
+  expect(sent).toEqual([{ type: 'EndTurn', payload: { characterId: 'c0', turnId: 45 } }]);
 });

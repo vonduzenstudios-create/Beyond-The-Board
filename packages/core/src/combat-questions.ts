@@ -13,6 +13,8 @@ export const combatTerms = {
   initiative: /\binitiative\b/i,
   movement: /\b(?:move|movement|dash|feet|speed)\b/i,
   tactics: /\b(?:search|study|utilize|influence) action\b/i,
+  conditions:
+    /\b(?:blinded|deafened|paraly[sz]ed|poisoned|my conditions?|conditions? (?:do i have|am i)|what did i cure)\b/i,
   support: /\b(?:guidance spell|cast guidance|lesser restoration|protection from evil and good)\b/i,
   attacks:
     /\b(?:attack rolls?|armor class|armour class|criticals?|crit|damage|natural (?:1|20))\b/i,
@@ -35,7 +37,7 @@ export const combatTerms = {
 } as const;
 
 const startsQuestion =
-  /^(?:can|may|could|would|should|does|do|did|is|are|why|when|which|how|what|whose|have|will|explain|remind me)\b/;
+  /^(?:can|may|could|would|should|does|do|did|is|am|are|why|when|which|how|what|whose|have|will|explain|remind me)\b/;
 const addressedToGM = /^(?:gm|dm|game master|aldric)[,\s:]+/;
 
 /** Short follow-ups that refer to the player's last attack this turn. */
@@ -86,4 +88,15 @@ export function isCombatQuestion(text: string): boolean {
     .map((part) => part.trim().replace(/^(?:and |then )+/, ''))
     .filter(Boolean);
   return parts.length > 0 && parts.every(asksAboutCombat);
+}
+
+/** A question to the table, never an instruction or dialogue addressed to an NPC. */
+export function isExtendedQuestion(text: string): boolean {
+  const line = text.trim().toLowerCase().replace(addressedToGM, '');
+  return (
+    startsQuestion.test(line) &&
+    /\b(?:prayer of healing|find familiar|mending)\b/.test(line) &&
+    !/(?:\b(?:then|and)\s+|,\s*)(?:i\b|cast\b|use\b)/.test(line) &&
+    !/[?!.;]\s*\w/.test(line)
+  );
 }

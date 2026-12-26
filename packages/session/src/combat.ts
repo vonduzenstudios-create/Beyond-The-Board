@@ -521,7 +521,12 @@ export function combatSpeed(
     effects === state.encounter.effects
   )
     return 0;
-  if (effects?.some((e) => e.kind === 'grapple' && e.targetId === creature.entityId)) return 0;
+  if (
+    effects?.some(
+      (e) => (e.kind === 'grapple' || e.kind === 'paralyzed') && e.targetId === creature.entityId,
+    )
+  )
+    return 0;
   const slow = effects?.some((e) => e.kind === 'ray-of-frost' && e.targetId === creature.entityId);
   return Math.max(0, profileOf(world, creature)!.speedFeet - (slow ? 10 : 0));
 }
@@ -657,6 +662,20 @@ export function attackEdges(
   attack: CombatAttack,
 ): RollEdge[] {
   const edges: RollEdge[] = [...attack.edges];
+  for (const kind of ['blinded', 'poisoned'] as const)
+    if (effectOn(state, attacker.entityId, kind))
+      edges.push({
+        effect: 'disadvantage',
+        label: kind === 'blinded' ? 'Blinded' : 'Poisoned',
+        provenance: 'srd-5.2.1',
+      });
+  for (const kind of ['blinded', 'paralyzed'] as const)
+    if (effectOn(state, target.entityId, kind))
+      edges.push({
+        effect: 'advantage',
+        label: kind === 'blinded' ? 'Blinded target' : 'Paralyzed target',
+        provenance: 'srd-5.2.1',
+      });
   if (effectOn(state, target.entityId, 'protection-from-evil-and-good')) {
     const type = requireTemplate(world, attacker.templateId).creatureType;
     if (type && ['aberration', 'celestial', 'elemental', 'fey', 'fiend', 'undead'].includes(type))
@@ -695,6 +714,7 @@ export function attackEdges(
   const effects = state.encounter?.effects?.filter((e) => e.targetId === target.entityId) ?? [];
   if (
     effects.some((e) => e.kind === 'dodge') &&
+    !effectOn(state, target.entityId, 'blinded') &&
     isConscious(world, target) &&
     combatSpeed(world, state, target) > 0 &&
     clearPath(world, state, target, attacker)
@@ -718,6 +738,8 @@ export function attackEdges(
     }
     const close = opponentsOf(world, state, side).some(
       (enemy) =>
+        !effectOn(state, enemy.entityId, 'blinded') &&
+        !effectOn(state, enemy.entityId, 'paralyzed') &&
         distanceFeet(cellsOf(world, attacker), cellsOf(world, enemy)) <= 5 &&
         clearPath(world, state, enemy, attacker),
     );
@@ -734,6 +756,7 @@ export function attackEdges(
       (c) =>
         c.side === side &&
         c.creatureId !== attacker.entityId &&
+        !effectOn(state, c.creatureId, 'paralyzed') &&
         standing(world, state, c) &&
         distanceFeet(cellsOf(world, state.creatures[c.creatureId]!), cellsOf(world, target)) <= 5,
     );
@@ -775,6 +798,7 @@ export function sneakDice(
     (c) =>
       c.side === side &&
       c.creatureId !== actor.entityId &&
+      !effectOn(state, c.creatureId, 'paralyzed') &&
       standing(world, state, c) &&
       distanceFeet(cellsOf(world, state.creatures[c.creatureId]!), cellsOf(world, target)) <= 5,
   );
@@ -1018,6 +1042,7 @@ function attackResultEvents(
   );
   if (
     marker &&
+    !effectOn(state, target.entityId, 'paralyzed') &&
     !reactionSpent &&
     !effectOn(state, target.entityId, 'shield') &&
     dice.natural !== 20 &&
@@ -1048,7 +1073,13 @@ function attackResultEvents(
       );
     }
   }
-  const { hit, critical } = attackOutcome(dice.natural, dice.total, ac);
+  const outcome = attackOutcome(dice.natural, dice.total, ac);
+  const hit = outcome.hit;
+  const critical =
+    outcome.critical ||
+    (hit &&
+      !!effectOn(state, target.entityId, 'paralyzed') &&
+      distanceFeet(cellsOf(world, attacker), cellsOf(world, target)) <= 5);
   const attackName =
     attack.name +
     (hit && roll.sneakDice
@@ -1368,6 +1399,8 @@ function readiedAttacks(
         ? ready.source !== 'counter' || ready.creatureId !== attackedId
         : ready.source === 'counter') ||
       !ready.detail ||
+      effectOn(current, ready.creatureId, 'paralyzed') ||
+      effectOn(current, ready.creatureId, 'blinded') ||
       sideOfCombatant(current, ready.creatureId) === side ||
       current.encounter?.effects?.some(
         (e) => e.kind === 'reaction' && e.creatureId === ready.creatureId,
@@ -1439,6 +1472,8 @@ export function opportunityAttacks(
       if (effectOn(current, enemy.entityId, 'grapple')?.creatureId === mover.entityId) continue;
       if (
         !automated(current, enemy.entityId) ||
+        effectOn(current, enemy.entityId, 'paralyzed') ||
+        effectOn(current, enemy.entityId, 'blinded') ||
         !isCreatureVisibleToParty(world, current, enemy) ||
         current.encounter?.effects?.some(
           (e) => e.creatureId === enemy.entityId && e.kind === 'reaction',
@@ -1685,7 +1720,7 @@ function automatedTurnEvents(world: SessionWorld, state: SessionState, at: numbe
   const encounter = state.encounter!;
   const turn = encounter.turn!;
   const mover = state.creatures[turn.creatureId];
-  if (!mover) return [];
+  if (!mover || effectOn(state, mover.entityId, 'paralyzed')) return [];
   const side = sideOfCombatant(state, mover.entityId)!;
   const profile = profileOf(world, mover)!;
   const map = currentMap(world, state, mover.locationId);

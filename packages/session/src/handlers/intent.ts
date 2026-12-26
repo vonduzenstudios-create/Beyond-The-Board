@@ -1,3 +1,5 @@
+import { isCombatQuestion } from '@btb/core';
+import { effectOn } from '../combat-tools';
 import { TERMS } from '@btb/core';
 import type { CombatChoice, CommandOf } from '@btb/protocol';
 import {
@@ -50,6 +52,14 @@ export function declare(
     // be a bug in that routing.
     return reject('not-now', `The ${TERMS.gameMaster} is busy.`);
   }
+  if (
+    effectOn(state, actorId, 'paralyzed') &&
+    !(intentType === 'talk' && !targetIds.length && isCombatQuestion(text))
+  )
+    return reject(
+      'not-now',
+      'Paralyzed. You cannot speak in character. You may ask a combat rules question.',
+    );
   const fight = !combatChoice && combatIntentProblem(world, state, actor, intentType);
   if (fight) return fight;
   const engine = enginePreconditions(world, actor, intentType, targetIds, state);
