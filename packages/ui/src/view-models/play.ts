@@ -3,6 +3,7 @@ import {
   isTacticQuestion,
   spokenIntroduction,
   personalStatement,
+  spokenRetraction,
   isCombatQuestion,
   isExtendedQuestion,
   isLeadQuestion,
@@ -623,7 +624,8 @@ export function suggestIntent(
   // "Ada, I promised Bran a cup" is a statement to Ada. Bran and the cup
   // are the subject, even if both are visible. A narrow introduction can include
   // a peaceful preference. Other actions and groups keep their normal path.
-  const background = !followUp && !view.encounter && personalStatement(action);
+  const background =
+    !followUp && !view.encounter && (personalStatement(action) ?? spokenRetraction(action));
   if (!followUp && !view.encounter && (background || !verb || verb === 'talk')) {
     const greeting = spokenIntroduction(action);
     const statement =

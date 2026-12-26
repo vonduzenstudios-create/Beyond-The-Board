@@ -4,6 +4,7 @@ import {
   combatTerms,
   isCombatQuestion,
   personalRecallQuestion,
+  possibleRetraction,
   spokenIntroduction,
 } from '@btb/core';
 import {
@@ -534,6 +535,18 @@ export function conversationMemory(state: SessionState, current: AdjudicationRec
     }
     retained.add(words);
     remaining -= words.length;
+  }
+  // A promise cannot safely outlive a correction that no longer fits.
+  // Reserve amendments newest first. On overflow omit everything older,
+  // including any original offer that would otherwise be prioritized.
+  for (let index = 0; index < candidates.length; index++) {
+    const line = candidates[index]!;
+    if (!possibleRetraction(line)) continue;
+    keep(line);
+    if (!retained.has(line)) {
+      candidates.length = index;
+      break;
+    }
   }
   // Reserve the newest introduction and the newest commitment or
   // correction before filling with recent dialogue. These are priorities

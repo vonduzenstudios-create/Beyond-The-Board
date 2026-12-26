@@ -748,6 +748,8 @@ describe('the play view-model', () => {
       'Old Tobin, call me Adaline.',
       'Tobin, I promised Adaline a painted jug.',
       'Tobin, I promised Adaline a key.',
+      'Tobin, I take that back.',
+      'Old Tobin, I withdraw my promise.',
       'Tobin, my name is Summer.',
       'Tobin, my family runs a bakery.',
       'Tobin, I grew up by the sea.',
@@ -765,6 +767,9 @@ describe('the play view-model', () => {
     }
     expect(suggestIntent('I promised Adaline a jug.', v, 'warden')).toEqual(listener);
     expect(suggestIntent('Call me Juniper.', v, 'warden')).toEqual(listener);
+    expect(suggestIntent('I take that back.', v, 'warden')).toEqual(listener);
+    expect(suggestIntent('I take that back.', v).intentType).not.toBe('talk');
+    expect(suggestIntent('Tobin, I take that key back.', v, 'warden').intentType).not.toBe('talk');
     const both = view({ creatures: [...v.creatures, { ...ada, entityId: 'ac' }] });
     expect(suggestIntent('Adaline, call me Juniper.', both).targetIds).toEqual(['ab', 'ac']);
     expect(suggestIntent('Tobin and Adaline, call me Juniper.', v).targetIds).toEqual([

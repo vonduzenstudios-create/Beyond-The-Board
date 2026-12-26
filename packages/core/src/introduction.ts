@@ -80,3 +80,22 @@ export function personalRecallQuestion(text: string): RegExp | undefined {
     return /\b(?:grew up|was born|come from|childhood|raised|actually|correction|meant|instead|take that back)\b/i;
   return;
 }
+
+/** Prioritize possible amendments as evidence. Only the speaker can
+ * interpret what was changed. A new form of address alone changes no gift. */
+export function possibleRetraction(line: string): boolean {
+  if (spokenIntroduction(line)) return false;
+  return /\b(?:take (?:that|it|(?:my|the|that) (?:promise|offer|pledge|deal)) back|withdraw\w*|retract\w*|cancel\w*|revok\w*|rescind\w*|forget|never ?mind|scratch that|no longer|changed? (?:my|our) minds?|actually|correction|instead|i meant|i can['’]t|i cannot|i (?:won['’]t|will not) (?:bring|do|give|pay|keep|help))\b/i.test(
+    line,
+  );
+}
+
+/** Change the suggested audience only. The adjudicator still decides
+ * what, if anything, a retraction can change. Never match taking an item. */
+export function spokenRetraction(text: string) {
+  const match =
+    /^(?:([\p{L}'’-]+(?: [\p{L}'’-]+)?),\s*)?(?:i|we) (?:take that back|(?:withdraw|retract) (?:my|our|that) (?:promise|pledge|statement))[.!]?$/iu.exec(
+      text.trim(),
+    );
+  return match ? { address: match[1]?.toLowerCase() } : undefined;
+}

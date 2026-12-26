@@ -1685,6 +1685,7 @@ describe('running the table with the live provider prompts, offline', () => {
       const first = narrationPrompt(intro.narration);
       expect(JSON.parse(first.turn)).toMatchObject({ introduction: 'Reed', address: 'Porter:' });
       expect(first.instructions).toContain('No promise');
+      if (greeting === 'Call me Reed.') expect(first.instructions).not.toContain('prefer peace');
       expect(first.instructions).toContain('no equipment');
       expect(first.turn).not.toContain('speechStyle');
       for (const text of [
@@ -1819,6 +1820,20 @@ describe('running the table with the live provider prompts, offline', () => {
     expect(t.metrics.map((m) => m.stage)).toEqual(Array(4).fill('narration'));
   });
 
+  it('keeps a retraction in dialogue without changing an outcome or asserting a cancellation', async () => {
+    const t = play();
+    const { narration } = await ask(t, 'Porter, I take that back.', 'porter');
+    const result = narrationPrompt(narration);
+    expect(result.turn).not.toContain('scene');
+    expect(result.instructions).toContain('what they are withdrawing');
+    expect(t.metrics.map((m) => m.stage)).toContain('adjudication');
+    const action = narrationPrompt({
+      ...narration,
+      intent: { ...narration.intent, text: 'Porter, I take that key back.' },
+    });
+    expect(action.instructions).not.toContain('what they are withdrawing');
+  });
+
   it('answers a simple promise question from this listener’s memory alone', async () => {
     const t = play();
     const text = 'Porter, did I promise you anything?';
@@ -1848,6 +1863,17 @@ describe('running the table with the live provider prompts, offline', () => {
       'I promise you a blanket.',
     ]) {
       expect(prompt([line]).turn).not.toContain('none recorded');
+    }
+    for (const playerStatementsIncomplete of [true, false]) {
+      const history = [
+        'I promised you a blue ribbon.',
+        'I take that back.',
+        'I promised the baker a loaf.',
+      ];
+      const withdrawn = prompt(history, { playerStatementsIncomplete });
+      expect(JSON.parse(withdrawn.turn)).toMatchObject({ playerStatements: history });
+      expect(JSON.parse(withdrawn.turn)).not.toHaveProperty('playerCommitments');
+      expect(withdrawn.instructions).toContain('withdrawn');
     }
     const compound = prompt([], {
       intent: { ...narration.intent, text: text + ' What did you offer?' },

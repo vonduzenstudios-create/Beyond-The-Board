@@ -201,6 +201,33 @@ describe('shared storytelling: audience, character knowledge and world state (AD
     expect(both.playerStatements?.slice(0, 2)).toEqual([earlierGift, laterGift]);
     expect(both.playerStatementsIncomplete).toBe(true);
     expect(both.playerStatements).toHaveLength(12);
+    const withdrawn = (correction: string) =>
+      conversationMemory(
+        {
+          ...state,
+          chronicle: [
+            ...[earlierGift, correction, laterGift].map((said) => ({
+              ...entry,
+              conversation: { ...entry.conversation!, said },
+            })),
+            ...state.chronicle,
+          ],
+        },
+        { ...record, text: 'What did I promise you?' },
+      );
+    for (const correction of [
+      'I take that back.',
+      'Forget the ribbon.',
+      'Actually I meant the blue scarf.',
+    ]) {
+      const canceled = withdrawn(correction);
+      expect(canceled.playerStatements?.slice(0, 3)).toEqual([earlierGift, correction, laterGift]);
+      expect(canceled.playerStatementsIncomplete).toBe(true);
+    }
+    const tooLong = withdrawn('I take that back. ' + 'Whatever '.repeat(215));
+    expect(tooLong.playerStatements).not.toContain(earlierGift);
+    expect(tooLong.playerStatements).toContain(laterGift);
+    expect(tooLong.playerStatementsIncomplete).toBe(true);
     const oversized = conversationMemory(
       {
         ...state,
