@@ -583,6 +583,7 @@ describe('running the table with the live provider prompts, offline', () => {
       recent: [{ actor: 'Grey', said: aboutMin, heard: 'You never told me.', sameListener: true }],
     });
     expect(tell.turn).toContain('The player is telling you this now');
+    expect(tell.turn).toContain('No backstory or invented details');
     expect(tell.turn).not.toMatch(/You never told me|OTHER-TESTIMONY/);
     const more = narrationPrompt({
       ...memory,
@@ -598,9 +599,21 @@ describe('running the table with the live provider prompts, offline', () => {
     ).toBeUndefined();
     expect(recall(aboutMin, ['I promised Mina a lantern.']).reportsToRecall).toBeUndefined();
     const direct = recall('What did I promise you? What name did I give you?');
-    expect(direct.playerCommitments).toEqual([original[0]]);
+    expect(direct.playerCommitments).toEqual(["I'll bring you a hat."]);
     expect(direct.delivery).toContain('Speak as the recipient');
     expect(direct.introductions).toContain(original[1]);
+    expect(direct.currentIntroduction).toBe('Robin');
+    const names = recall('What did I promise you? What name did I give you?', [
+      "Porter, call me Grey. I'll bring you a hat.",
+      'Porter, call me Red Fern.',
+      'I promised Min a jug.',
+    ]);
+    expect(names.currentIntroduction).toBe('Red Fern');
+    expect(names.playerCommitments).toEqual(["I'll bring you a hat."]);
+    expect(names.introductions).toEqual(['Porter, call me Grey.', 'Porter, call me Red Fern.']);
+    expect(
+      recall('What name did I give you?', ['Do not call me Grey.']).currentIntroduction,
+    ).toBeUndefined();
     expect(direct.playerStatements).toEqual(original);
     expect(direct.reportsToRecall).toBeUndefined();
     const updated = recall('What did I promise you?', [
@@ -772,6 +785,7 @@ describe('running the table with the live provider prompts, offline', () => {
     });
     expect(JSON.parse(gift.turn) as unknown).toMatchObject({
       introductions: names.slice(0, 2),
+      currentIntroduction: 'Blue',
       playerStatements: names,
     });
     const changes = narrationPrompt({
