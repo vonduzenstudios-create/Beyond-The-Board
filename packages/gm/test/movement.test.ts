@@ -1,4 +1,5 @@
 import { isCombatQuestion, isExtendedQuestion } from '@btb/core';
+import { extendedSpellFacts } from '../src/narration';
 import { combatReference } from '../src/combat-reference';
 import { expect, it } from 'vitest';
 import { movementOptions, turnSpells, slotGuidance } from '../src/context';
@@ -79,4 +80,13 @@ it('allows a slot count before a Prayer question without dropping a declaration'
   expect(isExtendedQuestion('I cast Prayer of Healing. ' + question)).toBe(false);
   expect(isExtendedQuestion('I have 2 slots. ' + question + ' I cast it.')).toBe(false);
   expect(isExtendedQuestion('I have 2 slots. I cast Prayer of Healing.')).toBe(false);
+});
+
+it('distinguishes a restored Magic Initiate use from replacement incense', () => {
+  const spell = { name: 'Find Familiar', slots: [1], unavailable: 'Requires incense.' };
+  expect(extendedSpellFacts(spell)).toEqual(spell);
+  expect(extendedSpellFacts({ ...spell, freeInitiate: true })).toMatchObject({
+    ...spell,
+    magicInitiate: expect.stringMatching(/no spell slot.*consumes the material/),
+  });
 });
