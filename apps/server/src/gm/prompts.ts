@@ -221,7 +221,10 @@ export function rulingPrompt(
   // topic. Prefer an actual bargain, even a withheld one, to a fallback.
   const subject =
     requested?.test('offer') &&
-    /\b(?:the|your|that|this) (?:deal|offer)\b/i.test(intent.text) &&
+    !requested.test('wager') &&
+    /\b(?:what(?:'s|’s| is| was)|is|was) (?:the|your|that|this) (?:deal|offer)\b/i.test(
+      intent.text,
+    ) &&
     !listener?.mind?.topics.some((t) => requested.test(t.topic + ' ' + (t.about ?? '')))
       ? negotiationSubject('pay')
       : requested;
@@ -1357,9 +1360,10 @@ export function narrationPrompt(context: NarrationContext): PromptParts {
     // nearby scenery to suggest a connection the speaker never observed.
     const needsLead = approach.asksTerms && !observations.length && !freshLead;
     const useScene =
-      approach.stayHere ||
-      needsLead ||
-      (!approach.proposedTactic && !confirmedSpeech && !observations.length);
+      !approach.termsOnly &&
+      (approach.stayHere ||
+        needsLead ||
+        (!approach.proposedTactic && !confirmedSpeech && !observations.length));
     return {
       instructions: approachDelivery(approach, !!confirmedSpeech, discoveries.length > 0),
       persona: stableJson({ tone, verbosity }),
@@ -1380,7 +1384,9 @@ export function narrationPrompt(context: NarrationContext): PromptParts {
                 .map(({ name, looksLike }) => ({ name, looksLike }))
             : [],
           previouslySaid: approach.asksTerms
-            ? prior
+            ? approach.termsOnly && !terms.hasOffer
+              ? []
+              : prior
             : approach.stayHere || approach.proposedTactic || confirmedSpeech
               ? []
               : observations,

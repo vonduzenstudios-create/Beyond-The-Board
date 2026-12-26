@@ -251,6 +251,11 @@ describe('running the table with the live provider prompts, offline', () => {
                   heard: false,
                 },
                 {
+                  topic: 'our wager',
+                  truth: 'fact' as const,
+                  heard: false,
+                },
+                {
                   topic: 'reward',
                   truth: 'fact' as const,
                   heard: false,
@@ -308,14 +313,34 @@ describe('running the table with the live provider prompts, offline', () => {
       'How much time do we get?',
       'Is there room for the whole party?',
       'What is this job worth, privately?',
-      'What are the stakes of our wager?',
       'How much do we get to eat?',
       'How do we split up without a fight?',
       'Can I offer bread for the whole party instead of fighting?',
       'How do I do my share of the work?',
-      'What is the deal on the wager?',
     ])
       expect(request(text), text).not.toHaveProperty('negotiation');
+    for (const question of [
+      'Can I make an offer for the whole party?',
+      'Could you improve your offer for the whole party?',
+      'Will you change the deal for everyone?',
+    ])
+      expect(request(question), question).toMatchObject({
+        negotiation: { options: [{ topic: 'my offer' }] },
+      });
+    for (const question of ['What are the stakes of our wager?', 'What is the deal on the wager?'])
+      expect(request(question), question).toMatchObject({
+        negotiation: { options: [{ topic: 'our wager' }] },
+      });
+    for (const [question, topic] of [
+      ['What is your offer, and what are the stakes of our wager?', 'my offer'],
+      ['What is the job worth? And what about our bet?', 'work'],
+      ['What are we betting, and is the deal for everyone?', 'work'],
+    ] as const)
+      expect(request(question), question).toMatchObject({
+        negotiation: {
+          options: [{ topic }, { topic: 'our wager' }],
+        },
+      });
     expect(request('What is your offer?')).toMatchObject({
       negotiation: { options: [{ topic: 'my offer' }] },
     });
@@ -677,6 +702,29 @@ describe('running the table with the live provider prompts, offline', () => {
       },
     });
     expect(share.turn).toContain('Five gp if the letter arrives.');
+    expect(share.instructions).toContain('No advice');
+    const scenario =
+      "Porter, I don't want to hurt anyone. If we deliver the letter but the gate is still blocked, what gets paid?";
+    const result = narrationPrompt({
+      ...source,
+      intent: { ...source.intent, text: scenario },
+      known: [],
+      outcomes: [price, note],
+    });
+    expect(JSON.parse(result.turn) as unknown).toMatchObject({
+      approach: { termsOnly: true },
+      visible: [],
+      confirmedSpeech: price.text,
+    });
+    expect(result.instructions).toContain('discovery clue word for word');
+    expect(result.turn).not.toContain('what physical detail');
+    const withLead = narrationPrompt({
+      ...source,
+      intent: { ...source.intent, text: scenario },
+      outcomes: [price, note],
+    });
+    expect(withLead.turn).not.toContain('The bell is cracked.');
+    expect(withLead.turn).toContain('gp for any explanation');
     expect(tactic.turn).toContain('Name the proposed tactic');
     expect(tactic.turn).toContain('ONLY nouns from their question');
     expect(earlier.turn).toContain('alreadyPaid');
