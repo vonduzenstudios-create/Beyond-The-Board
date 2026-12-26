@@ -6,6 +6,7 @@ import { conversationMemory, knownThings } from '../src/context';
 import {
   adjudicationContext,
   isNarrationSafe,
+  localRuling,
   narrationSafe,
   Playtest,
   type InterpretationContext,
@@ -63,14 +64,20 @@ async function talk(
   consequences: unknown[],
 ): Promise<{ id: number; narration: NarrationContext }> {
   let seen: NarrationContext | undefined;
-  provider.adjudicateOnce.push(
-    answer({ kind: 'resolve_without_roll', purpose: 'converse', consequences }),
-  );
+  // An introduction has no adjudication request. A queued empty ruling
+  // would otherwise mask the next turn’s private consequences.
+  const id = t.declare(text, 'talk', [npcId], actorId);
+  if (localRuling(t.session.world, t.state, t.state.adjudications[id]!)?.rule === 'introduction') {
+    expect(consequences).toEqual([]);
+  } else {
+    provider.adjudicateOnce.push(
+      answer({ kind: 'resolve_without_roll', purpose: 'converse', consequences }),
+    );
+  }
   provider.narrateOnce.push((context) => {
     seen = context;
     return says('The answer comes, low and quick.')();
   });
-  const id = t.declare(text, 'talk', [npcId], actorId);
   await t.settle();
   if (!seen) throw new Error(`No narration for ${text}`);
   return { id, narration: seen };

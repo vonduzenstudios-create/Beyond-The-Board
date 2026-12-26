@@ -1697,6 +1697,9 @@ describe('running the table with the live provider prompts, offline', () => {
       expect(JSON.parse(evidence.turn)).toMatchObject({
         playerStatements,
         recall: { promise: playerStatements.length ? 'check playerStatements' : 'unknown' },
+        ...(playerStatements.length
+          ? { currentIntroduction: 'Robin', playerCommitments: ["I'm going to bring you a cap."] }
+          : {}),
       });
     }
 

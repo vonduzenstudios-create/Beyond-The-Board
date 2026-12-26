@@ -489,7 +489,7 @@ function delivery(context: NarrationContext): string | undefined {
 }
 
 function playerRecall(text: string) {
-  return /\b(?:what (?:did i|name|have i)|do you remember|did i (?:ever )?(?:tell|ask|promise)|remind me|what i (?:told|promised))\b/i.test(
+  return /\b(?:what (?:did i|name|have i|should you call me)|do you remember|did i (?:ever )?(?:tell|ask|promise)|remind me|what i (?:told|promised))\b/i.test(
     text,
   );
 }
@@ -587,7 +587,7 @@ function priorTerms(context: NarrationContext) {
     !context.unapplied &&
     !context.scene.combat &&
     playerRecall(question) &&
-    /\b(?:what name (?:did i|should you|do you)|what did i (?:ask you to call me|tell you my name was)|do you remember my name|did i (?:ever )?ask you to call me|what (?:did i promise|i promised)|did i promise)\b/i.test(
+    /\b(?:what name (?:did i|should you|do you)|what should you call me|what did i (?:ask you to call me|tell you my name was)|do you remember my name|did i (?:ever )?ask you to call me|what (?:did i promise|i promised)|did i promise)\b/i.test(
       question,
     );
   const personal =
@@ -1629,14 +1629,14 @@ export function narrationPrompt(context: NarrationContext): PromptParts {
       // making their own promise. Keep the history intact, including
       // corrections, and call out which words describe each direction.
       const commitments = statements?.filter((line) =>
-        /\b(?:i|we)(?:['’]ll| (?:promise|promised|will|pledge|swear|agree|agreed|shall))\b/i.test(
+        /\b(?:i|we)(?:['’]ll|(?:['’]m|['’]re| am| are) going to| (?:promise|promised|will|pledge|swear|agree|agreed|shall))\b/i.test(
           line,
         ),
       );
       // Direct promises can predate a report about somebody else. Keep the
       // complete history available for implicit commitments and corrections.
       const addressed = commitments?.filter((line) =>
-        /\b(?:i|we)(?:['’]ll| (?:promised?|will|pledge|swear|agreed?|shall))\s+(?:to\s+)?(?:(?:bring|give|pay|get|make|buy|send|find)\s+)?you\b/i.test(
+        /\b(?:i|we)(?:['’]ll|(?:['’]m|['’]re| am| are) going to| (?:promised?|will|pledge|swear|agreed?|shall))\s+(?:to\s+)?(?:(?:bring|give|pay|get|make|buy|send|find)\s+)?you\b/i.test(
           line,
         ),
       );
@@ -1653,7 +1653,9 @@ export function narrationPrompt(context: NarrationContext): PromptParts {
         ? statements
             ?.flatMap((line) => line.split(/(?<=[.!?])\s+/))
             .filter((line) =>
-              /\b(?:call me|go by|my name(?: is|['’]s)|i(?: am|['’]m))\b/i.test(line),
+              /\b(?:call me|go by|my name(?: is|['’]s)|i(?: am|['’]m)(?! going to\b))\b/i.test(
+                line,
+              ),
             )
         : undefined;
       // Do not repeat a superseded alias in the highlighted gift. Keep
@@ -1738,7 +1740,7 @@ export function narrationPrompt(context: NarrationContext): PromptParts {
               : {}),
             delivery:
               promiseDelivery(context, reports, !!addressed?.length) +
-              ' Read all playerStatements for promises even when there is no highlighted commitment. Say only the requested details. Express amounts in gp. Never revisit an earlier question. No commentary about anything else the player said or did not say. Answer as ' +
+              ' A wish or preference is not a promise. Read all playerStatements for promises even when there is no highlighted commitment. Say only the requested details. Express amounts in gp. Never revisit an earlier question. No commentary about anything else the player said or did not say. Answer as ' +
               speaker.name +
               '.',
           },

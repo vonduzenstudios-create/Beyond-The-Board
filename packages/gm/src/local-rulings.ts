@@ -1015,8 +1015,8 @@ export function localRuling(
     }
     // A request to repeat the player's words cannot disclose a new topic or
     // commit a deal. Only match complete questions, not an attached action.
-    const parts = request
-      .split(/[?]+/)
+    const parts = (question.startsWith(full) ? question.slice(full.length) : request)
+      .split(/[?]+|,?\s+and\s+(?=what\b|did i\b|do you\b)/)
       .map((s) => s.trim())
       .filter(Boolean);
     if (
@@ -1024,7 +1024,7 @@ export function localRuling(
       parts.length &&
       !target.effects.includes('knocked-out') &&
       parts.every((s) =>
-        /^(?:what name did i give you|what did i (?:ask you to call me|promise(?: to bring)? you|tell you my name was)|do you (?:know|remember) what i promised(?: [\p{L}'-]+)?|did i tell you that|do you remember my name)$/u.test(
+        /^(?:what name did i give you|what name should you use(?: now)?|what should you call me(?: now)?|what did i (?:ask you to call me|promise(?:(?: to bring)? you)?|tell you my name was)|did i promise you anything|did i (?:ever )?ask you to call me [\p{L}'-]+(?: [\p{L}'-]+)?|do you (?:know|remember) what i promised(?: [\p{L}'-]+)?|did i tell you that|do you remember my name)$/u.test(
           s,
         ),
       )

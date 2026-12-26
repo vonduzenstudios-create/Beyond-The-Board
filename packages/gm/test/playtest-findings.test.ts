@@ -418,6 +418,26 @@ describe('asking a present witness about a tactic', () => {
     expect(question(text)?.rule).not.toBe('introduction');
   });
   it.each([
+    'Porter, what name did I give you and what did I promise you?',
+    'What did I promise you, and what name should you use now?',
+    'What should you call me now and what did I promise?',
+    'Did I promise you anything? What name did I give you?',
+    'Did I ever ask you to call me Wren?',
+  ])('keeps a complete memory question free of disclosures for %s', (text) => {
+    expect(question(text)).toEqual({
+      rule: 'recall-question',
+      decision: { kind: 'resolve_without_roll', purpose: 'question', consequences: [] },
+    });
+  });
+  it.each([
+    'What name did I give you and will you open the gate?',
+    'What did I promise you? I open the gate.',
+    'Did I ever ask you to call me Wren and hand over the key?',
+    'Did I promise you anything in exchange for the gate?',
+  ])('preserves a separate request or negotiation for %s', (text) => {
+    expect(question(text)?.rule).not.toBe('recall-question');
+  });
+  it.each([
     'Porter, instead of hurting anyone, could we use a blanket?',
     'Could we leave a trail of fruit instead of fighting?',
     'Can we avoid a fight and just offer them fruit first?',
