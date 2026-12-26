@@ -529,6 +529,16 @@ describe('running the table with the live provider prompts, offline', () => {
       { name: 'Mending', slots: [0] },
     ]);
   });
+  it.each([
+    'Can I dismiss and recall my familiar without incense?',
+    'How do I resume my Long Rest and finish it?',
+  ])('keeps the combined question %s with the referee', async (text) => {
+    const t = play();
+    const { narration } = await ask(t, text);
+    expect(t.metrics.map((m) => m.stage)).toEqual(['narration']);
+    expect(narration.scene.casting).toBeDefined();
+    expect(narration.outcomes).toEqual([]);
+  });
   it('uses the current total after interruptions and distinguishes recall from casting', async () => {
     const t = play();
     const { narration } = await ask(t, 'How long is my Long Rest?');

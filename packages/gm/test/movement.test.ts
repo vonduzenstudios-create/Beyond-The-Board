@@ -95,6 +95,12 @@ it('recognizes the owner’s current form and reported interruptions without swa
     isExtendedQuestion("Aldric, I've had two interruptions. How long is my Long Rest now?"),
   ).toBe(true);
   expect(isExtendedQuestion("I've had two interruptions. I finish my Long Rest.")).toBe(false);
+  expect(isExtendedQuestion('Can I dismiss and recall my familiar without incense?')).toBe(true);
+  expect(isExtendedQuestion('How do I resume my Long Rest and finish it?')).toBe(true);
+  expect(isExtendedQuestion('Can I dismiss and then recall my owl?', 'owl')).toBe(true);
+  expect(isExtendedQuestion('Can I dismiss my familiar, then recall it.')).toBe(false);
+  expect(isExtendedQuestion('Can I dismiss my familiar, then recall it?')).toBe(true);
+  expect(isExtendedQuestion('Can I resume my Long Rest and I finish it.')).toBe(false);
 });
 it('uses active familiar options for Dodge and Help and preserves other restrictions', () => {
   const question = 'Can I Help? Can I Dodge?';

@@ -143,6 +143,11 @@ export function isExtendedQuestion(text: string, familiarForm?: string): boolean
       /^(?:after|before|during) (?:that |this |a |my )?long rest,? (?=(?:can|may|could|do|does|what|how|when) )/,
       '',
     );
+  // A second verb can share the opening question's subject ("Can I
+  // dismiss and recall ...?"). A new subject or a separate imperative
+  // still goes through the ordinary declaration path.
+  const sharedSubject =
+    /^(?:(?:how|when|where|why) )?(?:can|could|may|should|would|do|did|will) (?:i|we)\b/.test(line);
   const ownForm =
     !!familiarForm &&
     (addressedToGM.test(text.trim().toLowerCase()) || !/\b(?:you|your|yours)\b/.test(line)) &&
@@ -155,9 +160,11 @@ export function isExtendedQuestion(text: string, familiarForm?: string): boolean
       /\b(?:prayer of healing|(?:find|my) familiar|mending|long rest|prepare spells|my incense)\b/.test(
         text.toLowerCase(),
       )) &&
-    !/(?:\b(?:then|and)\s+|,\s*)(?:i|we|cast|use|send|dismiss|recall|move|attack|begin|finish|cancel|resume)\b/.test(
-      line,
-    ) &&
+    !/(?:\b(?:then|and)\s+|,\s*)(?:i|we)\b/.test(line) &&
+    ((sharedSubject && (!line.includes(',') || line.endsWith('?'))) ||
+      !/(?:\b(?:then|and) |,\s*)(?:cast|use|send|dismiss|recall|move|attack|begin|finish|cancel|resume)\b/.test(
+        line,
+      )) &&
     !/[?!.;]\s*\w/.test(line)
   );
 }
