@@ -5,6 +5,7 @@ import {
   characterProficiencyBonus,
   classSavingThrows,
   fixedHitPointsPerLevel,
+  hitDieHealing,
   hitPointDice,
   maximumHitPoints,
 } from '../src';
@@ -37,6 +38,14 @@ describe('class core traits (SRD 5.2.1 Core Traits tables, pp. 28 to 77)', () =>
       7, 6, 5, 4,
     ]);
   });
+});
+
+it('applies the one HP minimum per Hit Die before the missing HP cap (SRD 5.2.1 p. 187)', () => {
+  expect(hitDieHealing(1, -3, 6)).toBe(1);
+  expect(hitDieHealing(1, 2, 6)).toBe(3);
+  expect(hitDieHealing(6, 2, 6)).toBe(6);
+  expect(hitDieHealing(12, 5, 1)).toBe(1);
+  expect(hitDieHealing(1, -3, 0)).toBe(0);
 });
 
 describe('levels across classes (Multiclassing, p. 25), as the functions see them', () => {

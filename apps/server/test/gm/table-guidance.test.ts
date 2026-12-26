@@ -1350,12 +1350,12 @@ describe('running the table with the live provider prompts, offline', () => {
     const all = realContent();
     const content = { ...all, creatures: new Map([...all.creatures, ...world.content.creatures]) };
     const record = state.adjudications[narration.adjudicationId]!;
-    const project = (used: number[], text = record.text, targetIds: string[] = []) => {
+    const project = (used: number[], text = record.text, targetIds: string[] = [], missing = 6) => {
       const actor = {
         ...state.creatures[id]!,
         templateId: 'demo-wizard-3',
         hitDiceUsed: used,
-        expended: { spellSlots: {}, uses: {}, hitPointsLost: 6 },
+        expended: { spellSlots: {}, uses: {}, hitPointsLost: missing },
       };
       return adjudicationContext(
         { ...world, content },
@@ -1368,11 +1368,11 @@ describe('running the table with the live provider prompts, offline', () => {
         'C',
       ).context.scene.combat!;
     };
-    const prompt = (used: number[], text = record.text) =>
+    const prompt = (used: number[], text = record.text, missing = 6) =>
       narrationPrompt({
         ...narration,
         intent: { ...narration.intent, text },
-        scene: { ...narration.scene, combat: project(used, text) },
+        scene: { ...narration.scene, combat: project(used, text, [], missing) },
       });
     const facts = JSON.parse(prompt([6]).turn) as unknown;
     expect(facts).toMatchObject({
@@ -1383,6 +1383,34 @@ describe('running the table with the live provider prompts, offline', () => {
       constitutionModifier: 2,
     });
     expect(facts).toHaveProperty('currentSpendingDecision', expect.stringContaining('combat'));
+    expect(facts).not.toHaveProperty('healingFromOneDie');
+    for (const text of [
+      'How much could one of my Hit Dice heal after a Short Rest? Does my Exhaustion lower that?',
+      'Can I spend a Hit Die now, and how much HP would it give me later?',
+    ]) {
+      const amount = prompt([6], text);
+      expect(JSON.parse(amount.turn) as unknown).toMatchObject({
+        canSpendNow: false,
+        healingFromOneDie: [{ die: 6, minimumHP: 3, maximumHP: 6 }],
+      });
+      expect(amount.instructions).not.toContain('Short Rest never restores spent dice');
+      expect(JSON.parse(prompt([6], text, 1).turn) as unknown).toHaveProperty('healingFromOneDie', [
+        { die: 6, exactHP: 1 },
+      ]);
+      expect(prompt([6], text, 1).turn).not.toContain('constitutionModifier');
+      expect(prompt([6], text, 1).instructions).not.toContain('plus Constitution');
+      expect(
+        JSON.parse(
+          prompt([6], text + ' How does Constitution affect my Hit Dice?', 1).turn,
+        ) as unknown,
+      ).toHaveProperty('constitutionModifier', 2);
+      expect(JSON.parse(prompt([6], text, 0).turn) as unknown).not.toHaveProperty(
+        'healingFromOneDie',
+      );
+      expect(JSON.parse(prompt([6, 6, 6], text).turn) as unknown).not.toHaveProperty(
+        'healingFromOneDie',
+      );
+    }
     expect(prompt([6]).turn).not.toMatch(/preparation|brute|spellSlots|demo-wizard/);
     expect(JSON.parse(prompt([6, 6, 6]).turn) as unknown).toHaveProperty('hitDice.0.left', 0);
     for (const line of [

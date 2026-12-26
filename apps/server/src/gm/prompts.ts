@@ -1,4 +1,5 @@
 import { combatTerms, isSaveResultQuestion, mentionsFamiliar } from '@btb/core';
+import { hitDieHealing } from '@btb/rules';
 import { isObservation, negotiationSubject, refereeQuestion } from '@btb/gm';
 import type {
   AdjudicationContext,
@@ -541,6 +542,28 @@ export function narrationPrompt(context: NarrationContext): PromptParts {
       );
     const exhaustion = combat?.exhaustion ?? recovery?.exhaustion;
     const pool = combat?.recovery ?? recovery;
+    // The same limits apply to an actual roll and a question about later healing.
+    // A projected range never gives permission to roll now.
+    const healing =
+      dice &&
+      pool?.missing &&
+      /\b(?:heal(?:ing|s)?|hp|hit points?|how much|least|most)\b/i.test(intent.text)
+        ? pool.dice
+            .filter((d) => d.left > 0)
+            .map(({ die }) => {
+              const minimumHP = hitDieHealing(1, pool.constitution, pool.missing);
+              const maximumHP = hitDieHealing(die, pool.constitution, pool.missing);
+              return minimumHP === maximumHP
+                ? { die, exactHP: minimumHP }
+                : { die, minimumHP, maximumHP };
+            })
+        : [];
+    // If every possible roll reaches full HP, the uncapped arithmetic can
+    // suggest a second, contradictory amount. Keep it for explicit rules questions.
+    const fixedHealing =
+      healing.length > 0 &&
+      healing.every((h) => h.exactHP !== undefined) &&
+      !/\b(?:constitution|con|modifier|formula|calculate|why)\b/i.test(intent.text);
     const cannotSpend = dice ? hitDieSpendingBlock(!!combat, casting?.camp) : undefined;
     const spells = combat?.turn?.spells?.flatMap((s) =>
       s.byFamiliarReaction?.length
@@ -582,13 +605,18 @@ export function narrationPrompt(context: NarrationContext): PromptParts {
                   'For remaining Hit Dice give the number left and die size from each pool, including zero. Use left, not the original count or player estimates. Answer directly without asking the player to check.',
                 ]
               : []),
-            'Finish a Long Rest to regain all spent Hit Dice. A Short Rest never restores spent dice.',
+            healing.length
+              ? 'Always state how many HP one remaining die would restore, even when spending must wait. Give the exact amount if fixed, otherwise the range. These totals already include Constitution and the missing HP cap. Exhaustion does not reduce them. A completed Short Rest allows spending remaining dice. A Long Rest replenishes spent dice.'
+              : 'Finish a Long Rest to regain all spent Hit Dice. A Short Rest never restores spent dice.',
             ...(restoringDice
               ? []
               : [
-                  'Each die spent plus Constitution modifier restores HP (minimum 1, capped at missing HP). When asked about spending now, start with Yes or No according to canSpendNow and give the current reason in plain language.',
+                  fixedHealing
+                    ? 'Every roll fills the missing HP. Give only the exact amount healed. No arithmetic or other healing figure.'
+                    : 'Each die spent plus Constitution modifier restores HP (minimum 1, capped at missing HP).',
+                  'When asked about spending now, start with Yes or No according to canSpendNow and give the current reason in plain language.',
                   combat
-                    ? 'You cannot spend Hit Dice during combat. Give that reason only. Never guess about prior rests. After combat, finishing a Short Rest permits spending remaining dice.'
+                    ? 'You cannot spend Hit Dice during combat. Never guess about prior rests. After combat, finishing a Short Rest permits spending remaining dice.'
                     : 'Start a Short Rest while alive with positive current HP, even at full health. Use Rest. Only after the uninterrupted hour or Prayer of Healing can you spend remaining dice individually to heal.',
                 ]),
           ]
@@ -634,7 +662,8 @@ export function narrationPrompt(context: NarrationContext): PromptParts {
           ...(dice
             ? {
                 hitDice: pool?.dice,
-                constitutionModifier: pool?.constitution,
+                ...(healing.length ? { healingFromOneDie: healing } : {}),
+                constitutionModifier: fixedHealing ? undefined : pool?.constitution,
                 missingHP: pool?.missing,
                 canSpendNow: cannotSpend === undefined,
                 currentSpendingDecision:
