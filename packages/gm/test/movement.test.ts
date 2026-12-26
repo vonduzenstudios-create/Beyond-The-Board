@@ -176,6 +176,7 @@ it('routes familiar and recovery questions to the referee without taking an acti
   for (const question of [
     'What can I hear through my owl?',
     'How many Hit Dice can I spend?',
+    'Aldric, how many Hit Dice do I have left? Can I spend one now?',
     'Can my familiar deliver a Touch spell?',
     'How does Exhaustion affect my speed?',
   ]) {
@@ -184,7 +185,12 @@ it('routes familiar and recovery questions to the referee without taking an acti
   }
   expect(isExtendedQuestion('Are you exhausted?', 'owl')).toBe(false);
   expect(isExtendedQuestion('Can I rest? I spend a Hit Die.')).toBe(false);
+  expect(isExtendedQuestion('How many Hit Dice are left? I spend one now.')).toBe(false);
+  expect(isExtendedQuestion('How many Hit Dice are left? Can I spend one? I attack.')).toBe(false);
   expect(isCombatQuestion('I cast Cure Wounds through my owl.')).toBe(false);
+  expect(isCombatQuestion('How many Hit Dice are left? I spend one now.')).toBe(false);
+  expect(isCombatQuestion('Can I attack? Can I spend one now?')).toBe(false);
+  expect(isCombatQuestion('How many Hit Dice are left? Can I spend one? I attack.')).toBe(false);
 });
 it('keeps overlapping familiar and fatigue questions on their projected rules path', () => {
   for (const question of [

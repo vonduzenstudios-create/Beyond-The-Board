@@ -1288,6 +1288,69 @@ describe('running the table with the live provider prompts, offline', () => {
     expect(t.metrics.slice(start).map((m) => m.stage)).toEqual(['narration']);
   });
 
+  it('uses only the asking hero’s remaining Hit Dice during combat without offering rest', async () => {
+    const t = play();
+    const id = startFight(t);
+    const before = structuredClone(t.state.encounter);
+    const { narration } = await ask(
+      t,
+      'Aldric, how many Hit Dice do I have left? Can I spend one now?',
+    );
+    const state = t.state;
+    const world = t.session.world;
+    const all = realContent();
+    const content = { ...all, creatures: new Map([...all.creatures, ...world.content.creatures]) };
+    const record = state.adjudications[narration.adjudicationId]!;
+    const project = (used: number[], text = record.text, targetIds: string[] = []) => {
+      const actor = {
+        ...state.creatures[id]!,
+        templateId: 'demo-wizard-3',
+        hitDiceUsed: used,
+        expended: { spellSlots: {}, uses: {}, hitPointsLost: 6 },
+      };
+      return adjudicationContext(
+        { ...world, content },
+        {
+          ...state,
+          creatures: { ...state.creatures, [id]: actor },
+        },
+        { ...record, text, targetIds },
+        1,
+        'C',
+      ).context.scene.combat!;
+    };
+    const prompt = (used: number[], text = record.text) =>
+      narrationPrompt({
+        ...narration,
+        intent: { ...narration.intent, text },
+        scene: { ...narration.scene, combat: project(used, text) },
+      });
+    expect(JSON.parse(prompt([6]).turn) as unknown).toMatchObject({
+      inCombat: true,
+      hitDice: [{ die: 6, left: 2 }],
+      missingHP: 6,
+      constitutionModifier: 2,
+      currentSpendingDecision: expect.stringContaining('combat'),
+    });
+    expect(prompt([6]).turn).not.toMatch(/preparation|brute|spellSlots|demo-wizard/);
+    expect(JSON.parse(prompt([6, 6, 6]).turn) as unknown).toHaveProperty('hitDice.0.left', 0);
+    for (const line of [
+      'How do I get back my Hit Dice?',
+      'Do I regain all my Hit Dice on a Short Rest?',
+      'How can I get my Hit Point Dice back?',
+    ]) {
+      const refill = prompt([6, 6, 6], line);
+      expect(refill.instructions).toContain('Short Rest never restores spent dice');
+      expect(refill.instructions).not.toMatch(/uninterrupted hour|Prayer of Healing/);
+    }
+    expect(prompt([6], 'How much can I heal with my Hit Dice?').instructions).toContain(
+      'Constitution',
+    );
+    expect(project([6], 'How does Exhaustion affect damage?')).not.toHaveProperty('recovery');
+    expect(project([6], 'How many Hit Dice are left?', ['porter'])).not.toHaveProperty('recovery');
+    expect(t.state.encounter).toEqual(before);
+  });
+
   it('explains a spent Touch Reaction only for the controlled familiar until its own turn', async () => {
     const t = play();
     const owner = startFight(t);

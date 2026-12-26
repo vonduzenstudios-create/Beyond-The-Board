@@ -499,7 +499,11 @@ export function narrationPrompt(context: NarrationContext): PromptParts {
     const spirit = combat?.yourFamiliar;
     const recovery = casting?.camp?.recovery;
     const fatigue = /\bexhaust(?:ion|ed)\b/i.test(intent.text);
-    const dice = /\b(?:hit (?:point )?(?:die|dice)|short rest)\b/i.test(intent.text);
+    const dice = combatTerms.hitDice.test(intent.text) || /\bshort rest\b/i.test(intent.text);
+    const restoringDice =
+      combatTerms.hitDice.test(intent.text) &&
+      /\b(?:regain|restore|recover|replenish|refill|reset|back)\b/i.test(intent.text) &&
+      !/\b(?:heal|healing|hp|hit points?|spend|use|roll)\b/i.test(intent.text);
     const touch =
       combatTerms.link.test(intent.text) &&
       /\b(?:touch|deliver|reaction|cast|mage armor|cure wounds|guidance|resistance)\b/i.test(
@@ -517,6 +521,7 @@ export function narrationPrompt(context: NarrationContext): PromptParts {
         intent.text,
       );
     const exhaustion = combat?.exhaustion ?? recovery?.exhaustion;
+    const pool = combat?.recovery ?? recovery;
     const restStep = !recovery
       ? 'Cannot rest now.'
       : recovery.short === 'spending'
@@ -565,7 +570,20 @@ export function narrationPrompt(context: NarrationContext): PromptParts {
         : []),
       ...(dice
         ? [
-            'A Short Rest requires at least 1 HP and one uninterrupted hour between fights. Rest is the control. A completed Short Rest or Prayer of Healing lets you spend Hit Dice individually. Always obey the current spending decision when asked about spending now. Each die plus Constitution modifier restores HP (minimum 1, capped at missing HP). A Long Rest restores all Hit Dice.',
+            ...(pool
+              ? [
+                  'For remaining Hit Dice give the number left and die size from each pool, including zero. Use left, not the original count or player estimates. Answer directly without asking the player to check.',
+                ]
+              : []),
+            'Finish a Long Rest to regain all spent Hit Dice. A Short Rest never restores spent dice.',
+            ...(restoringDice
+              ? []
+              : [
+                  'Each die spent plus Constitution modifier restores HP (minimum 1, capped at missing HP).',
+                  combat
+                    ? 'You cannot spend Hit Dice during combat. Give that reason only. Never guess about prior rests. After combat, finishing a Short Rest permits spending remaining dice.'
+                    : 'A Short Rest requires at least 1 HP and one uninterrupted hour between fights. Use Rest. A completed Short Rest or Prayer of Healing lets you spend remaining dice individually. Follow the current spending decision silently.',
+                ]),
           ]
         : []),
       ...(sight
@@ -608,11 +626,12 @@ export function narrationPrompt(context: NarrationContext): PromptParts {
             : {}),
           ...(dice
             ? {
-                hitDice: recovery?.dice,
-                constitutionModifier: recovery?.constitution,
-                missingHP: recovery?.missing,
-                currentSpendingDecision:
-                  !recovery?.missing && recovery
+                hitDice: pool?.dice,
+                constitutionModifier: pool?.constitution,
+                missingHP: pool?.missing,
+                currentSpendingDecision: combat
+                  ? 'No spending in combat. You cannot rest now.'
+                  : !recovery?.missing && recovery
                     ? 'Already at full HP. No healing needed.'
                     : restStep,
               }

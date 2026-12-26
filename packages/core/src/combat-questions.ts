@@ -24,6 +24,7 @@ export function mentionsFamiliar(text: string, form?: string): boolean {
 
 /** Single vocabulary for the client, referee routing and SRD reference selection. */
 export const combatTerms = {
+  hitDice: /\bhit (?:point )?(?:die|dice)\b/i,
   recovery: /\b(?:exhaustion|exhausted|short rest|hit (?:point )?(?:die|dice))\b/i,
   link: new RegExp(
     String.raw`\b(?:touch spells?|shar(?:e|ed|ing) senses|(?:through|via) ${mySpirit}|${mySpirit}(?:'s|’s)? (?:see|hear|senses|eyes|ears|deliver|cast|touch|(?:(?:get|regain|recover|spend|use|have|still have) (?:its |a |the )?)?reaction|blindsight|darkvision))\b`,
@@ -151,6 +152,15 @@ function asksAboutCombat(part: string): boolean {
   );
 }
 
+// A pronoun can refer to the dice just mentioned. Accept only the question,
+// never "I spend one" or a new order after it.
+function hitDieFollowUp(first: string, next: string): boolean {
+  return (
+    combatTerms.hitDice.test(first) &&
+    /^(?:can|could|may) i (?:spend|use|roll) (?:one|it|them)(?: now| right now| yet)?$/.test(next)
+  );
+}
+
 /** Only whole questions are safe for a consequence-free answer. "Can I attack if
  * I move?" stays hypothetical. A fresh declaration must reach the ordinary GM path. */
 export function isCombatQuestion(text: string): boolean {
@@ -176,6 +186,7 @@ export function isCombatQuestion(text: string): boolean {
     parts.every(
       (part, i) =>
         asksAboutCombat(part) ||
+        (i === 1 && hitDieFollowUp(parts[0]!, part)) ||
         (i > 0 &&
           /^(?:which target|which one|who can it target|why|why not|how many (?:d20s|dice) do i roll)$/.test(
             part,
@@ -217,6 +228,7 @@ export function isExtendedQuestion(text: string, familiarForm?: string): boolean
     !!familiarForm &&
     (addressedToGM.test(text.trim().toLowerCase()) || !/\b(?:you|your|yours)\b/.test(line)) &&
     mentionsFamiliar(line, familiarForm);
+  const [first, followUp, ...more] = line.replace(/\?$/, '').split(/\?\s*/);
   return (
     (startsQuestion.test(line) || /^where(?:'s| is| can) /.test(line)) &&
     (ownForm ||
@@ -230,6 +242,7 @@ export function isExtendedQuestion(text: string, familiarForm?: string): boolean
       !/(?:\b(?:then|and) |,\s*)(?:cast|use|send|dismiss|recall|move|attack|begin|finish|cancel|resume)\b/.test(
         line,
       )) &&
-    !/[?!.;]\s*\w/.test(line)
+    (!/[?!.;]\s*\w/.test(line) ||
+      (!!followUp && !more.length && !/[!.;]/.test(line) && hitDieFollowUp(first!, followUp)))
   );
 }
