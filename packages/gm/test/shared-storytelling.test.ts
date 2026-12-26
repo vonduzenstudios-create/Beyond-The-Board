@@ -1,6 +1,6 @@
 import { loadContent, type ContentBundle } from '@btb/content';
 import { knowledgeRawContent } from '@btb/content/testing';
-import { createSaveFile, restoreSession } from '@btb/session';
+import { CHRONICLE_KEPT, createSaveFile, restoreSession } from '@btb/session';
 import { describe, expect, it } from 'vitest';
 import { conversationMemory, knownThings } from '../src/context';
 import {
@@ -123,6 +123,18 @@ describe('shared storytelling: audience, character knowledge and world state (AD
     expect(last.narration.playerStatements).toHaveLength(12);
     expect(last.narration.playerStatementsIncomplete).toBeUndefined();
     expect(earlier('Call me Ash.').playerStatementsIncomplete).toBeUndefined();
+    // A promise to the keeper can fall out of the shared chronicle even
+    // when only one statement to that keeper remains in view.
+    const unrelated = state.chronicle.find(
+      (e) => e.conversation?.said === 'I promised you a key.',
+    )!;
+    const retained = Array.from({ length: CHRONICLE_KEPT - 1 }, () => unrelated);
+    const full = conversationMemory({ ...state, chronicle: [...retained, entry] }, record);
+    expect(full).toEqual({ playerStatements: ['Call me Ash.'], playerStatementsIncomplete: true });
+    expect(conversationMemory({ ...state, chronicle: retained }, record)).toEqual({});
+    expect(conversationMemory({ ...state, chronicle: [...retained, unrelated] }, record)).toEqual({
+      playerStatementsIncomplete: true,
+    });
     const limited = earlier('I promised you a ring.');
     expect(limited.playerStatementsIncomplete).toBe(true);
     expect(limited.playerStatements).toHaveLength(12);

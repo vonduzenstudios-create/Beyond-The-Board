@@ -89,7 +89,7 @@ export {
   type Observer,
   type RoomDescription,
 } from './rooms';
-export { TRANSCRIPT_KEPT, type TranscriptEntry } from './state';
+export { CHRONICLE_KEPT, TRANSCRIPT_KEPT, type TranscriptEntry } from './state';
 export { effectiveSettings } from './adjudication/common';
 export { MAX_ATTEMPTS_PER_STAGE } from './handlers/gm-stage';
 export { PROBLEM_LABELS } from './handlers/gm-stage';

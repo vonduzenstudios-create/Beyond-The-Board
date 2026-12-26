@@ -61,6 +61,7 @@ import {
   isCreatureVisibleToParty,
   isObjectVisibleToParty,
   visiblePossessions,
+  CHRONICLE_KEPT,
   knowledgeOf,
   objectRegionIds,
   presenceKey,
@@ -451,7 +452,7 @@ export interface AdjudicationContext {
   readonly recent: readonly Exchange[];
   /** Player claims to this listener, never an independent source of world facts. */
   readonly playerStatements?: readonly string[];
-  /** A distinct statement from this conversation exceeded the recall limit. */
+  /** Earlier statements may have fallen outside the retained history. */
   readonly playerStatementsIncomplete?: true;
   /**
    * Present on a retry: why this stage's earlier answers were rejected, with legal alternatives.
@@ -497,7 +498,9 @@ const RECENT_KEPT = 6;
 export function conversationMemory(state: SessionState, current: AdjudicationRecord) {
   if (current.intentType !== 'talk' || current.targetIds.length !== 1) return {};
   const statements: string[] = [];
-  let incomplete = false;
+  // Narrations share a rolling chronicle. Once full, even a listener
+  // with a single retained introduction may have heard an older promise.
+  let incomplete = state.chronicle.length >= CHRONICLE_KEPT;
   let remaining = 1800;
   for (let i = state.chronicle.length - 1; i >= 0; i--) {
     const entry = state.chronicle[i]!;
