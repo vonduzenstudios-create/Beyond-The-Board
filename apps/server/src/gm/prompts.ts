@@ -327,6 +327,25 @@ function currentTurn(facts: object, intent: object): string {
   return JSON.stringify({ ...facts, intent });
 }
 
+/** SRD 5.2.1 pp. 22, 187. A pool can be nonempty long before it can be spent. */
+function hitDieSpendingBlock(
+  inCombat: boolean,
+  camp: NonNullable<NarrationContext['scene']['casting']>['camp'],
+): string | undefined {
+  if (inCombat) return 'No spending in combat. You cannot rest now.';
+  const recovery = camp?.recovery;
+  if (!recovery) return 'Cannot rest now.';
+  if (!recovery.missing) return 'No spending, already at full HP.';
+  if (!recovery.dice.some((d) => d.left)) return 'No dice left. Finish a Long Rest to regain them.';
+  if (recovery.short === 'resting')
+    return 'The hour is still in progress. Wait for it to end and confirm with Finish Short Rest.';
+  // A qualifying interruption grants Short Rest benefits even while the
+  // resumed Long Rest is pending. Recover uses the same spending window.
+  if (recovery.short === 'spending') return undefined;
+  if (camp.pending) return 'No spending during this Long Rest. No Short Rest benefits are active.';
+  return 'First begin and finish a Short Rest.';
+}
+
 /** Keep the immediate task beside the turn. Only narration-safe data may select a cue. */
 function delivery(context: NarrationContext): string | undefined {
   const { intent, scene } = context;
@@ -499,7 +518,11 @@ export function narrationPrompt(context: NarrationContext): PromptParts {
     const spirit = combat?.yourFamiliar;
     const recovery = casting?.camp?.recovery;
     const fatigue = /\bexhaust(?:ion|ed)\b/i.test(intent.text);
-    const dice = /\b(?:hit (?:point )?(?:die|dice)|short rest)\b/i.test(intent.text);
+    const dice = combatTerms.hitDice.test(intent.text) || /\bshort rest\b/i.test(intent.text);
+    const restoringDice =
+      combatTerms.hitDice.test(intent.text) &&
+      /\b(?:regain|restore|recover|replenish|refill|reset|back)\b/i.test(intent.text) &&
+      !/\b(?:heal|healing|hp|hit points?|spend|use|roll)\b/i.test(intent.text);
     const touch =
       combatTerms.link.test(intent.text) &&
       /\b(?:touch|deliver|reaction|cast|mage armor|cure wounds|guidance|resistance)\b/i.test(
@@ -517,19 +540,8 @@ export function narrationPrompt(context: NarrationContext): PromptParts {
         intent.text,
       );
     const exhaustion = combat?.exhaustion ?? recovery?.exhaustion;
-    const restStep = !recovery
-      ? 'Cannot rest now.'
-      : recovery.short === 'spending'
-        ? !recovery.missing
-          ? 'No spending, already at full HP.'
-          : recovery.dice.some((d) => d.left)
-            ? 'Spend one Hit Die now, or choose Done with Hit Dice.'
-            : 'No dice left. Choose Done with Hit Dice.'
-        : recovery.short === 'resting'
-          ? 'No spending yet. Confirm the uninterrupted hour with Finish Short Rest.'
-          : casting?.camp?.pending
-            ? 'No spending during this Long Rest.'
-            : 'No spending now. First begin and finish a Short Rest.';
+    const pool = combat?.recovery ?? recovery;
+    const cannotSpend = dice ? hitDieSpendingBlock(!!combat, casting?.camp) : undefined;
     const spells = combat?.turn?.spells?.flatMap((s) =>
       s.byFamiliarReaction?.length
         ? [
@@ -565,7 +577,20 @@ export function narrationPrompt(context: NarrationContext): PromptParts {
         : []),
       ...(dice
         ? [
-            'A Short Rest requires at least 1 HP and one uninterrupted hour between fights. Rest is the control. A completed Short Rest or Prayer of Healing lets you spend Hit Dice individually. Always obey the current spending decision when asked about spending now. Each die plus Constitution modifier restores HP (minimum 1, capped at missing HP). A Long Rest restores all Hit Dice.',
+            ...(pool
+              ? [
+                  'For remaining Hit Dice give the number left and die size from each pool, including zero. Use left, not the original count or player estimates. Answer directly without asking the player to check.',
+                ]
+              : []),
+            'Finish a Long Rest to regain all spent Hit Dice. A Short Rest never restores spent dice.',
+            ...(restoringDice
+              ? []
+              : [
+                  'Each die spent plus Constitution modifier restores HP (minimum 1, capped at missing HP). When asked about spending now, start with Yes or No according to canSpendNow and give the current reason in plain language.',
+                  combat
+                    ? 'You cannot spend Hit Dice during combat. Give that reason only. Never guess about prior rests. After combat, finishing a Short Rest permits spending remaining dice.'
+                    : 'Start a Short Rest while alive with positive current HP, even at full health. Use Rest. Only after the uninterrupted hour or Prayer of Healing can you spend remaining dice individually to heal.',
+                ]),
           ]
         : []),
       ...(sight
@@ -608,13 +633,15 @@ export function narrationPrompt(context: NarrationContext): PromptParts {
             : {}),
           ...(dice
             ? {
-                hitDice: recovery?.dice,
-                constitutionModifier: recovery?.constitution,
-                missingHP: recovery?.missing,
+                hitDice: pool?.dice,
+                constitutionModifier: pool?.constitution,
+                missingHP: pool?.missing,
+                canSpendNow: cannotSpend === undefined,
                 currentSpendingDecision:
-                  !recovery?.missing && recovery
-                    ? 'Already at full HP. No healing needed.'
-                    : restStep,
+                  cannotSpend ??
+                  (casting?.camp?.pending
+                    ? 'The completed hour granted Short Rest benefits. Spend a die now while the resumed Long Rest is pending.'
+                    : 'Spend one Hit Die now, or choose Done with Hit Dice.'),
               }
             : {}),
           ...(sight || touch

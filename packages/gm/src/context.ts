@@ -35,6 +35,7 @@ import {
   type ToolProficiency,
 } from '@btb/rules';
 import {
+  campFor,
   companionFor,
   authoredDc,
   availableInteractions,
@@ -728,6 +729,14 @@ export function combatScene(world: SessionWorld, state: SessionState, record: Ad
   const acting = turn?.creatureId === actorId && turn.yours && !view.roll;
   const usedSneak = state.encounter?.turn?.sneakUsed?.includes(actorId);
   const spirit = companionFor(world, state, actor);
+  const rulesQuestion =
+    record.intentType === 'talk' && !record.targetIds.length && isCombatQuestion(record.text);
+  // SRD 5.2.1 pp. 22, 25, 187. Initiative blocks resting, not checking the
+  // acting character’s remaining dice. Keep preparation and other sheets out.
+  const recovery =
+    rulesQuestion && (combatTerms.hitDice.test(record.text) || /\bshort rest\b/i.test(record.text))
+      ? campFor(world, actor)?.recovery
+      : undefined;
   const sickness =
     state.encounter?.effects?.flatMap((e) =>
       e.source === 'ray-of-sickness' && e.creatureId === actorId && labels.has(e.targetId)
@@ -772,9 +781,18 @@ export function combatScene(world: SessionWorld, state: SessionState, record: Ad
   return {
     combat: {
       round: view.round,
+      ...(recovery
+        ? {
+            recovery: {
+              dice: recovery.dice,
+              constitution: recovery.constitution,
+              missing: recovery.missing,
+            },
+          }
+        : {}),
       ...(combatTerms.recovery.test(record.text) ? { exhaustion: actor.exhaustion ?? 0 } : {}),
       ...(record.combatChoice ? { declaredAction: record.combatChoice } : {}),
-      ...(record.intentType === 'talk' && !record.targetIds.length && isCombatQuestion(record.text)
+      ...(rulesQuestion
         ? { reference: combatReference(record.text, spirit?.turn, spirit?.familiar.form) }
         : {}),
       ...(yourAttack ? { yourAttack } : {}),
