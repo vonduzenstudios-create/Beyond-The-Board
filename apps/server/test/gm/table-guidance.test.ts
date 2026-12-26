@@ -162,6 +162,10 @@ describe('running the table with the live provider prompts, offline', () => {
     expect(proposal.turn).not.toContain('same method and immediate purpose');
     expect(proposal.turn).not.toContain('roomMethods');
     expect(proposal.turn).toContain('"proposedTactic":true');
+    expect(narrationPrompt(narration).turn).not.toContain('quiet-bell');
+  });
+
+  it('asks the speaker for one tentative reaction without adding a setting', async () => {
     for (const text of [
       'Porter, could a bell distract them without anyone getting hurt?',
       'Would some music calm them without a fight?',
@@ -190,10 +194,11 @@ describe('running the table with the live provider prompts, offline', () => {
       expect(reply.instructions).toContain('only the target');
       expect(reply.turn).toContain('Leave the player');
       expect(reply.turn).not.toContain('they could notice');
+      expect(reply.instructions).toContain('No second possibility');
+      expect(reply.turn).toContain('no information about their surroundings');
       expect(reply.turn).not.toContain('Start with the verb');
       expect(reply.instructions).not.toContain('Begin the quote directly with an action verb');
     }
-    expect(narrationPrompt(narration).turn).not.toContain('quiet-bell');
   });
 
   it('evaluates a temporary result from the present room without reciting an unrelated memory', async () => {
