@@ -1325,13 +1325,14 @@ describe('running the table with the live provider prompts, offline', () => {
         intent: { ...narration.intent, text },
         scene: { ...narration.scene, combat: project(used, text) },
       });
-    expect(JSON.parse(prompt([6]).turn) as unknown).toMatchObject({
+    const facts = JSON.parse(prompt([6]).turn) as unknown;
+    expect(facts).toMatchObject({
       inCombat: true,
       hitDice: [{ die: 6, left: 2 }],
       missingHP: 6,
       constitutionModifier: 2,
-      currentSpendingDecision: expect.stringContaining('combat'),
     });
+    expect(facts).toHaveProperty('currentSpendingDecision', expect.stringContaining('combat'));
     expect(prompt([6]).turn).not.toMatch(/preparation|brute|spellSlots|demo-wizard/);
     expect(JSON.parse(prompt([6, 6, 6]).turn) as unknown).toHaveProperty('hitDice.0.left', 0);
     for (const line of [
