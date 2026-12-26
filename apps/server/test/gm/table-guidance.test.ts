@@ -1138,6 +1138,59 @@ describe('running the table with the live provider prompts, offline', () => {
     expect(aimed.turn).toContain('legalAttacks');
   });
 
+  it('keeps distant shots legal and explains close interference before and after aiming', async () => {
+    const t = play();
+    startFight(t);
+    const { narration } = await ask(t, 'Can I shoot the farther foe with Steady Aim?');
+    const combat = narration.scene.combat!;
+    const enemy = combat.combatants.find((c) => c.side === 'foes')!;
+    const shot = (aimed: boolean, near: boolean, reachable = true) => {
+      const data = narrationPrompt({
+        ...narration,
+        scene: {
+          ...narration.scene,
+          combat: {
+            ...combat,
+            combatants: [
+              {
+                ...enemy,
+                name: 'Wolf',
+                distanceFeet: 5,
+                imposesRangedDisadvantage: near,
+                inReachOf: [],
+              },
+              {
+                ...enemy,
+                name: 'Archer',
+                distanceFeet: 30,
+                inReachOf: reachable ? ['Shortbow'] : [],
+              },
+            ],
+            turn: {
+              ...combat.turn!,
+              canSteadyAim: !aimed,
+              ...(aimed ? { steadyAim: 'ACTIVE' } : {}),
+            },
+            attacks: [{ name: 'Shortbow', type: 'ranged' }],
+          },
+        },
+      });
+      const result = JSON.parse(data.turn) as {
+        steadyAimRuling?: { rangedRoll?: string };
+        aimedAttack?: { rangedRoll?: string };
+      };
+      return (aimed ? result.aimedAttack : result.steadyAimRuling)!.rangedRoll;
+    };
+    for (const aimed of [false, true]) {
+      expect(shot(aimed, true)).toMatch(
+        /legal with a bow.*Wolf.*Disadvantage.*another target.*cancels.*one d20/,
+      );
+      expect(shot(aimed, false)).toMatch(/TWO d20s and keep the higher.*Disadvantage/);
+      expect(shot(aimed, false)).not.toContain('Wolf');
+      expect(shot(aimed, true, false)).toBeUndefined();
+    }
+  });
+
   it('answers before and after Dash from the projected fight, without rolling or spending the turn', async () => {
     const t = play();
     const characterId = startFight(t);

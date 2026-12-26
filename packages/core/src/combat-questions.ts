@@ -123,7 +123,10 @@ function asksAboutCombat(part: string): boolean {
     /^(?:if i (?:use|take)|i (?:used|took)) steady aim(?: now)?,? (?:can|could|which|what|who|whom|will|would|does|do|how)\b/.test(
       question,
     );
-  if (!startsQuestion.test(question) && !leaving && !aiming) return false;
+  const shot =
+    /^if i shoot\b[^,]*, (?:can|could|will|would|do|does|how)\b/.test(question) &&
+    !/\b(?:then|and) (?:attack|shoot|cast|use|move)\b/.test(question);
+  if (!startsQuestion.test(question) && !leaving && !aiming && !shot) return false;
   if (!addressedToGM.test(part) && /\b(?:you|your|yours)\b/.test(question)) return false;
   if (/\b(?:talk|speak) (?:with|to)\b|\b(?:ask|call) for help\b/.test(question)) return false;
   if (spiritAct.test(question)) return true;
@@ -168,7 +171,10 @@ export function isCombatQuestion(text: string): boolean {
     parts.every(
       (part, i) =>
         asksAboutCombat(part) ||
-        (i > 0 && /^(?:which target|which one|who can it target)$/.test(part)),
+        (i > 0 &&
+          /^(?:which target|which one|who can it target|why|why not|how many (?:d20s|dice) do i roll)$/.test(
+            part,
+          )),
     )
   );
 }
