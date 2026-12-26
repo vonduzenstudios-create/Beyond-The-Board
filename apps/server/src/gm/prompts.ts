@@ -600,14 +600,14 @@ export function narrationPrompt(context: NarrationContext): PromptParts {
                   'If asked what is said or heard, answer only what the character knows in the fiction. No particular words or sounds are confirmed. Never mention a source, record, log, file, prompt, instructions, missing information or format. If linked, distinguish being in earshot from hearing actual words.',
                 ]
               : []),
-            'Share senses is a feature of Find Familiar. It costs no slot and never requires casting another spell. You keep your own sight and hearing. Within 100 feet, spend your Bonus Action to see and hear through your familiar including special senses.',
+            'Share senses is a feature of Find Familiar. It costs no spell slot and does not prevent casting. You keep your own sight and hearing. Your familiar must be within 100 feet of you. Its special senses use their own ranges from its position.',
             combat
               ? 'The link lasts until the start of your next turn.'
               : 'Between fights use Share senses under Spells. In exploration the link ends when you take another substantive action.',
             linked?.active
-              ? 'You are already sharing senses. Describe only listed visible figures and distances when asked. Earshot means potential hearing only. There is no confirmed sound, speech or silence. The region belongs to the familiar only.'
+              ? 'You are already sharing senses. You already spent the Bonus Action. No further action or cost to maintain the link. Describe only listed visible figures and distances when asked. Earshot means potential hearing only. There is no confirmed sound, speech or silence. The region belongs to the familiar only.'
               : linked?.available
-                ? 'You are not sharing senses yet. Share senses is available now. No current view.'
+                ? 'You are not sharing senses yet. Share senses is available now for a Bonus Action. No current view.'
                 : 'You are not sharing senses and cannot start now. No current view. Do not suggest spending a Bonus Action now.',
           ]
         : []),
@@ -618,7 +618,7 @@ export function narrationPrompt(context: NarrationContext): PromptParts {
                   'This IS the familiar’s turn. Its Reaction has already returned. Confirm that first, then explain why the caster must wait for their own turn. The caster is waiting for their turn. Give that reason only. Do not mention a list or menu.',
                 ]
               : []),
-            'When asked about delivering a Touch spell, include the cost of the familiar’s Reaction. You cast and pay the usual cost. Your familiar must be within 100 feet of you, touch the recipient and spend its own Reaction as you cast. It refreshes at the start of its own turn. No sense sharing required. Only currently listed spells and recipients are available now. If available, add “through my familiar” to your declaration.',
+            'When asked about delivering a Touch spell, include the cost of the familiar’s Reaction. You cast and pay the usual cost. Your familiar must touch the recipient and spend its own Reaction as you cast. The 100-foot limit is between you and your familiar only. Its Reaction refreshes at the start of its own turn. No sense sharing required. Only currently listed spells and recipients are available now. Say “your familiar”. Only when asked what to type, quote a legal example ending in “through my familiar”.',
           ]
         : []),
     ];
@@ -652,7 +652,22 @@ export function narrationPrompt(context: NarrationContext): PromptParts {
                       present: !!spirit || !!companion?.entityId,
                       feet: companion?.feet,
                       within100Feet: spirit?.withinTelepathy ?? (companion?.feet ?? 101) <= 100,
-                      ...(sight ? { senses: linked } : {}),
+                      // The status above is definitive. In particular a link
+                      // already in use cannot also be started a second time.
+                      ...(sight && linked
+                        ? {
+                            senses: {
+                              special: linked.special,
+                              ...(linked.active
+                                ? {
+                                    region: linked.region,
+                                    sight: linked.canSee ? linked.visible : 'Cannot see.',
+                                    withinEarshot: linked.canHear ? linked.earshot : 'Cannot hear.',
+                                  }
+                                : {}),
+                            },
+                          }
+                        : {}),
                       ...(touch && spirit
                         ? {
                             familiarTurnNow: spirit.takingTurnNow,

@@ -1474,6 +1474,65 @@ describe('running the table with the live provider prompts, offline', () => {
     expect(far.turn).not.toContain('"reaction":"spent"');
     expect(ownTurn.turn).toContain('cannot cast for you');
     expect(show(used).turn).not.toContain('brute-1');
+    expect(show(used).instructions).toContain('Only when asked what to type');
+  });
+
+  it('describes the current link without quoting controls or treating earshot as speech', async () => {
+    const t = play();
+    startFight(t);
+    const { narration } = await ask(t, 'Can I still see through my bat and when does that stop?');
+    const prompt = (active: boolean, available: boolean, canSee = true, canHear = true) =>
+      narrationPrompt({
+        ...narration,
+        scene: {
+          ...narration.scene,
+          combat: {
+            ...narration.scene.combat!,
+            yourFamiliar: {
+              name: 'bat',
+              form: 'bat',
+              takingTurnNow: false,
+              disengaged: false,
+              openDirections: [],
+              movementFeet: 30,
+              helpTargets: [],
+              withinTelepathy: true,
+              reactionReady: false,
+              reactionSpent: true,
+              senses: {
+                special: 'Blindsight 60 ft',
+                active,
+                available,
+                canSee,
+                canHear,
+                visible: ['Porter · 5 ft'],
+                earshot: ['Merchant'],
+                region: 'Hall',
+              },
+            },
+          },
+        },
+      });
+    const active = prompt(true, false);
+    expect(active.instructions).toContain('already sharing');
+    expect(active.instructions).toContain('already spent the Bonus Action');
+    expect(active.instructions).toContain('special senses use their own ranges');
+    expect(active.instructions).not.toContain('spend your Bonus Action');
+    expect(active.instructions).toContain('start of your next turn');
+    expect(active.turn).toContain('Blindsight 60 ft');
+    expect(active.turn).toContain('Porter · 5 ft');
+    expect(active.turn).toContain('Merchant');
+    expect(active.turn).not.toMatch(
+      /"(available|active|canSee|canHear|reaction|familiarTurnNow)":/,
+    );
+    expect(prompt(true, false, false).turn).not.toContain('Porter');
+    expect(prompt(true, false, true, false).turn).not.toContain('Merchant');
+    const waiting = prompt(false, true);
+    expect(waiting.instructions).toContain('available now');
+    expect(waiting.turn).not.toMatch(/Hall|Merchant|Porter/);
+    const blocked = prompt(false, false);
+    expect(blocked.instructions).toContain('cannot start now');
+    expect(blocked.turn).not.toMatch(/Hall|Merchant|Porter/);
   });
 
   it('offers familiar Help only for legal targets while its action remains available', async () => {
