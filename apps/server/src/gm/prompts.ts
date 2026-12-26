@@ -515,7 +515,7 @@ function personalReaction(line: string) {
     )
   )
     return 'Acknowledge the feeling or intention alone. Say whether you understand it in a few words. No explanation, assumed decision, added motive or consequence. Leave out the person or thing it concerns.';
-  return 'Only the player’s actual words can inform your response. End with a statement of six words or fewer. No surrounding sights or sounds. No assumptions about another person’s appearance, character, past, feelings or skills. No new people, no new plan or commitment.';
+  return 'Only the player’s words support this detail. Reflect their one detail back to them in your own voice using only nouns from their statement. End with a statement addressed to “you” or “your”, then stop. No interpretations, extra observations or conclusions. No surrounding sights or sounds, appearance, distance or skill. No new people, no new plan or commitment.';
 }
 
 function nameAndPromiseQuestion(text: string) {

@@ -1803,6 +1803,8 @@ describe('running the table with the live provider prompts, offline', () => {
       expect(response.turn).toContain('End with a statement');
       expect(response.instructions).toContain('No commands or questions');
       expect(response.turn).toContain('appearance');
+      expect(response.turn).toContain('only nouns from their statement');
+      expect(response.turn).toContain('No interpretations');
       expect(response.instructions).not.toContain('Assume no prior knowledge');
       expect(response.instructions).toContain('whether you already knew');
       expect(response.instructions).toContain('Stop at the closing quote');
