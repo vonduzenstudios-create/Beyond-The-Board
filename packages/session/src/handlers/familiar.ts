@@ -3,6 +3,9 @@ import { anchorCellAt, canStep, positionForAnchor, type GridCell } from '@btb/sp
 import { applyPending } from '../adjudication/consequences';
 import {
   combatSpeed,
+  clearPath,
+  hasAttackAlly,
+  involvesUnseenFoe,
   continueCombat,
   moveEvent,
   nextTurnEvents,
@@ -90,6 +93,22 @@ function route(
   }
   return path;
 }
+// SRD 5.2.1 Help. Project the same legal targets we accept on the server.
+function helpTargets(world: SessionWorld, state: SessionState, spirit: CreatureRecord) {
+  if (!hasAttackAlly(world, state, spirit.entityId)) return [];
+  return state.encounter!.combatants.flatMap(({ side, fled, creatureId }) => {
+    const foe = state.creatures[creatureId];
+    return side === 'foes' &&
+      !fled &&
+      foe &&
+      isConscious(world, foe) &&
+      !involvesUnseenFoe(world, state, creatureId) &&
+      distanceFeet(creatureFootprint(world, spirit), creatureFootprint(world, foe)) <= 5 &&
+      clearPath(world, state, spirit, foe)
+      ? [creatureId]
+      : [];
+  });
+}
 export function companionFor(
   world: SessionWorld,
   state: SessionState,
@@ -128,6 +147,13 @@ export function companionFor(
           : ''),
     speed,
     turn: active,
+    ...(active &&
+    !turn.actionUsed &&
+    !state.encounter?.roll &&
+    feet <= 100 &&
+    !effectOn(state, spirit.entityId, 'paralyzed')
+      ? { helpTargets: helpTargets(world, state, spirit) }
+      : {}),
     steps: enabled
       ? Object.keys(directions).filter((d) => route(world, state, owner, spirit, d, 5))
       : [],
@@ -214,6 +240,25 @@ export const familiarOrder: CommandDefinition<'FamiliarOrder'> = {
                   },
                 }
               : { disengaged: true }),
+        }),
+      );
+    }
+    if (turn && action === 'help') {
+      const targetId = p.targetId;
+      if (!targetId || !view.helpTargets?.includes(targetId))
+        return deny(
+          'Help needs an unused action, an ally who can attack and a visible foe within 5 ft.',
+        );
+      return accept(
+        activity(state, spirit.entityId, 'uses Help to distract', {
+          cost: 'action',
+          targetId,
+          effect: {
+            kind: 'help',
+            creatureId: spirit.entityId,
+            targetId,
+            round: state.encounter!.round,
+          },
         }),
       );
     }

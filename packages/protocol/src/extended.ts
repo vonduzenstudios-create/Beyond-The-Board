@@ -67,6 +67,7 @@ export const CompanionSchema = z.object({
   feet: z.number().optional(),
   speed: z.number().optional(),
   turn: z.boolean(),
+  helpTargets: z.array(ContentIdSchema).optional(),
   steps: z.array(z.string()),
 });
 export type Companion = z.infer<typeof CompanionSchema>;

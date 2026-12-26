@@ -162,12 +162,14 @@ export function CompanionPanel({
   const send = (
     action: CommandOf<'FamiliarOrder'>['payload']['action'],
     direction?: NonNullable<CommandOf<'FamiliarOrder'>['payload']['direction']>,
+    targetId?: string,
   ) =>
     combat.familiar({
       characterId: c.characterId,
       seq: view.seq,
       action,
       ...(direction ? { direction } : {}),
+      ...(targetId ? { targetId } : {}),
     });
   return (
     <section class="spirit-orders" aria-label="Familiar movement">
@@ -227,6 +229,19 @@ export function CompanionPanel({
                     {a[0]!.toUpperCase() + a.slice(1)}
                   </button>
                 ))}
+              {combat.rows.value.map((row, index) =>
+                c.helpTargets?.includes(row.creatureId) ? (
+                  <button
+                    type="button"
+                    class="chip"
+                    key={row.creatureId}
+                    title={'Distract ' + row.name + ' for the next allied attack'}
+                    onClick={() => send('help', undefined, row.creatureId)}
+                  >
+                    Help · {row.name} · {index + 1}
+                  </button>
+                ) : null,
+              )}
               <button type="button" class="button button--small" onClick={() => send('end')}>
                 End familiar turn
               </button>

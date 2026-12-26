@@ -425,11 +425,13 @@ describe('running the table with the live provider prompts, offline', () => {
         casting: {
           ...scene.casting,
           receivedPrayer: true,
+          camp: { characterId: 'hero-1', hours: 4, rested: true },
           prepared: [{ name: 'Find Familiar', slots: [1], magicInitiate: 'Available once.' }],
         },
       },
     });
     expect(initiate.turn).toContain('You cannot receive another');
+    expect(initiate.turn).toContain('Trance requires 4 hours');
     expect(initiate.turn).toContain('60 minutes using Magic Initiate without a slot');
     expect(initiate.turn).not.toContain('60 minutes using a level 1 slot');
     expect(request('What did I roll for Prayer of Healing?')).toContain('2d8 [1, 8]');
@@ -727,6 +729,7 @@ describe('running the table with the live provider prompts, offline', () => {
       target: scene.combatants.find((c) => c.inReachOf?.includes('Club'))!.name,
       weapon: 'Club',
       hit: true,
+      helpStillActive: false,
       down: true,
     });
     expect(answer.text).toMatch(/took .* down.*used your action/is);
@@ -743,6 +746,68 @@ describe('running the table with the live provider prompts, offline', () => {
     expect(answer.narration.scene.combat?.combatants.some((c) => c.inReachOf)).toBe(false);
   });
 
+  it('projects allied Help on just the distracted foe and excludes the helper’s own attacks', () => {
+    const t = play();
+    const actorId = startFight(t);
+    const id = t.declare('Do I have Advantage on my next attack?', 'talk', [], actorId);
+    const encounter = t.state.encounter!;
+    const targetId = encounter.combatants.find((c) => c.side === 'foes')!.creatureId;
+    const scene = (helper: string) =>
+      adjudicationContext(
+        t.session.world,
+        {
+          ...t.state,
+          encounter: {
+            ...encounter,
+            combatants: [
+              ...encounter.combatants,
+              { creatureId: 'porter', side: 'party', initiative: 1, fled: false },
+            ],
+            effects: [{ kind: 'help', creatureId: helper, targetId, round: encounter.round }],
+          },
+        },
+        t.state.adjudications[id]!,
+        1,
+        'C',
+      ).context.scene.combat!;
+    const assisted = scene('porter').combatants.filter((c) => 'alliedHelp' in c);
+    expect(assisted).toHaveLength(1);
+    expect(assisted[0]).toMatchObject({ side: 'foes', conditions: ['help'] });
+    expect(JSON.stringify(assisted)).toContain('Advantage from Help');
+    expect(scene(actorId).combatants.some((c) => 'alliedHelp' in c)).toBe(false);
+  });
+
+  it('offers familiar Help only for legal targets while its action remains available', async () => {
+    const t = play();
+    startFight(t);
+    const request = (await ask(t, 'Can my owl use Help?')).narration;
+    const combat = request.scene.combat!;
+    const options = (actionUsed: boolean, helpTargets: string[]) =>
+      narrationPrompt({
+        ...request,
+        scene: {
+          ...request.scene,
+          combat: {
+            ...combat,
+            turn: { ...combat.turn!, actorTurn: false, actionUsed },
+            yourFamiliar: {
+              name: 'owl',
+              movementFeet: 55,
+              openDirections: ['east'],
+              takingTurnNow: true,
+              withinTelepathy: true,
+              helpTargets,
+            },
+          },
+        },
+      }).turn;
+    expect(options(false, ['Enemy · 2'])).toContain('Help · Enemy (initiative slot 2)');
+    expect(options(false, ['Enemy · 2'])).toContain('already within 5 feet');
+    expect(options(false, [])).toContain('No legal Help target');
+    expect(options(true, ['Enemy · 2'])).toContain('No action available');
+    expect(options(true, ['Enemy · 2'])).not.toContain('Help · Enemy');
+    expect(options(false, [])).not.toContain('Help ·');
+  });
   it('answers before and after Dash from the projected fight, without rolling or spending the turn', async () => {
     const t = play();
     const characterId = startFight(t);

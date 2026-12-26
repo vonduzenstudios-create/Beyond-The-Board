@@ -4276,6 +4276,73 @@ describe('casting between fights', () => {
     expect(t.state.creatures[id]?.incenseSpent).toBe(1);
     t.rejected(begin(summon), 'not-now');
   });
+  it.each([true, false])(
+    'a familiar distracts for one allied roll or until its next turn, attack = %s',
+    (attack) => {
+      const { t, begin, finish } = setup('wizard', true);
+      t.ok(begin(summon));
+      t.ok(finish());
+      const view = () => t.session.projectFor('host').companions![0]!;
+      const entityId = view().entityId!;
+      const targetId = 'rat-1';
+      startFight(t);
+      t.ok(
+        t.player('host', {
+          type: 'MoveCharacter',
+          payload: { characterId: id, ...turnOf(t, id), destination: { col: 2, row: 3 } },
+        }),
+      );
+      untilTurnOf(t, entityId);
+      expect(view().helpTargets).toEqual([]);
+      t.rejected(order(t, 'help', { targetId }), 'not-now');
+      t.ok(order(t, 'move', { direction: 'east' }));
+      t.rejected(order(t, 'help', { targetId }, 'guest'), 'not-authorized');
+      t.rejected(order(t, 'help', { targetId: id }), 'not-now');
+      expect(view().helpTargets).toContain(targetId);
+      t.ok(order(t, 'help', { targetId }));
+      expect(view().helpTargets).toBeUndefined();
+      t.rejected(order(t, 'help', { targetId }), 'not-now');
+      t.rejected(order(t, 'dodge'), 'not-now');
+      const helped = () =>
+        !!t.state.encounter?.effects?.some(
+          (e) => e.kind === 'help' && e.creatureId === entityId && e.targetId === targetId,
+        );
+      expect(helped()).toBe(true);
+      t.ok(order(t, 'move', { direction: 'southwest', feet: 10 }));
+      t.ok(order(t, 'end'));
+      if (attack) {
+        untilTurnOf(t, 'hero-2');
+        const payload = { characterId: 'hero-2', turnId: t.state.encounter!.turn!.turnId };
+        t.ok(
+          t.player('guest', {
+            type: 'MoveCharacter',
+            payload: { ...payload, destination: { col: 2, row: 1 } },
+          }),
+        );
+        t.ok(
+          t.player('guest', {
+            type: 'CombatAttack',
+            payload: { ...payload, attackId: 'longsword', targetId },
+          }),
+        );
+        expect(t.state.encounter!.roll!.request.edges).toContainEqual(
+          expect.objectContaining({ label: 'Help', effect: 'advantage' }),
+        );
+        rollPending(t, {
+          method: 'manual',
+          dice: [
+            { sides: 20, value: 1 },
+            { sides: 20, value: 1 },
+          ],
+        });
+      } else {
+        expect(helped()).toBe(true);
+        untilTurnOf(t, entityId);
+        expect(view().turn).toBe(true);
+      }
+      expect(helped()).toBe(false);
+    },
+  );
   it('gives the owl its own initiative and movement without giving it a weapon or the owner another action', () => {
     const { t, begin, finish } = setup('wizard', true);
     t.ok(begin(summon));

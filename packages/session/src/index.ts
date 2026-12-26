@@ -64,7 +64,7 @@ export { campFor } from './handlers/rest';
 export { companionFor } from './handlers/familiar';
 export { extendedBook } from './handlers/extended';
 export { encounterView, projectEventFor } from './projection';
-export { attackReaches } from './combat';
+export { attackReaches, helpedAgainst } from './combat';
 export {
   creatureFootprint,
   currentMap,

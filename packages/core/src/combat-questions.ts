@@ -51,6 +51,8 @@ function asksAboutCombat(part: string): boolean {
   const question = part.replace(addressedToGM, '');
   if (
     (/^did /.test(question) && attackResultQuestion.test(question)) ||
+    (addressedToGM.test(part) &&
+      /^did i (?:hit|miss) (?:the |that )?[\p{L}0-9 ·#'-]+$/u.test(question)) ||
     /^(?:who can i hit|which (?:one|foe|enemy) can i hit|can i (?:still )?hit (?:it|them|him|her))(?: from here| again| now)?$/.test(
       question,
     )
@@ -70,6 +72,12 @@ function asksAboutCombat(part: string): boolean {
   if (!startsQuestion.test(question) && !leaving) return false;
   if (!addressedToGM.test(part) && /\b(?:you|your|yours)\b/.test(question)) return false;
   if (/\b(?:talk|speak) (?:with|to)\b|\b(?:ask|call) for help\b/.test(question)) return false;
+  if (
+    /\bmy (?:familiar|owl|bat|cat|frog|hawk|lizard|octopus|rat|raven|spider|weasel) (?:use |take )?(?:the )?(?:help|distract|attack|dash|dodge|disengage)\b/.test(
+      question,
+    )
+  )
+    return true;
   if (/\b(?:ready|help)\b/.test(question)) {
     return (
       combatTerms.ready.test(question) ||
@@ -94,7 +102,21 @@ export function isCombatQuestion(text: string): boolean {
     .split(/[?!;.]+|(?:,|\b(?:and|then))\s+(?=(?:then\s+)?(?:i|we)\b)/)
     .map((part) => part.trim().replace(/^(?:and |then )+/, ''))
     .filter(Boolean);
-  return parts.length > 0 && parts.every(asksAboutCombat);
+  // A description in the past tense is not a new order. Keep short targeting
+  // follow-ups with their question, never with a subsequent attack.
+  if (
+    parts.length > 1 &&
+    /^my (?:familiar|owl) used help$/.test(parts[0]!.replace(addressedToGM, ''))
+  )
+    parts.shift();
+  return (
+    parts.length > 0 &&
+    parts.every(
+      (part, i) =>
+        asksAboutCombat(part) ||
+        (i > 0 && /^(?:which target|which one|who can it target)$/.test(part)),
+    )
+  );
 }
 
 /** A question to the table, never an instruction or dialogue addressed to an NPC. */

@@ -126,10 +126,19 @@ const topics: readonly [RegExp, string, string?][] = [
   ],
 ];
 
-export function combatReference(question: string) {
-  return topics.flatMap(([matches, rule, implementation]) =>
-    matches.test(question)
-      ? [{ source: COMBAT_PROVENANCE, rule, ...(implementation ? { implementation } : {}) }]
-      : [],
-  );
+export function combatReference(question: string, familiarTurn = false) {
+  return topics.flatMap(([matches, rule, implementation]) => {
+    if (!matches.test(question)) return [];
+    // On the spirit’s turn the projected actions and targets are authoritative.
+    // The hero’s generic Help/Dodge availability would preempt those facts.
+    const projected =
+      familiarTurn && (matches === combatTerms.dodge || matches === combatTerms.help);
+    return [
+      {
+        source: COMBAT_PROVENANCE,
+        rule,
+        ...(implementation && !projected ? { implementation } : {}),
+      },
+    ];
+  });
 }
