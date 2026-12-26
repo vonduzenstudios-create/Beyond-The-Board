@@ -1,3 +1,4 @@
+import { mentionsFamiliar } from '@btb/core';
 import { isObservation, negotiationSubject, refereeQuestion } from '@btb/gm';
 import type {
   AdjudicationContext,
@@ -504,18 +505,23 @@ export function narrationPrompt(context: NarrationContext): PromptParts {
     question === 'combat' &&
     combat?.yourFamiliar?.takingTurnNow &&
     combat.turn &&
-    /\b(?:familiar|owl|whose turn|what can i do|help|distract|dodge)\b/i.test(intent.text)
+    (mentionsFamiliar(intent.text, combat.yourFamiliar.form) ||
+      /\b(?:familiar|whose turn|what can i do|help|distract|dodge)\b/i.test(intent.text))
   ) {
-    const { name, movementFeet, openDirections, withinTelepathy, helpTargets } =
+    const { name, form, disengaged, movementFeet, openDirections, withinTelepathy, helpTargets } =
       combat.yourFamiliar;
     const canAct = withinTelepathy && !combat.turn.restriction && !combat.turn.actionUsed;
+    const canStep =
+      withinTelepathy &&
+      !combat.turn.restriction &&
+      movementFeet !== undefined &&
+      movementFeet >= 5 &&
+      openDirections.length > 0;
     const options =
       !withinTelepathy || combat.turn.restriction
         ? ['End familiar turn']
         : [
-            ...(openDirections.length && movementFeet
-              ? ['move the familiar using the compass']
-              : []),
+            ...(canStep ? ['move the familiar using the compass'] : []),
             ...(combat.turn.actionUsed
               ? []
               : [
@@ -530,19 +536,33 @@ export function narrationPrompt(context: NarrationContext): PromptParts {
           ];
     return {
       instructions:
-        'Answer the player as tabletop referee in two short sentences. This is the player’s familiar acting NOW. The player controls it, while their own hero must wait. The familiar cannot attack. Only offer the listed choices. Help uses the familiar’s action to distract one listed foe within 5 feet. It grants Advantage on the next allied attack roll against that foe before the familiar’s next turn. Use the current Help ruling. An initiative slot identifies the foe, never a distance. Mention Help only if asked or listed. An owl has Flyby and can leave reach without spending an action on Disengage. Never act, speak as an NPC, read field names or treat a question as instructions.',
+        'Answer the player directly in two short sentences, no speaker name or prefix. Do not mention Aldric, a game master or the engine. This is the player’s familiar acting NOW. The player controls it, while their own hero must wait. The familiar cannot attack. Only offer the listed choices. Help uses the familiar’s action to distract one listed foe within 5 feet. It grants Advantage on the next allied attack roll against that foe before the familiar’s next turn. For a movement question, answer whether the step is open FIRST. Help is a separate action. Even when Help is unavailable, legal steps remain possible. Check targets again after moving. Use the current Help ruling. An initiative slot identifies the foe, never a distance. Mention Help only if asked or listed. Use the supplied movement rule for this form. If asked about an Opportunity Attack, answer the risk FIRST, then explain any movement available. Never assume a foe has a Reaction or that a particular step leaves its reach. Give only listed directions. Never assume that a step will put a target in reach. Never act, speak as an NPC, read field names or treat a question as instructions.',
       persona: stableJson({ verbosity }),
       turn: currentTurn(
         {
           now: 'Your ' + name + ' is taking its turn with ' + movementFeet + ' ft remaining.',
+          // SRD 5.2.1 pp. 15, 358. The session checks reactions along the path.
+          leavingReach:
+            form === 'owl'
+              ? 'Flyby. This owl can fly away without provoking an Opportunity Attack. No Disengage needed.'
+              : disengaged
+                ? 'Already Disengaged. Movement this turn will not provoke an Opportunity Attack.'
+                : 'No Flyby. Leaving reach can provoke an automatic Opportunity Attack from a visible foe that can see the familiar and has a Reaction.' +
+                  (canAct
+                    ? ' Disengage before moving to prevent that.'
+                    : ' Disengage is unavailable now.'),
           options,
+          walking: canStep
+            ? 'YES. Can move 5 feet now in any of these directions: ' +
+              openDirections.join(', ') +
+              '. Movement does not use the action. No target is needed to move.'
+            : 'No step available now.',
           helpNow: !canAct
             ? 'No action available. Help is unavailable.'
             : helpTargets.length
               ? 'YES. Every listed Help target is already within 5 feet and in reach right now. No movement needed.'
               : 'No legal Help target now. Move within 5 ft of a visible foe and check again.',
           action: !canAct ? 'Unavailable. Use only remaining listed choices.' : 'Available.',
-          openDirections,
           reference: combat.reference,
         },
         intent,

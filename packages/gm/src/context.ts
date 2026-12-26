@@ -773,7 +773,7 @@ export function combatScene(world: SessionWorld, state: SessionState, record: Ad
       round: view.round,
       ...(record.combatChoice ? { declaredAction: record.combatChoice } : {}),
       ...(record.intentType === 'talk' && !record.targetIds.length && isCombatQuestion(record.text)
-        ? { reference: combatReference(record.text, spirit?.turn) }
+        ? { reference: combatReference(record.text, spirit?.turn, spirit?.familiar.form) }
         : {}),
       ...(yourAttack ? { yourAttack } : {}),
       ...(recentSaves.length ? { recentSaves } : {}),
@@ -783,6 +783,8 @@ export function combatScene(world: SessionWorld, state: SessionState, record: Ad
             yourFamiliar: {
               name: name(spirit.entityId),
               takingTurnNow: spirit.turn,
+              form: spirit.familiar.form,
+              disengaged: spirit.turn && !!turn?.disengaged,
               movementFeet: spirit.speed,
               openDirections: spirit.steps,
               helpTargets: (spirit.helpTargets ?? []).filter((id) => labels.has(id)).map(name),
