@@ -1163,9 +1163,22 @@ export function narrationPrompt(context: NarrationContext): PromptParts {
   // without exposing the rejected topic or treating it as a repeated disclosure.
   const declinedAdvice =
     turn.unapplied > 0 && !turn.repeatedTestimony && !turn.outcomes.length && !!advice;
+  const terms = speaker?.publicRole ? priorTerms(context) : undefined;
+  // An open doorway can separate a leader and companion without ending
+  // their conversation. Only a question about past speech crosses it here.
+  const companionRecall =
+    speaker?.followingActor &&
+    speaker.canHearActor &&
+    terms?.personal &&
+    turn.ending.reason === 'no-roll' &&
+    !turn.check &&
+    !turn.unapplied &&
+    !combat &&
+    playerRecall(intent.text);
   if (
     speaker?.publicRole &&
-    speaker.inRoom &&
+    terms &&
+    (speaker.inRoom || companionRecall) &&
     turn.ending.status === 'resolved' &&
     !turn.roll &&
     (!turn.unapplied || turn.repeatedTestimony || declinedAdvice) &&
@@ -1178,7 +1191,6 @@ export function narrationPrompt(context: NarrationContext): PromptParts {
         o.name === speaker.name,
     )
   ) {
-    const terms = priorTerms(context);
     if (terms.asked && !joining && !turn.outcomes.length && !declinedAdvice) {
       // Keep evidence-seeking directions out of negotiations. An earlier
       // improvisation, even from this speaker, cannot rewrite an offer.

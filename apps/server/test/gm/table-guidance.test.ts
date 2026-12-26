@@ -526,6 +526,27 @@ describe('running the table with the live provider prompts, offline', () => {
     expect(personal.turn).toContain("I'll bring you a hat.");
     expect(personal.turn).not.toMatch(/OTHER-TESTIMONY|oak-door|CANARY|previouslySaid/);
     expect(personal.instructions).toContain('another recipient');
+    // A companion can be on the far side of an open doorway. Conversation
+    // does not give them the leader's view of the next room.
+    const acrossDoor = (following: boolean, canHearActor: boolean) =>
+      narrationPrompt({
+        ...memory,
+        scene: {
+          ...memory.scene,
+          creatures: memory.scene.creatures.map((c) => ({
+            ...c,
+            inRoom: false,
+            ...(following ? { followingActor: true as const } : {}),
+            canHearActor,
+          })),
+        },
+      });
+    const withinEarshot = acrossDoor(true, true);
+    expect(withinEarshot.turn).toContain("I'll bring you a hat.");
+    expect(withinEarshot.turn).not.toMatch(/OTHER-TESTIMONY|oak-door|CANARY|previouslySaid/);
+    expect(withinEarshot.instructions).toContain('another recipient');
+    expect(acrossDoor(false, true).instructions).not.toContain('another recipient');
+    expect(acrossDoor(true, false).instructions).not.toContain('another recipient');
     const shared = narrationPrompt({
       ...memory,
       playerStatements: [...memory.playerStatements, 'I promised the baker a cup.'],
