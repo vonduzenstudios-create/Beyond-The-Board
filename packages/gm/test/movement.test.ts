@@ -85,8 +85,7 @@ it('allows a slot count before a Prayer question without dropping a declaration'
 it('distinguishes a restored Magic Initiate use from replacement incense', () => {
   const spell = { name: 'Find Familiar', slots: [1], unavailable: 'Requires incense.' };
   expect(extendedSpellFacts(spell)).toEqual(spell);
-  expect(extendedSpellFacts({ ...spell, freeInitiate: true })).toMatchObject({
-    ...spell,
-    magicInitiate: expect.stringMatching(/no spell slot.*consumes the material/),
-  });
+  const facts = extendedSpellFacts({ ...spell, freeInitiate: true });
+  expect(facts).toMatchObject(spell);
+  expect(facts.magicInitiate).toMatch(/no spell slot.*consumes the material/);
 });
