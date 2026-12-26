@@ -1291,6 +1291,9 @@ export function narrationPrompt(context: NarrationContext): PromptParts {
         {
           speaker: speaker.name,
           listener: firstLine?.knownBy,
+          address: firstLine?.knownBy
+            ? `${speaker.name} to ${firstLine.knownBy}:`
+            : `${speaker.name}:`,
           // Later voice notes may mention people and their habits. They
           // cannot support new claims when there is no actual testimony.
           ...(confirmedSpeech ? {} : { speechStyle: speaker.speechStyle?.split(/[.!?]/, 1)[0] }),

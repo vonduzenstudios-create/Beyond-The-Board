@@ -316,6 +316,7 @@ describe('running the table with the live provider prompts, offline', () => {
     for (const question of [
       'How can we avoid a fight, and is the offer per person?',
       peaceful + ' What is the deal?',
+      'I’d rather give up my reward than hurt them. Is the offer still one purse for all?',
       'What is your offer if I do this peacefully?',
     ]) {
       expect(ruling(question), question).toHaveProperty('approach.asksTerms', true);
@@ -388,7 +389,8 @@ describe('running the table with the live provider prompts, offline', () => {
     expect(prompt.turn).not.toMatch(/HIDDEN|CANARY|possibleTopics/);
     expect(prompt.instructions).toContain('one practical');
     expect(prompt.turn).toContain('entire confirmedSpeech verbatim');
-    expect(prompt.instructions).toContain('speaker’s name');
+    expect(prompt.instructions).toContain('exact address');
+    expect(JSON.parse(prompt.turn) as unknown).toMatchObject({ address: 'Porter:' });
     expect(JSON.parse(prompt.turn) as unknown).not.toHaveProperty('listener');
     const personal = narrationPrompt({
       ...source,
@@ -398,7 +400,8 @@ describe('running the table with the live provider prompts, offline', () => {
       speaker: 'Porter',
       listener: 'Traveler',
     });
-    expect(personal.instructions).toContain('speaker to listener');
+    expect(personal.instructions).toContain('exact address');
+    expect(JSON.parse(personal.turn) as unknown).toMatchObject({ address: 'Porter to Traveler:' });
     expect(personal.turn).not.toMatch(/HIDDEN|CANARY/);
     const groupTerms = narrationPrompt({
       ...source,
@@ -456,6 +459,9 @@ describe('running the table with the live provider prompts, offline', () => {
     });
     expect(earlier.turn).toContain('Five gp if the letter arrives.');
     expect(earlier.turn).toContain('alreadyPaid');
+    expect(earlier.turn).toContain('never an extra condition or waiver');
+    expect(prompt.turn).toContain('never an extra condition or waiver');
+    expect(follow.turn).not.toContain('govern payment');
     const later = narrationPrompt({
       ...source,
       known: [{ title: 'Price', text: price.text, fromListener: true }],
