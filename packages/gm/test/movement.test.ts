@@ -108,6 +108,8 @@ it('distinguishes asking about Steady Aim from using it or declaring an attack',
     'If I take Steady Aim, can I still move?',
     'I used Steady Aim. Can I move or shoot, and who can I Sneak Attack now?',
     'Aldric, I used Steady Aim. Can I still shoot?',
+    'Aldric, can I use Steady Aim for a shortbow shot at the wolf next to me? How many d20s do I roll?',
+    'Aldric, I used Steady Aim. If I shoot the farther wolf with my shortbow, do I get Advantage and Sneak Attack? Why?',
   ])
     expect(isCombatQuestion(text), text).toBe(true);
   for (const text of [
@@ -117,6 +119,10 @@ it('distinguishes asking about Steady Aim from using it or declaring an attack',
     'I used Steady Aim. I attack slot two.',
     'If I use Steady Aim, I shoot the wolf.',
     'If I use Steady Aim, can I hit? Then I shoot.',
+    'If I shoot the wolf, I use Steady Aim.',
+    'If I shoot the wolf, do I roll with Advantage? I shoot now.',
+    'How many dice do I roll?',
+    'Why?',
   ])
     expect(isCombatQuestion(text), text).toBe(false);
 });

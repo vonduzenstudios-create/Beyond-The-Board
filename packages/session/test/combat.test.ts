@@ -3594,7 +3594,7 @@ it('spends Second Wind and Action Surge once and limits healing to the missing H
   });
 });
 describe('SRD rogue combat and actions', () => {
-  function scout(ally = false, nick = false) {
+  function scout(ally = false, nick = false, threatened = false) {
     const hero = {
       ...rogue,
       id: 'hero',
@@ -3616,6 +3616,7 @@ describe('SRD rogue combat and actions', () => {
     };
     const adventure = arena();
     if (ally) (adventure['placements'] as { cell: number[] }[])[1]!.cell = [4, 2];
+    if (threatened) (adventure['placements'] as { cell: number[] }[])[0]!.cell = [3, 3];
     const t = table(1, content({ creatures: [hero], adventure }));
     startFight(t);
     const payload = { characterId: 'hero-1', turnId: t.state.encounter!.turn!.turnId };
@@ -3635,6 +3636,17 @@ describe('SRD rogue combat and actions', () => {
       t.player('host', { type: 'CombatAction', payload: { ...payload, action: 'aim' } });
     return { t, payload, attack, close, aim };
   }
+  it('allows aiming at a distant foe even when a different enemy cancels the ranged Advantage', () => {
+    const { t, attack, aim } = scout(false, false, true);
+    const bow = () =>
+      t.session.projectFor('host').encounter!.attacks.find((a) => a.attackId === 'shortbow')!;
+    expect(bow().afterAim).toBeUndefined();
+    t.ok(aim());
+    expect(bow().sneak).toBeUndefined();
+    t.ok(attack('shortbow'));
+    expect(t.state.encounter?.roll?.request.terms).toEqual([{ sides: 20, count: 1 }]);
+    expect(t.state.encounter?.roll?.sneakDice).toBeFalsy();
+  });
   it('previews and locks Steady Aim, checks eligibility before rolling and doubles all dice on a critical', () => {
     const { t, attack, aim, payload } = scout();
     const bow = () =>

@@ -56,6 +56,7 @@ import {
   encounterView,
   attackReaches,
   helpedAgainst,
+  interferesWithRangedAttacks,
   isCreatureVisibleToParty,
   isObjectVisibleToParty,
   visiblePossessions,
@@ -816,6 +817,10 @@ export function combatScene(world: SessionWorld, state: SessionState, record: Ad
             : {}),
           ...(targetable
             ? {
+                ...(view.attacks.some((a) => a.type === 'ranged') &&
+                interferesWithRangedAttacks(world, state, actor, foe)
+                  ? { imposesRangedDisadvantage: true }
+                  : {}),
                 distanceFeet: distanceFeet(
                   creatureFootprint(world, actor),
                   creatureFootprint(world, foe),

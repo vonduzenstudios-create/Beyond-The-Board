@@ -715,6 +715,22 @@ export function helpedAgainst(state: SessionState, attackerId: string, targetId:
   );
 }
 
+/** SRD 5.2.1 p. 15. Test each fighting enemy, not just the intended target.
+ * The narrator can use this same check on visible combatants only. */
+export function interferesWithRangedAttacks(
+  world: SessionWorld,
+  state: SessionState,
+  attacker: CreatureRecord,
+  enemy: CreatureRecord,
+): boolean {
+  return (
+    !effectOn(state, enemy.entityId, 'blinded') &&
+    !effectOn(state, enemy.entityId, 'paralyzed') &&
+    distanceFeet(cellsOf(world, attacker), cellsOf(world, enemy)) <= 5 &&
+    clearPath(world, state, enemy, attacker)
+  );
+}
+
 /**
  * Advantage and Disadvantage on an attack: the attack's own (a Heavy weapon), a ranged attack
  * beyond normal range or with an enemy within 5 feet (SRD 5.2.1 p. 15), and a pack rule.
@@ -794,12 +810,8 @@ export function attackEdges(
     if (distance > attack.range!.normal) {
       edges.push({ effect: 'disadvantage', label: 'Beyond normal range', provenance: 'srd-5.2.1' });
     }
-    const close = opponentsOf(world, state, side).some(
-      (enemy) =>
-        !effectOn(state, enemy.entityId, 'blinded') &&
-        !effectOn(state, enemy.entityId, 'paralyzed') &&
-        distanceFeet(cellsOf(world, attacker), cellsOf(world, enemy)) <= 5 &&
-        clearPath(world, state, enemy, attacker),
+    const close = opponentsOf(world, state, side).some((enemy) =>
+      interferesWithRangedAttacks(world, state, attacker, enemy),
     );
     if (close) {
       edges.push({
