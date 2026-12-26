@@ -1270,6 +1270,7 @@ describe('running the table with the live provider prompts, offline', () => {
       expect(direct.speaker).toEqual({ name: 'Porter', speechStyle: 'Dry and weary' });
       expect(direct.promisedGift).toEqual({ giver: 'player', recipient: 'Porter' });
       expect(direct.delivery).toContain('Nothing has been given yet');
+      expect(direct.delivery).toContain('No imagined delivery');
     }
     for (const text of [
       'Did I promise you a cup?',
@@ -1729,6 +1730,9 @@ describe('running the table with the live provider prompts, offline', () => {
           playerCommitments: [kept[0]],
         });
         expect(afterLimit.instructions).toContain('still remember');
+        expect(afterLimit.turn).toContain('name you use for the player');
+        expect(afterLimit.turn).toContain('you asked me to call you');
+        expect(afterLimit.instructions).toContain('cannot rule out other promises');
         expect(afterLimit.turn).not.toContain('none recorded');
         const aboutOther = narrationPrompt({
           ...answer.narration,
@@ -1750,6 +1754,8 @@ describe('running the table with the live provider prompts, offline', () => {
           playerCommitments: [pledge],
           playerStatements: [pledge, preference],
         });
+        expect(separate.turn).toContain('name you use for the player');
+        expect(separate.turn).toContain('No new obligation');
         const conditional = narrationPrompt({
           ...answer.narration,
           playerStatements: ["If they leave, I won't hurt anyone."],
@@ -1793,7 +1799,48 @@ describe('running the table with the live provider prompts, offline', () => {
       expect(response.instructions).toContain('No firsthand claims');
       expect(response.turn).toContain('no new plan');
       expect(response.turn).toContain('Only the player');
-      expect(response.turn).toContain('ask a short question');
+      expect(response.turn).toContain('No surrounding sights or sounds');
+      expect(response.turn).toContain('End with a statement');
+      expect(response.instructions).toContain('No commands or questions');
+      expect(response.turn).toContain('appearance');
+      expect(response.turn).toContain('only nouns from their statement');
+      expect(response.turn).toContain('No interpretations');
+      expect(response.instructions).toContain('second person');
+      expect(response.instructions).toContain('No extra clause');
+      expect(response.instructions).not.toContain('Assume no prior knowledge');
+      expect(response.instructions).toContain('whether you already knew');
+      expect(response.instructions).toContain('Stop at the closing quote');
+      expect(response.turn).not.toContain('Begin with');
+      const vivid = narrationPrompt({
+        ...sent.narration,
+        scene: {
+          ...sent.narration.scene,
+          creatures: sent.narration.scene.creatures.map((c) =>
+            c.id === 'porter' ? { ...c, speechStyle: 'Dry and direct, INVENTED-ACQUAINTANCE' } : c,
+          ),
+        },
+      });
+      expect(JSON.parse(vivid.turn)).toHaveProperty('speechStyle', 'Dry and direct');
+      expect(vivid.turn).not.toContain('INVENTED-ACQUAINTANCE');
+    }
+    for (const text of [
+      "Porter, I'm worried about my father.",
+      'Porter, I prefer to avoid a fight.',
+      'Porter, I want to leave them a way out.',
+    ]) {
+      const reply = narrationPrompt((await ask(play(), text, 'porter')).narration);
+      expect(reply.turn).toContain('feeling or intention alone');
+      expect(reply.turn).not.toMatch(/publicRole|recent|scene/);
+    }
+    for (const text of [
+      "Porter, I don't think every guard there is hostile.",
+      'Porter, my sister thinks we should leave.',
+    ]) {
+      const reply = narrationPrompt((await ask(play(), text, 'porter')).narration);
+      expect(reply.turn).toContain('opinion alone');
+      expect(reply.instructions).not.toContain('second person');
+      expect(reply.turn).toContain('no evidence of a visit');
+      expect(reply.turn).not.toMatch(/publicRole|recent|scene/);
     }
     for (const text of [
       'Porter, what did I tell you about my family?',
@@ -1809,6 +1856,13 @@ describe('running the table with the live provider prompts, offline', () => {
       expect(response.instructions).toContain('cannot recall');
       expect(response.instructions).toContain('No names inside');
       expect(response.instructions).toContain('each relevant detail');
+      if (text.includes('family')) {
+        const pair = [family, 'My sister thinks we should wait.'];
+        const both = narrationPrompt({ ...asked.narration, playerStatements: pair });
+        expect(JSON.parse(both.turn)).toMatchObject({ playerStatements: pair });
+        expect(both.instructions).toContain('one short clause per detail');
+        expect(both.instructions).not.toContain('one short sentence');
+      }
       expect(asked.narration.outcomes).toEqual([]);
       expect(asked.narration.playerStatements).toEqual([family, childhood]);
       const selected = text.includes('family') ? family : childhood;
