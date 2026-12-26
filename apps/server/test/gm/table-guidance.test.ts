@@ -357,6 +357,7 @@ describe('running the table with the live provider prompts, offline', () => {
     };
     const response = narrationPrompt(company);
     expect(response.instructions).toContain('keep following their lead');
+    expect(response.turn).toContain('The player leads. You follow.');
     expect(response.turn).toContain('share the room');
     expect(response.turn).not.toMatch(/OTHER-WITNESS|oak-door/);
     const distant = narrationPrompt({
@@ -783,6 +784,57 @@ describe('running the table with the live provider prompts, offline', () => {
     expect(reply.turn).toContain('A cap for the porter.');
     expect(reply.turn).toContain('Stay with this introduction');
     expect(reply.turn).not.toMatch(/oak-door|CANARY/);
+    const event = {
+      ...spoken,
+      actor: { ...spoken.actor, name: 'SHEETNAME West' },
+      intent: { ...spoken.intent, text: "Porter, call me Grey. I'll bring you a cap." },
+      outcomes: [
+        {
+          kind: 'fact' as const,
+          category: 'narrative-event',
+          text: 'SHEETNAME asked to be called Grey.',
+          private: false,
+        },
+      ],
+    };
+    const alias = narrationPrompt(event);
+    expect(alias.turn).toContain('Stay with this introduction');
+    expect(alias.turn).toContain('asked to be called Grey');
+    expect(alias.turn).not.toMatch(/SHEETNAME|CANARY|oak-door/);
+    expect(event.outcomes[0]?.text).toBe('SHEETNAME asked to be called Grey.');
+    const full = narrationPrompt({
+      ...event,
+      outcomes: [
+        {
+          kind: 'fact',
+          category: 'promise',
+          text: 'SHEETNAME West promised a cap.',
+          private: false,
+        },
+      ],
+    });
+    expect(full.turn).toContain('The player promised a cap.');
+    expect(full.turn).not.toMatch(/SHEETNAME|West/);
+    const asking = narrationPrompt({ ...event, intent: { ...event.intent, text: request } });
+    expect(asking.turn).not.toContain('Stay with this introduction');
+    expect(asking.turn).toContain(request);
+    expect(asking.turn).toContain('Only use the name the player gave you');
+    const correction = {
+      ...spoken,
+      outcomes: [],
+      intent: {
+        ...spoken.intent,
+        text: "Porter, I changed my mind. I'll bring you a cup instead of a cap.",
+      },
+    };
+    expect(narrationPrompt(correction).turn).toContain('Only the replacement gift');
+    for (const text of [
+      "I'll bring you a cup instead of a cap. Where do I start?",
+      "I'll bring you a cup and a cap.",
+    ]) {
+      const other = narrationPrompt({ ...correction, intent: { ...correction.intent, text } });
+      expect(other.turn).not.toContain('Only the replacement gift');
+    }
     for (const outcome of [
       { kind: 'fact' as const, category: 'promise', text: 'Private.', private: true },
       { kind: 'told' as const, name: 'Porter', text: 'New lead.', private: false },
