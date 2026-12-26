@@ -401,6 +401,50 @@ describe('running the table with the live provider prompts, offline', () => {
     expect(prompt.instructions).not.toContain('End familiar turn');
     expect(prompt.turn).not.toMatch(/speechStyle|CANARY-PRIVATE|CANARY-COT|completeWhen/);
   });
+  it('separates current preparations, legal swaps and extended casting in the referee request', async () => {
+    const t = play();
+    const id = t.declare('Aldric, can I prepare spells during my Long Rest?', 'talk', [], 'hero-1');
+    await t.settle();
+    const result = t.diagnostics.find((d) => d.kind === 'narration' && d.adjudicationId === id);
+    if (result?.kind !== 'narration' || !result.context.scene.casting)
+      throw Error('Expected casting context');
+    const context = result.context;
+    const prompt = narrationPrompt({
+      ...context,
+      scene: {
+        ...context.scene,
+        casting: {
+          receivedPrayer: false,
+          prepared: [
+            { name: 'Prayer of Healing', slots: [2] },
+            { name: 'Mending', slots: [0] },
+          ],
+          camp: {
+            characterId: 'hero-1',
+            hours: 8,
+            rested: false,
+            preparation: {
+              key: 'cleric.prepared',
+              ids: ['command', 'prayer-of-healing'],
+              choices: [
+                { id: 'blindness-deafness', name: 'Blindness/Deafness' },
+                { id: 'command', name: 'Command' },
+                { id: 'hold-person', name: 'Hold Person' },
+                { id: 'prayer-of-healing', name: 'Prayer of Healing' },
+              ],
+            },
+          },
+        },
+      },
+    });
+    const facts = JSON.parse(prompt.turn);
+    expect(facts.currentPreparations).toEqual(['Command', 'Prayer of Healing']);
+    expect(facts.availableReplacements).toEqual(['Blindness/Deafness', 'Hold Person']);
+    expect(facts.extendedCasting).toEqual([
+      { name: 'Prayer of Healing', slots: [2] },
+      { name: 'Mending', slots: [0] },
+    ]);
+  });
   it('answers a hint as the referee without letting a bystander speak for the party', async () => {
     const t = play();
     await ask(t, 'How big is the house?', 'porter');

@@ -34,6 +34,8 @@ export const combatTerms = {
   dodge: /\bdodge\b/i,
   ready: actionQuestion('ready'),
   help: actionQuestion('help'),
+  helpAdvantage:
+    /\bhelp (?:also )?(?:gives?|grants?|provides?|for) (?:me |an ally )?(?:advantage|it\b.*\badvantage)\b|\badvantage\b.*\bhelp (?:also )?(?:gives?|grants?|provides?)\b/i,
   bonus: /\b(?:bonus actions?|reactions?)\b/i,
 } as const;
 
@@ -69,7 +71,11 @@ function asksAboutCombat(part: string): boolean {
   if (!addressedToGM.test(part) && /\b(?:you|your|yours)\b/.test(question)) return false;
   if (/\b(?:talk|speak) (?:with|to)\b|\b(?:ask|call) for help\b/.test(question)) return false;
   if (/\b(?:ready|help)\b/.test(question)) {
-    return combatTerms.ready.test(question) || combatTerms.help.test(question);
+    return (
+      combatTerms.ready.test(question) ||
+      combatTerms.help.test(question) ||
+      combatTerms.helpAdvantage.test(question)
+    );
   }
   return (
     /^what (?:can|could|should) (?:i|we) do\b/.test(question) ||

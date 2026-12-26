@@ -1,3 +1,4 @@
+import { isCombatQuestion } from '@btb/core';
 import { combatReference } from '../src/combat-reference';
 import { expect, it } from 'vitest';
 import { movementOptions, turnSpells, slotGuidance } from '../src/context';
@@ -44,10 +45,25 @@ it('preserves live condition questions while retaining the average-damage qualif
     'Is the rat Deafened and does that give me Advantage on attack rolls?',
   );
   expect(reference.some((r) => r.rule.includes('Deafened'))).toBe(true);
+  expect(reference.some((r) => r.rule.includes('Constitution save'))).toBe(true);
+  expect(
+    reference.some((r) => r.rule.includes('Blinded or Paralyzed') && r.rule.includes('Help')),
+  ).toBe(true);
   expect(reference.some((r) => r.implementation)).toBe(false);
   expect(
     combatReference('How much damage on a critical hit?').some((r) =>
       r.implementation?.includes('fixed average'),
     ),
   ).toBe(true);
+});
+it('routes a question about multiple sources of Advantage to the referee without misreading a plea for help', () => {
+  const question =
+    'Aldric, is Blindness the only way to get Advantage on attack rolls, or do Paralyzed and Help also grant it?';
+  expect(isCombatQuestion(question)).toBe(true);
+  expect(isCombatQuestion('Does Help grant Advantage?')).toBe(true);
+  expect(isCombatQuestion('Will the porter help me?')).toBe(false);
+  expect(combatReference(question).some((r) => r.rule.includes('next allied attack roll'))).toBe(
+    true,
+  );
+  expect(combatReference(question).some((r) => r.implementation)).toBe(false);
 });
