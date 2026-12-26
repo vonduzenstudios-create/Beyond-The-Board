@@ -1132,7 +1132,10 @@ describe('running the table with the live provider prompts, offline', () => {
     expect(JSON.parse(aimed.turn) as unknown).toMatchObject({
       aimedAttack: { sneak: ['Dagger vs Wolf · 2 adds 2d6 on hit'] },
     });
-    expect(aimed.turn).not.toContain('steadyAimRuling');
+    expect(aimed.turn).not.toMatch(/steadyAimRuling|Already used and ACTIVE|inReachOf/);
+    expect(aimed.instructions).toContain('name all legal bow targets');
+    expect(aimed.turn).toContain('No movement or Dash');
+    expect(aimed.turn).toContain('legalAttacks');
   });
 
   it('answers before and after Dash from the projected fight, without rolling or spending the turn', async () => {
