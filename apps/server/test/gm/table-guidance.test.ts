@@ -183,6 +183,8 @@ describe('running the table with the live provider prompts, offline', () => {
       });
       expect(reply.instructions).toContain('using their own words');
       expect(reply.instructions).toContain('observation');
+      expect(reply.instructions).toContain('your own voice');
+      expect(reply.turn).not.toContain('Start with the verb');
       expect(reply.instructions).not.toContain('Begin the quote directly with an action verb');
     }
     expect(narrationPrompt(narration).turn).not.toContain('quiet-bell');
@@ -581,6 +583,17 @@ describe('running the table with the live provider prompts, offline', () => {
       false,
     );
     expect(ruling(peaceful + ' What does it pay?')).toHaveProperty('approach.asksTerms', true);
+    expect(ruling('Porter, might a bell distract them without a fight?')).toHaveProperty(
+      'approach.proposedTactic',
+      true,
+    );
+    expect(ruling('Porter, what can I inspect right here?')).toHaveProperty(
+      'approach.stayHere',
+      true,
+    );
+    expect(
+      ruling("Porter, I won't hurt anyone. What can I check here before we go downstairs?"),
+    ).toHaveProperty('approach.stayHere', true);
     const priority =
       "Porter, even if it costs us our wages, we'd still rather not hurt anyone. What can we inspect right here?";
     expect(ruling(priority)).toMatchObject({
@@ -617,6 +630,11 @@ describe('running the table with the live provider prompts, offline', () => {
       'Pay me. Can we avoid a fight?',
       'Will you open the door peacefully?',
       'Could you open the door without hurting anyone?',
+      'Porter, might you open the door without a fight?',
+      'Porter, hand me the key. What can I check without leaving?',
+      'Porter, what did you see? What can I check without leaving?',
+      'Hand me the key and what can I inspect right here?',
+      'What did you see? What can I inspect right here?',
       'Porter, can you please go with me to avoid a fight?',
       'Would you follow me to keep this peaceful?',
       'Can we avoid a fight, and would you unlock the door?',
@@ -710,6 +728,7 @@ describe('running the table with the live provider prompts, offline', () => {
     });
     expect(local.turn).not.toContain('The bell is cracked.');
     expect(local.instructions).toContain('Stay in this room');
+    expect(local.instructions).toContain('Use the object name');
     const follow = narrationPrompt({
       ...source,
       outcomes: [],
@@ -1681,6 +1700,20 @@ describe('running the table with the live provider prompts, offline', () => {
         const committed = narrationPrompt({ ...answer.narration, playerStatements: [pledge] });
         expect(JSON.parse(committed.turn)).toMatchObject({ playerStatements: [pledge] });
         expect(committed.turn).not.toContain('none recorded');
+        const preference = "Porter, even if it costs me the fee, I'd still rather not hurt anyone.";
+        const separate = narrationPrompt({
+          ...answer.narration,
+          playerStatements: [pledge, preference],
+        });
+        expect(JSON.parse(separate.turn)).toMatchObject({
+          playerCommitments: [pledge],
+          playerStatements: [pledge, preference],
+        });
+        const conditional = narrationPrompt({
+          ...answer.narration,
+          playerStatements: ["If they leave, I won't hurt anyone."],
+        });
+        expect(JSON.parse(conditional.turn)).not.toHaveProperty('playerCommitments');
         const implicit = narrationPrompt({
           ...answer.narration,
           playerStatements: [greeting, 'You can count on my help tomorrow.'],
