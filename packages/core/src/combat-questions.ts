@@ -13,8 +13,9 @@ export const combatTerms = {
   initiative: /\binitiative\b/i,
   movement: /\b(?:move|movement|dash|feet|speed)\b/i,
   tactics: /\b(?:search|study|utilize|influence) action\b/i,
+  companion: /\b(?:my familiar|find familiar)\b/i,
   conditions:
-    /\b(?:blinded|deafened|paraly[sz]ed|poisoned|my conditions?|conditions? (?:do i have|am i)|what did i cure)\b/i,
+    /\b(?:blindness|deafness|hold person|ray of sickness|blinded|deafened|paraly[sz]ed|poisoned|my conditions?|conditions? (?:do i have|am i)|what did i cure)\b/i,
   support: /\b(?:guidance spell|cast guidance|lesser restoration|protection from evil and good)\b/i,
   attacks:
     /\b(?:attack rolls?|armor class|armour class|criticals?|crit|damage|natural (?:1|20))\b/i,
@@ -33,6 +34,8 @@ export const combatTerms = {
   dodge: /\bdodge\b/i,
   ready: actionQuestion('ready'),
   help: actionQuestion('help'),
+  helpAdvantage:
+    /\bhelp (?:also )?(?:gives?|grants?|provides?|for) (?:me |an ally )?(?:advantage|it\b.*\badvantage)\b|\badvantage\b.*\bhelp (?:also )?(?:gives?|grants?|provides?)\b/i,
   bonus: /\b(?:bonus actions?|reactions?)\b/i,
 } as const;
 
@@ -68,7 +71,11 @@ function asksAboutCombat(part: string): boolean {
   if (!addressedToGM.test(part) && /\b(?:you|your|yours)\b/.test(question)) return false;
   if (/\b(?:talk|speak) (?:with|to)\b|\b(?:ask|call) for help\b/.test(question)) return false;
   if (/\b(?:ready|help)\b/.test(question)) {
-    return combatTerms.ready.test(question) || combatTerms.help.test(question);
+    return (
+      combatTerms.ready.test(question) ||
+      combatTerms.help.test(question) ||
+      combatTerms.helpAdvantage.test(question)
+    );
   }
   return (
     /^what (?:can|could|should) (?:i|we) do\b/.test(question) ||
@@ -92,10 +99,25 @@ export function isCombatQuestion(text: string): boolean {
 
 /** A question to the table, never an instruction or dialogue addressed to an NPC. */
 export function isExtendedQuestion(text: string): boolean {
-  const line = text.trim().toLowerCase().replace(addressedToGM, '');
+  const line = text
+    .trim()
+    .toLowerCase()
+    .replace(addressedToGM, '')
+    // Players often give their slot count before asking. Only strip this
+    // declarative fact, never a casting order or arbitrary preceding dialogue.
+    .replace(
+      /^(?:i (?:still )?have|there(?:'s|’s| is| are)(?: still)?) (?:a|one|two|three|four|[1-4]) (?:level (?:one|two|three|four|five|[1-5]) )?(?:spell )?slots?(?: left)?[.,] +/,
+      '',
+    )
+    .replace(
+      /^(?:after|before|during) (?:that |this |a |my )?long rest,? (?=(?:can|may|could|do|does|what|how|when) )/,
+      '',
+    );
   return (
-    startsQuestion.test(line) &&
-    /\b(?:prayer of healing|find familiar|mending)\b/.test(line) &&
+    (startsQuestion.test(line) || /^where (?:is|can) /.test(line)) &&
+    /\b(?:prayer of healing|(?:find|my) familiar|mending|long rest|prepare spells|my incense)\b/.test(
+      text.toLowerCase(),
+    ) &&
     !/(?:\b(?:then|and)\s+|,\s*)(?:i\b|cast\b|use\b)/.test(line) &&
     !/[?!.;]\s*\w/.test(line)
   );

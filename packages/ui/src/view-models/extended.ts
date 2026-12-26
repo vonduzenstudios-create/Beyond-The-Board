@@ -3,7 +3,11 @@ import type { CommandOf } from '@btb/protocol';
 type CombatOrder = {
   kind: 'combat';
   label: string;
-  command?: Omit<CommandOf<'BeginCasting'>, 'id'> | Omit<CommandOf<'FinishCasting'>, 'id'>;
+  command?:
+    | Omit<CommandOf<'BeginCasting'>, 'id'>
+    | Omit<CommandOf<'FinishCasting'>, 'id'>
+    | Omit<CommandOf<'LongRest'>, 'id'>
+    | Omit<CommandOf<'FamiliarOrder'>, 'id'>;
 };
 
 /** Full declarations only. A question, a negation or an ambiguous name never spends anything. */
@@ -69,4 +73,95 @@ export function extendedOrder(line: string, view: PlayerView): CombatOrder | und
   const familiar = FamiliarSchema.safeParse({ spirit: f?.[2], form: f?.[3] });
   if (!familiar.success) return wait('Choose a spirit and form in Spells.');
   return start({ spellId: 'find-familiar', ritual: !!f?.[1], familiar: familiar.data });
+}
+
+/** No purchases, rest completion after a cooldown, or target guesses from ambiguous speech. */
+export function campOrder(line: string, view: PlayerView): CombatOrder | undefined {
+  const characterId = view.you.characterIds[0];
+  if (!characterId || line.includes('?')) return;
+  const camp = view.camps?.find((c) => c.characterId === characterId);
+  const wait = (label: string): CombatOrder => ({ kind: 'combat', label });
+  const rest =
+    /^(?:(take|begin|start|finish|complete|cancel|stop) (?:a |my |the )?long rest|long rest|(finish|cancel) resting)$/.exec(
+      line,
+    );
+  if (rest) {
+    const verb = rest[1] ?? rest[2];
+    const action =
+      verb === 'finish' || verb === 'complete'
+        ? 'finish'
+        : verb === 'stop' || verb === 'cancel'
+          ? 'cancel'
+          : 'begin';
+    if (!camp) return wait('Rest between fights with at least 1 HP.');
+    if (action === 'begin' && camp.rested)
+      return wait('Confirm in Rest that 16 hours have passed since your previous Long Rest.');
+    if (action === 'begin' ? camp.pending : !camp.pending)
+      return wait('Check your current Long Rest in Rest.');
+    return {
+      kind: 'combat',
+      label:
+        action === 'begin'
+          ? 'Begin Long Rest · ' + camp.hours + ' hours'
+          : action === 'finish'
+            ? 'Confirm ' + camp.pending!.hours + ' hours and recover'
+            : 'Cancel Long Rest',
+      command: {
+        type: 'LongRest',
+        payload: {
+          action,
+          characterId,
+          seq: view.seq,
+          ...(camp.pending ? { restId: camp.pending.restId } : {}),
+        },
+      },
+    };
+  }
+  const companion = view.companions?.find((c) => c.characterId === characterId);
+  if (!companion) return;
+  const noun = '(?:my |the )?(?:familiar|' + companion.familiar.form + ')';
+  const move = new RegExp(
+    '^(?:send|move|fly|walk) ' +
+      noun +
+      ' (?:([0-9]+) (?:ft|feet) )?(north|south|east|west|northeast|northwest|southeast|southwest)(?: ([0-9]+) (?:ft|feet))?$',
+  ).exec(line);
+  const order = new RegExp('^(dismiss|recall|bring back|end) ' + noun + "('s turn| turn)?$").exec(
+    line,
+  );
+  const send = (
+    payload: Omit<CommandOf<'FamiliarOrder'>['payload'], 'seq' | 'characterId'>,
+    label: string,
+  ): CombatOrder => ({
+    kind: 'combat',
+    label,
+    command: { type: 'FamiliarOrder', payload: { characterId, seq: view.seq, ...payload } },
+  });
+  if (move) {
+    const direction = move[2] as NonNullable<CommandOf<'FamiliarOrder'>['payload']['direction']>;
+    const feet = Number(move[1] ?? move[3] ?? 5);
+    if (
+      !companion.entityId ||
+      !companion.steps.includes(direction) ||
+      feet < 5 ||
+      feet % 5 ||
+      feet > Math.min(100, companion.speed ?? 0) ||
+      (move[1] && move[3])
+    )
+      return wait('Choose an open direction and an available distance in 5 ft steps.');
+    return send(
+      { action: 'move', direction, feet },
+      'Move ' + companion.familiar.form + ' ' + direction + ' ' + feet + ' ft',
+    );
+  }
+  if (companion.turn && ((order?.[1] === 'end' && order[2]) || /^end (my |the )?turn$/.test(line)))
+    return send({ action: 'end' }, 'End familiar turn');
+  if (!view.encounter && order && !order[2] && order[1] !== 'end')
+    return order[1] === 'dismiss'
+      ? send({ action: 'dismiss' }, 'Dismiss familiar')
+      : send({ action: 'return' }, 'Recall familiar');
+  if (companion.turn && (line === 'dodge' || line === 'disengage' || line === 'dash'))
+    return send({ action: line }, 'Familiar · ' + line);
+  if (companion.turn && /^(attack|cast|shoot|strike|bite)\b/.test(line))
+    return wait('Your familiar cannot attack. Move, Dash, Dodge, Disengage or end its turn.');
+  return;
 }

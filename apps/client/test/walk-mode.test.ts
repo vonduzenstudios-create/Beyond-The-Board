@@ -392,9 +392,9 @@ it('accepts tactical rulings and refuses a host missing those commands', () => {
           hostTime: 1,
         }),
       );
-    welcome(21);
-    expect(t.ui.connection.value).toBe('error');
     welcome(22);
+    expect(t.ui.connection.value).toBe('error');
+    welcome(23);
     expect(t.ui.connection.value).toBe('connected');
   } finally {
     error.mockRestore();

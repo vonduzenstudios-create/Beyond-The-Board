@@ -179,3 +179,9 @@ Protocol 22 requires a matching host and client. The [coverage table](../RULES_C
 The host can correct a visible combatant’s condition during an open turn. Corrections use the existing combat action event. The session rechecks the target, turn, authority and absence of a pending roll or ruling. Conditions use the existing encounter effect list.
 
 Extended casting is a separate two-step declaration between fights. The session validates the current view sequence, actor, preparation, targets and resources. A completion command names the original casting event. The table confirms elapsed time as it confirms manual dice. An interruption invalidates the pending casting. Only a validated completion can spend a slot or component, advance the journaled healing roll, update tracked resources or replace a familiar. These commands neither advance the adventure nor grant control of another creature.
+
+## Long Rests and familiars (#152)
+
+Protocol 23 requires the same host and client build. [Coverage and limits](../RULES_COVERAGE.md#long-rests-familiar-turns-and-spell-conditions-152-adr-0035) supersede previous exclusions for tracked rest recovery, preparation, familiar movement and conditions delivered by spells.
+
+The table confirms fictional time and acquired components. Commands bind to the controlling player and current sequence. The session derives eligible preparations, recovery, spell costs, movement and initiative. A familiar is a dynamic spirit with a non-attacking SRD profile and a link to its summoner. It occupies floor without gaining player authority, advancing objectives or expanding party knowledge. Its initiative record survives disappearance only through encounter cleanup. Condition saves use the session RNG. Aldric gets the player's visible spell outcomes from this encounter, including repeat saves, to answer questions without resolving them a second time.

@@ -1,0 +1,237 @@
+import type { Companion, CommandOf } from '@btb/protocol';
+import { anchorCellAt, canStep, positionForAnchor, type GridCell } from '@btb/spatial';
+import { applyPending } from '../adjudication/consequences';
+import {
+  combatSpeed,
+  continueCombat,
+  moveEvent,
+  nextTurnEvents,
+  opportunityAttacks,
+  settleCombatEvents,
+} from '../combat';
+import { teleportSpaces } from '../combat-choices';
+import { combatLoadout } from '../combat-magic';
+import { activity, effectOn } from '../combat-tools';
+import { creatureFootprint, distanceFeet, partyKnownMap } from '../knowledge';
+import { isConscious } from '../vitality';
+import type { CreatureRecord, SessionState } from '../state';
+import type { SessionWorld } from '../world';
+import { accept, reject, type CommandDefinition, type PendingEvent } from './types';
+
+type Order = CommandOf<'FamiliarOrder'>['payload'];
+const directions: Record<NonNullable<Order['direction']>, [number, number]> = {
+  northwest: [-1, -1],
+  north: [0, -1],
+  northeast: [1, -1],
+  west: [-1, 0],
+  east: [1, 0],
+  southwest: [-1, 1],
+  south: [0, 1],
+  southeast: [1, 1],
+};
+function spiritOf(state: SessionState, owner: CreatureRecord) {
+  return Object.values(state.creatures).find((c) => c.familiarOf === owner.entityId);
+}
+function occupied(world: SessionWorld, state: SessionState, actor: CreatureRecord, cell: GridCell) {
+  return Object.values(state.creatures).some(
+    (c) =>
+      c.locationId === actor.locationId &&
+      creatureFootprint(world, c).some((o) => o.col === cell.col && o.row === cell.row),
+  );
+}
+// SRD 5.2.1 Find Familiar. Use the nearest clear space on the explored board.
+export function appearance(
+  world: SessionWorld,
+  state: SessionState,
+  owner: CreatureRecord,
+  range: 10 | 30,
+): PendingEvent | undefined {
+  const to = teleportSpaces(world, state, owner).find(
+    (c) => c.feet <= range && !occupied(world, state, owner, c),
+  );
+  if (!to) return;
+  let n = state.lastSeq + 1;
+  while (state.creatures['familiar-' + n] || state.departed?.['familiar-' + n]) n++;
+  return {
+    type: 'CompanionChanged',
+    audience: { kind: 'party' },
+    payload: {
+      characterId: owner.entityId,
+      entityId: 'familiar-' + n,
+      action: 'appear',
+      position: positionForAnchor(to, 1, owner.position.y),
+      label: 'summons a familiar ' + to.feet + ' ft away.',
+    },
+  };
+}
+function route(
+  world: SessionWorld,
+  state: SessionState,
+  owner: CreatureRecord,
+  spirit: CreatureRecord,
+  direction: string,
+  feet: number,
+) {
+  const vector = Object.entries(directions).find(([name]) => name === direction)?.[1];
+  if (!vector || owner.locationId !== spirit.locationId) return;
+  const known = partyKnownMap(world, state, owner.locationId);
+  const path: GridCell[] = [];
+  let cell = anchorCellAt(spirit.position, 1);
+  for (let n = 0; n < feet; n += 5) {
+    const to = { col: cell.col + vector[0], row: cell.row + vector[1] };
+    if (
+      !canStep(known, cell, to) ||
+      occupied(world, state, owner, to) ||
+      distanceFeet(creatureFootprint(world, owner), [to]) > 100
+    )
+      return;
+    path.push(to);
+    cell = to;
+  }
+  return path;
+}
+export function companionFor(
+  world: SessionWorld,
+  state: SessionState,
+  owner: CreatureRecord,
+): Companion | undefined {
+  const familiar = owner.familiar;
+  if (!familiar) return;
+  const spirit = spiritOf(state, owner);
+  if (!spirit) return { characterId: owner.entityId, familiar, turn: false, steps: [] };
+  const turn = state.encounter?.turn;
+  const active = turn?.creatureId === spirit.entityId;
+  const speed = active ? turn.movementLeftFeet : combatSpeed(world, state, spirit);
+  const feet = distanceFeet(creatureFootprint(world, owner), creatureFootprint(world, spirit));
+  const enabled =
+    (!state.encounter || active) &&
+    !state.casting &&
+    (active || !owner.resting) &&
+    speed >= 5 &&
+    feet <= 100 &&
+    !effectOn(state, spirit.entityId, 'paralyzed');
+  return {
+    characterId: owner.entityId,
+    familiar,
+    entityId: spirit.entityId,
+    feet,
+    bearing:
+      (spirit.position.z < owner.position.z
+        ? 'north'
+        : spirit.position.z > owner.position.z
+          ? 'south'
+          : '') +
+      (spirit.position.x < owner.position.x
+        ? 'west'
+        : spirit.position.x > owner.position.x
+          ? 'east'
+          : ''),
+    speed,
+    turn: active,
+    steps: enabled
+      ? Object.keys(directions).filter((d) => route(world, state, owner, spirit, d, 5))
+      : [],
+  };
+}
+export const familiarOrder: CommandDefinition<'FamiliarOrder'> = {
+  issuers: { player: 'any' },
+  notPermitted: 'Only the summoner controls a familiar.',
+  handle: ({ world, state, issuer, at }, { payload: p }) => {
+    const owner = state.creatures[p.characterId],
+      { characterId, action } = p;
+    if (issuer.kind !== 'player' || owner?.controlledBy !== issuer.playerId)
+      return reject('not-authorized', 'Choose your own character.');
+    const deny = (message: string) => reject('not-now', message);
+    if (
+      p.seq !== state.lastSeq ||
+      state.attention ||
+      state.casting ||
+      state.encounter?.roll ||
+      (!state.encounter && owner.resting)
+    )
+      return deny('Wait for the table, then check your familiar again.');
+    const spirit = spiritOf(state, owner),
+      turn = state.encounter?.turn;
+    if (state.encounter && (!spirit || !turn || turn.creatureId !== spirit.entityId))
+      return deny('Wait for your familiar’s turn.');
+    if (!state.encounter && !isConscious(world, owner))
+      return deny('Your character is unconscious.');
+    if (!state.encounter && action === 'incense') {
+      if (
+        !combatLoadout(world, owner).spells.some((s) => s.option.id === 'find-familiar') ||
+        (world.content.items.get('incense')?.costCp ?? 0) < 1000 ||
+        (owner.incenseAcquired ?? 0) > (owner.incenseSpent ?? 0)
+      )
+        return deny('Check your familiar spell and incense first.');
+      return accept({
+        type: 'CompanionChanged',
+        audience: { kind: 'party' },
+        payload: {
+          characterId,
+          action,
+          label: 'records 10 GP of incense already acquired at the table.',
+        },
+      });
+    }
+    if (!owner.familiar) return deny('Cast Find Familiar first.');
+    if (!state.encounter && action === 'return' && !spirit) {
+      const event = appearance(world, state, owner, 30);
+      return event ? accept(event) : deny('There is no open space within 30 ft.');
+    }
+    if (!spirit || !isConscious(world, spirit)) return deny('Recall your familiar first.');
+    if (!state.encounter && action === 'dismiss')
+      return accept({
+        type: 'CompanionChanged',
+        audience: { kind: 'party' },
+        payload: { characterId, action, label: 'temporarily dismisses the familiar.' },
+      });
+    if (turn && action === 'end') {
+      const next = nextTurnEvents(world, state);
+      return accept(...next, ...continueCombat(world, applyPending(state, next), at));
+    }
+    if (effectOn(state, spirit.entityId, 'paralyzed'))
+      return deny('Paralyzed. End the familiar’s turn.');
+    const view = companionFor(world, state, owner)!;
+    if ((view.feet ?? 0) > 100) return deny('Move within 100 ft for telepathic orders.');
+    if (
+      turn &&
+      !turn.actionUsed &&
+      (action === 'dash' || action === 'dodge' || action === 'disengage')
+    ) {
+      const id = spirit.entityId;
+      return accept(
+        activity(state, id, action, {
+          cost: 'action',
+          ...(action === 'dash'
+            ? { movementFeet: turn.movementLeftFeet + combatSpeed(world, state, spirit) }
+            : action === 'dodge'
+              ? {
+                  effect: {
+                    kind: 'dodge',
+                    creatureId: id,
+                    targetId: id,
+                    round: state.encounter!.round,
+                  },
+                }
+              : { disengaged: true }),
+        }),
+      );
+    }
+    const feet = p.feet ?? 5;
+    const path =
+      action === 'move' &&
+      p.direction &&
+      feet <= (view.speed ?? 0) &&
+      view.steps.includes(p.direction) &&
+      route(world, state, owner, spirit, p.direction, feet);
+    if (!path)
+      return deny('Choose an open path on explored floor within movement and telepathy range.');
+    const { events, steps } =
+      owner.familiar.form === 'owl'
+        ? { events: [] as PendingEvent[], steps: path.length }
+        : opportunityAttacks(world, state, spirit, path);
+    if (steps) events.push(moveEvent(world, state, spirit, path.slice(0, steps)));
+    if (turn) events.push(...settleCombatEvents(world, applyPending(state, events), at));
+    return accept(...events);
+  },
+};

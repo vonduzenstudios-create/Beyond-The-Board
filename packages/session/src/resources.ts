@@ -1,3 +1,4 @@
+import { familiarProfile } from './familiar-forms';
 import { characterResourceLimits, type ResourceLimits } from '@btb/content';
 import type { ExpendedResources, ResourceRef } from '@btb/protocol';
 import type { CreatureRecord } from './state';
@@ -18,6 +19,13 @@ export function resourceLimitsOf(
   creature: CreatureRecord,
 ): ResourceLimits | undefined {
   const template = requireTemplate(world, creature.templateId);
+  const spirit = creature.familiarOf && familiarProfile(creature.templateId);
+  if (spirit)
+    return {
+      hitPointMaximum: spirit.hitPointMaximum + (creature.aid ?? 0),
+      spellSlots: [],
+      uses: [],
+    };
   const limits = characterResourceLimits(template, world.content);
   if (limits) {
     // A party character tracks everything; anyone else built as a character (a foe or an NPC

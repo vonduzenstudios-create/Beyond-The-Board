@@ -1,5 +1,7 @@
 import { ContentIdSchema, PositionSchema, RngStateSchema, RuntimeIdSchema } from '@btb/core';
 import {
+  RestSchema,
+  PreparationSchema,
   FamiliarSchema,
   PendingCastingSchema,
   AdjudicationIdSchema,
@@ -77,6 +79,21 @@ export const CreatureRecordSchema = z.object({
   expended: ExpendedResourcesSchema.optional(),
   aid: z.number().int().positive().optional(),
   mageArmor: z.boolean().optional(),
+  familiarOf: ContentIdSchema.optional(),
+  // Keep only the initiative reference until encounter cleanup.
+  vanished: z.literal(true).optional(),
+  pocket: z
+    .object({
+      expended: ExpendedResourcesSchema.optional(),
+      aid: z.number().optional(),
+      mageArmor: z.boolean().optional(),
+      prayerReceived: z.boolean().optional(),
+    })
+    .optional(),
+  incenseAcquired: z.number().int().nonnegative().optional(),
+  resting: RestSchema.optional(),
+  rested: z.boolean().optional(),
+  preparation: PreparationSchema.optional(),
   incenseSpent: z.number().int().nonnegative().optional(),
   familiar: FamiliarSchema.optional(),
   prayerReceived: z.boolean().optional(),
@@ -360,7 +377,9 @@ export function effectsAtTurn(encounter: EncounterRecord, id: string, round: num
     if (source < 0) return false;
     if (
       ['shield-auto', 'grapple', 'prone', 'hidden'].includes(effect.kind) ||
-      (!effect.duration && ['blinded', 'deafened', 'paralyzed', 'poisoned'].includes(effect.kind))
+      (effect.source !== 'ray-of-sickness' &&
+        !effect.duration &&
+        ['blinded', 'deafened', 'paralyzed', 'poisoned'].includes(effect.kind))
     )
       return true;
     if (effect.kind === 'aim') return false;
@@ -381,7 +400,11 @@ export function effectsAtTurn(encounter: EncounterRecord, id: string, round: num
     if (round === effect.round) return true;
     if (round !== effect.round + 1) return false;
     // Guiding Bolt lasts through that turn. Other effects end at its start.
-    return effect.kind === 'guiding-bolt' || effect.kind === 'vex' ? next <= source : next < source;
+    return effect.kind === 'guiding-bolt' ||
+      effect.kind === 'vex' ||
+      effect.source === 'ray-of-sickness'
+      ? next <= source
+      : next < source;
   });
 }
 

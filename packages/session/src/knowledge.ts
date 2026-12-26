@@ -121,6 +121,7 @@ export function partyKnownMap(
 }
 
 export function creatureFootprint(world: SessionWorld, creature: CreatureRecord): GridCell[] {
+  if (creature.vanished) return [];
   const size = footprintCells(requireTemplate(world, creature.templateId).size);
   return footprintAt(creature.position, size);
 }
@@ -149,7 +150,10 @@ export function newlyVisibleFromParty(
   locationId: string,
 ): string[] {
   const cells = Object.values(state.creatures)
-    .filter((creature) => creature.faction === 'party' && creature.locationId === locationId)
+    .filter(
+      (creature) =>
+        creature.faction === 'party' && !creature.familiarOf && creature.locationId === locationId,
+    )
     .flatMap((creature) => creatureFootprint(world, creature));
   return newlyRevealedRegionIds(world, state, locationId, cells);
 }
@@ -171,6 +175,7 @@ export function isCreatureVisibleToParty(
   state: SessionState,
   creature: CreatureRecord,
 ): boolean {
+  if (creature.familiarOf && !state.creatures[creature.familiarOf]?.familiar) return false;
   if (creature.faction === 'party') return true;
   return creatureFootprint(world, creature).some((cell) =>
     cellRevealed(world, state, creature.locationId, cell),

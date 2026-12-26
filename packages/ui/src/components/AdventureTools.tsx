@@ -1,5 +1,6 @@
 import { combatSpellRule, SkillSchema, skillName } from '@btb/rules';
 import type { PlayerView, CombatSpell } from '@btb/protocol';
+import { RestPanel, CompanionPanel } from './Camp';
 import { ExtendedSpells } from './ExtendedSpells';
 import { useEffect, useState } from 'preact/hooks';
 import { signed, type CharacterSheet } from '../view-models/character';
@@ -48,6 +49,8 @@ export function AdventureTools({ view, play, character, handouts, combat }: Prop
   const [search, setSearch] = useState('');
   const details = character?.details;
   const actor = play.actorId.value;
+  const camp = view.camps?.find((c) => c.characterId === actor);
+  const companion = view.companions?.find((c) => c.characterId === actor);
   const book = view.extendedBooks?.find((b) => b.characterId === actor);
   const tracker = play.tracker.value;
   const here = currentRegion(view, actor);
@@ -79,6 +82,7 @@ export function AdventureTools({ view, play, character, handouts, combat }: Prop
     'Inventory',
     'Equipment',
     ...(fighting ? ['Spellbook'] : details?.spellcasting.length ? ['Spells'] : []),
+    ...(camp ? ['Rest'] : []),
     'Journal',
     'Travel',
   ];
@@ -99,6 +103,17 @@ export function AdventureTools({ view, play, character, handouts, combat }: Prop
       </div>
       {tab && (
         <div class="adventure-page" key={tab}>
+          {tab === 'Rest' && camp && combat && (
+            <RestPanel
+              key={camp.characterId + '-' + camp.pending?.restId}
+              camp={camp}
+              combat={combat}
+              seq={view.seq}
+            />
+          )}
+          {tab === 'Spells' && companion && combat && (
+            <CompanionPanel companion={companion} combat={combat} view={view} />
+          )}
           {tab === 'Inventory' && (
             <>
               <h3>In your possession</h3>
@@ -320,34 +335,38 @@ function SpellRow({
   const [picks, setPicks] = useState<string[]>([]);
   const [split, setSplit] = useState(false);
   const [word, setWord] = useState(
-    spell.id === 'guidance'
-      ? 'perception'
-      : spell.kind === 'command'
-        ? 'halt'
-        : spell.kind === 'teleport'
-          ? ''
-          : 'piercing',
+    spell.id === 'blindness-deafness'
+      ? 'blinded'
+      : spell.id === 'guidance'
+        ? 'perception'
+        : spell.kind === 'command'
+          ? 'halt'
+          : spell.kind === 'teleport'
+            ? ''
+            : 'piercing',
   );
   const choices =
-    spell.id === 'guidance'
-      ? SkillSchema.options
-      : spell.kind === 'command'
-        ? ['halt', 'grovel', 'flee', 'approach', 'drop']
-        : spell.kind === 'resistance'
-          ? [
-              'piercing',
-              'bludgeoning',
-              'slashing',
-              'acid',
-              'cold',
-              'fire',
-              'lightning',
-              'necrotic',
-              'poison',
-              'radiant',
-              'thunder',
-            ]
-          : [];
+    spell.id === 'blindness-deafness'
+      ? ['blinded', 'deafened']
+      : spell.id === 'guidance'
+        ? SkillSchema.options
+        : spell.kind === 'command'
+          ? ['halt', 'grovel', 'flee', 'approach', 'drop']
+          : spell.kind === 'resistance'
+            ? [
+                'piercing',
+                'bludgeoning',
+                'slashing',
+                'acid',
+                'cold',
+                'fire',
+                'lightning',
+                'necrotic',
+                'poison',
+                'radiant',
+                'thunder',
+              ]
+            : [];
   const rule = combatSpellRule(spell.id, level, 1);
   const count = rule?.rays ?? rule?.extra;
   const max = split && count ? count : (rule?.limit ?? 1);
@@ -485,9 +504,11 @@ function SpellRow({
               aria-label={
                 spell.id === 'guidance'
                   ? 'Guidance skill'
-                  : spell.kind === 'command'
-                    ? 'Command word'
-                    : 'Damage type'
+                  : spell.id === 'blindness-deafness'
+                    ? 'Choose condition'
+                    : spell.kind === 'command'
+                      ? 'Command word'
+                      : 'Damage type'
               }
               onChange={(e) => setWord(e.currentTarget.value)}
             >

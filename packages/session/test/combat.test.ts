@@ -11,7 +11,7 @@ import {
   projectEventFor,
   restoreSession,
 } from '../src';
-import type { ExtendedChoice } from '@btb/protocol';
+import type { CommandOf, ExtendedChoice } from '@btb/protocol';
 import incense from '../../../content/items/incense.json';
 import holyWater from '../../../content/items/holy-water.json';
 import { guidedCheck, save } from '../src/combat-tools';
@@ -4085,7 +4085,7 @@ describe('turn-bound rulings and grapples (#148)', () => {
 });
 describe('casting between fights', () => {
   const id = 'hero-1';
-  function setup(which = 'cleric', supply = false) {
+  function setup(which = 'cleric', supply = false, seed = 1, humanoid = false) {
     const template = which === 'cleric' ? cleric : wizard;
     const hero = {
       ...template,
@@ -4095,8 +4095,11 @@ describe('casting between fights', () => {
         equipment: [{ item: 'club' }, ...(supply ? [{ item: 'incense' }] : [])],
       },
     };
-    const bundle = content({ creatures: [hero] });
-    const t = table(1, bundle);
+    const bundle = content({
+      creatures: [hero],
+      ...(humanoid ? { rat: { ...RAT, creatureType: 'humanoid' } } : {}),
+    });
+    const t = table(seed, bundle);
     const begin = (choice: ExtendedChoice, who = 'host', seq = t.state.lastSeq) =>
       t.player(who, { type: 'BeginCasting', payload: { characterId: id, seq, choice } });
     const finish = (complete = true, castingId = t.state.casting!.castingId) =>
@@ -4172,6 +4175,320 @@ describe('casting between fights', () => {
     const restored = restoreSession(JSON.parse(JSON.stringify(createSaveFile(t.session))), bundle);
     expect(restored.ok && restored.session.getState().creatures).toEqual(t.state.creatures);
   });
+  function rest(
+    t: Table,
+    action: 'begin' | 'finish' | 'cancel' | 'extend',
+    extra: Partial<CommandOf<'LongRest'>['payload']> = {},
+    who = 'host',
+  ) {
+    return t.player(who, {
+      type: 'LongRest',
+      payload: {
+        characterId: id,
+        seq: t.state.lastSeq,
+        action,
+        restId: t.state.creatures[id]?.resting?.restId,
+        ...extra,
+      },
+    });
+  }
+  function order(
+    t: Table,
+    action: CommandOf<'FamiliarOrder'>['payload']['action'],
+    extra: Partial<CommandOf<'FamiliarOrder'>['payload']> = {},
+    who = 'host',
+  ) {
+    return t.player(who, {
+      type: 'FamiliarOrder',
+      payload: { characterId: id, seq: t.state.lastSeq, action, ...extra },
+    });
+  }
+  it('recovers HP, slots and prayer eligibility only after completing a current Long Rest', () => {
+    const { t, begin, finish, bundle } = setup();
+    t.ok(begin(prayer));
+    t.ok(finish());
+    t.ok(
+      t.player('host', {
+        type: 'CorrectCharacterResource',
+        payload: { characterId: id, resource: { kind: 'hit-points' }, expended: 6 },
+      }),
+    );
+    t.rejected(rest(t, 'begin', {}, 'guest'), 'not-authorized');
+    t.ok(rest(t, 'begin'));
+    const pending = t.state.creatures[id]!.resting!;
+    expect(pending.hours).toBe(8);
+    t.rejected(begin(prayer), 'not-now');
+    t.ok(rest(t, 'extend'));
+    expect(t.state.creatures[id]?.resting?.hours).toBe(9);
+    t.rejected(rest(t, 'finish', { restId: pending.restId }), 'not-now');
+    expect(t.state.creatures[id]?.expended?.hitPointsLost).toBe(6);
+    const saved = restoreSession(JSON.parse(JSON.stringify(createSaveFile(t.session))), bundle);
+    expect(saved.ok && saved.session.getState().creatures[id]?.resting?.hours).toBe(9);
+    t.ok(rest(t, 'finish'));
+    expect(t.state.creatures[id]?.expended).toBeUndefined();
+    expect(t.state.creatures[id]?.prayerReceived).toBeUndefined();
+    expect(t.state.creatures['hero-2']?.prayerReceived).toBe(true);
+    t.rejected(rest(t, 'begin'), 'not-now');
+    t.ok(begin({ ...prayer, targets: [id] }));
+    t.ok(finish(false));
+    t.ok(rest(t, 'begin', { elapsed16: true }));
+    startFight(t);
+    expect(t.state.creatures[id]?.resting?.interrupted).toBe(true);
+    t.rejected(rest(t, 'finish'), 'not-now');
+    t.ok(t.player('host', { type: 'EndEncounter', payload: { encounterId: 'rats' } }));
+    t.rejected(rest(t, 'finish'), 'not-now');
+    t.ok(rest(t, 'extend', { restedHour: true }));
+    expect(t.state.creatures[id]?.resting?.hours).toBe(9);
+    t.ok(rest(t, 'finish'));
+  });
+  it('keeps a single movable spirit through Trance, saves, dismissal and recall without refunding incense', () => {
+    const { t, begin, finish, bundle } = setup('wizard');
+    t.rejected(order(t, 'incense', {}, 'guest'), 'not-authorized');
+    t.ok(order(t, 'incense'));
+    t.rejected(order(t, 'incense'), 'not-now');
+    t.ok(begin({ ...summon, ritual: false }));
+    t.ok(finish());
+    const view = () => PlayerViewSchema.parse(t.session.projectFor('host')).companions![0]!;
+    const spirit = view();
+    expect(spirit.speed).toBe(60);
+    expect(spirit.feet).toBeLessThanOrEqual(10);
+    expect(t.session.projectFor('guest').companions).toEqual([]);
+    const direction = spirit.steps[0] as 'east';
+    expect(direction).toBeTruthy();
+    const seq = t.state.lastSeq,
+      prior = t.state.creatures[spirit.entityId!]!.position;
+    t.rejected(order(t, 'move', { direction, feet: 65 }), 'not-now');
+    t.rejected(order(t, 'move', { direction }, 'guest'), 'not-authorized');
+    t.ok(order(t, 'move', { direction }));
+    t.rejected(order(t, 'move', { direction, seq }), 'not-now');
+    expect(t.state.creatures[spirit.entityId!]!.position).not.toEqual(prior);
+    const restored = restoreSession(JSON.parse(JSON.stringify(createSaveFile(t.session))), bundle);
+    expect(restored.ok && restored.session.projectFor('host').companions?.[0]).toEqual(view());
+    t.ok(order(t, 'dismiss'));
+    expect(view().entityId).toBeUndefined();
+    t.ok(order(t, 'return'));
+    t.rejected(order(t, 'return'), 'not-now');
+    expect(Object.values(t.state.creatures).filter((c) => c.familiarOf === id)).toHaveLength(1);
+    t.ok(rest(t, 'begin'));
+    expect(t.state.creatures[id]?.resting?.hours).toBe(4);
+    t.ok(rest(t, 'finish'));
+    expect(t.state.creatures[id]?.spentInitiate).toBeUndefined();
+    expect(t.state.creatures[id]?.incenseSpent).toBe(1);
+    t.rejected(begin(summon), 'not-now');
+  });
+  it('gives the owl its own initiative and movement without giving it a weapon or the owner another action', () => {
+    const { t, begin, finish } = setup('wizard', true);
+    t.ok(begin(summon));
+    t.ok(finish());
+    const view = () => t.session.projectFor('host').companions![0]!;
+    const entityId = view().entityId!;
+    startFight(t);
+    expect(t.state.encounter?.order).toContain(entityId);
+    if (!view().turn) {
+      t.rejected(order(t, 'dash'), 'not-now');
+      untilTurnOf(t, entityId);
+    }
+    expect(view().turn).toBe(true);
+    t.ok(order(t, 'dash'));
+    expect(view().speed).toBe(120);
+    t.rejected(order(t, 'dodge'), 'not-now');
+    t.rejected(order(t, 'incense'), 'not-now');
+    t.ok(order(t, 'move', { direction: view().steps[0] as 'north' }));
+    expect(view().speed).toBe(115);
+    t.ok(order(t, 'end'));
+    expect(t.state.encounter?.turn?.creatureId).not.toBe(entityId);
+  });
+  it('does not offer Help for an attack when the only available ally is a familiar', () => {
+    const { t, begin, finish } = setup('wizard', true);
+    t.ok(begin(summon));
+    t.ok(finish());
+    t.ok(
+      t.player('guest', {
+        type: 'CorrectCharacterResource',
+        payload: { characterId: 'hero-2', resource: { kind: 'hit-points' }, expended: 12 },
+      }),
+    );
+    t.ok(
+      t.player('host', {
+        type: 'MoveCharacter',
+        payload: { characterId: id, destination: { col: 3, row: 2 } },
+      }),
+    );
+    startFight(t);
+    const turn = t.session.projectFor('host').encounter!.turn!;
+    expect(turn.creatureId).toBe(id);
+    expect(turn.hasAttackAlly).toBe(false);
+    t.rejected(
+      t.player('host', {
+        type: 'CombatAction',
+        payload: { action: 'help', characterId: id, targetId: 'rat-1', turnId: turn.turnId },
+      }),
+      'not-now',
+    );
+    expect(t.state.encounter?.turn?.actionUsed).toBe(false);
+  });
+  it('removes a defeated familiar from the board and lets combat continue', () => {
+    for (let seed = 1; seed <= 20; seed++) {
+      const { t, begin, finish } = setup('wizard', true, seed);
+      t.ok(begin(summon));
+      t.ok(finish());
+      const spirit = t.session.projectFor('host').companions![0]!;
+      t.ok(order(t, 'move', { direction: 'east' }));
+      startFight(t);
+      for (let step = 0; step < 7 && t.state.encounter; step++) {
+        if (!t.state.creatures[id]?.familiar) {
+          const view = t.session.projectFor('host');
+          expect(view.companions).toEqual([]);
+          expect(view.creatures.map((c) => c.entityId)).not.toContain(spirit.entityId);
+          expect(view.encounter?.combatants.map((c) => c.creatureId)).not.toContain(
+            spirit.entityId,
+          );
+          expect(checkInvariants(t.session.world, t.state, t.session.getCommandLedger())).toEqual(
+            [],
+          );
+          t.ok(t.player('host', { type: 'EndEncounter', payload: { encounterId: 'rats' } }));
+          expect(t.state.creatures[spirit.entityId!]).toBeUndefined();
+          t.rejected(order(t, 'return'), 'not-now');
+          return;
+        }
+        const turn = t.state.encounter.turn!;
+        if (turn.creatureId === spirit.entityId) t.ok(order(t, 'end'));
+        else
+          t.ok(
+            t.player(PLAYER_OF[turn.creatureId]!, {
+              type: 'EndTurn',
+              payload: { characterId: turn.creatureId, turnId: turn.turnId },
+            }),
+          );
+      }
+    }
+    throw Error('No familiar took damage');
+  });
+  function prepare(t: Table, spellId: string) {
+    t.ok(rest(t, 'begin'));
+    const { key, ids } = t.session.projectFor('host').camps![0]!.preparation!;
+    t.rejected(
+      rest(t, 'finish', { preparation: { key, ids: ['wish', ...ids.slice(1)] } }),
+      'not-now',
+    );
+    t.ok(rest(t, 'finish', { preparation: { key, ids: [spellId, ...ids.slice(1)] } }));
+    startFight(t);
+    const s = t.session.projectFor('host').encounter!.spells!.find((s) => s.id === spellId)!;
+    return (detail?: string) =>
+      t.player('host', {
+        type: 'CombatAction',
+        payload: {
+          action: 'cast',
+          characterId: id,
+          turnId: t.state.encounter!.turn!.turnId,
+          detail,
+          targetId: 'rat-1',
+          spellId,
+          source: s.source,
+          level: s.level,
+        },
+      });
+  }
+  it.each(['blinded', 'deafened'])(
+    'inflicts %s on a failed save and repeats the save on the affected turn',
+    (kind) => {
+      let applied = false,
+        resisted = false;
+      for (let seed = 1; seed <= 24; seed++) {
+        const { t } = setup('cleric', false, seed);
+        const cast = prepare(t, 'blindness-deafness');
+        t.rejected(cast('paralyzed'), 'not-now');
+        t.ok(cast(kind));
+        expect(t.state.creatures[id]?.expended?.spellSlots['2']).toBe(1);
+        if (!t.state.encounter?.effects?.some((e) => e.kind === kind)) {
+          resisted = true;
+          continue;
+        }
+        applied = true;
+        expect(t.state.encounter.effects).toContainEqual(
+          expect.objectContaining({
+            kind,
+            source: 'blindness-deafness',
+            targetId: 'rat-1',
+            duration: 10,
+          }),
+        );
+        t.ok(
+          t.player('host', {
+            type: 'EndTurn',
+            payload: { characterId: id, turnId: t.state.encounter.turn!.turnId },
+          }),
+        );
+        untilTurnOf(t, id);
+        const labels = t.state.transcript.flatMap(({ item }) =>
+          item.kind === 'combat-action' &&
+          item.creatureId === 'rat-1' &&
+          item.label.startsWith('end of turn')
+            ? [item.label]
+            : [],
+        );
+        expect(labels).toHaveLength(1);
+        expect(!!t.state.encounter?.effects?.some((e) => e.kind === kind)).toBe(
+          labels[0]!.includes('still '),
+        );
+        if (resisted) break;
+      }
+      expect([applied, resisted]).toEqual([true, true]);
+    },
+  );
+  it('restricts Hold Person to Humanoids and marks a failed save as concentration', () => {
+    const wrong = setup();
+    wrong.t.rejected(prepare(wrong.t, 'hold-person')(), 'not-now');
+    expect(wrong.t.state.creatures[id]?.expended?.spellSlots['2']).toBeUndefined();
+    for (let seed = 1; seed <= 12; seed++) {
+      const { t } = setup('cleric', false, seed, true);
+      const cast = prepare(t, 'hold-person');
+      t.ok(cast());
+      if (t.state.encounter?.effects?.length) {
+        expect(t.state.encounter.effects).toContainEqual(
+          expect.objectContaining({
+            kind: 'paralyzed',
+            source: 'hold-person',
+            targetId: 'rat-1',
+            concentration: true,
+          }),
+        );
+        return;
+      }
+    }
+    throw Error('No failed save');
+  });
+  it.each([1, 17])(
+    'Ray of Sickness poisons only on a hit (d20 %i), through the end of the next caster turn',
+    (value) => {
+      const { t } = setup('wizard');
+      t.ok(prepare(t, 'ray-of-sickness')());
+      rollPending(t, d20(value));
+      const poisoned = () =>
+        !!t.state.encounter?.effects?.some((e) => e.kind === 'poisoned' && e.targetId === 'rat-1');
+      expect(poisoned()).toBe(value === 17);
+      if (value === 1) return;
+      rollPending(t, {
+        method: 'manual',
+        dice: [
+          { sides: 8, value: 1 },
+          { sides: 8, value: 1 },
+        ],
+      });
+      const end = () =>
+        t.ok(
+          t.player('host', {
+            type: 'EndTurn',
+            payload: { characterId: id, turnId: t.state.encounter!.turn!.turnId },
+          }),
+        );
+      end();
+      untilTurnOf(t, id);
+      expect(poisoned()).toBe(true);
+      end();
+      expect(poisoned()).toBe(false);
+    },
+  );
   it('uses Magic Initiate and the material on a nonritual familiar, and no slot', () => {
     const { t, begin, finish } = setup('wizard', true);
     t.ok(begin({ ...summon, ritual: false }));

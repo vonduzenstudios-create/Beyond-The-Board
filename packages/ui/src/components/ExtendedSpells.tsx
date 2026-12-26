@@ -16,7 +16,8 @@ export function ExtendedSpells({
   view: PlayerView;
   combat: CombatModel;
 }) {
-  const { pending, characterId, familiar } = book;
+  const { pending, characterId } = book;
+  const [acquired, record] = useState(false);
   const [targets, select] = useState<string[]>([]);
   const [repair, describe] = useState('');
   const [inches, size] = useState('1');
@@ -30,11 +31,7 @@ export function ExtendedSpells({
   return (
     <section class="extended-spells" aria-label="Extended casting">
       <h3>Extended casting</h3>
-      {familiar && (
-        <p>
-          Familiar · {familiar.spirit} {familiar.form}
-        </p>
-      )}
+
       {pending ? (
         <div role="status">
           <strong>
@@ -89,7 +86,32 @@ export function ExtendedSpells({
                   {s.name} · {s.summary}
                 </summary>
                 {s.unavailable ? (
-                  <p>{s.unavailable}</p>
+                  <>
+                    <p>{s.unavailable}</p>
+                    {s.id === 'find-familiar' && s.unavailable.includes('incense') && (
+                      <>
+                        <label>
+                          <input
+                            type="checkbox"
+                            checked={acquired}
+                            onChange={(e) => record(e.currentTarget.checked)}
+                          />{' '}
+                          I already obtained 10 GP of incense at the table.
+                        </label>
+                        <button
+                          type="button"
+                          class="chip"
+                          disabled={!acquired}
+                          onClick={() => {
+                            record(false);
+                            combat.familiar({ characterId, seq: view.seq, action: 'incense' });
+                          }}
+                        >
+                          Record acquired incense
+                        </button>
+                      </>
+                    )}
+                  </>
                 ) : s.id === 'prayer-of-healing' ? (
                   <>
                     <p>
@@ -180,8 +202,8 @@ export function ExtendedSpells({
                 ) : (
                   <>
                     <p>
-                      Consumes 10 GP of incense. Records one familiar for roleplay. No separate
-                      miniature or turn.
+                      Consumes 10 GP of incense. Your spirit appears in an open space within 10 ft.
+                      Recasting replaces your current form.
                     </p>
                     <label>
                       Form{' '}

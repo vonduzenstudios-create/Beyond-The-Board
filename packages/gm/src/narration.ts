@@ -1,4 +1,4 @@
-import type { GameEvent, Holder } from '@btb/protocol';
+import type { CombatSpell, GameEvent, Holder } from '@btb/protocol';
 import {
   combatTerms,
   attackResultQuestion,
@@ -18,6 +18,9 @@ import {
   type TemporaryEffect,
 } from '@btb/rules';
 import {
+  resourceLimitsOf,
+  campFor,
+  companionFor,
   extendedBook,
   disguiseHolds,
   effectiveSettings,
@@ -104,6 +107,23 @@ export type NarratedOutcome =
   /** An NPC left the scene for good (R8 engine fixes): it is off the board from now on. */
   | { kind: 'departed'; name: string };
 
+/** Include the reason a level-one use is available even with zero slots left. */
+export function extendedSpellFacts(
+  s: Pick<CombatSpell, 'name' | 'slots' | 'unavailable' | 'freeInitiate'>,
+) {
+  return {
+    name: s.name,
+    slots: s.slots,
+    ...(s.unavailable ? { unavailable: s.unavailable } : {}),
+    ...(s.freeInitiate
+      ? {
+          magicInitiate:
+            'Available once. The standard casting uses no spell slot. It still consumes the material.',
+        }
+      : {}),
+  };
+}
+
 export interface NarrationContext {
   readonly adjudicationId: number;
   readonly gm: GmPersona;
@@ -149,11 +169,10 @@ export interface NarrationContext {
     readonly room: SceneRoom | null;
     readonly combat?: SceneCombat;
     readonly casting?: {
-      readonly prepared: readonly {
-        name: string;
-        unavailable?: string | undefined;
-        slots: readonly number[];
-      }[];
+      readonly prepared: readonly ReturnType<typeof extendedSpellFacts>[];
+      readonly camp?: ReturnType<typeof campFor>;
+      readonly companion?: ReturnType<typeof companionFor>;
+      readonly remainingSlotsByLevel?: readonly number[] | undefined;
       readonly receivedPrayer: boolean;
       readonly lastPrayer?: string | undefined;
       readonly familiar?: string | undefined;
@@ -697,11 +716,12 @@ export function narrationContext(
       isExtendedQuestion(record.text)
         ? {
             casting: {
-              prepared: (extendedBook(world, state, actor)?.spells ?? []).map((s) => ({
-                name: s.name,
-                slots: s.slots,
-                unavailable: s.unavailable,
-              })),
+              prepared: (extendedBook(world, state, actor)?.spells ?? []).map(extendedSpellFacts),
+              camp: campFor(world, actor),
+              companion: companionFor(world, state, actor),
+              remainingSlotsByLevel: resourceLimitsOf(world, actor)?.spellSlots.map(
+                (n, i) => n - (actor.expended?.spellSlots[String(i + 1)] ?? 0),
+              ),
               receivedPrayer: !!actor.prayerReceived,
               lastPrayer: state.transcript
                 .flatMap(({ item, holder }) =>

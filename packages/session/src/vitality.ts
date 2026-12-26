@@ -8,11 +8,14 @@ import { requireTemplate, type SessionWorld } from './world';
  * C5b record). One policy for the fight, admission to rulings, help and their resolution.
  */
 
+import { familiarProfile } from './familiar-forms';
 export function profileOf(
   world: SessionWorld,
   creature: CreatureRecord,
 ): CombatProfile | undefined {
-  const profile = combatProfile(requireTemplate(world, creature.templateId), world.content);
+  const profile = creature.familiarOf
+    ? familiarProfile(creature.templateId)
+    : combatProfile(requireTemplate(world, creature.templateId), world.content);
   if (!profile || (!creature.aid && !creature.mageArmor)) return profile;
   return {
     ...profile,

@@ -1,0 +1,243 @@
+import type { Camp, Companion, CommandOf, PlayerView } from '@btb/protocol';
+import { useState } from 'preact/hooks';
+import type { CombatModel } from '../view-models/combat';
+
+export function RestPanel({ camp, combat, seq }: { camp: Camp; combat: CombatModel; seq: number }) {
+  const [elapsed, confirm] = useState(false);
+  const [restedHour, reportHour] = useState(false);
+  const { characterId, pending, preparation } = camp;
+  const [picks, choose] = useState(preparation?.ids ?? []);
+  const changed = picks.some((id, i) => id !== preparation?.ids[i]);
+  const hours = pending?.hours ?? camp.hours;
+  return (
+    <section class="extended-spell" aria-label="Long Rest">
+      <h3>Long Rest · {hours} hours</h3>
+      <p>
+        {camp.hours === 4
+          ? 'Spend four hours in an elven Trance.'
+          : 'Sleep at least six hours. Keep light activity to two hours or less.'}{' '}
+        Recover your HP, slots, feature uses and eligibility for Prayer of Healing. Spent materials
+        stay spent.
+      </p>
+      {!pending ? (
+        <>
+          {camp.rested && (
+            <label>
+              <input
+                type="checkbox"
+                checked={elapsed}
+                onChange={(e) => confirm(e.currentTarget.checked)}
+              />{' '}
+              At least 16 hours have passed since my last Long Rest.
+            </label>
+          )}
+          <button
+            type="button"
+            class="chip"
+            disabled={camp.rested && !elapsed}
+            onClick={() => combat.rest({ characterId, seq, action: 'begin', elapsed16: elapsed })}
+          >
+            Begin Long Rest
+          </button>
+        </>
+      ) : (
+        <>
+          <p>
+            Confirm only after the time has passed at the table. Combat, damage, a leveled spell or
+            an hour of exertion interrupts rest. Moving or starting another action cancels this
+            timer.
+          </p>
+          {pending.interrupted && (
+            <p role="status">Initiative interrupted your rest. Resume immediately or cancel.</p>
+          )}
+          {preparation && !pending.interrupted && (
+            <details>
+              <summary>Prepare spells · {picks.length} choices</summary>
+              <p>Change one or more spells. Always-prepared spells stay available.</p>
+              {picks.map((id, i) => (
+                <label key={i}>
+                  Spell {i + 1}{' '}
+                  <select
+                    value={id}
+                    onChange={(e) =>
+                      choose(picks.map((v, j) => (j === i ? e.currentTarget.value : v)))
+                    }
+                  >
+                    {preparation.choices.map((s) => (
+                      <option
+                        key={s.id}
+                        value={s.id}
+                        disabled={s.id !== id && picks.includes(s.id)}
+                      >
+                        {s.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              ))}
+            </details>
+          )}
+          <div class="play__chips">
+            <button
+              type="button"
+              class="button button--small"
+              disabled={pending.interrupted}
+              onClick={() =>
+                combat.rest({
+                  characterId,
+                  seq,
+                  action: 'finish',
+                  restId: pending.restId,
+                  ...(changed && preparation
+                    ? { preparation: { key: preparation.key, ids: picks } }
+                    : {}),
+                })
+              }
+            >
+              Finish Long Rest
+            </button>
+            <button
+              type="button"
+              class="chip"
+              onClick={() =>
+                combat.rest({ characterId, seq, action: 'cancel', restId: pending.restId })
+              }
+            >
+              Cancel rest
+            </button>
+          </div>
+          <details open={!!pending.interrupted}>
+            <summary>Resume after interruption</summary>
+            <label>
+              <input
+                type="checkbox"
+                checked={restedHour}
+                onChange={(e) => reportHour(e.currentTarget.checked)}
+              />{' '}
+              I rested at least one hour before the interruption and qualify for Short Rest
+              benefits.
+            </label>
+            <button
+              class="chip"
+              type="button"
+              onClick={() =>
+                combat.rest({
+                  characterId,
+                  seq,
+                  action: 'extend',
+                  restedHour,
+                  restId: pending.restId,
+                })
+              }
+            >
+              Resume · add 1 hour
+            </button>
+          </details>
+        </>
+      )}
+    </section>
+  );
+}
+
+const compass = [
+  'northwest',
+  'north',
+  'northeast',
+  'west',
+  null,
+  'east',
+  'southwest',
+  'south',
+  'southeast',
+] as const;
+export function CompanionPanel({
+  companion: c,
+  view,
+  combat,
+}: {
+  companion: Companion;
+  view: PlayerView;
+  combat: CombatModel;
+}) {
+  const send = (
+    action: CommandOf<'FamiliarOrder'>['payload']['action'],
+    direction?: NonNullable<CommandOf<'FamiliarOrder'>['payload']['direction']>,
+  ) =>
+    combat.familiar({
+      characterId: c.characterId,
+      seq: view.seq,
+      action,
+      ...(direction ? { direction } : {}),
+    });
+  return (
+    <section class="spirit-orders" aria-label="Familiar movement">
+      {!c.turn && (
+        <strong>
+          {c.familiar.spirit} {c.familiar.form} ·{' '}
+          {c.entityId ? c.feet + ' ft ' + (c.bearing ?? 'away') : 'dismissed'}
+        </strong>
+      )}
+      {!c.entityId ? (
+        <button type="button" class="chip" onClick={() => send('return')}>
+          Recall familiar
+        </button>
+      ) : (
+        <>
+          <div class="spirit-row">
+            <div class="spirit-compass">
+              {compass.map((d, i) =>
+                d ? (
+                  <button
+                    key={d}
+                    type="button"
+                    class="chip"
+                    title={'Move familiar ' + d + ' 5 ft'}
+                    aria-label={'Move familiar ' + d + ' 5 ft'}
+                    disabled={!c.steps.includes(d)}
+                    onClick={() => send('move', d)}
+                  >
+                    {'↖↑↗←·→↙↓↘'[i]}
+                  </button>
+                ) : (
+                  <span key={i}>5 ft</span>
+                ),
+              )}
+            </div>
+            <div>
+              <strong>
+                {c.speed} ft{' '}
+                {c.turn ? 'left · ' + c.feet + ' ft ' + (c.bearing ?? 'away') : 'speed'}
+              </strong>
+              {(!c.turn || (c.feet ?? 0) > 100) && (
+                <p>
+                  {(c.feet ?? 0) > 100
+                    ? 'Move within 100 ft to give orders.'
+                    : 'Move on explored ground within 100 ft. Familiars cannot attack.'}
+                </p>
+              )}
+            </div>
+          </div>
+          {c.turn ? (
+            <div class="play__chips">
+              {(c.feet ?? 0) <= 100 &&
+                !view.encounter?.turn?.actionUsed &&
+                !view.encounter?.turn?.paralyzed &&
+                (['dash', 'dodge', 'disengage'] as const).map((a) => (
+                  <button class="chip" type="button" key={a} onClick={() => send(a)}>
+                    {a[0]!.toUpperCase() + a.slice(1)}
+                  </button>
+                ))}
+              <button type="button" class="button button--small" onClick={() => send('end')}>
+                End familiar turn
+              </button>
+            </div>
+          ) : (
+            <button type="button" class="chip" onClick={() => send('dismiss')}>
+              Dismiss familiar
+            </button>
+          )}
+        </>
+      )}
+    </section>
+  );
+}

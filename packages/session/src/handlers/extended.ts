@@ -1,4 +1,6 @@
-import { characterBuild, startingCarriedEntries } from '@btb/content';
+import { appearance } from './familiar';
+import { shortRecovery } from './rest';
+import { startingCarriedEntries } from '@btb/content';
 import type { ExtendedBook, ExtendedChoice, CombatSpell } from '@btb/protocol';
 import { combatLoadout } from '../combat-magic';
 import { clearPath } from '../combat';
@@ -51,7 +53,7 @@ export function extendedBook(
         entries?.reduce((n, e) => n + (e.itemId === 'incense' ? e.quantity : 0), 0) ?? 0;
       if (
         (world.content.items.get('incense')?.costCp ?? 0) < 1000 ||
-        incense <= (actor.incenseSpent ?? 0)
+        incense + (actor.incenseAcquired ?? 0) <= (actor.incenseSpent ?? 0)
       )
         return [
           {
@@ -99,7 +101,13 @@ export const beginCasting: CommandDefinition<'BeginCasting'> = {
     const actor = state.creatures[p.characterId];
     if (issuer.kind !== 'player' || actor?.controlledBy !== issuer.playerId)
       return reject('not-authorized', 'Choose your own character.');
-    if (state.encounter || state.attention || state.casting || state.lastSeq !== p.seq)
+    if (
+      actor.resting ||
+      state.encounter ||
+      state.attention ||
+      state.casting ||
+      state.lastSeq !== p.seq
+    )
       return reject(
         'not-now',
         'Begin between encounters when the table is free. Check your current Spells tab.',
@@ -174,18 +182,9 @@ export const finishCasting: CommandDefinition<'FinishCasting'> = {
         const healed = Math.min(lost, amount);
         let expended = withExpended(target.expended, { kind: 'hit-points' }, lost - healed);
         const template = requireTemplate(world, target.templateId);
-        const recovered: string[] = [];
-        for (const { resource } of characterBuild(template, world.content)?.resources ?? []) {
-          const key = { kind: 'uses' as const, resourceId: resource.id },
-            used = expendedOf(expended, key);
-          if (!used || resource.recovery.shortRest === 'none') continue;
-          expended = withExpended(
-            expended,
-            key,
-            resource.recovery.shortRest === 'all' ? 0 : used - 1,
-          );
-          recovered.push(resource.name);
-        }
+        const recovery = shortRecovery(world, target, expended);
+        expended = recovery.expended ?? expended;
+        const recovered = recovery.recovered;
         result.label +=
           ' · ' +
           template.name +
@@ -206,6 +205,15 @@ export const finishCasting: CommandDefinition<'FinishCasting'> = {
     } else
       result.label +=
         ' · repairs a single ' + choice.inches + ' in. break or tear in ' + choice.repair;
+    if (result.familiar) {
+      const placed = appearance(world, state, actor, 10);
+      if (!placed)
+        return reject(
+          'not-now',
+          'No clear, empty space within 10 ft. Cancel to keep your incense.',
+        );
+      return accept(...events, ended, placed);
+    }
     return accept(...events, ended);
   },
 };

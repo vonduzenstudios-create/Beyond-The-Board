@@ -31,6 +31,7 @@ export const CombatSpellSchema = z.object({
       'teleport',
       'cube',
       'shield',
+      'condition',
       'command',
       'weapon',
       'resistance',

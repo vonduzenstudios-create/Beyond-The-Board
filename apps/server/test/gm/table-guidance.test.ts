@@ -394,8 +394,94 @@ describe('running the table with the live provider prompts, offline', () => {
     expect(result.context.outcomes).toEqual([]);
     const prompt = narrationPrompt(result.context);
     expect(prompt.instructions).toContain('never a ritual');
-    expect(prompt.turn).toContain('receivedPrayer');
+    expect(prompt.turn).toContain('eligible to receive Prayer of Healing once.');
+    expect(prompt.instructions).toContain('Each recipient can benefit only once per Long Rest');
+    expect(prompt.instructions).toContain('Never infer a number of prayers from slot count');
+    expect(prompt.turn).not.toMatch(/receivedPrayer|camp\.rested/);
+    expect(prompt.instructions).toContain('Spells compass');
+    expect(prompt.instructions).toContain('Exploration has no turns');
+    expect(prompt.instructions).toContain(
+      'Receiving it never prevents casting it on a different eligible recipient',
+    );
+    const context = result.context;
+    if (!context.scene.casting) throw Error('Expected casting context');
+    const scene = {
+      ...context.scene,
+      casting: {
+        ...context.scene.casting,
+        lastPrayer: '2d8 [1, 8] + 4 Disciple of Life · Short Rest · Mara +8 HP',
+      },
+    };
+    expect(narrationPrompt({ ...context, scene }).turn).not.toContain('Mara +8 HP');
+    const request = (text: string) =>
+      narrationPrompt({ ...context, scene, intent: { ...context.intent, text } }).turn;
+    const actual = request('How much did my Prayer of Healing restore?');
+    expect(actual).toContain('Mara +8 HP');
+    expect(actual).not.toContain('2d8');
+    const initiate = narrationPrompt({
+      ...context,
+      scene: {
+        ...scene,
+        casting: {
+          ...scene.casting,
+          receivedPrayer: true,
+          prepared: [{ name: 'Find Familiar', slots: [1], magicInitiate: 'Available once.' }],
+        },
+      },
+    });
+    expect(initiate.turn).toContain('You cannot receive another');
+    expect(initiate.turn).toContain('60 minutes using Magic Initiate without a slot');
+    expect(initiate.turn).not.toContain('60 minutes using a level 1 slot');
+    expect(request('What did I roll for Prayer of Healing?')).toContain('2d8 [1, 8]');
+    expect(prompt.instructions).toContain('level 1 slots, which can never pay for it');
+    expect(prompt.instructions).not.toContain('End familiar turn');
     expect(prompt.turn).not.toMatch(/speechStyle|CANARY-PRIVATE|CANARY-COT|completeWhen/);
+  });
+  it('separates current preparations, legal swaps and extended casting in the referee request', async () => {
+    const t = play();
+    const id = t.declare('Aldric, can I prepare spells during my Long Rest?', 'talk', [], 'hero-1');
+    await t.settle();
+    const result = t.diagnostics.find((d) => d.kind === 'narration' && d.adjudicationId === id);
+    if (result?.kind !== 'narration' || !result.context.scene.casting)
+      throw Error('Expected casting context');
+    const context = result.context;
+    const prompt = narrationPrompt({
+      ...context,
+      scene: {
+        ...context.scene,
+        casting: {
+          receivedPrayer: false,
+          lastPrayer: 'Earlier healing roll',
+          prepared: [
+            { name: 'Prayer of Healing', slots: [2] },
+            { name: 'Mending', slots: [0] },
+          ],
+          camp: {
+            characterId: 'hero-1',
+            hours: 8,
+            rested: false,
+            preparation: {
+              key: 'cleric.prepared',
+              ids: ['command', 'prayer-of-healing'],
+              choices: [
+                { id: 'blindness-deafness', name: 'Blindness/Deafness' },
+                { id: 'command', name: 'Command' },
+                { id: 'hold-person', name: 'Hold Person' },
+                { id: 'prayer-of-healing', name: 'Prayer of Healing' },
+              ],
+            },
+          },
+        },
+      },
+    });
+    const facts = JSON.parse(prompt.turn) as Record<string, unknown>;
+    expect(prompt.turn).not.toContain('Earlier healing roll');
+    expect(facts['currentPreparations']).toEqual(['Command', 'Prayer of Healing']);
+    expect(facts['availableReplacements']).toEqual(['Blindness/Deafness', 'Hold Person']);
+    expect(facts['extendedCasting']).toEqual([
+      { name: 'Prayer of Healing', slots: [2] },
+      { name: 'Mending', slots: [0] },
+    ]);
   });
   it('answers a hint as the referee without letting a bystander speak for the party', async () => {
     const t = play();
@@ -738,8 +824,12 @@ describe('running the table with the live provider prompts, offline', () => {
     expect(speech.text).toMatch(/persuasion costs an action.*permits dialogue/);
     const help = await ask(t, 'Can I Help?');
     expect(help.text).toMatch(
-      /within 5 feet.*Advantage until your next turn starts.*Combat Help needs an ally/,
+      /within 5 feet.*Advantage until the helper.s next turn starts.*Combat Help needs an ally/,
     );
+    expect(help.narration.scene.combat?.turn).toMatchObject({
+      helpAction:
+        'Your action is spent. You cannot GIVE Help now. This says nothing about receiving Help. Never infer another character’s actions.',
+    });
     const ready = await ask(t, 'Can I Ready?');
     const how = await ask(t, 'How does the Help action work?');
     expect(how.text).toMatch(/within 5 feet.*Advantage.*Help needs an ally/);
@@ -808,7 +898,11 @@ describe('running the table with the live provider prompts, offline', () => {
     startFight(t);
     const before = t.state.encounter;
     const count = t.metrics.length;
-    expect((await ask(t, 'Can I Help?')).text).toMatch(/Advantage.*Help needs an ally/);
+    const help = await ask(t, 'Can I Help?');
+    expect(help.text).toMatch(/Advantage.*Help needs an ally/);
+    expect(help.narration.scene.combat?.turn).toMatchObject({
+      helpAction: 'No ally can attack. Help is unavailable.',
+    });
     expect((await ask(t, 'Can I Ready?')).text).toMatch(/trigger.*Ready can trigger/);
     expect(t.metrics).toHaveLength(count);
     expect(t.state.encounter).toEqual(before);

@@ -7,7 +7,7 @@ import { afterEach, expect, it } from 'vitest';
 import { PlayPanel } from '../src/components/PlayPanel';
 import { createHandoutReader } from '../src/view-models/adventure';
 import { createCombatModel, combatOrder } from '../src/view-models/combat';
-import { createPlayModel, type CommandInput } from '../src/view-models/play';
+import { suggestIntent, createPlayModel, type CommandInput } from '../src/view-models/play';
 import { createUiState } from '../src/view-models/ui-state';
 
 const root = document.createElement('div');
@@ -493,3 +493,70 @@ it('keeps End turn available under paralysis without offering tactical actions',
   await act(() => button('End turn').click());
   expect(sent).toEqual([{ type: 'EndTurn', payload: { characterId: 'c0', turnId: 45 } }]);
 });
+it('separates referee follow-ups from declarations for the player and familiar', () => {
+  const view = {
+    seq: 12,
+    you: { characterIds: ['c0'] },
+    creatures: [
+      { entityId: 'c0', name: 'Owner' },
+      { entityId: 'familiar-1', name: 'fey owl' },
+    ],
+    objects: [],
+    camps: [{ characterId: 'c0', rested: false, hours: 4 }],
+    companions: [
+      {
+        characterId: 'c0',
+        entityId: 'familiar-1',
+        steps: ['east'],
+        speed: 60,
+        familiar: { form: 'owl', spirit: 'fey' },
+      },
+    ],
+  } as unknown as PlayerView;
+  expect(combatOrder('I take a Long Rest.', view)?.command).toEqual({
+    type: 'LongRest',
+    payload: { characterId: 'c0', seq: 12, action: 'begin' },
+  });
+  expect(combatOrder('I send my owl 10 feet east.', view)?.command).toMatchObject({
+    type: 'FamiliarOrder',
+    payload: { action: 'move', direction: 'east', feet: 10 },
+  });
+  expect(combatOrder('I send my owl west.', view)?.command).toBeUndefined();
+  expect(combatOrder('Do I move my owl east?', view)?.command).toBeUndefined();
+  for (const text of [
+    'Aldric, where is my familiar now and how do I move it or make it attack?',
+    'Aldric, after that Long Rest can I summon another owl for free, and how long was my rest?',
+  ]) {
+    expect(suggestIntent(text, view)).toEqual({ intentType: 'talk', targetIds: [] });
+  }
+});
+it.each(['Blindness', 'Deafness'])(
+  'accepts %s by initiative number with an explicit choice',
+  async (name) => {
+    const sent = await mountFight((fight) => {
+      fight.spells = [
+        {
+          ...fight.spells![1]!,
+          name: 'Blindness/Deafness',
+          level: 2,
+          slots: [2],
+          kind: 'condition',
+          id: 'blindness-deafness',
+          targets: ['c1', 'c2'],
+        },
+      ];
+    });
+    await draft('I cast ' + name + ' on slot 2.');
+    await act(() => button('Cast').click());
+    expect(sent).toMatchObject([
+      {
+        type: 'CombatAction',
+        payload: {
+          targetId: 'c1',
+          spellId: 'blindness-deafness',
+          detail: name === 'Blindness' ? 'blinded' : 'deafened',
+        },
+      },
+    ]);
+  },
+);

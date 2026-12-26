@@ -17,6 +17,8 @@ import goodberrySpell from '../../../content/spells/goodberry.json';
 import guidanceSpell from '../../../content/spells/guidance.json';
 import guidingBoltSpell from '../../../content/spells/guiding-bolt.json';
 import healingWordSpell from '../../../content/spells/healing-word.json';
+import blindnessSpell from '../../../content/spells/blindness-deafness.json';
+import sicknessSpell from '../../../content/spells/ray-of-sickness.json';
 import holdPersonSpell from '../../../content/spells/hold-person.json';
 import inflictWoundsSpell from '../../../content/spells/inflict-wounds.json';
 import invisibilitySpell from '../../../content/spells/invisibility.json';
@@ -71,6 +73,8 @@ export function spellFiles(): RawContentFile[] {
     guidanceSpell,
     guidingBoltSpell,
     healingWordSpell,
+    sicknessSpell,
+    blindnessSpell,
     holdPersonSpell,
     inflictWoundsSpell,
     invisibilitySpell,

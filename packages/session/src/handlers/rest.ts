@@ -1,0 +1,134 @@
+import { characterBuild } from '@btb/content';
+import type { Camp } from '@btb/protocol';
+import { combatSpellRule } from '@btb/rules';
+import { expendedOf, withExpended } from '../resources';
+import type { CreatureRecord } from '../state';
+import { isConscious } from '../vitality';
+import { requireTemplate, type SessionWorld } from '../world';
+import { accept, reject, type CommandDefinition } from './types';
+
+// SRD 5.2.1, Long Rest and Trance. Elapsed fictional time is confirmed at the table.
+export function campFor(world: SessionWorld, actor: CreatureRecord): Camp | undefined {
+  const template = requireTemplate(world, actor.templateId);
+  if (!template.character || !isConscious(world, actor)) return;
+  const camp: Camp = {
+    characterId: actor.entityId,
+    hours: template.character.species === 'elf' ? 4 : 8,
+    rested: !!actor.rested,
+    ...(actor.resting ? { pending: actor.resting } : {}),
+  };
+  const caster = characterBuild(template, world.content)?.spellcasting.find(
+    (s) => s.slots.length && (s.key === 'cleric' || s.key === 'wizard'),
+  );
+  if (caster) {
+    const fixed = new Set(caster.prepared.filter((s) => s.alwaysPrepared).map((s) => s.spell.id));
+    const ids =
+      actor.preparation?.ids ??
+      caster.prepared.filter((s) => !s.alwaysPrepared).map((s) => s.spell.id);
+    const choices = [...world.content.spells.values()]
+      .filter(
+        (spell) =>
+          ids.includes(spell.id) ||
+          (spell.level > 0 &&
+            caster.slots[spell.level - 1] &&
+            !fixed.has(spell.id) &&
+            (caster.key === 'cleric'
+              ? spell.classes.includes('cleric')
+              : caster.spellbook?.some((entry) => entry.spell.id === spell.id)) &&
+            combatSpellRule(spell.id, spell.level, 1)),
+      )
+      .map(({ name, id }) => ({ id, name }))
+      .sort((a, b) => a.name.localeCompare(b.name));
+    camp.preparation = {
+      key: caster.key === 'cleric' ? 'cleric.prepared' : 'wizard.prepared',
+      ids,
+      choices,
+    };
+  }
+  return camp;
+}
+
+export function shortRecovery(
+  world: SessionWorld,
+  target: CreatureRecord,
+  expended = target.expended,
+) {
+  const recovered: string[] = [];
+  for (const { resource } of characterBuild(
+    requireTemplate(world, target.templateId),
+    world.content,
+  )?.resources ?? []) {
+    const key = { kind: 'uses' as const, resourceId: resource.id },
+      used = expendedOf(expended, key);
+    if (!used || resource.recovery.shortRest === 'none') continue;
+    expended = withExpended(expended, key, resource.recovery.shortRest === 'all' ? 0 : used - 1);
+    recovered.push(resource.name);
+  }
+  return { expended, recovered };
+}
+
+export const longRest: CommandDefinition<'LongRest'> = {
+  issuers: { player: 'any' },
+  notPermitted: 'Only the controlling player can rest.',
+  handle: ({ world, state, issuer }, { payload: p }) => {
+    const actor = state.creatures[p.characterId];
+    if (issuer.kind !== 'player' || actor?.controlledBy !== issuer.playerId)
+      return reject('not-authorized', 'Choose your own character.');
+    const camp = campFor(world, actor);
+    if (!camp || state.casting || state.attention || state.encounter || state.lastSeq !== p.seq)
+      return reject(
+        'not-now',
+        'You need at least 1 HP and a free table between fights. Check Rest again.',
+      );
+    const { action, characterId, preparation } = p;
+    if (
+      action === 'begin'
+        ? !!actor.resting || !!p.restId
+        : !actor.resting || p.restId !== actor.resting.restId
+    )
+      return reject('not-now', 'Check the current Long Rest first.');
+    if (action === 'begin' && actor.rested && !p.elapsed16)
+      return reject('not-now', 'Wait at least 16 hours after finishing your previous Long Rest.');
+    if (actor.resting?.interrupted && action === 'finish')
+      return reject('not-now', 'Resume the interrupted Long Rest before finishing it.');
+    const options = camp.preparation;
+    if (
+      preparation &&
+      (action !== 'finish' ||
+        !options ||
+        preparation.key !== options.key ||
+        preparation.ids.length !== options.ids.length ||
+        new Set(preparation.ids).size !== options.ids.length ||
+        preparation.ids.some((id) => !options.choices.some((s) => s.id === id)))
+    )
+      return reject('not-now', 'Choose distinct eligible spells for this character.');
+    const hours = (actor.resting?.hours ?? camp.hours) + (action === 'extend' ? 1 : 0);
+    const label =
+      action === 'begin'
+        ? 'begins a Long Rest · ' + hours + ' hours'
+        : action === 'extend'
+          ? 'resumes after interruption · ' +
+            (p.restedHour ? 'Short Rest benefits · ' : '') +
+            hours +
+            ' hours total'
+          : action === 'cancel'
+            ? 'abandons the Long Rest'
+            : 'finishes a Long Rest · full HP, spell slots and uses restored' +
+              (hours >= 8 ? ' · eight-hour effects expire' : '') +
+              (preparation ? ' · prepared spells updated' : '');
+    return accept({
+      type: 'RestChanged',
+      payload: {
+        characterId,
+        action,
+        hours,
+        label,
+        ...(action === 'extend'
+          ? { expended: p.restedHour ? shortRecovery(world, actor).expended : actor.expended }
+          : {}),
+        ...(preparation ? { preparation } : {}),
+      },
+      audience: { kind: 'party' },
+    });
+  },
+};

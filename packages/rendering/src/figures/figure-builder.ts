@@ -48,6 +48,42 @@ function darken(hex: string, amount: number): string {
   return `#${new Color(hex).multiplyScalar(1 - amount).getHexString()}`;
 }
 
+/** A suspended spirit token. Its gold crest and swept fins read from overhead. */
+function spirit(figure: Figure): BuiltFigure {
+  const { primary, secondary, skin, accent } = figure.palette;
+  const parts: Part[] = [];
+  const bead = (
+    color: string,
+    x: number,
+    y: number,
+    z: number,
+    w: number,
+    h: number,
+    d: number,
+  ) => {
+    parts.push({ geometry: P.sphere, color, position: [x, y, z], scale: [w, h, d] });
+  };
+  bead(secondary, 0, 0.06, 0, 0.6, 0.12, 0.6);
+  bead(accent, 0, 0.11, 0, 0.49, 0.06, 0.49);
+  bead(primary, 0, 0.45, -0.05, 0.52, 0.63, 0.5);
+  bead(skin, 0, 0.54, 0.1, 0.5, 0.44, 0.4);
+  bead(accent, 0, 0.8, 0, 0.12, 0.17, 0.12);
+  for (const sign of [-1, 1]) {
+    bead(secondary, 0.105 * sign, 0.57, 0.275, 0.078, 0.115, 0.055);
+    for (let i = 0; i < 3; i++)
+      bead(
+        i === 2 ? skin : primary,
+        sign * (0.27 + 0.08 * i),
+        0.45 + 0.09 * i,
+        -0.08 - i * 0.05,
+        0.19,
+        0.18,
+        0.42,
+      );
+  }
+  return { body: mergeParts(parts), topY: 0.9, effects: [] };
+}
+
 /** Low, arched silhouette and a curled tail within a single miniature base. */
 function rat(figure: Figure): BuiltFigure {
   const { primary, accent } = figure.palette;
@@ -108,6 +144,7 @@ function rat(figure: Figure): BuiltFigure {
 }
 
 export function buildFigure(figure: Figure, pose: FigurePose): BuiltFigure {
+  if (figure.form === 'spirit') return spirit(figure);
   if (figure.form === 'rat') return rat(figure);
   const h = figure.heightMeters;
   const b = BUILDS[figure.build];

@@ -1,4 +1,4 @@
-import { CastingSchema, FamiliarSchema } from './extended';
+import { PreparationSchema, CastingSchema, FamiliarSchema } from './extended';
 import { ExpendedResourcesSchema } from './shared';
 import { ContentIdSchema, PositionSchema, RngStateSchema, RuntimeIdSchema } from '@btb/core';
 import {
@@ -577,6 +577,27 @@ export const CombatTurnStartedEventSchema = event(
 );
 
 /** The Dash action: the movement left for the rest of the turn. */
+export const RestChangedEventSchema = event(
+  'RestChanged',
+  z.object({
+    characterId: ContentIdSchema,
+    action: z.enum(['begin', 'finish', 'cancel', 'extend']),
+    hours: z.number().int().positive(),
+    label: z.string(),
+    preparation: PreparationSchema.optional(),
+    expended: ExpendedResourcesSchema.optional(),
+  }),
+);
+export const CompanionChangedEventSchema = event(
+  'CompanionChanged',
+  z.object({
+    characterId: ContentIdSchema,
+    action: z.enum(['incense', 'dismiss', 'appear']),
+    label: z.string(),
+    entityId: ContentIdSchema.optional(),
+    position: PositionSchema.optional(),
+  }),
+);
 export const CastingStartedEventSchema = event('CastingStarted', CastingSchema);
 export const CastingEndedEventSchema = event(
   'CastingEnded',
@@ -609,6 +630,7 @@ export const CombatActionTakenEventSchema = event(
     consumeHolyWater: z.boolean().optional(),
     initiateSource: z.string().optional(),
     escaped: z.boolean().optional(),
+    saveSource: ContentIdSchema.optional(),
     cure: z.enum(['blinded', 'deafened', 'paralyzed', 'poisoned']).optional(),
     slot: z.number().int().positive().optional(),
     movementFeet: z.number().int().optional(),
@@ -749,6 +771,8 @@ export const GameEventSchema = z.discriminatedUnion('type', [
   InitiativeOrderSetEventSchema,
   CombatTurnStartedEventSchema,
   CombatDashedEventSchema,
+  RestChangedEventSchema,
+  CompanionChangedEventSchema,
   CastingStartedEventSchema,
   CastingEndedEventSchema,
   CombatActionTakenEventSchema,

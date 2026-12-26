@@ -9,6 +9,8 @@ import { COMBAT_PROVENANCE } from '@btb/rules';
 const unarmed =
   'To shove or grapple with an Unarmed Strike, target a creature within 5 feet and no more than one size larger than you. It chooses a Strength or Dexterity save (DC 8 + your Strength modifier + Proficiency Bonus).';
 
+const combatHelp =
+  'Help costs the helper’s action to distract an enemy within 5 feet of the helper. The next allied attack roll against that foe has Advantage until the helper’s next turn starts. The helper cannot use this benefit. To gain Advantage yourself, a different character must Help you.';
 const topics: readonly [RegExp, string, string?][] = [
   [
     combatTerms.fighter,
@@ -28,7 +30,11 @@ const topics: readonly [RegExp, string, string?][] = [
   ],
   [
     combatTerms.attacks,
-    'An attack total meeting AC hits. A natural 1 misses. A natural 20 hits critically. Roll damage dice twice on a critical hit and add modifiers once.',
+    'An attack total meeting AC hits. A natural 1 misses. A natural 20 hits critically.',
+  ],
+  [
+    /\b(?:criticals?|crit|damage|natural 20)\b/i,
+    'Roll damage dice twice on a critical hit and add modifiers once.',
     'This build uses fixed average damage for stat blocks, even on a critical hit.',
   ],
   [
@@ -85,19 +91,24 @@ const topics: readonly [RegExp, string, string?][] = [
     'Ready spends your action now. Name a perceptible trigger and choose an action or movement up to Speed. Before your next turn you can spend your Reaction just after that trigger or ignore it.',
     'Ready can trigger a weapon attack when a foe moves into reach or just after a foe attacks you.',
   ],
-  [
-    combatTerms.help,
-    'To assist an attack, use Help to distract an enemy within 5 feet. The next allied attack roll against it has Advantage until your next turn starts.',
-    'Combat Help needs an ally and a nearby foe.',
-  ],
+  [combatTerms.helpAdvantage, combatHelp],
+  [combatTerms.help, combatHelp, 'Combat Help needs an ally and a nearby foe.'],
   [
     combatTerms.tactics,
     'Search uses Wisdom to notice something. Study uses Intelligence to analyze or recall. Influence depends on whether the creature is willing, hesitant or unwilling. Utilize operates an object.',
     'More actions lets you describe an attempt. Choose a visible target for Influence or a nearby object for Utilize. Spend an action when the check or ruling is committed.',
   ],
   [
+    combatTerms.companion,
+    'A familiar has its own initiative. It cannot attack. Use its actual movement remaining on the compass. The summoner can give orders within telepathy range. On its turn it can Dash, Dodge or Disengage and end its turn. An owl can fly away without provoking. It disappears at 0 HP.',
+  ],
+  [
+    /\b(?:blindness|deafness|hold person|ray of sickness|blinded|deafened|paraly[sz]ed|poisoned)\b/i,
+    'Blindness/Deafness requires a visible target within 120 ft. Choose one condition, Constitution save to resist. Hold Person requires a visible Humanoid within 60 ft and concentration, Wisdom save or Paralyzed. Both allow a repeat save at the end of each affected turn for up to one minute. Ray of Sickness inflicts Poisoned on hit through the end of the caster’s next turn. No repeat save against this poison. Do not infer that a spell landed from its name. Check current conditions.',
+  ],
+  [
     combatTerms.conditions,
-    'Blinded and Deafened automatically fail checks requiring the missing sense. Blinded imposes Disadvantage on attacks and grants Advantage against you. Poisoned imposes Disadvantage on attacks and ability checks, not saves. Paralyzed prevents acting, reacting, speaking and moving, ends concentration, fails Strength and Dexterity saves, grants Advantage against you and makes hits from within 5 ft critical. Lesser Restoration ends one of these conditions by touch with a Bonus Action and a spell slot.',
+    'Blinded and Deafened automatically fail checks requiring the missing sense. Deafened alone has no effect on attack rolls or sight. Blinded imposes Disadvantage on the creature’s own attacks. Attacks against a Blinded or Paralyzed target have Advantage. Advantage also has other sources, including Help, Guiding Bolt and Steady Aim. Only explain the effect asked about. Poisoned imposes Disadvantage on attacks and ability checks, not saves. Paralyzed prevents acting, reacting, speaking and moving, ends concentration, fails Strength and Dexterity saves and makes hits from within 5 ft critical. Lesser Restoration ends one of these conditions by touch with a Bonus Action and a spell slot.',
   ],
   [
     combatTerms.support,

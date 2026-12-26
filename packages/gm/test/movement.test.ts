@@ -1,3 +1,6 @@
+import { isCombatQuestion, isExtendedQuestion } from '@btb/core';
+import { extendedSpellFacts } from '../src/narration';
+import { combatReference } from '../src/combat-reference';
 import { expect, it } from 'vitest';
 import { movementOptions, turnSpells, slotGuidance } from '../src/context';
 
@@ -37,4 +40,52 @@ it('keeps current public spell results for Aldric without earlier turns, other a
 it('distinguishes an available Action cantrip from spending another slot', () => {
   expect(slotGuidance(['Fire Bolt']).canCastNow).toContain('Fire Bolt');
   expect(slotGuidance([]).canCastNow).toBeUndefined();
+});
+it('preserves live condition questions while retaining the average-damage qualification for critical hits', () => {
+  const reference = combatReference(
+    'Is the rat Deafened and does that give me Advantage on attack rolls?',
+  );
+  expect(reference.some((r) => r.rule.includes('Deafened'))).toBe(true);
+  expect(reference.some((r) => r.rule.includes('Constitution save'))).toBe(true);
+  expect(
+    reference.some((r) => r.rule.includes('Blinded or Paralyzed') && r.rule.includes('Help')),
+  ).toBe(true);
+  expect(reference.some((r) => r.implementation)).toBe(false);
+  expect(
+    combatReference('How much damage on a critical hit?').some((r) =>
+      r.implementation?.includes('fixed average'),
+    ),
+  ).toBe(true);
+});
+it('routes a question about multiple sources of Advantage to the referee without misreading a plea for help', () => {
+  const question =
+    'Aldric, is Blindness the only way to get Advantage on attack rolls, or do Paralyzed and Help also grant it?';
+  expect(isCombatQuestion(question)).toBe(true);
+  expect(isCombatQuestion('Does Help grant Advantage?')).toBe(true);
+  expect(isCombatQuestion('Will the porter help me?')).toBe(false);
+  expect(
+    combatReference(question).some(
+      (r) =>
+        r.rule.includes('next allied attack roll') &&
+        r.rule.includes('helper cannot use this benefit'),
+    ),
+  ).toBe(true);
+  expect(combatReference(question).some((r) => r.implementation)).toBe(false);
+});
+
+it('allows a slot count before a Prayer question without dropping a declaration', () => {
+  const question = 'Could I get Prayer of Healing twice on myself today?';
+  expect(isExtendedQuestion('Aldric, I have two level two slots. ' + question)).toBe(true);
+  expect(isExtendedQuestion("Aldric, there's still a slot left. " + question)).toBe(true);
+  expect(isExtendedQuestion('I cast Prayer of Healing. ' + question)).toBe(false);
+  expect(isExtendedQuestion('I have 2 slots. ' + question + ' I cast it.')).toBe(false);
+  expect(isExtendedQuestion('I have 2 slots. I cast Prayer of Healing.')).toBe(false);
+});
+
+it('distinguishes a restored Magic Initiate use from replacement incense', () => {
+  const spell = { name: 'Find Familiar', slots: [1], unavailable: 'Requires incense.' };
+  expect(extendedSpellFacts(spell)).toEqual(spell);
+  const facts = extendedSpellFacts({ ...spell, freeInitiate: true });
+  expect(facts).toMatchObject(spell);
+  expect(facts.magicInitiate).toMatch(/no spell slot.*consumes the material/);
 });
