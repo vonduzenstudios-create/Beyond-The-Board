@@ -399,6 +399,23 @@ describe('running the table with the live provider prompts, offline', () => {
     expect(prompt.instructions).toContain('Never infer a number of prayers from slot count');
     expect(prompt.turn).not.toMatch(/receivedPrayer|camp\.rested/);
     expect(prompt.instructions).toContain('Spells compass');
+    expect(prompt.instructions).toContain('Exploration has no turns');
+    const context = result.context;
+    if (!context.scene.casting) throw Error('Expected casting context');
+    const scene = {
+      ...context.scene,
+      casting: {
+        ...context.scene.casting,
+        lastPrayer: '2d8 [1, 8] + 4 Disciple of Life · Short Rest · Mara +8 HP',
+      },
+    };
+    expect(narrationPrompt({ ...context, scene }).turn).not.toContain('Mara +8 HP');
+    const request = (text: string) =>
+      narrationPrompt({ ...context, scene, intent: { ...context.intent, text } }).turn;
+    const actual = request('How much did my Prayer of Healing restore?');
+    expect(actual).toContain('Mara +8 HP');
+    expect(actual).not.toContain('2d8');
+    expect(request('What did I roll for Prayer of Healing?')).toContain('2d8 [1, 8]');
     expect(prompt.instructions).toContain('level 1 slots, which can never pay for it');
     expect(prompt.instructions).not.toContain('End familiar turn');
     expect(prompt.turn).not.toMatch(/speechStyle|CANARY-PRIVATE|CANARY-COT|completeWhen/);
@@ -417,6 +434,7 @@ describe('running the table with the live provider prompts, offline', () => {
         ...context.scene,
         casting: {
           receivedPrayer: false,
+          lastPrayer: 'Earlier healing roll',
           prepared: [
             { name: 'Prayer of Healing', slots: [2] },
             { name: 'Mending', slots: [0] },
@@ -440,6 +458,7 @@ describe('running the table with the live provider prompts, offline', () => {
       },
     });
     const facts = JSON.parse(prompt.turn) as Record<string, unknown>;
+    expect(prompt.turn).not.toContain('Earlier healing roll');
     expect(facts['currentPreparations']).toEqual(['Command', 'Prayer of Healing']);
     expect(facts['availableReplacements']).toEqual(['Blindness/Deafness', 'Hold Person']);
     expect(facts['extendedCasting']).toEqual([

@@ -1,4 +1,4 @@
-import { isCombatQuestion } from '@btb/core';
+import { isCombatQuestion, isExtendedQuestion } from '@btb/core';
 import { combatReference } from '../src/combat-reference';
 import { expect, it } from 'vitest';
 import { movementOptions, turnSpells, slotGuidance } from '../src/context';
@@ -70,4 +70,13 @@ it('routes a question about multiple sources of Advantage to the referee without
     ),
   ).toBe(true);
   expect(combatReference(question).some((r) => r.implementation)).toBe(false);
+});
+
+it('allows a slot count before a Prayer question without dropping a declaration', () => {
+  const question = 'Could I get Prayer of Healing twice on myself today?';
+  expect(isExtendedQuestion('Aldric, I have two level two slots. ' + question)).toBe(true);
+  expect(isExtendedQuestion("Aldric, there's still a slot left. " + question)).toBe(true);
+  expect(isExtendedQuestion('I cast Prayer of Healing. ' + question)).toBe(false);
+  expect(isExtendedQuestion('I have 2 slots. ' + question + ' I cast it.')).toBe(false);
+  expect(isExtendedQuestion('I have 2 slots. I cast Prayer of Healing.')).toBe(false);
 });

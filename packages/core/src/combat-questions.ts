@@ -103,6 +103,12 @@ export function isExtendedQuestion(text: string): boolean {
     .trim()
     .toLowerCase()
     .replace(addressedToGM, '')
+    // Players often give their slot count before asking. Only strip this
+    // declarative fact, never a casting order or arbitrary preceding dialogue.
+    .replace(
+      /^(?:i (?:still )?have|there(?:'s|’s| is| are)(?: still)?) (?:a|one|two|three|four|[1-4]) (?:level (?:one|two|three|four|five|[1-5]) )?(?:spell )?slots?(?: left)?[.,] +/,
+      '',
+    )
     .replace(
       /^(?:after|before|during) (?:that |this |a |my )?long rest,? (?=(?:can|may|could|do|does|what|how|when) )/,
       '',
