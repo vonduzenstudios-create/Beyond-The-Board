@@ -438,6 +438,12 @@ describe('asking a present witness about a tactic', () => {
     expect(question(text)?.rule).not.toBe('recall-question');
   });
   it.each([
+    'Porter, what can I check right here?',
+    'What can I inspect without leaving this room?',
+    'What can I check without going downstairs?',
+    'What can I search here?',
+    'Porter, if it costs me the reward, I’d still rather not hurt anyone. What can I check right here?',
+    "I won't hurt them. What can we check here before we go downstairs?",
     'Could a trail of fruit draw them away without hurting them?',
     'Would a line of crumbs lure them out instead of killing them?',
     'Could a bell distract them without anyone getting hurt?',
@@ -456,6 +462,15 @@ describe('asking a present witness about a tactic', () => {
   it.each([
     'Would a line of fruit lure them away without hurting them, and what did you see?',
     'Could a bell distract them without hurting them? I ring it.',
+    'I inspect right here.',
+    'What can I check here and what does that pay?',
+    'What can we inspect here before I accept the fee?',
+    'What can we check downstairs?',
+    'What did you see? What can I check right here?',
+    'Hand it over, what can we check here?',
+    'What can I check without leaving? I open the gate.',
+    'Who else, what can we check here?',
+    'Hopper, what can we check right here?',
     'Could your bell distract them instead of fighting?',
     'I use a bell to draw them away without hurting them.',
     'Could a bell distract them instead of fighting for a reward?',

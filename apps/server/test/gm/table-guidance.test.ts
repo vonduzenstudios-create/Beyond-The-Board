@@ -187,6 +187,9 @@ describe('running the table with the live provider prompts, offline', () => {
       expect(reply.instructions).toContain('Never describe how to use it');
       expect(reply.instructions).toContain('first person');
       expect(reply.instructions).toContain('Do not echo the question');
+      expect(reply.instructions).toContain('only the target');
+      expect(reply.turn).toContain('Leave the player');
+      expect(reply.turn).not.toContain('they could notice');
       expect(reply.turn).not.toContain('Start with the verb');
       expect(reply.instructions).not.toContain('Begin the quote directly with an action verb');
     }
@@ -827,7 +830,7 @@ describe('running the table with the live provider prompts, offline', () => {
     expect(share.turn).toContain('without repeating amounts or currency words');
     expect(prompt.turn).toContain('Omit any setting or time');
     expect(tactic.turn).toContain('Name the proposed tactic');
-    expect(tactic.turn).toContain('ONLY nouns from their question');
+    expect(tactic.turn).toContain('ONLY nouns from the question');
     expect(earlier.turn).toContain('alreadyPaid');
     expect(earlier.turn).toContain('never an extra condition or waiver');
     expect(prompt.turn).toContain('never an extra condition or waiver');
@@ -1728,6 +1731,18 @@ describe('running the table with the live provider prompts, offline', () => {
       }
       expect(t.metrics.map((m) => m.stage)).toEqual(['narration', 'narration', 'narration']);
     }
+  });
+
+  it('keeps a cost preference and local inspection question free of new testimony', async () => {
+    const t = play();
+    const text =
+      "Porter, if it costs me the reward, I'd still rather not hurt anyone. What can I check right here?";
+    const exchange = await ask(t, text, 'porter');
+    expect(t.metrics.map((m) => m.stage)).toEqual(['narration']);
+    expect(exchange.narration.outcomes).toEqual([]);
+    expect(JSON.parse(narrationPrompt(exchange.narration).turn)).toMatchObject({
+      approach: { stayHere: true, avoidHarm: true, asksTerms: false },
+    });
   });
 
   it('uses only the listener’s player statements on recall without ruling on a new fact', async () => {
