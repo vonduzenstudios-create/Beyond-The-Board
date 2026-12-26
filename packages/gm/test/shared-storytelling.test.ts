@@ -1,6 +1,6 @@
 import { loadContent, type ContentBundle } from '@btb/content';
 import { knowledgeRawContent } from '@btb/content/testing';
-import { createSaveFile, restoreSession } from '@btb/session';
+import { CHRONICLE_KEPT, createSaveFile, restoreSession } from '@btb/session';
 import { describe, expect, it } from 'vitest';
 import { conversationMemory, knownThings } from '../src/context';
 import {
@@ -86,6 +86,80 @@ async function talk(
 const MILLER = 'It was the miller who rang the bell, to warn us.';
 
 describe('shared storytelling: audience, character knowledge and world state (ADR 0027)', () => {
+  it('marks only omissions from this conversation at either memory limit', async () => {
+    const { t, provider } = playtest('aldric', withRealGms());
+    await talk(t, provider, 'hero-2', 'keeper', 'I promised you a map.', []);
+    await talk(t, provider, 'hero-1', 'guard', 'I promised you a key.', []);
+    for (const name of [
+      'Ash',
+      'Elm',
+      'Oak',
+      'Yew',
+      'Larch',
+      'Birch',
+      'Maple',
+      'Pine',
+      'Beech',
+      'Cedar',
+      'Pear',
+      'Reed',
+    ])
+      await talk(t, provider, 'hero-1', 'keeper', 'Call me ' + name + '.', []);
+    const last = await talk(t, provider, 'hero-1', 'keeper', 'Which name did I use?', []);
+    const record = t.state.adjudications[last.id]!;
+    const state = t.state;
+    const entry = state.chronicle.find((e) => e.conversation?.said === 'Call me Ash.')!;
+    const earlier = (said: string) =>
+      conversationMemory(
+        {
+          ...state,
+          chronicle: [
+            { ...entry, conversation: { ...entry.conversation!, said } },
+            ...state.chronicle,
+          ],
+        },
+        record,
+      );
+    expect(last.narration.playerStatements).toHaveLength(12);
+    expect(last.narration.playerStatementsIncomplete).toBeUndefined();
+    expect(earlier('Call me Ash.').playerStatementsIncomplete).toBeUndefined();
+    // A promise to the keeper can fall out of the shared chronicle even
+    // when only one statement to that keeper remains in view.
+    const unrelated = state.chronicle.find(
+      (e) => e.conversation?.said === 'I promised you a key.',
+    )!;
+    const retained = Array.from({ length: CHRONICLE_KEPT - 1 }, () => unrelated);
+    const full = conversationMemory({ ...state, chronicle: [...retained, entry] }, record);
+    expect(full).toEqual({ playerStatements: ['Call me Ash.'], playerStatementsIncomplete: true });
+    expect(conversationMemory({ ...state, chronicle: retained }, record)).toEqual({});
+    expect(conversationMemory({ ...state, chronicle: [...retained, unrelated] }, record)).toEqual({
+      playerStatementsIncomplete: true,
+    });
+    const limited = earlier('I promised you a ring.');
+    expect(limited.playerStatementsIncomplete).toBe(true);
+    expect(limited.playerStatements).toHaveLength(12);
+    expect(limited.playerStatements?.join(' ')).not.toMatch(/key|map/);
+    const oversized = conversationMemory(
+      {
+        ...state,
+        chronicle: [
+          entry,
+          {
+            ...entry,
+            conversation: {
+              ...entry.conversation!,
+              said: 'I promised you a ring. ' + 'extra '.repeat(310),
+            },
+          },
+        ],
+      },
+      record,
+    );
+    expect(oversized).toEqual({
+      playerStatements: ['Call me Ash.'],
+      playerStatementsIncomplete: true,
+    });
+  });
   it('retains the speaker and listener through pruning and restore without projecting their memory', async () => {
     const content = withRealGms();
     const { t, provider } = playtest('aldric', content);

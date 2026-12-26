@@ -248,6 +248,8 @@ export interface NarrationContext {
   /** The conversation so far, oldest first; the narration continues it. */
   readonly recent: readonly Exchange[];
   readonly playerStatements?: readonly string[];
+  /** Earlier statements may have fallen outside the retained history. */
+  readonly playerStatementsIncomplete?: true;
   /** Only the public result, never encounter ids, triggers or unseen combatants. */
   readonly lastFight?: {
     readonly name: string;
