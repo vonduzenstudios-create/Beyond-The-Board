@@ -559,6 +559,21 @@ describe('running the table with the live provider prompts, offline', () => {
       introductions: names.slice(0, 2),
       playerStatements: names,
     });
+    const changes = narrationPrompt({
+      ...offer,
+      recalledLines: [],
+      intent: { ...offer.intent, text: 'What did I promise, and what was my name?' },
+      playerStatements: [
+        'I think you offered ten gold each.',
+        "Call me Grey. I'll bring a book.",
+        'Make it thirty gp.',
+        'I will bring a pencil instead.',
+      ],
+    });
+    expect(JSON.parse(changes.turn) as unknown).toMatchObject({
+      negotiations: ['I think you offered ten gp each.'],
+      playerCommitments: ["Call me Grey. I'll bring a book.", 'I will bring a pencil instead.'],
+    });
     expect(amounts[1]).toBe("I'll pay twenty gold each instead.");
     expect(changed.turn).toContain('Answer as Porter');
     expect(changed.turn).not.toContain('"actor":');
