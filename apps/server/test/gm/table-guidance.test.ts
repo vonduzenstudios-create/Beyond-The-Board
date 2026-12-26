@@ -585,6 +585,22 @@ describe('running the table with the live provider prompts, offline', () => {
     expect(tell.turn).toContain('The player is telling you this now');
     expect(tell.instructions).toContain('one brief acknowledgement');
     expect(tell.instructions).toContain('cadence only');
+    const withNote = {
+      ...memory,
+      intent: { ...memory.intent, text: 'Porter, I promised Min a jug.' },
+      outcomes: [
+        {
+          kind: 'fact' as const,
+          category: 'promise',
+          private: false,
+          text: 'Red promised Min a jug instead of a kettle.',
+        },
+      ],
+    };
+    const heard = narrationPrompt(withNote);
+    expect(heard.turn).not.toMatch(/kettle|Red promised/);
+    expect(heard.turn).toContain('a jug');
+    expect(withNote.outcomes[0]?.text).toContain('kettle');
     expect(tell.turn).toContain('No request, prior gift or delivery is established');
     expect(JSON.parse(tell.turn) as unknown).toHaveProperty('reportedPromise', {
       recipient: 'Min',
