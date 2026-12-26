@@ -204,7 +204,7 @@ function participantProblem(
   if (characterId === record.actorId)
     return reject('not-now', 'The actor cannot assist themselves.');
   // Down means down (ADR 0035): at 0 Hit Points a character neither helps nor joins in.
-  if (!isConscious(world, character))
+  if (!isConscious(world, character) || effectOn(state, characterId, 'paralyzed'))
     return reject('precondition-failed', 'That character cannot act.');
   const actor = state.creatures[record.actorId];
   if (!actor || actor.locationId !== character.locationId) {
@@ -272,7 +272,10 @@ export const participate: CommandDefinition<'Participate'> = {
       return reject('not-authorized', 'You can only act for characters you control.');
     }
     // Down means down (ADR 0035): at 0 Hit Points a character does not answer the GM either.
-    if (!isConscious(context.world, character)) {
+    if (
+      !isConscious(context.world, character) ||
+      effectOn(context.state, characterId, 'paralyzed')
+    ) {
       return reject('precondition-failed', 'That character cannot act.');
     }
     if (

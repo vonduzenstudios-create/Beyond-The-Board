@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { movementOptions, turnSpells } from '../src/context';
+import { movementOptions, turnSpells, slotGuidance } from '../src/context';
 
 it('distinguishes Speed zero from exhausted movement without generating a GM answer', () => {
   const spent = { speedFeet: 30, movementLeftFeet: 0, actionUsed: false, cunningAction: true };
@@ -33,4 +33,8 @@ it('keeps current public spell results for Aldric without earlier turns, other a
   expect(turnSpells(entries, 'hero', 4, new Map([['hero', 'Cleric']]))).toEqual([
     'casts Lesser Restoration · ends blinded on Cleric',
   ]);
+});
+it('distinguishes an available Action cantrip from spending another slot', () => {
+  expect(slotGuidance(['Fire Bolt']).canCastNow).toContain('Fire Bolt');
+  expect(slotGuidance([]).canCastNow).toBeUndefined();
 });

@@ -22,6 +22,7 @@ import {
   type RollModifier,
 } from '@btb/rules';
 import { createSeededRng } from '@btb/core';
+import { effectOn } from '../combat-tools';
 import { isConscious } from '../vitality';
 import type { PendingEvent } from '../handlers/types';
 import type { AdjudicationRecord, CreatureRecord, SessionState } from '../state';
@@ -195,6 +196,7 @@ export function checkAdvantage(
     if (
       helper !== undefined &&
       isConscious(world, helper) &&
+      !effectOn(state, helper.entityId, 'paralyzed') &&
       skillProficiency(statisticsOf(world, helper.templateId), check.skill) !== 'none'
     ) {
       helpers.push(requireTemplate(world, helper.templateId).name);

@@ -52,7 +52,9 @@ export function ExtendedSpells({
           </p>
           <p>
             Confirm only if the full time has passed uninterrupted at the table. Moving, starting
-            another scene action or entering combat interrupts casting.
+            another scene action, correcting resources or entering combat interrupts casting.
+            {pending.choice.spellId === 'prayer-of-healing' &&
+              ' Finishing spends the slot automatically.'}
           </p>
           <div class="play__chips">
             <button

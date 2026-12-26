@@ -2656,6 +2656,35 @@ describe('SRD combat actions', () => {
       expect(JSON.stringify(t.state.transcript.at(-1))).toContain('no roll');
     },
   );
+  it.each(['Assist', 'Participate'] as const)('rejects %s by an incapacitated helper', (type) => {
+    const { t } = magic();
+    t.ok(condition(t, 'hero-2', 'paralyzed'));
+    const adjudicationId = t.declare('host', 'hero-1', 'insight', [], 'I study their intentions.')!;
+    const payload = { adjudicationId, characterId: 'hero-2', text: 'I help.' };
+    if (type === 'Participate') {
+      const ref = t.start(adjudicationId, 'adjudication');
+      t.ok(
+        t.gm({
+          type: 'RequestParticipation',
+          payload: { ref, characterIds: ['hero-2'], prompt: 'Anything to add?' },
+        }),
+      );
+      t.rejected(t.player('guest', { type, payload }), 'precondition-failed');
+    } else
+      t.rejected(
+        t.player('guest', { type, payload: { ...payload, kind: 'assist' } }),
+        'precondition-failed',
+      );
+    expect(t.record(adjudicationId).participants).toHaveLength(0);
+  });
+  it('recovers unused Speed when the host clears paralysis on a turn that started with zero Speed', () => {
+    const { t } = magic();
+    t.ok(condition(t, 'hero-2', 'paralyzed'));
+    untilTurnOf(t, 'hero-2');
+    expect(t.state.encounter?.turn?.movementLeftFeet).toBe(0);
+    t.ok(condition(t, 'hero-2', 'paralyzed', false));
+    expect(t.state.encounter?.turn?.movementLeftFeet).toBe(30);
+  });
   it('limits condition edits and restores one impairment with replay', () => {
     const { t, cast, bundle } = magic(cleric);
     t.rejected(condition(t, 'hero-1', 'poisoned', true, 'guest'), 'not-authorized');
@@ -4142,6 +4171,15 @@ describe('casting between fights', () => {
       expect(t.state.creatures[characterId]?.expended?.hitPointsLost).toBeLessThan(9);
     const restored = restoreSession(JSON.parse(JSON.stringify(createSaveFile(t.session))), bundle);
     expect(restored.ok && restored.session.getState().creatures).toEqual(t.state.creatures);
+  });
+  it('uses Magic Initiate and the material on a nonritual familiar, and no slot', () => {
+    const { t, begin, finish } = setup('wizard', true);
+    t.ok(begin({ ...summon, ritual: false }));
+    expect(t.state.casting?.minutes).toBe(60);
+    t.ok(finish());
+    expect(t.state.creatures[id]?.incenseSpent).toBe(1);
+    expect(t.state.creatures[id]?.spentInitiate).toHaveLength(1);
+    expect(t.state.creatures[id]?.expended?.spellSlots['1']).toBeUndefined();
   });
   it('requires an actual consumed material even for rituals and keeps a single familiar', () => {
     const missing = setup('wizard');

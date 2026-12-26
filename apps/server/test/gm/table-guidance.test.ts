@@ -688,6 +688,8 @@ describe('running the table with the live provider prompts, offline', () => {
     expect(prompt.instructions).toContain(
       'only offer listed bonus attacks, bonus spells or Cunning Action',
     );
+    expect(prompt.instructions).toContain('cannot spend another spell slot THIS TURN');
+    expect(prompt.instructions).toContain('lead with the answer from canCastNow');
     expect(prompt.turn).toContain('"actionUsed":true');
     expect(prompt.turn).not.toMatch(/Porter|Whose turn|recent|openObjectives/);
     expect(next.text).toMatch(/60 feet.*used your action/);

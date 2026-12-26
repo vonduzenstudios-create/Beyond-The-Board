@@ -599,8 +599,19 @@ export function creatureName(
   return shownName(world, state, creature, holders);
 }
 
-/** Only a visible result from this actor's current turn. Old attacks, private entries
- * and an opponent's current health are not evidence of what the player hit. */
+export function slotGuidance(cantrips: string[]) {
+  return {
+    slotLimit: 'You cannot spend a second slot this turn.',
+    ...(cantrips.length
+      ? {
+          canCastNow:
+            'Yes. You can still cast a cantrip with your Action, including ' +
+            cantrips.join(', ') +
+            '.',
+        }
+      : {}),
+  };
+}
 /** Only public, committed spell actions this turn. Never infer a cure from missing conditions. */
 export function turnSpells(
   entries: SessionState['transcript'],
@@ -623,6 +634,8 @@ export function turnSpells(
     })
     .slice(-3);
 }
+/** Only a visible result from this actor's current turn. Old attacks, private entries
+ * and an opponent's current health are not evidence of what the player hit. */
 function turnAttack(
   state: SessionState,
   actorId: string,
@@ -779,6 +792,20 @@ export function combatScene(world: SessionWorld, state: SessionState, record: Ad
                   canTryEscape: !!turn.canEscape && !turn.actionUsed,
                   bonusUsed: !!turn.bonusUsed,
                   slotUsed: !!turn.slotUsed,
+                  ...(turn.slotUsed
+                    ? slotGuidance(
+                        !turn.actionUsed && !turn.surged && !turn.paralyzed
+                          ? (view.spells ?? []).flatMap((s) =>
+                              !s.level &&
+                              !s.bonus &&
+                              !s.unavailable &&
+                              (s.kind === 'ruling' || s.targets?.length)
+                                ? [s.name]
+                                : [],
+                            )
+                          : [],
+                      )
+                    : {}),
                   disengaged: !!turn.disengaged,
                   cunningAction: !!turn.cunningAction,
                   secondWindUses: turn.secondWind,
@@ -832,6 +859,7 @@ export function combatScene(world: SessionWorld, state: SessionState, record: Ad
                       ({
                         name: spellName,
                         freeInitiate,
+                        cures,
                         level,
                         slots,
                         rangeFeet,
@@ -871,6 +899,20 @@ export function combatScene(world: SessionWorld, state: SessionState, record: Ad
                           const slot = view.combatants.findIndex((c) => c.creatureId === id) + 1;
                           const who = id === actorId ? 'myself' : 'slot ' + slot;
                           const upcast = slots.includes(level) ? '' : ' at level ' + slots[0];
+                          if (cures?.[id]?.length)
+                            return {
+                              name: name(id),
+                              chooseOneCondition: cures[id].map((condition) => ({
+                                condition,
+                                declaration:
+                                  'I cast Lesser Restoration on ' +
+                                  who +
+                                  ' for ' +
+                                  condition +
+                                  upcast +
+                                  '.',
+                              })),
+                            };
                           return {
                             name: name(id),
                             declaration:

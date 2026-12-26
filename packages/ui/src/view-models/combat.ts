@@ -341,8 +341,8 @@ function actionOrder(
     SkillSchema.options.find((s) => skillName(s).toLowerCase() === (guidance[1] ?? guidance[3]));
   if (guidance && skill && !(guidance[1] && guidance[3])) line = 'cast guidance on ' + guidance[2];
   line = line.replace(
-    /^(?:cast|casting|use) lesser restoration (?:on|at) (.+?) (?:for|to end|to cure) (blinded|deafened|paralyzed|poisoned)$/,
-    'cast lesser restoration $2 on $1',
+    /^(?:cast|casting|use) lesser restoration (?:on|at) (.+?) (?:for|to end|to cure) (blinded|deafened|paralyzed|poisoned)( at level [2-9])?$/,
+    'cast lesser restoration $2 on $1$3',
   );
   const cure =
     /^(?:cast|casting|use) lesser restoration (?:to end )?(blinded|deafened|paralyzed|poisoned) (?:on|at) /.exec(
