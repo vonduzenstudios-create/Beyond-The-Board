@@ -16,6 +16,7 @@ import incense from '../../../content/items/incense.json';
 import holyWater from '../../../content/items/holy-water.json';
 import { guidedCheck, save } from '../src/combat-tools';
 import { combatAction } from '../src/handlers/combat';
+import { companionFor } from '../src/handlers/familiar';
 import { playerIssuer } from '../src';
 import { attackEdges, findAttack, continueCombat } from '../src/combat';
 import chainMail from '../../../content/items/chain-mail.json';
@@ -26,7 +27,7 @@ import shortsword from '../../../content/items/shortsword.json';
 import shortbow from '../../../content/items/shortbow.json';
 import { SessionStateSchema } from '../src/state';
 import { applyPending } from '../src/adjudication/consequences';
-import { pushAway, affordable, nextTurnEvents, combatSpeed } from '../src/combat';
+import { clearPath, pushAway, affordable, nextTurnEvents, combatSpeed } from '../src/combat';
 import { departureEvents } from '../src/departure';
 import { Table } from './table';
 import rogue from '../../../content/creatures/demo-rogue-3.json';
@@ -417,6 +418,17 @@ describe('approach movement', () => {
       }),
     );
   }
+  it('shows an open stair entrance without seeing through it to another floor', () => {
+    const t = guardedArena(3, 'nesting', true);
+    const actor = t.state.creatures['hero-1']!;
+    const at = (col: number) => ({
+      ...actor,
+      position: { ...actor.position, x: (col + 0.5) * 600 },
+    });
+    expect(clearPath(t.session.world, t.state, actor, at(7), 'sight')).toBe(true);
+    expect(clearPath(t.session.world, t.state, actor, at(9))).toBe(true);
+    expect(clearPath(t.session.world, t.state, actor, at(9), 'sight')).toBe(false);
+  });
   it('stops a long path on the triggering step and never restarts an ended encounter', () => {
     const clicked = guardedArena(3);
     const stepped = guardedArena(3);
@@ -4097,7 +4109,13 @@ describe('turn-bound rulings and grapples (#148)', () => {
 });
 describe('casting between fights', () => {
   const id = 'hero-1';
-  function setup(which = 'cleric', supply = false, seed = 1, humanoid = false) {
+  function setup(
+    which = 'cleric',
+    supply = false,
+    seed = 1,
+    humanoid = false,
+    unarmoredAlly = false,
+  ) {
     const template = which === 'cleric' ? cleric : wizard;
     const hero = {
       ...template,
@@ -4108,7 +4126,7 @@ describe('casting between fights', () => {
       },
     };
     const bundle = content({
-      creatures: [hero],
+      creatures: unarmoredAlly ? [hero, { ...hero, id: 'fighter' }] : [hero],
       ...(humanoid ? { rat: { ...RAT, creatureType: 'humanoid' } } : {}),
     });
     const t = table(seed, bundle);
@@ -4215,6 +4233,374 @@ describe('casting between fights', () => {
       payload: { characterId: id, seq: t.state.lastSeq, action, ...extra },
     });
   }
+  it('spends class dice one by one after an hour, persists them and restores them with one level on a Long Rest', () => {
+    const { t, bundle } = setup('wizard');
+    const info = () =>
+      PlayerViewSchema.parse(t.session.projectFor('host')).camps!.find((c) => c.characterId === id)!
+        .recovery!;
+    const recover = (
+      action: CommandOf<'Recover'>['payload']['action'],
+      extra: Partial<CommandOf<'Recover'>['payload']> = {},
+      who = 'host',
+    ) =>
+      t.player(who, {
+        type: 'Recover',
+        payload: { characterId: id, action, seq: t.state.lastSeq, ...extra },
+      });
+    t.ok(
+      t.player('host', {
+        type: 'CorrectCharacterResource',
+        payload: { characterId: id, resource: { kind: 'hit-points' }, expended: 14 },
+      }),
+    );
+    t.ok(
+      t.player('host', {
+        type: 'SetExhaustion',
+        payload: { characterId: id, level: 2, seq: t.state.lastSeq },
+      }),
+    );
+    expect(info()).toMatchObject({
+      missing: 14,
+      dice: [{ die: 6, count: 3, left: 3 }],
+      constitution: 2,
+      exhaustion: 2,
+    });
+    t.rejected(recover('begin', {}, 'guest'), 'not-authorized');
+    t.ok(recover('begin'));
+    t.rejected(recover('spend', { die: 6 }), 'not-now');
+    t.rejected(rest(t, 'begin'), 'not-now');
+    t.ok(recover('cancel'));
+    t.rejected(recover('finish'), 'not-now');
+    t.ok(recover('begin'));
+    t.ok(recover('finish'));
+    const seq = t.state.lastSeq;
+    t.rejected(recover('spend', { die: 8 }), 'not-now');
+    t.rejected(recover('spend', { die: 6, manual: 7 }), 'out-of-bounds');
+    t.ok(recover('spend', { die: 6, manual: 2 }));
+    t.rejected(recover('spend', { die: 6, seq }), 'not-now');
+    expect(info()).toMatchObject({
+      short: 'spending',
+      missing: 10,
+      dice: [{ left: 2 }],
+      exhaustion: 2,
+    });
+    t.ok(recover('spend', { die: 6 }));
+    expect(info().missing).toBeLessThanOrEqual(7);
+    const saved = restoreSession(JSON.parse(JSON.stringify(createSaveFile(t.session))), bundle);
+    expect(saved.ok && saved.session.getState().creatures[id]?.hitDiceUsed).toEqual([6, 6]);
+    t.ok(recover('spend', { die: 6, manual: 6 }));
+    expect(info().missing).toBe(0);
+    t.rejected(recover('spend', { die: 6 }), 'not-now');
+    t.ok(recover('done'));
+    t.ok(rest(t, 'begin'));
+    t.ok(rest(t, 'finish'));
+    expect(info()).toMatchObject({ missing: 0, exhaustion: 1, dice: [{ left: 3 }] });
+  });
+  it('subtracts Exhaustion once from a committed skill check alongside Guidance', () => {
+    const { t } = setup();
+    t.ok(
+      t.player('host', {
+        type: 'SetExhaustion',
+        payload: { characterId: 'hero-2', seq: t.state.lastSeq, level: 2 },
+      }),
+    );
+    startFight(t);
+    const hero = t.session.projectFor('host').encounter!;
+    const spell = hero.spells!.find((s) => s.id === 'guidance')!;
+    t.ok(
+      t.player('host', {
+        type: 'CombatAction',
+        payload: {
+          turnId: hero.turn!.turnId,
+          characterId: id,
+          action: 'cast',
+          spellId: spell.id,
+          source: spell.source,
+          targetId: 'hero-2',
+          detail: 'perception',
+        },
+      }),
+    );
+    const check = t.declare('guest', 'hero-2', 'insight', [], 'I watch for movement.')!;
+    t.ok(
+      t.commit(check, {
+        ability: 'wisdom',
+        skill: 'perception',
+        permitted: [],
+        outcomes: { success: [], failure: [] },
+      }),
+    );
+    const request = t.record(check).request!;
+    expect(request.modifiers.filter((m) => m.label === 'Exhaustion 2')).toEqual([
+      { label: 'Exhaustion 2', value: -4, provenance: 'srd-5.2.1' },
+    ]);
+    const base = request.modifiers
+      .filter((m) => m.label !== 'Exhaustion 2')
+      .reduce((n, m) => n + m.value, 0);
+    t.ok(
+      t.roll('guest', check, {
+        method: 'manual',
+        dice: [
+          { sides: 20, value: 10 },
+          { sides: 4, value: 3 },
+        ],
+      }),
+    );
+    expect(t.record(check).roll?.total).toBe(10 + 3 + base - 4);
+  });
+  it('subtracts Exhaustion once from the first Concentration save while Blessed', () => {
+    // Identical seed, actions and initiative order. Recording Exhaustion consumes no dice.
+    function firstSave(level: number) {
+      const { t } = setup();
+      if (level)
+        t.ok(
+          t.player('host', {
+            type: 'SetExhaustion',
+            payload: { characterId: id, seq: t.state.lastSeq, level },
+          }),
+        );
+      startFight(t);
+      const fight = t.session.projectFor('host').encounter!;
+      const spell = fight.spells!.find((s) => s.id === 'bless')!;
+      const actor = { turnId: fight.turn!.turnId, characterId: id };
+      t.ok(
+        t.player('host', {
+          type: 'CombatAction',
+          payload: {
+            ...actor,
+            action: 'cast',
+            spellId: spell.id,
+            source: spell.source,
+            targets: [id],
+          },
+        }),
+      );
+      expect(t.state.encounter?.effects?.some((e) => e.kind === 'bless' && e.targetId === id)).toBe(
+        true,
+      );
+      t.ok(t.player('host', { type: 'EndTurn', payload: actor }));
+      for (const { event } of t.session.getEventLog()) {
+        if (event.type !== 'CombatActionTaken' || event.payload.creatureId !== id) continue;
+        const total = /Concentration · Con (-?\d+) vs DC/.exec(event.payload.label);
+        if (total) return Number(total[1]);
+      }
+      throw Error('Expected the caster to take a hit.');
+    }
+    const healthy = firstSave(0);
+    expect(firstSave(2)).toBe(healthy - 4);
+  });
+  it('requires host confirmation of lethal Exhaustion and reduces initiative, speed and actual attack rolls exactly once', () => {
+    const { t } = setup('wizard');
+    const level = (level: number, confirmDeath = false, who = 'host') =>
+      t.player(who, {
+        type: 'SetExhaustion',
+        payload: { characterId: id, level, seq: t.state.lastSeq, confirmDeath },
+      });
+    t.rejected(level(3, false, 'guest'), 'not-authorized');
+    t.rejected(level(6), 'not-now');
+    t.ok(level(6, true));
+    t.rejected(rest(t, 'begin'), 'not-now');
+    t.ok(level(2));
+    t.ok(t.player('host', { type: 'StartEncounter', payload: { characterId: id } }));
+    const modifiers = () =>
+      t.state
+        .encounter!.roll!.request.modifiers.filter((m) => m.label === 'Exhaustion 2')
+        .map((m) => m.value);
+    expect(modifiers()).toEqual([-4]);
+    while (t.state.encounter?.roll?.kind === 'initiative')
+      rollPending(t, d20(t.state.encounter.roll.creatureId === id ? 20 : 1));
+    t.rejected(level(0), 'not-now');
+    expect(t.state.encounter!.turn!.movementLeftFeet).toBe(20);
+    expect(
+      t.session.projectFor('host').encounter?.combatants.find((c) => c.creatureId === id)
+        ?.conditions,
+    ).toContain('Exhaustion 2');
+    const turnId = t.state.encounter!.turn!.turnId;
+    t.ok(
+      t.player('host', {
+        type: 'CombatAction',
+        payload: {
+          characterId: id,
+          turnId,
+          action: 'cast',
+          spellId: 'fire-bolt',
+          source: 'wizard',
+          targetId: 'rat-1',
+          level: 0,
+        },
+      }),
+    );
+    expect(modifiers()).toEqual([-4]);
+  });
+  it('opens a separate Hit Dice decision for each Prayer recipient, ending it on combat', () => {
+    const { t, begin, finish } = setup();
+    t.ok(begin(prayer));
+    t.ok(finish());
+    for (const who of prayer.targets) expect(t.state.creatures[who]?.shortRest).toBe('spending');
+    startFight(t);
+    for (const who of prayer.targets) expect(t.state.creatures[who]?.shortRest).toBeUndefined();
+  });
+  it('reaches an unarmored ally only through the familiar and pays both costs exactly once', () => {
+    const { t, begin, finish, bundle } = setup('wizard', true, 1, false, true);
+    const targetId = 'hero-2';
+    const view = () => PlayerViewSchema.parse(t.session.projectFor('host'));
+    t.ok(begin(summon));
+    t.ok(finish());
+    startFight(t);
+    const turnId = t.state.encounter!.turn!.turnId;
+    t.ok(
+      t.player('host', {
+        type: 'MoveCharacter',
+        payload: { characterId: id, turnId, destination: { col: 3, row: 2 } },
+      }),
+    );
+    const armor = view().encounter!.spells!.find((s) => s.id === 'mage-armor')!;
+    expect(armor.targets).toContain(targetId);
+    expect(armor.directTargets).not.toContain(targetId);
+    expect(armor.familiarTargets).toContain(targetId);
+    const cast = (viaFamiliar: boolean) =>
+      t.player('host', {
+        type: 'CombatAction',
+        payload: {
+          action: 'cast',
+          spellId: armor.id,
+          source: armor.source,
+          characterId: id,
+          level: 1,
+          targetId,
+          turnId,
+          viaFamiliar,
+        },
+      });
+    const seq = t.state.lastSeq;
+    t.rejected(cast(false), 'not-now');
+    expect(t.state.lastSeq).toBe(seq);
+    expect(view().encounter!.turn!.actionUsed).toBe(false);
+    expect(view().companions![0]!.reactionReady).toBe(true);
+    expect(t.state.creatures[id]?.expended?.spellSlots['1']).toBeUndefined();
+    t.ok(cast(true));
+    expect(t.state.creatures[targetId]?.mageArmor).toBe(true);
+    expect(t.state.creatures[id]?.mageArmor).toBeFalsy();
+    expect(t.state.creatures[id]?.expended?.spellSlots).toEqual({ '1': 1 });
+    expect(view().encounter!.turn).toMatchObject({ actionUsed: true, slotUsed: true });
+    expect(view().companions![0]!.reactionReady).toBe(false);
+    expect(view().companions![0]!.senses?.active).toBe(false);
+    const saved = restoreSession(JSON.parse(JSON.stringify(createSaveFile(t.session))), bundle);
+    expect(saved.ok && saved.session.projectFor('host').companions![0]!.reactionReady).toBe(false);
+    expect(saved.ok && saved.session.getState().creatures[targetId]?.mageArmor).toBe(true);
+  });
+  it('limits familiar perception to the owner and separates the summoner bonus from the spirit reaction', () => {
+    const { t, begin, finish, bundle } = setup('wizard', true);
+    t.ok(begin(summon));
+    t.ok(finish());
+    const pet = () => PlayerViewSchema.parse(t.session.projectFor('host')).companions![0]!;
+    const spirit = pet().entityId!;
+    const duringAnswer = {
+      ...t.state,
+      attention: {
+        adjudicationId: 1,
+        actorId: id,
+        phase: 'presenting' as const,
+        presentationDeadlineAt: null,
+      },
+    };
+    expect(
+      companionFor(t.session.world, duringAnswer, t.state.creatures[id]!)?.senses?.available,
+    ).toBe(true);
+    expect(pet().senses?.visible).toBeUndefined();
+    t.rejected(order(t, 'senses', {}, 'guest'), 'not-authorized');
+    t.ok(order(t, 'senses'));
+    expect(pet().senses).toMatchObject({
+      active: true,
+      special: 'Darkvision 120 ft',
+      canHear: true,
+      canSee: true,
+    });
+    expect(pet().senses?.visible?.length).toBeGreaterThan(0);
+    expect(t.session.projectFor('guest').companions?.some((c) => c.characterId === id)).toBeFalsy();
+    t.ok(order(t, 'release-senses'));
+    expect(pet().senses?.visible).toBeUndefined();
+    t.ok(order(t, 'senses'));
+    startFight(t);
+    expect(pet().senses?.active).toBe(false);
+    t.ok(order(t, 'senses'));
+    expect(t.state.encounter!.turn).toMatchObject({ actionUsed: false, bonusUsed: true });
+    t.rejected(order(t, 'senses'), 'not-now');
+    const turnId = t.state.encounter!.turn!.turnId;
+    const cast = (spellId: string, targetId: string) =>
+      t.player('host', {
+        type: 'CombatAction',
+        payload: {
+          action: 'cast',
+          spellId,
+          source: 'wizard',
+          level: 1,
+          targetId,
+          turnId,
+          characterId: id,
+          viaFamiliar: true,
+        },
+      });
+    t.rejected(cast('magic-missile', 'rat-1'), 'not-now');
+    t.rejected(cast('mage-armor', 'hero-2'), 'not-now');
+    expect(pet().reactionReady).toBe(true);
+    t.ok(cast('mage-armor', id));
+    expect(t.state.creatures[id]?.mageArmor).toBeTruthy();
+    expect(t.state.creatures[id]?.expended?.spellSlots).toEqual({ '1': 1 });
+    expect(pet().reactionReady).toBe(false);
+    // Step between the spirit and the oncoming foes.
+    t.ok(
+      t.player('host', {
+        type: 'MoveCharacter',
+        payload: { characterId: id, turnId, destination: { col: 3, row: 2 } },
+      }),
+    );
+    const saved = restoreSession(JSON.parse(JSON.stringify(createSaveFile(t.session))), bundle);
+    expect(saved.ok && saved.session.projectFor('host').companions![0]!.senses?.active).toBe(true);
+    untilTurnOf(t, spirit);
+    expect(pet().reactionReady).toBe(true);
+    expect(pet().senses?.active).toBe(true);
+    t.ok(order(t, 'end'));
+    untilTurnOf(t, id);
+    expect(pet().senses?.active).toBe(false);
+  });
+  it('interrupts a rest on damage, preserves light activity and offers dice after a qualifying hour', () => {
+    const { t, begin, finish } = setup();
+    const hour = () =>
+      t.player('host', {
+        type: 'Recover',
+        payload: { characterId: id, seq: t.state.lastSeq, action: 'begin' },
+      });
+    const wound = (expended: number) =>
+      t.player('host', {
+        type: 'CorrectCharacterResource',
+        payload: { characterId: id, resource: { kind: 'hit-points' }, expended },
+      });
+    t.ok(hour());
+    t.ok(begin(mending));
+    t.ok(finish());
+    expect(t.state.creatures[id]?.shortRest).toBe('resting');
+    t.ok(wound(4));
+    expect(t.state.creatures[id]?.shortRest).toBeUndefined();
+    t.ok(hour());
+    t.ok(wound(3));
+    expect(t.state.creatures[id]?.shortRest).toBe('resting');
+    t.ok(begin(prayer));
+    t.ok(finish(false));
+    expect(t.state.creatures[id]?.shortRest).toBeUndefined();
+    t.ok(rest(t, 'begin'));
+    t.ok(wound(8));
+    expect(t.state.creatures[id]?.resting?.interrupted).toBe(true);
+    t.ok(rest(t, 'extend', { restedHour: true }));
+    expect(t.state.creatures[id]?.shortRest).toBe('spending');
+    t.ok(
+      t.player('host', {
+        type: 'Recover',
+        payload: { characterId: id, action: 'spend', die: 8, manual: 1, seq: t.state.lastSeq },
+      }),
+    );
+    expect(t.state.creatures[id]?.resting?.hours).toBe(9);
+  });
   it('recovers HP, slots and prayer eligibility only after completing a current Long Rest', () => {
     const { t, begin, finish, bundle } = setup();
     t.ok(begin(prayer));
@@ -4416,6 +4802,7 @@ describe('casting between fights', () => {
       startFight(t);
       for (let step = 0; step < 7 && t.state.encounter; step++) {
         if (!t.state.creatures[id]?.familiar) {
+          expect(t.state.encounter?.effects?.some((e) => e.kind === 'familiar-senses')).toBeFalsy();
           const view = t.session.projectFor('host');
           expect(view.companions).toEqual([]);
           expect(view.creatures.map((c) => c.entityId)).not.toContain(spirit.entityId);
@@ -4431,6 +4818,11 @@ describe('casting between fights', () => {
           return;
         }
         const turn = t.state.encounter.turn!;
+        if (
+          turn.creatureId === id &&
+          t.session.projectFor('host').companions?.[0]?.senses?.available
+        )
+          t.ok(order(t, 'senses'));
         if (turn.creatureId === spirit.entityId) t.ok(order(t, 'end'));
         else
           t.ok(

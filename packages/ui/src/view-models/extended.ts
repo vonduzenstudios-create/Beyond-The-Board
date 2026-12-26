@@ -7,6 +7,7 @@ type CombatOrder = {
     | Omit<CommandOf<'BeginCasting'>, 'id'>
     | Omit<CommandOf<'FinishCasting'>, 'id'>
     | Omit<CommandOf<'LongRest'>, 'id'>
+    | Omit<CommandOf<'Recover'>, 'id'>
     | Omit<CommandOf<'FamiliarOrder'>, 'id'>;
 };
 
@@ -81,6 +82,48 @@ export function campOrder(line: string, view: PlayerView): CombatOrder | undefin
   if (!characterId || line.includes('?')) return;
   const camp = view.camps?.find((c) => c.characterId === characterId);
   const wait = (label: string): CombatOrder => ({ kind: 'combat', label });
+  const short =
+    /^(?:(take|begin|start|finish|complete|cancel|stop) (?:a |my |the )?)?short rest$/.exec(line);
+  const spend =
+    /^(?:spend|roll|use) (?:a |one |my |1 )?(?:d(6|8|10|12) )?hit (?:point )?(?:die|dice)$/.exec(
+      line,
+    );
+  if (short || spend) {
+    if (!camp?.recovery) return wait('Rest between encounters with at least 1 HP.');
+    const info = camp.recovery;
+    const base = { characterId, seq: view.seq };
+    if (spend) {
+      if (info.short !== 'spending')
+        return wait('Finish a Short Rest first, then spend Hit Dice in Rest.');
+      if (!info.missing) return wait('Already at full HP.');
+      const choices = info.dice.filter((d) => d.left && (!spend[1] || d.die === Number(spend[1])));
+      const die = choices[0]?.die;
+      if (choices.length !== 1 || !(die === 6 || die === 8 || die === 10 || die === 12))
+        return wait('Pick an available Hit Die in Rest.');
+      return {
+        kind: 'combat',
+        label: 'Spend 1d' + die + ' to recover HP',
+        command: { type: 'Recover', payload: { ...base, action: 'spend', die } },
+      };
+    }
+    const action = /^(finish|complete)$/.test(short?.[1] ?? '')
+      ? 'finish'
+      : /^(cancel|stop)$/.test(short?.[1] ?? '')
+        ? 'cancel'
+        : 'begin';
+    if (action === 'begin' ? !!(camp.pending || info.short) : info.short !== 'resting')
+      return wait('Check your current rest in Rest.');
+    return {
+      kind: 'combat',
+      label:
+        action === 'finish'
+          ? 'Confirm one uninterrupted hour'
+          : action === 'begin'
+            ? 'Begin Short Rest'
+            : 'Cancel Short Rest',
+      command: { type: 'Recover', payload: { ...base, action } },
+    };
+  }
   const rest =
     /^(?:(take|begin|start|finish|complete|cancel|stop) (?:a |my |the )?long rest|long rest|(finish|cancel) resting)$/.exec(
       line,
@@ -136,6 +179,23 @@ export function campOrder(line: string, view: PlayerView): CombatOrder | undefin
     label,
     command: { type: 'FamiliarOrder', payload: { characterId, seq: view.seq, ...payload } },
   });
+  const share = new RegExp(
+    '^(?:(?:share|use) ' +
+      noun +
+      "(?:'s)? senses|(?:look|see) through " +
+      noun +
+      "(?:'s eyes)?|(?:hear|listen) through " +
+      noun +
+      "(?:'s ears)?)$",
+  ).test(line);
+  if (share)
+    return companion.senses?.available
+      ? send({ action: 'senses' }, 'Share familiar senses')
+      : wait('Recall your familiar within 100 ft and use an available Bonus Action on your turn.');
+  if (/^(?:stop sharing|release|end) (?:my |the )?(?:familiar )?senses$/.test(line))
+    return companion.senses?.active
+      ? send({ action: 'release-senses' }, 'Return to your own senses')
+      : wait('You are not sharing senses.');
   if (move) {
     const direction = move[2] as NonNullable<CommandOf<'FamiliarOrder'>['payload']['direction']>;
     const feet = Number(move[1] ?? move[3] ?? 5);

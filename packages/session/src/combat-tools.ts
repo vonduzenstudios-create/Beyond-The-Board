@@ -16,7 +16,7 @@ import {
 import { createSeededRng } from '@btb/core';
 import type { PendingEvent } from './handlers/types';
 import type { SessionState, CreatureRecord } from './state';
-import { profileOf } from './vitality';
+import { profileOf, exhaustionPenalty } from './vitality';
 import { requireTemplate, type SessionWorld } from './world';
 
 export function effectOn(state: SessionState, id: string, kind: CombatEffect['kind']) {
@@ -30,6 +30,10 @@ export function guidedCheck(
   skill: Skill | undefined,
   request: DiceRequest,
 ): DiceRequest {
+  request = {
+    ...request,
+    modifiers: [...request.modifiers, ...exhaustionPenalty(state.creatures[actorId])],
+  };
   if (effectOn(state, actorId, 'poisoned')) {
     const edges: RollEdge[] = [
       ...(request.edges ?? []),
@@ -110,6 +114,7 @@ export function virtualDice(
   return dice;
 }
 export function blessRoll(state: SessionState, id: string, request: DiceRequest) {
+  request.modifiers = [...request.modifiers, ...exhaustionPenalty(state.creatures[id])];
   if (effectOn(state, id, 'bless')) request.terms.push({ count: 1, sides: 4 });
   return request;
 }

@@ -1,0 +1,115 @@
+import { virtualDice } from '../combat-tools';
+import { requireTemplate } from '../world';
+import { withExpended } from '../resources';
+import { campFor, shortRecovery } from './rest';
+import { accept, reject, type PendingEvent, type CommandDefinition } from './types';
+
+// SRD 5.2.1 pp. 22, 25, 187. The table confirms the hour. Each die is a
+// separate decision, with the server resolving the result before the next.
+export const recover: CommandDefinition<'Recover'> = {
+  issuers: { player: 'any' },
+  notPermitted: 'Only the controlling player can rest.',
+  handle: ({ world, state, issuer }, { payload: p }) => {
+    const { characterId, action, die, manual } = p;
+    const actor = state.creatures[characterId];
+    if (issuer.kind !== 'player' || actor?.controlledBy !== issuer.playerId)
+      return reject('not-authorized', 'Choose your own character.');
+    const info = campFor(world, actor)?.recovery;
+    const deny = (reason: string) => reject('not-now', reason);
+    if (!info || state.encounter || state.casting || state.attention || p.seq !== state.lastSeq)
+      return deny('Check Rest again when conscious and free between fights.');
+    const events: PendingEvent[] = [];
+    const event: Extract<PendingEvent, { type: 'RecoveryChanged' }> = {
+      type: 'RecoveryChanged',
+      audience: { kind: 'party' },
+      payload: { action, characterId, label: '' },
+    };
+    const out = event.payload;
+    if (action === 'begin') {
+      if (actor.resting || info.short) return deny('Finish or cancel the current rest first.');
+      out.label = 'begins a Short Rest · one uninterrupted hour';
+    } else if (action === 'cancel' || action === 'finish') {
+      if (info.short !== 'resting') return deny('Start a Short Rest first.');
+      if (action === 'finish') {
+        const r = shortRecovery(world, actor);
+        out.expended = r.expended;
+        out.label =
+          'finishes a Short Rest' +
+          (r.recovered.length ? ' · recovers ' + r.recovered.join(', ') : '');
+      } else out.label = 'cancels the Short Rest';
+    } else {
+      if (info.short !== 'spending')
+        return deny('Spend Hit Dice immediately after gaining Short Rest benefits.');
+      if (action === 'done') out.label = 'finishes spending Hit Dice';
+      else {
+        if (!die || !info.dice.some((pool) => pool.die === die && pool.left > 0))
+          return deny('Choose an unspent Hit Die.');
+        if (!info.missing) return deny('Already at full HP.');
+        if (manual !== undefined && manual > die)
+          return reject('out-of-bounds', 'Enter a value between 1 and ' + die + '.');
+        const roll =
+          manual ??
+          virtualDice(
+            state,
+            { purpose: 'healing', terms: [{ count: 1, sides: die }], modifiers: [] },
+            events,
+          )[0]!.value;
+        const healed = Math.min(info.missing, Math.max(1, roll + info.constitution));
+        out.expended = withExpended(actor.expended, { kind: 'hit-points' }, info.missing - healed);
+        out.die = die;
+        out.roll = roll;
+        out.label =
+          'spends 1d' +
+          die +
+          ' · ' +
+          roll +
+          (manual ? ' (own die)' : '') +
+          ' · Constitution ' +
+          (info.constitution >= 0 ? '+' : '') +
+          info.constitution +
+          ' · restores ' +
+          healed +
+          ' HP';
+      }
+    }
+    return accept(...events, event);
+  },
+};
+
+// SRD 5.2.1 p. 181. The host records hazards resolved at the table or
+// corrects the current level. Level six is death, not just zero HP.
+export const setExhaustion: CommandDefinition<'SetExhaustion'> = {
+  issuers: { player: 'host' },
+  notPermitted: 'Only the host records Exhaustion.',
+  handle: ({ world, state }, { payload: p }) => {
+    const { characterId, level } = p;
+    const actor = state.creatures[characterId];
+    if (!actor?.controlledBy || !requireTemplate(world, actor.templateId).character)
+      return reject('unknown-target', 'Choose a player character.');
+    if (p.seq !== state.lastSeq || state.encounter || state.casting || state.attention)
+      return reject('not-now', 'Record Exhaustion between fights when the table is free.');
+    if ((actor.exhaustion ?? 0) === level)
+      return reject('no-change', 'That level is already recorded.');
+    if (level === 6 && !p.confirmDeath)
+      return reject('not-now', 'Level 6 causes death. Confirm first.');
+    return accept({
+      type: 'RecoveryChanged',
+      audience: { kind: 'party' },
+      payload: {
+        characterId,
+        action: 'exhaustion',
+        level,
+        label:
+          'Exhaustion ' +
+          (actor.exhaustion ?? 0) +
+          ' → ' +
+          level +
+          (level === 6
+            ? ' · dead'
+            : level
+              ? ' · −' + level * 2 + ' on D20 Tests · Speed −' + level * 5 + ' ft'
+              : ' · no penalty'),
+      },
+    });
+  },
+};

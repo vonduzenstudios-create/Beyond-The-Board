@@ -69,6 +69,8 @@ export const CreatureViewSchema = z.object({
   expended: ExpendedResourcesSchema.optional(),
   /** At 0 Hit Points (combat, ADR 0035): dead for a monster, Unconscious for anyone else. */
   down: z.boolean().optional(),
+  hitDiceUsed: z.array(z.number().int()).optional(),
+  exhaustion: z.number().int().min(0).max(6).optional(),
 });
 export type CreatureView = z.infer<typeof CreatureViewSchema>;
 

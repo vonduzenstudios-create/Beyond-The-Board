@@ -24,6 +24,11 @@ export function mentionsFamiliar(text: string, form?: string): boolean {
 
 /** Single vocabulary for the client, referee routing and SRD reference selection. */
 export const combatTerms = {
+  recovery: /\b(?:exhaustion|exhausted|short rest|hit (?:point )?(?:die|dice))\b/i,
+  link: new RegExp(
+    String.raw`\b(?:touch spells?|shar(?:e|ed|ing) senses|(?:through|via) ${mySpirit}|${mySpirit}(?:'s|’s)? (?:see|hear|senses|eyes|ears|deliver|cast|touch|reaction|blindsight|darkvision))\b`,
+    'i',
+  ),
   fighter: /\b(?:action surge|second wind)\b/i,
   sneak: /\b(?:sneak attack|steady aim|off[ -]?hand)\b/i,
   initiative: /\binitiative\b/i,
@@ -215,6 +220,8 @@ export function isExtendedQuestion(text: string, familiarForm?: string): boolean
   return (
     (startsQuestion.test(line) || /^where(?:'s| is| can) /.test(line)) &&
     (ownForm ||
+      ((addressedToGM.test(text.trim().toLowerCase()) || !/\b(?:you|your|yours)\b/.test(line)) &&
+        (combatTerms.recovery.test(line) || combatTerms.link.test(line))) ||
       /\b(?:prayer of healing|(?:find|my) familiar|mending|long rest|prepare spells|my incense)\b/.test(
         text.toLowerCase(),
       )) &&

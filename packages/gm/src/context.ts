@@ -772,6 +772,7 @@ export function combatScene(world: SessionWorld, state: SessionState, record: Ad
   return {
     combat: {
       round: view.round,
+      ...(combatTerms.recovery.test(record.text) ? { exhaustion: actor.exhaustion ?? 0 } : {}),
       ...(record.combatChoice ? { declaredAction: record.combatChoice } : {}),
       ...(record.intentType === 'talk' && !record.targetIds.length && isCombatQuestion(record.text)
         ? { reference: combatReference(record.text, spirit?.turn, spirit?.familiar.form) }
@@ -789,6 +790,8 @@ export function combatScene(world: SessionWorld, state: SessionState, record: Ad
               movementFeet: spirit.speed,
               openDirections: spirit.steps,
               helpTargets: (spirit.helpTargets ?? []).filter((id) => labels.has(id)).map(name),
+              senses: spirit.senses,
+              reactionReady: spirit.reactionReady,
               withinTelepathy: (spirit.feet ?? 0) <= 100,
             },
           }
@@ -940,6 +943,8 @@ export function combatScene(world: SessionWorld, state: SessionState, record: Ad
                         bonus,
                         summary,
                         targets,
+                        directTargets,
+                        familiarTargets,
                         kind,
                         areas,
                         repeat,
@@ -968,6 +973,12 @@ export function combatScene(world: SessionWorld, state: SessionState, record: Ad
                             };
                           }),
                         name: spellName,
+                        ...(familiarTargets
+                          ? {
+                              byFamiliarReaction: familiarTargets.map(name),
+                              byYourOwnTouch: directTargets?.map(name),
+                            }
+                          : {}),
                         ...(freeInitiate ? { slotFreeAtLevel: 1 } : {}),
                         targets: targets?.map((id) => {
                           const slot = view.combatants.findIndex((c) => c.creatureId === id) + 1;

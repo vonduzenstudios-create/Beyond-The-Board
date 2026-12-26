@@ -43,6 +43,8 @@ export const CombatSpellSchema = z.object({
   freeInitiate: z.boolean().optional(),
   cures: z.record(ContentIdSchema, z.array(z.string())).optional(),
   concentration: z.boolean().optional(),
+  familiarTargets: z.array(ContentIdSchema).optional(),
+  directTargets: z.array(ContentIdSchema).optional(),
   repeat: z.boolean().optional(),
   destinations: z
     .array(z.object({ col: z.number().int(), row: z.number().int(), feet: z.number().int() }))
@@ -69,6 +71,7 @@ export const CombatEffectSchema = z.object({
     'guiding-bolt',
     'ray-of-frost',
     'reaction',
+    'familiar-senses',
     'bless',
     'sanctuary',
     'shield',

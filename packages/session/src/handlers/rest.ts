@@ -1,6 +1,6 @@
-import { characterBuild } from '@btb/content';
+import { characterBuild, creatureStatistics } from '@btb/content';
 import type { Camp } from '@btb/protocol';
-import { combatSpellRule } from '@btb/rules';
+import { combatSpellRule, remainingHitDice, abilityModifier } from '@btb/rules';
 import { expendedOf, withExpended } from '../resources';
 import type { CreatureRecord } from '../state';
 import { isConscious } from '../vitality';
@@ -15,6 +15,15 @@ export function campFor(world: SessionWorld, actor: CreatureRecord): Camp | unde
     characterId: actor.entityId,
     hours: template.character.species === 'elf' ? 4 : 8,
     rested: !!actor.rested,
+    recovery: {
+      short: actor.shortRest,
+      dice: remainingHitDice(template.character.classes, actor.hitDiceUsed),
+      constitution: abilityModifier(
+        creatureStatistics(template, world.content).abilities?.constitution ?? 10,
+      ),
+      missing: actor.expended?.hitPointsLost ?? 0,
+      exhaustion: actor.exhaustion ?? 0,
+    },
     ...(actor.resting ? { pending: actor.resting } : {}),
   };
   const caster = characterBuild(template, world.content)?.spellcasting.find(
@@ -81,6 +90,8 @@ export const longRest: CommandDefinition<'LongRest'> = {
         'You need at least 1 HP and a free table between fights. Check Rest again.',
       );
     const { action, characterId, preparation } = p;
+    if (actor.shortRest === 'resting')
+      return reject('not-now', 'Finish or cancel your Short Rest first.');
     if (
       action === 'begin'
         ? !!actor.resting || !!p.restId
@@ -114,6 +125,8 @@ export const longRest: CommandDefinition<'LongRest'> = {
           : action === 'cancel'
             ? 'abandons the Long Rest'
             : 'finishes a Long Rest · full HP, spell slots and uses restored' +
+              ' · all Hit Dice restored' +
+              (actor.exhaustion ? ' · Exhaustion reduced to ' + (actor.exhaustion - 1) : '') +
               (hours >= 8 ? ' · eight-hour effects expire' : '') +
               (preparation ? ' · prepared spells updated' : '');
     return accept({
@@ -123,6 +136,7 @@ export const longRest: CommandDefinition<'LongRest'> = {
         action,
         hours,
         label,
+        ...(action === 'extend' && p.restedHour ? { restedHour: true } : {}),
         ...(action === 'extend'
           ? { expended: p.restedHour ? shortRecovery(world, actor).expended : actor.expended }
           : {}),

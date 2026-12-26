@@ -5,6 +5,20 @@ import { abilityModifier } from '@btb/rules';
 // SRD 5.2.1, Find Familiar and the corresponding Beast stat blocks.
 // The board is planar. Winged forms fly within its open spaces.
 type Form = Companion['familiar']['form'];
+// SRD 5.2.1 pp. 345–364. Perception proficiency stays with the creature.
+export const familiarSense: Record<Form, string> = {
+  bat: 'Blindsight 60 ft',
+  cat: 'Darkvision 60 ft',
+  frog: 'Darkvision 30 ft',
+  hawk: 'Normal vision',
+  lizard: 'Darkvision 30 ft',
+  octopus: 'Darkvision 30 ft',
+  owl: 'Darkvision 120 ft',
+  rat: 'Darkvision 30 ft',
+  raven: 'Normal vision',
+  spider: 'Darkvision 30 ft',
+  weasel: 'Darkvision 60 ft',
+};
 type Stats = [
   ac: number,
   hp: number,

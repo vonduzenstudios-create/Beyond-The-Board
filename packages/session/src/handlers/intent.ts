@@ -97,6 +97,8 @@ function combatIntentProblem(
   actor: CreatureRecord,
   intentType: IntentType,
 ): HandlerOutcome | undefined {
+  if (actor.exhaustion === 6)
+    return reject('not-now', 'Dead from Exhaustion. A dead character cannot act.');
   if (isDown(world, actor)) return reject('not-now', 'A character at 0 Hit Points cannot act.');
   const encounter = state.encounter;
   if (!encounter) return undefined;

@@ -1,4 +1,4 @@
-import { CompanionPanel } from './Camp';
+import { CompanionPanel, SensesPanel } from './Camp';
 import { useState } from 'preact/hooks';
 import type { CommandOf } from '@btb/protocol';
 import { signed } from '../view-models/character';
@@ -111,6 +111,7 @@ export function CombatPanel({
   const encounter = combat.encounter.value;
   const view = combat.tableView?.value;
   const spirit = view?.companions?.find((c) => c.turn);
+  const linked = view?.companions?.find((c) => c.senses?.active || c.senses?.available);
   if (!encounter) {
     if (!combat.canStart.value) return null;
     return (
@@ -570,6 +571,9 @@ export function CombatPanel({
             </button>
           </div>
         </div>
+      )}
+      {linked && view && !encounter.roll && !view.attention && (
+        <SensesPanel companion={linked} combat={combat} view={view} />
       )}
       {combat.isHost.value && (
         <details class="combat__footer">

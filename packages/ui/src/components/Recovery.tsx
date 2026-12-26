@@ -1,0 +1,193 @@
+import type { Camp, PlayerView, CommandOf } from '@btb/protocol';
+import { useState } from 'preact/hooks';
+import type { CombatModel } from '../view-models/combat';
+
+function penalty(level: number) {
+  return level === 6
+    ? 'Dead'
+    : level
+      ? '−' + 2 * level + ' on D20 Tests · Speed −' + 5 * level + ' ft'
+      : 'No penalty';
+}
+
+export function RecoveryPanel({
+  camp,
+  combat,
+  seq,
+}: {
+  camp: Camp;
+  combat: CombatModel;
+  seq: number;
+}) {
+  const { dice, short, constitution, missing, exhaustion } = camp.recovery!;
+  const [manual, enter] = useState('');
+  const base = { characterId: camp.characterId, seq };
+  function change(action: 'begin' | 'finish' | 'cancel' | 'done') {
+    combat.recover({ ...base, action });
+  }
+  const canRoll = missing > 0 && dice.some((d) => d.left);
+  return (
+    <>
+      <h3>Short Rest · 1 hour</h3>
+      <p>
+        Hit Dice · {dice.map((d) => d.left + '/' + d.count + ' d' + d.die).join(' · ')} ·{' '}
+        {missing ? missing + ' HP missing' : 'Full HP'}
+      </p>
+      <p>
+        Exhaustion {exhaustion} · {penalty(exhaustion)}
+        {exhaustion > 0 ? ' · Long Rest removes one level.' : ''}
+      </p>
+      {!short && !camp.pending && (
+        <button class="chip" type="button" onClick={() => change('begin')}>
+          Begin Short Rest
+        </button>
+      )}
+      {short === 'resting' && (
+        <>
+          <p>
+            Finish after an hour of light activity. Cancel for damage, initiative or a spell other
+            than a cantrip.
+          </p>
+          <div class="play__chips">
+            <button class="button button--small" type="button" onClick={() => change('finish')}>
+              Finish Short Rest · 1 hour
+            </button>
+            <button class="chip" type="button" onClick={() => change('cancel')}>
+              Cancel Short Rest
+            </button>
+          </div>
+        </>
+      )}
+      {short === 'spending' && (
+        <>
+          {canRoll ? (
+            <>
+              <p>
+                Roll one die at a time · Constitution {constitution >= 0 ? '+' : ''}
+                {constitution} · restore at least 1 HP per die. Leaving to act ends recovery.
+              </p>
+              <label>
+                Own roll (optional){' '}
+                <input
+                  type="number"
+                  min="1"
+                  max="12"
+                  step="1"
+                  placeholder="Virtual"
+                  value={manual}
+                  onInput={(e) => enter(e.currentTarget.value)}
+                />
+              </label>
+              <div class="play__chips">
+                {dice.map(({ die, left }) => {
+                  if (die !== 6 && die !== 8 && die !== 10 && die !== 12) return null;
+                  const face = Number(manual);
+                  return (
+                    <button
+                      type="button"
+                      class="chip"
+                      key={die}
+                      disabled={
+                        !left ||
+                        (manual !== '' && (!Number.isInteger(face) || face < 1 || face > die))
+                      }
+                      onClick={() => {
+                        combat.recover({
+                          ...base,
+                          action: 'spend',
+                          die,
+                          ...(manual !== '' ? { manual: face } : {}),
+                        });
+                        enter('');
+                      }}
+                    >
+                      Spend 1d{die} · {left} left
+                    </button>
+                  );
+                })}
+              </div>
+            </>
+          ) : (
+            <p>{missing ? 'No Hit Dice left.' : 'No healing needed.'}</p>
+          )}
+          <button type="button" class="chip" onClick={() => change('done')}>
+            Done with Hit Dice
+          </button>
+        </>
+      )}
+      <p>A Long Rest restores all Hit Dice.</p>
+    </>
+  );
+}
+
+export function ExhaustionPanel({ view, combat }: { view: PlayerView; combat: CombatModel }) {
+  return (
+    <details class="extended-spell">
+      <summary>Host · Record Exhaustion</summary>
+      <p>Record a hazard or correct a level agreed at the table. Level 6 causes death.</p>
+      {view.creatures
+        .filter((c) => c.controlledBy)
+        .map((c) => (
+          <Level
+            key={c.entityId + '-' + (c.exhaustion ?? 0)}
+            name={c.name}
+            current={c.exhaustion ?? 0}
+            submit={(extra) =>
+              combat.exhaustion({ characterId: c.entityId, seq: view.seq, ...extra })
+            }
+          />
+        ))}
+    </details>
+  );
+}
+function Level({
+  name,
+  current,
+  submit,
+}: {
+  name: string;
+  current: number;
+  submit: (p: Pick<CommandOf<'SetExhaustion'>['payload'], 'level' | 'confirmDeath'>) => void;
+}) {
+  const [level, choose] = useState(current);
+  const [confirmed, confirm] = useState(false);
+  return (
+    <div>
+      <label>
+        {name} · Level {current}{' '}
+        <select
+          aria-label={'Exhaustion for ' + name}
+          value={level}
+          onChange={(e) => {
+            choose(Number(e.currentTarget.value));
+            confirm(false);
+          }}
+        >
+          {[0, 1, 2, 3, 4, 5, 6].map((n) => (
+            <option key={n} value={n}>
+              {n} · {penalty(n)}
+            </option>
+          ))}
+        </select>
+      </label>
+      {level === 6 && current !== 6 && (
+        <label>
+          <input
+            type="checkbox"
+            checked={confirmed}
+            onChange={(e) => confirm(e.currentTarget.checked)}
+          />{' '}
+          Confirm death at level 6
+        </label>
+      )}
+      <button
+        type="button"
+        class="chip"
+        disabled={level === current || (level === 6 && !confirmed)}
+        onClick={() => submit({ level, ...(confirmed ? { confirmDeath: true } : {}) })}
+      >
+        Record Exhaustion
+      </button>
+    </div>
+  );
+}

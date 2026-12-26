@@ -169,7 +169,7 @@ export function startEncounterEvents(
   for (const creature of Object.values(state.creatures).sort((a, b) =>
     a.entityId.localeCompare(b.entityId),
   )) {
-    if (creature.locationId !== encounter.locationId) continue;
+    if (creature.locationId !== encounter.locationId || creature.exhaustion === 6) continue;
     if (!profileOf(world, creature)) continue;
     // At 0 HP a visible ally still has a place in initiative and may be healed.
     // Keep explicit knockouts, dead monsters and unseen bystanders out.
@@ -587,9 +587,12 @@ export function clearPath(
   state: SessionState,
   a: CreatureRecord,
   b: CreatureRecord,
+  mode: 'effect' | 'sight' = 'effect',
 ) {
   if (a.locationId !== b.locationId) return false;
   const map = currentMap(world, state, a.locationId);
+  const stairs =
+    mode === 'sight' ? world.locations.get(a.locationId)?.definition.stairs : undefined;
   return cellsOf(world, a).some((from) =>
     cellsOf(world, b).some((to) => {
       const dx = to.col - from.col,
@@ -603,6 +606,14 @@ export function clearPath(
         if (diff >= 0) y++;
         const next = { col: from.col + x * Math.sign(dx), row: from.row + y * Math.sign(dy) };
         if (!canStep(map, current, next)) return false;
+        // A stair connector represents a floor change. It can be seen,
+        // but is not a flat corridor with a view through to the next floor.
+        if (
+          stairs &&
+          (next.col !== to.col || next.row !== to.row) &&
+          stairs.some((s) => s.via === map.regions[regionIndexAt(map, next)]?.id)
+        )
+          return false;
         current = next;
       }
       return true;
@@ -2003,7 +2014,7 @@ export function attackOptions(world: SessionWorld, creature: CreatureRecord): At
     attackId: attack.id,
     name: attack.name,
     type: attack.type,
-    attackBonus: attack.attackBonus.total,
+    attackBonus: attack.attackBonus.total - 2 * (creature.exhaustion ?? 0),
     damage: damageText(attack),
     damageType: attack.damage.type,
     ...(attack.reachFeet !== undefined ? { reachFeet: attack.reachFeet } : {}),

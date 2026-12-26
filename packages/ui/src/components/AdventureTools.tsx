@@ -1,6 +1,7 @@
 import { combatSpellRule, SkillSchema, skillName } from '@btb/rules';
 import type { PlayerView, CombatSpell } from '@btb/protocol';
 import { RestPanel, CompanionPanel } from './Camp';
+import { ExhaustionPanel } from './Recovery';
 import { ExtendedSpells } from './ExtendedSpells';
 import { useEffect, useState } from 'preact/hooks';
 import { signed, type CharacterSheet } from '../view-models/character';
@@ -82,7 +83,10 @@ export function AdventureTools({ view, play, character, handouts, combat }: Prop
     'Inventory',
     'Equipment',
     ...(fighting ? ['Spellbook'] : details?.spellcasting.length ? ['Spells'] : []),
-    ...(camp ? ['Rest'] : []),
+    ...(camp ||
+    (view.you.isHost && !fighting && view.creatures.some((c) => c.controlledBy && c.exhaustion))
+      ? ['Rest']
+      : []),
     'Journal',
     'Travel',
   ];
@@ -110,6 +114,9 @@ export function AdventureTools({ view, play, character, handouts, combat }: Prop
               combat={combat}
               seq={view.seq}
             />
+          )}
+          {tab === 'Rest' && view.you.isHost && combat && (
+            <ExhaustionPanel view={view} combat={combat} />
           )}
           {tab === 'Spells' && companion && combat && (
             <CompanionPanel companion={companion} combat={combat} view={view} />
@@ -371,10 +378,16 @@ function SpellRow({
   const count = rule?.rays ?? rule?.extra;
   const max = split && count ? count : (rule?.limit ?? 1);
   const multi = max > 1;
-  const cast = (id?: string, detail?: string, destination?: { col: number; row: number }) => {
+  const cast = (
+    id?: string,
+    detail?: string,
+    destination?: { col: number; row: number },
+    viaFamiliar = false,
+  ) => {
     combat.act(
       castCommand(turn, spell, level, id, {
         ...(multi ? { targets: picks } : {}),
+        ...(viaFamiliar ? { viaFamiliar: true } : {}),
         ...(detail ? { detail } : {}),
         ...(destination ? { destination } : {}),
       }),
@@ -597,6 +610,32 @@ function SpellRow({
                 ' · ' +
                 (i + 1) +
                 (row.feet !== undefined ? ' · ' + row.feet + ' ft' : '');
+              if (spell.familiarTargets?.includes(row.creatureId)) {
+                const routes = spell.directTargets?.includes(row.creatureId)
+                  ? [false, true]
+                  : [true];
+                return (spell.cures?.[row.creatureId] ?? [undefined]).flatMap((condition) =>
+                  routes.map((via) => (
+                    <button
+                      type="button"
+                      key={row.creatureId + condition + via}
+                      class="chip chip--target"
+                      onClick={() =>
+                        cast(
+                          row.creatureId,
+                          condition ?? (choices.length ? word : undefined),
+                          undefined,
+                          via,
+                        )
+                      }
+                    >
+                      {condition ? 'End ' + condition + ' · ' : ''}
+                      {label}
+                      {via ? ' · Via familiar · Reaction' : ' · Direct'}
+                    </button>
+                  )),
+                );
+              }
               if (spell.cures)
                 return spell.cures[row.creatureId]?.map((condition) => (
                   <button

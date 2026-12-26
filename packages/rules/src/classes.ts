@@ -257,3 +257,12 @@ export function hitPointDice(
   }
   return [...pools.entries()].sort(([a], [b]) => b - a).map(([die, count]) => ({ die, count }));
 }
+
+/** SRD 5.2.1 pp. 22, 25, 187. Classes with the same die share a pool. */
+export function remainingHitDice(classes: readonly ClassLevel[], spent: readonly number[] = []) {
+  return hitPointDice(classes).map(({ die, count }) => ({
+    die,
+    count,
+    left: Math.max(0, count - spent.filter((d) => d === die).length),
+  }));
+}
