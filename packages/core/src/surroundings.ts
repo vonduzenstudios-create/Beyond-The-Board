@@ -6,7 +6,7 @@ const ROOM = '(?:this|the) (?:room|place|chamber|area)';
  * declarations alone. A hint should never accept an offer or move the party. */
 export function isLeadQuestion(text: string): boolean {
   const request = normalize(text)
-    .replace(/^(?:gm|dm|game master)[,:\s]+/, '')
+    .replace(/^(?:aldric|gm|dm|game master)[,:\s]+/, '')
     .replace(/[?.!]+$/, '');
   const stuck = /^(?:i am|i'm|we are|we're) (?:stuck|lost)\b/;
   const result =

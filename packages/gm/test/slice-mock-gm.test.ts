@@ -634,6 +634,61 @@ describe('grounding lets known words and visible things through', () => {
     ).toMatch(/loose-stone/);
   });
 
+  it('grounds just the current public testimony addressed to one character (ADR 0027)', () => {
+    const t = table();
+    const record = { actorId: 'hero-1', targetIds: ['guard'] } as unknown as Parameters<
+      typeof groundingProblem
+    >[2];
+    const holder = { kind: 'character', characterId: 'hero-1' } as const;
+    const told = {
+      seq: 1,
+      type: 'TopicTold',
+      payload: {
+        npcId: 'guard',
+        topic: 'work',
+        holder,
+        private: false,
+        text: 'One loose stone as payment.',
+      },
+    } as const;
+    const found = {
+      seq: 2,
+      type: 'SecretDiscovered',
+      payload: {
+        secretId: 'notice',
+        name: 'Notice',
+        locationId: 'hall',
+        holder,
+        private: false,
+        clue: 'The contract offers one loose stone.',
+      },
+    } as const;
+    const check = (prose: string, events: Parameters<typeof groundingProblem>[4]) =>
+      groundingProblem(t.session.world, t.state, record, prose, events);
+    const quote = 'Guard to Hero: "One loose stone as payment."';
+    expect(check(quote + ' ' + found.payload.clue, [told, found])).toBeUndefined();
+    expect(check(quote, [])).toMatch(/loose-stone/);
+    expect(check(quote, [{ ...told, payload: { ...told.payload, private: true } }])).toMatch(
+      /loose-stone/,
+    );
+    expect(
+      check(quote, [told, { ...found, payload: { ...found.payload, private: true } }]),
+    ).toMatch(/loose-stone/);
+    expect(
+      check(quote, [
+        {
+          ...told,
+          payload: { ...told.payload, holder: { kind: 'character', characterId: 'hero-2' } },
+        },
+      ]),
+    ).toMatch(/loose-stone/);
+    expect(check(quote + ' Take it from beneath the loose stone.', [told])).toMatch(/loose-stone/);
+    expect(check('Behind the loose stone: ' + told.payload.text, [told])).toMatch(/loose-stone/);
+    expect(check('One loose stone as payment, from under the stairs.', [told])).toMatch(
+      /loose-stone/,
+    );
+  });
+
   it('repeating what the party was told is not a leak', () => {
     const t = table();
     const record = { actorId: 'hero-1', targetIds: [] } as unknown as Parameters<
