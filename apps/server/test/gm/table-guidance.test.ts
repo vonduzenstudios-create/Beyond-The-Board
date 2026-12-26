@@ -504,6 +504,13 @@ describe('running the table with the live provider prompts, offline', () => {
     expect(personal.turn).toContain('Call me Grey.');
     expect(personal.turn).not.toMatch(/parcel|gold rings|OTHER-TELLING/);
     expect(personal.turn).toContain('Recall the player');
+    expect(
+      narrationPrompt({
+        ...offer,
+        recalledLines: [],
+        intent: { ...offer.intent, text: 'Remind me where I need to go.' },
+      }).turn,
+    ).toContain('parcel');
     expect(personal.turn).toContain('Never revisit an earlier question');
     const changed = narrationPrompt({
       ...offer,
@@ -511,7 +518,9 @@ describe('running the table with the live provider prompts, offline', () => {
       intent: { ...offer.intent, text: 'I’ll bring a cap instead.' },
     });
     expect(changed.turn).not.toMatch(/fifty gold|parcel/);
-    expect(changed.turn).toContain('fifty gp');
+    expect(changed.turn).not.toContain('fifty gp');
+    expect(changed.turn).toContain('Answer as Porter');
+    expect(changed.turn).not.toContain('"actor":');
     expect(changed.turn).toContain('I’ll bring a cap instead.');
   });
 
