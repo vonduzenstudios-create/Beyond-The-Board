@@ -4,6 +4,7 @@ import '@preact/signals';
 import { h, render } from 'preact';
 import { act } from 'preact/test-utils';
 import { afterEach, expect, it } from 'vitest';
+import { RestPanel, CompanionPanel } from '../src/components/Camp';
 import { PlayPanel } from '../src/components/PlayPanel';
 import { createHandoutReader } from '../src/view-models/adventure';
 import { createCombatModel, combatOrder } from '../src/view-models/combat';
@@ -493,6 +494,46 @@ it('keeps End turn available under paralysis without offering tactical actions',
   await act(() => button('End turn').click());
   expect(sent).toEqual([{ type: 'EndTurn', payload: { characterId: 'c0', turnId: 45 } }]);
 });
+it('shows the required duration including each interruption and the cost of recall', async () => {
+  const combat = createCombatModel({ ui: createUiState(), submit: () => {} });
+  const camp = { characterId: 'c0', rested: false, hours: 4 };
+  await act(() =>
+    render(
+      h(RestPanel, {
+        camp: { ...camp, pending: { restId: 1, hours: 5, interrupted: true } },
+        combat,
+        seq: 1,
+      }),
+      root,
+    ),
+  );
+  expect(root.querySelector('h3')?.textContent).toContain('6 hours if resumed');
+  expect(button('Finish Long Rest').disabled).toBe(true);
+  await act(() =>
+    render(
+      h(RestPanel, { camp: { ...camp, pending: { restId: 1, hours: 6 } }, combat, seq: 2 }),
+      root,
+    ),
+  );
+  expect(root.querySelector('h3')?.textContent).toContain('6 hours required');
+  expect(root.textContent).toContain('4 hours plus 2 hours for 2 interruptions');
+  await act(() =>
+    render(
+      h(CompanionPanel, {
+        companion: {
+          characterId: 'c0',
+          steps: [],
+          turn: false,
+          familiar: { spirit: 'fey', form: 'owl' },
+        },
+        view: { seq: 3 } as PlayerView,
+        combat,
+      }),
+      root,
+    ),
+  );
+  expect(root.textContent).toContain('within 30 ft. No incense or spell slot needed');
+});
 it('separates referee follow-ups from declarations for the player and familiar', () => {
   const view = {
     seq: 12,
@@ -525,6 +566,9 @@ it('separates referee follow-ups from declarations for the player and familiar',
   expect(combatOrder('Do I move my owl east?', view)?.command).toBeUndefined();
   for (const text of [
     'Aldric, where is my familiar now and how do I move it or make it attack?',
+    'Aldric, where is my owl now?',
+    'Aldric, can I recall my fey owl?',
+    "Aldric, I've had two interruptions. How long is my Long Rest now?",
     'Aldric, after that Long Rest can I summon another owl for free, and how long was my rest?',
   ]) {
     expect(suggestIntent(text, view)).toEqual({ intentType: 'talk', targetIds: [] });

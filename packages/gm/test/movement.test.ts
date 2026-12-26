@@ -82,6 +82,20 @@ it('allows a slot count before a Prayer question without dropping a declaration'
   expect(isExtendedQuestion('I have 2 slots. I cast Prayer of Healing.')).toBe(false);
 });
 
+it('recognizes the owner’s current form and reported interruptions without swallowing orders', () => {
+  expect(isExtendedQuestion("Aldric, where's my owl now?", 'owl')).toBe(true);
+  expect(isExtendedQuestion('Where is my owl?', 'cat')).toBe(false);
+  expect(isExtendedQuestion('Aldric, where is my owl? I move east.', 'owl')).toBe(false);
+  expect(isExtendedQuestion('Can I recall my owl, then I cast Fire Bolt?', 'owl')).toBe(false);
+  expect(isExtendedQuestion('Can I recall my cat?', 'cat')).toBe(true);
+  expect(isExtendedQuestion('Are you afraid of my cat?', 'cat')).toBe(false);
+  expect(isExtendedQuestion('Where is my cat, then send it west?', 'cat')).toBe(false);
+  expect(isExtendedQuestion('Aldric, can you tell me where my cat is?', 'cat')).toBe(true);
+  expect(
+    isExtendedQuestion("Aldric, I've had two interruptions. How long is my Long Rest now?"),
+  ).toBe(true);
+  expect(isExtendedQuestion("I've had two interruptions. I finish my Long Rest.")).toBe(false);
+});
 it('uses active familiar options for Dodge and Help and preserves other restrictions', () => {
   const question = 'Can I Help? Can I Dodge?';
   expect(combatReference(question).filter((r) => r.implementation)).toHaveLength(2);

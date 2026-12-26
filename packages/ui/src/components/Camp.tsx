@@ -8,10 +8,19 @@ export function RestPanel({ camp, combat, seq }: { camp: Camp; combat: CombatMod
   const { characterId, pending, preparation } = camp;
   const [picks, choose] = useState(preparation?.ids ?? []);
   const changed = picks.some((id, i) => id !== preparation?.ids[i]);
-  const hours = pending?.hours ?? camp.hours;
+  const hours = (pending?.hours ?? camp.hours) + (pending?.interrupted ? 1 : 0);
+  const extra = hours - camp.hours;
   return (
     <section class="extended-spell" aria-label="Long Rest">
-      <h3>Long Rest · {hours} hours</h3>
+      <h3>
+        Long Rest · {hours} hours {pending?.interrupted ? 'if resumed' : 'required'}
+      </h3>
+      {extra > 0 && (
+        <p>
+          {camp.hours} hours plus {extra} {extra === 1 ? 'hour' : 'hours'} for{' '}
+          {extra === 1 ? 'one interruption' : extra + ' interruptions'}.
+        </p>
+      )}
       <p>
         {camp.hours === 4
           ? 'Spend four hours in an elven Trance.'
@@ -43,9 +52,8 @@ export function RestPanel({ camp, combat, seq }: { camp: Camp; combat: CombatMod
       ) : (
         <>
           <p>
-            Confirm only after the time has passed at the table. Combat, damage, a leveled spell or
-            an hour of exertion interrupts rest. Moving or starting another action cancels this
-            timer.
+            Confirm the full duration at the table. Combat, damage, a leveled spell or an hour of
+            exertion interrupts rest. Moving or starting another action cancels this rest.
           </p>
           {pending.interrupted && (
             <p role="status">Initiative interrupted your rest. Resume immediately or cancel.</p>
@@ -180,9 +188,15 @@ export function CompanionPanel({
         </strong>
       )}
       {!c.entityId ? (
-        <button type="button" class="chip" onClick={() => send('return')}>
-          Recall familiar
-        </button>
+        <div>
+          <p>
+            Recall your {c.familiar.form} to an open space within 30 ft. No incense or spell slot
+            needed.
+          </p>
+          <button type="button" class="chip" onClick={() => send('return')}>
+            Recall familiar
+          </button>
+        </div>
       ) : (
         <>
           <div class="spirit-row">

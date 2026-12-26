@@ -120,11 +120,19 @@ export function isCombatQuestion(text: string): boolean {
 }
 
 /** A question to the table, never an instruction or dialogue addressed to an NPC. */
-export function isExtendedQuestion(text: string): boolean {
+export function isExtendedQuestion(text: string, familiarForm?: string): boolean {
   const line = text
     .trim()
     .toLowerCase()
+    .replace(/[’]/g, "'")
+    .replace(/\s+/g, ' ')
     .replace(addressedToGM, '')
+    // A reported interruption is context for a question, never an order to
+    // add time. Only the Rest control records an interruption.
+    .replace(
+      /^(?:i've|i have|we've|we have) had (?:an?|one|two|three|four|\d+) interruptions?[.,] +(?=(?:can|may|could|do|does|what|how|when) )/,
+      '',
+    )
     // Players often give their slot count before asking. Only strip this
     // declarative fact, never a casting order or arbitrary preceding dialogue.
     .replace(
@@ -135,12 +143,21 @@ export function isExtendedQuestion(text: string): boolean {
       /^(?:after|before|during) (?:that |this |a |my )?long rest,? (?=(?:can|may|could|do|does|what|how|when) )/,
       '',
     );
+  const ownForm =
+    !!familiarForm &&
+    (addressedToGM.test(text.trim().toLowerCase()) || !/\b(?:you|your|yours)\b/.test(line)) &&
+    Array.from(line.matchAll(/\bmy (?:(?:fey|celestial|fiend) )?([a-z]+)\b/g)).some(
+      (match) => match[1] === familiarForm,
+    );
   return (
-    (startsQuestion.test(line) || /^where (?:is|can) /.test(line)) &&
-    /\b(?:prayer of healing|(?:find|my) familiar|mending|long rest|prepare spells|my incense)\b/.test(
-      text.toLowerCase(),
+    (startsQuestion.test(line) || /^where(?:'s| is| can) /.test(line)) &&
+    (ownForm ||
+      /\b(?:prayer of healing|(?:find|my) familiar|mending|long rest|prepare spells|my incense)\b/.test(
+        text.toLowerCase(),
+      )) &&
+    !/(?:\b(?:then|and)\s+|,\s*)(?:i|we|cast|use|send|dismiss|recall|move|attack|begin|finish|cancel|resume)\b/.test(
+      line,
     ) &&
-    !/(?:\b(?:then|and)\s+|,\s*)(?:i\b|cast\b|use\b)/.test(line) &&
     !/[?!.;]\s*\w/.test(line)
   );
 }
