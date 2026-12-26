@@ -396,6 +396,9 @@ describe('running the table with the live provider prompts, offline', () => {
     expect(prompt.instructions).toContain('never a ritual');
     expect(prompt.turn).toContain('eligible to receive Prayer of Healing');
     expect(prompt.turn).not.toMatch(/receivedPrayer|camp\.rested/);
+    expect(prompt.instructions).toContain('Spells compass');
+    expect(prompt.instructions).toContain('level 1 slots, which can never pay for it');
+    expect(prompt.instructions).not.toContain('End familiar turn');
     expect(prompt.turn).not.toMatch(/speechStyle|CANARY-PRIVATE|CANARY-COT|completeWhen/);
   });
   it('answers a hint as the referee without letting a bystander speak for the party', async () => {

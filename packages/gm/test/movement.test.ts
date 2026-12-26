@@ -1,3 +1,4 @@
+import { combatReference } from '../src/combat-reference';
 import { expect, it } from 'vitest';
 import { movementOptions, turnSpells, slotGuidance } from '../src/context';
 
@@ -37,4 +38,16 @@ it('keeps current public spell results for Aldric without earlier turns, other a
 it('distinguishes an available Action cantrip from spending another slot', () => {
   expect(slotGuidance(['Fire Bolt']).canCastNow).toContain('Fire Bolt');
   expect(slotGuidance([]).canCastNow).toBeUndefined();
+});
+it('preserves live condition questions while retaining the average-damage qualification for critical hits', () => {
+  const reference = combatReference(
+    'Is the rat Deafened and does that give me Advantage on attack rolls?',
+  );
+  expect(reference.some((r) => r.rule.includes('Deafened'))).toBe(true);
+  expect(reference.some((r) => r.implementation)).toBe(false);
+  expect(
+    combatReference('How much damage on a critical hit?').some((r) =>
+      r.implementation?.includes('fixed average'),
+    ),
+  ).toBe(true);
 });

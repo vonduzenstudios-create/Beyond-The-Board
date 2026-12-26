@@ -28,7 +28,11 @@ const topics: readonly [RegExp, string, string?][] = [
   ],
   [
     combatTerms.attacks,
-    'An attack total meeting AC hits. A natural 1 misses. A natural 20 hits critically. Roll damage dice twice on a critical hit and add modifiers once.',
+    'An attack total meeting AC hits. A natural 1 misses. A natural 20 hits critically.',
+  ],
+  [
+    /\b(?:criticals?|crit|damage|natural 20)\b/i,
+    'Roll damage dice twice on a critical hit and add modifiers once.',
     'This build uses fixed average damage for stat blocks, even on a critical hit.',
   ],
   [
@@ -105,7 +109,7 @@ const topics: readonly [RegExp, string, string?][] = [
   ],
   [
     combatTerms.conditions,
-    'Blinded and Deafened automatically fail checks requiring the missing sense. Blinded imposes Disadvantage on attacks and grants Advantage against you. Poisoned imposes Disadvantage on attacks and ability checks, not saves. Paralyzed prevents acting, reacting, speaking and moving, ends concentration, fails Strength and Dexterity saves, grants Advantage against you and makes hits from within 5 ft critical. Lesser Restoration ends one of these conditions by touch with a Bonus Action and a spell slot.',
+    'Blinded and Deafened automatically fail checks requiring the missing sense. Deafened alone has no effect on attack rolls or sight. Blinded imposes Disadvantage on attacks and grants Advantage against you. Poisoned imposes Disadvantage on attacks and ability checks, not saves. Paralyzed prevents acting, reacting, speaking and moving, ends concentration, fails Strength and Dexterity saves, grants Advantage against you and makes hits from within 5 ft critical. Lesser Restoration ends one of these conditions by touch with a Bonus Action and a spell slot.',
   ],
   [
     combatTerms.support,
