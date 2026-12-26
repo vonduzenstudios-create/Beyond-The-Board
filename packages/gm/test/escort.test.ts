@@ -82,6 +82,7 @@ describe('escort through the GM (ADR 0024 R6)', () => {
       expect(t.state.creatures['guard']!.escortedBy, gameMasterId).toBe('hero-1');
       expect(t.narrationFor(asked), gameMasterId).toBeTruthy();
       const told = provider.narrated.at(-1)!;
+      expect(told.scene.creatures.find((c) => c.id === 'guard')?.followingActor).toBe(true);
       expect(told.outcomes, gameMasterId).toContainEqual({
         kind: 'escort',
         name: 'hero',
@@ -103,6 +104,9 @@ describe('escort through the GM (ADR 0024 R6)', () => {
         gameMasterId,
       ).toBe('hero-1');
       expect(t.state.creatures['guard']!.escortedBy, gameMasterId).toBeUndefined();
+      expect(
+        provider.narrated.at(-1)?.scene.creatures.find((c) => c.id === 'guard')?.followingActor,
+      ).toBeUndefined();
     }
   });
 
