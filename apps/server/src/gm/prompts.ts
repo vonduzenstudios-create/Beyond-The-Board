@@ -558,6 +558,12 @@ export function narrationPrompt(context: NarrationContext): PromptParts {
                 : { die, minimumHP, maximumHP };
             })
         : [];
+    // If every possible roll reaches full HP, the uncapped arithmetic can
+    // suggest a second, contradictory amount. Keep it for explicit rules questions.
+    const fixedHealing =
+      healing.length > 0 &&
+      healing.every((h) => h.exactHP !== undefined) &&
+      !/\b(?:constitution|con|modifier|formula|calculate|why)\b/i.test(intent.text);
     const cannotSpend = dice ? hitDieSpendingBlock(!!combat, casting?.camp) : undefined;
     const spells = combat?.turn?.spells?.flatMap((s) =>
       s.byFamiliarReaction?.length
@@ -605,7 +611,10 @@ export function narrationPrompt(context: NarrationContext): PromptParts {
             ...(restoringDice
               ? []
               : [
-                  'Each die spent plus Constitution modifier restores HP (minimum 1, capped at missing HP). When asked about spending now, start with Yes or No according to canSpendNow and give the current reason in plain language.',
+                  fixedHealing
+                    ? 'Every roll fills the missing HP. Give only the exact amount healed. No arithmetic or other healing figure.'
+                    : 'Each die spent plus Constitution modifier restores HP (minimum 1, capped at missing HP).',
+                  'When asked about spending now, start with Yes or No according to canSpendNow and give the current reason in plain language.',
                   combat
                     ? 'You cannot spend Hit Dice during combat. Never guess about prior rests. After combat, finishing a Short Rest permits spending remaining dice.'
                     : 'Start a Short Rest while alive with positive current HP, even at full health. Use Rest. Only after the uninterrupted hour or Prayer of Healing can you spend remaining dice individually to heal.',
@@ -654,7 +663,7 @@ export function narrationPrompt(context: NarrationContext): PromptParts {
             ? {
                 hitDice: pool?.dice,
                 ...(healing.length ? { healingFromOneDie: healing } : {}),
-                constitutionModifier: pool?.constitution,
+                constitutionModifier: fixedHealing ? undefined : pool?.constitution,
                 missingHP: pool?.missing,
                 canSpendNow: cannotSpend === undefined,
                 currentSpendingDecision:

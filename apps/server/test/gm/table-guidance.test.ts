@@ -1397,6 +1397,13 @@ describe('running the table with the live provider prompts, offline', () => {
       expect(JSON.parse(prompt([6], text, 1).turn) as unknown).toHaveProperty('healingFromOneDie', [
         { die: 6, exactHP: 1 },
       ]);
+      expect(prompt([6], text, 1).turn).not.toContain('constitutionModifier');
+      expect(prompt([6], text, 1).instructions).not.toContain('plus Constitution');
+      expect(
+        JSON.parse(
+          prompt([6], text + ' How does Constitution affect my Hit Dice?', 1).turn,
+        ) as unknown,
+      ).toHaveProperty('constitutionModifier', 2);
       expect(JSON.parse(prompt([6], text, 0).turn) as unknown).not.toHaveProperty(
         'healingFromOneDie',
       );
