@@ -93,6 +93,147 @@ describe('running the table with the live provider prompts, offline', () => {
     expect(prompt.turn).not.toContain('negotiation');
   });
 
+  it('distinguishes performing an available action from recording a narrative fact', async () => {
+    const { context, narration } = await ask(play(), 'Can you help?', 'porter');
+    const scene = {
+      ...context.scene,
+      interactions: [
+        {
+          id: 'quiet-bell',
+          label: 'Pad the bell with cloth',
+          words: ['muffle'],
+          on: 'room',
+          purpose: 'other',
+          resolution: 'no-roll',
+          done: false,
+        } as const,
+      ],
+    };
+    const attempt = rulingPrompt('adjudication', {
+      ...context,
+      scene,
+      intent: {
+        ...context.intent,
+        type: 'improvise',
+        targetIds: [],
+        text: 'I tuck my scarf around the bell to keep it quiet.',
+      },
+    });
+    expect(attempt.turn).toContain('same method and immediate purpose');
+    expect(attempt.turn).toContain('journal');
+    expect(JSON.parse(attempt.turn) as unknown).toHaveProperty(
+      'authoredActions.roomMethods.methods',
+      [{ action: 'Pad the bell with cloth', id: 'quiet-bell' }],
+    );
+    for (const option of [
+      { on: 'porter' },
+      { done: true },
+      { resolution: { ability: 'dexterity' as const, dc: 12 } },
+    ]) {
+      const different = rulingPrompt('adjudication', {
+        ...context,
+        scene: { ...scene, interactions: [{ ...scene.interactions[0]!, ...option }] },
+        intent: {
+          ...context.intent,
+          type: 'improvise',
+          targetIds: [],
+          text: 'I tuck the scarf under the bell.',
+        },
+      });
+      expect(different.turn).not.toContain('"roomMethods"');
+    }
+    expect(JSON.parse(attempt.turn) as unknown).toHaveProperty(
+      'authoredActions.options.0.returnExactly',
+      {
+        kind: 'resolve_without_roll',
+        purpose: 'other',
+        interactionId: 'quiet-bell',
+        consequences: [],
+      },
+    );
+    const proposal = rulingPrompt('adjudication', {
+      ...context,
+      scene,
+      intent: {
+        ...context.intent,
+        text: 'Porter, if we use a scarf without hurting anyone, would that work?',
+      },
+    });
+    expect(proposal.turn).not.toContain('same method and immediate purpose');
+    expect(proposal.turn).not.toContain('roomMethods');
+    expect(proposal.turn).toContain('"proposedTactic":true');
+    expect(narrationPrompt(narration).turn).not.toContain('quiet-bell');
+  });
+
+  it('evaluates a temporary result from the present room without reciting an unrelated memory', async () => {
+    const { context, narration } = await ask(play(), 'Talk to me.', 'porter');
+    const text = 'Porter, did that settle it for good or did we only buy a little time?';
+    const result = rulingPrompt('adjudication', {
+      ...context,
+      intent: { ...context.intent, text },
+    });
+    expect(result.turn).toContain('present result');
+    for (const mixed of [
+      'Porter, did that buy us time, and where did you last see the courier?',
+      'Did that buy us time? What was she carrying?',
+      'Did that buy us time or where was the courier?',
+      'Who saw the courier, did that buy us time?',
+    ]) {
+      expect(
+        rulingPrompt('adjudication', { ...context, intent: { ...context.intent, text: mixed } })
+          .turn,
+        mixed,
+      ).not.toContain('present result');
+      expect(
+        narrationPrompt({
+          ...narration,
+          outcomes: [],
+          intent: { ...narration.intent, text: mixed },
+        }).turn,
+        mixed,
+      ).not.toContain('"visibleResult":');
+    }
+    const source = {
+      ...narration,
+      intent: { ...narration.intent, text },
+      outcomes: [],
+      scene: {
+        ...narration.scene,
+        room: { id: 'hall', name: 'Hall', description: 'The bell is still moving silently.' },
+      },
+      recent: [{ actor: 'Other', said: 'HIDDEN-CLAIM', heard: 'HIDDEN-HISTORY' }],
+      known: [{ title: 'Other', text: 'HIDDEN-FACT' }],
+      unapplied: 1,
+      repeatedTestimony: true as const,
+      recalledLines: ['HIDDEN-UNRELATED'],
+    };
+    const p = narrationPrompt(source);
+    expect(p.turn).toContain('The bell is still moving silently.');
+    expect(p.turn).not.toMatch(/HIDDEN|CANARY|recalledLines/);
+    expect(p.instructions).toContain('lasting');
+    const { repeatedTestimony: _repeated, ...declined } = source;
+    expect(narrationPrompt(declined).turn).not.toContain('"visibleResult":');
+    for (const change of [
+      { interactionText: 'Action taken.' },
+      { objectivesCompleted: ['Goal'] },
+      { intent: { ...source.intent, text: 'Will you fix it for good?' } },
+      { intent: { ...source.intent, text: 'What did they buy at the market?' } },
+      { intent: { ...source.intent, text: 'Where did you last see them?' } },
+      { intent: { ...source.intent, text: 'What will you sell us for now?' } },
+      {
+        scene: {
+          ...source.scene,
+          creatures: source.scene.creatures.map((c) => ({ ...c, inRoom: false })),
+        },
+      },
+      { intent: { ...source.intent, text: 'Did that settle it for good and what will you pay?' } },
+      {
+        intent: { ...source.intent, text: 'Do you remember what I said about fixing it for good?' },
+      },
+    ])
+      expect(narrationPrompt({ ...source, ...change }).turn).not.toContain('"visibleResult":');
+  });
+
   it('suggests relevant terms only to the adjudicator for prices and counterproposals', async () => {
     const { context, narration } = await ask(play(), 'Can you double the reward?', 'porter');
     const creatures = context.scene.creatures.map((c) =>

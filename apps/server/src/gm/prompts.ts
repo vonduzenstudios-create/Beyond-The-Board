@@ -8,6 +8,7 @@ import {
   approachRuling,
   approachSubject,
   topicIsPrice,
+  resultQuestion,
 } from './approach';
 import type {
   AdjudicationContext,
@@ -287,6 +288,18 @@ export function rulingPrompt(
                 : { kind: 'request_check', interactionId: i.id },
           }))
       : [];
+  // An improvised action often has no selected target. Compare it with the
+  // available room interactions before introducing a new check or effect.
+  const attempt =
+    stage === 'adjudication' &&
+    !turn.scene.combat &&
+    (intent.type === 'improvise' || intent.type === 'interact');
+  const roomMethods =
+    attempt && !intent.targetIds.length
+      ? turn.scene.interactions
+          .filter((i) => !i.done && i.on === 'room' && i.resolution === 'no-roll')
+          .map((i) => ({ action: i.label, id: i.id }))
+      : [];
   return {
     instructions: STAGE_INSTRUCTIONS[stage],
     persona: stableJson({
@@ -300,6 +313,15 @@ export function rulingPrompt(
       {
         ...turn,
         progress,
+        ...(listener?.mind &&
+        !turn.scene.combat &&
+        !playerRecall(intent.text) &&
+        resultQuestion(intent.text)
+          ? {
+              observation:
+                'A question about the present result. Use what is currently visible here. Mere discussion of duration is conversation with empty consequences. Do not repeat old testimony or resolve an interaction just because it was mentioned.',
+            }
+          : {}),
         ...(approach
           ? { approach: { ...approach, possibleTopics, instruction: approachRuling(approach) } }
           : {}),
@@ -325,7 +347,22 @@ export function rulingPrompt(
               authoredActions: {
                 instruction:
                   'When a player takes one of these actions or asks someone to do it now, copy returnExactly unchanged. Do not add any consequences, even a tell. The engine handles every effect and reply. Questions about terms or feasibility alone are conversation only.',
+                ...(attempt
+                  ? {
+                      matching:
+                        'First compare the player’s actual attempt to each available action by meaning. For the same method and immediate purpose even in different words, use returnExactly, including interactionId. A fact in a journal never applies the action’s outcome. Do not use a fact or narration in its place. A distinct method is yours to adjudicate. A question, refusal or hypothetical is not an attempt.',
+                    }
+                  : {}),
                 options: agreements,
+                ...(roomMethods.length
+                  ? {
+                      roomMethods: {
+                        methods: roomMethods,
+                        instruction:
+                          'Before making up a check, compare the action with these no-roll methods. A different example of the same material or a different motion to place it can still be that method. If it matches, copy the corresponding returnExactly. No extra check, fact or temporary effect. A shared goal alone is insufficient. Never perform a mere proposal.',
+                      },
+                    }
+                  : {}),
               },
             }
           : {}),
@@ -1269,6 +1306,34 @@ export function narrationPrompt(context: NarrationContext): PromptParts {
     !playerRecall(intent.text)
       ? approachQuestion(intent.text)
       : undefined;
+  if (
+    publicSpeech &&
+    speaker.publicRole &&
+    turn.scene.room &&
+    !combat &&
+    !turn.check &&
+    turn.ending.reason === 'no-roll' &&
+    !turn.outcomes.length &&
+    (!turn.unapplied || turn.repeatedTestimony) &&
+    !playerRecall(intent.text) &&
+    resultQuestion(intent.text)
+  ) {
+    return {
+      instructions:
+        'Speak as the named witness. Give one brief answer in quotes after their name. Start with one concrete change the player can see in visibleResult, using its exact details. Distinguish what can be seen right now from a lasting solution. Where the duration is unknown say so. No promises, forecasts, new facts, explanations of hidden causes or claims of completion. Do not guess what caused the change. Treat the question as dialogue only.',
+      persona: stableJson({ tone, verbosity }),
+      turn: currentTurn(
+        {
+          speaker: speaker.name,
+          speechStyle: speaker.speechStyle?.split(/[.!?]/, 1)[0],
+          visibleResult: turn.scene.room.description,
+          delivery:
+            'Say what has changed right now and what remains uncertain. If useful, suggest a safe thing to check next using only what is here.',
+        },
+        intent,
+      ),
+    };
+  }
   if (approach && speaker) {
     const terms = priorTerms(context);
     const { confirmedSpeech, discoveries } = testimony();

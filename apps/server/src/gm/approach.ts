@@ -76,7 +76,7 @@ export function approachQuestion(text: string) {
     avoidHarm,
     stayHere,
     asksTerms,
-    ...(/\b(?:could|can|should|what if) (?:i|we) (?:try|use|give|offer|leave|lure|draw|toss|lay|drop|put|distract|scatter|feed|bait|guide|lead|coax)\b/.test(
+    ...(/\b(?:could|can|should|what if|if) (?:i|we) (?:try|use|give|offer|leave|lure|draw|toss|lay|drop|put|distract|scatter|feed|bait|guide|lead|coax)\b/.test(
       line,
     )
       ? { proposedTactic: true }
@@ -177,4 +177,36 @@ export function approachFocus(
   return [terms, conditions, suggestion, 'Keep the suggestion under ten words.']
     .filter(Boolean)
     .join(' ');
+}
+
+/** A question about how long an observable result will last. */
+export function resultQuestion(text: string) {
+  const line = normalize(text);
+  if (
+    !/^[^.!?;:]+\?$/.test(line) ||
+    declaration.test(line) ||
+    requestToAct.test(line) ||
+    negotiationSubject(line) ||
+    /\b(?:and|also|then|where|what|which|who|why|when|whisper\w*|privately|secretly|in private|promise\w*|remember|did i|gold|gp|owe\w*)\b/.test(
+      line,
+    )
+  )
+    return false;
+  // An alternative may contrast the immediate effect with a lasting one.
+  // Both halves must be about duration. Leave compound requests alone.
+  const question = line.replace(
+    /^(?!(?:did|has|have|is|are|will|does|was|were|do|how)\b)[\p{L}'-]+(?: [\p{L}'-]+){0,2},\s*/u,
+    '',
+  );
+  return question
+    .split(/,?\s+or\s+/)
+    .every(
+      (part) =>
+        /^(?:did|has|have|is|are|will|does|was|were|do|how long)\b/.test(part) &&
+        !part.includes(',') &&
+        /\b(?:for good|permanent(?:ly)?|temporar(?:y|ily)|just distracted|only (?:for )?now|(?:buy|bought) (?:us )?(?:a little |some |more )?time|(?:will|can|does|would) (?:that|it|this) last|(?:working|safe|distracted|enough) for now)\b/.test(
+          part,
+        ) &&
+        /\b(?:that|this|it|they|them|we|us)\b/.test(part),
+    );
 }
