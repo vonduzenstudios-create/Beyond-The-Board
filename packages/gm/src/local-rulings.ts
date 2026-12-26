@@ -949,7 +949,7 @@ export function localRuling(
   const tactical =
     record.intentType === 'talk' &&
     ((state.encounter?.locationId === actor.locationId && isCombatQuestion(record.text)) ||
-      (!state.encounter && isExtendedQuestion(record.text)));
+      (!state.encounter && isExtendedQuestion(record.text, actor.familiar?.form)));
   const hint = !state.encounter && record.intentType === 'improvise' && isLeadQuestion(record.text);
   if (!record.targetIds.length && !record.clarification && (hint || tactical)) {
     return {

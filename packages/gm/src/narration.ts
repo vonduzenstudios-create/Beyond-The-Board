@@ -713,7 +713,7 @@ export function narrationContext(
       actor?.controlledBy &&
       !record.targetIds.length &&
       record.intentType === 'talk' &&
-      isExtendedQuestion(record.text)
+      isExtendedQuestion(record.text, actor.familiar?.form)
         ? {
             casting: {
               prepared: (extendedBook(world, state, actor)?.spells ?? []).map(extendedSpellFacts),
@@ -1116,7 +1116,12 @@ export function refereeQuestion(
     context.objectivesCompleted.length
   )
     return undefined;
-  if (scene.casting && intent.type === 'talk' && isExtendedQuestion(intent.text)) return 'casting';
+  if (
+    scene.casting &&
+    intent.type === 'talk' &&
+    isExtendedQuestion(intent.text, scene.casting.companion?.familiar.form)
+  )
+    return 'casting';
   if (scene.combat && intent.type === 'talk' && isCombatQuestion(intent.text)) return 'combat';
   if (!scene.combat && intent.type === 'improvise' && isLeadQuestion(intent.text)) return 'lead';
   return undefined;

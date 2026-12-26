@@ -529,6 +529,60 @@ describe('running the table with the live provider prompts, offline', () => {
       { name: 'Mending', slots: [0] },
     ]);
   });
+  it.each([
+    'Can I dismiss and recall my familiar without incense?',
+    'How do I resume my Long Rest and finish it?',
+  ])('keeps the combined question %s with the referee', async (text) => {
+    const t = play();
+    const { narration } = await ask(t, text);
+    expect(t.metrics.map((m) => m.stage)).toEqual(['narration']);
+    expect(narration.scene.casting).toBeDefined();
+    expect(narration.outcomes).toEqual([]);
+  });
+  it('uses the current total after interruptions and distinguishes recall from casting', async () => {
+    const t = play();
+    const { narration } = await ask(t, 'How long is my Long Rest?');
+    const prompt = (hours: number, interrupted: boolean, text = 'How long is my Long Rest?') =>
+      narrationPrompt({
+        ...narration,
+        intent: { ...narration.intent, text },
+        scene: {
+          ...narration.scene,
+          casting: {
+            receivedPrayer: false,
+            prepared: [],
+            camp: {
+              characterId: 'hero-1',
+              hours: 4,
+              rested: false,
+              pending: { restId: 10, hours, interrupted },
+            },
+            companion: {
+              characterId: 'hero-1',
+              familiar: { form: 'cat', spirit: 'fey' },
+              turn: false,
+              steps: [],
+            },
+          },
+        },
+      });
+    for (const p of [prompt(5, true), prompt(6, false)]) {
+      expect(p.turn).toContain('TOTAL REQUIRED: 6 hours');
+      expect(p.turn).toContain('No elapsed time is tracked');
+      expect(p.turn).toContain('The player confirms Finish Long Rest');
+      expect(p.turn).not.toContain('state 4 hours');
+    }
+    const recall = prompt(5, false, 'Aldric, can I recall my cat?');
+    expect(recall.turn).toContain('No incense, no slot');
+    expect(recall.turn).toContain('pocket dimension');
+    expect(recall.turn).toContain('It does not require a new casting');
+    expect(recall.instructions).toContain('on its own turn in combat');
+    expect(recall.instructions).toContain('does not support seeing through its eyes');
+    expect(recall.turn).toContain('No familiar orders during this rest');
+    expect(recall.turn).toContain('I recall my cat.');
+    expect(recall.turn).not.toContain('I recall my owl.');
+  });
+
   it('answers a hint as the referee without letting a bystander speak for the party', async () => {
     const t = play();
     await ask(t, 'How big is the house?', 'porter');
