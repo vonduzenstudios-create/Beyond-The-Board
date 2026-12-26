@@ -1589,6 +1589,47 @@ describe('running the table with the live provider prompts, offline', () => {
     expect(rename.turn).toContain("I'll bring you a cap.");
   });
 
+  it('separates a listener’s known name from an absent promise', async () => {
+    for (const greeting of ['Call me Reed.', 'Porter, call me Reed. I want to avoid a fight.']) {
+      const t = play();
+      const intro = await ask(t, greeting, 'porter');
+      const first = narrationPrompt(intro.narration);
+      expect(JSON.parse(first.turn)).toMatchObject({ introduction: 'Reed', address: 'Porter:' });
+      expect(first.instructions).toContain('No promise');
+      expect(first.turn).not.toContain('speechStyle');
+      for (const text of [
+        'Porter, did I promise you anything? What name did I give you?',
+        'What name did I give you and what did I promise?',
+      ]) {
+        const answer = await ask(t, text, 'porter');
+        const response = narrationPrompt(answer.narration);
+        expect(answer.narration.outcomes).toEqual([]);
+        expect(answer.narration.playerStatements).toEqual([greeting]);
+        expect(JSON.parse(response.turn)).toMatchObject({
+          address: 'Porter:',
+          recall: { name: 'Reed', promise: 'none recorded' },
+        });
+        expect(response.instructions).toContain('remember no promise');
+        expect(response.turn).not.toMatch(/publicRole|speechStyle|recent|scene/);
+        expect(response.turn).not.toContain(answer.narration.actor.name);
+        const extra = narrationPrompt({
+          ...answer.narration,
+          intent: { ...answer.narration.intent, text: text + ' What did you offer me?' },
+        });
+        expect(extra.turn).not.toContain('none recorded');
+        const implicit = narrationPrompt({
+          ...answer.narration,
+          playerStatements: [greeting, 'You can count on my help tomorrow.'],
+        });
+        expect(JSON.parse(implicit.turn)).toMatchObject({
+          recall: { promise: 'check playerStatements' },
+          playerStatements: [greeting, 'You can count on my help tomorrow.'],
+        });
+      }
+      expect(t.metrics.map((m) => m.stage)).toEqual(['narration', 'narration', 'narration']);
+    }
+  });
+
   it('uses only the listener’s player statements on recall without ruling on a new fact', async () => {
     const t = play();
     const greeting = await ask(t, 'Call me Sparrow.', 'porter');
