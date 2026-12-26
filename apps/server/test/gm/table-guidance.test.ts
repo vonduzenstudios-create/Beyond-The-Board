@@ -1189,6 +1189,7 @@ describe('running the table with the live provider prompts, offline', () => {
       expect(direct.delivery).toContain('Acknowledge what they are telling you now');
       expect(direct).not.toHaveProperty('recent');
       expect(direct.address).toBe('Porter:');
+      expect(direct.speaker).toEqual({ name: 'Porter', speechStyle: 'Dry and weary' });
       expect(direct.promisedGift).toEqual({ giver: 'player', recipient: 'Porter' });
       expect(direct.delivery).toContain('Nothing has been given yet');
     }
@@ -1590,7 +1591,10 @@ describe('running the table with the live provider prompts, offline', () => {
 
   it('uses only the listener’s player statements on recall without ruling on a new fact', async () => {
     const t = play();
-    await ask(t, 'Call me Sparrow.', 'porter');
+    const greeting = await ask(t, 'Call me Sparrow.', 'porter');
+    expect(t.metrics.map((m) => m.stage)).toEqual(['narration']);
+    expect(greeting.narration.outcomes).toEqual([]);
+    expect(narrationPrompt(greeting.narration).turn).not.toContain(greeting.narration.actor.name);
     const correction = await ask(t, 'I changed my mind. Call me Robin instead.', 'porter');
     const ruling = rulingPrompt('adjudication', correction.context);
     expect(ruling.turn).toContain('An alias belongs to the player');
@@ -1686,8 +1690,16 @@ describe('running the table with the live provider prompts, offline', () => {
       recall: { name: 'Blair' },
     });
     expect(JSON.parse(prompt.turn)).toMatchObject({
-      recall: { name: 'Robin', promise: 'unknown' },
+      recall: { name: 'Robin', promise: 'check playerStatements' },
     });
+    for (const playerStatements of [[], ['Call me Robin.', "I'm going to bring you a cap."]]) {
+      const evidence = narrationPrompt({ ...answer.narration, playerStatements });
+      expect(JSON.parse(evidence.turn)).toMatchObject({
+        playerStatements,
+        recall: { promise: playerStatements.length ? 'check playerStatements' : 'unknown' },
+      });
+    }
+
     expect(prompt.instructions).toContain('Answer each requested part');
     const nearby = narrationPrompt({
       ...answer.narration,

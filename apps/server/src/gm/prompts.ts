@@ -1556,7 +1556,8 @@ export function narrationPrompt(context: NarrationContext): PromptParts {
         persona: stableJson({ tone, verbosity, style: gm.narrativeStyle }),
         turn: currentTurn(
           {
-            speaker: { name: speaker.name, speechStyle: speaker.speechStyle },
+            // Later voice notes can mention other characters and their habits.
+            speaker: { name: speaker.name, speechStyle: speaker.speechStyle?.split(/[.!?]/, 1)[0] },
             address: speaker.name + ':',
             confirmed,
             ...(direct ? { promisedGift: { giver: 'player', recipient: speaker.name } } : {}),
@@ -1669,7 +1670,7 @@ export function narrationPrompt(context: NarrationContext): PromptParts {
               name:
                 currentIntroduction || (statements?.length ? 'check playerStatements' : 'unknown'),
               ...(/\bpromis\w*\b/i.test(intent.text)
-                ? { promise: commitments?.length ? 'check playerStatements' : 'unknown' }
+                ? { promise: statements?.length ? 'check playerStatements' : 'unknown' }
                 : {}),
             }
           : undefined;
@@ -1737,7 +1738,7 @@ export function narrationPrompt(context: NarrationContext): PromptParts {
               : {}),
             delivery:
               promiseDelivery(context, reports, !!addressed?.length) +
-              ' Say only the requested details. Express amounts in gp. Never revisit an earlier question. No commentary about anything else the player said or did not say. Answer as ' +
+              ' Read all playerStatements for promises even when there is no highlighted commitment. Say only the requested details. Express amounts in gp. Never revisit an earlier question. No commentary about anything else the player said or did not say. Answer as ' +
               speaker.name +
               '.',
           },

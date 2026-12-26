@@ -399,6 +399,25 @@ describe('asking a present witness about a tactic', () => {
     return localRuling(t.session.world, t.state, t.state.adjudications[String(id)]!);
   }
   it.each([
+    'Call me Ash.',
+    'Porter, call me Ash. I want to avoid a fight.',
+    'Porter, actually, call me Brook instead.',
+  ])('keeps a simple introduction free of world changes for %s', (text) => {
+    expect(question(text)).toEqual({
+      rule: 'introduction',
+      decision: { kind: 'resolve_without_roll', purpose: 'converse', consequences: [] },
+    });
+  });
+  it.each([
+    'Baker, call me Ash.',
+    'Porter, I go by Ash. Will you help me?',
+    'Call me Ash. I will bring you a coat.',
+    'Call me Ash and open the door.',
+    'Call me Ash. I open the door.',
+  ])('leaves other requests and promises for adjudication for %s', (text) => {
+    expect(question(text)?.rule).not.toBe('introduction');
+  });
+  it.each([
     'Porter, instead of hurting anyone, could we use a blanket?',
     'Could we leave a trail of fruit instead of fighting?',
     'Can we avoid a fight and just offer them fruit first?',

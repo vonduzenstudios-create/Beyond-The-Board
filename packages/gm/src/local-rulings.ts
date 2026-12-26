@@ -4,6 +4,7 @@ import {
   isExtendedQuestion,
   isLeadQuestion,
   isTacticQuestion,
+  spokenIntroduction,
   isSurroundingsQuestion,
   roomRequestDetails,
 } from '@btb/core';
@@ -66,6 +67,7 @@ import type { AdjudicationDecisionInput } from './decisions';
 export interface LocalRuling {
   readonly rule:
     | 'combat-question'
+    | 'introduction'
     | 'recall-question'
     | 'tactic-question'
     | 'lead-question'
@@ -984,6 +986,19 @@ export function localRuling(
             .replace(/^[, ]+/, '')
             .trim()
         : text.trim();
+    // A plain introduction records only the player's words. No new topic
+    // is disclosed. The live narrator still supplies the listener's reply.
+    const greeting = record.intentType === 'talk' && spokenIntroduction(text);
+    if (
+      greeting &&
+      !target.effects.includes('knocked-out') &&
+      (!greeting.address || greeting.address === first || greeting.address === lower(name))
+    ) {
+      return {
+        rule: 'introduction',
+        decision: { kind: 'resolve_without_roll', purpose: 'converse', consequences: [] },
+      };
+    }
     // No world action is authorized by asking about one's own tactic.
     // Leave the answer itself to the narrator, with no held speech.
     const question = text.trim();
