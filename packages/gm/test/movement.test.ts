@@ -191,6 +191,8 @@ it('keeps overlapping familiar and fatigue questions on their projected rules pa
     'Does my Exhaustion affect Sneak Attack damage?',
     'Does seeing through my owl take a Bonus Action?',
     'When does my familiar’s Reaction come back?',
+    'When does my owl get its Reaction back?',
+    'Does my cat still have a Reaction?',
   ]) {
     expect(isCombatQuestion(question)).toBe(true);
     expect(combatReference(question).some((r) => r.implementation)).toBe(false);

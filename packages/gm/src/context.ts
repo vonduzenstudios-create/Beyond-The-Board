@@ -792,6 +792,13 @@ export function combatScene(world: SessionWorld, state: SessionState, record: Ad
               helpTargets: (spirit.helpTargets ?? []).filter((id) => labels.has(id)).map(name),
               senses: spirit.senses,
               reactionReady: spirit.reactionReady,
+              // A blocked delivery alone can't tell us what happened. Project
+              // only this controller's own familiar's recorded Reaction.
+              ...(state.encounter?.effects?.some(
+                (e) => e.kind === 'reaction' && e.creatureId === spirit.entityId,
+              )
+                ? { reactionSpent: true as const }
+                : {}),
               withinTelepathy: (spirit.feet ?? 0) <= 100,
             },
           }
