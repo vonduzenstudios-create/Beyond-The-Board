@@ -280,6 +280,9 @@ describe('running the table with the live provider prompts, offline', () => {
       peaceful,
       'I would rather forfeit the reward than kill anyone. Where should we start?',
       'I won’t kill them. How else could I get through?',
+      'I don’t want to start a fight. Where can we search?',
+      'Who knows how to get inside without starting a fight?',
+      'Could we get through without drawing blood?',
       'Can we avoid a fight?',
       'I do not want to hurt anyone. Where can I start?',
       'Could I offer food instead of fighting?',
@@ -310,6 +313,13 @@ describe('running the table with the live provider prompts, offline', () => {
       approach: { avoidHarm: true, asksTerms: true },
       negotiation: { options: [{ npcId: 'porter', topic: 'work' }] },
     });
+    for (const question of [
+      'How can we avoid a fight, and is the offer per person?',
+      peaceful + ' What is the deal?',
+      'What is your offer if I do this peacefully?',
+    ]) {
+      expect(ruling(question), question).toHaveProperty('approach.asksTerms', true);
+    }
     expect(ruling(peaceful + ' What does it pay?')).toHaveProperty('approach.asksTerms', true);
     expect(ruling('What can we check here without going downstairs?')).toHaveProperty(
       'approach.stayHere',
@@ -319,12 +329,20 @@ describe('running the table with the live provider prompts, offline', () => {
       'I would rather fight than lose the reward. What will you pay?',
       'Can you pay me for the job?',
       'You promised a reward. Pay me now.',
+      'I don’t want to avoid a fight. Where should we attack?',
+      'How do I kill them instead of trying a peaceful approach?',
+      'Can we settle this peacefully? Then pay me now.',
       'I promise to avoid a fight.',
       'I accept. Can we avoid a fight?',
       'Follow me. How can we avoid a fight?',
       'Porter, open the door. Can we get through peacefully?',
       'I’ll throw it. Can we get through peacefully?',
       'Pay me. Can we avoid a fight?',
+      'Will you open the door peacefully?',
+      'Could you open the door without hurting anyone?',
+      'Porter, can you please go with me to avoid a fight?',
+      'Would you follow me to keep this peaceful?',
+      'Can we avoid a fight, and would you unlock the door?',
       'I promise to avoid a fight. What now?',
       'I offer you a reward. Can we avoid a fight?',
       'Can you spare the time to help?',
@@ -371,6 +389,26 @@ describe('running the table with the live provider prompts, offline', () => {
     expect(prompt.instructions).toContain('one practical');
     expect(prompt.turn).toContain('entire confirmedSpeech verbatim');
     expect(prompt.instructions).toContain('speaker’s name');
+    expect(JSON.parse(prompt.turn) as unknown).not.toHaveProperty('listener');
+    const personal = narrationPrompt({
+      ...source,
+      outcomes: [told, price, note].map((o) => ({ ...o, knownBy: 'Traveler' })),
+    });
+    expect(JSON.parse(personal.turn) as unknown).toMatchObject({
+      speaker: 'Porter',
+      listener: 'Traveler',
+    });
+    expect(personal.instructions).toContain('speaker to listener');
+    expect(personal.turn).not.toMatch(/HIDDEN|CANARY/);
+    const groupTerms = narrationPrompt({
+      ...source,
+      outcomes: [],
+      known: [{ title: 'Price', text: price.text, fromListener: true }],
+      intent: { ...source.intent, text: 'How can we avoid a fight, and is the offer per person?' },
+    });
+    expect(groupTerms.turn).toContain('Five gp if the letter arrives.');
+    expect(groupTerms.turn).toContain('visible');
+    expect(groupTerms.turn).toContain('ask how the player plans');
     const local = narrationPrompt({
       ...source,
       outcomes: [],
@@ -418,6 +456,13 @@ describe('running the table with the live provider prompts, offline', () => {
     });
     expect(earlier.turn).toContain('Five gp if the letter arrives.');
     expect(earlier.turn).toContain('alreadyPaid');
+    const later = narrationPrompt({
+      ...source,
+      known: [{ title: 'Price', text: price.text, fromListener: true }],
+      outcomes: [told],
+    });
+    expect(later.turn).toContain('Five gp if the letter arrives.');
+    expect(later.turn).toContain('address the earlier terms');
     for (const change of [
       { outcomes: [{ ...told, private: true }] },
       { outcomes: [told, { ...note, knownBy: 'Other' }] },

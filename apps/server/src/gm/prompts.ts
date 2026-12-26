@@ -1,7 +1,14 @@
 import { combatTerms, isSaveResultQuestion, mentionsFamiliar } from '@btb/core';
 import { hitDieHealing } from '@btb/rules';
 import { isObservation, negotiationSubject, refereeQuestion } from '@btb/gm';
-import { approachDelivery, approachQuestion, approachRuling, topicIsPrice } from './approach';
+import {
+  approachDelivery,
+  approachFocus,
+  approachQuestion,
+  approachRuling,
+  approachSubject,
+  topicIsPrice,
+} from './approach';
 import type {
   AdjudicationContext,
   InterpretationContext,
@@ -204,7 +211,11 @@ export function rulingPrompt(
       ? turn.scene.creatures.find((c) => c.id === intent.targetIds[0] && c.inRoom)
       : undefined;
   const approach = listener?.mind && !turn.scene.combat ? approachQuestion(intent.text) : undefined;
-  const subject = approach && !approach.asksTerms ? undefined : negotiationSubject(intent.text);
+  const subject = approach
+    ? approach.asksTerms
+      ? approachSubject(intent.text)
+      : undefined
+    : negotiationSubject(intent.text);
   // Topic labels, like the mind itself, are adjudicator-only. A tell must
   // still be proposed, validated and applied to reach the speaker.
   const possibleTopics =
@@ -1267,14 +1278,19 @@ export function narrationPrompt(context: NarrationContext): PromptParts {
     );
     // A sighting can be in another room. Do not combine it with arbitrary
     // nearby scenery to suggest a connection the speaker never observed.
+    const needsLead =
+      approach.asksTerms && !observations.length && (!confirmedSpeech || discoveries.length > 0);
     const useScene =
-      approach.stayHere || (!approach.proposedTactic && !confirmedSpeech && !observations.length);
+      approach.stayHere ||
+      needsLead ||
+      (!approach.proposedTactic && !confirmedSpeech && !observations.length);
     return {
       instructions: approachDelivery(approach, !!confirmedSpeech, discoveries.length > 0),
       persona: stableJson({ tone, verbosity }),
       turn: currentTurn(
         {
           speaker: speaker.name,
+          listener: firstLine?.knownBy,
           // Later voice notes may mention people and their habits. They
           // cannot support new claims when there is no actual testimony.
           ...(confirmedSpeech ? {} : { speechStyle: speaker.speechStyle?.split(/[.!?]/, 1)[0] }),
@@ -1299,11 +1315,12 @@ export function narrationPrompt(context: NarrationContext): PromptParts {
             : {}),
           confirmedSpeech,
           discoveries,
-          delivery: confirmedSpeech
-            ? 'Copy the entire confirmedSpeech verbatim. Add only one suggestion (10 words maximum) before closing the quote.'
-            : approach.asksTerms
-              ? 'Answer both the terms and the approach. Keep any shared fees conditional.'
-              : 'One brief instruction only. Start with the verb. Use at most ten words.',
+          delivery: approachFocus(
+            approach,
+            !!confirmedSpeech,
+            terms.hasOffer && !discoveries.length,
+            needsLead,
+          ),
         },
         intent,
       ),
