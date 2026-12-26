@@ -1181,6 +1181,22 @@ describe('running the table with the live provider prompts, offline', () => {
       gift: 'a copper kettle',
     });
     expect(reported('I promised you a cup.')).not.toHaveProperty('reportedPromise');
+    for (const text of [
+      'I promised you a cup.',
+      'Porter, I promised to bring you a blue cup when I return.',
+    ]) {
+      const direct = reported(text);
+      expect(direct.delivery).toContain('Acknowledge what they are telling you now');
+      expect(direct).not.toHaveProperty('recent');
+      expect(direct.address).toBe('Porter:');
+    }
+    for (const text of [
+      'Did I promise you a cup?',
+      'I promised to bring you a cup if you release him.',
+      'I promised you a cup. I open the gate.',
+    ]) {
+      expect(reported(text).delivery).not.toContain('Acknowledge what they are telling you now');
+    }
     expect(reported('I promised to help.')).not.toHaveProperty('reportedPromise');
     expect(reported('Did I promise Min a jug?')).not.toHaveProperty('reportedPromise');
     expect(reported('I never promised Min a jug.')).not.toHaveProperty('reportedPromise');
@@ -1447,6 +1463,10 @@ describe('running the table with the live provider prompts, offline', () => {
         }).turn,
       ) as { recent: unknown[] };
     expect(read('Porter, my name is Red Fern.').recent).toEqual([prior]);
+    expect(read('Porter, call me Sam. I want to solve this without bloodshed.').recent).toEqual([
+      prior,
+    ]);
+    expect(read('Porter, actually, call me Ira instead.').recent).toEqual([prior]);
     expect(read("Call me Robin. I'll bring you a cap.").recent).toEqual([prior]);
     expect(read('My name is not Grey.').recent).toEqual(recent);
     expect(read('My name is Robin. Will you take us there?').recent).toEqual(recent);
@@ -1589,6 +1609,42 @@ describe('running the table with the live provider prompts, offline', () => {
     ]);
     expect(prompt.turn).toContain('Recall the player');
     expect(prompt.turn).toContain('A request to use a name is not a promise');
+    for (const text of [
+      'What did I ask you to call me?',
+      'Do you remember my name?',
+      'What name should you use now?',
+    ]) {
+      const emptyName = narrationPrompt({
+        ...answer.narration,
+        intent: { ...answer.narration.intent, text },
+        playerStatements: ['I promised to bring you a tin badge.'],
+      });
+      expect(JSON.parse(emptyName.turn), text).toMatchObject({ recall: { name: 'unknown' } });
+      expect(emptyName.turn).not.toContain(answer.narration.actor.name);
+      expect(emptyName.turn).not.toContain('tin badge');
+      expect(emptyName.instructions).toContain('exact address');
+    }
+    const corrected = narrationPrompt({
+      ...answer.narration,
+      intent: {
+        ...answer.narration.intent,
+        text: 'What name should you use now and what did I promise you?',
+      },
+      playerStatements: [
+        'Porter, call me Sage. I want to solve this without bloodshed.',
+        'I promised you a tin badge.',
+        'Porter, actually, call me Blair instead.',
+      ],
+    });
+    expect(JSON.parse(corrected.turn)).toMatchObject({
+      currentIntroduction: 'Blair',
+      playerCommitments: ['I promised you a tin badge.'],
+      recall: { name: 'Blair' },
+    });
+    expect(JSON.parse(prompt.turn)).toMatchObject({
+      recall: { name: 'Robin', promise: 'unknown' },
+    });
+    expect(prompt.instructions).toContain('Answer each requested part');
     const nearby = narrationPrompt({
       ...answer.narration,
       scene: {
