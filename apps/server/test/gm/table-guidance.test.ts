@@ -317,6 +317,25 @@ describe('running the table with the live provider prompts, offline', () => {
     expect(advice).toContain('End the answer at the closing quote');
     expect(advice).toContain('four rooms in a row');
     expect(advice).not.toContain('your own idea');
+    const clue = {
+      kind: 'told',
+      name: 'Porter',
+      text: 'Try the courtyard.',
+      private: false,
+    } as const;
+    const details = { ...clue, text: 'The gate faces north.' };
+    const plan = 'What would you suggest instead?';
+    const both = question(plan, [clue, details]);
+    expect(JSON.parse(both) as unknown).toMatchObject({
+      speaker: 'Porter',
+      confirmedSpeech: 'Try the courtyard. The gate faces north.',
+    });
+    expect(both).not.toMatch(/CANARY|previouslySaid|recent/);
+    expect(question(plan, [clue, { ...details, knownBy: 'Hero' }])).not.toContain(
+      'confirmedSpeech',
+    );
+    expect(question(plan, [{ ...clue, private: true }])).not.toContain('confirmedSpeech');
+    expect(question('What did I tell you?', [clue])).not.toContain('confirmedSpeech');
     expect(question('What did I tell you?')).toContain('Recall the player');
   });
 
@@ -392,7 +411,11 @@ describe('running the table with the live provider prompts, offline', () => {
   it('uses only the listener’s player statements on recall without ruling on a new fact', async () => {
     const t = play();
     await ask(t, 'Call me Sparrow.', 'porter');
-    await ask(t, 'I changed my mind. Call me Robin instead.', 'porter');
+    const correction = await ask(t, 'I changed my mind. Call me Robin instead.', 'porter');
+    const ruling = rulingPrompt('adjudication', correction.context);
+    expect(ruling.turn).toContain('An alias belongs to the player');
+    expect(ruling.turn).toContain('include the listener in subjectIds');
+    expect(ruling.turn).toContain('reserving private true for a deliberate player-only secret');
     const before = t.metrics.length;
     const answer = await ask(
       t,
