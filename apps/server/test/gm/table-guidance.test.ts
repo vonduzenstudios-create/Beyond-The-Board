@@ -526,6 +526,14 @@ describe('running the table with the live provider prompts, offline', () => {
     expect(personal.turn).toContain("I'll bring you a hat.");
     expect(personal.turn).not.toMatch(/OTHER-TESTIMONY|oak-door|CANARY|previouslySaid/);
     expect(personal.instructions).toContain('another recipient');
+    expect(personal.turn).toContain('Mention only the person they asked about');
+    expect(personal.turn).not.toContain('playerCommitments');
+    const own = narrationPrompt({
+      ...memory,
+      intent: { ...memory.intent, text: 'Did I tell you what I promised you?' },
+    });
+    expect(own.turn).toContain('playerCommitments');
+    expect(own.turn).not.toContain('Mention only the person they asked about');
     // A companion can be on the far side of an open doorway. Conversation
     // does not give them the leader's view of the next room.
     const acrossDoor = (following: boolean, canHearActor: boolean) =>
@@ -619,6 +627,7 @@ describe('running the table with the live provider prompts, offline', () => {
       settlement: { alreadyPaid: [], newPayments: [], newCompletions: [] },
     });
     expect(status.turn).toContain('Never infer even partial success');
+    expect(status.turn).toContain('Use gp as the only currency term');
     expect(status.turn).not.toContain('Other payment');
     expect(JSON.parse(collect('paid').turn) as unknown).toMatchObject({
       settlement: { alreadyPaid: ['Delivery (10 gp)'], newPayments: [], newCompletions: [] },
@@ -733,6 +742,26 @@ describe('running the table with the live provider prompts, offline', () => {
     expect(changed.turn).toContain('Answer as Porter');
     expect(changed.turn).not.toContain('"actor":');
     expect(changed.turn).toContain('I’ll bring a cap instead.');
+  });
+
+  it('treats introductions as dialogue without suppressing a request in the same turn', async () => {
+    const { context } = await ask(play(), "Call me Grey. I'll bring you a cap.", 'porter');
+    const read = (text: string, targets = context.intent.targetIds) =>
+      JSON.parse(
+        rulingPrompt('adjudication', {
+          ...context,
+          intent: { ...context.intent, text, targetIds: targets },
+        }).turn,
+      ) as { conversation?: string; intent: { text: string } };
+    const introduction = read(context.intent.text);
+    expect(introduction.conversation).toContain('Never use rename-entity');
+    expect(introduction.conversation).toContain('purpose converse and empty consequences');
+    const request = 'My name is Grey. Will you lead me to the gate?';
+    const mixed = read(request);
+    expect(mixed.conversation).toContain('Address any additional request');
+    expect(mixed.intent.text).toBe(request);
+    expect(read(request, []).conversation).toBeUndefined();
+    expect(read(request, ['porter', 'baker']).conversation).toBeUndefined();
   });
 
   it('uses only the listener’s player statements on recall without ruling on a new fact', async () => {
