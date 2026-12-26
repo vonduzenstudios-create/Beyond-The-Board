@@ -165,6 +165,47 @@ describe('running the table with the live provider prompts, offline', () => {
     expect(narrationPrompt(narration).turn).not.toContain('quiet-bell');
   });
 
+  it('asks the speaker for one tentative reaction without adding a setting', async () => {
+    for (const text of [
+      'Porter, could a bell distract them without anyone getting hurt?',
+      'Would some music calm them without a fight?',
+      'Could we lure them away without fighting?',
+      'Could a trail of fruit draw them away without hurting them?',
+    ]) {
+      const t = play();
+      const exchange = await ask(t, text, 'porter');
+      expect(
+        t.metrics.map((m) => m.stage),
+        text,
+      ).toEqual(['narration']);
+      expect(exchange.narration.outcomes).toEqual([]);
+      const reply = narrationPrompt(exchange.narration);
+      expect(JSON.parse(reply.turn), text).toMatchObject({
+        address: 'Porter:',
+        visible: [],
+        previouslySaid: [],
+        approach: { proposedTactic: true, asksTerms: false, avoidHarm: true },
+      });
+      expect(reply.instructions).toContain('using their own words');
+      expect(reply.instructions).toContain('observation');
+      expect(reply.instructions).toContain('your own voice');
+      expect(reply.instructions).toContain('Never describe how to use it');
+      expect(reply.instructions).toContain('first person');
+      expect(reply.instructions).toContain('Do not echo the question');
+      expect(reply.instructions).toContain('only the target');
+      expect(reply.turn).toContain('Leave the player');
+      expect(reply.turn).not.toContain('they could notice');
+      expect(reply.instructions).toContain('No second possibility');
+      expect(reply.turn).toContain('no information about their surroundings');
+      expect(reply.turn).toContain('Use speechStyle for cadence');
+      expect(reply.turn).not.toContain('what sign you would look for');
+      expect(reply.turn).toContain('last word');
+      expect(reply.turn).toContain('ask what they would use');
+      expect(reply.turn).not.toContain('Start with the verb');
+      expect(reply.instructions).not.toContain('Begin the quote directly with an action verb');
+    }
+  });
+
   it('evaluates a temporary result from the present room without reciting an unrelated memory', async () => {
     const { context, narration } = await ask(play(), 'Talk to me.', 'porter');
     const text = 'Porter, did that settle it for good or did we only buy a little time?';
@@ -558,6 +599,34 @@ describe('running the table with the live provider prompts, offline', () => {
       false,
     );
     expect(ruling(peaceful + ' What does it pay?')).toHaveProperty('approach.asksTerms', true);
+    expect(ruling('Porter, might a bell distract them without a fight?')).toHaveProperty(
+      'approach.proposedTactic',
+      true,
+    );
+    expect(ruling('Porter, what can I inspect right here?')).toHaveProperty(
+      'approach.stayHere',
+      true,
+    );
+    expect(
+      ruling("Porter, I won't hurt anyone. What can I check here before we go downstairs?"),
+    ).toHaveProperty('approach.stayHere', true);
+    const priority =
+      "Porter, even if it costs us our wages, we'd still rather not hurt anyone. What can we inspect right here?";
+    expect(ruling(priority)).toMatchObject({
+      approach: { avoidHarm: true, stayHere: true, asksTerms: false },
+    });
+    expect(ruling(priority)).not.toHaveProperty('negotiation');
+    expect(ruling(priority)).not.toHaveProperty('approach.possibleTopics');
+    expect(
+      ruling("If it costs me the fee, I'd still rather not hurt anyone. How much would you pay?"),
+    ).toHaveProperty('approach.asksTerms', true);
+    expect(ruling('If it costs me the fee, how much would I owe you?')).not.toHaveProperty(
+      'approach',
+    );
+    expect(ruling('What can I check without going downstairs?')).toMatchObject({
+      approach: { stayHere: true, asksTerms: false },
+    });
+    expect(ruling('What can I check downstairs?')).not.toHaveProperty('approach');
     expect(ruling('What can we check here without going downstairs?')).toHaveProperty(
       'approach.stayHere',
       true,
@@ -577,6 +646,11 @@ describe('running the table with the live provider prompts, offline', () => {
       'Pay me. Can we avoid a fight?',
       'Will you open the door peacefully?',
       'Could you open the door without hurting anyone?',
+      'Porter, might you open the door without a fight?',
+      'Porter, hand me the key. What can I check without leaving?',
+      'Porter, what did you see? What can I check without leaving?',
+      'Hand me the key and what can I inspect right here?',
+      'What did you see? What can I inspect right here?',
       'Porter, can you please go with me to avoid a fight?',
       'Would you follow me to keep this peaceful?',
       'Can we avoid a fight, and would you unlock the door?',
@@ -670,6 +744,7 @@ describe('running the table with the live provider prompts, offline', () => {
     });
     expect(local.turn).not.toContain('The bell is cracked.');
     expect(local.instructions).toContain('Stay in this room');
+    expect(local.instructions).toContain('Use the object name');
     const follow = narrationPrompt({
       ...source,
       outcomes: [],
@@ -765,7 +840,7 @@ describe('running the table with the live provider prompts, offline', () => {
     expect(share.turn).toContain('without repeating amounts or currency words');
     expect(prompt.turn).toContain('Omit any setting or time');
     expect(tactic.turn).toContain('Name the proposed tactic');
-    expect(tactic.turn).toContain('ONLY nouns from their question');
+    expect(tactic.turn).toContain('ONLY nouns from the question');
     expect(earlier.turn).toContain('alreadyPaid');
     expect(earlier.turn).toContain('never an extra condition or waiver');
     expect(prompt.turn).toContain('never an extra condition or waiver');
@@ -1599,9 +1674,18 @@ describe('running the table with the live provider prompts, offline', () => {
     for (const greeting of ['Call me Reed.', 'Porter, call me Reed. I want to avoid a fight.']) {
       const t = play();
       const intro = await ask(t, greeting, 'porter');
+      const commitment = narrationPrompt({
+        ...intro.narration,
+        intent: { ...intro.narration.intent, text: "Porter, call me Reed. I won't hurt anyone." },
+      });
+      expect(commitment.instructions).toContain('exact commitment');
+      expect(commitment.instructions).not.toContain('No promise');
+      expect(commitment.turn).toContain("I won't hurt anyone.");
+      expect(commitment.turn).not.toContain('speechStyle');
       const first = narrationPrompt(intro.narration);
       expect(JSON.parse(first.turn)).toMatchObject({ introduction: 'Reed', address: 'Porter:' });
       expect(first.instructions).toContain('No promise');
+      expect(first.instructions).toContain('no equipment');
       expect(first.turn).not.toContain('speechStyle');
       for (const text of [
         'Porter, did I promise you anything? What name did I give you?',
@@ -1632,6 +1716,20 @@ describe('running the table with the live provider prompts, offline', () => {
         const committed = narrationPrompt({ ...answer.narration, playerStatements: [pledge] });
         expect(JSON.parse(committed.turn)).toMatchObject({ playerStatements: [pledge] });
         expect(committed.turn).not.toContain('none recorded');
+        const preference = "Porter, even if it costs me the fee, I'd still rather not hurt anyone.";
+        const separate = narrationPrompt({
+          ...answer.narration,
+          playerStatements: [pledge, preference],
+        });
+        expect(JSON.parse(separate.turn)).toMatchObject({
+          playerCommitments: [pledge],
+          playerStatements: [pledge, preference],
+        });
+        const conditional = narrationPrompt({
+          ...answer.narration,
+          playerStatements: ["If they leave, I won't hurt anyone."],
+        });
+        expect(JSON.parse(conditional.turn)).not.toHaveProperty('playerCommitments');
         const implicit = narrationPrompt({
           ...answer.narration,
           playerStatements: [greeting, 'You can count on my help tomorrow.'],
@@ -1643,6 +1741,18 @@ describe('running the table with the live provider prompts, offline', () => {
       }
       expect(t.metrics.map((m) => m.stage)).toEqual(['narration', 'narration', 'narration']);
     }
+  });
+
+  it('keeps a cost preference and local inspection question free of new testimony', async () => {
+    const t = play();
+    const text =
+      "Porter, if it costs me the reward, I'd still rather not hurt anyone. What can I check right here?";
+    const exchange = await ask(t, text, 'porter');
+    expect(t.metrics.map((m) => m.stage)).toEqual(['narration']);
+    expect(exchange.narration.outcomes).toEqual([]);
+    expect(JSON.parse(narrationPrompt(exchange.narration).turn)).toMatchObject({
+      approach: { stayHere: true, avoidHarm: true, asksTerms: false },
+    });
   });
 
   it('uses only the listener’s player statements on recall without ruling on a new fact', async () => {

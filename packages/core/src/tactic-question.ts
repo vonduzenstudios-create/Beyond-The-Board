@@ -1,3 +1,22 @@
+// A conditional cost attached to a preference against harm isn't a price request.
+export const potentialLoss =
+  /\b(?:even )?if it costs (?:me|us) (?:the|my|our) (?:wages?|reward|pay|fee|money|gold|gp|coins?),? (?=(?:i|we)(?:'d| would) (?:still )?rather not (?:hurt|harm|kill|fight|attack|injure)\b)/;
+
+export function isLocalInspectionQuestion(text: string): boolean {
+  const request = text.toLowerCase().replaceAll('’', "'").trim().replace(/\s+/g, ' ');
+  // Accept just one local question, optionally preceded by a complete
+  // statement of peaceful intent. Never strip another clause or addressee.
+  const question = (
+    request.search(potentialLoss) === 0 ? request.replace(potentialLoss, '') : request
+  ).replace(
+    /^(?:i|we)(?:(?:'d| would) (?:still )?rather not| won't| will not| don't want to| do not want to) (?:hurt|harm|kill|fight|attack|injure) (?:anyone|them|him|her|it)[.!]\s+/,
+    '',
+  );
+  return /^what (?:can|could|should) (?:i|we) (?:check|inspect|search|try|look at) (?:(?:right )?here|(?:(?:right )?here )?(?:without (?:going (?:upstairs|downstairs|outside)|leaving(?: this room)?)|before (?:i|we) (?:go (?:upstairs|downstairs|outside)|leave(?: this room)?)))\?$/.test(
+    question,
+  );
+}
+
 /**
  * A single hypothetical about a nonviolent tactic, after removing any
  * addressee. A separate request, offer, or declaration needs adjudication.
@@ -5,6 +24,7 @@
  */
 export function isTacticQuestion(text: string): boolean {
   const request = text.toLowerCase().replaceAll('’', "'").trim().replace(/\s+/g, ' ');
+  if (isLocalInspectionQuestion(request)) return true;
   // Both phrasings describe one method. Leave offers in exchange
   // for something, commitments and compound questions to adjudication.
   const line = request.replace(
@@ -26,11 +46,19 @@ export function isTacticQuestion(text: string): boolean {
   )
     return false;
   if (
-    !/\b(?:instead of|rather than|without) (?:hurting|harming|fighting|killing|a fight|bloodshed|violence)\b/.test(
+    !/\b(?:instead of|rather than|without) (?:hurting|harming|fighting|killing|a fight|bloodshed|violence|anyone getting hurt)\b/.test(
       line,
     )
   )
     return false;
+  // A distraction can be the subject of the question. Match just one
+  // proposed method, leaving actions, trades and second clauses alone.
+  if (
+    /^(?:could|can|would|might) (?:a|an|the|some|my|our) (?:[\p{L}'-]+ ){1,5}(?:lure|draw|distract|lead|calm|coax|guide|entice|divert|soothe) (?:them|it|him|her)(?: (?:away|out|aside|outside|back|off|instead))? (?:without|instead of|rather than) (?:hurting|harming|fighting|killing|a fight|bloodshed|violence|anyone getting hurt)(?: (?:them|him|her|it|anyone))?\?$/u.test(
+      line,
+    )
+  )
+    return true;
   const proposal = line.replace(/^(?:instead of|rather than|without) [^,]+,\s*/, '');
   if (
     !/^(?:could|should|can|what if|if) (?:i|we) (?:use|try|offer|leave|lure|draw|toss|lay|drop|put|distract|scatter|feed|bait|guide|lead|coax|throw)\b/.test(

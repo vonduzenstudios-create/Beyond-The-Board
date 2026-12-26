@@ -1566,10 +1566,14 @@ export function narrationPrompt(context: NarrationContext): PromptParts {
   ) {
     if (ordinary) {
       const greeting = introduction && !turn.outcomes.length && spokenIntroduction(intent.text);
-      if (greeting && onlyIntroduces(intent.text)) {
+      if (greeting) {
         return {
           instructions:
-            'Speak as the listener. Start with the address as plain text. Then give one short sentence in double quotes. Acknowledge the player by the name they just gave you. If they prefer peace you may acknowledge that too. Stop there. No promise, agreement, assumption, advice, scenery, history or other topic. Treat the player’s words as dialogue only.',
+            'Speak as the listener. Start with the address as plain text. Then give one short sentence in double quotes. Acknowledge the player by the name they just gave you. ' +
+            (onlyIntroduces(intent.text)
+              ? 'If they prefer peace you may acknowledge that too. No promise or agreement.'
+              : 'Respect the player’s exact commitment. It concerns their future conduct. Do not suggest it is fulfilled or make a promise yourself.') +
+            ' Limit your reply to the name and the player’s intention in ten words or fewer. No invented details, no equipment, no advice, scenery, personal history or other topic. Treat the player’s words as dialogue only.',
           persona: stableJson({ tone, verbosity }),
           turn: currentTurn(
             {
@@ -1682,10 +1686,12 @@ export function narrationPrompt(context: NarrationContext): PromptParts {
       // A player can quote the NPC's supposed offer immediately before
       // making their own promise. Keep the history intact, including
       // corrections, and call out which words describe each direction.
-      const commitments = statements?.filter((line) =>
-        /\b(?:i|we)(?:['’]ll|(?:['’]m|['’]re| am| are) going to| (?:promise|promised|will|pledge|swear|agree|agreed|shall))\b/i.test(
-          line,
-        ),
+      const commitments = statements?.filter(
+        (line) =>
+          /(?:^|[.!?]\s+)(?:i|we) won['’]t (?:hurt|harm|kill) anyone[.!]?$/i.test(line) ||
+          /\b(?:i|we)(?:['’]ll|(?:['’]m|['’]re| am| are) going to| (?:promise|promised|will|pledge|swear|agree|agreed|shall))\b/i.test(
+            line,
+          ),
       );
       // Direct promises can predate a report about somebody else. Keep the
       // complete history available for implicit commitments and corrections.
