@@ -639,6 +639,9 @@ it('addresses the referee about the familiar and selects only a single legal Hel
     'Aldric, my bat used Help. Can my familiar attack or Dodge now?',
     'Aldric, can my fey bat move north to distract a rat?',
     'Aldric, my cat used Help. Can my cat retreat?',
+    'Aldric, what did that rat roll on its saving throw?',
+    'Aldric, did my target save?',
+    'Aldric, what was the DC?',
   ]) {
     expect(suggestIntent(text, view)).toEqual({ intentType: 'talk', targetIds: [] });
     expect(combatOrder(text, view)?.command).toBeUndefined();

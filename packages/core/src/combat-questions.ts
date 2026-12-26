@@ -63,9 +63,43 @@ const addressedToGM = /^(?:gm|dm|game master|aldric)[,\s:]+/;
 export const attackResultQuestion =
   /\bdid (?:i (?:hit|miss)(?: (?:it|them|him|her))?|(?:that|it|my attack) (?:hit|miss)|i take it down)(?=\s*[?!.;]|$)/i;
 
+// Ask about an already recorded saving throw, never an order to roll or
+// an attempt to rescue someone. Match the whole question before routing.
+const saveSubject =
+  "(?:it|they|he|she|my target|(?:the|that) [a-z'-]+(?: [a-z'-]+){0,2}|(?:slot|target) #?\\d+)";
+const savingThrow =
+  '(?:(?:its|their|his|her|the|a) )?(?:repeat )?(?:(?:constitution|wisdom) )?(?:save|saving throw)';
+const saveResult = new RegExp(
+  '^did ' +
+    saveSubject +
+    ' (?:save|(?:make|pass|fail|succeed on) ' +
+    savingThrow +
+    ')(?: again| at the end of (?:its|their|his|her|the) turn)?$' +
+    '|^what did ' +
+    saveSubject +
+    ' roll (?:on|for) ' +
+    savingThrow +
+    '$' +
+    '|^what (?:was|is) the (?:spell )?(?:save )?(?:dc|difficulty class)(?: (?:for|on) (?:that|the) (?:save|saving throw))?$',
+);
+
+export function isSaveResultQuestion(text: string): boolean {
+  const parts = text
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, ' ')
+    .split(/[?.!]+/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+  return (
+    parts.length > 0 && parts.every((part) => saveResult.test(part.replace(addressedToGM, '')))
+  );
+}
+
 function asksAboutCombat(part: string): boolean {
   const question = part.replace(addressedToGM, '');
   if (
+    saveResult.test(question) ||
     (/^did /.test(question) && attackResultQuestion.test(question)) ||
     (addressedToGM.test(part) &&
       /^did i (?:hit|miss) (?:the |that )?[\p{L}0-9 ·#'-]+$/u.test(question)) ||

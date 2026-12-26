@@ -883,6 +883,63 @@ describe('running the table with the live provider prompts, offline', () => {
     expect(scene(actorId).combatants.some((c) => 'alliedHelp' in c)).toBe(false);
   });
 
+  it('answers saving throw follow-ups from visible public results for this caster and fight only', async () => {
+    const t = play(true);
+    const actor = startFight(t);
+    const before = structuredClone(t.state.encounter);
+    const initial = await ask(t, 'Aldric, did my target save?');
+    expect(JSON.parse(narrationPrompt(initial.narration).turn) as unknown).toHaveProperty(
+      'saves',
+      [],
+    );
+    const entry = (label: string, saveSource = actor, creatureId = 'brute-2') => ({
+      seq: t.state.lastSeq,
+      holder: { kind: 'party' as const },
+      item: { kind: 'combat-action' as const, creatureId, saveSource, label },
+    });
+    t.state.transcript.unshift(entry('OLD'));
+    t.state.transcript.push(
+      entry('Constitution save 10 vs DC 13 · blinded'),
+      entry('OTHER', 'another'),
+      entry('HIDDEN', actor, 'unseen'),
+      { ...entry('PRIVATE'), holder: { kind: 'character', characterId: actor } },
+      entry('end of turn · constitution save 15 vs DC 13 · ends blinded'),
+    );
+    const start = t.metrics.length;
+    const follow = await ask(t, 'Aldric, did it save at the end of its turn? What was the DC?');
+    const prompt = narrationPrompt(follow.narration);
+    const { saves } = JSON.parse(prompt.turn) as {
+      saves: { rolledBy: string; result: string; outcome: string }[];
+    };
+    expect(saves.map((s) => s.outcome)).toEqual(['failed', 'succeeded']);
+    const extra = narrationPrompt({
+      ...follow.narration,
+      scene: {
+        ...follow.narration.scene,
+        combat: {
+          ...follow.narration.scene.combat!,
+          recentSaves: [
+            'Wisdom save 13 vs DC 13 · resists paralyzed',
+            'end of turn · constitution save 9 vs DC 13 · still deafened',
+            'No result · blinded',
+          ].map((result) => ({ rolledBy: 'Target', result })),
+        },
+      },
+    });
+    const extraSaves = (JSON.parse(extra.turn) as { saves: { outcome?: string }[] }).saves;
+    expect(extraSaves.map((s) => s.outcome)).toEqual(['succeeded', 'failed', undefined]);
+    expect(saves.map((s) => s.result)).toEqual([
+      'Constitution save 10 vs DC 13 · blinded',
+      'end of turn · constitution save 15 vs DC 13 · ends blinded',
+    ]);
+    expect(saves[0]?.rolledBy).toBeTruthy();
+    expect(JSON.parse(prompt.turn) as unknown).toHaveProperty('latestTarget', saves[1]?.rolledBy);
+    expect(saves[1]?.rolledBy).toBe(saves[0]?.rolledBy);
+    expect(prompt.turn).not.toMatch(/HIDDEN|PRIVATE|OTHER|OLD|brute-2/);
+    expect(t.state.encounter).toEqual(before);
+    expect(t.metrics.slice(start).map((m) => m.stage)).toEqual(['narration']);
+  });
+
   it('offers familiar Help only for legal targets while its action remains available', async () => {
     const t = play();
     startFight(t);

@@ -753,7 +753,7 @@ export function combatScene(world: SessionWorld, state: SessionState, record: Ad
             item.kind === 'combat-action' &&
             item.saveSource === actorId &&
             labels.has(item.creatureId)
-              ? ['Your spell targeted ' + name(item.creatureId) + '. ' + item.label]
+              ? [{ rolledBy: name(item.creatureId), result: item.label }]
               : [],
           )
           .slice(-6);

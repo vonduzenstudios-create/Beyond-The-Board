@@ -102,6 +102,26 @@ it('recognizes the owner’s current form and reported interruptions without swa
   expect(isExtendedQuestion('Can I dismiss my familiar, then recall it?')).toBe(true);
   expect(isExtendedQuestion('Can I resume my Long Rest and I finish it.')).toBe(false);
 });
+it('recognizes whole saving throw questions without swallowing an order or rescue attempt', () => {
+  for (const text of [
+    'Aldric, did my target save?',
+    'Did it save? What was the DC?',
+    'What did that giant rat roll on its saving throw?',
+    'Did slot 2 make its save?',
+    'Did it pass its Constitution saving throw?',
+    'Did it save at the end of its turn?',
+  ])
+    expect(isCombatQuestion(text), text).toBe(true);
+  for (const text of [
+    'I save the prisoner.',
+    'Did he save my friend?',
+    'Did the guard resist?',
+    'Did my target save? I open the door.',
+    'Did it save, then I open the door?',
+    'Can you save the boy?',
+  ])
+    expect(isCombatQuestion(text), text).toBe(false);
+});
 it('uses active familiar options for Dodge and Help and preserves other restrictions', () => {
   const question = 'Can I Help? Can I Dodge?';
   expect(combatReference(question).filter((r) => r.implementation)).toHaveLength(2);
