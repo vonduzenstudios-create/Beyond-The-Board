@@ -191,6 +191,12 @@ it('routes familiar and recovery questions to the referee without taking an acti
   expect(isCombatQuestion('How many Hit Dice are left? I spend one now.')).toBe(false);
   expect(isCombatQuestion('Can I attack? Can I spend one now?')).toBe(false);
   expect(isCombatQuestion('How many Hit Dice are left? Can I spend one? I attack.')).toBe(false);
+  expect(isCombatQuestion('Aldric, while my owl is acting can I still see through my owl?')).toBe(
+    true,
+  );
+  expect(isCombatQuestion("On my bat's turn, do I still share senses?")).toBe(true);
+  expect(isCombatQuestion('While my owl is acting I cast a Touch spell.')).toBe(false);
+  expect(isCombatQuestion('On my bat’s turn, do I still share senses? I attack.')).toBe(false);
 });
 it('keeps overlapping familiar and fatigue questions on their projected rules path', () => {
   for (const question of [

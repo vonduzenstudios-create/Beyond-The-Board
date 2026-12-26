@@ -14,6 +14,9 @@ const spiritAct = new RegExp(
     ' (?:use |take )?(?:the )?(?:help|distract|attack|dash|dodge|disengage|fly|walk|move|leave|retreat)\\b',
 );
 const pastHelp = new RegExp('^' + mySpirit + ' used help$');
+const familiarTiming = new RegExp(
+  '^(?:while ' + mySpirit + ' is acting|(?:on|during) ' + mySpirit + "'s turn),? ",
+);
 
 /** Only a reference to the owner's own form selects that spirit's movement rules. */
 export function mentionsFamiliar(text: string, form?: string): boolean {
@@ -103,7 +106,10 @@ export function isSaveResultQuestion(text: string): boolean {
 }
 
 function asksAboutCombat(part: string): boolean {
-  const question = part.replace(addressedToGM, '');
+  const addressed = part.replace(addressedToGM, '');
+  const question = combatTerms.link.test(addressed)
+    ? addressed.replace(familiarTiming, '')
+    : addressed;
   if (
     saveResult.test(question) ||
     (/^did /.test(question) && attackResultQuestion.test(question)) ||
