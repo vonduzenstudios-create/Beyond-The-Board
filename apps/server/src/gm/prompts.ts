@@ -399,6 +399,42 @@ function asCurrency(text: string) {
   return text.replace(goldPrice, '$1 gp');
 }
 
+// Highlight only statements made to this listener. A question about another
+// recipient is not itself evidence, and a prefix of a name is not a match.
+function promiseReports(question: string, listener: string, statements: readonly string[] = []) {
+  const recipient = /\bdid i tell you what i promised (?!you\b|to\b)([\p{L}'’ -]+)[?.!]*\s*$/iu
+    .exec(question)?.[1]
+    ?.trim()
+    .toLowerCase();
+  if (!recipient) return;
+  const names = [listener.toLowerCase(), listener.toLowerCase().split(/\s+/)[0]];
+  return statements
+    .flatMap((line) => line.split(/(?<=[.!?])\s+/))
+    .filter((line) => {
+      const text = line.trim().toLowerCase();
+      const address = names.find((name) => name && text.startsWith(name + ','));
+      const said = address ? text.slice(address.length + 1).trimStart() : text;
+      const report = /^(?:i|we) promised (.+)$/.exec(said)?.[1];
+      return report?.startsWith(recipient + ' ');
+    });
+}
+
+function promiseDelivery(
+  context: NarrationContext,
+  reports: readonly string[] | undefined,
+  addressed: boolean,
+): string {
+  if (reports?.length)
+    return 'The player explicitly told you about this other promise. Acknowledge hearing it and repeat the recipient and latest terms from reportsToRecall, preserving any conditions. Do not claim the gift for yourself.';
+  if (reports)
+    return 'Mention only the person they asked about. If the player never told you about that promise, say so in a few words and stop. Omit your own gifts and introductions.';
+  if (!playerRecall(context.intent.text))
+    return 'A correction replaces the promise it refers to. Acknowledge the current request.';
+  if (addressed)
+    return 'Use playerCommitments for what the player offered YOU. Ignore gifts mentioned for other recipients, even if mentioned later. Respect corrections to your own gift and give the latest introduction when asked.';
+  return speakerDelivery(context, false) ?? 'Use only what this player told you.';
+}
+
 function priorTerms(context: NarrationContext) {
   const question = context.intent.text;
   const prior = context.known
@@ -1299,8 +1335,7 @@ export function narrationPrompt(context: NarrationContext): PromptParts {
       const statements = turn.playerStatements?.map(asCurrency);
       // A question about another conversation needs the original evidence,
       // without highlighting the player's commitments to this listener.
-      const thirdParty =
-        /\bdid i tell you what i promised (?!you\b|to\b)[\p{L}' -]+[?.!]*\s*$/iu.test(intent.text);
+      const reports = promiseReports(intent.text, speaker.name, statements);
       // A player can quote the NPC's supposed offer immediately before
       // making their own promise. Keep the history intact, including
       // corrections, and call out which words describe each direction.
@@ -1309,6 +1344,14 @@ export function narrationPrompt(context: NarrationContext): PromptParts {
           line,
         ),
       );
+      // Direct promises can predate a report about somebody else. Keep the
+      // complete history available for implicit commitments and corrections.
+      const addressed = commitments?.filter((line) =>
+        /\b(?:i|we)(?:['’]ll| (?:promised?|will|pledge|swear|agreed?|shall))\s+(?:to\s+)?(?:(?:bring|give|pay|get|make|buy|send|find)\s+)?you\b/i.test(
+          line,
+        ),
+      );
+      const toListener = addressed?.length ? addressed : commitments;
       const bargaining = statements?.filter(
         (line) =>
           !commitments?.includes(line) &&
@@ -1337,7 +1380,11 @@ export function narrationPrompt(context: NarrationContext): PromptParts {
                     'These lines quote your supposed terms. They are not the player promising you anything. Do not include quoted terms or counteroffers in the player’s promises. Apply corrections to their own commitments.',
                 }
               : {}),
-            ...(!thirdParty && commitments?.length ? { playerCommitments: commitments } : {}),
+            ...(reports?.length
+              ? { reportsToRecall: reports }
+              : !reports && toListener?.length
+                ? { playerCommitments: toListener }
+                : {}),
             ...(introductions?.length
               ? {
                   introductions,
@@ -1349,11 +1396,7 @@ export function narrationPrompt(context: NarrationContext): PromptParts {
                 }
               : {}),
             delivery:
-              (thirdParty
-                ? 'Mention only the person they asked about. If the player never told you about that promise, say so in a few words and stop. Omit your own gifts and introductions.'
-                : playerRecall(intent.text)
-                  ? speakerDelivery(context, joining)
-                  : 'A correction replaces the promise it refers to. Acknowledge the current request.') +
+              promiseDelivery(context, reports, !!addressed?.length) +
               ' Say only the requested details. Express amounts in gp. Never revisit an earlier question. No commentary about anything else the player said or did not say. Answer as ' +
               speaker.name +
               '.',
