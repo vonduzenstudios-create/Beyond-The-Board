@@ -908,7 +908,26 @@ describe('running the table with the live provider prompts, offline', () => {
     const start = t.metrics.length;
     const follow = await ask(t, 'Aldric, did it save at the end of its turn? What was the DC?');
     const prompt = narrationPrompt(follow.narration);
-    const { saves } = JSON.parse(prompt.turn) as { saves: { rolledBy: string; result: string }[] };
+    const { saves } = JSON.parse(prompt.turn) as {
+      saves: { rolledBy: string; result: string; outcome: string }[];
+    };
+    expect(saves.map((s) => s.outcome)).toEqual(['failed', 'succeeded']);
+    const extra = narrationPrompt({
+      ...follow.narration,
+      scene: {
+        ...follow.narration.scene,
+        combat: {
+          ...follow.narration.scene.combat!,
+          recentSaves: [
+            'Wisdom save 13 vs DC 13 · resists paralyzed',
+            'end of turn · constitution save 9 vs DC 13 · still deafened',
+            'No result · blinded',
+          ].map((result) => ({ rolledBy: 'Target', result })),
+        },
+      },
+    });
+    const extraSaves = (JSON.parse(extra.turn) as { saves: { outcome?: string }[] }).saves;
+    expect(extraSaves.map((s) => s.outcome)).toEqual(['succeeded', 'failed', undefined]);
     expect(saves.map((s) => s.result)).toEqual([
       'Constitution save 10 vs DC 13 · blinded',
       'end of turn · constitution save 15 vs DC 13 · ends blinded',
