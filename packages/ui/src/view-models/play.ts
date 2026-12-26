@@ -277,6 +277,15 @@ function verbOf(lower: string): IntentType | undefined {
       );
       for (const match of lower.matchAll(pattern)) {
         const start = match.indices?.[1]?.[0] ?? match.index;
+        // “Should we press on?” asks whether to continue. Pressing on a
+        // specific thing is still an interaction.
+        if (
+          verb === 'press' &&
+          /^press on(?=\s*(?:[.,?!;]|$)|\s+(?:or|toward|towards|instead|together)\b)/.test(
+            lower.slice(start),
+          )
+        )
+          continue;
         const purpose = PURPOSE.test(lower.slice(0, start));
         const better =
           !found || (found.purpose && !purpose) || (found.purpose === purpose && start < found.at);

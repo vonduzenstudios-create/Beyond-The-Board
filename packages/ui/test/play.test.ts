@@ -336,6 +336,8 @@ describe('the play view-model', () => {
       'Where is the reliquary',
       'Hello sir, can you help me?',
       'Thank you, sir. My younger sister disappeared three nights ago while searching for it.',
+      'Tobin, I want to go home now. Would you come upstairs with me, or should we press on?',
+      'Should we press on or go home?',
     ];
     for (const line of lines) {
       expect(suggestIntent(line, v, 'warden'), line).toEqual({
@@ -356,6 +358,8 @@ describe('the play view-model', () => {
       targetIds: [],
     });
     expect(suggestIntent('Then I examine the iron door.', v, 'warden').intentType).toBe('search');
+    expect(suggestIntent('I press on the iron door.', v, 'warden').intentType).toBe('interact');
+    expect(suggestIntent('I press the button.', v, 'warden').intentType).toBe('interact');
   });
 
   it('remembers who the player last spoke to', () => {
