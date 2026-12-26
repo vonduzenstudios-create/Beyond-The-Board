@@ -1292,7 +1292,12 @@ describe('running the table with the live provider prompts, offline', () => {
     const { narration } = await ask(play(), 'How many Hit Dice are left? Can I spend one now?');
     const { casting } = narration.scene;
     if (!casting) throw Error('Expected an out-of-combat rules question');
-    const offer = (short: 'resting' | 'spending', missing: number, left: number) => {
+    const offer = (
+      short: 'resting' | 'spending' | undefined,
+      missing: number,
+      left: number,
+      pending = false,
+    ) => {
       const recovery = {
         short,
         missing,
@@ -1306,7 +1311,13 @@ describe('running the table with the live provider prompts, offline', () => {
           ...narration.scene,
           casting: {
             ...casting,
-            camp: { characterId: 'hero-1', hours: 4, rested: false, recovery },
+            camp: {
+              characterId: 'hero-1',
+              hours: 4,
+              rested: false,
+              recovery,
+              ...(pending ? { pending: { restId: 7, hours: 5 } } : {}),
+            },
           },
         },
       });
@@ -1320,6 +1331,10 @@ describe('running the table with the live provider prompts, offline', () => {
     expect(offer('spending', 1, 2)).toMatchObject({ canSpendNow: true, missingHP: 1 });
     expect(offer('spending', 0, 1)).toMatchObject({ canSpendNow: false, missingHP: 0 });
     expect(offer('spending', 1, 0)).toMatchObject({ canSpendNow: false });
+    expect(offer(undefined, 7, 3, true)).toMatchObject({ canSpendNow: false });
+    expect(offer('spending', 7, 3, true)).toMatchObject({ canSpendNow: true });
+    expect(offer('spending', 0, 3, true)).toMatchObject({ canSpendNow: false });
+    expect(offer('spending', 7, 0, true)).toMatchObject({ canSpendNow: false });
   });
 
   it('uses only the asking hero’s remaining Hit Dice during combat without offering rest', async () => {

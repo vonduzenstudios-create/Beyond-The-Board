@@ -339,9 +339,11 @@ function hitDieSpendingBlock(
   if (!recovery.dice.some((d) => d.left)) return 'No dice left. Finish a Long Rest to regain them.';
   if (recovery.short === 'resting')
     return 'The hour is still in progress. Wait for it to end and confirm with Finish Short Rest.';
-  if (camp.pending) return 'No spending during this Long Rest.';
-  if (recovery.short !== 'spending') return 'First begin and finish a Short Rest.';
-  return undefined;
+  // A qualifying interruption grants Short Rest benefits even while the
+  // resumed Long Rest is pending. Recover uses the same spending window.
+  if (recovery.short === 'spending') return undefined;
+  if (camp.pending) return 'No spending during this Long Rest. No Short Rest benefits are active.';
+  return 'First begin and finish a Short Rest.';
 }
 
 /** Keep the immediate task beside the turn. Only narration-safe data may select a cue. */
@@ -636,7 +638,10 @@ export function narrationPrompt(context: NarrationContext): PromptParts {
                 missingHP: pool?.missing,
                 canSpendNow: cannotSpend === undefined,
                 currentSpendingDecision:
-                  cannotSpend ?? 'Spend one Hit Die now, or choose Done with Hit Dice.',
+                  cannotSpend ??
+                  (casting?.camp?.pending
+                    ? 'The completed hour granted Short Rest benefits. Spend a die now while the resumed Long Rest is pending.'
+                    : 'Spend one Hit Die now, or choose Done with Hit Dice.'),
               }
             : {}),
           ...(sight || touch
