@@ -206,6 +206,8 @@ export interface NarrationContext {
       handedOver?: { item: string; lookedLike?: string; heldBy: string[] }[];
       /** The party character it goes with now (escort, ADR 0024 R6), by name. */
       following?: string;
+      /** Compare the leader by placement. Party members may share a name. */
+      followingActor?: true;
     }[];
     /** What is in the room, and anything the action named, with its state now. */
     readonly objects: readonly {
@@ -758,6 +760,7 @@ export function narrationContext(
         ),
         ...possessionFields(world, state, creature.entityId),
         ...(creature.escortedBy !== undefined ? { following: nameOf(creature.escortedBy) } : {}),
+        ...(creature.escortedBy === record.actorId ? { followingActor: true as const } : {}),
       })),
       objects: visibleObjects.map((object) => ({
         id: object.id,

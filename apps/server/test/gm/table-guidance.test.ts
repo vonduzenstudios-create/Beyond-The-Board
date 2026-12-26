@@ -317,6 +317,67 @@ describe('running the table with the live provider prompts, offline', () => {
     expect(joining.turn).not.toContain('oak-door');
   });
 
+  it('keeps route advice tied to an active escort without implying movement or shared sight', async () => {
+    const { narration } = await ask(
+      play(),
+      'Would you come back with me or should we press on?',
+      'porter',
+    );
+    const company = {
+      ...narration,
+      outcomes: [],
+      ending: { ...narration.ending, reason: 'no-roll' },
+      scene: {
+        ...narration.scene,
+        creatures: narration.scene.creatures.map((c) => ({
+          ...c,
+          followingActor: true as const,
+          following: narration.actor.name,
+        })),
+      },
+      known: [{ title: 'Do not share', text: 'OTHER-WITNESS' }],
+    };
+    const response = narrationPrompt(company);
+    expect(response.instructions).toContain('keep following their lead');
+    expect(response.turn).toContain('share the room');
+    expect(response.turn).not.toMatch(/OTHER-WITNESS|oak-door/);
+    const distant = narrationPrompt({
+      ...company,
+      scene: {
+        ...company.scene,
+        creatures: company.scene.creatures.map((c) => ({ ...c, inRoom: false })),
+      },
+    });
+    expect(distant.turn).toContain('outside their room');
+    expect(distant.turn).not.toContain('oak-door');
+    const ordinary = narrationPrompt({ ...company, scene: narration.scene });
+    expect(ordinary.instructions).not.toContain('keep following their lead');
+    const ended = narrationPrompt({
+      ...company,
+      outcomes: [{ kind: 'escort', name: 'Porter', leader: narration.actor.name, change: 'ended' }],
+    });
+    expect(ended.instructions).not.toContain('keep following their lead');
+    expect(ended.turn).toContain('ended');
+    const terms = narrationPrompt({
+      ...company,
+      intent: { ...narration.intent, text: 'Would you come back with me for double the pay?' },
+    });
+    expect(terms.instructions).not.toContain('keep following their lead');
+    const history = narrationPrompt({
+      ...company,
+      intent: { ...narration.intent, text: 'Did the missing man go home?' },
+    });
+    expect(history.instructions).not.toContain('keep following their lead');
+    const namesake = narrationPrompt({
+      ...company,
+      scene: {
+        ...company.scene,
+        creatures: company.scene.creatures.map(({ followingActor: _actor, ...c }) => c),
+      },
+    });
+    expect(namesake.instructions).not.toContain('keep following their lead');
+  });
+
   it('separates missing recollections from advice and newly confirmed testimony', async () => {
     const { narration } = await ask(play(), 'How big is this house?', 'porter');
     const question = (text: string, outcomes: typeof narration.outcomes = []) =>
