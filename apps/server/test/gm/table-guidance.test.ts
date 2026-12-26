@@ -1621,8 +1621,9 @@ describe('running the table with the live provider prompts, offline', () => {
         instructions: prompt.instructions,
       };
     };
-    expect(read(true, 1)).toMatchObject({
-      instructions: expect.stringContaining('All are available now'),
+    const restored = read(true, 1);
+    expect(restored.instructions).toContain('All are available now');
+    expect(restored).toMatchObject({
       exhaustion: 1,
       d20Penalty: 2,
       speedLostInFeet: 5,
