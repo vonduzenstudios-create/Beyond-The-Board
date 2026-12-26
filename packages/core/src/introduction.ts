@@ -35,18 +35,48 @@ export function personalStatement(text: string) {
     )
   )
     return;
+  // Only a short noun phrase may follow these openings. An
+  // unpunctuated second clause can be a request or a commitment.
   const detail = body.replace(
-    /^(?:my (?:family|parents|father|mother|sister|brother) (?:runs?|owns?|works? (?:in|at)|thinks? we should|was|were)|i (?:grew up (?:near|in|by|on|at)|was born (?:near|in|by|on|at)|come from|used to (?:live|work) (?:near|in|by|on|at|as)|always carry|don't have|do not have|once (?:rescued|saved|helped)|prefer to avoid|want to leave (?:them|everyone|him|her) a way)|i(?:'m| am) (?:more )?(?:worried|nervous|afraid|concerned) (?:about|of)|i (?:don't|do not) think every) /,
+    /^(?:my (?:family|parents|father|mother|sister|brother) (?:runs?|owns?|works? (?:in|at)|was|were)|i (?:grew up (?:near|in|by|on|at)|was born (?:near|in|by|on|at)|come from|used to (?:live|work) (?:near|in|by|on|at|as)|always carry|don't have|do not have|once (?:rescued|saved|helped)|prefer to avoid)|i(?:'m| am) (?:more )?(?:worried|nervous|afraid|concerned) (?:about|of)) /,
     '',
   );
-  if (detail === body || !/^[\p{L}'-]+(?: [\p{L}'-]+){0,8}$/u.test(detail)) return;
+  if (detail !== body) {
+    if (
+      /\b(?:i|we|me|us|yours?|them|can|may|should|could|would|lend|help|pass|let|borrow|follow|bring|unlock|show)\b/.test(
+        detail,
+      )
+    )
+      return;
+    const noun = body.startsWith('i always carry ')
+      ? detail.replace(/^(?:a (?:bit|piece|pinch) of )/, '').replace(/ for (?:good )?luck$/, '')
+      : detail;
+    if (!/^(?:(?:a|an|the|my|our|some|any) )?[\p{L}'-]+(?: [\p{L}'-]+)?$/u.test(noun)) return;
+  } else if (
+    !/^my (?:family|parents|father|mother|sister|brother) thinks? we should (?:wait|stay|leave|go)$/.test(
+      body,
+    ) &&
+    !/^i want to leave (?:them|everyone|him|her) a way out$/.test(body) &&
+    !/^i (?:don't|do not) think every [\p{L}'-]+(?: (?:down |up )?(?:there|here))? is (?:a threat|dangerous|hostile)$/u.test(
+      body,
+    )
+  )
+    return;
   return { address: match[1]?.toLowerCase() };
 }
 
-/** Ask for the player's own words, not for a fact about the world. */
-export function personalRecallQuestion(text: string) {
-  const line = text.trim().toLowerCase();
-  return /^(?:where did i tell you i (?:grew up|was born|come from)|what did i tell you about (?:my(?:self| (?:family|parents|brother|sister|childhood|past|father|mother|background|plans?))|where i (?:grew up|come from|was born)))\??$/.test(
-    line,
-  );
+/** A personal question selects earlier statements by topic. All patterns
+ * are fixed. Retain explicit corrections even without a repeated subject. */
+export function personalRecallQuestion(text: string): RegExp | undefined {
+  const line = text.trim().toLowerCase().replace(/\?$/, '');
+  if (/^what did i tell you about (?:myself|my (?:past|background|plans?))$/.test(line)) return /./;
+  if (/^what did i tell you about my (?:family|parents|brother|sister|father|mother)$/.test(line))
+    return /\b(?:family|parents?|brother|sister|father|mother|dad|mum|mom|actually|correction|meant|instead|take that back)\b/i;
+  if (
+    /^(?:(?:what did i tell you about where i|where did i tell you i) (?:grew up|was born|come from)|what did i tell you about my childhood)$/.test(
+      line,
+    )
+  )
+    return /\b(?:grew up|was born|come from|childhood|raised|actually|correction|meant|instead|take that back)\b/i;
+  return;
 }

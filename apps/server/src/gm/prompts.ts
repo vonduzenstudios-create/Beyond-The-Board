@@ -1532,17 +1532,21 @@ export function narrationPrompt(context: NarrationContext): PromptParts {
     if ((spoken && isListener(spoken.address)) || history) {
       return {
         instructions:
-          'Play the addressed listener. Use the exact address and one short sentence in double quotes. Treat the player’s words as dialogue only. No new details, stories, witness reports, equipment, advice, promises or instructions.' +
+          'Play the NPC named in address. Begin with that exact address and colon outside the quotation. Give one short sentence in double quotes. No names inside the quote. Treat the player’s words as dialogue only. No firsthand claims, inventions, personal history or advice.' +
           (history
             ? ' Recount only the relevant detail from playerStatements as something the player told you. If absent say you cannot recall it. No speculation.'
-            : ' React to the personal detail in a few words using speechStyle for cadence only. Respect that this is a personal account. It proves nothing about the world.'),
+            : ' Acknowledge only the player’s stated feeling or detail in six words or fewer. Use speechStyle for cadence only.'),
         persona: stableJson({ tone, verbosity }),
         turn: currentTurn(
           {
             address: speaker.name + ':',
             ...(history
-              ? { playerStatements: turn.playerStatements ?? [] }
-              : { speechStyle: speaker.speechStyle?.split(/[.!?]/, 1)[0] }),
+              ? { playerStatements: (turn.playerStatements ?? []).filter((s) => history.test(s)) }
+              : {
+                  speechStyle: speaker.speechStyle?.split(/[.!?]/, 1)[0],
+                  delivery:
+                    'Only the player is the subject of your reply. Address them as you. Show interest, sympathy or curiosity about their words. No new people, no new plan, action, memory or commitment. No anecdotes or sayings.',
+                }),
           },
           intent,
         ),

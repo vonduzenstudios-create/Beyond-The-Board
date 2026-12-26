@@ -153,6 +153,20 @@ describe('shared storytelling: audience, character knowledge and world state (AD
     expect(remembered.playerStatements?.[0]).toBe('Call me Ash.');
     expect(remembered.playerStatementsIncomplete).toBe(true);
     expect(limited.playerStatements?.join(' ')).not.toMatch(/key|map/);
+    for (const [text, said] of [
+      ['Keeper, what did I tell you about my family?', 'My family runs a print shop.'],
+      ['Where did I tell you I grew up?', 'I grew up beside a canal.'],
+    ] as const) {
+      const family = { ...entry, conversation: { ...entry.conversation!, said } };
+      const details = conversationMemory(
+        { ...state, chronicle: [family, ...state.chronicle] },
+        { ...record, text },
+      );
+      expect(details.playerStatements?.[0]).toBe(said);
+      expect(details.playerStatements).toHaveLength(12);
+      expect(details.playerStatements?.at(-1)).toBe('Call me Reed.');
+      expect(details.playerStatementsIncomplete).toBe(true);
+    }
     const earlierGift = 'I promised you a blue ribbon.';
     const laterGift = 'I promised the baker a loaf.';
     const both = conversationMemory(

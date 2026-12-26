@@ -1765,6 +1765,9 @@ describe('running the table with the live provider prompts, offline', () => {
       const response = narrationPrompt(sent.narration);
       expect(JSON.parse(response.turn)).toMatchObject({ address: 'Porter:', intent: { text } });
       expect(response.turn).not.toMatch(/publicRole|scene|recent|previouslySaid|playerCommitments/);
+      expect(response.instructions).toContain('No firsthand claims');
+      expect(response.turn).toContain('no new plan');
+      expect(response.turn).toContain('Only the player');
     }
     for (const text of [
       'Porter, what did I tell you about my family?',
@@ -1774,11 +1777,18 @@ describe('running the table with the live provider prompts, offline', () => {
       const response = narrationPrompt(asked.narration);
       expect(JSON.parse(response.turn)).toMatchObject({
         address: 'Porter:',
-        playerStatements: [family, childhood],
+        playerStatements: [text.includes('family') ? family : childhood],
       });
       expect(response.turn).not.toMatch(/scene|recent|publicRole/);
       expect(response.instructions).toContain('cannot recall');
+      expect(response.instructions).toContain('No names inside');
       expect(asked.narration.outcomes).toEqual([]);
+      expect(asked.narration.playerStatements).toEqual([family, childhood]);
+      const unrelated = narrationPrompt({
+        ...asked.narration,
+        playerStatements: ['I prefer to avoid a fight.'],
+      });
+      expect(JSON.parse(unrelated.turn)).toMatchObject({ playerStatements: [] });
     }
     expect(t.metrics.map((m) => m.stage)).toEqual(Array(4).fill('narration'));
   });
@@ -1807,6 +1817,8 @@ describe('running the table with the live provider prompts, offline', () => {
       'I can help tomorrow.',
       'If he leaves, I will stay.',
       'You can count on me.',
+      "Porter, I don't have any doubts I can help tomorrow.",
+      "I don't have a sword lend me yours.",
       'I promise you a blanket.',
     ]) {
       expect(prompt([line]).turn).not.toContain('none recorded');

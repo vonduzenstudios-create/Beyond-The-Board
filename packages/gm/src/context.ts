@@ -1,6 +1,11 @@
 import { withoutStalePossessions } from './possession-prose';
 import { combatReference } from './combat-reference';
-import { combatTerms, isCombatQuestion, spokenIntroduction } from '@btb/core';
+import {
+  combatTerms,
+  isCombatQuestion,
+  personalRecallQuestion,
+  spokenIntroduction,
+} from '@btb/core';
 import {
   adventurePrimer,
   primerIsPublic,
@@ -551,6 +556,15 @@ export function conversationMemory(state: SessionState, current: AdjudicationRec
   if (latestName) keep(latestName);
   if (latestCommitment) keep(latestCommitment);
   if (toListener) keep(toListener);
+  // If the question names an earlier detail, reserve the most recent
+  // account of it. This changes selection only within this speaker pair.
+  const subject = personalRecallQuestion(
+    current.text.replace(/^[\p{L}'’-]+(?: [\p{L}'’-]+)?,\s*/u, ''),
+  );
+  if (subject) {
+    const detail = candidates.find((s) => subject.test(s));
+    if (detail) keep(detail);
+  }
   for (const words of candidates) keep(words);
   const statements = candidates.filter((words) => retained.has(words)).reverse();
   return {

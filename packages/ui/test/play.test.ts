@@ -777,6 +777,7 @@ describe('the play view-model', () => {
       'Tobin, call me Juniper, then I search the iron door.',
       'Tobin, call me Juniper. I open the iron door.',
       'Tobin, I grew up near a mill. I open the iron door.',
+      'Tobin, I grew up near a mill unlock the iron door.',
       'Tobin, call me Juniper. I want to avoid a fight and I open the iron door.',
     ]) {
       expect(suggestIntent(action, v, 'ab').intentType, action).not.toBe('talk');

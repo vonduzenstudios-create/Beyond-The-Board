@@ -417,6 +417,12 @@ describe('asking a present witness about a tactic', () => {
     });
   });
   it.each([
+    "Porter, I don't have a sword lend me yours.",
+    "Porter, I don't have any doubts I can help tomorrow.",
+    "I don't have a sword pass yours over.",
+    'My family runs a shop let us through.',
+    'I grew up by a river unlock the gate.',
+    'I once rescued a bird help me.',
     'I grew up by the sea. I open the gate.',
     'My family runs a shop and I take the key.',
     'I grew up thinking you should open this gate.',
