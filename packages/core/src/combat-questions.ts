@@ -6,6 +6,22 @@ function actionQuestion(action: 'help' | 'ready'): RegExp {
   return new RegExp(direct + '|' + rule, 'i');
 }
 
+const spiritName = '(?:familiar|owl|bat|cat|frog|hawk|lizard|octopus|rat|raven|spider|weasel)';
+const mySpirit = 'my (?:(?:fey|celestial|fiend) )?' + spiritName;
+const spiritAct = new RegExp(
+  '\\b' +
+    mySpirit +
+    ' (?:use |take )?(?:the )?(?:help|distract|attack|dash|dodge|disengage|fly|walk|move|leave|retreat)\\b',
+);
+const pastHelp = new RegExp('^' + mySpirit + ' used help$');
+
+/** Only a reference to the owner's own form selects that spirit's movement rules. */
+export function mentionsFamiliar(text: string, form?: string): boolean {
+  return Array.from(
+    text.toLowerCase().matchAll(/\bmy (?:(?:fey|celestial|fiend) )?([a-z]+)\b/g),
+  ).some((match) => match[1] === 'familiar' || match[1] === form);
+}
+
 /** Single vocabulary for the client, referee routing and SRD reference selection. */
 export const combatTerms = {
   fighter: /\b(?:action surge|second wind)\b/i,
@@ -72,12 +88,7 @@ function asksAboutCombat(part: string): boolean {
   if (!startsQuestion.test(question) && !leaving) return false;
   if (!addressedToGM.test(part) && /\b(?:you|your|yours)\b/.test(question)) return false;
   if (/\b(?:talk|speak) (?:with|to)\b|\b(?:ask|call) for help\b/.test(question)) return false;
-  if (
-    /\bmy (?:familiar|owl|bat|cat|frog|hawk|lizard|octopus|rat|raven|spider|weasel) (?:use |take )?(?:the )?(?:help|distract|attack|dash|dodge|disengage)\b/.test(
-      question,
-    )
-  )
-    return true;
+  if (spiritAct.test(question)) return true;
   if (/\b(?:ready|help)\b/.test(question)) {
     return (
       combatTerms.ready.test(question) ||
@@ -104,11 +115,7 @@ export function isCombatQuestion(text: string): boolean {
     .filter(Boolean);
   // A description in the past tense is not a new order. Keep short targeting
   // follow-ups with their question, never with a subsequent attack.
-  if (
-    parts.length > 1 &&
-    /^my (?:familiar|owl) used help$/.test(parts[0]!.replace(addressedToGM, ''))
-  )
-    parts.shift();
+  if (parts.length > 1 && pastHelp.test(parts[0]!.replace(addressedToGM, ''))) parts.shift();
   return (
     parts.length > 0 &&
     parts.every(
@@ -151,9 +158,7 @@ export function isExtendedQuestion(text: string, familiarForm?: string): boolean
   const ownForm =
     !!familiarForm &&
     (addressedToGM.test(text.trim().toLowerCase()) || !/\b(?:you|your|yours)\b/.test(line)) &&
-    Array.from(line.matchAll(/\bmy (?:(?:fey|celestial|fiend) )?([a-z]+)\b/g)).some(
-      (match) => match[1] === familiarForm,
-    );
+    mentionsFamiliar(line, familiarForm);
   return (
     (startsQuestion.test(line) || /^where(?:'s| is| can) /.test(line)) &&
     (ownForm ||

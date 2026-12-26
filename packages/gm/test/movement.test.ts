@@ -113,6 +113,13 @@ it('uses active familiar options for Dodge and Help and preserves other restrict
     true,
   );
   expect(isCombatQuestion('Can my owl use Help? I attack the foe.')).toBe(false);
+  expect(isCombatQuestion('Aldric, my bat used Help. Can my familiar Dodge?')).toBe(true);
+  expect(isCombatQuestion('My cat used Help. I attack with my sword.')).toBe(false);
+  const retreat = 'Can my bat fly away without provoking an Opportunity Attack?';
+  expect(combatReference(retreat, true, 'bat').some((r) => r.implementation)).toBe(false);
+  expect(combatReference(retreat, false, 'bat').some((r) => r.implementation)).toBe(true);
+  expect(combatReference(retreat, true, 'owl').some((r) => r.implementation)).toBe(true);
+  expect(combatReference('Can I Disengage?', true, 'bat').some((r) => r.implementation)).toBe(true);
 });
 it('distinguishes a restored Magic Initiate use from replacement incense', () => {
   const spell = { name: 'Find Familiar', slots: [1], unavailable: 'Requires incense.' };

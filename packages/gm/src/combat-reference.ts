@@ -1,4 +1,4 @@
-import { combatTerms } from '@btb/core';
+import { combatTerms, mentionsFamiliar } from '@btb/core';
 import { COMBAT_PROVENANCE } from '@btb/rules';
 
 /**
@@ -126,13 +126,16 @@ const topics: readonly [RegExp, string, string?][] = [
   ],
 ];
 
-export function combatReference(question: string, familiarTurn = false) {
+export function combatReference(question: string, familiarTurn = false, form?: string) {
   return topics.flatMap(([matches, rule, implementation]) => {
     if (!matches.test(question)) return [];
     // On the spirit’s turn the projected actions and targets are authoritative.
     // The hero’s generic Help/Dodge availability would preempt those facts.
     const projected =
-      familiarTurn && (matches === combatTerms.dodge || matches === combatTerms.help);
+      familiarTurn &&
+      (matches === combatTerms.dodge ||
+        matches === combatTerms.help ||
+        (matches === combatTerms.opportunity && !!form && mentionsFamiliar(question, form)));
     return [
       {
         source: COMBAT_PROVENANCE,

@@ -888,16 +888,30 @@ describe('running the table with the live provider prompts, offline', () => {
     startFight(t);
     const request = (await ask(t, 'Can my owl use Help?')).narration;
     const combat = request.scene.combat!;
-    const options = (actionUsed: boolean, helpTargets: string[]) =>
+    const options = (
+      actionUsed: boolean,
+      helpTargets: string[],
+      form: 'bat' | 'owl' = 'owl',
+      disengaged = false,
+    ) =>
       narrationPrompt({
         ...request,
+        intent: {
+          ...request.intent,
+          text:
+            form === 'owl'
+              ? request.intent.text
+              : 'Aldric, can my bat fly away without risking an Opportunity Attack?',
+        },
         scene: {
           ...request.scene,
           combat: {
             ...combat,
             turn: { ...combat.turn!, actorTurn: false, actionUsed },
             yourFamiliar: {
-              name: 'owl',
+              name: form,
+              form,
+              disengaged,
               movementFeet: 55,
               openDirections: ['east'],
               takingTurnNow: true,
@@ -907,9 +921,20 @@ describe('running the table with the live provider prompts, offline', () => {
           },
         },
       }).turn;
+    expect(options(true, [])).toContain('This owl can fly away');
+    expect(options(false, [], 'bat')).toContain('Disengage before moving');
+    expect(options(true, [], 'bat')).toContain('Disengage is unavailable');
+    expect(options(true, [], 'bat', true)).toContain('Already Disengaged');
+    expect(options(true, [], 'bat', true)).not.toContain('This owl');
     expect(options(false, ['Enemy · 2'])).toContain('Help · Enemy (initiative slot 2)');
     expect(options(false, ['Enemy · 2'])).toContain('already within 5 feet');
     expect(options(false, [])).toContain('No legal Help target');
+    expect(options(false, [], 'bat')).toContain(
+      'Can move 5 feet now in any of these directions: east',
+    );
+    expect(options(true, [], 'bat')).toContain(
+      'Can move 5 feet now in any of these directions: east',
+    );
     expect(options(true, ['Enemy · 2'])).toContain('No action available');
     expect(options(true, ['Enemy · 2'])).not.toContain('Help · Enemy');
     expect(options(false, [])).not.toContain('Help ·');
