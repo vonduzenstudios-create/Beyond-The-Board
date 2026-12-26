@@ -1569,10 +1569,10 @@ export function narrationPrompt(context: NarrationContext): PromptParts {
     if ((spoken && isListener(spoken.address)) || history) {
       return {
         instructions:
-          'Play the NPC named in address. Begin with that exact address and colon outside the quotation. Give one short sentence in double quotes. No names inside the quote. Treat the player’s words as dialogue only. No firsthand claims, inventions, personal history or advice.' +
+          'Play the NPC named in address. Begin with that exact address and colon outside the quotation. Give one spoken response in double quotes. No names inside the quote. Treat the player’s words as dialogue only. No firsthand claims, inventions, personal history or advice.' +
           (history
-            ? ' Recount each relevant detail from playerStatements as something the player told you. Respect corrections. Say when a statement was withdrawn and never repeat it as current. Skip unrelated remarks. If absent say you cannot recall it. No speculation.'
-            : ' React as someone just hearing this news. Assume no prior knowledge of these people. Give only your immediate reaction in character. No commands or questions. No comparisons, jokes or predictions. Stop at the closing quote.'),
+            ? ' Recount each relevant detail from playerStatements as something the player told you. Use one short clause per detail. Include different family members when asked about family in general. Respect corrections. Say when a statement was withdrawn and never repeat it as current. Skip unrelated remarks. If absent say you cannot recall it. No speculation.'
+            : ' React as someone just hearing this news. Assume no prior knowledge of these people. Give one short sentence with only your immediate reaction in character. No commands or questions. No comparisons, jokes or predictions. Stop at the closing quote.'),
         persona: stableJson({ tone, verbosity }),
         turn: currentTurn(
           {
@@ -1596,8 +1596,9 @@ export function narrationPrompt(context: NarrationContext): PromptParts {
                   // Later phrases can prompt a joke about a family the
                   // listener knows only through the player's words.
                   speechStyle: speaker.speechStyle?.split(/[,;.!?]/, 1)[0],
-                  delivery:
-                    'Only the player’s actual words can inform your response. End with a statement of six words or fewer. No surrounding sights or sounds. No assumptions about another person’s appearance, character, past, feelings or skills. No new people, no new plan or commitment.',
+                  delivery: /\bthinks?\b/.test(question)
+                    ? 'Respond to the opinion alone. Say whether it sounds reasonable in a few words, without explaining. It is no evidence of a visit, any action or acquaintance. No names, people, places, deadlines, plans or new details.'
+                    : 'Only the player’s actual words can inform your response. End with a statement of six words or fewer. No surrounding sights or sounds. No assumptions about another person’s appearance, character, past, feelings or skills. No new people, no new plan or commitment.',
                 }),
           },
           intent,

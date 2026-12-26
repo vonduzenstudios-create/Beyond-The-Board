@@ -1819,6 +1819,15 @@ describe('running the table with the live provider prompts, offline', () => {
       expect(vivid.turn).not.toContain('INVENTED-ACQUAINTANCE');
     }
     for (const text of [
+      "Porter, I don't think every guard there is hostile.",
+      'Porter, my sister thinks we should leave.',
+    ]) {
+      const reply = narrationPrompt((await ask(play(), text, 'porter')).narration);
+      expect(reply.turn).toContain('opinion alone');
+      expect(reply.turn).toContain('no evidence of a visit');
+      expect(reply.turn).not.toMatch(/publicRole|recent|scene/);
+    }
+    for (const text of [
       'Porter, what did I tell you about my family?',
       'Where did I tell you I grew up?',
     ]) {
@@ -1832,6 +1841,13 @@ describe('running the table with the live provider prompts, offline', () => {
       expect(response.instructions).toContain('cannot recall');
       expect(response.instructions).toContain('No names inside');
       expect(response.instructions).toContain('each relevant detail');
+      if (text.includes('family')) {
+        const pair = [family, 'My sister thinks we should wait.'];
+        const both = narrationPrompt({ ...asked.narration, playerStatements: pair });
+        expect(JSON.parse(both.turn)).toMatchObject({ playerStatements: pair });
+        expect(both.instructions).toContain('one short clause per detail');
+        expect(both.instructions).not.toContain('one short sentence');
+      }
       expect(asked.narration.outcomes).toEqual([]);
       expect(asked.narration.playerStatements).toEqual([family, childhood]);
       const selected = text.includes('family') ? family : childhood;
