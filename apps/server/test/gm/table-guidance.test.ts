@@ -162,6 +162,29 @@ describe('running the table with the live provider prompts, offline', () => {
     expect(proposal.turn).not.toContain('same method and immediate purpose');
     expect(proposal.turn).not.toContain('roomMethods');
     expect(proposal.turn).toContain('"proposedTactic":true');
+    for (const text of [
+      'Porter, could a bell distract them without anyone getting hurt?',
+      'Would some music calm them without a fight?',
+      'Could a trail of fruit draw them away without hurting them?',
+    ]) {
+      const t = play();
+      const exchange = await ask(t, text, 'porter');
+      expect(
+        t.metrics.map((m) => m.stage),
+        text,
+      ).toEqual(['narration']);
+      expect(exchange.narration.outcomes).toEqual([]);
+      const reply = narrationPrompt(exchange.narration);
+      expect(JSON.parse(reply.turn), text).toMatchObject({
+        address: 'Porter:',
+        visible: [],
+        previouslySaid: [],
+        approach: { proposedTactic: true, asksTerms: false, avoidHarm: true },
+      });
+      expect(reply.instructions).toContain('using their own words');
+      expect(reply.instructions).toContain('observation');
+      expect(reply.instructions).not.toContain('Begin the quote directly with an action verb');
+    }
     expect(narrationPrompt(narration).turn).not.toContain('quiet-bell');
   });
 
@@ -558,6 +581,23 @@ describe('running the table with the live provider prompts, offline', () => {
       false,
     );
     expect(ruling(peaceful + ' What does it pay?')).toHaveProperty('approach.asksTerms', true);
+    const priority =
+      "Porter, even if it costs us our wages, we'd still rather not hurt anyone. What can we inspect right here?";
+    expect(ruling(priority)).toMatchObject({
+      approach: { avoidHarm: true, stayHere: true, asksTerms: false },
+    });
+    expect(ruling(priority)).not.toHaveProperty('negotiation');
+    expect(ruling(priority)).not.toHaveProperty('approach.possibleTopics');
+    expect(
+      ruling("If it costs me the fee, I'd still rather not hurt anyone. How much would you pay?"),
+    ).toHaveProperty('approach.asksTerms', true);
+    expect(ruling('If it costs me the fee, how much would I owe you?')).not.toHaveProperty(
+      'approach',
+    );
+    expect(ruling('What can I check without going downstairs?')).toMatchObject({
+      approach: { stayHere: true, asksTerms: false },
+    });
+    expect(ruling('What can I check downstairs?')).not.toHaveProperty('approach');
     expect(ruling('What can we check here without going downstairs?')).toHaveProperty(
       'approach.stayHere',
       true,
@@ -1599,9 +1639,18 @@ describe('running the table with the live provider prompts, offline', () => {
     for (const greeting of ['Call me Reed.', 'Porter, call me Reed. I want to avoid a fight.']) {
       const t = play();
       const intro = await ask(t, greeting, 'porter');
+      const commitment = narrationPrompt({
+        ...intro.narration,
+        intent: { ...intro.narration.intent, text: "Porter, call me Reed. I won't hurt anyone." },
+      });
+      expect(commitment.instructions).toContain('exact commitment');
+      expect(commitment.instructions).not.toContain('No promise');
+      expect(commitment.turn).toContain("I won't hurt anyone.");
+      expect(commitment.turn).not.toContain('speechStyle');
       const first = narrationPrompt(intro.narration);
       expect(JSON.parse(first.turn)).toMatchObject({ introduction: 'Reed', address: 'Porter:' });
       expect(first.instructions).toContain('No promise');
+      expect(first.instructions).toContain('no equipment');
       expect(first.turn).not.toContain('speechStyle');
       for (const text of [
         'Porter, did I promise you anything? What name did I give you?',

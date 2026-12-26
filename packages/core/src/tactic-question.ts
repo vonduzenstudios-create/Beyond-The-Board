@@ -26,11 +26,19 @@ export function isTacticQuestion(text: string): boolean {
   )
     return false;
   if (
-    !/\b(?:instead of|rather than|without) (?:hurting|harming|fighting|killing|a fight|bloodshed|violence)\b/.test(
+    !/\b(?:instead of|rather than|without) (?:hurting|harming|fighting|killing|a fight|bloodshed|violence|anyone getting hurt)\b/.test(
       line,
     )
   )
     return false;
+  // A distraction can be the subject of the question. Match just one
+  // proposed method, leaving actions, trades and second clauses alone.
+  if (
+    /^(?:could|can|would|might) (?:a|an|the|some|my|our) (?:[\p{L}'-]+ ){1,5}(?:lure|draw|distract|lead|calm|coax|guide|entice|divert|soothe) (?:them|it|him|her)(?: (?:away|out|aside|outside|back|off|instead))? (?:without|instead of|rather than) (?:hurting|harming|fighting|killing|a fight|bloodshed|violence|anyone getting hurt)(?: (?:them|him|her|it|anyone))?\?$/u.test(
+      line,
+    )
+  )
+    return true;
   const proposal = line.replace(/^(?:instead of|rather than|without) [^,]+,\s*/, '');
   if (
     !/^(?:could|should|can|what if|if) (?:i|we) (?:use|try|offer|leave|lure|draw|toss|lay|drop|put|distract|scatter|feed|bait|guide|lead|coax|throw)\b/.test(

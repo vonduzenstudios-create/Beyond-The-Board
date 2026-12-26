@@ -438,6 +438,11 @@ describe('asking a present witness about a tactic', () => {
     expect(question(text)?.rule).not.toBe('recall-question');
   });
   it.each([
+    'Could a trail of fruit draw them away without hurting them?',
+    'Would a line of crumbs lure them out instead of killing them?',
+    'Could a bell distract them without anyone getting hurt?',
+    'Would some music calm them without a fight?',
+    'Could the sound of a flute lead them outside without a fight?',
     'Porter, instead of hurting anyone, could we use a blanket?',
     'Could we leave a trail of fruit instead of fighting?',
     'Can we avoid a fight and just offer them fruit first?',
@@ -449,6 +454,13 @@ describe('asking a present witness about a tactic', () => {
     });
   });
   it.each([
+    'Would a line of fruit lure them away without hurting them, and what did you see?',
+    'Could a bell distract them without hurting them? I ring it.',
+    'Could your bell distract them instead of fighting?',
+    'I use a bell to draw them away without hurting them.',
+    'Could a bell distract them instead of fighting for a reward?',
+    'Could a bell distract them without hurting them and will you come with me?',
+    'Could a bell distract them without fighting if I accept the contract?',
     'I leave the fruit instead of fighting.',
     'Can we avoid a fight and just offer them fruit, and what is the job worth?',
     'Can we avoid a fight and offer them fruit for the key?',
