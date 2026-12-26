@@ -560,3 +560,49 @@ it.each(['Blindness', 'Deafness'])(
     ]);
   },
 );
+
+it('addresses the referee about the familiar and selects only a single legal Help target', () => {
+  const companion = {
+    characterId: 'c0',
+    entityId: 'owl',
+    turn: true,
+    familiar: { form: 'owl', spirit: 'fey' },
+    helpTargets: ['a', 'b'],
+  };
+  const view = {
+    seq: 40,
+    you: { characterIds: ['c0'] },
+    companions: [companion],
+    creatures: [
+      { entityId: 'owl', name: 'Owl' },
+      { entityId: 'a', name: 'Giant rat' },
+      { entityId: 'b', name: 'Giant rat' },
+    ],
+    encounter: {
+      turn: { creatureId: 'owl' },
+      combatants: [{ creatureId: 'owl' }, { creatureId: 'a' }, { creatureId: 'b' }],
+    },
+  } as unknown as PlayerView;
+  const question = 'Aldric, can my familiar use Help on its turn to distract the rat?';
+  expect(suggestIntent(question, view)).toEqual({ intentType: 'talk', targetIds: [] });
+  expect(combatOrder(question, view)?.command).toBeUndefined();
+  for (const text of [
+    'Aldric, can my owl distract a rat with Help now? Which target?',
+    'Aldric, my owl used Help. Can my familiar attack or Dodge now?',
+  ]) {
+    expect(suggestIntent(text, view)).toEqual({ intentType: 'talk', targetIds: [] });
+    expect(combatOrder(text, view)?.command).toBeUndefined();
+  }
+  expect(combatOrder('My owl distracts the rat.', view)?.command).toBeUndefined();
+  expect(combatOrder('My owl attacks the rat.', view)?.command).toBeUndefined();
+  expect(combatOrder('My owl distracts slot 1.', view)?.command).toBeUndefined();
+  const command = {
+    type: 'FamiliarOrder',
+    payload: { action: 'help', targetId: 'b', seq: 40, characterId: 'c0' },
+  };
+  expect(combatOrder('My owl distracts slot three.', view)?.command).toEqual(command);
+  companion.helpTargets = ['b'];
+  expect(combatOrder('I tell my owl to distract the rat.', view)?.command).toEqual(command);
+  companion.turn = false;
+  expect(combatOrder('My owl distracts slot 3.', view)?.command).toBeUndefined();
+});

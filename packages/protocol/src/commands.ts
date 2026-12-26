@@ -410,7 +410,18 @@ export const FamiliarOrderCommandSchema = command(
   z.object({
     characterId: ContentIdSchema,
     seq: z.number().int().nonnegative(),
-    action: z.enum(['incense', 'move', 'dismiss', 'return', 'end', 'dodge', 'disengage', 'dash']),
+    action: z.enum([
+      'incense',
+      'move',
+      'dismiss',
+      'return',
+      'end',
+      'dodge',
+      'disengage',
+      'dash',
+      'help',
+    ]),
+    targetId: ContentIdSchema.optional(),
     direction: z
       .enum(['north', 'south', 'east', 'west', 'northwest', 'northeast', 'southwest', 'southeast'])
       .optional(),

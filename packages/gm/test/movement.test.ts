@@ -82,6 +82,18 @@ it('allows a slot count before a Prayer question without dropping a declaration'
   expect(isExtendedQuestion('I have 2 slots. I cast Prayer of Healing.')).toBe(false);
 });
 
+it('uses active familiar options for Dodge and Help and preserves other restrictions', () => {
+  const question = 'Can I Help? Can I Dodge?';
+  expect(combatReference(question).filter((r) => r.implementation)).toHaveLength(2);
+  const active = combatReference(question, true);
+  expect(active).toHaveLength(2);
+  expect(active.some((r) => r.implementation)).toBe(false);
+  expect(combatReference('Can I Ready?', true).some((r) => r.implementation)).toBe(true);
+  expect(isCombatQuestion('Aldric, my owl used Help. Can my familiar attack or Dodge now?')).toBe(
+    true,
+  );
+  expect(isCombatQuestion('Can my owl use Help? I attack the foe.')).toBe(false);
+});
 it('distinguishes a restored Magic Initiate use from replacement incense', () => {
   const spell = { name: 'Find Familiar', slots: [1], unavailable: 'Requires incense.' };
   expect(extendedSpellFacts(spell)).toEqual(spell);

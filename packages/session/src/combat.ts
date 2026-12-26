@@ -700,6 +700,21 @@ function sideOfCombatant(state: SessionState, creatureId: string): CombatSide | 
   return state.encounter?.combatants.find((c) => c.creatureId === creatureId)?.side;
 }
 
+/** Help is attached to the distracted foe and remains after the helper leaves reach. */
+export function helpedAgainst(state: SessionState, attackerId: string, targetId: string) {
+  const side = sideOfCombatant(state, attackerId);
+  return (
+    !!side &&
+    !!state.encounter?.effects?.some(
+      (e) =>
+        e.kind === 'help' &&
+        e.targetId === targetId &&
+        e.creatureId !== attackerId &&
+        sideOfCombatant(state, e.creatureId) === side,
+    )
+  );
+}
+
 /**
  * Advantage and Disadvantage on an attack: the attack's own (a Heavy weapon), a ranged attack
  * beyond normal range or with an enemy within 5 feet (SRD 5.2.1 p. 15), and a pack rule.
@@ -770,14 +785,7 @@ export function attackEdges(
     clearPath(world, state, target, attacker)
   )
     edges.push({ effect: 'disadvantage', label: 'Dodge', provenance: 'srd-5.2.1' });
-  if (
-    effects.some(
-      (e) =>
-        e.kind === 'help' &&
-        e.creatureId !== attacker.entityId &&
-        sideOfCombatant(state, e.creatureId) === side,
-    )
-  )
+  if (helpedAgainst(state, attacker.entityId, target.entityId))
     edges.push({ effect: 'advantage', label: 'Help', provenance: 'srd-5.2.1' });
   if (effects.some((e) => e.kind === 'guiding-bolt'))
     edges.push({ effect: 'advantage', label: 'Guiding Bolt', provenance: 'srd-5.2.1' });

@@ -55,6 +55,7 @@ import {
   effectiveSettings,
   encounterView,
   attackReaches,
+  helpedAgainst,
   isCreatureVisibleToParty,
   isObjectVisibleToParty,
   visiblePossessions,
@@ -770,7 +771,7 @@ export function combatScene(world: SessionWorld, state: SessionState, record: Ad
       round: view.round,
       ...(record.combatChoice ? { declaredAction: record.combatChoice } : {}),
       ...(record.intentType === 'talk' && !record.targetIds.length && isCombatQuestion(record.text)
-        ? { reference: combatReference(record.text) }
+        ? { reference: combatReference(record.text, spirit?.turn) }
         : {}),
       ...(yourAttack ? { yourAttack } : {}),
       ...(recentSaves.length ? { recentSaves } : {}),
@@ -782,6 +783,7 @@ export function combatScene(world: SessionWorld, state: SessionState, record: Ad
               takingTurnNow: spirit.turn,
               movementFeet: spirit.speed,
               openDirections: spirit.steps,
+              helpTargets: (spirit.helpTargets ?? []).filter((id) => labels.has(id)).map(name),
               withinTelepathy: (spirit.feet ?? 0) <= 100,
             },
           }
@@ -802,6 +804,12 @@ export function combatScene(world: SessionWorld, state: SessionState, record: Ad
           status,
           health,
           ...(conditions?.length ? { conditions } : {}),
+          ...(side === 'foes' && status === 'fighting' && helpedAgainst(state, actorId, creatureId)
+            ? {
+                alliedHelp:
+                  'ACTIVE. Your next attack roll against this foe has Advantage from Help unless an ally uses it first or the helper’s next turn begins. Disadvantage can cancel it.',
+              }
+            : {}),
           ...(targetable
             ? {
                 distanceFeet: distanceFeet(

@@ -77,7 +77,7 @@ export function extendedOrder(line: string, view: PlayerView): CombatOrder | und
 
 /** No purchases, rest completion after a cooldown, or target guesses from ambiguous speech. */
 export function campOrder(line: string, view: PlayerView): CombatOrder | undefined {
-  const characterId = view.you.characterIds[0];
+  const characterId = view.companions?.find((c) => c.turn)?.characterId ?? view.you.characterIds[0];
   if (!characterId || line.includes('?')) return;
   const camp = view.camps?.find((c) => c.characterId === characterId);
   const wait = (label: string): CombatOrder => ({ kind: 'combat', label });
@@ -159,9 +159,50 @@ export function campOrder(line: string, view: PlayerView): CombatOrder | undefin
     return order[1] === 'dismiss'
       ? send({ action: 'dismiss' }, 'Dismiss familiar')
       : send({ action: 'return' }, 'Recall familiar');
-  if (companion.turn && (line === 'dodge' || line === 'disengage' || line === 'dash'))
-    return send({ action: line }, 'Familiar · ' + line);
-  if (companion.turn && /^(attack|cast|shoot|strike|bite)\b/.test(line))
-    return wait('Your familiar cannot attack. Move, Dash, Dodge, Disengage or end its turn.');
+  // A named spirit order must never fall through to the summoner’s own action.
+  const explicit = new RegExp('^(?:(?:tell|have|order|send) )?' + noun + ' (?:to )?(.+)$').exec(
+    line,
+  );
+  const instruction = explicit?.[1] ?? line;
+  const help =
+    /^(?:distracts?|helps? (?:attack|against)|(?:use |uses )?help to distract) (?:the )?([\p{L}\d #·'-]+)$/u.exec(
+      instruction,
+    );
+  if (help && (explicit || companion.turn)) {
+    if (!companion.turn) return wait('Wait for your familiar’s turn.');
+    if (view.encounter?.turn?.actionUsed) return wait('Your familiar already used its action.');
+    const subject = help[1]!;
+    const slot = /^(?:(.+?) (?:in )?)??(?:slot |#|· ?)?(\d+)$/.exec(subject);
+    const word = slot ? slot[1] : subject;
+    const targets = (view.encounter?.combatants ?? []).flatMap((row, i) => {
+      if (!companion.helpTargets?.includes(row.creatureId) || (slot && i + 1 !== Number(slot[2])))
+        return [];
+      const name = view.creatures.find((c) => c.entityId === row.creatureId)?.name;
+      if (!name || (word && !(' ' + name.toLowerCase()).endsWith(' ' + word))) return [];
+      return [{ targetId: row.creatureId, slot: i + 1, label: name + ' · ' + (i + 1) }];
+    });
+    if (targets.length !== 1)
+      return wait(
+        targets.length
+          ? 'Choose a foe by initiative number. Try “My familiar distracts slot ' +
+              targets[0]!.slot +
+              '.”'
+          : 'Move your familiar within 5 ft of a visible foe and choose Help.',
+      );
+    return send(
+      { action: 'help', targetId: targets[0]!.targetId },
+      'Familiar · Help against ' + targets[0]!.label,
+    );
+  }
+  if (
+    companion.turn &&
+    (instruction === 'dodge' || instruction === 'disengage' || instruction === 'dash')
+  )
+    return send({ action: instruction }, 'Familiar · ' + instruction);
+  if (
+    (explicit || companion.turn) &&
+    /^(attacks?|casts?|shoots?|strikes?|bites?)\b/.test(instruction)
+  )
+    return wait('Your familiar cannot attack. Move, Help, Dash, Dodge, Disengage or end its turn.');
   return;
 }
