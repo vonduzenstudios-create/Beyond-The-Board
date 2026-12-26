@@ -137,7 +137,7 @@ export function groundingProblem(
 
   // What the audience already knows word for word (an NPC's told line, a found clue) is not news,
   // and a word that also names something the party can see ("board", "gold") names that instead.
-  const unheard = withoutKnownText(world, state, record.actorId, prose, audience);
+  const unheard = withoutKnownText(world, state, record.actorId, prose, audience, outcomes);
   const seenWords = new Set(
     world.adventure.objects
       .filter(
@@ -267,12 +267,40 @@ function withoutKnownText(
   actorId: string,
   prose: string,
   audience: Holder,
+  outcomes: readonly GameEvent[],
 ): string {
   const holder = audience.kind === 'character' ? audience.characterId : actorId;
+  const lines = knownThings(world, state, holder)
+    .filter((thing) => audience.kind === 'character' || thing.knownBy === 'party')
+    .map((thing) => thing.text);
+  // ADR 0027: the table hears a non-private line addressed to one character.
+  // Only that adjudication's exact testimony or clue is public here. Do not
+  // carry it over or grant the party that character's in-world knowledge.
+  if (
+    audience.kind === 'party' &&
+    !outcomes.some(
+      (event) =>
+        (event.type === 'TopicTold' ||
+          event.type === 'SecretDiscovered' ||
+          event.type === 'FactRecorded') &&
+        event.payload.private,
+    )
+  ) {
+    for (const event of outcomes) {
+      if (event.type === 'TopicTold' || event.type === 'SecretDiscovered') {
+        if (
+          event.payload.holder.kind !== 'character' ||
+          event.payload.holder.characterId !== actorId ||
+          event.payload.private !== false
+        )
+          continue;
+        lines.push(event.type === 'TopicTold' ? event.payload.text : event.payload.clue);
+      }
+    }
+  }
   const known = new Set(
-    knownThings(world, state, holder)
-      .filter((thing) => audience.kind === 'character' || thing.knownBy === 'party')
-      .flatMap((thing) => sentencesOf(thing.text).map((sentence) => splitSentence(sentence).body))
+    lines
+      .flatMap((text) => sentencesOf(text).map((sentence) => splitSentence(sentence).body))
       .filter((sentence) => sentence.length > 0),
   );
   return sentencesOf(prose)

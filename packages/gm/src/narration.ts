@@ -840,7 +840,7 @@ function lastFight(state: SessionState, actorId: string): Pick<NarrationContext,
 /** Match price questions separately from proposals to change the terms of a bargain. */
 export function negotiationSubject(text: string): RegExp | undefined {
   if (/\b(?:whisper|privately|secretly|in private)\b/i.test(text)) return;
-  const price = /\b(?:pay(?:s|ment)?|pric(?:e|ing)|reward|fees?|wages?)\b/i;
+  const price = /\b(?:pay(?:s|ment|out)?|paid|pric(?:e|ing)|reward|fees?|wages?)\b/i;
   if (price.test(text)) return price;
   const bargain = /\b(?:bargain|offer|terms|counteroffer|deal|what it would take)\b/i;
   if (

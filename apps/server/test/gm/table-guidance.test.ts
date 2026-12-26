@@ -134,6 +134,49 @@ describe('running the table with the live provider prompts, offline', () => {
       { category: 'tell', npcId: 'porter', topic: 'work', knownBy: 'actor', private: false },
     ]);
     expect(narrationPrompt(narration).turn).not.toContain('negotiation');
+    const text = 'What still needs doing, and what can I get paid for now?';
+    const paid = rulingPrompt('adjudication', {
+      ...context,
+      scene: { ...context.scene, creatures },
+      intent: { ...context.intent, text },
+    });
+    expect(JSON.parse(paid.turn) as unknown).toHaveProperty('negotiation.options', [
+      { category: 'tell', npcId: 'porter', topic: 'work', knownBy: 'actor', private: false },
+    ]);
+    const handoutContext = {
+      ...narration,
+      intent: { ...narration.intent, text },
+      outcomes: [
+        { kind: 'told', name: 'Porter', text: 'Two silver if the letter arrives.', private: false },
+        {
+          kind: 'discovery',
+          name: 'A letter',
+          clue: 'The seal is green.',
+          handouts: ['Letter'],
+          private: false,
+        },
+        { kind: 'told', name: 'Porter', text: 'Bring the receipt.', private: false },
+      ],
+    } satisfies Parameters<typeof narrationPrompt>[0];
+    const handout = narrationPrompt(handoutContext);
+    const mixed = narrationPrompt({
+      ...handoutContext,
+      outcomes: handoutContext.outcomes.map((o) =>
+        o.kind === 'told' ? { ...o, knownBy: 'Hero' } : o,
+      ),
+    });
+    expect(mixed.turn).not.toContain('confirmedSpeech');
+    const toOne = narrationPrompt({
+      ...handoutContext,
+      outcomes: handoutContext.outcomes.map((o) => ({ ...o, knownBy: 'Hero' })),
+    });
+    expect(JSON.parse(toOne.turn) as unknown).toHaveProperty('listener', 'Hero');
+    expect(JSON.parse(handout.turn) as unknown).toMatchObject({
+      speaker: 'Porter',
+      confirmedSpeech: 'Two silver if the letter arrives. Bring the receipt.',
+      discoveries: [{ clue: 'The seal is green.', handouts: ['Letter'] }],
+    });
+    expect(handout.turn).not.toMatch(/CANARY|negotiation|A letter/);
     const trade = rulingPrompt('adjudication', {
       ...context,
       scene: { ...context.scene, creatures },
@@ -318,6 +361,7 @@ describe('running the table with the live provider prompts, offline', () => {
       'I changed my mind. Call me Robin instead.',
     ]);
     expect(prompt.turn).toContain('Recall the player');
+    expect(prompt.turn).toContain('A request to use a name is not a promise');
     const general = narrationPrompt({
       ...answer.narration,
       interactionText: 'The gate opens.',
@@ -550,46 +594,54 @@ describe('running the table with the live provider prompts, offline', () => {
     return characterId;
   }
 
-  it('reports only the completed public fight on a follow-up and never turns a stop into victory', async () => {
-    const t = play(true);
-    const characterId = startFight(t);
-    const turnId = t.state.encounter!.turn!.turnId;
-    expect(
-      t.player({
-        type: 'CombatAttack',
-        payload: { characterId, turnId, targetId: 'brute-2', attackId: 'club' },
-      }).outcome,
-    ).toBe('accepted');
-    expect(
-      t.player({
-        type: 'RollCombat',
-        payload: {
-          characterId,
-          rollId: t.state.encounter!.roll!.rollId,
-          input: { method: 'manual', dice: [{ sides: 20, value: 1 }] },
-        },
-      }).outcome,
-    ).toBe('accepted');
-    expect(
-      t.player({ type: 'EndEncounter', payload: { encounterId: 'house-fight' } }).outcome,
-    ).toBe('accepted');
-    const before = t.metrics.length;
-    const id = t.declare('Did we win? What should I do next?', 'improvise', [], characterId);
-    await t.settle();
-    const entry = t.diagnostics.find((d) => d.kind === 'narration' && d.adjudicationId === id);
-    if (entry?.kind !== 'narration') throw Error('No fight summary');
-    expect(t.metrics.slice(before).map((m) => m.stage)).toEqual(['narration']);
-    expect(entry.context.lastFight).toEqual({
-      name: 'House fight',
-      outcome: 'stopped',
-      lastAttack: { weapon: 'Club', hit: false },
-    });
-    const hint = narrationPrompt(entry.context);
-    expect(hint.turn).toContain('Stopped means no decision');
-    expect(hint.turn).not.toMatch(/unseen|brute-2|\btargetId\b/);
-    expect(deterministicSummary(entry.context)).toContain('without a decision');
-    expect(t.state.encounter).toBeNull();
-  });
+  it.each(['Did we win? What should I do next?', 'Aldric, did we win? Where should I go next?'])(
+    'reports only the completed public fight on a follow-up and never turns a stop into victory for %s',
+    async (question) => {
+      const t = play(true);
+      const characterId = startFight(t);
+      const turnId = t.state.encounter!.turn!.turnId;
+      expect(
+        t.player({
+          type: 'CombatAttack',
+          payload: { characterId, turnId, targetId: 'brute-2', attackId: 'club' },
+        }).outcome,
+      ).toBe('accepted');
+      expect(
+        t.player({
+          type: 'RollCombat',
+          payload: {
+            characterId,
+            rollId: t.state.encounter!.roll!.rollId,
+            input: { method: 'manual', dice: [{ sides: 20, value: 1 }] },
+          },
+        }).outcome,
+      ).toBe('accepted');
+      expect(
+        t.player({ type: 'EndEncounter', payload: { encounterId: 'house-fight' } }).outcome,
+      ).toBe('accepted');
+      const before = t.metrics.length;
+      const id = t.declare(question, 'improvise', [], characterId);
+      await t.settle();
+      const entry = t.diagnostics.find((d) => d.kind === 'narration' && d.adjudicationId === id);
+      if (entry?.kind !== 'narration') throw Error('No fight summary');
+      expect(t.metrics.slice(before).map((m) => m.stage)).toEqual(['narration']);
+      expect(entry.context.lastFight).toEqual({
+        name: 'House fight',
+        outcome: 'stopped',
+        lastAttack: { weapon: 'Club', hit: false },
+      });
+      const hint = narrationPrompt(entry.context);
+      expect(hint.turn).toContain('Stopped means no decision');
+      const won = narrationPrompt({
+        ...entry.context,
+        lastFight: { name: 'House fight', outcome: 'victory' },
+      });
+      expect(won.turn).toContain('Never infer deaths');
+      expect(hint.turn).not.toMatch(/unseen|brute-2|\btargetId\b/);
+      expect(deterministicSummary(entry.context)).toContain('without a decision');
+      expect(t.state.encounter).toBeNull();
+    },
+  );
 
   it('keeps visible door state and combat information when a listener answers a question', async () => {
     const t = play();

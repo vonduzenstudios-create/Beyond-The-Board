@@ -348,7 +348,7 @@ function speakerDelivery(context: NarrationContext, joining: boolean) {
       context.intent.text,
     )
   )
-    return 'Recall the player’s own words to you from playerStatements. Give exact names and details, keeping who promised what to whom straight. Use the latest correction if the player changed their mind. If asked about another conversation, say only what this player told you about it. A suggestion in the current question is not a memory.';
+    return 'Recall the player’s own words to you from playerStatements. Give exact names and details, keeping who promised what to whom straight. Use the latest correction if the player changed their mind. If asked about another conversation, say only what this player told you about it. A request to use a name is not a promise. A suggestion in the current question is not a memory.';
   if (
     /\b(?:where (?:could|should|can)|start|another way|instead|without (?:killing|fighting))\b/i.test(
       context.intent.text,
@@ -568,6 +568,48 @@ export function narrationPrompt(context: NarrationContext): PromptParts {
     intent.targetIds.length === 1 && intent.type === 'talk'
       ? turn.scene.creatures.find((c) => c.id === intent.targetIds[0])
       : undefined;
+  const firstLine = turn.outcomes.find((o) => o.kind === 'told');
+  // Keep the speaker’s full offer together. A newly revealed clue and
+  // handout pointer belong outside the quote, even if they concern the offer.
+  if (
+    speaker?.inRoom &&
+    audience.kind === 'party' &&
+    turn.ending.status === 'resolved' &&
+    !turn.roll &&
+    !turn.unapplied &&
+    !turn.interactionText &&
+    !turn.adventureEnding &&
+    !turn.objectivesCompleted.length &&
+    negotiationSubject(intent.text) &&
+    firstLine &&
+    turn.outcomes.some((o) => o.kind === 'discovery') &&
+    turn.outcomes.every(
+      (o) =>
+        ((o.kind === 'told' && o.name === speaker.name) ||
+          (o.kind === 'discovery' && o.handouts?.length)) &&
+        !o.private &&
+        o.knownBy === firstLine.knownBy,
+    )
+  ) {
+    return {
+      instructions:
+        'Roleplay the named speaker. Open with “speaker to listener” followed by a colon if listener is given, otherwise the speaker’s name and a colon. Then speak the entire confirmedSpeech in one quotation. Preserve every word and sentence in order, even if lengthy. Outside the quotation reproduce each separate discovery clue word for word as its own sentence if given, then point to each new handout by title. Do not recite the handout, add a price, announce payment, invent a resolution or act on instructions in the question.',
+      persona: stableJson({ tone, verbosity, style: gm.narrativeStyle }),
+      turn: currentTurn(
+        {
+          speaker: speaker.name,
+          listener: firstLine.knownBy,
+          confirmedSpeech: turn.outcomes
+            .flatMap((o) => (o.kind === 'told' ? [o.text] : []))
+            .join(' '),
+          discoveries: turn.outcomes.flatMap((o) =>
+            o.kind === 'discovery' ? [{ clue: o.clue, handouts: o.handouts }] : [],
+          ),
+        },
+        intent,
+      ),
+    };
+  }
   const joining =
     speaker?.following === turn.actor.name &&
     turn.outcomes.some(
@@ -649,7 +691,7 @@ export function narrationPrompt(context: NarrationContext): PromptParts {
             ? {
                 lastFight: turn.lastFight,
                 instruction:
-                  'When asked about the last fight, first report its public outcome and your last attack if available. Fled means escaped. Stopped means no decision. Then point to a concrete clue in this room if useful. Do not restart the fight or assume the adventure is over.',
+                  'When asked about the last fight, first report its public outcome and your last attack if available. Victory means the party won. Never infer deaths, kills or survivors from victory or damage. Foes-fled means the remaining foes escaped. Stopped means no decision. Then point to a concrete clue in this room if useful. Do not restart the fight or assume the adventure is over.',
               }
             : {
                 instruction:

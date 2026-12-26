@@ -1131,6 +1131,10 @@ describe('the play view-model', () => {
     expect(suggestRoute('Roll initiative.', free)).toMatchObject({
       command: { type: 'StartEncounter', payload: { characterId: 'hero' } },
     });
+    expect(suggestIntent('Aldric, did we win? Where should I go next?', free, 'warden')).toEqual({
+      intentType: 'improvise',
+      targetIds: [],
+    });
     expect(suggestIntent('Did we win? What should I do next?', free, 'warden')).toEqual({
       intentType: 'improvise',
       targetIds: [],
