@@ -385,6 +385,18 @@ describe('running the table with the live provider prompts, offline', () => {
     expect(deterministicSummary(recalled)).not.toContain('Portage');
   });
 
+  it('routes an extended spell question to the referee with no NPC dialogue, scene secrets or consequences', async () => {
+    const t = play();
+    const id = t.declare('Aldric, can I cast Prayer of Healing again?', 'talk', [], 'hero-1');
+    await t.settle();
+    const result = t.diagnostics.find((d) => d.kind === 'narration' && d.adjudicationId === id);
+    if (result?.kind !== 'narration') throw Error('Expected a narration request');
+    expect(result.context.outcomes).toEqual([]);
+    const prompt = narrationPrompt(result.context);
+    expect(prompt.instructions).toContain('never a ritual');
+    expect(prompt.turn).toContain('receivedPrayer');
+    expect(prompt.turn).not.toMatch(/speechStyle|CANARY-PRIVATE|CANARY-COT|completeWhen/);
+  });
   it('answers a hint as the referee without letting a bystander speak for the party', async () => {
     const t = play();
     await ask(t, 'How big is the house?', 'porter');
@@ -676,6 +688,8 @@ describe('running the table with the live provider prompts, offline', () => {
     expect(prompt.instructions).toContain(
       'only offer listed bonus attacks, bonus spells or Cunning Action',
     );
+    expect(prompt.instructions).toContain('cannot spend another spell slot THIS TURN');
+    expect(prompt.instructions).toContain('lead with the answer from canCastNow');
     expect(prompt.turn).toContain('"actionUsed":true');
     expect(prompt.turn).not.toMatch(/Porter|Whose turn|recent|openObjectives/);
     expect(next.text).toMatch(/60 feet.*used your action/);

@@ -11,7 +11,10 @@ import {
   projectEventFor,
   restoreSession,
 } from '../src';
+import type { ExtendedChoice } from '@btb/protocol';
+import incense from '../../../content/items/incense.json';
 import holyWater from '../../../content/items/holy-water.json';
+import { guidedCheck, save } from '../src/combat-tools';
 import { combatAction } from '../src/handlers/combat';
 import { playerIssuer } from '../src';
 import { attackEdges, findAttack, continueCombat } from '../src/combat';
@@ -248,10 +251,12 @@ function content(
     ],
     classes: classes.classes,
     subclasses: classes.subclasses,
-    items: [chainMail, club, longsword, shortbow, dagger, shortsword, holyWater].map((data) => ({
-      path: `items/${data.id}.json`,
-      data,
-    })),
+    items: [chainMail, club, longsword, shortbow, dagger, shortsword, holyWater, incense].map(
+      (data) => ({
+        path: `items/${data.id}.json`,
+        data,
+      }),
+    ),
   });
   if (!result.ok) throw new Error(result.problems.map((p) => p.message).join('\n'));
   return result.bundle;
@@ -2620,6 +2625,163 @@ describe('SRD combat actions', () => {
     const restored = restoreSession(JSON.parse(JSON.stringify(createSaveFile(t.session))), bundle);
     expect(restored.ok && restored.session.getState().creatures['hero-1']?.holyWaterSpent).toBe(1);
   });
+  function condition(
+    t: Table,
+    targetId: string,
+    condition: 'blinded' | 'deafened' | 'paralyzed' | 'poisoned',
+    active = true,
+    who = 'host',
+  ) {
+    return t.player(who, {
+      type: 'SetCombatCondition',
+      payload: { turnId: t.state.encounter!.turn!.turnId, targetId, condition, active },
+    });
+  }
+  it.each([
+    ['deafened', 'listen for movement'],
+    ['blinded', 'look for a tripwire'],
+  ] as const)(
+    'resolves an explicitly impossible %s Search once without a check',
+    (kind, detail) => {
+      const { t, turn } = magic();
+      t.ok(condition(t, 'hero-1', kind));
+      t.ok(
+        t.player('host', {
+          type: 'CombatAction',
+          payload: { turnId: turn.turnId, characterId: 'hero-1', action: 'search', detail },
+        }),
+      );
+      expect(t.state.encounter?.turn?.actionUsed).toBe(true);
+      expect(t.state.attention).toBeNull();
+      expect(JSON.stringify(t.state.transcript.at(-1))).toContain('no roll');
+    },
+  );
+  it.each(['Assist', 'Participate'] as const)('rejects %s by an incapacitated helper', (type) => {
+    const { t } = magic();
+    t.ok(condition(t, 'hero-2', 'paralyzed'));
+    const adjudicationId = t.declare('host', 'hero-1', 'insight', [], 'I study their intentions.')!;
+    const payload = { adjudicationId, characterId: 'hero-2', text: 'I help.' };
+    if (type === 'Participate') {
+      const ref = t.start(adjudicationId, 'adjudication');
+      t.ok(
+        t.gm({
+          type: 'RequestParticipation',
+          payload: { ref, characterIds: ['hero-2'], prompt: 'Anything to add?' },
+        }),
+      );
+      t.rejected(t.player('guest', { type, payload }), 'precondition-failed');
+    } else
+      t.rejected(
+        t.player('guest', { type, payload: { ...payload, kind: 'assist' } }),
+        'precondition-failed',
+      );
+    expect(t.record(adjudicationId).participants).toHaveLength(0);
+  });
+  it('recovers unused Speed when the host clears paralysis on a turn that started with zero Speed', () => {
+    const { t } = magic();
+    t.ok(condition(t, 'hero-2', 'paralyzed'));
+    untilTurnOf(t, 'hero-2');
+    expect(t.state.encounter?.turn?.movementLeftFeet).toBe(0);
+    t.ok(condition(t, 'hero-2', 'paralyzed', false));
+    expect(t.state.encounter?.turn?.movementLeftFeet).toBe(30);
+  });
+  it('limits condition edits and restores one impairment with replay', () => {
+    const { t, cast, bundle } = magic(cleric);
+    t.rejected(condition(t, 'hero-1', 'poisoned', true, 'guest'), 'not-authorized');
+    t.rejected(condition(t, 'missing', 'poisoned'), 'unknown-target');
+    t.ok(condition(t, 'hero-1', 'blinded'));
+    t.ok(condition(t, 'hero-2', 'deafened'));
+    t.ok(condition(t, 'hero-2', 'poisoned'));
+    t.rejected(condition(t, 'hero-1', 'blinded'), 'not-now');
+    t.rejected(cast('healing-word', 'hero-1'), 'not-now');
+    t.ok(cast('lesser-restoration', 'hero-1'));
+    const restored = restoreSession(JSON.parse(JSON.stringify(createSaveFile(t.session))), bundle);
+    expect(
+      restored.ok && restored.session.getState().encounter?.effects?.map((e) => e.kind),
+    ).toEqual(['deafened', 'poisoned']);
+    expect(t.state.encounter?.turn).toMatchObject({ bonusUsed: true, actionUsed: false });
+  });
+  it('breaks concentration, locks actions and permits ending a paralyzed turn', () => {
+    const { t, cast, turn } = magic(cleric, false, 1, true);
+    t.ok(cast('protection-from-evil-and-good', 'hero-2'));
+    t.ok(condition(t, 'hero-1', 'paralyzed'));
+    const view = t.session.projectFor('host').encounter!;
+    expect(view.turn).toMatchObject({ paralyzed: true, movementLeftFeet: 0, speedFeet: 0 });
+    expect(view.attacks).toEqual([]);
+    expect(view.spells).toBeUndefined();
+    expect(t.state.encounter?.effects?.some((e) => e.concentration)).toBe(false);
+    t.rejected(cast('lesser-restoration', 'hero-1'), 'not-now');
+    t.ok(
+      t.player('host', {
+        type: 'EndTurn',
+        payload: { characterId: 'hero-1', turnId: turn.turnId },
+      }),
+    );
+  });
+  it('adds Poisoned to checks and attacks, and Blinded to incoming attacks', () => {
+    const { t } = magic();
+    t.ok(condition(t, 'hero-1', 'poisoned'));
+    const check = () =>
+      guidedCheck(t.state, 'hero-1', 'athletics', {
+        purpose: 'ability-check',
+        terms: [{ count: 1, sides: 20 }],
+        modifiers: [],
+      });
+    expect(check().terms[0]).toMatchObject({ count: 2, keep: { which: 'lowest' } });
+    const actor = t.state.creatures['hero-1']!,
+      enemy = t.state.creatures['rat-1']!;
+    const edges = () =>
+      attackEdges(
+        t.session.world,
+        t.state,
+        actor,
+        enemy,
+        findAttack(t.session.world, actor, 'club')!,
+      );
+    expect(edges().map((e) => e.effect)).toEqual(['disadvantage']);
+    t.ok(condition(t, 'rat-1', 'blinded'));
+    expect(edges().map((e) => e.effect)).toEqual(['disadvantage', 'advantage']);
+    t.ok(condition(t, 'hero-1', 'poisoned', false));
+    expect(check().terms[0]?.count).toBe(1);
+  });
+  it('fails physical saves without dice and scores a close critical on 19 against a paralyzed foe', () => {
+    const { t, turn } = magic();
+    t.ok(
+      t.player('host', {
+        type: 'MoveCharacter',
+        payload: { characterId: 'hero-1', destination: { col: 3, row: 1 }, turnId: turn.turnId },
+      }),
+    );
+    t.ok(condition(t, 'rat-1', 'paralyzed'));
+    for (const stat of ['strength', 'dexterity'] as const) {
+      const events: never[] = [];
+      expect(
+        save(t.session.world, t.state, t.state.creatures['rat-1']!, stat, -10, events).success,
+      ).toBe(false);
+      expect(events).toEqual([]);
+    }
+    t.ok(
+      t.player('host', {
+        type: 'CombatAttack',
+        payload: {
+          turnId: turn.turnId,
+          characterId: 'hero-1',
+          targetId: 'rat-1',
+          attackId: 'club',
+        },
+      }),
+    );
+    expect(t.state.encounter?.roll?.request.terms[0]?.keep?.which).toBe('highest');
+    t.rejected(condition(t, 'rat-1', 'paralyzed', false), 'not-now');
+    rollPending(t, {
+      method: 'manual',
+      dice: [
+        { sides: 20, value: 19 },
+        { sides: 20, value: 4 },
+      ],
+    });
+    expect(t.state.encounter?.roll).toMatchObject({ kind: 'damage', critical: true });
+  });
   it('requires one actual condition and ends only that condition with a bonus action', () => {
     const { t, cast, turn } = magic(cleric);
     t.rejected(cast('lesser-restoration', 'hero-2'), 'not-now');
@@ -3919,5 +4081,117 @@ describe('turn-bound rulings and grapples (#148)', () => {
       return;
     }
     throw Error('No failed save');
+  });
+});
+describe('casting between fights', () => {
+  const id = 'hero-1';
+  function setup(which = 'cleric', supply = false) {
+    const template = which === 'cleric' ? cleric : wizard;
+    const hero = {
+      ...template,
+      id: 'hero',
+      character: {
+        ...template.character,
+        equipment: [{ item: 'club' }, ...(supply ? [{ item: 'incense' }] : [])],
+      },
+    };
+    const bundle = content({ creatures: [hero] });
+    const t = table(1, bundle);
+    const begin = (choice: ExtendedChoice, who = 'host', seq = t.state.lastSeq) =>
+      t.player(who, { type: 'BeginCasting', payload: { characterId: id, seq, choice } });
+    const finish = (complete = true, castingId = t.state.casting!.castingId) =>
+      t.player('host', {
+        type: 'FinishCasting',
+        payload: { characterId: id, castingId, complete },
+      });
+    return { t, begin, finish, bundle };
+  }
+  const prayer: ExtendedChoice = {
+    spellId: 'prayer-of-healing',
+    targets: [id, 'hero-2'],
+    level: 2,
+  };
+  const mending: ExtendedChoice = { spellId: 'mending', repair: 'my cloak', inches: 3 };
+  const summon: ExtendedChoice = {
+    spellId: 'find-familiar',
+    familiar: { form: 'owl', spirit: 'fey' },
+    ritual: true,
+  };
+  it('reserves the full interval, checks ownership, interrupting play and stale completion', () => {
+    const { t, begin, finish } = setup();
+    t.rejected(begin(prayer, 'guest'), 'not-authorized');
+    t.rejected(begin({ ...prayer, targets: [id, id] }), 'not-now');
+    t.rejected(begin({ ...prayer, targets: ['rat-1'] }), 'not-now');
+    t.ok(begin(prayer));
+    const first = t.state.casting!.castingId;
+    expect(t.state.casting?.minutes).toBe(10);
+    expect(t.session.projectFor('guest').extendedBooks).toEqual([]);
+    t.rejected(begin(mending), 'not-now');
+    t.ok(finish(false));
+    t.ok(begin(mending));
+    t.rejected(finish(true, first), 'not-now');
+    expect(t.state.casting?.minutes).toBe(1);
+    t.ok(finish());
+    expect(JSON.stringify(t.state.transcript.at(-1))).toContain('my cloak');
+    t.ok(begin(prayer));
+    const interrupted = t.state.casting!.castingId;
+    startFight(t);
+    expect(t.state.casting).toBeUndefined();
+    t.rejected(finish(true, interrupted), 'not-now');
+    t.rejected(begin(mending), 'not-now');
+    expect(t.state.creatures[id]?.expended?.spellSlots['2']).toBeUndefined();
+  });
+  it('pays once, heals both, restores Short Rest uses and remembers recipients on reload', () => {
+    const { t, begin, finish, bundle } = setup();
+    for (const characterId of prayer.targets)
+      t.ok(
+        t.player(PLAYER_OF[characterId]!, {
+          type: 'CorrectCharacterResource',
+          payload: { characterId, resource: { kind: 'hit-points' }, expended: 9 },
+        }),
+      );
+    t.ok(
+      t.player('guest', {
+        type: 'CorrectCharacterResource',
+        payload: {
+          characterId: 'hero-2',
+          resource: { kind: 'uses', resourceId: 'second-wind' },
+          expended: 2,
+        },
+      }),
+    );
+    t.ok(begin(prayer));
+    const castingId = t.state.casting!.castingId;
+    t.ok(finish());
+    t.rejected(finish(true, castingId), 'not-now');
+    t.rejected(begin(prayer), 'not-now');
+    expect(t.state.creatures[id]?.expended?.spellSlots['2']).toBe(1);
+    expect(t.state.creatures['hero-2']?.expended?.uses['second-wind']).toBe(1);
+    for (const characterId of prayer.targets)
+      expect(t.state.creatures[characterId]?.expended?.hitPointsLost).toBeLessThan(9);
+    const restored = restoreSession(JSON.parse(JSON.stringify(createSaveFile(t.session))), bundle);
+    expect(restored.ok && restored.session.getState().creatures).toEqual(t.state.creatures);
+  });
+  it('uses Magic Initiate and the material on a nonritual familiar, and no slot', () => {
+    const { t, begin, finish } = setup('wizard', true);
+    t.ok(begin({ ...summon, ritual: false }));
+    expect(t.state.casting?.minutes).toBe(60);
+    t.ok(finish());
+    expect(t.state.creatures[id]?.incenseSpent).toBe(1);
+    expect(t.state.creatures[id]?.spentInitiate).toHaveLength(1);
+    expect(t.state.creatures[id]?.expended?.spellSlots['1']).toBeUndefined();
+  });
+  it('requires an actual consumed material even for rituals and keeps a single familiar', () => {
+    const missing = setup('wizard');
+    missing.t.rejected(missing.begin(summon), 'not-now');
+    const { t, begin, finish } = setup('wizard', true);
+    t.ok(begin(summon));
+    expect(t.state.casting?.minutes).toBe(70);
+    t.ok(finish(false));
+    t.ok(begin(summon));
+    t.ok(finish());
+    expect(t.state.creatures[id]).toMatchObject({ familiar: summon.familiar, incenseSpent: 1 });
+    expect(t.state.creatures[id]?.spentInitiate).toBeUndefined();
+    t.rejected(begin(summon), 'not-now');
   });
 });

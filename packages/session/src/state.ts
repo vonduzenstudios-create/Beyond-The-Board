@@ -1,5 +1,7 @@
 import { ContentIdSchema, PositionSchema, RngStateSchema, RuntimeIdSchema } from '@btb/core';
 import {
+  FamiliarSchema,
+  PendingCastingSchema,
   AdjudicationIdSchema,
   AdjudicationStageSchema,
   AdjudicationStatusSchema,
@@ -75,6 +77,9 @@ export const CreatureRecordSchema = z.object({
   expended: ExpendedResourcesSchema.optional(),
   aid: z.number().int().positive().optional(),
   mageArmor: z.boolean().optional(),
+  incenseSpent: z.number().int().nonnegative().optional(),
+  familiar: FamiliarSchema.optional(),
+  prayerReceived: z.boolean().optional(),
   holyWaterSpent: z.number().int().nonnegative().optional(),
   spentInitiate: z.array(z.string()).optional(),
 });
@@ -353,7 +358,11 @@ export function effectsAtTurn(encounter: EncounterRecord, id: string, round: num
   return encounter.effects?.filter((effect) => {
     const source = order.indexOf(effect.creatureId);
     if (source < 0) return false;
-    if (['shield-auto', 'grapple', 'prone', 'hidden'].includes(effect.kind)) return true;
+    if (
+      ['shield-auto', 'grapple', 'prone', 'hidden'].includes(effect.kind) ||
+      (!effect.duration && ['blinded', 'deafened', 'paralyzed', 'poisoned'].includes(effect.kind))
+    )
+      return true;
     if (effect.kind === 'aim') return false;
     if (effect.kind === 'reaction' || effect.kind === 'shield' || effect.kind === 'command') {
       // Unlike an action, a reaction may have been spent before its owner's
@@ -390,6 +399,7 @@ export const SessionStateSchema = z.object({
   sessionId: RuntimeIdSchema,
   adventureId: ContentIdSchema,
   /** Sequence number of the last committed event. */
+  casting: PendingCastingSchema.optional(),
   lastSeq: z.number().int().nonnegative(),
   gameMasterId: ContentIdSchema.nullable(),
   campaignOverrides: CampaignSettingOverridesSchema,

@@ -186,6 +186,7 @@ export function tactics(
           !c.fled &&
           enemy &&
           isConscious(world, enemy) &&
+          !effectOn(state, enemy.entityId, 'blinded') &&
           clearPath(world, state, enemy, actor)
         );
       })

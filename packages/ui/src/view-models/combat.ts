@@ -1,7 +1,9 @@
 import type {
   AttackOption,
+  ExtendedChoice,
   CreatureView,
   Command,
+  CommandOf,
   CombatDice,
   CombatSpell,
   EncounterOutcome,
@@ -10,6 +12,7 @@ import type {
   PlayerView,
   TranscriptItem,
 } from '@btb/protocol';
+import { extendedOrder } from './extended';
 import { computed, signal, type ReadonlySignal } from '@preact/signals-core';
 import { UNITS_PER_CELL } from '@btb/core';
 import { SkillSchema, skillName, footprintCells } from '@btb/rules';
@@ -42,7 +45,16 @@ export interface CombatOrder {
   /** Missing when the player must choose a target or wait. Never send a guess. */
   readonly command?: Extract<
     CommandInput,
-    { type: 'CombatAttack' | 'CombatAction' | 'CombatDash' | 'EndTurn' | 'StartEncounter' }
+    {
+      type:
+        | 'CombatAttack'
+        | 'CombatAction'
+        | 'CombatDash'
+        | 'EndTurn'
+        | 'StartEncounter'
+        | 'BeginCasting'
+        | 'FinishCasting';
+    }
   >;
 }
 
@@ -173,7 +185,7 @@ function specialOrder(
       ? send('escape', { detail: escape[1] })
       : wait('Choose Athletics or Acrobatics to escape.');
   const tactic = /^(?:use (?:the )?)?(search|study|utilize|influence)(?: action)?(?: (.+))?$/.exec(
-    line,
+    /^(?:listen for|look for|watch for) [^?]+$/.test(line) ? 'search ' + line : line,
   );
   const utility =
     /^(?:cast|use) (?:my )?(mage hand|minor illusion|thaumaturgy|light)(?: (.+))?$/.exec(line);
@@ -328,6 +340,10 @@ function actionOrder(
     guidance &&
     SkillSchema.options.find((s) => skillName(s).toLowerCase() === (guidance[1] ?? guidance[3]));
   if (guidance && skill && !(guidance[1] && guidance[3])) line = 'cast guidance on ' + guidance[2];
+  line = line.replace(
+    /^(?:cast|casting|use) lesser restoration (?:on|at) (.+?) (?:for|to end|to cure) (blinded|deafened|paralyzed|poisoned)( at level [2-9])?$/,
+    'cast lesser restoration $2 on $1$3',
+  );
   const cure =
     /^(?:cast|casting|use) lesser restoration (?:to end )?(blinded|deafened|paralyzed|poisoned) (?:on|at) /.exec(
       line,
@@ -529,7 +545,20 @@ export function combatOrder(
     )
     .replace(/^i(?:'ll| will| want to| am going to|'m going to)? /, '');
   const fight = view.encounter;
+  if (!fight) {
+    const cast = extendedOrder(line, view);
+    if (cast) return cast;
+  }
   if (fight) {
+    if (
+      fight.turn?.yours &&
+      fight.turn.paralyzed &&
+      !/^end (?:my |the )?turn$/.test(line) &&
+      /^(?:cast|use|attack|shoot|dash|help|ready|search|study|influence|grapple|shove|dodge|disengage)\b/.test(
+        line,
+      )
+    )
+      return { kind: 'combat', label: 'Paralyzed. You can only end your turn.' };
     const special = specialOrder(line, view, fight, selected);
     if (special) return special;
   }
@@ -815,6 +844,13 @@ export interface CombatModel {
   readonly act: (command: Extract<CommandInput, { type: 'CombatAction' }>) => void;
   readonly dash: () => void;
   readonly endTurn: () => void;
+  readonly beginCasting: (characterId: string, seq: number, choice: ExtendedChoice) => void;
+  readonly finishCasting: (characterId: string, castingId: number, complete: boolean) => void;
+  readonly setCondition: (
+    targetId: string,
+    condition: CommandOf<'SetCombatCondition'>['payload']['condition'],
+    active: boolean,
+  ) => void;
   readonly stop: () => void;
 }
 
@@ -992,6 +1028,20 @@ export function createCombatModel(deps: {
       const characterId = yourTurn.value;
       const turnId = encounter.value?.turn?.turnId;
       if (characterId && turnId) deps.submit({ type: 'EndTurn', payload: { characterId, turnId } });
+    },
+    beginCasting(characterId, seq, choice) {
+      deps.submit({ type: 'BeginCasting', payload: { characterId, seq, choice } });
+    },
+    finishCasting(characterId, castingId, complete) {
+      deps.submit({ type: 'FinishCasting', payload: { characterId, castingId, complete } });
+    },
+    setCondition(targetId, condition, active) {
+      const turnId = encounter.value?.turn?.turnId;
+      if (turnId)
+        deps.submit({
+          type: 'SetCombatCondition',
+          payload: { turnId, targetId, condition, active },
+        });
     },
     stop() {
       const current = encounter.value;

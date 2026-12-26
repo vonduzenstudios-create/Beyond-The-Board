@@ -170,7 +170,11 @@ export function CombatPanel({
         {yourTurn && (
           <p class="combat__status" role="status" aria-live="polite">
             <strong>{turn?.movementLeftFeet} ft left</strong> ·{' '}
-            {turn?.actionUsed ? 'Action spent' : 'Action ready'}
+            {turn?.paralyzed
+              ? 'Paralyzed · unable to act'
+              : turn?.actionUsed
+                ? 'Action spent'
+                : 'Action ready'}
             {turn?.bonusUsed ? ' · Bonus spent' : ''}
             {turn?.concentration && ' · Concentrating on ' + turn.concentration}
             {turn?.aimed && ' · Steady Aim'}
@@ -241,26 +245,30 @@ export function CombatPanel({
                             : actionKind}
                     </button>
                   )}
-                {yourTurn && !actionOrder && row.side === 'foes' && row.status === 'fighting' && (
-                  <button
-                    type="button"
-                    class="chip chip--target"
-                    disabled={!canAttack || !!mismatch || !weapon}
-                    title={problem ?? weapon?.name}
-                    aria-label={
-                      'Attack ' +
-                      row.name +
-                      ' in slot ' +
-                      (index + 1) +
-                      ' with ' +
-                      (weapon?.name ?? 'weapon') +
-                      (problem ? ' · Out of reach' : '')
-                    }
-                    onClick={() => play.attackFoe(row.creatureId)}
-                  >
-                    {problem ? 'Too far' : 'Attack'}
-                  </button>
-                )}
+                {yourTurn &&
+                  !turn?.paralyzed &&
+                  !actionOrder &&
+                  row.side === 'foes' &&
+                  row.status === 'fighting' && (
+                    <button
+                      type="button"
+                      class="chip chip--target"
+                      disabled={!canAttack || !!mismatch || !weapon}
+                      title={problem ?? weapon?.name}
+                      aria-label={
+                        'Attack ' +
+                        row.name +
+                        ' in slot ' +
+                        (index + 1) +
+                        ' with ' +
+                        (weapon?.name ?? 'weapon') +
+                        (problem ? ' · Out of reach' : '')
+                      }
+                      onClick={() => play.attackFoe(row.creatureId)}
+                    >
+                      {problem ? 'Too far' : 'Attack'}
+                    </button>
+                  )}
                 {!!row.conditions?.length && (
                   <span class="combat__conditions">{row.conditions.join(' · ')}</span>
                 )}
@@ -269,7 +277,12 @@ export function CombatPanel({
           })}
         </ol>
       </section>
-      {yourTurn && (
+      {yourTurn && turn?.paralyzed && (
+        <button type="button" class="button button--small" onClick={combat.endTurn}>
+          End turn
+        </button>
+      )}
+      {yourTurn && !turn?.paralyzed && (
         <div class="combat__turn">
           {canAttack && encounter.attacks.length > 0 && (
             <div class="play__chips" role="radiogroup" aria-label="Attack with">
@@ -557,6 +570,7 @@ export function CombatPanel({
       {combat.isHost.value && (
         <details class="combat__footer">
           <summary>Combat rules &amp; host controls</summary>
+          {turn && !encounter.roll && <ConditionEditor combat={combat} key={turn.turnId} />}
           <p class="combat__rules">
             Use the Spellbook for attacks and available spells. Leaving melee reach can provoke an
             Opportunity Attack. Disengage to move safely. Death saves are not supported yet.
@@ -571,5 +585,52 @@ export function CombatPanel({
         </details>
       )}
     </>
+  );
+}
+
+function ConditionEditor({ combat }: { combat: CombatModel }) {
+  const [id, select] = useState('');
+  const rows = combat.rows.value;
+  const row = rows.find((r) => r.creatureId === id && r.status === 'fighting');
+  return (
+    <details>
+      <summary>Correct a condition</summary>
+      <p>
+        Use for a table ruling. Conditions last until removed or combat ends. Paralysis immediately
+        breaks concentration and releases held grapples.
+      </p>
+      <select
+        aria-label="Condition target"
+        value={row?.creatureId ?? ''}
+        onChange={(e) => select(e.currentTarget.value)}
+      >
+        <option value="">Choose a combatant</option>
+        {rows.map(
+          (r, i) =>
+            r.status === 'fighting' && (
+              <option value={r.creatureId}>
+                {r.name} · {i + 1}
+              </option>
+            ),
+        )}
+      </select>
+      {row && (
+        <div class="play__chips">
+          {(['blinded', 'deafened', 'paralyzed', 'poisoned'] as const).map((kind) => {
+            const active = !!row.conditions?.includes(kind);
+            return (
+              <button
+                type="button"
+                class="chip"
+                onClick={() => combat.setCondition(id, kind, !active)}
+              >
+                {active ? 'Remove ' : 'Apply '}
+                {kind}
+              </button>
+            );
+          })}
+        </div>
+      )}
+    </details>
   );
 }

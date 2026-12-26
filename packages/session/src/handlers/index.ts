@@ -1,4 +1,5 @@
 import type { Command, CommandType } from '@btb/protocol';
+import { beginCasting, finishCasting } from './extended';
 import { changeCampaignSettings } from './change-campaign-settings';
 import { correctCharacterResource } from './character-resources';
 import { chooseCharacter } from './choose-character';
@@ -7,6 +8,7 @@ import {
   combatAttack,
   combatAction,
   combatDash,
+  setCombatCondition,
   endEncounter,
   endTurn,
   rollCombat,
@@ -82,6 +84,9 @@ const COMMANDS: { readonly [T in CommandType]: CommandDefinition<T> } = {
   CombatAction: combatAction,
   EndTurn: endTurn,
   RollCombat: rollCombat,
+  BeginCasting: beginCasting,
+  FinishCasting: finishCasting,
+  SetCombatCondition: setCombatCondition,
   EndEncounter: endEncounter,
   AutoRollCombat: autoRollCombat,
 };

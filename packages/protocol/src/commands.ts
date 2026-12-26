@@ -1,3 +1,4 @@
+import { ExtendedChoiceSchema } from './extended';
 import { ContentIdSchema, RuntimeIdSchema } from '@btb/core';
 import {
   ActionPurposeSchema,
@@ -392,6 +393,32 @@ export const CombatDashCommandSchema = command(
   z.object({ characterId: ContentIdSchema, turnId: CombatTurnIdSchema }),
 );
 
+export const BeginCastingCommandSchema = command(
+  'BeginCasting',
+  z.object({
+    characterId: ContentIdSchema,
+    seq: z.number().int().nonnegative(),
+    choice: ExtendedChoiceSchema,
+  }),
+);
+export const FinishCastingCommandSchema = command(
+  'FinishCasting',
+  z.object({
+    characterId: ContentIdSchema,
+    castingId: z.number().int().positive(),
+    complete: z.boolean(),
+  }),
+);
+export const SetCombatConditionCommandSchema = command(
+  'SetCombatCondition',
+  z.object({
+    turnId: CombatTurnIdSchema,
+    targetId: ContentIdSchema,
+    condition: z.enum(['blinded', 'deafened', 'paralyzed', 'poisoned']),
+    active: z.boolean(),
+  }),
+);
+
 export const EndTurnCommandSchema = command(
   'EndTurn',
   z.object({ characterId: ContentIdSchema, turnId: CombatTurnIdSchema }),
@@ -451,6 +478,9 @@ export const CommandSchema = z.discriminatedUnion('type', [
   CombatAttackCommandSchema,
   CombatDashCommandSchema,
   CombatActionCommandSchema,
+  BeginCastingCommandSchema,
+  FinishCastingCommandSchema,
+  SetCombatConditionCommandSchema,
   EndTurnCommandSchema,
   RollCombatCommandSchema,
   EndEncounterCommandSchema,

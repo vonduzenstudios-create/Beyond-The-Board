@@ -1,6 +1,7 @@
 import {
   addressedListeners,
   isCombatQuestion,
+  isExtendedQuestion,
   isLeadQuestion,
   isSurroundingsQuestion,
   splitRoomRequest,
@@ -517,7 +518,7 @@ export function suggestIntent(
     .trim();
   const details = roomRequestDetails(lower);
   if (!view.encounter && isLeadQuestion(lower)) return { intentType: 'improvise', targetIds: [] };
-  if (view.encounter && isCombatQuestion(lower)) {
+  if (view.encounter ? isCombatQuestion(lower) : isExtendedQuestion(lower)) {
     const listeners = addressedListeners(
       lower,
       targetsIn(view).filter((t) => t.kind === 'creature'),

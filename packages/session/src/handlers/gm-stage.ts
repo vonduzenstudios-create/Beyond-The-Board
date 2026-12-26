@@ -1,5 +1,5 @@
 import { payTactic } from './tactical-ruling';
-import { guidedCheck } from '../combat-tools';
+import { guidedCheck, effectOn } from '../combat-tools';
 import { checkStakes } from '../adjudication/stakes';
 import { npcTopic } from '@btb/content';
 import {
@@ -1204,7 +1204,7 @@ export const resolveParticipation: CommandDefinition<'ResolveParticipation'> = {
     // Down means down, and talking is not acting in a fight (ADR 0035): for the actor and for the
     // one answering alike.
     const answering = state.creatures[characterId];
-    if (!answering || !isConscious(world, answering)) {
+    if (!answering || !isConscious(world, answering) || effectOn(state, characterId, 'paralyzed')) {
       return reject('precondition-failed', `${characterId} cannot act.`);
     }
     const fight = fightRulingProblem(state, [record.actorId, characterId], undefined, consequences);

@@ -284,6 +284,7 @@ export const EncounterViewSchema = z.object({
       shieldAuto: z.boolean().optional(),
       grappling: z.boolean().optional(),
       speedFeet: z.number().int().nonnegative().optional(),
+      paralyzed: z.boolean().optional(),
       canEscape: z.boolean().optional(),
       canAim: z.boolean().optional(),
       secondWind: z.number().int().optional(),
@@ -304,7 +305,9 @@ export const EncounterViewSchema = z.object({
 });
 export type EncounterView = z.infer<typeof EncounterViewSchema>;
 
+import { ExtendedBookSchema } from './extended';
 export const PlayerViewSchema = z.object({
+  extendedBooks: z.array(ExtendedBookSchema).optional(),
   /** Sequence number of the last event reflected in this view. */
   seq: z.number().int().nonnegative(),
   sessionId: RuntimeIdSchema,

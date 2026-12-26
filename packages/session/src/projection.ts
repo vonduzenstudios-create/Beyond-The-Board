@@ -1,3 +1,4 @@
+import { extendedBook } from './handlers/extended';
 import { spellChoices } from './combat-choices';
 import { armorClassOf, effectOn } from './combat-tools';
 import { footprintCells, isBloodied } from '@btb/rules';
@@ -253,6 +254,13 @@ export function projectForPlayer(
     .map(({ from, via, label }) => ({ from, via, label }));
   return {
     seq: state.lastSeq,
+    ...(!state.encounter
+      ? {
+          extendedBooks: Object.values(state.creatures)
+            .filter((c) => c.controlledBy === playerId && c.locationId === locationId)
+            .flatMap((c) => extendedBook(world, state, c) ?? []),
+        }
+      : {}),
     sessionId: state.sessionId,
     adventureId: state.adventureId,
     you: summarize(player),
@@ -338,8 +346,9 @@ export function encounterView(
   const turn = encounter.turn;
   const controls = (id: string) => state.creatures[id]?.controlledBy === playerId;
   const turnCreature = turn ? state.creatures[turn.creatureId] : undefined;
+  const paralyzed = !!turn && !!effectOn(state, turn.creatureId, 'paralyzed');
   const loadout =
-    turnCreature && controls(turnCreature.entityId)
+    turnCreature && !paralyzed && controls(turnCreature.entityId)
       ? combatLoadout(world, turnCreature)
       : undefined;
   // A foe out of the party's sight is left out, and so is its turn (ADR 0035).
@@ -394,7 +403,8 @@ export function encounterView(
         ? {
             turnId: turn.turnId,
             creatureId: turn.creatureId,
-            movementLeftFeet: turn.movementLeftFeet,
+            movementLeftFeet: paralyzed ? 0 : turn.movementLeftFeet,
+            ...(paralyzed ? { paralyzed: true, speedFeet: 0 } : {}),
             ...(turnCreature && loadout
               ? {
                   speedFeet: combatSpeed(world, state, turnCreature),
@@ -438,7 +448,7 @@ export function encounterView(
         }
       : {}),
     attacks:
-      turnCreature && controls(turnCreature.entityId)
+      turnCreature && !paralyzed && controls(turnCreature.entityId)
         ? attackOptions(world, turnCreature).map((option) => {
             const weapon = findAttack(world, turnCreature, option.attackId)!;
             const offhand = lightAttack(world, state, turnCreature, weapon);

@@ -96,6 +96,10 @@ const topics: readonly [RegExp, string, string?][] = [
     'More actions lets you describe an attempt. Choose a visible target for Influence or a nearby object for Utilize. Spend an action when the check or ruling is committed.',
   ],
   [
+    combatTerms.conditions,
+    'Blinded and Deafened automatically fail checks requiring the missing sense. Blinded imposes Disadvantage on attacks and grants Advantage against you. Poisoned imposes Disadvantage on attacks and ability checks, not saves. Paralyzed prevents acting, reacting, speaking and moving, ends concentration, fails Strength and Dexterity saves, grants Advantage against you and makes hits from within 5 ft critical. Lesser Restoration ends one of these conditions by touch with a Bonus Action and a spell slot.',
+  ],
+  [
     combatTerms.support,
     'Guidance adds one d4 to checks using a chosen skill while concentrating. Lesser Restoration ends one of Blinded, Deafened, Paralyzed or Poisoned. Protection from Evil and Good consumes Holy Water worth at least 25 GP.',
     'Use only the available spells and legal targets. Explain a missing requirement if listed.',

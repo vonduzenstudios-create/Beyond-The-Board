@@ -30,6 +30,14 @@ export function guidedCheck(
   skill: Skill | undefined,
   request: DiceRequest,
 ): DiceRequest {
+  if (effectOn(state, actorId, 'poisoned')) {
+    const edges: RollEdge[] = [
+      ...(request.edges ?? []),
+      { effect: 'disadvantage', label: 'Poisoned', provenance: 'srd-5.2.1' },
+    ];
+    const base = attackRequest([], edges);
+    request = { ...request, edges, terms: [base.terms[0]!, ...request.terms.slice(1)] };
+  }
   if (
     !skill ||
     !state.encounter?.effects?.some(
@@ -113,6 +121,11 @@ export function save(
   dc: number,
   events: PendingEvent[],
 ) {
+  if (
+    (ability === 'strength' || ability === 'dexterity') &&
+    effectOn(state, target.entityId, 'paralyzed')
+  )
+    return { total: 'automatic failure (Paralyzed)', success: false };
   const edges: RollEdge[] = [];
   if (
     ability === 'dexterity' &&

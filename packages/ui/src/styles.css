@@ -1637,3 +1637,24 @@ summary:focus-visible {
   color: inherit;
   background: transparent;
 }
+.extended-spell {
+  padding-block: 0.45rem;
+  border-block-start: 1px solid var(--line);
+}
+.extended-spell summary {
+  cursor: pointer;
+  color: var(--accent);
+}
+.extended-spell label {
+  display: block;
+  margin-block: 0.4rem;
+}
+.extended-spell input:not([type='checkbox']),
+.extended-spell select {
+  max-width: 100%;
+  background: var(--surface, #21180f);
+  color: inherit;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  padding: 0.3rem;
+}

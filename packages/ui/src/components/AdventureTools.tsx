@@ -1,5 +1,6 @@
 import { combatSpellRule, SkillSchema, skillName } from '@btb/rules';
 import type { PlayerView, CombatSpell } from '@btb/protocol';
+import { ExtendedSpells } from './ExtendedSpells';
 import { useEffect, useState } from 'preact/hooks';
 import { signed, type CharacterSheet } from '../view-models/character';
 import {
@@ -47,6 +48,7 @@ export function AdventureTools({ view, play, character, handouts, combat }: Prop
   const [search, setSearch] = useState('');
   const details = character?.details;
   const actor = play.actorId.value;
+  const book = view.extendedBooks?.find((b) => b.characterId === actor);
   const tracker = play.tracker.value;
   const here = currentRegion(view, actor);
   const carried = view.objects.filter((o) => actor && o.carriedBy === actor);
@@ -172,6 +174,9 @@ export function AdventureTools({ view, play, character, handouts, combat }: Prop
               </section>
             )}
           {tab === 'Spellbook' && combat && <AttackBook combat={combat} close={() => setTab('')} />}
+          {tab === 'Spells' && combat && book && (
+            <ExtendedSpells book={book} combat={combat} view={view} key={book.characterId} />
+          )}
           {(tab === 'Spells' || tab === 'Spellbook') && !!details?.spellcasting.length && (
             <>
               <h3>Spell slots</h3>
@@ -181,7 +186,7 @@ export function AdventureTools({ view, play, character, handouts, combat }: Prop
               <p>
                 {fighting
                   ? 'Your full spell list is below. Only combat spells above can be cast here.'
-                  : 'Draft a spell, add a target, then send it to the GM. Record any slot spent after the ruling.'}
+                  : 'Use extended casting above when available. For other spells, draft a request and record any slot spent after the ruling.'}
               </p>
               {details?.spellcasting.map((s) => (
                 <div key={s.label}>
@@ -197,7 +202,9 @@ export function AdventureTools({ view, play, character, handouts, combat }: Prop
                           {spell.alwaysPrepared ? ' · Always prepared' : ''}
                         </small>
                       </span>
-                      {!fighting && draft('Draft', 'I cast ' + spell.name + ' ')}
+                      {!fighting &&
+                        !book?.spells.some((s) => s.name === spell.name) &&
+                        draft('Draft', 'I cast ' + spell.name + ' ')}
                     </div>
                   ))}
                   {s.spellbook?.length ? (

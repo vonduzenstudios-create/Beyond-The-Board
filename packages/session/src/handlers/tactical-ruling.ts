@@ -2,11 +2,11 @@ import type { CombatChoice, CommandOf } from '@btb/protocol';
 import type { IntentType } from '@btb/rules';
 import { objectCellsNow, pathFeet } from '../access';
 import { targetVisible } from '../adjudication/common';
-import { activity } from '../combat-tools';
+import { activity, effectOn } from '../combat-tools';
 import { creatureFootprint, currentMap } from '../knowledge';
 import type { AdjudicationRecord, CreatureRecord, SessionState } from '../state';
 import { declare } from './intent';
-import { reject, type HandlerContext, type PendingEvent } from './types';
+import { accept, reject, type HandlerContext, type PendingEvent } from './types';
 
 /** SRD 5.2.1 Actions. The GM may request a check or rule without one.
  * Attention reserves the turn. Only a committed check or accepted ruling pays. */
@@ -32,6 +32,21 @@ export function tacticalRuling(
   const text = p.detail?.trim();
   if (!text || p.targets || p.destination || p.repeat)
     return reject('not-now', 'Describe one action and what you want to accomplish.');
+  if (choice === 'search' && !targetId) {
+    const missing =
+      effectOn(state, actorId, 'deafened') && /^(?:i )?(?:listen|try to hear)\b/i.test(text)
+        ? 'hearing'
+        : effectOn(state, actorId, 'blinded') &&
+            /^(?:i )?(?:look for|read|watch|try to see)\b/i.test(text)
+          ? 'sight'
+          : undefined;
+    if (missing)
+      return accept(
+        activity(state, actorId, 'fails a Search requiring ' + missing + ' (no roll)', {
+          cost: 'action',
+        }),
+      );
+  }
   if (targetId && !targetVisible(world, state, targetId))
     return reject('unknown-target', 'Choose a visible target.');
   if (

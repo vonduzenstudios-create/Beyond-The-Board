@@ -358,8 +358,15 @@ describe('the content catalog matches SRD 5.2.1', () => {
       expect(item?.kind, row.name).toBe(row.name.endsWith('Pack') ? 'pack' : 'gear');
     }
     expect([...items.values()].filter((i) => i.kind === 'gear' || i.kind === 'pack')).toHaveLength(
-      rows.length,
+      rows.length + 1,
     );
+    // Additional spell component (Find Familiar). No listed weight.
+    expect(items.get('incense')).toMatchObject({
+      kind: 'gear',
+      costCp: 1000,
+      weightLb: 0,
+      provenance: 'srd-5.2.1',
+    });
   });
 
   it('gives each pack the contents its description lists', () => {
@@ -373,13 +380,13 @@ describe('the content catalog matches SRD 5.2.1', () => {
     }
   });
 
-  it('loads 12 armours, the Shield, 68 gear, 7 packs, 38 weapons, 5 ammunition, 37 tools, 12 foci (with the spellbook)', () => {
+  it('loads 12 armours, the Shield, 68 gear plus incense, 7 packs, 38 weapons, 5 ammunition, 37 tools, 12 foci (with the spellbook)', () => {
     const counts: Record<string, number> = {};
     for (const item of items.values()) counts[item.kind] = (counts[item.kind] ?? 0) + 1;
     expect(counts).toEqual({
       armor: 12,
       shield: 1,
-      gear: 68,
+      gear: 69,
       pack: 7,
       weapon: 38,
       ammunition: 5,

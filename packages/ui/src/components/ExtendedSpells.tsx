@@ -1,0 +1,228 @@
+import {
+  FamiliarSchema,
+  type ExtendedBook,
+  type ExtendedChoice,
+  type PlayerView,
+} from '@btb/protocol';
+import { useState } from 'preact/hooks';
+import type { CombatModel } from '../view-models/combat';
+
+export function ExtendedSpells({
+  book,
+  view,
+  combat,
+}: {
+  book: ExtendedBook;
+  view: PlayerView;
+  combat: CombatModel;
+}) {
+  const { pending, characterId, familiar } = book;
+  const [targets, select] = useState<string[]>([]);
+  const [repair, describe] = useState('');
+  const [inches, size] = useState('1');
+  const [slot, setSlot] = useState(0);
+  const [ritual, setRitual] = useState(true);
+  const [form, setForm] = useState('owl');
+  const [spirit, setSpirit] = useState('fey');
+  const name = (id: string) => view.creatures.find((c) => c.entityId === id)?.name ?? 'Ally';
+  const start = (choice: ExtendedChoice) => combat.beginCasting(characterId, view.seq, choice);
+  const label = book.spells.find((s) => s.id === pending?.choice.spellId)?.name;
+  return (
+    <section class="extended-spells" aria-label="Extended casting">
+      <h3>Extended casting</h3>
+      {familiar && (
+        <p>
+          Familiar · {familiar.spirit} {familiar.form}
+        </p>
+      )}
+      {pending ? (
+        <div role="status">
+          <strong>
+            {label} · {pending.minutes} min
+          </strong>
+          <p>
+            {pending.choice.spellId === 'prayer-of-healing'
+              ? 'Level ' +
+                pending.choice.level +
+                ' · ' +
+                pending.choice.targets.map(name).join(', ')
+              : pending.choice.spellId === 'mending'
+                ? pending.choice.repair + ' · ' + pending.choice.inches + ' in.'
+                : pending.choice.familiar.spirit + ' ' + pending.choice.familiar.form}
+          </p>
+          <p>
+            Confirm only if the full time has passed uninterrupted at the table. Moving, starting
+            another scene action, correcting resources or entering combat interrupts casting.
+            {pending.choice.spellId === 'prayer-of-healing' &&
+              ' Finishing spends the slot automatically.'}
+          </p>
+          <div class="play__chips">
+            <button
+              type="button"
+              class="button button--small"
+              onClick={() => combat.finishCasting(characterId, pending.castingId, true)}
+            >
+              Finish {label}
+            </button>
+            <button
+              type="button"
+              class="chip"
+              onClick={() => combat.finishCasting(characterId, pending.castingId, false)}
+            >
+              Cancel casting
+            </button>
+          </div>
+        </div>
+      ) : (
+        <>
+          <p>
+            Choose a spell between fights. Concentrate for its casting time, then confirm or cancel
+            here. Costs apply on completion.
+          </p>
+          {book.spells.map((s) => {
+            const level = s.slots.includes(slot) ? slot : (s.slots[0] ?? 2);
+            const selected = targets.filter((id) => s.targets?.includes(id));
+            const summon = FamiliarSchema.parse({ form, spirit });
+            return (
+              <details key={s.source + s.id} class="extended-spell">
+                <summary>
+                  {s.name} · {s.summary}
+                </summary>
+                {s.unavailable ? (
+                  <p>{s.unavailable}</p>
+                ) : s.id === 'prayer-of-healing' ? (
+                  <>
+                    <p>
+                      Up to five allies who stay within 30 ft gain Short Rest recovery and {level}d8
+                      healing. Once per recipient until a Long Rest.
+                    </p>
+                    <label>
+                      Spell slot{' '}
+                      <select
+                        value={level}
+                        onChange={(e) => setSlot(Number(e.currentTarget.value))}
+                      >
+                        {s.slots.map((l) => (
+                          <option value={l}>Level {l}</option>
+                        ))}
+                      </select>
+                    </label>
+                    {s.targets?.map((id) => (
+                      <label key={id}>
+                        <input
+                          type="checkbox"
+                          checked={selected.includes(id)}
+                          disabled={selected.length >= 5 && !selected.includes(id)}
+                          onChange={(e) =>
+                            select(
+                              e.currentTarget.checked
+                                ? [...selected, id]
+                                : selected.filter((t) => t !== id),
+                            )
+                          }
+                        />{' '}
+                        {name(id)}
+                        {id === characterId ? ' (you)' : ''}
+                      </label>
+                    ))}
+                    <button
+                      type="button"
+                      class="chip"
+                      disabled={!selected.length}
+                      onClick={() =>
+                        start({ spellId: 'prayer-of-healing', targets: selected, level })
+                      }
+                    >
+                      Begin Prayer of Healing
+                    </button>
+                  </>
+                ) : s.id === 'mending' ? (
+                  <>
+                    <p>
+                      Touch an object with a single break or tear no larger than a foot. Physical
+                      repair only. Does not restore magic or change map objects.
+                    </p>
+                    <label>
+                      Object to mend{' '}
+                      <input
+                        maxLength={100}
+                        placeholder="My torn cloak"
+                        value={repair}
+                        onInput={(e) => describe(e.currentTarget.value)}
+                      />
+                    </label>
+                    <label>
+                      Break length in inches{' '}
+                      <input
+                        type="number"
+                        min={1}
+                        max={12}
+                        value={inches}
+                        onInput={(e) => size(e.currentTarget.value)}
+                      />
+                    </label>
+                    <button
+                      type="button"
+                      class="chip"
+                      disabled={
+                        !repair.trim() ||
+                        !Number.isInteger(Number(inches)) ||
+                        Number(inches) < 1 ||
+                        Number(inches) > 12
+                      }
+                      onClick={() =>
+                        start({ spellId: 'mending', repair: repair.trim(), inches: Number(inches) })
+                      }
+                    >
+                      Begin Mending
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    <p>
+                      Consumes 10 GP of incense. Records one familiar for roleplay. No separate
+                      miniature or turn.
+                    </p>
+                    <label>
+                      Form{' '}
+                      <select value={form} onChange={(e) => setForm(e.currentTarget.value)}>
+                        {FamiliarSchema.shape.form.options.map((f) => (
+                          <option>{f}</option>
+                        ))}
+                      </select>
+                    </label>
+                    <label>
+                      Spirit{' '}
+                      <select value={spirit} onChange={(e) => setSpirit(e.currentTarget.value)}>
+                        {FamiliarSchema.shape.spirit.options.map((f) => (
+                          <option>{f}</option>
+                        ))}
+                      </select>
+                    </label>
+                    <label>
+                      <input
+                        type="checkbox"
+                        checked={ritual}
+                        onChange={(e) => setRitual(e.currentTarget.checked)}
+                      />{' '}
+                      Ritual · 70 min · no slot
+                    </label>
+                    <button
+                      type="button"
+                      class="chip"
+                      disabled={!ritual && !s.slots.includes(1)}
+                      onClick={() => start({ spellId: 'find-familiar', ritual, familiar: summon })}
+                    >
+                      Begin Find Familiar
+                      {ritual ? '' : s.freeInitiate ? ' · Magic Initiate' : ' · Level 1'}
+                    </button>
+                  </>
+                )}
+              </details>
+            );
+          })}
+        </>
+      )}
+    </section>
+  );
+}
