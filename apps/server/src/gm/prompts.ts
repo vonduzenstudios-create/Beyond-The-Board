@@ -327,6 +327,23 @@ function currentTurn(facts: object, intent: object): string {
   return JSON.stringify({ ...facts, intent });
 }
 
+/** SRD 5.2.1 pp. 22, 187. A pool can be nonempty long before it can be spent. */
+function hitDieSpendingBlock(
+  inCombat: boolean,
+  camp: NonNullable<NarrationContext['scene']['casting']>['camp'],
+): string | undefined {
+  if (inCombat) return 'No spending in combat. You cannot rest now.';
+  const recovery = camp?.recovery;
+  if (!recovery) return 'Cannot rest now.';
+  if (!recovery.missing) return 'No spending, already at full HP.';
+  if (!recovery.dice.some((d) => d.left)) return 'No dice left. Finish a Long Rest to regain them.';
+  if (recovery.short === 'resting')
+    return 'The hour is still in progress. Wait for it to end and confirm with Finish Short Rest.';
+  if (camp.pending) return 'No spending during this Long Rest.';
+  if (recovery.short !== 'spending') return 'First begin and finish a Short Rest.';
+  return undefined;
+}
+
 /** Keep the immediate task beside the turn. Only narration-safe data may select a cue. */
 function delivery(context: NarrationContext): string | undefined {
   const { intent, scene } = context;
@@ -522,19 +539,7 @@ export function narrationPrompt(context: NarrationContext): PromptParts {
       );
     const exhaustion = combat?.exhaustion ?? recovery?.exhaustion;
     const pool = combat?.recovery ?? recovery;
-    const restStep = !recovery
-      ? 'Cannot rest now.'
-      : recovery.short === 'spending'
-        ? !recovery.missing
-          ? 'No spending, already at full HP.'
-          : recovery.dice.some((d) => d.left)
-            ? 'Spend one Hit Die now, or choose Done with Hit Dice.'
-            : 'No dice left. Choose Done with Hit Dice.'
-        : recovery.short === 'resting'
-          ? 'No spending yet. Confirm the uninterrupted hour with Finish Short Rest.'
-          : casting?.camp?.pending
-            ? 'No spending during this Long Rest.'
-            : 'No spending now. First begin and finish a Short Rest.';
+    const cannotSpend = dice ? hitDieSpendingBlock(!!combat, casting?.camp) : undefined;
     const spells = combat?.turn?.spells?.flatMap((s) =>
       s.byFamiliarReaction?.length
         ? [
@@ -579,10 +584,10 @@ export function narrationPrompt(context: NarrationContext): PromptParts {
             ...(restoringDice
               ? []
               : [
-                  'Each die spent plus Constitution modifier restores HP (minimum 1, capped at missing HP).',
+                  'Each die spent plus Constitution modifier restores HP (minimum 1, capped at missing HP). When asked about spending now, start with Yes or No according to canSpendNow and give the current reason in plain language.',
                   combat
                     ? 'You cannot spend Hit Dice during combat. Give that reason only. Never guess about prior rests. After combat, finishing a Short Rest permits spending remaining dice.'
-                    : 'A Short Rest requires at least 1 HP and one uninterrupted hour between fights. Use Rest. A completed Short Rest or Prayer of Healing lets you spend remaining dice individually. Follow the current spending decision silently.',
+                    : 'Start a Short Rest while alive with positive current HP, even at full health. Use Rest. Only after the uninterrupted hour or Prayer of Healing can you spend remaining dice individually to heal.',
                 ]),
           ]
         : []),
@@ -629,11 +634,9 @@ export function narrationPrompt(context: NarrationContext): PromptParts {
                 hitDice: pool?.dice,
                 constitutionModifier: pool?.constitution,
                 missingHP: pool?.missing,
-                currentSpendingDecision: combat
-                  ? 'No spending in combat. You cannot rest now.'
-                  : !recovery?.missing && recovery
-                    ? 'Already at full HP. No healing needed.'
-                    : restStep,
+                canSpendNow: cannotSpend === undefined,
+                currentSpendingDecision:
+                  cannotSpend ?? 'Spend one Hit Die now, or choose Done with Hit Dice.',
               }
             : {}),
           ...(sight || touch
