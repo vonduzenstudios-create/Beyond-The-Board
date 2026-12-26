@@ -12,7 +12,7 @@ import type {
   PlayerView,
   TranscriptItem,
 } from '@btb/protocol';
-import { extendedOrder } from './extended';
+import { campOrder, extendedOrder } from './extended';
 import { computed, signal, type ReadonlySignal } from '@preact/signals-core';
 import { UNITS_PER_CELL } from '@btb/core';
 import { SkillSchema, skillName, footprintCells } from '@btb/rules';
@@ -53,7 +53,9 @@ export interface CombatOrder {
         | 'EndTurn'
         | 'StartEncounter'
         | 'BeginCasting'
-        | 'FinishCasting';
+        | 'FinishCasting'
+        | 'LongRest'
+        | 'FamiliarOrder';
     }
   >;
 }
@@ -294,7 +296,7 @@ function specialOrder(
       : wait('Choose an available Misty Step square in your Spellbook.');
   }
   const group =
-    /^cast (bless|aid|command (?:halt|grovel|approach|flee|drop)|magic missile|scorching ray) (?:on|at) (.+ and .+?)(?: at level (\d))?$/.exec(
+    /^cast (bless|aid|hold person|blindness|deafness|command (?:halt|grovel|approach|flee|drop)|magic missile|scorching ray) (?:on|at) (.+ and .+?)(?: at level (\d))?$/.exec(
       line,
     );
   if (group && turn?.yours && !fight.roll) {
@@ -349,13 +351,16 @@ function actionOrder(
       line,
     )?.[1];
   if (cure) line = line.replace(' ' + cure + ' ', ' ').replace(' to end on ', ' on ');
+  const sense = /^cast(?:ing)? (blindness|deafness) (?:on|at|against|targeting) /.exec(line)?.[1];
+  if (sense) line = line.replace(sense, 'blindness deafness');
   const detail =
+    (sense === 'blindness' ? 'blinded' : sense ? 'deafened' : undefined) ||
     skill ||
     cure ||
     /^(?:cast|use) (?:command|resistance) (halt|grovel|approach|flee|drop|acid|bludgeoning|cold|fire|lightning|necrotic|piercing|poison|radiant|slashing|thunder) (?:on|at) /.exec(
       line,
     )?.[1];
-  if (detail && !cure && !skill) line = line.replace(' ' + detail + ' ', ' ');
+  if (detail && !cure && !skill && !sense) line = line.replace(' ' + detail + ' ', ' ');
   const cast =
     /^(?:cast|casting|use) (?:my )?([\p{L} '-]+?)(?: (?:at|on|against|targeting|toward|towards) (?:the )?(?:(nearest|closest|closer) )?([\p{L}\d #·'-]+?))?(?: (?:at |using (?:a )?)?level (\d)(?: slot)?)?$/u.exec(
       line,
@@ -375,7 +380,7 @@ function actionOrder(
   if (tactic?.[2] === 'dash' && !tactic[1]) return;
   const name = cast?.[1]?.trim().replace(/[- ]/g, '');
   const spells =
-    fight.spells?.filter((s) => s.name.toLowerCase().replace(/[- ]/g, '') === name) ?? [];
+    fight.spells?.filter((s) => s.name.toLowerCase().replace(/[- /]/g, '') === name) ?? [];
   const spell = spells[0];
   if (!tactic && !help && !spell && !/^cast(?:ing)? /.test(line)) return;
   const wait = (label: string): CombatOrder => ({ kind: 'combat', label });
@@ -405,6 +410,8 @@ function actionOrder(
     return wait('That spell is not available here. Check the Spellbook for combat spells.');
   if (spells.length > 1) return wait('Choose the casting source in your Spellbook.');
   if (spell?.unavailable) return wait(spell.unavailable);
+  if (spell?.id === 'blindness-deafness' && !sense)
+    return wait('Choose Blindness or Deafness and name the target.');
   if (spell?.id === 'guidance' && !skill)
     return wait('Choose a skill. Try “I cast Guidance on myself for Perception”.');
   if (spell?.kind === 'shield')
@@ -545,6 +552,8 @@ export function combatOrder(
     )
     .replace(/^i(?:'ll| will| want to| am going to|'m going to)? /, '');
   const fight = view.encounter;
+  const camp = campOrder(line, view);
+  if (camp) return camp;
   if (!fight) {
     const cast = extendedOrder(line, view);
     if (cast) return cast;
@@ -845,6 +854,9 @@ export interface CombatModel {
   readonly dash: () => void;
   readonly endTurn: () => void;
   readonly beginCasting: (characterId: string, seq: number, choice: ExtendedChoice) => void;
+  readonly tableView: ReadonlySignal<PlayerView | undefined>;
+  readonly rest: (payload: CommandOf<'LongRest'>['payload']) => void;
+  readonly familiar: (payload: CommandOf<'FamiliarOrder'>['payload']) => void;
   readonly finishCasting: (characterId: string, castingId: number, complete: boolean) => void;
   readonly setCondition: (
     targetId: string,
@@ -1031,6 +1043,13 @@ export function createCombatModel(deps: {
     },
     beginCasting(characterId, seq, choice) {
       deps.submit({ type: 'BeginCasting', payload: { characterId, seq, choice } });
+    },
+    tableView: deps.ui.view,
+    rest(payload) {
+      deps.submit({ type: 'LongRest', payload });
+    },
+    familiar(payload) {
+      deps.submit({ type: 'FamiliarOrder', payload });
     },
     finishCasting(characterId, castingId, complete) {
       deps.submit({ type: 'FinishCasting', payload: { characterId, castingId, complete } });

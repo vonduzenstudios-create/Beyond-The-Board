@@ -33,13 +33,15 @@ export function stateRev(state: SessionState, id: string): number {
 /** Whether `holder` (a creature, or `party` for any party character) matches creature `id`. */
 function isSubject(state: SessionState, holder: string, id: string | null | undefined): boolean {
   if (id === null || id === undefined) return false;
-  return holder === 'party' ? state.creatures[id]?.faction === 'party' : holder === id;
+  return holder === 'party'
+    ? state.creatures[id]?.faction === 'party' && !state.creatures[id]?.familiarOf
+    : holder === id;
 }
 
 function subjects(state: SessionState, who: string): string[] {
   return who === 'party'
     ? Object.values(state.creatures)
-        .filter((creature) => creature.faction === 'party')
+        .filter((creature) => creature.faction === 'party' && !creature.familiarOf)
         .map((creature) => creature.entityId)
     : state.creatures[who]
       ? [who]

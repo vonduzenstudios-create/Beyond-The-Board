@@ -40,6 +40,36 @@ export const CastingSchema = z.object({
 export const PendingCastingSchema = CastingSchema.extend({
   castingId: z.number().int().positive(),
 });
+export const PreparationSchema = z.object({
+  key: z.enum(['cleric.prepared', 'wizard.prepared']),
+  ids: z.array(ContentIdSchema).max(30),
+});
+export const RestSchema = z.object({
+  interrupted: z.boolean().optional(),
+  hours: z.number().int().positive(),
+  restId: z.number().int().positive(),
+});
+export const CampSchema = z.object({
+  characterId: ContentIdSchema,
+  hours: z.number().int().positive(),
+  rested: z.boolean(),
+  pending: RestSchema.optional(),
+  preparation: PreparationSchema.extend({
+    choices: z.array(z.object({ id: ContentIdSchema, name: z.string() })),
+  }).optional(),
+});
+export type Camp = z.infer<typeof CampSchema>;
+export const CompanionSchema = z.object({
+  characterId: ContentIdSchema,
+  familiar: FamiliarSchema,
+  entityId: ContentIdSchema.optional(),
+  bearing: z.string().optional(),
+  feet: z.number().optional(),
+  speed: z.number().optional(),
+  turn: z.boolean(),
+  steps: z.array(z.string()),
+});
+export type Companion = z.infer<typeof CompanionSchema>;
 export const ExtendedBookSchema = z.object({
   characterId: ContentIdSchema,
   spells: z.array(CombatSpellSchema),

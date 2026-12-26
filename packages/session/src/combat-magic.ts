@@ -23,7 +23,19 @@ export interface Prepared {
 /** Never promote an unprepared book entry or accept numbers sent by the client. */
 export function combatLoadout(world: SessionWorld, actor: CreatureRecord) {
   const template = requireTemplate(world, actor.templateId);
-  const build = characterBuild(template, world.content);
+  const prep = actor.preparation;
+  const build = characterBuild(
+    prep && template.character
+      ? {
+          ...template,
+          character: {
+            ...template.character,
+            choices: { ...template.character.choices, [prep.key]: prep.ids },
+          },
+        }
+      : template,
+    world.content,
+  );
   const spells: Prepared[] = [];
   const feature = (name: string) => !!build?.features.some((f) => f.feature.name === name);
   if (

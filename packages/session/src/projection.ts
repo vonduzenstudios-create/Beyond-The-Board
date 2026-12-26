@@ -1,3 +1,5 @@
+import { campFor } from './handlers/rest';
+import { companionFor } from './handlers/familiar';
 import { extendedBook } from './handlers/extended';
 import { spellChoices } from './combat-choices';
 import { armorClassOf, effectOn } from './combat-tools';
@@ -129,6 +131,9 @@ export function projectForPlayer(
         name: creature.name ?? template.name,
         // Drawn from this, not from client content: a private adventure's creatures are not in
         // any client bundle (ADR 0024 §6).
+        ...(creature.preparation && creature.controlledBy === playerId
+          ? { preparation: creature.preparation }
+          : {}),
         miniature: template.miniature,
         faction: creature.faction,
         size: template.size,
@@ -254,8 +259,14 @@ export function projectForPlayer(
     .map(({ from, via, label }) => ({ from, via, label }));
   return {
     seq: state.lastSeq,
+    companions: Object.values(state.creatures)
+      .filter((c) => c.controlledBy === playerId && c.locationId === locationId && c.familiar)
+      .flatMap((c) => companionFor(world, state, c) ?? []),
     ...(!state.encounter
       ? {
+          camps: Object.values(state.creatures)
+            .filter((c) => c.controlledBy === playerId && c.locationId === locationId)
+            .flatMap((c) => campFor(world, c) ?? []),
           extendedBooks: Object.values(state.creatures)
             .filter((c) => c.controlledBy === playerId && c.locationId === locationId)
             .flatMap((c) => extendedBook(world, state, c) ?? []),
@@ -354,7 +365,12 @@ export function encounterView(
   // A foe out of the party's sight is left out, and so is its turn (ADR 0035).
   const unseen = (id: string) => involvesUnseenFoe(world, state, id);
   const fledOrSeen = (c: (typeof ordered)[number]) =>
-    c.fled ? c.witnessedFlight === true : !unseen(c.creatureId);
+    c.fled
+      ? c.witnessedFlight === true
+      : !unseen(c.creatureId) &&
+        !(
+          state.creatures[c.creatureId]?.familiarOf && isDown(world, state.creatures[c.creatureId]!)
+        );
   return {
     encounterId: encounter.encounterId,
     name: encounter.name,

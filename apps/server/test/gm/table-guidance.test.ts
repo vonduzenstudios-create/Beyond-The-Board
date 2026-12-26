@@ -394,7 +394,8 @@ describe('running the table with the live provider prompts, offline', () => {
     expect(result.context.outcomes).toEqual([]);
     const prompt = narrationPrompt(result.context);
     expect(prompt.instructions).toContain('never a ritual');
-    expect(prompt.turn).toContain('receivedPrayer');
+    expect(prompt.turn).toContain('eligible to receive Prayer of Healing');
+    expect(prompt.turn).not.toMatch(/receivedPrayer|camp\.rested/);
     expect(prompt.turn).not.toMatch(/speechStyle|CANARY-PRIVATE|CANARY-COT|completeWhen/);
   });
   it('answers a hint as the referee without letting a bystander speak for the party', async () => {

@@ -18,6 +18,9 @@ import {
   type TemporaryEffect,
 } from '@btb/rules';
 import {
+  resourceLimitsOf,
+  campFor,
+  companionFor,
   extendedBook,
   disguiseHolds,
   effectiveSettings,
@@ -154,6 +157,9 @@ export interface NarrationContext {
         unavailable?: string | undefined;
         slots: readonly number[];
       }[];
+      readonly camp?: ReturnType<typeof campFor>;
+      readonly companion?: ReturnType<typeof companionFor>;
+      readonly remainingSlotsByLevel?: readonly number[] | undefined;
       readonly receivedPrayer: boolean;
       readonly lastPrayer?: string | undefined;
       readonly familiar?: string | undefined;
@@ -702,6 +708,11 @@ export function narrationContext(
                 slots: s.slots,
                 unavailable: s.unavailable,
               })),
+              camp: campFor(world, actor),
+              companion: companionFor(world, state, actor),
+              remainingSlotsByLevel: resourceLimitsOf(world, actor)?.spellSlots.map(
+                (n, i) => n - (actor.expended?.spellSlots[String(i + 1)] ?? 0),
+              ),
               receivedPrayer: !!actor.prayerReceived,
               lastPrayer: state.transcript
                 .flatMap(({ item, holder }) =>

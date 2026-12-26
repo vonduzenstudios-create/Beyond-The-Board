@@ -8,6 +8,7 @@ export interface SpellRule {
     | 'teleport'
     | 'cube'
     | 'shield'
+    | 'condition'
     | 'command'
     | 'weapon'
     | 'resistance'
@@ -139,6 +140,26 @@ export function combatSpellRule(
         dice: { count, die: 10 },
         type: 'fire',
         summary: 'Ranged attack · ' + count + 'd10 fire',
+      };
+    // SRD 5.2.1, Blindness/Deafness, Hold Person and Ray of Sickness.
+    case 'blindness-deafness':
+      return effect(120, 'Con save · Blinded or Deafened · save again each turn', {
+        kind: 'condition',
+        limit: level - 1,
+      });
+    case 'hold-person':
+      return effect(60, 'Humanoid · Wis save · Paralyzed · save again each turn', {
+        kind: 'condition',
+        limit: level - 1,
+        concentration: true,
+      });
+    case 'ray-of-sickness':
+      return {
+        mode: 'attack',
+        rangeFeet: 60,
+        dice: { count: level + 1, die: 8 },
+        type: 'poison',
+        summary: 'Ranged attack · ' + (level + 1) + 'd8 poison · Poisoned through your next turn',
       };
     case 'ray-of-frost':
       return {

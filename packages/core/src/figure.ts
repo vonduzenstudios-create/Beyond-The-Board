@@ -36,7 +36,7 @@ export const FigureEffectSchema = z.enum([
 
 export const FigureSchema = z.object({
   build: z.enum(['slender', 'average', 'broad', 'small', 'skeletal']),
-  form: z.literal('rat').optional(),
+  form: z.enum(['rat', 'spirit']).optional(),
   heightMeters: z.number().min(0.5).max(3.5),
   outfit: z.enum(['robe', 'armor', 'tunic']),
   ears: z.enum(['round', 'pointed', 'large']).default('round'),

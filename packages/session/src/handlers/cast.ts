@@ -152,6 +152,41 @@ export function cast(
         );
         continue;
       }
+      if (option.kind === 'condition') {
+        const held = id === 'hold-person';
+        const kind = held ? 'paralyzed' : p.detail;
+        if (kind !== 'blinded' && kind !== 'deafened' && !(held && kind === 'paralyzed'))
+          return invalid('Choose Blinded or Deafened.');
+        const check = save(world, state, current, held ? 'wisdom' : 'constitution', dc, events);
+        events.push(
+          activity(
+            state,
+            tid,
+            (held ? 'Wisdom' : 'Constitution') +
+              ' save ' +
+              check.total +
+              ' vs DC ' +
+              dc +
+              (check.success ? ' · resists ' : ' · ') +
+              kind,
+            check.success
+              ? { saveSource: creatureId }
+              : {
+                  saveSource: creatureId,
+                  effect: {
+                    ...base,
+                    targetId: tid,
+                    kind,
+                    dc,
+                    source: id,
+                    duration: 10,
+                    ...(held ? { concentration: true } : {}),
+                  },
+                },
+          ),
+        );
+        continue;
+      }
       if (id === 'command') {
         if (!p.detail || !['halt', 'grovel', 'approach', 'flee', 'drop'].includes(p.detail))
           return invalid('Choose a command.');

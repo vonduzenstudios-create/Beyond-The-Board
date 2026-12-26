@@ -1658,3 +1658,71 @@ summary:focus-visible {
   border-radius: 4px;
   padding: 0.3rem;
 }
+
+.spirit-orders {
+  padding: 0.5rem 0;
+  border-bottom: 1px solid var(--line);
+}
+.spirit-orders strong {
+  color: var(--accent);
+  text-transform: capitalize;
+}
+.spirit-row {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-block: 0.5rem;
+}
+.spirit-row p {
+  margin: 0.2rem 0;
+  font-size: 0.85rem;
+}
+.spirit-compass {
+  display: grid;
+  grid-template-columns: repeat(3, 2.15rem);
+  gap: 0.18rem;
+  align-items: center;
+  text-align: center;
+  font-size: 0.78rem;
+}
+.spirit-compass .chip {
+  font-size: 1.1rem;
+  padding: 0;
+  min-height: 2rem;
+}
+
+.combat .spirit-orders {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.32rem 0.65rem;
+  align-items: center;
+  padding-block: 0.22rem;
+  font-size: 0.85rem;
+}
+.combat .spirit-row {
+  display: contents;
+}
+.combat .spirit-compass {
+  grid-row: span 2;
+  grid-template-columns: repeat(3, 1.85rem);
+}
+.combat .spirit-compass .chip {
+  min-height: 1.8rem;
+}
+.combat .spirit-orders .play__chips {
+  gap: 0.25rem;
+  flex-wrap: wrap;
+}
+.combat .spirit-orders .play__chips .chip {
+  padding: 0.15rem 0.35rem;
+}
+.combat .spirit-orders .play__chips .button {
+  padding: 0.25rem 0.45rem;
+}
+.combat--active:has(.spirit-orders) {
+  max-height: min(20rem, 44vh);
+  overflow: auto;
+}
+.combat--active:has(.spirit-orders) .combat__order {
+  min-height: 4rem;
+}

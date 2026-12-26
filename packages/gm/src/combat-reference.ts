@@ -96,6 +96,14 @@ const topics: readonly [RegExp, string, string?][] = [
     'More actions lets you describe an attempt. Choose a visible target for Influence or a nearby object for Utilize. Spend an action when the check or ruling is committed.',
   ],
   [
+    combatTerms.companion,
+    'A familiar has its own initiative. It cannot attack. Use its actual movement remaining on the compass. The summoner can give orders within telepathy range. On its turn it can Dash, Dodge or Disengage and end its turn. An owl can fly away without provoking. It disappears at 0 HP.',
+  ],
+  [
+    /\b(?:blindness|deafness|hold person|ray of sickness|blinded|paralyzed|poisoned)\b/i,
+    'Blindness/Deafness requires a visible target within 120 ft. Choose one condition, Constitution save to resist. Hold Person requires a visible Humanoid within 60 ft and concentration, Wisdom save or Paralyzed. Both allow a repeat save at the end of each affected turn for up to one minute. Ray of Sickness inflicts Poisoned on hit through the end of the caster’s next turn. No repeat save against this poison. Do not infer that a spell landed from its name. Check current conditions.',
+  ],
+  [
     combatTerms.conditions,
     'Blinded and Deafened automatically fail checks requiring the missing sense. Blinded imposes Disadvantage on attacks and grants Advantage against you. Poisoned imposes Disadvantage on attacks and ability checks, not saves. Paralyzed prevents acting, reacting, speaking and moving, ends concentration, fails Strength and Dexterity saves, grants Advantage against you and makes hits from within 5 ft critical. Lesser Restoration ends one of these conditions by touch with a Bonus Action and a spell slot.',
   ],

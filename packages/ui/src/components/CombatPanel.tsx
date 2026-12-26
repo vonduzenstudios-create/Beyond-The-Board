@@ -1,3 +1,4 @@
+import { CompanionPanel } from './Camp';
 import { useState } from 'preact/hooks';
 import type { CommandOf } from '@btb/protocol';
 import { signed } from '../view-models/character';
@@ -108,6 +109,8 @@ export function CombatPanel({
   readonly play: PlayModel;
 }) {
   const encounter = combat.encounter.value;
+  const view = combat.tableView?.value;
+  const spirit = view?.companions?.find((c) => c.turn);
   if (!encounter) {
     if (!combat.canStart.value) return null;
     return (
@@ -167,6 +170,9 @@ export function CombatPanel({
                 : turn && combat.rows.value.find((c) => c.active)?.name}
           </span>
         </h2>
+        {spirit && view && !encounter.roll && (
+          <CompanionPanel companion={spirit} view={view} combat={combat} />
+        )}
         {yourTurn && (
           <p class="combat__status" role="status" aria-live="polite">
             <strong>{turn?.movementLeftFeet} ft left</strong> ·{' '}

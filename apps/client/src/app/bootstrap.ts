@@ -620,12 +620,28 @@ export async function bootstrap({
   let sheet: { key: string; value: CharacterSheet | undefined } | undefined;
   const character = computed(() => {
     const own = ownTemplateId(ui.view.value);
-    const key = own ? `${own.entityId}|${own.templateId}` : '';
+    const prep = ui.view.value?.creatures.find((c) => c.entityId === own?.entityId)?.preparation;
+    const key = own ? `${own.entityId}|${own.templateId}|${JSON.stringify(prep)}` : '';
     if (sheet?.key !== key) {
       const template = own && content.creatures.get(own.templateId);
       sheet = {
         key,
-        value: own && template ? characterSheet(own.entityId, template, content) : undefined,
+        value:
+          own && template
+            ? characterSheet(
+                own.entityId,
+                prep && template.character
+                  ? {
+                      ...template,
+                      character: {
+                        ...template.character,
+                        choices: { ...template.character.choices, [prep.key]: prep.ids },
+                      },
+                    }
+                  : template,
+                content,
+              )
+            : undefined,
       };
     }
     return sheet.value;

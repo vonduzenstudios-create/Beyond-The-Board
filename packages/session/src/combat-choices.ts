@@ -99,7 +99,15 @@ export function spellChoices(
 ): CombatSpell {
   if (
     effectOn(state, actor.entityId, 'blinded') &&
-    ['command', 'healing-word', 'magic-missile', 'misty-step', 'sacred-flame'].includes(option.id)
+    [
+      'blindness-deafness',
+      'hold-person',
+      'command',
+      'healing-word',
+      'magic-missile',
+      'misty-step',
+      'sacred-flame',
+    ].includes(option.id)
   )
     return { ...option, targets: [], unavailable: 'Blinded. This spell requires sight.' };
   if (option.kind === 'lengthy')
@@ -149,6 +157,11 @@ export function spellChoices(
       !isConscious(world, target)
     )
       return [];
+    if (option.id === 'hold-person') {
+      const template = requireTemplate(world, target.templateId);
+      if ((template.creatureType ?? (template.character ? 'humanoid' : undefined)) !== 'humanoid')
+        return [];
+    }
     if (repeat) return weaponPosition(world, state, actor, target, true) ? [target.entityId] : [];
     return distanceFeet(creatureFootprint(world, actor), creatureFootprint(world, target)) <=
       option.rangeFeet && clearPath(world, state, actor, target)
@@ -173,6 +186,9 @@ export function spellChoices(
   }
   return {
     ...option,
+    ...(option.id === 'hold-person' && !targets.length
+      ? { unavailable: 'Hold Person needs a visible Humanoid within 60 ft.' }
+      : {}),
     ...(repeat && marker
       ? { repeat: true, slots: [marker.value!], summary: 'Move up to 20 ft and strike · no slot' }
       : {}),

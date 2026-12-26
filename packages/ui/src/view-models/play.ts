@@ -519,6 +519,8 @@ export function suggestIntent(
   const details = roomRequestDetails(lower);
   if (!view.encounter && isLeadQuestion(lower)) return { intentType: 'improvise', targetIds: [] };
   if (view.encounter ? isCombatQuestion(lower) : isExtendedQuestion(lower)) {
+    if (/^(?:aldric|gm|game master|dm)[,\s:]+/.test(lower))
+      return { intentType: 'talk', targetIds: [] };
     const listeners = addressedListeners(
       lower,
       targetsIn(view).filter((t) => t.kind === 'creature'),

@@ -8,6 +8,7 @@ import {
   type Handout,
   type LocationDefinition,
 } from '@btb/content';
+import { familiarTemplates } from './familiar-forms';
 import { buildGridMap, type GridMap } from '@btb/spatial';
 
 /**
@@ -37,7 +38,7 @@ export function createWorld(content: ContentBundle, adventureId: string): Sessio
     ]),
   );
   return {
-    content,
+    content: { ...content, creatures: new Map([...familiarTemplates, ...content.creatures]) },
     adventure,
     objectives: adventureObjectives(adventure),
     handouts: content.handouts?.get(adventure.id) ?? [],

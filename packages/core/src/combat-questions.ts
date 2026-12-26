@@ -13,8 +13,9 @@ export const combatTerms = {
   initiative: /\binitiative\b/i,
   movement: /\b(?:move|movement|dash|feet|speed)\b/i,
   tactics: /\b(?:search|study|utilize|influence) action\b/i,
+  companion: /\b(?:my familiar|find familiar)\b/i,
   conditions:
-    /\b(?:blinded|deafened|paraly[sz]ed|poisoned|my conditions?|conditions? (?:do i have|am i)|what did i cure)\b/i,
+    /\b(?:blindness|deafness|hold person|ray of sickness|blinded|deafened|paraly[sz]ed|poisoned|my conditions?|conditions? (?:do i have|am i)|what did i cure)\b/i,
   support: /\b(?:guidance spell|cast guidance|lesser restoration|protection from evil and good)\b/i,
   attacks:
     /\b(?:attack rolls?|armor class|armour class|criticals?|crit|damage|natural (?:1|20))\b/i,
@@ -92,10 +93,19 @@ export function isCombatQuestion(text: string): boolean {
 
 /** A question to the table, never an instruction or dialogue addressed to an NPC. */
 export function isExtendedQuestion(text: string): boolean {
-  const line = text.trim().toLowerCase().replace(addressedToGM, '');
+  const line = text
+    .trim()
+    .toLowerCase()
+    .replace(addressedToGM, '')
+    .replace(
+      /^(?:after|before|during) (?:that |this |a |my )?long rest,? (?=(?:can|may|could|do|does|what|how|when) )/,
+      '',
+    );
   return (
-    startsQuestion.test(line) &&
-    /\b(?:prayer of healing|find familiar|mending)\b/.test(line) &&
+    (startsQuestion.test(line) || /^where (?:is|can) /.test(line)) &&
+    /\b(?:prayer of healing|(?:find|my) familiar|mending|long rest|prepare spells|my incense)\b/.test(
+      text.toLowerCase(),
+    ) &&
     !/(?:\b(?:then|and)\s+|,\s*)(?:i\b|cast\b|use\b)/.test(line) &&
     !/[?!.;]\s*\w/.test(line)
   );

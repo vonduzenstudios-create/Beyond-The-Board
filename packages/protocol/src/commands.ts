@@ -1,4 +1,4 @@
-import { ExtendedChoiceSchema } from './extended';
+import { PreparationSchema, ExtendedChoiceSchema } from './extended';
 import { ContentIdSchema, RuntimeIdSchema } from '@btb/core';
 import {
   ActionPurposeSchema,
@@ -393,6 +393,30 @@ export const CombatDashCommandSchema = command(
   z.object({ characterId: ContentIdSchema, turnId: CombatTurnIdSchema }),
 );
 
+export const LongRestCommandSchema = command(
+  'LongRest',
+  z.object({
+    characterId: ContentIdSchema,
+    seq: z.number().int().nonnegative(),
+    action: z.enum(['begin', 'finish', 'cancel', 'extend']),
+    elapsed16: z.boolean().optional(),
+    restedHour: z.boolean().optional(),
+    restId: z.number().int().positive().optional(),
+    preparation: PreparationSchema.optional(),
+  }),
+);
+export const FamiliarOrderCommandSchema = command(
+  'FamiliarOrder',
+  z.object({
+    characterId: ContentIdSchema,
+    seq: z.number().int().nonnegative(),
+    action: z.enum(['incense', 'move', 'dismiss', 'return', 'end', 'dodge', 'disengage', 'dash']),
+    direction: z
+      .enum(['north', 'south', 'east', 'west', 'northwest', 'northeast', 'southwest', 'southeast'])
+      .optional(),
+    feet: z.number().int().positive().max(100).multipleOf(5).optional(),
+  }),
+);
 export const BeginCastingCommandSchema = command(
   'BeginCasting',
   z.object({
@@ -478,6 +502,8 @@ export const CommandSchema = z.discriminatedUnion('type', [
   CombatAttackCommandSchema,
   CombatDashCommandSchema,
   CombatActionCommandSchema,
+  LongRestCommandSchema,
+  FamiliarOrderCommandSchema,
   BeginCastingCommandSchema,
   FinishCastingCommandSchema,
   SetCombatConditionCommandSchema,

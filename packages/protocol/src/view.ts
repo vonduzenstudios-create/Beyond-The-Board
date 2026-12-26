@@ -65,6 +65,7 @@ export const CreatureViewSchema = z.object({
    * Party characters with tracked resources only (C5b, ADR 0032): what they have spent. The whole
    * table sees it (shared storytelling); the limits come from content.
    */
+  preparation: PreparationSchema.optional(),
   expended: ExpendedResourcesSchema.optional(),
   /** At 0 Hit Points (combat, ADR 0035): dead for a monster, Unconscious for anyone else. */
   down: z.boolean().optional(),
@@ -229,6 +230,7 @@ export const TranscriptItemSchema = z.discriminatedUnion('kind', [
   }),
   z.object({
     kind: z.literal('combat-action'),
+    saveSource: ContentIdSchema.optional(),
     creatureId: ContentIdSchema,
     label: z.string(),
     targetId: ContentIdSchema.optional(),
@@ -305,8 +307,10 @@ export const EncounterViewSchema = z.object({
 });
 export type EncounterView = z.infer<typeof EncounterViewSchema>;
 
-import { ExtendedBookSchema } from './extended';
+import { PreparationSchema, CampSchema, CompanionSchema, ExtendedBookSchema } from './extended';
 export const PlayerViewSchema = z.object({
+  camps: z.array(CampSchema).optional(),
+  companions: z.array(CompanionSchema).optional(),
   extendedBooks: z.array(ExtendedBookSchema).optional(),
   /** Sequence number of the last event reflected in this view. */
   seq: z.number().int().nonnegative(),

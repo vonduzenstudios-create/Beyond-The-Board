@@ -35,6 +35,7 @@ import {
   type ToolProficiency,
 } from '@btb/rules';
 import {
+  companionFor,
   authoredDc,
   availableInteractions,
   needsInvitation,
@@ -722,6 +723,37 @@ export function combatScene(world: SessionWorld, state: SessionState, record: Ad
   const turn = view.turn;
   const acting = turn?.creatureId === actorId && turn.yours && !view.roll;
   const usedSneak = state.encounter?.turn?.sneakUsed?.includes(actorId);
+  const spirit = companionFor(world, state, actor);
+  const sickness =
+    state.encounter?.effects?.flatMap((e) =>
+      e.source === 'ray-of-sickness' && e.creatureId === actorId && labels.has(e.targetId)
+        ? [
+            name(e.targetId) +
+              ' is Poisoned by your Ray of Sickness. No repeat save. Lasts through the end of ' +
+              (state.encounter!.round === e.round
+                ? 'your next turn.'
+                : acting
+                  ? 'this turn, which is already the turn after casting. It expires when you end this turn and will be gone before your following turn.'
+                  : 'your upcoming turn.'),
+          ]
+        : [],
+    ) ?? [];
+  // Match the player's own affected target even after the next turn changes legal targets.
+  const first = state.transcript.findLastIndex(({ item }) => item.kind === 'encounter');
+  const recentSaves =
+    first < 0
+      ? []
+      : state.transcript
+          .slice(first + 1)
+          .flatMap(({ item, holder }) =>
+            holder.kind === 'party' &&
+            item.kind === 'combat-action' &&
+            item.saveSource === actorId &&
+            labels.has(item.creatureId)
+              ? ['Your spell targeted ' + name(item.creatureId) + '. ' + item.label]
+              : [],
+          )
+          .slice(-6);
   const spellsCast = acting ? turnSpells(state.transcript, actorId, turn.turnId, labels) : [];
   const yourAttack =
     acting && (turn.actionUsed || !!turn.bonusUsed)
@@ -741,6 +773,19 @@ export function combatScene(world: SessionWorld, state: SessionState, record: Ad
         ? { reference: combatReference(record.text) }
         : {}),
       ...(yourAttack ? { yourAttack } : {}),
+      ...(recentSaves.length ? { recentSaves } : {}),
+      ...(sickness.length ? { activePoison: sickness } : {}),
+      ...(spirit?.entityId
+        ? {
+            yourFamiliar: {
+              name: name(spirit.entityId),
+              takingTurnNow: spirit.turn,
+              movementFeet: spirit.speed,
+              openDirections: spirit.steps,
+              withinTelepathy: (spirit.feet ?? 0) <= 100,
+            },
+          }
+        : {}),
       ...(spellsCast.length ? { yourSpellsThisTurn: spellsCast } : {}),
       combatants: view.combatants.map(({ creatureId, side, status, health, conditions }) => {
         const foe = state.creatures[creatureId];
@@ -899,6 +944,14 @@ export function combatScene(world: SessionWorld, state: SessionState, record: Ad
                           const slot = view.combatants.findIndex((c) => c.creatureId === id) + 1;
                           const who = id === actorId ? 'myself' : 'slot ' + slot;
                           const upcast = slots.includes(level) ? '' : ' at level ' + slots[0];
+                          if (spellName === 'Blindness/Deafness')
+                            return {
+                              name: name(id),
+                              chooseOneCondition: ['Blindness', 'Deafness'].map((condition) => ({
+                                condition,
+                                declaration: 'I cast ' + condition + ' on ' + who + upcast + '.',
+                              })),
+                            };
                           if (cures?.[id]?.length)
                             return {
                               name: name(id),

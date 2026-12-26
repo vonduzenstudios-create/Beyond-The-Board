@@ -59,6 +59,9 @@ export {
 export { AudienceSchema, RecordedEventSchema, type Audience, type RecordedEvent } from './audience';
 export { checkInvariants } from './invariants';
 export { dueTimers, nextDeadline } from './timers';
+export { resourceLimitsOf } from './resources';
+export { campFor } from './handlers/rest';
+export { companionFor } from './handlers/familiar';
 export { extendedBook } from './handlers/extended';
 export { encounterView, projectEventFor } from './projection';
 export { attackReaches } from './combat';

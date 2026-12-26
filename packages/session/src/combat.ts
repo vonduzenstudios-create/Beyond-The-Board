@@ -184,7 +184,10 @@ export function startEncounterEvents(
   if (!combatants.some((c) => c.side === 'foes')) return 'There is nobody here to fight.';
   if (
     !combatants.some(
-      (c) => c.side === 'party' && isConscious(world, state.creatures[c.creatureId]!),
+      (c) =>
+        c.side === 'party' &&
+        !state.creatures[c.creatureId]?.familiarOf &&
+        isConscious(world, state.creatures[c.creatureId]!),
     )
   ) {
     return 'Nobody on your side can fight yet: no character here has combat numbers.';
@@ -238,7 +241,8 @@ function outcomeOf(world: SessionWorld, state: SessionState): EncounterOutcome |
   const encounter = state.encounter!;
   const foes = encounter.combatants.filter((c) => c.side === 'foes');
   const party = encounter.combatants.filter((c) => c.side === 'party');
-  if (party.every((c) => !standing(world, state, c))) return 'defeat';
+  if (party.every((c) => state.creatures[c.creatureId]?.familiarOf || !standing(world, state, c)))
+    return 'defeat';
   if (foes.every((c) => !standing(world, state, c))) {
     // Counted over every authored foe, also those that fled an earlier, unfinished fight.
     const fledBefore = state.encountersFled[encounter.encounterId] ?? [];
@@ -393,7 +397,9 @@ export function continueCombat(
       continue;
     }
     // A player's turn waits for the player.
-    if (!automated(current, turn.creatureId)) return events;
+    const owner = current.creatures[turn.creatureId]?.familiarOf;
+    if (!automated(current, turn.creatureId) || (owner && current.creatures[owner]?.controlledBy))
+      return events;
     const acted = automatedTurnEvents(world, current, at);
     push(...acted);
     if (!current.encounter) return events;
@@ -478,6 +484,38 @@ export function nextTurnEvents(world: SessionWorld, state: SessionState): Pendin
   const encounter = state.encounter!;
   const order = encounter.order;
   const turn = encounter.turn;
+  const saves: PendingEvent[] = [];
+  if (turn) {
+    const target = state.creatures[turn.creatureId]!;
+    for (const e of encounter.effects ?? []) {
+      if (e.targetId !== target.entityId || !e.dc || !isConscious(world, target)) continue;
+      const kind = e.kind;
+      if (
+        (kind !== 'blinded' && kind !== 'deafened' && kind !== 'paralyzed') ||
+        (e.source !== 'blindness-deafness' && e.source !== 'hold-person')
+      )
+        continue;
+      const ability = kind === 'paralyzed' ? 'wisdom' : 'constitution';
+      const check = save(world, state, target, ability, e.dc, saves);
+      saves.push(
+        activity(
+          state,
+          target.entityId,
+          'end of turn · ' +
+            ability +
+            ' save ' +
+            check.total +
+            ' vs DC ' +
+            e.dc +
+            (check.success ? ' · ends ' : ' · still ') +
+            kind,
+          check.success
+            ? { targetId: e.targetId, cure: kind, saveSource: e.creatureId }
+            : { saveSource: e.creatureId },
+        ),
+      );
+    }
+  }
   const start = turn ? order.indexOf(turn.creatureId) : -1;
   for (let offset = 1; offset <= order.length; offset += 1) {
     const position = start + offset;
@@ -487,6 +525,7 @@ export function nextTurnEvents(world: SessionWorld, state: SessionState): Pendin
     const round = turn === null ? 1 : encounter.round + (position >= order.length ? 1 : 0);
     const creature = state.creatures[id]!;
     return [
+      ...saves,
       {
         type: 'CombatTurnStarted',
         payload: {
@@ -1101,10 +1140,15 @@ function attackResultEvents(
         ? { bonusAttack: true }
         : {}),
       ...(roll.reaction ? { reaction: true } : {}),
-      ...(hit && roll.spell && (attack.id === 'guiding-bolt' || attack.id === 'ray-of-frost')
+      ...(hit &&
+      roll.spell &&
+      (attack.id === 'guiding-bolt' ||
+        attack.id === 'ray-of-frost' ||
+        attack.id === 'ray-of-sickness')
         ? {
             effect: {
-              kind: attack.id,
+              kind: attack.id === 'ray-of-sickness' ? 'poisoned' : attack.id,
+              ...(attack.id === 'ray-of-sickness' ? { source: attack.id } : {}),
               creatureId: attacker.entityId,
               targetId: target.entityId,
               round: encounter.round,
@@ -1720,7 +1764,7 @@ function automatedTurnEvents(world: SessionWorld, state: SessionState, at: numbe
   const encounter = state.encounter!;
   const turn = encounter.turn!;
   const mover = state.creatures[turn.creatureId];
-  if (!mover || effectOn(state, mover.entityId, 'paralyzed')) return [];
+  if (!mover || mover.familiarOf || effectOn(state, mover.entityId, 'paralyzed')) return [];
   const side = sideOfCombatant(state, mover.entityId)!;
   const profile = profileOf(world, mover)!;
   const map = currentMap(world, state, mover.locationId);

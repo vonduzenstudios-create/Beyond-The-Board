@@ -35,7 +35,112 @@ export function applyEvent(state: SessionState, event: GameEvent): SessionState 
         state.creatures[event.payload.entityId]?.faction === 'party'))
   )
     delete next.casting;
+  if (
+    event.type === 'EncounterStarted' ||
+    event.type === 'CreatureMoved' ||
+    event.type === 'IntentDeclared' ||
+    event.type === 'CharacterResourceCorrected'
+  ) {
+    for (const c of Object.values(state.creatures)) {
+      if (!c.resting) continue;
+      if (event.type === 'CreatureMoved' && event.payload.entityId !== c.entityId) continue;
+      if (event.type === 'CharacterResourceCorrected' && event.payload.characterId !== c.entityId)
+        continue;
+      if (
+        event.type === 'IntentDeclared' &&
+        (event.payload.actorId !== c.entityId || event.payload.intentType === 'talk')
+      )
+        continue;
+      if (
+        event.type === 'EncounterStarted' &&
+        !event.payload.combatants.some((row) => row.creatureId === c.entityId)
+      )
+        continue;
+      const resting =
+        event.type === 'EncounterStarted'
+          ? { ...c.resting, interrupted: true, restId: event.seq }
+          : undefined;
+      next.creatures = { ...next.creatures, [c.entityId]: { ...c, resting } };
+    }
+  }
   switch (event.type) {
+    case 'CompanionChanged': {
+      const p = event.payload,
+        owner = next.creatures[p.characterId]!;
+      const prior = Object.values(next.creatures).find((c) => c.familiarOf === owner.entityId);
+      let result: SessionState;
+      if (p.action === 'incense')
+        result = updateCreature(next, p.characterId, (c) => ({
+          ...c,
+          incenseAcquired: (c.incenseAcquired ?? 0) + 1,
+        }));
+      else {
+        result = { ...next, creatures: { ...next.creatures } };
+        if (prior) delete result.creatures[prior.entityId];
+        if (p.action === 'dismiss' && prior) {
+          const { expended, aid, mageArmor, prayerReceived } = prior;
+          result = updateCreature(result, p.characterId, (c) => ({
+            ...c,
+            pocket: { expended, aid, mageArmor, prayerReceived },
+          }));
+        }
+        if (p.action === 'appear' && p.entityId && p.position && owner.familiar) {
+          const { form, spirit } = owner.familiar;
+          result.creatures[p.entityId] = {
+            entityId: p.entityId,
+            templateId: 'spirit-form-' + form,
+            name: spirit + ' ' + form,
+            position: p.position,
+            locationId: owner.locationId,
+            controlledBy: null,
+            rev: 0,
+            familiarOf: owner.entityId,
+            faction: 'party',
+            memory: [],
+            effects: [],
+            ...owner.pocket,
+          };
+          result = updateCreature(result, p.characterId, (c) => ({ ...c, pocket: undefined }));
+        }
+      }
+      return withTranscript(result, {
+        seq: event.seq,
+        holder: { kind: 'party' },
+        item: { kind: 'combat-action', creatureId: p.characterId, label: p.label },
+      });
+    }
+    case 'RestChanged': {
+      const p = event.payload;
+      const result = updateCreature(next, p.characterId, (c) => {
+        const { resting: _pending, ...current } = c;
+        if (p.action === 'cancel') return current;
+        if (p.action !== 'finish')
+          return {
+            ...current,
+            resting: { restId: event.seq, hours: p.hours },
+            ...(p.action === 'extend' ? { expended: p.expended } : {}),
+          };
+        const {
+          expended: _spent,
+          prayerReceived: _prayer,
+          spentInitiate: _initiate,
+          aid,
+          mageArmor,
+          ...refreshed
+        } = current;
+        return {
+          ...refreshed,
+          rested: true,
+          ...(p.hours < 8 ? { aid, mageArmor } : {}),
+          ...(p.preparation ? { preparation: p.preparation } : {}),
+        };
+      });
+      return withTranscript(result, {
+        seq: event.seq,
+        holder: { kind: 'party' },
+        item: { kind: 'combat-action', creatureId: p.characterId, label: p.label },
+      });
+    }
     case 'CastingStarted': {
       const { characterId, choice, minutes } = event.payload;
       return withTranscript(
@@ -75,7 +180,7 @@ export function applyEvent(state: SessionState, event: GameEvent): SessionState 
               ? { expended: withExpended(c.expended, slot, expendedOf(c.expended, slot) + 1) }
               : {}),
             ...(p.familiar
-              ? { familiar: p.familiar, incenseSpent: (c.incenseSpent ?? 0) + 1 }
+              ? { familiar: p.familiar, pocket: undefined, incenseSpent: (c.incenseSpent ?? 0) + 1 }
               : {}),
             ...(p.initiateSource
               ? { spentInitiate: [...(c.spentInitiate ?? []), p.initiateSource] }
@@ -91,6 +196,11 @@ export function applyEvent(state: SessionState, event: GameEvent): SessionState 
     case 'GameMasterSelected':
       return { ...next, gameMasterId: event.payload.gameMasterId };
     case 'CharacterChosen':
+      for (const c of Object.values(next.creatures))
+        if (c.familiarOf === event.payload.characterId) {
+          next.creatures = { ...next.creatures };
+          delete next.creatures[c.entityId];
+        }
       // Same entity in the same place (options share the slot's footprint). Anything tracked for
       // the previous character no longer applies.
       return updateCreature(next, event.payload.characterId, (creature) => {
@@ -98,8 +208,13 @@ export function applyEvent(state: SessionState, event: GameEvent): SessionState 
           expended: _cleared,
           aid: _aid,
           mageArmor: _armor,
+          rested: _rested,
+          resting: _resting,
+          preparation: _prepared,
+          incenseAcquired: _acquired,
           incenseSpent: _incense,
           familiar: _familiar,
+          pocket: _pocket,
           prayerReceived: _prayer,
           spentInitiate: _initiate,
           holyWaterSpent: _water,
@@ -517,7 +632,12 @@ export function applyEvent(state: SessionState, event: GameEvent): SessionState 
               )
                 return false;
               if (p.escaped && e.kind === 'grapple' && e.targetId === p.creatureId) return false;
-              if (p.cure === e.kind && p.targetId === e.targetId) return false;
+              if (
+                p.cure === e.kind &&
+                p.targetId === e.targetId &&
+                (!p.saveSource || (p.saveSource === e.creatureId && e.dc !== undefined))
+              )
+                return false;
               if (e.creatureId === p.creatureId && p.breakConcentration && e.concentration)
                 return false;
               if (
@@ -565,6 +685,7 @@ export function applyEvent(state: SessionState, event: GameEvent): SessionState 
             kind: 'combat-action',
             creatureId: p.creatureId,
             label: p.label,
+            ...(p.saveSource ? { saveSource: p.saveSource } : {}),
             targetId: p.targetId,
           },
         },
@@ -694,6 +815,11 @@ export function applyEvent(state: SessionState, event: GameEvent): SessionState 
       const target = next.creatures[p.targetId];
       if (!target) throw new Error(`Event for unknown creature ${p.targetId}`);
       if (p.hitPointsLost === undefined) throw new Error('DamageDealt without its Hit Points');
+      if (target.familiarOf && p.down)
+        next.creatures = updateCreature(next, target.familiarOf, (c) => ({
+          ...c,
+          familiar: undefined,
+        })).creatures;
       const expended = withExpended(target.expended, { kind: 'hit-points' }, p.hitPointsLost);
       const { expended: _old, ...rest } = target;
       return withTranscriptUnless(
@@ -705,6 +831,7 @@ export function applyEvent(state: SessionState, event: GameEvent): SessionState 
               ...next.creatures,
               [p.targetId]: {
                 ...(isEmptyExpended(expended) ? rest : { ...rest, expended }),
+                ...(target.familiarOf && p.down ? { vanished: true } : {}),
                 rev: target.rev + 1,
               },
             },
@@ -758,6 +885,11 @@ export function applyEvent(state: SessionState, event: GameEvent): SessionState 
     }
     case 'EncounterEnded': {
       const p = event.payload;
+      for (const c of Object.values(next.creatures))
+        if (c.familiarOf && !next.creatures[c.familiarOf]?.familiar) {
+          next.creatures = { ...next.creatures };
+          delete next.creatures[c.entityId];
+        }
       return withTranscript(
         {
           ...next,
