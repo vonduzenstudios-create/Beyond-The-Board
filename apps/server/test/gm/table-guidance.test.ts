@@ -184,6 +184,9 @@ describe('running the table with the live provider prompts, offline', () => {
       expect(reply.instructions).toContain('using their own words');
       expect(reply.instructions).toContain('observation');
       expect(reply.instructions).toContain('your own voice');
+      expect(reply.instructions).toContain('Never describe how to use it');
+      expect(reply.instructions).toContain('first person');
+      expect(reply.instructions).toContain('Do not echo the question');
       expect(reply.turn).not.toContain('Start with the verb');
       expect(reply.instructions).not.toContain('Begin the quote directly with an action verb');
     }
