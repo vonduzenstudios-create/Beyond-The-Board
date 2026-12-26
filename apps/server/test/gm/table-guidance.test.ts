@@ -292,6 +292,34 @@ describe('running the table with the live provider prompts, offline', () => {
     expect(joining.turn).not.toContain('oak-door');
   });
 
+  it('separates missing recollections from advice and newly confirmed testimony', async () => {
+    const { narration } = await ask(play(), 'How big is this house?', 'porter');
+    const question = (text: string, outcomes: typeof narration.outcomes = []) =>
+      narrationPrompt({ ...narration, intent: { ...narration.intent, text }, outcomes }).turn;
+    for (const text of ['What was the last thing your sister said?', 'What did she tell you?']) {
+      const turn = question(text);
+      expect(turn).toContain('Do not invent a conversation');
+      expect(turn).toContain('The gardener is my sister.');
+      expect(turn).not.toMatch(/CANARY-PRIVATE|CANARY-PORTER-NOTES|CANARY-SCRIBE/);
+    }
+    expect(question('Who here knows the layout?')).toContain('does not establish their job');
+    expect(question('How do you suggest I approach her?')).toContain('your own idea');
+    expect(question('What would you miss most?')).not.toContain('your own idea');
+    expect(question('What should I avoid?')).toContain('movement, senses or voice');
+    const report = question('What did she tell you?', narration.outcomes);
+    expect(report).toContain('Never turn your opinions');
+    expect(report).toContain('four rooms in a row');
+    const advice = question(
+      'Is there another approach without hurting anyone?',
+      narration.outcomes,
+    );
+    expect(advice).toContain('Begin with the full text');
+    expect(advice).toContain('End the answer at the closing quote');
+    expect(advice).toContain('four rooms in a row');
+    expect(advice).not.toContain('your own idea');
+    expect(question('What did I tell you?')).toContain('Recall the player');
+  });
+
   it('keeps a repeated public answer with the witness without exposing rejected topics', async () => {
     const t = play();
     const { context } = await ask(t, 'How big is this house?', 'porter');
@@ -341,6 +369,24 @@ describe('running the table with the live provider prompts, offline', () => {
     expect(mixed.repeatedTestimony).toBeUndefined();
     expect(mixed.recalledLines).toBeUndefined();
     expect(narrationPrompt(mixed).turn).not.toMatch(/previouslySaid|CANARY-(?:REASON|WITHHELD)/);
+    const declined = narrationPrompt({
+      ...mixed,
+      intent: { ...mixed.intent, text: 'Is there another approach?' },
+    });
+    expect(declined.turn).toContain('Nothing new happened');
+    expect(declined.turn).toContain('your own idea');
+    expect(declined.turn).toContain('CANARY-BENCH');
+    expect(declined.turn).not.toMatch(
+      /previouslySaid|recalledLines|CANARY-(?!BENCH)|openObjectives/,
+    );
+    expect(declined.instructions).toContain('Play the single speaker');
+    expect(
+      narrationPrompt({
+        ...mixed,
+        intent: { ...mixed.intent, text: 'Is there another approach?' },
+        interactionText: 'The gate opens.',
+      }).turn,
+    ).toContain('The gate opens.');
   });
 
   it('uses only the listener’s player statements on recall without ruling on a new fact', async () => {
