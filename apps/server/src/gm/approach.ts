@@ -205,7 +205,7 @@ export function approachFocus(
     : approach.asksTerms
       ? 'Start with the existing terms if known, preserving every condition. Only alreadyPaid is settled.'
       : approach.proposedTactic && !approach.stayHere
-        ? 'Say what sign you would look for from the target. Leave the player’s actions, reactions and feelings entirely to them.'
+        ? 'Give your own uncertain opinion of their idea. Leave the player’s actions, reactions and feelings entirely to them.'
         : 'One brief instruction only. Start with the verb.';
   if (approach.termsOnly)
     return (
@@ -223,9 +223,11 @@ export function approachFocus(
   const conditions = approach.asksTerms
     ? 'Only the original terms govern payment. A shared amount belongs to the group. Do not divide it. Avoiding harm is the player’s preference, never an extra condition or waiver. Separate advice from the terms.'
     : '';
-  return [terms, conditions, suggestion, 'Keep the suggestion under ten words.']
-    .filter(Boolean)
-    .join(' ');
+  const phrasing =
+    approach.proposedTactic && !confirmed && !approach.asksTerms && !approach.stayHere
+      ? 'Use speechStyle for cadence. Express hope, doubt or curiosity in your own words. Use a pronoun for the target. If an item is proposed, make its plain noun the last word. If no method is specified, just ask what they would use. No sensory description or instructions. Ten words at most.'
+      : 'Keep the suggestion under ten words.';
+  return [terms, conditions, suggestion, phrasing].filter(Boolean).join(' ');
 }
 
 /** A question about how long an observable result will last. */
