@@ -1184,6 +1184,9 @@ describe('running the table with the live provider prompts, offline', () => {
     for (const text of [
       'I promised you a cup.',
       'Porter, I promised to bring you a blue cup when I return.',
+      "Porter, I'm going to bring you a white flower.",
+      'I am going to bring you a jug.',
+      'We’re going to bring you a hat.',
     ]) {
       const direct = reported(text);
       expect(direct.delivery).toContain('Acknowledge what they are telling you now');
@@ -1196,6 +1199,9 @@ describe('running the table with the live provider prompts, offline', () => {
     for (const text of [
       'Did I promise you a cup?',
       'I promised to bring you a cup if you release him.',
+      "I'm going to bring you a white flower if you let me in.",
+      "I'm going to bring you a jug. I open the door.",
+      'We are going to bring you a jug in exchange for the key.',
       'I promised you a cup. I open the gate.',
     ]) {
       expect(reported(text).delivery).not.toContain('Acknowledge what they are telling you now');
@@ -1610,6 +1616,7 @@ describe('running the table with the live provider prompts, offline', () => {
           recall: { name: 'Reed', promise: 'none recorded' },
         });
         expect(response.instructions).toContain('remember no promise');
+        expect(response.instructions).not.toContain('possibly a preference');
         expect(response.turn).not.toMatch(/publicRole|speechStyle|recent|scene/);
         expect(response.turn).not.toContain(answer.narration.actor.name);
         const extra = narrationPrompt({
@@ -1617,6 +1624,14 @@ describe('running the table with the live provider prompts, offline', () => {
           intent: { ...answer.narration.intent, text: text + ' What did you offer me?' },
         });
         expect(extra.turn).not.toContain('none recorded');
+        const limited = narrationPrompt({ ...answer.narration, playerStatementsIncomplete: true });
+        expect(limited.turn).not.toContain('none recorded');
+        expect(limited.instructions).toContain('incomplete');
+        expect(JSON.parse(limited.turn)).toMatchObject({ playerStatements: [greeting] });
+        const pledge = "Call me Reed. I won't hurt anyone.";
+        const committed = narrationPrompt({ ...answer.narration, playerStatements: [pledge] });
+        expect(JSON.parse(committed.turn)).toMatchObject({ playerStatements: [pledge] });
+        expect(committed.turn).not.toContain('none recorded');
         const implicit = narrationPrompt({
           ...answer.narration,
           playerStatements: [greeting, 'You can count on my help tomorrow.'],

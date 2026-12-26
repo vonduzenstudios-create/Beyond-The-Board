@@ -451,6 +451,8 @@ export interface AdjudicationContext {
   readonly recent: readonly Exchange[];
   /** Player claims to this listener, never an independent source of world facts. */
   readonly playerStatements?: readonly string[];
+  /** A distinct statement from this conversation exceeded the recall limit. */
+  readonly playerStatementsIncomplete?: true;
   /**
    * Present on a retry: why this stage's earlier answers were rejected, with legal alternatives.
    * Strict validation stands; fix the answer, do not repeat it.
@@ -495,8 +497,9 @@ const RECENT_KEPT = 6;
 export function conversationMemory(state: SessionState, current: AdjudicationRecord) {
   if (current.intentType !== 'talk' || current.targetIds.length !== 1) return {};
   const statements: string[] = [];
+  let incomplete = false;
   let remaining = 1800;
-  for (let i = state.chronicle.length - 1; i >= 0 && statements.length < 12; i--) {
+  for (let i = state.chronicle.length - 1; i >= 0; i--) {
     const entry = state.chronicle[i]!;
     const speech = entry.conversation;
     if (
@@ -514,11 +517,22 @@ export function conversationMemory(state: SessionState, current: AdjudicationRec
       .filter((s) => !s.endsWith('?'))
       .join(' ')
       .trim();
-    if (!words || words.length > remaining || statements.includes(words)) continue;
+    if (!words || statements.includes(words)) continue;
+    if (statements.length === 12) {
+      incomplete = true;
+      break;
+    }
+    if (words.length > remaining) {
+      incomplete = true;
+      continue;
+    }
     statements.unshift(words);
     remaining -= words.length;
   }
-  return statements.length ? { playerStatements: statements } : {};
+  return {
+    ...(statements.length ? { playerStatements: statements } : {}),
+    ...(incomplete ? { playerStatementsIncomplete: true as const } : {}),
+  };
 }
 
 /** The last turns of the party's conversation, from the chronicle and the records still kept. */
