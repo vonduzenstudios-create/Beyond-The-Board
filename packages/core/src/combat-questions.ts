@@ -119,7 +119,11 @@ function asksAboutCombat(part: string): boolean {
     /^if (?:i|we) (?:back away|retreat|move away|leave (?:its|their|his|her) reach)(?: now)?,? (?:can|could|will|would|does|do)\b/.test(
       question,
     );
-  if (!startsQuestion.test(question) && !leaving) return false;
+  const aiming =
+    /^(?:if i (?:use|take)|i (?:used|took)) steady aim(?: now)?,? (?:can|could|which|what|who|whom|will|would|does|do|how)\b/.test(
+      question,
+    );
+  if (!startsQuestion.test(question) && !leaving && !aiming) return false;
   if (!addressedToGM.test(part) && /\b(?:you|your|yours)\b/.test(question)) return false;
   if (/\b(?:talk|speak) (?:with|to)\b|\b(?:ask|call) for help\b/.test(question)) return false;
   if (spiritAct.test(question)) return true;
@@ -144,12 +148,21 @@ function asksAboutCombat(part: string): boolean {
 export function isCombatQuestion(text: string): boolean {
   const request = text.trim().toLowerCase().replace(/[’]/g, "'").replace(/\s+/g, ' ');
   const parts = request
+    // Keep "Aldric, I used ..." together. A later comma followed by a
+    // declaration must still split off a new order.
+    .replace(addressedToGM, 'gm ')
     .split(/[?!;.]+|(?:,|\b(?:and|then))\s+(?=(?:then\s+)?(?:i|we)\b)/)
     .map((part) => part.trim().replace(/^(?:and |then )+/, ''))
     .filter(Boolean);
   // A description in the past tense is not a new order. Keep short targeting
   // follow-ups with their question, never with a subsequent attack.
-  if (parts.length > 1 && pastHelp.test(parts[0]!.replace(addressedToGM, ''))) parts.shift();
+  const opening = parts[0]?.replace(addressedToGM, '');
+  if (
+    parts.length > 1 &&
+    opening &&
+    (pastHelp.test(opening) || /^i (?:used|took) steady aim$/.test(opening))
+  )
+    parts.shift();
   return (
     parts.length > 0 &&
     parts.every(

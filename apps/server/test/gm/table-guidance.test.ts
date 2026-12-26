@@ -1065,6 +1065,45 @@ describe('running the table with the live provider prompts, offline', () => {
     expect(options(true, ['Enemy · 2'])).not.toContain('Help · Enemy');
     expect(options(false, [])).not.toContain('Help ·');
   });
+  it('pairs only eligible weapons with their projected Steady Aim targets', async () => {
+    const t = play();
+    startFight(t);
+    const { narration } = await ask(t, 'Can I use Steady Aim to get Sneak Attack?');
+    const combat = narration.scene.combat!;
+    const setup = (targets: string[], canSteadyAim = true, actorTurn = true) =>
+      JSON.parse(
+        narrationPrompt({
+          ...narration,
+          scene: {
+            ...narration.scene,
+            combat: {
+              ...combat,
+              turn: { ...combat.turn!, actorTurn, canSteadyAim },
+              attacks: [
+                { name: 'Dagger', type: 'melee', 'Sneak Attack after Steady Aim': targets },
+                {
+                  name: 'Shortsword',
+                  type: 'melee',
+                  'Sneak Attack after Steady Aim': targets.slice(0, 1),
+                },
+                { name: 'Shortbow', type: 'ranged' },
+              ],
+            },
+          },
+        }).turn,
+      ) as { steadyAimRuling?: { result: string; cost: string } };
+    const targets = ['Wolf · 2', 'Wolf · 4'];
+    const ruling = setup(targets).steadyAimRuling!;
+    expect(ruling.result).toContain(
+      'Dagger against Wolf · 2 or Dagger against Wolf · 4 or Shortsword against Wolf · 2',
+    );
+    expect(ruling.result).not.toMatch(/Shortbow|Shortsword against Wolf · 4/);
+    expect(ruling.cost).toContain('Bonus Action');
+    expect(setup([]).steadyAimRuling?.result).toContain('no weapon and target');
+    expect(setup(targets, false).steadyAimRuling).toBeUndefined();
+    expect(setup(targets, true, false).steadyAimRuling).toBeUndefined();
+  });
+
   it('answers before and after Dash from the projected fight, without rolling or spending the turn', async () => {
     const t = play();
     const characterId = startFight(t);

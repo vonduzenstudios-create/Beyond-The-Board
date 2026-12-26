@@ -17,8 +17,10 @@ afterEach(() => {
   root.remove();
 });
 
-async function mountFight(adjust?: (fight: NonNullable<PlayerView['encounter']>) => void) {
-  const ui = createUiState();
+async function mountFight(
+  adjust?: (fight: NonNullable<PlayerView['encounter']>) => void,
+  ui = createUiState(),
+) {
   const sent: CommandInput[] = [];
   const deps = { ui, submit: (command: CommandInput) => sent.push(command) };
   const combat = createCombatModel(deps);
@@ -275,6 +277,41 @@ it('shows the exact Sneak Attack dice on a legal foe and sends the same weapon b
   await draft('Can I Sneak Attack the wolf?');
   expect(sent).toHaveLength(1);
 });
+it('keeps initiative visible but waits for a ruling to finish before allowing Steady Aim', async () => {
+  const ui = createUiState();
+  const sent = await mountFight((f) => {
+    f.turn!.canAim = true;
+  }, ui);
+  const ready = ui.view.value!;
+  expect(button('Steady Aim').disabled).toBe(false);
+  for (const phase of ['adjudicating', 'presenting'] as const) {
+    await act(() => {
+      ui.view.value = {
+        ...ready,
+        attention: { adjudicationId: 7, phase, characterId: phase === 'presenting' ? 'c0' : 'c1' },
+      };
+    });
+    expect(root.querySelector('.combat__who')?.textContent).toBe(
+      phase === 'presenting' ? 'GM narrating…' : 'GM deciding…',
+    );
+    expect(root.querySelectorAll('.combat__row')).toHaveLength(3);
+    expect(root.querySelector('.combat')?.textContent).not.toMatch(
+      /Steady Aim|Action ready|End turn/,
+    );
+    expect(root.querySelector('[aria-label^="Attack Wolf"]')).toBeNull();
+    await draft('I use Steady Aim.');
+    expect(button('Act').disabled).toBe(true);
+    await act(() => button('Act').click());
+    expect(sent).toEqual([]);
+  }
+  await act(() => {
+    ui.view.value = ready;
+  });
+  expect(button('Act').disabled).toBe(false);
+  await act(() => button('Steady Aim').click());
+  expect(sent).toMatchObject([{ type: 'CombatAction', payload: { turnId: 45, action: 'aim' } }]);
+});
+
 it('routes aiming, unarmed actions and commands by name without guessing a target', async () => {
   const sent = await mountFight((f) => {
     f.spells!.push({
@@ -641,6 +678,8 @@ it('addresses the referee about the familiar and selects only a single legal Hel
     'Aldric, my cat used Help. Can my cat retreat?',
     'Aldric, what did that rat roll on its saving throw?',
     'Aldric, did my target save?',
+    'Aldric, if I use Steady Aim now, which weapons can I use for Sneak Attack and on whom?',
+    'Aldric, I used Steady Aim. Can I move or shoot, and who can I Sneak Attack now?',
     'Aldric, what was the DC?',
   ]) {
     expect(suggestIntent(text, view)).toEqual({ intentType: 'talk', targetIds: [] });

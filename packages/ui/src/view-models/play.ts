@@ -832,6 +832,8 @@ export function createPlayModel(deps: PlayDeps): PlayModel {
     if (!current) return 'Connecting…';
     if (!current.gameMasterId) return `Choose a ${TERMS.gameMaster} first.`;
     const attention = current.attention;
+    if (attention && current.encounter && route.value.kind === 'combat')
+      return 'Wait for the current ruling before taking a combat action.';
     if (attention && mine(attention.characterId)) {
       return attention.phase === 'presenting'
         ? `The ${gmName()} is telling what happens.`
