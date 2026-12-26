@@ -133,6 +133,31 @@ describe('running the table with the live provider prompts, offline', () => {
     expect(JSON.parse(prompt.turn) as unknown).toHaveProperty('negotiation.options', [
       { category: 'tell', npcId: 'porter', topic: 'work', knownBy: 'actor', private: false },
     ]);
+    expect(prompt.turn).not.toContain('earlier terms');
+    const paying = rulingPrompt('adjudication', {
+      ...context,
+      scene: { ...context.scene, creatures },
+      intent: { ...context.intent, text: 'Who is paying and how much is on offer?' },
+    });
+    expect(JSON.parse(paying.turn) as unknown).toHaveProperty('negotiation.options', [
+      { category: 'tell', npcId: 'porter', topic: 'work', knownBy: 'actor', private: false },
+    ]);
+    const revisit = rulingPrompt('adjudication', {
+      ...context,
+      scene: {
+        ...context.scene,
+        creatures: creatures.map((c) =>
+          c.mind
+            ? {
+                ...c,
+                mind: { ...c.mind, topics: c.mind.topics.map((t) => ({ ...t, heard: true })) },
+              }
+            : c,
+        ),
+      },
+    });
+    expect(revisit.turn).toContain('purpose converse and empty consequences');
+    expect(revisit.turn).not.toContain('negotiation');
     expect(narrationPrompt(narration).turn).not.toContain('negotiation');
     const text = 'What still needs doing, and what can I get paid for now?';
     const paid = rulingPrompt('adjudication', {
@@ -408,6 +433,153 @@ describe('running the table with the live provider prompts, offline', () => {
     ).toContain('The gate opens.');
   });
 
+  it('keeps money in earlier speaker terms apart from counteroffers and fresh disclosures', async () => {
+    const t = play();
+    const { narration } = await ask(t, 'What did I tell you?', 'porter');
+    const terms = 'Ten gold for the parcel and 2 gold pieces if dry. The price is for everyone.';
+    const offer = {
+      ...narration,
+      outcomes: [],
+      intent: { ...narration.intent, text: 'How much is that per person?' },
+      playerStatements: ['Make that fifty gold each!'],
+      known: [
+        { fromListener: true as const, title: 'job', text: terms },
+        { fromListener: true as const, title: 'goods', text: 'I have two gold rings.' },
+        { title: 'Other', text: 'OTHER-TELLING' },
+      ],
+      recent: [
+        {
+          actor: 'Hero',
+          said: 'Make that fifty gold each!',
+          heard: terms,
+          sameListener: true as const,
+        },
+      ],
+      recalledLines: [terms],
+    };
+    const prior = 'Ten gp for the parcel and 2 gp if dry. The price is for everyone.';
+    const prompt = narrationPrompt(offer);
+    const turn = JSON.parse(prompt.turn) as Record<string, unknown>;
+    expect(turn.previouslySaid).toEqual([prior, 'I have two gold rings.']);
+    expect(turn.recalledLines).toEqual([prior]);
+    expect(turn.playerStatements).toBeUndefined();
+    expect(prompt.instructions).not.toContain('witness');
+    expect(prompt.instructions).toContain('A job marked accepted is still open');
+    expect(offer.playerStatements).toEqual(['Make that fifty gold each!']);
+    expect(turn.recent).toBeUndefined();
+    expect(turn.delivery).toContain('each condition exactly');
+    const memory = narrationPrompt({
+      ...offer,
+      intent: { ...offer.intent, text: 'Tell me about this place.' },
+      recalledLines: [],
+    });
+    expect(JSON.parse(memory.turn) as unknown).toHaveProperty('recent', [
+      { ...offer.recent[0], heard: prior },
+    ]);
+    expect(turn.delivery).toContain('proposals only');
+    const claim = { ...offer.intent, text: 'You said fifty gold each. Right?' };
+    const correction = narrationPrompt({ ...offer, intent: claim });
+    expect(JSON.parse(correction.turn) as unknown).toMatchObject({
+      intent: { ...claim, text: 'You said fifty gp each. Right?' },
+      previouslySaid: [prior, 'I have two gold rings.'],
+    });
+    expect(claim.text).toBe('You said fifty gold each. Right?');
+    expect(prompt.turn).not.toContain('OTHER-TELLING');
+    expect(offer.known[0]?.text).toEqual(terms);
+    const fresh = narrationPrompt({
+      ...offer,
+      intent: { ...offer.intent, text: 'What are your terms?' },
+      outcomes: [{ kind: 'told', name: 'Porter', text: terms, private: false }],
+      recalledLines: [],
+    });
+    expect(JSON.parse(fresh.turn) as unknown).toMatchObject({
+      previouslySaid: ['I have two gold rings.'],
+      confirmed: [{ text: terms }],
+    });
+    expect(fresh.turn).toContain('confirmed line word for word');
+    const personal = narrationPrompt({
+      ...offer,
+      intent: narration.intent,
+      recalledLines: [],
+      playerStatements: ['Call me Grey.'],
+    });
+    expect(personal.turn).toContain('Call me Grey.');
+    expect(personal.turn).not.toMatch(/parcel|gold rings|OTHER-TELLING/);
+    expect(personal.turn).toContain('Recall the player');
+    expect(
+      narrationPrompt({
+        ...offer,
+        recalledLines: [],
+        intent: { ...offer.intent, text: 'Remind me where I need to go.' },
+      }).turn,
+    ).toContain('parcel');
+    expect(personal.turn).toContain('Never revisit an earlier question');
+    const changed = narrationPrompt({
+      ...offer,
+      recalledLines: [],
+      intent: { ...offer.intent, text: 'I’ll bring a cap instead.' },
+    });
+    expect(changed.turn).not.toMatch(/fifty gold|parcel/);
+    expect(changed.turn).toContain('fifty gp');
+    const amounts = ['I promise to pay ten gold each.', "I'll pay twenty gold each instead."];
+    const promised = narrationPrompt({
+      ...offer,
+      recalledLines: [],
+      playerStatements: amounts,
+      intent: { ...offer.intent, text: 'What did I promise?' },
+    });
+    expect(JSON.parse(promised.turn) as unknown).toHaveProperty('playerStatements', [
+      'I promise to pay ten gp each.',
+      "I'll pay twenty gp each instead.",
+    ]);
+    expect(promised.turn).toContain('latest correction');
+    const explicit = narrationPrompt({
+      ...offer,
+      recalledLines: [],
+      playerStatements: amounts,
+      intent: { ...offer.intent, text: 'How much did I promise to pay?' },
+    });
+    expect(explicit.turn).toContain("I'll pay twenty gp each instead.");
+    expect(explicit.turn).not.toContain('parcel');
+    const bid = narrationPrompt({
+      ...offer,
+      recalledLines: [],
+      intent: { ...offer.intent, text: "I'll pay twenty gold each instead." },
+    });
+    expect(bid.turn).toContain("I'll pay twenty gp each instead.");
+    expect(bid.turn).not.toContain('parcel');
+    const names = ['Call me Grey.', 'Call me Blue instead.', "I'll bring a hat."];
+    const gift = narrationPrompt({
+      ...offer,
+      recalledLines: [],
+      playerStatements: names,
+      intent: { ...offer.intent, text: 'What name did I give you and what did I promise?' },
+    });
+    expect(JSON.parse(gift.turn) as unknown).toMatchObject({
+      introductions: names.slice(0, 2),
+      playerStatements: names,
+    });
+    const changes = narrationPrompt({
+      ...offer,
+      recalledLines: [],
+      intent: { ...offer.intent, text: 'What did I promise, and what was my name?' },
+      playerStatements: [
+        'I think you offered ten gold each.',
+        "Call me Grey. I'll bring a book.",
+        'Make it thirty gp.',
+        'I will bring a pencil instead.',
+      ],
+    });
+    expect(JSON.parse(changes.turn) as unknown).toMatchObject({
+      negotiations: ['I think you offered ten gp each.'],
+      playerCommitments: ["Call me Grey. I'll bring a book.", 'I will bring a pencil instead.'],
+    });
+    expect(amounts[1]).toBe("I'll pay twenty gold each instead.");
+    expect(changed.turn).toContain('Answer as Porter');
+    expect(changed.turn).not.toContain('"actor":');
+    expect(changed.turn).toContain('I’ll bring a cap instead.');
+  });
+
   it('uses only the listener’s player statements on recall without ruling on a new fact', async () => {
     const t = play();
     await ask(t, 'Call me Sparrow.', 'porter');
@@ -431,6 +603,17 @@ describe('running the table with the live provider prompts, offline', () => {
     ]);
     expect(prompt.turn).toContain('Recall the player');
     expect(prompt.turn).toContain('A request to use a name is not a promise');
+    const nearby = narrationPrompt({
+      ...answer.narration,
+      scene: {
+        ...answer.narration.scene,
+        creatures: answer.narration.scene.creatures.map((c) => ({ ...c, inRoom: false })),
+      },
+    });
+    expect(nearby.turn).toContain('Call me Robin instead.');
+    expect(nearby.turn).toContain('takes precedence over the character sheet');
+    expect(nearby.turn).toContain('Respect the listener’s location');
+    expect(nearby.instructions).not.toContain('Play the single speaker');
     const general = narrationPrompt({
       ...answer.narration,
       interactionText: 'The gate opens.',
