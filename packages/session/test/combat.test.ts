@@ -4298,6 +4298,35 @@ describe('casting between fights', () => {
     t.ok(order(t, 'end'));
     expect(t.state.encounter?.turn?.creatureId).not.toBe(entityId);
   });
+  it('does not offer Help for an attack when the only available ally is a familiar', () => {
+    const { t, begin, finish } = setup('wizard', true);
+    t.ok(begin(summon));
+    t.ok(finish());
+    t.ok(
+      t.player('guest', {
+        type: 'CorrectCharacterResource',
+        payload: { characterId: 'hero-2', resource: { kind: 'hit-points' }, expended: 12 },
+      }),
+    );
+    t.ok(
+      t.player('host', {
+        type: 'MoveCharacter',
+        payload: { characterId: id, destination: { col: 3, row: 2 } },
+      }),
+    );
+    startFight(t);
+    const turn = t.session.projectFor('host').encounter!.turn!;
+    expect(turn.creatureId).toBe(id);
+    expect(turn.hasAttackAlly).toBe(false);
+    t.rejected(
+      t.player('host', {
+        type: 'CombatAction',
+        payload: { action: 'help', characterId: id, targetId: 'rat-1', turnId: turn.turnId },
+      }),
+      'not-now',
+    );
+    expect(t.state.encounter?.turn?.actionUsed).toBe(false);
+  });
   it('removes a defeated familiar from the board and lets combat continue', () => {
     for (let seed = 1; seed <= 20; seed++) {
       const { t, begin, finish } = setup('wizard', true, seed);

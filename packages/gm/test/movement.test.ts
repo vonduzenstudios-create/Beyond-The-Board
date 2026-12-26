@@ -62,8 +62,12 @@ it('routes a question about multiple sources of Advantage to the referee without
   expect(isCombatQuestion(question)).toBe(true);
   expect(isCombatQuestion('Does Help grant Advantage?')).toBe(true);
   expect(isCombatQuestion('Will the porter help me?')).toBe(false);
-  expect(combatReference(question).some((r) => r.rule.includes('next allied attack roll'))).toBe(
-    true,
-  );
+  expect(
+    combatReference(question).some(
+      (r) =>
+        r.rule.includes('next allied attack roll') &&
+        r.rule.includes('helper cannot use this benefit'),
+    ),
+  ).toBe(true);
   expect(combatReference(question).some((r) => r.implementation)).toBe(false);
 });

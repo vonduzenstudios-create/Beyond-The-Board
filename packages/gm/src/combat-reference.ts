@@ -10,7 +10,7 @@ const unarmed =
   'To shove or grapple with an Unarmed Strike, target a creature within 5 feet and no more than one size larger than you. It chooses a Strength or Dexterity save (DC 8 + your Strength modifier + Proficiency Bonus).';
 
 const combatHelp =
-  'To assist an attack, use Help to distract an enemy within 5 feet. The next allied attack roll against it has Advantage until your next turn starts.';
+  'Help costs the helper’s action to distract an enemy within 5 feet of the helper. The next allied attack roll against that foe has Advantage until the helper’s next turn starts. The helper cannot use this benefit. To gain Advantage yourself, a different character must Help you.';
 const topics: readonly [RegExp, string, string?][] = [
   [
     combatTerms.fighter,

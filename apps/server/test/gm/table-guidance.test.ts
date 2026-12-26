@@ -786,8 +786,11 @@ describe('running the table with the live provider prompts, offline', () => {
     expect(speech.text).toMatch(/persuasion costs an action.*permits dialogue/);
     const help = await ask(t, 'Can I Help?');
     expect(help.text).toMatch(
-      /within 5 feet.*Advantage until your next turn starts.*Combat Help needs an ally/,
+      /within 5 feet.*Advantage until the helper.s next turn starts.*Combat Help needs an ally/,
     );
+    expect(help.narration.scene.combat?.turn).toMatchObject({
+      helpAction: 'Already spent. No Help action available this turn.',
+    });
     const ready = await ask(t, 'Can I Ready?');
     const how = await ask(t, 'How does the Help action work?');
     expect(how.text).toMatch(/within 5 feet.*Advantage.*Help needs an ally/);
@@ -856,7 +859,11 @@ describe('running the table with the live provider prompts, offline', () => {
     startFight(t);
     const before = t.state.encounter;
     const count = t.metrics.length;
-    expect((await ask(t, 'Can I Help?')).text).toMatch(/Advantage.*Help needs an ally/);
+    const help = await ask(t, 'Can I Help?');
+    expect(help.text).toMatch(/Advantage.*Help needs an ally/);
+    expect(help.narration.scene.combat?.turn).toMatchObject({
+      helpAction: 'No ally can attack. Help is unavailable.',
+    });
     expect((await ask(t, 'Can I Ready?')).text).toMatch(/trigger.*Ready can trigger/);
     expect(t.metrics).toHaveLength(count);
     expect(t.state.encounter).toEqual(before);

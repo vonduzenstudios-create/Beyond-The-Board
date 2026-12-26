@@ -406,6 +406,8 @@ function actionOrder(
       command: { type: 'CombatAction', payload: { ...payload, action, bonus } },
     };
   }
+  if (help && !strike && turn.hasAttackAlly === false)
+    return wait('Help needs an ally who can attack.');
   if (!spell && !help)
     return wait('That spell is not available here. Check the Spellbook for combat spells.');
   if (spells.length > 1) return wait('Choose the casting source in your Spellbook.');

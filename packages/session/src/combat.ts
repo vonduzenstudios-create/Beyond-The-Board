@@ -91,6 +91,17 @@ function standing(world: SessionWorld, state: SessionState, combatant: Combatant
   return !combatant.fled && creature !== undefined && isConscious(world, creature);
 }
 
+/** Find Familiar forbids attacking. A spirit can be nearby without being able to use Help's benefit. */
+export function hasAttackAlly(world: SessionWorld, state: SessionState, actorId: string) {
+  return !!state.encounter?.combatants.some(
+    (c) =>
+      c.side === 'party' &&
+      c.creatureId !== actorId &&
+      !state.creatures[c.creatureId]?.familiarOf &&
+      standing(world, state, c),
+  );
+}
+
 /** Who fights on the party's side: party characters and the NPCs going with them (escort). */
 function partySide(creature: CreatureRecord): boolean {
   return creature.faction === 'party' || creature.escortedBy !== undefined;

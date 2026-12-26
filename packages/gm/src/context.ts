@@ -1,6 +1,6 @@
 import { withoutStalePossessions } from './possession-prose';
 import { combatReference } from './combat-reference';
-import { isCombatQuestion } from '@btb/core';
+import { combatTerms, isCombatQuestion } from '@btb/core';
 import {
   adventurePrimer,
   primerIsPublic,
@@ -834,6 +834,18 @@ export function combatScene(world: SessionWorld, state: SessionState, record: Ad
             ...(acting
               ? {
                   ...movementOptions(turn),
+                  ...(combatTerms.helpAdvantage.test(record.text) ||
+                  combatTerms.help.test(record.text)
+                    ? {
+                        helpAction: turn.paralyzed
+                          ? 'Paralyzed. Help is unavailable.'
+                          : turn.actionUsed
+                            ? 'Already spent. No Help action available this turn.'
+                            : !turn.hasAttackAlly
+                              ? 'No ally can attack. Help is unavailable.'
+                              : 'You can Help an ally against a foe within 5 ft of you. Only the ally gets Advantage.',
+                      }
+                    : {}),
                   canTryEscape: !!turn.canEscape && !turn.actionUsed,
                   bonusUsed: !!turn.bonusUsed,
                   slotUsed: !!turn.slotUsed,

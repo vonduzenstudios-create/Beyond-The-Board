@@ -21,6 +21,7 @@ import { stateValue } from './adventure-state';
 import { canSee, type RecordedEvent } from './audience';
 import {
   combatSpeed,
+  hasAttackAlly,
   sneakDice,
   lightAttack,
   findAttack,
@@ -424,6 +425,7 @@ export function encounterView(
             ...(turnCreature && loadout
               ? {
                   speedFeet: combatSpeed(world, state, turnCreature),
+                  hasAttackAlly: hasAttackAlly(world, state, turn.creatureId),
                   canEscape: !!effectOn(state, turn.creatureId, 'grapple')?.dc,
                 }
               : {}),

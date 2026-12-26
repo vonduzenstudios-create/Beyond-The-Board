@@ -483,9 +483,7 @@ export function CombatPanel({
                         ),
                     )}
                   </details>
-                  {combat.rows.value.some(
-                    (r) => r.side === 'party' && !r.active && r.status === 'fighting',
-                  ) && (
+                  {turn.hasAttackAlly && (
                     <details>
                       <summary>Help</summary>
                       <p>Distract a foe within 5 ft for an ally’s next attack.</p>

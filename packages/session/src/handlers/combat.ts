@@ -9,6 +9,7 @@ import {
   attackRollRequest,
   clearPath,
   combatSpeed,
+  hasAttackAlly,
   sneakDice,
   lightAttack,
   continueCombat,
@@ -267,15 +268,7 @@ export const combatAction: CommandDefinition<'CombatAction'> = {
     if (!clearPath(world, state, actor, target))
       return reject('unreachable', 'A wall blocks the target.');
     if (action === 'help') {
-      if (
-        !encounter.combatants.some(
-          (c) =>
-            c.side === 'party' &&
-            !c.fled &&
-            c.creatureId !== characterId &&
-            isConscious(world, state.creatures[c.creatureId]!),
-        )
-      )
+      if (!hasAttackAlly(world, state, characterId))
         return reject('not-now', 'Help needs an ally who can attack.');
       return accept({
         type: 'CombatActionTaken',
