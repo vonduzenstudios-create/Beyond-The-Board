@@ -4109,7 +4109,13 @@ describe('turn-bound rulings and grapples (#148)', () => {
 });
 describe('casting between fights', () => {
   const id = 'hero-1';
-  function setup(which = 'cleric', supply = false, seed = 1, humanoid = false) {
+  function setup(
+    which = 'cleric',
+    supply = false,
+    seed = 1,
+    humanoid = false,
+    unarmoredAlly = false,
+  ) {
     const template = which === 'cleric' ? cleric : wizard;
     const hero = {
       ...template,
@@ -4120,7 +4126,7 @@ describe('casting between fights', () => {
       },
     };
     const bundle = content({
-      creatures: [hero],
+      creatures: unarmoredAlly ? [hero, { ...hero, id: 'fighter' }] : [hero],
       ...(humanoid ? { rat: { ...RAT, creatureType: 'humanoid' } } : {}),
     });
     const t = table(seed, bundle);
@@ -4433,6 +4439,55 @@ describe('casting between fights', () => {
     for (const who of prayer.targets) expect(t.state.creatures[who]?.shortRest).toBe('spending');
     startFight(t);
     for (const who of prayer.targets) expect(t.state.creatures[who]?.shortRest).toBeUndefined();
+  });
+  it('reaches an unarmored ally only through the familiar and pays both costs exactly once', () => {
+    const { t, begin, finish, bundle } = setup('wizard', true, 1, false, true);
+    const targetId = 'hero-2';
+    const view = () => PlayerViewSchema.parse(t.session.projectFor('host'));
+    t.ok(begin(summon));
+    t.ok(finish());
+    startFight(t);
+    const turnId = t.state.encounter!.turn!.turnId;
+    t.ok(
+      t.player('host', {
+        type: 'MoveCharacter',
+        payload: { characterId: id, turnId, destination: { col: 3, row: 2 } },
+      }),
+    );
+    const armor = view().encounter!.spells!.find((s) => s.id === 'mage-armor')!;
+    expect(armor.targets).toContain(targetId);
+    expect(armor.directTargets).not.toContain(targetId);
+    expect(armor.familiarTargets).toContain(targetId);
+    const cast = (viaFamiliar: boolean) =>
+      t.player('host', {
+        type: 'CombatAction',
+        payload: {
+          action: 'cast',
+          spellId: armor.id,
+          source: armor.source,
+          characterId: id,
+          level: 1,
+          targetId,
+          turnId,
+          viaFamiliar,
+        },
+      });
+    const seq = t.state.lastSeq;
+    t.rejected(cast(false), 'not-now');
+    expect(t.state.lastSeq).toBe(seq);
+    expect(view().encounter!.turn!.actionUsed).toBe(false);
+    expect(view().companions![0]!.reactionReady).toBe(true);
+    expect(t.state.creatures[id]?.expended?.spellSlots['1']).toBeUndefined();
+    t.ok(cast(true));
+    expect(t.state.creatures[targetId]?.mageArmor).toBe(true);
+    expect(t.state.creatures[id]?.mageArmor).toBeFalsy();
+    expect(t.state.creatures[id]?.expended?.spellSlots).toEqual({ '1': 1 });
+    expect(view().encounter!.turn).toMatchObject({ actionUsed: true, slotUsed: true });
+    expect(view().companions![0]!.reactionReady).toBe(false);
+    expect(view().companions![0]!.senses?.active).toBe(false);
+    const saved = restoreSession(JSON.parse(JSON.stringify(createSaveFile(t.session))), bundle);
+    expect(saved.ok && saved.session.projectFor('host').companions![0]!.reactionReady).toBe(false);
+    expect(saved.ok && saved.session.getState().creatures[targetId]?.mageArmor).toBe(true);
   });
   it('limits familiar perception to the owner and separates the summoner bonus from the spirit reaction', () => {
     const { t, begin, finish, bundle } = setup('wizard', true);
