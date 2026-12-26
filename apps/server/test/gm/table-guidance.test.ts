@@ -462,9 +462,11 @@ describe('running the table with the live provider prompts, offline', () => {
     const turn = JSON.parse(prompt.turn) as Record<string, unknown>;
     expect(turn.previouslySaid).toEqual([prior, 'I have two gold rings.']);
     expect(turn.recalledLines).toEqual([prior]);
-    expect(turn.playerStatements).toEqual(['Make that fifty gp each!']);
+    expect(turn.playerStatements).toBeUndefined();
+    expect(prompt.instructions).not.toContain('witness');
+    expect(prompt.instructions).toContain('A job marked accepted is still open');
     expect(offer.playerStatements).toEqual(['Make that fifty gold each!']);
-    expect(turn.recent).toEqual([]);
+    expect(turn.recent).toBeUndefined();
     expect(turn.delivery).toContain('each condition exactly');
     const memory = narrationPrompt({
       ...offer,
@@ -518,7 +520,28 @@ describe('running the table with the live provider prompts, offline', () => {
       intent: { ...offer.intent, text: 'I’ll bring a cap instead.' },
     });
     expect(changed.turn).not.toMatch(/fifty gold|parcel/);
-    expect(changed.turn).not.toContain('fifty gp');
+    expect(changed.turn).toContain('fifty gp');
+    const amounts = ['I promise to pay ten gold each.', "I'll pay twenty gold each instead."];
+    const promised = narrationPrompt({
+      ...offer,
+      recalledLines: [],
+      playerStatements: amounts,
+      intent: { ...offer.intent, text: 'What did I promise?' },
+    });
+    expect(JSON.parse(promised.turn) as unknown).toHaveProperty('playerStatements', [
+      'I promise to pay ten gp each.',
+      "I'll pay twenty gp each instead.",
+    ]);
+    expect(promised.turn).toContain('latest correction');
+    const explicit = narrationPrompt({
+      ...offer,
+      recalledLines: [],
+      playerStatements: amounts,
+      intent: { ...offer.intent, text: 'How much did I promise to pay?' },
+    });
+    expect(explicit.turn).toContain("I'll pay twenty gp each instead.");
+    expect(explicit.turn).not.toContain('parcel');
+    expect(amounts[1]).toBe("I'll pay twenty gold each instead.");
     expect(changed.turn).toContain('Answer as Porter');
     expect(changed.turn).not.toContain('"actor":');
     expect(changed.turn).toContain('I’ll bring a cap instead.');
