@@ -1803,7 +1803,8 @@ describe('running the table with the live provider prompts, offline', () => {
       expect(response.turn).toContain('End with a statement');
       expect(response.instructions).toContain('No commands or questions');
       expect(response.turn).toContain('appearance');
-      expect(response.instructions).toContain('no prior knowledge');
+      expect(response.instructions).not.toContain('Assume no prior knowledge');
+      expect(response.instructions).toContain('whether you already knew');
       expect(response.instructions).toContain('Stop at the closing quote');
       expect(response.turn).not.toContain('Begin with');
       const vivid = narrationPrompt({
@@ -1817,6 +1818,15 @@ describe('running the table with the live provider prompts, offline', () => {
       });
       expect(JSON.parse(vivid.turn)).toHaveProperty('speechStyle', 'Dry and direct');
       expect(vivid.turn).not.toContain('INVENTED-ACQUAINTANCE');
+    }
+    for (const text of [
+      "Porter, I'm worried about my father.",
+      'Porter, I prefer to avoid a fight.',
+      'Porter, I want to leave them a way out.',
+    ]) {
+      const reply = narrationPrompt((await ask(play(), text, 'porter')).narration);
+      expect(reply.turn).toContain('feeling or intention alone');
+      expect(reply.turn).not.toMatch(/publicRole|recent|scene/);
     }
     for (const text of [
       "Porter, I don't think every guard there is hostile.",
