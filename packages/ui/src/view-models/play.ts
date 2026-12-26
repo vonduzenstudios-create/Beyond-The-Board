@@ -378,6 +378,31 @@ function isQuestion(lower: string): boolean {
   );
 }
 
+// Resolve a single explicitly named listener before looking for verbs, objects and
+// descriptive words inside the question. A declaration followed by a
+// question must still take the ordinary action path.
+function namedQuestion(line: string, view: PlayerView) {
+  const match = /^([^,.!?:;]+)[,:]\s*(.+)$/.exec(line);
+  if (!match) return;
+  const name = match[1]!.trim();
+  const question = match[2]!.replace(
+    /^(?:i|we)(?:['’]d rather| would rather| won['’]t| don['’]t want to| do not want to| refuse to) [^.,?!;]+[.,]\s+/,
+    '',
+  );
+  if (
+    !question.endsWith('?') ||
+    /[.!?;]|\b(?:and then|then i|then we|and i|and we)\b/.test(question.slice(0, -1))
+  )
+    return;
+  if (!isQuestion(question.slice(0, -1)) && !/^if (?:i|we)\b/.test(question)) return;
+  const people = targetsIn(view).filter((t) => t.kind === 'creature');
+  if (addressedListeners(question, people)) return;
+  const listeners = people.filter(
+    (t) => t.name.toLowerCase() === name || t.name.toLowerCase().split(/\s+/).includes(name),
+  );
+  return listeners.length === 1 && present(view, listeners[0]!.id) ? listeners[0]!.id : undefined;
+}
+
 /** "Can I…?", "Is there anywhere to…?", "Would it work to…?": asking what is possible. */
 const ASKS_POSSIBILITY =
   /^(?:so\s+|and\s+|ok(?:ay)?[,\s]+)?(?:can|could|may|might|should|would|is there|are there|is it possible|where can|where could|where should|how (?:can|could|do|would)|what (?:can|could|would|happens))\b/;
@@ -525,6 +550,8 @@ export function suggestIntent(
     .toLowerCase()
     .replace(/^\/me\s+/, '')
     .trim();
+  const named = !view.encounter && namedQuestion(lower, view);
+  if (named) return { intentType: 'talk', targetIds: [named] };
   const details = roomRequestDetails(lower);
   if (!view.encounter && isLeadQuestion(lower)) return { intentType: 'improvise', targetIds: [] };
   const form = view.companions?.find((c) => c.characterId === view.you.characterIds[0])?.familiar

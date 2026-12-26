@@ -688,6 +688,47 @@ describe('the play view-model', () => {
     });
   });
 
+  it('keeps a proposed method and references inside a question with its named listener', () => {
+    const base = view();
+    const ada = {
+      ...base.creatures[1]!,
+      entityId: 'ab',
+      name: 'Adaline',
+      description: 'From outside the courtyard.',
+    };
+    const v = view({ creatures: [...base.creatures, ada] });
+    const listener = { intentType: 'talk', targetIds: ['warden'] };
+    const line = 'Tobin, I’d rather give up my fee than hurt anyone. Could we use the iron door?';
+    for (const text of [
+      line,
+      'Tobin, if we use a blanket, would that work?',
+      'Old Tobin, how would you get started outside without a fight?',
+      'Tobin, could we ask Adaline about the iron door?',
+      'Tobin, did that solve it or are they just distracted?',
+    ])
+      expect(suggestIntent(text, v, 'ab'), text).toEqual(listener);
+    for (const action of [
+      'Tobin, I open the iron door. Can we get through?',
+      'Tobin, I use the iron door.',
+      'Tobin, could we use a rope? Then I open the iron door.',
+    ])
+      expect(suggestIntent(action, v, 'ab').intentType, action).not.toBe('talk');
+    const multiple = view({ creatures: [...v.creatures, { ...ada, entityId: 'ac' }] });
+    expect(suggestIntent('Adaline, what do you think?', multiple).targetIds).toEqual(['ab', 'ac']);
+    expect(suggestIntent('Tobin and Adaline, how would you proceed?', v).targetIds).toEqual([
+      'warden',
+      'ab',
+    ]);
+    const { model, sent } = setup(v);
+    model.draft.value = line;
+    model.declare();
+    expect(sent[0]).toMatchObject({ payload: { ...listener, text: line } });
+    model.draft.value = line;
+    model.chosenTargets.value = ['ab'];
+    model.declare();
+    expect(sent[1]).toMatchObject({ payload: { intentType: 'talk', targetIds: ['ab'] } });
+  });
+
   it('sends introductions and relayed promises to the listener, not the person mentioned', () => {
     const base = view();
     const ada = { ...base.creatures[1]!, entityId: 'ab', name: 'Adaline' };

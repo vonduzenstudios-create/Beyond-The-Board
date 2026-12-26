@@ -76,7 +76,7 @@ export function approachQuestion(text: string) {
     avoidHarm,
     stayHere,
     asksTerms,
-    ...(/\b(?:could|can|should|what if) (?:i|we) (?:try|use|give|offer|leave|lure|draw|toss|lay|drop|put|distract|scatter|feed|bait|guide|lead|coax)\b/.test(
+    ...(/\b(?:could|can|should|what if|if) (?:i|we) (?:try|use|give|offer|leave|lure|draw|toss|lay|drop|put|distract|scatter|feed|bait|guide|lead|coax)\b/.test(
       line,
     )
       ? { proposedTactic: true }
@@ -177,4 +177,23 @@ export function approachFocus(
   return [terms, conditions, suggestion, 'Keep the suggestion under ten words.']
     .filter(Boolean)
     .join(' ');
+}
+
+/** A question about how long an observable result will last. */
+export function resultQuestion(text: string) {
+  const line = normalize(text);
+  return (
+    line.endsWith('?') &&
+    !declaration.test(line) &&
+    !requestToAct.test(line) &&
+    !negotiationSubject(line) &&
+    !/\b(?:whisper\w*|privately|secretly|in private|promise\w*|remember|what did i|did i|gold|gp|owe\w*)\b/.test(
+      line,
+    ) &&
+    /\b(?:did|has|have|is|are|will|does|was|were|do|how long)\b/.test(line) &&
+    /\b(?:for good|permanent(?:ly)?|temporar(?:y|ily)|just distracted|only (?:for )?now|(?:buy|bought) (?:us )?(?:a little |some |more )?time|(?:will|can|does|would) (?:that|it|this) last|(?:working|safe|distracted|enough) for now)\b/.test(
+      line,
+    ) &&
+    /\b(?:that|this|it|they|them|we|us)\b/.test(line)
+  );
 }
