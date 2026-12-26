@@ -496,12 +496,14 @@ export function narrationPrompt(context: NarrationContext): PromptParts {
               : 'Between fights use Share senses under Spells. In exploration the link ends when you take another substantive action.',
             linked?.active
               ? 'You are already sharing senses. Describe only listed visible figures and distances when asked. Earshot means potential hearing only. There is no confirmed sound, speech or silence. The region belongs to the familiar only.'
-              : 'You are not sharing senses. No current view.',
+              : linked?.available
+                ? 'You are not sharing senses yet. Share senses is available now. No current view.'
+                : 'You are not sharing senses and cannot start now. No current view. Do not suggest spending a Bonus Action now.',
           ]
         : []),
       ...(touch
         ? [
-            'For a Touch spell, you cast and pay the usual cost. Your familiar must be within 100 feet of you, touch the recipient and spend its own Reaction as you cast. It refreshes at the start of its own turn. No sense sharing required. Only currently listed spells and recipients are available now. If available, add “through my familiar” to your declaration.',
+            'When asked about delivering a Touch spell, include the cost of the familiar’s Reaction. You cast and pay the usual cost. Your familiar must be within 100 feet of you, touch the recipient and spend its own Reaction as you cast. It refreshes at the start of its own turn. No sense sharing required. Only currently listed spells and recipients are available now. If available, add “through my familiar” to your declaration.',
           ]
         : []),
     ];

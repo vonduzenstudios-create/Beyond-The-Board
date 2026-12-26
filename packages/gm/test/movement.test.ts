@@ -186,3 +186,18 @@ it('routes familiar and recovery questions to the referee without taking an acti
   expect(isExtendedQuestion('Can I rest? I spend a Hit Die.')).toBe(false);
   expect(isCombatQuestion('I cast Cure Wounds through my owl.')).toBe(false);
 });
+it('keeps overlapping familiar and fatigue questions on their projected rules path', () => {
+  for (const question of [
+    'Does my Exhaustion affect Sneak Attack damage?',
+    'Does seeing through my owl take a Bonus Action?',
+    'When does my familiar’s Reaction come back?',
+  ]) {
+    expect(isCombatQuestion(question)).toBe(true);
+    expect(combatReference(question).some((r) => r.implementation)).toBe(false);
+  }
+  expect(
+    combatReference('Does Exhaustion double damage on a critical hit?').some(
+      (r) => r.implementation,
+    ),
+  ).toBe(true);
+});

@@ -131,10 +131,11 @@ function sensesFor(
   const active =
     linked &&
     (state.encounter ? !!effectOn(state, owner.entityId, 'familiar-senses') : !!owner.sensing);
+  // This is the option the player can use after Aldric answers. Attention
+  // still blocks commands in the handler and controls in the client.
   const available =
     linked &&
     !active &&
-    !state.attention &&
     !state.casting &&
     !state.encounter?.roll &&
     (state.encounter

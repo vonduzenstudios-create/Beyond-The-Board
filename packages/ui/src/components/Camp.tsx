@@ -178,7 +178,7 @@ export function SensesPanel({
       <button
         class="chip"
         type="button"
-        disabled={!s.active && !s.available}
+        disabled={!!view.attention || (!s.active && !s.available)}
         onClick={() =>
           combat.familiar({
             characterId: c.characterId,

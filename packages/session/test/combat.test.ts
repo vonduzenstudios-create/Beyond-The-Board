@@ -16,6 +16,7 @@ import incense from '../../../content/items/incense.json';
 import holyWater from '../../../content/items/holy-water.json';
 import { guidedCheck, save } from '../src/combat-tools';
 import { combatAction } from '../src/handlers/combat';
+import { companionFor } from '../src/handlers/familiar';
 import { playerIssuer } from '../src';
 import { attackEdges, findAttack, continueCombat } from '../src/combat';
 import chainMail from '../../../content/items/chain-mail.json';
@@ -4289,6 +4290,99 @@ describe('casting between fights', () => {
     t.ok(rest(t, 'finish'));
     expect(info()).toMatchObject({ missing: 0, exhaustion: 1, dice: [{ left: 3 }] });
   });
+  it('subtracts Exhaustion once from a committed skill check alongside Guidance', () => {
+    const { t } = setup();
+    t.ok(
+      t.player('host', {
+        type: 'SetExhaustion',
+        payload: { characterId: 'hero-2', seq: t.state.lastSeq, level: 2 },
+      }),
+    );
+    startFight(t);
+    const hero = t.session.projectFor('host').encounter!;
+    const spell = hero.spells!.find((s) => s.id === 'guidance')!;
+    t.ok(
+      t.player('host', {
+        type: 'CombatAction',
+        payload: {
+          turnId: hero.turn!.turnId,
+          characterId: id,
+          action: 'cast',
+          spellId: spell.id,
+          source: spell.source,
+          targetId: 'hero-2',
+          detail: 'perception',
+        },
+      }),
+    );
+    const check = t.declare('guest', 'hero-2', 'insight', [], 'I watch for movement.')!;
+    t.ok(
+      t.commit(check, {
+        ability: 'wisdom',
+        skill: 'perception',
+        permitted: [],
+        outcomes: { success: [], failure: [] },
+      }),
+    );
+    const request = t.record(check).request!;
+    expect(request.modifiers.filter((m) => m.label === 'Exhaustion 2')).toEqual([
+      { label: 'Exhaustion 2', value: -4, provenance: 'srd-5.2.1' },
+    ]);
+    const base = request.modifiers
+      .filter((m) => m.label !== 'Exhaustion 2')
+      .reduce((n, m) => n + m.value, 0);
+    t.ok(
+      t.roll('guest', check, {
+        method: 'manual',
+        dice: [
+          { sides: 20, value: 10 },
+          { sides: 4, value: 3 },
+        ],
+      }),
+    );
+    expect(t.record(check).roll?.total).toBe(10 + 3 + base - 4);
+  });
+  it('subtracts Exhaustion once from the first Concentration save while Blessed', () => {
+    // Identical seed, actions and initiative order. Recording Exhaustion consumes no dice.
+    function firstSave(level: number) {
+      const { t } = setup();
+      if (level)
+        t.ok(
+          t.player('host', {
+            type: 'SetExhaustion',
+            payload: { characterId: id, seq: t.state.lastSeq, level },
+          }),
+        );
+      startFight(t);
+      const fight = t.session.projectFor('host').encounter!;
+      const spell = fight.spells!.find((s) => s.id === 'bless')!;
+      const actor = { turnId: fight.turn!.turnId, characterId: id };
+      t.ok(
+        t.player('host', {
+          type: 'CombatAction',
+          payload: {
+            ...actor,
+            action: 'cast',
+            spellId: spell.id,
+            source: spell.source,
+            targets: [id],
+          },
+        }),
+      );
+      expect(t.state.encounter?.effects?.some((e) => e.kind === 'bless' && e.targetId === id)).toBe(
+        true,
+      );
+      t.ok(t.player('host', { type: 'EndTurn', payload: actor }));
+      for (const { event } of t.session.getEventLog()) {
+        if (event.type !== 'CombatActionTaken' || event.payload.creatureId !== id) continue;
+        const total = /Concentration · Con (-?\d+) vs DC/.exec(event.payload.label);
+        if (total) return Number(total[1]);
+      }
+      throw Error('Expected the caster to take a hit.');
+    }
+    const healthy = firstSave(0);
+    expect(firstSave(2)).toBe(healthy - 4);
+  });
   it('requires host confirmation of lethal Exhaustion and reduces initiative, speed and actual attack rolls exactly once', () => {
     const { t } = setup('wizard');
     const level = (level: number, confirmDeath = false, who = 'host') =>
@@ -4346,6 +4440,18 @@ describe('casting between fights', () => {
     t.ok(finish());
     const pet = () => PlayerViewSchema.parse(t.session.projectFor('host')).companions![0]!;
     const spirit = pet().entityId!;
+    const duringAnswer = {
+      ...t.state,
+      attention: {
+        adjudicationId: 1,
+        actorId: id,
+        phase: 'presenting' as const,
+        presentationDeadlineAt: null,
+      },
+    };
+    expect(
+      companionFor(t.session.world, duringAnswer, t.state.creatures[id]!)?.senses?.available,
+    ).toBe(true);
     expect(pet().senses?.visible).toBeUndefined();
     t.rejected(order(t, 'senses', {}, 'guest'), 'not-authorized');
     t.ok(order(t, 'senses'));

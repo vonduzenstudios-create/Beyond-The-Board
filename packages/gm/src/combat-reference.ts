@@ -11,6 +11,7 @@ const unarmed =
 
 const combatHelp =
   'Help costs the helper’s action to distract an enemy within 5 feet of the helper. The next allied attack roll against that foe has Advantage until the helper’s next turn starts. The helper cannot use this benefit. To gain Advantage yourself, a different character must Help you.';
+const criticalDamage = /\b(?:criticals?|crit|damage|natural 20)\b/i;
 const topics: readonly [RegExp, string, string?][] = [
   [
     combatTerms.fighter,
@@ -33,7 +34,7 @@ const topics: readonly [RegExp, string, string?][] = [
     'An attack total meeting AC hits. A natural 1 misses. A natural 20 hits critically.',
   ],
   [
-    /\b(?:criticals?|crit|damage|natural 20)\b/i,
+    criticalDamage,
     'Roll damage dice twice on a critical hit and add modifiers once.',
     'This build uses fixed average damage for stat blocks, even on a critical hit.',
   ],
@@ -129,13 +130,22 @@ const topics: readonly [RegExp, string, string?][] = [
 export function combatReference(question: string, familiarTurn = false, form?: string) {
   return topics.flatMap(([matches, rule, implementation]) => {
     if (!matches.test(question)) return [];
+    // Questions about Exhaustion and damage need this character's current level.
+    // "Damage" alone does not make them questions about a monster's critical hits.
+    if (
+      matches === criticalDamage &&
+      combatTerms.recovery.test(question) &&
+      !/\b(?:criticals?|crit|natural 20)\b/i.test(question)
+    )
+      return [];
     // On the spirit’s turn the projected actions and targets are authoritative.
     // The hero’s generic Help/Dodge availability would preempt those facts.
     const projected =
-      familiarTurn &&
-      (matches === combatTerms.dodge ||
-        matches === combatTerms.help ||
-        (matches === combatTerms.opportunity && !!form && mentionsFamiliar(question, form)));
+      (matches === combatTerms.bonus && combatTerms.link.test(question)) ||
+      (familiarTurn &&
+        (matches === combatTerms.dodge ||
+          matches === combatTerms.help ||
+          (matches === combatTerms.opportunity && !!form && mentionsFamiliar(question, form))));
     return [
       {
         source: COMBAT_PROVENANCE,
