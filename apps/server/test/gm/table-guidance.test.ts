@@ -875,7 +875,18 @@ describe('running the table with the live provider prompts, offline', () => {
     expect(scene.combatants.filter((c) => c.inReachOf?.includes('Club'))).toHaveLength(1);
     expect(first.text).toMatch(/Club.*reach/i);
     expect(first.text).toMatch(/choose an attack/i);
-    expect(narrationPrompt(first.narration).turn).toContain('inReachOf');
+    const offered = JSON.parse(narrationPrompt(first.narration).turn) as {
+      combat: { combatants: unknown[]; inReachOfYourWeapons: unknown[] };
+    };
+    expect(offered.combat.inReachOfYourWeapons).toEqual([
+      {
+        yourWeapon: 'Club',
+        youCanTarget: [scene.combatants.find((c) => c.inReachOf?.includes('Club'))!.name],
+      },
+    ]);
+    expect(offered.combat.combatants.every((c) => !Object.hasOwn(c as object, 'inReachOf'))).toBe(
+      true,
+    );
     expect(
       t.player({
         type: 'CombatAttack',
@@ -1102,6 +1113,26 @@ describe('running the table with the live provider prompts, offline', () => {
     expect(setup([]).steadyAimRuling?.result).toContain('no weapon and target');
     expect(setup(targets, false).steadyAimRuling).toBeUndefined();
     expect(setup(targets, true, false).steadyAimRuling).toBeUndefined();
+    const aimed = narrationPrompt({
+      ...narration,
+      scene: {
+        ...narration.scene,
+        combat: {
+          ...combat,
+          turn: {
+            ...combat.turn!,
+            actorTurn: true,
+            canSteadyAim: false,
+            steadyAim: 'Already used and ACTIVE.',
+            'Sneak Attack now': ['Dagger vs Wolf · 2 adds 2d6 on hit'],
+          },
+        },
+      },
+    });
+    expect(JSON.parse(aimed.turn) as unknown).toMatchObject({
+      aimedAttack: { sneak: ['Dagger vs Wolf · 2 adds 2d6 on hit'] },
+    });
+    expect(aimed.turn).not.toContain('steadyAimRuling');
   });
 
   it('answers before and after Dash from the projected fight, without rolling or spending the turn', async () => {
