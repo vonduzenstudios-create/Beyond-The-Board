@@ -333,6 +333,18 @@ function currentTurn(facts: object, intent: object): string {
   return JSON.stringify({ ...facts, intent });
 }
 
+function recoveryGuidance(recovery: { longRest: string; spentNow: number }): string {
+  if (recovery.longRest === 'pending')
+    return 'The Long Rest is still underway. It has not yet restored any dice.';
+  if (recovery.longRest !== 'completed')
+    return recovery.spentNow
+      ? 'Give the current pool without assuming a past rest.'
+      : 'No Hit Dice are missing. State the full current pool. Do not speculate about whether a rest happened or say that recovery is due.';
+  if (!recovery.spentNow)
+    return 'The completed Long Rest restored all Hit Dice. All are available now.';
+  return `The Long Rest restored all dice earlier. Since then you spent ${recovery.spentNow}. Give the number left now. The pool is no longer full.`;
+}
+
 /** SRD 5.2.1 pp. 22, 187. A pool can be nonempty long before it can be spent. */
 function hitDieSpendingBlock(
   inCombat: boolean,
@@ -595,10 +607,13 @@ export function narrationPrompt(context: NarrationContext): PromptParts {
     const recovery = casting?.camp?.recovery;
     const fatigue = /\bexhaust(?:ion|ed)\b/i.test(intent.text);
     const dice = combatTerms.hitDice.test(intent.text) || /\bshort rest\b/i.test(intent.text);
-    const restoringDice =
+    const asksAboutRecovery =
       combatTerms.hitDice.test(intent.text) &&
-      /\b(?:regain|restore|recover|replenish|refill|reset|back)\b/i.test(intent.text) &&
-      !/\b(?:heal|healing|hp|hit points?|spend|use|roll)\b/i.test(intent.text);
+      /\b(?:regain(?:ed)?|restore[ds]?|recover(?:ed)?|replenish(?:ed)?|refill(?:ed)?|reset|back)\b/i.test(
+        intent.text,
+      );
+    const restoringDice =
+      asksAboutRecovery && !/\b(?:heal|healing|hp|hit points?|spend|use|roll)\b/i.test(intent.text);
     const touch =
       combatTerms.link.test(intent.text) &&
       /\b(?:touch|deliver|reaction|cast|mage armor|cure wounds|guidance|resistance)\b/i.test(
@@ -617,6 +632,17 @@ export function narrationPrompt(context: NarrationContext): PromptParts {
       );
     const exhaustion = combat?.exhaustion ?? recovery?.exhaustion;
     const pool = combat?.recovery ?? recovery;
+    // SRD 5.2.1 p. 22. A completed Long Rest replenishes every pool.
+    // A full pool alone proves neither a rest nor permission to spend.
+    const camp = casting?.camp;
+    const diceRecovery =
+      asksAboutRecovery && pool?.dice.length
+        ? {
+            allAvailable: pool.dice.every((d) => d.left === d.count),
+            spentNow: pool.dice.reduce((total, d) => total + d.count - d.left, 0),
+            longRest: camp?.pending ? 'pending' : camp?.rested ? 'completed' : 'unconfirmed',
+          }
+        : undefined;
     // The same limits apply to an actual roll and a question about later healing.
     // A projected range never gives permission to roll now.
     const healing =
@@ -683,6 +709,12 @@ export function narrationPrompt(context: NarrationContext): PromptParts {
             healing.length
               ? 'Always state how many HP one remaining die would restore, even when spending must wait. Give the exact amount if fixed, otherwise the range. These totals already include Constitution and the missing HP cap. Exhaustion does not reduce them. A completed Short Rest allows spending remaining dice. A Long Rest replenishes spent dice.'
               : 'Finish a Long Rest to regain all spent Hit Dice. A Short Rest never restores spent dice.',
+            ...(diceRecovery
+              ? [
+                  'Answer recovery separately from spending and Exhaustion.',
+                  recoveryGuidance(diceRecovery),
+                ]
+              : []),
             ...(restoringDice
               ? []
               : [
@@ -737,6 +769,7 @@ export function narrationPrompt(context: NarrationContext): PromptParts {
           ...(dice
             ? {
                 hitDice: pool?.dice,
+                ...(diceRecovery ? { diceRecovery } : {}),
                 ...(healing.length ? { healingFromOneDie: healing } : {}),
                 constitutionModifier: fixedHealing ? undefined : pool?.constitution,
                 missingHP: pool?.missing,

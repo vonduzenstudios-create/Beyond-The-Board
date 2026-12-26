@@ -335,6 +335,13 @@ describe('the play view-model', () => {
       targetIds: [],
     });
     expect(suggestIntent('Tobin, ' + questions, v, 'warden').targetIds).toEqual(['warden']);
+    expect(suggestIntent('Aldric, were all my Hit Dice restored?', v, 'warden')).toEqual({
+      intentType: 'talk',
+      targetIds: [],
+    });
+    expect(suggestIntent('Tobin, were all my Hit Dice restored?', v, 'warden').targetIds).toEqual([
+      'warden',
+    ]);
   });
 
   it('follows the conversation, not keywords inside the story (live playtest, 2026-12-15)', () => {

@@ -177,6 +177,8 @@ it('keeps two related recovery questions together without swallowing a declarati
     'Aldric, did my Short Rest remove any Exhaustion? How much can one Hit Die heal?',
     'Can I spend any more Hit Dice? Does Exhaustion change how many I have?',
     'What is my Exhaustion level now? What penalties do I still have?',
+    'What is my Exhaustion level now? Were my Hit Dice restored?',
+    'Aldric, what if I spend another Hit Die now? How many hit points could that heal?',
     'How much can I heal with a Hit Die? How many Hit Dice do I have left?',
   ]) {
     expect(isExtendedQuestion(line), line).toBe(true);
@@ -193,6 +195,10 @@ it('keeps two related recovery questions together without swallowing a declarati
     'Aldric, am I exhausted? Hilda, can you help?',
     'How was your day? How many Hit Dice do I have?',
     'Can I spend a Hit Die? What penalties do I still have?',
+    'Were my Hit Dice restored? I spend one.',
+    'Were my Hit Dice restored, then roll one?',
+    'How much can one Hit Die heal? How many HP could that heal, then I spend it?',
+    'Can I take a Short Rest? How many HP could that heal?',
     'How much can one Hit Die heal? Can I cast Cure Wounds?',
   ]) {
     expect(isExtendedQuestion(line), line).toBe(false);
@@ -203,6 +209,7 @@ it('routes familiar and recovery questions to the referee without taking an acti
   for (const question of [
     'What can I hear through my owl?',
     'How many Hit Dice can I spend?',
+    'Were all my Hit Dice restored?',
     'Aldric, how many Hit Dice do I have left? Can I spend one now?',
     'Can my familiar deliver a Touch spell?',
     'How does Exhaustion affect my speed?',

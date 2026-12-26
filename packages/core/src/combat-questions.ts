@@ -65,7 +65,7 @@ export const combatTerms = {
 } as const;
 
 const startsQuestion =
-  /^(?:can|may|could|would|should|does|do|did|is|am|are|why|when|which|how|what|whose|have|will|explain|remind me)\b/;
+  /^(?:can|may|could|would|should|does|do|did|is|am|are|why|when|which|how|what|whose|have|will|explain|remind me|were (?:all )?my hit (?:point )?dice (?:restored|replenished|recovered|refilled)(?=$|\?))\b/;
 const addressedToGM = /^(?:gm|dm|game master|aldric)[,\s:]+/;
 
 /** Short follow-ups that refer to the player's last attack this turn. */
@@ -163,7 +163,10 @@ function asksAboutCombat(part: string): boolean {
 function hitDieFollowUp(first: string, next: string): boolean {
   return (
     combatTerms.hitDice.test(first) &&
-    /^(?:can|could|may) i (?:spend|use|roll) (?:one|it|them)(?: now| right now| yet)?$/.test(next)
+    (/^(?:can|could|may) i (?:spend|use|roll) (?:one|it|them)(?: now| right now| yet)?$/.test(
+      next,
+    ) ||
+      /^how (?:many (?:hp|hit points)|much) (?:can|could|would) (?:that|it|one) heal$/.test(next))
   );
 }
 

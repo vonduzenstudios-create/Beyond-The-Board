@@ -1584,6 +1584,85 @@ describe('running the table with the live provider prompts, offline', () => {
     expect(t.metrics.slice(start).map((m) => m.stage)).toEqual(['narration']);
   });
 
+  it('distinguishes confirmed Long Rest recovery from full starting dice and later spending', async () => {
+    const question =
+      'What does the remaining Exhaustion do to my rolls? Did I get all of my Hit Dice back?';
+    const { narration } = await ask(play(), 'How many Hit Dice are left?');
+    const { casting } = narration.scene;
+    if (!casting) throw Error('Expected a rules question');
+    const read = (rested: boolean, left: number, pending = false, text = question) => {
+      const prompt = narrationPrompt({
+        ...narration,
+        intent: { ...narration.intent, text },
+        scene: {
+          ...narration.scene,
+          casting: {
+            ...casting,
+            camp: {
+              characterId: 'hero-1',
+              hours: 4,
+              rested,
+              ...(pending ? { pending: { restId: 23, hours: 5 } } : {}),
+              recovery: {
+                dice: [
+                  { die: 6, count: 2, left: 2 },
+                  { die: 8, count: 1, left },
+                ],
+                constitution: 2,
+                missing: 0,
+                exhaustion: 1,
+              },
+            },
+          },
+        },
+      });
+      return {
+        ...(JSON.parse(prompt.turn) as Record<string, unknown>),
+        instructions: prompt.instructions,
+      };
+    };
+    const restored = read(true, 1);
+    expect(restored.instructions).toContain('All are available now');
+    expect(restored).toMatchObject({
+      exhaustion: 1,
+      d20Penalty: 2,
+      speedLostInFeet: 5,
+      canSpendNow: false,
+      diceRecovery: { allAvailable: true, longRest: 'completed' },
+    });
+    expect(read(false, 1)).toHaveProperty('diceRecovery.longRest', 'unconfirmed');
+    expect(read(false, 1).instructions).toContain('No Hit Dice are missing');
+    expect(read(false, 0).instructions).not.toContain('No Hit Dice are missing');
+    expect(read(false, 1).instructions).not.toContain('completed Long Rest restored');
+    const spendAgain = read(true, 0, false, 'Did I get all my Hit Dice back? Can I spend one now?');
+    expect(spendAgain.instructions).toContain('Since then you spent 1');
+    expect(spendAgain.instructions).not.toContain('All are available now');
+    expect(spendAgain.instructions).toContain('canSpendNow');
+    expect(read(true, 0, true).instructions).toContain('still underway');
+    expect(read(true, 0)).toHaveProperty('diceRecovery', {
+      allAvailable: false,
+      spentNow: 1,
+      longRest: 'completed',
+    });
+    expect(read(true, 0, true)).toHaveProperty('diceRecovery', {
+      allAvailable: false,
+      spentNow: 1,
+      longRest: 'pending',
+    });
+    expect(read(false, 1, true)).toHaveProperty('diceRecovery', {
+      allAvailable: true,
+      spentNow: 0,
+      longRest: 'pending',
+    });
+    expect(read(true, 1, false, 'Were all my Hit Dice restored?')).toHaveProperty(
+      'diceRecovery.allAvailable',
+      true,
+    );
+    expect(read(true, 1, false, 'How much does one Hit Die heal?')).not.toHaveProperty(
+      'diceRecovery',
+    );
+  });
+
   it('separates the unfinished hour from the later choice to spend a die', async () => {
     const { narration } = await ask(play(), 'How many Hit Dice are left? Can I spend one now?');
     const { casting } = narration.scene;
