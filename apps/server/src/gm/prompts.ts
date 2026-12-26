@@ -647,18 +647,20 @@ export function narrationPrompt(context: NarrationContext): PromptParts {
     // The enemy imposing Disadvantage need not be the target. Even a straight
     // roll might qualify via an ally, so keep the projected Sneak Attack pairs.
     const closeEnemy = combat?.combatants.find((c) => c.imposesRangedDisadvantage);
-    const rangedRuling =
-      closeEnemy &&
-      combat?.attacks.some(
-        (a) => a.type === 'ranged' && combat.combatants.some((c) => c.inReachOf?.includes(a.name)),
-      )
-        ? {
-            rangedRoll:
-              'Steady Aim is legal with a bow. ' +
+    const canShoot = combat?.attacks.some(
+      (a) => a.type === 'ranged' && combat.combatants.some((c) => c.inReachOf?.includes(a.name)),
+    );
+    const rangedRuling = canShoot
+      ? {
+          rangedRoll: closeEnemy
+            ? 'Steady Aim is legal with a bow. ' +
               closeEnemy.name +
-              ' is within 5 feet of you and imposes Disadvantage on ALL ranged attacks, even against another target. This cancels the Advantage from Steady Aim. Roll one d20. Only the listed hits qualify for Sneak Attack.',
-          }
-        : {};
+              ' is within 5 feet of you and imposes Disadvantage on ALL ranged attacks, even against another target. This cancels the Advantage from Steady Aim. Roll one d20. Only the listed hits qualify for Sneak Attack.'
+            : 'Steady Aim grants Advantage on the next attack. Roll TWO d20s and keep the higher. Only if Disadvantage also applies do they cancel and you roll one d20 instead. Sneak Attack eligibility alone does not determine the roll.',
+          choice:
+            'Choose one target for one attack. Listed targets are alternatives. Aiming never grants extra attacks.',
+        }
+      : {};
     if (activeAim && /\b(?:steady aim|sneak attack)\b/i.test(intent.text)) {
       // The projection already decided which attacks qualify. Preserve the rest
       // of the turn for compound questions without attaching weapons to foes.

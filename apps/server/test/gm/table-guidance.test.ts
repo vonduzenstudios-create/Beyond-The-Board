@@ -1185,7 +1185,8 @@ describe('running the table with the live provider prompts, offline', () => {
       expect(shot(aimed, true)).toMatch(
         /legal with a bow.*Wolf.*Disadvantage.*another target.*cancels.*one d20/,
       );
-      expect(shot(aimed, false)).toBeUndefined();
+      expect(shot(aimed, false)).toMatch(/TWO d20s and keep the higher.*Disadvantage/);
+      expect(shot(aimed, false)).not.toContain('Wolf');
       expect(shot(aimed, true, false)).toBeUndefined();
     }
   });
