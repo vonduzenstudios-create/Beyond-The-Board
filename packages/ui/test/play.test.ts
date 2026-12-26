@@ -327,6 +327,16 @@ describe('the play view-model', () => {
     );
   });
 
+  it('keeps a paired rules question out of a nearby NPC conversation', () => {
+    const v = view();
+    const questions = 'Did my Short Rest remove any Exhaustion? How much can one Hit Die heal?';
+    expect(suggestIntent('Aldric, ' + questions, v, 'warden')).toEqual({
+      intentType: 'talk',
+      targetIds: [],
+    });
+    expect(suggestIntent('Tobin, ' + questions, v, 'warden').targetIds).toEqual(['warden']);
+  });
+
   it('follows the conversation, not keywords inside the story (live playtest, 2026-12-15)', () => {
     const v = view();
     // Lines from the playtest that were guessed as "Search" or "Try something" with no target.
