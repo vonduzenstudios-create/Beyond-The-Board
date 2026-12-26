@@ -468,6 +468,30 @@ describe('running the table with the live provider prompts, offline', () => {
     expect(offer.playerStatements).toEqual(['Make that fifty gold each!']);
     expect(turn.recent).toBeUndefined();
     expect(turn.delivery).toContain('each condition exactly');
+    const collect = (value: string) =>
+      narrationPrompt({
+        ...offer,
+        intent: { ...offer.intent, text: 'I did it all. What can I collect now?' },
+        scene: {
+          ...offer.scene,
+          creatures: offer.scene.creatures.map((c) => ({
+            ...c,
+            remembered:
+              c.id === 'porter'
+                ? [{ label: 'Delivery (10 gp)', value }]
+                : [{ label: 'Other payment', value: 'paid' }],
+          })),
+        },
+      });
+    const status = collect('accepted');
+    expect(JSON.parse(status.turn) as unknown).toMatchObject({
+      settlement: { alreadyPaid: [], newPayments: [], newCompletions: [] },
+    });
+    expect(status.turn).toContain('Never infer even partial success');
+    expect(status.turn).not.toContain('Other payment');
+    expect(JSON.parse(collect('paid').turn) as unknown).toMatchObject({
+      settlement: { alreadyPaid: ['Delivery (10 gp)'], newPayments: [], newCompletions: [] },
+    });
     const memory = narrationPrompt({
       ...offer,
       intent: { ...offer.intent, text: 'Tell me about this place.' },
