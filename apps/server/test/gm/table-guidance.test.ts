@@ -202,6 +202,24 @@ describe('running the table with the live provider prompts, offline', () => {
       discoveries: [{ clue: 'The seal is green.', handouts: ['Letter'] }],
     });
     expect(handout.turn).not.toMatch(/CANARY|negotiation|A letter/);
+    const repeat = {
+      ...handoutContext,
+      repeatedTestimony: true as const,
+      recalledLines: ['Already-heard directions'],
+      unapplied: 1,
+    };
+    const combined = narrationPrompt(repeat);
+    expect(combined.turn).toBe(handout.turn);
+    expect(combined.turn).not.toContain('Already-heard directions');
+    expect(narrationPrompt({ ...handoutContext, unapplied: 1 }).turn).not.toContain(
+      'confirmedSpeech',
+    );
+    expect(
+      narrationPrompt({
+        ...repeat,
+        outcomes: repeat.outcomes.map((o) => ({ ...o, private: true })),
+      }).turn,
+    ).not.toContain('confirmedSpeech');
     const trade = rulingPrompt('adjudication', {
       ...context,
       scene: { ...context.scene, creatures },
@@ -492,6 +510,37 @@ describe('running the table with the live provider prompts, offline', () => {
         interactionText: 'The gate opens.',
       }).turn,
     ).toContain('The gate opens.');
+  });
+
+  it('answers questions about promises to others from this listener’s own conversation', async () => {
+    const { narration } = await ask(play(), 'Did I tell you what I promised the baker?', 'porter');
+    const memory = {
+      ...narration,
+      outcomes: [],
+      unapplied: 0,
+      ending: { ...narration.ending, reason: 'no-roll' as const },
+      known: [{ title: 'Other', text: 'OTHER-TESTIMONY', fromListener: true as const }],
+      playerStatements: ["Call me Grey. I'll bring you a hat."],
+    };
+    const personal = narrationPrompt(memory);
+    expect(personal.turn).toContain("I'll bring you a hat.");
+    expect(personal.turn).not.toMatch(/OTHER-TESTIMONY|oak-door|CANARY|previouslySaid/);
+    expect(personal.instructions).toContain('another recipient');
+    const shared = narrationPrompt({
+      ...memory,
+      playerStatements: [...memory.playerStatements, 'I promised the baker a cup.'],
+    });
+    expect(shared.turn).toContain('I promised the baker a cup.');
+    const ordinary = narrationPrompt({
+      ...memory,
+      intent: { ...memory.intent, text: 'What did I see in the hall?' },
+    });
+    expect(ordinary.turn).toContain('OTHER-TESTIMONY');
+    const newLine = narrationPrompt({
+      ...memory,
+      outcomes: [{ kind: 'told', name: 'Porter', text: 'NEW-TESTIMONY', private: false }],
+    });
+    expect(newLine.turn).toContain('NEW-TESTIMONY');
   });
 
   it('keeps money in earlier speaker terms apart from counteroffers and fresh disclosures', async () => {
