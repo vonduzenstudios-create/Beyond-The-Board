@@ -748,12 +748,28 @@ describe('the play view-model', () => {
       'Old Tobin, call me Adaline.',
       'Tobin, I promised Adaline a painted jug.',
       'Tobin, I promised Adaline a key.',
+      'Tobin, I take that back.',
+      'Old Tobin, I withdraw my promise.',
       'Tobin, my name is Summer.',
+      'Tobin, my family runs a bakery.',
+      'Tobin, I grew up by the sea.',
+      'Old Tobin, I grew up near a mill.',
+      'Tobin, I always carry a bit of flour for luck.',
+      'Tobin, I prefer to avoid a fight.',
+      'Tobin, my brother thinks we should wait.',
+      'Tobin, I’m more worried about the missing man.',
+      "Tobin, I don't think every animal down there is a threat.",
+      'Tobin, I want to leave everyone a way out.',
+      'Tobin, I once rescued an injured bird.',
+      "Tobin, I don't have a sword.",
     ]) {
       expect(suggestIntent(line, v, 'ab'), line).toEqual(listener);
     }
     expect(suggestIntent('I promised Adaline a jug.', v, 'warden')).toEqual(listener);
     expect(suggestIntent('Call me Juniper.', v, 'warden')).toEqual(listener);
+    expect(suggestIntent('I take that back.', v, 'warden')).toEqual(listener);
+    expect(suggestIntent('I take that back.', v).intentType).not.toBe('talk');
+    expect(suggestIntent('Tobin, I take that key back.', v, 'warden').intentType).not.toBe('talk');
     const both = view({ creatures: [...v.creatures, { ...ada, entityId: 'ac' }] });
     expect(suggestIntent('Adaline, call me Juniper.', both).targetIds).toEqual(['ab', 'ac']);
     expect(suggestIntent('Tobin and Adaline, call me Juniper.', v).targetIds).toEqual([
@@ -765,6 +781,8 @@ describe('the play view-model', () => {
       'Tobin, I promised Adaline a key. I open the iron door.',
       'Tobin, call me Juniper, then I search the iron door.',
       'Tobin, call me Juniper. I open the iron door.',
+      'Tobin, I grew up near a mill. I open the iron door.',
+      'Tobin, I grew up near a mill unlock the iron door.',
       'Tobin, call me Juniper. I want to avoid a fight and I open the iron door.',
     ]) {
       expect(suggestIntent(action, v, 'ab').intentType, action).not.toBe('talk');

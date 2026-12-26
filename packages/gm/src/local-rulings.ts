@@ -5,6 +5,8 @@ import {
   isLeadQuestion,
   isTacticQuestion,
   spokenIntroduction,
+  personalStatement,
+  personalRecallQuestion,
   isSurroundingsQuestion,
   roomRequestDetails,
 } from '@btb/core';
@@ -68,6 +70,7 @@ export interface LocalRuling {
   readonly rule:
     | 'combat-question'
     | 'introduction'
+    | 'personal-statement'
     | 'recall-question'
     | 'tactic-question'
     | 'lead-question'
@@ -999,6 +1002,17 @@ export function localRuling(
         decision: { kind: 'resolve_without_roll', purpose: 'converse', consequences: [] },
       };
     }
+    const background = record.intentType === 'talk' && personalStatement(text);
+    if (
+      background &&
+      !target.effects.includes('knocked-out') &&
+      (!background.address || background.address === first || background.address === lower(name))
+    ) {
+      return {
+        rule: 'personal-statement',
+        decision: { kind: 'resolve_without_roll', purpose: 'converse', consequences: [] },
+      };
+    }
     // No world action is authorized by asking about one's own tactic.
     // Leave the answer itself to the narrator, with no held speech.
     const question = text.trim();
@@ -1023,10 +1037,12 @@ export function localRuling(
       record.intentType === 'talk' &&
       parts.length &&
       !target.effects.includes('knocked-out') &&
-      parts.every((s) =>
-        /^(?:what name did i give you|what name should you use(?: now)?|what should you call me(?: now)?|what did i (?:ask you to call me|promise(?:(?: to bring)? you)?|tell you my name was)|did i promise you anything|did i (?:ever )?ask you to call me [\p{L}'-]+(?: [\p{L}'-]+)?|do you (?:know|remember) what i promised(?: [\p{L}'-]+)?|did i tell you that|do you remember my name)$/u.test(
-          s,
-        ),
+      parts.every(
+        (s) =>
+          personalRecallQuestion(s) ||
+          /^(?:what name did i give you|what name should you use(?: now)?|what should you call me(?: now)?|what did i (?:ask you to call me|promise(?:(?: to bring)? you)?|tell you my name was)|did i promise you anything|did i (?:ever )?ask you to call me [\p{L}'-]+(?: [\p{L}'-]+)?|do you (?:know|remember) what i promised(?: [\p{L}'-]+)?|did i tell you that|do you remember my name)$/u.test(
+            s,
+          ),
       )
     ) {
       return {

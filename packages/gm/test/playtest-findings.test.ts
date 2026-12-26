@@ -399,6 +399,45 @@ describe('asking a present witness about a tactic', () => {
     return localRuling(t.session.world, t.state, t.state.adjudications[String(id)]!);
   }
   it.each([
+    'Porter, my family runs a bakery.',
+    'Porter, I grew up by the sea.',
+    'Porter, I grew up near a mill.',
+    'Porter, I always carry a bit of flour for luck.',
+    'Porter, I prefer to avoid a fight.',
+    'Porter, my brother thinks we should wait.',
+    'Porter, I’m more worried about the missing man.',
+    "Porter, I don't think every animal down there is a threat.",
+    'Porter, I want to leave everyone a way out.',
+    'Porter, I once rescued an injured bird.',
+    "Porter, I don't have a sword.",
+  ])('records a personal statement as dialogue without changing the world for %s', (text) => {
+    expect(question(text)).toEqual({
+      rule: 'personal-statement',
+      decision: { kind: 'resolve_without_roll', purpose: 'converse', consequences: [] },
+    });
+  });
+  it.each([
+    "Porter, I don't have a sword lend me yours.",
+    "Porter, I don't have any doubts I can help tomorrow.",
+    "I don't have a sword pass yours over.",
+    'My family runs a shop let us through.',
+    'I grew up by a river unlock the gate.',
+    'I once rescued a bird help me.',
+    'I grew up by the sea. I open the gate.',
+    'My family runs a shop and I take the key.',
+    'I grew up thinking you should open this gate.',
+    'I always carry a key, so I unlock the gate.',
+    'I think I will pay you now.',
+    'I want to buy your horse.',
+    'I want to leave.',
+    'I’m worried. Attack the guard.',
+    'I grew up by a river. Did you?',
+    'I once promised you a sword.',
+    'I grew up by the sea, and I promise to help.',
+  ])('keeps actual actions or ambiguous statements in adjudication for %s', (text) => {
+    expect(question(text)?.rule).not.toBe('personal-statement');
+  });
+  it.each([
     'Call me Ash.',
     'Porter, call me Ash. I want to avoid a fight.',
     'Porter, actually, call me Brook instead.',

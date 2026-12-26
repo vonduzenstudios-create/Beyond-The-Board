@@ -1685,6 +1685,7 @@ describe('running the table with the live provider prompts, offline', () => {
       const first = narrationPrompt(intro.narration);
       expect(JSON.parse(first.turn)).toMatchObject({ introduction: 'Reed', address: 'Porter:' });
       expect(first.instructions).toContain('No promise');
+      if (greeting === 'Call me Reed.') expect(first.instructions).not.toContain('prefer peace');
       expect(first.instructions).toContain('no equipment');
       expect(first.turn).not.toContain('speechStyle');
       for (const text of [
@@ -1712,6 +1713,30 @@ describe('running the table with the live provider prompts, offline', () => {
         expect(limited.turn).not.toContain('none recorded');
         expect(limited.instructions).toContain('incomplete');
         expect(JSON.parse(limited.turn)).toMatchObject({ playerStatements: [greeting] });
+        const kept = [
+          'I promised you a pocket watch.',
+          'I grew up by a mill.',
+          'Actually, call me Moss instead.',
+        ];
+        const afterLimit = narrationPrompt({
+          ...answer.narration,
+          playerStatementsIncomplete: true,
+          playerStatements: kept,
+        });
+        expect(JSON.parse(afterLimit.turn)).toMatchObject({
+          playerStatements: kept,
+          currentIntroduction: 'Moss',
+          playerCommitments: [kept[0]],
+        });
+        expect(afterLimit.instructions).toContain('still remember');
+        expect(afterLimit.turn).not.toContain('none recorded');
+        const aboutOther = narrationPrompt({
+          ...answer.narration,
+          intent: { ...answer.narration.intent, text: 'What did I promise Ada?' },
+          playerStatementsIncomplete: true,
+          playerStatements: kept,
+        });
+        expect(JSON.parse(aboutOther.turn)).not.toHaveProperty('playerCommitments');
         const pledge = "Call me Reed. I won't hurt anyone.";
         const committed = narrationPrompt({ ...answer.narration, playerStatements: [pledge] });
         expect(JSON.parse(committed.turn)).toMatchObject({ playerStatements: [pledge] });
@@ -1753,6 +1778,158 @@ describe('running the table with the live provider prompts, offline', () => {
     expect(JSON.parse(narrationPrompt(exchange.narration).turn)).toMatchObject({
       approach: { stayHere: true, avoidHarm: true, asksTerms: false },
     });
+  });
+
+  it('gives the listener only the player’s own background on a personal question', async () => {
+    const t = play();
+    const family = 'Porter, my family runs a print shop.';
+    const childhood = 'I grew up near the sea.';
+    for (const text of [family, childhood]) {
+      const sent = await ask(t, text, 'porter');
+      expect(sent.narration.outcomes).toEqual([]);
+      const response = narrationPrompt(sent.narration);
+      expect(JSON.parse(response.turn)).toMatchObject({ address: 'Porter:', intent: { text } });
+      expect(response.turn).not.toMatch(/publicRole|scene|recent|previouslySaid|playerCommitments/);
+      expect(response.instructions).toContain('No firsthand claims');
+      expect(response.turn).toContain('no new plan');
+      expect(response.turn).toContain('Only the player');
+      expect(response.turn).toContain('ask a short question');
+    }
+    for (const text of [
+      'Porter, what did I tell you about my family?',
+      'Where did I tell you I grew up?',
+    ]) {
+      const asked = await ask(t, text, 'porter');
+      const response = narrationPrompt(asked.narration);
+      expect(JSON.parse(response.turn)).toMatchObject({
+        address: 'Porter:',
+        playerStatements: [text.includes('family') ? family : childhood],
+      });
+      expect(response.turn).not.toMatch(/scene|recent|publicRole/);
+      expect(response.instructions).toContain('cannot recall');
+      expect(response.instructions).toContain('No names inside');
+      expect(response.instructions).toContain('each relevant detail');
+      expect(asked.narration.outcomes).toEqual([]);
+      expect(asked.narration.playerStatements).toEqual([family, childhood]);
+      const selected = text.includes('family') ? family : childhood;
+      const otherWithdrawal = narrationPrompt({
+        ...asked.narration,
+        playerStatements: [selected, 'I promised you a coat.', 'I take that back.'],
+      });
+      expect(JSON.parse(otherWithdrawal.turn)).toMatchObject({ playerStatements: [selected] });
+      const topic = text.includes('family') ? family : childhood;
+      for (const correction of [
+        'I withdraw my statement.',
+        'Forget what I said.',
+        'I take it back.',
+      ]) {
+        const amended = narrationPrompt({
+          ...asked.narration,
+          playerStatements: ['I take that back.', topic, correction, 'Call me Finch.'],
+        });
+        expect(JSON.parse(amended.turn)).toMatchObject({ playerStatements: [topic, correction] });
+        expect(amended.instructions).toContain('withdrawn');
+      }
+      const unrelated = narrationPrompt({
+        ...asked.narration,
+        playerStatements: ['I prefer to avoid a fight.'],
+      });
+      expect(JSON.parse(unrelated.turn)).toMatchObject({ playerStatements: [] });
+    }
+    expect(t.metrics.map((m) => m.stage)).toEqual(Array(4).fill('narration'));
+  });
+
+  it('keeps a retraction in dialogue without changing an outcome or asserting a cancellation', async () => {
+    const t = play();
+    const { narration } = await ask(t, 'Porter, I take that back.', 'porter');
+    const result = narrationPrompt(narration);
+    expect(result.turn).not.toContain('scene');
+    expect(result.instructions).toContain('what they are withdrawing');
+    const gift = 'Porter, I promised you a necklace.';
+    const last = {
+      actor: narration.actor.name,
+      said: gift,
+      heard: 'UNRELATED',
+      sameListener: true as const,
+    };
+    const same = { ...narration, playerStatements: [gift], recent: [last] };
+    const direct = narrationPrompt(same);
+    expect(JSON.parse(direct.turn)).toMatchObject({ previousPromise: gift });
+    expect(direct.turn).not.toContain('UNRELATED');
+    expect(direct.instructions).not.toContain('what they are withdrawing');
+    for (const recent of [
+      [{ ...last, actor: 'Someone Else' }],
+      [{ actor: last.actor, said: gift, heard: last.heard }],
+      [{ ...last, onlyKnownBy: ['Privileged'] }],
+      [last, { ...last, said: 'Good morning.' }],
+    ]) {
+      expect(narrationPrompt({ ...same, recent }).turn).not.toContain('necklace');
+    }
+    expect(narrationPrompt({ ...same, playerStatements: [] }).turn).not.toContain('necklace');
+
+    expect(t.metrics.map((m) => m.stage)).toContain('adjudication');
+    const action = narrationPrompt({
+      ...narration,
+      intent: { ...narration.intent, text: 'Porter, I take that key back.' },
+    });
+    expect(action.instructions).not.toContain('what they are withdrawing');
+  });
+
+  it('answers a simple promise question from this listener’s memory alone', async () => {
+    const t = play();
+    const text = 'Porter, did I promise you anything?';
+    const { narration } = await ask(t, text, 'porter');
+    const prompt = (playerStatements: string[], extra = {}) =>
+      narrationPrompt({
+        ...narration,
+        playerStatements,
+        recent: [{ actor: 'Other', said: 'I promised you a singing lesson.', heard: 'CANARY' }],
+        ...extra,
+      });
+    for (const history of [[], ['Call me Ash.'], ['I grew up by the sea.']]) {
+      const answer = prompt(history);
+      expect(JSON.parse(answer.turn)).toMatchObject({ recall: { promise: 'none recorded' } });
+      expect(answer.turn).not.toMatch(/CANARY|publicRole|speechStyle|nameRule|singing lesson/);
+      expect(answer.instructions).toContain('No names inside the quote');
+    }
+    const incomplete = prompt([], { playerStatementsIncomplete: true });
+    expect(incomplete.turn).not.toContain('none recorded');
+    expect(incomplete.instructions).toContain('cannot recall');
+    for (const line of [
+      'I can help tomorrow.',
+      'If he leaves, I will stay.',
+      'You can count on me.',
+      "Porter, I don't have any doubts I can help tomorrow.",
+      "I don't have a sword lend me yours.",
+      'I promise you a blanket.',
+    ]) {
+      expect(prompt([line]).turn).not.toContain('none recorded');
+    }
+    for (const playerStatementsIncomplete of [true, false]) {
+      const history = [
+        'I promised you a blue ribbon.',
+        'I take that back.',
+        'I promised the baker a loaf.',
+      ];
+      const separate = [history[0]!, 'My family runs a print shop.', 'I take that back.'];
+      const stillCurrent = prompt(separate, { playerStatementsIncomplete });
+      expect(JSON.parse(stillCurrent.turn)).toMatchObject({
+        playerStatements: separate,
+        playerCommitments: [history[0]],
+      });
+      const renewed = prompt([history[0]!, history[1]!, history[0]!], {
+        playerStatementsIncomplete,
+      });
+      expect(JSON.parse(renewed.turn)).toMatchObject({ playerCommitments: [history[0]] });
+      const withdrawn = prompt(history, { playerStatementsIncomplete });
+      expect(JSON.parse(withdrawn.turn)).toMatchObject({ playerStatements: history });
+      expect(JSON.parse(withdrawn.turn)).not.toHaveProperty('playerCommitments');
+      expect(withdrawn.instructions).toContain('withdrawn');
+    }
+    const compound = prompt([], {
+      intent: { ...narration.intent, text: text + ' What did you offer?' },
+    });
+    expect(compound.turn).not.toContain('none recorded');
   });
 
   it('uses only the listener’s player statements on recall without ruling on a new fact', async () => {

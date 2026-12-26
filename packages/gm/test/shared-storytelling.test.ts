@@ -138,7 +138,129 @@ describe('shared storytelling: audience, character knowledge and world state (AD
     const limited = earlier('I promised you a ring.');
     expect(limited.playerStatementsIncomplete).toBe(true);
     expect(limited.playerStatements).toHaveLength(12);
+    expect(limited.playerStatements?.[0]).toBe('I promised you a ring.');
+    expect(limited.playerStatements?.at(-1)).toBe('Call me Reed.');
+    expect(earlier('Call me Ash. I won’t hurt anyone.').playerStatements?.[0]).toBe(
+      'Call me Ash. I won’t hurt anyone.',
+    );
+    expect(earlier('Call me Fern.').playerStatements).not.toContain('Call me Fern.');
+    const background = state.chronicle.map((e, i) =>
+      e.conversation?.said.startsWith('Call me')
+        ? { ...e, conversation: { ...e.conversation, said: 'I grew up near field ' + i + '.' } }
+        : e,
+    );
+    const remembered = conversationMemory({ ...state, chronicle: [entry, ...background] }, record);
+    expect(remembered.playerStatements?.[0]).toBe('Call me Ash.');
+    expect(remembered.playerStatementsIncomplete).toBe(true);
     expect(limited.playerStatements?.join(' ')).not.toMatch(/key|map/);
+    for (const [text, said] of [
+      ['Keeper, what did I tell you about my family?', 'My family runs a print shop.'],
+      ['Where did I tell you I grew up?', 'I grew up beside a canal.'],
+    ] as const) {
+      const family = { ...entry, conversation: { ...entry.conversation!, said } };
+      const details = conversationMemory(
+        { ...state, chronicle: [family, ...state.chronicle] },
+        { ...record, text },
+      );
+      expect(details.playerStatements?.[0]).toBe(said);
+      expect(details.playerStatements).toHaveLength(12);
+      expect(details.playerStatements?.at(-1)).toBe('Call me Reed.');
+      expect(details.playerStatementsIncomplete).toBe(true);
+    }
+    const backgroundDetails = ['My family runs a print shop.', 'My brother thinks we should wait.'];
+    const withSibling = conversationMemory(
+      {
+        ...state,
+        chronicle: [
+          ...backgroundDetails.map((said) => ({
+            ...entry,
+            conversation: { ...entry.conversation!, said },
+          })),
+          ...state.chronicle,
+        ],
+      },
+      { ...record, text: 'What did I tell you about my family?' },
+    );
+    expect(withSibling.playerStatements?.slice(0, 2)).toEqual(backgroundDetails);
+    expect(withSibling.playerStatements).toHaveLength(12);
+    const earlierGift = 'I promised you a blue ribbon.';
+    const laterGift = 'I promised the baker a loaf.';
+    const both = conversationMemory(
+      {
+        ...state,
+        chronicle: [
+          ...[earlierGift, laterGift].map((said) => ({
+            ...entry,
+            conversation: { ...entry.conversation!, said },
+          })),
+          ...state.chronicle,
+        ],
+      },
+      record,
+    );
+    expect(both.playerStatements?.slice(0, 2)).toEqual([earlierGift, laterGift]);
+    expect(both.playerStatementsIncomplete).toBe(true);
+    expect(both.playerStatements).toHaveLength(12);
+    const withdrawn = (correction: string) =>
+      conversationMemory(
+        {
+          ...state,
+          chronicle: [
+            ...[earlierGift, correction, laterGift].map((said) => ({
+              ...entry,
+              conversation: { ...entry.conversation!, said },
+            })),
+            ...state.chronicle,
+          ],
+        },
+        { ...record, text: 'What did I promise you?' },
+      );
+    for (const correction of [
+      'I take that back.',
+      'Forget the ribbon.',
+      'Actually I meant the blue scarf.',
+    ]) {
+      const canceled = withdrawn(correction);
+      expect(canceled.playerStatements?.slice(0, 3)).toEqual([earlierGift, correction, laterGift]);
+      expect(canceled.playerStatementsIncomplete).toBe(true);
+    }
+    const detail = 'My family runs a print shop.';
+    const takeBack = 'I take that back.';
+    const beforeAliases = (lines: string[]) =>
+      conversationMemory(
+        {
+          ...state,
+          chronicle: [
+            ...lines.map((said) => ({ ...entry, conversation: { ...entry.conversation!, said } })),
+            ...state.chronicle,
+          ],
+        },
+        { ...record, text: 'What did I promise you?' },
+      );
+    const grouped = [earlierGift, detail, takeBack];
+    for (const sequence of [
+      grouped,
+      [earlierGift, takeBack, detail, takeBack],
+      [...grouped, detail],
+    ]) {
+      const kept = beforeAliases(sequence);
+      expect(kept.playerStatements?.slice(0, sequence.length)).toEqual(sequence);
+      expect(kept.playerStatements).toHaveLength(12);
+      expect(kept.playerStatementsIncomplete).toBe(true);
+    }
+    const asked = beforeAliases([earlierGift, 'Did I promise you a book?', takeBack]);
+    expect(asked.playerStatements).toContain(earlierGift);
+    expect(asked.playerStatements?.join(' ')).not.toMatch(/book|take that back/);
+    expect(asked.playerStatementsIncomplete).toBe(true);
+    const cannotPair = beforeAliases([earlierGift, detail.repeat(80), takeBack, laterGift]);
+    expect(cannotPair.playerStatements).not.toContain(earlierGift);
+    expect(cannotPair.playerStatements).not.toContain(takeBack);
+    expect(cannotPair.playerStatements).toContain(laterGift);
+    expect(cannotPair.playerStatementsIncomplete).toBe(true);
+    const tooLong = withdrawn('I take that back. ' + 'Whatever '.repeat(215));
+    expect(tooLong.playerStatements).not.toContain(earlierGift);
+    expect(tooLong.playerStatements).toContain(laterGift);
+    expect(tooLong.playerStatementsIncomplete).toBe(true);
     const oversized = conversationMemory(
       {
         ...state,
