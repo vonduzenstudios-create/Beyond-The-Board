@@ -122,6 +122,27 @@ describe('running the table with the live provider prompts, offline', () => {
     expect(attempt.turn).toContain('same method and immediate purpose');
     expect(attempt.turn).toContain('journal');
     expect(JSON.parse(attempt.turn) as unknown).toHaveProperty(
+      'authoredActions.roomMethods.methods',
+      [{ action: 'Pad the bell with cloth', id: 'quiet-bell' }],
+    );
+    for (const option of [
+      { on: 'porter' },
+      { done: true },
+      { resolution: { ability: 'dexterity' as const, dc: 12 } },
+    ]) {
+      const different = rulingPrompt('adjudication', {
+        ...context,
+        scene: { ...scene, interactions: [{ ...scene.interactions[0]!, ...option }] },
+        intent: {
+          ...context.intent,
+          type: 'improvise',
+          targetIds: [],
+          text: 'I tuck the scarf under the bell.',
+        },
+      });
+      expect(different.turn).not.toContain('"roomMethods"');
+    }
+    expect(JSON.parse(attempt.turn) as unknown).toHaveProperty(
       'authoredActions.options.0.returnExactly',
       {
         kind: 'resolve_without_roll',
@@ -139,6 +160,7 @@ describe('running the table with the live provider prompts, offline', () => {
       },
     });
     expect(proposal.turn).not.toContain('same method and immediate purpose');
+    expect(proposal.turn).not.toContain('roomMethods');
     expect(proposal.turn).toContain('"proposedTactic":true');
     expect(narrationPrompt(narration).turn).not.toContain('quiet-bell');
   });

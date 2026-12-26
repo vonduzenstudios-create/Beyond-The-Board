@@ -288,6 +288,18 @@ export function rulingPrompt(
                 : { kind: 'request_check', interactionId: i.id },
           }))
       : [];
+  // An improvised action often has no selected target. Compare it with the
+  // available room interactions before introducing a new check or effect.
+  const attempt =
+    stage === 'adjudication' &&
+    !turn.scene.combat &&
+    (intent.type === 'improvise' || intent.type === 'interact');
+  const roomMethods =
+    attempt && !intent.targetIds.length
+      ? turn.scene.interactions
+          .filter((i) => !i.done && i.on === 'room' && i.resolution === 'no-roll')
+          .map((i) => ({ action: i.label, id: i.id }))
+      : [];
   return {
     instructions: STAGE_INSTRUCTIONS[stage],
     persona: stableJson({
@@ -335,15 +347,22 @@ export function rulingPrompt(
               authoredActions: {
                 instruction:
                   'When a player takes one of these actions or asks someone to do it now, copy returnExactly unchanged. Do not add any consequences, even a tell. The engine handles every effect and reply. Questions about terms or feasibility alone are conversation only.',
-                ...(stage === 'adjudication' &&
-                (intent.type === 'improvise' || intent.type === 'interact') &&
-                !turn.scene.combat
+                ...(attempt
                   ? {
                       matching:
                         'First compare the player’s actual attempt to each available action by meaning. For the same method and immediate purpose even in different words, use returnExactly, including interactionId. A fact in a journal never applies the action’s outcome. Do not use a fact or narration in its place. A distinct method is yours to adjudicate. A question, refusal or hypothetical is not an attempt.',
                     }
                   : {}),
                 options: agreements,
+                ...(roomMethods.length
+                  ? {
+                      roomMethods: {
+                        methods: roomMethods,
+                        instruction:
+                          'Before making up a check, compare the action with these no-roll methods. A different example of the same material or a different motion to place it can still be that method. If it matches, copy the corresponding returnExactly. No extra check, fact or temporary effect. A shared goal alone is insufficient. Never perform a mere proposal.',
+                      },
+                    }
+                  : {}),
               },
             }
           : {}),
