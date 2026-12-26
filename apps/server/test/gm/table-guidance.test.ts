@@ -577,6 +577,18 @@ describe('running the table with the live provider prompts, offline', () => {
       ) as Record<string, unknown>;
     const aboutMin = 'Did I tell you what I promised Min?';
     expect(recall(aboutMin).reportsToRecall).toEqual(['I promised Min a jug.']);
+    const tell = narrationPrompt({
+      ...memory,
+      intent: { ...memory.intent, text: 'Porter, I promised Min a jug.' },
+      recent: [{ actor: 'Grey', said: aboutMin, heard: 'You never told me.', sameListener: true }],
+    });
+    expect(tell.turn).toContain('The player is telling you this now');
+    expect(tell.turn).not.toMatch(/You never told me|OTHER-TESTIMONY/);
+    const more = narrationPrompt({
+      ...memory,
+      intent: { ...memory.intent, text: 'Porter, I promised Min a jug. Can you get one?' },
+    });
+    expect(more.turn).not.toContain('The player is telling you this now');
     expect(recall(aboutMin, ['Porter, I promised Min a jug.']).reportsToRecall).toEqual([
       'Porter, I promised Min a jug.',
     ]);
@@ -587,6 +599,7 @@ describe('running the table with the live provider prompts, offline', () => {
     expect(recall(aboutMin, ['I promised Mina a lantern.']).reportsToRecall).toBeUndefined();
     const direct = recall('What did I promise you? What name did I give you?');
     expect(direct.playerCommitments).toEqual([original[0]]);
+    expect(direct.delivery).toContain('Speak as the recipient');
     expect(direct.introductions).toContain(original[1]);
     expect(direct.playerStatements).toEqual(original);
     expect(direct.reportsToRecall).toBeUndefined();

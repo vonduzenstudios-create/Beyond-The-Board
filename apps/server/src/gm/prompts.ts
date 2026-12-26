@@ -431,7 +431,7 @@ function promiseDelivery(
   if (!playerRecall(context.intent.text))
     return 'A correction replaces the promise it refers to. Acknowledge the current request.';
   if (addressed)
-    return 'Use playerCommitments for what the player offered YOU. Ignore gifts mentioned for other recipients, even if mentioned later. Respect corrections to your own gift and give the latest introduction when asked.';
+    return 'Speak as the recipient. Say what the player promised you in your own words, addressing the player as “you”. Use playerCommitments and ignore gifts mentioned for other recipients, even if mentioned later. Respect corrections to your own gift and give the latest introduction when asked.';
   return speakerDelivery(context, false) ?? 'Use only what this player told you.';
 }
 
@@ -1231,6 +1231,14 @@ export function narrationPrompt(context: NarrationContext): PromptParts {
     /^(?:[\p{L}'’-]+,\s+)?(?:i changed my mind[.,!]\s+)?i(?:['’]ll| will| promise to) bring you [^.!?,]+ instead of [^.!?,]+[.!]?$/iu.test(
       intent.text.trim(),
     );
+  // The speaker may just have said they had never heard about this.
+  // A first report supersedes that earlier lack of knowledge.
+  const report =
+    simpleSpeech &&
+    /^(?:[\p{L}'’-]+,\s+)?(?:i|we) promised (?!you\b|to\b)[\p{L}'’-]+(?: [\p{L}'’-]+)? (?:a|an|some|the|my) [^.!?,]+[.!]?$/iu.test(
+      intent.text.trim(),
+    );
+  const ordinary = introduction || replacement || report;
   // An open doorway can separate a leader and companion without ending
   // their conversation. Only a question about past speech crosses it here.
   const companionRecall =
@@ -1252,15 +1260,14 @@ export function narrationPrompt(context: NarrationContext): PromptParts {
     !turn.interactionText &&
     !turn.adventureEnding &&
     !turn.objectivesCompleted.length &&
-    (introduction ||
-      replacement ||
+    (ordinary ||
       turn.outcomes.every(
         (o) =>
           (o.kind === 'told' || (joining && o.kind === 'escort' && o.change === 'started')) &&
           o.name === speaker.name,
       ))
   ) {
-    if (introduction || replacement) {
+    if (ordinary) {
       // A summary can start with the character's full or first name even
       // when the listener only heard an alias. Keep the journal untouched.
       const labels = [turn.actor.name, turn.actor.name.split(/\s+/)[0]];
@@ -1277,9 +1284,11 @@ export function narrationPrompt(context: NarrationContext): PromptParts {
           {
             speaker: { name: speaker.name, speechStyle: speaker.speechStyle },
             confirmed,
-            delivery: replacement
-              ? 'Only the replacement gift is promised. Acknowledge the new gift by itself and let the earlier one go. Never ask for both, even in jest. No delivery or deal has occurred.'
-              : 'Stay with this introduction. Address the player by the name they just gave you. React to any promised gift without treating it as delivered. Do not introduce other people, past events, a job, payment or counteroffer.',
+            delivery: report
+              ? 'The player is telling you this now. Acknowledge hearing their claim about what they promised the named person. That gift is for that person. Do not reverse who made the promise or claim it was fulfilled.'
+              : replacement
+                ? 'Only the replacement gift is promised. Acknowledge the new gift by itself and let the earlier one go. Never ask for both, even in jest. No delivery or deal has occurred.'
+                : 'Stay with this introduction. Address the player by the name they just gave you. React to any promised gift without treating it as delivered. Do not introduce other people, past events, a job, payment or counteroffer.',
           },
           intent,
         ),
