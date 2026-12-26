@@ -1713,7 +1713,15 @@ describe('running the table with the live provider prompts, offline', () => {
       introduction: 'Actually, call me Brook instead.',
     });
     expect(established.turn).not.toContain('Sage');
-    expect(established.instructions).toContain('Say currentIntroduction exactly');
+    expect(established.instructions).not.toContain('currentIntroduction');
+    expect(established.instructions).toContain('actual name');
+    const remembered = narrationPrompt({
+      ...answer.narration,
+      intent: { ...answer.narration.intent, text: 'Porter, do you remember my name?' },
+      playerStatements: ['Porter, call me Maple. I want to avoid a fight.'],
+    });
+    expect(remembered.instructions).not.toContain('currentIntroduction');
+    expect(JSON.parse(remembered.turn)).toMatchObject({ currentIntroduction: 'Maple' });
     expect(established.instructions).not.toContain('never told');
     for (const text of ['Did I ever ask you to call me Ash?', 'Did I ask you to call me Sage?']) {
       const check = narrationPrompt({
