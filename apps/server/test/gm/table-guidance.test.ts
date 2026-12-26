@@ -1624,6 +1624,18 @@ describe('running the table with the live provider prompts, offline', () => {
       expect(emptyName.turn).not.toContain('tin badge');
       expect(emptyName.instructions).toContain('exact address');
     }
+    const established = narrationPrompt({
+      ...answer.narration,
+      intent: { ...answer.narration.intent, text: 'What name should you use now?' },
+      playerStatements: ['Call me Sage.', 'Actually, call me Brook instead.'],
+    });
+    expect(JSON.parse(established.turn)).toMatchObject({
+      currentIntroduction: 'Brook',
+      introduction: 'Actually, call me Brook instead.',
+    });
+    expect(established.turn).not.toContain('Sage');
+    expect(established.instructions).toContain('Say currentIntroduction exactly');
+    expect(established.instructions).not.toContain('never told');
     const corrected = narrationPrompt({
       ...answer.narration,
       intent: {
