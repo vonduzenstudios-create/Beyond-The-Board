@@ -68,12 +68,20 @@ export function approachQuestion(text: string) {
     );
   // "If we do X, how much do we get?" states a method. It isn't
   // asking the speaker for leads about other possible methods.
+  // Remove only a name, statement of intent and conditional premise.
+  // Require the entire remaining question to be about payment.
+  const remaining = line
+    .replace(
+      /^(?!(?:if|i|we|what|how|where|why|who|is|can|could|would|should)\b)[\p{L}'-]+(?: [\p{L}'-]+)?,\s*/u,
+      '',
+    )
+    .replace(/^(?:i|we)\b[^,.!?;]+[.!]\s*/, '')
+    .replace(/^if (?:i|we) [^,.!?;]+,\s*/, '');
   const termsOnly =
     asksTerms &&
-    /(?:^|[.!]\s*|^[^,.!?;]+,\s*)(?:if (?:i|we) [^,.!?;]+,\s*)?(?:how much|what (?:is|does|would|gets? paid)|is (?:your|the|that) (?:offer|deal))\b[^.!?;]*\?$/.test(
-      line,
-    ) &&
-    !/\b(?:where|who|how (?:can|do|could|should)|look|check|start)\b/.test(line);
+    /^(?:how much (?:do|would|will|can|could) (?:i|we) (?:each )?(?:get|receive|make|collect)|what gets paid|what is (?:your|the) (?:offer|deal)|is (?:your|the|that) (?:offer|deal) (?:for (?:all of us|everyone|the whole party)(?: or per person)?|per person))\?$/.test(
+      remaining,
+    );
   return {
     ...(termsOnly ? { termsOnly: true } : {}),
     avoidHarm,
@@ -187,13 +195,13 @@ export function approachFocus(
   if (approach.termsOnly)
     return (
       terms +
-      ' Answer the hypothetical in one sentence inside the same quote. Use gp for any explanation of amounts outside the exact text. Never divide a shared price, change the deal or add a suggestion.'
+      ' Answer the hypothetical in one sentence inside the same quote. State which conditions would be met without repeating amounts or currency words. Never divide a shared price, change the deal or add a suggestion.'
     );
   const suggestion = needsLead
     ? 'You have no other lead. Suggest inspecting one visible detail or ask how the player plans to proceed. Do not invent people, locations, access or suspects.'
     : approach.proposedTactic
       ? 'Name the proposed tactic or item from the question. Tell the player what response to watch for, using ONLY nouns from their question. Leave the response uncertain. No places or extra props.'
-      : 'Tell the player what physical detail to look or listen for from the evidence. Do not rely on an absent person or assume a creature can answer. No new person, object or location.';
+      : 'Use one concrete detail verbatim from the evidence. Suggest how to inspect that detail or what to listen for. Do not rely on an absent person or assume a creature can answer. Omit any setting or time unless explicitly named in that evidence.';
   const conditions = approach.asksTerms
     ? 'Only the original terms govern payment. A shared amount belongs to the group. Do not divide it. Avoiding harm is the player’s preference, never an extra condition or waiver. Separate advice from the terms.'
     : '';

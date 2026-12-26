@@ -1348,7 +1348,16 @@ export function narrationPrompt(context: NarrationContext): PromptParts {
       ),
     };
   }
-  if (approach && speaker) {
+  // When the answer is a first offer with a handout, use the ordinary
+  // public-offer delivery below. Asking for a second explanation here
+  // duplicates the price and can bury the separate discovery.
+  const firstOffer =
+    approach?.termsOnly &&
+    firstLine &&
+    turn.outcomes.some((o) => o.kind === 'discovery') &&
+    negotiationSubject(intent.text) &&
+    !priorTerms(context).hasOffer;
+  if (approach && speaker && !firstOffer) {
     const terms = priorTerms(context);
     const { confirmedSpeech, discoveries } = testimony();
     const prior = [...new Set([...terms.previouslySaid, ...(terms.recalledLines ?? [])])];

@@ -535,6 +535,19 @@ describe('running the table with the live provider prompts, offline', () => {
     const priceOnly = ruling('Porter, if we talk instead of fighting, how much do we each get?');
     expect(priceOnly).not.toHaveProperty('approach.possibleTopics');
     expect(priceOnly).toHaveProperty('approach.termsOnly', true);
+    for (const mixed of [
+      'What is a peaceful way in, and what is your offer?',
+      'What is your offer, and what is a peaceful way in?',
+      'What is a peaceful way in? What gets paid?',
+      'Porter, what is your offer? How could we do this peacefully?',
+      'What gets paid and is there a peaceful way through?',
+      'Suggest a peaceful way in. What gets paid?',
+    ]) {
+      const bothQuestions = ruling(mixed);
+      expect(bothQuestions, mixed).not.toHaveProperty('approach.termsOnly');
+      expect(bothQuestions, mixed).toHaveProperty('approach.possibleTopics');
+      expect(bothQuestions, mixed).toHaveProperty('negotiation.options');
+    }
     expect(ruling(both)).toHaveProperty('approach.possibleTopics');
     expect(ruling('If we talk instead of fighting, how much do we each get?')).toMatchObject({
       approach: { asksTerms: true },
@@ -712,10 +725,11 @@ describe('running the table with the live provider prompts, offline', () => {
       outcomes: [price, note],
     });
     expect(JSON.parse(result.turn) as unknown).toMatchObject({
-      approach: { termsOnly: true },
-      visible: [],
       confirmedSpeech: price.text,
+      discoveries: [{ clue: note.clue, handouts: note.handouts }],
     });
+    expect(result.turn).not.toContain('visible');
+    expect(result.instructions).toContain('speak the entire confirmedSpeech');
     expect(result.instructions).toContain('discovery clue word for word');
     expect(result.turn).not.toContain('what physical detail');
     const withLead = narrationPrompt({
@@ -724,7 +738,9 @@ describe('running the table with the live provider prompts, offline', () => {
       outcomes: [price, note],
     });
     expect(withLead.turn).not.toContain('The bell is cracked.');
-    expect(withLead.turn).toContain('gp for any explanation');
+    expect(withLead.turn).not.toContain('approach');
+    expect(share.turn).toContain('without repeating amounts or currency words');
+    expect(prompt.turn).toContain('Omit any setting or time');
     expect(tactic.turn).toContain('Name the proposed tactic');
     expect(tactic.turn).toContain('ONLY nouns from their question');
     expect(earlier.turn).toContain('alreadyPaid');
