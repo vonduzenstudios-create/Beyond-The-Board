@@ -321,6 +321,14 @@ describe('running the table with the live provider prompts, offline', () => {
     ]) {
       expect(ruling(question), question).toHaveProperty('approach.asksTerms', true);
     }
+    expect(ruling('If we talk instead of fighting, how much do we each get?')).toMatchObject({
+      approach: { asksTerms: true },
+      negotiation: { options: [{ npcId: 'porter', topic: 'work' }] },
+    });
+    expect(ruling('How much time do we have to avoid a fight?')).toHaveProperty(
+      'approach.asksTerms',
+      false,
+    );
     expect(ruling(peaceful + ' What does it pay?')).toHaveProperty('approach.asksTerms', true);
     expect(ruling('What can we check here without going downstairs?')).toHaveProperty(
       'approach.stayHere',
@@ -458,6 +466,17 @@ describe('running the table with the live provider prompts, offline', () => {
       known: [{ title: 'Price', text: price.text, fromListener: true }],
     });
     expect(earlier.turn).toContain('Five gp if the letter arrives.');
+    const share = narrationPrompt({
+      ...source,
+      outcomes: [],
+      known: [{ title: 'Price', text: price.text, fromListener: true }],
+      intent: {
+        ...source.intent,
+        text: 'If we talk instead of fighting, how much do we each get?',
+      },
+    });
+    expect(share.turn).toContain('Five gp if the letter arrives.');
+    expect(tactic.turn).toContain('Name the proposed tactic');
     expect(earlier.turn).toContain('alreadyPaid');
     expect(earlier.turn).toContain('never an extra condition or waiver');
     expect(prompt.turn).toContain('never an extra condition or waiver');
@@ -469,6 +488,19 @@ describe('running the table with the live provider prompts, offline', () => {
     });
     expect(later.turn).toContain('Five gp if the letter arrives.');
     expect(later.turn).toContain('address the earlier terms');
+    const handoutAfterOffer = narrationPrompt({
+      ...source,
+      known: [{ title: 'Price', text: price.text, fromListener: true }],
+      outcomes: [told, note],
+    });
+    expect(handoutAfterOffer.turn).toContain('address the earlier terms');
+    expect(handoutAfterOffer.instructions).toContain('previouslySaid');
+    expect(handoutAfterOffer.instructions).not.toContain('add a price');
+    expect(JSON.parse(handoutAfterOffer.turn) as unknown).toMatchObject({
+      confirmedSpeech: told.text,
+      previouslySaid: ['Five gp if the letter arrives.'],
+      discoveries: [{ clue: note.clue, handouts: note.handouts }],
+    });
     for (const change of [
       { outcomes: [{ ...told, private: true }] },
       { outcomes: [told, { ...note, knownBy: 'Other' }] },

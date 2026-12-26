@@ -1318,12 +1318,7 @@ export function narrationPrompt(context: NarrationContext): PromptParts {
             : {}),
           confirmedSpeech,
           discoveries,
-          delivery: approachFocus(
-            approach,
-            !!confirmedSpeech,
-            terms.hasOffer && !discoveries.length,
-            needsLead,
-          ),
+          delivery: approachFocus(approach, !!confirmedSpeech, terms.hasOffer, needsLead),
         },
         intent,
       ),
