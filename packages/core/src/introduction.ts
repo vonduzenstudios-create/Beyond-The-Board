@@ -66,18 +66,18 @@ export function personalStatement(text: string) {
 }
 
 /** A personal question selects earlier statements by topic. All patterns
- * are fixed. Retain explicit corrections even without a repeated subject. */
+ * are fixed. Callers must retain later corrections even if off topic. */
 export function personalRecallQuestion(text: string): RegExp | undefined {
   const line = text.trim().toLowerCase().replace(/\?$/, '');
   if (/^what did i tell you about (?:myself|my (?:past|background|plans?))$/.test(line)) return /./;
   if (/^what did i tell you about my (?:family|parents|brother|sister|father|mother)$/.test(line))
-    return /\b(?:family|parents?|brother|sister|father|mother|dad|mum|mom|actually|correction|meant|instead|take that back)\b/i;
+    return /\b(?:family|parents?|brother|sister|father|mother|dad|mum|mom)\b/i;
   if (
     /^(?:(?:what did i tell you about where i|where did i tell you i) (?:grew up|was born|come from)|what did i tell you about my childhood)$/.test(
       line,
     )
   )
-    return /\b(?:grew up|was born|come from|childhood|raised|actually|correction|meant|instead|take that back)\b/i;
+    return /\b(?:grew up|was born|come from|childhood|raised)\b/i;
   return;
 }
 

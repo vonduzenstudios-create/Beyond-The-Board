@@ -1811,6 +1811,19 @@ describe('running the table with the live provider prompts, offline', () => {
       expect(response.instructions).toContain('each relevant detail');
       expect(asked.narration.outcomes).toEqual([]);
       expect(asked.narration.playerStatements).toEqual([family, childhood]);
+      const topic = text.includes('family') ? family : childhood;
+      for (const correction of [
+        'I withdraw my statement.',
+        'Forget what I said.',
+        'I take it back.',
+      ]) {
+        const amended = narrationPrompt({
+          ...asked.narration,
+          playerStatements: ['I take that back.', topic, correction, 'Call me Finch.'],
+        });
+        expect(JSON.parse(amended.turn)).toMatchObject({ playerStatements: [topic, correction] });
+        expect(amended.instructions).toContain('withdrawn');
+      }
       const unrelated = narrationPrompt({
         ...asked.narration,
         playerStatements: ['I prefer to avoid a fight.'],
@@ -1826,6 +1839,28 @@ describe('running the table with the live provider prompts, offline', () => {
     const result = narrationPrompt(narration);
     expect(result.turn).not.toContain('scene');
     expect(result.instructions).toContain('what they are withdrawing');
+    const gift = 'Porter, I promised you a necklace.';
+    const last = {
+      actor: narration.actor.name,
+      said: gift,
+      heard: 'UNRELATED',
+      sameListener: true as const,
+    };
+    const same = { ...narration, playerStatements: [gift], recent: [last] };
+    const direct = narrationPrompt(same);
+    expect(JSON.parse(direct.turn)).toMatchObject({ previousPromise: gift });
+    expect(direct.turn).not.toContain('UNRELATED');
+    expect(direct.instructions).not.toContain('what they are withdrawing');
+    for (const recent of [
+      [{ ...last, actor: 'Someone Else' }],
+      [{ actor: last.actor, said: gift, heard: last.heard }],
+      [{ ...last, onlyKnownBy: ['Privileged'] }],
+      [last, { ...last, said: 'Good morning.' }],
+    ]) {
+      expect(narrationPrompt({ ...same, recent }).turn).not.toContain('necklace');
+    }
+    expect(narrationPrompt({ ...same, playerStatements: [] }).turn).not.toContain('necklace');
+
     expect(t.metrics.map((m) => m.stage)).toContain('adjudication');
     const action = narrationPrompt({
       ...narration,
