@@ -681,6 +681,45 @@ describe('the play view-model', () => {
     });
   });
 
+  it('sends introductions and relayed promises to the listener, not the person mentioned', () => {
+    const base = view();
+    const ada = { ...base.creatures[1]!, entityId: 'ab', name: 'Adaline' };
+    const v = view({ creatures: [...base.creatures, ada] });
+    const listener = { intentType: 'talk', targetIds: ['warden'] };
+    for (const line of [
+      'Tobin, call me Juniper.',
+      'Old Tobin, call me Adaline.',
+      'Tobin, I promised Adaline a painted jug.',
+      'Tobin, I promised Adaline a key.',
+      'Tobin, my name is Summer.',
+    ]) {
+      expect(suggestIntent(line, v, 'ab'), line).toEqual(listener);
+    }
+    expect(suggestIntent('I promised Adaline a jug.', v, 'warden')).toEqual(listener);
+    expect(suggestIntent('Call me Juniper.', v, 'warden')).toEqual(listener);
+    const both = view({ creatures: [...v.creatures, { ...ada, entityId: 'ac' }] });
+    expect(suggestIntent('Adaline, call me Juniper.', both).targetIds).toEqual(['ab', 'ac']);
+    expect(suggestIntent('Tobin and Adaline, call me Juniper.', v).targetIds).toEqual([
+      'warden',
+      'ab',
+    ]);
+    for (const action of [
+      'Tobin, I open the iron door.',
+      'Tobin, I promised Adaline a key. I open the iron door.',
+      'Tobin, call me Juniper, then I search the iron door.',
+    ]) {
+      expect(suggestIntent(action, v, 'ab').intentType, action).not.toBe('talk');
+    }
+    const { model, sent } = setup(v);
+    model.draft.value = 'Tobin, I promised Adaline a painted jug.';
+    model.declare();
+    expect(sent[0]).toMatchObject({ payload: listener });
+    model.draft.value = 'Tobin, call me Juniper.';
+    model.chosenTargets.value = ['ab'];
+    model.declare();
+    expect(sent[1]).toMatchObject({ payload: { intentType: 'talk', targetIds: ['ab'] } });
+  });
+
   it('resolves a short direct address independently of a prior partner or a landmark', () => {
     const base = view();
     const ada = { ...base.creatures[1]!, entityId: 'ab', name: 'Ada' };
