@@ -1,6 +1,7 @@
 import { combatTerms, isSaveResultQuestion, mentionsFamiliar } from '@btb/core';
 import { hitDieHealing } from '@btb/rules';
 import { isObservation, negotiationSubject, refereeQuestion } from '@btb/gm';
+import { approachDelivery, approachQuestion, approachRuling, topicIsPrice } from './approach';
 import type {
   AdjudicationContext,
   InterpretationContext,
@@ -198,10 +199,32 @@ export function rulingPrompt(
   const { progress, ...adventureFixed } = adventure;
   // A counterproposal may be the first question about an offer. Give the
   // adjudicator the matching tell shape. Only validated effects reach narration.
-  const subject = negotiationSubject(intent.text);
   const listener =
     stage === 'adjudication' && intent.type === 'talk' && intent.targetIds.length === 1
       ? turn.scene.creatures.find((c) => c.id === intent.targetIds[0] && c.inRoom)
+      : undefined;
+  const approach = listener?.mind && !turn.scene.combat ? approachQuestion(intent.text) : undefined;
+  const subject = approach && !approach.asksTerms ? undefined : negotiationSubject(intent.text);
+  // Topic labels, like the mind itself, are adjudicator-only. A tell must
+  // still be proposed, validated and applied to reach the speaker.
+  const possibleTopics =
+    approach && listener && !approach.stayHere && !approach.proposedTactic
+      ? listener.mind?.topics
+          .filter(
+            (t) =>
+              t.truth === 'fact' &&
+              !t.heard &&
+              !t.heardInPrivate &&
+              (!t.disclosure || t.disclosure === 'free') &&
+              !topicIsPrice(t.topic, t.about),
+          )
+          .map((t) => ({
+            category: 'tell',
+            npcId: listener.id,
+            topic: t.topic,
+            knownBy: 'actor',
+            private: false,
+          }))
       : undefined;
   const outside =
     !subject &&
@@ -266,6 +289,9 @@ export function rulingPrompt(
       {
         ...turn,
         progress,
+        ...(approach
+          ? { approach: { ...approach, possibleTopics, instruction: approachRuling(approach) } }
+          : {}),
         // An introduction needs this listener's history only. Otherwise a ruling
         // can join two aliases into a new fact before we filter the narration.
         ...(listener && !turn.scene.combat && plainIntroduction(intent.text)
@@ -1201,6 +1227,88 @@ export function narrationPrompt(context: NarrationContext): PromptParts {
     };
   }
   const firstLine = turn.outcomes.find((o) => o.kind === 'told');
+  const publicSpeech =
+    speaker?.inRoom &&
+    audience.kind === 'party' &&
+    turn.ending.status === 'resolved' &&
+    !turn.roll &&
+    !turn.interactionText &&
+    !turn.adventureEnding &&
+    !turn.objectivesCompleted.length &&
+    turn.outcomes.every(
+      (o) =>
+        ((o.kind === 'told' && o.name === speaker.name) ||
+          (firstLine && o.kind === 'discovery' && o.handouts?.length)) &&
+        !o.private &&
+        o.knownBy === firstLine?.knownBy,
+    );
+  const testimony = () => ({
+    confirmedSpeech: turn.outcomes.flatMap((o) => (o.kind === 'told' ? [o.text] : [])).join(' '),
+    discoveries: turn.outcomes.flatMap((o) =>
+      o.kind === 'discovery' ? [{ clue: o.clue, handouts: o.handouts }] : [],
+    ),
+  });
+  const approach =
+    publicSpeech &&
+    speaker.publicRole &&
+    !combat &&
+    !turn.check &&
+    turn.ending.reason === 'no-roll' &&
+    (!turn.unapplied || turn.repeatedTestimony) &&
+    !playerRecall(intent.text)
+      ? approachQuestion(intent.text)
+      : undefined;
+  if (approach && speaker) {
+    const terms = priorTerms(context);
+    const { confirmedSpeech, discoveries } = testimony();
+    const prior = [...new Set([...terms.previouslySaid, ...(terms.recalledLines ?? [])])];
+    const observations = prior.filter(
+      (line) => !topicIsPrice(line) && asCurrency(line) === line && !/\bgp\b/i.test(line),
+    );
+    // A sighting can be in another room. Do not combine it with arbitrary
+    // nearby scenery to suggest a connection the speaker never observed.
+    const useScene =
+      approach.stayHere || (!approach.proposedTactic && !confirmedSpeech && !observations.length);
+    return {
+      instructions: approachDelivery(approach, !!confirmedSpeech, discoveries.length > 0),
+      persona: stableJson({ tone, verbosity }),
+      turn: currentTurn(
+        {
+          speaker: speaker.name,
+          // Later voice notes may mention people and their habits. They
+          // cannot support new claims when there is no actual testimony.
+          ...(confirmedSpeech ? {} : { speechStyle: speaker.speechStyle?.split(/[.!?]/, 1)[0] }),
+          approach,
+          visible: useScene
+            ? visibleScene.objects
+                .filter((o) => o.inRoom)
+                .map(({ name, looksLike }) => ({ name, looksLike }))
+            : [],
+          previouslySaid: approach.asksTerms
+            ? prior
+            : approach.stayHere || approach.proposedTactic || confirmedSpeech
+              ? []
+              : observations,
+          ...(approach.asksTerms
+            ? {
+                alreadyPaid:
+                  speaker.remembered
+                    ?.filter((entry) => entry.value === 'paid')
+                    .map((entry) => entry.label) ?? [],
+              }
+            : {}),
+          confirmedSpeech,
+          discoveries,
+          delivery: confirmedSpeech
+            ? 'Copy the entire confirmedSpeech verbatim. Add only one suggestion (10 words maximum) before closing the quote.'
+            : approach.asksTerms
+              ? 'Answer both the terms and the approach. Keep any shared fees conditional.'
+              : 'One brief instruction only. Start with the verb. Use at most ten words.',
+        },
+        intent,
+      ),
+    };
+  }
   // For a new lead, the speaker's words already carry their voice. Keep the
   // lines together so a longer exchange cannot crowd out the second clue.
   const advice =
@@ -1215,25 +1323,12 @@ export function narrationPrompt(context: NarrationContext): PromptParts {
   const publicOffer =
     negotiationSubject(intent.text) && turn.outcomes.some((o) => o.kind === 'discovery');
   if (
-    speaker?.inRoom &&
-    audience.kind === 'party' &&
-    turn.ending.status === 'resolved' &&
-    !turn.roll &&
+    publicSpeech &&
     // A repeated fact can accompany a fresh offer. The engine only marks
     // repeatedTestimony if every unapplied proposal was already heard.
     (!turn.unapplied || (publicOffer && turn.repeatedTestimony)) &&
-    !turn.interactionText &&
-    !turn.adventureEnding &&
-    !turn.objectivesCompleted.length &&
     firstLine &&
-    (publicOffer || (advice && turn.outcomes.every((o) => o.kind === 'told'))) &&
-    turn.outcomes.every(
-      (o) =>
-        ((o.kind === 'told' && o.name === speaker.name) ||
-          (o.kind === 'discovery' && o.handouts?.length)) &&
-        !o.private &&
-        o.knownBy === firstLine.knownBy,
-    )
+    (publicOffer || (advice && turn.outcomes.every((o) => o.kind === 'told')))
   ) {
     return {
       instructions:
@@ -1244,12 +1339,7 @@ export function narrationPrompt(context: NarrationContext): PromptParts {
           speaker: speaker.name,
           listener: firstLine.knownBy,
           ...(advice ? { delivery: advice } : {}),
-          confirmedSpeech: turn.outcomes
-            .flatMap((o) => (o.kind === 'told' ? [o.text] : []))
-            .join(' '),
-          discoveries: turn.outcomes.flatMap((o) =>
-            o.kind === 'discovery' ? [{ clue: o.clue, handouts: o.handouts }] : [],
-          ),
+          ...testimony(),
         },
         intent,
       ),

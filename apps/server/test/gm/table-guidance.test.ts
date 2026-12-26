@@ -236,6 +236,199 @@ describe('running the table with the live provider prompts, offline', () => {
     expect(secret.turn).not.toContain('negotiation');
   });
 
+  it('separates a preference against harm from offers and asks for a grounded next step', async () => {
+    const { context, narration } = await ask(play(), 'Where should I look?', 'porter');
+    const creatures = context.scene.creatures.map((c) =>
+      c.id === 'porter' && c.mind
+        ? {
+            ...c,
+            mind: {
+              ...c.mind,
+              topics: [
+                { topic: 'work', about: 'what the job pays', heard: false, truth: 'fact' as const },
+                { topic: 'locks', heard: false, truth: 'fact' as const },
+                { topic: 'guess', heard: false, truth: 'belief' as const },
+                {
+                  topic: 'closed',
+                  heard: false,
+                  truth: 'fact' as const,
+                  disclosure: 'withheld' as const,
+                },
+                {
+                  topic: 'privileged',
+                  heard: false,
+                  truth: 'fact' as const,
+                  heardInPrivate: true as const,
+                },
+              ],
+            },
+          }
+        : c,
+    );
+    const ruling = (text: string, targetIds = ['porter']) =>
+      JSON.parse(
+        rulingPrompt('adjudication', {
+          ...context,
+          scene: { ...context.scene, creatures },
+          intent: { ...context.intent, text, targetIds },
+        }).turn,
+      ) as Record<string, unknown>;
+    const peaceful =
+      'Porter, I’d rather lose a day’s wages than hurt anyone. What could I check first?';
+    const both = 'How can we get past without hurting anyone, and how much will you pay?';
+    for (const text of [
+      peaceful,
+      'I would rather forfeit the reward than kill anyone. Where should we start?',
+      'I won’t kill them. How else could I get through?',
+      'Can we avoid a fight?',
+      'I do not want to hurt anyone. Where can I start?',
+      'Could I offer food instead of fighting?',
+      'How can we do this without anyone getting hurt?',
+      'Could I leave out food instead of killing the beasts?',
+      'Is there a way to do this peacefully?',
+    ]) {
+      const request = ruling(text);
+      expect(request, text).not.toHaveProperty('negotiation');
+      expect(request, text).toMatchObject({
+        approach: {
+          avoidHarm: true,
+          asksTerms: false,
+        },
+      });
+    }
+    expect(ruling(peaceful)).toHaveProperty('approach.possibleTopics', [
+      { category: 'tell', npcId: 'porter', topic: 'locks', knownBy: 'actor', private: false },
+    ]);
+    expect(ruling('Could we offer food instead of fighting?')).not.toHaveProperty(
+      'approach.possibleTopics',
+    );
+    expect(ruling('Could we offer food instead of fighting?')).toHaveProperty(
+      'approach.proposedTactic',
+      true,
+    );
+    expect(ruling(both)).toMatchObject({
+      approach: { avoidHarm: true, asksTerms: true },
+      negotiation: { options: [{ npcId: 'porter', topic: 'work' }] },
+    });
+    expect(ruling(peaceful + ' What does it pay?')).toHaveProperty('approach.asksTerms', true);
+    expect(ruling('What can we check here without going downstairs?')).toHaveProperty(
+      'approach.stayHere',
+      true,
+    );
+    for (const text of [
+      'I would rather fight than lose the reward. What will you pay?',
+      'Can you pay me for the job?',
+      'You promised a reward. Pay me now.',
+      'I promise to avoid a fight.',
+      'I accept. Can we avoid a fight?',
+      'Follow me. How can we avoid a fight?',
+      'Porter, open the door. Can we get through peacefully?',
+      'I’ll throw it. Can we get through peacefully?',
+      'Pay me. Can we avoid a fight?',
+      'I promise to avoid a fight. What now?',
+      'I offer you a reward. Can we avoid a fight?',
+      'Can you spare the time to help?',
+      'I avoid a fight and open the gate.',
+      'Can we avoid a fight? I open the gate.',
+      'I whisper, can we avoid a fight?',
+      'Did I tell you I would avoid a fight?',
+    ])
+      expect(ruling(text), text).not.toHaveProperty('approach');
+    expect(ruling(peaceful, ['porter', 'baker'])).not.toHaveProperty('approach');
+
+    const told = {
+      kind: 'told',
+      name: 'Porter',
+      text: 'A latch is loose.',
+      private: false,
+    } as const;
+    const price = { ...told, text: 'Five gold if the letter arrives.' };
+    const note = {
+      kind: 'discovery' as const,
+      name: 'Letter',
+      clue: 'The seal is green.',
+      handouts: ['Receipt'],
+      private: false,
+    };
+    const source = {
+      ...narration,
+      intent: { ...narration.intent, text: both },
+      outcomes: [told, price, note],
+      recent: [{ actor: 'Other', said: 'HIDDEN-CLAIM', heard: 'HIDDEN-HISTORY' }],
+      known: [
+        { title: 'Other', text: 'HIDDEN-FACT' },
+        { title: 'Bell', text: 'The bell is cracked.', fromListener: true as const },
+      ],
+    };
+    const prompt = narrationPrompt(source);
+    expect(JSON.parse(prompt.turn) as unknown).toMatchObject({
+      approach: { avoidHarm: true, asksTerms: true },
+      confirmedSpeech: told.text + ' ' + price.text,
+      discoveries: [{ clue: note.clue, handouts: note.handouts }],
+      previouslySaid: ['The bell is cracked.'],
+    });
+    expect(prompt.turn).not.toMatch(/HIDDEN|CANARY|possibleTopics/);
+    expect(prompt.instructions).toContain('one practical');
+    expect(prompt.turn).toContain('entire confirmedSpeech verbatim');
+    expect(prompt.instructions).toContain('speaker’s name');
+    const local = narrationPrompt({
+      ...source,
+      outcomes: [],
+      intent: { ...source.intent, text: 'What can I check here without going downstairs?' },
+    });
+    expect(JSON.parse(local.turn) as unknown).toMatchObject({
+      speaker: 'Porter',
+      previouslySaid: [],
+    });
+    expect(local.turn).not.toContain('The bell is cracked.');
+    expect(local.instructions).toContain('Stay in this room');
+    const follow = narrationPrompt({
+      ...source,
+      outcomes: [],
+      intent: { ...source.intent, text: peaceful },
+    });
+    const tactic = narrationPrompt({
+      ...source,
+      outcomes: [],
+      intent: { ...source.intent, text: 'Could we offer food instead of fighting?' },
+    });
+    expect(JSON.parse(tactic.turn) as unknown).toMatchObject({
+      visible: [],
+      previouslySaid: [],
+      approach: { proposedTactic: true },
+    });
+    const fresh = narrationPrompt({
+      ...source,
+      intent: { ...source.intent, text: peaceful },
+      outcomes: [told],
+    });
+    expect(JSON.parse(fresh.turn) as unknown).toMatchObject({
+      visible: [],
+      previouslySaid: [],
+      confirmedSpeech: told.text,
+    });
+    expect(follow.turn).toContain('The bell is cracked.');
+    expect(follow.turn).toContain('One brief instruction only');
+    expect(follow.turn).not.toMatch(/HIDDEN|CANARY|possibleTopics/);
+    expect(follow.turn).toContain('willing to lose money');
+    const earlier = narrationPrompt({
+      ...source,
+      outcomes: [],
+      known: [{ title: 'Price', text: price.text, fromListener: true }],
+    });
+    expect(earlier.turn).toContain('Five gp if the letter arrives.');
+    expect(earlier.turn).toContain('alreadyPaid');
+    for (const change of [
+      { outcomes: [{ ...told, private: true }] },
+      { outcomes: [told, { ...note, knownBy: 'Other' }] },
+      { outcomes: [{ ...told, name: 'Other' }] },
+      { unapplied: 1 },
+      { interactionText: 'Accepted.' },
+      { objectivesCompleted: ['Done'] },
+    ])
+      expect(narrationPrompt({ ...source, ...change }).turn).not.toContain('"approach":');
+  });
+
   it('offers only freely shared outdoor facts to the adjudicator for an alternative lead', async () => {
     const { context } = await ask(play(), 'Can we start outside?', 'porter');
     const topic = { topic: 'courtyard', heard: false, truth: 'fact' as const };
@@ -414,14 +607,14 @@ describe('running the table with the live provider prompts, offline', () => {
     const report = question('What did she tell you?', narration.outcomes);
     expect(report).toContain('Never turn your opinions');
     expect(report).toContain('four rooms in a row');
-    const advice = question(
-      'Is there another approach without hurting anyone?',
-      narration.outcomes,
-    );
-    expect(advice).toContain('Begin with the full text');
-    expect(advice).toContain('End the answer at the closing quote');
-    expect(advice).toContain('four rooms in a row');
-    expect(advice).not.toContain('your own idea');
+    const advice = narrationPrompt({
+      ...narration,
+      intent: { ...narration.intent, text: 'Is there another approach without hurting anyone?' },
+    });
+    expect(advice.instructions).toContain('Begin with the full text');
+    expect(advice.instructions).toContain('End the answer at the closing quote');
+    expect(advice.turn).toContain('four rooms in a row');
+    expect(advice.turn).not.toContain('your own idea');
     const clue = {
       kind: 'told',
       name: 'Porter',
