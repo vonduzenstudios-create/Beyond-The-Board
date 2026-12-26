@@ -541,6 +541,24 @@ describe('running the table with the live provider prompts, offline', () => {
     });
     expect(explicit.turn).toContain("I'll pay twenty gp each instead.");
     expect(explicit.turn).not.toContain('parcel');
+    const bid = narrationPrompt({
+      ...offer,
+      recalledLines: [],
+      intent: { ...offer.intent, text: "I'll pay twenty gold each instead." },
+    });
+    expect(bid.turn).toContain("I'll pay twenty gp each instead.");
+    expect(bid.turn).not.toContain('parcel');
+    const names = ['Call me Grey.', 'Call me Blue instead.', "I'll bring a hat."];
+    const gift = narrationPrompt({
+      ...offer,
+      recalledLines: [],
+      playerStatements: names,
+      intent: { ...offer.intent, text: 'What name did I give you and what did I promise?' },
+    });
+    expect(JSON.parse(gift.turn) as unknown).toMatchObject({
+      introductions: names.slice(0, 2),
+      playerStatements: names,
+    });
     expect(amounts[1]).toBe("I'll pay twenty gold each instead.");
     expect(changed.turn).toContain('Answer as Porter');
     expect(changed.turn).not.toContain('"actor":');
