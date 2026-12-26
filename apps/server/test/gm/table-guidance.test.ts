@@ -1729,6 +1729,9 @@ describe('running the table with the live provider prompts, offline', () => {
           playerCommitments: [kept[0]],
         });
         expect(afterLimit.instructions).toContain('still remember');
+        expect(afterLimit.turn).toContain('name you use for the player');
+        expect(afterLimit.turn).toContain('you asked me to call you');
+        expect(afterLimit.instructions).toContain('cannot rule out other promises');
         expect(afterLimit.turn).not.toContain('none recorded');
         const aboutOther = narrationPrompt({
           ...answer.narration,
@@ -1750,6 +1753,8 @@ describe('running the table with the live provider prompts, offline', () => {
           playerCommitments: [pledge],
           playerStatements: [pledge, preference],
         });
+        expect(separate.turn).toContain('name you use for the player');
+        expect(separate.turn).toContain('No new obligation');
         const conditional = narrationPrompt({
           ...answer.narration,
           playerStatements: ["If they leave, I won't hurt anyone."],
@@ -1793,7 +1798,8 @@ describe('running the table with the live provider prompts, offline', () => {
       expect(response.instructions).toContain('No firsthand claims');
       expect(response.turn).toContain('no new plan');
       expect(response.turn).toContain('Only the player');
-      expect(response.turn).toContain('ask a short question');
+      expect(response.turn).toContain('No surrounding sights or sounds');
+      expect(response.turn).toContain('End with a statement');
     }
     for (const text of [
       'Porter, what did I tell you about my family?',
