@@ -399,6 +399,45 @@ describe('asking a present witness about a tactic', () => {
     return localRuling(t.session.world, t.state, t.state.adjudications[String(id)]!);
   }
   it.each([
+    'Call me Ash.',
+    'Porter, call me Ash. I want to avoid a fight.',
+    'Porter, actually, call me Brook instead.',
+  ])('keeps a simple introduction free of world changes for %s', (text) => {
+    expect(question(text)).toEqual({
+      rule: 'introduction',
+      decision: { kind: 'resolve_without_roll', purpose: 'converse', consequences: [] },
+    });
+  });
+  it.each([
+    'Baker, call me Ash.',
+    'Porter, I go by Ash. Will you help me?',
+    'Call me Ash. I will bring you a coat.',
+    'Call me Ash and open the door.',
+    'Call me Ash. I open the door.',
+  ])('leaves other requests and promises for adjudication for %s', (text) => {
+    expect(question(text)?.rule).not.toBe('introduction');
+  });
+  it.each([
+    'Porter, what name did I give you and what did I promise you?',
+    'What did I promise you, and what name should you use now?',
+    'What should you call me now and what did I promise?',
+    'Did I promise you anything? What name did I give you?',
+    'Did I ever ask you to call me Wren?',
+  ])('keeps a complete memory question free of disclosures for %s', (text) => {
+    expect(question(text)).toEqual({
+      rule: 'recall-question',
+      decision: { kind: 'resolve_without_roll', purpose: 'question', consequences: [] },
+    });
+  });
+  it.each([
+    'What name did I give you and will you open the gate?',
+    'What did I promise you? I open the gate.',
+    'Did I ever ask you to call me Wren and hand over the key?',
+    'Did I promise you anything in exchange for the gate?',
+  ])('preserves a separate request or negotiation for %s', (text) => {
+    expect(question(text)?.rule).not.toBe('recall-question');
+  });
+  it.each([
     'Porter, instead of hurting anyone, could we use a blanket?',
     'Could we leave a trail of fruit instead of fighting?',
     'Can we avoid a fight and just offer them fruit first?',

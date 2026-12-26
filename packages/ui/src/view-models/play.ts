@@ -1,6 +1,7 @@
 import {
   addressedListeners,
   isTacticQuestion,
+  spokenIntroduction,
   isCombatQuestion,
   isExtendedQuestion,
   isLeadQuestion,
@@ -619,15 +620,16 @@ export function suggestIntent(
   }
   let verb = verbOf(action);
   // "Ada, I promised Bran a cup" is a statement to Ada. Bran and the cup
-  // are the subject, even if both are visible. Only route a single statement
-  // here so an action or an explicitly addressed group keeps its normal path.
+  // are the subject, even if both are visible. A narrow introduction can include
+  // a peaceful preference. Other actions and groups keep their normal path.
   if (!followUp && !view.encounter && (!verb || verb === 'talk')) {
+    const greeting = spokenIntroduction(action);
     const statement =
       /^(?:([^,.?!;:]+),\s*)?(?:call me|my name is|i go by|(?:i|we) promised) [^,.?!;:]+[.!]?$/.exec(
         action,
       );
-    if (statement) {
-      const address = statement[1]?.trim();
+    if (greeting || statement) {
+      const address = greeting ? greeting.address : statement?.[1]?.trim();
       const listeners = targetsIn(view).filter(
         (t) =>
           t.kind === 'creature' &&

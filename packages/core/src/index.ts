@@ -5,6 +5,7 @@ export * from './rng';
 export * from './units';
 export * from './surroundings';
 export * from './tactic-question';
+export * from './introduction';
 export * from './combat-questions';
 export * from './terminology';
 export * from './versioning';

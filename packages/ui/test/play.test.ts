@@ -739,6 +739,9 @@ describe('the play view-model', () => {
     const listener = { intentType: 'talk', targetIds: ['warden'] };
     for (const line of [
       'Tobin, call me Juniper.',
+      'Tobin, call me Maple. I want to solve this without bloodshed.',
+      'Tobin, actually, call me Alder instead.',
+      'Old Tobin, I go by River. I want to avoid a fight.',
       'Old Tobin, call me Adaline.',
       'Tobin, I promised Adaline a painted jug.',
       'Tobin, I promised Adaline a key.',
@@ -758,6 +761,8 @@ describe('the play view-model', () => {
       'Tobin, I open the iron door.',
       'Tobin, I promised Adaline a key. I open the iron door.',
       'Tobin, call me Juniper, then I search the iron door.',
+      'Tobin, call me Juniper. I open the iron door.',
+      'Tobin, call me Juniper. I want to avoid a fight and I open the iron door.',
     ]) {
       expect(suggestIntent(action, v, 'ab').intentType, action).not.toBe('talk');
     }
