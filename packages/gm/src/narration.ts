@@ -24,6 +24,7 @@ import {
   extendedBook,
   disguiseHolds,
   effectiveSettings,
+  hearingProblem,
   interactionSucceeded,
   isCreatureVisibleToParty,
   isObjectVisibleToParty,
@@ -208,6 +209,8 @@ export interface NarrationContext {
       following?: string;
       /** Compare the leader by placement. Party members may share a name. */
       followingActor?: true;
+      /** For an addressed companion, check earshot separately from map regions. */
+      canHearActor?: boolean;
     }[];
     /** What is in the room, and anything the action named, with its state now. */
     readonly objects: readonly {
@@ -761,6 +764,11 @@ export function narrationContext(
         ...possessionFields(world, state, creature.entityId),
         ...(creature.escortedBy !== undefined ? { following: nameOf(creature.escortedBy) } : {}),
         ...(creature.escortedBy === record.actorId ? { followingActor: true as const } : {}),
+        ...(creature.escortedBy === record.actorId &&
+        record.intentType === 'talk' &&
+        record.targetIds.includes(creature.entityId)
+          ? { canHearActor: !hearingProblem(world, state, record.actorId, creature.entityId) }
+          : {}),
       })),
       objects: visibleObjects.map((object) => ({
         id: object.id,

@@ -202,6 +202,24 @@ describe('running the table with the live provider prompts, offline', () => {
       discoveries: [{ clue: 'The seal is green.', handouts: ['Letter'] }],
     });
     expect(handout.turn).not.toMatch(/CANARY|negotiation|A letter/);
+    const repeat = {
+      ...handoutContext,
+      repeatedTestimony: true as const,
+      recalledLines: ['Already-heard directions'],
+      unapplied: 1,
+    };
+    const combined = narrationPrompt(repeat);
+    expect(combined.turn).toBe(handout.turn);
+    expect(combined.turn).not.toContain('Already-heard directions');
+    expect(narrationPrompt({ ...handoutContext, unapplied: 1 }).turn).not.toContain(
+      'confirmedSpeech',
+    );
+    expect(
+      narrationPrompt({
+        ...repeat,
+        outcomes: repeat.outcomes.map((o) => ({ ...o, private: true })),
+      }).turn,
+    ).not.toContain('confirmedSpeech');
     const trade = rulingPrompt('adjudication', {
       ...context,
       scene: { ...context.scene, creatures },
@@ -494,6 +512,66 @@ describe('running the table with the live provider prompts, offline', () => {
     ).toContain('The gate opens.');
   });
 
+  it('answers questions about promises to others from this listener’s own conversation', async () => {
+    const { narration } = await ask(play(), 'Did I tell you what I promised the baker?', 'porter');
+    const memory = {
+      ...narration,
+      outcomes: [],
+      unapplied: 0,
+      ending: { ...narration.ending, reason: 'no-roll' as const },
+      known: [{ title: 'Other', text: 'OTHER-TESTIMONY', fromListener: true as const }],
+      playerStatements: ["Call me Grey. I'll bring you a hat."],
+    };
+    const personal = narrationPrompt(memory);
+    expect(personal.turn).toContain("I'll bring you a hat.");
+    expect(personal.turn).not.toMatch(/OTHER-TESTIMONY|oak-door|CANARY|previouslySaid/);
+    expect(personal.instructions).toContain('another recipient');
+    expect(personal.turn).toContain('Mention only the person they asked about');
+    expect(personal.turn).not.toContain('playerCommitments');
+    const own = narrationPrompt({
+      ...memory,
+      intent: { ...memory.intent, text: 'Did I tell you what I promised you?' },
+    });
+    expect(own.turn).toContain('playerCommitments');
+    expect(own.turn).not.toContain('Mention only the person they asked about');
+    // A companion can be on the far side of an open doorway. Conversation
+    // does not give them the leader's view of the next room.
+    const acrossDoor = (following: boolean, canHearActor: boolean) =>
+      narrationPrompt({
+        ...memory,
+        scene: {
+          ...memory.scene,
+          creatures: memory.scene.creatures.map((c) => ({
+            ...c,
+            inRoom: false,
+            ...(following ? { followingActor: true as const } : {}),
+            canHearActor,
+          })),
+        },
+      });
+    const withinEarshot = acrossDoor(true, true);
+    expect(withinEarshot.turn).toContain("I'll bring you a hat.");
+    expect(withinEarshot.turn).not.toMatch(/OTHER-TESTIMONY|oak-door|CANARY|previouslySaid/);
+    expect(withinEarshot.instructions).toContain('another recipient');
+    expect(acrossDoor(false, true).instructions).not.toContain('another recipient');
+    expect(acrossDoor(true, false).instructions).not.toContain('another recipient');
+    const shared = narrationPrompt({
+      ...memory,
+      playerStatements: [...memory.playerStatements, 'I promised the baker a cup.'],
+    });
+    expect(shared.turn).toContain('I promised the baker a cup.');
+    const ordinary = narrationPrompt({
+      ...memory,
+      intent: { ...memory.intent, text: 'What did I see in the hall?' },
+    });
+    expect(ordinary.turn).toContain('OTHER-TESTIMONY');
+    const newLine = narrationPrompt({
+      ...memory,
+      outcomes: [{ kind: 'told', name: 'Porter', text: 'NEW-TESTIMONY', private: false }],
+    });
+    expect(newLine.turn).toContain('NEW-TESTIMONY');
+  });
+
   it('keeps money in earlier speaker terms apart from counteroffers and fresh disclosures', async () => {
     const t = play();
     const { narration } = await ask(t, 'What did I tell you?', 'porter');
@@ -549,6 +627,7 @@ describe('running the table with the live provider prompts, offline', () => {
       settlement: { alreadyPaid: [], newPayments: [], newCompletions: [] },
     });
     expect(status.turn).toContain('Never infer even partial success');
+    expect(status.turn).toContain('Use gp as the only currency term');
     expect(status.turn).not.toContain('Other payment');
     expect(JSON.parse(collect('paid').turn) as unknown).toMatchObject({
       settlement: { alreadyPaid: ['Delivery (10 gp)'], newPayments: [], newCompletions: [] },
@@ -663,6 +742,67 @@ describe('running the table with the live provider prompts, offline', () => {
     expect(changed.turn).toContain('Answer as Porter');
     expect(changed.turn).not.toContain('"actor":');
     expect(changed.turn).toContain('I’ll bring a cap instead.');
+  });
+
+  it('treats introductions as dialogue without suppressing a request in the same turn', async () => {
+    const { context, narration } = await ask(
+      play(),
+      "Call me Grey. I'll bring you a cap.",
+      'porter',
+    );
+    const read = (text: string, targets = context.intent.targetIds) =>
+      JSON.parse(
+        rulingPrompt('adjudication', {
+          ...context,
+          intent: { ...context.intent, text, targetIds: targets },
+        }).turn,
+      ) as { conversation?: string; intent: { text: string } };
+    const introduction = read(context.intent.text);
+    expect(introduction.conversation).toContain('Never use rename-entity');
+    expect(introduction.conversation).toContain('purpose converse and empty consequences');
+    const request = 'My name is Grey. Will you lead me to the gate?';
+    const mixed = read(request);
+    expect(mixed.conversation).toContain('Address any additional request');
+    expect(mixed.intent.text).toBe(request);
+    expect(read(request, []).conversation).toBeUndefined();
+    expect(read(request, ['porter', 'baker']).conversation).toBeUndefined();
+    const spoken = {
+      ...narration,
+      ending: { ...narration.ending, reason: 'no-roll' as const },
+      outcomes: [
+        {
+          kind: 'fact' as const,
+          category: 'promise',
+          text: 'A cap for the porter.',
+          private: false,
+        },
+      ],
+      unapplied: 0,
+    };
+    const reply = narrationPrompt(spoken);
+    expect(reply.turn).toContain('A cap for the porter.');
+    expect(reply.turn).toContain('Stay with this introduction');
+    expect(reply.turn).not.toMatch(/oak-door|CANARY/);
+    for (const outcome of [
+      { kind: 'fact' as const, category: 'promise', text: 'Private.', private: true },
+      { kind: 'told' as const, name: 'Porter', text: 'New lead.', private: false },
+    ]) {
+      const extra = narrationPrompt({ ...spoken, outcomes: [...spoken.outcomes, outcome] });
+      expect(extra.turn).not.toContain('Stay with this introduction');
+      expect(extra.turn).toContain(outcome.text);
+    }
+    expect(
+      narrationPrompt({ ...spoken, intent: { ...spoken.intent, text: request } }).turn,
+    ).not.toContain('Stay with this introduction');
+    const rename = narrationPrompt({
+      ...spoken,
+      outcomes: [],
+      playerStatements: ["Call me Grey. I'll bring you a cap.", 'Actually call me Robin.'],
+      intent: { ...spoken.intent, text: 'What name did I give you? What did I promise you?' },
+    });
+    expect(rename.turn).toContain('Answer both questions');
+    expect(rename.turn).toContain('Actually call me Robin.');
+    expect(rename.turn).toContain("I'll bring you a cap.");
   });
 
   it('uses only the listener’s player statements on recall without ruling on a new fact', async () => {
