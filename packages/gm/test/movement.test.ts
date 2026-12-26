@@ -172,6 +172,33 @@ it('distinguishes a restored Magic Initiate use from replacement incense', () =>
   expect(facts).toMatchObject(spell);
   expect(facts.magicInitiate).toMatch(/no spell slot.*consumes the material/);
 });
+it('keeps two related recovery questions together without swallowing a declaration', () => {
+  for (const line of [
+    'Aldric, did my Short Rest remove any Exhaustion? How much can one Hit Die heal?',
+    'Can I spend any more Hit Dice? Does Exhaustion change how many I have?',
+    'What is my Exhaustion level now? What penalties do I still have?',
+    'How much can I heal with a Hit Die? How many Hit Dice do I have left?',
+  ]) {
+    expect(isExtendedQuestion(line), line).toBe(true);
+  }
+  for (const line of [
+    'Can I spend a Hit Die? I begin a Short Rest.',
+    'Can I spend a Hit Die? How many hit dice do I have, then I spend one?',
+    'Can I spend a Hit Die? How many hit dice do you have?',
+    'Aldric, how many Hit Dice remain? Can I rest with you if I have Exhaustion?',
+    'Can I spend a Hit Die? How many Hit Dice are left, spend one?',
+    'Can I spend a Hit Die? How many Hit Dice are left and roll one?',
+    'Am I exhausted? What did I promise you?',
+    'How many Hit Dice are left? Can I take a Short Rest? I attack.',
+    'Aldric, am I exhausted? Hilda, can you help?',
+    'How was your day? How many Hit Dice do I have?',
+    'Can I spend a Hit Die? What penalties do I still have?',
+    'How much can one Hit Die heal? Can I cast Cure Wounds?',
+  ]) {
+    expect(isExtendedQuestion(line), line).toBe(false);
+  }
+});
+
 it('routes familiar and recovery questions to the referee without taking an action or diverting dialogue', () => {
   for (const question of [
     'What can I hear through my owl?',

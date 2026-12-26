@@ -201,6 +201,25 @@ export function isCombatQuestion(text: string): boolean {
   );
 }
 
+/** Two separate rules questions can share the same camp snapshot. Keep this
+ * narrower than general dialogue. A new action still needs adjudication. */
+function recoveryFollowUp(first: string, next: string): boolean {
+  if (!combatTerms.recovery.test(first) || !startsQuestion.test(next)) return false;
+  if (
+    [first, next].some(
+      (part) =>
+        /\b(?:you|your|yours|then)\b/.test(part) ||
+        /(?:\band |,\s*)(?:spend|use|roll|begin|start|finish|attack|cast|move)\b/.test(part),
+    )
+  )
+    return false;
+  return (
+    combatTerms.recovery.test(next) ||
+    (/\b(?:exhaustion|exhausted)\b/.test(first) &&
+      /^what penalties do (?:i|we) (?:still )?have(?: now)?$/.test(next))
+  );
+}
+
 /** A question to the table, never an instruction or dialogue addressed to an NPC. */
 export function isExtendedQuestion(text: string, familiarForm?: string): boolean {
   const line = text
@@ -249,6 +268,9 @@ export function isExtendedQuestion(text: string, familiarForm?: string): boolean
         line,
       )) &&
     (!/[?!.;]\s*\w/.test(line) ||
-      (!!followUp && !more.length && !/[!.;]/.test(line) && hitDieFollowUp(first!, followUp)))
+      (!!followUp &&
+        !more.length &&
+        !/[!.;]/.test(line) &&
+        (hitDieFollowUp(first!, followUp) || recoveryFollowUp(first!, followUp))))
   );
 }
