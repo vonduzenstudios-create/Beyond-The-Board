@@ -578,6 +578,27 @@ export function suggestIntent(
     }
   }
   let verb = verbOf(action);
+  // "Ada, I promised Bran a cup" is a statement to Ada. Bran and the cup
+  // are the subject, even if both are visible. Only route a single statement
+  // here so an action or an explicitly addressed group keeps its normal path.
+  if (!followUp && !view.encounter && (!verb || verb === 'talk')) {
+    const statement =
+      /^(?:([^,.?!;:]+),\s*)?(?:call me|my name is|i go by|(?:i|we) promised) [^,.?!;:]+[.!]?$/.exec(
+        action,
+      );
+    if (statement) {
+      const address = statement[1]?.trim();
+      const listeners = targetsIn(view).filter(
+        (t) =>
+          t.kind === 'creature' &&
+          (address
+            ? t.name.toLowerCase() === address ||
+              t.name.toLowerCase().split(/\s+/).includes(address)
+            : t.id === partner && present(view, t.id)),
+      );
+      if (listeners.length === 1) return { intentType: 'talk', targetIds: [listeners[0]!.id] };
+    }
+  }
   // "What do I see when I open it?" is a question for the GM. A nearby listener
   // or a previous conversation shouldn't turn it into speech or operate the door.
   const observation = !followUp || question || roomRequestDetails(action) !== undefined;
