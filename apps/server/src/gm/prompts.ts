@@ -542,6 +542,20 @@ export function narrationPrompt(context: NarrationContext): PromptParts {
           ]
         : [],
     );
+    // SRD 5.2.1 pp. 10 and 130. The spirit reacts to the owner’s spell.
+    const deliveryStatus = !spirit
+      ? undefined
+      : spirit.reactionSpent
+        ? 'Your familiar already spent its Reaction. It refreshes at the start of its own next turn, and delivery does not use your Reaction. State who spent it and when it returns. A new delivery still requires you to cast a Touch spell.'
+        : !spirit.withinTelepathy
+          ? 'Your familiar is outside 100 feet. Do not infer it spent a Reaction.'
+          : !spirit.reactionReady
+            ? 'Your familiar cannot deliver right now. No spent Reaction is recorded.'
+            : spirit.takingTurnNow
+              ? 'The familiar’s turn has already begun. Your familiar has its Reaction back. It cannot cast for you. You must wait for your own turn to cast.'
+              : spells?.length
+                ? 'Your familiar has its Reaction. Use only the listed deliveries.'
+                : 'Your familiar has its Reaction. You have no legal Touch delivery now. Never say the Reaction is spent.';
     const rules = [
       'Answer just the question in second person in one or two short sentences. Start with the actual current result. No NPC voice, actions, signatures, field names, guesses, rolls or extra advice.',
       ...(fatigue
@@ -574,6 +588,11 @@ export function narrationPrompt(context: NarrationContext): PromptParts {
         : []),
       ...(touch
         ? [
+            ...(spirit?.takingTurnNow && spirit.reactionReady
+              ? [
+                  'This IS the familiar’s turn. Its Reaction has already returned. Confirm that first, then explain why the caster must wait for their own turn. The caster is waiting for their turn. Give that reason only. Do not mention a list or menu.',
+                ]
+              : []),
             'When asked about delivering a Touch spell, include the cost of the familiar’s Reaction. You cast and pay the usual cost. Your familiar must be within 100 feet of you, touch the recipient and spend its own Reaction as you cast. It refreshes at the start of its own turn. No sense sharing required. Only currently listed spells and recipients are available now. If available, add “through my familiar” to your declaration.',
           ]
         : []),
@@ -607,12 +626,21 @@ export function narrationPrompt(context: NarrationContext): PromptParts {
                       feet: companion?.feet,
                       within100Feet: spirit?.withinTelepathy ?? (companion?.feet ?? 101) <= 100,
                       ...(sight ? { senses: linked } : {}),
-                      ...(touch ? { canDeliver: pet.reactionReady } : {}),
+                      ...(touch && spirit
+                        ? {
+                            familiarTurnNow: spirit.takingTurnNow,
+                            reaction: spirit.reactionSpent
+                              ? 'spent'
+                              : spirit.reactionReady
+                                ? 'ready'
+                                : undefined,
+                          }
+                        : {}),
                     }
                   : null,
               }
             : {}),
-          ...(touch ? { legalDeliveriesNow: spells ?? [] } : {}),
+          ...(touch ? { legalDeliveriesNow: spells ?? [], deliveryStatus } : {}),
         },
         intent,
       ),

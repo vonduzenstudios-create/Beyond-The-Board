@@ -26,7 +26,7 @@ export function mentionsFamiliar(text: string, form?: string): boolean {
 export const combatTerms = {
   recovery: /\b(?:exhaustion|exhausted|short rest|hit (?:point )?(?:die|dice))\b/i,
   link: new RegExp(
-    String.raw`\b(?:touch spells?|shar(?:e|ed|ing) senses|(?:through|via) ${mySpirit}|${mySpirit}(?:'s|’s)? (?:see|hear|senses|eyes|ears|deliver|cast|touch|reaction|blindsight|darkvision))\b`,
+    String.raw`\b(?:touch spells?|shar(?:e|ed|ing) senses|(?:through|via) ${mySpirit}|${mySpirit}(?:'s|’s)? (?:see|hear|senses|eyes|ears|deliver|cast|touch|(?:(?:get|regain|recover|spend|use|have|still have) (?:its |a |the )?)?reaction|blindsight|darkvision))\b`,
     'i',
   ),
   fighter: /\b(?:action surge|second wind)\b/i,

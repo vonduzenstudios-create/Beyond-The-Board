@@ -1227,6 +1227,80 @@ describe('running the table with the live provider prompts, offline', () => {
     expect(t.metrics.slice(start).map((m) => m.stage)).toEqual(['narration']);
   });
 
+  it('explains a spent Touch Reaction only for the controlled familiar until its own turn', async () => {
+    const t = play();
+    const owner = startFight(t);
+    const { narration } = await ask(t, 'Aldric, can my owl deliver a second Touch spell now?');
+    const record = t.state.adjudications[narration.adjudicationId]!;
+    const spirit = 'brute-1';
+    const state = t.state;
+    const familiar = { form: 'owl', spirit: 'fey' } as const;
+    const project = (spentBy: string) => {
+      const { context } = adjudicationContext(
+        t.session.world,
+        {
+          ...state,
+          creatures: {
+            ...state.creatures,
+            [owner]: { ...state.creatures[owner]!, familiar },
+            [spirit]: {
+              ...state.creatures[spirit]!,
+              templateId: 'spirit-form-owl',
+              name: 'fey owl',
+              faction: 'party',
+              familiarOf: owner,
+            },
+          },
+          encounter: {
+            ...state.encounter!,
+            effects: [
+              {
+                kind: 'reaction',
+                creatureId: spentBy,
+                targetId: spentBy,
+                round: state.encounter!.round,
+              },
+            ],
+          },
+        },
+        record,
+        1,
+        'C',
+      );
+      return context.scene.combat!;
+    };
+    const used = project(spirit);
+    expect(used.yourFamiliar).toMatchObject({ reactionSpent: true, reactionReady: false });
+    const show = (combat: typeof used) =>
+      narrationPrompt({ ...narration, scene: { ...narration.scene, combat } });
+    expect(show(used).turn).toContain('already spent its Reaction');
+    expect(show(used).turn).toContain('start of its own next turn');
+    const other = project(owner);
+    expect(other.yourFamiliar?.reactionSpent).toBeUndefined();
+    expect(show(other).turn).not.toContain('already spent');
+    const far = show({
+      ...other,
+      yourFamiliar: { ...other.yourFamiliar!, withinTelepathy: false, reactionReady: false },
+    });
+    expect(far.turn).toContain('outside 100 feet');
+    expect(far.turn).not.toContain('already spent');
+    const ownTurn = show({
+      ...other,
+      yourFamiliar: { ...other.yourFamiliar!, reactionReady: true, takingTurnNow: true },
+    });
+    expect(ownTurn.turn).toContain('has its Reaction back');
+    expect(ownTurn.instructions).toContain('has already returned');
+    expect(JSON.parse(ownTurn.turn) as unknown).toMatchObject({
+      familiar: { familiarTurnNow: true, reaction: 'ready' },
+    });
+    expect(JSON.parse(show(used).turn) as unknown).toMatchObject({
+      familiar: { reaction: 'spent' },
+    });
+    expect(far.turn).not.toContain('"reaction":"spent"');
+    expect(ownTurn.turn).toContain('cannot cast for you');
+    expect(show(used).turn).not.toContain('brute-1');
+  });
+
   it('offers familiar Help only for legal targets while its action remains available', async () => {
     const t = play();
     startFight(t);
