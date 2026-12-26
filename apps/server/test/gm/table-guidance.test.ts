@@ -251,6 +251,11 @@ describe('running the table with the live provider prompts, offline', () => {
                   heard: false,
                 },
                 {
+                  topic: 'our wager',
+                  truth: 'fact' as const,
+                  heard: false,
+                },
+                {
                   topic: 'reward',
                   truth: 'fact' as const,
                   heard: false,
@@ -283,6 +288,62 @@ describe('running the table with the live provider prompts, offline', () => {
     expect(JSON.parse(paying.turn) as unknown).toHaveProperty('negotiation.options', [
       { category: 'tell', npcId: 'porter', topic: 'work', knownBy: 'actor', private: false },
     ]);
+    const request = (text: string) =>
+      JSON.parse(
+        rulingPrompt('adjudication', {
+          ...context,
+          scene: { ...context.scene, creatures },
+          intent: { ...context.intent, text },
+        }).turn,
+      ) as unknown;
+    for (const text of [
+      'What’s this job worth?',
+      'What is the work worth?',
+      'What is your offer per person?',
+      'How much do we each get?',
+      'Is the deal for the entire group?',
+      'Is the offer still one purse for everyone?',
+    ])
+      expect(request(text), text).toHaveProperty('negotiation.options', [
+        { category: 'tell', npcId: 'porter', topic: 'work', knownBy: 'actor', private: false },
+      ]);
+    for (const text of [
+      'What is this wagon worth?',
+      'Is this job worth risking our lives?',
+      'How much time do we get?',
+      'Is there room for the whole party?',
+      'What is this job worth, privately?',
+      'How much do we get to eat?',
+      'How do we split up without a fight?',
+      'Can I offer bread for the whole party instead of fighting?',
+      'How do I do my share of the work?',
+    ])
+      expect(request(text), text).not.toHaveProperty('negotiation');
+    for (const question of [
+      'Can I make an offer for the whole party?',
+      'Could you improve your offer for the whole party?',
+      'Will you change the deal for everyone?',
+    ])
+      expect(request(question), question).toMatchObject({
+        negotiation: { options: [{ topic: 'my offer' }] },
+      });
+    for (const question of ['What are the stakes of our wager?', 'What is the deal on the wager?'])
+      expect(request(question), question).toMatchObject({
+        negotiation: { options: [{ topic: 'our wager' }] },
+      });
+    for (const [question, topic] of [
+      ['What is your offer, and what are the stakes of our wager?', 'my offer'],
+      ['What is the job worth? And what about our bet?', 'work'],
+      ['What are we betting, and is the deal for everyone?', 'work'],
+    ] as const)
+      expect(request(question), question).toMatchObject({
+        negotiation: {
+          options: [{ topic }, { topic: 'our wager' }],
+        },
+      });
+    expect(request('What is your offer?')).toMatchObject({
+      negotiation: { options: [{ topic: 'my offer' }] },
+    });
     const revisit = rulingPrompt('adjudication', {
       ...context,
       scene: {
@@ -427,6 +488,8 @@ describe('running the table with the live provider prompts, offline', () => {
       'Can we avoid a fight?',
       'I do not want to hurt anyone. Where can I start?',
       'Could I offer food instead of fighting?',
+      'Can we avoid a fight and just offer them bread first?',
+      'What if we offer them bread instead of fighting?',
       'How can we do this without anyone getting hurt?',
       'Could I leave out food instead of killing the beasts?',
       'Is there a way to do this peacefully?',
@@ -440,6 +503,7 @@ describe('running the table with the live provider prompts, offline', () => {
         },
       });
     }
+    expect(ruling(peaceful).conversation).not.toContain('If players seek another approach');
     expect(ruling(peaceful)).toHaveProperty('approach.possibleTopics', [
       { category: 'tell', npcId: 'porter', topic: 'locks', knownBy: 'actor', private: false },
     ]);
@@ -459,9 +523,32 @@ describe('running the table with the live provider prompts, offline', () => {
       peaceful + ' What is the deal?',
       'I’d rather give up my reward than hurt them. Is the offer still one purse for all?',
       'What is your offer if I do this peacefully?',
+      'What is the job worth if we avoid a fight?',
+      'Could we do this peacefully, and is your deal for the whole party?',
+      'Is there a peaceful way, and is that offer for all of us?',
     ]) {
-      expect(ruling(question), question).toHaveProperty('approach.asksTerms', true);
+      expect(ruling(question), question).toMatchObject({
+        approach: { asksTerms: true },
+        negotiation: { options: [{ topic: 'work' }] },
+      });
     }
+    const priceOnly = ruling('Porter, if we talk instead of fighting, how much do we each get?');
+    expect(priceOnly).not.toHaveProperty('approach.possibleTopics');
+    expect(priceOnly).toHaveProperty('approach.termsOnly', true);
+    for (const mixed of [
+      'What is a peaceful way in, and what is your offer?',
+      'What is your offer, and what is a peaceful way in?',
+      'What is a peaceful way in? What gets paid?',
+      'Porter, what is your offer? How could we do this peacefully?',
+      'What gets paid and is there a peaceful way through?',
+      'Suggest a peaceful way in. What gets paid?',
+    ]) {
+      const bothQuestions = ruling(mixed);
+      expect(bothQuestions, mixed).not.toHaveProperty('approach.termsOnly');
+      expect(bothQuestions, mixed).toHaveProperty('approach.possibleTopics');
+      expect(bothQuestions, mixed).toHaveProperty('negotiation.options');
+    }
+    expect(ruling(both)).toHaveProperty('approach.possibleTopics');
     expect(ruling('If we talk instead of fighting, how much do we each get?')).toMatchObject({
       approach: { asksTerms: true },
       negotiation: { options: [{ npcId: 'porter', topic: 'work' }] },
@@ -537,6 +624,14 @@ describe('running the table with the live provider prompts, offline', () => {
     });
     expect(prompt.turn).not.toMatch(/HIDDEN|CANARY|possibleTopics/);
     expect(prompt.instructions).toContain('one practical');
+    expect(prompt.turn).toContain('absent person');
+    expect(prompt.turn).toContain('Do not divide it');
+    expect(prompt.instructions).toContain('even if it repeats the price');
+    expect(prompt.instructions).toContain('Use earlier observations only to guide your suggestion');
+    expect(ruling(both)).toHaveProperty(
+      'approach.instruction',
+      expect.stringContaining('at most one relevant observation'),
+    );
     expect(prompt.turn).toContain('entire confirmedSpeech verbatim');
     expect(prompt.instructions).toContain('exact address');
     expect(JSON.parse(prompt.turn) as unknown).toMatchObject({ address: 'Porter:' });
@@ -552,6 +647,9 @@ describe('running the table with the live provider prompts, offline', () => {
     expect(personal.instructions).toContain('exact address');
     expect(JSON.parse(personal.turn) as unknown).toMatchObject({ address: 'Porter to Traveler:' });
     expect(personal.turn).not.toMatch(/HIDDEN|CANARY/);
+    const multiple = narrationPrompt({ ...source, known: [] });
+    expect(JSON.parse(multiple.turn) as unknown).toMatchObject({ visible: [] });
+    expect(multiple.turn).not.toContain('You have no other lead');
     const groupTerms = narrationPrompt({
       ...source,
       outcomes: [],
@@ -617,7 +715,57 @@ describe('running the table with the live provider prompts, offline', () => {
       },
     });
     expect(share.turn).toContain('Five gp if the letter arrives.');
+    expect(share.instructions).toContain('No advice');
+    for (const amount of [
+      'Two silver',
+      '7 cp',
+      'One electrum piece',
+      'One platinum',
+      'Four sp',
+      'One meal',
+    ]) {
+      const prior = amount + ' if the letter arrives.';
+      const partial = {
+        ...source,
+        known: [{ title: 'Price', text: prior, fromListener: true as const }],
+        intent: {
+          ...source.intent,
+          text: 'If we talk instead of fighting, how much do we each get?',
+        },
+      };
+      const earlierPrice = narrationPrompt({ ...partial, outcomes: [] });
+      expect(earlierPrice.turn, amount).toContain(prior);
+      expect(earlierPrice.instructions).toContain('gp for gold only');
+      const newClue = narrationPrompt({ ...partial, outcomes: [told, note] });
+      expect(newClue.turn, amount).toContain(prior);
+    }
+    const scenario =
+      "Porter, I don't want to hurt anyone. If we deliver the letter but the gate is still blocked, what gets paid?";
+    const result = narrationPrompt({
+      ...source,
+      intent: { ...source.intent, text: scenario },
+      known: [],
+      outcomes: [price, note],
+    });
+    expect(JSON.parse(result.turn) as unknown).toMatchObject({
+      confirmedSpeech: price.text,
+      discoveries: [{ clue: note.clue, handouts: note.handouts }],
+    });
+    expect(result.turn).not.toContain('visible');
+    expect(result.instructions).toContain('speak the entire confirmedSpeech');
+    expect(result.instructions).toContain('discovery clue word for word');
+    expect(result.turn).not.toContain('what physical detail');
+    const withLead = narrationPrompt({
+      ...source,
+      intent: { ...source.intent, text: scenario },
+      outcomes: [price, note],
+    });
+    expect(withLead.turn).not.toContain('The bell is cracked.');
+    expect(withLead.turn).not.toContain('approach');
+    expect(share.turn).toContain('without repeating amounts or currency words');
+    expect(prompt.turn).toContain('Omit any setting or time');
     expect(tactic.turn).toContain('Name the proposed tactic');
+    expect(tactic.turn).toContain('ONLY nouns from their question');
     expect(earlier.turn).toContain('alreadyPaid');
     expect(earlier.turn).toContain('never an extra condition or waiver');
     expect(prompt.turn).toContain('never an extra condition or waiver');

@@ -401,6 +401,7 @@ describe('asking a present witness about a tactic', () => {
   it.each([
     'Porter, instead of hurting anyone, could we use a blanket?',
     'Could we leave a trail of fruit instead of fighting?',
+    'Can we avoid a fight and just offer them fruit first?',
     'If we use a blanket without hurting anyone, would that work?',
   ])('leaves the reply to the narrator and takes no action for %s', (text) => {
     expect(question(text)).toEqual({
@@ -410,6 +411,10 @@ describe('asking a present witness about a tactic', () => {
   });
   it.each([
     'I leave the fruit instead of fighting.',
+    'Can we avoid a fight and just offer them fruit, and what is the job worth?',
+    'Can we avoid a fight and offer them fruit for the key?',
+    'Can we avoid a fight and offer them my share?',
+    'Can we avoid a fight and offer to repair it?',
     'Could you use your key instead of fighting?',
     'Could we leave some fruit instead of fighting, and how much will you pay?',
     'Instead of fighting, could we use a blanket? I open the door.',
