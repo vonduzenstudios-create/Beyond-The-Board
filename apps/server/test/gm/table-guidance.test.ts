@@ -716,6 +716,29 @@ describe('running the table with the live provider prompts, offline', () => {
     });
     expect(share.turn).toContain('Five gp if the letter arrives.');
     expect(share.instructions).toContain('No advice');
+    for (const amount of [
+      'Two silver',
+      '7 cp',
+      'One electrum piece',
+      'One platinum',
+      'Four sp',
+      'One meal',
+    ]) {
+      const prior = amount + ' if the letter arrives.';
+      const partial = {
+        ...source,
+        known: [{ title: 'Price', text: prior, fromListener: true as const }],
+        intent: {
+          ...source.intent,
+          text: 'If we talk instead of fighting, how much do we each get?',
+        },
+      };
+      const earlierPrice = narrationPrompt({ ...partial, outcomes: [] });
+      expect(earlierPrice.turn, amount).toContain(prior);
+      expect(earlierPrice.instructions).toContain('gp for gold only');
+      const newClue = narrationPrompt({ ...partial, outcomes: [told, note] });
+      expect(newClue.turn, amount).toContain(prior);
+    }
     const scenario =
       "Porter, I don't want to hurt anyone. If we deliver the letter but the gate is still blocked, what gets paid?";
     const result = narrationPrompt({

@@ -1351,18 +1351,32 @@ export function narrationPrompt(context: NarrationContext): PromptParts {
   // When the answer is a first offer with a handout, use the ordinary
   // public-offer delivery below. Asking for a second explanation here
   // duplicates the price and can bury the separate discovery.
+  // Price recognition can highlight an offer. It cannot establish the
+  // absence of earlier terms in a different currency or paid in kind.
+  const adviceTerms = approach && speaker ? priorTerms(context) : undefined;
+  const prior = [
+    ...new Set([...(adviceTerms?.previouslySaid ?? []), ...(adviceTerms?.recalledLines ?? [])]),
+  ];
+  const payment = (line: string) =>
+    topicIsPrice(line) ||
+    asCurrency(line) !== line ||
+    /\b(?:silver|copper|electrum|platinum|cp|sp|ep|gp|pp|coins?)\b/i.test(line);
+  const earlierOffer =
+    prior.some(payment) ||
+    (!!adviceTerms &&
+      context.known.some(
+        (k) => k.fromListener && prior.includes(asCurrency(k.text)) && topicIsPrice(k.title),
+      ));
   const firstOffer =
     approach?.termsOnly &&
     firstLine &&
     turn.outcomes.some((o) => o.kind === 'discovery') &&
     negotiationSubject(intent.text) &&
-    !priorTerms(context).hasOffer;
+    !earlierOffer &&
+    (!prior.length || payment(firstLine.text));
   if (approach && speaker && !firstOffer) {
-    const terms = priorTerms(context);
     const { confirmedSpeech, discoveries } = testimony();
-    const prior = [...new Set([...terms.previouslySaid, ...(terms.recalledLines ?? [])])];
-    const isLead = (line: string) =>
-      !topicIsPrice(line) && asCurrency(line) === line && !/\bgp\b/i.test(line);
+    const isLead = (line: string) => !payment(line);
     const observations = prior.filter(isLead);
     const freshLead = turn.outcomes.some((o) => o.kind === 'told' && isLead(o.text));
     // A sighting can be in another room. Do not combine it with arbitrary
@@ -1393,9 +1407,7 @@ export function narrationPrompt(context: NarrationContext): PromptParts {
                 .map(({ name, looksLike }) => ({ name, looksLike }))
             : [],
           previouslySaid: approach.asksTerms
-            ? approach.termsOnly && !terms.hasOffer
-              ? []
-              : prior
+            ? prior
             : approach.stayHere || approach.proposedTactic || confirmedSpeech
               ? []
               : observations,
@@ -1409,7 +1421,7 @@ export function narrationPrompt(context: NarrationContext): PromptParts {
             : {}),
           confirmedSpeech,
           discoveries,
-          delivery: approachFocus(approach, !!confirmedSpeech, terms.hasOffer, needsLead),
+          delivery: approachFocus(approach, !!confirmedSpeech, earlierOffer, needsLead),
         },
         intent,
       ),
