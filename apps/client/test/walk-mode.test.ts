@@ -107,13 +107,14 @@ function table(combat = false, requestPointerLock?: () => Promise<void>) {
     createElement: () => ({ style: {} }),
     body: { append: () => {} },
   });
+  const setCreatureHidden = vi.fn();
   const scene = {
     scene: new Scene(),
     camera: new PerspectiveCamera(),
     worldPresentation: { manifest: { eyeHeight: 1.6 }, sync: vi.fn(), setWalking: vi.fn() },
     board: {
       mapFrame: new Group(),
-      setCreatureHidden: vi.fn(),
+      setCreatureHidden,
       creatureFramePosition: () => undefined,
     },
   } as unknown as TabletopScene;
@@ -162,6 +163,7 @@ function table(combat = false, requestPointerLock?: () => Promise<void>) {
     frames,
     start,
     scene,
+    setCreatureHidden,
     hold,
     reply: (outcome: string) =>
       receive(JSON.stringify({ type: 'command-result', commandId: sent[0]!.id, outcome })),
@@ -379,7 +381,7 @@ it('binds a walk step to its turn and drops the prediction on turn change', () =
   t.frames(25);
   expect(t.sent).toHaveLength(1);
 });
-it('accepts tactical rulings and refuses a host missing those commands', () => {
+it('accepts recovery and familiar controls and refuses an earlier host', () => {
   const t = table();
   const error = vi.spyOn(console, 'error').mockImplementation(() => {});
   try {
@@ -392,11 +394,55 @@ it('accepts tactical rulings and refuses a host missing those commands', () => {
           hostTime: 1,
         }),
       );
-    welcome(22);
-    expect(t.ui.connection.value).toBe('error');
     welcome(23);
+    expect(t.ui.connection.value).toBe('error');
+    welcome(24);
     expect(t.ui.connection.value).toBe('connected');
   } finally {
     error.mockRestore();
   }
+});
+it('looks from the linked familiar without walking the summoner, then returns to the character', () => {
+  const t = table();
+  const view = t.ui.view.value!;
+  const actor = view.creatures.find((c) => c.entityId === 'hero-1')!;
+  const spirit = {
+    ...actor,
+    entityId: 'owl',
+    name: 'Owl',
+    position: { ...actor.position, x: actor.position.x + 10 },
+  };
+  t.ui.view.value = {
+    ...view,
+    creatures: [...view.creatures, spirit],
+    companions: [
+      {
+        entityId: 'owl',
+        characterId: actor.entityId,
+        turn: false,
+        steps: [],
+        familiar: { form: 'owl', spirit: 'fey' },
+        senses: {
+          active: true,
+          available: false,
+          special: 'Darkvision 120 ft',
+          canSee: true,
+          canHear: true,
+        },
+      },
+    ],
+  };
+  t.frames(1);
+  expect(t.scene.camera.position.y).toBe(0.5);
+  expect(t.setCreatureHidden).toHaveBeenLastCalledWith('owl');
+  const start = t.scene.camera.position.x;
+  t.hold();
+  t.frames(20);
+  expect(t.sent).toHaveLength(1);
+  expect(t.scene.camera.position.x).toBe(start);
+  t.ui.view.value = view;
+  t.frames(1);
+  expect(t.setCreatureHidden).toHaveBeenLastCalledWith('hero-1');
+  expect(t.scene.camera.position.y).toBe(1.6);
+  t.walk.exit();
 });

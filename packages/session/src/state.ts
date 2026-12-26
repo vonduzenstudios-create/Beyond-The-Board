@@ -80,6 +80,7 @@ export const CreatureRecordSchema = z.object({
   aid: z.number().int().positive().optional(),
   mageArmor: z.boolean().optional(),
   familiarOf: ContentIdSchema.optional(),
+  sensing: z.boolean().optional(),
   // Keep only the initiative reference until encounter cleanup.
   vanished: z.literal(true).optional(),
   pocket: z
@@ -92,6 +93,9 @@ export const CreatureRecordSchema = z.object({
     .optional(),
   incenseAcquired: z.number().int().nonnegative().optional(),
   resting: RestSchema.optional(),
+  shortRest: z.enum(['resting', 'spending']).optional(),
+  hitDiceUsed: z.array(z.number().int().positive()).max(20).optional(),
+  exhaustion: z.number().int().min(0).max(6).optional(),
   rested: z.boolean().optional(),
   preparation: PreparationSchema.optional(),
   incenseSpent: z.number().int().nonnegative().optional(),

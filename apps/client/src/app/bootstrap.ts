@@ -41,7 +41,7 @@ import {
   type ContentBundle,
   type RawContentFile,
 } from '@btb/content';
-import type { RollMethod } from '@btb/rules';
+import { remainingHitDice, type RollMethod } from '@btb/rules';
 import { computed, effect, signal } from '@preact/signals';
 import { h, render } from 'preact';
 import { Timer, type Vector3 } from 'three';
@@ -620,10 +620,17 @@ export async function bootstrap({
   let sheet: { key: string; value: CharacterSheet | undefined } | undefined;
   const character = computed(() => {
     const own = ownTemplateId(ui.view.value);
-    const prep = ui.view.value?.creatures.find((c) => c.entityId === own?.entityId)?.preparation;
-    const key = own ? `${own.entityId}|${own.templateId}|${JSON.stringify(prep)}` : '';
+    const current = ui.view.value?.creatures.find((c) => c.entityId === own?.entityId);
+    const prep = current?.preparation;
+    const template = own && content.creatures.get(own.templateId);
+    const recovery = {
+      exhaustion: current?.exhaustion,
+      dice: template?.character
+        ? remainingHitDice(template.character.classes, current?.hitDiceUsed)
+        : undefined,
+    };
+    const key = own ? `${own.entityId}|${own.templateId}|${JSON.stringify([prep, recovery])}` : '';
     if (sheet?.key !== key) {
-      const template = own && content.creatures.get(own.templateId);
       sheet = {
         key,
         value:
@@ -640,6 +647,7 @@ export async function bootstrap({
                     }
                   : template,
                 content,
+                recovery,
               )
             : undefined,
       };

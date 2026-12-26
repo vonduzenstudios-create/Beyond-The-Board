@@ -154,6 +154,16 @@ function Vitals({
 }) {
   return (
     <dl class="sheet__vitals">
+      {details.exhaustion && (
+        <div>
+          <dt>Exhaustion</dt>
+          <dd>
+            {details.exhaustion === 6
+              ? '6 · Dead'
+              : details.exhaustion + ' · −' + details.exhaustion * 2 + ' on D20 Tests'}
+          </dd>
+        </div>
+      )}
       <div>
         <dt>Armor Class</dt>
         <dd>

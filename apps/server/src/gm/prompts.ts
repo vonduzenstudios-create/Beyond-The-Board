@@ -1,4 +1,4 @@
-import { isSaveResultQuestion, mentionsFamiliar } from '@btb/core';
+import { combatTerms, isSaveResultQuestion, mentionsFamiliar } from '@btb/core';
 import { isObservation, negotiationSubject, refereeQuestion } from '@btb/gm';
 import type {
   AdjudicationContext,
@@ -417,6 +417,134 @@ export function narrationPrompt(context: NarrationContext): PromptParts {
   // A rules question is out of character. Stale action totals or an NPC's dialogue
   // from the chronicle must never become evidence about the current combat turn.
   const question = refereeQuestion(context);
+  // SRD 5.2.1 pp. 22, 130, 181, 185, 187. Keep these answers scoped to
+  // the controller's projected facts. No dialogue, hidden names or inferred senses.
+  const casting = question === 'casting' ? context.scene.casting : undefined;
+  if (
+    (casting || (question === 'combat' && combat)) &&
+    (combatTerms.recovery.test(intent.text) || combatTerms.link.test(intent.text))
+  ) {
+    const companion = casting?.companion;
+    const spirit = combat?.yourFamiliar;
+    const recovery = casting?.camp?.recovery;
+    const fatigue = /\bexhaust(?:ion|ed)\b/i.test(intent.text);
+    const dice = /\b(?:hit (?:point )?(?:die|dice)|short rest)\b/i.test(intent.text);
+    const touch =
+      combatTerms.link.test(intent.text) &&
+      /\b(?:touch|deliver|reaction|cast|mage armor|cure wounds|guidance|resistance)\b/i.test(
+        intent.text,
+      );
+    const sight =
+      combatTerms.link.test(intent.text) &&
+      (!touch ||
+        /\b(?:senses|eyes|ears|see|hear|sight|vision|blindsight|darkvision)\b/i.test(intent.text));
+    const pet = spirit ?? companion;
+    const linked = pet?.senses;
+    const listening =
+      sight &&
+      /\b(?:exact|words|whisper|saying|said|conversation|overhear|listen|sounds|speech)\b/i.test(
+        intent.text,
+      );
+    const exhaustion = combat?.exhaustion ?? recovery?.exhaustion;
+    const restStep = !recovery
+      ? 'Cannot rest now.'
+      : recovery.short === 'spending'
+        ? !recovery.missing
+          ? 'No spending, already at full HP.'
+          : recovery.dice.some((d) => d.left)
+            ? 'Spend one Hit Die now, or choose Done with Hit Dice.'
+            : 'No dice left. Choose Done with Hit Dice.'
+        : recovery.short === 'resting'
+          ? 'No spending yet. Confirm the uninterrupted hour with Finish Short Rest.'
+          : casting?.camp?.pending
+            ? 'No spending during this Long Rest.'
+            : 'No spending now. First begin and finish a Short Rest.';
+    const spells = combat?.turn?.spells?.flatMap((s) =>
+      s.byFamiliarReaction?.length
+        ? [
+            {
+              spell: s.name,
+              eligibleRecipients: s.byFamiliarReaction,
+              slotLevels: s.slots,
+              freeAtLevel: s.slotFreeAtLevel,
+            },
+          ]
+        : [],
+    );
+    const rules = [
+      'Answer just the question in second person in one or two short sentences. Start with the actual current result. No NPC voice, actions, signatures, field names, guesses, rolls or extra advice.',
+      ...(fatigue
+        ? [
+            'Each level of Exhaustion subtracts 2 from D20 Tests including Initiative, checks, saves and attacks, and 5 feet from Speed. Give current totals. No effect on damage or healing. At level 6 you die. A Long Rest removes one level.',
+          ]
+        : []),
+      ...(dice
+        ? [
+            'A Short Rest requires at least 1 HP and one uninterrupted hour between fights. Rest is the control. A completed Short Rest or Prayer of Healing lets you spend Hit Dice individually. Always obey the current spending decision when asked about spending now. Each die plus Constitution modifier restores HP (minimum 1, capped at missing HP). A Long Rest restores all Hit Dice.',
+          ]
+        : []),
+      ...(sight
+        ? [
+            ...(listening
+              ? [
+                  'If asked what is said or heard, answer only what the character knows in the fiction. No particular words or sounds are confirmed. Never mention a source, record, log, file, prompt, instructions, missing information or format. If linked, distinguish being in earshot from hearing actual words.',
+                ]
+              : []),
+            'Share senses is a feature of Find Familiar. It costs no slot and never requires casting another spell. You keep your own sight and hearing. Within 100 feet, spend your Bonus Action to see and hear through your familiar including special senses.',
+            combat
+              ? 'The link lasts until the start of your next turn.'
+              : 'Between fights use Share senses under Spells. In exploration the link ends when you take another substantive action.',
+            linked?.active
+              ? 'You are already sharing senses. Describe only listed visible figures and distances when asked. Earshot means potential hearing only. There is no confirmed sound, speech or silence. The region belongs to the familiar only.'
+              : 'You are not sharing senses. No current view.',
+          ]
+        : []),
+      ...(touch
+        ? [
+            'For a Touch spell, you cast and pay the usual cost. Your familiar must be within 100 feet of you, touch the recipient and spend its own Reaction as you cast. It refreshes at the start of its own turn. No sense sharing required. Only currently listed spells and recipients are available now. If available, add “through my familiar” to your declaration.',
+          ]
+        : []),
+    ];
+    return {
+      instructions: rules.join(' '),
+      persona: stableJson({ verbosity }),
+      turn: currentTurn(
+        {
+          inCombat: !!combat,
+          ...(fatigue && exhaustion !== undefined
+            ? { exhaustion, d20Penalty: 2 * exhaustion, speedLostInFeet: 5 * exhaustion }
+            : {}),
+          ...(dice
+            ? {
+                hitDice: recovery?.dice,
+                constitutionModifier: recovery?.constitution,
+                missingHP: recovery?.missing,
+                currentSpendingDecision:
+                  !recovery?.missing && recovery
+                    ? 'Already at full HP. No healing needed.'
+                    : restStep,
+              }
+            : {}),
+          ...(sight || touch
+            ? {
+                familiar: pet
+                  ? {
+                      form: spirit?.form ?? companion?.familiar.form,
+                      present: !!spirit || !!companion?.entityId,
+                      feet: companion?.feet,
+                      within100Feet: spirit?.withinTelepathy ?? (companion?.feet ?? 101) <= 100,
+                      ...(sight ? { senses: linked } : {}),
+                      ...(touch ? { canDeliver: pet.reactionReady } : {}),
+                    }
+                  : null,
+              }
+            : {}),
+          ...(touch ? { legalDeliveriesNow: spells ?? [] } : {}),
+        },
+        intent,
+      ),
+    };
+  }
   if (question === 'casting' && context.scene.casting) {
     const {
       camp,

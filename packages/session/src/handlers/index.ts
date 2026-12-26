@@ -4,6 +4,7 @@ import { familiarOrder } from './familiar';
 import { beginCasting, finishCasting } from './extended';
 import { changeCampaignSettings } from './change-campaign-settings';
 import { correctCharacterResource } from './character-resources';
+import { recover, setExhaustion } from './recovery';
 import { chooseCharacter } from './choose-character';
 import {
   autoRollCombat,
@@ -88,6 +89,8 @@ const COMMANDS: { readonly [T in CommandType]: CommandDefinition<T> } = {
   RollCombat: rollCombat,
   BeginCasting: beginCasting,
   LongRest: longRest,
+  Recover: recover,
+  SetExhaustion: setExhaustion,
   FamiliarOrder: familiarOrder,
   FinishCasting: finishCasting,
   SetCombatCondition: setCombatCondition,

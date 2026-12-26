@@ -29,6 +29,7 @@ export function extendedBook(
         .filter(
           (c) =>
             c.faction === 'party' &&
+            c.exhaustion !== 6 &&
             c.locationId === actor.locationId &&
             !c.prayerReceived &&
             isCreatureVisibleToParty(world, state, c) &&

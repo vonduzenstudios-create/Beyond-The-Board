@@ -158,6 +158,7 @@ export interface CharacterDetails {
   readonly hitPointMaximum: SheetTotal;
   /** "5d10". */
   readonly hitPointDice: string;
+  readonly exhaustion?: number;
   readonly armorClass: SheetTotal & { readonly base: string };
   readonly speedFeet: number;
   /** The Speed with its parts (the species, an armour reduction, the floor). */
@@ -226,11 +227,17 @@ export function characterSheet(
   entityId: string,
   template: CreatureTemplate,
   catalog?: OriginCatalog,
+  recovery?: {
+    exhaustion?: number | undefined;
+    dice?: readonly { die: number; left: number; count: number }[] | undefined;
+  },
 ): CharacterSheet {
   // Final scores and sourced proficiencies for a character built from origins (C3a).
   const stats = creatureStatistics(template, catalog);
   const abilities = abilitySummary(stats);
-  const details = isCharacterCatalog(catalog) ? characterDetails(template, catalog) : undefined;
+  const base = isCharacterCatalog(catalog) ? characterDetails(template, catalog) : undefined;
+  const details =
+    base && recovery ? recoveredDetails(base, recovery.exhaustion ?? 0, recovery.dice) : base;
   // A built character's skill totals include feature bonuses (Thaumaturge), as checks resolve them;
   // a stat block's are the plain totals, exactly as before.
   const totals: Record<Skill, number> = details
@@ -258,6 +265,38 @@ export function characterSheet(
     })),
     // Absent, not undefined, so a stat block's card stays exactly as it was.
     ...(details ? { details } : {}),
+  };
+}
+
+function recoveredDetails(
+  base: CharacterDetails,
+  level: number,
+  dice?: readonly { die: number; left: number; count: number }[],
+): CharacterDetails {
+  const hitPointDice = dice?.length
+    ? dice.map((d) => d.left + '/' + d.count + ' d' + d.die).join(' + ')
+    : base.hitPointDice;
+  if (!level) return { ...base, hitPointDice };
+  const adjust = <T extends SheetTotal>(n: T, by = -level * 2): T => ({
+    ...n,
+    total: n.total + by,
+    parts: [...n.parts, { value: by, label: 'Exhaustion ' + level, provenance: 'srd-5.2.1' }],
+  });
+  const speed = adjust(base.speed, -Math.min(base.speed.total, 5 * level));
+  return {
+    ...base,
+    hitPointDice,
+    exhaustion: level,
+    speed,
+    speedFeet: speed.total,
+    ...(base.climbSpeedFeet !== undefined
+      ? { climbSpeedFeet: Math.max(0, base.climbSpeedFeet - level * 5) }
+      : {}),
+    initiative: adjust(base.initiative),
+    savingThrows: base.savingThrows.map((s) => adjust(s)),
+    skillChecks: base.skillChecks.map((s) => adjust(s)),
+    attacks: base.attacks.map((a) => ({ ...a, attackBonus: adjust(a.attackBonus) })),
+    spellcasting: base.spellcasting.map((s) => ({ ...s, attackBonus: adjust(s.attackBonus) })),
   };
 }
 

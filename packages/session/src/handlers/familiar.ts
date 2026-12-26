@@ -1,3 +1,4 @@
+import { canDeliver, spiritOf } from '../familiar-link';
 import type { Companion, CommandOf } from '@btb/protocol';
 import { anchorCellAt, canStep, positionForAnchor, type GridCell } from '@btb/spatial';
 import { applyPending } from '../adjudication/consequences';
@@ -15,9 +16,18 @@ import {
 import { teleportSpaces } from '../combat-choices';
 import { combatLoadout } from '../combat-magic';
 import { activity, effectOn } from '../combat-tools';
-import { creatureFootprint, distanceFeet, partyKnownMap } from '../knowledge';
+import {
+  creatureFootprint,
+  distanceFeet,
+  partyKnownMap,
+  isCreatureVisibleToParty,
+} from '../knowledge';
+import { primaryRegionOf, regionName } from '../rooms';
+import { hearingProblem } from '../access';
+import { shownName } from '../disguise';
+import { familiarSense } from '../familiar-forms';
 import { isConscious } from '../vitality';
-import type { CreatureRecord, SessionState } from '../state';
+import { knowledgeOf, type CreatureRecord, type SessionState } from '../state';
 import type { SessionWorld } from '../world';
 import { accept, reject, type CommandDefinition, type PendingEvent } from './types';
 
@@ -32,9 +42,6 @@ const directions: Record<NonNullable<Order['direction']>, [number, number]> = {
   south: [0, 1],
   southeast: [1, 1],
 };
-function spiritOf(state: SessionState, owner: CreatureRecord) {
-  return Object.values(state.creatures).find((c) => c.familiarOf === owner.entityId);
-}
 function occupied(world: SessionWorld, state: SessionState, actor: CreatureRecord, cell: GridCell) {
   return Object.values(state.creatures).some(
     (c) =>
@@ -109,6 +116,82 @@ function helpTargets(world: SessionWorld, state: SessionState, spirit: CreatureR
       : [];
   });
 }
+/** SRD 5.2.1 p.130. Report only the party's projected people and disguises.
+ * Being in earshot establishes reach, never what anyone said in private. */
+function sensesFor(
+  world: SessionWorld,
+  state: SessionState,
+  owner: CreatureRecord,
+  spirit: CreatureRecord,
+  feet: number,
+): NonNullable<Companion['senses']> {
+  const turn = state.encounter?.turn;
+  const form = owner.familiar!.form;
+  const linked = feet <= 100 && isConscious(world, owner) && isConscious(world, spirit);
+  const active =
+    linked &&
+    (state.encounter ? !!effectOn(state, owner.entityId, 'familiar-senses') : !!owner.sensing);
+  const available =
+    linked &&
+    !active &&
+    !state.attention &&
+    !state.casting &&
+    !state.encounter?.roll &&
+    (state.encounter
+      ? turn?.creatureId === owner.entityId &&
+        !turn.bonusUsed &&
+        !effectOn(state, owner.entityId, 'paralyzed')
+      : !owner.resting);
+  const canSee = form === 'bat' || !effectOn(state, spirit.entityId, 'blinded');
+  const canHear = !effectOn(state, spirit.entityId, 'deafened');
+  const result = { active, available, special: familiarSense[form], canSee, canHear };
+  if (!active) return result;
+  const visible: string[] = [],
+    earshot: string[] = [];
+  const location = spirit.locationId;
+  const known = knowledgeOf(state, 'party').revealedRegions[location] ?? [];
+  const areaOf = (id: string) => {
+    const area = primaryRegionOf(world, state, id);
+    return area && known.includes(area) ? regionName(world, location, area) : undefined;
+  };
+  for (const other of Object.values(state.creatures)) {
+    if (
+      other.entityId === spirit.entityId ||
+      other.locationId !== location ||
+      other.vanished ||
+      effectOn(state, other.entityId, 'hidden') ||
+      !isCreatureVisibleToParty(world, state, other)
+    )
+      continue;
+    const name = shownName(world, state, other);
+    const distance = distanceFeet(
+      creatureFootprint(world, spirit),
+      creatureFootprint(world, other),
+    );
+    if (
+      canSee &&
+      (form !== 'bat' || distance <= 60) &&
+      clearPath(world, state, spirit, other, 'sight')
+    ) {
+      const area = areaOf(other.entityId);
+      visible.push(name + ' · ' + distance + ' ft' + (area ? ' · ' + area : ''));
+    }
+    if (
+      canHear &&
+      isConscious(world, other) &&
+      !hearingProblem(world, state, other.entityId, spirit.entityId)
+    )
+      earshot.push(name);
+  }
+  const region = areaOf(spirit.entityId);
+  return {
+    ...result,
+    visible,
+    earshot,
+    ...(region ? { region } : {}),
+  };
+}
+
 export function companionFor(
   world: SessionWorld,
   state: SessionState,
@@ -133,6 +216,8 @@ export function companionFor(
     characterId: owner.entityId,
     familiar,
     entityId: spirit.entityId,
+    senses: sensesFor(world, state, owner, spirit, feet),
+    reactionReady: canDeliver(world, state, owner, spirit),
     feet,
     bearing:
       (spirit.position.z < owner.position.z
@@ -178,6 +263,39 @@ export const familiarOrder: CommandDefinition<'FamiliarOrder'> = {
       return deny('Wait for the table, then check your familiar again.');
     const spirit = spiritOf(state, owner),
       turn = state.encounter?.turn;
+    if (action === 'senses' || action === 'release-senses') {
+      const senses = companionFor(world, state, owner)?.senses;
+      const starting = action === 'senses';
+      if (!spirit || !senses || (starting ? !senses.available : !senses.active))
+        return deny('Use an available Bonus Action on your turn with your familiar within 100 ft.');
+      const label = starting
+        ? 'shares the familiar’s sight and hearing · ' + senses.special
+        : 'stops sharing senses';
+      if (state.encounter)
+        return accept(
+          activity(
+            state,
+            characterId,
+            label,
+            starting
+              ? {
+                  cost: 'bonus',
+                  effect: {
+                    kind: 'familiar-senses',
+                    creatureId: characterId,
+                    targetId: characterId,
+                    round: state.encounter.round,
+                  },
+                }
+              : { remove: ['familiar-senses'] },
+          ),
+        );
+      return accept({
+        type: 'CompanionChanged',
+        audience: { kind: 'party' },
+        payload: { characterId, action, label },
+      });
+    }
     if (state.encounter && (!spirit || !turn || turn.creatureId !== spirit.entityId))
       return deny('Wait for your familiar’s turn.');
     if (!state.encounter && !isConscious(world, owner))
@@ -200,7 +318,7 @@ export const familiarOrder: CommandDefinition<'FamiliarOrder'> = {
       });
     }
     if (!owner.familiar) return deny('Cast Find Familiar first.');
-    if (!state.encounter && action === 'return' && !spirit) {
+    if (!state.encounter && action === 'return' && !spirit && owner.pocket) {
       const event = appearance(world, state, owner, 30);
       return event ? accept(event) : deny('There is no open space within 30 ft.');
     }

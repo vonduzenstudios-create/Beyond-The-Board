@@ -24,6 +24,23 @@ import { expendedOf, isEmptyExpended, withExpended } from './resources';
  */
 export function applyEvent(state: SessionState, event: GameEvent): SessionState {
   const next: SessionState = { ...state, lastSeq: event.seq };
+  // Outside initiative, end the brief link on the next substantive activity.
+  if (
+    event.type === 'EncounterStarted' ||
+    event.type === 'CreatureMoved' ||
+    event.type === 'CastingStarted' ||
+    event.type === 'RestChanged' ||
+    event.type === 'RecoveryChanged' ||
+    (event.type === 'IntentDeclared' && event.payload.intentType !== 'talk')
+  ) {
+    for (const c of Object.values(state.creatures)) {
+      if (!c.sensing) continue;
+      if (event.type === 'CreatureMoved' && event.payload.entityId !== c.entityId) continue;
+      if (event.type === 'IntentDeclared' && event.payload.actorId !== c.entityId) continue;
+      if ('characterId' in event.payload && event.payload.characterId !== c.entityId) continue;
+      next.creatures = { ...next.creatures, [c.entityId]: { ...c, sensing: undefined } };
+    }
+  }
   // Interrupt only on play at the table, never on network traffic or a hidden foe's step.
   if (
     next.casting &&
@@ -39,10 +56,26 @@ export function applyEvent(state: SessionState, event: GameEvent): SessionState 
     event.type === 'EncounterStarted' ||
     event.type === 'CreatureMoved' ||
     event.type === 'IntentDeclared' ||
-    event.type === 'CharacterResourceCorrected'
+    event.type === 'CharacterResourceCorrected' ||
+    event.type === 'CastingStarted' ||
+    event.type === 'CompanionChanged'
   ) {
     for (const c of Object.values(state.creatures)) {
-      if (!c.resting) continue;
+      if (!c.resting && !c.shortRest) continue;
+      if (
+        event.type === 'CharacterResourceCorrected' &&
+        (event.payload.resource.kind !== 'hit-points' || event.payload.to <= event.payload.from)
+      )
+        continue;
+      if (
+        c.shortRest === 'resting' &&
+        (event.type === 'CompanionChanged' ||
+          (event.type === 'CastingStarted' && event.payload.choice.spellId === 'mending'))
+      )
+        continue;
+      if (event.type === 'CastingStarted' || event.type === 'CompanionChanged') {
+        if (event.payload.characterId !== c.entityId || !c.shortRest) continue;
+      }
       if (event.type === 'CreatureMoved' && event.payload.entityId !== c.entityId) continue;
       if (event.type === 'CharacterResourceCorrected' && event.payload.characterId !== c.entityId)
         continue;
@@ -57,10 +90,14 @@ export function applyEvent(state: SessionState, event: GameEvent): SessionState 
       )
         continue;
       const resting =
-        event.type === 'EncounterStarted'
+        c.resting &&
+        (event.type === 'EncounterStarted' || event.type === 'CharacterResourceCorrected')
           ? { ...c.resting, interrupted: true, restId: event.seq }
           : undefined;
-      next.creatures = { ...next.creatures, [c.entityId]: { ...c, resting } };
+      next.creatures = {
+        ...next.creatures,
+        [c.entityId]: { ...next.creatures[c.entityId]!, resting, shortRest: undefined },
+      };
     }
   }
   switch (event.type) {
@@ -69,7 +106,12 @@ export function applyEvent(state: SessionState, event: GameEvent): SessionState 
         owner = next.creatures[p.characterId]!;
       const prior = Object.values(next.creatures).find((c) => c.familiarOf === owner.entityId);
       let result: SessionState;
-      if (p.action === 'incense')
+      if (p.action === 'senses' || p.action === 'release-senses')
+        result = updateCreature(next, p.characterId, (c) => ({
+          ...c,
+          sensing: p.action === 'senses' || undefined,
+        }));
+      else if (p.action === 'incense')
         result = updateCreature(next, p.characterId, (c) => ({
           ...c,
           incenseAcquired: (c.incenseAcquired ?? 0) + 1,
@@ -82,6 +124,7 @@ export function applyEvent(state: SessionState, event: GameEvent): SessionState 
           result = updateCreature(result, p.characterId, (c) => ({
             ...c,
             pocket: { expended, aid, mageArmor, prayerReceived },
+            sensing: undefined,
           }));
         }
         if (p.action === 'appear' && p.entityId && p.position && owner.familiar) {
@@ -109,21 +152,44 @@ export function applyEvent(state: SessionState, event: GameEvent): SessionState 
         item: { kind: 'combat-action', creatureId: p.characterId, label: p.label },
       });
     }
+    case 'RecoveryChanged': {
+      const p = event.payload;
+      const result = updateCreature(next, p.characterId, (c) => {
+        if (p.action === 'exhaustion')
+          return {
+            ...c,
+            exhaustion: p.level || undefined,
+            ...(p.level === 6 ? { resting: undefined, shortRest: undefined } : {}),
+          };
+        if (p.action === 'spend' && p.die)
+          return { ...c, hitDiceUsed: [...(c.hitDiceUsed ?? []), p.die], expended: p.expended };
+        if (p.action === 'finish') return { ...c, shortRest: 'spending', expended: p.expended };
+        return { ...c, shortRest: p.action === 'begin' ? 'resting' : undefined };
+      });
+      return withTranscript(result, {
+        seq: event.seq,
+        holder: { kind: 'party' },
+        item: { kind: 'combat-action', creatureId: p.characterId, label: p.label },
+      });
+    }
     case 'RestChanged': {
       const p = event.payload;
       const result = updateCreature(next, p.characterId, (c) => {
-        const { resting: _pending, ...current } = c;
+        const { resting: _pending, shortRest: _short, ...current } = c;
         if (p.action === 'cancel') return current;
         if (p.action !== 'finish')
           return {
             ...current,
             resting: { restId: event.seq, hours: p.hours },
+            ...(p.restedHour ? { shortRest: 'spending' as const } : {}),
             ...(p.action === 'extend' ? { expended: p.expended } : {}),
           };
         const {
           expended: _spent,
           prayerReceived: _prayer,
           spentInitiate: _initiate,
+          hitDiceUsed: _hitDice,
+          exhaustion,
           aid,
           mageArmor,
           ...refreshed
@@ -131,6 +197,7 @@ export function applyEvent(state: SessionState, event: GameEvent): SessionState 
         return {
           ...refreshed,
           rested: true,
+          ...(exhaustion && exhaustion > 1 ? { exhaustion: exhaustion - 1 } : {}),
           ...(p.hours < 8 ? { aid, mageArmor } : {}),
           ...(p.preparation ? { preparation: p.preparation } : {}),
         };
@@ -169,6 +236,7 @@ export function applyEvent(state: SessionState, event: GameEvent): SessionState 
         result = updateCreature(result, row.targetId, (c) => ({
           ...c,
           prayerReceived: true,
+          ...(c.controlledBy ? { shortRest: 'spending' as const } : {}),
           expended: row.expended,
         }));
       if (p.slot || p.familiar)
@@ -210,10 +278,14 @@ export function applyEvent(state: SessionState, event: GameEvent): SessionState 
           mageArmor: _armor,
           rested: _rested,
           resting: _resting,
+          shortRest: _short,
+          hitDiceUsed: _hitDice,
+          exhaustion: _exhaustion,
           preparation: _prepared,
           incenseAcquired: _acquired,
           incenseSpent: _incense,
           familiar: _familiar,
+          sensing: _sensing,
           pocket: _pocket,
           prayerReceived: _prayer,
           spentInitiate: _initiate,
@@ -839,7 +911,9 @@ export function applyEvent(state: SessionState, event: GameEvent): SessionState 
           (encounter) => ({
             ...encounter,
             roll: settled(encounter.roll, 'damage', p.attackerId),
-            effects: p.down ? effectsAfterDown(encounter, p.targetId) : encounter.effects,
+            effects: p.down
+              ? effectsAfterDown(encounter, p.targetId, target.familiarOf)
+              : encounter.effects,
           }),
         ),
         {
@@ -915,7 +989,7 @@ export function applyEvent(state: SessionState, event: GameEvent): SessionState 
       // Bookkeeping the GM does not read (ADR 0032): the creature's revision is left alone, so a
       // correction never makes a ruling in progress stale.
       const p = event.payload;
-      const creature = state.creatures[p.characterId];
+      const creature = next.creatures[p.characterId];
       if (!creature) throw new Error(`Event for unknown creature ${p.characterId}`);
       const { expended: _old, ...rest } = creature;
       const expended = withExpended(creature.expended, p.resource, p.to);
@@ -932,7 +1006,7 @@ export function applyEvent(state: SessionState, event: GameEvent): SessionState 
               }
             : {}),
           creatures: {
-            ...state.creatures,
+            ...next.creatures,
             [creature.entityId]: isEmptyExpended(expended) ? rest : { ...rest, expended },
           },
         },
@@ -1203,7 +1277,7 @@ export function applyEvent(state: SessionState, event: GameEvent): SessionState 
 }
 
 /** Zero HP through damage or bookkeeping ends the same sustained effects. */
-function effectsAfterDown(encounter: EncounterRecord, id: string) {
+function effectsAfterDown(encounter: EncounterRecord, id: string, summoner?: string) {
   return encounter.effects?.filter(
     (e) =>
       !(
@@ -1213,7 +1287,9 @@ function effectsAfterDown(encounter: EncounterRecord, id: string) {
           e.kind === 'ready' ||
           e.kind === 'dodge' ||
           e.kind === 'hidden')
-      ) && !(e.targetId === id && e.kind === 'grapple'),
+      ) &&
+      !(e.targetId === id && e.kind === 'grapple') &&
+      !(e.kind === 'familiar-senses' && (e.creatureId === id || e.creatureId === summoner)),
   );
 }
 function withEncounter(

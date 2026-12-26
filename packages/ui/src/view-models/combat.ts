@@ -55,6 +55,7 @@ export interface CombatOrder {
         | 'BeginCasting'
         | 'FinishCasting'
         | 'LongRest'
+        | 'Recover'
         | 'FamiliarOrder';
     }
   >;
@@ -110,7 +111,7 @@ export function castCommand(
   spell: CombatSpell,
   level: number,
   targetId?: string,
-  extra: Pick<ActionPayload, 'targets' | 'detail' | 'destination'> = {},
+  extra: Pick<ActionPayload, 'targets' | 'detail' | 'destination' | 'viaFamiliar'> = {},
 ) {
   return {
     type: 'CombatAction' as const,
@@ -123,6 +124,11 @@ export function castCommand(
       level,
       ...(targetId ? { targetId } : {}),
       ...(spell.repeat ? { repeat: true } : {}),
+      ...(targetId &&
+      spell.familiarTargets?.includes(targetId) &&
+      !spell.directTargets?.includes(targetId)
+        ? { viaFamiliar: true }
+        : {}),
       ...extra,
     },
   };
@@ -334,6 +340,15 @@ function actionOrder(
     )
   )
     return;
+  const via =
+    /^(?:cast|casting|use) .+? (?:through|via|using) (?:my |the )?(?:familiar )?([a-z]+)(?: familiar)?$/.exec(
+      line,
+    );
+  if (via)
+    line = line.replace(
+      / (?:through|via|using) (?:my |the )?(?:familiar )?[a-z]+(?: familiar)?$/,
+      '',
+    );
   const guidance =
     /^(?:cast|casting|use) (?:my )?guidance(?: (?:for |with )?([a-z ]+?))? (?:on|at) (.+?)(?: (?:for|with) ([a-z ]+))?$/.exec(
       line,
@@ -411,6 +426,15 @@ function actionOrder(
   if (!spell && !help)
     return wait('That spell is not available here. Check the Spellbook for combat spells.');
   if (spells.length > 1) return wait('Choose the casting source in your Spellbook.');
+  if (via) {
+    const pet = view.companions?.find((c) => c.characterId === turn.creatureId);
+    if (!pet?.entityId || (via[1] !== 'familiar' && via[1] !== pet.familiar.form))
+      return wait("That familiar isn't here.");
+    if (!spell?.familiarTargets?.length)
+      return wait(
+        'Choose a Touch spell and a target within reach of your familiar. It needs its Reaction.',
+      );
+  }
   if (spell?.unavailable) return wait(spell.unavailable);
   if (spell?.id === 'blindness-deafness' && !sense)
     return wait('Choose Blindness or Deafness and name the target.');
@@ -465,20 +489,27 @@ function actionOrder(
         slot: i + 1,
         feet,
         problem:
-          feet !== undefined && feet > range
-            ? label + ' reaches ' + range + ' ft. Target is ' + feet + ' ft away.'
-            : spell?.targets && !spell.targets.includes(target.entityId)
-              ? spell.cures
-                ? 'No condition to cure on that target.'
-                : 'Out of range or blocked.'
-              : spell?.cures &&
-                  (cure
-                    ? !spell.cures[target.entityId]?.includes(cure)
-                    : spell.cures[target.entityId]?.length !== 1)
-                ? 'Choose one condition to cure in the Spellbook.'
-                : undefined,
+          via && !spell?.familiarTargets?.includes(target.entityId)
+            ? 'Your familiar cannot touch that target.'
+            : feet !== undefined &&
+                feet > range &&
+                !spell?.familiarTargets?.includes(target.entityId)
+              ? label + ' reaches ' + range + ' ft. Target is ' + feet + ' ft away.'
+              : spell?.targets && !spell.targets.includes(target.entityId)
+                ? spell.cures
+                  ? 'No condition to cure on that target.'
+                  : 'Out of range or blocked.'
+                : spell?.cures &&
+                    (cure
+                      ? !spell.cures[target.entityId]?.includes(cure)
+                      : spell.cures[target.entityId]?.length !== 1)
+                  ? 'Choose one condition to cure in the Spellbook.'
+                  : undefined,
         command: spell
-          ? castCommand(turn, spell, level, target.entityId, detail ? { detail } : {})
+          ? castCommand(turn, spell, level, target.entityId, {
+              ...(via ? { viaFamiliar: true } : {}),
+              ...(detail ? { detail } : {}),
+            })
           : {
               type: 'CombatAction',
               payload: {
@@ -505,7 +536,15 @@ function actionOrder(
     ? wait(choice.problem)
     : {
         kind: 'combat',
-        label: label + ' → ' + choice.name + ' · ' + choice.slot,
+        label:
+          label +
+          ' → ' +
+          choice.name +
+          ' · ' +
+          choice.slot +
+          (choice.command.type === 'CombatAction' && choice.command.payload.viaFamiliar
+            ? ' via familiar · Reaction'
+            : ''),
         command: choice.command,
       };
 }
@@ -858,6 +897,8 @@ export interface CombatModel {
   readonly beginCasting: (characterId: string, seq: number, choice: ExtendedChoice) => void;
   readonly tableView: ReadonlySignal<PlayerView | undefined>;
   readonly rest: (payload: CommandOf<'LongRest'>['payload']) => void;
+  readonly recover: (payload: CommandOf<'Recover'>['payload']) => void;
+  readonly exhaustion: (payload: CommandOf<'SetExhaustion'>['payload']) => void;
   readonly familiar: (payload: CommandOf<'FamiliarOrder'>['payload']) => void;
   readonly finishCasting: (characterId: string, castingId: number, complete: boolean) => void;
   readonly setCondition: (
@@ -1054,6 +1095,12 @@ export function createCombatModel(deps: {
     tableView: deps.ui.view,
     rest(payload) {
       deps.submit({ type: 'LongRest', payload });
+    },
+    recover(payload) {
+      deps.submit({ type: 'Recover', payload });
+    },
+    exhaustion(payload) {
+      deps.submit({ type: 'SetExhaustion', payload });
     },
     familiar(payload) {
       deps.submit({ type: 'FamiliarOrder', payload });

@@ -4,7 +4,7 @@ import { extendedBook } from './handlers/extended';
 import { spellChoices } from './combat-choices';
 import { armorClassOf, effectOn } from './combat-tools';
 import { footprintCells, isBloodied } from '@btb/rules';
-import { isConscious } from './vitality';
+import { isConscious, profileOf } from './vitality';
 import { combatLoadout } from './combat-magic';
 import { anchorCellAt, positionForAnchor } from '@btb/spatial';
 import { eligibleCharacterTemplates } from '@btb/content';
@@ -138,7 +138,13 @@ export function projectForPlayer(
         miniature: template.miniature,
         faction: creature.faction,
         size: template.size,
-        speedFeet: template.speedFeet,
+        speedFeet: creature.exhaustion
+          ? (profileOf(world, creature)?.speedFeet ?? 0)
+          : template.speedFeet,
+        ...(creature.controlledBy === playerId && creature.hitDiceUsed?.length
+          ? { hitDiceUsed: creature.hitDiceUsed }
+          : {}),
+        ...(creature.exhaustion ? { exhaustion: creature.exhaustion } : {}),
         position: { ...creature.position },
         controlledBy: creature.controlledBy,
         ...(creature.attitude !== undefined ? { attitude: creature.attitude } : {}),
@@ -401,6 +407,7 @@ export function encounterView(
                 ? 'guidance · ' + e.detail?.replaceAll('-', ' ')
                 : e.kind.replaceAll('-', ' '),
             ),
+          ...(creature?.exhaustion ? ['Exhaustion ' + creature.exhaustion] : []),
           ...(creature?.aid ? ['aid'] : []),
           ...(creature?.mageArmor ? ['mage armor'] : []),
         ],

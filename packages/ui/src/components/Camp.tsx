@@ -1,5 +1,6 @@
 import type { Camp, Companion, CommandOf, PlayerView } from '@btb/protocol';
 import { useState } from 'preact/hooks';
+import { RecoveryPanel } from './Recovery';
 import type { CombatModel } from '../view-models/combat';
 
 export function RestPanel({ camp, combat, seq }: { camp: Camp; combat: CombatModel; seq: number }) {
@@ -11,7 +12,10 @@ export function RestPanel({ camp, combat, seq }: { camp: Camp; combat: CombatMod
   const hours = (pending?.hours ?? camp.hours) + (pending?.interrupted ? 1 : 0);
   const extra = hours - camp.hours;
   return (
-    <section class="extended-spell" aria-label="Long Rest">
+    <section class="extended-spell recovery" aria-label="Rest">
+      {camp.recovery && (
+        <RecoveryPanel key={camp.recovery.short} camp={camp} combat={combat} seq={seq} />
+      )}
       <h3>
         Long Rest · {hours} hours {pending?.interrupted ? 'if resumed' : 'required'}
       </h3>
@@ -43,7 +47,7 @@ export function RestPanel({ camp, combat, seq }: { camp: Camp; combat: CombatMod
           <button
             type="button"
             class="chip"
-            disabled={camp.rested && !elapsed}
+            disabled={camp.recovery?.short === 'resting' || (camp.rested && !elapsed)}
             onClick={() => combat.rest({ characterId, seq, action: 'begin', elapsed16: elapsed })}
           >
             Begin Long Rest
@@ -56,7 +60,7 @@ export function RestPanel({ camp, combat, seq }: { camp: Camp; combat: CombatMod
             exertion interrupts rest. Moving or starting another action cancels this rest.
           </p>
           {pending.interrupted && (
-            <p role="status">Initiative interrupted your rest. Resume immediately or cancel.</p>
+            <p role="status">Your rest was interrupted. Resume immediately or cancel.</p>
           )}
           {preparation && !pending.interrupted && (
             <details>
@@ -158,6 +162,69 @@ const compass = [
   'south',
   'southeast',
 ] as const;
+export function SensesPanel({
+  companion: c,
+  combat,
+  view,
+}: {
+  companion: Companion;
+  combat: CombatModel;
+  view: PlayerView;
+}) {
+  const s = c.senses;
+  if (!s) return null;
+  return (
+    <div class="familiar-senses">
+      <button
+        class="chip"
+        type="button"
+        disabled={!s.active && !s.available}
+        onClick={() =>
+          combat.familiar({
+            characterId: c.characterId,
+            seq: view.seq,
+            action: s.active ? 'release-senses' : 'senses',
+          })
+        }
+      >
+        {s.active ? 'Return to own senses' : 'Share senses · Bonus Action'}
+      </button>
+      <small>
+        {' '}
+        {s.special} · {c.reactionReady ? 'Reaction ready for Touch' : 'Touch delivery unavailable'}
+      </small>
+      {s.active && (
+        <div role="status">
+          <strong>
+            {c.familiar.form}
+            {s.region ? ' · ' + s.region : ''} ·{' '}
+            {view.encounter ? 'until your next turn' : 'until your next activity'}
+          </strong>
+          <p>
+            In sight {s.canSee ? (s.visible?.length ? null : 'No creatures visible.') : 'Blinded'}
+          </p>
+          {s.canSee && !!s.visible?.length && (
+            <ul>
+              {s.visible.map((target, i) => (
+                <li key={i}>{target}</li>
+              ))}
+            </ul>
+          )}
+          <p>
+            Within earshot · {s.canHear ? s.earshot?.join(', ') || 'Nobody nearby.' : 'Deafened'}
+          </p>
+          {s.canSee && (
+            <small>
+              Press F for first person and use arrows to look around. Return to your own senses to
+              walk.
+            </small>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function CompanionPanel({
   companion: c,
   view,
@@ -199,6 +266,7 @@ export function CompanionPanel({
         </div>
       ) : (
         <>
+          {!view.encounter && <SensesPanel companion={c} combat={combat} view={view} />}
           <div class="spirit-row">
             <div class="spirit-compass">
               {compass.map((d, i) =>

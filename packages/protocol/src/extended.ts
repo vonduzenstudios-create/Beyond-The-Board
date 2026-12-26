@@ -50,6 +50,17 @@ export const RestSchema = z.object({
   restId: z.number().int().positive(),
 });
 export const CampSchema = z.object({
+  recovery: z
+    .object({
+      short: z.enum(['resting', 'spending']).optional(),
+      dice: z.array(
+        z.object({ die: z.number().int(), count: z.number().int(), left: z.number().int() }),
+      ),
+      constitution: z.number().int(),
+      missing: z.number().int().nonnegative(),
+      exhaustion: z.number().int().min(0).max(6),
+    })
+    .optional(),
   characterId: ContentIdSchema,
   hours: z.number().int().positive(),
   rested: z.boolean(),
@@ -60,6 +71,19 @@ export const CampSchema = z.object({
 });
 export type Camp = z.infer<typeof CampSchema>;
 export const CompanionSchema = z.object({
+  senses: z
+    .object({
+      special: z.string(),
+      available: z.boolean(),
+      active: z.boolean(),
+      canSee: z.boolean(),
+      canHear: z.boolean(),
+      region: z.string().optional(),
+      visible: z.array(z.string()).optional(),
+      earshot: z.array(z.string()).optional(),
+    })
+    .optional(),
+  reactionReady: z.boolean().optional(),
   characterId: ContentIdSchema,
   familiar: FamiliarSchema,
   entityId: ContentIdSchema.optional(),

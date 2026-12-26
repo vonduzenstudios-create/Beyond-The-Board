@@ -172,3 +172,17 @@ it('distinguishes a restored Magic Initiate use from replacement incense', () =>
   expect(facts).toMatchObject(spell);
   expect(facts.magicInitiate).toMatch(/no spell slot.*consumes the material/);
 });
+it('routes familiar and recovery questions to the referee without taking an action or diverting dialogue', () => {
+  for (const question of [
+    'What can I hear through my owl?',
+    'How many Hit Dice can I spend?',
+    'Can my familiar deliver a Touch spell?',
+    'How does Exhaustion affect my speed?',
+  ]) {
+    expect(isExtendedQuestion(question, 'owl')).toBe(true);
+    expect(isCombatQuestion(question)).toBe(true);
+  }
+  expect(isExtendedQuestion('Are you exhausted?', 'owl')).toBe(false);
+  expect(isExtendedQuestion('Can I rest? I spend a Hit Die.')).toBe(false);
+  expect(isCombatQuestion('I cast Cure Wounds through my owl.')).toBe(false);
+});

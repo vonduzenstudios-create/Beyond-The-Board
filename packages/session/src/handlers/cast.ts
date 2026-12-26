@@ -1,3 +1,4 @@
+import { spiritOf } from '../familiar-link';
 import { tacticalRuling } from './tactical-ruling';
 import { applyPending } from '../adjudication/consequences';
 import type { CommandOf, CombatEffect } from '@btb/protocol';
@@ -26,6 +27,14 @@ export function cast(
   const level = p.level ?? option.level;
   const invalid = (reason: string) => reject('not-now', reason);
   if (option.unavailable) return invalid(option.unavailable);
+  const spirit = p.viaFamiliar && spiritOf(state, actor);
+  if (
+    p.viaFamiliar &&
+    (!spirit || !p.targetId || p.targets || !option.familiarTargets?.includes(p.targetId))
+  )
+    return invalid(
+      'Your familiar needs a Reaction, must be within 100 ft of you and must be able to touch that target.',
+    );
   if (turn.surged && !bonus) return invalid('Action Surge cannot grant a Magic action.');
   if (id === 'shield') return invalid('Enable Shield as a Reaction in your Spellbook.');
   if (!!repeat !== !!p.repeat) return invalid('Select the current Spiritual Weapon option.');
@@ -50,6 +59,19 @@ export function cast(
       option.name +
       (freeInitiate ? ' (Magic Initiate · no slot)' : level ? ' (level ' + level + ')' : '');
   const events: PendingEvent[] = [];
+  if (spirit)
+    events.push(
+      activity(state, spirit.entityId, 'delivers ' + option.name + ' by touch · Reaction', {
+        cost: 'reaction',
+        targetId: p.targetId!,
+        effect: {
+          kind: 'reaction',
+          creatureId: spirit.entityId,
+          targetId: spirit.entityId,
+          round: encounter.round,
+        },
+      }),
+    );
   const dc = numbers.saveDc.total;
   if (option.kind === 'teleport') {
     const to = option.destinations?.find(
@@ -82,6 +104,8 @@ export function cast(
         ? 'Choose a direction containing a creature.'
         : 'Choose a visible target in range with a clear path.',
     );
+  if (!spirit && option.directTargets && ids.some((id) => !option.directTargets!.includes(id)))
+    return invalid('Out of reach. Choose delivery through your familiar.');
   const split = rule.rays ?? rule.extra;
   if (
     !area &&
@@ -100,6 +124,7 @@ export function cast(
     )
       return invalid('Choose one condition that the target has.');
     return accept(
+      ...events,
       activity(state, creatureId, label + ' · ends ' + cure + ' on', { ...spend, targetId, cure }),
     );
   }
@@ -116,6 +141,7 @@ export function cast(
       ...(guidance ? { detail: guidance } : {}),
     };
     return accept(
+      ...events,
       activity(
         state,
         creatureId,

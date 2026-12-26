@@ -1,3 +1,4 @@
+import { canDeliver, spiritOf } from './familiar-link';
 import { startingCarriedEntries, startingWornEquipment } from '@btb/content';
 import type { CombatSpell } from '@btb/protocol';
 import { anchorCellAt, isFloor, positionForAnchor, findPath, type GridCell } from '@btb/spatial';
@@ -138,11 +139,23 @@ export function spellChoices(
   const party = option.healing || option.kind === 'party' || option.kind === 'resistance';
   const marker = option.kind === 'weapon' && effectOn(state, actor.entityId, 'spiritual-weapon');
   const repeat = !!marker && marker.source === option.source;
+  const spirit =
+    world.content.spells.get(option.id)?.range === 'Touch' ? spiritOf(state, actor) : undefined;
+  const through = spirit && canDeliver(world, state, actor, spirit) ? spirit : undefined;
+  const directTargets: string[] = [],
+    familiarTargets: string[] = [];
+  function routes(ids: string[]) {
+    const via = familiarTargets.filter((id) => ids.includes(id));
+    return via.length
+      ? { directTargets: directTargets.filter((id) => ids.includes(id)), familiarTargets: via }
+      : {};
+  }
   const targets = state.encounter!.combatants.flatMap((c) => {
     if (c.fled || c.side !== (party ? 'party' : 'foes')) return [];
     const target = state.creatures[c.creatureId];
     if (
       !target ||
+      target.exhaustion === 6 ||
       !isCreatureVisibleToParty(world, state, target) ||
       (!party && !isConscious(world, target))
     )
@@ -163,10 +176,14 @@ export function spellChoices(
         return [];
     }
     if (repeat) return weaponPosition(world, state, actor, target, true) ? [target.entityId] : [];
-    return distanceFeet(creatureFootprint(world, actor), creatureFootprint(world, target)) <=
-      option.rangeFeet && clearPath(world, state, actor, target)
-      ? [target.entityId]
-      : [];
+    const inReach = (from: CreatureRecord, feet: number) =>
+      distanceFeet(creatureFootprint(world, from), creatureFootprint(world, target)) <= feet &&
+      clearPath(world, state, from, target);
+    const direct = inReach(actor, option.rangeFeet);
+    const via = through && inReach(through, 5);
+    if (direct) directTargets.push(target.entityId);
+    if (via) familiarTargets.push(target.entityId);
+    return direct || via ? [target.entityId] : [];
   });
   if (option.id === 'lesser-restoration') {
     const cures: Record<string, string[]> = {};
@@ -179,6 +196,7 @@ export function spellChoices(
       ...option,
       cures,
       targets: Object.keys(cures),
+      ...routes(Object.keys(cures)),
       ...(!Object.keys(cures).length
         ? { unavailable: 'No ally within touch has a condition this spell can end.' }
         : {}),
@@ -193,5 +211,6 @@ export function spellChoices(
       ? { repeat: true, slots: [marker.value!], summary: 'Move up to 20 ft and strike · no slot' }
       : {}),
     targets,
+    ...routes(targets),
   };
 }

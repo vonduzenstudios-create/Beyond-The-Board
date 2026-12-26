@@ -26,7 +26,7 @@ import shortsword from '../../../content/items/shortsword.json';
 import shortbow from '../../../content/items/shortbow.json';
 import { SessionStateSchema } from '../src/state';
 import { applyPending } from '../src/adjudication/consequences';
-import { pushAway, affordable, nextTurnEvents, combatSpeed } from '../src/combat';
+import { clearPath, pushAway, affordable, nextTurnEvents, combatSpeed } from '../src/combat';
 import { departureEvents } from '../src/departure';
 import { Table } from './table';
 import rogue from '../../../content/creatures/demo-rogue-3.json';
@@ -417,6 +417,17 @@ describe('approach movement', () => {
       }),
     );
   }
+  it('shows an open stair entrance without seeing through it to another floor', () => {
+    const t = guardedArena(3, 'nesting', true);
+    const actor = t.state.creatures['hero-1']!;
+    const at = (col: number) => ({
+      ...actor,
+      position: { ...actor.position, x: (col + 0.5) * 600 },
+    });
+    expect(clearPath(t.session.world, t.state, actor, at(7), 'sight')).toBe(true);
+    expect(clearPath(t.session.world, t.state, actor, at(9))).toBe(true);
+    expect(clearPath(t.session.world, t.state, actor, at(9), 'sight')).toBe(false);
+  });
   it('stops a long path on the triggering step and never restarts an ended encounter', () => {
     const clicked = guardedArena(3);
     const stepped = guardedArena(3);
@@ -4215,6 +4226,220 @@ describe('casting between fights', () => {
       payload: { characterId: id, seq: t.state.lastSeq, action, ...extra },
     });
   }
+  it('spends class dice one by one after an hour, persists them and restores them with one level on a Long Rest', () => {
+    const { t, bundle } = setup('wizard');
+    const info = () =>
+      PlayerViewSchema.parse(t.session.projectFor('host')).camps!.find((c) => c.characterId === id)!
+        .recovery!;
+    const recover = (
+      action: CommandOf<'Recover'>['payload']['action'],
+      extra: Partial<CommandOf<'Recover'>['payload']> = {},
+      who = 'host',
+    ) =>
+      t.player(who, {
+        type: 'Recover',
+        payload: { characterId: id, action, seq: t.state.lastSeq, ...extra },
+      });
+    t.ok(
+      t.player('host', {
+        type: 'CorrectCharacterResource',
+        payload: { characterId: id, resource: { kind: 'hit-points' }, expended: 14 },
+      }),
+    );
+    t.ok(
+      t.player('host', {
+        type: 'SetExhaustion',
+        payload: { characterId: id, level: 2, seq: t.state.lastSeq },
+      }),
+    );
+    expect(info()).toMatchObject({
+      missing: 14,
+      dice: [{ die: 6, count: 3, left: 3 }],
+      constitution: 2,
+      exhaustion: 2,
+    });
+    t.rejected(recover('begin', {}, 'guest'), 'not-authorized');
+    t.ok(recover('begin'));
+    t.rejected(recover('spend', { die: 6 }), 'not-now');
+    t.rejected(rest(t, 'begin'), 'not-now');
+    t.ok(recover('cancel'));
+    t.rejected(recover('finish'), 'not-now');
+    t.ok(recover('begin'));
+    t.ok(recover('finish'));
+    const seq = t.state.lastSeq;
+    t.rejected(recover('spend', { die: 8 }), 'not-now');
+    t.rejected(recover('spend', { die: 6, manual: 7 }), 'out-of-bounds');
+    t.ok(recover('spend', { die: 6, manual: 2 }));
+    t.rejected(recover('spend', { die: 6, seq }), 'not-now');
+    expect(info()).toMatchObject({
+      short: 'spending',
+      missing: 10,
+      dice: [{ left: 2 }],
+      exhaustion: 2,
+    });
+    t.ok(recover('spend', { die: 6 }));
+    expect(info().missing).toBeLessThanOrEqual(7);
+    const saved = restoreSession(JSON.parse(JSON.stringify(createSaveFile(t.session))), bundle);
+    expect(saved.ok && saved.session.getState().creatures[id]?.hitDiceUsed).toEqual([6, 6]);
+    t.ok(recover('spend', { die: 6, manual: 6 }));
+    expect(info().missing).toBe(0);
+    t.rejected(recover('spend', { die: 6 }), 'not-now');
+    t.ok(recover('done'));
+    t.ok(rest(t, 'begin'));
+    t.ok(rest(t, 'finish'));
+    expect(info()).toMatchObject({ missing: 0, exhaustion: 1, dice: [{ left: 3 }] });
+  });
+  it('requires host confirmation of lethal Exhaustion and reduces initiative, speed and actual attack rolls exactly once', () => {
+    const { t } = setup('wizard');
+    const level = (level: number, confirmDeath = false, who = 'host') =>
+      t.player(who, {
+        type: 'SetExhaustion',
+        payload: { characterId: id, level, seq: t.state.lastSeq, confirmDeath },
+      });
+    t.rejected(level(3, false, 'guest'), 'not-authorized');
+    t.rejected(level(6), 'not-now');
+    t.ok(level(6, true));
+    t.rejected(rest(t, 'begin'), 'not-now');
+    t.ok(level(2));
+    t.ok(t.player('host', { type: 'StartEncounter', payload: { characterId: id } }));
+    const modifiers = () =>
+      t.state
+        .encounter!.roll!.request.modifiers.filter((m) => m.label === 'Exhaustion 2')
+        .map((m) => m.value);
+    expect(modifiers()).toEqual([-4]);
+    while (t.state.encounter?.roll?.kind === 'initiative')
+      rollPending(t, d20(t.state.encounter.roll.creatureId === id ? 20 : 1));
+    t.rejected(level(0), 'not-now');
+    expect(t.state.encounter!.turn!.movementLeftFeet).toBe(20);
+    expect(
+      t.session.projectFor('host').encounter?.combatants.find((c) => c.creatureId === id)
+        ?.conditions,
+    ).toContain('Exhaustion 2');
+    const turnId = t.state.encounter!.turn!.turnId;
+    t.ok(
+      t.player('host', {
+        type: 'CombatAction',
+        payload: {
+          characterId: id,
+          turnId,
+          action: 'cast',
+          spellId: 'fire-bolt',
+          source: 'wizard',
+          targetId: 'rat-1',
+          level: 0,
+        },
+      }),
+    );
+    expect(modifiers()).toEqual([-4]);
+  });
+  it('opens a separate Hit Dice decision for each Prayer recipient, ending it on combat', () => {
+    const { t, begin, finish } = setup();
+    t.ok(begin(prayer));
+    t.ok(finish());
+    for (const who of prayer.targets) expect(t.state.creatures[who]?.shortRest).toBe('spending');
+    startFight(t);
+    for (const who of prayer.targets) expect(t.state.creatures[who]?.shortRest).toBeUndefined();
+  });
+  it('limits familiar perception to the owner and separates the summoner bonus from the spirit reaction', () => {
+    const { t, begin, finish, bundle } = setup('wizard', true);
+    t.ok(begin(summon));
+    t.ok(finish());
+    const pet = () => PlayerViewSchema.parse(t.session.projectFor('host')).companions![0]!;
+    const spirit = pet().entityId!;
+    expect(pet().senses?.visible).toBeUndefined();
+    t.rejected(order(t, 'senses', {}, 'guest'), 'not-authorized');
+    t.ok(order(t, 'senses'));
+    expect(pet().senses).toMatchObject({
+      active: true,
+      special: 'Darkvision 120 ft',
+      canHear: true,
+      canSee: true,
+    });
+    expect(pet().senses?.visible?.length).toBeGreaterThan(0);
+    expect(t.session.projectFor('guest').companions?.some((c) => c.characterId === id)).toBeFalsy();
+    t.ok(order(t, 'release-senses'));
+    expect(pet().senses?.visible).toBeUndefined();
+    t.ok(order(t, 'senses'));
+    startFight(t);
+    expect(pet().senses?.active).toBe(false);
+    t.ok(order(t, 'senses'));
+    expect(t.state.encounter!.turn).toMatchObject({ actionUsed: false, bonusUsed: true });
+    t.rejected(order(t, 'senses'), 'not-now');
+    const turnId = t.state.encounter!.turn!.turnId;
+    const cast = (spellId: string, targetId: string) =>
+      t.player('host', {
+        type: 'CombatAction',
+        payload: {
+          action: 'cast',
+          spellId,
+          source: 'wizard',
+          level: 1,
+          targetId,
+          turnId,
+          characterId: id,
+          viaFamiliar: true,
+        },
+      });
+    t.rejected(cast('magic-missile', 'rat-1'), 'not-now');
+    t.rejected(cast('mage-armor', 'hero-2'), 'not-now');
+    expect(pet().reactionReady).toBe(true);
+    t.ok(cast('mage-armor', id));
+    expect(t.state.creatures[id]?.mageArmor).toBeTruthy();
+    expect(t.state.creatures[id]?.expended?.spellSlots).toEqual({ '1': 1 });
+    expect(pet().reactionReady).toBe(false);
+    // Step between the spirit and the oncoming foes.
+    t.ok(
+      t.player('host', {
+        type: 'MoveCharacter',
+        payload: { characterId: id, turnId, destination: { col: 3, row: 2 } },
+      }),
+    );
+    const saved = restoreSession(JSON.parse(JSON.stringify(createSaveFile(t.session))), bundle);
+    expect(saved.ok && saved.session.projectFor('host').companions![0]!.senses?.active).toBe(true);
+    untilTurnOf(t, spirit);
+    expect(pet().reactionReady).toBe(true);
+    expect(pet().senses?.active).toBe(true);
+    t.ok(order(t, 'end'));
+    untilTurnOf(t, id);
+    expect(pet().senses?.active).toBe(false);
+  });
+  it('interrupts a rest on damage, preserves light activity and offers dice after a qualifying hour', () => {
+    const { t, begin, finish } = setup();
+    const hour = () =>
+      t.player('host', {
+        type: 'Recover',
+        payload: { characterId: id, seq: t.state.lastSeq, action: 'begin' },
+      });
+    const wound = (expended: number) =>
+      t.player('host', {
+        type: 'CorrectCharacterResource',
+        payload: { characterId: id, resource: { kind: 'hit-points' }, expended },
+      });
+    t.ok(hour());
+    t.ok(begin(mending));
+    t.ok(finish());
+    expect(t.state.creatures[id]?.shortRest).toBe('resting');
+    t.ok(wound(4));
+    expect(t.state.creatures[id]?.shortRest).toBeUndefined();
+    t.ok(hour());
+    t.ok(wound(3));
+    expect(t.state.creatures[id]?.shortRest).toBe('resting');
+    t.ok(begin(prayer));
+    t.ok(finish(false));
+    expect(t.state.creatures[id]?.shortRest).toBeUndefined();
+    t.ok(rest(t, 'begin'));
+    t.ok(wound(8));
+    expect(t.state.creatures[id]?.resting?.interrupted).toBe(true);
+    t.ok(rest(t, 'extend', { restedHour: true }));
+    expect(t.state.creatures[id]?.shortRest).toBe('spending');
+    t.ok(
+      t.player('host', {
+        type: 'Recover',
+        payload: { characterId: id, action: 'spend', die: 8, manual: 1, seq: t.state.lastSeq },
+      }),
+    );
+    expect(t.state.creatures[id]?.resting?.hours).toBe(9);
+  });
   it('recovers HP, slots and prayer eligibility only after completing a current Long Rest', () => {
     const { t, begin, finish, bundle } = setup();
     t.ok(begin(prayer));
@@ -4416,6 +4641,7 @@ describe('casting between fights', () => {
       startFight(t);
       for (let step = 0; step < 7 && t.state.encounter; step++) {
         if (!t.state.creatures[id]?.familiar) {
+          expect(t.state.encounter?.effects?.some((e) => e.kind === 'familiar-senses')).toBeFalsy();
           const view = t.session.projectFor('host');
           expect(view.companions).toEqual([]);
           expect(view.creatures.map((c) => c.entityId)).not.toContain(spirit.entityId);
@@ -4431,6 +4657,11 @@ describe('casting between fights', () => {
           return;
         }
         const turn = t.state.encounter.turn!;
+        if (
+          turn.creatureId === id &&
+          t.session.projectFor('host').companions?.[0]?.senses?.available
+        )
+          t.ok(order(t, 'senses'));
         if (turn.creatureId === spirit.entityId) t.ok(order(t, 'end'));
         else
           t.ok(

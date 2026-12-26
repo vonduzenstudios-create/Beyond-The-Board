@@ -361,6 +361,7 @@ export const CombatActionCommandSchema = command(
     targets: z.array(ContentIdSchema).max(12).optional(),
     detail: z.string().max(120).optional(),
     destination: z.object({ col: z.number().int(), row: z.number().int() }).optional(),
+    viaFamiliar: z.boolean().optional(),
     repeat: z.boolean().optional(),
     targetId: ContentIdSchema.optional(),
     bonus: z.boolean().optional(),
@@ -393,6 +394,25 @@ export const CombatDashCommandSchema = command(
   z.object({ characterId: ContentIdSchema, turnId: CombatTurnIdSchema }),
 );
 
+export const RecoverCommandSchema = command(
+  'Recover',
+  z.object({
+    characterId: ContentIdSchema,
+    seq: z.number().int().nonnegative(),
+    action: z.enum(['begin', 'finish', 'cancel', 'spend', 'done']),
+    die: z.union([z.literal(6), z.literal(8), z.literal(10), z.literal(12)]).optional(),
+    manual: z.number().int().positive().max(12).optional(),
+  }),
+);
+export const SetExhaustionCommandSchema = command(
+  'SetExhaustion',
+  z.object({
+    characterId: ContentIdSchema,
+    seq: z.number().int().nonnegative(),
+    level: z.number().int().min(0).max(6),
+    confirmDeath: z.boolean().optional(),
+  }),
+);
 export const LongRestCommandSchema = command(
   'LongRest',
   z.object({
@@ -412,6 +432,8 @@ export const FamiliarOrderCommandSchema = command(
     seq: z.number().int().nonnegative(),
     action: z.enum([
       'incense',
+      'senses',
+      'release-senses',
       'move',
       'dismiss',
       'return',
@@ -514,6 +536,8 @@ export const CommandSchema = z.discriminatedUnion('type', [
   CombatDashCommandSchema,
   CombatActionCommandSchema,
   LongRestCommandSchema,
+  RecoverCommandSchema,
+  SetExhaustionCommandSchema,
   FamiliarOrderCommandSchema,
   BeginCastingCommandSchema,
   FinishCastingCommandSchema,

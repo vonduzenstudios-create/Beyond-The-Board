@@ -698,3 +698,101 @@ it('addresses the referee about the familiar and selects only a single legal Hel
   companion.turn = false;
   expect(combatOrder('My owl distracts slot 3.', view)?.command).toBeUndefined();
 });
+it('clicks and declares the same familiar delivery, keeping direct casts free of Reaction cost', async () => {
+  const ui = createUiState();
+  const sent = await mountFight((fight) => {
+    fight.combatants[2]!.side = 'party';
+    fight.spells!.push({
+      ...fight.spells![2]!,
+      id: 'cure-wounds',
+      name: 'Cure Wounds',
+      bonus: false,
+      rangeFeet: 5,
+      targets: ['c0', 'c2'],
+      directTargets: ['c0'],
+      familiarTargets: ['c0', 'c2'],
+    });
+  }, ui);
+  const view = ui.view.value!;
+  view.companions = [
+    {
+      characterId: 'c0',
+      entityId: 'pet',
+      familiar: { form: 'owl', spirit: 'fey' },
+      turn: false,
+      steps: [],
+      senses: {
+        available: true,
+        active: false,
+        special: 'Darkvision 120 ft',
+        canSee: true,
+        canHear: true,
+      },
+    },
+  ];
+  await act(() => {
+    ui.view.value = { ...view };
+  });
+  expect(root.querySelector('.combat--active .familiar-senses')).toBeNull();
+  expect(button('Share senses · Bonus Action').disabled).toBe(false);
+  const cast = (line: string) => combatOrder(line, view)?.command;
+  expect(cast("I look through my owl's eyes.")).toMatchObject({
+    type: 'FamiliarOrder',
+    payload: { action: 'senses' },
+  });
+  expect(cast('I cast Cure Wounds on myself.')?.payload).not.toHaveProperty('viaFamiliar');
+  expect(cast('I cast Cure Wounds on myself through my bat.')).toBeUndefined();
+  expect(cast('Can I cast Cure Wounds on myself through my owl?')).toBeUndefined();
+  expect(cast('I cast Cure Wounds on myself through my owl.')?.payload).toMatchObject({
+    viaFamiliar: true,
+  });
+  await act(() => button('Spellbook').click());
+  await act(() => button('Cure Wounds').click());
+  await act(() => button('Wolf · 3 · 10 ft · Via familiar · Reaction').click());
+  expect(sent).toEqual([cast('I cast Cure Wounds on slot 3 through my owl.')]);
+  expect(sent[0]?.payload).toMatchObject({ targetId: 'c2', viaFamiliar: true });
+  expect(cast('I cast Cure Wounds on slot 3.')).toEqual(sent[0]);
+});
+it('validates an own Hit Die and sends one result before offering another', async () => {
+  const ui = createUiState(),
+    sent: CommandInput[] = [];
+  const combat = createCombatModel({ ui, submit: (c) => sent.push(c) });
+  const camp = {
+    characterId: 'c0',
+    rested: false,
+    hours: 8,
+    recovery: {
+      exhaustion: 2,
+      short: 'spending' as const,
+      constitution: 2,
+      missing: 8,
+      dice: [
+        { count: 2, left: 1, die: 6 },
+        { count: 1, left: 1, die: 10 },
+      ],
+    },
+  };
+  ui.view.value = {
+    you: { characterIds: ['c0'] },
+    camps: [camp],
+    seq: 41,
+  } as unknown as PlayerView;
+  const order = (line: string) => combatOrder(line, ui.view.value!)?.command;
+  expect(order('I spend a Hit Die.')).toBeUndefined();
+  expect(order('I spend a d10 Hit Die.')?.payload).toMatchObject({ die: 10 });
+  await act(() => render(h(RestPanel, { camp, combat, seq: 41 }), root));
+  const own = root.querySelector<HTMLInputElement>('input[placeholder="Virtual"]')!;
+  await act(() => {
+    own.value = '7';
+    own.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  expect(button('Spend 1d6 · 1 left').disabled).toBe(true);
+  await act(() => button('Spend 1d10 · 1 left').click());
+  expect(sent).toEqual([
+    {
+      type: 'Recover',
+      payload: { characterId: 'c0', seq: 41, action: 'spend', die: 10, manual: 7 },
+    },
+  ]);
+  expect(own.value).toBe('');
+});

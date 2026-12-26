@@ -77,6 +77,8 @@ export interface WalkModeDeps {
  */
 export class WalkMode {
   private walking = false;
+  private sharing = false;
+  private walkHint = '';
   private floor: string | undefined;
   private readonly walker = new Walker();
   private readonly held = new Set<'forward' | 'back' | 'left' | 'right'>();
@@ -202,6 +204,7 @@ export class WalkMode {
     // Request capture synchronously while F still carries the browser's user activation.
     if (!view.encounter) this.startMouseLook();
     this.hint.textContent = `Walking as ${character.name}. E opens or closes. T to talk. Walk through, or choose a destination. WASD to move, Shift to hurry. Mouse look outside combat. Esc frees cursor, click to resume. Drag or arrows to look. Shift-click to select. F to return.`;
+    this.walkHint = this.hint.textContent;
     this.hint.style.display = 'block';
   }
 
@@ -210,6 +213,7 @@ export class WalkMode {
     this.cancelStep?.();
     this.pending = undefined;
     this.walking = false;
+    this.sharing = false;
     this.clearInput();
     this.releaseMouse();
     const { scene } = this.deps;
@@ -243,7 +247,21 @@ export class WalkMode {
       return;
     }
     if (view.encounter || typing(document.activeElement) || ui.helpOpen.value) this.releaseMouse();
-    world.sync(view, character.entityId);
+    const link = view.companions?.find(
+      (c) => c.characterId === character.entityId && c.senses?.active && c.senses.canSee,
+    );
+    const eye = link && view.creatures.find((c) => c.entityId === link.entityId);
+    world.sync(view, eye?.entityId ?? character.entityId);
+    if (this.sharing !== !!eye) {
+      this.sharing = !!eye;
+      scene.board.setCreatureHidden(eye?.entityId ?? character.entityId);
+      this.hint.textContent = eye
+        ? 'Seeing through ' +
+          eye.name +
+          '. Look with the arrow keys or mouse. Return to your own senses to walk. F to return to the table.'
+        : this.walkHint;
+      this.floor = undefined;
+    }
     // Do not interpolate the eye through the gap between two floor meshes.
     if (this.floor !== world.activeSceneId) {
       this.floor = world.activeSceneId;
@@ -276,6 +294,12 @@ export class WalkMode {
       (look('arrowleft') - look('arrowright')) * dt * 1.854,
       (look('arrowup') - look('arrowdown')) * dt * 1.45,
     );
+    if (eye) {
+      this.held.clear();
+      this.applySky(world);
+      this.placeCamera(world, eye);
+      return;
+    }
     const grid = this.gridFor(view);
     const input = {
       forward: (this.held.has('forward') ? 1 : 0) - (this.held.has('back') ? 1 : 0),
@@ -370,12 +394,14 @@ export class WalkMode {
     this.placeCamera(world);
   }
 
-  private placeCamera(world: WorldPresentation): void {
+  private placeCamera(world: WorldPresentation, eye?: CreatureView): void {
     const { scene } = this.deps;
     const frame = scene.board.mapFrame;
     frame.updateWorldMatrix(true, false);
-    const eye = frame.localToWorld(
-      new Vector3(this.walker.x, world.manifest.eyeHeight, this.walker.z),
+    const point = frame.localToWorld(
+      eye
+        ? new Vector3(eye.position.x * METERS_PER_UNIT, 0.5, eye.position.z * METERS_PER_UNIT)
+        : new Vector3(this.walker.x, world.manifest.eyeHeight, this.walker.z),
     );
     const scale = frame.getWorldScale(new Vector3()).x;
     const frameTurn = frame.getWorldQuaternion(new Quaternion());
@@ -383,7 +409,7 @@ export class WalkMode {
       new Euler(this.walker.pitch, this.walker.yaw, 0, 'YXZ'),
     );
     const camera = scene.camera;
-    camera.position.copy(eye);
+    camera.position.copy(point);
     camera.quaternion.copy(frameTurn.multiply(look));
     const near = 0.05 * scale;
     if (Math.abs(camera.near - near) > near * 0.01) {
@@ -429,6 +455,11 @@ export class WalkMode {
       return;
     }
     if (!this.walking) return;
+    if (this.sharing && (key === 'e' || key === 't')) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      return;
+    }
     if (key === 't' && this.deps.talk) {
       event.preventDefault();
       event.stopImmediatePropagation();

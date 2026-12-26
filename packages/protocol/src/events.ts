@@ -576,7 +576,18 @@ export const CombatTurnStartedEventSchema = event(
   }),
 );
 
-/** The Dash action: the movement left for the rest of the turn. */
+export const RecoveryChangedEventSchema = event(
+  'RecoveryChanged',
+  z.object({
+    characterId: ContentIdSchema,
+    label: z.string(),
+    action: z.enum(['begin', 'finish', 'cancel', 'spend', 'done', 'exhaustion']),
+    die: z.number().int().positive().optional(),
+    roll: z.number().int().positive().optional(),
+    expended: ExpendedResourcesSchema.optional(),
+    level: z.number().int().min(0).max(6).optional(),
+  }),
+);
 export const RestChangedEventSchema = event(
   'RestChanged',
   z.object({
@@ -584,6 +595,7 @@ export const RestChangedEventSchema = event(
     action: z.enum(['begin', 'finish', 'cancel', 'extend']),
     hours: z.number().int().positive(),
     label: z.string(),
+    restedHour: z.boolean().optional(),
     preparation: PreparationSchema.optional(),
     expended: ExpendedResourcesSchema.optional(),
   }),
@@ -592,7 +604,7 @@ export const CompanionChangedEventSchema = event(
   'CompanionChanged',
   z.object({
     characterId: ContentIdSchema,
-    action: z.enum(['incense', 'dismiss', 'appear']),
+    action: z.enum(['incense', 'dismiss', 'appear', 'senses', 'release-senses']),
     label: z.string(),
     entityId: ContentIdSchema.optional(),
     position: PositionSchema.optional(),
@@ -772,6 +784,7 @@ export const GameEventSchema = z.discriminatedUnion('type', [
   CombatTurnStartedEventSchema,
   CombatDashedEventSchema,
   RestChangedEventSchema,
+  RecoveryChangedEventSchema,
   CompanionChangedEventSchema,
   CastingStartedEventSchema,
   CastingEndedEventSchema,

@@ -1726,3 +1726,45 @@ summary:focus-visible {
 .combat--active:has(.spirit-orders) .combat__order {
   min-height: 4rem;
 }
+
+/* Keep the sensory report out of the sticky initiative list. */
+.familiar-senses {
+  padding-block: 0.4rem;
+  border-block: 1px solid var(--panel-edge);
+  line-height: 1.4;
+}
+.familiar-senses strong {
+  display: block;
+  color: var(--accent);
+  margin-top: 0.35rem;
+}
+.familiar-senses p,
+.familiar-senses ul {
+  margin: 0.2rem 0;
+  font-size: 0.86rem;
+}
+.familiar-senses ul {
+  padding-left: 1.1rem;
+}
+.familiar-senses small {
+  color: var(--ink-dim);
+}
+.play--battle .familiar-senses [role='status'] {
+  max-height: min(14rem, 26vh);
+  overflow-y: auto;
+}
+.recovery .play__chips {
+  margin-block: 0.5rem;
+}
+.recovery .chip,
+.familiar-senses .chip {
+  min-height: 2rem;
+}
+.recovery input[type='number'] {
+  width: 5.5rem;
+}
+.recovery h3:not(:first-child) {
+  border-top: 1px solid var(--panel-edge);
+  padding-top: 0.6rem;
+  margin-top: 0.75rem;
+}

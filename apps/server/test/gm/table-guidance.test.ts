@@ -1053,6 +1053,8 @@ describe('running the table with the live provider prompts, offline', () => {
               openDirections: ['east'],
               takingTurnNow: true,
               withinTelepathy: true,
+              senses: undefined,
+              reactionReady: true,
               helpTargets,
             },
           },
