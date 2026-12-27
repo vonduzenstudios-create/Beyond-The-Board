@@ -688,6 +688,23 @@ describe('the play view-model', () => {
     });
   });
 
+  it('retains a separate action without requiring the player to repeat the subject', () => {
+    const v = view();
+    for (const [text, action, target] of [
+      ['Tobin, I give you my word and open the iron door', 'interact', 'iron-door'],
+      ['Tobin, I agree to those terms and search Bones', 'search', 'bones'],
+      ['Tobin, I give you my word. We keep quiet and open the iron door', 'interact', 'iron-door'],
+      ['Tobin, I give you my word, then open the iron door', 'interact', 'iron-door'],
+    ] as const) {
+      const result = suggestIntent(text, v);
+      expect(result.intentType, text).toBe(action);
+      expect(result.targetIds, text).toContain(target);
+    }
+    expect(
+      suggestIntent('Tobin, if I agree, will you search Bones and open the iron door?', v),
+    ).toEqual({ intentType: 'talk', targetIds: ['warden'] });
+  });
+
   it('keeps a person named in a bargain separate from its sole addressee', () => {
     const v = view();
     for (const text of [
@@ -695,6 +712,10 @@ describe('the play view-model', () => {
       'Tobin, I give you my word. Bones will stay outside. You leave me alone. I agree to those terms.',
       'Tobin, what if we promise to keep quiet? Could you let Bones go? This is still a question.',
       'Tobin, I’ll keep quiet if you free Bones. Do we have a deal?',
+      "Tobin, I give you my word. We keep quiet and Bones mends your lock. You leave us in peace. That's my offer.",
+      'Tobin, suppose Bones fixes the lock. Would you agree to let him go?',
+      'Tobin, suppose Bones fixes the lock. Would you let him go?',
+      "Tobin, I promise to keep quiet. I will try to fix the lock, but I can't guarantee it. Please let Bones go.",
       'Tobin, if Wren replaces your lock, could you let Bones leave? I am only asking.',
       'Old Tobin, what if Bones brings you food instead? Would you agree?',
       'Tobin, here is my offer. Bones will mend your door. In return you leave. I give you my word.',

@@ -1,6 +1,7 @@
 import {
   addressedListeners,
   isTacticQuestion,
+  isBargainQuestion,
   spokenIntroduction,
   personalStatement,
   spokenRetraction,
@@ -408,11 +409,30 @@ function bargainSpeech(body: string) {
     .filter(Boolean);
   return lines.every((line) => {
     if (
-      /\b(?:then|and|but|so|also|before|after|while|as)\s+(?:i|we) (?!will\b|promise\b|keep\b)|,\s*(?:i|we) (?!will\b|promise\b)/.test(
+      /\b(?:then|and|but|so|also|before|after|while|as)\s+(?:i|we) (?!will\b|promise\b|keep\b|can['’]t guarantee (?:it|that)$)|,\s*(?:i|we) (?!will\b|promise\b)/.test(
         line,
       )
     )
       return false;
+    // “I agree and open the gate” omits the subject of the second verb.
+    // “Would you agree and open the gate?” still asks the other person.
+    if (
+      /^(?:i|we|here|that)\b/.test(line) &&
+      line
+        .split(/\b(?:and|then|but|also|so)\s+|,\s*/)
+        .slice(1)
+        .some((part) => {
+          const verb = verbOf(part);
+          return (verb && verb !== 'talk') || MOVEMENT.test(part);
+        })
+    )
+      return false;
+    if (
+      /^(?:that(?:['’]s| is) (?:my|our) offer|(?:i|we) (?:keep|maintain|ensure|guarantee)\b.*)$/.test(
+        line,
+      )
+    )
+      return true;
     if (/^(?:if|what|why|how|will|would|could|can|do|did|have|is|are)\b/.test(line)) return true;
     if (/^(?:i(?:['’]m| am) (?:only|just) asking|this is (?:still )?a question)$/.test(line))
       return true;
@@ -422,7 +442,7 @@ function bargainSpeech(body: string) {
       )
     )
       return true;
-    return /^(?:in return you|you (?:leave|release|free|call|untie|let)|[\p{L}'’-]+(?: [\p{L}'’-]+)?(?: will|['’]ll))\b/u.test(
+    return /^(?:in return you|(?:please|you) (?:leave|release|free|call|untie|let)|[\p{L}'’-]+(?: [\p{L}'’-]+)?(?: will|['’]ll))\b/u.test(
       line,
     );
   });
@@ -442,7 +462,7 @@ function namedQuestion(line: string, view: PlayerView) {
   if (listeners.length !== 1 || !present(view, listeners[0]!.id)) return;
   const listener = listeners[0]!.id;
   if (anotherSpeaker(body, people)) return;
-  if (bargainSpeech(body)) return listener;
+  if (isBargainQuestion(body) || bargainSpeech(body)) return listener;
   if (
     /\b(?:and|then|so|but|also|before|after|next)\b/.test(body.split(/[.,?!;]/, 1)[0]!) &&
     /^(?:i|we)\b/.test(body)

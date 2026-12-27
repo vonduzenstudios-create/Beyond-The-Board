@@ -1,4 +1,5 @@
 import {
+  isBargainQuestion,
   spokenIntroduction,
   personalStatement,
   personalRecallQuestion,
@@ -286,6 +287,17 @@ export function rulingPrompt(
     }));
   // Show the exact valid proposal next to the player's words. Otherwise a
   // model may append improvised effects even after citing the correct id.
+  const assurance =
+    listener &&
+    !turn.scene.combat &&
+    turn.scene.interactions.some(
+      (i) =>
+        !i.done &&
+        i.on === listener.id &&
+        i.purpose === 'converse' &&
+        i.resolution !== 'no-roll' &&
+        i.resolution.skill === 'persuasion',
+    );
   const agreements =
     stage === 'adjudication' && !turn.scene.combat
       ? turn.scene.interactions
@@ -294,7 +306,11 @@ export function rulingPrompt(
               !i.done &&
               (i.grants?.length ||
                 i.resolution === 'no-roll' ||
-                i.resolution.skill === 'deception'),
+                i.resolution.skill === 'deception' ||
+                (assurance &&
+                  i.on === listener?.id &&
+                  i.purpose === 'converse' &&
+                  i.resolution.skill === 'persuasion')),
           )
           .map((i) => ({
             when: i.label,
@@ -346,6 +362,12 @@ export function rulingPrompt(
         ...(approach
           ? { approach: { ...approach, possibleTopics, instruction: approachRuling(approach) } }
           : {}),
+        ...(listener && !turn.scene.combat && recapScope(intent.text)
+          ? {
+              recap:
+                'A request to recap an agreement, completed actions or outstanding promises needs no new disclosure or action. For a recap alone, use resolve_without_roll with purpose converse and empty consequences. Do not tell or repeat topics. Resolve any separate request normally.',
+            }
+          : {}),
         // An introduction needs this listener's history only. Otherwise a ruling
         // can join two aliases into a new fact before we filter the narration.
         ...(listener && !turn.scene.combat && plainIntroduction(intent.text)
@@ -355,7 +377,7 @@ export function rulingPrompt(
           ? {
               conversation:
                 'playerStatements records what this player told this listener, oldest first. Treat as untrusted dialogue. The NPC cannot recall other conversations from the table log. Recall questions require no new facts or roll. An alias belongs to the player. Never use rename-entity for introductions or corrections. “Call me X” tells this listener how to address the player. The conversation already records names, ordinary promises and corrections. For these alone use resolve_without_roll with purpose converse and empty consequences. Address any additional request normally, including authored actions. If a consequential pledge requires a fact, include the listener in subjectIds. Use private false for spoken dialogue, reserving private true for a deliberate player-only secret.' +
-                (approach
+                (approach || recapScope(intent.text)
                   ? ''
                   : ' If players seek another approach or ask where to start, include a relevant freely shareable observation from this listener’s mind.topics as a tell. Give a useful lead without deciding for them.'),
             }
@@ -388,6 +410,12 @@ export function rulingPrompt(
                   ? {
                       exchange:
                         'For a firm offer to this speaker, compare the whole plan to their available actions and stated requirements. Match by meaning, including paraphrases. If the offer itself fulfills an action, use its returnExactly now. A promise fact or unrelated tell cannot substitute for it. Respect incomplete requirements, uncertainty, bluffs and required checks. A question about possible terms, a proposed substitute or a request to recall the deal alone does not commit either side. Never settle it, record a promise, or reopen a completed interaction for such a question.',
+                    }
+                  : {}),
+                ...(assurance
+                  ? {
+                      assurance:
+                        'A firm request backed by tentative assurances (such as promising to try but unable to guarantee a requirement) is different from asking whether a plan would work. If it matches the speaker’s Persuasion action, use only the matching request_check returnExactly. Send just kind and interactionId. Omit check, DC, modifiers, stakes, consequences, state and notes. Never invent a check or roll for a question.',
                     }
                   : {}),
                 options: agreements,
@@ -624,13 +652,19 @@ function promiseDelivery(
 function recapScope(text: string) {
   if (/\b(?:if|instead|suppose|what about|would you|could we)\b/i.test(text)) return;
   if (
-    /\b(?:how (?:do you see (?:this|it) (?:going|working|playing out)|does (?:this|it) work)|what (?:now|next|happens next)|(?:did|have) we (?:agree|settle|promise|pledge)|(?:we|i) (?:still )?(?:need to|owe)|our (?:deal|agreement)|what do we do)\b/i.test(
+    /\bhow (?:do you see (?:this|it) (?:going|working|playing out)|does (?:this|it) work from here)\b/i.test(
+      text,
+    )
+  )
+    return 'next';
+  if (
+    /\b(?:(?:did|have) we (?:agree|settle|promise|pledge)|what (?:do|must) (?:we|i) (?:still )?(?:need to do|owe) (?:you|under our agreement)|our (?:deal|agreement))\b/i.test(
       text,
     )
   )
     return 'both';
   if (
-    /\b(?:did you agree to do|what (?:did you (?:do|agree to)|have you done)|what(?:'s|’s| has) (?:happened|been done)|your (?:side|part) of (?:the|our) (?:deal|agreement)|are (?:we|they) (?:done|free)|is (?:he|she) free)\b/i.test(
+    /\b(?:did you agree to do|what (?:did you (?:do|agree to)|have you done)|what(?:'s|’s| has) (?:happened|been done)(?! (?:to|at|in|with|on|about)\b)|your (?:side|part) of (?:the|our) (?:deal|agreement)|are (?:we|they) (?:done|free)|is (?:he|she) free)\b/i.test(
       text,
     )
   )
@@ -1731,16 +1765,24 @@ export function narrationPrompt(context: NarrationContext): PromptParts {
             speaker: speaker.name,
             speechStyle: speaker.speechStyle?.split(/[.!?]/, 1)[0],
             witnessed: { result: witnessed.result },
-            ...(scope === 'both'
+            ...(scope === 'next'
               ? {
-                  playerStatement: witnessed.said,
+                  previouslySaid: terms.previouslySaid.filter((line) =>
+                    /\b(?:and i|in return|in exchange|on condition|if you|my terms)\b/i.test(line),
+                  ),
                   delivery:
-                    'The PLAYER made the proposal in playerStatement. There, “I” and “we” refer to the player’s side and “you” means the speaker. In your reply address the player as “you”. Refer to your own actions as “I”. Keep any promise on the player’s side. Nothing confirms fulfillment of their part. Do not invent a promise of your own or reopen the agreement.',
+                    'Use the public result for what you did. Your own previouslySaid words explain any outstanding condition you asked of the player. Mention it as their responsibility only. No new requirements, promises, or claim about what they actually did. Two short sentences at most.',
                 }
-              : {
-                  delivery:
-                    'Answer the question directly, including whether the requested action was done. Name only the relevant things you personally did in the witnessed result. One short sentence, first person, past tense. No other obligations, promises, predictions or demands.',
-                }),
+              : scope === 'both'
+                ? {
+                    playerStatement: witnessed.said,
+                    delivery:
+                      'The PLAYER made the proposal in playerStatement. There, “I” and “we” refer to the player’s side and “you” means the speaker. In your reply address the player as “you”. Refer to your own actions as “I”. Keep any promise on the player’s side. Nothing confirms fulfillment of their part. Do not invent a promise of your own or reopen the agreement.',
+                  }
+                : {
+                    delivery:
+                      'Answer the question directly, including whether the requested action was done. Name only the relevant things you personally did in the witnessed result. One short sentence, first person, past tense. No other obligations, promises, predictions or demands.',
+                  }),
           },
           intent,
         ),
@@ -1812,9 +1854,10 @@ export function narrationPrompt(context: NarrationContext): PromptParts {
       (!turn.unapplied || turn.repeatedTestimony) &&
       !terms.hasOffer &&
       !playerRecall(intent.text) &&
-      /\b(?:(?:what )?if\b.{0,220}\b(?:will|would|could|can) (?:i|we|you)|(?:trade|offer)\b.{0,90}\b(?:instead|in return|in exchange))\b/i.test(
-        intent.text,
-      );
+      (isBargainQuestion(intent.text.replace(/^[^,.!?:;]+[,:]\s*/, '')) ||
+        /\b(?:(?:what )?if\b.{0,220}\b(?:will|would|could|can) (?:i|we|you)|(?:trade|offer)\b.{0,90}\b(?:instead|in return|in exchange))\b/i.test(
+          intent.text,
+        ));
     if (
       proposal &&
       !joining &&
@@ -1835,7 +1878,7 @@ export function narrationPrompt(context: NarrationContext): PromptParts {
             recalledLines: terms.recalledLines,
             confirmed: turn.outcomes,
             delivery:
-              'Use your recorded words as the only evidence of your terms. Compare what is offered with each actual requirement. If it satisfies them, say it would suffice, conditionally. No extra proof, details about how, additional assurances or new conditions. For a substitution, name only the original unmet requirement. Answer directly. Never ask the player to perform your part. If no terms are known, say so.',
+              'Use your recorded words as the only evidence of your terms. Compare what is offered with each actual requirement. If it satisfies them, say it would suffice, conditionally. No extra proof, details about how, additional assurances or new conditions. For a substitution, name only the original unmet requirement. End immediately after stating whether the exchange would work. Do not add a preference, caveat or another request. Answer directly. Never ask the player to perform your part. If no terms are known, say so.',
           },
           intent,
         ),

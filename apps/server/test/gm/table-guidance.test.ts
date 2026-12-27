@@ -76,6 +76,21 @@ describe('running the table with the live provider prompts, offline', () => {
       ) as unknown;
     expect(instructions('porter')).toHaveProperty('authoredActions.exchange');
     expect(instructions('another')).not.toHaveProperty('authoredActions.exchange');
+    const persuasion = {
+      ...offer,
+      id: 'assure',
+      resolution: { ability: 'charisma', skill: 'persuasion', dc: 14 },
+    } as const;
+    const uncertain = rulingPrompt('adjudication', {
+      ...context,
+      intent: { ...context.intent, text: "I'll try, but I can't guarantee it. Please let him go." },
+      scene: { ...context.scene, interactions: [offer, persuasion] },
+    });
+    expect(JSON.parse(uncertain.turn)).toHaveProperty('authoredActions.options.1.returnExactly', {
+      kind: 'request_check',
+      interactionId: 'assure',
+    });
+    expect(JSON.parse(uncertain.turn)).toHaveProperty('authoredActions.assurance');
   });
 
   it('uses a witnessed outcome from this pair instead of unconfirmed dialogue', async () => {
@@ -145,8 +160,35 @@ describe('running the table with the live provider prompts, offline', () => {
     });
     expect(repeated.turn).toContain(result);
     expect(repeated.turn).not.toContain('The scribe is still inside.');
-    expect(recap('How do you see this working from here?')).toContain(prior.text);
+    expect(recap('How do you see this working from here?')).not.toContain(prior.text);
+    const line = 'Keep the gate clear and I let him go.';
+    const next = narrationPrompt({
+      ...memory,
+      intent: followUp.intent,
+      known: [
+        { title: 'Reported speech', text: line, fromListener: true },
+        { title: 'Other', text: 'Not from the porter' },
+      ],
+    });
+    expect(next.turn).toContain(line);
+    expect(next.turn).not.toContain('Not from the porter');
+    expect(JSON.parse(rulingPrompt('adjudication', question.context).turn)).toHaveProperty('recap');
     expect(recap('What did we promise you?')).toContain(prior.text);
+    for (const text of [
+      'What do we do to find the farmer?',
+      'I need to get inside.',
+      'How do we open our door?',
+      'What happened to the baker?',
+    ]) {
+      expect(recap(text), text).not.toContain('"witnessed"');
+      expect(
+        rulingPrompt('adjudication', {
+          ...question.context,
+          intent: { ...question.context.intent, text },
+        }).turn,
+        text,
+      ).not.toContain('"recap"');
+    }
     expect(recap('What if we agreed to do something else instead?')).not.toContain('"witnessed"');
     expect(recap('Can I get to the tower from here?')).not.toContain('"witnessed"');
     for (const privateText of [

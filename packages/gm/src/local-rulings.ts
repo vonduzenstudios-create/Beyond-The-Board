@@ -4,6 +4,7 @@ import {
   isExtendedQuestion,
   isLeadQuestion,
   isTacticQuestion,
+  isBargainQuestion,
   spokenIntroduction,
   personalStatement,
   personalRecallQuestion,
@@ -73,6 +74,7 @@ export interface LocalRuling {
     | 'personal-statement'
     | 'recall-question'
     | 'tactic-question'
+    | 'bargain-question'
     | 'lead-question'
     | 'invitation'
     | 'look'
@@ -1024,6 +1026,16 @@ export function localRuling(
     ) {
       return {
         rule: 'tactic-question',
+        decision: { kind: 'resolve_without_roll', purpose: 'question', consequences: [] },
+      };
+    }
+    if (
+      record.intentType === 'talk' &&
+      !target.effects.includes('knocked-out') &&
+      isBargainQuestion(question.startsWith(full) ? question.slice(full.length) : request)
+    ) {
+      return {
+        rule: 'bargain-question',
         decision: { kind: 'resolve_without_roll', purpose: 'question', consequences: [] },
       };
     }

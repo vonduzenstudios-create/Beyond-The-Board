@@ -70,3 +70,30 @@ export function isTacticQuestion(text: string): boolean {
     return /^if [^,]+, (?:would|could|will|might) (?:that|it|this) work\?$/.test(proposal);
   return !proposal.includes(',');
 }
+
+/**
+ * A whole hypothetical exchange after a named listener has been resolved.
+ * The conditional and response may be separate sentences. A decision,
+ * additional action or new request still needs ordinary adjudication.
+ */
+export function isBargainQuestion(body: string): boolean {
+  const line = body
+    .toLowerCase()
+    .replaceAll('’', "'")
+    .trim()
+    .replace(/\s+/g, ' ')
+    .replace(
+      /\?\s*(?:i(?:'m| am) (?:only|just) asking|this is (?:still )?(?:only )?a question)[.!]?$/,
+      '?',
+    );
+  if (
+    /\b(?:then|next|also|now|privately|whisper|i agree to|i accept|i give you my word)\b|(?:,\s*|\b(?:and|but|so) )(?:i|we)\s+(?!keep\b)|\b(?:pay|paid|wages?|fee|reward|price|coins?|gp|gold)\b/.test(
+      line,
+    )
+  )
+    return false;
+  // Require a question about the other side. No unexamined trailing clauses.
+  return /^(?:(?:what )?if|suppose|supposing) [^.!?;:]+(?:[,?.] *| )(?:(?:would|will|could|can) (?:you|that|we)|is that|do you)\b[^.!?;:]*\?$/.test(
+    line,
+  );
+}
