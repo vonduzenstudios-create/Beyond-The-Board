@@ -457,6 +457,31 @@ describe('asking a present witness about a tactic', () => {
     expect(question(text)?.rule).not.toBe('introduction');
   });
   it.each([
+    'Porter, suppose the scribe mends the lock. Would you let him go?',
+    "If the scribe fixes the gate, will you free him and call the dogs back? I'm only asking.",
+    'What if I promise you wood instead? Could we trade that for his freedom?',
+    'If I agree, will you search the cart and open the gate?',
+  ])('leaves a tentative exchange for an answer without settling it for %s', (text) => {
+    expect(question(text)).toEqual({
+      rule: 'bargain-question',
+      decision: { kind: 'resolve_without_roll', purpose: 'question', consequences: [] },
+    });
+  });
+  it.each([
+    'If you know, will you tell me who was there?',
+    'If I bring the map, could you show me the house?',
+    'If I ask nicely, could you explain the offer?',
+    'Suppose we agree. Would you open the gate? I sign the contract.',
+    'If you let him go, I promise to pay you.',
+    'I agree. Will you let him go?',
+    'What if he refuses? Then I search the cart.',
+    'If she lets me, I open the gate and ask if you will help?',
+    'Would you take this? I hand you the money.',
+    'I offer to keep watch. Will you let him go?',
+  ])('preserves decisions and additional actions for %s', (text) =>
+    expect(question(text)?.rule).not.toBe('bargain-question'),
+  );
+  it.each([
     'Porter, what name did I give you and what did I promise you?',
     'What did I promise you, and what name should you use now?',
     'What should you call me now and what did I promise?',

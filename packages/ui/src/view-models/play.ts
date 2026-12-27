@@ -1,6 +1,7 @@
 import {
   addressedListeners,
   isTacticQuestion,
+  isBargainQuestion,
   spokenIntroduction,
   personalStatement,
   spokenRetraction,
@@ -382,6 +383,79 @@ function isQuestion(lower: string): boolean {
   );
 }
 
+function namedSpeaker(person: Target, name: string) {
+  const full = person.name.toLowerCase();
+  return full === name || full.split(/\s+/).includes(name);
+}
+
+function anotherSpeaker(body: string, people: Target[]) {
+  return body.split(/[?!.;]+/).some((sentence) => {
+    const parts = sentence.split(/[,:]/);
+    if (parts.length === 1) return false;
+    return parts.some((part) =>
+      people.some((p) => namedSpeaker(p, part.trim().replace(/^and /, ''))),
+    );
+  });
+}
+
+// A proposal may include several sentences and people. A name inside
+// the terms is not an addressee. Leave mixed actions on the usual path.
+function bargainSpeech(body: string) {
+  // A claim about this listener's promise may name its beneficiary.
+  if (
+    /^(?:(?:somebody|someone) (?:says|told me) )?you promised [^.!?,;:]+\. (?:is|was) (?:this|that|it) part of (?:the|our|that) (?:deal|bargain|agreement)\?$/.test(
+      body,
+    ) &&
+    !/\b(?:then|and (?:i|we)|but (?:i|we))\b/.test(body)
+  )
+    return true;
+  if (!/\b(?:if|(?:my|our) offer|promise|trade|agree|in return|give you my word)\b/.test(body))
+    return false;
+  const lines = body
+    .split(/[.!?;]+/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+  return lines.every((line) => {
+    if (
+      /\b(?:then|and|but|so|also|before|after|while|as)\s+(?:i|we) (?!will\b|promise\b|keep\b|can['’]t guarantee (?:it|that)$)|,\s*(?:i|we) (?!will\b|promise\b)/.test(
+        line,
+      )
+    )
+      return false;
+    // “I agree and open the gate” omits the subject of the second verb.
+    // “Would you agree and open the gate?” still asks the other person.
+    if (
+      /^(?:i|we|here|that)\b/.test(line) &&
+      line
+        .split(/\b(?:and|then|but|also|so)\s+|,\s*/)
+        .slice(1)
+        .some((part) => {
+          const verb = verbOf(part);
+          return (verb && verb !== 'talk') || MOVEMENT.test(part);
+        })
+    )
+      return false;
+    if (
+      /^(?:that(?:['’]s| is) (?:my|our) offer|(?:i|we) (?:keep|maintain|ensure|guarantee)\b.*)$/.test(
+        line,
+      )
+    )
+      return true;
+    if (/^(?:if|what|why|how|will|would|could|can|do|did|have|is|are)\b/.test(line)) return true;
+    if (/^(?:i(?:['’]m| am) (?:only|just) asking|this is (?:still )?a question)$/.test(line))
+      return true;
+    if (
+      /^(?:here(?:['’]s| is) (?:my|our) offer|(?:i|we) (?:give you (?:my|our) word|can['’]t agree|promise|agree to those terms))\b/.test(
+        line,
+      )
+    )
+      return true;
+    return /^(?:in return you|(?:please|you) (?:leave|release|free|call|untie|let)|[\p{L}'’-]+(?: [\p{L}'’-]+)?(?: will|['’]ll))\b/u.test(
+      line,
+    );
+  });
+}
+
 // Resolve a single explicitly named listener before looking for verbs, objects and
 // descriptive words inside the question. A declaration followed by a
 // question must still take the ordinary action path.
@@ -391,6 +465,12 @@ function namedQuestion(line: string, view: PlayerView) {
   const name = match[1]!.trim();
   // Do not discard "and I open it" along with a statement of intent.
   const body = match[2]!;
+  const people = targetsIn(view).filter((t) => t.kind === 'creature');
+  const listeners = people.filter((p) => namedSpeaker(p, name));
+  if (listeners.length !== 1 || !present(view, listeners[0]!.id)) return;
+  const listener = listeners[0]!.id;
+  if (anotherSpeaker(body, people)) return;
+  if (isBargainQuestion(body) || bargainSpeech(body)) return listener;
   if (
     /\b(?:and|then|so|but|also|before|after|next)\b/.test(body.split(/[.,?!;]/, 1)[0]!) &&
     /^(?:i|we)\b/.test(body)
@@ -411,12 +491,7 @@ function namedQuestion(line: string, view: PlayerView) {
     !isTacticQuestion(question)
   )
     return;
-  const people = targetsIn(view).filter((t) => t.kind === 'creature');
-  if (addressedListeners(question, people)) return;
-  const listeners = people.filter(
-    (t) => t.name.toLowerCase() === name || t.name.toLowerCase().split(/\s+/).includes(name),
-  );
-  return listeners.length === 1 && present(view, listeners[0]!.id) ? listeners[0]!.id : undefined;
+  return listener;
 }
 
 /** "Can I…?", "Is there anywhere to…?", "Would it work to…?": asking what is possible. */
