@@ -581,6 +581,26 @@ export function combatSpeed(
   return Math.max(0, profileOf(world, creature)!.speedFeet - (slow ? 10 : 0));
 }
 
+/** Ordinary sight of another participant in an already public scene.
+ * Use the same sight path as familiar observations. No inference about
+ * where the person came from or what the observer heard. */
+export function publiclyVisibleTo(
+  world: SessionWorld,
+  state: SessionState,
+  observer: CreatureRecord,
+  subject: CreatureRecord,
+): boolean {
+  return (
+    !observer.vanished &&
+    !subject.vanished &&
+    isConscious(world, observer) &&
+    !effectOn(state, observer.entityId, 'blinded') &&
+    !effectOn(state, subject.entityId, 'hidden') &&
+    isCreatureVisibleToParty(world, state, subject) &&
+    clearPath(world, state, observer, subject, 'sight')
+  );
+}
+
 /** Trace between cell centres, checking each crossed wall, including diagonal corners. */
 export function clearPath(
   world: SessionWorld,

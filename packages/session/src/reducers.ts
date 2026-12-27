@@ -1100,6 +1100,7 @@ export function applyEvent(state: SessionState, event: GameEvent): SessionState 
       const recorded = updateRecord(next, adjudicationId, (record) => ({
         ...record,
         interactionId,
+        interactionResult: result,
       }));
       if (result !== 'success' || state.interactionsSucceeded.includes(interactionId)) {
         return recorded;

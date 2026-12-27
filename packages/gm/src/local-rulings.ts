@@ -1,6 +1,9 @@
+import { lastPublicAction, witnessedConversation } from './recent-result';
 import { proposedMethod } from './context';
 import type { Interaction, InteractiveObject } from '@btb/content';
 import {
+  actionFollowUp,
+  agreementRecap,
   isCombatQuestion,
   isExtendedQuestion,
   isLeadQuestion,
@@ -74,6 +77,7 @@ export interface LocalRuling {
     | 'introduction'
     | 'personal-statement'
     | 'recall-question'
+    | 'result-question'
     | 'tactic-question'
     | 'bargain-question'
     | 'lead-question'
@@ -956,6 +960,22 @@ export function localRuling(
 
   // A question for the referee never spends an action or lets a model change the world.
   // The narrator answers from the projected scene after the empty ruling is committed.
+  // A simple follow-up about the public result has no new consequences.
+  // A new declaration or a mixed question still needs adjudication.
+  if (
+    !state.encounter &&
+    !record.clarification &&
+    record.intentType === 'talk' &&
+    !record.targetIds.length &&
+    actionFollowUp(text)
+  ) {
+    const result = lastPublicAction(world, state, record);
+    if (result && actionFollowUp(text, result))
+      return {
+        rule: 'result-question',
+        decision: { kind: 'resolve_without_roll', purpose: 'question', consequences: [] },
+      };
+  }
   const tactical =
     record.intentType === 'talk' &&
     ((state.encounter?.locationId === actor.locationId && isCombatQuestion(record.text)) ||
@@ -1021,6 +1041,17 @@ export function localRuling(
     const question = text.trim();
     const full = lower(name) + ',';
     const toListener = question.startsWith(full) ? question.slice(full.length).trim() : request;
+    if (record.intentType === 'talk' && !target.effects.includes('knocked-out')) {
+      const prior = actionFollowUp(text, undefined, name) && lastPublicAction(world, state, record);
+      if (
+        (prior && actionFollowUp(text, prior, name)) ||
+        (agreementRecap(text, name) && witnessedConversation(world, state, record))
+      )
+        return {
+          rule: 'result-question',
+          decision: { kind: 'resolve_without_roll', purpose: 'question', consequences: [] },
+        };
+    }
     if (
       record.intentType === 'talk' &&
       !target.effects.includes('knocked-out') &&
