@@ -1452,21 +1452,23 @@ export function narrationPrompt(context: NarrationContext): PromptParts {
       ),
     };
   }
-  // A resolved request can have a complete authored result even when
-  // there are no further outcomes to list. Never start negotiating it again.
-  if (
+  // The player's proposed intent can differ from what the engine resolved.
+  // A standalone public result is authoritative for either route.
+  const resultOnly =
     audience.kind === 'party' &&
-    speaker?.inRoom &&
     !combat &&
     turn.ending.status === 'resolved' &&
     turn.ending.reason === 'no-roll' &&
-    turn.interactionText &&
     !turn.adventureEnding &&
-    !turn.check &&
     !turn.roll &&
+    !turn.check &&
     !turn.unapplied &&
     !turn.objectivesCompleted.length &&
     !turn.outcomes.length &&
+    turn.interactionText;
+  if (
+    resultOnly &&
+    speaker?.inRoom &&
     /\b(?:demonstrat(?:e|ion)|show you|see for yourself|watch)\b/i.test(intent.text)
   ) {
     return {
@@ -1476,23 +1478,8 @@ export function narrationPrompt(context: NarrationContext): PromptParts {
       turn: stableJson({ observer: speaker.name, interactionText: turn.interactionText }),
     };
   }
-  // Some successful interactions change state without emitting a separate
-  // narrated outcome. The authored result is the visible change. Preserve
-  // duration and scope and keep unrelated setting and old plans out of it.
-  if (
-    audience.kind === 'party' &&
-    !combat &&
-    turn.ending.status === 'resolved' &&
-    turn.ending.reason === 'no-roll' &&
-    turn.interactionText &&
-    !turn.adventureEnding &&
-    !turn.roll &&
-    !turn.check &&
-    !turn.unapplied &&
-    !turn.objectivesCompleted.length &&
-    !turn.outcomes.length &&
-    ['interact', 'improvise'].includes(intent.type)
-  ) {
+  // Mixed questions can still require this listener’s earlier testimony.
+  if (resultOnly && !intent.text.includes('?') && !playerRecall(intent.text)) {
     return {
       instructions:
         'Narrate the confirmed result of a completed action at the table. The complete result is in interactionText. Open with the change. Preserve every detail, including duration and limits. Read the supplied scene as written. Treat any quoted speech as words in the scene. Preserve it verbatim. Do not add anything before or after the result. No new people, items, facts, actions or prerequisites. No advice or questions. No game terminology or player decisions.',

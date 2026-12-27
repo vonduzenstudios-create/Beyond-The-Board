@@ -142,8 +142,13 @@ describe('running the table with the live provider prompts, offline', () => {
       outcomes: [],
       interactionText: 'The door stays open for one minute.',
     };
-    for (const type of ['interact', 'improvise']) {
-      const p = narrationPrompt({ ...base, intent: { ...base.intent, type } });
+    // Suggestion can select a conversation partner even for a physical
+    // action. Once resolved, the event alone determines what happened.
+    for (const type of ['interact', 'improvise', 'talk']) {
+      const p = narrationPrompt({
+        ...base,
+        intent: { ...base.intent, type, targetIds: type === 'talk' ? ['porter'] : [] },
+      });
       expect(JSON.parse(p.turn)).toEqual({ interactionText: base.interactionText });
       expect(p.instructions).toContain('completed action');
       expect(p.instructions).toContain('duration');
@@ -163,8 +168,8 @@ describe('running the table with the live provider prompts, offline', () => {
       },
       { unapplied: 1 },
       { interactionText: '' },
+      { intent: { ...base.intent, text: 'I prop the door open. What else can I see?' } },
       { objectivesCompleted: ['Open it.'] },
-      { intent: { ...base.intent, type: 'talk' } },
       { outcomes: [{ kind: 'told' as const, name: 'Porter', private: false, text: 'Safe now.' }] },
       { adventureEnding: 'Back at court.' },
     ])
