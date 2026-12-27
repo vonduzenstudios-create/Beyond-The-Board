@@ -74,8 +74,8 @@ function content(...args: Parameters<typeof load>) {
 }
 const start = () => new Table({ content: content() });
 const quotes = (t: Table, player = 'host') => t.session.projectFor(player).offers!;
-function transact(t: Table, text: string, roll?: number, player = 'host') {
-  const a = t.declare(player, player === 'host' ? 'hero-1' : 'hero-2', 'talk', ['guard'], text)!;
+function transact(t: Table, text: string, roll?: number, player = 'host', target = 'guard') {
+  const a = t.declare(player, player === 'host' ? 'hero-1' : 'hero-2', 'talk', [target], text)!;
   const terms = offerRequest(t.session.world, t.state, t.record(a));
   const ref = t.start(a, 'adjudication');
   const interactionId = terms?.interaction?.id;
@@ -326,4 +326,26 @@ describe('adventure prices and agreements', () => {
         ),
     ).toHaveLength(1);
   });
+});
+it('accepts only the targeted seller when two nearby NPCs list the same goods', () => {
+  const raw = interactionRawContent().adventures[0]!.data as { placements: unknown[] };
+  const second = {
+    entityId: 'trader',
+    locationId: 'cave',
+    templateId: 'brute',
+    cell: [3, 3],
+    faction: 'neutral',
+    npc: { attitude: 'indifferent', description: 'An armorer.', gmNotes: 'Sells shields.' },
+  };
+  const t = new Table({
+    content: content([goods, { ...goods, id: 'spare', npc: 'trader' }], {
+      placements: [...raw.placements, second],
+    }),
+  });
+  expect(quotes(t).map((q) => q.npcId)).toEqual(['guard', 'trader']);
+  const other = t.session.projectFor('host').creatures.find((c) => c.entityId === 'trader')!;
+  transact(t, other.name + ', I accept Shield at 8 GP.', undefined, 'host', 'trader');
+  expect(t.state.offers).toMatchObject([{ npcId: 'trader', offerId: 'spare', status: 'accepted' }]);
+  expect(quotes(t).map((q) => q.status)).toEqual(['open', 'accepted']);
+  expect(quotes(t, 'guest').map((q) => q.status)).toEqual(['open', 'open']);
 });

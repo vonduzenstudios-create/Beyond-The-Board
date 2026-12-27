@@ -1460,11 +1460,27 @@ export function quotesMatch(terms: NonNullable<NarrationContext['pricing']>, pro
     )
   )
     return false;
+  if (
+    terms.amounts.every((row) => row.status !== 'accepted') &&
+    /\b(?:(?:you|we|i) (?:still |already )?owe(?: (?:me|you|us))? (?:\d|the |that |this )|(?:you|we)['’]re in debt|you have to pay|payment is due\b)/i.test(
+      prose,
+    )
+  )
+    return false;
   const allowed = new Set(terms.amounts.map((row) => row.price));
   if (terms.combined) allowed.add(terms.combined);
+  // A zero-debt idiom can accompany a prospective price. It conveys no second quote.
+  const sentence = prose.replace(
+    /\bnot (?:even )?a (?:single )?(?:copper|silver|gold)(?: piece)?(?=[.!?,;]|$)/gi,
+    '',
+  );
   const prices =
-    prose.match(
+    sentence.match(
       /(?<![a-z])(?:[-+]?\d[\d,.]*\s*)?(?:[gcsep]p|gold|copper|silver|electrum|platinum)\b/gi,
     ) ?? [];
-  return prices.length > 0 && prices.every((price) => allowed.has(price.toUpperCase()));
+  return (
+    prices.length > 0 &&
+    (!terms.combined || prices.some((p) => p.toUpperCase() === terms.combined)) &&
+    prices.every((price) => allowed.has(price.toUpperCase()))
+  );
 }

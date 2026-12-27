@@ -342,7 +342,7 @@ function regionName(world: SessionWorld, locationId: string, regionId: string): 
   return regions.find((region) => region.id === regionId)?.name ?? regionId;
 }
 
-export function publicPrices(quotes: OfferView[], change?: string) {
+export function publicPrices(quotes: OfferView[], change?: string, question = '') {
   const first = quotes[0]!;
   const together =
     quotes.length > 1 &&
@@ -368,7 +368,9 @@ export function publicPrices(quotes: OfferView[], change?: string) {
   return {
     amounts,
     ...(change ? { change } : {}),
-    ...(together ? { combined: formatCost(quotes.reduce((sum, q) => sum + q.amountCp, 0)) } : {}),
+    ...(together && /\b(?:total|altogether|combined|together|in all|sum)\b/i.test(question)
+      ? { combined: formatCost(quotes.reduce((sum, q) => sum + q.amountCp, 0)) }
+      : {}),
   };
 }
 
@@ -411,7 +413,7 @@ export function narrationContext(
   let adventureEnding: string | null = null;
   let interactionText: string | undefined;
   const terms = record.status === 'resolved' ? offerRequest(world, state, record) : undefined;
-  let pricing = terms ? publicPrices(terms.quotes) : undefined;
+  let pricing = terms ? publicPrices(terms.quotes, undefined, record.text) : undefined;
   let unapplied = 0;
   const repeats: string[] = [];
   let ending: NarrationContext['ending'] = {
@@ -1146,6 +1148,7 @@ export function deterministicSummary(context: NarrationContext): string {
   if (context.interactionText !== undefined) {
     lines.push(context.interactionText);
   } else if (context.pricing) {
+    if (context.pricing.combined) lines.push('Combined amount · ' + context.pricing.combined + '.');
     for (const row of context.pricing.amounts)
       lines.push(row.label + ' · ' + row.price + ' · ' + row.status + '. ' + row.terms);
   } else if (context.check && context.roll && !context.adventureEnding) {

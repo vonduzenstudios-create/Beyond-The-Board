@@ -2058,3 +2058,29 @@ it('sends an offer button and a typed agreement through the same targeted declar
   model.chooseOffer(quote, 'haggle');
   expect(sent).toHaveLength(1);
 });
+it('routes identical prices by explicit addressee, then partner, and never guesses between sellers', () => {
+  const common = {
+    actorId: 'hero',
+    label: 'Mending',
+    terms: 'One coat.',
+    scope: 'character',
+    kind: 'service',
+    unit: 'sp',
+    amountCp: 120,
+    canHaggle: true,
+    canSettle: false,
+    status: 'open',
+  } as const;
+  const v = view({
+    offers: [
+      { ...common, npcId: 'warden' },
+      { ...common, npcId: 'bones' },
+    ],
+  });
+  const line = 'I accept Mending at 12 SP.';
+  expect(suggestIntent(line, v)).toEqual({ intentType: 'talk', targetIds: [] });
+  expect(suggestIntent(line, v, 'absent').targetIds).toEqual([]);
+  expect(suggestIntent(line, v, 'bones').targetIds).toEqual(['bones']);
+  expect(suggestIntent('Old Tobin, ' + line, v, 'bones').targetIds).toEqual(['warden']);
+  expect(suggestIntent('Restless bones, ' + line, v, 'warden').targetIds).toEqual(['bones']);
+});

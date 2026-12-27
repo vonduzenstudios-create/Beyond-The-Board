@@ -25,7 +25,10 @@ const bonus: OfferView = {
 };
 
 it('projects prices and totals from units, with no server keys or actor ids', () => {
-  const prices = publicPrices([fee, bonus]);
+  const prices = publicPrices([fee, bonus], undefined, 'What is the total?');
+  expect(publicPrices([fee, bonus]).combined).toBeUndefined();
+  expect(quotesMatch(prices, '10 GP and 5 SP')).toBe(false);
+  expect(quotesMatch(prices, '105 SP')).toBe(true);
   expect(prices.amounts[0]).not.toHaveProperty('actorId');
   expect(prices.amounts[0]).not.toHaveProperty('npcId');
   expect(prices.amounts.map((q) => q.price)).toEqual(['10 GP', '5 SP']);
@@ -33,7 +36,9 @@ it('projects prices and totals from units, with no server keys or actor ids', ()
   expect(fillPrices(prices, '[PRICE_1] + [PRICE_2] = [TOTAL]')).toBe('10 GP + 5 SP = 105 SP');
   expect(quotesMatch(prices, fillPrices(prices, '[PRICE_1] + [PRICE_3]'))).toBe(false);
   for (const patch of [{ scope: 'character' }, { kind: 'goods' }, { status: 'settled' }] as const)
-    expect(publicPrices([fee, { ...bonus, ...patch }]).combined).toBeUndefined();
+    expect(
+      publicPrices([fee, { ...bonus, ...patch }], undefined, 'Total?').combined,
+    ).toBeUndefined();
 });
 
 it('checks every amount before releasing a complete quote', () => {
@@ -50,4 +55,14 @@ it('checks every amount before releasing a complete quote', () => {
     'settled for 10 GP',
   ])
     expect(quotesMatch(prices, input), input).toBe(false);
+});
+it('distinguishes a price from a current debt', () => {
+  const claim = 'You owe me 10 GP';
+  for (const status of ['open', 'firm', 'improved', 'settled'] as const) {
+    const quote = publicPrices([{ ...fee, status }]);
+    expect(quotesMatch(quote, claim)).toBe(false);
+    expect(quotesMatch(quote, 'Not a copper. It would cost 10 GP.')).toBe(true);
+    expect(quotesMatch(quote, 'You owe nothing. The price would be 10 GP.')).toBe(true);
+  }
+  expect(quotesMatch(publicPrices([{ ...fee, kind: 'service' }]), claim)).toBe(true);
 });
