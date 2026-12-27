@@ -350,6 +350,9 @@ describe('running the table with the live provider prompts, offline', () => {
       expect(JSON.parse(answer.turn)).toHaveProperty('witnessed.result', actual);
     }
     expect(after('Somebody says you promised a boat. Is that part of our deal?')).toContain(
+      'only the disputed term',
+    );
+    expect(after('Somebody says you promised a boat. Is that part of our deal?')).toContain(
       'unverified claim',
     );
     expect(after('You promised to release him. Was that part of the deal?')).toContain(

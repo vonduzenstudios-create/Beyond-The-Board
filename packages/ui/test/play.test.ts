@@ -713,6 +713,8 @@ describe('the play view-model', () => {
       'Tobin, what if we promise to keep quiet? Could you let Bones go? This is still a question.',
       'Tobin, I’ll keep quiet if you free Bones. Do we have a deal?',
       "Tobin, I give you my word. We keep quiet and Bones mends your lock. You leave us in peace. That's my offer.",
+      'Tobin, you promised to let Bones go. Was that part of the deal?',
+      'Old Tobin, someone told me you promised Bones a room. Is that part of our agreement?',
       'Tobin, suppose Bones fixes the lock. Would you agree to let him go?',
       'Tobin, suppose Bones fixes the lock. Would you let him go?',
       "Tobin, I promise to keep quiet. I will try to fix the lock, but I can't guarantee it. Please let Bones go.",
@@ -725,6 +727,8 @@ describe('the play view-model', () => {
     }
     for (const text of [
       'Tobin and Bones, what would you agree to?',
+      'Tobin, you promised to let him go. I search Bones.',
+      'Tobin, you promised me a boat. Bones, was that part of the deal?',
       'Tobin, if I keep quiet, will you listen? Bones, what do you think?',
       'Tobin, I give you my word. I attack Bones.',
       'Tobin, what if I agree, Bones, would you be happy?',

@@ -1801,7 +1801,7 @@ export function narrationPrompt(context: NarrationContext): PromptParts {
               ? {
                   recordedOffer: exchangeWords,
                   delivery:
-                    'The question contains an unverified claim. Say yes only for a term actually supported by the recorded offer or witnessed result. Otherwise deny that this term was agreed. Do not say it was discussed. Do not name or invent a source. In one sentence, correct the player from the evidence and stop.',
+                    'The question contains an unverified claim. Check only the disputed term. If your recorded offer or witnessed result supports that term, confirm just that part. Otherwise deny that term alone. Do not imply it was discussed. Answer the question in character, first person, in at most twelve words. No other terms. No explanation or story about the source. Do not summarize the agreement.',
                 }
               : scope === 'next'
                 ? {

@@ -401,6 +401,14 @@ function anotherSpeaker(body: string, people: Target[]) {
 // A proposal may include several sentences and people. A name inside
 // the terms is not an addressee. Leave mixed actions on the usual path.
 function bargainSpeech(body: string) {
+  // A claim about this listener's promise may name its beneficiary.
+  if (
+    /^(?:(?:somebody|someone) (?:says|told me) )?you promised [^.!?,;:]+\. (?:is|was) (?:this|that|it) part of (?:the|our|that) (?:deal|bargain|agreement)\?$/.test(
+      body,
+    ) &&
+    !/\b(?:then|and (?:i|we)|but (?:i|we))\b/.test(body)
+  )
+    return true;
   if (!/\b(?:if|(?:my|our) offer|promise|trade|agree|in return|give you my word)\b/.test(body))
     return false;
   const lines = body
