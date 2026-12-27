@@ -488,6 +488,16 @@ export const SessionStateSchema = z.object({
   /** Highest adjudication id whose record was pruned; anything at or below it is over. */
   adjudicationWatermark: z.number().int().nonnegative(),
   chronicle: z.array(ChronicleEntrySchema),
+  /** Server-only form of address, independent of the rolling transcript and sheet name. */
+  introductions: z
+    .array(
+      z.object({
+        actorId: ContentIdSchema,
+        listenerId: ContentIdSchema,
+        name: z.string().min(1),
+      }),
+    )
+    .optional(),
   /** Saves from before the transcript existed start with an empty one. */
   transcript: z.array(TranscriptEntrySchema).default([]),
   timing: AdjudicationTimingSchema,

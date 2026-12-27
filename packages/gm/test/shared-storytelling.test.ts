@@ -86,6 +86,71 @@ async function talk(
 const MILLER = 'It was the miller who rang the bell, to warn us.';
 
 describe('shared storytelling: audience, character knowledge and world state (ADR 0027)', () => {
+  it('persists an explicit form of address per character and listener past the shared history limit', async () => {
+    const content = withRealGms();
+    const { t, provider } = playtest('aldric', content);
+    const start = createSaveFile(t.session);
+    const say = (actor: string, npc: string, text: string) =>
+      talk(t, provider, actor, npc, text, []);
+    await say('hero-1', 'keeper', 'Call me Ash.');
+    await say('hero-1', 'guard', 'My name is River.');
+    await say('hero-2', 'keeper', 'I go by Meadow.');
+    await say('hero-1', 'keeper', 'I changed my mind. Call me Finch instead.');
+    const expected = [
+      { actorId: 'hero-1', listenerId: 'guard', name: 'River' },
+      { actorId: 'hero-2', listenerId: 'keeper', name: 'Meadow' },
+      { actorId: 'hero-1', listenerId: 'keeper', name: 'Finch' },
+    ];
+    const old = JSON.parse(JSON.stringify(createSaveFile(t.session))) as ReturnType<
+      typeof createSaveFile
+    >;
+    delete old.state.introductions;
+    const migrated = restoreSession(old, content);
+    if (!migrated.ok) throw Error(migrated.problems.join('\n'));
+    expect(migrated.session.getState().introductions).toEqual(expected);
+    // Questions, reported names and private exchanges cannot update a public introduction.
+    const secret = await talk(
+      t,
+      provider,
+      'hero-1',
+      'keeper',
+      'Call me Winter. Who rang the bell?',
+      [tell('keeper', 'bell ringer', 'actor', true)],
+    );
+    expect(secret.narration.audience.kind).toBe('character');
+    await say('hero-1', 'keeper', 'Did I ask you to call me Rowan?');
+    await say('hero-1', 'keeper', 'The guard asked you to call me Reed.');
+    for (let i = 0; i < CHRONICLE_KEPT; i++) await say('hero-2', 'guard', 'How is the weather?');
+    const last = await say('hero-1', 'keeper', 'What name did I give you?');
+    expect(t.state.chronicle.some((e) => e.conversation?.said.includes('Finch'))).toBe(false);
+    expect(t.state.introductions).toEqual(expected);
+    expect(t.session.projectFor('player')).not.toHaveProperty('introductions');
+    expect(t.state.creatures['hero-1']?.name).toBe(start.state.creatures['hero-1']?.name);
+    expect(last.narration.playerStatements).toBeUndefined();
+    expect(last.narration.addressPlayerAs).toBe('Finch');
+    const restored = restoreSession(JSON.parse(JSON.stringify(createSaveFile(t.session))), content);
+    const fresh = restoreSession(start, content);
+    if (!restored.ok || !fresh.ok) throw Error('Save must restore');
+    fresh.session.replay({
+      issuer: { kind: 'system' },
+      commandId: 'replay',
+      at: 0,
+      events: t.session.getEventLog().slice(start.events.length),
+      ledgerChanges: [],
+    });
+    for (const session of [fresh.session, restored.session]) {
+      const state = session.getState();
+      expect(state.introductions).toEqual(expected);
+      const record = state.adjudications[last.id]!;
+      const recall = (actorId: string, id: string) =>
+        adjudicationContext(session.world, state, { ...record, actorId, targetIds: [id] }, 1, 'C')
+          .context.addressPlayerAs;
+      expect(recall('hero-1', 'keeper')).toBe('Finch');
+      expect(recall('hero-1', 'guard')).toBe('River');
+      expect(recall('hero-2', 'keeper')).toBe('Meadow');
+      expect(recall('hero-2', 'guard')).toBeUndefined();
+    }
+  });
   it('marks only omissions from this conversation at either memory limit', async () => {
     const { t, provider } = playtest('aldric', withRealGms());
     await talk(t, provider, 'hero-2', 'keeper', 'I promised you a map.', []);

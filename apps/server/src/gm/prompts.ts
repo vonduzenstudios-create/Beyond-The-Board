@@ -2232,7 +2232,8 @@ export function narrationPrompt(context: NarrationContext): PromptParts {
       // Only a complete history can establish absence.
       if (
         !turn.playerStatementsIncomplete &&
-        (promiseOnly || (nameAndPromiseQuestion(intent.text) && !statements?.length)) &&
+        (promiseOnly ||
+          (nameAndPromiseQuestion(intent.text) && !turn.addressPlayerAs && !statements?.length)) &&
         (!statements?.length ||
           statements.every((s) => onlyIntroduces(s) || !!personalStatement(s)))
       ) {
@@ -2311,7 +2312,9 @@ export function narrationPrompt(context: NarrationContext): PromptParts {
       // Do not repeat a superseded alias in the highlighted gift. Keep
       // playerStatements verbatim for context and for ambiguous corrections.
       const latest = introductions?.filter((s) => !personalStatement(s)).at(-1);
-      const currentIntroduction = latest && spokenName(latest);
+      const currentIntroduction = wantsName
+        ? (turn.addressPlayerAs ?? (latest && spokenName(latest)))
+        : undefined;
       const perspective =
         'currentIntroduction is the name you use for the player, never your own. Address the player as “you”. For a request to use a name, the perspective is “you asked me to call you …”. Answer only what was asked. No new obligation, scolding or advice.';
       const gifts =

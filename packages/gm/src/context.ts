@@ -459,6 +459,8 @@ export interface AdjudicationContext {
   readonly recent: readonly Exchange[];
   /** Player claims to this listener, never an independent source of world facts. */
   readonly playerStatements?: readonly string[];
+  /** The player's explicit introduction to this listener, never a name from the sheet. */
+  readonly addressPlayerAs?: string;
   /** Earlier statements may have fallen outside the retained history. */
   readonly playerStatementsIncomplete?: true;
   /**
@@ -612,6 +614,15 @@ export function conversationMemory(state: SessionState, current: AdjudicationRec
     ...(statements.length ? { playerStatements: statements } : {}),
     ...(incomplete ? { playerStatementsIncomplete: true as const } : {}),
   };
+}
+
+/** The name this particular player gave one listener. No sheet-name fallback. */
+export function playerAddress(state: SessionState, current: AdjudicationRecord) {
+  if (current.intentType !== 'talk' || current.targetIds.length !== 1) return {};
+  const entry = state.introductions?.find(
+    (x) => x.actorId === current.actorId && x.listenerId === current.targetIds[0],
+  );
+  return entry ? { addressPlayerAs: entry.name } : {};
 }
 
 /** The last turns of the party's conversation, from the chronicle and the records still kept. */
@@ -1743,6 +1754,7 @@ export function retrieveContext(
     },
     known: knownThings(world, state, actor.entityId),
     ...conversationMemory(state, record),
+    ...playerAddress(state, record),
     recent: recentConversation(world, state, record.id),
   };
   // Every declared value is in the context, so every one is in the basis (ADR 0024; R4 scopes it).
