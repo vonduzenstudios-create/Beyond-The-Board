@@ -1,3 +1,4 @@
+import { offerRequest } from '../offers';
 import { characterDefenses, creatureStatistics, templateBuild } from '@btb/content';
 import { TERMS } from '@btb/core';
 import type { RollInput } from '@btb/protocol';
@@ -65,7 +66,15 @@ export function resolveWith(
     !engine || !engine.ok
       ? true
       : failingPrecondition(world, state, [...engine.value, ...record.preconditions]) !== undefined;
-  if (failed || expiredCombatChoice(state, record)) {
+  const pricing =
+    world.adventure.offers?.length && interaction?.id.startsWith('terms-')
+      ? (offerRequest(world, state, record) ?? { quotes: [] })
+      : undefined;
+  if (
+    failed ||
+    expiredCombatChoice(state, record) ||
+    (pricing && pricing.interaction?.id !== interaction?.id)
+  ) {
     return [
       ...notAppliedEvents(
         record.id,
@@ -91,6 +100,7 @@ export function resolveWith(
           payload: {
             adjudicationId: record.id,
             interactionId: interaction.id,
+            ...(pricing?.after ? { offer: pricing.after(interaction.result) } : {}),
             result: interaction.result,
           },
           audience: { kind: 'server' },

@@ -1,3 +1,4 @@
+import { OfferRecordSchema } from './offers';
 import { PreparationSchema, CastingSchema, FamiliarSchema } from './extended';
 import { ExpendedResourcesSchema } from './shared';
 import { ContentIdSchema, PositionSchema, RngStateSchema, RuntimeIdSchema } from '@btb/core';
@@ -339,6 +340,7 @@ export const InteractionResolvedEventSchema = event(
   z.object({
     adjudicationId: AdjudicationIdSchema,
     interactionId: ContentIdSchema,
+    offer: OfferRecordSchema.optional(),
     result: z.enum(['success', 'failure']),
   }),
 );

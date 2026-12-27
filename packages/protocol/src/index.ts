@@ -7,3 +7,4 @@ export * from './commands';
 export * from './events';
 export * from './view';
 export * from './messages';
+export * from './offers';

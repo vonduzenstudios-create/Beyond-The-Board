@@ -245,6 +245,13 @@ export function loadContent(raw: RawContent): ContentLoadResult {
   }
   for (const adventure of adventures.values()) {
     checkAdventure(adventure, creatures, problems);
+    for (const offer of adventure.offers ?? []) {
+      if (offer.itemId && !items.has(offer.itemId))
+        problems.push({
+          path: 'adventures/' + adventure.id,
+          message: 'Unknown offer item "' + offer.itemId + '"',
+        });
+    }
     checkTemplateOrigins(adventure, privateAdventures, privateCreatures, problems);
   }
   for (const { id, message } of itemDefinitionProblems(items)) {
@@ -680,6 +687,7 @@ function checkDeclaredState(
 ): void {
   const path = `adventures/${adventure.id}`;
   const usesV2 =
+    !!adventure.offers?.length ||
     adventure.state.length > 0 ||
     adventure.objectives.length > 0 ||
     adventure.endings.length > 0 ||
@@ -799,6 +807,10 @@ function checkDeclaredState(
         if (who !== 'party' && !entityIds.has(who)) problem(`unknown creature "${who}"`);
         if (!regions.has(`${locationId}/${regionId}`))
           problem(`unknown region "${locationId}/${regionId}"`);
+      } else if ('offer-is' in leaf) {
+        const [id] = leaf['offer-is'];
+        if (!adventure.offers?.some((x) => x.id === id && x.scope === 'party'))
+          problem('expected a shared offer "' + id + '"');
       } else if ('objective-done' in leaf) {
         const id = leaf['objective-done'];
         if (!objectiveIds.has(id)) problem(`unknown objective "${id}"`);
@@ -845,6 +857,33 @@ function checkDeclaredState(
     );
   }
 
+  if (adventure.offers?.length) {
+    duplicates(
+      'offer',
+      adventure.offers.map((o) => o.id),
+    );
+    duplicates(
+      'offer label per NPC',
+      adventure.offers.map(
+        (o) => o.npc + ':' + o.label.toLowerCase().replaceAll('’', "'").replace(/\s+/g, ' '),
+      ),
+    );
+    for (const offer of adventure.offers) {
+      const where = 'offer "' + offer.id + '"';
+      if (
+        !npcIds.has(offer.npc) ||
+        !adventure.placements.some((p) => p.entityId === offer.npc && p.faction === 'neutral')
+      )
+        problems.push({ path, message: where + ' requires a neutral NPC' });
+      if (offer.availableWhen) check(where, offer.availableWhen);
+      if (offer.settleWhen) check(where, offer.settleWhen);
+    }
+    if (adventure.interactions.some((i) => i.id.startsWith('terms-')))
+      problems.push({
+        path,
+        message: 'Interaction IDs starting with terms- are reserved for offers.',
+      });
+  }
   const usesActor = adventure.interactions.some((interaction) =>
     [...interaction.success, ...interaction.failure].some(
       (consequence) =>

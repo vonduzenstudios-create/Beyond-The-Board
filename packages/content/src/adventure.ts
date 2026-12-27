@@ -1,3 +1,4 @@
+import { OfferSchema } from './offers';
 import { ContentIdSchema } from '@btb/core';
 import {
   AbilitySchema,
@@ -628,6 +629,8 @@ export const AdventureSchema = z.object({
   objectives: z.array(ObjectiveSchema).default([]),
   /** Version 2. Server-only until one is reached. */
   endings: z.array(EndingSchema).default([]),
+  /** Public offers only after the addressed NPC and availability conditions permit it. */
+  offers: z.array(OfferSchema).max(128).optional(),
   /** Version 2. Authored interactions (R3); everything but what happened is server-only. */
   interactions: z.array(InteractionSchema).default([]),
   /** Version 2. Planned fights (ADR 0035); server-only until one starts. */

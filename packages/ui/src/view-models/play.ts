@@ -1,4 +1,11 @@
 import {
+  discussesOffer,
+  matchOfferAction,
+  offerActionText,
+  type OfferView,
+  type OfferAction,
+} from '@btb/protocol';
+import {
   addressedListeners,
   isTacticQuestion,
   actionFollowUp,
@@ -711,6 +718,27 @@ export function suggestIntent(
     .toLowerCase()
     .replace(/^\/me\s+/, '')
     .trim();
+  if (!view.encounter && view.offers?.length) {
+    const listeners = new Set(
+      view.offers
+        .filter((quote) => {
+          const npc = view.creatures.find((c) => c.entityId === quote.npcId);
+          if (!npc) return false;
+          const full = npc.name.toLowerCase();
+          const addressed = [full, full.split(' ')[0]!].some(
+            (n) => lower.startsWith(n + ',') || lower.startsWith(n + ':'),
+          );
+          return (
+            matchOfferAction(quote, text, npc.name) ||
+            (addressed && discussesOffer(quote, text, npc.name))
+          );
+        })
+        .map((quote) => quote.npcId),
+    );
+    if (listeners.size === 1) return { intentType: 'talk', targetIds: [...listeners] };
+    if (listeners.size > 1)
+      return { intentType: 'talk', targetIds: partner && listeners.has(partner) ? [partner] : [] };
+  }
   const farewell = !view.encounter ? spokenFarewell(lower) : undefined;
   if (farewell) {
     const listeners = targetsIn(view).filter(
@@ -1005,6 +1033,7 @@ export interface PlayModel {
   readonly hostNow: () => number;
   readonly toggleTarget: (id: string) => void;
   readonly useDoor: (id: string, actor?: string, cross?: boolean) => void;
+  readonly chooseOffer: (quote: OfferView, action: OfferAction) => void;
   readonly declare: (target?: TargetChoice) => void;
   /** Clicking a foe on the board or in initiative completes a pending attack draft. */
   readonly attackFoe: (targetId: string) => void;
@@ -1449,6 +1478,25 @@ export function createPlayModel(deps: PlayDeps): PlayModel {
         }
       }
       deps.combat?.attack(targetId);
+    },
+    chooseOffer(quote, action) {
+      if (
+        blocked.value ||
+        actorId.value !== quote.actorId ||
+        view()?.encounter ||
+        !view()?.offers?.includes(quote)
+      )
+        return;
+      deps.submit({
+        type: 'DeclareIntent',
+        payload: {
+          actorId: quote.actorId,
+          intentType: 'talk',
+          targetIds: [quote.npcId],
+          text: offerActionText(quote, action),
+        },
+      });
+      partner.value = quote.npcId;
     },
     declare(target) {
       const text = draft.value.trim();

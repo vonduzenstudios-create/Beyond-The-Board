@@ -28,6 +28,7 @@ import {
   resultQuestion,
 } from './approach';
 import {
+  priceDirection,
   paymentScenario,
   settlementFollowUp,
   paymentHistoryOnly,
@@ -933,6 +934,50 @@ export function narrationPrompt(context: NarrationContext): PromptParts {
     ...turn
   } = context;
   const { combat } = turn.scene;
+  if (turn.pricing) {
+    const listener = turn.scene.creatures.find((c) => c.id === intent.targetIds[0]);
+    const speaker = listener && {
+      name: listener.name,
+      role: listener.publicRole,
+      voice: listener.speechStyle,
+      attitude: listener.attitude,
+    };
+    if (turn.pricing.amounts.length > 1) {
+      return {
+        instructions:
+          'Return only one sentence of direct speech in quotes, twelve words maximum. The customer asks for a price list. Introduce the figures in your own voice, then stop. The table will display them. No name, biography, gestures, figures, numbers, promises or other people.',
+        persona: stableJson({ tone }),
+        turn: stableJson({
+          speaker: listener?.name,
+          services: turn.pricing.amounts.map((row) => row.label),
+          request: turn.pricing.combined
+            ? 'The customer wants the combined amount. Introduce the breakdown and total.'
+            : 'The customer wants your terms. Introduce the list.',
+        }),
+      };
+    }
+    return {
+      instructions:
+        'Speak as the NPC in one short line of dialogue. Use the supplied price token verbatim inside your sentence. The game replaces it with the right amount and coin unit. The speaker personally sets these terms. Mention only yourself and the customer. Never invent other people, conditions, events or reasons. No currency words, numbers, stage directions, greetings or changes of subject. Use speech style for tone alone. Stop after the price sentence. Never repeat an amount suggested by the player. Respect scope. If canHaggle, the price remains open to negotiation. Improved or firm ends negotiation. Only accepted means agreed but outstanding. Settled means closed, no repeat payment. Never claim coins or goods moved. Never disclose rolls or limits.',
+      persona: stableJson({ tone }),
+      turn: stableJson({
+        speaker,
+        prices: turn.pricing.amounts.map(({ price: _price, ...row }) => ({
+          ...row,
+          direction: priceDirection(row, intent.text),
+        })),
+        player: turn.pricing.change
+          ? undefined
+          : intent.text.replace(
+              /\b\d[\d,.]*\s*(?:[gcsep]p|gold|silver|copper|platinum|electrum)\b/gi,
+              '[proposed amount]',
+            ),
+        result: turn.pricing.change ?? 'Discussion only. Nothing changed.',
+        required:
+          'Include the literal text "' + turn.pricing.amounts[0]!.token + '" in your one line.',
+      }),
+    };
+  }
   // A rules question is out of character. Stale action totals or an NPC's dialogue
   // from the chronicle must never become evidence about the current combat turn.
   const question = refereeQuestion(context);

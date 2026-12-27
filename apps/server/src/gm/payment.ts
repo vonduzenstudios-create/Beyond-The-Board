@@ -1,3 +1,36 @@
+import type { OfferView } from '@btb/protocol';
+
+/** A question can affect the reply, never the status of the obligation. */
+export function priceDirection(row: Pick<OfferView, 'status' | 'canHaggle'>, text: string) {
+  if (row.status === 'accepted')
+    return 'Confirm the agreed rate. Explicitly say settlement is still due. No payment or handover yet.';
+  if (row.status === 'settled')
+    return 'Confirm this account is closed at that amount. Nothing further is owed. Never describe a transfer.';
+  const quote = 'Quote only. Nobody agreed or owes anything. ';
+  if (/\b(?:decline|refuse|turn (?:it|that) down|no thanks)\b/i.test(text))
+    return (
+      quote +
+      'Respect the refusal. Acknowledge passing up the quoted rate. Do not suggest acceptance, returning or settlement.'
+    );
+  if (/\b(?:owe|owed|debt|due|have to pay|must i pay)\b/i.test(text))
+    return (
+      quote +
+      'Say explicitly that nothing is owed. Give only the prospective price if the player chooses to accept.'
+    );
+  if (/\b(?:if|suppose|hypothetically|would)\b/i.test(text))
+    return (
+      quote + 'Answer conditionally using only the supplied terms. No work or payment happened.'
+    );
+  if (row.status === 'improved')
+    return quote + 'Quote the better price and leave it open for acceptance.';
+  return (
+    quote +
+    (row.canHaggle
+      ? 'Quote your starting figure and invite bargaining. Do not call it final.'
+      : 'State your own fixed quote in first person. You alone set it.')
+  );
+}
+
 // Only classify how to discuss an existing offer. A conditional
 // premise is never a completed task, change of terms or settlement.
 export function paymentScenario(text: string) {

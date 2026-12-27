@@ -48,6 +48,9 @@ Rules that follow:
 
 ## 2. Manuscript requirements
 
+Start with the [adventure design brief](ADVENTURE_REQUIREMENTS.md). It includes a decision
+table, room and speaker cards and a playtest matrix for off-script choices.
+
 A GM, human or AI, should never have to invent a fact that changes an outcome. Before conversion,
 the manuscript must answer each item below. "Not applicable" and "the GM may decide; harmless" are
 valid answers; silence is not.
@@ -109,24 +112,25 @@ The first pilot review found each of these missing or contradictory. Check every
 
 ## 3. Converting the manuscript
 
-| Manuscript element                      | Structured content                                     | Status            |
-| --------------------------------------- | ------------------------------------------------------ | ----------------- |
-| Map sheet, grid, rooms                  | Location with `map.layout`, `regions`, `edges`         | Implemented       |
-| Read-aloud on first entry               | Room `description` plus conditional `lines`            | Implemented (R4b) |
-| Room GM advice                          | Room `gmNotes`, `searchFinds`                          | Implemented (R4b) |
-| Doors, furniture that changes, features | Objects with `state`, `stateDescriptions`, `mechanism` | Implemented       |
-| Hidden doors, clues                     | Secrets (`secret-door`, `lore`) with telltales         | Implemented       |
-| Things that can be carried              | Objects with `portable: true`                          | Implemented       |
-| "If X then Y" rules                     | Declared state, conditions, authored interactions      | R2 done; R3 next  |
-| NPC voice, motives, knowledge           | Placement `npc` with knowledge lists                   | Implemented (R4a) |
-| What an NPC carries at the start        | Object `keyHolders` (or custody later), `npc.carrying` | Implemented (R4a) |
-| A creature that looks like an object    | Placement `disguise`                                   | Implemented (R5)  |
-| Rescue or escort                        | `escort` consequence, placement `escort` settings      | Implemented (R6)  |
-| Quests, rewards, endings                | `objectives`, `endings`, custody of reward items       | Implemented (R2)  |
-| Handouts                                | `handouts/<id>.md`                                     | Implemented (R7)  |
-| One small fight, foes' stat blocks      | `encounters`, template `combat` block (ADR 0035)       | Implemented (S4)  |
-| Other stat block traits, big fights     | GM notes with provenance until phases 6 and 7          | Later             |
-| Timelines, deadlines                    | GM notes until the clock exists                        | Later             |
+| Manuscript element                       | Structured content                                     | Status             |
+| ---------------------------------------- | ------------------------------------------------------ | ------------------ |
+| Map sheet, grid, rooms                   | Location with `map.layout`, `regions`, `edges`         | Implemented        |
+| Read-aloud on first entry                | Room `description` plus conditional `lines`            | Implemented (R4b)  |
+| Room GM advice                           | Room `gmNotes`, `searchFinds`                          | Implemented (R4b)  |
+| Doors, furniture that changes, features  | Objects with `state`, `stateDescriptions`, `mechanism` | Implemented        |
+| Hidden doors, clues                      | Secrets (`secret-door`, `lore`) with telltales         | Implemented        |
+| Things that can be carried               | Objects with `portable: true`                          | Implemented        |
+| "If X then Y" rules                      | Declared state, conditions, authored interactions      | R2 done; R3 next   |
+| NPC voice, motives, knowledge            | Placement `npc` with knowledge lists                   | Implemented (R4a)  |
+| What an NPC carries at the start         | Object `keyHolders` (or custody later), `npc.carrying` | Implemented (R4a)  |
+| A creature that looks like an object     | Placement `disguise`                                   | Implemented (R5)   |
+| Rescue or escort                         | `escort` consequence, placement `escort` settings      | Implemented (R6)   |
+| Speaker prices, job terms and agreements | `offers`, `offer-is`                                   | Implemented (#232) |
+| Quests, rewards, endings                 | `objectives`, `endings`, custody of reward items       | Implemented (R2)   |
+| Handouts                                 | `handouts/<id>.md`                                     | Implemented (R7)   |
+| One small fight, foes' stat blocks       | `encounters`, template `combat` block (ADR 0035)       | Implemented (S4)   |
+| Other stat block traits, big fights      | GM notes with provenance until phases 6 and 7          | Later              |
+| Timelines, deadlines                     | GM notes until the clock exists                        | Later              |
 
 Files for one adventure (implemented in R7; only `adventure.json` is required, and a single
 `adventure.json` holding everything still loads):
@@ -781,8 +785,56 @@ the table and given to the narration; play goes on. List endings from most to le
 objective cannot wait on itself. Version 1's single `objective` still works and counts as an
 objective with the id `objective`; a file uses `objective` or `objectives`, not both.
 
-A reward is a portable object (a purse) moved by custody through an interaction whose condition
-includes "not yet paid" state. It can then be paid only once, whatever any model says.
+Existing portable rewards (such as a purse) still use custody through an interaction guarded
+by unpaid state. Keep one source of truth for each reward.
+
+### 4.10a Offers and prices
+
+In a version 2 `adventure.json`, give one row to each independently earned amount, item or
+service. The public label should be a short, distinct noun phrase. The terms explain what is
+included, what earns it and who must confirm it. Keep the amount here so a dialogue edit cannot
+change it. Reference catalog prices are unchanged.
+
+```json
+"offers": [
+  {
+    "id": "repair-fee", "npc": "keeper", "kind": "reward",
+    "label": "Pump repair", "terms": "Show the keeper that the pump runs.",
+    "amount": 15, "unit": "sp", "scope": "party",
+    "settleWhen": { "state-is": ["pump", "running"] },
+    "haggle": { "maxPercent": 15, "dc": 13 }
+  },
+  {
+    "id": "shield-sale", "npc": "keeper", "kind": "goods", "itemId": "shield",
+    "label": "Spare shield", "terms": "One used shield, as seen.",
+    "amount": 8, "unit": "gp", "scope": "character",
+    "availableWhen": { "offer-is": ["repair-fee", "settled"] }
+  }
+]
+```
+
+- The named neutral NPC pays a `reward` or charges for `goods` or a `service`. A `party` row
+  covers the whole group once. A `character` row is tracked separately for each hero.
+  Use positive whole `cp`, `sp`, `ep`, `gp` or `pp`. A catalog `itemId` is a reference only.
+- `availableWhen` gates the listing until acceptance. Omit it for a public listing. Anyone
+  eligible in the same room can see the entire public label and terms outside combat. Use
+  a gate for a secret commission. An accepted agreement stays on record even if the original
+  listing closes. `settleWhen` is checked at settlement. Omit it for immediate eligibility
+  after acceptance. Shared conditions can check exact `accepted` or `settled` status with
+  `offer-is`. To test for either use `any`.
+- Omit `haggle` for fixed terms. For a hesitant speaker specify both a DC (1–30, subject to
+  campaign difficulty) and a maximum change (1–100 percent). A deliberate attempt uses
+  Charisma (Persuasion), drawing on [SRD 5.2.1 Influence, p. 184](https://media.dndbeyond.com/compendium-images/srd/5.2/SRD_CC_v5.2.1.pdf#page=184).
+  **Homebrew** — one attempt per row and recipient. Success raises a reward or discounts a
+  price by the full percentage of the original, rounding the change down to copper. The
+  cap must allow at least 1 CP. Failure leaves the original price firm. For the repair above,
+  150 CP plus 22 CP gives 172 CP. The check alone never agrees or settles.
+- Use **Offers & prices** or address the speaker with “I haggle over Pump repair.”, “I accept
+  Pump repair at 172 CP.” and, after the work, “I settle Pump repair at 172 CP.” Other prices,
+  conditional statements and questions are discussion. To change the price, use the explicit
+  haggle action. No repeat bargaining or repeat settlement.
+- Settlement is a record. It does **not** move money, grant inventory, check a balance or
+  implement restocking. Currency transfers remain on the [roadmap](ROADMAP.md).
 
 ### 4.11 Provenance
 

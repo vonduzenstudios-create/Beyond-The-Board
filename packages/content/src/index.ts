@@ -10,6 +10,7 @@ export * from './origins';
 export * from './build';
 export * from './conditions';
 export * from './adventure';
+export * from './offers';
 export * from './bundle';
 export * from './module';
 export * from './world-pack';

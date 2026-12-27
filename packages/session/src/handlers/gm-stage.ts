@@ -1,3 +1,4 @@
+import { offerRequest } from '../offers';
 import { payTactic } from './tactical-ruling';
 import { guidedCheck, effectOn } from '../combat-tools';
 import { checkStakes } from '../adjudication/stakes';
@@ -733,6 +734,17 @@ export const commitCheck: CommandDefinition<'CommitCheck'> = {
     if (expiredCombatChoice(state, record))
       return accept(endEvent(state, record, 'stale', 'stale', at));
     const { interactionId } = command.payload;
+    const offer = offerRequest(world, state, record);
+    if (
+      offer &&
+      (!offer.interaction ||
+        interactionId !== offer.interaction.id ||
+        command.payload.check?.revealDc)
+    )
+      return reject(
+        'precondition-failed',
+        'Only the declared negotiation may request its authored check.',
+      );
     const proposed = command.payload.check;
     const fight = fightRulingProblem(
       state,
@@ -948,7 +960,8 @@ function commitInteraction(
   proposed: CheckSpec | undefined,
   at: number,
 ): HandlerOutcome {
-  const interaction = findInteraction(world, interactionId);
+  const terms = offerRequest(world, state, record)?.interaction;
+  const interaction = terms?.id === interactionId ? terms : findInteraction(world, interactionId);
   const misuse = interactionUseProblem(
     world,
     state,
@@ -1031,6 +1044,12 @@ export const resolveWithoutRoll: CommandDefinition<'ResolveWithoutRoll'> = {
     if (expiredCombatChoice(state, record))
       return accept(endEvent(state, record, 'stale', 'stale', at));
     const { consequences, purpose, interactionId } = command.payload;
+    const offer = offerRequest(world, state, record);
+    if (offer && (interactionId !== offer.interaction?.id || consequences.length > 0))
+      return reject(
+        'precondition-failed',
+        'Discussion cannot change an offer. Use only the declared agreement.',
+      );
     const fight = fightRulingProblem(state, [record.actorId], interactionId, consequences, record);
     if (fight) return fight;
     if (interactionId !== undefined) {
@@ -1073,7 +1092,8 @@ function resolveInteraction(
   purpose: ActionPurpose,
   at: number,
 ): HandlerOutcome {
-  const interaction = findInteraction(world, interactionId);
+  const terms = offerRequest(world, state, record)?.interaction;
+  const interaction = terms?.id === interactionId ? terms : findInteraction(world, interactionId);
   const misuse = interactionUseProblem(
     world,
     state,

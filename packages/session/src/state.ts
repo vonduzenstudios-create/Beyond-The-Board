@@ -1,5 +1,6 @@
 import { ContentIdSchema, PositionSchema, RngStateSchema, RuntimeIdSchema } from '@btb/core';
 import {
+  OfferRecordSchema,
   RestSchema,
   PreparationSchema,
   FamiliarSchema,
@@ -471,6 +472,7 @@ export const SessionStateSchema = z.object({
    * stays accomplished: its check is never rolled again.
    */
   interactionsSucceeded: z.array(ContentIdSchema).default([]),
+  offers: z.array(OfferRecordSchema).optional(),
   /** Knowledge per holder: `party` and `character:<id>` (audit F8). */
   knowledge: z.record(z.string(), KnowledgeRecordSchema),
   /** Presence revision per `locationId/regionId`, bumped when a creature enters or leaves. */
