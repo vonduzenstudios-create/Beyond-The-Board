@@ -890,3 +890,18 @@ the table, a private discovery to its player only, miniatures and disguises),
 any private text, picking an adventure, refusing an unknown one or one the server cannot host
 with the game kept, the build guard's matching) and `packages/ui/test/adventure.test.ts`
 (handout notices, the card's template, paragraphs).
+
+### Authored agreements (#232)
+
+The owner authorized optional bargaining with an author-set limit and DC. The module owns
+the original monetary terms, separately from catalog costs and spoken text. Each component
+belongs to one speaker and a party or an individual. The session derives a scoped interaction
+from a current, explicit player declaration, validates at resolution, and journals the effective
+terms with the outcome. The `terms-` interaction prefix is reserved in modules using offers.
+The player view and speaker receive only currently public terms. Author limits and condition
+expressions remain server-side. Existing DC visibility and campaign difficulty apply.
+
+The percentage, single attempt and rounding policy are homebrew. See
+[the authoring example](../ADVENTURE_AUTHORING.md#410a-offers-and-prices). Acceptance and
+settlement are separate commands. Settlement records fulfillment without a currency or
+inventory transfer. Legacy adventures and saves can omit all of these fields.

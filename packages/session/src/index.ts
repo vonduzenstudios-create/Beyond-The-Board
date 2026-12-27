@@ -145,3 +145,4 @@ export {
   visiblePossessions,
   witnessedHandovers,
 } from './possessions';
+export { offersFor, offerRequest } from './offers';

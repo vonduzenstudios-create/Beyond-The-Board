@@ -1,3 +1,4 @@
+import { offersFor } from './offers';
 import { campFor } from './handlers/rest';
 import { companionFor } from './handlers/familiar';
 import { extendedBook } from './handlers/extended';
@@ -92,6 +93,11 @@ export function projectForPlayer(
   const player = state.players[playerId];
   if (!player) throw new Error(`Unknown player "${playerId}"`);
   const locationId = focusLocationId(world, state, player);
+  const offers = player.characterIds.flatMap((id) =>
+    state.creatures[id]?.controlledBy === playerId && state.creatures[id]?.locationId === locationId
+      ? offersFor(world, state, id)
+      : [],
+  );
   const location = requireLocation(world, locationId);
   const settings = effectiveSettings(world, state);
   const placements = new Map(
@@ -305,6 +311,7 @@ export function projectForPlayer(
         optional: objective.optional,
         complete: state.objectivesCompleted.includes(objective.id),
       })),
+    ...(offers.length ? { offers } : {}),
     adventureState: world.adventure.state
       .filter((variable) => variable.visibility === 'party')
       .map((variable) => ({

@@ -36,6 +36,7 @@ export type Condition =
       };
     }
   /** The objective has been recorded as complete. */
+  | { readonly 'offer-is': readonly [string, 'accepted' | 'settled'] }
   | { readonly 'objective-done': string };
 
 export const ConditionSchema: z.ZodType<Condition> = z.lazy(() =>
@@ -57,6 +58,7 @@ export const ConditionSchema: z.ZodType<Condition> = z.lazy(() =>
         regionId: ContentIdSchema,
       }),
     }),
+    z.strictObject({ 'offer-is': z.tuple([ContentIdSchema, z.enum(['accepted', 'settled'])]) }),
     z.strictObject({ 'objective-done': ContentIdSchema }),
   ]),
 );

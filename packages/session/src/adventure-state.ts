@@ -95,6 +95,12 @@ export function conditionHolds(
       return creature.locationId === locationId && regionIdsOf(world, creature).includes(regionId);
     });
   }
+  if ('offer-is' in condition) {
+    const [id, phase] = condition['offer-is'];
+    return (
+      state.offers?.some((o) => o.offerId === id && !o.characterId && o.status === phase) ?? false
+    );
+  }
   return state.objectivesCompleted.includes(condition['objective-done']);
 }
 

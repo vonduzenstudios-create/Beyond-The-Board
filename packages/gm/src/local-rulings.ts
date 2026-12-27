@@ -1,3 +1,4 @@
+import { offerRequest } from '@btb/session';
 import { lastPublicAction, witnessedConversation } from './recent-result';
 import { proposedMethod } from './context';
 import type { Interaction, InteractiveObject } from '@btb/content';
@@ -953,6 +954,13 @@ export function localRuling(
   record: AdjudicationRecord,
 ): LocalRuling | undefined {
   if (record.combatChoice) return undefined;
+  const offer = offerRequest(world, state, record);
+  if (offer?.interaction) return authoredRuling(state, offer.interaction);
+  if (offer)
+    return {
+      rule: 'result-question',
+      decision: { kind: 'resolve_without_roll', purpose: 'question', consequences: [] },
+    };
   const actor = state.creatures[record.actorId];
   if (!actor) return undefined;
   const text = lower(`${record.text} ${record.clarification?.answer ?? ''}`);

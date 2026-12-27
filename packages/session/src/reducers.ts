@@ -1096,12 +1096,19 @@ export function applyEvent(state: SessionState, event: GameEvent): SessionState 
     case 'EndingReached':
       return state.endingId === null ? { ...next, endingId: event.payload.endingId } : next;
     case 'InteractionResolved': {
-      const { adjudicationId, interactionId, result } = event.payload;
+      const { adjudicationId, interactionId, result, offer } = event.payload;
       const recorded = updateRecord(next, adjudicationId, (record) => ({
         ...record,
         interactionId,
         interactionResult: result,
       }));
+      if (offer) {
+        const others =
+          state.offers?.filter(
+            (o) => o.offerId !== offer.offerId || o.characterId !== offer.characterId,
+          ) ?? [];
+        return { ...recorded, offers: [...others, offer] };
+      }
       if (result !== 'success' || state.interactionsSucceeded.includes(interactionId)) {
         return recorded;
       }

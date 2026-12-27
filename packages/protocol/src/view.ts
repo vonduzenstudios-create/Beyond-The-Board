@@ -1,3 +1,4 @@
+import { OfferViewSchema } from './offers';
 import { ContentIdSchema, FigureSchema, PositionSchema, RuntimeIdSchema } from '@btb/core';
 import {
   AbilitySchema,
@@ -346,6 +347,7 @@ export const PlayerViewSchema = z.object({
       .array(z.object({ from: ContentIdSchema, via: ContentIdSchema, label: z.string() }))
       .optional(),
   }),
+  offers: z.array(OfferViewSchema).optional(),
   creatures: z.array(CreatureViewSchema),
   objects: z.array(ObjectViewSchema),
   /** The party's objectives, in authored order (ADR 0024). GM-only objectives are left out. */

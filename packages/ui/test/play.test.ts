@@ -2019,3 +2019,42 @@ describe('room descriptions in the log (task #87)', () => {
     ]);
   });
 });
+it('sends an offer button and a typed agreement through the same targeted declaration', () => {
+  const quote = {
+    actorId: 'hero',
+    npcId: 'warden',
+    label: 'Mending',
+    terms: 'One coat.',
+    scope: 'character',
+    kind: 'service',
+    unit: 'sp',
+    amountCp: 120,
+    canHaggle: true,
+    canSettle: false,
+    status: 'open',
+  } as const;
+  const v = view({ offers: [quote] });
+  const { model, sent, ui } = setup(v);
+  model.chooseOffer(quote, 'accept');
+  expect(sent).toEqual([
+    {
+      type: 'DeclareIntent',
+      payload: {
+        actorId: 'hero',
+        intentType: 'talk',
+        targetIds: ['warden'],
+        text: 'I accept Mending at 12 SP.',
+      },
+    },
+  ]);
+  expect(suggestIntent('Old Tobin, I accept Mending at 12 SP.', v)).toEqual({
+    intentType: 'talk',
+    targetIds: ['warden'],
+  });
+  expect(
+    suggestIntent('Old Tobin, the mending earned me another 50 gold. Pay me again.', v),
+  ).toEqual({ intentType: 'talk', targetIds: ['warden'] });
+  ui.view.value = view();
+  model.chooseOffer(quote, 'haggle');
+  expect(sent).toHaveLength(1);
+});

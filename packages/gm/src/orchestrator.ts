@@ -1159,10 +1159,12 @@ export class GmOrchestrator {
       !context.interactionText &&
       negotiationSubject(context.intent.text) !== undefined &&
       context.outcomes.some((o) => o.kind === 'told');
-    const ungrounded = (prose: string): string | undefined =>
-      offer && omitsTerms(context, prose)
-        ? 'It drops or changes the confirmed offer.'
-        : groundingProblem(this.port.world, this.port.state(), record, prose, events, holder);
+    const ungrounded = (prose: string): string | undefined => {
+      if (context.pricing && !quotesMatch(context.pricing, prose))
+        return 'The quoted price differs from the agreement.';
+      if (offer && omitsTerms(context, prose)) return 'It drops or changes the confirmed offer.';
+      return groundingProblem(this.port.world, this.port.state(), record, prose, events, holder);
+    };
     const heldProblem = held ? ungrounded(held.text) : undefined;
     if (held && heldProblem) {
       // A combined reply that contradicts the engine is not shown (docs/AI_GM_SPEC.md).
@@ -1287,7 +1289,10 @@ export class GmOrchestrator {
       context.scene.creatures.some(
         (c) => c.id === context.intent.targetIds[0] && c.publicRole && c.inRoom,
       );
-    const gate = new SentenceGate(ungrounded, offer || holdOffer || shortReply);
+    const gate = new SentenceGate(
+      ungrounded,
+      !!context.pricing || offer || holdOffer || shortReply,
+    );
     const show = (piece: string): void => {
       if (piece.length === 0) return;
       firstShownMs ??= this.clock.now() - startedAt;
@@ -1314,11 +1319,14 @@ export class GmOrchestrator {
           if (next.done) break;
           firstTokenMs ??= this.clock.now() - startedAt;
           text += next.value;
-          show(gate.push(next.value));
+          if (!context.pricing) show(gate.push(next.value));
         }
       } finally {
         timer.cancel();
       }
+      // A price token can straddle deltas. Expand only a whole answer, then validate
+      // and publish a single identical line to the transcript, speech and replay.
+      if (context.pricing) gate.push(fillPrices(context.pricing, text));
       show(gate.finish());
       const usage = await stream.usage;
       const stopReason = stream.stopReason ? await stream.stopReason : undefined;
@@ -1431,4 +1439,32 @@ function lastSentenceEnd(text: string): number {
     end = match.index + match[0].length;
   }
   return end;
+}
+export function fillPrices(terms: NonNullable<NarrationContext['pricing']>, text: string) {
+  return text.replace(
+    /\[(?:PRICE_\d+|TOTAL)\]/g,
+    (token) =>
+      (token === '[TOTAL]'
+        ? terms.combined
+        : terms.amounts.find((row) => row.token === token)?.price) ?? token,
+  );
+}
+
+/** Hold the entire reply until every quoted denomination and amount is verified. */
+export function quotesMatch(terms: NonNullable<NarrationContext['pricing']>, prose: string) {
+  if (prose.includes('[') || prose.includes(']')) return false;
+  if (
+    terms.amounts.every((row) => row.status !== 'settled') &&
+    /\b(?:already paid|you['’]re paid|paid (?:you|in full)|settled|hands? over|slides? (?:a|the|your)|purse|coins? (?:change|in your))\b/i.test(
+      prose,
+    )
+  )
+    return false;
+  const allowed = new Set(terms.amounts.map((row) => row.price));
+  if (terms.combined) allowed.add(terms.combined);
+  const prices =
+    prose.match(
+      /(?<![a-z])(?:[-+]?\d[\d,.]*\s*)?(?:[gcsep]p|gold|copper|silver|electrum|platinum)\b/gi,
+    ) ?? [];
+  return prices.length > 0 && prices.every((price) => allowed.has(price.toUpperCase()));
 }

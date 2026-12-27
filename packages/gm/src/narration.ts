@@ -1,3 +1,6 @@
+import { offerRequest } from '@btb/session';
+import { offerPrice, type OfferView } from '@btb/protocol';
+import { formatCost } from '@btb/rules';
 import { lastPublicAction, witnessedConversation } from './recent-result';
 import type { CombatSpell, GameEvent, Holder } from '@btb/protocol';
 import {
@@ -252,6 +255,8 @@ export interface NarrationContext {
    * its requirements and its unrealized outcomes never reach narration.
    */
   readonly interactionText?: string;
+  /** Only the addressed speaker's public terms, after any validated change. */
+  readonly pricing?: ReturnType<typeof publicPrices>;
   readonly lastPublicAction?: string;
   /** Exact, public result of an earlier exchange with this listener. */
   readonly witnessed?: { said: string; result: string };
@@ -337,6 +342,36 @@ function regionName(world: SessionWorld, locationId: string, regionId: string): 
   return regions.find((region) => region.id === regionId)?.name ?? regionId;
 }
 
+export function publicPrices(quotes: OfferView[], change?: string) {
+  const first = quotes[0]!;
+  const together =
+    quotes.length > 1 &&
+    quotes.every(
+      (q) =>
+        q.scope === first.scope &&
+        (q.kind === 'reward') === (first.kind === 'reward') &&
+        q.status !== 'settled',
+    );
+  const amounts = quotes.map(
+    ({ label, terms, kind, scope, status, canHaggle, canSettle, ...rest }, i) => ({
+      token: '[PRICE_' + (i + 1) + ']',
+      label,
+      terms,
+      kind,
+      scope,
+      status,
+      canHaggle,
+      canSettle,
+      price: offerPrice(rest),
+    }),
+  );
+  return {
+    amounts,
+    ...(change ? { change } : {}),
+    ...(together ? { combined: formatCost(quotes.reduce((sum, q) => sum + q.amountCp, 0)) } : {}),
+  };
+}
+
 export function narrationContext(
   world: SessionWorld,
   state: SessionState,
@@ -375,6 +410,8 @@ export function narrationContext(
   const objectivesCompleted: string[] = [];
   let adventureEnding: string | null = null;
   let interactionText: string | undefined;
+  const terms = record.status === 'resolved' ? offerRequest(world, state, record) : undefined;
+  let pricing = terms ? publicPrices(terms.quotes) : undefined;
   let unapplied = 0;
   const repeats: string[] = [];
   let ending: NarrationContext['ending'] = {
@@ -516,6 +553,19 @@ export function narrationContext(
           (candidate) => candidate.id === event.payload.interactionId,
         );
         interactionText = interaction?.text[event.payload.result];
+        const receipt = event.payload.offer;
+        if (receipt) {
+          const current = terms?.quotes.find((q) => q.label === receipt.label);
+          if (current) pricing = publicPrices([current], receipt.status);
+          interactionText =
+            receipt.label +
+            ' · ' +
+            offerPrice(receipt) +
+            ' · ' +
+            receipt.status +
+            '. ' +
+            receipt.terms;
+        }
         break;
       }
       case 'EscortStarted':
@@ -865,6 +915,7 @@ export function narrationContext(
       ? { openObjectives }
       : {}),
     adventureEnding,
+    ...(pricing ? { pricing } : {}),
     ...(interactionText !== undefined ? { interactionText } : {}),
     ...(record.intentType === 'improvise' &&
     !record.targetIds.length &&
@@ -1094,6 +1145,9 @@ export function deterministicSummary(context: NarrationContext): string {
   // The roll itself is shown once, by the table's transcript, before this text.
   if (context.interactionText !== undefined) {
     lines.push(context.interactionText);
+  } else if (context.pricing) {
+    for (const row of context.pricing.amounts)
+      lines.push(row.label + ' · ' + row.price + ' · ' + row.status + '. ' + row.terms);
   } else if (context.check && context.roll && !context.adventureEnding) {
     // A proposed check's prose can predict effects the roll never produced.
     // At the close, read only the authored result, applied outcomes and ending.

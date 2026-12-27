@@ -933,6 +933,54 @@ export function narrationPrompt(context: NarrationContext): PromptParts {
     ...turn
   } = context;
   const { combat } = turn.scene;
+  if (turn.pricing) {
+    const listener = turn.scene.creatures.find((c) => c.id === intent.targetIds[0]);
+    const instruction = turn.pricing.amounts.map((row) => {
+      switch (row.status) {
+        case 'accepted':
+          return 'Confirm the agreed rate. Explicitly say settlement is still due. No payment or handover yet.';
+        case 'settled':
+          return 'Confirm this account is closed at that amount. Nothing further is owed. Never describe a transfer.';
+        case 'improved':
+          return 'Quote the better price and leave it open for acceptance. No deal yet.';
+        case 'firm':
+          return 'The price stays unchanged. Leave it open for acceptance.';
+        case 'open':
+          return row.canHaggle
+            ? 'Quote your starting figure and invite bargaining. Do not call it final.'
+            : 'State your own fixed quote in first person. You alone set it.';
+      }
+    });
+    return {
+      instructions:
+        'Speak as the NPC in one short line of dialogue. Use the supplied price token verbatim inside your sentence. The game replaces it with the right amount and coin unit. The speaker personally sets these terms. Mention only yourself and the customer. Never invent other people, conditions, events or reasons. No currency words, numbers, stage directions, greetings or changes of subject. Use speech style for tone alone. Stop after the price sentence. Never repeat an amount suggested by the player. Use [TOTAL] only if provided and asked for the sum. Respect scope. If canHaggle, the price remains open to negotiation. Improved or firm ends negotiation. Only accepted means agreed but outstanding. Settled means closed, no repeat payment. Never claim coins or goods moved. Never disclose rolls or limits.',
+      persona: stableJson({ tone }),
+      turn: stableJson({
+        speaker: listener && {
+          name: listener.name,
+          role: listener.publicRole,
+          voice: listener.speechStyle,
+          attitude: listener.attitude,
+        },
+        prices: turn.pricing.amounts.map(({ price: _price, ...row }, i) => ({
+          ...row,
+          direction: instruction[i],
+        })),
+        ...(turn.pricing.combined ? { combined: '[TOTAL]' } : {}),
+        player: turn.pricing.change
+          ? undefined
+          : intent.text.replace(
+              /\b\d[\d,.]*\s*(?:[gcsep]p|gold|silver|copper|platinum|electrum)\b/gi,
+              '[proposed amount]',
+            ),
+        result: turn.pricing.change ?? 'Discussion only. Nothing changed.',
+        required:
+          turn.pricing.amounts.length === 1
+            ? 'Include the literal text "' + turn.pricing.amounts[0]!.token + '" in your one line.'
+            : 'Copy the relevant price tokens.',
+      }),
+    };
+  }
   // A rules question is out of character. Stale action totals or an NPC's dialogue
   // from the chronicle must never become evidence about the current combat turn.
   const question = refereeQuestion(context);

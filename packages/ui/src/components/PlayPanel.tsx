@@ -1,7 +1,7 @@
 import { TERMS } from '@btb/core';
 import type { IntentType } from '@btb/rules';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
-import type { AdventureChoice } from '@btb/protocol';
+import { offerPrice, type AdventureChoice } from '@btb/protocol';
 import type { HandoutReader } from '../view-models/adventure';
 import { signed, type CharacterSheet } from '../view-models/character';
 import type { CombatModel } from '../view-models/combat';
@@ -52,6 +52,7 @@ export function PlayPanel({
 }: PlayPanelProps) {
   const view = ui.view.value;
   if (!view?.gameMasterId) return null;
+  const offers = view.offers?.filter((o) => o.actorId === play.actorId.value);
   const nearby = objectsHere(view, play.actorId.value);
   const stairs = view.location.stairs?.find(
     (s) =>
@@ -139,6 +140,71 @@ export function PlayPanel({
             </button>
           )}
         </div>
+      )}
+      {!view.encounter && !!offers?.length && (
+        <details class="play__goals play__offers">
+          <summary>Offers &amp; prices ({offers.length})</summary>
+          {offers.map((quote) => {
+            const name = view.creatures.find((c) => c.entityId === quote.npcId)?.name;
+            const done = quote.status === 'settled';
+            const accepted = quote.status === 'accepted';
+            const status = done
+              ? 'Settled'
+              : accepted
+                ? quote.canSettle
+                  ? 'Ready to settle'
+                  : 'Agreed · conditions pending'
+                : quote.canHaggle
+                  ? 'Negotiable'
+                  : quote.status === 'improved'
+                    ? 'Negotiated'
+                    : 'Fixed';
+            return (
+              <section class="play__objective" key={quote.npcId + ':' + quote.label}>
+                <span class="play__label">
+                  {name} · {quote.scope === 'party' ? 'Party' : 'Individual'} · {status}
+                </span>
+                <strong>
+                  {quote.label} · {quote.kind === 'reward' ? 'Reward' : 'Cost'} {offerPrice(quote)}
+                </strong>
+                <div>{quote.terms}</div>
+                <div class="play__door">
+                  {quote.canHaggle && (
+                    <button
+                      type="button"
+                      class="button button--small"
+                      disabled={!!play.blocked.value}
+                      onClick={() => play.chooseOffer(quote, 'haggle')}
+                    >
+                      Haggle once
+                    </button>
+                  )}
+                  {!done && !accepted && (
+                    <button
+                      type="button"
+                      class="button button--small"
+                      disabled={!!play.blocked.value}
+                      onClick={() => play.chooseOffer(quote, 'accept')}
+                    >
+                      Accept {offerPrice(quote)}
+                    </button>
+                  )}
+                  {quote.canSettle && (
+                    <button
+                      type="button"
+                      class="button button--small"
+                      disabled={!!play.blocked.value}
+                      onClick={() => play.chooseOffer(quote, 'settle')}
+                    >
+                      Settle {offerPrice(quote)}
+                    </button>
+                  )}
+                </div>
+              </section>
+            );
+          })}
+          <small>Settlement records the agreement only. Coins and items stay in place.</small>
+        </details>
       )}
       {!view.encounter && (
         <details class="play__goals">
