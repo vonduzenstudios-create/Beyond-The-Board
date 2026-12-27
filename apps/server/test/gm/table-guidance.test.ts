@@ -49,8 +49,36 @@ describe('running the table with the live provider prompts, offline', () => {
       known: [{ fromListener: true as const, title: 'Porter', text: terms }],
     };
     const answer = narrationPrompt(heard);
+    const opening = narrationPrompt({
+      ...heard,
+      intent: { ...heard.intent, text: 'What are you afraid of? What would make you feel safe?' },
+      outcomes: [
+        { kind: 'told', name: 'Porter', text: 'The watch will come.', private: false },
+        { kind: 'told', name: 'Porter', text: terms, private: false },
+      ],
+    });
+    expect(JSON.parse(opening.turn)).toHaveProperty('confirmed.1.text', terms);
+    expect(opening.turn).not.toContain(narration.actor.name);
+    expect(opening.turn).not.toContain('"scene"');
+    expect(opening.instructions).toContain('worries');
+    expect(JSON.parse(answer.turn)).toHaveProperty('askedOfSpeaker', 'open the gate');
+    const question = (text: string) =>
+      JSON.parse(narrationPrompt({ ...heard, intent: { ...heard.intent, text } }).turn) as unknown;
+    expect(
+      question(
+        'Porter, suppose someone patched the lock. Would you release the scribe and go home?',
+      ),
+    ).toHaveProperty('askedOfSpeaker', 'release the scribe and go home');
+    expect(
+      question('What if I promise you something else? Could we trade that for the key?'),
+    ).not.toHaveProperty('askedOfSpeaker');
     expect(answer.instructions).toContain('third parties');
     expect(answer.turn).toContain(terms);
+    const split = narrationPrompt({
+      ...heard,
+      known: [{ fromListener: true, title: 'Porter', text: 'I worry about the weather. ' + terms }],
+    });
+    expect(JSON.parse(split.turn)).toHaveProperty('exchangeWords', [terms]);
     expect(answer.turn).not.toContain(narration.actor.name);
     expect(
       narrationPrompt({
@@ -91,6 +119,16 @@ describe('running the table with the live provider prompts, offline', () => {
       interactionId: 'assure',
     });
     expect(JSON.parse(uncertain.turn)).toHaveProperty('authoredActions.assurance');
+    const firm = rulingPrompt('adjudication', {
+      ...context,
+      intent: {
+        ...context.intent,
+        text: 'I give my word. The scribe will mend the gate and we will keep quiet. In return you let us go.',
+      },
+      scene: { ...context.scene, interactions: [offer, persuasion] },
+    });
+    expect(JSON.parse(firm.turn)).not.toHaveProperty('authoredActions.assurance');
+    expect(JSON.parse(firm.turn)).toHaveProperty('authoredActions.exchange');
   });
 
   it('uses a witnessed outcome from this pair instead of unconfirmed dialogue', async () => {
@@ -100,6 +138,7 @@ describe('running the table with the live provider prompts, offline', () => {
       'Here is my offer. I will stay quiet if you free the scribe.',
       'porter',
     );
+    const information = await ask(t, 'Where is the tower?', 'porter');
     const question = await ask(
       t,
       'What did you agree to do, and what have you done so far?',
@@ -140,6 +179,46 @@ describe('running the table with the live provider prompts, offline', () => {
       },
     };
     const recall = (s: typeof t.state = state) => narrationContext(world, s, current, []);
+    const infoId = information.narration.adjudicationId;
+    const infoRecord = t.state.adjudications[infoId]!;
+    const info = t.state.chronicle.find((e) => e.adjudicationId === infoId)!;
+    const intervening = narrationContext(
+      {
+        ...world,
+        adventure: {
+          ...world.adventure,
+          interactions: [
+            ...world.adventure.interactions,
+            {
+              ...world.adventure.interactions[0]!,
+              id: 'directions',
+              text: { success: 'It is north.' },
+              success: [
+                {
+                  category: 'tell',
+                  npcId: 'porter',
+                  topic: 'tower',
+                  knownBy: 'party',
+                  private: false,
+                },
+              ],
+            },
+          ],
+        },
+      },
+      {
+        ...state,
+        interactionsSucceeded: ['bargain', 'directions'],
+        chronicle: [entry, { ...info, text: 'It is north.' }],
+        adjudications: {
+          ...state.adjudications,
+          [infoId]: { ...infoRecord, interactionId: 'directions' },
+        },
+      },
+      current,
+      [],
+    );
+    expect(intervening.witnessed).toEqual({ said: prior.text, result });
     // The live narrator can paraphrase a successful check. The outcome
     // comes from the resolved interaction, never the paraphrase or check label.
     const rolledWorld = {

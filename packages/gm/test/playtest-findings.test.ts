@@ -468,6 +468,9 @@ describe('asking a present witness about a tactic', () => {
     });
   });
   it.each([
+    'If you know, will you tell me who was there?',
+    'If I bring the map, could you show me the house?',
+    'If I ask nicely, could you explain the offer?',
     'Suppose we agree. Would you open the gate? I sign the contract.',
     'If you let him go, I promise to pay you.',
     'I agree. Will you let him go?',

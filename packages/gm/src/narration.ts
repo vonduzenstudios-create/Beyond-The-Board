@@ -355,6 +355,9 @@ function witnessedConversation(
       continue;
     const record = state.adjudications[entry.adjudicationId];
     if (!record?.interactionId) continue;
+    const action = world.adventure.interactions.find((a) => a.id === record.interactionId);
+    // Directions or testimony from this NPC do not supersede a bargain.
+    if (!action || !action.success.some((effect) => effect.category === 'set-state')) continue;
     if (
       record.actorId !== current.actorId ||
       record.targetIds.length !== 1 ||
@@ -366,14 +369,7 @@ function witnessedConversation(
       !interactionSucceeded(state, record.interactionId)
     )
       return;
-    const action = world.adventure.interactions.find((a) => a.id === record.interactionId);
-    if (
-      !action ||
-      !('npc' in action.on) ||
-      action.on.npc !== listener ||
-      action.purpose !== 'converse' ||
-      !action.success.some((effect) => effect.category === 'set-state')
-    )
+    if (!('npc' in action.on) || action.on.npc !== listener || action.purpose !== 'converse')
       return;
     const result = action.text.success;
     if (!result) return;

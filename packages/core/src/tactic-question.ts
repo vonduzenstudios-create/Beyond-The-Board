@@ -92,6 +92,13 @@ export function isBargainQuestion(body: string): boolean {
     )
   )
     return false;
+  // Asking for information may require a real disclosure or a check.
+  if (
+    /\b(?:will|can|would|could|do) you (?:please )?(?:tell|show|explain|describe|remember|know|recall|reveal|say|think|point|teach)\b/.test(
+      line,
+    )
+  )
+    return false;
   // Require a question about the other side. No unexamined trailing clauses.
   return /^(?:(?:what )?if|suppose|supposing) [^.!?;:]+(?:[,?.] *| )(?:(?:would|will|could|can) (?:you|that|we)|is that|do you)\b[^.!?;:]*\?$/.test(
     line,
