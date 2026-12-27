@@ -44,6 +44,8 @@ it('projects prices and totals from units, with no server keys or actor ids', ()
 it('checks every amount before releasing a complete quote', () => {
   const prices = publicPrices([fee]);
   expect(quotesMatch(prices, '10 GP')).toBe(true);
+  expect(quotesMatch(prices, "Whether you're paid today depends on the job. 10 GP.")).toBe(true);
+  expect(quotesMatch(prices, "You're paid 10 GP.")).toBe(false);
   for (const input of [
     '',
     '10 SP',

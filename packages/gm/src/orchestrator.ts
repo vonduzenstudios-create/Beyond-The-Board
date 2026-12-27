@@ -1456,7 +1456,7 @@ export function quotesMatch(terms: NonNullable<NarrationContext['pricing']>, pro
   if (
     terms.amounts.every((row) => row.status !== 'settled') &&
     /\b(?:already paid|you['’]re paid|paid (?:you|in full)|settled|hands? over|slides? (?:a|the|your)|purse|coins? (?:change|in your))\b/i.test(
-      prose,
+      prose.replace(/\b(?:whether|when|if) you['’]re paid\b/gi, ''),
     )
   )
     return false;
