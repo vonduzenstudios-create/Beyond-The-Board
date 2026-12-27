@@ -104,6 +104,41 @@ describe('running the table with the live provider prompts, offline', () => {
       ) as unknown;
     expect(instructions('porter')).toHaveProperty('authoredActions.exchange');
     expect(instructions('another')).not.toHaveProperty('authoredActions.exchange');
+    const demonstrate = (text: string, on = 'porter', done = false) => {
+      const p = rulingPrompt('adjudication', {
+        ...context,
+        intent: { ...context.intent, text },
+        scene: {
+          ...context.scene,
+          interactions: [
+            {
+              ...offer,
+              label: 'Have June show the courier how the bell works',
+              id: 'witness-proof',
+              on,
+              done,
+            },
+          ],
+        },
+      });
+      return JSON.parse(p.turn) as unknown;
+    };
+    const proof = 'Porter, I can prove it. Watch. I have June demonstrate the bell for you.';
+    expect(demonstrate(proof)).toHaveProperty('authoredActions.demonstration');
+    expect(demonstrate(proof)).toHaveProperty('authoredActions.options.0.returnExactly', {
+      kind: 'resolve_without_roll',
+      interactionId: 'witness-proof',
+      purpose: 'converse',
+      consequences: [],
+    });
+    for (const other of [
+      demonstrate(proof, 'another'),
+      demonstrate(proof, 'porter', true),
+      demonstrate(proof.replace('for you.', 'for you?')),
+      demonstrate(proof.replace('for you.', 'as I unlock the gate.')),
+      demonstrate('Porter, what if I ask June to demonstrate the bell?'),
+    ])
+      expect(other).not.toHaveProperty('authoredActions.demonstration');
     const persuasion = {
       ...offer,
       id: 'assure',

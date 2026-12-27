@@ -2,6 +2,7 @@ import {
   isBargainQuestion,
   spokenIntroduction,
   spokenFarewell,
+  witnessRequest,
   personalStatement,
   personalRecallQuestion,
   possibleRetraction,
@@ -296,6 +297,18 @@ export function rulingPrompt(
     }));
   // Show the exact valid proposal next to the player's words. Otherwise a
   // model may append improvised effects even after citing the correct id.
+  const demonstration =
+    listener &&
+    !turn.scene.combat &&
+    witnessRequest(intent.text, listener.name) &&
+    turn.scene.interactions.some(
+      (i) =>
+        !i.done &&
+        i.on === listener.id &&
+        i.purpose === 'converse' &&
+        i.resolution === 'no-roll' &&
+        /\b(?:show|demonstrate|witness|demonstration)\b/i.test(i.label),
+    );
   const assurance =
     listener &&
     !turn.scene.combat &&
@@ -428,6 +441,12 @@ export function rulingPrompt(
                   ? {
                       assurance:
                         'A firm request backed by tentative assurances (such as promising to try but unable to guarantee a requirement) is different from asking whether a plan would work. If it matches the speaker’s Persuasion action, use only the matching request_check returnExactly. Send just kind and interactionId. Omit check, DC, modifiers, stakes, consequences, state and notes. Never invent a check or roll for a question.',
+                    }
+                  : {}),
+                ...(demonstration
+                  ? {
+                      demonstration:
+                        'The player is attempting a demonstration now with the addressed person as observer. Find the matching available action for that observer by meaning, including the demonstrator, subject and method. When matched, copy its returnExactly. Do not substitute dialogue, a promise or a new prerequisite. Do not claim evidence or give a reward yourself. An unavailable action or a different demonstration is not a match.',
                     }
                   : {}),
                 options: agreements,

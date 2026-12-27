@@ -104,3 +104,43 @@ export function isBargainQuestion(body: string): boolean {
     line,
   );
 }
+
+// An explicit request to witness a demonstration is addressed to the
+// observer. A named demonstrator or landmark is part of the request.
+// Keep separate acts and multiple addressees on the normal route.
+export function witnessRequest(text: string, listener?: string) {
+  let body = text.trim().toLowerCase();
+  if (body.includes('?')) return false;
+  const address = /^([^,.!?:;]+)[,:]\s*(.+)$/.exec(body);
+  if (address?.[1] && address[2] && listener) {
+    const name = listener.toLowerCase();
+    if (address[1] !== name && !name.split(/\s+/).includes(address[1])) return false;
+    body = address[2];
+  }
+  const lines = body
+    .split(/[.!?]+/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+  const demonstration = lines.pop();
+  if (
+    !demonstration ||
+    lines.length > 2 ||
+    !lines.every((s) =>
+      /^(?:(?:i|we) can (?:prove|show) (?:it|that)|(?:please )?(?:watch|come (?:to|over to) (?:the )?[\p{L}'’-]+(?: [\p{L}'’-]+)? and watch))$/u.test(
+        s,
+      ),
+    )
+  )
+    return false;
+  if (
+    /\b(?:i|we|as|then|and|but|also|next|while|before|after|attack|kill|cast|open|unlock|close|take|search|give|drop)\b|[,;:]/.test(
+      demonstration.replace(/^(?:i|we) /, ''),
+    )
+  )
+    return false;
+  return (
+    /^(?:(?:i|we) (?:have|ask) [\p{L}'’-]+(?: [\p{L}'’-]+)? (?:to )?(?:demonstrate|show) |(?:please )?watch [\p{L}'’-]+(?: [\p{L}'’-]+)? (?:demonstrate|show) )(?:[\p{L}'’-]+ ){0,4}[\p{L}'’-]+(?: so you can see for yourself)?$/u.test(
+      demonstration,
+    ) && /\b(?:watch|observe|see for yourself|show you|prove it)\b/.test(body)
+  );
+}
