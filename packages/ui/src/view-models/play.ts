@@ -549,6 +549,73 @@ export function suggestRoute(text: string, view: PlayerView, selectedAttack?: st
   return { kind: 'intent' };
 }
 
+// Previously visited rooms can stay visible. When a single noun names
+// objects in several rooms, prefer the only one here. Never reinterpret
+// a specific choice, a list, or a reference with incomplete geography.
+function preferLocalObject(text: string, targets: Target[], view: PlayerView): Target[] {
+  if (targets.length < 2 || targets.some((t) => t.kind !== 'object')) return targets;
+  const actor = view.you.characterIds[0];
+  const here = currentRegion(view, actor);
+  if (!here || !actor || !view.location) return targets;
+  const tokens = (line: string) =>
+    line
+      .toLowerCase()
+      .split(/[^a-z]+/)
+      .filter(Boolean);
+  // A purpose or follow-up can still refer to one object.
+  const reference = text.replace(/\b(?:and|to) (?:look|peek|peer|see|listen)\b/g, '');
+  const mentioned = tokens(reference);
+  const names = targets.map((t) => tokens(t.name));
+  const noun = names[0]?.at(-1);
+  if (
+    !noun ||
+    names.some((name) => name.at(-1) !== noun) ||
+    mentioned.filter((word) => word === noun).length !== 1 ||
+    /\b(?:and|or|both|all|each|other|another|either|two|elsewhere|previous|earlier|upstairs|downstairs|back)\b/.test(
+      reference,
+    )
+  )
+    return targets;
+
+  // A named room can qualify the target before or after the noun.
+  const phrase = ' ' + mentioned.join(' ') + ' ';
+  if (
+    view.location.map.regions.some(
+      (r) => r.id !== here && r.name && phrase.includes(' ' + tokens(r.name).join(' ') + ' '),
+    )
+  )
+    return targets;
+  const suffix = mentioned.slice(mentioned.indexOf(noun) + 1);
+  if (
+    suffix.some((word) =>
+      ['in', 'at', 'of', 'from', 'inside', 'outside', 'on', 'to'].includes(word),
+    )
+  )
+    return targets;
+
+  const nearby: Target[] = [];
+  for (const target of targets) {
+    const object = view.objects.find((o) => o.id === target.id);
+    if (!object?.cells.length || object.carriedBy) return targets;
+    const rooms = object.cells.map((cell) =>
+      regionAt(view, { x: cell.col * CELL_UNITS, z: cell.row * CELL_UNITS }),
+    );
+    // A door can border an unrevealed room. One visible side locates
+    // the door without interpreting anything behind it.
+    if (rooms.every((room) => room === undefined)) return targets;
+    if (rooms.includes(here)) nearby.push(target);
+  }
+  const local = nearby[0];
+  if (!local || nearby.length !== 1) return targets;
+  // A qualifier that only matches another object takes precedence
+  // over proximity. Leave the original suggestions in that case.
+  const localWords = tokens(local.name);
+  const elsewhere = mentioned.some(
+    (word) => !localWords.includes(word) && names.some((n) => n.includes(word)),
+  );
+  return elsewhere ? targets : nearby;
+}
+
 /**
  * A first guess at what the player means, from their words and the conversation they are in:
  * the kind of action and who or what it is aimed at. It is only a label: the player can change
@@ -584,7 +651,7 @@ export function suggestIntent(
   const followUp = splitRoomRequest(lower)?.followUp;
   const subject = followUp ?? details ?? lower;
   const said = new Set(words(subject));
-  const targets = targetsIn(view).filter(
+  const candidates = targetsIn(view).filter(
     (target) =>
       (target.kind === 'object'
         ? namesObject(beforeLandmark(subject), target.name)
@@ -596,6 +663,7 @@ export function suggestIntent(
         target.kind === 'creature' && words(target.name).some((word) => namedAsSource(lower, word))
       ),
   );
+  const targets = preferLocalObject(beforeLandmark(subject), candidates, view);
   const describedCreature = view.creatures.find(
     (creature) =>
       creature.description &&

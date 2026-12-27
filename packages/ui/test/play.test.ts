@@ -1684,6 +1684,127 @@ describe('tracked resources (C5b)', () => {
   });
 });
 
+describe('resolving the same visible object name across rooms', () => {
+  const gate = (id: string, name: string, col: number) => ({
+    id,
+    name,
+    kind: 'door' as const,
+    state: 'closed' as const,
+    description: '',
+    cells: [{ col, row: 0 }],
+  });
+  const here = gate('one', 'Hall north door', 0);
+  const other = gate('two', 'Tower north door', 2);
+  const house = (objects = [other, here], rows = ['AAB']) =>
+    ({
+      ...view({ objects }),
+      location: {
+        map: {
+          rows,
+          regions: [
+            { key: 'A', id: 'hall', name: 'Great Hall' },
+            { key: 'B', id: 'tower', name: 'High Tower' },
+          ],
+        },
+      },
+    }) as PlayerView;
+  it('prefers the only local door for one unqualified direction regardless of order', () => {
+    for (const objects of [
+      [here, other],
+      [other, here],
+    ]) {
+      expect(suggestIntent('I open the north door.', house(objects))).toEqual({
+        intentType: 'interact',
+        targetIds: ['one'],
+      });
+      expect(
+        suggestIntent(
+          'I open the north door.',
+          house(objects.map((o) => ({ ...o, name: 'North door' }))),
+        ),
+      ).toEqual({ intentType: 'interact', targetIds: ['one'] });
+    }
+  });
+  it('does not prefer an exact name in another room, nor the first object in the list', () => {
+    const simple = { ...other, name: 'North door' };
+    const visible = house([simple, here]);
+    for (const text of [
+      'Open the north door.',
+      'I open the north door to look around.',
+      'I open the north door and peek through.',
+    ])
+      expect(suggestIntent(text, visible).targetIds, text).toEqual(['one']);
+    // Beyond each threshold is an unrevealed region. Only the
+    // near side of each door is visible to the player.
+    const partial = house(
+      [simple, here].map((o) => ({ ...o, cells: [{ col: o.cells[0]!.col, row: 1 }, ...o.cells] })),
+      ['AAB', '###'],
+    );
+    expect(suggestIntent('I open the north door.', partial).targetIds).toEqual(['one']);
+    expect(suggestIntent('What can I see on the north door?', visible).targetIds).toEqual(['one']);
+    expect(
+      suggestIntent('I open the north door.', house([here, { ...simple, cells: [] }])).targetIds,
+    ).toEqual(['one', 'two']);
+    expect(
+      suggestIntent('I open the north door.', house([here, gate('across', 'North door', 9)]))
+        .targetIds,
+    ).toEqual(['one', 'across']);
+    expect(
+      suggestIntent(
+        'I open the north door.',
+        house([here, { ...simple, cells: [...simple.cells, { col: 1, row: 0 }] }]),
+      ).targetIds,
+    ).toEqual(['one', 'two']);
+  });
+  it('preserves an explicit reference to a different room, multiple objects, and uncertain geography', () => {
+    const v = house();
+    for (const line of [
+      'I compare both north doors.',
+      'I try the hall north door and the tower north door.',
+    ])
+      expect(suggestIntent(line, v).targetIds).toEqual(['two', 'one']);
+    expect(suggestIntent('I open the tower north door.', v).targetIds).toEqual(['two', 'one']);
+    expect(suggestIntent('I open the hall north door.', v).targetIds).toEqual(['one']);
+    expect(suggestIntent('I open the north door upstairs.', v).targetIds).toEqual(['two', 'one']);
+    const named = house([
+      { ...other, name: 'North door' },
+      { ...here, name: 'North door' },
+    ]);
+    expect(suggestIntent('In the high tower, I open the north door.', named).targetIds).toEqual([
+      'two',
+      'one',
+    ]);
+    expect(suggestIntent('I open the north door and the other one.', named).targetIds).toEqual([
+      'two',
+      'one',
+    ]);
+    expect(suggestIntent('I open the north door in the tower.', named).targetIds).toEqual([
+      'two',
+      'one',
+    ]);
+    expect(suggestIntent('I open the north door next to the painting.', named).targetIds).toEqual([
+      'one',
+    ]);
+    expect(
+      suggestIntent('I open the north door.', view({ objects: [other, here] })).targetIds,
+    ).toEqual(['two', 'one']);
+    expect(
+      suggestIntent(
+        'I open the north door.',
+        house([other, here, gate('three', 'Iron north door', 1)]),
+      ).targetIds,
+    ).toEqual(['two', 'one', 'three']);
+  });
+  it('allows a player to override the inferred choice', () => {
+    const { model } = setup(house());
+    model.draft.value = 'I open the north door.';
+    expect(model.targetIds.value).toEqual(['one']);
+    model.toggleTarget('one');
+    model.toggleTarget('two');
+    expect(model.targetIds.value).toEqual(['two']);
+  });
+});
+
 describe('aiming at a door from the words (task #86)', () => {
   const hall = (reverse = false) => {
     const objects = [
