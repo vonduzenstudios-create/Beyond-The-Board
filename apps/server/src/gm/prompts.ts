@@ -845,14 +845,27 @@ function listenerView(context: NarrationContext, listener: string) {
   const name = addressPlayerAs ?? 'the player';
   // The saved introduction is authoritative for ordinary address. Keep
   // introduction history for recall. Leave any other sentences verbatim.
+  const asksAboutIdentity =
+    /\b(?:names?|aliases|alias|introduc(?:e|ed|tion)|call(?:ed)? me|go by|went by)\b/i.test(
+      context.intent.text,
+    ) &&
+    /\b(?:i|me|my|myself|first|original|previous|former|earlier|before)\b/i.test(
+      context.intent.text,
+    );
   const routine =
+    !asksAboutIdentity &&
     !!addressPlayerAs &&
     context.audience.kind === 'party' &&
     !playerRecall(context.intent.text) &&
     !plainIntroduction(context.intent.text);
   const withoutGreeting = (line: string) => {
-    const first = line.split(/(?<=[.!?])\s+/, 1)[0];
-    return first && introductionFor(first, listener) ? line.slice(first.length).trimStart() : line;
+    // Match the same sentence boundaries as withIntroduction in the session.
+    const sentences = line.split(/(?<=[.!?])\s+/);
+    const rest = sentences.filter(
+      (part, index) =>
+        !introductionFor(part, listener) || withdrawsPrevious(sentences[index + 1] ?? ''),
+    );
+    return rest.length === sentences.length ? line : rest.join(' ');
   };
   const playerStatements = routine
     ? context.playerStatements
@@ -870,12 +883,26 @@ function listenerView(context: NarrationContext, listener: string) {
       if (!e.sameListener) return [];
       const said = routine && e.actor === actor.name ? withoutGreeting(e.said) : e.said;
       if (e.said && !said) return [];
-      // Do not replay a greeting that can echo an obsolete name. Keep
-      // a second request and its actual words, including any conditions.
+      // Keep substantive replies intact, including the speaker's conditions.
+      // Only drop a bare greeting that repeats the introduction in this turn.
+      const greeting =
+        said !== e.said &&
+        /^(?:hello|welcome|greetings|hi),?\s+([\p{L}'’-]+(?: [\p{L}'’-]+){0,2})[.!]?$/iu.exec(
+          e.heard.trim(),
+        );
+      const echo =
+        greeting &&
+        e.said
+          .split(/(?<=[.!?])\s+/)
+          .some(
+            (part) =>
+              introductionFor(part, listener)?.name.toLowerCase() === greeting[1]!.toLowerCase(),
+          );
       return [
         {
           ...e,
-          ...(said === e.said ? {} : { said, heard: '' }),
+          said,
+          heard: echo ? '' : e.heard,
           actor: label(e.actor),
           ...(e.onlyKnownBy ? { onlyKnownBy: e.onlyKnownBy.map(label) } : {}),
         },

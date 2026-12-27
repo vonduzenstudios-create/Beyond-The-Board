@@ -269,6 +269,23 @@ describe('running the table with the live provider prompts, offline', () => {
     expect(JSON.parse(mixed.turn)).toMatchObject({
       playerStatements: [promise, preference, others],
     });
+    const atEnd = narrationPrompt({
+      ...narration,
+      playerStatements: [promise + ' ' + original, corrected],
+      recent: [
+        {
+          actor: narration.actor.name,
+          sameListener: true,
+          said: promise + ' ' + original,
+          heard: 'Hello, Reed.',
+        },
+      ],
+    });
+    expect(JSON.parse(atEnd.turn)).toMatchObject({
+      playerStatements: [promise],
+      recent: [{ said: promise }],
+    });
+    expect(atEnd.turn).not.toContain('Reed');
     expect(mixed.turn).not.toContain('Welcome, Reed.');
     expect(mixed.turn).not.toContain(original);
     expect(narration.playerStatements).toEqual([original, corrected]);
@@ -277,6 +294,39 @@ describe('running the table with the live provider prompts, offline', () => {
       intent: { ...narration.intent, text: 'Porter, did I ever ask you to call me Reed?' },
     });
     expect(JSON.parse(past.turn)).toMatchObject({ playerStatements: [original, corrected] });
+    const offered = 'I will help you if you bring me a lamp.';
+    const askForHelp = narrationPrompt({
+      ...narration,
+      recent: [
+        {
+          actor: narration.actor.name,
+          sameListener: true,
+          said: original + ' Can you help me?',
+          heard: offered,
+        },
+      ],
+    });
+    expect(JSON.parse(askForHelp.turn)).toMatchObject({
+      recent: [{ said: 'Can you help me?', heard: offered }],
+    });
+  });
+
+  it('retains explicit historical introduction questions before filtering ordinary conversation', async () => {
+    const t = play();
+    const original = 'Porter, call me Reed.';
+    const corrected = 'Porter, actually call me Ash.';
+    await ask(t, original, 'porter');
+    await ask(t, corrected, 'porter');
+    for (const text of [
+      'Porter, what was the first name I gave you?',
+      'Porter, how did I introduce myself originally?',
+    ]) {
+      const { narration } = await ask(t, text, 'porter');
+      expect(narration.addressPlayerAs).toBe('Ash');
+      expect(JSON.parse(narrationPrompt(narration).turn)).toMatchObject({
+        playerStatements: [original, corrected],
+      });
+    }
   });
 
   it('limits ordinary dialogue and escort references to the name known to this listener', async () => {
