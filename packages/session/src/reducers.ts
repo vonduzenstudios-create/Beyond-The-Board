@@ -1192,7 +1192,7 @@ export function applyEvent(state: SessionState, event: GameEvent): SessionState 
         ...record,
         narrated: true,
       }));
-      const introductions = withIntroduction(narrated.introductions, conversation);
+      const introductions = withIntroduction(narrated.introductions, conversation, p.listenerName);
       return {
         ...narrated,
         ...(introductions ? { introductions } : {}),

@@ -195,6 +195,58 @@ describe('running the table with the live provider prompts, offline', () => {
       currentIntroduction: 'Finch',
     });
     expect(reply.turn).not.toContain('SHEET CANARY');
+    const later = (line: string) =>
+      narrationPrompt({ ...narration, playerStatements: ['Call me Finch.', line] });
+    expect(JSON.parse(later("Actually, my name's Brook.").turn)).toHaveProperty(
+      'currentIntroduction',
+      'Brook',
+    );
+    expect(JSON.parse(later('Actually I am Brook.').turn)).not.toHaveProperty(
+      'currentIntroduction',
+    );
+    expect(JSON.parse(later('Guard, call me Rowan.').turn)).toHaveProperty(
+      'currentIntroduction',
+      'Finch',
+    );
+  });
+
+  it('limits ordinary dialogue and escort references to the name known to this listener', async () => {
+    const t = play();
+    const { narration } = await ask(t, 'Porter, how are things today?', 'porter');
+    const label = 'SHEET CANARY';
+    const context = {
+      ...narration,
+      actor: { ...narration.actor, name: label },
+      recent: [{ actor: label, said: 'A question', heard: 'A reply', sameListener: true as const }],
+      scene: {
+        ...narration.scene,
+        creatures: narration.scene.creatures.map((c) => ({ ...c, following: label })),
+      },
+      outcomes: [
+        {
+          kind: 'told' as const,
+          text: 'One detail.',
+          name: 'Porter',
+          private: false,
+          knownBy: label,
+        },
+      ],
+    };
+    for (const addressPlayerAs of [undefined, 'Finch']) {
+      const turn = narrationPrompt({
+        ...context,
+        ...(addressPlayerAs ? { addressPlayerAs } : {}),
+      }).turn;
+      expect(turn).not.toContain(label);
+      const name = addressPlayerAs ?? 'the player';
+      expect(JSON.parse(turn)).toMatchObject({
+        actor: name,
+        speaker: { following: name },
+        recent: [{ actor: name }],
+        confirmed: [{ knownBy: name }],
+      });
+    }
+    expect(context.recent[0]?.actor).toBe(label);
   });
 
   it('keeps the original roles in a conditional exchange with a single speaker', async () => {

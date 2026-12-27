@@ -92,7 +92,16 @@ describe('shared storytelling: audience, character knowledge and world state (AD
     const start = createSaveFile(t.session);
     const say = (actor: string, npc: string, text: string) =>
       talk(t, provider, actor, npc, text, []);
-    await say('hero-1', 'keeper', 'Call me Ash.');
+    await say('hero-1', 'keeper', 'Keeper, call me Ash. Guard, call me Rowan.');
+    expect(t.state.introductions).toEqual([
+      { actorId: 'hero-1', listenerId: 'keeper', name: 'Ash' },
+    ]);
+    await say('hero-1', 'keeper', "Actually, my name's Brook.");
+    expect(t.state.introductions?.[0]?.name).toBe('Brook');
+    await say('hero-1', 'keeper', 'Guard, call me Robin.');
+    expect(t.state.introductions?.[0]?.name).toBe('Brook');
+    expect(JSON.stringify(t.session.eventsFor('player', 0))).not.toContain('listenerName');
+
     await say('hero-1', 'guard', 'My name is River.');
     await say('hero-2', 'keeper', 'I go by Meadow.');
     await say('hero-1', 'keeper', 'I changed my mind. Call me Finch instead.');

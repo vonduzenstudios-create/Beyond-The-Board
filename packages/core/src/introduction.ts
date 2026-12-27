@@ -7,13 +7,24 @@ export function spokenIntroduction(text: string) {
   const [first, next, ...rest] = text.trim().split(/(?<=[.!?])\s+/);
   if (!first || rest.length || (next && !peacefulPreference(next))) return;
   const match =
-    /^(?:((?!actually,)[\p{L}'’-]+(?: [\p{L}'’-]+)?),\s*)?(?:actually,?\s+)?(?:call me|my name is|i go by) ([\p{L}'’-]+(?: [\p{L}'’-]+){0,2}?)(?: instead)?[.!]?$/iu.exec(
+    /^(?:((?!actually,)[\p{L}'’-]+(?: [\p{L}'’-]+)?),\s*)?(?:actually,?\s+)?(?:(?:please )?call me|my name(?: is|['’]s)|i go by) ([\p{L}'’-]+(?: [\p{L}'’-]+){0,2}?)(?: instead)?[.!]?$/iu.exec(
       first,
     );
   const name = match?.[2];
   if (!name || /\b(?:not|no|never|neither|nor|and|but|or|then|instead)\b|n['’]t\b/i.test(name))
     return;
   return { address: match?.[1], name };
+}
+
+/** An explicit addressee must agree with the listener's visible identity. */
+export function introductionFor(text: string, listenerName?: string) {
+  const introduction = spokenIntroduction(text);
+  if (!introduction?.address) return introduction;
+  const listener = listenerName?.toLowerCase().trim();
+  const address = introduction.address.toLowerCase();
+  if (listener && (address === listener || address === listener.split(/\s+/)[0]))
+    return introduction;
+  return undefined;
 }
 
 function peacefulPreference(text: string) {

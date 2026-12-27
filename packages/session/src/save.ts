@@ -132,7 +132,7 @@ export function restoreSession(data: unknown, content: ContentBundle): RestoreRe
   // Saves from before objectives were recorded one by one (ADR 0024) have no list of them.
   const rawState = (migrated as { state?: Record<string, unknown> }).state;
   const recorded = Array.isArray(rawState?.['objectivesCompleted']);
-  state = restoreIntroductions(withContentDefaults(world, state, recorded));
+  state = restoreIntroductions(withContentDefaults(world, state, recorded), world);
   const problems: string[] = [];
   if (state.gameMasterId !== null && !content.gameMasters.has(state.gameMasterId)) {
     problems.push(`Save uses GM "${state.gameMasterId}", which is not installed`);
