@@ -1472,7 +1472,7 @@ export function narrationPrompt(context: NarrationContext): PromptParts {
   ) {
     return {
       instructions:
-        'Narrate the completed demonstration. Briefly describe what the observer saw and how they responded, using only interactionText. Focus on the outcome, without a sequence of movements, arrival verbs or distances. Keep everyone in their own place. Do not add speech, facts, requirements or payment. Keep quoted words exact. No headings or questions.',
+        'Narrate the completed demonstration. Briefly describe what the observer saw and how they responded, using only interactionText. Limit the account to evidence and response in one sentence. Give the signal, its effect and any acknowledgment if present. Omit individual movements, distances, paths and steps. No arrivals. Do not add speech, facts, requirements or payment. Keep quoted words exact. No headings or questions.',
       persona: stableJson({ tone, verbosity, style: gm.narrativeStyle }),
       turn: stableJson({ interactionText: turn.interactionText }),
     };
@@ -1554,6 +1554,10 @@ export function narrationPrompt(context: NarrationContext): PromptParts {
       const repeatClaim =
         /\b(?:again|once more|twice)\b/i.test(intent.text) &&
         !/\b(?:unpaid|left|remaining|other|outstanding|owe[ds]?)\b/i.test(intent.text);
+      const toPlayer =
+        /\b(?:(?:pay|paid|owe) (?:me|us)|(?:i|we) (?:collected|received)|(?:have|did) (?:i|we) (?:collect(?:ed)?|receive(?:d)?))\b/i.test(
+          intent.text,
+        );
       const pair = repeatClaim ? undefined : offerArithmetic(allTerms);
       const priceComparison = comparePrices(pair, settled);
       const prices = allTerms
@@ -1583,6 +1587,16 @@ export function narrationPrompt(context: NarrationContext): PromptParts {
                   ...(priceComparison ? { priceComparison } : { previouslySaid: prices }),
                   ...(pair ? { quotedParts: [pair.first, pair.extra] } : {}),
                 }),
+            ...(toPlayer
+              ? {
+                  request: {
+                    from: speaker.name,
+                    to: 'the player',
+                    perspective:
+                      'In your reply you are the payer. Use first person for your own payouts. Address the recipient as you. Never say that they paid. The actual record alone determines which fees are settled.',
+                  },
+                }
+              : {}),
             settlement: { alreadyPaid: settled, newPayments: [], newCompletions: [] },
             statusRule:
               'No inference about completion from payment status. Never claim an unpaid job is unfinished, completed, earned or owed. State only paid or unpaid.',

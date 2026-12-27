@@ -2078,10 +2078,19 @@ describe('running the table with the live provider prompts, offline', () => {
     ]) {
       expect(note.turn).not.toContain('priceComparison');
     }
+    const received = withLedger('Porter, which fee have you paid us, and which is unpaid?', [
+      'Delivery (10 gp)',
+    ]);
+    expect(JSON.parse(received.turn)).toMatchObject({
+      request: { from: 'Porter', to: 'the player' },
+    });
+    expect(received.turn).toContain('you are the payer');
+    expect(settlementFor('Delivery (10 gp)').turn).not.toContain('you are the payer');
     expect(bothPaid.turn).not.toContain('previouslySaid');
     expect(bothPaid.turn).toContain('No inference about completion');
     expect(bothPaid.instructions).toContain('player requesting the fee');
     expect(witnessed.instructions).toContain('what the observer saw');
+    expect(witnessed.instructions).toContain('evidence and response');
     const proposed = withLedger('Porter, suppose I deliver the parcel. How much would you pay?', [
       'Delivery (10 gp)',
     ]);
