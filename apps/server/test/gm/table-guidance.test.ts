@@ -2047,23 +2047,19 @@ describe('running the table with the live provider prompts, offline', () => {
         },
       });
     };
-    for (const label of ['Delivery (10 gp)', 'Gate (4 gp)']) {
+    // A shared price alone says nothing about which work was paid for.
+    for (const label of ['Escort (10 gp)', 'Escort (4 gp)', 'Delivery (10 gp)', 'Gate (4 gp)']) {
       const reply = settlementFor(label);
       expect(JSON.parse(reply.turn)).toMatchObject({
         settlement: { alreadyPaid: [label], newPayments: [] },
+        previouslySaid: ['Ten gp for the letter, and four more if the gate opens.'],
+        quotedParts: [
+          { amount: '10 gp', condition: 'the letter' },
+          { amount: '4 gp', condition: 'the gate opens' },
+        ],
       });
-      expect(JSON.parse(reply.turn)).toMatchObject({
-        priceComparison: {
-          otherQuotedCondition: label.startsWith('Delivery') ? 'the gate opens' : 'the letter',
-        },
-      });
-      expect(reply.turn).not.toContain('previouslySaid');
-      expect(JSON.parse(reply.turn)).not.toHaveProperty('quotedParts');
-      expect(reply.turn).not.toContain(
-        label.startsWith('Delivery') ? 'the letter' : 'the gate opens',
-      );
-      expect(reply.turn).toContain('exactly two parts');
-      expect(reply.turn).not.toMatch(/Other fee|14 gp/);
+      expect(reply.turn).toContain('same work and the same price');
+      expect(reply.turn).not.toMatch(/Other fee|14 gp|otherQuotedCondition/);
       expect(reply.turn).toContain('never report it as still due');
     }
     for (const note of [
