@@ -2026,8 +2026,10 @@ describe('running the table with the live provider prompts, offline', () => {
       );
     expect(ordinary.instructions).toContain('abbreviated units');
     expect(ordinary.turn).toContain('do not repeat the rest of the offer');
-    const settlementFor = (label: string) => {
-      const pair = 'Ten gp for the letter, and four more if the gate opens.';
+    const settlementFor = (
+      label: string,
+      pair = 'Ten gp for the letter, and four more if the gate opens.',
+    ) => {
       return narrationPrompt({
         ...claimContext,
         intent: {
@@ -2054,8 +2056,27 @@ describe('running the table with the live provider prompts, offline', () => {
         ],
         settlement: { alreadyPaid: [label], newPayments: [] },
       });
+      expect(JSON.parse(reply.turn)).toMatchObject({
+        priceComparison: {
+          otherQuotedCondition: label.startsWith('Delivery') ? 'the gate opens' : 'the letter',
+        },
+      });
+      expect(reply.turn).not.toContain('previouslySaid');
       expect(reply.turn).not.toMatch(/Other fee|14 gp/);
       expect(reply.turn).toContain('never report it as still due');
+    }
+    for (const note of [
+      settlementFor('Porter (6 gp)'),
+      settlementFor('Porter (4 sp)'),
+      settlementFor('Porter (14 gp)'),
+      settlementFor('Delivery (10 gp)', 'Ten gp for the letter, and ten more if the gate opens.'),
+      settlementFor(
+        'Delivery (10 gp)',
+        'Ten gp for the letter, and four more if the gate opens. Only if both are complete.',
+      ),
+      bothPaid,
+    ]) {
+      expect(note.turn).not.toContain('priceComparison');
     }
     expect(bothPaid.turn).not.toContain('previouslySaid');
     expect(bothPaid.turn).toContain('No inference about completion');

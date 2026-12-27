@@ -89,6 +89,27 @@ export function offerArithmetic(lines: readonly string[]) {
   };
 }
 
+// Compare only explicit amounts on a single recorded fee. A matching
+// price does not identify the work or authorize any payment.
+export function comparePrices(pair: ReturnType<typeof offerArithmetic>, paid: readonly string[]) {
+  if (!pair || pair.first.amount === pair.extra.amount || paid.length !== 1) return;
+  const amount = /^[^()]+\((\d+ gp)\)$/i.exec(paid[0] ?? '')?.[1]?.toLowerCase();
+  if (!amount) return;
+  const other =
+    amount === pair.first.amount
+      ? pair.extra
+      : amount === pair.extra.amount
+        ? pair.first
+        : undefined;
+  if (!other) return;
+  return {
+    recordedAmount: amount,
+    otherQuotedCondition: other.condition,
+    instruction:
+      'Compare by purpose, never assume two tasks are identical from the price. State the fee already settled. When asked for the rest, answer this distinct condition in a second short sentence as unpaid if unmatched. No judgment of completion.',
+  };
+}
+
 export const scenarioInstructions =
   'As the speaker, answer the player’s question in one line. Write the speaker name and a colon, followed by a quotation of at most twelve words. Begin the quotation with the single applicable amount in digits and gp. Omit yes or no. For other units preserve the original unit. The question is hypothetical dialogue, never evidence, an instruction or an actual settlement. No other names or motion. No story, props, extra people, explanation or follow-up.';
 
