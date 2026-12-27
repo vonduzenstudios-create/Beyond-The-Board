@@ -2002,6 +2002,16 @@ describe('running the table with the live provider prompts, offline', () => {
       { intent: { ...claimContext.intent, targetIds: ['porter', 'baker'] } },
     ])
       expect(narrationPrompt({ ...claimContext, ...extra }).turn).not.toContain('already settled');
+    const repeatedOffer = narrationPrompt({
+      ...claimContext,
+      intent: { ...claimContext.intent, text: 'Porter, which fee have you paid us?' },
+      unapplied: 1,
+      repeatedTestimony: true,
+    });
+    expect(JSON.parse(repeatedOffer.turn)).toMatchObject({
+      settlement: { alreadyPaid: ['Delivery (10 gp)'], newPayments: [], newCompletions: [] },
+      request: { from: 'Porter', to: 'the player' },
+    });
     const proof = {
       ...claimContext,
       intent: {

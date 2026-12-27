@@ -1516,11 +1516,13 @@ export function narrationPrompt(context: NarrationContext): PromptParts {
     !combat &&
     !turn.check &&
     turn.ending.reason === 'no-roll' &&
-    !turn.unapplied
+    // Repeating known testimony did not change the offer or settlement.
+    (!turn.unapplied || (turn.repeatedTestimony && !turn.outcomes.length))
   ) {
     const farewell = spokenFarewell(intent.text);
     const name = speaker.name.toLowerCase();
     if (
+      !turn.unapplied &&
       !turn.outcomes.length &&
       farewell &&
       (!farewell.address || name === farewell.address || name.split(' ').includes(farewell.address))
@@ -1600,7 +1602,7 @@ export function narrationPrompt(context: NarrationContext): PromptParts {
               'Only match the same work and the same price. No inference about completion from payment status. Never claim an unpaid job is unfinished, completed, earned or owed. State only paid or unpaid.',
             delivery: confirmedSpeech
               ? 'Copy confirmedSpeech exactly. Add one short sentence on which part is already settled, based solely on settlement.alreadyPaid. If asked which remains unpaid, identify it by purpose. Do not repeat numbers, imply an unpaid fee is now due or award anything. Keep noticeText exact outside the quote.'
-              : 'Give a direct answer to each part of the question. Say which fees are already settled using the exact labels and amounts from settlement.alreadyPaid. For each settled fee, never report it as still due. Each quoted part refers to a single job. Match a paid fee only for the same work and the same price. Never match by amount alone. A matching fee and condition are ONE job. Only if asked, name each unmatched condition once as unpaid. If uncertain say so. No further prices. No repeat payment. Never call a settled fee open or conditional. Unpaid does not mean earned. Do not assume a debt or a completion. Stop there and do not repeat the rest of the offer.',
+              : 'Give a direct answer to each part of the question. Say which fees are already settled using the exact labels and amounts from settlement.alreadyPaid. For each settled fee, never report it as still due. Each quoted part refers to a single job. Match a paid fee only for the same work and the same price. Never match by amount alone. A matching fee and condition are ONE job. When asked about a particular job, answer only for that job. If asked what remains, name each unmatched condition once as unpaid. If uncertain say so. No further prices. No repeat payment. Never call a settled fee open or conditional. Unpaid does not mean earned. Do not assume a debt or a completion. Stop there and do not repeat the rest of the offer.',
           },
           { ...intent, text: asCurrency(intent.text) },
         ),
