@@ -123,5 +123,5 @@ export function spokenFarewell(text: string) {
   if (!first) return;
   const name = goodbye.test(first) ? second : second && goodbye.test(second) ? first : undefined;
   if (parts.length === 1 && goodbye.test(first)) return { address: undefined };
-  if (name && /^[\p{L}'’-]+(?: [\p{L}'’-]+)?$/u.test(name)) return { address: name };
+  return name && /^[\p{L}'’-]+(?: [\p{L}'’-]+)?$/u.test(name) ? { address: name } : undefined;
 }
