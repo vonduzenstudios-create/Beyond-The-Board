@@ -128,21 +128,3 @@ export function settlementFollowUp(text: string) {
     )
   );
 }
-
-// A farewell by itself can be answered without inventing an action or
-// promising anything. Actual exits and quest closure retain their results.
-export function casualFarewell(text: string, speaker: string) {
-  const normalized = text
-    .toLowerCase()
-    .trim()
-    .replace(/\s+/g, ' ')
-    .replace(/[.!]+$/, '');
-  const name = speaker.toLowerCase();
-  const names = [name, name.split(' ')[0]];
-  const [farewell, ...rest] = normalized.replace(/^that settles it[.!] /, '').split(/,\s*/);
-  return (
-    !!farewell &&
-    /^(?:good ?night|goodbye|good bye|farewell|bye|see you later)$/.test(farewell) &&
-    (!rest.length || (rest.length === 1 && names.includes(rest[0])))
-  );
-}

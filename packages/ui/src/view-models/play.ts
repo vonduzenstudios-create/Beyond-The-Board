@@ -5,6 +5,7 @@ import {
   spokenIntroduction,
   personalStatement,
   spokenRetraction,
+  spokenFarewell,
   isCombatQuestion,
   isExtendedQuestion,
   isLeadQuestion,
@@ -476,13 +477,13 @@ function witnessRequest(body: string) {
   )
     return false;
   if (
-    /\b(?:then|and|but|also|next|while|before|after|attack|kill|cast|open|close|take|search|give|drop)\b|[,;:]/.test(
-      demonstration,
+    /\b(?:i|we|as|then|and|but|also|next|while|before|after|attack|kill|cast|open|unlock|close|take|search|give|drop)\b|[,;:]/.test(
+      demonstration.replace(/^(?:i|we) /, ''),
     )
   )
     return false;
   return (
-    /^(?:(?:i|we) (?:have|ask) [\p{L}'’-]+(?: [\p{L}'’-]+)? (?:to )?(?:demonstrate|show) |(?:please )?watch [\p{L}'’-]+(?: [\p{L}'’-]+)? (?:demonstrate|show) )/u.test(
+    /^(?:(?:i|we) (?:have|ask) [\p{L}'’-]+(?: [\p{L}'’-]+)? (?:to )?(?:demonstrate|show) |(?:please )?watch [\p{L}'’-]+(?: [\p{L}'’-]+)? (?:demonstrate|show) )(?:[\p{L}'’-]+ ){0,4}[\p{L}'’-]+(?: so you can see for yourself)?$/u.test(
       demonstration,
     ) && /\b(?:watch|observe|see for yourself|show you|prove it)\b/.test(body)
   );
@@ -740,6 +741,16 @@ export function suggestIntent(
     .toLowerCase()
     .replace(/^\/me\s+/, '')
     .trim();
+  const farewell = !view.encounter ? spokenFarewell(lower) : undefined;
+  if (farewell) {
+    const listeners = targetsIn(view).filter(
+      (t) =>
+        t.kind === 'creature' &&
+        present(view, t.id) &&
+        (farewell.address ? namedSpeaker(t, farewell.address) : t.id === partner),
+    );
+    if (listeners.length === 1) return { intentType: 'talk', targetIds: [listeners[0]!.id] };
+  }
   const named = !view.encounter && namedQuestion(lower, view);
   if (named) return { intentType: 'talk', targetIds: [named] };
   const details = roomRequestDetails(lower);

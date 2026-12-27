@@ -106,3 +106,22 @@ export function withdrawsPrevious(line: string): boolean {
     line.trim(),
   );
 }
+
+/** Complete farewells can name the listener before or after the greeting.
+ * A separate action, another addressee or an exit takes the usual route. */
+export function spokenFarewell(text: string) {
+  const line = text
+    .toLowerCase()
+    .trim()
+    .replace(/\s+/g, ' ')
+    .replace(/^that settles it[.!] /, '')
+    .replace(/[.!]+$/, '');
+  const parts = line.split(/,\s*/);
+  if (parts.length > 2) return;
+  const goodbye = /^(?:good ?night|good ?bye|farewell|bye|see you later)$/;
+  const [first, second] = parts;
+  if (!first) return;
+  const name = goodbye.test(first) ? second : second && goodbye.test(second) ? first : undefined;
+  if (parts.length === 1 && goodbye.test(first)) return { address: undefined };
+  if (name && /^[\p{L}'’-]+(?: [\p{L}'’-]+)?$/u.test(name)) return { address: name };
+}

@@ -1916,6 +1916,7 @@ describe('running the table with the live provider prompts, offline', () => {
     });
     expect(firstStatement.turn).not.toContain('Hidden fee');
     expect(firstStatement.instructions).toContain('confirmedSpeech');
+    expect(firstStatement.turn).toContain('Do not repeat numbers');
     const bothPaid = withLedger('Porter, pay the delivery fee again, please.', [
       'Delivery (10 gp)',
       'Dry parcel (2 gp)',
@@ -1987,6 +1988,39 @@ describe('running the table with the live provider prompts, offline', () => {
       );
     expect(ordinary.instructions).toContain('abbreviated units');
     expect(ordinary.turn).toContain('do not repeat the rest of the offer');
+    const settlementFor = (label: string) => {
+      const pair = 'Ten gp for the letter, and four more if the gate opens.';
+      return narrationPrompt({
+        ...claimContext,
+        intent: {
+          ...claimContext.intent,
+          text: 'Porter, which fee is paid and which one is unpaid?',
+        },
+        known: [{ title: 'Job', fromListener: true, text: pair }],
+        recalledLines: [pair],
+        scene: {
+          ...offer.scene,
+          creatures: offer.scene.creatures.map((c) => ({
+            ...c,
+            remembered: [{ label: c.id === 'porter' ? label : 'Other fee', value: 'paid' }],
+          })),
+        },
+      });
+    };
+    for (const label of ['Delivery (10 gp)', 'Gate (4 gp)']) {
+      const reply = settlementFor(label);
+      expect(JSON.parse(reply.turn)).toMatchObject({
+        quotedParts: [
+          { amount: '10 gp', condition: 'the letter' },
+          { amount: '4 gp', condition: 'the gate opens' },
+        ],
+        settlement: { alreadyPaid: [label], newPayments: [] },
+      });
+      expect(reply.turn).not.toMatch(/Other fee|14 gp/);
+      expect(reply.turn).toContain('never report it as still due');
+    }
+    expect(bothPaid.turn).not.toContain('previouslySaid');
+    expect(witnessed.instructions).toContain('what the observer saw');
     const proposed = withLedger('Porter, suppose I deliver the parcel. How much would you pay?', [
       'Delivery (10 gp)',
     ]);

@@ -705,6 +705,29 @@ describe('the play view-model', () => {
     ).toEqual({ intentType: 'talk', targetIds: ['warden'] });
   });
 
+  it('keeps farewell addresses and actual actions distinct', () => {
+    const v = view();
+    for (const line of [
+      'That settles it. Goodnight, Tobin.',
+      'Good night, Old Tobin!',
+      'Tobin, goodbye.',
+      'Bye, Tobin.',
+    ]) {
+      expect(suggestIntent(line, v, 'bones'), line).toEqual({
+        intentType: 'talk',
+        targetIds: ['warden'],
+      });
+    }
+    for (const line of [
+      'Tobin, watch. I have Bones demonstrate the trick as I unlock the iron door.',
+      'Tobin, please watch Bones show you the trick while I open the iron door.',
+      'Goodnight, Tobin. I unlock the iron door.',
+    ]) {
+      expect(suggestIntent(line, v).targetIds, line).toContain('iron-door');
+    }
+    expect(suggestIntent('Goodnight, Tobin and Bones.', v).targetIds).toContain('bones');
+  });
+
   it('asks one speaker to witness a demonstration without targeting the person described', () => {
     const v = view();
     for (const text of [
