@@ -312,6 +312,49 @@ describe('running the table with the live provider prompts, offline', () => {
         { title: 'Other', text: 'Not from the porter' },
       ],
     });
+    const saidAfter = {
+      ...memory,
+      witnessed: {
+        said: prior.text,
+        result: result + ' "Ask the baker about what you agreed with her."',
+      },
+      known: [
+        {
+          fromListener: true as const,
+          title: 'The porter',
+          text: 'I was in the garden and I had forgotten my gloves. ' + line,
+        },
+      ],
+    };
+    const after = (text: string) =>
+      narrationPrompt({ ...saidAfter, intent: { ...memory.intent, text } }).turn;
+    for (const text of [
+      'How do you see this working from here?',
+      'Somebody says you promised a boat. Is that part of our deal?',
+    ]) {
+      const focus = after(text);
+      expect(focus).toContain(result);
+      expect(focus).toContain(line);
+      expect(focus).not.toMatch(/baker|gloves/);
+    }
+    for (const actual of [
+      'The porter bows. "I promise you a boat."',
+      'The porter bows. "Ask the baker about what you agreed with her." He releases the scribe.',
+      'The porter nods. "Take what you agreed with me."',
+    ]) {
+      const answer = narrationPrompt({
+        ...saidAfter,
+        witnessed: { said: prior.text, result: actual },
+        intent: { ...memory.intent, text: 'Is the boat part of the deal?' },
+      });
+      expect(JSON.parse(answer.turn)).toHaveProperty('witnessed.result', actual);
+    }
+    expect(after('Somebody says you promised a boat. Is that part of our deal?')).toContain(
+      'unverified claim',
+    );
+    expect(after('You promised to release him. Was that part of the deal?')).toContain(
+      'unverified claim',
+    );
     expect(next.turn).toContain(line);
     expect(next.turn).not.toContain('Not from the porter');
     expect(JSON.parse(rulingPrompt('adjudication', question.context).turn)).toHaveProperty('recap');
