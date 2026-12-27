@@ -45,6 +45,14 @@ export function isTacticQuestion(text: string): boolean {
     )
   )
     return false;
+  // A single suggested distraction can contrast with a previous plan.
+  // Require a target and a method. No trade, imperative or second action.
+  if (
+    /^(?:can|could|should|what if) (?:we|i) (?:lure|draw|distract|calm|coax|entice|divert) (?:the )?[\p{L}'-]+(?: (?:away|out|aside|back))? with (?:a little |a |an |some |the |my |our )?[\p{L}'-]+(?: instead)?\?$/u.test(
+      line,
+    )
+  )
+    return true;
   if (
     !/\b(?:instead of|rather than|without) (?:hurting|harming|fighting|killing|a fight|bloodshed|violence|anyone getting hurt)\b/.test(
       line,

@@ -3,6 +3,8 @@ import { combatReference } from './combat-reference';
 import {
   combatTerms,
   isCombatQuestion,
+  isTacticQuestion,
+  isLocalInspectionQuestion,
   personalRecallQuestion,
   possibleRetraction,
   withdrawsPrevious,
@@ -502,6 +504,38 @@ export interface InterpretationContext extends AdjudicationContext {
 
 const RECENT_KEPT = 6;
 
+/** A player can name the target of a proposed tactic in the next breath.
+ * Keep those words with the question. They do not amend an earlier story.
+ * Only an immediately adjacent public exchange between the same pair counts. */
+export function proposedMethod(
+  previous: SessionState['chronicle'][number] | undefined,
+  actorId: string,
+  listenerId: string,
+  text: string,
+) {
+  const speech = previous?.conversation;
+  if (
+    previous?.holder.kind !== 'party' ||
+    !speech ||
+    speech.actorId !== actorId ||
+    speech.listenerId !== listenerId
+  )
+    return;
+  const follow =
+    /^(?:(?:[\p{L}'’-]+(?: [\p{L}'’-]+)?),\s*)?i mean (?:for )?(?:the )?[\p{L}'’-]+[.!]\s+how (?:would|could|should) (?:you|i|we) (?:try|do) (?:it|that|this)\?$/iu.test(
+      text.trim(),
+    );
+  if (!follow) return;
+  const method = speech.said
+    .trim()
+    .replace(
+      /^[\p{L}'’-]+(?: [\p{L}'’-]+)?,\s*(?=(?:what if|can|could|would|might|should) )/iu,
+      '',
+    );
+  if (!isTacticQuestion(method) || isLocalInspectionQuestion(method)) return;
+  return speech.said;
+}
+
 /** Preserve concrete statements beyond the short rolling exchange window. Scope
  * by both participants and take no evidence from another NPC's or the GM's prose. */
 export function conversationMemory(state: SessionState, current: AdjudicationRecord) {
@@ -522,11 +556,18 @@ export function conversationMemory(state: SessionState, current: AdjudicationRec
       speech.listenerId !== current.targetIds[0]
     )
       continue;
-    const words = speech.said
-      .split(/(?<=[.!?])\s+/)
-      .filter((s) => !s.endsWith('?'))
-      .join(' ')
-      .trim();
+    const words = proposedMethod(
+      state.chronicle[i - 1],
+      speech.actorId,
+      speech.listenerId,
+      speech.said,
+    )
+      ? ''
+      : speech.said
+          .split(/(?<=[.!?])\s+/)
+          .filter((s) => !s.endsWith('?'))
+          .join(' ')
+          .trim();
     const previousNeeded = withdrawsPrevious(candidates.at(-1)?.text ?? '');
     if (!words) {
       // Never turn a question into evidence, or attach its withdrawal
@@ -610,7 +651,14 @@ export function conversationMemory(state: SessionState, current: AdjudicationRec
     .filter((entry) => retained.has(entry))
     .reverse()
     .map((entry) => entry.text);
+  const method = proposedMethod(
+    state.chronicle.at(-1),
+    current.actorId,
+    current.targetIds[0]!,
+    current.text,
+  );
   return {
+    ...(method ? { proposedMethod: method } : {}),
     ...(statements.length ? { playerStatements: statements } : {}),
     ...(incomplete ? { playerStatementsIncomplete: true as const } : {}),
   };

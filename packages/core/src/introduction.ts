@@ -40,6 +40,23 @@ export function personalStatement(text: string) {
   const match = /^(?:([\p{L}'-]+(?: [\p{L}'-]+)?),\s*)?([^,.?!;:]+)[.!]?$/u.exec(line);
   if (!match) return;
   const body = match[2]!.toLowerCase();
+  // A standalone account of a past habit is addressed speech. Reject
+  // additional clauses so it cannot hide a current action or request.
+  const history =
+    /^(?:(?:i|we)|my [\p{L}'-]+ and i) used to ([\p{L}'-]+(?: [\p{L}'-]+){1,14})$/u.exec(body)?.[1];
+  const refusal =
+    /^(?:i|we) (?:will not|won't|refuse to) (?:harm|hurt|poison|kill|fight|attack) (?:the )?[\p{L}'-]+$/u.test(
+      body,
+    );
+  if (
+    refusal ||
+    (history &&
+      !/\b(?:i|we|you|or|and|but|after|now|next|then|so|while|if|please|promise\w*|pledge|agree|swear|will|shall|won't|whisper|privately|secretly|pay|open|attack|cast|take|give|unlock|tell|show|bring|search)\b/.test(
+        history,
+      ))
+  )
+    return { address: match[1]?.toLowerCase() };
+
   if (
     /\b(?:and|or|but|then|now|you|please|unless|if|promis\w*|swear|vow|agreed?|will|shall|won't|i'll|we'll|pledge|accept|pay|in exchange|whisper|privately|secretly|instead|actually|before|after|so|must|tell|attack|open|give|take)\b/.test(
       body,
@@ -80,6 +97,12 @@ export function personalStatement(text: string) {
  * are fixed. Callers must retain later corrections even if off topic. */
 export function personalRecallQuestion(text: string): RegExp | undefined {
   const line = text.trim().toLowerCase().replace(/\?$/, '');
+  if (
+    /^(?:(?:do you remember|did i (?:ever )?tell you) where i (?:work|worked|used to work)|where did i (?:tell you i )?(?:work|used to work)|what did i tell you about my (?:work|job))$/.test(
+      line,
+    )
+  )
+    return /\b(?:work|worked|working|job|employed)\b/i;
   if (/^what did i tell you about (?:myself|my (?:past|background|plans?))$/.test(line)) return /./;
   if (/^what did i tell you about my (?:family|parents|brother|sister|father|mother)$/.test(line))
     return /\b(?:family|parents?|brother|sister|father|mother|dad|mum|mom)\b/i;
