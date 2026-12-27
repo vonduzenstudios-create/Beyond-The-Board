@@ -37,6 +37,96 @@ async function ask(t: Playtest, text: string, target?: string) {
 }
 
 describe('running the table with the live provider prompts, offline', () => {
+  it('uses the addressed payer’s public flags even when two labels cost the same', async () => {
+    const t = play();
+    const request = await ask(
+      t,
+      'Porter, which fee have you paid me and which is unpaid?',
+      'porter',
+    );
+    const record = t.state.adjudications[request.narration.adjudicationId]!;
+    const fees = [
+      ['escort', 'Escort (4 gp)', 'porter'],
+      ['gate', 'Gate (4 gp)', 'porter'],
+      ['hidden', 'Hidden (1 gp)', 'porter'],
+      ['lodging', 'Lodging (8 gp)', 'elsewhere'],
+    ] as const;
+    const world = {
+      ...t.session.world,
+      adventure: {
+        ...t.session.world.adventure,
+        state: fees.map(([id, label]) => ({
+          id,
+          label,
+          initial: 'unpaid',
+          values: ['unpaid', 'paid'],
+          visibility: id === 'hidden' ? ('gm' as const) : ('party' as const),
+          setBy: 'authored' as const,
+          transitions: [['unpaid', 'paid'] as [string, string]],
+        })),
+        interactions: fees.map(([id, , npc]) => ({
+          id,
+          on: { npc },
+          purpose: 'converse' as const,
+          label: 'Internal ' + id,
+          words: [],
+          resolution: 'no-roll' as const,
+          text: { success: 'Recorded.' },
+          success: [{ category: 'set-state' as const, id, value: 'paid' }],
+          failure: [],
+          provenance: 'homebrew' as const,
+        })),
+      },
+    };
+    const current = (paid: string[], events = paid) => {
+      const ctx = narrationContext(
+        world,
+        {
+          ...t.state,
+          interactionsSucceeded: events,
+          adventureState: Object.fromEntries(paid.map((id) => [id, { value: 'paid', rev: 1 }])),
+        },
+        record,
+        [],
+      );
+      return narrationPrompt({
+        ...ctx,
+        known: [
+          {
+            title: 'Offer',
+            fromListener: true,
+            text: 'Four gp for the ride, and four more if the gate opens.',
+          },
+        ],
+      });
+    };
+    for (const [i, j] of [
+      [0, 1],
+      [1, 0],
+    ] as const) {
+      const answer = current([fees[i][0]]);
+      expect(JSON.parse(answer.turn)).toMatchObject({
+        settlement: {
+          alreadyPaid: [fees[i][1]],
+          unpaid: [fees[j][1]],
+          newPayments: [],
+          newCompletions: [],
+        },
+      });
+      expect(answer.turn).not.toMatch(/Hidden|Lodging|Internal|ride|quotedParts|previouslySaid/);
+    }
+    expect(JSON.parse(current(['escort', 'gate']).turn)).toMatchObject({
+      settlement: { alreadyPaid: ['Escort (4 gp)', 'Gate (4 gp)'], unpaid: [] },
+    });
+    for (const unverified of [
+      current(['escort'], []),
+      current([], ['escort']),
+      current(['hidden', 'lodging']),
+    ]) {
+      expect(unverified.turn).not.toMatch(/Escort \(4 gp\)|Gate \(4 gp\)|Hidden|Lodging/);
+    }
+  });
+
   it('keeps the original roles in a conditional exchange with a single speaker', async () => {
     const { context, narration } = await ask(
       play(),

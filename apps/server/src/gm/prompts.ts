@@ -1544,6 +1544,7 @@ export function narrationPrompt(context: NarrationContext): PromptParts {
       !playerRecall(intent.text)
     ) {
       const { confirmedSpeech } = testimony();
+      const unpaid = speaker.unpaidFees;
       const statements = priorTerms(context);
       const allTerms = [
         ...new Set([
@@ -1559,7 +1560,7 @@ export function narrationPrompt(context: NarrationContext): PromptParts {
         /\b(?:(?:pay|paid|owe) (?:me|us)|(?:i|we) (?:collected|received)|(?:have|did) (?:i|we) (?:collect(?:ed)?|receive(?:d)?))\b/i.test(
           intent.text,
         );
-      const pair = repeatClaim ? undefined : offerArithmetic(allTerms);
+      const pair = repeatClaim || unpaid ? undefined : offerArithmetic(allTerms);
       const prices = allTerms
         .filter((line) => line !== asCurrency(confirmedSpeech))
         .filter((line) => /\b(?:gp|sp|cp|ep|pp)\b/i.test(line) || topicIsPrice(line));
@@ -1581,7 +1582,7 @@ export function narrationPrompt(context: NarrationContext): PromptParts {
             ...(confirmedSpeech
               ? { confirmedSpeech, ...(noticeText ? { noticeText } : {}) }
               : { speechStyle: speaker.speechStyle?.split(/[.!?]/, 1)[0] }),
-            ...(repeatClaim
+            ...(repeatClaim || unpaid
               ? {}
               : {
                   previouslySaid: prices,
@@ -1597,12 +1598,19 @@ export function narrationPrompt(context: NarrationContext): PromptParts {
                   },
                 }
               : {}),
-            settlement: { alreadyPaid: settled, newPayments: [], newCompletions: [] },
+            settlement: {
+              alreadyPaid: settled,
+              ...(unpaid ? { unpaid } : {}),
+              newPayments: [],
+              newCompletions: [],
+            },
             statusRule:
-              'Only match the same work and the same price. No inference about completion from payment status. Never claim an unpaid job is unfinished, completed, earned or owed. State only paid or unpaid.',
+              'Only settlement establishes status. No inference about completion from payment status. Never claim an unpaid job is unfinished, completed, earned or owed. State only paid or unpaid.',
             delivery: confirmedSpeech
-              ? 'Copy confirmedSpeech exactly. Add one short sentence on which part is already settled, based solely on settlement.alreadyPaid. If asked which remains unpaid, identify it by purpose. Do not repeat numbers, imply an unpaid fee is now due or award anything. Keep noticeText exact outside the quote.'
-              : 'Give a direct answer to each part of the question. Say which fees are already settled using the exact labels and amounts from settlement.alreadyPaid. For each settled fee, never report it as still due. Each quoted part refers to a single job. Match a paid fee only for the same work and the same price. Never match by amount alone. A matching fee and condition are ONE job. When asked about a particular job, answer only for that job. If asked what remains, name each unmatched condition once as unpaid. If uncertain say so. No further prices. No repeat payment. Never call a settled fee open or conditional. Unpaid does not mean earned. Do not assume a debt or a completion. Stop there and do not repeat the rest of the offer.',
+              ? 'Copy confirmedSpeech exactly. Add one short sentence on which part is already settled, based solely on settlement.alreadyPaid. If asked which remains unpaid, identify it by purpose only from settlement.unpaid. Do not repeat numbers, imply an unpaid fee is now due or award anything. Keep noticeText exact outside the quote.'
+              : unpaid
+                ? 'In character, briefly state the fees already settled and any unpaid ones exactly as listed in settlement. Name each listed fee once with its amount. Omit unlisted fees and never assume this settles other work. Decline a repeat claim. Do not decide what is owed.'
+                : 'Report only the fees already settled in settlement.alreadyPaid. For each settled fee, never report it as still due. Even the same work and the same price in an earlier offer do not establish a new payment. If asked about a missing record, say you cannot confirm it. Stop there and do not repeat the rest of the offer.',
           },
           { ...intent, text: asCurrency(intent.text) },
         ),
