@@ -37,6 +37,96 @@ async function ask(t: Playtest, text: string, target?: string) {
 }
 
 describe('running the table with the live provider prompts, offline', () => {
+  it('uses the addressed payer’s public flags even when two labels cost the same', async () => {
+    const t = play();
+    const request = await ask(
+      t,
+      'Porter, which fee have you paid me and which is unpaid?',
+      'porter',
+    );
+    const record = t.state.adjudications[request.narration.adjudicationId]!;
+    const fees = [
+      ['escort', 'Escort (4 gp)', 'porter'],
+      ['gate', 'Gate (4 gp)', 'porter'],
+      ['hidden', 'Hidden (1 gp)', 'porter'],
+      ['lodging', 'Lodging (8 gp)', 'elsewhere'],
+    ] as const;
+    const world = {
+      ...t.session.world,
+      adventure: {
+        ...t.session.world.adventure,
+        state: fees.map(([id, label]) => ({
+          id,
+          label,
+          initial: 'unpaid',
+          values: ['unpaid', 'paid'],
+          visibility: id === 'hidden' ? ('gm' as const) : ('party' as const),
+          setBy: 'authored' as const,
+          transitions: [['unpaid', 'paid'] as [string, string]],
+        })),
+        interactions: fees.map(([id, , npc]) => ({
+          id,
+          on: { npc },
+          purpose: 'converse' as const,
+          label: 'Internal ' + id,
+          words: [],
+          resolution: 'no-roll' as const,
+          text: { success: 'Recorded.' },
+          success: [{ category: 'set-state' as const, id, value: 'paid' }],
+          failure: [],
+          provenance: 'homebrew' as const,
+        })),
+      },
+    };
+    const current = (paid: string[], events = paid) => {
+      const ctx = narrationContext(
+        world,
+        {
+          ...t.state,
+          interactionsSucceeded: events,
+          adventureState: Object.fromEntries(paid.map((id) => [id, { value: 'paid', rev: 1 }])),
+        },
+        record,
+        [],
+      );
+      return narrationPrompt({
+        ...ctx,
+        known: [
+          {
+            title: 'Offer',
+            fromListener: true,
+            text: 'Four gp for the ride, and four more if the gate opens.',
+          },
+        ],
+      });
+    };
+    for (const [i, j] of [
+      [0, 1],
+      [1, 0],
+    ] as const) {
+      const answer = current([fees[i][0]]);
+      expect(JSON.parse(answer.turn)).toMatchObject({
+        settlement: {
+          alreadyPaid: [fees[i][1]],
+          unpaid: [fees[j][1]],
+          newPayments: [],
+          newCompletions: [],
+        },
+      });
+      expect(answer.turn).not.toMatch(/Hidden|Lodging|Internal|ride|quotedParts|previouslySaid/);
+    }
+    expect(JSON.parse(current(['escort', 'gate']).turn)).toMatchObject({
+      settlement: { alreadyPaid: ['Escort (4 gp)', 'Gate (4 gp)'], unpaid: [] },
+    });
+    for (const unverified of [
+      current(['escort'], []),
+      current([], ['escort']),
+      current(['hidden', 'lodging']),
+    ]) {
+      expect(unverified.turn).not.toMatch(/Escort \(4 gp\)|Gate \(4 gp\)|Hidden|Lodging/);
+    }
+  });
+
   it('keeps the original roles in a conditional exchange with a single speaker', async () => {
     const { context, narration } = await ask(
       play(),
@@ -104,6 +194,41 @@ describe('running the table with the live provider prompts, offline', () => {
       ) as unknown;
     expect(instructions('porter')).toHaveProperty('authoredActions.exchange');
     expect(instructions('another')).not.toHaveProperty('authoredActions.exchange');
+    const demonstrate = (text: string, on = 'porter', done = false) => {
+      const p = rulingPrompt('adjudication', {
+        ...context,
+        intent: { ...context.intent, text },
+        scene: {
+          ...context.scene,
+          interactions: [
+            {
+              ...offer,
+              label: 'Have June show the courier how the bell works',
+              id: 'witness-proof',
+              on,
+              done,
+            },
+          ],
+        },
+      });
+      return JSON.parse(p.turn) as unknown;
+    };
+    const proof = 'Porter, I can prove it. Watch. I have June demonstrate the bell for you.';
+    expect(demonstrate(proof)).toHaveProperty('authoredActions.demonstration');
+    expect(demonstrate(proof)).toHaveProperty('authoredActions.options.0.returnExactly', {
+      kind: 'resolve_without_roll',
+      interactionId: 'witness-proof',
+      purpose: 'converse',
+      consequences: [],
+    });
+    for (const other of [
+      demonstrate(proof, 'another'),
+      demonstrate(proof, 'porter', true),
+      demonstrate(proof.replace('for you.', 'for you?')),
+      demonstrate(proof.replace('for you.', 'as I unlock the gate.')),
+      demonstrate('Porter, what if I ask June to demonstrate the bell?'),
+    ])
+      expect(other).not.toHaveProperty('authoredActions.demonstration');
     const persuasion = {
       ...offer,
       id: 'assure',
@@ -1857,6 +1982,238 @@ describe('running the table with the live provider prompts, offline', () => {
     ]) {
       expect(both(line)).toBeUndefined();
     }
+  });
+
+  it('keeps settled fees with the right speaker and separates farewells from endings', async () => {
+    const t = play();
+    const { narration } = await ask(t, 'What did I tell you?', 'porter');
+    const terms = 'Ten gold for the parcel and 2 gold pieces if dry. The price is for everyone.';
+    const offer = {
+      ...narration,
+      outcomes: [],
+      known: [
+        { fromListener: true as const, title: 'job', text: terms },
+        { fromListener: true as const, title: 'goods', text: 'I have two gold rings.' },
+      ],
+      playerStatements: ['Make that fifty gold each!'],
+      recalledLines: [terms],
+    };
+    const withLedger = (text: string, labels: string[], disclose = false) =>
+      narrationPrompt({
+        ...offer,
+        intent: { ...offer.intent, text },
+        scene: {
+          ...offer.scene,
+          creatures: offer.scene.creatures.map((c) => ({
+            ...c,
+            remembered: (c.id === 'porter' ? labels : ['Hidden fee']).map((label) => ({
+              label,
+              value: 'paid',
+            })),
+          })),
+        },
+        ...(disclose
+          ? {
+              known: [],
+              recalledLines: [],
+              outcomes: [
+                { kind: 'told' as const, name: 'Porter', text: terms, private: false },
+                {
+                  kind: 'discovery' as const,
+                  name: 'Poster',
+                  clue: 'The parcel should be dry.',
+                  handouts: ['Parcel notice'],
+                  private: false,
+                },
+              ],
+            }
+          : {}),
+      });
+    const firstStatement = withLedger(
+      'Porter, which fee have you paid me, and what do you still owe?',
+      ['Delivery (10 gp)'],
+      true,
+    );
+    expect(JSON.parse(firstStatement.turn)).toMatchObject({
+      confirmedSpeech: terms,
+      settlement: { alreadyPaid: ['Delivery (10 gp)'], newPayments: [] },
+      noticeText: 'The parcel should be dry.\nNew handout: Parcel notice',
+    });
+    expect(firstStatement.turn).not.toContain('Hidden fee');
+    expect(firstStatement.turn).not.toContain('discoveries');
+    expect(firstStatement.turn).toContain('No inference about completion');
+    expect(firstStatement.instructions).toContain('entire noticeText');
+    expect(firstStatement.instructions).toContain('confirmedSpeech');
+    expect(firstStatement.turn).toContain('Do not repeat numbers');
+    const bothPaid = withLedger('Porter, pay the delivery fee again, please.', [
+      'Delivery (10 gp)',
+      'Dry parcel (2 gp)',
+    ]);
+    expect(JSON.parse(bothPaid.turn)).toMatchObject({
+      settlement: { alreadyPaid: ['Delivery (10 gp)', 'Dry parcel (2 gp)'] },
+    });
+    expect(bothPaid.turn).toContain('already settled');
+    expect(bothPaid.turn).not.toContain('unconfirmed requirement');
+    expect(bothPaid.turn).not.toMatch(/Hidden fee|fifty|two gold rings/);
+    for (const query of [
+      'Is the shipment due before dark?',
+      'I collected a lantern.',
+      'Have the birds settled down?',
+      'Have you paid attention?',
+      'What if I pay you a fee instead?',
+      'Do I owe you a fee?',
+      'Is the bakery still open?',
+    ])
+      expect(withLedger(query, ['Delivery (10 gp)']).turn, query).not.toContain('already settled');
+    const ordinary = withLedger('What did you pay me for?', ['Delivery (10 gp)']);
+    expect(ordinary.turn).toContain('already settled');
+    expect(ordinary.turn).toContain('Delivery (10 gp)');
+    const claimContext = {
+      ...offer,
+      intent: { ...offer.intent, text: 'Porter, pay me the delivery fee again.' },
+      scene: {
+        ...offer.scene,
+        creatures: offer.scene.creatures.map((c) => ({
+          ...c,
+          remembered: [{ label: 'Delivery (10 gp)', value: 'paid' }],
+        })),
+      },
+    };
+    for (const extra of [
+      {
+        outcomes: [
+          { kind: 'told' as const, name: 'Porter', text: 'For you alone.', private: true },
+        ],
+      },
+      { outcomes: [{ kind: 'told' as const, name: 'Other', text: 'Other deal.', private: false }] },
+      { interactionText: 'The job is over.' },
+      { unapplied: 1 },
+      { objectivesCompleted: ['Delivered.'] },
+      { intent: { ...claimContext.intent, targetIds: ['porter', 'baker'] } },
+    ])
+      expect(narrationPrompt({ ...claimContext, ...extra }).turn).not.toContain('already settled');
+    const repeatedOffer = narrationPrompt({
+      ...claimContext,
+      intent: { ...claimContext.intent, text: 'Porter, which fee have you paid us?' },
+      unapplied: 1,
+      repeatedTestimony: true,
+    });
+    expect(JSON.parse(repeatedOffer.turn)).toMatchObject({
+      settlement: { alreadyPaid: ['Delivery (10 gp)'], newPayments: [], newCompletions: [] },
+      request: { from: 'Porter', to: 'the player' },
+    });
+    const proof = {
+      ...claimContext,
+      intent: {
+        ...claimContext.intent,
+        text: 'Porter, watch. I have the courier demonstrate how the bell works.',
+      },
+      interactionText: 'The little bell rings twice. The porter nods.',
+    };
+    const witnessed = narrationPrompt(proof);
+    expect(witnessed.instructions).toContain('completed demonstration');
+    expect(JSON.parse(witnessed.turn)).toMatchObject({ interactionText: proof.interactionText });
+    expect(narrationPrompt({ ...claimContext, intent: proof.intent }).instructions).not.toContain(
+      'completed demonstration',
+    );
+    for (const change of [
+      { unapplied: 1 },
+      { objectivesCompleted: ['Test'] },
+      { outcomes: [{ kind: 'told' as const, name: 'Porter', text: 'It works.', private: false }] },
+    ])
+      expect(narrationPrompt({ ...proof, ...change }).instructions).not.toContain(
+        'completed demonstration',
+      );
+    expect(ordinary.instructions).toContain('abbreviated units');
+    expect(ordinary.turn).toContain('do not repeat the rest of the offer');
+    const settlementFor = (
+      label: string,
+      pair = 'Ten gp for the letter, and four more if the gate opens.',
+    ) => {
+      return narrationPrompt({
+        ...claimContext,
+        intent: {
+          ...claimContext.intent,
+          text: 'Porter, which fee is paid and which one is unpaid?',
+        },
+        known: [{ title: 'Job', fromListener: true, text: pair }],
+        recalledLines: [pair],
+        scene: {
+          ...offer.scene,
+          creatures: offer.scene.creatures.map((c) => ({
+            ...c,
+            remembered: [{ label: c.id === 'porter' ? label : 'Other fee', value: 'paid' }],
+          })),
+        },
+      });
+    };
+    // A shared price alone says nothing about which work was paid for.
+    for (const label of ['Escort (10 gp)', 'Escort (4 gp)', 'Delivery (10 gp)', 'Gate (4 gp)']) {
+      const reply = settlementFor(label);
+      expect(JSON.parse(reply.turn)).toMatchObject({
+        settlement: { alreadyPaid: [label], newPayments: [] },
+        previouslySaid: ['Ten gp for the letter, and four more if the gate opens.'],
+        quotedParts: [
+          { amount: '10 gp', condition: 'the letter' },
+          { amount: '4 gp', condition: 'the gate opens' },
+        ],
+      });
+      expect(reply.turn).toContain('same work and the same price');
+      expect(reply.turn).not.toMatch(/Other fee|14 gp|otherQuotedCondition/);
+      expect(reply.turn).toContain('never report it as still due');
+    }
+    for (const note of [
+      settlementFor('Porter (6 gp)'),
+      settlementFor('Porter (4 sp)'),
+      settlementFor('Porter (14 gp)'),
+      settlementFor('Delivery (10 gp)', 'Ten gp for the letter, and ten more if the gate opens.'),
+      settlementFor(
+        'Delivery (10 gp)',
+        'Ten gp for the letter, and four more if the gate opens. Only if both are complete.',
+      ),
+      bothPaid,
+    ]) {
+      expect(note.turn).not.toContain('priceComparison');
+    }
+    const received = withLedger('Porter, which fee have you paid us, and which is unpaid?', [
+      'Delivery (10 gp)',
+    ]);
+    expect(JSON.parse(received.turn)).toMatchObject({
+      request: { from: 'Porter', to: 'the player' },
+    });
+    expect(received.turn).toContain('you are the payer');
+    expect(settlementFor('Delivery (10 gp)').turn).not.toContain('you are the payer');
+    expect(JSON.parse(settlementFor('Porter (4 sp)').turn)).toMatchObject({
+      quotedParts: [
+        { amount: '10 gp', condition: 'the letter' },
+        { amount: '4 gp', condition: 'the gate opens' },
+      ],
+    });
+    expect(bothPaid.turn).not.toContain('previouslySaid');
+    expect(bothPaid.turn).toContain('No inference about completion');
+    expect(bothPaid.instructions).toContain('player requesting the fee');
+    expect(witnessed.instructions).toContain('what the observer saw');
+    expect(witnessed.instructions).toContain('evidence and response');
+    expect(JSON.parse(witnessed.turn)).toHaveProperty('observer', 'Porter');
+    const proposed = withLedger('Porter, suppose I deliver the parcel. How much would you pay?', [
+      'Delivery (10 gp)',
+    ]);
+    expect(proposed.turn).toContain('each condition independently');
+
+    const goodbye = withLedger('That settles it. Goodnight, Porter.', ['Delivery (10 gp)']);
+    expect(goodbye.instructions).toContain('casual farewell');
+    expect(goodbye.turn).not.toContain('Goodnight, Porter');
+    expect(goodbye.instructions).toContain('no names');
+    expect(goodbye.turn).not.toMatch(/fifty|delivery|remembered|parcel|rings/i);
+    expect(
+      withLedger('Goodnight, Porter. I close the job.', ['Delivery (10 gp)']).instructions,
+    ).not.toContain('casual farewell');
+    expect(withLedger('Goodnight, Porter.', ['Delivery (10 gp)'], true).instructions).not.toContain(
+      'casual farewell',
+    );
+    expect(withLedger('Did you pay me in private?', ['Delivery (10 gp)']).turn).not.toContain(
+      'already settled',
+    );
   });
 
   it('keeps money in earlier speaker terms apart from counteroffers and fresh disclosures', async () => {

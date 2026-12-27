@@ -5,6 +5,8 @@ import {
   spokenIntroduction,
   personalStatement,
   spokenRetraction,
+  spokenFarewell,
+  witnessRequest,
   isCombatQuestion,
   isExtendedQuestion,
   isLeadQuestion,
@@ -470,7 +472,7 @@ function namedQuestion(line: string, view: PlayerView) {
   if (listeners.length !== 1 || !present(view, listeners[0]!.id)) return;
   const listener = listeners[0]!.id;
   if (anotherSpeaker(body, people)) return;
-  if (isBargainQuestion(body) || bargainSpeech(body)) return listener;
+  if (isBargainQuestion(body) || bargainSpeech(body) || witnessRequest(body)) return listener;
   if (
     /\b(?:and|then|so|but|also|before|after|next)\b/.test(body.split(/[.,?!;]/, 1)[0]!) &&
     /^(?:i|we)\b/.test(body)
@@ -708,6 +710,16 @@ export function suggestIntent(
     .toLowerCase()
     .replace(/^\/me\s+/, '')
     .trim();
+  const farewell = !view.encounter ? spokenFarewell(lower) : undefined;
+  if (farewell) {
+    const listeners = targetsIn(view).filter(
+      (t) =>
+        t.kind === 'creature' &&
+        present(view, t.id) &&
+        (farewell.address ? namedSpeaker(t, farewell.address) : t.id === partner),
+    );
+    if (listeners.length === 1) return { intentType: 'talk', targetIds: [listeners[0]!.id] };
+  }
   const named = !view.encounter && namedQuestion(lower, view);
   if (named) return { intentType: 'talk', targetIds: [named] };
   const details = roomRequestDetails(lower);

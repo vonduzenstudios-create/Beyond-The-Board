@@ -100,3 +100,31 @@ export function paymentHistoryOnly(text: string) {
     text.trim(),
   );
 }
+
+// A payment cannot be inferred from the player claiming a result.
+// Only use this when the addressed speaker remembers settling a fee.
+export function settlementFollowUp(text: string) {
+  const line = text.trim().toLowerCase().replaceAll('’', "'").replace(/\s+/g, ' ');
+  if (
+    paymentScenario(line) ||
+    /\b(?:whisper\w*|private\w*|secretly|suppose|if|pretend|instead|offer|would|(?:pay|paid) attention|i (?:have )?paid you|i (?:owe|paid|pay)|we (?:owe|paid|pay)|told me|they paid)\b/.test(
+      line,
+    )
+  )
+    return false;
+  // Words such as “due”, “collect” and “settled” also apply to unrelated
+  // topics. Require a payment subject or an explicit payer/recipient.
+  const fees = /\b(?:fees?|payments?|prices?|wages?|reward|bonus|gp|payout|balance|money)\b/.test(
+    line,
+  );
+  const status =
+    /\b(?:pay|paid|unpaid|collected|collect|owed|owe|due|settled|outstanding|claim|again|left|open|remaining|received)\b/.test(
+      line,
+    );
+  return (
+    (fees && status) ||
+    /\b(?:you (?:already |actually )?(?:paid|owe|pay) (?:me|us)|(?:what|how much) (?:did|have|do) you (?:already )?(?:pay|paid|owe)|(?:are we|am i|have (?:i|we) been) (?:already |still )?(?:paid|owed)|pay (?:me|us) (?:again|twice|once more)|what (?:have|can) (?:we|i) collect(?:ed)?(?: already| now| so far)?(?=\??$))\b/.test(
+      line,
+    )
+  );
+}

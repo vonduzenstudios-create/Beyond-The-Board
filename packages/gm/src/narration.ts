@@ -197,6 +197,8 @@ export interface NarrationContext {
       publicRole?: string;
       /** Still-current public results of this speaker's successful interactions. */
       remembered?: { label: string; value: string }[];
+      /** Party-visible outstanding flags for a payer with a witnessed payment. */
+      unpaidFees?: string[];
       attitude?: Attitude;
       /** Conditions on it now ("knocked-out", "fleeing" and the like). */
       effects: string[];
@@ -735,11 +737,37 @@ export function narrationContext(
           return witnessed ? [{ label: variable.label, value }] : [];
         })
       : [];
+    // A public payment flag has one current value, even if the job was
+    // described in several ways. Scope unpaid flags to their sole payer.
+    // Never infer payment from a price, an available interaction or a claim.
+    const unpaidFees =
+      !isPrivate && remembered.some((entry) => entry.value === 'paid')
+        ? world.adventure.state.flatMap((variable) => {
+            if (
+              variable.visibility !== 'party' ||
+              variable.setBy !== 'authored' ||
+              variable.initial !== 'unpaid' ||
+              variable.values.length !== 2 ||
+              !variable.values.includes('paid') ||
+              stateValue(world, state, variable.id) !== 'unpaid'
+            )
+              return [];
+            const payers = world.adventure.interactions.filter((i) =>
+              i.success.some(
+                (c) => c.category === 'set-state' && c.id === variable.id && c.value === 'paid',
+              ),
+            );
+            return payers.length && payers.every((i) => 'npc' in i.on && i.on.npc === id)
+              ? [variable.label]
+              : [];
+          })
+        : undefined;
     // Introductions suppress appearance, never the current speaker's own identity.
     // A bystander's background must not become the listener's personal knowledge.
     return {
       ...(npc?.speechStyle ? { speechStyle: npc.speechStyle } : {}),
       ...(remembered.length ? { remembered } : {}),
+      ...(unpaidFees ? { unpaidFees } : {}),
       ...(record.intentType === 'talk' && record.targetIds.includes(id) && npc?.publicRole
         ? { publicRole: npc.publicRole }
         : {}),

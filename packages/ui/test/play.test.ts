@@ -705,6 +705,48 @@ describe('the play view-model', () => {
     ).toEqual({ intentType: 'talk', targetIds: ['warden'] });
   });
 
+  it('keeps farewell addresses and actual actions distinct', () => {
+    const v = view();
+    for (const line of [
+      'That settles it. Goodnight, Tobin.',
+      'Good night, Old Tobin!',
+      'Tobin, goodbye.',
+      'Bye, Tobin.',
+    ]) {
+      expect(suggestIntent(line, v, 'bones'), line).toEqual({
+        intentType: 'talk',
+        targetIds: ['warden'],
+      });
+    }
+    for (const line of [
+      'Tobin, watch. I have Bones demonstrate the trick as I unlock the iron door.',
+      'Tobin, please watch Bones show you the trick while I open the iron door.',
+      'Goodnight, Tobin. I unlock the iron door.',
+    ]) {
+      expect(suggestIntent(line, v).targetIds, line).toContain('iron-door');
+    }
+    expect(suggestIntent('Goodnight, Tobin and Bones.', v).targetIds).toContain('bones');
+  });
+
+  it('asks one speaker to witness a demonstration without targeting the person described', () => {
+    const v = view();
+    for (const text of [
+      'Tobin, I can prove it. Come to the gate and watch. I have Bones demonstrate the trick so you can see for yourself.',
+      'Old Tobin, please watch Bones show you the trick.',
+      'Tobin, watch. I ask Bones to demonstrate the trick.',
+    ])
+      expect(suggestIntent(text, v), text).toEqual({ intentType: 'talk', targetIds: ['warden'] });
+    for (const text of [
+      'Tobin, I can prove it. I attack Bones.',
+      'Tobin, watch. I have Bones demonstrate the trick and I open the gate.',
+      'Tobin, I can prove it. Bones, show the trick.',
+      'Tobin and Bones, watch the demonstration.',
+      'Tobin, I can prove it. I have Bones demonstrate the trick. I search Bones.',
+      'Tobin, I have Bones demonstrate a spell.',
+    ])
+      expect(suggestIntent(text, v).targetIds, text).toContain('bones');
+  });
+
   it('keeps a person named in a bargain separate from its sole addressee', () => {
     const v = view();
     for (const text of [
