@@ -127,6 +127,52 @@ describe('running the table with the live provider prompts, offline', () => {
     }
   });
 
+  it('narrates complete public interaction results even with no additional outcomes', async () => {
+    const t = play();
+    const { narration } = await ask(t, 'Where can I go?', 'porter');
+    const base = {
+      ...narration,
+      intent: {
+        ...narration.intent,
+        type: 'improvise',
+        text: 'I prop the door open.',
+        targetIds: [],
+      },
+      recent: [{ actor: 'Player', said: 'Earlier request', heard: 'UNRELATED' }],
+      outcomes: [],
+      interactionText: 'The door stays open for one minute.',
+    };
+    for (const type of ['interact', 'improvise']) {
+      const p = narrationPrompt({ ...base, intent: { ...base.intent, type } });
+      expect(JSON.parse(p.turn)).toEqual({ interactionText: base.interactionText });
+      expect(p.instructions).toContain('completed action');
+      expect(p.instructions).toContain('duration');
+      expect(p.turn).not.toContain('UNRELATED');
+    }
+    for (const change of [
+      { audience: { kind: 'character' as const, characterId: 'hero-1' } },
+      { ending: { ...base.ending, reason: 'declined' } },
+      {
+        roll: {
+          total: 5,
+          success: false,
+          kept: [5],
+          method: 'virtual' as const,
+          initiatedBy: 'player' as const,
+        },
+      },
+      { unapplied: 1 },
+      { interactionText: '' },
+      { objectivesCompleted: ['Open it.'] },
+      { intent: { ...base.intent, type: 'talk' } },
+      { outcomes: [{ kind: 'told' as const, name: 'Porter', private: false, text: 'Safe now.' }] },
+      { adventureEnding: 'Back at court.' },
+    ])
+      expect(narrationPrompt({ ...base, ...change }).instructions).not.toContain(
+        'the confirmed result of a completed action',
+      );
+  });
+
   it('keeps the original roles in a conditional exchange with a single speaker', async () => {
     const { context, narration } = await ask(
       play(),

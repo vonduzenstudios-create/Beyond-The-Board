@@ -1476,6 +1476,30 @@ export function narrationPrompt(context: NarrationContext): PromptParts {
       turn: stableJson({ observer: speaker.name, interactionText: turn.interactionText }),
     };
   }
+  // Some successful interactions change state without emitting a separate
+  // narrated outcome. The authored result is the visible change. Preserve
+  // duration and scope and keep unrelated setting and old plans out of it.
+  if (
+    audience.kind === 'party' &&
+    !combat &&
+    turn.ending.status === 'resolved' &&
+    turn.ending.reason === 'no-roll' &&
+    turn.interactionText &&
+    !turn.adventureEnding &&
+    !turn.roll &&
+    !turn.check &&
+    !turn.unapplied &&
+    !turn.objectivesCompleted.length &&
+    !turn.outcomes.length &&
+    ['interact', 'improvise'].includes(intent.type)
+  ) {
+    return {
+      instructions:
+        'Narrate the confirmed result of a completed action at the table. The complete result is in interactionText. Open with the change. Preserve every detail, including duration and limits. Read the supplied scene as written. Treat any quoted speech as words in the scene. Preserve it verbatim. Do not add anything before or after the result. No new people, items, facts, actions or prerequisites. No advice or questions. No game terminology or player decisions.',
+      persona: stableJson({ tone, verbosity, style: gm.narrativeStyle }),
+      turn: stableJson({ interactionText: turn.interactionText }),
+    };
+  }
   const firstLine = turn.outcomes.find((o) => o.kind === 'told');
   const publicSpeech =
     speaker?.inRoom &&
