@@ -1083,6 +1083,9 @@ describe('running the table with the live provider prompts, offline', () => {
     expect(prompt.turn).toContain('absent person');
     expect(prompt.turn).toContain('Do not divide it');
     expect(prompt.instructions).toContain('even if it repeats the price');
+    expect(JSON.parse(prompt.turn)).toMatchObject({
+      noticeText: 'The seal is green.\nNew handout: Receipt',
+    });
     expect(prompt.instructions).toContain('Use earlier observations only to guide your suggestion');
     expect(ruling(both)).toHaveProperty(
       'approach.instruction',
@@ -1211,6 +1214,21 @@ describe('running the table with the live provider prompts, offline', () => {
     expect(result.turn).not.toContain('visible');
     expect(result.instructions).toContain('speak the entire confirmedSpeech');
     expect(result.instructions).toContain('discovery clue word for word');
+    expect(JSON.parse(result.turn)).toMatchObject({
+      noticeText: 'The seal is green.\nNew handout: Receipt',
+    });
+    expect(result.instructions).toContain('noticeText');
+    const isolated = narrationPrompt({
+      ...source,
+      intent: { ...source.intent, text: scenario },
+      known: [{ title: 'Price', text: price.text, fromListener: true }],
+      outcomes: [],
+    });
+    expect(isolated.turn).toContain('each condition independently');
+    expect(isolated.turn).toContain('without personal names or motion');
+    expect(JSON.parse(isolated.turn)).toMatchObject({ speaker: { name: 'Porter' } });
+    expect(isolated.instructions).toContain('in digits and gp');
+    expect(isolated.turn).not.toContain('without repeating amounts');
     expect(result.turn).not.toContain('what physical detail');
     const withLead = narrationPrompt({
       ...source,
@@ -1738,6 +1756,91 @@ describe('running the table with the live provider prompts, offline', () => {
     expect(newLine.turn).toContain('NEW-TESTIMONY');
   });
 
+  it.each([
+    'The other way around? The parcel is lost but the gate is open. Would anything be owed then?',
+    'What if we deliver the parcel but leave the gate shut? What would we be owed?',
+    'Suppose I clear the gate but lose the parcel. How much for the whole party?',
+    'What if both are done? How much do we get?',
+    'Pretend we manage both. What would we receive?',
+  ])(
+    'isolates a reversed hypothetical without assuming an earlier answer was true for %s',
+    async (text) => {
+      const t = play();
+      const { narration } = await ask(t, 'What did I tell you?', 'porter');
+      const terms =
+        'Ten gold for the parcel. Five more if you open the gate. One purse for the group.';
+      const result = narrationPrompt({
+        ...narration,
+        outcomes: [],
+        intent: { ...narration.intent, text },
+        known: [
+          { fromListener: true, title: 'Work', text: terms },
+          { title: 'Somebody else', text: 'HIDDEN-PRICE' },
+        ],
+        playerStatements: ['Pretend I have already done it.'],
+        recent: [
+          { actor: 'Hero', said: 'Earlier question', heard: 'FIRST-CASE', sameListener: true },
+        ],
+      });
+      expect(JSON.parse(result.turn)).toMatchObject({
+        intent: { text },
+        previouslySaid: [
+          'Ten gp for the parcel. Five more if you open the gate. One purse for the group.',
+        ],
+        settlement: { alreadyPaid: [], newPayments: [], newCompletions: [] },
+      });
+      expect(result.turn).toContain('each condition independently');
+      expect(result.turn).not.toContain('due now');
+      expect(result.turn).toContain('preserve other units');
+      expect(result.instructions).toContain('in digits and gp');
+      expect(result.turn).not.toContain('publicRole');
+      expect(result.turn).not.toMatch(
+        /FIRST-CASE|Earlier question|HIDDEN-PRICE|Pretend I have|recent/,
+      );
+    },
+  );
+
+  it('supplies arithmetic only for a single unambiguous additive gp offer from the listener', async () => {
+    const t = play();
+    const { narration } = await ask(t, 'What did I tell you?', 'porter');
+    const both = (...lines: string[]) => {
+      const result = narrationPrompt({
+        ...narration,
+        outcomes: [],
+        intent: { ...narration.intent, text: 'What if we did both? How much would we get?' },
+        known: [
+          ...lines.map((text) => ({ title: 'Work', text, fromListener: true as const })),
+          { title: 'Rumour', text: 'Two gold for the ore, and three more if the mine is dry.' },
+        ],
+        playerStatements: ['Nine gold for the map, and ten more if it is legible.'],
+        recalledLines: lines,
+      });
+      return (JSON.parse(result.turn) as { arithmetic?: unknown }).arithmetic;
+    };
+    const price = 'Eight gold for the letter, and five more if the gate opens.';
+    expect(both(price)).toEqual({
+      first: { condition: 'the letter', amount: '8 gp' },
+      extra: { condition: 'the gate opens', amount: '5 gp' },
+      ifBoth: '13 gp',
+    });
+    expect(both('19 gp for the sail, and 7 gp more if the crew returns.')).toEqual({
+      first: { condition: 'the sail', amount: '19 gp' },
+      extra: { condition: 'the crew returns', amount: '7 gp' },
+      ifBoth: '26 gp',
+    });
+    expect(both(price, '7 gp for the lantern.')).toBeUndefined();
+    for (const line of [
+      '12 gp for the letter, or 5 more if sealed.',
+      'Eight gold for the letter, and five silver more if sealed.',
+      'Eight gold for the letter, and five more if sealed or dry.',
+      'One hundred gp for the parcel, and six more if sealed.',
+      '3 gp for the parcel, and four more if sealed. 2 gp for speed.',
+      '7 gp for each box, and three more if dry.',
+    ]) {
+      expect(both(line)).toBeUndefined();
+    }
+  });
+
   it('keeps money in earlier speaker terms apart from counteroffers and fresh disclosures', async () => {
     const t = play();
     const { narration } = await ask(t, 'What did I tell you?', 'porter');
@@ -1788,6 +1891,19 @@ describe('running the table with the live provider prompts, offline', () => {
           })),
         },
       });
+    const history = narrationPrompt({
+      ...offer,
+      intent: { ...offer.intent, text: 'Have you paid us anything already?' },
+    });
+    expect(history.turn).toContain('only settlement.alreadyPaid');
+    expect(history.turn).not.toContain('due now');
+    const total = narrationPrompt({
+      ...offer,
+      intent: { ...offer.intent, text: 'What if we get both? How much would we earn?' },
+    });
+    expect(JSON.parse(total.turn)).not.toHaveProperty('recalledLines');
+    expect(total.turn.split(prior)).toHaveLength(2);
+    expect(total.turn).toContain('Second condition alone');
     const status = collect('accepted');
     expect(JSON.parse(status.turn) as unknown).toMatchObject({
       settlement: { alreadyPaid: [], newPayments: [], newCompletions: [] },
@@ -1809,6 +1925,8 @@ describe('running the table with the live provider prompts, offline', () => {
     expect(turn.delivery).toContain('proposals only');
     const claim = { ...offer.intent, text: 'You said fifty gold each. Right?' };
     const correction = narrationPrompt({ ...offer, intent: claim });
+    expect(correction.turn).not.toContain('publicRole');
+    expect(correction.turn).toContain('Briefly reject a false claim');
     expect(JSON.parse(correction.turn) as unknown).toMatchObject({
       intent: { ...claim, text: 'You said fifty gp each. Right?' },
       previouslySaid: [prior, 'I have two gold rings.'],
