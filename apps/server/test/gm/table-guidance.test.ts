@@ -1828,6 +1828,24 @@ describe('running the table with the live provider prompts, offline', () => {
       extra: { condition: 'the crew returns', amount: '7 gp' },
       ifBoth: '26 gp',
     });
+    for (const qualifier of [
+      'Only if both jobs succeed do I pay anything.',
+      'No partial credit.',
+      'The bonus depends on the first job.',
+      'The second price is in silver.',
+      'Those amounts are per courier.',
+      'Neither task counts by itself.',
+      'Payment is all or nothing.',
+      'The offer has changed.',
+      'That is five apiece.',
+      'Payable on delivery of the letter.',
+    ]) {
+      expect(both(price + ' ' + qualifier), qualifier).toBeUndefined();
+      expect(both(qualifier, price), qualifier).toBeUndefined();
+    }
+    expect(both(price + ' A single payment for the whole group, not per courier.')).toBeUndefined();
+    expect(both(price + ' Just one sum, not each.')).toMatchObject({ ifBoth: '13 gp' });
+    expect(both(price + ' This is shared by the party.')).toMatchObject({ ifBoth: '13 gp' });
     expect(both(price, '7 gp for the lantern.')).toBeUndefined();
     for (const line of [
       '12 gp for the letter, or 5 more if sealed.',
@@ -1891,6 +1909,24 @@ describe('running the table with the live provider prompts, offline', () => {
           })),
         },
       });
+    const outstanding = narrationPrompt({
+      ...offer,
+      recalledLines: [],
+      intent: {
+        ...offer.intent,
+        text: 'Porter, am I already owed something, or have we only discussed it?',
+      },
+    });
+    expect(outstanding.turn).toContain('Never combine separate conditions');
+    expect(outstanding.turn).toContain('due now');
+    expect(outstanding.turn).not.toMatch(/fifty|recent|OTHER-TELLING|each condition independently/);
+    const possible = narrationPrompt({
+      ...offer,
+      recalledLines: [],
+      intent: { ...offer.intent, text: 'Would we be owed anything if the parcel gets there wet?' },
+    });
+    expect(possible.turn).toContain('each condition independently');
+    expect(possible.turn).not.toContain('due now');
     const history = narrationPrompt({
       ...offer,
       intent: { ...offer.intent, text: 'Have you paid us anything already?' },

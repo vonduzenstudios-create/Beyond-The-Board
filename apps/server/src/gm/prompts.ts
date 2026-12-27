@@ -719,6 +719,9 @@ function priorTerms(context: NarrationContext) {
     !!(
       negotiationSubject(question) ||
       paymentScenario(question) ||
+      /\b(?:am i|are we|is (?:the group|the party)) (?:already |still |now )?owed\b/i.test(
+        question,
+      ) ||
       /\b(?:owe|worth|double|twice|price|purse|how much|gold|gp|collect|each|per person)\b/i.test(
         question,
       )
@@ -2013,7 +2016,7 @@ export function narrationPrompt(context: NarrationContext): PromptParts {
       const collecting =
         !scenario &&
         !historyOnly &&
-        /\b(?:collect|paid|earn(?:ed)?|owes?|due|pay(?:out|ment)?|claim|bonus|reward|cash in)\b/i.test(
+        /\b(?:collect|paid|earn(?:ed)?|owe[ds]?|due|pay(?:out|ment)?|claim|bonus|reward|cash in)\b/i.test(
           intent.text,
         );
       return {
@@ -2038,7 +2041,7 @@ export function narrationPrompt(context: NarrationContext): PromptParts {
               ...(collecting
                 ? {
                     answer:
-                      'Start by saying whether anything is due now. Use gp as the only currency term, even when refusing payment. Do not describe physical money. No additional payment or credit is confirmed now. Speak of every unconfirmed requirement as still conditional. Never infer even partial success from a claim, or mark any bonus earned. If there were earlier payments state their amounts without offering them again.',
+                      'Start by saying whether anything is due now. Use gp as the only currency term, even when refusing payment. Do not describe physical money. No additional payment or credit is confirmed now. Never combine separate conditions or require every task to be completed unless explicitly stated. Speak of every unconfirmed requirement as still conditional. Never infer even partial success from a claim, or mark any bonus earned. If there were earlier payments state their amounts without offering them again.',
                   }
                 : {}),
             },

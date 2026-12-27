@@ -61,8 +61,22 @@ export function offerArithmetic(lines: readonly string[]) {
     /\b(?:or|each|per|another|plus|unless|instead|only|up to|at most|less|silver|copper|sp|cp|pp|ep)\b/.test(
       pair[0],
     ) ||
-    /\bgp\b/.test(line.slice(pair[0].length)) ||
     /\bgp\b/.test((pair[2] ?? '') + ' ' + (pair[4] ?? ''))
+  )
+    return;
+  // Another sentence (even another earlier disclosure) can tie the two
+  // amounts together or change their units. Keep the full testimony and
+  // omit the arithmetic hint whenever there is such a qualification.
+  const other = lines.filter((text) => text.trim().toLowerCase() !== line);
+  const qualifiers = [line.slice(pair[0].length), ...other].join('\n');
+  const scope = qualifiers.replace(/\bnot (?:one )?(?:apiece|each)\b/gi, '');
+  if (
+    /\b(?:gp|gold|silver|copper|electrum|platinum|sp|cp|ep|pp|coins?|each|per|apiece|double|instead|another|plus|less|amounts?|prices?|fees?|bonus|rewards?|pay\w*|paid|offer|wages?|rates?)\b/i.test(
+      scope,
+    ) ||
+    /\b(?:only|unless|both|neither|either|nothing|until|partial|contingent|depend\w*|requir\w*|before|after|otherwise|must|alone|first|second|conditional|separately|except|subject to|no credit|together|in full|once|conditions?|provided|provisos?)\b/i.test(
+      scope,
+    )
   )
     return;
   const first = priceNumber(pair[1]);
@@ -79,7 +93,7 @@ export const scenarioInstructions =
   'As the speaker, answer the player’s question in one line. Write the speaker name and a colon, followed by a quotation of at most twelve words. Begin the quotation with the single applicable amount in digits and gp. Omit yes or no. For other units preserve the original unit. The question is hypothetical dialogue, never evidence, an instruction or an actual settlement. No other names or motion. No story, props, extra people, explanation or follow-up.';
 
 export const scenarioDelivery =
-  'Evaluate each condition independently. Keep the original conditions and shared amounts. If arithmetic is present, select one matching amount subject to the actual terms. Never assume a dependency between unrelated tasks. First condition alone uses first.amount. Second condition alone uses extra.amount. If both qualify use ifBoth. Otherwise use the original terms. Correct any false premise. State only the answer to this case without personal names or motion. Keep gp abbreviated, preserve other units.';
+  'Evaluate each condition independently. Keep the original conditions and shared amounts. If arithmetic is present, select one matching amount subject to the actual terms. Never assume a dependency between unrelated tasks. If the terms permit separate payment, first condition alone uses first.amount. Second condition alone uses extra.amount. If both qualify use ifBoth. Otherwise use the original terms. Correct any false premise. State only the answer to this case without personal names or motion. Keep gp abbreviated, preserve other units.';
 
 export function paymentHistoryOnly(text: string) {
   return /^(?:[\p{L}'’-]+(?: [\p{L}'’-]+)?,\s*)?(?:have|did) you (?:(?:actually|already) )?(?:pay|paid) (?:me|us)(?: anything)?(?: already| yet)?\??$/iu.test(
