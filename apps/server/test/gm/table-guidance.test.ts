@@ -249,6 +249,72 @@ describe('running the table with the live provider prompts, offline', () => {
     expect(context.recent[0]?.actor).toBe(label);
   });
 
+  it('keeps the target of a hypothetical separate from an earlier family story', async () => {
+    const t = play();
+    const family = 'Porter, my sister and I used to save the extra paper for the children.';
+    const method = 'Porter, what if we leave a trail of fruit instead of fighting?';
+    const target = 'Porter, I mean for the hounds. How would you try it?';
+    await ask(t, family, 'porter');
+    const first = await ask(t, method, 'porter');
+    const clarified = await ask(t, target, 'porter');
+    const memory = await ask(t, 'Porter, what did I tell you about my family?', 'porter');
+    expect(memory.narration.playerStatements).toEqual([family]);
+    expect(clarified.narration.outcomes).toEqual([]);
+    const answer = narrationPrompt(clarified.narration);
+    expect(JSON.parse(answer.turn)).toMatchObject({
+      proposedMethod: method,
+      intent: { text: target },
+    });
+    expect(answer.turn).not.toContain('sister');
+    expect(answer.instructions).toContain('only nouns that appear in the two questions');
+    expect(answer.instructions).toContain('Keep the result uncertain');
+    expect(narrationPrompt(first.narration).instructions).toContain('Never name a target');
+    const separate = await ask(t, target, 'porter');
+    expect(narrationPrompt(separate.narration).turn).not.toContain('proposedMethod');
+  });
+
+  it('keeps a player’s own past with the speaker it was addressed to', async () => {
+    const t = play();
+    const details = [
+      'Porter, I used to work nights at a print shop.',
+      'Porter, my sister and I used to leave the spare paper for the children.',
+      'Porter, I will not poison the animals.',
+    ];
+    for (const text of details) {
+      const { narration } = await ask(t, text, 'porter');
+      expect(narration.outcomes).toEqual([]);
+      const reply = narrationPrompt(narration);
+      expect(JSON.parse(reply.turn)).toMatchObject({ address: 'Porter:', intent: { text } });
+      expect(reply.turn).not.toMatch(/publicRole|scene|recent|hero-1/);
+      expect(reply.instructions).toContain('in your own voice');
+      expect(reply.instructions).toContain('your own reaction');
+      expect(reply.instructions).toContain('No claims about their life');
+      expect(reply.instructions).toContain('No hearsay');
+    }
+    const work = 'Porter, do you remember where I used to work?';
+    const remembered = await ask(t, work, 'porter');
+    const memory = narrationPrompt(remembered.narration);
+    expect(JSON.parse(memory.turn)).toHaveProperty('playerStatements', [details[0]]);
+    const follow = await ask(t, 'Porter, what did I tell you about my family?', 'porter');
+    expect(follow.narration.playerStatements).toEqual(expect.arrayContaining(details));
+    expect(JSON.parse(narrationPrompt(follow.narration).turn)).toHaveProperty('playerStatements', [
+      details[1],
+    ]);
+  });
+
+  it('answers a simple request for the current name without supplying a biography', async () => {
+    const t = play();
+    await ask(t, 'Porter, call me Ash.', 'porter');
+    await ask(t, 'Porter, actually, call me Finch instead.', 'porter');
+    const recall = await ask(t, 'Porter, what should you call me now?', 'porter');
+    const prompt = narrationPrompt(recall.narration);
+    expect(JSON.parse(prompt.turn)).toMatchObject({
+      address: 'Porter:',
+      currentIntroduction: 'Finch',
+    });
+    expect(prompt.turn).not.toMatch(/publicRole|speechStyle|Ash|playerStatements/);
+  });
+
   it('keeps the original roles in a conditional exchange with a single speaker', async () => {
     const { context, narration } = await ask(
       play(),
@@ -796,6 +862,9 @@ describe('running the table with the live provider prompts, offline', () => {
 
   it('asks the speaker for one tentative reaction without adding a setting', async () => {
     for (const text of [
+      'Porter, could we lure the hounds away with food instead?',
+      'Porter, could we distract them with music instead?',
+      'Porter, what if I lure them away with a little fruit?',
       'Porter, could a bell distract them without anyone getting hurt?',
       'Would some music calm them without a fight?',
       'Could we lure them away without fighting?',
@@ -828,8 +897,9 @@ describe('running the table with the live provider prompts, offline', () => {
       expect(reply.turn).toContain('no information about their surroundings');
       expect(reply.turn).toContain('Use speechStyle for cadence');
       expect(reply.turn).not.toContain('what sign you would look for');
-      expect(reply.turn).toContain('last word');
-      expect(reply.turn).toContain('ask what they would use');
+      expect(reply.turn).not.toContain('last word');
+      expect(reply.turn).toContain('Never ask for an item already supplied');
+      expect(reply.turn).toContain('unspecified target');
       expect(reply.turn).not.toContain('Start with the verb');
       expect(reply.instructions).not.toContain('Begin the quote directly with an action verb');
     }
@@ -2823,8 +2893,8 @@ describe('running the table with the live provider prompts, offline', () => {
       expect(response.turn).toContain('appearance');
       expect(response.turn).toContain('only nouns from their statement');
       expect(response.turn).toContain('No interpretations');
-      expect(response.instructions).toContain('second person');
-      expect(response.instructions).toContain('No extra clause');
+      expect(response.instructions).toContain('in your own voice');
+      expect(response.instructions).not.toContain('restatement');
       expect(response.instructions).not.toContain('Assume no prior knowledge');
       expect(response.instructions).toContain('whether you already knew');
       expect(response.instructions).toContain('Stop at the closing quote');

@@ -509,6 +509,8 @@ describe('asking a present witness about a tactic', () => {
     'Porter, if it costs me the reward, I’d still rather not hurt anyone. What can I check right here?',
     "I won't hurt them. What can we check here before we go downstairs?",
     'Could a trail of fruit draw them away without hurting them?',
+    'Porter, could we lure the hounds away with food instead?',
+    'What if we distract them with a bell?',
     'Would a line of crumbs lure them out instead of killing them?',
     'Could a bell distract them without anyone getting hurt?',
     'Would some music calm them without a fight?',
@@ -525,6 +527,10 @@ describe('asking a present witness about a tactic', () => {
   });
   it.each([
     'Would a line of fruit lure them away without hurting them, and what did you see?',
+    'Could we distract them with music and get the key?',
+    'Could we lure them away with fruit instead? I throw it.',
+    'I lure the hounds away with food instead.',
+    'Could we distract them with music for a fee?',
     'Could a bell distract them without hurting them? I ring it.',
     'I inspect right here.',
     'What can I check here and what does that pay?',

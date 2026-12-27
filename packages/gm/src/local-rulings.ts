@@ -1,3 +1,4 @@
+import { proposedMethod } from './context';
 import type { Interaction, InteractiveObject } from '@btb/content';
 import {
   isCombatQuestion,
@@ -1019,10 +1020,13 @@ export function localRuling(
     // Leave the answer itself to the narrator, with no held speech.
     const question = text.trim();
     const full = lower(name) + ',';
+    const toListener = question.startsWith(full) ? question.slice(full.length).trim() : request;
     if (
       record.intentType === 'talk' &&
       !target.effects.includes('knocked-out') &&
-      isTacticQuestion(question.startsWith(full) ? question.slice(full.length) : request)
+      (isTacticQuestion(toListener) ||
+        (toListener.startsWith('i mean ') &&
+          proposedMethod(state.chronicle.at(-1), record.actorId, target.entityId, record.text)))
     ) {
       return {
         rule: 'tactic-question',
@@ -1032,7 +1036,7 @@ export function localRuling(
     if (
       record.intentType === 'talk' &&
       !target.effects.includes('knocked-out') &&
-      isBargainQuestion(question.startsWith(full) ? question.slice(full.length) : request)
+      isBargainQuestion(toListener)
     ) {
       return {
         rule: 'bargain-question',
@@ -1041,7 +1045,7 @@ export function localRuling(
     }
     // A request to repeat the player's words cannot disclose a new topic or
     // commit a deal. Only match complete questions, not an attached action.
-    const parts = (question.startsWith(full) ? question.slice(full.length) : request)
+    const parts = toListener
       .split(/[?]+|,?\s+and\s+(?=what\b|did i\b|do you\b)/)
       .map((s) => s.trim())
       .filter(Boolean);

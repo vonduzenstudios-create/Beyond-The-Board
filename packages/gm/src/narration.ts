@@ -253,6 +253,8 @@ export interface NarrationContext {
   readonly witnessed?: { said: string; result: string };
   /** The conversation so far, oldest first; the narration continues it. */
   readonly recent: readonly Exchange[];
+  /** The player's question immediately before they specified its target. */
+  readonly proposedMethod?: string;
   readonly playerStatements?: readonly string[];
   /** The player's explicit introduction to this listener, never a name from the sheet. */
   readonly addressPlayerAs?: string;
