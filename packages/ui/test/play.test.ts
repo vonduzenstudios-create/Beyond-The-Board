@@ -705,6 +705,25 @@ describe('the play view-model', () => {
     ).toEqual({ intentType: 'talk', targetIds: ['warden'] });
   });
 
+  it('asks one speaker to witness a demonstration without targeting the person described', () => {
+    const v = view();
+    for (const text of [
+      'Tobin, I can prove it. Come to the gate and watch. I have Bones demonstrate the trick so you can see for yourself.',
+      'Old Tobin, please watch Bones show you the trick.',
+      'Tobin, watch. I ask Bones to demonstrate the trick.',
+    ])
+      expect(suggestIntent(text, v), text).toEqual({ intentType: 'talk', targetIds: ['warden'] });
+    for (const text of [
+      'Tobin, I can prove it. I attack Bones.',
+      'Tobin, watch. I have Bones demonstrate the trick and I open the gate.',
+      'Tobin, I can prove it. Bones, show the trick.',
+      'Tobin and Bones, watch the demonstration.',
+      'Tobin, I can prove it. I have Bones demonstrate the trick. I search Bones.',
+      'Tobin, I have Bones demonstrate a spell.',
+    ])
+      expect(suggestIntent(text, v).targetIds, text).toContain('bones');
+  });
+
   it('keeps a person named in a bargain separate from its sole addressee', () => {
     const v = view();
     for (const text of [

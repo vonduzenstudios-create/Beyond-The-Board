@@ -456,6 +456,38 @@ function bargainSpeech(body: string) {
   });
 }
 
+// An explicit request to witness a demonstration is addressed to the
+// observer. A named demonstrator or landmark is part of the request.
+// Keep separate acts and multiple addressees on the normal route.
+function witnessRequest(body: string) {
+  const lines = body
+    .split(/[.!?]+/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+  const demonstration = lines.pop();
+  if (
+    !demonstration ||
+    lines.length > 2 ||
+    !lines.every((s) =>
+      /^(?:(?:i|we) can (?:prove|show) (?:it|that)|(?:please )?(?:watch|come (?:to|over to) (?:the )?[\p{L}'’-]+(?: [\p{L}'’-]+)? and watch))$/u.test(
+        s,
+      ),
+    )
+  )
+    return false;
+  if (
+    /\b(?:then|and|but|also|next|while|before|after|attack|kill|cast|open|close|take|search|give|drop)\b|[,;:]/.test(
+      demonstration,
+    )
+  )
+    return false;
+  return (
+    /^(?:(?:i|we) (?:have|ask) [\p{L}'’-]+(?: [\p{L}'’-]+)? (?:to )?(?:demonstrate|show) |(?:please )?watch [\p{L}'’-]+(?: [\p{L}'’-]+)? (?:demonstrate|show) )/u.test(
+      demonstration,
+    ) && /\b(?:watch|observe|see for yourself|show you|prove it)\b/.test(body)
+  );
+}
+
 // Resolve a single explicitly named listener before looking for verbs, objects and
 // descriptive words inside the question. A declaration followed by a
 // question must still take the ordinary action path.
@@ -470,7 +502,7 @@ function namedQuestion(line: string, view: PlayerView) {
   if (listeners.length !== 1 || !present(view, listeners[0]!.id)) return;
   const listener = listeners[0]!.id;
   if (anotherSpeaker(body, people)) return;
-  if (isBargainQuestion(body) || bargainSpeech(body)) return listener;
+  if (isBargainQuestion(body) || bargainSpeech(body) || witnessRequest(body)) return listener;
   if (
     /\b(?:and|then|so|but|also|before|after|next)\b/.test(body.split(/[.,?!;]/, 1)[0]!) &&
     /^(?:i|we)\b/.test(body)
