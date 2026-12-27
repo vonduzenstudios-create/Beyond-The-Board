@@ -211,6 +211,74 @@ describe('running the table with the live provider prompts, offline', () => {
     );
   });
 
+  it('uses the saved address in ordinary speech without replaying superseded introductions', async () => {
+    const t = play();
+    const original = 'Porter, call me Reed.';
+    const corrected = "Porter, actually, my name's Ash.";
+    await ask(t, original, 'porter');
+    await ask(t, corrected, 'porter');
+    const { narration } = await ask(t, 'Porter, would moving quietly help us?', 'porter');
+    expect(narration.addressPlayerAs).toBe('Ash');
+    expect(narration.playerStatements).toEqual([original, corrected]);
+    const routine = narrationPrompt(narration);
+    const testimony = narrationPrompt({
+      ...narration,
+      outcomes: [{ kind: 'told', name: 'Porter', text: 'One detail.', private: false }],
+    });
+    expect(JSON.parse(testimony.turn)).toHaveProperty('actor', 'Ash');
+    expect(testimony.turn).not.toContain('Reed');
+    const accompanying = narrationPrompt({
+      ...narration,
+      scene: {
+        ...narration.scene,
+        creatures: narration.scene.creatures.map((c) =>
+          c.id === 'porter' ? { ...c, following: narration.actor.name, followingActor: true } : c,
+        ),
+      },
+      outcomes: [{ kind: 'told', name: 'Porter', text: 'One detail.', private: false }],
+    });
+    expect(accompanying.turn).toContain('already accompanying this player');
+    expect(testimony.turn).not.toContain('already accompanying this player');
+    expect(JSON.parse(routine.turn)).toHaveProperty('actor.name', 'Ash');
+    expect(routine.turn).not.toContain('Reed');
+    expect(routine.turn).not.toContain(corrected);
+
+    // Keep the rest of a statement in the player's own words. Never
+    // edit the journal, invent a new promise, or change a recalled name.
+    const promise = 'I promised you a lantern.';
+    const preference = 'I want to avoid a fight.';
+    const others = 'I promised to help Reed find a lantern.';
+    const mixed = narrationPrompt({
+      ...narration,
+      playerStatements: [original + ' ' + promise, corrected + ' ' + preference, others],
+      recent: [
+        {
+          actor: narration.actor.name,
+          sameListener: true,
+          said: original + ' ' + promise,
+          heard: 'Welcome, Reed.',
+        },
+        {
+          actor: narration.actor.name,
+          sameListener: true,
+          said: corrected,
+          heard: 'Of course, Ash.',
+        },
+      ],
+    });
+    expect(JSON.parse(mixed.turn)).toMatchObject({
+      playerStatements: [promise, preference, others],
+    });
+    expect(mixed.turn).not.toContain('Welcome, Reed.');
+    expect(mixed.turn).not.toContain(original);
+    expect(narration.playerStatements).toEqual([original, corrected]);
+    const past = narrationPrompt({
+      ...narration,
+      intent: { ...narration.intent, text: 'Porter, did I ever ask you to call me Reed?' },
+    });
+    expect(JSON.parse(past.turn)).toMatchObject({ playerStatements: [original, corrected] });
+  });
+
   it('limits ordinary dialogue and escort references to the name known to this listener', async () => {
     const t = play();
     const { narration } = await ask(t, 'Porter, how are things today?', 'porter');
@@ -693,6 +761,27 @@ describe('running the table with the live provider prompts, offline', () => {
     expect(next.turn).toContain(line);
     expect(next.turn).not.toContain('Not from the porter');
     expect(JSON.parse(rulingPrompt('adjudication', question.context).turn)).toHaveProperty('recap');
+    const recapBoth = (said: string) =>
+      narrationPrompt({
+        ...saidAfter,
+        witnessed: { said, result },
+        intent: { ...memory.intent, text: 'What do I still owe you?' },
+      });
+    for (const said of [
+      'If the scribe is well, we will repair the gate. We will also keep quiet. In return you free the scribe.',
+      'You free him. In exchange I will mend the gate.',
+      'I will mend the gate if you release the scribe.',
+    ]) {
+      const both = recapBoth(said);
+      expect(JSON.parse(both.turn)).toMatchObject({
+        witnessed: { result },
+        playerStatement: said,
+        earlierSpeakerTerms: [line],
+      });
+      expect(both.turn).not.toMatch(/gloves|baker/);
+      expect(both.instructions).toContain('Never assign the speaker');
+    }
+    expect(JSON.parse(recap('What did we promise you?'))).not.toHaveProperty('earlierSpeakerTerms');
     expect(recap('What did we promise you?')).toContain(prior.text);
     for (const text of [
       'What do we do to find the farmer?',
