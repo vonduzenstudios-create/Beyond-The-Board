@@ -2012,7 +2012,7 @@ describe('running the table with the live provider prompts, offline', () => {
     };
     const witnessed = narrationPrompt(proof);
     expect(witnessed.instructions).toContain('completed demonstration');
-    expect(JSON.parse(witnessed.turn)).toEqual({ interactionText: proof.interactionText });
+    expect(JSON.parse(witnessed.turn)).toMatchObject({ interactionText: proof.interactionText });
     expect(narrationPrompt({ ...claimContext, intent: proof.intent }).instructions).not.toContain(
       'completed demonstration',
     );
@@ -2050,10 +2050,6 @@ describe('running the table with the live provider prompts, offline', () => {
     for (const label of ['Delivery (10 gp)', 'Gate (4 gp)']) {
       const reply = settlementFor(label);
       expect(JSON.parse(reply.turn)).toMatchObject({
-        quotedParts: [
-          { amount: '10 gp', condition: 'the letter' },
-          { amount: '4 gp', condition: 'the gate opens' },
-        ],
         settlement: { alreadyPaid: [label], newPayments: [] },
       });
       expect(JSON.parse(reply.turn)).toMatchObject({
@@ -2062,6 +2058,11 @@ describe('running the table with the live provider prompts, offline', () => {
         },
       });
       expect(reply.turn).not.toContain('previouslySaid');
+      expect(JSON.parse(reply.turn)).not.toHaveProperty('quotedParts');
+      expect(reply.turn).not.toContain(
+        label.startsWith('Delivery') ? 'the letter' : 'the gate opens',
+      );
+      expect(reply.turn).toContain('exactly two parts');
       expect(reply.turn).not.toMatch(/Other fee|14 gp/);
       expect(reply.turn).toContain('never report it as still due');
     }
@@ -2086,11 +2087,18 @@ describe('running the table with the live provider prompts, offline', () => {
     });
     expect(received.turn).toContain('you are the payer');
     expect(settlementFor('Delivery (10 gp)').turn).not.toContain('you are the payer');
+    expect(JSON.parse(settlementFor('Porter (4 sp)').turn)).toMatchObject({
+      quotedParts: [
+        { amount: '10 gp', condition: 'the letter' },
+        { amount: '4 gp', condition: 'the gate opens' },
+      ],
+    });
     expect(bothPaid.turn).not.toContain('previouslySaid');
     expect(bothPaid.turn).toContain('No inference about completion');
     expect(bothPaid.instructions).toContain('player requesting the fee');
     expect(witnessed.instructions).toContain('what the observer saw');
     expect(witnessed.instructions).toContain('evidence and response');
+    expect(JSON.parse(witnessed.turn)).toHaveProperty('observer', 'Porter');
     const proposed = withLedger('Porter, suppose I deliver the parcel. How much would you pay?', [
       'Delivery (10 gp)',
     ]);

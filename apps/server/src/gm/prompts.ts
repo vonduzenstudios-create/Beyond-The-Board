@@ -1472,9 +1472,9 @@ export function narrationPrompt(context: NarrationContext): PromptParts {
   ) {
     return {
       instructions:
-        'Narrate the completed demonstration. Briefly describe what the observer saw and how they responded, using only interactionText. Limit the account to evidence and response in one sentence. Give the signal, its effect and any acknowledgment if present. Omit individual movements, distances, paths and steps. No arrivals. Do not add speech, facts, requirements or payment. Keep quoted words exact. No headings or questions.',
+        'Narrate the completed demonstration. Briefly describe what the observer saw and how they responded, using only interactionText. Limit the account to evidence and response in one sentence. Give the signal, its effect and any acknowledgment if present. Name only the observer. Use the observer’s point of view. Omit all travel, individual movements, distances and paths. No arrivals. Do not add speech, facts, requirements or payment. Keep quoted words exact. No headings or questions.',
       persona: stableJson({ tone, verbosity, style: gm.narrativeStyle }),
-      turn: stableJson({ interactionText: turn.interactionText }),
+      turn: stableJson({ observer: speaker.name, interactionText: turn.interactionText }),
     };
   }
   const firstLine = turn.outcomes.find((o) => o.kind === 'told');
@@ -1585,7 +1585,7 @@ export function narrationPrompt(context: NarrationContext): PromptParts {
               ? {}
               : {
                   ...(priceComparison ? { priceComparison } : { previouslySaid: prices }),
-                  ...(pair ? { quotedParts: [pair.first, pair.extra] } : {}),
+                  ...(pair && !priceComparison ? { quotedParts: [pair.first, pair.extra] } : {}),
                 }),
             ...(toPlayer
               ? {
@@ -1602,7 +1602,9 @@ export function narrationPrompt(context: NarrationContext): PromptParts {
               'No inference about completion from payment status. Never claim an unpaid job is unfinished, completed, earned or owed. State only paid or unpaid.',
             delivery: confirmedSpeech
               ? 'Copy confirmedSpeech exactly. Add one short sentence on which part is already settled, based solely on settlement.alreadyPaid. If asked which remains unpaid, identify it by purpose. Do not repeat numbers, imply an unpaid fee is now due or award anything. Keep noticeText exact outside the quote.'
-              : 'Give a direct answer to each part of the question. Say which fees are already settled using the exact labels and amounts from settlement.alreadyPaid. For each settled fee, never report it as still due. Match to quotedParts by purpose and amount. Only if asked and the offer contains an unmatched condition, identify the remaining work by purpose. No further prices. No repeat payment. Never call a settled fee open or conditional. Unpaid does not mean earned. Do not assume a debt or a completion. Stop there and do not repeat the rest of the offer.',
+              : priceComparison
+                ? 'There are exactly two parts to the quoted offer. Say what is already settled from settlement.alreadyPaid and never report it as still due. If asked about the other part, name only priceComparison.otherQuotedCondition as the remaining condition. No third fee, new payment, promises or extra terms. No extra prices. Use two short clauses.'
+                : 'Give a direct answer to each part of the question. Say which fees are already settled using the exact labels and amounts from settlement.alreadyPaid. For each settled fee, never report it as still due. Match to quotedParts by purpose and amount. Only if asked and the offer contains an unmatched condition, identify the remaining work by purpose. No further prices. No repeat payment. Never call a settled fee open or conditional. Unpaid does not mean earned. Do not assume a debt or a completion. Stop there and do not repeat the rest of the offer.',
           },
           { ...intent, text: asCurrency(intent.text) },
         ),
