@@ -580,6 +580,8 @@ function onlyIntroduces(line: string) {
 // Called only for a recognized personal statement. The speaker may
 // respond to a point of view without certifying any part of it.
 function personalView(line: string) {
+  if (/^(?:i|we) (?:won['’]t|will not|refuse to)\b/.test(line))
+    return 'Respect the refusal. React to the feeling or intention alone. Express agreement, doubt or concern in a few words. No repetition of the refused action, new promise, plan, facts or prediction.';
   if (/\bthinks?\b/.test(line))
     return 'Respond to the opinion alone. Say whether it sounds reasonable in a few words, without explaining. It is no evidence of a visit, any action or acquaintance. No names, people, places, deadlines, plans or new details.';
   if (

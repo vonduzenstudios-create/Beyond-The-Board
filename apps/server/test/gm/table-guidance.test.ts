@@ -287,9 +287,13 @@ describe('running the table with the live provider prompts, offline', () => {
       expect(JSON.parse(reply.turn)).toMatchObject({ address: 'Porter:', intent: { text } });
       expect(reply.turn).not.toMatch(/publicRole|scene|recent|hero-1/);
       expect(reply.instructions).toContain('in your own voice');
-      expect(reply.instructions).toContain('your own reaction');
-      expect(reply.instructions).toContain('No claims about their life');
-      expect(reply.instructions).toContain('No hearsay');
+      if (text === details[2]) {
+        expect(reply.turn).toContain('refusal');
+      } else {
+        expect(reply.instructions).toContain('your own reaction');
+        expect(reply.instructions).toContain('No claims about their life');
+        expect(reply.instructions).toContain('No hearsay');
+      }
     }
     const work = 'Porter, do you remember where I used to work?';
     const remembered = await ask(t, work, 'porter');
@@ -2912,6 +2916,8 @@ describe('running the table with the live provider prompts, offline', () => {
       expect(vivid.turn).not.toContain('INVENTED-ACQUAINTANCE');
     }
     for (const text of [
+      "Porter, I won't harm the hounds.",
+      'Porter, we refuse to kill them.',
       "Porter, I'm worried about my father.",
       'Porter, I prefer to avoid a fight.',
       'Porter, I want to leave them a way out.',
