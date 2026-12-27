@@ -1495,5 +1495,5 @@ export function quotesMatch(terms: NonNullable<NarrationContext['pricing']>, pro
   return list
     ? prices.length === 0
     : prices.length === 1 &&
-        prices[0]!.toUpperCase() === (terms.combined ?? terms.amounts[0]!.price);
+        prices[0].toUpperCase() === (terms.combined ?? terms.amounts[0]!.price);
 }
