@@ -948,8 +948,9 @@ export function narrationPrompt(context: NarrationContext): PromptParts {
           voice: listener.speechStyle,
           attitude: listener.attitude,
         },
-        prices: turn.pricing.amounts.map(({ price: _price, ...row }) => ({
+        prices: turn.pricing.amounts.map(({ price: _price, token, ...row }) => ({
           ...row,
+          ...(turn.pricing?.amounts.length === 1 ? { token } : {}),
           direction: priceDirection(row, intent.text),
         })),
         ...(turn.pricing.combined ? { combined: '[TOTAL]' } : {}),
@@ -964,7 +965,7 @@ export function narrationPrompt(context: NarrationContext): PromptParts {
           ? 'Give the exact combined price using [TOTAL] in your reply.'
           : turn.pricing.amounts.length === 1
             ? 'Include the literal text "' + turn.pricing.amounts[0]!.token + '" in your one line.'
-            : 'Copy the relevant price tokens.',
+            : 'Introduce your prices together. Use exactly one [OFFERS] marker for the complete list. The game supplies all names, scopes and amounts together. Never repeat individual names or amounts.',
       }),
     };
   }

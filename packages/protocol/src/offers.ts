@@ -63,16 +63,32 @@ export function matchOfferAction(
  * while doing something else ("I raise my shield") is not a price enquiry. */
 export function discussesOffer(quote: OfferView, text: string, name: string) {
   const body = followUpBody(text, name);
+  const named = body.includes(followUpBody(quote.label, name));
   if (
-    /\b(?:prices?|costs?|how much|pay(?! attention)(?:ments?|ing)?|paid|earn|owe|owed|fees?|rewards?|wages?|bonus|discount|haggl\w*|bargain|settle|counteroffer|coins?|gold|silver|copper|electrum|platinum|[gcsep]p|(?:your|that|the) offer|what (?:can|will|would) you offer)\b|\d(?:[gcsep]p)\b/i.test(
+    named &&
+    /\b(?:accept|decline|refuse|offer|buy|sell|charge|rates?|afford|worth|less|more|instead|deal|terms|each|total|pay(?:ment|ing)?|paid|earn|owe|owed|settle|haggle)\b|\d/i.test(
       body,
     )
   )
     return true;
-  return (
-    body.includes(followUpBody(quote.label, name)) &&
-    /\b(?:accept|decline|refuse|offer|buy|sell|charge|rates?|afford|worth|less|more|instead|deal|terms|each|total)\b|\d/i.test(
+  // An unrelated payment, bribe or gift can have its own authored interaction.
+  // Currency alone never selects a listing.
+  if (
+    /\b(?:your prices?|the price|how much (?:do you (?:charge|pay)|will you pay|does .+ cost|is|for)|what (?:can|will|would|do) you (?:offer|pay|charge)|(?:your|that|the) offer|counteroffer|haggl\w*|discount)\b/.test(
       body,
     )
+  )
+    return true;
+  const enquiry =
+    body.endsWith('?') ||
+    /^(?:how|what|which|would|could|can|do|did|is|are|tell me|remind me)\b/.test(body);
+  return (
+    enquiry &&
+    (/\b(?:prices?|costs?|how much|pay(?! attention)(?:ments?|ing)?|paid|earn|owe|owed|fees?|rewards?|wages?|bonus|bargain|settle)\b/.test(
+      body,
+    ) ||
+      /^(?:how about|what about|would you (?:take|accept)|could we do)\b.*(?:\d|coins?|gold|silver|copper|electrum|platinum)\b/.test(
+        body,
+      ))
   );
 }

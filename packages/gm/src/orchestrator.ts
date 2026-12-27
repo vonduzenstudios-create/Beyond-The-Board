@@ -1440,14 +1440,28 @@ function lastSentenceEnd(text: string): number {
   }
   return end;
 }
-export function fillPrices(terms: NonNullable<NarrationContext['pricing']>, text: string) {
-  return text.replace(
-    /\[(?:PRICE_\d+|TOTAL)\]/g,
-    (token) =>
-      (token === '[TOTAL]'
-        ? terms.combined
-        : terms.amounts.find((row) => row.token === token)?.price) ?? token,
-  );
+type PublicTerms = NonNullable<NarrationContext['pricing']>;
+
+/** A single slot for the entire list prevents a correct price from being
+ * attached to another seller's item or reward in the same utterance. */
+function priceList(terms: PublicTerms) {
+  return terms.amounts
+    .map(
+      (q) =>
+        q.label +
+        ' (' +
+        (q.scope === 'party' ? 'party' : 'individual') +
+        ' ' +
+        (q.kind === 'reward' ? 'reward' : 'cost') +
+        ') · ' +
+        q.price,
+    )
+    .join(' / ');
+}
+export function fillPrices(terms: PublicTerms, text: string) {
+  if (terms.combined) return text.replace('[TOTAL]', terms.combined);
+  if (terms.amounts.length > 1) return text.replace('[OFFERS]', () => priceList(terms));
+  return text.replace(terms.amounts[0]!.token, terms.amounts[0]!.price);
 }
 
 /** Hold the entire reply until every quoted denomination and amount is verified. */
@@ -1467,10 +1481,10 @@ export function quotesMatch(terms: NonNullable<NarrationContext['pricing']>, pro
     )
   )
     return false;
-  const allowed = new Set(terms.amounts.map((row) => row.price));
-  if (terms.combined) allowed.add(terms.combined);
+  const list = terms.amounts.length > 1 && !terms.combined ? priceList(terms) : undefined;
+  if (list && !prose.includes(list)) return false;
   // A zero-debt idiom can accompany a prospective price. It conveys no second quote.
-  const sentence = prose.replace(
+  const sentence = (list ? prose.replace(list, '') : prose).replace(
     /\bnot (?:even )?a (?:single )?(?:copper|silver|gold)(?: piece)?(?=[.!?,;]|$)/gi,
     '',
   );
@@ -1478,9 +1492,8 @@ export function quotesMatch(terms: NonNullable<NarrationContext['pricing']>, pro
     sentence.match(
       /(?<![a-z])(?:[-+]?\d[\d,.]*\s*)?(?:[gcsep]p|gold|copper|silver|electrum|platinum)\b/gi,
     ) ?? [];
-  return (
-    prices.length > 0 &&
-    (!terms.combined || prices.some((p) => p.toUpperCase() === terms.combined)) &&
-    prices.every((price) => allowed.has(price.toUpperCase()))
-  );
+  return list
+    ? prices.length === 0
+    : prices.length === 1 &&
+        prices[0]!.toUpperCase() === (terms.combined ?? terms.amounts[0]!.price);
 }

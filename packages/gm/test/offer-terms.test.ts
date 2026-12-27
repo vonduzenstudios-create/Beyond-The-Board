@@ -33,7 +33,7 @@ it('projects prices and totals from units, with no server keys or actor ids', ()
   expect(prices.amounts[0]).not.toHaveProperty('npcId');
   expect(prices.amounts.map((q) => q.price)).toEqual(['10 GP', '5 SP']);
   expect(prices.combined).toBe('105 SP');
-  expect(fillPrices(prices, '[PRICE_1] + [PRICE_2] = [TOTAL]')).toBe('10 GP + 5 SP = 105 SP');
+  expect(fillPrices(prices, '[TOTAL]')).toBe('105 SP');
   expect(quotesMatch(prices, fillPrices(prices, '[PRICE_1] + [PRICE_3]'))).toBe(false);
   for (const patch of [{ scope: 'character' }, { kind: 'goods' }, { status: 'settled' }] as const)
     expect(
@@ -67,4 +67,15 @@ it('distinguishes a price from a current debt', () => {
     expect(quotesMatch(quote, 'You owe nothing. The price would be 10 GP.')).toBe(true);
   }
   expect(quotesMatch(publicPrices([{ ...fee, kind: 'service' }]), claim)).toBe(true);
+});
+it('cannot transpose labels and amounts between two available rows', () => {
+  const rows = publicPrices([fee, { ...bonus, kind: 'goods', label: 'Shield' }]);
+  expect(
+    quotesMatch(rows, fillPrices(rows, 'Repairs pay [PRICE_2]. Shield costs [PRICE_1].')),
+  ).toBe(false);
+  expect(quotesMatch(rows, 'Repairs pay 5 SP. Shield costs 10 GP.')).toBe(false);
+  const listing = fillPrices(rows, '[OFFERS]');
+  expect(listing).toBe('Repairs (party reward) · 10 GP / Shield (party cost) · 5 SP');
+  expect(quotesMatch(rows, listing)).toBe(true);
+  expect(quotesMatch(rows, listing + ' or 2 GP')).toBe(false);
 });

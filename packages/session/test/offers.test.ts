@@ -349,3 +349,17 @@ it('accepts only the targeted seller when two nearby NPCs list the same goods', 
   expect(quotes(t).map((q) => q.status)).toEqual(['open', 'accepted']);
   expect(quotes(t, 'guest').map((q) => q.status)).toEqual(['open', 'open']);
 });
+it('preserves the authored bribe when the guard also lists prices', () => {
+  const t = start();
+  const a = t.declare('host', 'hero-1', 'talk', ['guard'], 'I bribe you with five silver.')!;
+  expect(offerRequest(t.session.world, t.state, t.record(a))).toBeUndefined();
+  t.ok(
+    t.gm({
+      type: 'CommitCheck',
+      payload: { ref: t.start(a, 'adjudication'), interactionId: 'bribe-guard' },
+    }),
+  );
+  t.ok(t.roll('host', a, { method: 'manual', dice: [{ sides: 20, value: 19 }] }));
+  expect(t.state.creatures['guard']?.attitude).toBe('friendly');
+  expect(t.state.offers).toBeUndefined();
+});
