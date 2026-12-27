@@ -140,6 +140,69 @@ describe('running the table with the live provider prompts, offline', () => {
       },
     };
     const recall = (s: typeof t.state = state) => narrationContext(world, s, current, []);
+    // The live narrator can paraphrase a successful check. The outcome
+    // comes from the resolved interaction, never the paraphrase or check label.
+    const rolledWorld = {
+      ...world,
+      adventure: {
+        ...world.adventure,
+        interactions: [
+          {
+            ...world.adventure.interactions[0]!,
+            resolution: {
+              check: { skill: 'persuasion' as const, ability: 'charisma' as const, dc: 13 },
+            },
+            text: { success: result, failure: 'An alternate outcome.' },
+          },
+        ],
+      },
+    };
+    const rolled = (success: boolean, skill: 'persuasion' | 'deception' = 'persuasion') =>
+      narrationContext(
+        rolledWorld,
+        {
+          ...state,
+          chronicle: [{ ...entry, text: 'Paraphrased publicly.' }],
+          adjudications: {
+            ...state.adjudications,
+            [prior.id]: {
+              ...state.adjudications[prior.id]!,
+              terminal: { reason: 'committed-outcome' },
+              check: {
+                skill,
+                ability: 'charisma',
+                purpose: 'converse',
+                dc: 13,
+                advantage: 'none',
+                revealDc: false,
+                successText: 'Check label',
+                failureText: 'Alternate label',
+                permitted: [],
+                outcomes: { success: [], failure: [] },
+                interpretation: 'committed',
+                preconditions: [],
+              },
+              roll: {
+                success,
+                method: 'manual',
+                initiatedBy: 'player',
+                kept: [16],
+                rawDice: [{ sides: 20, value: 16 }],
+                modifierTotal: 0,
+                total: 16,
+              },
+            },
+          },
+        },
+        current,
+        [],
+      );
+    expect(rolled(true).witnessed).toEqual({ said: prior.text, result });
+    expect(rolled(false).witnessed).toBeUndefined();
+    expect(rolled(true, 'deception').witnessed).toBeUndefined();
+    const focused = narrationPrompt(rolled(true)).turn;
+    expect(focused).toContain(result);
+    expect(focused).not.toMatch(/Paraphrased publicly|alternate outcome|Check label/);
     const memory = recall();
     expect(memory.witnessed).toEqual({ said: prior.text, result });
     const prompt = narrationPrompt(memory);

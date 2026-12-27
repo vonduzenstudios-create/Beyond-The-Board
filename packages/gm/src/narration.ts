@@ -362,9 +362,7 @@ function witnessedConversation(
       record.text !== speech.said ||
       record.intentType !== 'talk' ||
       record.status !== 'resolved' ||
-      record.terminal?.reason !== 'no-roll' ||
       record.confidedTo?.length ||
-      record.check ||
       !interactionSucceeded(state, record.interactionId)
     )
       return;
@@ -374,14 +372,34 @@ function witnessedConversation(
       !('npc' in action.on) ||
       action.on.npc !== listener ||
       action.purpose !== 'converse' ||
-      action.resolution !== 'no-roll' ||
       !action.success.some((effect) => effect.category === 'set-state')
     )
       return;
     const result = action.text.success;
+    if (!result) return;
+    if (action.resolution === 'no-roll') {
+      if (
+        record.terminal?.reason !== 'no-roll' ||
+        record.check ||
+        record.roll ||
+        !entry.text.startsWith(result)
+      )
+        return;
+    } else {
+      // A checked result can be paraphrased. Require the exact successful
+      // committed roll for this record (ADR 0024), not just an interaction
+      // that succeeded at some other time. Never replay bluff intentions.
+      if (
+        action.resolution.check.skill !== 'persuasion' ||
+        record.terminal?.reason !== 'committed-outcome' ||
+        record.check?.interpretation !== 'committed' ||
+        record.check.skill !== 'persuasion' ||
+        record.check.purpose !== 'converse' ||
+        !record.roll?.success
+      )
+        return;
+    }
     if (
-      !result ||
-      !entry.text.startsWith(result) ||
       withoutStalePossessions(world, state, result) !== result ||
       proseUnmasks(world, state, result, ['party']) ||
       proseUnmasks(world, state, speech.said, ['party'])
