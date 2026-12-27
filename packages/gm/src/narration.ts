@@ -1,3 +1,4 @@
+import { withoutStalePossessions } from './possession-prose';
 import type { CombatSpell, GameEvent, Holder } from '@btb/protocol';
 import {
   combatTerms,
@@ -245,6 +246,8 @@ export interface NarrationContext {
    * its requirements and its unrealized outcomes never reach narration.
    */
   readonly interactionText?: string;
+  /** Exact, public result of an earlier exchange with this listener. */
+  readonly witnessed?: { said: string; result: string };
   /** The conversation so far, oldest first; the narration continues it. */
   readonly recent: readonly Exchange[];
   readonly playerStatements?: readonly string[];
@@ -321,6 +324,72 @@ export function outcomeEvents(log: readonly RecordedEvent[], adjudicationId: num
 function regionName(world: SessionWorld, locationId: string, regionId: string): string {
   const regions = Object.values(world.locations.get(locationId)?.definition.map.regions ?? {});
   return regions.find((region) => region.id === regionId)?.name ?? regionId;
+}
+
+// Highlight only a successful, publicly narrated exchange with this pair.
+// A prior suggestion (including a model's prose) cannot establish a result.
+// The history says what happened then, not which hidden state is current.
+function witnessedConversation(
+  world: SessionWorld,
+  state: SessionState,
+  current: AdjudicationRecord,
+) {
+  const listener = current.targetIds[0];
+  if (
+    current.intentType !== 'talk' ||
+    current.targetIds.length !== 1 ||
+    !listener ||
+    disguiseHolds(world, state, listener, ['party'])
+  )
+    return;
+  for (let i = state.chronicle.length - 1; i >= 0; i--) {
+    const entry = state.chronicle[i]!;
+    const speech = entry.conversation;
+    if (
+      entry.holder.kind !== 'party' ||
+      !speech ||
+      speech.listenerId !== listener ||
+      speech.actorId !== current.actorId ||
+      entry.adjudicationId === current.id
+    )
+      continue;
+    const record = state.adjudications[entry.adjudicationId];
+    if (!record?.interactionId) continue;
+    if (
+      record.actorId !== current.actorId ||
+      record.targetIds.length !== 1 ||
+      record.targetIds[0] !== listener ||
+      record.text !== speech.said ||
+      record.intentType !== 'talk' ||
+      record.status !== 'resolved' ||
+      record.terminal?.reason !== 'no-roll' ||
+      record.confidedTo?.length ||
+      record.check ||
+      !interactionSucceeded(state, record.interactionId)
+    )
+      return;
+    const action = world.adventure.interactions.find((a) => a.id === record.interactionId);
+    if (
+      !action ||
+      !('npc' in action.on) ||
+      action.on.npc !== listener ||
+      action.purpose !== 'converse' ||
+      action.resolution !== 'no-roll' ||
+      !action.success.some((effect) => effect.category === 'set-state')
+    )
+      return;
+    const result = action.text.success;
+    if (
+      !result ||
+      !entry.text.startsWith(result) ||
+      withoutStalePossessions(world, state, result) !== result ||
+      proseUnmasks(world, state, result, ['party']) ||
+      proseUnmasks(world, state, speech.said, ['party'])
+    )
+      return;
+    return { said: speech.said, result };
+  }
+  return undefined;
 }
 
 export function narrationContext(
@@ -662,6 +731,8 @@ export function narrationContext(
         : {}),
     };
   };
+  const witnessed =
+    richness === 'full' && !isPrivate ? witnessedConversation(world, state, record) : undefined;
   const openObjectives = state.endingId
     ? []
     : world.objectives
@@ -803,6 +874,7 @@ export function narrationContext(
     isLeadQuestion(record.text)
       ? lastFight(state, record.actorId)
       : {}),
+    ...(witnessed ? { witnessed } : {}),
     ...conversationMemory(state, record),
     recent: recentConversation(world, state, record.id),
     // The GM's reason for declining, unless it names what a disguised creature really is (R5).

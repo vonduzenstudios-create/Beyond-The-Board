@@ -688,6 +688,32 @@ describe('the play view-model', () => {
     });
   });
 
+  it('keeps a person named in a bargain separate from its sole addressee', () => {
+    const v = view();
+    for (const text of [
+      "Tobin, if Bones takes first watch, will you stand down? I'm just asking.",
+      'Tobin, I give you my word. Bones will stay outside. You leave me alone. I agree to those terms.',
+      'Tobin, what if we promise to keep quiet? Could you let Bones go? This is still a question.',
+      'Tobin, I’ll keep quiet if you free Bones. Do we have a deal?',
+      'Tobin, if Wren replaces your lock, could you let Bones leave? I am only asking.',
+      'Old Tobin, what if Bones brings you food instead? Would you agree?',
+      'Tobin, here is my offer. Bones will mend your door. In return you leave. I give you my word.',
+      "Tobin, I can't agree to keep a secret. What if I offer Bones some food instead?",
+    ]) {
+      expect(suggestIntent(text, v), text).toEqual({ intentType: 'talk', targetIds: ['warden'] });
+    }
+    for (const text of [
+      'Tobin and Bones, what would you agree to?',
+      'Tobin, if I keep quiet, will you listen? Bones, what do you think?',
+      'Tobin, I give you my word. I attack Bones.',
+      'Tobin, what if I agree, Bones, would you be happy?',
+      'Tobin, I offer Bones the key.',
+      'Tobin, if you agree, then I attack Bones.',
+      'Tobin, here is my offer. I go to Bones.',
+    ])
+      expect(suggestIntent(text, v).targetIds, text).toContain('bones');
+  });
+
   it('keeps a proposed method and references inside a question with its named listener', () => {
     const base = view();
     const ada = {

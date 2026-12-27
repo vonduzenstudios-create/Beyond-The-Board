@@ -382,6 +382,52 @@ function isQuestion(lower: string): boolean {
   );
 }
 
+function namedSpeaker(person: Target, name: string) {
+  const full = person.name.toLowerCase();
+  return full === name || full.split(/\s+/).includes(name);
+}
+
+function anotherSpeaker(body: string, people: Target[]) {
+  return body.split(/[?!.;]+/).some((sentence) => {
+    const parts = sentence.split(/[,:]/);
+    if (parts.length === 1) return false;
+    return parts.some((part) =>
+      people.some((p) => namedSpeaker(p, part.trim().replace(/^and /, ''))),
+    );
+  });
+}
+
+// A proposal may include several sentences and people. A name inside
+// the terms is not an addressee. Leave mixed actions on the usual path.
+function bargainSpeech(body: string) {
+  if (!/\b(?:if|(?:my|our) offer|promise|trade|agree|in return|give you my word)\b/.test(body))
+    return false;
+  const lines = body
+    .split(/[.!?;]+/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+  return lines.every((line) => {
+    if (
+      /\b(?:then|and|but|so|also|before|after|while|as)\s+(?:i|we) (?!will\b|promise\b|keep\b)|,\s*(?:i|we) (?!will\b|promise\b)/.test(
+        line,
+      )
+    )
+      return false;
+    if (/^(?:if|what|why|how|will|would|could|can|do|did|have|is|are)\b/.test(line)) return true;
+    if (/^(?:i(?:['’]m| am) (?:only|just) asking|this is (?:still )?a question)$/.test(line))
+      return true;
+    if (
+      /^(?:here(?:['’]s| is) (?:my|our) offer|(?:i|we) (?:give you (?:my|our) word|can['’]t agree|promise|agree to those terms))\b/.test(
+        line,
+      )
+    )
+      return true;
+    return /^(?:in return you|you (?:leave|release|free|call|untie|let)|[\p{L}'’-]+(?: [\p{L}'’-]+)?(?: will|['’]ll))\b/u.test(
+      line,
+    );
+  });
+}
+
 // Resolve a single explicitly named listener before looking for verbs, objects and
 // descriptive words inside the question. A declaration followed by a
 // question must still take the ordinary action path.
@@ -391,6 +437,12 @@ function namedQuestion(line: string, view: PlayerView) {
   const name = match[1]!.trim();
   // Do not discard "and I open it" along with a statement of intent.
   const body = match[2]!;
+  const people = targetsIn(view).filter((t) => t.kind === 'creature');
+  const listeners = people.filter((p) => namedSpeaker(p, name));
+  if (listeners.length !== 1 || !present(view, listeners[0]!.id)) return;
+  const listener = listeners[0]!.id;
+  if (anotherSpeaker(body, people)) return;
+  if (bargainSpeech(body)) return listener;
   if (
     /\b(?:and|then|so|but|also|before|after|next)\b/.test(body.split(/[.,?!;]/, 1)[0]!) &&
     /^(?:i|we)\b/.test(body)
@@ -411,12 +463,7 @@ function namedQuestion(line: string, view: PlayerView) {
     !isTacticQuestion(question)
   )
     return;
-  const people = targetsIn(view).filter((t) => t.kind === 'creature');
-  if (addressedListeners(question, people)) return;
-  const listeners = people.filter(
-    (t) => t.name.toLowerCase() === name || t.name.toLowerCase().split(/\s+/).includes(name),
-  );
-  return listeners.length === 1 && present(view, listeners[0]!.id) ? listeners[0]!.id : undefined;
+  return listener;
 }
 
 /** "Can I…?", "Is there anywhere to…?", "Would it work to…?": asking what is possible. */

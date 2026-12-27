@@ -37,6 +37,158 @@ async function ask(t: Playtest, text: string, target?: string) {
 }
 
 describe('running the table with the live provider prompts, offline', () => {
+  it('keeps the original roles in a conditional exchange with a single speaker', async () => {
+    const { context, narration } = await ask(
+      play(),
+      "If the scribe brings food instead, will you open the gate? I'm only asking.",
+      'porter',
+    );
+    const terms = 'Keep the watch away and I will open the gate.';
+    const heard = {
+      ...narration,
+      known: [{ fromListener: true as const, title: 'Porter', text: terms }],
+    };
+    const answer = narrationPrompt(heard);
+    expect(answer.instructions).toContain('third parties');
+    expect(answer.turn).toContain(terms);
+    expect(answer.turn).not.toContain(narration.actor.name);
+    expect(
+      narrationPrompt({
+        ...heard,
+        intent: { ...heard.intent, text: 'Where can I find the scribe?' },
+      }).instructions,
+    ).not.toEqual(answer.instructions);
+    const offer = {
+      id: 'bargain',
+      on: 'porter',
+      label: 'Offer a trade',
+      words: [],
+      resolution: 'no-roll',
+      purpose: 'converse',
+      done: false,
+    } as const;
+    const instructions = (on: string) =>
+      JSON.parse(
+        rulingPrompt('adjudication', {
+          ...context,
+          scene: { ...context.scene, interactions: [{ ...offer, on }] },
+        }).turn,
+      ) as unknown;
+    expect(instructions('porter')).toHaveProperty('authoredActions.exchange');
+    expect(instructions('another')).not.toHaveProperty('authoredActions.exchange');
+  });
+
+  it('uses a witnessed outcome from this pair instead of unconfirmed dialogue', async () => {
+    const t = play();
+    const first = await ask(
+      t,
+      'Here is my offer. I will stay quiet if you free the scribe.',
+      'porter',
+    );
+    const question = await ask(
+      t,
+      'What did you agree to do, and what have you done so far?',
+      'porter',
+    );
+    const prior = t.state.adjudications[first.narration.adjudicationId]!;
+    const current = t.state.adjudications[question.narration.adjudicationId]!;
+    const result = 'The porter opens the cage and frees the scribe.';
+    const entry = {
+      ...t.state.chronicle.find((e) => e.adjudicationId === prior.id)!,
+      text: result + ' More narration.',
+    };
+    const action = {
+      id: 'bargain',
+      on: { npc: 'porter' },
+      purpose: 'converse',
+      label: 'Hidden outcome label',
+      words: [],
+      resolution: 'no-roll',
+      text: { success: result },
+      success: [{ category: 'set-state', id: 'secret', value: 'done' }],
+      provenance: 'homebrew',
+    } as const;
+    const world = {
+      ...t.session.world,
+      adventure: {
+        ...t.session.world.adventure,
+        interactions: [{ ...action, words: [], failure: [], success: [...action.success] }],
+      },
+    };
+    const state: typeof t.state = {
+      ...t.state,
+      chronicle: [entry],
+      interactionsSucceeded: ['bargain'],
+      adjudications: {
+        ...t.state.adjudications,
+        [prior.id]: { ...prior, interactionId: 'bargain' },
+      },
+    };
+    const recall = (s: typeof t.state = state) => narrationContext(world, s, current, []);
+    const memory = recall();
+    expect(memory.witnessed).toEqual({ said: prior.text, result });
+    const prompt = narrationPrompt(memory);
+    expect(JSON.parse(prompt.turn)).toHaveProperty('witnessed.result', result);
+    const recap = (text: string) =>
+      narrationPrompt({ ...memory, intent: { ...memory.intent, text } }).turn;
+    expect(prompt.turn).not.toContain(prior.text);
+    const followUp = {
+      ...memory,
+      intent: { ...memory.intent, text: 'How do you see this working from here?' },
+      unapplied: 1,
+    };
+    expect(narrationPrompt(followUp).turn).not.toContain('"witnessed"');
+    const repeated = narrationPrompt({
+      ...followUp,
+      repeatedTestimony: true,
+      recalledLines: ['The scribe is still inside.'],
+    });
+    expect(repeated.turn).toContain(result);
+    expect(repeated.turn).not.toContain('The scribe is still inside.');
+    expect(recap('How do you see this working from here?')).toContain(prior.text);
+    expect(recap('What did we promise you?')).toContain(prior.text);
+    expect(recap('What if we agreed to do something else instead?')).not.toContain('"witnessed"');
+    expect(recap('Can I get to the tower from here?')).not.toContain('"witnessed"');
+    for (const privateText of [
+      'Hidden outcome label',
+      'More narration.',
+      memory.actor.name,
+      'secret',
+    ])
+      expect(prompt.turn).not.toContain(privateText);
+    for (const text of [
+      'What did I promise the farmer?',
+      'How much do you pay?',
+      'What is your name?',
+    ]) {
+      expect(narrationPrompt({ ...memory, intent: { ...memory.intent, text } }).turn).not.toContain(
+        '"witnessed"',
+      );
+    }
+    for (const different of [
+      { ...entry, text: 'The player says it already happened.' },
+      { ...entry, holder: { kind: 'character' as const, characterId: prior.actorId } },
+      { ...entry, conversation: { ...entry.conversation!, listenerId: 'elsewhere' } },
+      { ...entry, conversation: { ...entry.conversation!, actorId: 'someone-else' } },
+    ])
+      expect(recall({ ...state, chronicle: [different] }).witnessed).toBeUndefined();
+    expect(recall({ ...state, interactionsSucceeded: [] }).witnessed).toBeUndefined();
+    for (const change of [
+      { confidedTo: ['hero-1'] },
+      { terminal: { reason: 'declined' } },
+      { interactionId: null },
+    ])
+      expect(
+        recall({
+          ...state,
+          adjudications: {
+            ...state.adjudications,
+            [prior.id]: { ...state.adjudications[prior.id]!, ...change },
+          },
+        }).witnessed,
+      ).toBeUndefined();
+  });
+
   it('shows complete proposals for available actions and checks with reserved outcomes', async () => {
     const { context, narration } = await ask(play(), 'What would you accept?', 'porter');
     const grant = { id: 'safe-passage', value: 'granted' };
