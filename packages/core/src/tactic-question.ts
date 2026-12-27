@@ -113,6 +113,28 @@ export function isBargainQuestion(body: string): boolean {
   );
 }
 
+/** Strip only the actual addressee. A comma can also separate two actions. */
+export function followUpBody(text: string, listener?: string) {
+  const normalize = (value: string) =>
+    value.toLowerCase().replaceAll('’', "'").trim().replace(/\s+/g, ' ');
+  const line = normalize(text);
+  if (!listener) return line.replace(/^(?:aldric|gm|game master|dm)[,\s:]+/, '');
+  const full = normalize(listener);
+  for (const name of [full, full.split(' ')[0]!]) {
+    if (line.startsWith(name + ',') || line.startsWith(name + ':'))
+      return line.slice(name.length + 1).trim();
+  }
+  return line;
+}
+
+/** One request for the status of a previous agreement. */
+export function agreementRecap(text: string, listener?: string) {
+  const line = followUpBody(text, listener);
+  return /^what (?:have you (?:already )?done(?: so far)?|did you do),? and what (?:do (?:i|we) (?:still )?need to do|(?:is|remains) left(?: to do)?)\?$/i.test(
+    line,
+  );
+}
+
 // An explicit request to witness a demonstration is addressed to the
 // observer. A named demonstrator or landmark is part of the request.
 // Keep separate acts and multiple addressees on the normal route.
@@ -150,5 +172,40 @@ export function witnessRequest(text: string, listener?: string) {
     /^(?:(?:i|we) (?:have|ask) [\p{L}'’-]+(?: [\p{L}'’-]+)? (?:to )?(?:demonstrate|show) |(?:please )?watch [\p{L}'’-]+(?: [\p{L}'’-]+)? (?:demonstrate|show) )(?:[\p{L}'’-]+ ){0,4}[\p{L}'’-]+(?: so you can see for yourself)?$/u.test(
       demonstration,
     ) && /\b(?:watch|observe|see for yourself|show you|prove it)\b/.test(body)
+  );
+}
+
+/** A single question about a completed action. Never consume another
+ * declaration, a proposed trade, or a request to do something. */
+export function actionFollowUp(text: string, result?: string, listener?: string) {
+  const line = followUpBody(text, listener).replace(
+    / again before (?:we|i) (?:go through|enter|leave)\?$/,
+    ' again?',
+  );
+  if (
+    !/^[^,.!?;:]+\?$/.test(line) ||
+    /\b(?:and|also|then|or|if|before|after|when|promise|should i|could you|pay|offer|price|wage|reward|deal|owe)\b/.test(
+      line,
+    )
+  )
+    return false;
+  const duration = /^how long (?:will|does|can|should|would) (?:we expect )?the ([\p{L}'-]+)/u.exec(
+    line,
+  )?.[1];
+  const subject =
+    duration ??
+    /^(?:did (?:i|we)|do (?:i|we) need to) [\p{L}'-]+ the ([\p{L}'-]+)/u.exec(line)?.[1];
+  if (
+    subject &&
+    !(duration && ['effect', 'distraction'].includes(duration)) &&
+    result &&
+    !result
+      .toLowerCase()
+      .split(/[^\p{L}'-]+/u)
+      .includes(subject)
+  )
+    return false;
+  return /^(?:how long (?:will|does|can|should|would) (?:we expect )?(?:it|that|this|the [\p{L}'-]+) (?:to )?(?:last|hold|work)|what(?:'s| has) changed|what (?:changed|just happened)|did that work|did (?:i|we) [\p{L}'-]+ the [\p{L}'-]+|do (?:i|we) need to [\p{L}'-]+ (?:that|it|the [\p{L}'-]+) again)\?$/u.test(
+    line,
   );
 }

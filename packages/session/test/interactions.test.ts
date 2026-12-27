@@ -80,7 +80,7 @@ describe('authored interactions (ADR 0024 R3)', () => {
     );
     expect(t.state.adventureState['winch']?.value).toBe('freed');
     expect(t.state.interactionsSucceeded).toEqual(['oil-winch']);
-    expect(t.record(a).interactionId).toBe('oil-winch');
+    expect(t.record(a)).toMatchObject({ interactionId: 'oil-winch', interactionResult: 'success' });
     const resolved = t.session
       .getEventLog()
       .find((recorded) => recorded.event.type === 'InteractionResolved')!;
@@ -139,6 +139,7 @@ describe('authored interactions (ADR 0024 R3)', () => {
     t.ok(t.roll('host', a, d20(1)));
     expect(t.state.adventureState['winch']?.value).toBe('broken');
     expect(t.state.interactionsSucceeded).toEqual([]);
+    expect(t.record(a).interactionResult).toBe('failure');
     t.narrateAndComplete(a);
     // Conditional availability: both need the winch jammed.
     const b = t.declare('host', 'hero-1', 'interact', ['winch'], 'I oil the winch.')!;

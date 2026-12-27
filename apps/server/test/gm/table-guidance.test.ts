@@ -5,6 +5,7 @@ import {
   deterministicSummary,
   groundingProblem,
   narrationContext,
+  localRuling,
 } from '@btb/gm';
 import { describe, expect, it } from 'vitest';
 import { narrationPrompt, rulingPrompt } from '../../src/gm/prompts';
@@ -495,6 +496,20 @@ describe('running the table with the live provider prompts, offline', () => {
         [prior.id]: { ...prior, interactionId: 'bargain' },
       },
     };
+    const twoParts = {
+      ...current,
+      text: 'Porter, what have you already done and what do we still need to do?',
+    };
+    expect(localRuling(world, state, twoParts)).toMatchObject({
+      rule: 'result-question',
+      decision: { purpose: 'question', consequences: [] },
+    });
+    expect(
+      localRuling(world, state, { ...twoParts, text: twoParts.text + ' Hand me the key.' })?.rule,
+    ).not.toBe('result-question');
+    const stagedRecap = narrationPrompt(narrationContext(world, state, twoParts, []));
+    expect(JSON.parse(stagedRecap.turn)).toHaveProperty('witnessed.result', result);
+    expect(JSON.parse(stagedRecap.turn)).toHaveProperty('playerStatement');
     const recall = (s: typeof t.state = state) => narrationContext(world, s, current, []);
     const infoId = information.narration.adjudicationId;
     const infoRecord = t.state.adjudications[infoId]!;
@@ -907,6 +922,212 @@ describe('running the table with the live provider prompts, offline', () => {
       expect(reply.turn).not.toContain('Start with the verb');
       expect(reply.instructions).not.toContain('Begin the quote directly with an action verb');
     }
+  });
+
+  it('keeps only a current public action with the same actor and witness for a follow-up', async () => {
+    const t = play();
+    const start = await ask(t, 'Porter, hello.', 'porter');
+    const next = await ask(t, 'Porter, did that buy us time?', 'porter');
+    const source = t.state.adjudications[start.narration.adjudicationId]!;
+    const actor = t.state.creatures[source.actorId]!;
+    const listener = t.state.creatures.porter!;
+    const current = t.state.adjudications[next.narration.adjudicationId]!;
+    const result = 'The gate is held open for one minute.';
+    const action = {
+      id: 'hold-gate',
+      on: { object: 'gate' },
+      purpose: 'operate',
+      label: 'HIDDEN ACTION',
+      resolution: 'no-roll',
+      text: { success: result },
+      provenance: 'homebrew',
+    } as const;
+    const world = {
+      ...t.session.world,
+      adventure: {
+        ...t.session.world.adventure,
+        interactions: [
+          {
+            ...action,
+            words: [],
+            failure: [],
+            success: [{ category: 'set-state' as const, id: 'support', value: 'wedged' }],
+          },
+        ],
+      },
+    };
+    const prior = {
+      ...source,
+      intentType: 'interact' as const,
+      targetIds: ['gate'],
+      interactionId: action.id,
+      interactionResult: 'success' as const,
+      basis: {
+        entities: { [source.actorId]: actor.rev, porter: listener.rev },
+        presence: {},
+        state: { support: 1 },
+      },
+    };
+    const entry = {
+      ...t.state.chronicle.find((x) => x.adjudicationId === source.id)!,
+      text: 'NARRATOR CANARY',
+    };
+    const state = {
+      ...t.state,
+      chronicle: [entry],
+      adventureState: { support: { value: 'wedged', rev: 2 } },
+      adjudications: { ...t.state.adjudications, [source.id]: prior },
+    };
+    const build = (s: typeof t.state = state, record = current) =>
+      narrationContext(world, s, record, []);
+    const repeat = {
+      ...current,
+      text: 'Porter, do we need to open the gate again before we go through?',
+    };
+    expect(localRuling(world, state, repeat)).toMatchObject({
+      rule: 'result-question',
+      decision: { purpose: 'question', consequences: [] },
+    });
+    for (const text of [
+      'Did we open the other door?',
+      'Did we promise the key?',
+      'Did I open the gate? I walk through.',
+      'I attack, what changed?',
+      'I leave, what have you done and what do I still need to do?',
+      'How long will the blessing last?',
+    ]) {
+      expect(localRuling(world, state, { ...current, text })?.rule).not.toBe('result-question');
+    }
+    const view = build();
+    expect(view.lastPublicAction).toBe(result);
+    const answer = narrationPrompt(view);
+    expect(JSON.parse(answer.turn)).toHaveProperty('lastPublicAction', result);
+    expect(answer.turn).not.toMatch(/NARRATOR CANARY|HIDDEN ACTION|wedged/);
+    const asReferee = { ...current, targetIds: [], text: 'Aldric, how long will that last?' };
+    const referee = narrationPrompt(build(state, asReferee));
+    expect(JSON.parse(referee.turn)).toHaveProperty('lastPublicAction', result);
+    expect(JSON.parse(referee.turn)).not.toHaveProperty('address');
+    expect(referee.instructions).toContain('including future effects');
+    const door = state.objects['oak-door']!;
+    const withDoor = {
+      ...prior,
+      basis: { ...prior.basis, entities: { ...prior.basis.entities, 'oak-door': door.rev } },
+    };
+    // A later spoken request can change an object without an interaction ID.
+    const afterTalk = {
+      ...state,
+      adjudications: { ...state.adjudications, [prior.id]: withDoor },
+      chronicle: [
+        ...state.chronicle,
+        t.state.chronicle.find((x) => x.adjudicationId === current.id)!,
+      ],
+    };
+    const follow = { ...asReferee, id: current.id + 1 };
+    expect(build(afterTalk, follow).lastPublicAction).toBe(result);
+    const changed = {
+      ...afterTalk,
+      objects: { ...state.objects, 'oak-door': { ...door, rev: door.rev + 1 } },
+    };
+    for (const targetIds of [[], ['porter']]) {
+      expect(build(changed, { ...follow, targetIds }).lastPublicAction).toBeUndefined();
+    }
+    const again = narrationPrompt({
+      ...view,
+      lastPublicAction: 'The gate will stay open.',
+      intent: {
+        ...view.intent,
+        text: 'Porter, do we need to open the gate again before we go through?',
+      },
+    });
+    expect(JSON.parse(again.turn)).toHaveProperty('lastPublicAction', 'The gate will stay open.');
+    expect(again.instructions).toContain('including future effects');
+    expect(
+      build({
+        ...state,
+        chronicle: [{ ...entry, holder: { kind: 'character', characterId: actor.entityId } }],
+      }).lastPublicAction,
+    ).toBeUndefined();
+    expect(
+      build({ ...state, adventureState: { support: { value: 'wedged', rev: 4 } } })
+        .lastPublicAction,
+    ).toBeUndefined();
+    expect(
+      build({
+        ...state,
+        creatures: { ...state.creatures, porter: { ...listener, rev: listener.rev + 1 } },
+      }).lastPublicAction,
+    ).toBeUndefined();
+    for (const change of [
+      { confidedTo: ['hero'] },
+      { interactionResult: 'failure' as const },
+      { basis: null },
+      { basis: { ...prior.basis, entities: { ...prior.basis.entities, door: 1 } } },
+      { actorId: 'someone-else' },
+    ]) {
+      const changed = { ...prior, ...change };
+      expect(
+        build({ ...state, adjudications: { ...state.adjudications, [prior.id]: changed } })
+          .lastPublicAction,
+      ).toBeUndefined();
+    }
+    for (const text of [
+      'Porter, what changed? Open it again.',
+      'I attack, what changed?',
+      'Someone else, did that work?',
+      'Porter, how long will the blessing last?',
+      'Did that work, and who stole the money?',
+    ]) {
+      const mixed = narrationPrompt({ ...view, intent: { ...view.intent, text } });
+      expect(JSON.parse(mixed.turn)).not.toHaveProperty('lastPublicAction');
+    }
+  });
+
+  it('answers from what the listener can see now without announcing an absent person', async () => {
+    const t = play();
+    const result = await ask(t, 'Porter, how are things?', 'porter');
+    const narration = { ...result.narration, outcomes: [] };
+    const porter = narration.scene.creatures.find((c) => c.id === 'porter')!;
+    const person = { ...porter, id: 'traveler', name: 'Rowan Hill', inRoom: true };
+    for (const visibleToSpeaker of [false, true]) {
+      const p = narrationPrompt({
+        ...narration,
+        scene: { ...narration.scene, creatures: [porter, { ...person, visibleToSpeaker }] },
+        intent: { ...narration.intent, text: 'Porter, can you see Rowan now?' },
+        recent: [
+          { actor: 'Player', heard: 'NO LONGER TRUE', said: 'OLD-REPORT', sameListener: true },
+        ],
+      });
+      expect(JSON.parse(p.turn)).toMatchObject({
+        address: 'Porter:',
+        subject: 'Rowan Hill',
+        visible: visibleToSpeaker,
+      });
+      expect(p.turn).not.toMatch(/OLD-REPORT|NO LONGER TRUE|publicRole/);
+      expect(p.instructions).toContain('Never infer absence');
+    }
+    const complex = narrationPrompt({
+      ...narration,
+      scene: { ...narration.scene, creatures: [porter, { ...person, visibleToSpeaker: true }] },
+      intent: { ...narration.intent, text: 'Porter, can you see Rowan? What did he owe you?' },
+    });
+    expect(JSON.parse(complex.turn)).not.toHaveProperty('visible', true);
+
+    const witness = narrationPrompt({
+      ...narration,
+      scene: { ...narration.scene, creatures: [porter, { ...person, visibleToSpeaker: false }] },
+      known: [{ title: 'Arrival', text: 'The guest never came back.', fromListener: true }],
+      intent: { ...narration.intent, text: 'Porter, did you see the return yourself?' },
+    });
+    const report = JSON.parse(witness.turn) as {
+      previouslySaid: string[];
+      delivery: string;
+      scene: { people: { id: string }[] };
+    };
+    expect(report.previouslySaid).toEqual(['The guest never came back.']);
+    expect(report.delivery).toContain('only what you knew then');
+    expect(report.scene.people).not.toEqual(
+      expect.arrayContaining([expect.objectContaining({ id: 'traveler' })]),
+    );
   });
 
   it('evaluates a temporary result from the present room without reciting an unrelated memory', async () => {

@@ -1,6 +1,7 @@
 import {
   addressedListeners,
   isTacticQuestion,
+  actionFollowUp,
   isBargainQuestion,
   spokenIntroduction,
   personalStatement,
@@ -720,6 +721,11 @@ export function suggestIntent(
     );
     if (listeners.length === 1) return { intentType: 'talk', targetIds: [listeners[0]!.id] };
   }
+  // A direct result question to the referee is not dialogue with the
+  // last NPC. Preserve the normal routes for actions and other speakers.
+  const referee = /^(?:aldric|gm|game master|dm)[,\s:]+(.+)$/.exec(lower);
+  if (!view.encounter && referee && actionFollowUp(referee[1]!))
+    return { intentType: 'talk', targetIds: [] };
   const named = !view.encounter && namedQuestion(lower, view);
   if (named) return { intentType: 'talk', targetIds: [named] };
   const details = roomRequestDetails(lower);

@@ -250,6 +250,8 @@ export const AdjudicationRecordSchema = z.object({
   check: CheckSpecSchema.nullable(),
   /** The authored interaction the ruling applies (ADR 0024, R3), if any. */
   interactionId: ContentIdSchema.nullable().default(null),
+  /** Only the committed resolution supplies a result. Older saves may lack it. */
+  interactionResult: z.enum(['success', 'failure']).optional(),
   /**
    * What the committed check is about, as the world stood then (`checkStakes`). Null before a
    * check, and in saves from before it existed.

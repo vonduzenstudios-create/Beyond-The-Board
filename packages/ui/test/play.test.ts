@@ -327,6 +327,24 @@ describe('the play view-model', () => {
     );
   });
 
+  it('addresses a result question to the referee even during a conversation', () => {
+    const v = view();
+    for (const question of [
+      "Aldric, what's changed?",
+      'Aldric, how long will the distraction last?',
+      'GM, did that work?',
+    ]) {
+      expect(suggestIntent(question, v, 'warden'), question).toEqual({
+        intentType: 'talk',
+        targetIds: [],
+      });
+    }
+    expect(suggestIntent('Tobin, did that work?', v, 'warden').targetIds).toEqual(['warden']);
+    expect(suggestIntent('Aldric, I open the iron door.', v, 'warden').targetIds).toContain(
+      'iron-door',
+    );
+  });
+
   it('keeps a paired rules question out of a nearby NPC conversation', () => {
     const v = view();
     const questions = 'Did my Short Rest remove any Exhaustion? How much can one Hit Die heal?';
