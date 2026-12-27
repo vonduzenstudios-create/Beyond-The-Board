@@ -1,3 +1,4 @@
+import { shownNameOf } from '../disguise';
 import { findRecord, isTerminal } from '../adjudication/common';
 import type { SessionState } from '../state';
 import { accept, reject, type CommandDefinition, type HandlerOutcome } from './types';
@@ -24,7 +25,7 @@ function presenting(state: SessionState, adjudicationId: number): HandlerOutcome
 export const deliverNarration: CommandDefinition<'DeliverNarration'> = {
   issuers: { gm: true },
   notPermitted: 'Only the GM narrates.',
-  handle: ({ state }, command) => {
+  handle: ({ world, state }, command) => {
     const { adjudicationId, text } = command.payload;
     const found = findRecord(state, adjudicationId);
     if (!found.ok) return { ok: false, rejection: found.rejection };
@@ -34,9 +35,20 @@ export const deliverNarration: CommandDefinition<'DeliverNarration'> = {
     const holder = command.payload.private
       ? { kind: 'character' as const, characterId: record.actorId }
       : { kind: 'party' as const };
+    // Record the visible identity at delivery. A later rename or disguise
+    // change must not change the result of replaying a conversation.
+    const listener = record.targetIds[0];
+    const listenerName =
+      holder.kind === 'party' &&
+      record.intentType === 'talk' &&
+      record.targetIds.length === 1 &&
+      listener &&
+      state.creatures[listener]
+        ? shownNameOf(world, state, listener)
+        : undefined;
     return accept({
       type: 'NarrationDelivered',
-      payload: { adjudicationId, text, holder },
+      payload: { adjudicationId, text, holder, ...(listenerName ? { listenerName } : {}) },
       audience: { kind: 'holders', holders: [holder] },
     });
   },

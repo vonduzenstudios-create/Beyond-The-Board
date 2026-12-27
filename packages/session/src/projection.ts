@@ -583,6 +583,10 @@ export function projectEventFor(
     return creature !== undefined && isCreatureVisibleToParty(world, state, creature);
   };
   switch (event.type) {
+    case 'NarrationDelivered': {
+      const { adjudicationId, text, holder } = event.payload;
+      return { ...event, payload: { adjudicationId, text, holder } };
+    }
     case 'CreatureMoved': {
       const creature = state.creatures[event.payload.entityId];
       if (creature?.faction === 'party') return event;

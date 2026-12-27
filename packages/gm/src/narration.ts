@@ -51,6 +51,7 @@ import {
   personaOf,
   recentConversation,
   conversationMemory,
+  playerAddress,
   requireProfile,
   sceneRoom,
   type ContextReport,
@@ -253,6 +254,8 @@ export interface NarrationContext {
   /** The conversation so far, oldest first; the narration continues it. */
   readonly recent: readonly Exchange[];
   readonly playerStatements?: readonly string[];
+  /** The player's explicit introduction to this listener, never a name from the sheet. */
+  readonly addressPlayerAs?: string;
   /** Earlier statements may have fallen outside the retained history. */
   readonly playerStatementsIncomplete?: true;
   /** Only the public result, never encounter ids, triggers or unseen combatants. */
@@ -918,6 +921,7 @@ export function narrationContext(
       : {}),
     ...(witnessed ? { witnessed } : {}),
     ...conversationMemory(state, record),
+    ...playerAddress(state, record),
     recent: recentConversation(world, state, record.id),
     // The GM's reason for declining, unless it names what a disguised creature really is (R5).
     ...(declineReason && !unmasksTruth(declineReason) ? { declineReason } : {}),

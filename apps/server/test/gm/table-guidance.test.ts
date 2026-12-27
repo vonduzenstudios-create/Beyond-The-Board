@@ -178,6 +178,77 @@ describe('running the table with the live provider prompts, offline', () => {
       );
   });
 
+  it('keeps a stored form of address available without relying on recent testimony or the sheet name', async () => {
+    const t = play();
+    await ask(t, 'Porter, call me Finch.', 'porter');
+    const { narration } = await ask(t, 'Porter, what name did I give you?', 'porter');
+    expect(narration.addressPlayerAs).toBe('Finch');
+    const reply = narrationPrompt({
+      ...narration,
+      actor: { id: 'hero', name: 'SHEET CANARY' },
+      recent: [],
+      playerStatements: [],
+      playerStatementsIncomplete: true,
+    });
+    expect(JSON.parse(reply.turn)).toMatchObject({
+      address: 'Porter:',
+      currentIntroduction: 'Finch',
+    });
+    expect(reply.turn).not.toContain('SHEET CANARY');
+    const later = (line: string) =>
+      narrationPrompt({ ...narration, playerStatements: ['Call me Finch.', line] });
+    expect(JSON.parse(later("Actually, my name's Brook.").turn)).toHaveProperty(
+      'currentIntroduction',
+      'Brook',
+    );
+    expect(JSON.parse(later('Actually I am Brook.').turn)).not.toHaveProperty(
+      'currentIntroduction',
+    );
+    expect(JSON.parse(later('Guard, call me Rowan.').turn)).toHaveProperty(
+      'currentIntroduction',
+      'Finch',
+    );
+  });
+
+  it('limits ordinary dialogue and escort references to the name known to this listener', async () => {
+    const t = play();
+    const { narration } = await ask(t, 'Porter, how are things today?', 'porter');
+    const label = 'SHEET CANARY';
+    const context = {
+      ...narration,
+      actor: { ...narration.actor, name: label },
+      recent: [{ actor: label, said: 'A question', heard: 'A reply', sameListener: true as const }],
+      scene: {
+        ...narration.scene,
+        creatures: narration.scene.creatures.map((c) => ({ ...c, following: label })),
+      },
+      outcomes: [
+        {
+          kind: 'told' as const,
+          text: 'One detail.',
+          name: 'Porter',
+          private: false,
+          knownBy: label,
+        },
+      ],
+    };
+    for (const addressPlayerAs of [undefined, 'Finch']) {
+      const turn = narrationPrompt({
+        ...context,
+        ...(addressPlayerAs ? { addressPlayerAs } : {}),
+      }).turn;
+      expect(turn).not.toContain(label);
+      const name = addressPlayerAs ?? 'the player';
+      expect(JSON.parse(turn)).toMatchObject({
+        actor: name,
+        speaker: { following: name },
+        recent: [{ actor: name }],
+        confirmed: [{ knownBy: name }],
+      });
+    }
+    expect(context.recent[0]?.actor).toBe(label);
+  });
+
   it('keeps the original roles in a conditional exchange with a single speaker', async () => {
     const { context, narration } = await ask(
       play(),
@@ -2663,8 +2734,11 @@ describe('running the table with the live provider prompts, offline', () => {
           'I grew up by a mill.',
           'Actually, call me Moss instead.',
         ];
+        // These fixtures replace the conversation to exercise the older
+        // record format, which did not have a saved name.
+        const { addressPlayerAs: _savedName, ...legacy } = answer.narration;
         const afterLimit = narrationPrompt({
-          ...answer.narration,
+          ...legacy,
           playerStatementsIncomplete: true,
           playerStatements: kept,
         });
@@ -2679,19 +2753,19 @@ describe('running the table with the live provider prompts, offline', () => {
         expect(afterLimit.instructions).toContain('cannot rule out other promises');
         expect(afterLimit.turn).not.toContain('none recorded');
         const aboutOther = narrationPrompt({
-          ...answer.narration,
+          ...legacy,
           intent: { ...answer.narration.intent, text: 'What did I promise Ada?' },
           playerStatementsIncomplete: true,
           playerStatements: kept,
         });
         expect(JSON.parse(aboutOther.turn)).not.toHaveProperty('playerCommitments');
         const pledge = "Call me Reed. I won't hurt anyone.";
-        const committed = narrationPrompt({ ...answer.narration, playerStatements: [pledge] });
+        const committed = narrationPrompt({ ...legacy, playerStatements: [pledge] });
         expect(JSON.parse(committed.turn)).toMatchObject({ playerStatements: [pledge] });
         expect(committed.turn).not.toContain('none recorded');
         const preference = "Porter, even if it costs me the fee, I'd still rather not hurt anyone.";
         const separate = narrationPrompt({
-          ...answer.narration,
+          ...legacy,
           playerStatements: [pledge, preference],
         });
         expect(JSON.parse(separate.turn)).toMatchObject({
@@ -2701,12 +2775,12 @@ describe('running the table with the live provider prompts, offline', () => {
         expect(separate.turn).toContain('name you use for the player');
         expect(separate.turn).toContain('No new obligation');
         const conditional = narrationPrompt({
-          ...answer.narration,
+          ...legacy,
           playerStatements: ["If they leave, I won't hurt anyone."],
         });
         expect(JSON.parse(conditional.turn)).not.toHaveProperty('playerCommitments');
         const implicit = narrationPrompt({
-          ...answer.narration,
+          ...legacy,
           playerStatements: [greeting, 'You can count on my help tomorrow.'],
         });
         expect(JSON.parse(implicit.turn)).toMatchObject({
@@ -2956,13 +3030,16 @@ describe('running the table with the live provider prompts, offline', () => {
     ]);
     expect(prompt.turn).toContain('Recall the player');
     expect(prompt.turn).toContain('A request to use a name is not a promise');
+    // Synthetic histories below predate saved introductions.
+    const { addressPlayerAs: savedName, ...legacy } = answer.narration;
+    expect(savedName).toBe('Robin');
     for (const text of [
       'What did I ask you to call me?',
       'Do you remember my name?',
       'What name should you use now?',
     ]) {
       const emptyName = narrationPrompt({
-        ...answer.narration,
+        ...legacy,
         intent: { ...answer.narration.intent, text },
         playerStatements: [],
       });
@@ -2977,7 +3054,7 @@ describe('running the table with the live provider prompts, offline', () => {
       ['I promised to bring you a tin badge.'],
     ]) {
       const history = narrationPrompt({
-        ...answer.narration,
+        ...legacy,
         intent: { ...answer.narration.intent, text: 'What name did I give you?' },
         playerStatements,
       });
@@ -2989,7 +3066,7 @@ describe('running the table with the live provider prompts, offline', () => {
       expect(history.turn).not.toContain(answer.narration.actor.name);
     }
     const established = narrationPrompt({
-      ...answer.narration,
+      ...legacy,
       intent: { ...answer.narration.intent, text: 'What name should you use now?' },
       playerStatements: ['Call me Sage.', 'Actually, call me Brook instead.'],
     });
@@ -3001,7 +3078,7 @@ describe('running the table with the live provider prompts, offline', () => {
     expect(established.instructions).not.toContain('currentIntroduction');
     expect(established.instructions).toContain('actual name');
     const remembered = narrationPrompt({
-      ...answer.narration,
+      ...legacy,
       intent: { ...answer.narration.intent, text: 'Porter, do you remember my name?' },
       playerStatements: ['Porter, call me Maple. I want to avoid a fight.'],
     });
@@ -3010,7 +3087,7 @@ describe('running the table with the live provider prompts, offline', () => {
     expect(established.instructions).not.toContain('never told');
     for (const text of ['Did I ever ask you to call me Ash?', 'Did I ask you to call me Sage?']) {
       const check = narrationPrompt({
-        ...answer.narration,
+        ...legacy,
         intent: { ...answer.narration.intent, text },
         playerStatements: ['Call me Sage.', 'Actually, call me Brook instead.'],
       });
@@ -3022,7 +3099,7 @@ describe('running the table with the live provider prompts, offline', () => {
       expect(check.turn).not.toContain('"recent"');
     }
     const corrected = narrationPrompt({
-      ...answer.narration,
+      ...legacy,
       intent: {
         ...answer.narration.intent,
         text: 'What name should you use now and what did I promise you?',
@@ -3042,7 +3119,7 @@ describe('running the table with the live provider prompts, offline', () => {
       recall: { name: 'Robin', promise: 'check playerStatements' },
     });
     for (const playerStatements of [[], ['Call me Robin.', "I'm going to bring you a cap."]]) {
-      const evidence = narrationPrompt({ ...answer.narration, playerStatements });
+      const evidence = narrationPrompt({ ...legacy, playerStatements });
       expect(JSON.parse(evidence.turn)).toMatchObject({
         playerStatements,
         recall: { promise: playerStatements.length ? 'check playerStatements' : 'unknown' },

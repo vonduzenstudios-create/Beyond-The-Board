@@ -1,3 +1,4 @@
+import { withIntroduction } from './introductions';
 import { SHORTHAND_OBJECTIVE_ID } from '@btb/content';
 import type { GameEvent, GameEventOf, Holder } from '@btb/protocol';
 import {
@@ -1191,8 +1192,10 @@ export function applyEvent(state: SessionState, event: GameEvent): SessionState 
         ...record,
         narrated: true,
       }));
+      const introductions = withIntroduction(narrated.introductions, conversation, p.listenerName);
       return {
         ...narrated,
+        ...(introductions ? { introductions } : {}),
         chronicle: [
           ...narrated.chronicle,
           {

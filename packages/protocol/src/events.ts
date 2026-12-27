@@ -468,7 +468,13 @@ export const RoomDescribedEventSchema = event(
 
 export const NarrationDeliveredEventSchema = event(
   'NarrationDelivered',
-  z.object({ adjudicationId: AdjudicationIdSchema, text: z.string(), holder: HolderSchema }),
+  z.object({
+    adjudicationId: AdjudicationIdSchema,
+    text: z.string(),
+    holder: HolderSchema,
+    // Internal, for deterministic replay of addressed introductions.
+    listenerName: z.string().optional(),
+  }),
 );
 
 export const PresentationEndedEventSchema = event(
