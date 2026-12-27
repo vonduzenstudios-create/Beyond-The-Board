@@ -1915,6 +1915,9 @@ describe('running the table with the live provider prompts, offline', () => {
       noticeText: 'The parcel should be dry.\nNew handout: Parcel notice',
     });
     expect(firstStatement.turn).not.toContain('Hidden fee');
+    expect(firstStatement.turn).not.toContain('discoveries');
+    expect(firstStatement.turn).toContain('No inference about completion');
+    expect(firstStatement.instructions).toContain('entire noticeText');
     expect(firstStatement.instructions).toContain('confirmedSpeech');
     expect(firstStatement.turn).toContain('Do not repeat numbers');
     const bothPaid = withLedger('Porter, pay the delivery fee again, please.', [
@@ -2020,6 +2023,8 @@ describe('running the table with the live provider prompts, offline', () => {
       expect(reply.turn).toContain('never report it as still due');
     }
     expect(bothPaid.turn).not.toContain('previouslySaid');
+    expect(bothPaid.turn).toContain('No inference about completion');
+    expect(bothPaid.instructions).toContain('player requesting the fee');
     expect(witnessed.instructions).toContain('what the observer saw');
     const proposed = withLedger('Porter, suppose I deliver the parcel. How much would you pay?', [
       'Delivery (10 gp)',
@@ -2028,6 +2033,8 @@ describe('running the table with the live provider prompts, offline', () => {
 
     const goodbye = withLedger('That settles it. Goodnight, Porter.', ['Delivery (10 gp)']);
     expect(goodbye.instructions).toContain('casual farewell');
+    expect(goodbye.turn).not.toContain('Goodnight, Porter');
+    expect(goodbye.instructions).toContain('no names');
     expect(goodbye.turn).not.toMatch(/fifty|delivery|remembered|parcel|rings/i);
     expect(
       withLedger('Goodnight, Porter. I close the job.', ['Delivery (10 gp)']).instructions,
