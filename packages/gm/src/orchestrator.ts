@@ -1442,30 +1442,34 @@ function lastSentenceEnd(text: string): number {
 }
 type PublicTerms = NonNullable<NarrationContext['pricing']>;
 
-/** A single slot for the entire list prevents a correct price from being
- * attached to another seller's item or reward in the same utterance. */
+/** The speaker introduces a list. Only the engine can put amounts beside labels
+ * or give a combined total. Keep large inventories in the full player panel. */
 function priceList(terms: PublicTerms) {
-  return terms.amounts
-    .map(
-      (q) =>
-        q.label +
-        ' (' +
-        (q.scope === 'party' ? 'party' : 'individual') +
-        ' ' +
-        (q.kind === 'reward' ? 'reward' : 'cost') +
-        ') · ' +
-        q.price,
-    )
-    .join(' / ');
+  const lines = terms.amounts.map((q) => {
+    const scope = q.scope === 'party' ? 'party' : 'individual';
+    const kind = q.kind === 'reward' ? 'reward' : 'cost';
+    const status = q.status === 'open' ? (q.canHaggle ? 'negotiable' : 'fixed') : q.status;
+    return q.label + ' · ' + q.price + ' (' + scope + ' ' + kind + ', ' + status + ')';
+  });
+  if (lines.join('\n').length > 2400)
+    lines.splice(0, lines.length, 'See Offers & prices for the full list.');
+  if (terms.combined) lines.push('Total · ' + terms.combined);
+  return '\n' + lines.join('\n');
 }
+
 export function fillPrices(terms: PublicTerms, text: string) {
-  if (terms.combined) return text.replace('[TOTAL]', terms.combined);
-  if (terms.amounts.length > 1) return text.replace('[OFFERS]', () => priceList(terms));
+  if (terms.amounts.length > 1) return text.trimEnd() + priceList(terms);
   return text.replace(terms.amounts[0]!.token, terms.amounts[0]!.price);
 }
 
 /** Hold the entire reply until every quoted denomination and amount is verified. */
 export function quotesMatch(terms: NonNullable<NarrationContext['pricing']>, prose: string) {
+  const list = terms.amounts.length > 1 ? priceList(terms) : undefined;
+  if (list) {
+    if (!prose.endsWith(list) || prose.length > 4000) return false;
+    prose = prose.slice(0, -list.length);
+    if (!prose.trim() || prose.length > 160 || /[\r\n\d]/.test(prose)) return false;
+  }
   if (prose.includes('[') || prose.includes(']')) return false;
   if (
     terms.amounts.every((row) => row.status !== 'settled') &&
@@ -1481,10 +1485,8 @@ export function quotesMatch(terms: NonNullable<NarrationContext['pricing']>, pro
     )
   )
     return false;
-  const list = terms.amounts.length > 1 && !terms.combined ? priceList(terms) : undefined;
-  if (list && !prose.includes(list)) return false;
   // A zero-debt idiom can accompany a prospective price. It conveys no second quote.
-  const sentence = (list ? prose.replace(list, '') : prose).replace(
+  const sentence = prose.replace(
     /\bnot (?:even )?a (?:single )?(?:copper|silver|gold)(?: piece)?(?=[.!?,;]|$)/gi,
     '',
   );
@@ -1494,6 +1496,5 @@ export function quotesMatch(terms: NonNullable<NarrationContext['pricing']>, pro
     ) ?? [];
   return list
     ? prices.length === 0
-    : prices.length === 1 &&
-        prices[0].toUpperCase() === (terms.combined ?? terms.amounts[0]!.price);
+    : prices.length === 1 && prices[0].toUpperCase() === terms.amounts[0]!.price;
 }

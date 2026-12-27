@@ -28,12 +28,15 @@ it('projects prices and totals from units, with no server keys or actor ids', ()
   const prices = publicPrices([fee, bonus], undefined, 'What is the total?');
   expect(publicPrices([fee, bonus]).combined).toBeUndefined();
   expect(quotesMatch(prices, '10 GP and 5 SP')).toBe(false);
-  expect(quotesMatch(prices, '105 SP')).toBe(true);
+  expect(quotesMatch(prices, 'Repairs pay 105 SP')).toBe(false);
+  expect(quotesMatch(prices, fillPrices(prices, 'Repairs pay [TOTAL]'))).toBe(false);
   expect(prices.amounts[0]).not.toHaveProperty('actorId');
   expect(prices.amounts[0]).not.toHaveProperty('npcId');
   expect(prices.amounts.map((q) => q.price)).toEqual(['10 GP', '5 SP']);
   expect(prices.combined).toBe('105 SP');
-  expect(fillPrices(prices, '[TOTAL]')).toBe('105 SP');
+  const breakdown = fillPrices(prices, 'Here is the breakdown.');
+  expect(breakdown).toContain('Delivery · 5 SP (party reward, accepted)\nTotal · 105 SP');
+  expect(quotesMatch(prices, breakdown)).toBe(true);
   expect(quotesMatch(prices, fillPrices(prices, '[PRICE_1] + [PRICE_3]'))).toBe(false);
   for (const patch of [{ scope: 'character' }, { kind: 'goods' }, { status: 'settled' }] as const)
     expect(
@@ -74,8 +77,11 @@ it('cannot transpose labels and amounts between two available rows', () => {
     quotesMatch(rows, fillPrices(rows, 'Repairs pay [PRICE_2]. Shield costs [PRICE_1].')),
   ).toBe(false);
   expect(quotesMatch(rows, 'Repairs pay 5 SP. Shield costs 10 GP.')).toBe(false);
-  const listing = fillPrices(rows, '[OFFERS]');
-  expect(listing).toBe('Repairs (party reward) · 10 GP / Shield (party cost) · 5 SP');
+  const listing = fillPrices(rows, 'Here are my rates.');
+  expect(listing).toBe(
+    'Here are my rates.\nRepairs · 10 GP (party reward, accepted)\nShield · 5 SP (party cost, accepted)',
+  );
   expect(quotesMatch(rows, listing)).toBe(true);
+  expect(quotesMatch(rows, fillPrices(rows, 'Long '.repeat(36)))).toBe(false);
   expect(quotesMatch(rows, listing + ' or 2 GP')).toBe(false);
 });
