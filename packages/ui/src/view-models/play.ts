@@ -556,13 +556,15 @@ function preferLocalObject(text: string, targets: Target[], view: PlayerView): T
   if (targets.length < 2 || targets.some((t) => t.kind !== 'object')) return targets;
   const actor = view.you.characterIds[0];
   const here = currentRegion(view, actor);
-  if (!here || !actor) return targets;
+  if (!here || !actor || !view.location) return targets;
   const tokens = (line: string) =>
     line
       .toLowerCase()
       .split(/[^a-z]+/)
       .filter(Boolean);
-  const mentioned = tokens(text);
+  // A purpose or follow-up can still refer to one object.
+  const reference = text.replace(/\b(?:and|to) (?:look|peek|peer|see|listen)\b/g, '');
+  const mentioned = tokens(reference);
   const names = targets.map((t) => tokens(t.name));
   const noun = names[0]?.at(-1);
   if (
@@ -570,11 +572,19 @@ function preferLocalObject(text: string, targets: Target[], view: PlayerView): T
     names.some((name) => name.at(-1) !== noun) ||
     mentioned.filter((word) => word === noun).length !== 1 ||
     /\b(?:and|or|both|all|each|other|another|either|two|elsewhere|previous|earlier|upstairs|downstairs|back)\b/.test(
-      text,
+      reference,
     )
   )
     return targets;
 
+  // A named room can qualify the target before or after the noun.
+  const phrase = ' ' + mentioned.join(' ') + ' ';
+  if (
+    view.location.map.regions.some(
+      (r) => r.id !== here && r.name && phrase.includes(' ' + tokens(r.name).join(' ') + ' '),
+    )
+  )
+    return targets;
   const suffix = mentioned.slice(mentioned.indexOf(noun) + 1);
   if (
     suffix.some((word) =>

@@ -1695,15 +1695,15 @@ describe('resolving the same visible object name across rooms', () => {
   });
   const here = gate('one', 'Hall north door', 0);
   const other = gate('two', 'Tower north door', 2);
-  const house = (objects = [other, here]) =>
+  const house = (objects = [other, here], rows = ['AAB']) =>
     ({
       ...view({ objects }),
       location: {
         map: {
-          rows: ['AAB'],
+          rows,
           regions: [
-            { key: 'A', id: 'hall' },
-            { key: 'B', id: 'tower' },
+            { key: 'A', id: 'hall', name: 'Great Hall' },
+            { key: 'B', id: 'tower', name: 'High Tower' },
           ],
         },
       },
@@ -1728,17 +1728,18 @@ describe('resolving the same visible object name across rooms', () => {
   it('does not prefer an exact name in another room, nor the first object in the list', () => {
     const simple = { ...other, name: 'North door' };
     const visible = house([simple, here]);
-    expect(suggestIntent('Open the north door.', visible).targetIds).toEqual(['one']);
+    for (const text of [
+      'Open the north door.',
+      'I open the north door to look around.',
+      'I open the north door and peek through.',
+    ])
+      expect(suggestIntent(text, visible).targetIds, text).toEqual(['one']);
     // Beyond each threshold is an unrevealed region. Only the
     // near side of each door is visible to the player.
-    const thresholds = house(
+    const partial = house(
       [simple, here].map((o) => ({ ...o, cells: [{ col: o.cells[0]!.col, row: 1 }, ...o.cells] })),
+      ['AAB', '###'],
     );
-    const map = thresholds.location!.map;
-    const partial = {
-      ...thresholds,
-      location: { ...thresholds.location!, map: { ...map, rows: ['AAB', '###'] } },
-    };
     expect(suggestIntent('I open the north door.', partial).targetIds).toEqual(['one']);
     expect(suggestIntent('What can I see on the north door?', visible).targetIds).toEqual(['one']);
     expect(
@@ -1768,6 +1769,14 @@ describe('resolving the same visible object name across rooms', () => {
     const named = house([
       { ...other, name: 'North door' },
       { ...here, name: 'North door' },
+    ]);
+    expect(suggestIntent('In the high tower, I open the north door.', named).targetIds).toEqual([
+      'two',
+      'one',
+    ]);
+    expect(suggestIntent('I open the north door and the other one.', named).targetIds).toEqual([
+      'two',
+      'one',
     ]);
     expect(suggestIntent('I open the north door in the tower.', named).targetIds).toEqual([
       'two',
