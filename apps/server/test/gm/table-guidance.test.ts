@@ -1008,6 +1008,29 @@ describe('running the table with the live provider prompts, offline', () => {
     expect(JSON.parse(referee.turn)).toHaveProperty('lastPublicAction', result);
     expect(JSON.parse(referee.turn)).not.toHaveProperty('address');
     expect(referee.instructions).toContain('including future effects');
+    const door = state.objects['oak-door']!;
+    const withDoor = {
+      ...prior,
+      basis: { ...prior.basis, entities: { ...prior.basis.entities, 'oak-door': door.rev } },
+    };
+    // A later spoken request can change an object without an interaction ID.
+    const afterTalk = {
+      ...state,
+      adjudications: { ...state.adjudications, [prior.id]: withDoor },
+      chronicle: [
+        ...state.chronicle,
+        t.state.chronicle.find((x) => x.adjudicationId === current.id)!,
+      ],
+    };
+    const follow = { ...asReferee, id: current.id + 1 };
+    expect(build(afterTalk, follow).lastPublicAction).toBe(result);
+    const changed = {
+      ...afterTalk,
+      objects: { ...state.objects, 'oak-door': { ...door, rev: door.rev + 1 } },
+    };
+    for (const targetIds of [[], ['porter']]) {
+      expect(build(changed, { ...follow, targetIds }).lastPublicAction).toBeUndefined();
+    }
     const again = narrationPrompt({
       ...view,
       lastPublicAction: 'The gate will stay open.',
@@ -1088,6 +1111,23 @@ describe('running the table with the live provider prompts, offline', () => {
       intent: { ...narration.intent, text: 'Porter, can you see Rowan? What did he owe you?' },
     });
     expect(JSON.parse(complex.turn)).not.toHaveProperty('visible', true);
+
+    const witness = narrationPrompt({
+      ...narration,
+      scene: { ...narration.scene, creatures: [porter, { ...person, visibleToSpeaker: false }] },
+      known: [{ title: 'Arrival', text: 'The guest never came back.', fromListener: true }],
+      intent: { ...narration.intent, text: 'Porter, did you see the return yourself?' },
+    });
+    const report = JSON.parse(witness.turn) as {
+      previouslySaid: string[];
+      delivery: string;
+      scene: { people: { id: string }[] };
+    };
+    expect(report.previouslySaid).toEqual(['The guest never came back.']);
+    expect(report.delivery).toContain('only what you knew then');
+    expect(report.scene.people).not.toEqual(
+      expect.arrayContaining([expect.objectContaining({ id: 'traveler' })]),
+    );
   });
 
   it('evaluates a temporary result from the present room without reciting an unrelated memory', async () => {

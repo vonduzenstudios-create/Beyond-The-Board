@@ -140,13 +140,12 @@ export function lastPublicAction(
       prior.interactionResult !== 'success' ||
       prior.status !== 'resolved' ||
       prior.basis?.entities[actor.entityId] !== actor.rev ||
-      (witness &&
-        (prior.basis.entities[witness.entityId] !== witness.rev ||
-          // Sight now is insufficient if an intervening change, such as a door
-          // opening, could have made a previously hidden action visible.
-          Object.entries(prior.basis.entities).some(
-            ([key, rev]) => (state.creatures[key]?.rev ?? state.objects[key]?.rev) !== rev,
-          )))
+      (witness && prior.basis.entities[witness.entityId] !== witness.rev) ||
+      // A later spoken request can change the scene without an authored
+      // interaction. That can invalidate the result or change who can see it.
+      Object.entries(prior.basis.entities).some(
+        ([key, rev]) => (state.creatures[key]?.rev ?? state.objects[key]?.rev) !== rev,
+      )
     )
       return;
     const action = world.adventure.interactions.find((x) => x.id === prior.interactionId);

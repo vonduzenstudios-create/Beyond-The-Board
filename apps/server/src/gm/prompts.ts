@@ -795,7 +795,7 @@ function speakerDelivery(context: NarrationContext, joining: boolean) {
       context.intent.text,
     )
   )
-    return 'Give the confirmed lines exactly, if any. In one short sentence distinguish what you can prove from what you only think. If the facts do not identify anyone, admit you cannot say who. No new clues, excuses or leads.';
+    return 'Give the confirmed lines exactly, if any. In one short sentence distinguish what you can prove from what you only think. Earlier reports in previouslySaid establish only what you knew then. If you have no firsthand evidence of the event, say so and stop. Never infer that nothing changed or that someone is absent because you did not see them. If the facts do not identify anyone, admit you cannot say who. No new clues, excuses or leads.';
   if (
     !context.outcomes.length &&
     /\b(?:can|could|will|would) (?:they|someone else|anyone else)\b/i.test(context.intent.text)
@@ -1711,7 +1711,7 @@ export function narrationPrompt(context: NarrationContext): PromptParts {
       const seen = subject.visibleToSpeaker;
       return {
         instructions:
-          'Respond as the named speaker in one brief quote after the address. Answer from present sight only. If visible, say the person is here with you now. Their presence alone tells you nothing about how they got here or their health. If out of sight, say you cannot see them from here. Never infer absence, a cause, an earlier event or a condition. No new details.',
+          'Respond as the named speaker in one brief quote after the address. Use a single sentence about present sight. If visible, say only that the person is here with you now and stop. If out of sight, say only that you cannot see them from here and stop. Never infer absence, a cause, an earlier event or a condition. No opinion, advice or additional remarks.',
         persona: stableJson({ tone, verbosity }),
         turn: currentTurn(
           { address: speaker.name + ':', subject: subject.name, visible: seen },
