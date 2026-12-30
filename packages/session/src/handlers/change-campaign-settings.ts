@@ -7,6 +7,8 @@ export const changeCampaignSettings: CommandDefinition<'ChangeCampaignSettings'>
   consequential: { actingCharacter: () => undefined },
   notPermitted: 'Only the host can change campaign settings.',
   handle: ({ state }, command) => {
+    // A settings request can be in flight when another player starts an encounter.
+    if (state.encounter) return reject('not-now', 'Change campaign settings between fights.');
     const { overrides } = command.payload;
     if (JSON.stringify(sortKeys(overrides)) === JSON.stringify(sortKeys(state.campaignOverrides))) {
       return reject('no-change', 'Those settings are already in effect.');

@@ -549,6 +549,34 @@ describe('combat content', () => {
 });
 
 describe('starting a fight and Initiative', () => {
+  it('refuses late campaign edits from Initiative through the last turn, even on retry', () => {
+    const t = table();
+    const edit = {
+      id: 'pending-settings',
+      type: 'ChangeCampaignSettings',
+      payload: { overrides: { difficulty: 'hard', rollTimeoutSeconds: 30 } },
+    } as const;
+    const before = t.state.campaignOverrides;
+    t.ok(t.player('guest', { type: 'StartEncounter', payload: { characterId: 'hero-2' } }));
+    const waiting = t.state.encounter;
+    expect(waiting?.roll?.kind).toBe('initiative');
+    t.rejected(t.player('host', edit), 'not-now');
+    expect(t.state.encounter).toEqual(waiting);
+    rollPending(t, d20(20));
+    rollPending(t, d20(1));
+    expect(t.state.encounter?.turn?.creatureId).toBe('hero-1');
+    t.rejected(t.player('host', { ...edit, id: 'turn-settings' }), 'not-now');
+    expect(t.state.campaignOverrides).toEqual(before);
+    t.ok(t.player('host', { type: 'EndEncounter', payload: { encounterId: 'rats' } }));
+    expect(t.player('host', edit)).toMatchObject({
+      outcome: 'duplicate',
+      original: { status: 'rejected', rejection: { code: 'not-now' } },
+    });
+    expect(t.state.campaignOverrides).toEqual(before);
+    t.ok(t.player('host', { ...edit, id: 'fresh-settings' }));
+    expect(t.state.campaignOverrides).toEqual(edit.payload.overrides);
+  });
+
   it('asks each player for Initiative in turn, rolls the rats, then sets the order', () => {
     const t = table();
     t.ok(t.player('host', { type: 'StartEncounter', payload: { characterId: 'hero-1' } }));
