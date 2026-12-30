@@ -63,6 +63,18 @@ function setup(current: PlayerView) {
 }
 
 describe('the play view-model', () => {
+  it('routes a sheet question to Aldric even during a conversation, leaving explicit NPC questions alone', () => {
+    const current = view({
+      gameMasterId: 'aldric',
+      camps: [{ characterId: 'hero', hours: 8, rested: false }],
+    });
+    expect(
+      suggestIntent('Which spells or abilities could help with this door?', current, 'warden'),
+    ).toEqual({ intentType: 'improvise', targetIds: [] });
+    expect(
+      suggestIntent('Old Tobin, which spells could help?', current, 'warden').targetIds,
+    ).toContain('warden');
+  });
   it('offers the same virtual command on glass and ignores a stale throw button', () => {
     const ui = createUiState();
     ui.view.value = view({

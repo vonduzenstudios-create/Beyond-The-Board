@@ -4,6 +4,11 @@ import { formatCost } from '@btb/rules';
 import { lastPublicAction, witnessedConversation } from './recent-result';
 import type { CombatSpell, GameEvent, Holder } from '@btb/protocol';
 import {
+  asksForSheetAdvice,
+  characterReference,
+  type CharacterReference,
+} from './character-reference';
+import {
   combatTerms,
   attackResultQuestion,
   isCombatQuestion,
@@ -136,6 +141,8 @@ export interface NarrationContext {
   readonly adjudicationId: number;
   readonly gm: GmPersona;
   readonly sceneActions?: true;
+  /** Delivered only to the player who asked. */
+  readonly advice?: CharacterReference;
   readonly tone: CampaignSettings['narrativeTone'];
   readonly verbosity: CampaignSettings['verbosity'];
   readonly actor: { readonly id: string; readonly name: string };
@@ -390,15 +397,23 @@ export function narrationContext(
   const settings = effectiveSettings(world, state);
   const actor = state.creatures[record.actorId];
   const sceneActions = usesSceneGuidance(world, profile, actor);
-  // The table hears everything unless an outcome is explicitly private; then the whole narration
-  // goes to the actor's player alone, so the private part cannot reach anyone else (ADR 0027).
-  const isPrivate = events.some(
-    (event) =>
-      (event.type === 'SecretDiscovered' ||
-        event.type === 'TopicTold' ||
-        event.type === 'FactRecorded') &&
-      event.payload.private === true,
-  );
+  // A personal sheet question or a private outcome goes to the actor's player alone (ADR 0027).
+  const advice =
+    actor &&
+    record.status === 'resolved' &&
+    events.every((e) => e.type === 'AdjudicationEnded') &&
+    asksForSheetAdvice(world, state, record)
+      ? characterReference(world, state, actor)
+      : undefined;
+  const isPrivate =
+    !!advice ||
+    events.some(
+      (event) =>
+        (event.type === 'SecretDiscovered' ||
+          event.type === 'TopicTold' ||
+          event.type === 'FactRecorded') &&
+        event.payload.private === true,
+    );
   const audience: Holder = isPrivate
     ? { kind: 'character', characterId: record.actorId }
     : { kind: 'party' };
@@ -790,6 +805,7 @@ export function narrationContext(
   return {
     adjudicationId: record.id,
     gm: personaOf(profile),
+    ...(advice ? { advice } : {}),
     ...(sceneActions ? { sceneActions: true as const } : {}),
     tone: settings.narrativeTone,
     verbosity: settings.verbosity,

@@ -239,13 +239,14 @@ function schemaProblem(error: { issues: readonly { path: PropertyKey[]; message:
 
 /** Removes everything a narration-safe context must not carry (path C, docs/AI_GM_SPEC.md). */
 export function narrationSafe(context: InterpretationContext): InterpretationContext {
+  const { sheet: _sheet, ...publicContext } = context;
   const allowedSecrets = new Set(
     context.check.permitted.flatMap((bound) =>
       bound.category === 'discovery' ? bound.secretIds : [],
     ),
   );
   return {
-    ...context,
+    ...publicContext,
     adventure: narrationSafeAdventure(context.adventure, context.scene),
     // A combined call writes narration before anyone knows who will hear it: what the actor alone
     // knows stays out, so the table never hears it from that call (ADR 0027).
@@ -322,6 +323,7 @@ export function normalizePreconditions(
 /** Whether an adjudication context holds nothing the players may not know (path D). */
 export function isNarrationSafe(context: AdjudicationContext): boolean {
   return (
+    !context.sheet &&
     // What the actor alone knows may be private to their player (ADR 0027).
     context.known.every((thing) => thing.knownBy === 'party') &&
     context.scene.secrets.length === 0 &&

@@ -14,6 +14,29 @@ session side of ADR 0016 is **implemented** (phase 3 step 1): every GM command b
 validated, tested with a scripted GM. The orchestrator, prompts, providers and spend ledger
 (`packages/gm`) are **planned**.
 
+## Character advice for Aldric (C5c)
+
+Outside combat, Aldric receives the acting character’s derived statistics and feature limits
+for non-dialogue rulings. The reference uses the session’s current preparation, tracked
+balances and casting controls. A spell in a book may be unprepared. A prepared spell may lack
+engine support. A tracked resource can exist even when the corresponding effect is unavailable.
+The engine still validates the actual action, components, timing, checks and effects. A correction
+made while a call is running can change balances. The reference never reserves or spends them.
+
+A direct request for sheet advice resolves without a check or consequences. The narrator gets
+the player’s reference and visible surroundings in a private reply. Stream and transcript use
+the same recipient. Shared narration, NPC replies and combined interpretation omit this sheet.
+An adjudicator given a sheet cannot supply a combined no-roll reply. Characters without origins
+retain the earlier prompt format. Combat keeps its existing turn-specific controls.
+
+Examples of intended guidance
+
+- “Which of my skills could help with the crossing?” Give a relevant skill and its limits.
+  The player chooses whether to attempt anything.
+- “We’re stuck.” Point out one visible clue or possible next step. Leave the solution open.
+- “I rub dust from the sill to see the carving.” Ordinary dust needs no catalog entry.
+  Describe what is visible. Keep an actual lock, hidden detail or meaningful risk intact.
+
 ## Principles
 
 1. The GM is a command issuer, never a writer. Every GM action is a command validated by the

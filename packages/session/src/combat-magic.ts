@@ -20,11 +20,11 @@ export interface Prepared {
   characterLevel: number;
 }
 
-/** Never promote an unprepared book entry or accept numbers sent by the client. */
-export function combatLoadout(world: SessionWorld, actor: CreatureRecord) {
+/** Rest choices replace the original list for the sheet and the casting engine alike. */
+export function preparedBuild(world: SessionWorld, actor: CreatureRecord) {
   const template = requireTemplate(world, actor.templateId);
   const prep = actor.preparation;
-  const build = characterBuild(
+  return characterBuild(
     prep && template.character
       ? {
           ...template,
@@ -36,6 +36,12 @@ export function combatLoadout(world: SessionWorld, actor: CreatureRecord) {
       : template,
     world.content,
   );
+}
+
+/** Never promote an unprepared book entry or accept numbers sent by the client. */
+export function combatLoadout(world: SessionWorld, actor: CreatureRecord) {
+  const template = requireTemplate(world, actor.templateId);
+  const build = preparedBuild(world, actor);
   const spells: Prepared[] = [];
   const feature = (name: string) => !!build?.features.some((f) => f.feature.name === name);
   if (
