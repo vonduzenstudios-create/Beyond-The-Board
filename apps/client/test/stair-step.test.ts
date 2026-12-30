@@ -1,0 +1,196 @@
+import { METERS_PER_CELL } from '@btb/core';
+import type { TabletopScene } from '@btb/rendering';
+import { createGameSession, createInitialState, createWorld, playerIssuer } from '@btb/session';
+import { anchorCellAt, gridMapFromView, positionForAnchor, withEdgeChanges } from '@btb/spatial';
+import { createUiState } from '@btb/ui';
+import { Group, PerspectiveCamera, Ray, Scene } from 'three';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { loadBundledContent } from '../src/app/content';
+import { BoardInteraction } from '../src/interaction/board-interaction';
+import type { GameClient } from '../src/net/game-client';
+import { stairDestination } from '../src/walk/stair-step';
+import { WalkMode } from '../src/walk/walk-mode';
+
+const world = createWorld(loadBundledContent(), 'ratcatcher');
+const tile = (row: number) => ({ col: 10, row });
+function setup(
+  row: number,
+  hatch: 'open' | 'closed' | 'locked' | 'broken' = 'open',
+  blocked = false,
+) {
+  const state = createInitialState(world, {
+    sessionId: 'treads',
+    seed: 1,
+    players: [{ playerId: 'p1', displayName: 'P', isHost: true, characterIds: ['hero'] }],
+  });
+  state.creatures.hero!.position = positionForAnchor(tile(row), 1);
+  state.objects['cellar-hatch']!.state = hatch;
+  if (blocked) state.creatures.mabel!.position = positionForAnchor(tile(18), 1);
+  state.knowledge.party!.revealedRegions['copper-hen'] =
+    row >= 23 ? ['common-room', 'cellar-stairs'] : ['common-room', 'cellar-stairs', 'cask-cellar'];
+  const session = createGameSession(world, state);
+  const issuer = playerIssuer('p1');
+  session.submit(
+    issuer,
+    { id: 'gm', type: 'SelectGameMaster', payload: { gameMasterId: 'aldric' } },
+    0,
+  );
+  const ui = createUiState();
+  const view = session.projectFor('p1');
+  ui.view.value = view;
+  const actor = view.creatures.find((c) => c.entityId === 'hero')!;
+  const grid = gridMapFromView(view.location.map);
+  return { ui, view, actor, grid, session, issuer };
+}
+
+afterEach(() => vi.unstubAllGlobals());
+describe('Walking on the visible hatch and stairs', () => {
+  it('lets a character retreat after the hatch opens while already on a tread', () => {
+    const closed = setup(19, 'closed');
+    expect(stairDestination(closed.view, closed.grid, closed.actor, tile(20))).toEqual(tile(20));
+    const { view, grid, actor } = setup(20, 'open');
+    expect(stairDestination(view, grid, actor, tile(19))).toEqual(tile(19));
+    expect(stairDestination(view, grid, actor, tile(20))).toEqual(tile(20));
+    expect(stairDestination(view, grid, actor, tile(21))).toEqual(tile(21));
+  });
+
+  it('lets the session refuse an unseen occupied landing without moving or discovering it', () => {
+    const { session, issuer, view, actor, grid } = setup(24, 'open', true);
+    const destination = stairDestination(view, grid, actor, tile(23));
+    expect(destination).toEqual(tile(22));
+    const result = session.submit(
+      issuer,
+      {
+        type: 'MoveCharacter',
+        id: 'blocked',
+        payload: { characterId: actor.entityId, immediateOnly: true, destination },
+      },
+      1,
+    );
+    expect(result.outcome).toBe('rejected');
+    expect(anchorCellAt(session.getState().creatures.hero!.position, 1)).toEqual(tile(24));
+    expect(session.projectFor('p1').location.map.rows[18]?.[10]).toBe('#');
+  });
+
+  it.each(['closed', 'locked'] as const)('leaves a %s hatch shut from either side', (hatch) => {
+    for (const [start, end] of [
+      [24, 23],
+      [18, 19],
+      [19, 20],
+    ] as const) {
+      const { view, grid, actor } = setup(start, hatch);
+      expect(stairDestination(view, grid, actor, tile(end))).toEqual(tile(end));
+    }
+  });
+  it('never extends a move through a wall, an occupied tread or an undiscovered exit', () => {
+    const { view, grid, actor } = setup(18);
+    expect(stairDestination(view, withEdgeChanges(grid, [], ['10,19:s']), actor, tile(19))).toEqual(
+      tile(19),
+    );
+    expect(
+      stairDestination(
+        { ...view, location: { ...view.location, stairs: [] } },
+        grid,
+        actor,
+        tile(19),
+      ),
+    ).toEqual(tile(19));
+    const blocker = { ...actor, entityId: 'blocker', position: positionForAnchor(tile(20), 1) };
+    expect(
+      stairDestination({ ...view, creatures: [actor, blocker] }, grid, actor, tile(19)),
+    ).toEqual(tile(19));
+    expect(stairDestination(view, grid, actor, { col: 9, row: 19 })).toEqual({ col: 9, row: 19 });
+  });
+  it('keeps the floor preview and click on the same route, even with a broken hatch', () => {
+    const { ui } = setup(24, 'broken');
+    vi.stubGlobal('window', new EventTarget());
+    const submit = vi.fn(),
+      setPathPreview = vi.fn();
+    const board = {
+      pick: () => ({ kind: 'cell', cell: tile(23) }),
+      setObjectHover: vi.fn(),
+      setHover: vi.fn(),
+      setPathPreview,
+    };
+    const interaction = new BoardInteraction(
+      board as unknown as TabletopScene['board'],
+      ui,
+      { submit } as unknown as GameClient,
+      vi.fn(),
+    );
+    interaction.hover(new Ray(), 'mouse');
+    expect(setPathPreview).toHaveBeenCalledWith([tile(23), tile(22)], true);
+    interaction.select(new Ray());
+    expect(submit).toHaveBeenCalledWith({
+      type: 'MoveCharacter',
+      payload: { characterId: 'hero', destination: tile(22) },
+    });
+  });
+  it.each([
+    [24, 'w', 22, 18],
+    [18, 's', 21, 23],
+    [19, 's', 21, 23],
+  ] as const)(
+    'walks from row %i with %s and stops on the other floor without bouncing',
+    (start, key, entry, landing) => {
+      const { ui, session, issuer } = setup(start);
+      const events = new EventTarget();
+      vi.stubGlobal('window', events);
+      vi.stubGlobal('document', {
+        addEventListener: vi.fn(),
+        createElement: () => ({ style: {} }),
+        body: { append: vi.fn() },
+      });
+      const camera = new PerspectiveCamera();
+      const standing = () => anchorCellAt(session.getState().creatures.hero!.position, 1);
+      const scene = {
+        camera,
+        scene: new Scene(),
+        board: {
+          mapFrame: new Group(),
+          setCreatureHidden: vi.fn(),
+          creatureFramePosition: () => undefined,
+        },
+        worldPresentation: {
+          manifest: { eyeHeight: 1.6 },
+          sync: vi.fn(),
+          setWalking: vi.fn(),
+          get activeSceneId() {
+            return standing().row >= 23 ? 'surface' : 'below';
+          },
+        },
+      };
+      const sent = vi.fn<GameClient['submitStep']>((command) => {
+        const result = session.submit(issuer, { ...command, id: 'walk' }, 1);
+        expect(result.outcome).toBe('accepted');
+        ui.view.value = session.projectFor('p1');
+        return () => {};
+      });
+      const walk = new WalkMode({
+        ui,
+        client: { submitStep: sent } as unknown as GameClient,
+        scene: scene as unknown as TabletopScene,
+        canvas: events as unknown as HTMLCanvasElement,
+        cameraReady: () => true,
+        cancelPress: vi.fn(),
+        onModeChange: vi.fn(),
+        useDoor: vi.fn(),
+      });
+      walk.enter();
+      const hold = (repeat: boolean) =>
+        events.dispatchEvent(Object.assign(new Event('keydown'), { key, repeat }));
+      hold(false);
+      for (let i = 0; i < 10; i++) walk.update(0.05);
+      expect(sent.mock.calls[0]?.[0].payload).toMatchObject({
+        destination: tile(entry),
+        immediateOnly: true,
+      });
+      expect(standing()).toEqual(tile(landing));
+      hold(true);
+      for (let i = 0; i < 60; i++) walk.update(0.05);
+      expect(sent).toHaveBeenCalledTimes(1);
+      expect(camera.position.z).toBeCloseTo((landing + 0.5) * METERS_PER_CELL);
+      walk.exit();
+    },
+  );
+});

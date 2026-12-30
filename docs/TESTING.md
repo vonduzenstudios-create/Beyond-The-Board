@@ -345,6 +345,13 @@ Stop halfway through, switch to the table and back, and check that the figure an
 stay in the aisle. Walk diagonally against a wall, then into a closed door. You should
 slide along the wall and stop at the door. This checks movement only.
 
+For #236, walk one five-foot square in about 0.8 seconds (about 0.45 seconds
+with Shift). Step on the closed hatch and check that you stay upstairs. Open
+it, step off and back onto the hatch to descend. Walk onto the first stair to
+return. Try a floor click on either end too. Holding a movement key through
+arrival must not send you back. The session still checks the entire route,
+including the far landing and any combat movement cost.
+
 For a new scene, optional `walkFixtures` in the world pack describe visible static furniture
 by revealed region. Supply a `center` and nonnegative `halfSize` in scene metres (x, z).
 An optional `radius` rounds the outside of that box. Zero extents and a positive radius

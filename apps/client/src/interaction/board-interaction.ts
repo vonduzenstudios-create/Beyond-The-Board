@@ -17,6 +17,7 @@ import {
 import type { UiState } from '@btb/ui';
 import { Raycaster, type Ray } from 'three';
 import type { GameClient } from '../net/game-client';
+import { stairDestination } from '../walk/stair-step';
 
 /**
  * Selecting miniatures, previewing paths and requesting moves; pointing at a visible door or
@@ -63,7 +64,11 @@ export class BoardInteraction implements PointerIntentHandlers {
     }
     const cell = pick.kind === 'cell' ? pick.cell : pick.cell;
     if (!cell) return;
-    const path = this.previewPath(view, selected, cell);
+    const path = this.previewPath(
+      view,
+      selected,
+      stairDestination(view, this.mapFor(view), selected, cell),
+    );
     this.board.setHover(cell, path !== null);
     this.board.setPathPreview(path, path !== null);
   }
@@ -118,7 +123,7 @@ export class BoardInteraction implements PointerIntentHandlers {
       type: 'MoveCharacter',
       payload: {
         characterId: selected.entityId,
-        destination: cell,
+        destination: stairDestination(view, this.mapFor(view), selected, cell),
         ...(turn?.creatureId === selected.entityId ? { turnId: turn.turnId } : {}),
       },
     });
