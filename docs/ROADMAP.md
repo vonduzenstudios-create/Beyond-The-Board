@@ -26,14 +26,15 @@ manual dice. Keep the recording and screenshots local. See [the repeatable check
    throws (#102). #114 added the optional **Throw on glass** action at the table.
    Keep Roll and manual entry available. Mouse pickup stays in the lab. First-person throws
    belong to P4.5.
-3. **#71, Aldric on Haiku, resumed 2026-12-30.** Preserve the original ledger, round
-   start, owner-approved local limits and fixed character. Only the owner's live play
-   with Aldric counts. Record the actual build used for the playtest.
-4. **#67 then #68.** Keep the timing hold until the Aldric playtest in #71 is recorded.
-   Reconcile the remaining selection work with ADR 0033 before #68.
+3. **#71, Aldric on Haiku, recorded.** Preserve the original ledger, round start,
+   owner-approved local limits and fixed character. Keep the record private. The
+   timing prerequisite is complete. Broader Phase 3 acceptance remains separate.
+4. **#67 and #68.** Aldric’s character reference and private advice are implemented.
+   The Training Yard exercises the four level 5 choices under ADR 0033. Keep the
+   existing campaign defaults and the level 3 slice choices.
 5. **#77, desktop planning.** The [phase 4 plan](PHASE_4_DESKTOP_PLAN.md#4-proposed-tasks)
-   lists the seven work packages and their dependencies. Implementation still requires
-   #71 and individual approvals. The separate live evaluation (#72) and tier B (#73) stay held.
+   lists the seven work packages and their dependencies. Check each task for its own
+   approval. The separate live evaluation (#72) and tier B (#73) stay held.
 
 ## Phase overview
 
@@ -71,8 +72,7 @@ phase 4 is desktop only (the Quest smoke test moves to the deferred VR work), fr
 movement outside combat and grid-based combat, movement frozen while the GM decides, giant dice in
 first person, and travel between maps in scope. The existing private world and interface
 references are the baseline. The slice integrates the world pack and a subset of the controls.
-Phase 4 implementation stays gated by the Ratcatcher live playtests (#71) and by a
-separate approval for each task.
+The #71 prerequisite is complete. Phase 4 requires approval for each task.
 
 Deferred VR work (owner, 2026-12-16): new VR engineering, controller work, VR first person and
 throwing, the early Quest packaging smoke test (formerly in phase 4) and headset testing. Not
@@ -151,21 +151,20 @@ fixtures only. C3h, check-time features: check resolution applies the Thaumaturg
 Remarkable Athlete's Advantage on Strength (Athletics) from the build, as labelled modifiers and
 Advantage sources: **implemented**. C4, the four level-five demonstration characters (Champion
 Fighter, Thief Rogue, Life Domain Cleric, Evoker Wizard) as content built from SRD options and
-checked against hand-calculated values: **implemented**, content only (not placed in an adventure
-or selectable in play; names and stories provisional until the owner approves them). C5 is
-planned as C5a to C5d (plan reviewed on PR 49). C5a, a read-only character sheet in the play
+checked against hand-calculated values, are selectable in the development scenario.
+The C5 plan was reviewed on PR 49. C5a, a read-only character sheet in the play
 panel built only from the existing derivations (final statistics with their parts, proficiencies
 and sources, attacks, equipment and load, every feature with its automation status, resource and
 spell slot maxima, spells): **implemented**; plain layout, visual design stays with the UI track.
 C5a+, a development-only character gallery page (`characters.html`) showing every built public
 character: **implemented**. C5b, current Hit Points, spell slots and limited uses that players
 record and correct themselves (honor system, owner decision C5-2), validated by the session
-against the derived limits, saved, replayed and shown to the table (ADR 0032, protocol 15):
-**implemented**; no rests, casting or GM powers. C5c (GM character awareness) is on hold. C5d
-(character selection) is replaced for the first playable slice by #95 step S3 (ADR 0033, protocol
-16): adventures opt in per party slot, the player chooses before the GM begins, the session
-enforces eligibility and saves keep the choice, plus level 3 builds of the four demonstration
-characters: **implemented**.
+against the derived limits, saved, replayed and shown to the table (ADR 0032, protocol 15),
+is **implemented**. C5c gives Aldric read-only character information. Requests for sheet advice
+use private delivery. C5d uses the slice’s per-slot eligibility and pre-game choice command
+(#95 step S3, ADR 0033). Saves keep each player’s choice. The Old Crypt keeps Wren and
+The Ratcatcher defaults to Tamsin with four level 3 options. The four level 5 choices are
+approved for future Traditions integration.
 Phase 6 itself stays planned and in its place in the sequence.
 
 Independent audit of phases 1 and 2 (2026-12-15): GO for phase 3 with conditions; see
