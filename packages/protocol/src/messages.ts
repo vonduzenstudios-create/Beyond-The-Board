@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { AdjudicationIdSchema } from './adjudication';
 import { CommandSchema, RejectionSchema } from './commands';
 import { GameEventSchema } from './events';
-import { PlayerViewSchema } from './view';
+import { PlayerViewSchema, playerProjection } from './view';
 
 /** Client → host. Validated on arrival: the host treats every client as untrusted. */
 export const ClientMessageSchema = z.discriminatedUnion('type', [
@@ -149,6 +149,9 @@ export type ServerMessage = z.infer<typeof ServerMessageSchema>;
 
 /** Wire encoding. JSON for now; the codec is the only place that would change. */
 export function encodeMessage(message: ClientMessage | ControlMessage | ServerMessage): string {
+  if (message.type === 'welcome' || message.type === 'update') {
+    return JSON.stringify({ ...message, view: playerProjection(message.view) });
+  }
   return JSON.stringify(message);
 }
 
@@ -164,6 +167,14 @@ export function decodeControlMessage(
 
 export function decodeServerMessage(raw: string): ReturnType<typeof ServerMessageSchema.safeParse> {
   return ServerMessageSchema.safeParse(safeJsonParse(raw));
+}
+
+/** An older host may not have a decodable view. Check only the envelope on failure. */
+export function welcomeVersion(raw: string): number | undefined {
+  const result = z
+    .object({ type: z.literal('welcome'), protocolVersion: z.number().int().positive() })
+    .safeParse(safeJsonParse(raw));
+  return result.data?.protocolVersion;
 }
 
 function safeJsonParse(raw: string): unknown {

@@ -15,6 +15,7 @@ import type {
   EncounterView,
   GameEvent,
   ObjectView,
+  LocationView,
   PlayerSummary,
   PlayerView,
 } from '@btb/protocol';
@@ -63,43 +64,20 @@ function summarize(player: PlayerRecord): PlayerSummary {
   };
 }
 
-/** The location a player is looking at: where their first character is, else the start. */
-function focusLocationId(world: SessionWorld, state: SessionState, player: PlayerRecord): string {
-  for (const id of player.characterIds) {
-    const creature = state.creatures[id];
-    if (creature) return creature.locationId;
-  }
-  return world.adventure.startLocationId;
-}
-
-/** Knowledge holders whose knowledge reaches this player: the party and their own characters. */
-function holdersOf(state: SessionState, playerId: string): HolderKey[] {
-  const own = Object.values(state.creatures)
-    .filter((creature) => creature.controlledBy === playerId)
-    .map((creature) => holderKey({ kind: 'character', characterId: creature.entityId }));
-  return ['party', ...own];
-}
-
-/**
- * Builds everything one player may know. This is the only path from authoritative state to a
- * client; anything not copied here (RNG, secret regions, unseen creatures, NPC motives, committed
- * bounds, other characters' private knowledge) cannot leak.
- */
-export function projectForPlayer(
+/** Build each board with the same knowledge and audience filters. */
+function projectLocation(
   world: SessionWorld,
   state: SessionState,
-  playerId: string,
-): PlayerView {
-  const player = state.players[playerId];
-  if (!player) throw new Error(`Unknown player "${playerId}"`);
-  const locationId = focusLocationId(world, state, player);
+  player: PlayerRecord,
+  locationId: string,
+): LocationView {
+  const playerId = player.playerId;
   const offers = player.characterIds.flatMap((id) =>
     state.creatures[id]?.controlledBy === playerId && state.creatures[id]?.locationId === locationId
       ? offersFor(world, state, id)
       : [],
   );
   const location = requireLocation(world, locationId);
-  const settings = effectiveSettings(world, state);
   const placements = new Map(
     world.adventure.placements.map((placement) => [placement.entityId, placement]),
   );
@@ -210,6 +188,68 @@ export function projectForPlayer(
       };
     });
 
+  const map = partyMapView(world, state, locationId);
+  const stairs = location.definition.stairs
+    ?.filter((s) => [s.from, s.via].every((id) => map.regions.some((r) => r.id === id)))
+    .map(({ from, via, label }) => ({ from, via, label }));
+  return {
+    location: {
+      id: locationId,
+      name: location.definition.name,
+      map,
+      ...(stairs?.length ? { stairs } : {}),
+    },
+    creatures,
+    objects,
+    companions: Object.values(state.creatures)
+      .filter((c) => c.controlledBy === playerId && c.locationId === locationId && c.familiar)
+      .flatMap((c) => companionFor(world, state, c) ?? []),
+    ...(!state.encounter
+      ? {
+          camps: Object.values(state.creatures)
+            .filter((c) => c.controlledBy === playerId && c.locationId === locationId)
+            .flatMap((c) => campFor(world, c) ?? []),
+          extendedBooks: Object.values(state.creatures)
+            .filter((c) => c.controlledBy === playerId && c.locationId === locationId)
+            .flatMap((c) => extendedBook(world, state, c) ?? []),
+        }
+      : {}),
+    ...(offers.length ? { offers } : {}),
+    ...(state.encounter?.locationId === locationId
+      ? { encounter: encounterView(world, state, playerId) }
+      : {}),
+  };
+}
+
+/** Knowledge holders whose knowledge reaches this player: the party and their own characters. */
+function holdersOf(state: SessionState, playerId: string): HolderKey[] {
+  const own = Object.values(state.creatures)
+    .filter((creature) => creature.controlledBy === playerId)
+    .map((creature) => holderKey({ kind: 'character', characterId: creature.entityId }));
+  return ['party', ...own];
+}
+
+/**
+ * Builds everything one player may know. This is the only path from authoritative state to a
+ * client; anything not copied here (RNG, secret regions, unseen creatures, NPC motives, committed
+ * bounds, other characters' private knowledge) cannot leak.
+ */
+export function projectForPlayer(
+  world: SessionWorld,
+  state: SessionState,
+  playerId: string,
+): PlayerView {
+  const player = state.players[playerId];
+  if (!player) throw new Error(`Unknown player "${playerId}"`);
+  const occupied = new Set<string>();
+  for (const id of player.characterIds) {
+    const creature = state.creatures[id];
+    if (creature?.controlledBy === playerId) occupied.add(creature.locationId);
+  }
+  if (!occupied.size) occupied.add(world.adventure.startLocationId);
+  const locations = [...occupied].map((id) => projectLocation(world, state, player, id));
+  const settings = effectiveSettings(world, state);
+  const holders = holdersOf(state, playerId);
   const ending = world.adventure.endings.find((candidate) => candidate.id === state.endingId);
   const journal: PlayerView['journal'] = [];
   // One discovery per secret for each viewer (task #87): knowledge records stay separate (ADR
@@ -266,25 +306,10 @@ export function projectForPlayer(
     });
   }
 
-  const map = partyMapView(world, state, locationId);
-  const stairs = location.definition.stairs
-    ?.filter((s) => [s.from, s.via].every((id) => map.regions.some((r) => r.id === id)))
-    .map(({ from, via, label }) => ({ from, via, label }));
   return {
+    ...locations[0]!,
+    locations,
     seq: state.lastSeq,
-    companions: Object.values(state.creatures)
-      .filter((c) => c.controlledBy === playerId && c.locationId === locationId && c.familiar)
-      .flatMap((c) => companionFor(world, state, c) ?? []),
-    ...(!state.encounter
-      ? {
-          camps: Object.values(state.creatures)
-            .filter((c) => c.controlledBy === playerId && c.locationId === locationId)
-            .flatMap((c) => campFor(world, c) ?? []),
-          extendedBooks: Object.values(state.creatures)
-            .filter((c) => c.controlledBy === playerId && c.locationId === locationId)
-            .flatMap((c) => extendedBook(world, state, c) ?? []),
-        }
-      : {}),
     sessionId: state.sessionId,
     adventureId: state.adventureId,
     you: summarize(player),
@@ -294,14 +319,6 @@ export function projectForPlayer(
     gameMasterId: state.gameMasterId,
     characterChoices: characterChoicesOf(world, state, player.characterIds),
     campaignSettings: { effective: settings, overrides: { ...state.campaignOverrides } },
-    location: {
-      id: locationId,
-      name: location.definition.name,
-      map,
-      ...(stairs?.length ? { stairs } : {}),
-    },
-    creatures,
-    objects,
     // GM-only objectives and state values never reach a client (ADR 0024).
     objectives: world.objectives
       .filter((objective) => objective.visibility === 'party')
@@ -311,7 +328,6 @@ export function projectForPlayer(
         optional: objective.optional,
         complete: state.objectivesCompleted.includes(objective.id),
       })),
-    ...(offers.length ? { offers } : {}),
     adventureState: world.adventure.state
       .filter((variable) => variable.visibility === 'party')
       .map((variable) => ({
@@ -328,7 +344,6 @@ export function projectForPlayer(
         }
       : null,
     adjudication: adjudicationView(state, playerId),
-    ...(state.encounter ? { encounter: encounterView(world, state, playerId) } : {}),
     queue: state.actionQueue.map((entry) =>
       entry.playerId === playerId
         ? { characterId: entry.characterId, queueId: entry.queueId, command: entry.command }

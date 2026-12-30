@@ -20,8 +20,8 @@ async function serve(worldsRoot: string | undefined): Promise<string> {
   const handler = worldFileHandler(
     worldsRoot,
     (origin) => origin === 'https://allowed.example',
-    (token) =>
-      ['guest', 'host'].includes(token)
+    (token, locationId) =>
+      locationId === 'inn' && ['guest', 'host'].includes(token)
         ? {
             location: 'inn',
             regions: new Set(token === 'host' ? ['room', 'vault'] : ['room']),

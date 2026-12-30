@@ -105,6 +105,33 @@ summary:focus-visible {
 .hud__location {
   color: var(--ink-dim);
 }
+.hud__focus {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  white-space: nowrap;
+}
+.hud__focus select {
+  max-width: min(18rem, 50vw);
+  color: var(--ink);
+}
+/* The character picker and host controls share the strip above the play panel. */
+.hud:has(.hud__focus) {
+  flex-wrap: nowrap;
+  white-space: nowrap;
+  gap: 0.7rem;
+  padding-block: 0.35rem;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+.hud:has(.hud__focus) .hud__actions {
+  gap: 0.25rem;
+}
+@media (max-width: 90rem) {
+  .hud:has(.hud__focus) .hud__brand {
+    display: none;
+  }
+}
 .hud__gm {
   display: flex;
   align-items: center;

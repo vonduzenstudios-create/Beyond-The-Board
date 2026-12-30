@@ -12,7 +12,7 @@ import {
 } from '@btb/session';
 
 import { createUiState } from '@btb/ui';
-import { decodeClientMessage, type Command } from '@btb/protocol';
+import { decodeClientMessage, PROTOCOL_VERSION, type Command } from '@btb/protocol';
 import type { TabletopScene } from '@btb/rendering';
 import { Group, PerspectiveCamera, Scene } from 'three';
 import { afterEach, it, expect, vi } from 'vitest';
@@ -397,9 +397,9 @@ it('accepts recovery and familiar controls and refuses an earlier host', () => {
           hostTime: 1,
         }),
       );
-    welcome(23);
+    welcome(PROTOCOL_VERSION - 1);
     expect(t.ui.connection.value).toBe('error');
-    welcome(24);
+    welcome(PROTOCOL_VERSION);
     expect(t.ui.connection.value).toBe('connected');
   } finally {
     error.mockRestore();

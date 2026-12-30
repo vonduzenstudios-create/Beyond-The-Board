@@ -382,10 +382,13 @@ export async function startGameServer(options: GameServerOptions): Promise<GameS
 
   const allowOrigin = options.allowOrigin ?? isLoopbackOrigin;
   const wss = new WebSocketServer({ noServer: true, maxPayload: MAX_MESSAGE_BYTES });
-  const serveWorldFile = worldFileHandler(options.worldsRoot, allowOrigin, (token) => {
+  const serveWorldFile = worldFileHandler(options.worldsRoot, allowOrigin, (token, locationId) => {
     const client = [...sockets.values()].find((c) => c.token === token);
     if (!client) return undefined;
-    const view = slot.session.projectFor(client.playerId);
+    const view = slot.session
+      .projectFor(client.playerId)
+      .locations.find((board) => board.location.id === locationId);
+    if (!view) return undefined;
     return {
       location: view.location.id,
       regions: new Set(view.location.map.regions.map((r) => r.id)),

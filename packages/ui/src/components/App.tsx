@@ -72,7 +72,10 @@ export function App({
   if (ui.connection.value === 'error') {
     return (
       <div class="overlay">
-        <p class="fatal">The game session could not start. See the console for details.</p>
+        <p class="fatal">
+          {ui.notices.value.at(-1)?.text ??
+            'The game session could not start. See the console for details.'}
+        </p>
       </div>
     );
   }
