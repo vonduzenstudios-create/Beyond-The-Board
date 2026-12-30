@@ -1,8 +1,8 @@
 # Performance budget
 
 Targets are for Meta Quest 3 and 3S in the Quest Browser. **No headset measurements exist yet.**
-Desktop numbers below come from headless Chromium with software rendering (SwiftShader), so their
-frame rate means nothing; draw calls and triangle counts are what matter.
+The first milestone used software rendering (SwiftShader). The December 30 desktop
+sample used a hardware GPU. The provisional targets below remain headset targets.
 
 ## Targets (provisional)
 
@@ -12,8 +12,52 @@ frame rate means nothing; draw calls and triangle counts are what matter.
 | CPU frame time  | under 8 ms (main thread, scene and logic) | Measured by `PerfMonitor` as `cpuMs`         |
 | Draw calls      | under 100 for the tavern scene            | Merged static geometry, instanced map pieces |
 | Triangles       | under 150k visible                        |                                              |
-| Textures        | as few as possible; currently 0           | Vertex colours instead of a palette texture  |
+| Textures        | as few as possible                        | Vertex colours instead of a palette texture  |
 | Shader programs | under 15                                  |                                              |
+
+## Desktop acceptance, 2026-12-30
+
+Measured the [official playtest](https://vonduzenstudios-create.github.io/Beyond-The-Board/)
+at `85419488` (#252) on Windows with a Ryzen 7 9800X3D and GeForce RTX 5070.
+One headless Chromium 160.0.8195.19 browser used hardware WebGL 2 via ANGLE D3D11,
+1280 × 720 at device pixel ratio 1, reduced motion, no XR emulator. Software rendering
+was disabled. Measurements used the default loaded adventure at its starting position,
+with the camera stationary and no dice in flight.
+
+Open **Perf** after entering play. Sample the seat, press **T** for overhead and **F**
+for first person. Wait at least one second after each change, then record 12 overlay
+refreshes per view (about 250 ms each). The table gives medians of the displayed
+values except for the worst frame, which is the maximum interval across all 12 windows.
+CPU measures update and render submission on the main thread. GPU time and system
+utilization were not measured.
+
+| View         | FPS | Frame (ms) | Worst (ms) | CPU (ms) | Draw calls | Triangles submitted | Geometries | Textures | Programs |
+| ------------ | --- | ---------- | ---------- | -------- | ---------- | ------------------- | ---------- | -------- | -------- |
+| Seated       | 60  | 16.7       | 18.2       | 0.245    | 38         | 621,286             | 41         | 1        | 9        |
+| Overhead     | 60  | 16.7       | 18.4       | 0.18     | 38         | 621,286             | 41         | 1        | 9        |
+| First person | 60  | 16.7       | 18.1       | 0.26     | 20         | 518,726             | 42         | 1        | 9        |
+
+All three median intervals match a 60 Hz frame budget of 16.67 ms to the precision
+of the display. Individual frames exceeded it in every view. These short samples
+leave traversal, loading, sustained play, large encounters and lower-end GPUs open.
+
+The [reference comparison](PHASE_4_DESKTOP_PLAN.md#21-prior-work-private-creative-references-checked-2026-12-16)
+reported roughly 520k to 560k submitted triangles. The first-person count is near the
+low end. The seated and overhead counts are about 11% above the high end. The renderer
+counts submissions before occlusion, so this cannot establish compliance with the
+150k visible triangle target. Profile the tabletop scene by layer before optimizing
+geometry. The desktop draw and program counts are below the provisional limits.
+
+### Five connected players
+
+A separate loopback check used one server with its durable journal and five WebSocket
+clients in a neutral open room. Each controlled one character and sent 12 short
+`StepCharacter` requests at 250 ms intervals, one batch of five at a time. All 60
+were accepted in a 3.00 s window (20 per second in total). Each client received all
+60 movement updates. Median acknowledgement time was 52.6 ms, p95 was 84 ms
+and the maximum was 85 ms. The per-player rate was four per second, below the limit
+of ten (ADR 0016). This measures a fixed input rate with local storage, without a GM
+provider. Real player cadence, internet latency and maximum throughput remain unknown.
 
 ## Baseline, first milestone (2026-12-15)
 
