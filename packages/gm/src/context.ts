@@ -261,6 +261,8 @@ export interface SceneObject {
   readonly id: string;
   readonly name: string;
   readonly kind: 'door' | 'feature';
+  /** Public interaction label, when authored. */
+  readonly use?: 'read' | 'passage';
   readonly description: string;
   readonly state: ObjectState;
   /** What anyone looking at it sees now, when the adventure says. */
@@ -378,6 +380,8 @@ export interface KnownThing {
 }
 
 export interface AdjudicationContext {
+  /** Enable scene guidance for built characters only. */
+  readonly sceneActions?: true;
   readonly adjudicationId: number;
   readonly stage: 'adjudication' | 'interpretation';
   readonly attempt: number;
@@ -1260,6 +1264,18 @@ function regionNames(world: SessionWorld, creature: CreatureRecord): string[] {
   );
 }
 
+export function usesSceneGuidance(
+  world: SessionWorld,
+  profile: GameMasterProfile,
+  actor: CreatureRecord | undefined,
+): boolean {
+  return (
+    profile.id === 'aldric' &&
+    !!actor &&
+    !!world.content.creatures.get(actor.templateId)?.character?.background
+  );
+}
+
 export function actorSummary(
   world: SessionWorld,
   creature: CreatureRecord,
@@ -1571,6 +1587,7 @@ export function retrieveContext(
     });
   }
 
+  const sceneActions = usesSceneGuidance(world, profile, actor);
   const objects: SceneObject[] = [];
   for (const object of world.adventure.objects) {
     const objectState = state.objects[object.id];
@@ -1637,6 +1654,7 @@ export function retrieveContext(
       id: object.id,
       name: object.name,
       kind: object.place.kind,
+      ...(sceneActions && object.use ? { use: object.use } : {}),
       description: object.description,
       state: objectState.state,
       ...(looksLike ? { looksLike } : {}),
@@ -1734,6 +1752,7 @@ export function retrieveContext(
   const context: Retrieved['context'] = {
     adjudicationId: record.id,
     gm: personaOf(profile),
+    ...(sceneActions ? { sceneActions: true as const } : {}),
     settings,
     allowedCategories: profile.allowedRulingCategories,
     maxAttitudeSteps: maxAttitudeSteps(settings.rulesLeniency),

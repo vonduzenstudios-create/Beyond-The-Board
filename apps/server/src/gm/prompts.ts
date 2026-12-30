@@ -210,6 +210,18 @@ export interface PromptParts {
   readonly turn: string;
 }
 
+const SCENERY =
+  'Use the visible description of fixed scenery. Readable features can be read in place. Do not invent a lid, lock or open/closed condition. Distinguish the attempt from its confirmed effects. If a change failed, explain the observable obstacle without revealing secrets.';
+
+function inertScenery(object: {
+  fixed?: true;
+  kind?: 'door' | 'feature';
+  mechanism?: unknown;
+  use?: 'read' | 'passage';
+}) {
+  return object.fixed && object.kind === 'feature' && !object.mechanism && object.use !== 'passage';
+}
+
 /** The persona and the session-wide part of a ruling context; the rest is the turn. */
 export function rulingPrompt(
   stage: 'adjudication' | 'interpretation' | 'interpret-and-narrate',
@@ -225,6 +237,7 @@ export function rulingPrompt(
     attempt: _attempt,
     path: _path,
     adjudicationId: _id,
+    sceneActions,
     intent,
     ...turn
   } = context;
@@ -376,6 +389,25 @@ export function rulingPrompt(
     turn: currentTurn(
       {
         ...turn,
+        ...(sceneActions
+          ? {
+              scene: {
+                ...turn.scene,
+                objects: turn.scene.objects.map(({ state, ...object }) =>
+                  inertScenery(object) ? object : { ...object, state },
+                ),
+              },
+              ...(turn.scene.objects.some((object) => inertScenery(object) && !object.unseen)
+                ? { scenery: SCENERY }
+                : {}),
+              ...(attempt
+                ? {
+                    improvisation:
+                      'Judge physical possibility independently of the current objective. NPC disapproval can shape a reaction without preventing the attempt. Allow ordinary details implied by the setting even without a model or inventory entry. Respect established obstacles, table limits, tracked costs and authored actions. Resolve routine attempts without a roll. Roll only for meaningful uncertainty. Propose only permitted effects.',
+                  }
+                : {}),
+            }
+          : {}),
         progress,
         ...(listener?.mind &&
         !turn.scene.combat &&
@@ -929,6 +961,7 @@ export function narrationPrompt(context: NarrationContext): PromptParts {
     adjudicationId: _id,
     audience,
     witnessed,
+    sceneActions,
     lastPublicAction,
     intent,
     ...turn
@@ -1519,8 +1552,13 @@ export function narrationPrompt(context: NarrationContext): PromptParts {
   // Fixed scenery has a storage state even when it is meaningless in the fiction
   // (a "closed" bench). Its authored appearance already describes the current state.
   const objects = turn.scene.objects.map(({ state, ...object }) =>
-    object.fixed && object.kind === 'feature' ? object : { ...object, state },
+    inertScenery(object) ? object : { ...object, state },
   );
+  const scenery =
+    sceneActions &&
+    objects.some((o) => inertScenery(o) && (o.inRoom || intent.targetIds.includes(o.id)))
+      ? { scenery: SCENERY }
+      : {};
   // A speaker can look around too. Share observable details, not another
   // person's biography or voice directions. The board remains authoritative.
   const viewedPeople = (creatures: NarrationContext['scene']['creatures']) =>
@@ -2730,6 +2768,7 @@ export function narrationPrompt(context: NarrationContext): PromptParts {
       turn: currentTurn(
         {
           scene: visibleScene,
+          ...scenery,
           openObjectives: turn.openObjectives,
           delivery: delivery(context),
         },
@@ -2783,6 +2822,7 @@ export function narrationPrompt(context: NarrationContext): PromptParts {
             }
           : {}),
         scene: { ...turn.scene, objects, creatures: view?.creatures ?? turn.scene.creatures },
+        ...scenery,
         audience: audience.kind === 'party' ? 'table' : 'private',
         delivery: delivery(context),
       },
