@@ -69,7 +69,9 @@ export function Hud({
       <span class="hud__gm">
         {gm ? (
           <>
-            {TERMS.gameMaster}: <strong>{gm.name}</strong> {gm.title}
+            {characters.length > 1 ? TERMS.gameMasterShort : TERMS.gameMaster}:{' '}
+            <strong>{gm.name}</strong>
+            {characters.length < 2 && gm.title}
           </>
         ) : (
           `No ${TERMS.gameMaster} chosen`
