@@ -57,6 +57,7 @@ import {
   conversationMemory,
   playerAddress,
   requireProfile,
+  usesSceneGuidance,
   sceneRoom,
   type ContextReport,
   type ContextRichness,
@@ -134,6 +135,7 @@ export function extendedSpellFacts(
 export interface NarrationContext {
   readonly adjudicationId: number;
   readonly gm: GmPersona;
+  readonly sceneActions?: true;
   readonly tone: CampaignSettings['narrativeTone'];
   readonly verbosity: CampaignSettings['verbosity'];
   readonly actor: { readonly id: string; readonly name: string };
@@ -228,6 +230,8 @@ export interface NarrationContext {
       name: string;
       state: ObjectState;
       kind?: 'feature' | 'door';
+      use?: 'read' | 'passage';
+      mechanism?: true;
       fixed?: true;
       /** Visible appearance, with the current state taking precedence. */
       looksLike?: string;
@@ -385,6 +389,7 @@ export function narrationContext(
   const profile = requireProfile(world, state);
   const settings = effectiveSettings(world, state);
   const actor = state.creatures[record.actorId];
+  const sceneActions = usesSceneGuidance(world, profile, actor);
   // The table hears everything unless an outcome is explicitly private; then the whole narration
   // goes to the actor's player alone, so the private part cannot reach anyone else (ADR 0027).
   const isPrivate = events.some(
@@ -785,6 +790,7 @@ export function narrationContext(
   return {
     adjudicationId: record.id,
     gm: personaOf(profile),
+    ...(sceneActions ? { sceneActions: true as const } : {}),
     tone: settings.narrativeTone,
     verbosity: settings.verbosity,
     // The adventure's own voice (primer tone, player-safe); `lean` leaves it out (ADR 0024, R4b).
@@ -898,6 +904,8 @@ export function narrationContext(
         name: object.name,
         state: state.objects[object.id]?.state ?? object.state,
         kind: object.place.kind,
+        ...(sceneActions && object.use ? { use: object.use } : {}),
+        ...(sceneActions && object.fixed && object.mechanism ? { mechanism: true as const } : {}),
         ...(object.fixed ? { fixed: true as const } : {}),
         looksLike:
           object.stateDescriptions[state.objects[object.id]?.state ?? object.state] ??
