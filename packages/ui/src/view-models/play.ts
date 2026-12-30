@@ -1395,10 +1395,18 @@ export function createPlayModel(deps: PlayDeps): PlayModel {
         blocked.value ||
         current.encounter ||
         current.attention ||
-        currentRegion(current, actor) === id ||
+        (currentRegion(current, actor) === id &&
+          !current.location.stairs?.some((s) => s.via === id && s.acrossMaps)) ||
         !current.location.map.regions.some((r) => r.id === id)
       )
         return;
+      if (current.location.stairs?.some((s) => s.via === id && s.acrossMaps)) {
+        deps.submit({
+          type: 'Travel',
+          payload: { characterId: actor, locationId: current.location.id, via: id },
+        });
+        return;
+      }
       deps.submit({ type: 'EnterRegion', payload: { characterId: actor, regionId: id } });
     },
     prepareAction(text, target) {

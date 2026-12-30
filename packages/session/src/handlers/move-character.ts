@@ -1,3 +1,4 @@
+import { arrive, knownGate } from './arrival';
 import type { Position } from '@btb/core';
 import { activity, effectOn } from '../combat-tools';
 import { clearPath, encounterOnApproach, opportunityAttacks, moveEvent } from '../combat';
@@ -144,6 +145,7 @@ function moveEvents(
     return reject('not-visible', 'That space is not explored floor.');
   }
   const { impassable, noStopping } = obstacles(world, state, mover);
+  const stairs = world.locations.get(mover.locationId)?.definition.stairs;
   const start = anchorCellAt(mover.position, size);
   const options = { footprint: size, impassable, noStopping };
   let path = precise
@@ -157,6 +159,25 @@ function moveEvents(
   }
   if (!precise && path.cells.length === 0)
     return reject('no-change', 'The character is already there.');
+  // A segment must stop at an inter-map threshold, even when its endpoint is beyond it.
+  if (allowStairs && stairs && path.cells.length > 1) {
+    const crossing = path.cells.findIndex((c) =>
+      stairs.some(
+        (stair) => stair.toLocationId && stair.via === known.regions[regionIndexAt(known, c)]?.id,
+      ),
+    );
+    if (crossing >= 0 && crossing < path.cells.length - 1) {
+      destination = path.cells[crossing]!;
+      const end = { ...mover, position: positionForAnchor(destination, size, mover.position.y) };
+      if (creatureFootprint(world, end).some((c) => noStopping.has(cellKey(c))))
+        return reject('occupied', 'The crossing is occupied.');
+      path = {
+        cells: path.cells.slice(0, crossing + 1),
+        costFeet: (crossing + 1) * GRID_STEP_COST_FEET,
+      };
+      precise = undefined;
+    }
+  }
   // Resolve the same first contact for a distant click as for a single walking step.
   // Truncate before deriving the position, fog, room description or companion path.
   if (mover.faction === 'party' && path.cells.length > 1 && !state.encounter) {
@@ -282,13 +303,15 @@ function moveEvents(
     );
     // Whoever goes with this character follows it into the new room (escort, ADR 0024 R6). In a
     // fight everyone moves on their own turn instead.
-    if (!state.encounter) {
+    const crossing = stairs?.some(
+      (s) => s.toLocationId && regionIdsOf(world, { ...mover, position: to }).includes(s.via),
+    );
+    if (!state.encounter && !crossing) {
       events.push(...followEvents(world, state, applyPending(state, events), mover.entityId));
     }
   }
   // Resolve both legs atomically. Only the first leg can reveal the far landing, and
   // each leg must pass occupancy, visibility, walls and companion following.
-  const stairs = world.locations.get(mover.locationId)?.definition.stairs;
   if (allowStairs && path.cells.length && stairs && mover.faction === 'party') {
     const via = regionIdsOf(world, { ...mover, position: to });
     // A cross-map click can approach the connector from a different room than it started in.
@@ -304,6 +327,17 @@ function moveEvents(
       return reject('unreachable', 'Choose a landing at the top or bottom of the stairs.');
     if (flight) {
       const middle = applyPending(state, events);
+      if (flight.toLocationId) {
+        if (
+          ![flight.from, flight.via].every((id) => known.regions.some((r) => r.id === id)) ||
+          !knownGate(world, state, flight)
+        )
+          return reject('not-visible', 'You do not know a way there.');
+        if (encounterOnApproach(world, middle, mover.locationId, destination))
+          return accept(...events);
+        const result = arrive(world, middle, mover.entityId, flight);
+        return result.ok ? accept(...events, ...result.events) : result;
+      }
       const [col, row] = flight.landing;
       const finish = moveEvents(
         world,
@@ -495,5 +529,40 @@ export const stepCharacter: CommandDefinition<'StepCharacter'> = {
       footprintCells(requireTemplate(world, mover.templateId).size),
     );
     return moveEvents(world, state, mover, cell, undefined, true, destination);
+  },
+};
+
+/** Travel uses the same known path and transition as walking onto the connector. */
+export const travel: CommandDefinition<'Travel'> = {
+  issuers: { player: 'any' },
+  notPermitted: 'Only players move their characters.',
+  consequential: {
+    actingCharacter: (c) => c.payload.characterId,
+    beforeQueue: () => movementFrozen(),
+  },
+  handle: (context, command) => {
+    const { world, state } = context;
+    const { characterId, locationId, via } = command.payload;
+    const actor = controlledMover(context, characterId);
+    if (isOutcome(actor)) return actor;
+    if (state.encounter || !isConscious(world, actor))
+      return reject('not-now', 'You cannot travel now.');
+    const notKnown = () => reject('not-visible', 'You do not know a way there.');
+    if (locationId !== actor.locationId) return notKnown();
+    const map = partyKnownMap(world, state, locationId);
+    const route = world.locations
+      .get(locationId)
+      ?.definition.stairs?.find(
+        (s) =>
+          s.toLocationId &&
+          s.via === via &&
+          [s.from, s.via].every((id) => map.regions.some((r) => r.id === id)) &&
+          knownGate(world, state, s),
+      );
+    if (!route) return notKnown();
+    if (regionIdsOf(world, actor).includes(via)) return arrive(world, state, characterId, route);
+    const entry = nearestReachable(world, state, actor, via);
+    if (!entry) return reject('unreachable', 'The crossing is blocked.');
+    return moveEvents(world, state, actor, entry, undefined);
   },
 };

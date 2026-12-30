@@ -292,24 +292,27 @@ export function AdventureTools({ view, play, character, handouts, combat }: Prop
                     ? 'Use combat movement during a fight.'
                     : 'Travel follows known paths. Closed doors still block the way.'}
               </p>
-              {view.location.map.regions.map((r) => (
-                <div class="adventure-row" key={r.id}>
-                  {r.name}
-                  {r.id === here ? (
-                    <small>You are here</small>
-                  ) : (
-                    <button
-                      type="button"
-                      class="chip"
-                      aria-label={'Travel to ' + r.name}
-                      disabled={!!view.attention || !!view.encounter || !!play.blocked.value}
-                      onClick={() => play.travel(r.id)}
-                    >
-                      Go
-                    </button>
-                  )}
-                </div>
-              ))}
+              {view.location.map.regions.map((r) => {
+                const crossing = view.location.stairs?.find((s) => s.acrossMaps && s.via === r.id);
+                return (
+                  <div class="adventure-row" key={r.id}>
+                    {crossing?.label ?? r.name}
+                    {r.id === here && !crossing ? (
+                      <small>You are here</small>
+                    ) : (
+                      <button
+                        type="button"
+                        class="chip"
+                        aria-label={crossing?.label ?? 'Travel to ' + r.name}
+                        disabled={!!view.attention || !!view.encounter || !!play.blocked.value}
+                        onClick={() => play.travel(r.id)}
+                      >
+                        Go
+                      </button>
+                    )}
+                  </div>
+                );
+              })}
             </>
           )}
           {['Inventory', 'Equipment', 'Spells'].includes(tab) && (

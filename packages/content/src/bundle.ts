@@ -445,21 +445,59 @@ function checkAdventure(
     if (mapProblems.length === 0) {
       const map = buildGridMap(location.map);
       maps.set(location.id, map);
-      for (const {
+    }
+  }
+  // Targets may be declared later in the module, so validate after building all maps.
+  for (const location of adventure.locations) {
+    const map = maps.get(location.id);
+    if (!map) continue;
+    const routes = new Set<string>();
+    for (const stair of location.stairs ?? []) {
+      const {
         from,
         via,
         landing: [col, row],
-      } of location.stairs ?? []) {
-        if (
-          !isFloor(map, { col, row }) ||
-          from === via ||
-          ![from, via].every((id) => map.regions.some((r) => r.id === id))
-        )
-          problems.push({
-            path,
-            message: 'Stairs require two distinct regions and a landing on floor.',
-          });
+        toLocationId,
+        doorId,
+      } = stair;
+      const target = maps.get(toLocationId ?? location.id);
+      const key = from + '/' + via;
+      if (
+        !target ||
+        !isFloor(target, { col, row }) ||
+        from === via ||
+        ![from, via].every((id) => map.regions.some((r) => r.id === id))
+      ) {
+        problems.push({
+          path,
+          message: 'Stairs require two distinct regions and a landing on floor.',
+        });
       }
+      if (
+        routes.has(key) ||
+        toLocationId === location.id ||
+        (toLocationId && location.stairs?.some((other) => other !== stair && other.via === via))
+      )
+        problems.push({
+          path,
+          message:
+            'Each stair approach must identify one route. Only specify a target location for a different map.',
+        });
+      routes.add(key);
+      if (
+        doorId &&
+        (!toLocationId ||
+          !adventure.objects.some(
+            (o) =>
+              o.id === doorId &&
+              o.place.kind === 'door' &&
+              (o.locationId === location.id || o.locationId === toLocationId),
+          ))
+      )
+        problems.push({
+          path,
+          message: 'A gate between maps must be a door at one of its two locations.',
+        });
     }
   }
   const entityIds = new Set<string>();

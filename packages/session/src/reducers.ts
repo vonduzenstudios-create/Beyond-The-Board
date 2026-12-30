@@ -6,6 +6,7 @@ import {
   effectsAtTurn,
   emptyKnowledge,
   holderKey,
+  presenceKey,
   MEMORY_KEPT,
   TERMINAL_RECORDS_KEPT,
   TRANSCRIPT_KEPT,
@@ -1350,7 +1351,12 @@ function applyCreatureMoved(
   event: GameEventOf<'CreatureMoved'>,
 ): SessionState {
   const { entityId, to, fromRegions, toRegions, locationId } = event.payload;
-  const placed = updateCreature(state, entityId, (creature) => ({ ...creature, position: to }));
+  const source = event.payload.fromLocationId ?? locationId;
+  const placed = updateCreature(state, entityId, (creature) => ({
+    ...creature,
+    locationId,
+    position: to,
+  }));
   // On its turn in a fight, a move spends movement (ADR 0035).
   const turn = placed.encounter?.turn;
   const moved =
@@ -1365,12 +1371,11 @@ function applyCreatureMoved(
         }))
       : placed;
   // Presence revisions catch arrivals and departures that no entity's own revision shows.
-  const from = new Set(fromRegions);
-  const into = new Set(toRegions);
+  const from = new Set(fromRegions.map((id) => presenceKey(source, id)));
+  const into = new Set(toRegions.map((id) => presenceKey(locationId, id)));
   const presence = { ...moved.presence };
-  for (const id of new Set([...from, ...into])) {
-    if (from.has(id) && into.has(id)) continue;
-    const key = `${locationId}/${id}`;
+  for (const key of new Set([...from, ...into])) {
+    if (from.has(key) && into.has(key)) continue;
     presence[key] = (presence[key] ?? 0) + 1;
   }
   return { ...moved, presence };

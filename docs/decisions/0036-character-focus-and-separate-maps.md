@@ -1,8 +1,7 @@
 # 0036. Character focus and separate maps
 
 Accepted 2026-12-30 for desktop Phase 4, [#117](../PHASE_4_DESKTOP_PLAN.md#32-several-locations-per-player-f9)
-and the owner's surface and underground decision in #240. Focus ships first. Cross-map travel
-and the map conversion follow separately.
+and the owner's surface and underground decision in #240. Protocol 25 added focus. Protocol 27 adds cross-map travel. The map conversion follows separately.
 
 ## Character focus
 
@@ -49,3 +48,25 @@ client check.
   and the original save on a failed migration.
 - Keep old same-map stairs and ordinary room crossings working without a world reload.
   Only extend the outdoor road over the old underground footprint after these checks pass.
+
+## Using a connection
+
+A location can extend an existing stair entry with a `toLocationId` and an optional
+`doorId` for a shared gate. The landing is in the destination location's coordinate
+system. Author a return route explicitly. A cross-map connector has one destination.
+Leaving out the target retains ordinary same-map stair behaviour.
+
+Protocol 27 projects only a known approach, connector, local label and the fact that
+the route changes maps. The Travel control sends the actor, current location and local
+connector. A map click, a short step and Travel use the same validated approach.
+The host verifies the gate, first contact, availability of the landing and space for
+reachable followers. Travel is unavailable during a ruling or encounter. The arrival
+costs no additional tactical movement because it only runs outside combat.
+
+The session commits the approach and arrivals together. Each arrival uses a
+`CreatureMoved` event with an optional `fromLocationId`. Region presence revisions remain
+keyed by location, even where two maps reuse a region ID. The existing save format
+already records the location of each creature. A landing reveals floor from the
+new position. A player remaining on the other map gets a refreshed board without
+remote movement paths, discoveries or room descriptions. A same-map move keeps the
+current presentation except when newly visible scenery needs loading.
