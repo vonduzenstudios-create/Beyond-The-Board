@@ -1,60 +1,61 @@
 # Game design
 
-The full product intent is `PROJECT_VISION.md` (with approved amendments in its Appendix A). This
-file is the short version, with what exists today marked.
+[PROJECT_VISION.md](../PROJECT_VISION.md) defines the product. Appendix A takes precedence.
+This summary describes the desktop build as of 2026-12-30. See the [roadmap](ROADMAP.md)
+for milestones and [rules coverage](RULES_COVERAGE.md) for individual mechanics.
 
 ## The pitch
 
-A virtual tabletop RPG played in VR (Meta Quest 3 and 3S) or on desktop. Players sit at a table in
-a tavern with an AI Game Master whose personality, style and interpretation of the rules they choose.
-The engine owns every mechanical outcome; the GM handles what a human GM would: judging creative
-actions, setting checks, improvising consequences and narrating. The core promise is that players
-can try things no developer scripted.
+Players gather around a tavern table, move miniatures or walk through the same places in
+first person. They can describe a plan even when the scene has no button or model for it.
+Aldric the Lawgiver on live Claude Haiku is the sole Game Master in scope. Live sessions
+use a backend. The [official playtest](https://vonduzenstudios-create.github.io/Beyond-The-Board/)
+also runs free mechanical checks in the browser. Only verified live Haiku turns can establish
+how Aldric plays.
 
 ## Pillars
 
-1. **Creative freedom with fair rules.** Any action can be attempted. The GM decides whether it
-   needs a check and commits the stakes before the dice are thrown (ADR 0009).
-2. **GMs that feel different.** Five profiles that change tone, pacing, leniency and how creative
-   ideas are rewarded, without changing core rules (`docs/GM_PROFILES.md`).
-3. **A real table.** Miniatures on a board you can turn and lean over, physical dice, a GM sitting
-   across from you; later, first-person exploration of the same world.
-4. **Play together.** Up to a small group of friends, desktop and VR mixed.
+1. **Let the party try a plan.** Assume routine movement and cooperation during roleplay.
+   Ask for precision only where it changes a risk, choice or outcome. Preserve obstacles,
+   resources and the tactical rules during combat.
+2. **Commit to fair outcomes.** When uncertainty matters, commit the check and stakes
+   before rolling. The session validates every consequence. A camera change, throw or
+   reconnection cannot change the result.
+3. **Share one world.** Each player controls their own view of the table. The board and
+   walking camera use the same character positions, known rooms, doors and encounters.
+4. **Remember who knows what.** The table can hear a story together while only the
+   addressed character acquires a fact. Explicitly private exchanges stay private (ADR 0027).
 
 ## Core loop
 
-Choose a GM → the GM introduces the scene → players move miniatures and declare actions → routine
-actions resolve by the rules engine; creative ones go to the GM, who commits a check → dice →
-the GM narrates the confirmed outcome → the world remembers.
+Choose a character, sit down with Aldric and explore. Describe an action or use a control.
+The session resolves routine mechanics directly. A ruling can lead to clarification, an
+outcome or a committed check. After any roll, the session validates the consequences
+before narration. The updated world determines the party's next choices.
 
 ## Status
 
-| Feature                                                    | Status                                        |
-| ---------------------------------------------------------- | --------------------------------------------- |
-| GM selection with traits, sample lines and example rulings | implemented (desktop)                         |
-| Tavern, table, seated GM avatar from profile data          | implemented                                   |
-| Board with dungeon map, walls, doorways                    | implemented                                   |
-| Miniatures, select and click-to-move with path preview     | implemented                                   |
-| Fog of war by room                                         | implemented (region level, not line of sight) |
-| Per-player board rotate, zoom and slide                    | implemented on desktop; not yet in VR         |
-| Campaign settings stored and changeable by host            | implemented (no UI to edit them yet)          |
-| Enter VR, seated at the table, controller rays             | implemented, emulator-tested only             |
-| AI GM adjudication and narration                           | planned, phase 3                              |
-| Rolling checks: Roll button and manual entry of real dice  | planned, phase 3 (ADR 0019)                   |
-| Physical dice                                              | planned, phase 5                              |
-| Characters, combat, rules engine                           | planned, phases 6 and 7                       |
-| First-person perspective                                   | planned, phase 4                              |
-| Voice (TTS and STT)                                        | planned, phase 9                              |
-| Traditions demonstration adventure (was The Hollow Bell)   | planned, phase 10                             |
-| Online multiplayer                                         | planned, phase 12                             |
+| Area         | Available now                                                                                                                          | Remaining work                                                                         |
+| ------------ | -------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| Desktop play | Tavern, portal, individual board controls, miniature inspection and dragging, facing, free walking, grid combat, stairs and map travel | Broader device and sustained performance checks                                        |
+| Visibility   | Region discovery, projected boards for split parties, obstacle checks for targeting                                                    | General lighting, sight and partial cover rules                                        |
+| Rolls        | Instant roll, manual entry, physical throws on glass or clear floor, shared result history where visible                               | Mouse pickup remains in the dice lab. Shared spectator playback is a separate feature. |
+| Characters   | Character choice, sheets, inventory, equipment, resources, prepared spells and rests                                                   | Six more level-five demonstration characters and their feature coverage                |
+| Encounters   | Initiative, movement budgets, attacks, spell targeting, some conditions, reactions, automated turns and recovery                       | Death saves, stabilization, difficult terrain and broader tactical choices             |
+| Adventures   | Authored objectives, gates, interactions, knowledge, handouts, escorts and endings                                                     | Traditions remains a separate demonstration adventure.                                 |
+| Sessions     | WebSocket host, snapshots, journal recovery, reconnect, per-player projections and command replay                                      | Player-facing checkpoint management and full multiplayer                               |
+| Speech       | Recorded opening, browser speech, dictation where available, subtitles, mute and replay                                                | Broader voice and spatial audio work                                                   |
+| VR           | Historical seated emulator path                                                                                                        | Deferred. No headset performance claims.                                               |
 
 ## Content in this milestone
 
-- **The Old Crypt** (`content/adventures/proving-grounds/`): a 24 x 14 test map with an entry hall,
-  narrow passage, guard room, collapsed shrine, stairs, sloped tunnel, flooded cellar and a sealed
-  vault behind a secret door. It exists to exercise movement and visibility, not as an adventure.
-- **Wren Ashford**, a test adventurer, and **restless bones**, a placeholder enemy. Both are
-  labelled homebrew; neither has stats yet.
+- **The Ratcatcher** is the published desktop playtest. Its campaign choices stay at
+  level 3. The street and underground maps share connections while retaining their own
+  geometry. Open streets do not imply accessible interiors.
+- **The Old Crypt** (`content/adventures/proving-grounds/`) is a technical fixture for
+  movement, visibility and regression replays.
+- **Training Yard** is a development scenario. It exercises the four level-five builds
+  without changing the main campaign's defaults.
 - **Tamsin Reed** (`test-rogue`, added with R8), the level 3 test character for authored text
   modules: a Criminal Human Rogue (Thief) built from SRD 5.2.1 options, with Thieves' Tools and no
   Darkvision. Not placed in the Old Crypt, which keeps Wren.
@@ -62,6 +63,4 @@ the GM narrates the confirmed outcome → the world remembers.
   Flintmantle (Dwarf Soldier, Fighter, Champion), Finn Larkspur (Halfling Criminal, Rogue, Thief),
   Ava Marsh (Human Acolyte, Cleric, Life Domain) and Eli Vale (High Elf Sage, Wizard,
   Evoker). Mechanics built and validated from SRD 5.2.1 options; names and short stories are
-  approved by the owner (2026-12-16); appearance is provisional. Not placed in any adventure and not yet selectable in
-  play (character sheet integration is C5).
-- Five GM profiles: Magnus (default), Seraphina, Aldric, Grimble and Morvane.
+  approved by the owner (2026-12-16); appearance is provisional.

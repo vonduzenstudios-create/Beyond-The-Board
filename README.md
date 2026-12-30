@@ -11,11 +11,14 @@ The free session runs in your browser without a server or API key.
 **GM development focuses exclusively on Aldric on live Claude Haiku.** The free scripted
 session cannot establish how Aldric plays. See [the owner rule in Appendix A](PROJECT_VISION.md).
 
-Click to move at the table or press **F** to walk with **WASD**. Face a nearby door and press
-**E** to open or close it. **T** starts a conversation on foot. Type **I look around** for a
-room description. For a roll, choose **Roll**, enter your own dice or select **Throw on glass**
-at the table. Close any open handout first. The gold ring marks the kept d20. Press **Esc** or
-switch views to skip the animation. The result stays in chat.
+Click to move or drag your miniature to preview a path. Press **F** to walk with **WASD**.
+Use **E** to open or close a nearby door or hatch and **T** to start a conversation on foot.
+Step onto open stairs or a hatch to change floors, or open **Travel** with **M**.
+
+Choose **Roll**, enter your own dice or use **Throw on glass** at the table. In first person,
+face a clear stretch of known floor for **Throw on floor**. Close any open handout first.
+The gold ring marks the kept d20. Switching views before a throw keeps the prompt. Press
+**Esc** or switch views during a throw to skip its animation. The result stays in chat.
 
 The [roadmap](docs/ROADMAP.md) separates this slice from live play with Aldric, the physical
 dice lab and the rest of the combat rules.
