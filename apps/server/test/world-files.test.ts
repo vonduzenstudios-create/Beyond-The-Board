@@ -58,6 +58,10 @@ function worlds(): string {
           regions: ['room', 'vault'],
           file: 'all.glb',
           offset: [0, 0],
+          walkFixtures: [
+            { region: 'room', center: [1, 2], halfSize: [0.5, 1] },
+            { region: 'vault', center: [8, 9], halfSize: [0, 0], radius: 1 },
+          ],
           revealedWith: { Secret: 'vault' },
           tableHidden: ['Secret'],
           hiddenWhileIn: { Wall: ['vault'] },
@@ -89,13 +93,19 @@ describe('world pack files (ADR 0034)', () => {
     });
     expect(manifest.status).toBe(200);
     expect(manifest.headers.get('access-control-allow-origin')).toBe('https://allowed.example');
-    expect(await manifest.text()).not.toMatch(/Secret|vault|panel|part-[12]/i);
+    const guest = await manifest.text();
+    expect(guest).not.toMatch(/Secret|vault|panel|part-[12]/i);
+    expect(guest).toContain('"walkFixtures":[{"region":"room"');
     for (const file of ['world.json', 'hall.glb', 'part-1.glb', 'part-2.glb']) {
       const url = base + '/world/inn/' + file;
       expect((await fetch(url)).status).toBe(404);
       const host = await fetch(url, { headers: { authorization: 'Bearer host' } });
       expect(host.status).toBe(200);
-      if (file === 'world.json') expect(await host.text()).toMatch(/Secret/);
+      if (file === 'world.json') {
+        const text = await host.text();
+        expect(text).toMatch(/Secret/);
+        expect(text).toContain('"region":"vault","center":[8,9]');
+      }
       if (file.startsWith('part-'))
         expect((await fetch(url, { headers: { authorization: 'Bearer guest' } })).status).toBe(404);
     }

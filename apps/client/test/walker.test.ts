@@ -1,5 +1,5 @@
 import { METERS_PER_CELL } from '@btb/core';
-import { buildGridMap } from '@btb/spatial';
+import { buildGridMap, withEdgeChanges } from '@btb/spatial';
 import { describe, expect, it } from 'vitest';
 import { Walker } from '../src/walk/walker';
 
@@ -27,6 +27,30 @@ const centre = (col: number, row: number): [number, number] => [
 const east = { forward: 0, strafe: 1, run: false };
 
 describe('Walker', () => {
+  it.each([15, 30, 60, 120])('glides round a glancing corner without clipping at %i fps', (fps) => {
+    const w = new Walker();
+    const x = 3 * METERS_PER_CELL,
+      z = METERS_PER_CELL;
+    w.placeAt(x - 0.8, z + 0.18);
+    for (let i = 0; i < fps; i++) {
+      w.step(map, east, 1 / fps);
+      expect(Math.hypot(Math.min(w.x - x, 0), w.z - z)).toBeGreaterThanOrEqual(0.3 - 1e-8);
+    }
+    expect(w.x).toBeGreaterThan(x + 0.9);
+  });
+
+  it('respects closed doors at running speed and stops cleanly in an inside corner', () => {
+    const w = new Walker();
+    const closed = withEdgeChanges(map, [], ['3,1:e']);
+    w.placeAt(...centre(3, 1));
+    for (let i = 0; i < 30; i++) w.step(closed, { ...east, forward: 1, run: true }, 0.2);
+    expect(w.x).toBeCloseTo(4 * METERS_PER_CELL - 0.3);
+    expect(w.z).toBeCloseTo(METERS_PER_CELL + 0.3);
+    expect(w.step(closed, { ...east, forward: 1, run: true }, 0.1)).toBe(false);
+    for (let i = 0; i < 10; i++) w.step(map, { ...east, forward: -1 }, 0.04);
+    expect(w.cell.col).toBe(4);
+  });
+
   it('walks east through the doorway into the next room', () => {
     const walker = new Walker();
     walker.placeAt(...centre(1, 1));

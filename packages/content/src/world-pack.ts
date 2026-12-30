@@ -15,6 +15,14 @@ const FileSchema = z.string().regex(/^[a-z0-9][a-z0-9-]*\.glb$/);
 /** A camera pose in hall meters. */
 const PoseSchema = z.object({ eye: Vec3Schema, target: Vec3Schema });
 
+/** Static furniture in scene metres. A rounded box with zero extents is a disc. */
+const WalkFixtureSchema = z.object({
+  region: ContentIdSchema,
+  center: Vec2Schema,
+  halfSize: z.tuple([z.number().nonnegative(), z.number().nonnegative()]),
+  radius: z.number().nonnegative().default(0),
+});
+
 export const WorldPackHallSchema = z.object({
   file: FileSchema,
   /** Nodes never drawn (the study's own felt, dice and so on). */
@@ -49,6 +57,8 @@ export const WorldPackSceneSchema = z.object({
   offset: Vec2Schema,
   /** Map regions drawn by this scene: it is shown while your character stands in one. */
   regions: z.array(ContentIdSchema).min(1),
+  /** Presentation only. Never adds floor or opens an edge in the player's map. */
+  walkFixtures: z.array(WalkFixtureSchema).optional(),
   /** Nodes drawn only once the given region is revealed to the player. */
   revealedWith: z.record(z.string(), ContentIdSchema).default({}),
   /** Nodes hidden at the table (ceilings, upper walls: a cutaway). */

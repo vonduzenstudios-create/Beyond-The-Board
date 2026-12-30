@@ -7,6 +7,12 @@ function play() {
 }
 
 describe('Unscripted desktop actions', () => {
+  it('accepts the same aisle in both directions without stepping onto the furniture', () => {
+    const s = play();
+    s.walk([6, 27], [6, 26], [6, 25], [6, 24], [6, 23], [6, 24], [6, 25], [6, 26], [6, 27]);
+    expect(s.t.move(5, 25).outcome).toBe('rejected');
+    expect(s.t.move(8, 25).outcome).toBe('rejected');
+  });
   it('toggles the street door without crossing it, blocks tables and reaches the bridge and its far bank', async () => {
     const s = play();
     const start = s.state.creatures.hero!.position;

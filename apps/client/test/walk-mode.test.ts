@@ -291,7 +291,10 @@ it('waits for the confirmed player view before taking another step', () => {
   t.frames(12);
   expect(t.sent).toHaveLength(1);
   t.ui.view.value = t.session.projectFor('p1');
-  t.frames(20);
+  const before = t.scene.camera.position.x;
+  t.frames(1);
+  expect(t.scene.camera.position.x - before).toBeCloseTo(2.414 * 0.05);
+  t.frames(19);
   expect(t.sent[1]).toMatchObject({ payload: { destination: { col: 3, row: 2 } } });
   t.walk.exit();
   t.frames(80);

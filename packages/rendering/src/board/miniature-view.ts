@@ -4,6 +4,7 @@ import { footprintCells } from '@btb/rules';
 import type { GridCell } from '@btb/spatial';
 import { Group, Mesh, Vector3 } from 'three';
 import { cellCenterMeters, positionToMeters } from '../coords';
+import { fitStandingPoint, type WalkFixture } from '../world/walk-fixtures';
 import { FigureView } from '../figures/figure-view';
 import { mergeParts } from '../geometry/parts';
 import { PRIMITIVES as P } from '../geometry/primitives';
@@ -98,14 +99,20 @@ export class MiniatureView {
   }
 
   /** Walks the path cell by cell, then settles on the authoritative final position. */
-  followPath(path: readonly GridCell[], final: CreatureView): void {
+  followPath(
+    path: readonly GridCell[],
+    final: CreatureView,
+    fixtures: readonly WalkFixture[] = [],
+  ): void {
     this.waypoints.length = 0;
     const offset = ((this.size - 1) / 2) * 1.524;
     for (const cell of path) {
       const point = cellCenterMeters(cell);
-      this.waypoints.push(new Vector3(point.x + offset, 0, point.z + offset));
+      this.waypoints.push(
+        fitStandingPoint(new Vector3(point.x + offset, 0, point.z + offset), fixtures),
+      );
     }
-    this.waypoints.push(positionToMeters(final.position));
+    this.waypoints.push(fitStandingPoint(positionToMeters(final.position), fixtures));
   }
 
   /** Whether a committed move is still being walked. */

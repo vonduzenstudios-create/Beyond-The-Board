@@ -26,8 +26,9 @@ manual dice. Keep the recording and screenshots local. See [the repeatable check
    throws (#102). #114 added the optional **Throw on glass** action at the table.
    Keep Roll and manual entry available. Mouse pickup stays in the lab. First-person throws
    belong to P4.5.
-3. **#71, Aldric on Haiku, on hold.** Preserve the original ledger, budget and fixed
-   character. Only the owner's authorized live play with Aldric counts.
+3. **#71, Aldric on Haiku, resumed 2026-12-30.** Preserve the original ledger, round
+   start, owner-approved local limits and fixed character. Only the owner's live play
+   with Aldric counts. Record the actual build used for the playtest.
 4. **#67 then #68.** Keep the timing hold until the Aldric playtest in #71 is recorded.
    Reconcile the remaining selection work with ADR 0033 before #68.
 5. **#77, desktop planning.** The [phase 4 plan](PHASE_4_DESKTOP_PLAN.md#4-proposed-tasks)
@@ -45,7 +46,7 @@ with multiplayer in phase 12. These are design checkpoints. Implementation remai
 | ----- | --------------------------------------------------------------------------------------------------- | -------------------------------- |
 | 1     | Foundation: monorepo, tooling, CI, docs, core, protocol, session, content schemas, five GM profiles | **done**                         |
 | 2     | First playable tabletop                                                                             | **done** (headset unverified)    |
-| 3     | Text-only AI GM slice with Aldric on live Haiku, server and cost limits                             | **in progress** (playtests held) |
+| 3     | Text-only AI GM slice with Aldric on live Haiku, server and cost limits                             | **in progress** (owner playtest) |
 | 4     | Desktop: miniatures, movement, first person, travel between locations                               | planned                          |
 | 5     | Physical dice                                                                                       | planned                          |
 | 6     | Rules engine core, effect system, four characters                                                   | planned                          |
@@ -286,7 +287,7 @@ No paid API usage until the owner authorizes it; no test or CI run can spend.
 
 ### Phase 3 acceptance (owner scope amended 2026-12-23)
 
-The owner plays **The Ratcatcher** with Aldric on live Haiku when #71 resumes. Use the
+The owner plays **The Ratcatcher** with Aldric on live Haiku for #71. Use the
 fixed character and a recorded build. Check that the player can pursue the objective in
 several ways, type actions, receive rulings, roll when warranted and continue in the
 changed world. Record only verified Aldric-on-Haiku turns as GM evidence. No additional

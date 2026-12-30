@@ -24,6 +24,7 @@ import {
   type Raycaster,
 } from 'three';
 import { cellCenterMeters, positionToMeters } from '../coords';
+import { fitStandingPoint, type WalkFixture } from '../world/walk-fixtures';
 import { mergeParts } from '../geometry/parts';
 import { PRIMITIVES as P } from '../geometry/primitives';
 import type { SharedMaterials } from '../materials';
@@ -61,6 +62,7 @@ export class BoardView {
   private readonly frame = new Group();
   private readonly map: MapMesh;
   private readonly minis = new Map<string, MiniatureView>();
+  private fixtures: readonly WalkFixture[] = [];
   /** Where the view puts each creature (full-scale meters): the end of any move being walked. */
   private readonly creaturePositions = new Map<string, Vector3>();
   /** Visible doors and features, by object id, and what each was built from. */
@@ -174,6 +176,18 @@ export class BoardView {
     this.applyTransform();
   }
 
+  get walkFixtures(): readonly WalkFixture[] {
+    return this.fixtures;
+  }
+
+  setWalkFixtures(fixtures: readonly WalkFixture[]): void {
+    this.fixtures = fixtures;
+    for (const [id, mini] of this.minis) {
+      const target = this.creaturePositions.get(id);
+      if (!mini.moving && target) fitStandingPoint(mini.root.position.copy(target), fixtures);
+    }
+  }
+
   /** Adds, updates and removes miniatures to match the view. Moves are animated separately. */
   syncCreatures(
     creatures: readonly CreatureView[],
@@ -195,6 +209,7 @@ export class BoardView {
       const figure = figureFor(creature);
       if (!figure) continue;
       const mini = new MiniatureView(creature, figure, this.materials);
+      fitStandingPoint(mini.root.position, this.fixtures);
       if (current) {
         mini.takeOver(current);
         current.dispose();
@@ -361,11 +376,15 @@ export class BoardView {
 
   /** Animates a committed move; `final` is the authoritative end state. */
   playMove(entityId: string, path: readonly GridCell[], final: CreatureView): void {
-    this.minis.get(entityId)?.followPath(path, final);
+    this.minis.get(entityId)?.followPath(path, final, this.fixtures);
   }
 
   snapCreature(creature: CreatureView): void {
-    this.minis.get(creature.entityId)?.snapTo(creature);
+    const mini = this.minis.get(creature.entityId);
+    if (mini) {
+      mini.snapTo(creature);
+      fitStandingPoint(mini.root.position, this.fixtures);
+    }
   }
 
   /** Stops drawing one miniature (the one you walk as), or none. */
