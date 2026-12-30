@@ -323,7 +323,10 @@ const NEARBY_UNITS = 30 * 120;
 function regionAt(view: PlayerView, position: { x: number; z: number }): string | undefined {
   const map = view.location?.map;
   if (!map) return undefined;
-  const key = map.rows[Math.floor(position.z / CELL_UNITS)]?.[Math.floor(position.x / CELL_UNITS)];
+  const key =
+    map.rows[Math.floor(position.z / CELL_UNITS)]?.[
+      Math.floor(position.x / CELL_UNITS) - (map.minCol ?? 0)
+    ];
   return map.regions.find((region) => region.key === key)?.id;
 }
 

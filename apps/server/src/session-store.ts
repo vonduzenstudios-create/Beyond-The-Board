@@ -14,7 +14,6 @@ import {
 import { join } from 'node:path';
 import type { ContentBundle } from '@btb/content';
 import {
-  checkInvariants,
   createSaveFile,
   restoreSession,
   type CommittedBatch,
@@ -143,18 +142,7 @@ function recover(dir: string, options: StoreOptions): OpenResult {
   if (!snapshot.success || snapshot.data.journalPos !== snapshotPos) {
     return { ok: false, problems: [`Snapshot ${snapshotPos} is not a valid snapshot`] };
   }
-  const restored = restoreSession(snapshot.data.save, options.content);
-  if (!restored.ok) {
-    return {
-      ok: false,
-      problems: restored.problems.map((problem) => `Snapshot ${snapshotPos}: ${problem}`),
-    };
-  }
-  const { session } = restored;
-  const sessionId = session.getState().sessionId;
-  if (sessionId !== snapshot.data.sessionId) {
-    return { ok: false, problems: [`Snapshot ${snapshotPos} names another session`] };
-  }
+  const { sessionId } = snapshot.data;
 
   // A segment newer than the snapshot can only be the empty one made just before a snapshot
   // that never landed; anything in it would be entries recovery cannot place.
@@ -166,33 +154,22 @@ function recover(dir: string, options: StoreOptions): OpenResult {
   }
 
   const segmentPath = join(dir, segmentName(snapshotPos));
-  if (!existsSync(segmentPath)) writeEmptySegment(dir, snapshotPos);
-  const read = readSegment(readFileSync(segmentPath), { sessionId, afterPos: snapshotPos });
+  const bytes = existsSync(segmentPath) ? readFileSync(segmentPath) : Buffer.alloc(0);
+  const read = readSegment(bytes, { sessionId, afterPos: snapshotPos });
   if (!read.ok) return read;
 
-  for (const entry of read.entries) {
-    for (const batch of entry.batches) {
-      try {
-        session.replay(batch);
-      } catch (error) {
-        return {
-          ok: false,
-          problems: [
-            `Journal entry ${entry.journalPos} cannot be replayed: ${
-              error instanceof Error ? error.message : String(error)
-            }`,
-          ],
-        };
-      }
-    }
-  }
-  const problems = checkInvariants(session.world, session.getState(), session.getCommandLedger());
-  if (problems.length > 0) {
+  const restored = restoreSession(snapshot.data.save, options.content, read.entries);
+  if (!restored.ok) {
     return {
       ok: false,
-      problems: problems.map((problem) => `After replaying the journal: ${problem}`),
+      problems: restored.problems.map((problem) => `Snapshot ${snapshotPos}: ${problem}`),
     };
   }
+  const { session } = restored;
+  if (session.getState().sessionId !== sessionId) {
+    return { ok: false, problems: [`Snapshot ${snapshotPos} names another session`] };
+  }
+  if (!existsSync(segmentPath)) writeEmptySegment(dir, snapshotPos);
 
   // The torn entry was never acknowledged. Cut it off so new entries follow the last good one.
   if (read.tornBytes > 0) {

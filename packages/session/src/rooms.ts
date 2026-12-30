@@ -139,7 +139,7 @@ function exitsOf(
   const roomCells: GridCell[] = [];
   const openings = new Map<number, { col: number; row: number }[]>();
   for (let row = 0; row < map.height; row += 1) {
-    for (let col = 0; col < map.width; col += 1) {
+    for (let col = map.minCol; col < map.minCol + map.width; col += 1) {
       const cell: GridCell = { col, row };
       if (regionIndexAt(map, cell) !== here) continue;
       roomCells.push(cell);

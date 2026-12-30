@@ -75,5 +75,15 @@ export function fitStandingPoint<T extends { x: number; z: number }>(
       tryPoint(fromX, box.z + sign * (box.halfZ + pad));
     }
   }
+  // Prefer the straight aisle. At the end of a bin only a rounded corner
+  // may be clear within the requested square.
+  if (best === Infinity) {
+    for (const box of boxes) {
+      const diagonal = (box.radius + WALK_RADIUS + 0.02) * Math.SQRT1_2;
+      for (const sx of [-1, 1])
+        for (const sz of [-1, 1])
+          tryPoint(box.x + sx * (box.halfX + diagonal), box.z + sz * (box.halfZ + diagonal));
+    }
+  }
   return point;
 }

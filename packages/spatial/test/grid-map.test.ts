@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
   buildGridMap,
+  canStep,
+  gridMapFromView,
+  MapViewSchema,
+  projectMap,
+  regionsRevealedFrom,
   edgeKey,
   isEdgeOpen,
   isFloor,
@@ -11,6 +16,35 @@ import { SMALL_MAP, smallGridMap } from './fixtures';
 
 describe('buildGridMap', () => {
   const map = smallGridMap();
+
+  it('keeps signed columns through doors, discovery and the projected map', () => {
+    const west = buildGridMap(
+      MapDefinitionSchema.parse({
+        minCol: -2,
+        layout: ['ABBB'],
+        regions: { A: { id: 'west', name: 'West' }, B: { id: 'east', name: 'East' } },
+        edges: [
+          {
+            kind: 'doorway',
+            between: [
+              [-2, 0],
+              [-1, 0],
+            ],
+          },
+        ],
+      }),
+    );
+    const a = { col: -2, row: 0 },
+      b = { col: -1, row: 0 };
+    const seen = regionsRevealedFrom(west, [a]);
+    expect(seen.size).toBe(2);
+    const projected = gridMapFromView(MapViewSchema.parse(projectMap(west, seen)));
+    expect(canStep(projected, a, b)).toBe(true);
+    expect(isFloor(projected, { col: -3, row: 0 })).toBe(false);
+    expect(isFloor(projected, { col: 2, row: 0 })).toBe(false);
+    expect(projected.walls.has('-3,0:e')).toBe(true);
+    expect(projected.walls.has('1,0:e')).toBe(true);
+  });
 
   it('reads floor and rock from the layout', () => {
     expect(map.width).toBe(7);
@@ -42,6 +76,19 @@ describe('buildGridMap', () => {
 });
 
 describe('validateMapDefinition', () => {
+  it('only allows retired positions in rock and associated with known regions', () => {
+    const bad = MapDefinitionSchema.parse({
+      ...SMALL_MAP,
+      formerFloor: {
+        Z: [
+          [1, 1],
+          [0, 0],
+          [0, 0],
+        ],
+      },
+    });
+    expect(validateMapDefinition(bad)).toHaveLength(3);
+  });
   it('accepts the fixture', () => {
     expect(validateMapDefinition(SMALL_MAP)).toEqual([]);
   });

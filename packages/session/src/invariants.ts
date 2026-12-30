@@ -2,6 +2,7 @@ import { eligibleCharacterTemplates, npcTopic } from '@btb/content';
 import { cellKey, isFloor } from '@btb/spatial';
 import { TERMINAL_STATUSES } from '@btb/protocol';
 import { creatureFootprint } from './knowledge';
+import { formerRegion } from './restore-floor';
 import { ledgerProblems, type CommandLedger } from './ledger';
 import { expendedProblems } from './resources';
 import type { SessionState } from './state';
@@ -16,6 +17,7 @@ export function checkInvariants(
   world: SessionWorld,
   state: SessionState,
   ledger: CommandLedger,
+  phase: 'snapshot' | 'current' = 'current',
 ): string[] {
   const problems: string[] = [];
   const playerIds = new Set(Object.keys(state.players));
@@ -38,9 +40,10 @@ export function checkInvariants(
       );
     }
     if (!template) continue;
-    const { map } = requireLocation(world, creature.locationId);
+    const { map, definition } = requireLocation(world, creature.locationId);
     for (const cell of creatureFootprint(world, creature)) {
-      if (!isFloor(map, cell))
+      // Journal moves still refer to the old floor until recovery finishes.
+      if (!isFloor(map, cell) && !(phase === 'snapshot' && formerRegion(definition.map, cell)))
         problems.push(`Creature ${creature.entityId} stands off the floor at ${cellKey(cell)}`);
       const key = `${creature.locationId}:${cellKey(cell)}`;
       const other = occupied.get(key);

@@ -15,6 +15,8 @@ export interface RegionInfo {
 
 /** Runtime map used for movement, visibility and rendering. Built from a definition or a view. */
 export interface GridMap {
+  /** First logical column. Array offsets are relative to this, including in the view. */
+  readonly minCol: number;
   readonly width: number;
   readonly height: number;
   /** Region index per cell (row-major), or NO_REGION for rock and unknown cells. */
@@ -53,13 +55,21 @@ export function edgeCells(key: EdgeKey): [GridCell, GridCell] {
       ];
 }
 
-export function inBounds(map: Pick<GridMap, 'width' | 'height'>, cell: GridCell): boolean {
-  return cell.col >= 0 && cell.row >= 0 && cell.col < map.width && cell.row < map.height;
+export function inBounds(
+  map: Pick<GridMap, 'width' | 'height' | 'minCol'>,
+  cell: GridCell,
+): boolean {
+  return (
+    cell.col >= map.minCol &&
+    cell.row >= 0 &&
+    cell.col < map.minCol + map.width &&
+    cell.row < map.height
+  );
 }
 
 export function regionIndexAt(map: GridMap, cell: GridCell): number {
   if (!inBounds(map, cell)) return NO_REGION;
-  return map.cellRegions[cell.row * map.width + cell.col] ?? NO_REGION;
+  return map.cellRegions[cell.row * map.width + cell.col - map.minCol] ?? NO_REGION;
 }
 
 export function isFloor(map: GridMap, cell: GridCell): boolean {
@@ -74,6 +84,7 @@ export function isEdgeOpen(map: GridMap, a: GridCell, b: GridCell): boolean {
 export function validateMapDefinition(definition: MapDefinition): string[] {
   const problems: string[] = [];
   const width = definition.layout[0]?.length ?? 0;
+  if ((definition.minCol ?? 0) + width <= 0) problems.push('layout must include column zero');
   definition.layout.forEach((row, index) => {
     if (row.length !== width)
       problems.push(`layout row ${index} has ${row.length} cells, expected ${width}`);
@@ -88,7 +99,18 @@ export function validateMapDefinition(definition: MapDefinition): string[] {
     if (ids.has(region.id)) problems.push(`region id "${region.id}" is used twice`);
     ids.add(region.id);
   }
-  const charAt = (col: number, row: number): string | undefined => definition.layout[row]?.[col];
+  const charAt = (col: number, row: number): string | undefined =>
+    definition.layout[row]?.[col - (definition.minCol ?? 0)];
+  const retired = new Set<string>();
+  for (const [key, cells] of Object.entries(definition.formerFloor ?? {})) {
+    if (!definition.regions[key]) problems.push(`unknown former region "${key}"`);
+    for (const [col, row] of cells) {
+      const id = cellKey({ col, row });
+      if (charAt(col, row) !== ROCK_CHAR || retired.has(id))
+        problems.push(`invalid former floor at ${id}`);
+      retired.add(id);
+    }
+  }
   definition.edges.forEach((edge, index) => {
     const [[c1, r1], [c2, r2]] = edge.between;
     if (Math.abs(c1 - c2) + Math.abs(r1 - r2) !== 1) {
@@ -113,6 +135,7 @@ export function buildGridMap(definition: MapDefinition): GridMap {
   const problems = validateMapDefinition(definition);
   if (problems.length > 0) throw new Error(`Invalid map definition: ${problems.join('; ')}`);
 
+  const minCol = definition.minCol ?? 0;
   const height = definition.layout.length;
   const width = definition.layout[0]?.length ?? 0;
   const keys = Object.keys(definition.regions).sort();
@@ -129,9 +152,9 @@ export function buildGridMap(definition: MapDefinition): GridMap {
   }
 
   const regionAt = (col: number, row: number): number =>
-    col < 0 || row < 0 || col >= width || row >= height
+    col < minCol || row < 0 || col >= minCol + width || row >= height
       ? NO_REGION
-      : (cellRegions[row * width + col] ?? NO_REGION);
+      : (cellRegions[row * width + col - minCol] ?? NO_REGION);
 
   const overrides = new Map<EdgeKey, MapDefinition['edges'][number]['kind']>();
   for (const edge of definition.edges) {
@@ -143,7 +166,7 @@ export function buildGridMap(definition: MapDefinition): GridMap {
   const secretDoors = new Set<EdgeKey>();
   // Visit every edge that touches the map, including its outer border.
   for (let row = -1; row < height; row += 1) {
-    for (let col = -1; col < width; col += 1) {
+    for (let col = minCol - 1; col < minCol + width; col += 1) {
       for (const [dc, dr, side] of [
         [1, 0, 'e'],
         [0, 1, 's'],
@@ -165,7 +188,7 @@ export function buildGridMap(definition: MapDefinition): GridMap {
       }
     }
   }
-  return { width, height, cellRegions, regions, walls, secretDoors };
+  return { minCol, width, height, cellRegions, regions, walls, secretDoors };
 }
 
 /**

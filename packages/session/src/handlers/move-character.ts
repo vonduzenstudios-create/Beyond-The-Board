@@ -371,7 +371,7 @@ function neighbourRegions(
   const here = new Set(creatureFootprint(world, mover).map((cell) => regionIndexAt(map, cell)));
   const found = new Set<number>();
   for (let row = 0; row < map.height; row += 1) {
-    for (let col = 0; col < map.width; col += 1) {
+    for (let col = map.minCol; col < map.minCol + map.width; col += 1) {
       const cell = { col, row };
       if (!here.has(regionIndexAt(map, cell))) continue;
       for (const next of [
@@ -403,7 +403,7 @@ function nearestReachable(
   const { impassable, noStopping } = obstacles(world, state, mover);
   const cells: GridCell[] = [];
   for (let row = 0; row < map.height; row += 1) {
-    for (let col = 0; col < map.width; col += 1) {
+    for (let col = map.minCol; col < map.minCol + map.width; col += 1) {
       if (regionIndexAt(map, { col, row }) === index) cells.push({ col, row });
     }
   }

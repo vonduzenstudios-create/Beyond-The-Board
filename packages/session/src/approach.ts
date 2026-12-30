@@ -111,7 +111,7 @@ export function approachPlan(
   // so a longer way round inside the room is found when the shortest crosses another room.
   const impassable = new Set(occupied.impassable);
   for (let row = 0; row < map.height; row += 1) {
-    for (let col = 0; col < map.width; col += 1) {
+    for (let col = map.minCol; col < map.minCol + map.width; col += 1) {
       if (!rooms.has(regionIndexAt(map, { col, row }))) impassable.add(cellKey({ col, row }));
     }
   }
@@ -120,7 +120,7 @@ export function approachPlan(
 
   let best: { anchor: GridCell; cells: GridCell[]; feet: number } | undefined;
   for (let row = 0; row < map.height; row += 1) {
-    for (let col = 0; col < map.width; col += 1) {
+    for (let col = map.minCol; col < map.minCol + map.width; col += 1) {
       const anchor = { col, row };
       const cells = footprintAt(positionForAnchor(anchor, size), size);
       if (!cells.every((cell) => isFloor(known, cell)) || !inRoom(cells)) continue;

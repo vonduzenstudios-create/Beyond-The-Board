@@ -162,7 +162,7 @@ export class BoardView {
     } else if (this.mapView) {
       const view = this.mapView;
       this.frame.position.set(
-        (-view.width * METERS_PER_CELL) / 2,
+        -((view.minCol ?? 0) + view.width / 2) * METERS_PER_CELL,
         0,
         (-view.height * METERS_PER_CELL) / 2,
       );
@@ -337,7 +337,8 @@ export class BoardView {
     let maxRow = -Infinity;
     view.rows.forEach((line, row) => {
       for (let col = 0; col < line.length; col += 1) {
-        if (!this.gridMap || !isFloor(this.gridMap, { col, row })) continue;
+        if (!this.gridMap || !isFloor(this.gridMap, { col: col + this.gridMap.minCol, row }))
+          continue;
         minCol = Math.min(minCol, col);
         maxCol = Math.max(maxCol, col + 1);
         minRow = Math.min(minRow, row);

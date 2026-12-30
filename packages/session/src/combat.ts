@@ -1760,7 +1760,7 @@ function approach(
   const melee5 = attack.type === 'melee' && (attack.reachFeet ?? 5) === 5;
   let best: GridCell[] | undefined;
   for (let row = 0; row < map.height; row += 1) {
-    for (let col = 0; col < map.width; col += 1) {
+    for (let col = map.minCol; col < map.minCol + map.width; col += 1) {
       const anchor = { col, row };
       const footprint = cellsAt(anchor, size);
       if (distanceFeet(footprint, targetCells) > reachCells * 5) continue;
@@ -1879,8 +1879,8 @@ function automatedTurnEvents(world: SessionWorld, state: SessionState, at: numbe
         row++
       )
         for (
-          let col = Math.max(0, start.col - radius);
-          col <= Math.min(map.width - 1, start.col + radius);
+          let col = Math.max(map.minCol, start.col - radius);
+          col <= Math.min(map.minCol + map.width - 1, start.col + radius);
           col++
         ) {
           const dest = { col, row };
@@ -1924,7 +1924,7 @@ function automatedTurnEvents(world: SessionWorld, state: SessionState, at: numbe
     const { impassable, noStopping } = moverObstacles(world, current, mover);
     let best: GridCell[] | undefined;
     for (let row = 0; row < map.height; row += 1) {
-      for (let col = 0; col < map.width; col += 1) {
+      for (let col = map.minCol; col < map.minCol + map.width; col += 1) {
         if (regionIndexAt(map, { col, row }) !== index) continue;
         const path = findPath(
           map,

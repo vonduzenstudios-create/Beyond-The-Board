@@ -9,7 +9,7 @@ import { z } from 'zod';
  */
 export const ROCK_CHAR = '#';
 
-const CellTupleSchema = z.tuple([z.number().int().nonnegative(), z.number().int().nonnegative()]);
+const CellTupleSchema = z.tuple([z.number().int(), z.number().int().nonnegative()]);
 
 export const MapRegionDefinitionSchema = z.object({
   id: z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/),
@@ -24,6 +24,10 @@ export const MapEdgeDefinitionSchema = z.object({
 });
 
 export const MapDefinitionSchema = z.object({
+  /** Column of the first character. Grow west without moving saved positions. */
+  minCol: z.number().int().nonpositive().optional(),
+  /** Retired cells by former region key, solely for restoring old saves. */
+  formerFloor: z.record(z.string().length(1), z.array(CellTupleSchema)).optional(),
   layout: z.array(z.string().min(1)).min(1),
   regions: z.record(z.string().length(1), MapRegionDefinitionSchema),
   edges: z.array(MapEdgeDefinitionSchema).default([]),
