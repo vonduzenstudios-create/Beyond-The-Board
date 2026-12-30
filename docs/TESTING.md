@@ -347,7 +347,9 @@ difficulty and DC visibility. Select a custom timer and check that an empty fiel
 Reopen **Change** and check all three values. Restore the defaults and cancel to
 check that nothing changed. Reopen, restore and apply to remove these three overrides.
 The guest, busy state, stale drafts, persistence and replay are covered by
-`campaign.test.ts` and `campaign-settings.test.ts`.
+`campaign.test.ts` and `campaign-settings.test.ts`. In `combat.test.ts`, an edit that
+arrives after another player starts a fight is refused during Initiative and on a turn.
+Resending that request after combat leaves settings unchanged. A fresh edit succeeds.
 
 For #234, enter first person with F. Approach the gap between the two long tables from
 either end and walk through, brushing a stool as you enter. Turn around and come back.
