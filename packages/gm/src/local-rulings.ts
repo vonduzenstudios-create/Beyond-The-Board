@@ -2,6 +2,7 @@ import { offerRequest } from '@btb/session';
 import { lastPublicAction, witnessedConversation } from './recent-result';
 import { proposedMethod } from './context';
 import type { Interaction, InteractiveObject } from '@btb/content';
+import { asksForSheetAdvice } from './character-reference';
 import {
   actionFollowUp,
   agreementRecap,
@@ -82,6 +83,7 @@ export interface LocalRuling {
     | 'tactic-question'
     | 'bargain-question'
     | 'lead-question'
+    | 'sheet-question'
     | 'invitation'
     | 'look'
     | 'mechanism'
@@ -989,6 +991,12 @@ export function localRuling(
     ((state.encounter?.locationId === actor.locationId && isCombatQuestion(record.text)) ||
       (!state.encounter && isExtendedQuestion(record.text, actor.familiar?.form)));
   const hint = !state.encounter && record.intentType === 'improvise' && isLeadQuestion(record.text);
+  if (asksForSheetAdvice(world, state, record)) {
+    return {
+      rule: 'sheet-question',
+      decision: { kind: 'resolve_without_roll', purpose: 'question', consequences: [] },
+    };
+  }
   if (!record.targetIds.length && !record.clarification && (hint || tactical)) {
     return {
       rule: hint ? 'lead-question' : 'combat-question',

@@ -18,6 +18,7 @@ import {
   isCombatQuestion,
   isExtendedQuestion,
   isLeadQuestion,
+  isSheetQuestion,
   isSurroundingsQuestion,
   splitRoomRequest,
   roomRequestDetails,
@@ -760,6 +761,13 @@ export function suggestIntent(
   const named = !view.encounter && namedQuestion(lower, view);
   if (named) return { intentType: 'talk', targetIds: [named] };
   const details = roomRequestDetails(lower);
+  if (
+    !view.encounter &&
+    view.gameMasterId === 'aldric' &&
+    view.camps?.some((c) => c.characterId === view.you.characterIds[0]) &&
+    isSheetQuestion(lower)
+  )
+    return { intentType: 'improvise', targetIds: [] };
   if (!view.encounter && isLeadQuestion(lower)) return { intentType: 'improvise', targetIds: [] };
   const form = view.companions?.find((c) => c.characterId === view.you.characterIds[0])?.familiar
     .form;

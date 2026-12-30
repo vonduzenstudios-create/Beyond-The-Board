@@ -60,6 +60,8 @@ export { AudienceSchema, RecordedEventSchema, type Audience, type RecordedEvent 
 export { checkInvariants } from './invariants';
 export { dueTimers, nextDeadline } from './timers';
 export { resourceLimitsOf } from './resources';
+export { combatLoadout, preparedBuild } from './combat-magic';
+export { exhaustionPenalty, profileOf } from './vitality';
 export { campFor } from './handlers/rest';
 export { companionFor } from './handlers/familiar';
 export { extendedBook } from './handlers/extended';

@@ -2,6 +2,20 @@
 // answer a declared intent directly. Both shortcuts need the same complete request.
 const ROOM = '(?:this|the) (?:room|place|chamber|area)';
 
+/** Whole, out-of-combat requests to consult the acting player's sheet. */
+export function isSheetQuestion(text: string): boolean {
+  const request = text
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, ' ')
+    .replace(/^(?:gm|dm|aldric|game master)[,: ]+/, '')
+    .replace(/[?.!]+$/, '');
+  if (/[;.!?]|\b(?:then|and i|and we|i cast|let's|please cast)\b/.test(request)) return false;
+  return /^(?:(?:what|which)(?: of)?(?: my)? (?:prepared )?(?:spells?|abilities|ability|features?|skills?|cantrips?|class features?)(?: (?:or|and) (?:spells?|abilities|skills?|features?))? (?:(?:might|could|can|would) (?:help|work|be useful)|(?:do|can|could|should) i (?:use|try|have|cast))|(?:do i have|are there) any (?:spells?|abilities|features?|skills?)(?: that (?:might|could|can) help)?|what (?:on|from) my (?:character )?sheet (?:could|might|would|can) help)(?: (?:me|us))?(?: (?:here|now|left|available|prepared|right now|(?:with|to|in|for|against) [^,]+))?$/.test(
+    request,
+  );
+}
+
 /** Whole requests for a nudge. Leave named listeners, other follow-ups and actual
  * declarations alone. A hint should never accept an offer or move the party. */
 export function isLeadQuestion(text: string): boolean {

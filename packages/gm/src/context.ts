@@ -1,4 +1,5 @@
 import { withoutStalePossessions } from './possession-prose';
+import { characterReference, type CharacterReference } from './character-reference';
 import { combatReference } from './combat-reference';
 import {
   combatTerms,
@@ -380,6 +381,8 @@ export interface KnownThing {
 }
 
 export interface AdjudicationContext {
+  /** Only for rulings. Never a source of text for other players. */
+  readonly sheet?: CharacterReference;
   /** Enable scene guidance for built characters only. */
   readonly sceneActions?: true;
   readonly adjudicationId: number;
@@ -1750,6 +1753,9 @@ export function retrieveContext(
           .map((e) => e.itemId!)
       : undefined;
   const context: Retrieved['context'] = {
+    ...(sceneActions && !record.check && !state.encounter && record.intentType !== 'talk'
+      ? { sheet: characterReference(world, state, actor) }
+      : {}),
     adjudicationId: record.id,
     gm: personaOf(profile),
     ...(sceneActions ? { sceneActions: true as const } : {}),
