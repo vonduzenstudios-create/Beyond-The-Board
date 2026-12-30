@@ -1,17 +1,22 @@
+import type { PerspectiveCamera } from 'three';
 import type { CombatDice, GameEvent } from '@btb/protocol';
 import type { DieSides } from '@btb/rules';
 import type { ViewUpdate } from '../net/game-client';
 
 export interface ThrowAnimation {
+  readonly camera?: PerspectiveCamera;
+  readonly valid?: () => boolean;
   draw(dt: number): boolean;
   dispose(): void;
 }
 
+export function physicalDice(slots: readonly DieSides[]): number {
+  return slots.reduce((count, sides) => count + (sides === 100 ? 2 : 1), 0);
+}
+
 /** Keep a group together. Larger pools still have both normal ways to roll. */
 export function fitsGlass(slots: readonly DieSides[]): boolean {
-  return (
-    slots.length > 0 && slots.reduce((count, sides) => count + (sides === 100 ? 2 : 1), 0) <= 4
-  );
+  return slots.length > 0 && physicalDice(slots) <= 4;
 }
 
 function diceOf(event: GameEvent): CombatDice | undefined {
@@ -39,6 +44,17 @@ export class GlassRoll {
 
   get active(): boolean {
     return !!this.animation;
+  }
+
+  /** The pending command still belongs to this player across a change of
+   * perspective. Once the result is known, never start or replay it elsewhere. */
+  changePerspective(): void {
+    if (this.loading || this.animation) this.skip();
+  }
+
+  get camera(): PerspectiveCamera | undefined {
+    if (this.animation?.valid && !this.animation.valid()) this.skip();
+    return this.animation?.camera;
   }
 
   expect(id: string): void {

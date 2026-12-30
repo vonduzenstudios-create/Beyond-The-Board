@@ -70,6 +70,7 @@ export interface PlayDeps {
   readonly submit: (command: CommandInput) => void;
   /** The optional desktop presentation submits exactly the same virtual command. */
   readonly glass?: {
+    readonly onFloor?: () => boolean;
     available(slots: readonly DieSides[]): boolean;
     readonly submit: (command: CommandInput) => void;
   };
@@ -1051,6 +1052,7 @@ export interface PlayModel {
   readonly attackFoe: (targetId: string) => void;
   readonly answer: () => void;
   readonly rollVirtual: () => void;
+  readonly rollOnFloor: ReadonlySignal<boolean>;
   readonly rollOnGlass: ReadonlySignal<(() => void) | null>;
   readonly submitManual: () => void;
   readonly setDefaultMethod: (method: RollMethod) => void;
@@ -1605,6 +1607,7 @@ export function createPlayModel(deps: PlayDeps): PlayModel {
       chosenTargets.value = null;
     },
     rollVirtual: () => virtualRoll(deps.submit),
+    rollOnFloor: computed(() => deps.glass?.onFloor?.() ?? false),
     rollOnGlass: computed(() => {
       const glass = deps.glass;
       const prompt = rollPrompt.value;

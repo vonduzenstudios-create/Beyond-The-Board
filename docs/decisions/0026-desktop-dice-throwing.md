@@ -120,3 +120,20 @@ cup's 0.12 s drop plus a frame or two.
 - **VR is not decided here.** A cup or closed hand is one candidate for phase 5; this ADR covers the
   desktop only.
 - **Not built:** touch-specific tuning, several dice in one cup, the session handshake, sound.
+
+## First-person presentation (#121)
+
+Both desktop views present the player's committed virtual roll through the same dice
+planner and command ID. The glass keeps its octagon. From a miniature's eye a real
+20 mm d20 spans 1.2 m in the map frame. Personal board zoom never changes this ratio.
+Constrain the cosmetic simulation to a clear square of projected floor ahead, inside the
+current room. The rails move inward to that square. Closed edges, occupied squares,
+projected fixtures, hidden floor and stair landings cannot be used. The scene's depth
+buffer remains in force. There is no query for hidden geometry and no contact data
+goes back to the session.
+
+Recheck the landing after the result. For example, an earlier turn in initiative may
+already have occupied it. A lost landing skips the animation. A pending roll survives
+a perspective change. Once committed, leaving the view cancels preparation or playback.
+Reconnect never starts an animation from the log. An ordinary Roll and manual dice
+remain available even where a throw has no safe landing.

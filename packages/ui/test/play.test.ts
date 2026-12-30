@@ -91,8 +91,13 @@ describe('the play view-model', () => {
       ui,
       hostNow: () => 0,
       submit: (command) => normal.push(command),
-      glass: { available: (slots) => slots.length === 2, submit: (command) => glass.push(command) },
+      glass: {
+        onFloor: () => true,
+        available: (slots) => slots.length === 2,
+        submit: (command) => glass.push(command),
+      },
     });
+    expect(play.rollOnFloor.value).toBe(true);
     const press = play.rollOnGlass.value!;
     press();
     expect(normal).toEqual([]);
