@@ -1,3 +1,5 @@
+import { useState, useRef, useLayoutEffect } from 'preact/hooks';
+import { CampaignPanel } from './CampaignPanel';
 import { TERMS } from '@btb/core';
 import type { GmSelectionModel } from '../view-models/gm-selection';
 import { Meter } from './Meter';
@@ -5,6 +7,27 @@ import { Portrait } from './Portrait';
 
 /** Choosing a GM, like choosing which friend runs tonight's game (PROJECT_VISION.md §7). */
 export function GmSelectionScreen({ model }: { readonly model: GmSelectionModel }) {
+  const editor = model.campaign.value;
+  const [editing, setEditing] = useState<string | null>(null);
+  const button = useRef<HTMLButtonElement>(null);
+  const returning = useRef(false);
+  useLayoutEffect(() => {
+    if (returning.current || (editing !== null && editing !== editor?.key)) {
+      returning.current = false;
+      setEditing(null);
+      button.current?.focus();
+    }
+  }, [editing, editor?.key]);
+  if (editor && editing === editor.key)
+    return (
+      <CampaignPanel
+        editor={editor}
+        back={() => {
+          returning.current = true;
+          setEditing(null);
+        }}
+      />
+    );
   const focused = model.focused.value;
   const current = model.currentId.value;
   const scenarioId = model.scenarioId.value;
@@ -105,6 +128,16 @@ export function GmSelectionScreen({ model }: { readonly model: GmSelectionModel 
           )}
         </div>
         <footer class="gm-select__footer">
+          {editor && (
+            <button
+              ref={button}
+              type="button"
+              class="button button--ghost campaign-open"
+              onClick={() => setEditing(editor.key)}
+            >
+              Campaign settings
+            </button>
+          )}
           {current && (
             <button type="button" class="button button--ghost" onClick={() => model.close()}>
               Keep current

@@ -786,6 +786,10 @@ export async function bootstrap({
     ...(gated ? { onlyProfile: 'aldric' } : {}),
     scenarios: [...content.comparisonScenarios.values()],
     view: ui.view,
+    changeCampaignSettings: (overrides) => {
+      if (ui.connection.value === 'connected')
+        client.submit({ type: 'ChangeCampaignSettings', payload: { overrides } });
+    },
     selectGameMaster: (gameMasterId) =>
       client.submit({ type: 'SelectGameMaster', payload: { gameMasterId } }),
   });

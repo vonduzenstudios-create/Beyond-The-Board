@@ -20,6 +20,11 @@ face a clear stretch of known floor for **Throw on floor**. Close any open hando
 The gold ring marks the kept d20. Switching views before a throw keeps the prompt. Press
 **Esc** or switch views during a throw to skip its animation. The result stays in chat.
 
+Before choosing **Play with Aldric**, the host can open **Campaign settings** to change
+check difficulty, whether players see the DC, and how long they have to roll. Choose
+**Apply settings** to use the changes. Reopen the panel from **Change** between fights.
+Restoring these three defaults keeps other campaign overrides intact.
+
 The [roadmap](docs/ROADMAP.md) separates this slice from live play with Aldric, the physical
 dice lab and the rest of the combat rules.
 

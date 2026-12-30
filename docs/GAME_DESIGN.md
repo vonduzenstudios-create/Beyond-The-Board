@@ -33,6 +33,13 @@ The session resolves routine mechanics directly. A ruling can lead to clarificat
 outcome or a committed check. After any roll, the session validates the consequences
 before narration. The updated world determines the party's next choices.
 
+## Campaign controls
+
+The host can adjust check difficulty, DC visibility and automatic roll timing before
+choosing Aldric or by reopening **Change** between fights. The controls use the existing
+session settings. The host can keep or restore defaults without changing other overrides.
+See [rules coverage](RULES_COVERAGE.md) for the campaign rules.
+
 ## Status
 
 | Area         | Available now                                                                                                                          | Remaining work                                                                         |

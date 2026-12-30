@@ -341,6 +341,14 @@ motion and muting. Only Aldric is enabled for this opening (#110). Use
 The published adventure data can be inspected in the download. The game still reveals
 discoveries through the session. No separate server or credentials are needed.
 
+For #256, after choosing a character, open **Campaign settings**. Change the check
+difficulty and DC visibility. Select a custom timer and check that an empty field or
+901 seconds prevents applying. Enter 35 seconds, apply and continue with Aldric.
+Reopen **Change** and check all three values. Restore the defaults and cancel to
+check that nothing changed. Reopen, restore and apply to remove these three overrides.
+The guest, busy state, stale drafts, persistence and replay are covered by
+`campaign.test.ts` and `campaign-settings.test.ts`.
+
 For #234, enter first person with F. Approach the gap between the two long tables from
 either end and walk through, brushing a stool as you enter. Turn around and come back.
 Stop halfway through, switch to the table and back, and check that the figure and eye
