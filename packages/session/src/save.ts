@@ -5,7 +5,7 @@ import { z } from 'zod';
 import { RecordedEventSchema } from './audience';
 import { checkInvariants } from './invariants';
 import { CommandLedgerSchema, emptyLedger } from './ledger';
-import { createGameSession, type GameSession } from './session';
+import { createGameSession, type CommittedBatch, type GameSession } from './session';
 import { conditionHolds } from './adventure-state';
 import { SHORTHAND_OBJECTIVE_ID } from '@btb/content';
 import { DEFAULT_TIMING, SessionStateSchema, type SessionState } from './state';
@@ -106,8 +106,15 @@ export type RestoreResult =
   | { readonly ok: true; readonly session: GameSession }
   | { readonly ok: false; readonly problems: readonly string[] };
 
-/** Validates, migrates and restores a save against the current content. */
-export function restoreSession(data: unknown, content: ContentBundle): RestoreResult {
+/** Restore a snapshot and any subsequent validated journal entries as one unit. */
+export function restoreSession(
+  data: unknown,
+  content: ContentBundle,
+  journal: readonly {
+    readonly journalPos: number;
+    readonly batches: readonly CommittedBatch[];
+  }[] = [],
+): RestoreResult {
   let migrated: unknown;
   try {
     migrated = migrateToVersion(data, SAVE_SCHEMA_VERSION, SAVE_MIGRATIONS);
@@ -134,7 +141,6 @@ export function restoreSession(data: unknown, content: ContentBundle): RestoreRe
   const rawState = (migrated as { state?: Record<string, unknown> }).state;
   const recorded = Array.isArray(rawState?.['objectivesCompleted']);
   state = restoreIntroductions(withContentDefaults(world, state, recorded), world);
-  state = restoreFloor(world, state);
   const problems: string[] = [];
   if (state.gameMasterId !== null && !content.gameMasters.has(state.gameMasterId)) {
     problems.push(`Save uses GM "${state.gameMasterId}", which is not installed`);
@@ -145,9 +151,35 @@ export function restoreSession(data: unknown, content: ContentBundle): RestoreRe
       `The event log ends at ${last?.event.seq ?? 0} but the state is at ${state.lastSeq}`,
     );
   }
-  problems.push(...checkInvariants(world, state, commandLedger));
+  problems.push(...checkInvariants(world, state, commandLedger, 'snapshot'));
   if (problems.length > 0) return { ok: false, problems };
-  return { ok: true, session: createGameSession(world, state, events, commandLedger) };
+  const session = createGameSession(world, state, events, commandLedger);
+  for (const entry of journal) {
+    try {
+      for (const batch of entry.batches) session.replay(batch);
+    } catch (error) {
+      return {
+        ok: false,
+        problems: [
+          `Journal entry ${entry.journalPos} cannot be replayed: ${error instanceof Error ? error.message : String(error)}`,
+        ],
+      };
+    }
+  }
+  // A later move can occupy a candidate square or take the figure off it.
+  // Pick a replacement only once, from the final occupancy, without altering history.
+  const current = session.getState();
+  const restored = restoreFloor(world, current);
+  const ledger = session.getCommandLedger();
+  const finalProblems = checkInvariants(world, restored, ledger);
+  if (finalProblems.length) return { ok: false, problems: finalProblems };
+  return {
+    ok: true,
+    session:
+      restored === current
+        ? session
+        : createGameSession(world, restored, session.getEventLog(), ledger),
+  };
 }
 
 /**

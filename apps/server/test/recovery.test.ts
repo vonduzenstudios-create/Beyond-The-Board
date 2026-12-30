@@ -68,6 +68,36 @@ function lines(dir: string): string[] {
 }
 
 describe('journal recovery (ADR 0017 section 2)', () => {
+  it.each(['snapshot', 'journal'])(
+    'chooses free floor after all moves for a retired %s position',
+    (origin) => {
+      const dir = tempSessionDir();
+      const { durable, store } = create(dir);
+      // The old map allowed a stop on the newly furnished square. The other hero
+      // later takes its closest available neighbour, which must remain theirs.
+      if (origin === 'journal')
+        expect(durable.submit(host, move('hero-1', 1, 3), 0).outcome).toBe('accepted');
+      expect(durable.submit(guest, move('hero-2', 1, 2), 1).outcome).toBe('accepted');
+      store.close();
+      const updated = fixtureContent();
+      const map = updated.adventures.get('test-dungeon')!.locations[0]!.map;
+      const row = origin === 'snapshot' ? 1 : 3;
+      map.layout[row] = '##AAA#CCCC#';
+      map.formerFloor = { A: [[1, row]] };
+      const { session, store: reopened } = recover(dir, { content: updated });
+      try {
+        const players = session.getState().creatures;
+        expect(players['hero-2']!.position).toEqual(
+          durable.getState().creatures['hero-2']!.position,
+        );
+        expect(players['hero-1']!.position).toMatchObject({ x: 1500, z: row * 600 + 300 });
+        expect(session.getEventLog()).toEqual(durable.getEventLog());
+        expect(session.getCommandLedger()).toEqual(durable.getCommandLedger());
+      } finally {
+        reopened.close();
+      }
+    },
+  );
   it('recovers ledger-only entries between accepted ones, each at its own journal position', () => {
     const dir = tempSessionDir();
     const { durable, store } = create(dir);

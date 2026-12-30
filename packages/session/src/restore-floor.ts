@@ -1,7 +1,23 @@
-import { anchorCellAt, cellKey, positionForAnchor } from '@btb/spatial';
+import {
+  anchorCellAt,
+  cellKey,
+  positionForAnchor,
+  type MapDefinition,
+  type GridCell,
+} from '@btb/spatial';
 import { creatureFootprint } from './knowledge';
 import type { SessionState } from './state';
 import type { SessionWorld } from './world';
+
+export function formerRegion(map: MapDefinition, cell: GridCell) {
+  const retired = map.formerFloor;
+  return (
+    retired &&
+    Object.keys(retired).find((key) =>
+      retired[key]?.some(([col, row]) => col === cell.col && row === cell.row),
+    )
+  );
+}
 
 /**
  * Old snapshots or journal moves can end on furniture that used to be floor.
@@ -13,12 +29,9 @@ export function restoreFloor(world: SessionWorld, state: SessionState): SessionS
   let result = state;
   for (const creature of creatures) {
     const location = world.locations.get(creature.locationId);
-    const retired = location?.definition.map.formerFloor;
-    if (!retired || !location || creature.vanished) continue;
+    if (!location?.definition.map.formerFloor || creature.vanished) continue;
     const start = anchorCellAt(creature.position, 1);
-    const key = Object.keys(retired).find((k) =>
-      retired[k]?.some(([col, row]) => col === start.col && row === start.row),
-    );
+    const key = formerRegion(location.definition.map, start);
     if (
       !key ||
       !world.content.creatures.has(creature.templateId) ||
