@@ -1,6 +1,7 @@
 import type { CreatureView, PlayerView } from '@btb/protocol';
 import { footprintCells } from '@btb/rules';
 import {
+  anchorCellAt,
   canStep,
   cellsEqual,
   footprintAt,
@@ -26,6 +27,10 @@ export function stairDestination(
   for (const steps of publishedStairRuns(view.adventureId, view.location.id)) {
     const start = steps.findIndex((step) => cellsEqual(step, tile));
     if (start < 0 || start === steps.length - 1) continue;
+    // Opening a hatch while standing on a tread must still let the player back out.
+    const standing = anchorCellAt(actor.position, footprintCells(actor.size));
+    const current = steps.findIndex((step) => cellsEqual(step, standing));
+    if (current >= start) return tile;
     const entry = steps[steps.length - 1]!;
     const via = region(entry);
     if (!via || !from || !stairs.some((s) => s.from === from && s.via === via)) continue;

@@ -45,6 +45,15 @@ function setup(
 
 afterEach(() => vi.unstubAllGlobals());
 describe('Walking on the visible hatch and stairs', () => {
+  it('lets a character retreat after the hatch opens while already on a tread', () => {
+    const closed = setup(19, 'closed');
+    expect(stairDestination(closed.view, closed.grid, closed.actor, tile(20))).toEqual(tile(20));
+    const { view, grid, actor } = setup(20, 'open');
+    expect(stairDestination(view, grid, actor, tile(19))).toEqual(tile(19));
+    expect(stairDestination(view, grid, actor, tile(20))).toEqual(tile(20));
+    expect(stairDestination(view, grid, actor, tile(21))).toEqual(tile(21));
+  });
+
   it('lets the session refuse an unseen occupied landing without moving or discovering it', () => {
     const { session, issuer, view, actor, grid } = setup(24, 'open', true);
     const destination = stairDestination(view, grid, actor, tile(23));
