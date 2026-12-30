@@ -489,13 +489,27 @@ SRD 5.2.1.
 | Encounter end sets declared adventure state                                                                                             | `campaign`       | implemented | `onEnd` on the encounter, along declared transitions only.                                                                                                                     |
 | Additional conditions, spell effects and reactions, ammunition, thrown weapon attacks                                                   | `srd-5.2.1`      | unavailable | Phase 6 and 7. Listed in ADR 0035.                                                                                                                                             |
 
+## Difficult terrain (#259)
+
+[SRD 5.2.1](https://media.dndbeyond.com/compendium-images/srd/5.2/SRD_CC_v5.2.1.pdf)
+pp. 14, 179, 181 and 182. Entering a difficult five-foot square spends five more feet of
+movement, including diagonals. The terrain cost adds to crawling and dragging once.
+The campaign authors the affected squares. Checking the whole destination footprint
+once for larger creatures is an implementation choice. This covers authored ground on
+the combat grid. Creature-based terrain, altitude and independent flying modes remain
+separate. Ordinary exploration, forced movement and teleportation use their existing rules.
+
+The client and session use the same cost function on revealed terrain. Automated combatants
+choose routes by movement cost and stop at a legal square within budget. See
+`difficult-terrain.test.ts`, `combat.test.ts`, `map-focus.test.ts` and `board-objects.test.ts`.
+
 ## Planned
 
 | Area                                                                                     | Phase | Notes                                                                                                                                                                                                                                   |
 | ---------------------------------------------------------------------------------------- | ----- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Saving throws, contested checks, checks rolled by participants                           | 3, 6  | Degrees of success only as labelled settings.                                                                                                                                                                                           |
 | Speed limits outside combat (inside a fight, ADR 0035 limits movement per turn)          | 7     | `findPath` already accepts a cost limit.                                                                                                                                                                                                |
-| Difficult terrain, lock-picking and forcing doors, elevation, flying                     | 4, 7  | Door states exist (phase 3); difficult terrain multiplier exists, nothing uses it yet.                                                                                                                                                  |
+| Lock-picking and forcing doors, elevation, flying                     | 4, 7  | Door states exist (phase 3).                                                                                                                                                  |
 | Roll button and manual entry UI                                                          | 3     | Session side implemented; client UI with local play (phase 3 step 3).                                                                                                                                                                   |
 | Physical dice with authoritative results                                                 | 5     | Result chosen by the session; die orientation chosen so the face lands without relabelling.                                                                                                                                             |
 | Effects: damage, healing, saves, conditions, areas, durations, concentration, resources  | 6     | Data-driven, each with provenance.                                                                                                                                                                                                      |

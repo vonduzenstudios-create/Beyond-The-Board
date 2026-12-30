@@ -168,6 +168,14 @@ Tests run with `ANTHROPIC_API_KEY` set to an empty string. No test may call a pa
 Not covered by automated tests yet: three.js scene construction, DOM components, input adapters.
 These are checked by the browser smoke test below.
 
+### Difficult terrain (#259)
+
+GitHub runs route, floor split, projection, miniature drag, rendering and session tests.
+During combat the amber hatch marks follow the tactical grid. Hover a marked square
+to compare the route cost with movement remaining. Check that a detour can save movement
+and that the turn budget survives reconnect. Outside a fight check the same floor with
+free walking. No check requires a GM call.
+
 ## Browser smoke test (desktop)
 
 1. `pnpm dev` and open http://localhost:5173.

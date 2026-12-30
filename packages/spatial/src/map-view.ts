@@ -1,5 +1,6 @@
 import { z } from 'zod';
-import { ROCK_CHAR } from './map-definition';
+import { ROCK_CHAR, CellTupleSchema } from './map-definition';
+import { cellKey } from './cells';
 import { NO_REGION, type EdgeKey, type GridMap, type RegionInfo } from './grid-map';
 import { edgeTouchesRegions } from './visibility';
 
@@ -13,6 +14,7 @@ export const MapViewSchema = z.object({
   width: z.number().int().positive(),
   height: z.number().int().positive(),
   rows: z.array(z.string()),
+  difficultTerrain: z.array(CellTupleSchema).optional(),
   regions: z.array(z.object({ key: z.string().length(1), id: z.string(), name: z.string() })),
   walls: z.array(z.string().regex(/^-?\d+,-?\d+:[es]$/)),
 });
@@ -20,12 +22,16 @@ export type MapView = z.infer<typeof MapViewSchema>;
 
 export function projectMap(map: GridMap, revealedRegions: ReadonlySet<number>): MapView {
   const rows: string[] = [];
+  const difficultTerrain: [number, number][] = [];
   for (let row = 0; row < map.height; row += 1) {
     let line = '';
     for (let col = 0; col < map.width; col += 1) {
       const region = map.cellRegions[row * map.width + col] ?? NO_REGION;
       const info = revealedRegions.has(region) ? map.regions[region] : undefined;
       line += info ? info.key : ROCK_CHAR;
+      // Scan visible floor in row order. Hidden entries cannot affect ordering or presence.
+      if (info && map.difficultTerrain?.has(cellKey({ col: col + map.minCol, row })))
+        difficultTerrain.push([col + map.minCol, row]);
     }
     rows.push(line);
   }
@@ -40,6 +46,7 @@ export function projectMap(map: GridMap, revealedRegions: ReadonlySet<number>): 
     width: map.width,
     height: map.height,
     rows,
+    ...(difficultTerrain.length ? { difficultTerrain } : {}),
     regions,
     walls,
   };
@@ -61,5 +68,12 @@ export function gridMapFromView(view: MapView): GridMap {
     regions,
     walls: new Set(view.walls as EdgeKey[]),
     secretDoors: new Set(),
+    ...(view.difficultTerrain?.length
+      ? {
+          difficultTerrain: new Set(
+            view.difficultTerrain.map(([col, row]) => cellKey({ col, row })),
+          ),
+        }
+      : {}),
   };
 }

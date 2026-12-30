@@ -1,4 +1,4 @@
-import { cellKey, type GridCell } from './cells';
+import { cellKey, type CellKey, type GridCell } from './cells';
 import { ROCK_CHAR, type MapDefinition } from './map-definition';
 
 /** Identifies the edge between two orthogonally adjacent cells: "col,row:e" or "col,row:s". */
@@ -26,6 +26,7 @@ export interface GridMap {
   readonly walls: ReadonlySet<EdgeKey>;
   /** Edges that are secret doors; they are also in `walls` until discovered. */
   readonly secretDoors: ReadonlySet<EdgeKey>;
+  readonly difficultTerrain?: ReadonlySet<CellKey>;
 }
 
 export function edgeKey(a: GridCell, b: GridCell): EdgeKey {
@@ -101,6 +102,14 @@ export function validateMapDefinition(definition: MapDefinition): string[] {
   }
   const charAt = (col: number, row: number): string | undefined =>
     definition.layout[row]?.[col - (definition.minCol ?? 0)];
+  const terrain = new Set<CellKey>();
+  for (const [col, row] of definition.difficultTerrain ?? []) {
+    const id = cellKey({ col, row });
+    const key = charAt(col, row);
+    if (key === undefined || key === ROCK_CHAR || terrain.has(id))
+      problems.push(`invalid or duplicate difficult terrain at ${id}`);
+    terrain.add(id);
+  }
   const retired = new Set<string>();
   for (const [key, cells] of Object.entries(definition.formerFloor ?? {})) {
     if (!definition.regions[key]) problems.push(`unknown former region "${key}"`);
@@ -188,7 +197,19 @@ export function buildGridMap(definition: MapDefinition): GridMap {
       }
     }
   }
-  return { minCol, width, height, cellRegions, regions, walls, secretDoors };
+  const difficultTerrain = new Set(
+    definition.difficultTerrain?.map(([col, row]) => cellKey({ col, row })),
+  );
+  return {
+    minCol,
+    width,
+    height,
+    cellRegions,
+    regions,
+    walls,
+    secretDoors,
+    ...(difficultTerrain.size ? { difficultTerrain } : {}),
+  };
 }
 
 /**

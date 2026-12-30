@@ -7,6 +7,7 @@ import type { ModuleFile, ModuleProblem } from './module';
 const Layer = z.strictObject({
   regions: MapDefinitionSchema.shape.regions,
   edges: MapDefinitionSchema.shape.edges,
+  difficultTerrain: MapDefinitionSchema.shape.difficultTerrain,
   stairs: LocationSchema.shape.stairs,
   patches: z.array(
     z.strictObject({
@@ -59,11 +60,18 @@ function layer(
       layout[row] = line.slice(0, start) + strip + line.slice(start + strip.length);
     }
   const retired = Object.entries(base.formerFloor ?? {}).filter(([key]) => keep(key));
+  const difficultTerrain = [...(overlay.difficultTerrain ?? [])];
+  for (const cell of base.difficultTerrain ?? []) {
+    const key = keyAt(base, cell);
+    if (key === '#') throw Error('Difficult terrain must be on floor.');
+    if (keep(key)) difficultTerrain.push(cell);
+  }
   const map: MapDefinition = {
     minCol,
     layout,
     regions,
     edges: [],
+    ...(difficultTerrain.length ? { difficultTerrain } : {}),
     ...(retired.length ? { formerFloor: Object.fromEntries(retired) } : {}),
   };
   map.edges = base.edges.filter(

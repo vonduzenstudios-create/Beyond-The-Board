@@ -148,6 +148,26 @@ describe('doors on the board', () => {
     expect(view.objectView('oak-door')).toBeInstanceOf(DoorView);
   });
 
+  it('marks difficult squares with the grid even when a pack replaces the floor', () => {
+    const view = board();
+    view.setTerrainVisible(false);
+    view.setGridVisible(true);
+    view.setMap({
+      ...mapView(),
+      difficultTerrain: [
+        [1, 1],
+        [2, 1],
+      ],
+    });
+    const marker = () => view.root.getObjectByName('difficult-terrain');
+    expect(marker()?.visible).toBe(true);
+    view.setGridVisible(false);
+    expect(marker()?.visible).toBe(false);
+    view.setMap(mapView());
+    expect(marker()).toBeUndefined();
+    view.dispose();
+  });
+
   it('keeps the grid shown when a found door or a revealed room rebuilds the walls', () => {
     const view = board();
     view.setGridVisible(true);
