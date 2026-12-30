@@ -87,13 +87,27 @@ and grid map remain the public fallback and the regression baseline.
   pointer lock when possible and canvas motion otherwise. Escape frees the cursor. A plain
   click resumes mouse look and Shift-click picks. The hall and
   the mask are put away, ceilings and roofs come back.
-  The eye moves freely inside the walls and closed doors of the player's map view and around
-  others' squares; entering a new cell submits `MoveCharacter` to it (cell snapped, owner decision
-  for the slice), so the session still decides every step. A refused move brings the eye back to
-  the miniature. Walk steps use immediateOnly so they cannot replace queued actions or run after
-  attention clears. F or Esc with the pointer free returns to the previous table view.
+  The eye predicts movement against the player's map, fixtures and occupied squares. The
+  original slice committed cell moves. Desktop free steps now follow the integration below.
+  F or Esc with the pointer free returns to the previous table view.
 - **Seated controls.** In the desktop world pack, drag, wheel and horizontal right drag adjust
   the local board transform (ADR 0015). Vertical right drag, Shift-drag or Page Up/Down
   pitches the board inside the fixed glass. T switches between seat and overhead. The table
   pitch is cleared during first person and XR, then restored on returning to the desktop table.
   These inputs never submit a session command. The plain board keeps its orbit camera.
+
+### Desktop integration (#120)
+
+The portal and the first-person camera share a single projected scene. Walking uses the
+manifest eye height and the board's map frame. Only the local camera, ceiling cutaway,
+hall mask and the hidden point-of-view figure change on switching. A known door and the
+combat grid retain their projected state. A first-person aim click selects projected
+targets only. A free stop sends a short fixed-point segment, also sent at a crossing
+or after half a second of movement. The cell route remains in use for combat and for a
+connected run of stair treads. Rejection returns the eye to its last confirmed point.
+No move is buffered through reconnect or a ruling.
+
+The default adventure continues to ship its approved pack. Connected play still requests
+only authorized geometry, discards stale replies and clears revoked scenes. Locations
+without a pack retain the procedural tabletop, orbit controls, projected interactions
+and text actions. There is no speculative first-person geometry for those boards.

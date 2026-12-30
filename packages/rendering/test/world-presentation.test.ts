@@ -188,6 +188,23 @@ describe('world pack presentation (ADR 0034)', () => {
     expect(ceiling.visible).toBe(false);
   });
 
+  it('keeps a visible combat grid and the same acknowledged door across both views', () => {
+    const { world, scenes, board } = setup();
+    const current = view({ row: 0, door: 'open' });
+    board.setMap(current.location.map);
+    board.setGridVisible(true);
+    world.sync(current);
+    const door = scenes.get('upstairs')!.getObjectByName('door:front-door')!;
+    for (const walking of [true, false, true]) {
+      world.setWalking(walking);
+      world.update(1);
+      expect(board.gridShown).toBe(true);
+      expect(door.rotation.y).toBeCloseTo(1.5, 5);
+    }
+    world.sync({ ...current, objects: [] });
+    expect(door.visible).toBe(false);
+  });
+
   it('opens a door only when the view says it is open, around its hinge', () => {
     const { world, scenes } = setup();
     const door = scenes.get('upstairs')!.getObjectByName('door:front-door')!;

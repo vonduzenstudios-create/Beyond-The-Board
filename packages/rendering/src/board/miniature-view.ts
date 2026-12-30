@@ -1,3 +1,4 @@
+import { UNITS_PER_CELL } from '@btb/core';
 import type { Figure } from '@btb/content';
 import type { CreatureView } from '@btb/protocol';
 import { footprintCells } from '@btb/rules';
@@ -119,7 +120,11 @@ export class MiniatureView {
     this.waypoints.length = 0;
     this.finalYaw = this.yawFor(final);
     const offset = ((this.size - 1) / 2) * 1.524;
-    for (const cell of path) {
+    // A free step crosses cell edges on a straight line. Visiting the
+    // centre of each traversed cell first would overshoot a fractional stop.
+    const centred = (axis: number) => Number.isInteger(axis / UNITS_PER_CELL - this.size / 2);
+    const gridMove = centred(final.position.x) && centred(final.position.z);
+    for (const cell of gridMove ? path : []) {
       const point = cellCenterMeters(cell);
       this.waypoints.push(
         fitStandingPoint(new Vector3(point.x + offset, 0, point.z + offset), fixtures),

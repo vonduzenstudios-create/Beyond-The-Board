@@ -1,3 +1,4 @@
+import { fitStandingPoint } from '../src/world/walk-fixtures';
 import type { Figure } from '@btb/content';
 import type { CreatureView } from '@btb/protocol';
 import { describe, expect, it } from 'vitest';
@@ -143,4 +144,24 @@ describe('board miniatures and disguises (ADR 0024 R5)', () => {
     expect(mini()!.identity).toBe('|neutral|medium');
     expect(asked).toEqual(['stone-watcher', undefined]);
   });
+});
+
+it('travels straight to a fractional stop without overshooting to the square centre', () => {
+  const { view, figureFor, mini } = board();
+  const actor = { ...disguised, position: { x: 1160, y: 0, z: 900 } };
+  view.syncCreatures([actor], figureFor);
+  const next = { ...actor, position: { ...actor.position, x: 1210 } };
+  view.syncCreatures([next], figureFor);
+  view.playMove('figure', [{ col: 2, row: 1 }], next);
+  view.update(0.04);
+  expect(mini()!.moving).toBe(false);
+  expect(view.creatureFramePosition('figure')!.x).toBeCloseTo(1210 * 0.00254, 6);
+  view.dispose();
+});
+
+it('keeps an exact edge stop next to a fixture without sliding towards its side', () => {
+  const stop = { x: 1.524, z: 1.9 };
+  expect(
+    fitStandingPoint({ ...stop }, [{ x: 2.4, z: 2.6, halfX: 0.1, halfZ: 0.1, radius: 0 }]),
+  ).toEqual(stop);
 });

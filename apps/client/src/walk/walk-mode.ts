@@ -1,17 +1,22 @@
 import { footprintCells } from '@btb/rules';
-import { METERS_PER_CELL, METERS_PER_UNIT } from '@btb/core';
+import { METERS_PER_CELL, METERS_PER_UNIT, type Position } from '@btb/core';
 import type { CreatureView, PlayerView } from '@btb/protocol';
 import { fitStandingPoint, type TabletopScene, type WorldPresentation } from '@btb/rendering';
-import { anchorCellAt, gridMapFromView, type GridCell, type GridMap } from '@btb/spatial';
+import {
+  anchorCellAt,
+  footprintAt,
+  gridMapFromView,
+  type GridCell,
+  type GridMap,
+} from '@btb/spatial';
 import type { UiState } from '@btb/ui';
 import { Color, Euler, Quaternion, Vector3 } from 'three';
 import type { GameClient } from '../net/game-client';
+import { samePosition, walkPosition } from './walk-position';
 import { Walker } from './walker';
 import { stairDestination } from './stair-step';
 
 const LOOK_RADIANS_PER_PIXEL = 0.00356;
-/** Seconds without movement keys before the eye follows the miniature again (a click to move). */
-const FOLLOW_AFTER = 0.35;
 /** Seconds a move may stay unanswered before the eye goes back to where the character stands. */
 const MOVE_TIMEOUT = 2.5;
 
@@ -33,11 +38,6 @@ function typing(target: EventTarget | null): boolean {
   );
 }
 
-const cellOf = (creature: CreatureView): GridCell => ({
-  col: Math.floor((creature.position.x * METERS_PER_UNIT) / METERS_PER_CELL),
-  row: Math.floor((creature.position.z * METERS_PER_UNIT) / METERS_PER_CELL),
-});
-
 /** Prefer the nearest projected doorway in front of the player, in map coordinates. */
 export function facingDoor(objects: PlayerView['objects'], eye: Pick<Walker, 'x' | 'z' | 'yaw'>) {
   let nearest: PlayerView['objects'][number] | undefined;
@@ -58,6 +58,7 @@ export function facingDoor(objects: PlayerView['objects'], eye: Pick<Walker, 'x'
 }
 
 export interface WalkModeDeps {
+  readonly aim?: () => void;
   readonly talk?: (id: string) => void;
   readonly useDoor: (id: string, actor: string) => void;
   readonly cameraReady: () => boolean;
@@ -70,11 +71,8 @@ export interface WalkModeDeps {
 }
 
 /**
- * Walking as your character inside a world pack's place (slice #95): first person at eye height,
- * E opens a nearby door. WASD to move, arrows or mouse to look, F or Esc back to the table. The eye moves freely inside
- * the walls the player's map view shows; whenever it enters a new cell the session is asked to
- * move the character there (MoveCharacter, cell snapped). The session decides: a refused move
- * brings the eye back to where the character stands. Shift-click keeps the ordinary picking controls.
+ * The eye predicts against projected geometry. One short request may await the
+ * host at a time. Exploration stores exact stops, combat uses turn-bound cells.
  */
 export class WalkMode {
   private walking = false;
@@ -90,10 +88,8 @@ export class WalkMode {
     }
     this.crossing = loading;
     this.floor = undefined;
-    this.cancelStep?.();
-    this.pending = undefined;
+    this.resetStep();
     this.clearInput();
-    this.following = false;
   }
 
   private sharing = false;
@@ -103,12 +99,14 @@ export class WalkMode {
   private readonly walker = new Walker();
   private readonly held = new Set<'forward' | 'back' | 'left' | 'right'>();
   private readonly looking = new Set<string>();
-  private following = false;
+  private accepted: Position | undefined;
+  private elapsed = 0;
+  private dirty = false;
+  private returning = 0;
   private run = false;
-  private idle = 0;
   private turnId: number | undefined;
   private cancelStep: (() => void) | undefined;
-  private pending: { cell: GridCell; age: number } | undefined;
+  private pending: { cell: GridCell; age: number; exact?: Position } | undefined;
   private map: { key: string; grid: GridMap } | undefined;
   private characterId: string | undefined;
   private saved:
@@ -124,6 +122,7 @@ export class WalkMode {
   private mouseLook = false;
   private drag: { id: number; x: number; y: number; travel: number; lock: boolean } | undefined;
   private readonly hint: HTMLDivElement;
+  private readonly sight: HTMLDivElement;
 
   constructor(private readonly deps: WalkModeDeps) {
     window.addEventListener('keydown', this.onKeyDown, { capture: true });
@@ -144,21 +143,19 @@ export class WalkMode {
     });
     this.hint = document.createElement('div');
     this.hint.className = 'walk-hint';
-    Object.assign(this.hint.style, {
-      position: 'fixed',
-      left: '18px',
-      bottom: '18px',
-      maxWidth: '520px',
-      padding: '6px 14px',
-      borderRadius: '8px',
-      background: 'rgba(20, 14, 8, 0.78)',
-      color: '#f3e6cf',
-      font: '14px system-ui, sans-serif',
-      pointerEvents: 'none',
-      display: 'none',
-      zIndex: '20',
-    });
-    document.body.append(this.hint);
+    this.hint.hidden = true;
+    this.sight = document.createElement('div');
+    this.sight.className = 'walk-sight';
+    this.sight.hidden = true;
+    document.body.append(this.hint, this.sight);
+  }
+
+  private transition(): void {
+    if (!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)
+      this.deps.canvas.animate?.([{ filter: 'brightness(0.15)' }, { filter: 'brightness(1)' }], {
+        duration: 180,
+        easing: 'ease-out',
+      });
   }
 
   get active(): boolean {
@@ -203,22 +200,17 @@ export class WalkMode {
     this.walking = true;
     this.turnId = view.encounter?.turn?.turnId;
     this.characterId = character.entityId;
-    const at =
-      scene.board.creatureFramePosition(character.entityId) ??
-      new Vector3(
-        character.position.x * METERS_PER_UNIT,
-        0,
-        character.position.z * METERS_PER_UNIT,
-      );
-    this.walker.placeAt(at.x, at.z);
+    this.walker.placeAt(
+      character.position.x * METERS_PER_UNIT,
+      character.position.z * METERS_PER_UNIT,
+    );
     if (character.position.heading !== undefined)
       this.walker.yaw = (-character.position.heading * Math.PI) / 180;
     fitStandingPoint(this.walker, scene.board.walkFixtures);
-    this.following = false;
     camera.fov = 71;
     camera.updateProjectionMatrix();
-    this.pending = undefined;
-    this.idle = FOLLOW_AFTER;
+    this.resetStep();
+    this.accepted = character.position;
     this.deps.onModeChange();
     world.setWalking(true);
     world.sync(view, character.entityId);
@@ -227,15 +219,31 @@ export class WalkMode {
     this.applySky(world);
     // Request capture synchronously while F still carries the browser's user activation.
     if (!view.encounter) this.startMouseLook();
-    this.hint.textContent = `Walking as ${character.name}. E opens or closes. T to talk. Walk through, or choose a destination. WASD to move, Shift to hurry. Mouse look outside combat. Esc frees cursor, click to resume. Drag or arrows to look. Shift-click to select. F to return.`;
+    this.hint.textContent = `Walking as ${character.name}. WASD to walk · Shift to hurry · E for doors · T to talk · Esc frees cursor · F returns to table`;
     this.walkHint = this.hint.textContent;
-    this.hint.style.display = 'block';
+    this.hint.hidden = false;
+    this.sight.hidden = false;
+    this.transition();
   }
 
   exit(): void {
     if (!this.walking) return;
-    this.cancelStep?.();
-    this.pending = undefined;
+    const current = this.deps.ui.view.value;
+    const actor = current?.creatures.find((c) => c.entityId === this.characterId);
+    if (
+      current &&
+      actor &&
+      this.dirty &&
+      !this.pending &&
+      !current.encounter &&
+      !current.attention &&
+      this.accepted &&
+      samePosition(this.accepted, actor.position) &&
+      this.available()
+    ) {
+      this.commitPosition(current, actor, anchorCellAt(actor.position, footprintCells(actor.size)));
+    }
+    this.resetStep();
     this.walking = false;
     this.crossing = false;
     this.sharing = false;
@@ -258,7 +266,9 @@ export class WalkMode {
       scene.scene.background = saved.background as Color;
     }
     this.deps.onModeChange();
-    this.hint.style.display = 'none';
+    this.hint.hidden = true;
+    this.sight.hidden = true;
+    this.transition();
   }
 
   update(dt: number): void {
@@ -267,6 +277,7 @@ export class WalkMode {
     const world = scene.worldPresentation;
     const view = ui.view.value;
     const character = view?.creatures.find((c) => c.entityId === this.characterId);
+    this.sight.hidden = !world || ui.helpOpen.value || typing(document.activeElement);
     if (this.crossing && !world && character) {
       this.clearInput();
       return;
@@ -284,6 +295,7 @@ export class WalkMode {
     world.sync(view, eye?.entityId ?? character.entityId);
     if (this.sharing !== !!eye) {
       this.sharing = !!eye;
+      this.resetStep();
       scene.board.setCreatureHidden(eye?.entityId ?? character.entityId);
       this.hint.textContent = eye
         ? 'Seeing through ' +
@@ -298,9 +310,7 @@ export class WalkMode {
       scene.board.setCreatureHidden(eye?.entityId ?? character.entityId);
       scene.camera.fov = 71;
       scene.camera.updateProjectionMatrix();
-      this.cancelStep?.();
-      this.pending = undefined;
-      this.following = false;
+      this.resetStep();
       this.clearInput();
       this.walker.placeAt(
         character.position.x * METERS_PER_UNIT,
@@ -314,8 +324,7 @@ export class WalkMode {
       (view.encounter && turn?.creatureId !== character.entityId)
     ) {
       this.turnId = turn?.turnId;
-      this.cancelStep?.();
-      this.pending = undefined;
+      this.resetStep();
       this.held.clear();
       this.walker.placeAt(
         character.position.x * METERS_PER_UNIT,
@@ -323,7 +332,7 @@ export class WalkMode {
       );
       fitStandingPoint(this.walker, scene.board.walkFixtures);
     }
-    if (typing(document.activeElement)) this.clearInput();
+    if (typing(document.activeElement) || ui.helpOpen.value) this.clearInput();
     const look = (key: string) => Number(this.looking.has(key));
     this.walker.look(
       (look('arrowleft') - look('arrowright')) * dt * 1.854,
@@ -343,8 +352,7 @@ export class WalkMode {
     }
     if (this.paused) {
       this.held.clear();
-      this.cancelStep?.();
-      this.pending = undefined;
+      this.resetStep();
       this.walker.placeAt(
         character.position.x * METERS_PER_UNIT,
         character.position.z * METERS_PER_UNIT,
@@ -355,106 +363,153 @@ export class WalkMode {
       return;
     }
     const grid = this.gridFor(view);
+    const size = footprintCells(character.size);
+    const standing = anchorCellAt(character.position, size);
+    const confirmed = character.position;
+    const pending = this.pending;
+    if (pending) {
+      pending.age += dt;
+      const answered = pending.exact
+        ? samePosition(pending.exact, confirmed)
+        : pending.cell.col === standing.col && pending.cell.row === standing.row;
+      if (answered) {
+        this.resetStep();
+        this.accepted = confirmed;
+        if (pending.exact || !this.held.size) {
+          this.walker.placeAt(confirmed.x * METERS_PER_UNIT, confirmed.z * METERS_PER_UNIT);
+          fitStandingPoint(this.walker, scene.board.walkFixtures);
+        } else this.dirty = true;
+      } else if (pending.age > MOVE_TIMEOUT) this.refused();
+    }
+    // A door approach, another view or a reconnect can move us even within one square.
+    // Never send an old prediction from the new source position.
+    if (this.accepted && !samePosition(this.accepted, confirmed)) {
+      this.resetStep();
+      this.clearInput();
+      this.walker.placeAt(confirmed.x * METERS_PER_UNIT, confirmed.z * METERS_PER_UNIT);
+      fitStandingPoint(this.walker, scene.board.walkFixtures);
+    }
+    this.accepted = confirmed;
+    if (this.returning) {
+      const target = fitStandingPoint(
+        new Vector3(confirmed.x * METERS_PER_UNIT, 0, confirmed.z * METERS_PER_UNIT),
+        scene.board.walkFixtures,
+      );
+      this.returning = Math.max(0, this.returning - dt);
+      const t = dt / (dt + this.returning);
+      this.walker.placeAt(
+        this.walker.x + (target.x - this.walker.x) * t,
+        this.walker.z + (target.z - this.walker.z) * t,
+      );
+      this.applySky(world);
+      this.placeCamera(world);
+      return;
+    }
     const input = {
-      forward: (this.held.has('forward') ? 1 : 0) - (this.held.has('back') ? 1 : 0),
-      strafe: (this.held.has('right') ? 1 : 0) - (this.held.has('left') ? 1 : 0),
+      forward: Number(this.held.has('forward')) - Number(this.held.has('back')),
+      strafe: Number(this.held.has('right')) - Number(this.held.has('left')),
       run: this.run,
     };
     const moving = input.forward !== 0 || input.strafe !== 0;
-    this.idle = moving ? 0 : this.idle + dt;
-    if (moving) this.following = false;
-    const size = footprintCells(character.size);
-    const standing = anchorCellAt(character.position, size);
-    const rollback = () => {
-      this.cancelStep?.();
-      this.pending = undefined;
-      this.held.clear();
-      this.walker.placeAt(
-        character.position.x * METERS_PER_UNIT,
-        character.position.z * METERS_PER_UNIT,
-      );
-      fitStandingPoint(this.walker, scene.board.walkFixtures);
-    };
-    if (this.pending) {
-      this.pending.age += dt;
-      const answered =
-        this.pending.cell.col === standing.col && this.pending.cell.row === standing.row;
-      if (answered) {
-        this.cancelStep?.();
-        this.pending = undefined;
-      } else if (this.pending.age > MOVE_TIMEOUT) {
-        // Not allowed (or not yet): back to where the character really is.
-        rollback();
-        this.idle = FOLLOW_AFTER;
-      }
-    }
-    // A confirmed step can continue on this frame without a pause at each grid line.
-    if (moving && !this.pending && this.held.size) {
-      // Others' squares are theirs: walk round them (the session would refuse the move anyway).
+    if (moving && !this.pending) {
       const taken = new Set(
         view.creatures
           .filter((c) => c.entityId !== character.entityId)
-          .map((c) => {
-            const cell = cellOf(c);
-            return `${cell.col},${cell.row}`;
-          }),
+          .flatMap((c) =>
+            footprintAt(c.position, footprintCells(c.size)).map(
+              (cell) => cell.col + ',' + cell.row,
+            ),
+          ),
       );
-      this.walker.step(
-        grid,
-        input,
-        dt,
-        (cell) => taken.has(`${cell.col},${cell.row}`),
-        scene.board.walkFixtures,
-      );
-    }
-
-    const offset = (size - 1) / 2;
-    const here = {
-      col: Math.floor(this.walker.x / METERS_PER_CELL - offset),
-      row: Math.floor(this.walker.z / METERS_PER_CELL - offset),
-    };
-    const away = here.col !== standing.col || here.row !== standing.row;
-    if (moving && away && !this.pending) {
       if (
-        Math.max(Math.abs(standing.col - here.col), Math.abs(standing.row - here.row)) > 1 ||
-        (view.encounter && turn?.creatureId !== character.entityId)
+        this.walker.step(
+          grid,
+          input,
+          dt,
+          (cell) => taken.has(cell.col + ',' + cell.row),
+          scene.board.walkFixtures,
+        )
       ) {
-        rollback();
-        return;
+        this.dirty = true;
       }
-      const destination = stairDestination(view, grid, character, here);
-      this.pending = { cell: destination, age: 0 };
-      this.cancelStep = this.deps.client.submitStep(
-        {
-          type: 'MoveCharacter',
-          payload: {
-            characterId: character.entityId,
-            destination,
-            immediateOnly: true,
-            ...(turn ? { turnId: turn.turnId } : {}),
-          },
-        },
-        rollback,
-      );
+      if (this.dirty) this.elapsed += dt;
     }
-    if (!moving && !this.pending && this.idle >= FOLLOW_AFTER) {
-      // Follow an externally moved miniature, but keep a free stop within our own square.
-      if (away) this.following = true;
-      const mini = scene.board.creatureFramePosition(character.entityId);
-      if (mini && this.following) {
-        const k = Math.min(1, dt * 6);
-        if (Math.hypot(mini.x - this.walker.x, mini.z - this.walker.z) <= 0.05) {
-          this.following = away;
-        } else {
-          this.walker.placeAt(
-            this.walker.x + (mini.x - this.walker.x) * k,
-            this.walker.z + (mini.z - this.walker.z) * k,
-          );
-        }
+    if (this.dirty && !this.pending) {
+      const offset = (size - 1) / 2;
+      const here = {
+        col: Math.floor(this.walker.x / METERS_PER_CELL - offset),
+        row: Math.floor(this.walker.z / METERS_PER_CELL - offset),
+      };
+      const away = here.col !== standing.col || here.row !== standing.row;
+      if (
+        away &&
+        (Math.max(Math.abs(standing.col - here.col), Math.abs(standing.row - here.row)) > 1 ||
+          (view.encounter && turn?.creatureId !== character.entityId))
+      ) {
+        this.refused();
+      } else if (away || !moving || this.elapsed >= 0.5 - 1e-9) {
+        const destination = away ? stairDestination(view, grid, character, here) : here;
+        if (view.encounter || destination.col !== here.col || destination.row !== here.row) {
+          // Combat and extended stair runs still use the validated grid route.
+          if (away) {
+            this.dirty = false;
+            this.elapsed = 0;
+            this.pending = { cell: destination, age: 0 };
+            this.cancelStep = this.deps.client.submitStep(
+              {
+                type: 'MoveCharacter',
+                payload: {
+                  characterId: character.entityId,
+                  destination,
+                  immediateOnly: true,
+                  ...(turn ? { turnId: turn.turnId } : {}),
+                },
+              },
+              this.refused,
+            );
+          } else if (!moving) this.refused();
+        } else this.commitPosition(view, character, here);
       }
     }
     this.applySky(world);
     this.placeCamera(world);
+  }
+
+  private resetStep(): void {
+    this.cancelStep?.();
+    this.cancelStep = undefined;
+    this.pending = undefined;
+    this.dirty = false;
+    this.elapsed = 0;
+    this.returning = 0;
+    this.accepted = undefined;
+  }
+
+  private readonly refused = (): void => {
+    this.resetStep();
+    this.held.clear();
+    this.returning = 0.16;
+  };
+
+  private commitPosition(view: PlayerView, actor: CreatureView, cell: GridCell): void {
+    this.dirty = false;
+    this.elapsed = 0;
+    const from = actor.position;
+    const exact = walkPosition(this.walker, cell, footprintCells(actor.size), from.y);
+    if (samePosition(exact, from)) return;
+    this.pending = { cell, age: 0, exact };
+    this.cancelStep = this.deps.client.submitStep(
+      {
+        type: 'StepCharacter',
+        payload: {
+          characterId: actor.entityId,
+          locationId: view.location.id,
+          from,
+          destination: exact,
+        },
+      },
+      this.refused,
+    );
   }
 
   private placeCamera(world: WorldPresentation, eye?: CreatureView): void {
@@ -606,6 +661,7 @@ export class WalkMode {
     if (!this.walking) return;
     if (this.locked) {
       this.deps.cancelPress();
+      if (e.button === 0 && !this.sharing && !this.deps.ui.helpOpen.value) this.deps.aim?.();
       return;
     }
     // Never let entering mouse look also select, attack, or submit a move.

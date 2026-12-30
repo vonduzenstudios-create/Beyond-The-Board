@@ -44,7 +44,7 @@ import {
 import { remainingHitDice, type RollMethod } from '@btb/rules';
 import { computed, effect, signal } from '@preact/signals';
 import { h, render } from 'preact';
-import { Timer, type Vector3 } from 'three';
+import { Ray, Timer, Vector3 } from 'three';
 import { installXrEmulatorIfRequested } from '../dev/xr-emulator';
 import { startLocalGame } from '../local/local-game';
 import { GameClient } from '../net/game-client';
@@ -339,6 +339,14 @@ export async function bootstrap({
   });
   document.addEventListener('visibilitychange', () => glass.skip());
   const walk = new WalkMode({
+    aim: () =>
+      interaction.select(
+        new Ray(
+          scene.camera.getWorldPosition(new Vector3()),
+          scene.camera.getWorldDirection(new Vector3()),
+        ),
+        'aim',
+      ),
     useDoor: (id, actor) => play.useDoor(id, actor),
     talk: (id) => {
       if (
@@ -360,6 +368,8 @@ export async function bootstrap({
     onModeChange: () => {
       pointer.cancelPress();
       glass.skip();
+      ui.tooltip.value = null;
+      scene.board.setObjectHover(null);
       portal.suspend(walk.active);
     },
     cancelPress: pointer.cancelPress,
