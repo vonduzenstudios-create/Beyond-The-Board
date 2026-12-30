@@ -31,7 +31,11 @@ export const LocationSchema = z.object({
       z.strictObject({
         via: ContentIdSchema,
         from: ContentIdSchema,
-        landing: CellTuple,
+        landing: z.tuple([z.number().int(), z.number().int().nonnegative()]),
+        /** When absent, the ordinary second leg on this same map is retained. */
+        toLocationId: ContentIdSchema.optional(),
+        /** A shared hatch or door may guard the return leg on another board. */
+        doorId: ContentIdSchema.optional(),
         label: NonEmptyTextSchema,
       }),
     )

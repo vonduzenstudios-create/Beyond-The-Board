@@ -323,7 +323,14 @@ export const LocationViewSchema = z.object({
     map: MapViewSchema,
     /** Available floor changes, only after both the approach and stairs are visible. */
     stairs: z
-      .array(z.object({ from: ContentIdSchema, via: ContentIdSchema, label: z.string() }))
+      .array(
+        z.object({
+          from: ContentIdSchema,
+          via: ContentIdSchema,
+          label: z.string(),
+          acrossMaps: z.boolean().optional(),
+        }),
+      )
       .optional(),
   }),
   offers: z.array(OfferViewSchema).optional(),

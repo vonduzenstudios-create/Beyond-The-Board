@@ -60,6 +60,15 @@ export const StepCharacterCommandSchema = command(
   }),
 );
 
+/** The host owns both the destination and landing. Only a visible local connector can be named. */
+export const TravelCommandSchema = command(
+  'Travel',
+  z.strictObject({
+    characterId: ContentIdSchema,
+    locationId: ContentIdSchema,
+    via: ContentIdSchema,
+  }),
+);
 export const MoveCharacterCommandSchema = command(
   'MoveCharacter',
   z.object({
@@ -517,6 +526,7 @@ export const CommandSchema = z.discriminatedUnion('type', [
   ChangeCampaignSettingsCommandSchema,
   MoveCharacterCommandSchema,
   StepCharacterCommandSchema,
+  TravelCommandSchema,
   EnterRegionCommandSchema,
   LookAroundCommandSchema,
   DeclareIntentCommandSchema,

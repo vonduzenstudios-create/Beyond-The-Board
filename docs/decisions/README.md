@@ -40,4 +40,4 @@ Full reasoning for D1 to D14 is in `../ARCHITECTURE_REVIEW.md`.
 | [0033](0033-character-choice-per-party-slot.md)                        | Character choice per party slot                          | Accepted. Implemented for slice S3.                         |
 | [0034](0034-world-packs.md)                                            | World packs (private 3D presentation of a location)      | Accepted. Implemented for the slice (#95).                  |
 | [0035](0035-minimal-combat.md)                                         | Minimal combat for the first playable slice              | Accepted. Implemented for slice part S4.                    |
-| [0036](0036-character-focus-and-separate-maps.md)                      | Character focus and separate maps                        | Accepted. Focus implemented, travel planned.                |
+| [0036](0036-character-focus-and-separate-maps.md)                      | Character focus and separate maps                        | Accepted. Focus and travel implemented.                     |

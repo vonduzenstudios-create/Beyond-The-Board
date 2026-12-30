@@ -130,9 +130,13 @@ export function createSessionHost(session: GameSession, options: SessionHostOpti
       }
     }
     const events = batches.flatMap((batch) => batch.events);
+    // Refresh both ends of travel even when no origin or destination event can be shown.
+    const travel = events.some(
+      ({ event }) => event.type === 'CreatureMoved' && !!event.payload.fromLocationId,
+    );
     for (const [connection, deliver] of connections) {
       const visible = eventsVisibleTo(session.world, state, events, connection.playerId);
-      if (visible.length > 0) {
+      if (travel || visible.length > 0) {
         deliver({
           type: 'update',
           events: visible,

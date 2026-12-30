@@ -1,3 +1,4 @@
+import { knownGate } from './handlers/arrival';
 import { offersFor } from './offers';
 import { campFor } from './handlers/rest';
 import { companionFor } from './handlers/familiar';
@@ -54,6 +55,17 @@ import {
   type SessionState,
 } from './state';
 import { requireLocation, requireTemplate, type SessionWorld } from './world';
+
+function occupiedLocations(world: SessionWorld, state: SessionState, player: PlayerRecord) {
+  const playerId = player.playerId;
+  const occupied = new Set<string>();
+  for (const id of player.characterIds) {
+    const creature = state.creatures[id];
+    if (creature?.controlledBy === playerId) occupied.add(creature.locationId);
+  }
+  if (!occupied.size) occupied.add(world.adventure.startLocationId);
+  return occupied;
+}
 
 function summarize(player: PlayerRecord): PlayerSummary {
   return {
@@ -190,8 +202,17 @@ function projectLocation(
 
   const map = partyMapView(world, state, locationId);
   const stairs = location.definition.stairs
-    ?.filter((s) => [s.from, s.via].every((id) => map.regions.some((r) => r.id === id)))
-    .map(({ from, via, label }) => ({ from, via, label }));
+    ?.filter(
+      (s) =>
+        knownGate(world, state, s) &&
+        [s.from, s.via].every((id) => map.regions.some((r) => r.id === id)),
+    )
+    .map(({ from, via, label, toLocationId }) => ({
+      from,
+      via,
+      label,
+      ...(toLocationId ? { acrossMaps: true } : {}),
+    }));
   return {
     location: {
       id: locationId,
@@ -241,12 +262,7 @@ export function projectForPlayer(
 ): PlayerView {
   const player = state.players[playerId];
   if (!player) throw new Error(`Unknown player "${playerId}"`);
-  const occupied = new Set<string>();
-  for (const id of player.characterIds) {
-    const creature = state.creatures[id];
-    if (creature?.controlledBy === playerId) occupied.add(creature.locationId);
-  }
-  if (!occupied.size) occupied.add(world.adventure.startLocationId);
+  const occupied = occupiedLocations(world, state, player);
   const locations = [...occupied].map((id) => projectLocation(world, state, player, id));
   const settings = effectiveSettings(world, state);
   const holders = holdersOf(state, playerId);
@@ -360,7 +376,11 @@ export function projectForPlayer(
         ...(entry.seq !== undefined ? { seq: entry.seq } : {}),
       })),
     transcript: state.transcript
-      .filter((entry) => holders.includes(holderKey(entry.holder)))
+      .filter(
+        (entry) =>
+          holders.includes(holderKey(entry.holder)) &&
+          (entry.item.kind !== 'room' || occupied.has(entry.item.locationId)),
+      )
       .map((entry) => ({
         seq: entry.seq,
         private: entry.holder.kind !== 'party',
@@ -598,19 +618,37 @@ export function projectEventFor(
   playerId: string,
 ): GameEvent | undefined {
   if (!canSee(recorded.audience, playerId, state)) return undefined;
+  const player = state.players[playerId];
+  if (!player) return undefined;
+  const occupied = occupiedLocations(world, state, player);
   const own = recorded.issuer.kind === 'player' && recorded.issuer.playerId === playerId;
   const event = own ? recorded.event : withoutCause(recorded.event);
+  if ('encounterId' in event.payload) {
+    const id = event.payload.encounterId;
+    const encounter = world.adventure.encounters.find((e) => e.id === id);
+    if (encounter && !occupied.has(encounter.locationId)) return undefined;
+  }
   const creatureVisible = (id: string): boolean => {
     const creature = state.creatures[id];
-    return creature !== undefined && isCreatureVisibleToParty(world, state, creature);
+    return (
+      creature !== undefined &&
+      occupied.has(creature.locationId) &&
+      isCreatureVisibleToParty(world, state, creature)
+    );
   };
   switch (event.type) {
     case 'NarrationDelivered': {
       const { adjudicationId, text, holder } = event.payload;
       return { ...event, payload: { adjudicationId, text, holder } };
     }
+    case 'RegionsRevealed':
+    case 'RoomDescribed':
+      return occupied.has(event.payload.locationId) ? event : undefined;
     case 'CreatureMoved': {
+      if (!occupied.has(event.payload.locationId)) return undefined;
       const creature = state.creatures[event.payload.entityId];
+      // A bystander sees the new miniature in the snapshot, never its remote origin.
+      if (event.payload.fromLocationId && creature?.controlledBy !== playerId) return undefined;
       if (creature?.faction === 'party') return event;
       // A creature no longer here (departed) gives nothing away about where it went: fail closed.
       if (!creature) return undefined;
@@ -629,7 +667,11 @@ export function projectEventFor(
       const object = world.adventure.objects.find(
         (candidate) => candidate.id === event.payload.objectId,
       );
-      return object && isObjectVisibleToParty(world, state, object) ? event : undefined;
+      return object &&
+        occupied.has(object.locationId) &&
+        isObjectVisibleToParty(world, state, object)
+        ? event
+        : undefined;
     }
     case 'AdjudicationEnded': {
       // Revisions of things the party cannot see must not leak through a stale notice (ADR 0016

@@ -229,10 +229,21 @@ describe('the play view-model', () => {
     model.travel('unknown');
     model.travel('inn');
     model.travel('street');
-    ui.view.value = { ...ui.view.value!, encounter: {} as NonNullable<PlayerView['encounter']> };
+    const here = ui.view.value!;
+    ui.view.value = {
+      ...here,
+      location: {
+        ...here.location,
+        id: 'yard',
+        stairs: [{ from: 'inn', via: 'street', label: 'Descend', acrossMaps: true }],
+      },
+    };
+    model.travel('street');
+    ui.view.value = { ...ui.view.value, encounter: {} as NonNullable<PlayerView['encounter']> };
     model.travel('street');
     expect(sent).toEqual([
       { type: 'EnterRegion', payload: { characterId: 'hero', regionId: 'street' } },
+      { type: 'Travel', payload: { characterId: 'hero', locationId: 'yard', via: 'street' } },
     ]);
   });
   it('keeps equipment and spell requests editable until the player submits', () => {

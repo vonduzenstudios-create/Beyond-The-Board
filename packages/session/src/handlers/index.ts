@@ -36,7 +36,7 @@ import {
   participate,
 } from './intent';
 import { lookAround } from './look-around';
-import { enterRegion, moveCharacter, stepCharacter } from './move-character';
+import { enterRegion, moveCharacter, stepCharacter, travel } from './move-character';
 import {
   completePresentation,
   deliverNarration,
@@ -56,6 +56,7 @@ const COMMANDS: { readonly [T in CommandType]: CommandDefinition<T> } = {
   ChangeCampaignSettings: changeCampaignSettings,
   MoveCharacter: moveCharacter,
   StepCharacter: stepCharacter,
+  Travel: travel,
   EnterRegion: enterRegion,
   LookAround: lookAround,
   DeclareIntent: declareIntent,

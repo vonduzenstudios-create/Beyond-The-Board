@@ -84,6 +84,8 @@ export const CreatureMovedEventSchema = event(
   z.object({
     entityId: ContentIdSchema,
     locationId: ContentIdSchema,
+    /** Only when arriving by a connection from a different map. */
+    fromLocationId: ContentIdSchema.optional(),
     from: PositionSchema,
     to: PositionSchema,
     /** Anchor cells passed through, ending at the destination, for presentation. */
