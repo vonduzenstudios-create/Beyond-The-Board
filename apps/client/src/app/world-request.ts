@@ -18,7 +18,12 @@ export class WorldRequest {
             view.objects.map((o) => o.id).sort(),
           ])
         : undefined;
-    if (key === this.key) return;
+    if (key === this.key) {
+      // Focus can change with no new geometry or permissions. Carry that
+      // character into the next crossing without invalidating this request.
+      this.previous = view;
+      return;
+    }
     const before = this.previous;
     const expansion = !!(
       view &&
