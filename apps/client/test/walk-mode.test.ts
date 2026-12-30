@@ -1,3 +1,5 @@
+import { walkPosition } from '../src/walk/walk-position';
+import { METERS_PER_UNIT } from '@btb/core';
 import { BoardInteraction } from '../src/interaction/board-interaction';
 import { Ray } from 'three';
 import { WorldRequest } from '../src/app/world-request';
@@ -119,7 +121,9 @@ function table(combat = false, requestPointerLock?: () => Promise<void>) {
     },
   } as unknown as TabletopScene;
   let ready = false;
+  const aim = vi.fn();
   const walk = new WalkMode({
+    aim,
     useDoor: vi.fn(),
     ui,
     client,
@@ -148,11 +152,23 @@ function table(combat = false, requestPointerLock?: () => Promise<void>) {
   hold();
   frames(14);
   expect(sent).toHaveLength(1);
-  expect(sent[0]).toMatchObject({
-    type: 'MoveCharacter',
-    payload: { immediateOnly: true, destination: { col: 2, row: 2 } },
-  });
+  expect(sent[0]).toMatchObject(
+    combat
+      ? {
+          type: 'MoveCharacter',
+          payload: { immediateOnly: true, destination: { col: 2, row: 2 } },
+        }
+      : {
+          type: 'StepCharacter',
+          payload: {
+            locationId: ui.view.value.location.id,
+            from: { x: 900, z: 1500 },
+            destination: { x: 1237, z: 1500, heading: 0 },
+          },
+        },
+  );
   return {
+    aim,
     target,
     cancelPress,
     session,
@@ -249,7 +265,7 @@ it('reserves a mouse-look click without pointer lock support and allows Shift-cl
 it('keeps a free stop inside the approved square, uses arrows for look and restores the lens', () => {
   const t = table();
   t.reply('rejected');
-  t.frames(1);
+  t.frames(5);
   const start = t.scene.camera.position.clone();
   const look = t.scene.camera.quaternion.clone();
   expect(t.scene.camera.fov).toBe(71);
@@ -263,7 +279,11 @@ it('keeps a free stop inside the approved square, uses arrows for look and resto
   t.frames(20);
   expect(t.scene.camera.position.equals(stopped)).toBe(true);
   expect(t.scene.camera.quaternion.angleTo(look)).toBeCloseTo(1.854);
-  expect(t.sent).toHaveLength(1);
+  expect(t.sent).toHaveLength(2);
+  expect(t.sent[1]).toMatchObject({
+    type: 'StepCharacter',
+    payload: { from: { x: 900, z: 1500 }, destination: { x: 975, z: 1500 } },
+  });
   t.walk.exit();
   expect(t.scene.camera.fov).toBe(50);
 });
@@ -295,7 +315,10 @@ it('waits for the confirmed player view before taking another step', () => {
   t.frames(1);
   expect(t.scene.camera.position.x - before).toBeCloseTo(1.9 * 0.05);
   t.frames(19);
-  expect(t.sent[1]).toMatchObject({ payload: { destination: { col: 3, row: 2 } } });
+  expect(t.sent[1]).toMatchObject({
+    type: 'StepCharacter',
+    payload: { from: { x: 1237 }, destination: { x: 1611, z: 1500 } },
+  });
   t.walk.exit();
   t.frames(80);
   expect(t.sent).toHaveLength(2);
@@ -336,6 +359,8 @@ it('moves the sole explorer on a floor click with no preliminary selection', () 
     vi.fn(),
   );
   ui.selectedCreatureId.value = null;
+  interaction.select(new Ray(), 'aim');
+  expect(submit).not.toHaveBeenCalled();
   interaction.select(new Ray());
   expect(submit).toHaveBeenCalledWith({
     type: 'MoveCharacter',
@@ -522,4 +547,69 @@ it('prices a dragged path against the current turn and cancels it if the turn en
     type: 'MoveCharacter',
     payload: { characterId: 'hero-1', destination: floor.cell, turnId: 11, faceTravel: true },
   });
+});
+
+it('keeps fixed-point rounding on the legal side of both negative and positive edges', () => {
+  expect(
+    walkPosition({ x: -0.0001, z: 1.524 - 0.0001, yaw: Math.PI / 2 }, { col: -1, row: 0 }, 1, 7),
+  ).toEqual({ x: -1, y: 7, z: 599, heading: 270 });
+});
+it('commits a short stop before returning to the table and restores the accepted point on entry', () => {
+  const t = table();
+  const predicted = t.scene.camera.position.x;
+  t.reply('rejected');
+  t.frames(1);
+  expect(t.scene.camera.position.x).toBeLessThan(predicted);
+  expect(t.scene.camera.position.x).toBeGreaterThan(t.start);
+  t.frames(4);
+  t.hold();
+  t.frames(2);
+  t.walk.exit();
+  expect(t.sent).toHaveLength(2);
+  expect(t.session.submit(playerIssuer('p1'), t.sent[1]!, 3).outcome).toBe('accepted');
+  t.ui.view.value = t.session.projectFor('p1');
+  t.walk.enter();
+  t.frames(1);
+  expect(t.scene.camera.position.x).toBeCloseTo(975 * METERS_PER_UNIT, 6);
+  t.walk.exit();
+});
+
+it('aims at the crosshair only while the browser has granted capture', () => {
+  const t = table();
+  Object.assign(document, { pointerLockElement: t.target, exitPointerLock: vi.fn() });
+  t.target.dispatchEvent(Object.assign(new Event('pointerdown'), { button: 0 }));
+  expect(t.aim).toHaveBeenCalledOnce();
+  t.walk.exit();
+});
+it('follows an external displacement inside one square without writing an old prediction back', () => {
+  const t = table();
+  t.reply('rejected');
+  t.frames(5);
+  t.hold();
+  t.frames(2);
+  const view = t.ui.view.value!;
+  t.ui.view.value = {
+    ...view,
+    creatures: view.creatures.map((c) =>
+      c.entityId === 'hero-1' ? { ...c, position: { ...c.position, x: 825 } } : c,
+    ),
+  };
+  t.frames(5);
+  expect(t.scene.camera.position.x).toBeCloseTo(825 * METERS_PER_UNIT, 6);
+  t.walk.exit();
+  expect(t.sent).toHaveLength(1);
+});
+
+it('keeps a procedural fallback at the table and releases the old walk on pack loss', () => {
+  const t = table();
+  Object.assign(t.scene, { worldPresentation: undefined });
+  t.frames(1);
+  expect(t.walk.active).toBe(false);
+  expect(t.walk.available()).toBe(false);
+  t.walk.enter();
+  t.hold();
+  t.frames(12);
+  expect(t.walk.active).toBe(false);
+  expect(t.sent).toHaveLength(1);
+  expect(t.scene.camera.fov).toBe(50);
 });

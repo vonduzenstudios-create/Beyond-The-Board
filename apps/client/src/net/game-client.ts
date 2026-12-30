@@ -58,7 +58,7 @@ export class GameClient {
 
   private readonly refusals = new Map<string, () => void>();
   submitStep(
-    command: Extract<CommandInput, { type: 'MoveCharacter' }>,
+    command: Extract<CommandInput, { type: 'MoveCharacter' | 'StepCharacter' }>,
     refused: () => void,
   ): () => void {
     const id = crypto.randomUUID();

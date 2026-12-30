@@ -147,10 +147,10 @@ export class BoardInteraction implements PointerIntentHandlers {
     this.board.setPathPreview(path, path !== null);
   }
 
-  select(ray: Ray): void {
+  select(ray: Ray, source?: PointerSource | 'aim'): void {
     const view = this.ui.view.value;
     const pick = this.pick(ray);
-    if (!view || !pick) return;
+    if (!view || !pick || (source === 'aim' && pick.kind === 'cell')) return;
     this.ui.inspectedCreatureId.value = null;
     if (pick.kind === 'object') {
       if (view.objects.some((object) => object.id === pick.objectId)) {

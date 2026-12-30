@@ -42,6 +42,13 @@ export function HelpPanel({
           Dodge makes you harder to hit. Disengage before leaving melee reach to avoid an
           Opportunity Attack. Help distracts a foe within 5 ft for an ally’s attack.
         </dd>
+        <dt>F · Walk or return to the table</dt>
+        <dd>
+          In a 3D location, move with WASD and hold Shift to hurry. Look with the mouse, drag or
+          arrow keys. E works a door and T starts a conversation. Click with the crosshair to select
+          a target. Escape frees the cursor. Shift-click picks without capturing the mouse. Combat
+          uses the grid.
+        </dd>
         <dt>Click a miniature</dt>
         <dd>
           On your turn, clicking a foe attacks with the selected weapon. Otherwise, inspect what

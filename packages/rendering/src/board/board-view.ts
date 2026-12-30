@@ -493,7 +493,9 @@ export class BoardView {
 
   pick(raycaster: Raycaster): BoardPick | null {
     if (this.portalMask && !raycaster.intersectObject(this.portalMask, false).length) return null;
-    const minis = [...this.minis.values()].map((mini) => mini.pickables);
+    const minis = [...this.minis.values()]
+      .filter((mini) => mini.root.visible)
+      .map((mini) => mini.pickables);
     const creatureHit = raycaster.intersectObjects(minis, true)[0];
     const objectHit = raycaster.intersectObjects(
       [...this.objects.values()].flatMap((entry) => entry.view.pickables),

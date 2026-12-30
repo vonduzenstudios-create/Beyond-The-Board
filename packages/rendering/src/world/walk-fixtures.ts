@@ -66,8 +66,9 @@ export function fitStandingPoint<T extends { x: number; z: number }>(
     point.x = x;
     point.z = z;
   };
-  tryPoint(fromX, fromZ);
-  if (best === 0) return point;
+  // A free step may land exactly on an edge. The strict interior rule is
+  // for replacement candidates only, never displace an already clear point.
+  if (!boxes.some((box) => separate({ x: fromX, z: fromZ }, box, WALK_RADIUS))) return point;
   for (const box of boxes) {
     const pad = box.radius + WALK_RADIUS + 0.02;
     for (const sign of [-1, 1]) {
