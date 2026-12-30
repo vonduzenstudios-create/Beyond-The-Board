@@ -1,3 +1,5 @@
+import type { CampaignSettingOverrides } from '@btb/rules';
+import { campaignEditor, type CampaignEditor } from './campaign';
 import type { ComparisonScenario, GameMasterProfile } from '@btb/content';
 import type { PlayerView } from '@btb/protocol';
 import { computed, signal, type ReadonlySignal, type Signal } from '@preact/signals-core';
@@ -14,6 +16,7 @@ export interface GmSelectionModel {
   readonly scenarioId: Signal<string | undefined>;
   readonly onlyProfile?: string;
   readonly currentId: ReadonlySignal<string | null>;
+  readonly campaign: ReadonlySignal<CampaignEditor | undefined>;
   readonly canChoose: ReadonlySignal<boolean>;
   focus(id: string): void;
   confirm(): void;
@@ -26,6 +29,7 @@ export interface GmSelectionDeps {
   readonly profiles: readonly GameMasterProfile[];
   readonly scenarios: readonly ComparisonScenario[];
   readonly view: ReadonlySignal<PlayerView | undefined>;
+  changeCampaignSettings?(overrides: CampaignSettingOverrides): void;
   selectGameMaster(id: string): void;
 }
 
@@ -39,6 +43,7 @@ export function createGmSelectionModel(deps: GmSelectionDeps): GmSelectionModel 
   const defaultId =
     onlyProfile ?? profiles.find((profile) => profile.isDefault)?.id ?? profiles[0]?.id;
   const focusedId = signal<string | undefined>(defaultId);
+  const focused = computed(() => profiles.find((profile) => profile.id === focusedId.value));
   const forcedOpen = signal(false);
   const currentId = computed(() => deps.view.value?.gameMasterId ?? null);
 
@@ -50,7 +55,17 @@ export function createGmSelectionModel(deps: GmSelectionDeps): GmSelectionModel 
     open: computed(
       () => deps.view.value !== undefined && (currentId.value === null || forcedOpen.value),
     ),
-    focused: computed(() => profiles.find((profile) => profile.id === focusedId.value)),
+    focused,
+    campaign: computed(() => {
+      const profile = focused.value;
+      if (!deps.changeCampaignSettings || profile?.id !== 'aldric') return undefined;
+      if (currentId.value && currentId.value !== profile.id) return undefined;
+      return campaignEditor(
+        () => deps.view.value,
+        profile.defaultCampaignSettings,
+        deps.changeCampaignSettings,
+      );
+    }),
     scenarioId: signal(deps.scenarios[0]?.id),
     currentId,
     canChoose: computed(() => deps.view.value?.you.isHost ?? false),
