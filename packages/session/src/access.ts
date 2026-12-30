@@ -1,3 +1,4 @@
+import { adventureAt } from './world';
 import type { InteractiveObject, Secret } from '@btb/content';
 import {
   edgeKey,
@@ -127,8 +128,8 @@ export function objectCellsNow(
 
 /** The map voices travel through: doors muffle but do not stop a call; walls do. */
 function hearingMap(world: SessionWorld, state: SessionState, locationId: string): GridMap {
-  const doors = world.adventure.objects
-    .filter(
+  const doors = adventureAt(world, locationId)
+    .objects.filter(
       (object) =>
         object.locationId === locationId &&
         object.place.kind === 'door' &&
@@ -201,6 +202,7 @@ export function objectReachProblem(
 ): string | undefined {
   const agent = state.creatures[agentId];
   if (!agent) return `${agentId} is not in play.`;
+  object = adventureAt(world, agent.locationId).objects.find((o) => o.id === object.id) ?? object;
   const control = viaControl ? object.mechanism?.at : undefined;
   const target = control
     ? { locationId: object.locationId, cells: [{ col: control[0], row: control[1] }] }
@@ -249,6 +251,7 @@ export function lookingProblem(
     const reach = objectReachProblem(world, state, actorId, object);
     return reach ? `${what}. ${reach}` : undefined;
   }
+  secret = adventureAt(world, actor.locationId).secrets.find((s) => s.id === secret.id) ?? secret;
   if (secret.locationId !== actor.locationId) return `${secret.name} is elsewhere.`;
   const regions = new Set(regionIdsOf(world, actor));
   if (secret.discoverableFrom.some((id) => regions.has(id))) return undefined;

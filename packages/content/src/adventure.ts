@@ -25,6 +25,10 @@ export const LocationSchema = z.object({
   id: ContentIdSchema,
   name: NonEmptyTextSchema,
   map: MapDefinitionSchema,
+  /** Existing scenery can be shared by two independently projected floors. */
+  worldPackId: ContentIdSchema.optional(),
+  /** Once only, reassign the original floor cells and room history on old saves. */
+  splitFrom: ContentIdSchema.optional(),
   /** A short connector between floors. Each landing is reached by ordinary validated movement. */
   stairs: z
     .array(
@@ -36,6 +40,8 @@ export const LocationSchema = z.object({
         toLocationId: ContentIdSchema.optional(),
         /** A shared hatch or door may guard the return leg on another board. */
         doorId: ContentIdSchema.optional(),
+        /** Position on this side when the gate is authored on the far board. */
+        gateEdge: z.tuple([CellTuple, CellTuple]).optional(),
         label: NonEmptyTextSchema,
       }),
     )

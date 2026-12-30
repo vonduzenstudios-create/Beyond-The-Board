@@ -178,10 +178,23 @@ function recover(dir: string, options: StoreOptions): OpenResult {
   }
   removeSuperseded(dir, snapshotPos);
   const journalPos = snapshotPos + read.entries.length;
+  // Never replay new street moves as old underground coordinates, even if
+  // the machine crashes before the next periodic snapshot.
+  if (restored.separatedMaps) {
+    if (journalPos !== snapshotPos) writeEmptySegment(dir, journalPos);
+    writeSnapshot(dir, sessionId, journalPos, session);
+    removeSuperseded(dir, journalPos);
+  }
   return {
     ok: true,
     session,
-    store: openStore(dir, sessionId, snapshotPos, journalPos, options),
+    store: openStore(
+      dir,
+      sessionId,
+      restored.separatedMaps ? journalPos : snapshotPos,
+      journalPos,
+      options,
+    ),
     recovered: { entries: read.entries.length, tornBytes: read.tornBytes },
   };
 }

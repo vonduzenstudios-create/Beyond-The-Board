@@ -1,3 +1,4 @@
+import { adventureAt } from './world';
 import type { InteractiveObject } from '@btb/content';
 import { footprintCells, objectBlocksPassage } from '@btb/rules';
 import {
@@ -52,12 +53,13 @@ function doorEdge(object: InteractiveObject): EdgeKey | undefined {
  */
 export function currentMap(world: SessionWorld, state: SessionState, locationId: string): GridMap {
   const { map } = requireLocation(world, locationId);
-  const objects = world.adventure.objects.filter((object) => object.locationId === locationId);
+  const local = adventureAt(world, locationId);
+  const objects = local.objects.filter((object) => object.locationId === locationId);
   const stateOf = (object: InteractiveObject) => state.objects[object.id]?.state ?? object.state;
   const open: EdgeKey[] = [];
   const closed: EdgeKey[] = [];
   const accessible = new Set<string>();
-  for (const secret of world.adventure.secrets) {
+  for (const secret of local.secrets) {
     if (secret.locationId !== locationId || !secret.between) continue;
     if (!partyKnowsSecret(state, secret.id)) continue;
     const door = objects.find((object) => object.concealedBy === secret.id);

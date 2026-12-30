@@ -25,7 +25,7 @@ import { Walker } from '../src/walk/walker';
 
 const content = loadBundledContent();
 const world = createWorld(content, 'ratcatcher');
-const grid = world.locations.get('copper-hen')!.map;
+const grid = world.locations.get('copper-hen-below')!.map;
 const below = WorldPackManifestSchema.parse(pack).scenes.find((s) => s.id === 'below')!;
 const fixtures = mapFixtures(below, new Set(below.regions));
 const at = (col: number, row: number) => ({ col, row });
@@ -76,13 +76,26 @@ describe('Copper Hen exterior', () => {
     expect(queue.filter((c) => regionIndexAt(map, c) === street).length).toBe(
       map.cellRegions.filter((i) => i === street).length,
     );
-    for (const tile of ['-5,29', '-14,40', '-14,44', '-20,13', '18,24', '5,44', '21,55'])
+    for (const tile of [
+      '10,18',
+      '6,11',
+      '22,6',
+      '-5,29',
+      '-14,40',
+      '-14,44',
+      '-20,13',
+      '18,24',
+      '5,44',
+      '21,55',
+    ])
       expect(seen.has(tile), tile).toBe(true);
-    for (const tile of [at(-15, 40), at(-12, 26), at(10, 18), at(-28, 29)])
+    for (const tile of [at(-15, 40), at(-12, 26), at(15, 10), at(-28, 29)])
       expect(isFloor(map, tile)).toBe(false);
+    expect(canStep(map, at(19, 4), at(19, 5))).toBe(false);
+    expect(canStep(map, at(24, 8), at(24, 9))).toBe(false);
     expect(canStep(map, at(1, 24), at(0, 24))).toBe(true);
     expect(canStep(map, at(12, 24), at(13, 24))).toBe(true);
-    expect(findPath(map, at(7, 29), at(10, 18))).toBeNull();
+    expect(findPath(map, at(7, 29), at(10, 18))).not.toBeNull();
   });
 
   it('walks west of the old edge, saves there and returns via the west crossing', () => {
@@ -103,6 +116,7 @@ describe('Copper Hen exterior', () => {
       expect(anchorCellAt(session.getState().creatures.hero!.position, 1)).toEqual(destination);
     };
     move(7, 29);
+    move(10, 18);
     move(-5, 29);
     move(-14, 44);
     const restored = restoreSession(createSaveFile(session), content);
@@ -158,6 +172,7 @@ describe('Below the Copper Hen', () => {
 
   it('rescues only saves on retired cells, avoiding occupied neighbours', () => {
     const save = createSaveFile(play());
+    save.state.creatures.hero!.locationId = 'copper-hen-below';
     save.state.creatures.hero!.position = positionForAnchor(at(8, 15), 1);
     const restored = restoreSession(save, content);
     if (!restored.ok) throw Error(restored.problems.join(', '));
@@ -166,5 +181,67 @@ describe('Below the Copper Hen', () => {
     expect(anchorCellAt(save.state.creatures.hero!.position, 1)).toEqual(at(8, 15));
     save.state.creatures.hero!.position = positionForAnchor(at(6, 15), 1);
     expect(restoreSession(save, content).ok).toBe(false);
+  });
+});
+
+describe('Reopening a game after separating the two floors', () => {
+  it.each([true, false])(
+    'converts old positions, control, escort and knowledge once, below %s',
+    (down) => {
+      const save = createSaveFile(play());
+      const { state } = save;
+      const surface = 'copper-hen',
+        lower = 'copper-hen-below';
+      delete state.separatedMaps;
+      for (const c of Object.values(state.creatures)) c.locationId = surface;
+      state.creatures.hero!.position = positionForAnchor(down ? at(10, 18) : at(7, 29), 1);
+      state.creatures.hilda!.position = positionForAnchor(down ? at(9, 18) : at(8, 29), 1);
+      state.creatures.hilda!.escortedBy = 'hero';
+      state.objects['cellar-hatch']!.state = 'open';
+      const party = state.knowledge.party!;
+      party.revealedRegions[surface]!.push('cellar-stairs', 'cask-cellar');
+      party.describedRooms[surface + '/cask-cellar'] = { 'cellar-hatch': 'open' };
+      party.describedLines[surface + '/cask-cellar'] = [1];
+      state.presence[surface + '/cask-cellar'] = 3;
+      const restored = restoreSession(save, content);
+      if (!restored.ok) throw Error(restored.problems.join(', '));
+      const after = restored.session.getState();
+      expect(after.players).toEqual(state.players);
+      expect(after.objects).toEqual(state.objects);
+      expect(after.creatures.hero).toEqual({
+        ...state.creatures.hero,
+        locationId: down ? lower : surface,
+      });
+      expect(after.creatures.hilda).toEqual({
+        ...state.creatures.hilda,
+        locationId: down ? lower : surface,
+      });
+      expect(after.knowledge.party!.describedRooms[lower + '/cask-cellar']).toEqual({
+        'cellar-hatch': 'open',
+      });
+      expect(after.knowledge.party!.describedLines[lower + '/cask-cellar']).toEqual([1]);
+      expect(after.presence[lower + '/cask-cellar']).toBe(3);
+      expect(after.knowledge.party!.revealedRegions[lower]).toContain('cask-cellar');
+      expect(after.knowledge.party!.revealedRegions[surface]).not.toContain('cask-cellar');
+      if (down)
+        expect(restored.session.projectFor('p').location.stairs?.map((s) => s.via)).toContain(
+          'cellar-ascent',
+        );
+      const saved = createSaveFile(restored.session);
+      const again = restoreSession(saved, content);
+      if (!again.ok) throw Error(again.problems.join(', '));
+      expect(again.session.getState()).toEqual(after);
+    },
+  );
+  it('retains a new street stop directly over the old landing and shows only the street', () => {
+    const save = createSaveFile(play());
+    save.state.creatures.hero!.position = positionForAnchor(at(10, 18), 1);
+    const restored = restoreSession(save, content);
+    if (!restored.ok) throw Error(restored.problems.join(', '));
+    const view = restored.session.projectFor('p');
+    expect(view.location.id).toBe('copper-hen');
+    expect(view.location.map.regions.map((r) => r.id)).not.toContain('cask-cellar');
+    expect(view.objects.map((o) => o.id)).not.toContain('yard-slab');
+    expect(view.location.stairs?.some((s) => s.via === 'yard-descent')).toBeFalsy();
   });
 });

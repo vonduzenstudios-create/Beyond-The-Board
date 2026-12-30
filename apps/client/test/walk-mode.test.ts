@@ -350,6 +350,7 @@ it('discards delayed loads on location changes, discovery and reconnect', () => 
   const first = requests.begin(a, 'live')!;
   expect(requests.begin(a, 'live')).toBeUndefined();
   const other = requests.begin(b, 'live')!;
+  expect(other.crossing).toBe(true);
   expect(first.current()).toBe(false);
   const back = requests.begin(a, 'live')!;
   expect(other.current()).toBe(false);
@@ -364,6 +365,11 @@ it('discards delayed loads on location changes, discovery and reconnect', () => 
   expect(requests.begin(a, undefined)?.load).toBe(false);
   expect(changed.current()).toBe(false);
   expect(requests.begin(a, 'new')?.load).toBe(true);
+  expect(requests.begin(b, 'changed-token')?.crossing).toBe(false);
+  expect(
+    requests.begin({ ...a, you: { ...a.you, characterIds: ['someone-else'] } }, 'changed-token')
+      ?.crossing,
+  ).toBe(false);
 });
 
 it('binds a walk step to its turn and drops the prediction on turn change', () => {

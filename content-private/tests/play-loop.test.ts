@@ -42,10 +42,19 @@ describe('Unscripted desktop actions', () => {
     await s.act('I open the cellar hatch.', 'interact', ['cellar-hatch']);
     s.walk([10, 22]);
     expect(s.state.creatures.hero!.position.z).toBe(18.5 * 600);
+    for (const id of ['hero', 'hilda'])
+      expect(s.state.creatures[id]!.locationId).toBe('copper-hen-below');
+    await s.act('I close the cellar hatch.', 'interact', ['cellar-hatch']);
+    expect(s.state.objects['cellar-hatch']?.state).toBe('closed');
+    expect(s.t.move(10, 21).outcome).toBe('rejected');
+    await s.act('I open the cellar hatch.', 'interact', ['cellar-hatch']);
+    expect(s.state.objects['cellar-hatch']?.state).toBe('open');
     expect(s.state.creatures.hilda?.escortedBy).toBe('hero');
     expect(s.state.encounter).toBeNull();
     s.walk([10, 21]);
     expect(s.state.creatures.hero!.position.z).toBe(23.5 * 600);
+    for (const id of ['hero', 'hilda'])
+      expect(s.state.creatures[id]!.locationId).toBe('copper-hen');
     await s.act('I open the street door.', 'interact', ['front-door']);
     s.walk([7, 29], [10, 22]);
     expect(s.state.creatures.hero!.position.z).toBe(18.5 * 600);

@@ -475,6 +475,8 @@ export const SessionStateSchema = z.object({
   offers: z.array(OfferRecordSchema).optional(),
   /** Knowledge per holder: `party` and `character:<id>` (audit F8). */
   knowledge: z.record(z.string(), KnowledgeRecordSchema),
+  /** Location splits already applied to this snapshot. Overlapping coordinates are now unambiguous. */
+  separatedMaps: z.array(ContentIdSchema).optional(),
   /** Presence revision per `locationId/regionId`, bumped when a creature enters or leaves. */
   presence: z.record(z.string(), z.number().int().nonnegative()),
   /** Who has the GM's attention; null in free exploration (ADR 0016 section 2). */

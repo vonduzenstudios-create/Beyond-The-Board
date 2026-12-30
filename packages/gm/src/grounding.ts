@@ -1,3 +1,4 @@
+import { adventureAt } from '@btb/session';
 import type { InteractiveObject } from '@btb/content';
 import { isCombatQuestion } from '@btb/core';
 import type { GameEvent, Holder } from '@btb/protocol';
@@ -139,8 +140,8 @@ export function groundingProblem(
   // and a word that also names something the party can see ("board", "gold") names that instead.
   const unheard = withoutKnownText(world, state, record.actorId, prose, audience, outcomes);
   const seenWords = new Set(
-    world.adventure.objects
-      .filter(
+    adventureAt(world, actor.locationId)
+      .objects.filter(
         (object) =>
           object.locationId === actor.locationId &&
           !objectConcealed(world, state, object) &&
@@ -149,7 +150,7 @@ export function groundingProblem(
       .flatMap(wordsFor),
   );
 
-  for (const object of world.adventure.objects) {
+  for (const object of adventureAt(world, actor.locationId).objects) {
     if (object.locationId !== actor.locationId) continue;
     const words = wordsFor(object);
     if (words.length === 0) continue;

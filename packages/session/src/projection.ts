@@ -1,3 +1,4 @@
+import { adventureAt } from './world';
 import { knownGate } from './handlers/arrival';
 import { offersFor } from './offers';
 import { campFor } from './handlers/rest';
@@ -173,8 +174,8 @@ function projectLocation(
     const carrier = state.objects[id]?.carriedBy;
     return carrier ? state.creatures[carrier] : undefined;
   };
-  const objects: ObjectView[] = world.adventure.objects
-    .filter((object) => {
+  const objects: ObjectView[] = adventureAt(world, locationId)
+    .objects.filter((object) => {
       const carrier = carrierOf(object.id);
       if (carrier) {
         return (
@@ -204,7 +205,7 @@ function projectLocation(
   const stairs = location.definition.stairs
     ?.filter(
       (s) =>
-        knownGate(world, state, s) &&
+        knownGate(world, state, s, locationId) &&
         [s.from, s.via].every((id) => map.regions.some((r) => r.id === id)),
     )
     .map(({ from, via, label, toLocationId }) => ({
@@ -664,14 +665,14 @@ export function projectEventFor(
     case 'TemporaryEffectChanged':
       return creatureVisible(event.payload.entityId) ? event : undefined;
     case 'ObjectStateChanged': {
-      const object = world.adventure.objects.find(
-        (candidate) => candidate.id === event.payload.objectId,
-      );
-      return object &&
-        occupied.has(object.locationId) &&
-        isObjectVisibleToParty(world, state, object)
-        ? event
-        : undefined;
+      for (const locationId of occupied) {
+        const object = adventureAt(world, locationId).objects.find(
+          (o) => o.id === event.payload.objectId,
+        );
+        if (object?.locationId === locationId && isObjectVisibleToParty(world, state, object))
+          return { ...event, payload: { ...event.payload, locationId } };
+      }
+      return undefined;
     }
     case 'AdjudicationEnded': {
       // Revisions of things the party cannot see must not leak through a stale notice (ADR 0016

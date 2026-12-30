@@ -1,3 +1,4 @@
+import { adventureAt } from './world';
 import type { InteractiveObject, Room } from '@btb/content';
 import type { ObjectState } from '@btb/rules';
 import { edgeKey, NO_REGION, regionIndexAt, type EdgeKey, type GridCell } from '@btb/spatial';
@@ -49,7 +50,7 @@ function describedObjects(
   locationId: string,
   regionId: string,
 ): InteractiveObject[] {
-  return world.adventure.objects.filter(
+  return adventureAt(world, locationId).objects.filter(
     (object) =>
       object.locationId === locationId &&
       Object.keys(object.stateDescriptions).length > 0 &&
@@ -130,8 +131,8 @@ function exitsOf(
   if (here < 0) return [];
   const known = revealedRegionIndices(world, state, locationId);
   const doors = new Set<EdgeKey>(
-    world.adventure.objects
-      .filter((object) => object.locationId === locationId && object.place.kind === 'door')
+    adventureAt(world, locationId)
+      .objects.filter((object) => object.locationId === locationId && object.place.kind === 'door')
       .map((object) =>
         edgeOf((object.place as Extract<InteractiveObject['place'], { kind: 'door' }>).between),
       ),

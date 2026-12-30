@@ -288,3 +288,53 @@ describe('the private content root (ADR 0024 §6)', () => {
     );
   });
 });
+
+describe('geometry-only floor plans', () => {
+  function split(col = 8) {
+    const files = moduleFiles(
+      adventureData({
+        placements: [
+          {
+            entityId: 'hero-1',
+            templateId: 'hero',
+            locationId: 'cave',
+            cell: [1, 1],
+            faction: 'party',
+          },
+          {
+            entityId: 'goblin',
+            templateId: 'brute',
+            locationId: 'cave',
+            cell: [8, 2],
+            faction: 'hostile',
+          },
+        ],
+      }),
+    );
+    files.push({
+      path: 'adventures/test/locations/cave.floors.json',
+      data: {
+        source: 'cave',
+        id: 'lower',
+        name: 'Lower',
+        surfaceKeys: 'A',
+        surface: { regions: {}, patches: [{ col, row: 2, rows: ['A'] }] },
+        lower: { regions: {}, patches: [] },
+      },
+    });
+    return { ...rawContent(), adventures: files };
+  }
+  it('keeps occupants and objects on their original floor without changing author input', () => {
+    const raw = split();
+    const before = JSON.stringify(raw);
+    const game = bundle(raw).adventures.get('test-dungeon')!;
+    expect(game.locations.map((l) => l.map.layout[2]![8])).toEqual(['A', 'C']);
+    expect(game.placements.map((p) => p.locationId)).toEqual(['cave', 'lower']);
+    expect(game.objects.map((o) => o.locationId)).toEqual(['lower', 'lower']);
+    expect(game.secrets.map((s) => s.locationId)).toEqual(['lower', 'cave']);
+    expect(JSON.stringify(raw)).toBe(before);
+  });
+  it.each([1, 15])('rejects a patch over an existing floor or outside the map at %i', (col) => {
+    expect(problems(split(col)).join(' ')).toContain('unused space');
+  });
+});

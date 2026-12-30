@@ -1,3 +1,4 @@
+import { separateFloors } from './separate-floors';
 import {
   buildGridMap,
   footprintAt,
@@ -215,7 +216,9 @@ export function loadContent(raw: RawContent): ContentLoadResult {
   for (const entry of assembled) {
     const id = (entry.data as { id?: unknown }).id;
     const adventure = typeof id === 'string' ? adventures.get(id) : undefined;
-    if (!adventure || entry.handouts.length === 0) continue;
+    if (!adventure) continue;
+    for (const plan of entry.floorPlans ?? []) separateFloors(adventure, plan, problems);
+    if (!entry.handouts.length) continue;
     handouts.set(adventure.id, checkHandouts(adventure, entry.handouts, problems));
   }
   const items = parseAll(raw.items ?? [], ItemDefinitionSchema, problems);
@@ -451,6 +454,12 @@ function checkAdventure(
   for (const location of adventure.locations) {
     const map = maps.get(location.id);
     if (!map) continue;
+    if (
+      location.splitFrom &&
+      (!locations.has(location.splitFrom) || location.splitFrom === location.id)
+    ) {
+      problems.push({ path, message: 'A split map needs a different existing source location.' });
+    }
     const routes = new Set<string>();
     for (const stair of location.stairs ?? []) {
       const {
@@ -484,6 +493,29 @@ function checkAdventure(
             'Each stair approach must identify one route. Only specify a target location for a different map.',
         });
       routes.add(key);
+      if (stair.gateEdge) {
+        const door = adventure.objects.find((o) => o.id === doorId);
+        const edge = stair.gateEdge;
+        const same = (a: number[], b: number[]) => a[0] === b[0] && a[1] === b[1];
+        const boundary = location.map.edges?.find((e) =>
+          e.between.every((c) => edge.some((p) => same(p, c))),
+        );
+        const regions = edge.map(
+          ([x, y]) => location.map.regions[location.map.layout[y]?.[x - map.minCol] ?? '']?.id,
+        );
+        if (
+          !door ||
+          door.locationId !== toLocationId ||
+          !boundary ||
+          boundary.kind !== (door.concealedBy ? 'secret-door' : 'doorway') ||
+          !regions.includes(from) ||
+          !regions.includes(via)
+        )
+          problems.push({
+            path,
+            message: 'A mirrored door must join the two stair regions on a matching local edge.',
+          });
+      }
       if (
         doorId &&
         (!toLocationId ||

@@ -1,3 +1,4 @@
+import { adventureAt } from '../world';
 import type { LocationDefinition } from '@btb/content';
 import { footprintCells, objectBlocksPassage } from '@btb/rules';
 import {
@@ -31,9 +32,14 @@ import { accept, reject, type HandlerOutcome, type PendingEvent } from './types'
 type Flight = NonNullable<LocationDefinition['stairs']>[number];
 
 /** A route marked by a concealed object cannot even be named until the object is known. */
-export function knownGate(world: SessionWorld, state: SessionState, route: Flight) {
+export function knownGate(
+  world: SessionWorld,
+  state: SessionState,
+  route: Flight,
+  locationId: string,
+) {
   if (!route.doorId) return true;
-  const door = world.adventure.objects.find((o) => o.id === route.doorId);
+  const door = adventureAt(world, locationId).objects.find((o) => o.id === route.doorId);
   return !!door && isObjectVisibleToParty(world, state, door);
 }
 
@@ -47,7 +53,7 @@ export function arrive(
 ): HandlerOutcome {
   const actor = state.creatures[leaderId]!;
   const target = route.toLocationId;
-  if (!target || !world.locations.has(target) || !knownGate(world, state, route))
+  if (!target || !world.locations.has(target) || !knownGate(world, state, route, actor.locationId))
     return reject('not-visible', 'You do not know a way there.');
   if (state.encounter) return reject('not-now', 'Finish the encounter before travelling.');
   if (route.doorId) {
@@ -74,10 +80,39 @@ export function arrive(
   }
   const events: PendingEvent[] = [];
   const reached: GridCell[] = [];
-  const neighbours = NEIGHBOR_OFFSETS.map(([dc, dr]) => ({ col: col + dc, row: row + dr })).filter(
-    (cell) =>
-      canStep(map, landing, cell) && regionIndexAt(map, cell) === regionIndexAt(map, landing),
-  );
+  // Leave a route for the group even at a one-cell-wide exit. Extend only
+  // through clear steps in the landing room, never through another occupant.
+  const neighbours: GridCell[] = [];
+  const visited = new Set([cellKey(landing)]);
+  let frontier = [landing];
+  for (let ring = 0; ring < companions.length && frontier.length; ring++) {
+    const next: GridCell[] = [];
+    for (const from of frontier)
+      for (const [dc, dr] of NEIGHBOR_OFFSETS) {
+        const cell = { col: from.col + dc, row: from.row + dr };
+        const key = cellKey(cell);
+        if (
+          visited.has(key) ||
+          occupied.has(key) ||
+          !canStep(map, from, cell) ||
+          regionIndexAt(map, cell) !== regionIndexAt(map, landing)
+        )
+          continue;
+        visited.add(key);
+        next.push(cell);
+      }
+    // At equal distance prefer an orthogonal, then a lateral square.
+    const distance = (c: GridCell) => Math.abs(c.col - col) + Math.abs(c.row - row);
+    next.sort(
+      (a, b) =>
+        distance(a) - distance(b) ||
+        Math.abs(a.row - row) - Math.abs(b.row - row) ||
+        a.col - b.col ||
+        b.row - a.row,
+    );
+    neighbours.push(...next);
+    frontier = next;
+  }
   const sizeOf = (c: CreatureRecord) => footprintCells(requireTemplate(world, c.templateId).size);
   const entrance = anchorCellAt(actor.position, sizeOf(actor));
   for (const creature of party) {

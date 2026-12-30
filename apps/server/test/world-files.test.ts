@@ -21,13 +21,20 @@ async function serve(worldsRoot: string | undefined): Promise<string> {
     worldsRoot,
     (origin) => origin === 'https://allowed.example',
     (token, locationId) =>
-      locationId === 'inn' && ['guest', 'host'].includes(token)
+      locationId === 'loft' && token === 'upstairs'
         ? {
-            location: 'inn',
-            regions: new Set(token === 'host' ? ['room', 'vault'] : ['room']),
-            objects: new Set(token === 'host' ? ['panel'] : []),
+            location: locationId,
+            packId: 'inn',
+            regions: new Set(['room']),
+            objects: new Set<string>(),
           }
-        : undefined,
+        : locationId === 'inn' && ['guest', 'host'].includes(token)
+          ? {
+              location: 'inn',
+              regions: new Set(token === 'host' ? ['room', 'vault'] : ['room']),
+              objects: new Set(token === 'host' ? ['panel'] : []),
+            }
+          : undefined,
   );
   const server: Server = createServer((request, response) => {
     if (!handler(request, response)) response.writeHead(426).end();
@@ -146,4 +153,19 @@ describe('world pack files (ADR 0034)', () => {
     const base = await serve(undefined);
     expect((await fetch(`${base}/world/inn/world.json`)).status).toBe(404);
   });
+});
+
+it('uses shared scenery only for the requested authorized region and keeps the board identity', async () => {
+  const base = await serve(worlds());
+  const request = (path: string, token = 'upstairs') =>
+    fetch(base + '/world/' + path, { headers: { authorization: 'Bearer ' + token } });
+  const response = await request('loft/world.json');
+  expect(response.status).toBe(200);
+  const body = await response.text();
+  expect(JSON.parse(body)).toMatchObject({ locationId: 'loft' });
+  expect(body).not.toMatch(/Secret|vault|panel|part-[12]/i);
+  expect((await request('loft/part-0.glb')).status).toBe(200);
+  expect((await request('loft/part-1.glb')).status).toBe(404);
+  expect((await request('inn/world.json')).status).toBe(404);
+  expect((await request('loft/world.json', 'host')).status).toBe(404);
 });

@@ -1,3 +1,4 @@
+import { adventureAt } from '@btb/session';
 import { offerRequest } from '@btb/session';
 import { offerPrice, type OfferView } from '@btb/protocol';
 import { formatCost } from '@btb/rules';
@@ -675,7 +676,9 @@ export function narrationContext(
         creature.faction === 'party' ||
         inRoom(regionIdsOf(world, creature))),
   );
-  const visibleObjects = world.adventure.objects.filter(
+  const visibleObjects = (
+    actor ? adventureAt(world, actor.locationId) : world.adventure
+  ).objects.filter(
     (object) =>
       object.locationId === actor?.locationId &&
       isObjectVisibleToParty(world, state, object) &&

@@ -6,6 +6,7 @@ import { join } from 'node:path';
 
 interface Access {
   location: string;
+  packId?: string;
   regions: ReadonlySet<string>;
   objects: ReadonlySet<string>;
 }
@@ -23,7 +24,8 @@ function projectPack(dir: string, access: Access) {
   const pack = WorldPackManifestSchema.parse(
     JSON.parse(readFileSync(join(dir, 'world.json'), 'utf8')),
   );
-  if (pack.locationId !== access.location || pack.hall.file !== 'hall.glb') return;
+  if (pack.locationId !== (access.packId ?? access.location) || pack.hall.file !== 'hall.glb')
+    return;
   const chunks = Chunks.parse(JSON.parse(readFileSync(join(dir, 'delivery.json'), 'utf8')));
   if (new Set(chunks.map((c) => c.file)).size !== chunks.length) return;
   const objects: typeof pack.objects = {};
@@ -70,7 +72,7 @@ function projectPack(dir: string, access: Access) {
       },
     ];
   });
-  return scenes.length ? { ...pack, scenes, objects } : undefined;
+  return scenes.length ? { ...pack, locationId: access.location, scenes, objects } : undefined;
 }
 
 /** World packs are served at /world/<location id>/<file> (ADR 0034). */
@@ -116,7 +118,7 @@ export function worldFileHandler(
     const access = token ? authorize(token, locationId) : undefined;
     const dir =
       worldsRoot && access?.location === locationId
-        ? join(worldsRoot, locationId, 'pack')
+        ? join(worldsRoot, access.packId ?? locationId, 'pack')
         : undefined;
     let pack;
     try {

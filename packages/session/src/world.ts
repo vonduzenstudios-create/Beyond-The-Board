@@ -67,3 +67,39 @@ export function findGameMaster(
 ): GameMasterProfile | undefined {
   return gameMasterId === null ? undefined : world.content.gameMasters.get(gameMasterId);
 }
+
+const gateViews = new WeakMap<SessionWorld, Map<string, Adventure>>();
+
+/** A shared gate has one identity, revision, concealment and state. Only its
+ * geometry and the approach that can discover it change with the board.
+ * Keep carried objects in the list, regardless of where they were authored. */
+export function adventureAt(world: SessionWorld, locationId: string): Adventure {
+  const { adventure } = world;
+  const routes = world.locations.get(locationId)?.definition.stairs;
+  if (!routes?.some((s) => s.gateEdge)) return adventure;
+  const local = gateViews.get(world) ?? new Map<string, Adventure>();
+  const cached = local.get(locationId);
+  if (cached) return cached;
+  const objects = adventure.objects.map((object) => {
+    const route = routes.find((s) => s.gateEdge && s.doorId === object.id);
+    if (!route?.gateEdge || object.place.kind !== 'door') return object;
+    return { ...object, locationId, place: { ...object.place, between: route.gateEdge } };
+  });
+  const secrets = adventure.secrets.map((secret) => {
+    const route = routes.find(
+      (s) => s.gateEdge && objects.some((o) => o.id === s.doorId && o.concealedBy === secret.id),
+    );
+    if (!route?.gateEdge) return secret;
+    return {
+      ...secret,
+      locationId,
+      between: route.gateEdge,
+      discoverableFrom: [route.from],
+      revealsRegions: [route.via],
+    };
+  });
+  const view = { ...adventure, objects, secrets };
+  local.set(locationId, view);
+  gateViews.set(world, local);
+  return view;
+}
