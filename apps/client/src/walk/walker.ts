@@ -8,8 +8,8 @@ export interface WalkInput {
   readonly run: boolean;
 }
 
-const WALK_SPEED = 2.414;
-const RUN_SPEED = 4.24;
+const WALK_SPEED = 1.9;
+const RUN_SPEED = 3.4;
 const MAX_PITCH = 1.46;
 const HALF = CELL / 2;
 // Keep the centre just inside its legal square even at an exact grid boundary.

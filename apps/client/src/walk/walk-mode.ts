@@ -7,6 +7,7 @@ import type { UiState } from '@btb/ui';
 import { Color, Euler, Quaternion, Vector3 } from 'three';
 import type { GameClient } from '../net/game-client';
 import { Walker } from './walker';
+import { stairDestination } from './stair-step';
 
 const LOOK_RADIANS_PER_PIXEL = 0.00356;
 /** Seconds without movement keys before the eye follows the miniature again (a click to move). */
@@ -364,7 +365,6 @@ export class WalkMode {
     };
     const away = here.col !== standing.col || here.row !== standing.row;
     if (moving && away && !this.pending) {
-      this.pending = { cell: here, age: 0 };
       if (
         Math.max(Math.abs(standing.col - here.col), Math.abs(standing.row - here.row)) > 1 ||
         (view.encounter && turn?.creatureId !== character.entityId)
@@ -372,12 +372,14 @@ export class WalkMode {
         rollback();
         return;
       }
+      const destination = stairDestination(view, grid, character, here);
+      this.pending = { cell: destination, age: 0 };
       this.cancelStep = this.deps.client.submitStep(
         {
           type: 'MoveCharacter',
           payload: {
             characterId: character.entityId,
-            destination: here,
+            destination,
             immediateOnly: true,
             ...(turn ? { turnId: turn.turnId } : {}),
           },

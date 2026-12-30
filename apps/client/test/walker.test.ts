@@ -27,6 +27,16 @@ const centre = (col: number, row: number): [number, number] => [
 const east = { forward: 0, strafe: 1, run: false };
 
 describe('Walker', () => {
+  it.each([15, 30, 60, 120])('walks 1.9 m or hurries 3.4 m in one second at %i fps', (fps) => {
+    for (const run of [false, true]) {
+      const w = new Walker();
+      w.placeAt(...centre(0, 1));
+      const start = w.x;
+      for (let i = 0; i < fps; i++) w.step(map, { ...east, run }, 1 / fps);
+      expect(w.x - start).toBeCloseTo(run ? 3.4 : 1.9, 6);
+    }
+  });
+
   it.each([15, 30, 60, 120])('glides round a glancing corner without clipping at %i fps', (fps) => {
     const w = new Walker();
     const x = 3 * METERS_PER_CELL,
@@ -54,7 +64,7 @@ describe('Walker', () => {
   it('walks east through the doorway into the next room', () => {
     const walker = new Walker();
     walker.placeAt(...centre(1, 1));
-    for (let i = 0; i < 60; i += 1) walker.step(map, east, 0.05);
+    for (let i = 0; i < 70; i += 1) walker.step(map, east, 0.05);
     expect(walker.cell).toEqual({ col: 5, row: 1 });
   });
 

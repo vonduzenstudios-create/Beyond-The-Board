@@ -24,7 +24,7 @@ describe('Published inn aisle', () => {
           eye.placeAt(origin + offset, middle + side * 3.7);
           let previous = eye.cell;
           const rows = new Set<number>();
-          for (let n = 0; n < 3.7 * fps; n++) {
+          for (let n = 0; n < 4.65 * fps; n++) {
             eye.step(map, { ...north, forward: side }, 1 / fps, undefined, boxes);
             const { col, row } = eye.cell;
             if (col !== previous.col || row !== previous.row) {
@@ -70,7 +70,7 @@ describe('Published inn aisle', () => {
     eye.placeAt(origin - 1.424, middle + 3.7);
     for (let i = 0; i < 10; i++) eye.step(map, { ...north, forward: -1 }, 0.1, undefined, boxes);
     expect(eye.z - middle).toBeCloseTo(4.184 - 0.008 - WALK_RADIUS);
-    for (let i = 0; i < 10; i++)
+    for (let i = 0; i < 13; i++)
       eye.step(map, { ...north, forward: -1, strafe: -1 }, 0.1, undefined, boxes);
     expect(eye.x - origin).toBeLessThan(-2.95);
     expect(eye.cell.row).toBe(28);

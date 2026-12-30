@@ -8,6 +8,25 @@ const assets = import.meta.glob<string>(
   { eager: true, query: '?url', import: 'default' },
 );
 export const publishedLocation = manifest.locationId;
+
+/** Register the visible treads of this published model in map coordinates.
+ * Each run ends at the first cell of the connector, never the far landing. */
+const stairRuns = [
+  [
+    { col: 10, row: 23 },
+    { col: 10, row: 22 },
+  ],
+  [
+    { col: 10, row: 19 },
+    { col: 10, row: 20 },
+    { col: 10, row: 21 },
+  ],
+] as const;
+
+export function publishedStairRuns(adventureId: string, locationId: string) {
+  return adventureId === 'ratcatcher' && locationId === publishedLocation ? stairRuns : [];
+}
+
 export function publishedAsset(file: string): string {
   const url = assets['../../../../content-private/worlds/copper-hen/pack/' + file];
   if (!url) throw new Error('Unknown published world asset');

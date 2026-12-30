@@ -257,7 +257,7 @@ it('keeps a free stop inside the approved square, uses arrows for look and resto
   t.frames(2);
   t.target.dispatchEvent(Object.assign(new Event('keyup'), { key: 'd' }));
   const stopped = t.scene.camera.position.clone();
-  expect(stopped.x - start.x).toBeCloseTo(2.414 * 0.1);
+  expect(stopped.x - start.x).toBeCloseTo(1.9 * 0.1);
   vi.spyOn(t.scene.board, 'creatureFramePosition').mockImplementation(() => start.clone());
   t.target.dispatchEvent(Object.assign(new Event('keydown'), { key: 'ArrowRight' }));
   t.frames(20);
@@ -293,7 +293,7 @@ it('waits for the confirmed player view before taking another step', () => {
   t.ui.view.value = t.session.projectFor('p1');
   const before = t.scene.camera.position.x;
   t.frames(1);
-  expect(t.scene.camera.position.x - before).toBeCloseTo(2.414 * 0.05);
+  expect(t.scene.camera.position.x - before).toBeCloseTo(1.9 * 0.05);
   t.frames(19);
   expect(t.sent[1]).toMatchObject({ payload: { destination: { col: 3, row: 2 } } });
   t.walk.exit();
