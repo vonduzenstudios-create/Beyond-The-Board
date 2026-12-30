@@ -42,8 +42,24 @@ Tamsin, and adventures that do not opt in must play exactly as before.
 
 ## Consequences
 
-- The GM reads whichever template the slot has (checks, context); no GM prompt changes for
-  adventures without options. C5c (richer GM character awareness) stays on hold.
+- Aldric reads the chosen character’s build for checks and advice (C5c, #67).
 - Only the controlling player chooses; with several players, each chooses their own slot. The
   host may still choose the GM before others have chosen, which fixes their current choice.
 - Not done: choosing during play, level-up, mixing levels within a party by rule, portraits.
+
+## Level 5 eligibility and integration (#68)
+
+The future Traditions demo will offer the four level 5 templates `demo-fighter`,
+`demo-rogue`, `demo-cleric` and `demo-wizard`. The adventure will specify its default
+and list the other eligible templates on the slot. No unpublished adventure content
+is needed for this decision. The Old Crypt keeps Wren. The earlier level 3 slice
+exception and the fixed playtest with Tamsin remain unchanged.
+
+The development-only Training Yard in `tools/fixtures/character-choice` exercises
+all four choices and a second slot with a narrower list. Run
+`pnpm exec vitest run apps/server/test/character-choices.test.ts` for the WebSocket,
+reconnect, saved-game and rejection checks. The fixture stays out of the player catalog.
+
+The host starts a game with the adventure ID alone. A malformed new-game message with
+an inline selection is rejected before the server can set aside a running game. Once
+connected, each player chooses for their own slot through the existing command.

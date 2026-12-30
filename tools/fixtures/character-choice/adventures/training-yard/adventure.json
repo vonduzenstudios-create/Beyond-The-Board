@@ -1,0 +1,43 @@
+{
+  "schemaVersion": 2,
+  "id": "training-yard",
+  "title": "Training Yard",
+  "summary": "A practice yard for checking how players choose their characters.",
+  "provenance": "homebrew",
+  "startLocationId": "yard",
+  "locations": [
+    {
+      "id": "yard",
+      "name": "Training Yard",
+      "map": {
+        "layout": ["#######", "#AAAAA#", "#AAAAA#", "#AAAAA#", "#######"],
+        "regions": { "A": { "id": "court", "name": "Practice Court" } }
+      }
+    }
+  ],
+  "placements": [
+    {
+      "entityId": "trainee",
+      "templateId": "demo-fighter",
+      "characterOptions": ["demo-rogue", "demo-cleric", "demo-wizard"],
+      "locationId": "yard",
+      "cell": [2, 2],
+      "faction": "party"
+    },
+    {
+      "entityId": "partner",
+      "templateId": "demo-cleric",
+      "characterOptions": ["demo-wizard"],
+      "locationId": "yard",
+      "cell": [4, 2],
+      "faction": "party"
+    }
+  ],
+  "rooms": [
+    {
+      "locationId": "yard",
+      "regionId": "court",
+      "description": "Chalk lines divide a level court. A row of wooden practice posts stands along the far wall."
+    }
+  ]
+}

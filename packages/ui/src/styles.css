@@ -1443,12 +1443,29 @@ summary:focus-visible {
     500 clamp(1.65rem, 3vw, 2.3rem)/1.15 Georgia,
     serif;
 }
+.character-choice__slots {
+  overflow: auto;
+}
+.character-choice__slots h2 {
+  margin: 1rem 1.4rem 0;
+  color: #fff2d8;
+  font:
+    500 1.25rem/1.15 Georgia,
+    serif;
+}
 .character-choice__list {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(172px, 1fr));
   gap: 0.75rem;
   padding: 1rem 1.4rem 1.4rem;
-  overflow: auto;
+}
+@media (min-width: 981px) {
+  .character-choice__list:has(> li:nth-child(2):last-child) {
+    max-width: 540px;
+  }
+  .character-choice__list:has(> li:nth-child(3):last-child) {
+    max-width: 790px;
+  }
 }
 .character-choice__list .gm-card {
   height: 100%;

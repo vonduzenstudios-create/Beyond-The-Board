@@ -2,6 +2,7 @@ import type { PlayerView } from '@btb/protocol';
 import { signal } from '@preact/signals-core';
 import { describe, expect, it } from 'vitest';
 import { createCharacterChoiceModel } from '../src/view-models/character-choice';
+import { characterPortrait, chosenName } from '../src/components/CharacterChoiceScreen';
 
 function setup(choices: PlayerView['characterChoices']) {
   // Only the fields the model reads.
@@ -23,6 +24,28 @@ describe('character choice view model (slice S3)', () => {
 
   it('is closed when the adventure offers no choice', () => {
     expect(setup([]).model.open.value).toBe(false);
+  });
+
+  it('recognizes the same four people at levels 3 and 5 and leaves unknown art empty', () => {
+    for (const [role, portrait] of Object.entries({
+      fighter: 'nora',
+      rogue: 'finn',
+      cleric: 'ava',
+      wizard: 'eli',
+    })) {
+      expect(characterPortrait('demo-' + role)).toBe(portrait);
+      expect(characterPortrait('demo-' + role + '-3')).toBe(portrait);
+    }
+    expect(characterPortrait('unknown')).toBeUndefined();
+  });
+
+  it('confirms every controlled slot using the server’s current choices', () => {
+    const { model, view } = setup([choice]);
+    expect(chosenName(model)).toBe('Name of a');
+    view.value = {
+      characterChoices: [choice, { ...choice, characterId: 'partner', templateId: 'b' }],
+    } as PlayerView;
+    expect(chosenName(model)).toBe('Name of a & Name of b');
   });
 
   it('lists the options in words, falling back to the id', () => {

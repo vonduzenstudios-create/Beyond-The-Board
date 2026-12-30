@@ -21,9 +21,10 @@ export type ClientMessage = z.infer<typeof ClientMessageSchema>;
 export const ControlMessageSchema = z.discriminatedUnion('type', [
   /**
    * Set the current session aside and start afresh: the adventure picked from the server's list
-   * (ADR 0024, R7), or the current one again.
+   * (ADR 0024, R7), or the current one again. Never silently drop an inline character
+   * selection and archive a game. ChooseCharacter belongs to the new session (ADR 0033).
    */
-  z.object({ type: z.literal('new-game'), adventureId: ContentIdSchema.optional() }),
+  z.strictObject({ type: z.literal('new-game'), adventureId: ContentIdSchema.optional() }),
   /** Use another of the server's configured GM models for the next GM calls. */
   z.object({
     type: z.literal('select-gm-model'),
