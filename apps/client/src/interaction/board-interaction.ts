@@ -30,6 +30,9 @@ import { stairDestination } from '../walk/stair-step';
 export class BoardInteraction implements PointerIntentHandlers {
   private readonly raycaster = new Raycaster();
   private map: GridMap | undefined;
+  private drag?:
+    | { id: string; board: string; session: string; x: number; z: number; turn: number | undefined }
+    | undefined;
   private mapKey = '';
   private pointer = { x: 0, y: 0 };
 
@@ -40,10 +43,81 @@ export class BoardInteraction implements PointerIntentHandlers {
     /** Toggles an object as a target of the action being written (the play model's chips). */
     private readonly toggleTarget: (objectId: string) => void,
     private readonly attackFoe?: (targetId: string) => void,
+    private readonly canDrag: () => boolean = () => true,
   ) {
-    window.addEventListener('pointermove', (event) => {
-      this.pointer = { x: event.clientX, y: event.clientY };
-    });
+    window.addEventListener(
+      'pointermove',
+      (event) => {
+        this.pointer = { x: event.clientX, y: event.clientY };
+      },
+      true,
+    );
+  }
+
+  beginDrag(ray: Ray): boolean {
+    const view = this.ui.view.value;
+    if (!view || view.attention || !this.canDrag()) return false;
+    const pick = this.pick(ray);
+    if (pick?.kind !== 'creature') return false;
+    const actor = view.creatures.find(
+      (c) => c.entityId === pick.entityId && c.controlledBy === view.you.playerId,
+    );
+    if (!actor || actor.down || !view.you.characterIds.includes(actor.entityId)) return false;
+    if (
+      view.encounter &&
+      (view.encounter.turn?.creatureId !== actor.entityId || view.encounter.roll)
+    )
+      return false;
+    if (view.you.characterIds[0] !== actor.entityId) this.client.focusCharacter(actor.entityId);
+    this.setSelected(actor.entityId);
+    this.drag = {
+      id: actor.entityId,
+      board: view.location.id,
+      session: view.sessionId,
+      x: actor.position.x,
+      z: actor.position.z,
+      turn: view.encounter?.turn?.turnId,
+    };
+    return true;
+  }
+
+  cancelDrag(): void {
+    this.drag = undefined;
+    this.board.setHover(null, true);
+    this.board.setPathPreview(null, true);
+  }
+
+  drop(ray: Ray): void {
+    const drag = this.drag;
+    this.cancelDrag();
+    const view = this.ui.view.value;
+    if (
+      !drag ||
+      !view ||
+      !this.canDrag() ||
+      view.attention ||
+      view.sessionId !== drag.session ||
+      view.location.id !== drag.board ||
+      view.encounter?.turn?.turnId !== drag.turn
+    )
+      return;
+    const actor = this.selectedCreature(view);
+    if (
+      !actor ||
+      actor.entityId !== drag.id ||
+      actor.position.x !== drag.x ||
+      actor.position.z !== drag.z
+    )
+      return;
+    const pick = this.pick(ray);
+    if (pick?.kind !== 'cell' || !pick.cell) return;
+    const destination = stairDestination(view, this.mapFor(view), actor, pick.cell);
+    if (!this.previewPath(view, actor, destination)) {
+      this.ui.notify('Choose an unoccupied space within reach.');
+      return;
+    }
+    // The actual figure never leaves its acknowledged position during a preview.
+    this.submitMove(view, actor, destination);
   }
 
   hover(ray: Ray, source: PointerSource): void {
@@ -62,7 +136,7 @@ export class BoardInteraction implements PointerIntentHandlers {
       this.board.setPathPreview(null, true);
       return;
     }
-    const cell = pick.kind === 'cell' ? pick.cell : pick.cell;
+    const cell = pick.cell;
     if (!cell) return;
     const path = this.previewPath(
       view,
@@ -77,6 +151,7 @@ export class BoardInteraction implements PointerIntentHandlers {
     const view = this.ui.view.value;
     const pick = this.pick(ray);
     if (!view || !pick) return;
+    this.ui.inspectedCreatureId.value = null;
     if (pick.kind === 'object') {
       if (view.objects.some((object) => object.id === pick.objectId)) {
         this.toggleTarget(pick.objectId);
@@ -93,15 +168,15 @@ export class BoardInteraction implements PointerIntentHandlers {
         this.attackFoe(foe.creatureId);
         return;
       }
-      if (creature?.controlledBy === view.you.playerId) {
+      if (!creature) return;
+      if (creature.controlledBy === view.you.playerId) {
         if (view.you.characterIds.length > 1) this.client.focusCharacter(creature.entityId);
         this.setSelected(creature.entityId);
+        this.ui.inspectedCreatureId.value = creature.entityId;
         return;
       }
-      if (creature && !this.ui.selectedCreatureId.value) {
-        this.ui.notify(`${creature.name} is not yours to move.`);
-        return;
-      }
+      this.ui.inspectedCreatureId.value = creature.entityId;
+      return;
     }
     const selected = this.selectedCreature(view);
     const cell = pick.cell;
@@ -125,11 +200,18 @@ export class BoardInteraction implements PointerIntentHandlers {
       this.board.setPathPreview(null, true);
       return;
     }
+    this.submitMove(view, selected, stairDestination(view, this.mapFor(view), selected, cell));
+  }
+
+  private submitMove(view: PlayerView, selected: CreatureView, destination: GridCell): void {
+    const turn = view.encounter?.turn;
+    this.ui.inspectedCreatureId.value = null;
     this.client.submit({
       type: 'MoveCharacter',
       payload: {
         characterId: selected.entityId,
-        destination: stairDestination(view, this.mapFor(view), selected, cell),
+        destination,
+        faceTravel: true,
         ...(turn?.creatureId === selected.entityId ? { turnId: turn.turnId } : {}),
       },
     });
@@ -137,6 +219,9 @@ export class BoardInteraction implements PointerIntentHandlers {
   }
 
   cancel(): void {
+    this.drag = undefined;
+    this.ui.inspectedCreatureId.value = null;
+    this.ui.tooltip.value = null;
     this.setSelected(null);
     this.board.setHover(null, true);
     this.board.setPathPreview(null, true);
@@ -177,7 +262,8 @@ export class BoardInteraction implements PointerIntentHandlers {
     destination: GridCell,
   ): GridCell[] | null {
     const map = this.mapFor(view);
-    if (!isFloor(map, destination)) return null;
+    if (view.attention || mover.down || view.encounter?.roll || !isFloor(map, destination))
+      return null;
     const size = footprintCells(mover.size);
     // As the session does: a creature that is down can be passed but not stopped on.
     const { impassable, noStopping } = occupancyFor(
@@ -201,7 +287,9 @@ export class BoardInteraction implements PointerIntentHandlers {
     const turn = view.encounter?.turn;
     if (
       view.encounter &&
-      (turn?.creatureId !== mover.entityId || path.costFeet > turn.movementLeftFeet)
+      (turn?.creatureId !== mover.entityId ||
+        turn.paralyzed ||
+        path.costFeet * (turn.movementCostFactor ?? (turn.prone ? 2 : 1)) > turn.movementLeftFeet)
     ) {
       return null;
     }
@@ -234,7 +322,10 @@ export class BoardInteraction implements PointerIntentHandlers {
       return;
     }
     const creature = view.creatures.find((c) => c.entityId === pick.entityId);
-    if (!creature) return;
+    if (!creature) {
+      this.ui.tooltip.value = null;
+      return;
+    }
     const owner =
       creature.controlledBy === view.you.playerId
         ? ' (yours)'
@@ -242,7 +333,9 @@ export class BoardInteraction implements PointerIntentHandlers {
           ? ' (hostile)'
           : '';
     this.ui.tooltip.value = {
-      text: `${creature.name}${owner}`,
+      text: [creature.name + owner, creature.down ? 'Down' : creature.attitude, ...creature.effects]
+        .filter(Boolean)
+        .join(' · '),
       x: this.pointer.x,
       y: this.pointer.y,
     };

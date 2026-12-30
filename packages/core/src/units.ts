@@ -23,6 +23,8 @@ export const PositionSchema = z.object({
   x: z.number().int(),
   y: z.number().int(),
   z: z.number().int(),
+  /** Degrees clockwise from map north. Presentation only. */
+  heading: z.number().int().min(0).max(359).optional(),
 });
 /** A point in a location, in position units. y is elevation above the location's floor datum. */
 export type Position = z.infer<typeof PositionSchema>;

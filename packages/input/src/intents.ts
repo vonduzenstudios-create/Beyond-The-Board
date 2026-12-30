@@ -11,6 +11,10 @@ export interface PointerIntentHandlers {
   readonly hover: (ray: Ray, source: PointerSource) => void;
   /** A deliberate select (click, trigger). */
   readonly select: (ray: Ray, source: PointerSource) => void;
+  /** Reserve a primary drag, leaving all other gestures with the camera. */
+  readonly beginDrag?: (ray: Ray) => boolean;
+  readonly drop?: (ray: Ray) => void;
+  readonly cancelDrag?: () => void;
   /** Cancel the current selection or action. */
   readonly cancel: () => void;
 }

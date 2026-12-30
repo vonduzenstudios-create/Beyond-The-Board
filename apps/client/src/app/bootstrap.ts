@@ -280,6 +280,7 @@ export async function bootstrap({
       else play.toggleTarget(objectId);
     },
     (targetId) => play.attackFoe(targetId),
+    (): boolean => !walk.active && cameraReady() && !ui.helpOpen.value,
   );
   const pointer = new DesktopPointer(canvas, scene.camera, interaction);
   // Your turn in a fight selects your character, so a click on the board moves it.
@@ -357,6 +358,7 @@ export async function bootstrap({
     client,
     canvas,
     onModeChange: () => {
+      pointer.cancelPress();
       glass.skip();
       portal.suspend(walk.active);
     },
@@ -574,7 +576,10 @@ export async function bootstrap({
       if (!scene.worldPresentation) applyBoardIntent(scene.board, intent);
     },
     toggle: (intent) => (intent === 'grid' ? toggleGrid() : togglePerf()),
-    cancel: () => interaction.cancel(),
+    cancel: () => {
+      pointer.cancelPress();
+      interaction.cancel();
+    },
   });
 
   // The grid is contextual: shown while a character is selected, during a fight, or when
@@ -616,6 +621,7 @@ export async function bootstrap({
     },
   });
   client.onUpdate((update) => {
+    if (update.snapshot || update.view.attention) pointer.cancelPress();
     if (update.focusChanged) {
       walk.changeBoard(update.view.you.characterIds[0], !!serverUrl && !scene.worldPresentation);
       pointer.cancelPress();

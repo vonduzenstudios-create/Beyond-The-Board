@@ -339,7 +339,7 @@ it('moves the sole explorer on a floor click with no preliminary selection', () 
   interaction.select(new Ray());
   expect(submit).toHaveBeenCalledWith({
     type: 'MoveCharacter',
-    payload: { characterId: 'hero-1', destination },
+    payload: { characterId: 'hero-1', destination, faceTravel: true },
   });
 });
 it('discards delayed loads on location changes, discovery and reconnect', () => {
@@ -474,4 +474,52 @@ it('clears predicted steps and held input for the whole ruling, including presen
   t.frames(14);
   expect(t.sent).toHaveLength(2);
   t.walk.exit();
+});
+
+it('prices a dragged path against the current turn and cancels it if the turn ends', () => {
+  const { ui } = table(true);
+  const turn = ui.view.value!.encounter!.turn!;
+  turn.movementLeftFeet = 5;
+  turn.movementCostFactor = 2;
+  const submit = vi.fn();
+  const hero = { kind: 'creature', entityId: 'hero-1' };
+  const floor = { kind: 'cell', cell: { col: 2, row: 2 } };
+  let piece = true;
+  const board = {
+    pick: () => (piece ? hero : floor),
+    setHover: vi.fn(),
+    setObjectHover: vi.fn(),
+    setSelected: vi.fn(),
+    setPathPreview: vi.fn(),
+  };
+  const interaction = new BoardInteraction(
+    board as unknown as TabletopScene['board'],
+    ui,
+    { submit } as unknown as GameClient,
+    vi.fn(),
+  );
+  const ray = new Ray();
+  expect(interaction.beginDrag(ray)).toBe(true);
+  piece = false;
+  interaction.hover(ray, 'mouse');
+  expect(board.setPathPreview).toHaveBeenLastCalledWith(null, false);
+  interaction.drop(ray);
+  expect(submit).not.toHaveBeenCalled();
+  turn.movementLeftFeet = 10;
+  piece = true;
+  expect(interaction.beginDrag(ray)).toBe(true);
+  piece = false;
+  interaction.hover(ray, 'mouse');
+  expect(board.setPathPreview).toHaveBeenLastCalledWith([floor.cell], true);
+  turn.turnId++;
+  interaction.drop(ray);
+  expect(submit).not.toHaveBeenCalled();
+  piece = true;
+  expect(interaction.beginDrag(ray)).toBe(true);
+  piece = false;
+  interaction.drop(ray);
+  expect(submit).toHaveBeenCalledWith({
+    type: 'MoveCharacter',
+    payload: { characterId: 'hero-1', destination: floor.cell, turnId: 11, faceTravel: true },
+  });
 });

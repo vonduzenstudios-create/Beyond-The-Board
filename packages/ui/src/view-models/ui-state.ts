@@ -49,6 +49,7 @@ export interface UiState {
   readonly perf: Signal<PerfStats | undefined>;
   readonly xrStatus: Signal<XrStatus>;
   readonly xrInputs: Signal<readonly XrInputSummary[]>;
+  readonly inspectedCreatureId: Signal<string | null>;
   readonly selectedCreatureId: Signal<string | null>;
   readonly tooltip: Signal<{
     readonly text: string;
@@ -83,6 +84,7 @@ export function createUiState(): UiState {
     perf: signal(undefined),
     xrStatus: signal('checking'),
     xrInputs: signal([]),
+    inspectedCreatureId: signal(null),
     selectedCreatureId: signal(null),
     tooltip: signal(null),
     notices,

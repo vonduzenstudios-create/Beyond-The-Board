@@ -211,6 +211,8 @@ export class WalkMode {
         character.position.z * METERS_PER_UNIT,
       );
     this.walker.placeAt(at.x, at.z);
+    if (character.position.heading !== undefined)
+      this.walker.yaw = (-character.position.heading * Math.PI) / 180;
     fitStandingPoint(this.walker, scene.board.walkFixtures);
     this.following = false;
     camera.fov = 71;
