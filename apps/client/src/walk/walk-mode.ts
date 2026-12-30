@@ -79,6 +79,7 @@ export interface WalkModeDeps {
 export class WalkMode {
   private walking = false;
   private sharing = false;
+  private paused = false;
   private walkHint = '';
   private floor: string | undefined;
   private readonly walker = new Walker();
@@ -180,6 +181,7 @@ export class WalkMode {
       far: camera.far,
       background: scene.scene.background,
     };
+    this.paused = false;
     this.walking = true;
     this.turnId = view.encounter?.turn?.turnId;
     this.characterId = character.entityId;
@@ -302,6 +304,25 @@ export class WalkMode {
       this.held.clear();
       this.applySky(world);
       this.placeCamera(world, eye);
+      return;
+    }
+    if (!!view.attention !== this.paused) {
+      this.paused = !!view.attention;
+      this.hint.textContent = this.paused
+        ? 'Movement is paused until the Game Master finishes. You can still look around.'
+        : this.walkHint;
+    }
+    if (this.paused) {
+      this.held.clear();
+      this.cancelStep?.();
+      this.pending = undefined;
+      this.walker.placeAt(
+        character.position.x * METERS_PER_UNIT,
+        character.position.z * METERS_PER_UNIT,
+      );
+      fitStandingPoint(this.walker, scene.board.walkFixtures);
+      this.applySky(world);
+      this.placeCamera(world);
       return;
     }
     const grid = this.gridFor(view);
@@ -527,7 +548,7 @@ export class WalkMode {
         if (['q', 'e', 'r', '=', '+', '-', '_'].includes(key)) event.stopImmediatePropagation();
         return;
       }
-      if (!event.repeat) this.held.add(direction);
+      if (!event.repeat && !this.deps.ui.view.value?.attention) this.held.add(direction);
     }
     event.preventDefault();
     event.stopImmediatePropagation();

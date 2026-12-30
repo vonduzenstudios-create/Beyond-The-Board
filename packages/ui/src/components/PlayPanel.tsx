@@ -120,7 +120,7 @@ export function PlayPanel({
                     <button
                       class="button button--small"
                       type="button"
-                      disabled={!!play.blocked.value}
+                      disabled={!!view.attention || !!play.blocked.value}
                       onClick={() => play.useDoor(door.id, undefined, true)}
                     >
                       Go to {to.name}
@@ -133,7 +133,7 @@ export function PlayPanel({
             <button
               type="button"
               class="button button--small"
-              disabled={!!play.blocked.value}
+              disabled={!!view.attention || !!play.blocked.value}
               onClick={() => play.travel(stairs.via)}
             >
               {stairs.label}

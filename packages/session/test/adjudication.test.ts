@@ -34,7 +34,7 @@ describe('S1 the guard: attention, the shared queue and revalidation', () => {
         type: 'MoveCharacter',
         payload: { characterId: 'hero-2', destination: { col: 2, row: 1 }, immediateOnly: true },
       }),
-      'not-now',
+      'movement-frozen',
     );
     expect(table.state.actionQueue).toEqual([]);
     const queued = table.ok(
@@ -180,8 +180,8 @@ describe('S3 free exploration', () => {
   });
 });
 
-describe('S4 a queued move is revalidated when its turn comes', () => {
-  it('drops the move with the usual rejection when the GM’s outcome blocked the way', () => {
+describe('S4 a frozen move never runs later', () => {
+  it('refuses the move and checks the new door state on a fresh request', () => {
     const table = new Table();
     // In free exploration the guest walks to the arch and can see into the den.
     table.ok(
@@ -195,7 +195,8 @@ describe('S4 a queued move is revalidated when its turn comes', () => {
       type: 'MoveCharacter',
       payload: { characterId: 'hero-2', destination: { col: 7, row: 2 } },
     });
-    expect(queued.outcome).toBe('queued');
+    table.rejected(queued, 'movement-frozen');
+    expect(table.state.actionQueue).toEqual([]);
     table.ok(
       table.commit(a1, {
         permitted: [{ category: 'environment', objectId: 'gate', states: ['closed'] }],
@@ -210,12 +211,14 @@ describe('S4 a queued move is revalidated when its turn comes', () => {
       ]),
     );
     const completed = table.narrateAndComplete(a1);
-    const released = completed.batches[1]!;
-    expect(released.events[0]!.event).toMatchObject({
-      type: 'QueuedActionReleased',
-      payload: { rejection: { code: 'unreachable' } },
-    });
-    expect(released.ledgerChanges[0]!.entry.outcome).toMatchObject({ status: 'rejected' });
+    expect(completed.batches).toHaveLength(1);
+    table.rejected(
+      table.player('guest', {
+        type: 'MoveCharacter',
+        payload: { characterId: 'hero-2', destination: { col: 7, row: 2 } },
+      }),
+      'unreachable',
+    );
     expect(table.state.attention).toBeNull();
     expect(table.state.actionQueue).toEqual([]);
   });
@@ -227,8 +230,8 @@ describe('S5 cancelling and replacing queued actions', () => {
     const a1 = table.declare('host', 'hero-1', 'persuade', ['guard'])!;
     const first = table.player('guest', {
       id: 'q-1',
-      type: 'MoveCharacter',
-      payload: { characterId: 'hero-2', destination: { col: 1, row: 3 } },
+      type: 'DeclareIntent',
+      payload: { actorId: 'hero-2', intentType: 'improvise', targetIds: [], text: 'I listen.' },
     });
     expect(first.outcome).toBe('queued');
     const queueId = first.outcome === 'queued' ? first.queueId : 0;
@@ -237,8 +240,8 @@ describe('S5 cancelling and replacing queued actions', () => {
     expect(
       table.player('guest', {
         id: 'q-1',
-        type: 'MoveCharacter',
-        payload: { characterId: 'hero-2', destination: { col: 1, row: 3 } },
+        type: 'DeclareIntent',
+        payload: { actorId: 'hero-2', intentType: 'improvise', targetIds: [], text: 'I listen.' },
       }),
     ).toMatchObject({
       outcome: 'duplicate',
@@ -247,8 +250,8 @@ describe('S5 cancelling and replacing queued actions', () => {
 
     table.player('guest', {
       id: 'q-2',
-      type: 'MoveCharacter',
-      payload: { characterId: 'hero-2', destination: { col: 1, row: 3 } },
+      type: 'DeclareIntent',
+      payload: { actorId: 'hero-2', intentType: 'improvise', targetIds: [], text: 'I listen.' },
     });
     const replacing = table.player('guest', {
       id: 'q-3',
@@ -329,12 +332,12 @@ describe('S6 non-consequential activity while the GM is busy', () => {
 
     /**
      * The commands that do reach the session but must never wait (ADR 0016 section 1): cancelling
-     * your own queued action. A consequential move queues; its cancellation is accepted at once.
+     * your own queued action. A declared action queues; its cancellation is accepted at once.
      */
     const freeCommands = (phase: string): void => {
       const queued = table.player('guest', {
-        type: 'MoveCharacter',
-        payload: { characterId: 'hero-2', destination: { col: 1, row: 3 } },
+        type: 'DeclareIntent',
+        payload: { actorId: 'hero-2', intentType: 'improvise', targetIds: [], text: 'I listen.' },
       });
       expect(queued.outcome, phase).toBe('queued');
       const queueId = queued.outcome === 'queued' ? queued.queueId : 0;
@@ -648,29 +651,25 @@ describe('S14 to S16 presentation', () => {
     return a1;
   }
 
-  it('S14 holds attention during narration; a move made meanwhile waits for it', () => {
+  it('S14 holds attention during narration; a move made meanwhile is refused', () => {
     const table = new Table();
     const a1 = resolved(table);
     const move = table.player('guest', {
       type: 'MoveCharacter',
       payload: { characterId: 'hero-2', destination: { col: 1, row: 3 } },
     });
-    expect(move.outcome).toBe('queued');
+    table.rejected(move, 'movement-frozen');
     table.ok(
       table.gm({
         type: 'DeliverNarration',
         payload: { adjudicationId: a1, text: 'The guard shrugs.' },
       }),
     );
-    expect(table.state.actionQueue).toHaveLength(1);
+    expect(table.state.actionQueue).toEqual([]);
     const done = table.ok(
       table.gm({ type: 'CompletePresentation', payload: { adjudicationId: a1 } }),
     );
-    expect(table.eventTypes(done)).toEqual([
-      'PresentationEnded',
-      'QueuedActionReleased',
-      'CreatureMoved',
-    ]);
+    expect(table.eventTypes(done)).toEqual(['PresentationEnded']);
     expect(table.session.projectFor('guest').chronicle).toEqual([
       {
         adjudicationId: a1,
@@ -788,16 +787,16 @@ describe('S19 and S20 no duplicate consequences', () => {
     );
 
     const queued = table.player('guest', {
-      id: 'move-q',
-      type: 'MoveCharacter',
-      payload: { characterId: 'hero-2', destination: { col: 1, row: 3 } },
+      id: 'intent-q',
+      type: 'DeclareIntent',
+      payload: { actorId: 'hero-2', intentType: 'improvise', targetIds: [], text: 'I listen.' },
     });
     expect(queued.outcome).toBe('queued');
     expect(
       table.player('guest', {
-        id: 'move-q',
-        type: 'MoveCharacter',
-        payload: { characterId: 'hero-2', destination: { col: 1, row: 3 } },
+        id: 'intent-q',
+        type: 'DeclareIntent',
+        payload: { actorId: 'hero-2', intentType: 'improvise', targetIds: [], text: 'I listen.' },
       }),
     ).toMatchObject({
       outcome: 'duplicate',

@@ -1115,6 +1115,8 @@ export function createPlayModel(deps: PlayDeps): PlayModel {
     if (!current) return 'Connecting…';
     if (!current.gameMasterId) return `Choose a ${TERMS.gameMaster} first.`;
     const attention = current.attention;
+    if (attention && route.value.kind === 'move')
+      return 'Movement is paused until the Game Master finishes.';
     if (attention && current.encounter && route.value.kind === 'combat')
       return 'Wait for the current ruling before taking a combat action.';
     if (attention && mine(attention.characterId)) {
@@ -1392,6 +1394,7 @@ export function createPlayModel(deps: PlayDeps): PlayModel {
         !actor ||
         blocked.value ||
         current.encounter ||
+        current.attention ||
         currentRegion(current, actor) === id ||
         !current.location.map.regions.some((r) => r.id === id)
       )
@@ -1436,6 +1439,10 @@ export function createPlayModel(deps: PlayDeps): PlayModel {
         return;
       }
       if (cross || door.state === 'broken') {
+        if (current.attention) {
+          ui.notify('Movement is paused until the Game Master finishes.');
+          return;
+        }
         const destination = doorDestination(current, actor, door);
         if (!destination) {
           ui.notify('Walk closer to the doorway to cross it.');

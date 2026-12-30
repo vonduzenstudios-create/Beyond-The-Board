@@ -8,7 +8,7 @@ import {
 } from '@btb/protocol';
 import { canSee } from './audience';
 import { playerIssuer, SYSTEM_ISSUER, type Issuer } from './issuer';
-import type { LedgerOutcome } from './ledger';
+import { findEntry, type LedgerOutcome } from './ledger';
 import { eventsVisibleTo } from './projection';
 import type { CommittedBatch, GameSession, SubmitResult } from './session';
 import { dueTimers } from './timers';
@@ -72,6 +72,9 @@ export const DEFAULT_DISCONNECT_GRACE_MS = 60_000;
  */
 export function createSessionHost(session: GameSession, options: SessionHostOptions): SessionHost {
   const now = options.now ?? (() => Date.now());
+  // Share the allowance across all sockets and reconnects of a player. Throttle before
+  // the command ledger and durability journal, including invalid or stale walk requests.
+  const steps = new Map<string, number[]>();
   const graceMs = options.disconnectGraceMs ?? DEFAULT_DISCONNECT_GRACE_MS;
   const connections = new Map<HostConnection, (message: ServerMessage) => void>();
   const listeners = new Set<(batches: readonly CommittedBatch[]) => void>();
@@ -172,6 +175,26 @@ export function createSessionHost(session: GameSession, options: SessionHostOpti
             return;
           }
           const { command } = message;
+          if (
+            command.type === 'StepCharacter' &&
+            !findEntry(session.getCommandLedger(), playerIssuer(playerId), command.id)
+          ) {
+            const at = now();
+            const recent = (steps.get(playerId) ?? []).filter((t) => t <= at && at - t < 1000);
+            if (recent.length >= 10) {
+              deliver({
+                type: 'command-result',
+                commandId: command.id,
+                outcome: 'rejected',
+                rejection: {
+                  code: 'step-rate',
+                  message: 'Walking updates are arriving too fast. Pause a moment.',
+                },
+              });
+              return;
+            }
+            steps.set(playerId, [...recent, at]);
+          }
           // Connections only ever create player issuers: no client message can act as the GM.
           let result: SubmitResult;
           try {

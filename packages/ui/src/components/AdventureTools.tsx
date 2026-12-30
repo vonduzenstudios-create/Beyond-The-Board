@@ -286,9 +286,11 @@ export function AdventureTools({ view, play, character, handouts, combat }: Prop
             <>
               <h3>Known places</h3>
               <p>
-                {view.encounter
-                  ? 'Use combat movement during a fight.'
-                  : 'Travel follows known paths. Closed doors still block the way.'}
+                {view.attention
+                  ? 'Movement is paused until the Game Master finishes.'
+                  : view.encounter
+                    ? 'Use combat movement during a fight.'
+                    : 'Travel follows known paths. Closed doors still block the way.'}
               </p>
               {view.location.map.regions.map((r) => (
                 <div class="adventure-row" key={r.id}>
@@ -300,7 +302,7 @@ export function AdventureTools({ view, play, character, handouts, combat }: Prop
                       type="button"
                       class="chip"
                       aria-label={'Travel to ' + r.name}
-                      disabled={!!view.encounter || !!play.blocked.value}
+                      disabled={!!view.attention || !!view.encounter || !!play.blocked.value}
                       onClick={() => play.travel(r.id)}
                     >
                       Go

@@ -449,3 +449,23 @@ it('looks from the linked familiar without walking the summoner, then returns to
   expect(t.scene.camera.position.y).toBe(1.6);
   t.walk.exit();
 });
+
+it('clears predicted steps and held input for the whole ruling, including presentation', () => {
+  const t = table();
+  const view = t.ui.view.value!;
+  for (const phase of ['adjudicating', 'presenting'] as const) {
+    t.ui.view.value = { ...view, attention: { phase, adjudicationId: 1, characterId: 'other' } };
+    t.hold();
+    t.frames(25);
+    expect(t.sent).toHaveLength(1);
+    expect(t.scene.camera.position.x).toBeCloseTo(t.start);
+  }
+  t.ui.view.value = view;
+  t.hold(true);
+  t.frames(20);
+  expect(t.sent).toHaveLength(1);
+  t.hold();
+  t.frames(14);
+  expect(t.sent).toHaveLength(2);
+  t.walk.exit();
+});

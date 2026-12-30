@@ -57,7 +57,7 @@ export class BoardInteraction implements PointerIntentHandlers {
       return;
     }
     const selected = this.selectedCreature(view);
-    if (!view || !selected || !pick) {
+    if (!view || view.attention || !selected || !pick) {
       this.board.setHover(pick?.kind === 'cell' ? pick.cell : null, true);
       this.board.setPathPreview(null, true);
       return;
@@ -111,6 +111,11 @@ export class BoardInteraction implements PointerIntentHandlers {
     }
     // On the character's own turn in a fight, the move names that turn (ADR 0035); off its turn
     // (or while Initiative is rolled) a combatant does not move at all.
+    if (view.attention) {
+      this.ui.notify('Movement is paused until the Game Master finishes.');
+      this.board.setPathPreview(null, true);
+      return;
+    }
     const turn = view.encounter?.turn;
     const fighting = view.encounter?.combatants.some(
       (c) => c.creatureId === selected.entityId && c.status !== 'fled',

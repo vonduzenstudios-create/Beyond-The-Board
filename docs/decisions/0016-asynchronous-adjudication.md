@@ -4,6 +4,28 @@ Status: Accepted. Session side **implemented** (phase 3 step 1); the GM orchestr
 provider **implemented** (phase 3 step 3, `packages/gm`, ADR 0020). See "Implementation notes" at the end.
 Date: 2026-12-15
 
+## Desktop amendment, 2026-12-30
+
+The owner approved the desktop movement freeze in #118. While attention is held, the
+session rejects player movement with `movement-frozen` through adjudication and presentation.
+This covers `MoveCharacter`, `EnterRegion` and `StepCharacter` for every player. The same rule
+applies to travel. A fresh request is required after the action ends. Other declared
+intentions can still queue. Movements caused by a ruling or companion follow stay in the
+batch that produced them. This supersedes the earlier examples of queueing a move.
+
+Protocol 26 adds short fixed-point exploration steps. Each names the authoritative start,
+location and horizontal destination. A step is at most 1.5 cells, enough to cross a diagonal
+between adjacent centers. Trace grid boundaries in order and check each footprint against
+known floor, walls, doors and occupancy. Reuse the normal movement events for the confirmed
+position, discovery, entry, companions and first contact. On encounter entry combatants
+settle at the centers of their current tactical spaces at zero cost. Combat still uses grid
+movement with a turn and a movement budget.
+
+The host accepts at most ten walk updates per second per connected player across sockets.
+Excess traffic gets a transient `step-rate` refusal before it reaches the journal.
+A confirmed player view remains the authority for reconciliation. The UI clears held movement
+and pauses walking and travel through presentation. Free-position camera prediction is #120.
+
 ## Context
 
 A creative action needs AI calls that take seconds. Audit finding F4
@@ -73,7 +95,8 @@ policy each command declares under ADR 0018.
 | _client-only_   | look around, board rotate and zoom, switch perspective, open character sheet, browse inventory and abilities, draft an action  | never reaches the session; always available              |
 | `free`          | table chat, cancel own queued action, cancel own intent, host session controls (pause, remove player, skip narration)          | runs immediately                                         |
 | `attention`     | commands by the player whose adjudication holds attention, about that adjudication: answer a clarification, roll when prompted | runs immediately if the adjudication is in that state    |
-| `consequential` | move, open a door, talk to or act on an NPC, change inventory, use an ability, declare a creative intent                       | **queued** (section 3)                                   |
+| movement        | a step, a board move or entering a region                                                                                      | refused with `movement-frozen`                           |
+| `consequential` | open a door, talk to or act on an NPC, change inventory, use an ability, declare a creative intent                             | **queued** (section 3)                                   |
 | `participation` | reaction, assist, cooperate, answer a GM request for participation (including a requested roll)                                | runs immediately if an open window allows it (section 4) |
 | GM and system   | GM stage commands, narration completion, timeouts, automatic rolls, disconnect handling                                        | run immediately; they are how adjudication progresses    |
 
@@ -595,7 +618,7 @@ GM in `test/table.ts`.
 
 Choices made while implementing, within the decision above:
 
-- **Consequential commands** are `MoveCharacter` and `DeclareIntent`, queued per character while
+- **Consequential commands** include `DeclareIntent`, queued per character while
   attention is held. `SelectGameMaster` and `ChangeCampaignSettings` are also consequential but have
   no acting character: they are refused `not-now` while the GM is busy rather than queued.
 - **Stage commands** carry `{ adjudicationId, stage, attempt }`. `StartAdjudicationAttempt` records

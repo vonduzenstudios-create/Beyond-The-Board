@@ -1,5 +1,6 @@
+import { UNITS_PER_CELL, UNITS_PER_FOOT, type Position } from '@btb/core';
 import { GRID_STEP_COST_FEET } from '@btb/rules';
-import { cellKey, NEIGHBOR_OFFSETS, type CellKey, type GridCell } from './cells';
+import { anchorCellAt, cellKey, NEIGHBOR_OFFSETS, type CellKey, type GridCell } from './cells';
 import { isEdgeOpen, isFloor, type GridMap } from './grid-map';
 
 /**
@@ -56,6 +57,55 @@ function canFootprintStep(map: GridMap, from: GridCell, to: GridCell, size: numb
   return footprintCells(from, size).every((cell) =>
     canStep(map, cell, { col: cell.col + dc, row: cell.row + dr }),
   );
+}
+
+/** Travel a short horizontal segment on the known grid, in exact boundary order.
+ * A shared corner is one diagonal crossing, subject to the same walls as a board click.
+ * Compare integer products so a position right on an edge resolves as anchorCellAt does.
+ */
+export function traceStep(
+  map: GridMap,
+  from: Position,
+  to: Position,
+  options: PathOptions = {},
+): PathResult | null {
+  const dx = to.x - from.x,
+    dz = to.z - from.z;
+  const length = Math.hypot(dx, dz);
+  if (
+    from.y !== to.y ||
+    !length ||
+    length > UNITS_PER_CELL * 1.5 ||
+    (options.maxCostFeet !== undefined && length > options.maxCostFeet * UNITS_PER_FOOT)
+  )
+    return null;
+  const size = options.footprint ?? 1;
+  let here = anchorCellAt(from, size);
+  const goal = anchorCellAt(to, size);
+  const clear = (cell: GridCell, stopping: boolean) =>
+    footprintCells(cell, size).every(
+      (c) =>
+        isFloor(map, c) &&
+        !options.impassable?.has(cellKey(c)) &&
+        !(stopping && options.noStopping?.has(cellKey(c))),
+    );
+  if (!clear(here, false) || !clear(goal, true)) return null;
+  const cells: GridCell[] = [];
+  const offset = ((size - 1) * UNITS_PER_CELL) / 2;
+  const crossing = (index: number, origin: number, delta: number) =>
+    Math.abs((index + (delta > 0 ? 1 : 0)) * UNITS_PER_CELL + offset - origin);
+  while (here.col !== goal.col || here.row !== goal.row) {
+    const x = here.col === goal.col ? Infinity : crossing(here.col, from.x, dx) * Math.abs(dz);
+    const z = here.row === goal.row ? Infinity : crossing(here.row, from.z, dz) * Math.abs(dx);
+    const next = {
+      col: here.col + (x <= z ? Math.sign(dx) : 0),
+      row: here.row + (z <= x ? Math.sign(dz) : 0),
+    };
+    if (!canFootprintStep(map, here, next, size) || !clear(next, false)) return null;
+    cells.push(next);
+    here = next;
+  }
+  return { cells, costFeet: length / UNITS_PER_FOOT };
 }
 
 class MinHeap<T> {

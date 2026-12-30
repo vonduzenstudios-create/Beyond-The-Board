@@ -1,3 +1,4 @@
+import type { Position } from '@btb/core';
 import { activity, effectOn } from '../combat-tools';
 import { clearPath, encounterOnApproach, opportunityAttacks, moveEvent } from '../combat';
 import { footprintCells, GRID_STEP_COST_FEET } from '@btb/rules';
@@ -7,6 +8,7 @@ import {
   cellKey,
   edgeKey,
   findPath,
+  traceStep,
   isFloor,
   NO_REGION,
   occupancyFor,
@@ -57,8 +59,7 @@ function obstacles(world: SessionWorld, state: SessionState, mover: CreatureReco
 /**
  * Whether a move belongs to the moment it names (ADR 0035): a combatant's move names its own
  * current turn; any other move names none. A move made for a turn that is over arrives late and
- * is refused, never replayed as ordinary movement. Checked before a move may wait in the queue
- * and again when it runs.
+ * is refused, never replayed as ordinary movement. Checked again whenever an old save releases a pending move.
  */
 function turnBindingProblem(
   state: SessionState,
@@ -79,14 +80,9 @@ function turnBindingProblem(
   return undefined;
 }
 
-/** `beforeQueue` for moves: an off-turn combatant's move is refused, not queued. */
-function moveBeforeQueue(
-  { state }: HandlerContext,
-  characterId: string,
-  turnId: number | undefined,
-): HandlerOutcome | undefined {
-  const mover = state.creatures[characterId];
-  return mover ? turnBindingProblem(state, mover, turnId) : undefined;
+/** ADR 0016 amendment. Only player movement freezes, never an effect of the ruling. */
+export function movementFrozen(): HandlerOutcome {
+  return reject('movement-frozen', 'Movement is paused while the Game Master resolves an action.');
 }
 
 /**
@@ -138,6 +134,7 @@ function moveEvents(
   destination: GridCell,
   turnId: number | undefined,
   allowStairs = true,
+  precise?: Position,
 ): HandlerOutcome {
   const size = footprintCells(requireTemplate(world, mover.templateId).size);
   const notNow = combatMoveProblem(world, state, mover, undefined, turnId);
@@ -148,14 +145,18 @@ function moveEvents(
   }
   const { impassable, noStopping } = obstacles(world, state, mover);
   const start = anchorCellAt(mover.position, size);
-  let path = findPath(known, start, destination, { footprint: size, impassable, noStopping });
+  const options = { footprint: size, impassable, noStopping };
+  let path = precise
+    ? traceStep(known, mover.position, precise, options)
+    : findPath(known, start, destination, options);
   if (!path) {
     const blockedByCreature = [...impassable, ...noStopping].includes(cellKey(destination));
     return blockedByCreature
       ? reject('occupied', 'Another creature is in that space.')
       : reject('unreachable', 'There is no path to that space.');
   }
-  if (path.cells.length === 0) return reject('no-change', 'The character is already there.');
+  if (!precise && path.cells.length === 0)
+    return reject('no-change', 'The character is already there.');
   // Resolve the same first contact for a distant click as for a single walking step.
   // Truncate before deriving the position, fog, room description or companion path.
   if (mover.faction === 'party' && path.cells.length > 1 && !state.encounter) {
@@ -164,6 +165,7 @@ function moveEvents(
     );
     if (index >= 0 && index < path.cells.length - 1) {
       destination = path.cells[index]!;
+      precise = undefined;
       const stopped = {
         ...mover,
         position: positionForAnchor(destination, size, mover.position.y),
@@ -221,7 +223,7 @@ function moveEvents(
     };
     allowStairs = false;
   }
-  const to = positionForAnchor(destination, size, mover.position.y);
+  const to = precise ?? positionForAnchor(destination, size, mover.position.y);
   const fromRegions = regionIdsOf(world, mover);
   const events: PendingEvent[] = [
     ...reactions.events,
@@ -287,7 +289,7 @@ function moveEvents(
   // Resolve both legs atomically. Only the first leg can reveal the far landing, and
   // each leg must pass occupancy, visibility, walls and companion following.
   const stairs = world.locations.get(mover.locationId)?.definition.stairs;
-  if (allowStairs && stairs && mover.faction === 'party') {
+  if (allowStairs && path.cells.length && stairs && mover.faction === 'party') {
     const via = regionIdsOf(world, { ...mover, position: to });
     // A cross-map click can approach the connector from a different room than it started in.
     const flights = stairs.filter((s) => via.includes(s.via));
@@ -343,10 +345,8 @@ export const moveCharacter: CommandDefinition<'MoveCharacter'> = {
   issuers: { player: 'any' },
   notPermitted: 'Only players move their characters.',
   consequential: {
-    actingCharacter: (command) =>
-      command.payload.immediateOnly ? undefined : command.payload.characterId,
-    beforeQueue: (context, command) =>
-      moveBeforeQueue(context, command.payload.characterId, command.payload.turnId),
+    actingCharacter: (command) => command.payload.characterId,
+    beforeQueue: () => movementFrozen(),
   },
   handle: (context, command) => {
     const mover = controlledMover(context, command.payload.characterId);
@@ -431,8 +431,7 @@ export const enterRegion: CommandDefinition<'EnterRegion'> = {
   notPermitted: 'Only players move their characters.',
   consequential: {
     actingCharacter: (command) => command.payload.characterId,
-    beforeQueue: (context, command) =>
-      moveBeforeQueue(context, command.payload.characterId, command.payload.turnId),
+    beforeQueue: () => movementFrozen(),
   },
   handle: (context, command) => {
     const { world, state } = context;
@@ -468,5 +467,33 @@ export const enterRegion: CommandDefinition<'EnterRegion'> = {
     const destination = nearestReachable(world, state, mover, regionId!);
     if (!destination) return reject('unreachable', `There is no open way into the ${name}.`);
     return moveEvents(world, state, mover, destination, command.payload.turnId);
+  },
+};
+
+export const stepCharacter: CommandDefinition<'StepCharacter'> = {
+  issuers: { player: 'any' },
+  notPermitted: 'Only players move their characters.',
+  consequential: {
+    actingCharacter: (command) => command.payload.characterId,
+    beforeQueue: () => movementFrozen(),
+  },
+  handle: (context, command) => {
+    const { world, state } = context;
+    const { characterId, locationId, from, destination } = command.payload;
+    const mover = controlledMover(context, characterId);
+    if (isOutcome(mover)) return mover;
+    if (state.encounter) return reject('not-now', 'In a fight, move on the grid on your turn.');
+    if (
+      locationId !== mover.locationId ||
+      from.x !== mover.position.x ||
+      from.y !== mover.position.y ||
+      from.z !== mover.position.z
+    )
+      return reject('no-change', 'Your position changed. Try walking again.');
+    const cell = anchorCellAt(
+      destination,
+      footprintCells(requireTemplate(world, mover.templateId).size),
+    );
+    return moveEvents(world, state, mover, cell, undefined, true, destination);
   },
 };
