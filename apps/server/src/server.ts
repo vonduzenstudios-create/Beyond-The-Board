@@ -391,6 +391,7 @@ export async function startGameServer(options: GameServerOptions): Promise<GameS
     if (!view) return undefined;
     return {
       location: view.location.id,
+      packId: slot.session.world.locations.get(locationId)?.definition.worldPackId ?? locationId,
       regions: new Set(view.location.map.regions.map((r) => r.id)),
       objects: new Set(view.objects.map((o) => o.id)),
     };

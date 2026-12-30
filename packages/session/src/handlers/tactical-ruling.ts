@@ -1,3 +1,4 @@
+import { adventureAt } from '../world';
 import type { CombatChoice, CommandOf } from '@btb/protocol';
 import type { IntentType } from '@btb/rules';
 import { objectCellsNow, pathFeet } from '../access';
@@ -47,7 +48,7 @@ export function tacticalRuling(
         }),
       );
   }
-  if (targetId && !targetVisible(world, state, targetId))
+  if (targetId && !targetVisible(world, state, targetId, actor.locationId))
     return reject('unknown-target', 'Choose a visible target.');
   if (
     choice === 'influence' &&
@@ -55,7 +56,7 @@ export function tacticalRuling(
   )
     return reject('unknown-target', 'Choose a visible creature to influence.');
   if (choice === 'utilize' || (targetId && choice !== 'influence')) {
-    const object = world.adventure.objects.find((o) => o.id === targetId);
+    const object = adventureAt(world, actor.locationId).objects.find((o) => o.id === targetId);
     if (
       !object ||
       (state.objects[object.id]?.carriedBy && state.objects[object.id]?.carriedBy !== actorId)

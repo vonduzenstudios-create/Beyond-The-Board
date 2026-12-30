@@ -69,7 +69,7 @@ async function rescueWithATruce(s: Steps) {
     ['edmund'],
     cite('mortar-the-gap', 'operate'),
   );
-  s.walk([9, 24]);
+  s.walk([10, 21], [9, 24]);
 }
 
 const OPEN_THE_BOX = rule('operate', [

@@ -1,3 +1,4 @@
+import { adventureAt } from './world';
 import type { InteractiveObject } from '@btb/content';
 import { footprintCells } from '@btb/rules';
 import {
@@ -83,7 +84,9 @@ export function approachPlan(
   const reach = objectReachProblem(world, state, actorId, object, viaControl);
   if (reach) return { ok: false, problem: reach };
   const actor = state.creatures[actorId]!;
-  const target = targetOf(world, state, object, viaControl);
+  const local =
+    adventureAt(world, actor.locationId).objects.find((o) => o.id === object.id) ?? object;
+  const target = targetOf(world, state, local, viaControl);
   const here = creatureFootprint(world, actor);
   if (
     pathFeet(currentMap(world, state, actor.locationId), here, target.cells, REACH_FEET) !==

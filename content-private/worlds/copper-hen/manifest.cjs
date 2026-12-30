@@ -105,7 +105,7 @@ const manifest = {
       file: 'surface.glb',
       sky: '#9fc4de',
       offset: [7 * CELL, 10.68 + 26 * CELL],
-      regions: ['common-room', 'street', 'rear-yard', 'cellar-stairs'],
+      regions: ['common-room', 'street', 'rear-yard', 'cellar-stairs', 'yard-descent'],
       // Hearth 11 surface study, relative to the centre of the inn. The second table
       // straddles a grid edge. Keep its aisle open and the stools at the ends round.
       walkFixtures: [
@@ -134,7 +134,12 @@ const manifest = {
       sky: '#0a0806',
       span: 24,
       offset: [10.5 * CELL, 17.5 * CELL],
-      regions: Object.values(belowRegion).concat(['counting-room-spur', 'strongroom-spur']),
+      regions: Object.values(belowRegion).concat([
+        'counting-room-spur',
+        'strongroom-spur',
+        'cellar-ascent',
+        'yard-ascent',
+      ]),
       walkFixtures: cellarFixtures,
       revealedWith,
       // As in the study's cutaway: no ceilings or upper walls at the table, rims only there.

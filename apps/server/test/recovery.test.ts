@@ -430,3 +430,41 @@ describe('kill-and-recover at each commit point (ADR 0017 section 1)', () => {
     }
   });
 });
+
+it.each([false, true])(
+  'checkpoints a split before any new street moves, with old journal %s',
+  (journal) => {
+    const dir = tempSessionDir();
+    const { durable, store } = create(dir);
+    if (journal) expect(durable.submit(host, move('hero-1', 1, 2), 1).outcome).toBe('accepted');
+    store.close();
+    const updated = fixtureContent();
+    const levels = updated.adventures.get('test-dungeon')!.locations;
+    const source = levels[0]!.id;
+    levels.push({
+      id: 'downstairs',
+      name: 'Downstairs',
+      splitFrom: source,
+      map: {
+        layout: ['###', '###', '###', '#B#'],
+        regions: { B: { id: 'below', name: 'Below', secret: false } },
+        edges: [],
+      },
+    });
+    const first = recover(dir, { content: updated });
+    const next = durableSession(first.session, first.store);
+    try {
+      expect(next.getState().separatedMaps).toEqual(['downstairs']);
+      expect(next.submit(host, move('hero-1', 1, 3), 2).outcome).toBe('accepted');
+    } finally {
+      first.store.close();
+    }
+    const second = recover(dir, { content: updated });
+    try {
+      expectSameSession(second.session, next);
+      expect(second.session.getState().creatures['hero-1']?.locationId).toBe(source);
+    } finally {
+      second.store.close();
+    }
+  },
+);

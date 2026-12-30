@@ -89,7 +89,9 @@ export function createInitialState(world: SessionWorld, setup: SessionSetup): Se
     if (object.keyHolders.length > 0) keys[object.id] = [...object.keyHolders].sort();
   }
 
+  const separatedMaps = world.adventure.locations.filter((l) => l.splitFrom).map((l) => l.id);
   let state: SessionState = {
+    ...(separatedMaps.length ? { separatedMaps } : {}),
     schemaVersion: SESSION_STATE_VERSION,
     sessionId: setup.sessionId,
     adventureId: world.adventure.id,

@@ -25,9 +25,15 @@ function setup(
   });
   state.creatures.hero!.position = positionForAnchor(tile(row), 1);
   state.objects['cellar-hatch']!.state = hatch;
-  if (blocked) state.creatures.mabel!.position = positionForAnchor(tile(18), 1);
-  state.knowledge.party!.revealedRegions['copper-hen'] =
-    row >= 23 ? ['common-room', 'cellar-stairs'] : ['common-room', 'cellar-stairs', 'cask-cellar'];
+  if (blocked) {
+    state.creatures.mabel!.position = positionForAnchor(tile(18), 1);
+    state.creatures.mabel!.locationId = 'copper-hen-below';
+  }
+  state.knowledge.party!.revealedRegions['copper-hen'] = ['common-room', 'cellar-stairs'];
+  if (row < 23) {
+    state.creatures.hero!.locationId = 'copper-hen-below';
+    state.knowledge.party!.revealedRegions['copper-hen-below'] = ['cask-cellar', 'cellar-ascent'];
+  }
   const session = createGameSession(world, state);
   const issuer = playerIssuer('p1');
   session.submit(

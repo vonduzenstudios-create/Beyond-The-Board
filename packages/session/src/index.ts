@@ -1,4 +1,4 @@
-export { createWorld, type SessionWorld } from './world';
+export { createWorld, adventureAt, type SessionWorld } from './world';
 export { createInitialState, type PlayerSetup, type SessionSetup } from './setup';
 export {
   createGameSession,

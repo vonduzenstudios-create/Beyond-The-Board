@@ -1,3 +1,4 @@
+import { adventureAt } from '@btb/session';
 import { withoutStalePossessions } from './possession-prose';
 import { characterReference, type CharacterReference } from './character-reference';
 import { combatReference } from './combat-reference';
@@ -1592,7 +1593,7 @@ export function retrieveContext(
 
   const sceneActions = usesSceneGuidance(world, profile, actor);
   const objects: SceneObject[] = [];
-  for (const object of world.adventure.objects) {
+  for (const object of adventureAt(world, actor.locationId).objects) {
     const objectState = state.objects[object.id];
     if (!objectState) continue;
     const carried = objectState.carriedBy !== null;
@@ -1684,7 +1685,7 @@ export function retrieveContext(
 
   const presentNpcs = creatures.filter((creature) => creature.kind === 'npc');
   const secrets: SceneSecret[] = [];
-  for (const secret of world.adventure.secrets) {
+  for (const secret of adventureAt(world, actor.locationId).secrets) {
     // Lore found on an object goes where the object goes (R8 engine fixes).
     if (secret.foundOn === undefined && secret.locationId !== actor.locationId) continue;
     if (knowsSecret(state, actor.entityId, secret.id)) continue;

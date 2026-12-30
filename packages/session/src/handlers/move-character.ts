@@ -330,7 +330,7 @@ function moveEvents(
       if (flight.toLocationId) {
         if (
           ![flight.from, flight.via].every((id) => known.regions.some((r) => r.id === id)) ||
-          !knownGate(world, state, flight)
+          !knownGate(world, state, flight, mover.locationId)
         )
           return reject('not-visible', 'You do not know a way there.');
         if (encounterOnApproach(world, middle, mover.locationId, destination))
@@ -557,7 +557,7 @@ export const travel: CommandDefinition<'Travel'> = {
           s.toLocationId &&
           s.via === via &&
           [s.from, s.via].every((id) => map.regions.some((r) => r.id === id)) &&
-          knownGate(world, state, s),
+          knownGate(world, state, s, locationId),
       );
     if (!route) return notKnown();
     if (regionIdsOf(world, actor).includes(via)) return arrive(world, state, characterId, route);

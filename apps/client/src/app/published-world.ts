@@ -8,6 +8,9 @@ const assets = import.meta.glob<string>(
   { eager: true, query: '?url', import: 'default' },
 );
 export const publishedLocation = manifest.locationId;
+export function isPublishedLocation(id: string | undefined) {
+  return id === manifest.locationId || id === 'copper-hen-below';
+}
 
 /** Register the visible treads of this published model in map coordinates.
  * Each run ends at the first cell of the connector, never the far landing. */
@@ -24,7 +27,8 @@ const stairRuns = [
 ] as const;
 
 export function publishedStairRuns(adventureId: string, locationId: string) {
-  return adventureId === 'ratcatcher' && locationId === publishedLocation ? stairRuns : [];
+  if (adventureId !== 'ratcatcher' || !isPublishedLocation(locationId)) return [];
+  return [stairRuns[locationId === manifest.locationId ? 0 : 1]];
 }
 
 export function publishedAsset(file: string): string {

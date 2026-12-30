@@ -1,14 +1,14 @@
 import { cite, rule, type Steps } from './table';
 
 /**
- * Shared legs of the Ratcatcher walkthroughs, on the flattened map (engine cells [col, row]).
+ * Shared legs of the Ratcatcher walkthroughs, on the two maps (engine cells [col, row]).
  * Each leg asserts nothing itself; the walkthroughs check state at the points that matter.
  *
  * The stairs, the gap and the passages are one square wide. Since engine PR 52 an escorted NPC is
  * the party's ally on the board (SRD 5.2.1 p. 14): it passes a hero who stops in a narrow way and
  * the hero passes it, though neither ends a move on the other (tests/rulings.test.ts). The legs
  * still step to the far end of each narrow way and on into the room it opens on, since a hero can
- * only move onto floor the party has seen; a way back through rooms already seen is one move.
+ * only move onto floor the party has seen; a crossing ends a move at the other landing.
  */
 
 /** Read the notice, take the job: Hilda goes with the solo hero (owner decision D4). */
@@ -71,7 +71,7 @@ export async function pastTheAlarm(s: Steps) {
 
 /** Back from the strongroom to the common room by the way in. */
 export function homeTheWayIn(s: Steps) {
-  s.walk([29, 16], [17, 16], [11, 18], [9, 24]);
+  s.walk([29, 16], [17, 16], [11, 18], [10, 21], [9, 24]);
 }
 
 /** From the cask cellar through the gap into the receiving hall. */
@@ -134,7 +134,7 @@ export async function findTheBox(s: Steps) {
 
 /** Out of the strongroom with Edmund by the treasurer's passage, the culvert and the yard. */
 export function outByTheCulvert(s: Steps) {
-  s.walk([30, 4], [4, 19], [4, 22], [7, 29], [7, 26]);
+  s.walk([30, 4], [4, 19], [4, 21], [4, 22], [7, 29], [7, 26]);
 }
 
 /** In the workshop, by the northwest bench: take the pry bar. */
@@ -167,5 +167,5 @@ export async function findTheCountingRoomPanel(s: Steps) {
 
 /** From the strongroom, out the ordinary way with Edmund, to the common room. */
 export function homeFromTheStrongroom(s: Steps) {
-  s.walk([29, 16], [17, 16], [11, 18], [9, 24]);
+  s.walk([29, 16], [17, 16], [11, 18], [10, 21], [9, 24]);
 }

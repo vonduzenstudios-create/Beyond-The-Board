@@ -1,4 +1,4 @@
-import { loadPublishedWorld, publishedLocation } from './published-world';
+import { loadPublishedWorld, isPublishedLocation } from './published-world';
 import { openingFor, recordedEngine, tableWelcome } from '../speech/recordings';
 import { openingCaptions } from './opening-captions';
 import { WorldRequest } from './world-request';
@@ -446,7 +446,7 @@ export async function bootstrap({
     ui.arriving.value = true;
     void loadPublishedWorld()
       .then((pack) => {
-        if (ui.view.peek()?.location.id !== publishedLocation)
+        if (!isPublishedLocation(ui.view.peek()?.location.id))
           throw new Error('Unexpected opening location');
         installWorld(pack);
       })
@@ -467,7 +467,8 @@ export async function bootstrap({
       // Keep the existing projection while loading newly discovered scenery. A revoked
       // token or a shrinking projection must still clear immediately.
       const preserve = sameLocation && request.expansion && !!scene.worldPresentation;
-      if (!preserve) walk.exit();
+      if (request.crossing) walk.changeBoard(view?.you.characterIds[0], true);
+      else if (!preserve) walk.exit();
       arrival = undefined;
       ui.arriving.value = false;
       if (!preserve && scene.worldPresentation) {
@@ -483,6 +484,7 @@ export async function bootstrap({
         .then((pack) => {
           if (!request.current()) return;
           if (!pack || pack.manifest.locationId !== view.location.id) {
+            if (!preserve) walk.exit();
             if (invited) failedWorld(new Error('World unavailable'));
             return;
           }
@@ -491,7 +493,10 @@ export async function bootstrap({
           framedLocation = location;
         })
         .catch((error: unknown) => {
-          if (request.current()) failedWorld(error);
+          if (request.current()) {
+            if (!preserve) walk.exit();
+            failedWorld(error);
+          }
         });
     });
   }
@@ -612,7 +617,7 @@ export async function bootstrap({
   });
   client.onUpdate((update) => {
     if (update.focusChanged) {
-      walk.exit();
+      walk.changeBoard(update.view.you.characterIds[0], !!serverUrl && !scene.worldPresentation);
       pointer.cancelPress();
       interaction.cancel();
       play.clearFocus();

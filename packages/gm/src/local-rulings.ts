@@ -1,3 +1,4 @@
+import { adventureAt } from '@btb/session';
 import { offerRequest } from '@btb/session';
 import { lastPublicAction, witnessedConversation } from './recent-result';
 import { proposedMethod } from './context';
@@ -184,7 +185,7 @@ function nearbyObjects(
   if (!actor) return [];
   const here = new Set(regionIdsOf(world, actor));
   const cells = creatureFootprint(world, actor);
-  return world.adventure.objects.filter(
+  return adventureAt(world, actor.locationId).objects.filter(
     (object) =>
       object.locationId === actor.locationId &&
       isObjectVisibleToParty(world, state, object) &&
@@ -754,7 +755,7 @@ function doorRuling(
   }
 
   if (doors.length === 0) {
-    const elsewhere = world.adventure.objects.some(
+    const elsewhere = adventureAt(world, actor.locationId).objects.some(
       (object) =>
         object.place.kind === 'door' &&
         object.locationId === actor.locationId &&

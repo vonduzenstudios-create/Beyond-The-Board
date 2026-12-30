@@ -78,6 +78,24 @@ export interface WalkModeDeps {
  */
 export class WalkMode {
   private walking = false;
+  private crossing = false;
+
+  /** The player is still walking the same character. Forget the old input and
+   * wait for the newly authorized pack without requesting pointer capture again. */
+  changeBoard(id: string | undefined, loading = false): void {
+    if (!this.walking) return;
+    if (!id || id !== this.characterId) {
+      this.exit();
+      return;
+    }
+    this.crossing = loading;
+    this.floor = undefined;
+    this.cancelStep?.();
+    this.pending = undefined;
+    this.clearInput();
+    this.following = false;
+  }
+
   private sharing = false;
   private paused = false;
   private walkHint = '';
@@ -217,6 +235,7 @@ export class WalkMode {
     this.cancelStep?.();
     this.pending = undefined;
     this.walking = false;
+    this.crossing = false;
     this.sharing = false;
     this.clearInput();
     this.releaseMouse();
@@ -246,6 +265,11 @@ export class WalkMode {
     const world = scene.worldPresentation;
     const view = ui.view.value;
     const character = view?.creatures.find((c) => c.entityId === this.characterId);
+    if (this.crossing && !world && character) {
+      this.clearInput();
+      return;
+    }
+    this.crossing = false;
     if (!world || !view || !character || !this.available()) {
       this.exit();
       return;
@@ -269,6 +293,9 @@ export class WalkMode {
     // Do not interpolate the eye through the gap between two floor meshes.
     if (this.floor !== world.activeSceneId) {
       this.floor = world.activeSceneId;
+      scene.board.setCreatureHidden(eye?.entityId ?? character.entityId);
+      scene.camera.fov = 71;
+      scene.camera.updateProjectionMatrix();
       this.cancelStep?.();
       this.pending = undefined;
       this.following = false;

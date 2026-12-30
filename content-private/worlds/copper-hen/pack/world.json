@@ -30,7 +30,7 @@
       "file": "surface.glb",
       "sky": "#9fc4de",
       "offset": [10.668, 50.304],
-      "regions": ["common-room", "street", "rear-yard", "cellar-stairs"],
+      "regions": ["common-room", "street", "rear-yard", "cellar-stairs", "yard-descent"],
       "walkFixtures": [
         {
           "region": "common-room",
@@ -112,7 +112,9 @@
         "treasurers-passage",
         "culvert",
         "counting-room-spur",
-        "strongroom-spur"
+        "strongroom-spur",
+        "cellar-ascent",
+        "yard-ascent"
       ],
       "walkFixtures": [
         {

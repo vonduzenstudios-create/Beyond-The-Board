@@ -78,7 +78,7 @@ describe('The Ratcatcher walkthroughs', () => {
         cite('mortar-the-gap', 'operate'),
       );
       expect(s.value('cellar-seal'), where).toBe('mortared');
-      s.walk([9, 24]);
+      s.walk([10, 21], [9, 24]);
       expect(s.regionOf('edmund'), where).toBe('common-room');
       expect(s.state.objectivesCompleted, where).toContain('rescue-edmund');
       expect(s.state.objectivesCompleted, where).toContain('stop-the-thefts');
@@ -410,7 +410,7 @@ describe('The Ratcatcher walkthroughs', () => {
       expect(s.value('oswald-whereabouts'), where).toBe('fled');
       await s.act('I cut Edmund loose.', 'interact', ['edmund'], cite('untie-edmund'));
       await s.act('Edmund, come with me. We are going home.', 'talk', ['edmund']);
-      s.walk([29, 16], [17, 16], [11, 18], [9, 24]);
+      s.walk([29, 16], [17, 16], [11, 18], [10, 21], [9, 24]);
       expect(s.regionOf('edmund'), where).toBe('common-room');
       await s.act('Mabel, here he is.', 'talk', ['mabel'], cite('collect-rescue-fee', 'converse'));
       await s.act('That settles it. Goodnight, Mabel.', 'talk', ['mabel'], close('leaving'));

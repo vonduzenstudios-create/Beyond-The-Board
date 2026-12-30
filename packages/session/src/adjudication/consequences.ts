@@ -1,3 +1,4 @@
+import { adventureAt } from '../world';
 import {
   npcKnows,
   npcKnowsSecret,
@@ -361,7 +362,7 @@ export function applicabilityProblem(
       return undefined;
     }
     case 'discovery': {
-      const secret = world.adventure.secrets.find(
+      const secret = adventureAt(world, state.creatures[actorId]!.locationId).secrets.find(
         (candidate) => candidate.id === consequence.secretId,
       );
       if (!secret) return impossible('Unknown secret.');
@@ -851,7 +852,7 @@ function eventsFor(
         },
       ];
     case 'discovery': {
-      const secret = world.adventure.secrets.find(
+      const secret = adventureAt(world, state.creatures[actorId]!.locationId).secrets.find(
         (candidate) => candidate.id === consequence.secretId,
       )!;
       const holder = discoveryHolder(secret.kind, consequence.knownBy, actorId);
@@ -871,7 +872,7 @@ function eventsFor(
       ];
     }
     case 'environment': {
-      const object = world.adventure.objects.find(
+      const object = adventureAt(world, state.creatures[actorId]!.locationId).objects.find(
         (candidate) => candidate.id === consequence.objectId,
       )!;
       return [

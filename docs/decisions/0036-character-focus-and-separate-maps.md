@@ -35,8 +35,7 @@ restrictions, costs, footprint and occupancy checks. If the landing or a require
 cannot be placed safely, leave the party where it was. Never reveal an unseen destination
 through a route label or a world file. No new interiors or narrative are part of this decision.
 
-Before shipping the conversion, cover these cases with automated fixtures and a deployed
-client check.
+Check the conversion with automated fixtures and the deployed client.
 
 - Put a street and an underground room at the same coordinates. Verify independent
   walkability, occupants, discoveries, and scenery for two players and one split controller.
@@ -70,3 +69,35 @@ already records the location of each creature. A landing reveals floor from the
 new position. A player remaining on the other map gets a refreshed board without
 remote movement paths, discoveries or room descriptions. A same-map move keeps the
 current presentation except when newly visible scenery needs loading.
+
+## Converting overlapping floor
+
+A geometry-only `locations/<id>.floors.json` plan separates the original grid
+by region key, fills empty squares and connects both boards. The loader
+indexes placements against the original floor before adding outdoor routes.
+It keeps room text, the cast and adventure definitions in their source files
+and validates the assembled result with the normal content checks.
+
+The original identifier and grid origin stay with the surface. The lower board
+uses the original coordinates for existing underground rooms. The two routes
+use the same gates in both directions. A return stair may bind a local
+`gateEdge` to the original door on the opposite map. The physical object, its
+revision and its discovery still have one identity. Only its local edge, the
+approach and the regions it reveals differ. The session checks that edge and
+the far landing separately. A narrow exit can place followers in single file
+if every intervening step is clear.
+
+A location may share an existing scenery pack with `worldPackId`. The host
+first checks the player's access to the requested board, then selects the
+pack from its own definition. Only the requested board's projected regions
+and objects authorize chunks. The static playtest uses the same published
+assets for both floors. A change of floor discards held input and starts at
+the confirmed position without asking for mouse capture again.
+
+For a location marked `splitFrom`, old saves assign existing floor and
+retired furniture cells to the lower board. Newly added stair ends do not
+claim old cells. Rekey room knowledge and presence and preserve the history
+and command ledger. Validate a converted view of the snapshot, replay its
+original journal, then convert the result. The server checkpoints the new
+layout before accepting new moves. The saved `separatedMaps` marker prevents
+a newly occupied street cell being interpreted as underground on restart.

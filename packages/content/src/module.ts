@@ -16,6 +16,7 @@ import { NonEmptyTextSchema } from './common';
  *   adventures/<id>/adventure.json        metadata, primer, state, objectives, endings, encounters,
  *                                         start
  *   adventures/<id>/locations/<id>.json   a location (map, regions, edges) and its rooms
+ *   adventures/<id>/locations/<id>.floors.json optional geometry-only split of an existing map
  *   adventures/<id>/cast.json             placements and NPC knowledge
  *   adventures/<id>/objects.json          objects, secrets and interactions
  *   adventures/<id>/handouts/<id>.md      player-facing handouts
@@ -97,6 +98,7 @@ export interface AssembledAdventure {
   readonly origin?: 'public' | 'private';
   /** Raw handout sources, parsed once the adventure itself is valid. */
   readonly handouts: readonly ModuleFile[];
+  readonly floorPlans?: readonly ModuleFile[];
 }
 
 export interface ModuleProblem {
@@ -175,6 +177,7 @@ function assembleFolder(
   };
 
   const sorted = [...entries].sort((a, b) => a.file.path.localeCompare(b.file.path));
+  const floorPlans: ModuleFile[] = [];
   const locations: unknown[] = [];
   const rooms: unknown[] = [];
   let locationFiles = 0;
@@ -192,6 +195,10 @@ function assembleFolder(
         }
       }
     } else if (part.kind === 'location') {
+      if (part.name.endsWith('.floors')) {
+        floorPlans.push(file);
+        continue;
+      }
       locationFiles += 1;
       const parsed = LocationFileSchema.safeParse(file.data);
       if (!parsed.success) {
@@ -230,6 +237,7 @@ function assembleFolder(
     path: main.file.path,
     data: document,
     ...(main.file.origin ? { origin: main.file.origin } : {}),
+    ...(floorPlans.length ? { floorPlans } : {}),
     handouts: sorted.filter((entry) => entry.part.kind === 'handout').map((entry) => entry.file),
   };
 }

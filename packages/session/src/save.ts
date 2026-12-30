@@ -1,3 +1,4 @@
+import { separateMaps } from './separate-maps';
 import { restoreIntroductions } from './introductions';
 import { restoreFloor } from './restore-floor';
 import { migrateToVersion, type Migration } from '@btb/core';
@@ -103,7 +104,7 @@ export function createSaveFile(session: GameSession): SaveFile {
 }
 
 export type RestoreResult =
-  | { readonly ok: true; readonly session: GameSession }
+  | { readonly ok: true; readonly session: GameSession; readonly separatedMaps?: true }
   | { readonly ok: false; readonly problems: readonly string[] };
 
 /** Restore a snapshot and any subsequent validated journal entries as one unit. */
@@ -151,7 +152,7 @@ export function restoreSession(
       `The event log ends at ${last?.event.seq ?? 0} but the state is at ${state.lastSeq}`,
     );
   }
-  problems.push(...checkInvariants(world, state, commandLedger, 'snapshot'));
+  problems.push(...checkInvariants(world, separateMaps(world, state), commandLedger, 'snapshot'));
   if (problems.length > 0) return { ok: false, problems };
   const session = createGameSession(world, state, events, commandLedger);
   for (const entry of journal) {
@@ -169,12 +170,14 @@ export function restoreSession(
   // A later move can occupy a candidate square or take the figure off it.
   // Pick a replacement only once, from the final occupancy, without altering history.
   const current = session.getState();
-  const restored = restoreFloor(world, current);
+  const split = separateMaps(world, current);
+  const restored = restoreFloor(world, split);
   const ledger = session.getCommandLedger();
   const finalProblems = checkInvariants(world, restored, ledger);
   if (finalProblems.length) return { ok: false, problems: finalProblems };
   return {
     ok: true,
+    ...(split !== current ? { separatedMaps: true as const } : {}),
     session:
       restored === current
         ? session

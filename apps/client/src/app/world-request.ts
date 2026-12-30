@@ -32,10 +32,20 @@ export class WorldRequest {
       ) &&
       before.objects.every((old) => view.objects.some((o) => o.id === old.id))
     );
+    const crossing = !!(
+      before &&
+      view &&
+      token &&
+      token === this.token &&
+      before.sessionId === view.sessionId &&
+      before.location.id !== view.location.id &&
+      before.you?.characterIds[0] &&
+      view.you?.characterIds[0] === before.you.characterIds[0]
+    );
     this.previous = view;
     this.token = token;
     this.key = key;
     const sequence = ++this.generation;
-    return { expansion, current: () => sequence === this.generation, load: !!key };
+    return { expansion, crossing, current: () => sequence === this.generation, load: !!key };
   }
 }
