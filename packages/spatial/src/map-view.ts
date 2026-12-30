@@ -9,6 +9,7 @@ import { edgeTouchesRegions } from './visibility';
  * client. Secret doors appear as ordinary walls.
  */
 export const MapViewSchema = z.object({
+  minCol: z.number().int().optional(),
   width: z.number().int().positive(),
   height: z.number().int().positive(),
   rows: z.array(z.string()),
@@ -34,7 +35,14 @@ export function projectMap(map: GridMap, revealedRegions: ReadonlySet<number>): 
   const walls = [...map.walls]
     .filter((key) => edgeTouchesRegions(map, key, revealedRegions))
     .sort();
-  return { width: map.width, height: map.height, rows, regions, walls };
+  return {
+    ...(map.minCol ? { minCol: map.minCol } : {}),
+    width: map.width,
+    height: map.height,
+    rows,
+    regions,
+    walls,
+  };
 }
 
 /** Rebuilds a GridMap from a view so clients can run the same movement code as the session. */
@@ -46,6 +54,7 @@ export function gridMapFromView(view: MapView): GridMap {
     for (const ch of row) cellRegions.push(indexByKey.get(ch) ?? NO_REGION);
   }
   return {
+    minCol: view.minCol ?? 0,
     width: view.width,
     height: view.height,
     cellRegions,

@@ -69,7 +69,8 @@ describe('Walking on the visible hatch and stairs', () => {
     );
     expect(result.outcome).toBe('rejected');
     expect(anchorCellAt(session.getState().creatures.hero!.position, 1)).toEqual(tile(24));
-    expect(session.projectFor('p1').location.map.rows[18]?.[10]).toBe('#');
+    const map = session.projectFor('p1').location.map;
+    expect(map.rows[18]?.[10 - (map.minCol ?? 0)]).toBe('#');
   });
 
   it.each(['closed', 'locked'] as const)('leaves a %s hatch shut from either side', (hatch) => {

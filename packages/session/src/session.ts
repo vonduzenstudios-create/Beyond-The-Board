@@ -1,4 +1,5 @@
 import { isObjectVisibleToParty } from './knowledge';
+import { restoreFloor } from './restore-floor';
 import type { Command, GameEvent, PlayerView, Rejection } from '@btb/protocol';
 import { applyPending } from './adjudication/consequences';
 import { progressEvents } from './adventure-state';
@@ -177,7 +178,7 @@ export function createGameSession(
       }
       let nextLedger = ledger;
       for (const change of batch.ledgerChanges) nextLedger = applyLedgerChange(nextLedger, change);
-      state = rememberVisibleContents(world, next);
+      state = rememberVisibleContents(world, restoreFloor(world, next));
       ledger = nextLedger;
       log.push(...batch.events);
     },

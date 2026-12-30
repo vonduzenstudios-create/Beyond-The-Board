@@ -352,6 +352,19 @@ return. Try a floor click on either end too. Holding a movement key through
 arrival must not send you back. The session still checks the entire route,
 including the far landing and any combat movement cost.
 
+For #238, walk around the cask stacks in the cellar, then try walking straight
+into a stack and the bin. Check the east passage and the stairs. Outside, follow
+the street west past the inn to the smithy and take the western crossing. Come
+back over the main bridge. Check both sides of the yard. The street grid uses
+`minCol` for the column of the first character in each row so the original door,
+actor and stair coordinates stay fixed. The northern area sharing the underground
+map footprint remains scenery, as do the other buildings' interiors.
+
+When retiring occupied floor in a published map, list the old squares in
+`formerFloor` under the previous region key. On restore, a single-square figure
+on one of those squares uses the nearest free square in that region. Check
+that unrelated invalid positions still fail and a save on open ground stays put.
+
 For a new scene, optional `walkFixtures` in the world pack describe visible static furniture
 by revealed region. Supply a `center` and nonnegative `halfSize` in scene metres (x, z).
 An optional `radius` rounds the outside of that box. Zero extents and a positive radius

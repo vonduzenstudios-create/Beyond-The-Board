@@ -400,7 +400,7 @@ export class WorldPresentation {
     if (!focus) return undefined;
     const col = Math.floor((focus.position.x * METERS_PER_UNIT) / METERS_PER_CELL);
     const row = Math.floor((focus.position.z * METERS_PER_UNIT) / METERS_PER_CELL);
-    const key = view.location.map.rows[row]?.[col];
+    const key = view.location.map.rows[row]?.[col - (view.location.map.minCol ?? 0)];
     return view.location.map.regions.find((region) => region.key === key)?.id;
   }
 
@@ -426,7 +426,7 @@ export class WorldPresentation {
     if (!Number.isFinite(minC)) return;
     const span = def.span ?? this.pack.manifest.hall.portal.span;
     const center = new Vector3(
-      ((minC + maxC) / 2) * METERS_PER_CELL,
+      ((map.minCol ?? 0) + (minC + maxC) / 2) * METERS_PER_CELL,
       0,
       ((minR + maxR) / 2) * METERS_PER_CELL,
     );

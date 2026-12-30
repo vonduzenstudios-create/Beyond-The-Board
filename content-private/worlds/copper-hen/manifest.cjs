@@ -35,6 +35,58 @@ for (const name of below) {
   if (region && name[1] === ' ') revealedWith[name] = region;
 }
 
+// Hearth 11, in the same local metres as bakeBelow. Keep moving creatures,
+// swinging doors and the centre stair run out of the static furniture.
+const cellarFixtures = [];
+function furniture(room, originX, originZ, pieces) {
+  const round = (v) => Math.round(v * 10000) / 10000;
+  for (const [x, z, w, h, radius = 0.025] of pieces) {
+    cellarFixtures.push({
+      region: belowRegion[room],
+      center: [round(originX + x), round(originZ + z)],
+      halfSize: [w, h],
+      radius,
+    });
+  }
+}
+for (const sx of [-1, 1]) {
+  for (const sz of [-1, 1]) {
+    furniture('A', 0, 0, [[sx * 3.786, sz * 3.713, 1.36, 1.34, 0.05]]);
+    if (sx !== 1 || sz !== 1) furniture('A', 0, 0, [[sx * 4.59, sz * 1.86, 0, 0, 0.4]]);
+  }
+}
+furniture('A', 0, 0, [
+  [4.425, -1.435, 0.6, 0.38],
+  [-2.15, -3.978, 0.32, 0.63],
+  [2.17, 3.794, 0.33, 0.34],
+  [-4.77, 0, 0, 0, 0.29],
+]);
+furniture('B', 13.716, 0, [
+  [-3.505, -4.416, 1.35, 0.526],
+  [3.392, 2.99, 1.49, 0.35],
+  [-3.698, 2.957, 0.62, 0.61],
+  [-2.574, 4.12, 0.62, 0.6],
+  [-4.42, -3.298, 0, 0, 0.19],
+]);
+furniture('D', 13.716, -14.478, [
+  [-3.024, -2.28, 1.36, 0.39],
+  [4.5, -1.55, 0.47, 2.52],
+  [-3.054, 3.43, 0.8, 0.52],
+]);
+furniture('F', 30.48, 0, [
+  [-4.55, -4.16, 1.79, 0.69],
+  [4.82, 4.01, 1.54, 0.8],
+  [3.048, -4.86, 0.74, 0.29],
+  [5.32, -2.46, 0.35, 0.5, 0.39],
+  [6.02, -3.02, 0.24, 0.36, 0.37],
+]);
+furniture('H', 30.48, -13.716, [
+  [-4.487, -4.587, 1.843, 0.401],
+  [-6.133, 2.422, 0.39, 1.842],
+  [5.269, -3.341, 0.755, 1.369],
+  [3.008, 3.245, 1.094, 0.55],
+]);
+
 const manifest = {
   version: 1,
   locationId: 'copper-hen',
@@ -83,6 +135,7 @@ const manifest = {
       span: 24,
       offset: [10.5 * CELL, 17.5 * CELL],
       regions: Object.values(belowRegion).concat(['counting-room-spur', 'strongroom-spur']),
+      walkFixtures: cellarFixtures,
       revealedWith,
       // As in the study's cutaway: no ceilings or upper walls at the table, rims only there.
       tableHidden: below.filter(

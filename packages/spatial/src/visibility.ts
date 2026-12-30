@@ -22,7 +22,7 @@ export function regionsRevealedFrom(map: GridMap, occupied: readonly GridCell[])
   }
   const revealed = new Set(standing);
   for (let row = 0; row < map.height; row += 1) {
-    for (let col = 0; col < map.width; col += 1) {
+    for (let col = map.minCol; col < map.minCol + map.width; col += 1) {
       const here: GridCell = { col, row };
       const hereRegion = regionIndexAt(map, here);
       if (!standing.has(hereRegion)) continue;

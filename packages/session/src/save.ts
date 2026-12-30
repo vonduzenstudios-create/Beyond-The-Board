@@ -1,4 +1,5 @@
 import { restoreIntroductions } from './introductions';
+import { restoreFloor } from './restore-floor';
 import { migrateToVersion, type Migration } from '@btb/core';
 import { z } from 'zod';
 import { RecordedEventSchema } from './audience';
@@ -133,6 +134,7 @@ export function restoreSession(data: unknown, content: ContentBundle): RestoreRe
   const rawState = (migrated as { state?: Record<string, unknown> }).state;
   const recorded = Array.isArray(rawState?.['objectivesCompleted']);
   state = restoreIntroductions(withContentDefaults(world, state, recorded), world);
+  state = restoreFloor(world, state);
   const problems: string[] = [];
   if (state.gameMasterId !== null && !content.gameMasters.has(state.gameMasterId)) {
     problems.push(`Save uses GM "${state.gameMasterId}", which is not installed`);
