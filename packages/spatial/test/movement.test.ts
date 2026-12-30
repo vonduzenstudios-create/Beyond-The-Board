@@ -3,6 +3,7 @@ import {
   anchorCellAt,
   buildGridMap,
   canStep,
+  traceStep,
   cellKey,
   findPath,
   footprintAt,
@@ -96,5 +97,42 @@ describe('findPath', () => {
     );
     expect(findPath(open, { col: 1, row: 1 }, { col: 3, row: 1 }, { footprint: 2 })).not.toBeNull();
     expect(findPath(open, { col: 1, row: 1 }, { col: 1, row: 2 }, { footprint: 2 })).toBeNull();
+  });
+});
+
+describe('short straight exploration steps', () => {
+  const map = smallGridMap();
+  const at = (x: number, z: number) => ({ x, y: 0, z });
+  it('crosses multiple edges in order and never takes a detour through a doorway', () => {
+    expect(traceStep(map, at(1190, 1150), at(1380, 1280))?.cells).toEqual([
+      { col: 2, row: 1 },
+      { col: 2, row: 2 },
+    ]);
+    expect(traceStep(map, at(1200, 1200), at(1199, 1199))?.cells).toEqual([{ col: 1, row: 1 }]);
+    expect(traceStep(map, at(2390, 1190), at(2410, 1210))).toBeNull();
+    expect(traceStep(map, at(2390, 1195), at(2410, 1204))).toBeNull();
+    expect(traceStep(map, at(2390, 1199), at(2410, 1210))?.cells).toEqual([
+      { col: 3, row: 2 },
+      { col: 4, row: 2 },
+    ]);
+    expect(
+      traceStep(map, at(1170, 1130), at(1330, 1240), { impassable: new Set(['2,1']) }),
+    ).toBeNull();
+  });
+  it('applies a supplied cost limit to the actual segment length', () => {
+    expect(traceStep(map, at(900, 900), at(1260, 1380), { maxCostFeet: 4 })).toBeNull();
+    expect(traceStep(map, at(900, 900), at(1260, 1380), { maxCostFeet: 5 })?.costFeet).toBe(5);
+  });
+  it('checks every cell in a large footprint, including the far edge', () => {
+    expect(traceStep(map, at(1800, 1200), at(2120, 1200), { footprint: 2 })).toBeNull();
+    expect(
+      traceStep(map, at(1800, 1200), at(1800, 1570), {
+        footprint: 2,
+        noStopping: new Set(['3,3']),
+      }),
+    ).toBeNull();
+    expect(traceStep(map, at(1800, 1200), at(1800, 1570), { footprint: 2 })?.cells).toEqual([
+      { col: 2, row: 2 },
+    ]);
   });
 });

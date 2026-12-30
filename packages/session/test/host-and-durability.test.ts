@@ -73,8 +73,8 @@ describe('host: queued commands, narration streaming and disconnects', () => {
     const a1 = table.declare('host', 'hero-1', 'improvise', [])!;
     send(bobConnection, {
       id: 'b-1',
-      type: 'MoveCharacter',
-      payload: { characterId: 'hero-2', destination: { col: 1, row: 3 } },
+      type: 'DeclareIntent',
+      payload: { actorId: 'hero-2', intentType: 'improvise', targetIds: [], text: 'I listen.' },
     });
     expect(bob.ofType('command-result').at(-1)).toMatchObject({
       commandId: 'b-1',
@@ -91,7 +91,7 @@ describe('host: queued commands, narration streaming and disconnects', () => {
       commandId: 'b-1',
       outcome: 'accepted',
     });
-    expect(bob.events()).toContain('CreatureMoved');
+    expect(bob.events()).toContain('IntentDeclared');
   });
 
   it('streams narration only to those who may hear it', () => {
@@ -209,8 +209,8 @@ describe('per-recipient event projection (F7)', () => {
     table.declare('host', 'hero-1', 'improvise', []);
     send(bobConnection, {
       id: 'b-1',
-      type: 'MoveCharacter',
-      payload: { characterId: 'hero-2', destination: { col: 1, row: 3 } },
+      type: 'DeclareIntent',
+      payload: { actorId: 'hero-2', intentType: 'improvise', targetIds: [], text: 'I listen.' },
     });
     const forAlice = alice
       .ofType('update')
@@ -221,7 +221,7 @@ describe('per-recipient event projection (F7)', () => {
       .at(-1)!
       .events.find((event) => event.type === 'ActionQueued');
     expect(forAlice && 'command' in forAlice.payload).toBe(false);
-    expect(forBob?.type === 'ActionQueued' && forBob.payload.command?.type).toBe('MoveCharacter');
+    expect(forBob?.type === 'ActionQueued' && forBob.payload.command?.type).toBe('DeclareIntent');
   });
 });
 
@@ -260,8 +260,8 @@ describe('durability support (ADR 0017)', () => {
     });
     run(playerIssuer('guest'), {
       id: 'r-3',
-      type: 'MoveCharacter',
-      payload: { characterId: 'hero-2', destination: { col: 1, row: 3 } },
+      type: 'DeclareIntent',
+      payload: { actorId: 'hero-2', intentType: 'improvise', targetIds: [], text: 'I listen.' },
     });
     expect(batches.filter((batch) => batch.events.length === 0)).toHaveLength(1);
 
@@ -350,8 +350,8 @@ describe('durability support (ADR 0017)', () => {
     const a1 = table.declare('host', 'hero-1', 'persuade', ['guard'])!;
     table.ok(table.commit(a1));
     table.player('guest', {
-      type: 'MoveCharacter',
-      payload: { characterId: 'hero-2', destination: { col: 1, row: 3 } },
+      type: 'DeclareIntent',
+      payload: { actorId: 'hero-2', intentType: 'improvise', targetIds: [], text: 'I listen.' },
     });
     const restored = restoreSession(
       JSON.parse(JSON.stringify(createSaveFile(table.session))),

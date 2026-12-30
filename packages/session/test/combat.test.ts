@@ -448,6 +448,26 @@ describe('approach movement', () => {
     expect(quiet.state.creatures['hero-1']?.position.x).toBe(6.5 * 600);
     expect(quiet.state.encounter).toBeNull();
   });
+  it('snaps a free step on first contact and refuses further exploration until combat ends', () => {
+    const t = guardedArena(3);
+    go(t, 2);
+    const step = () => {
+      const actor = t.state.creatures['hero-1']!;
+      return t.player('host', {
+        type: 'StepCharacter',
+        payload: {
+          characterId: 'hero-1',
+          locationId: actor.locationId,
+          from: actor.position,
+          destination: { ...actor.position, x: actor.position.x + 350 },
+        },
+      });
+    };
+    t.ok(step());
+    expect(t.state.encounter?.roll?.kind).toBe('initiative');
+    expect(t.state.creatures['hero-1']?.position.x).toBe(3.5 * 600);
+    t.rejected(step(), 'not-now');
+  });
   it('also stops on first contact during the second stair leg', () => {
     const t = guardedArena(8, 'nesting', true);
     go(t, 6);
@@ -1171,14 +1191,15 @@ describe('ordinary actions in a fight (review round 1)', () => {
       t.player('host', { type: 'EndTurn', payload: { characterId: 'hero-1', turnId } }),
       'not-now',
     );
-    // A move waits its turn behind the GM, like any consequential command, and is judged by the
-    // fight's limits when it is released.
-    expect(
+    // Even the active combatant must issue a fresh move when attention returns.
+    t.rejected(
       t.player('host', {
         type: 'MoveCharacter',
         payload: { characterId: 'hero-1', destination: { col: 2, row: 2 }, ...turnOf(t, 'hero-1') },
-      }).outcome,
-    ).toBe('queued');
+      }),
+      'movement-frozen',
+    );
+    expect(t.state.actionQueue).toEqual([]);
   });
 
   it('starts no fight while the GM is deciding, not even the GM’s own call', () => {
@@ -2251,7 +2272,7 @@ describe('off-turn moves never wait in the queue (review round 3)', () => {
       },
       { type: 'EnterRegion', payload: { characterId: 'hero-2', regionId: 'tunnel' } },
     ] as const) {
-      t.rejected(t.player('guest', move), 'not-your-turn');
+      t.rejected(t.player('guest', move), 'movement-frozen');
     }
     expect(t.state.actionQueue).toEqual([]);
     // The host stops the fight; nothing was waiting to run as ordinary movement.

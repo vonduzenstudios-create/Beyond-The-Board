@@ -203,7 +203,21 @@ export function startEncounterEvents(
   ) {
     return 'Nobody on your side can fight yet: no character here has combat numbers.';
   }
+  // Settle free exploration positions on the tactical grid before initiative (ADR 0016).
+  // The footprint is unchanged. No action, travel or movement allowance is consumed.
+  const snapped: PendingEvent[] = [];
+  for (const entry of combatants) {
+    const creature = state.creatures[entry.creatureId]!;
+    const size = footprintCells(requireTemplate(world, creature.templateId).size);
+    const cell = anchorCellAt(creature.position, size);
+    const center = positionForAnchor(cell, size, creature.position.y);
+    if (center.x === creature.position.x && center.z === creature.position.z) continue;
+    const snap = moveEvent(world, state, creature, [cell]);
+    if (snap.type === 'CreatureMoved') snap.payload.distanceFeet = 0;
+    snapped.push(snap);
+  }
   const events: PendingEvent[] = [
+    ...snapped,
     {
       type: 'EncounterStarted',
       payload: {

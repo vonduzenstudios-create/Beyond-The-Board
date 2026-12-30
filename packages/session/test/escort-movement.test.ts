@@ -183,3 +183,28 @@ describe('moving around an escort (Engine PR A)', () => {
     expect(moved.outcome).toBe('accepted');
   });
 });
+
+it('applies the same escort and discovery rules when walking freely into the passage', () => {
+  const t = new Table({ content: content() });
+  t.ok(turn(t, [befriend, escort]));
+  t.ok(walk(t, 5, 2));
+  const actor = t.state.creatures['hero-1']!;
+  t.ok(
+    t.player('host', {
+      type: 'StepCharacter',
+      payload: {
+        characterId: actor.entityId,
+        locationId: actor.locationId,
+        from: actor.position,
+        destination: { ...actor.position, x: actor.position.x + 500 },
+      },
+    }),
+  );
+  const reference = inThePassage();
+  expect(cellOf(t, 'hero-1')).toEqual(cellOf(reference, 'hero-1'));
+  expect(cellOf(t, 'guard')).toEqual(cellOf(reference, 'guard'));
+  expect(t.state.creatures['guard']?.escortedBy).toBe('hero-1');
+  expect(t.session.projectFor('host').location.map).toEqual(
+    reference.session.projectFor('host').location.map,
+  );
+});

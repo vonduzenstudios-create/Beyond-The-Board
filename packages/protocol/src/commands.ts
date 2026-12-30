@@ -1,5 +1,5 @@
 import { PreparationSchema, ExtendedChoiceSchema } from './extended';
-import { ContentIdSchema, RuntimeIdSchema } from '@btb/core';
+import { ContentIdSchema, RuntimeIdSchema, PositionSchema } from '@btb/core';
 import {
   ActionPurposeSchema,
   CampaignSettingOverridesSchema,
@@ -49,11 +49,22 @@ export const ChangeCampaignSettingsCommandSchema = command(
   z.object({ overrides: CampaignSettingOverridesSchema }),
 );
 
+/** Short, unqueued exploration step. The source binds a delayed request to the correct board and position. */
+export const StepCharacterCommandSchema = command(
+  'StepCharacter',
+  z.strictObject({
+    characterId: ContentIdSchema,
+    locationId: ContentIdSchema,
+    from: PositionSchema,
+    destination: PositionSchema,
+  }),
+);
+
 export const MoveCharacterCommandSchema = command(
   'MoveCharacter',
   z.object({
     characterId: ContentIdSchema,
-    /** Destination anchor cell. A free-position variant arrives with first-person movement. */
+    /** Destination anchor cell for tabletop and tactical moves. */
     destination: GridCellSchema,
     /**
      * In a fight, the turn the move is for (`turn.turnId` in the encounter view, ADR 0035): sent
@@ -505,6 +516,7 @@ export const CommandSchema = z.discriminatedUnion('type', [
   ChooseCharacterCommandSchema,
   ChangeCampaignSettingsCommandSchema,
   MoveCharacterCommandSchema,
+  StepCharacterCommandSchema,
   EnterRegionCommandSchema,
   LookAroundCommandSchema,
   DeclareIntentCommandSchema,
@@ -569,6 +581,8 @@ export const RejectionCodeSchema = z.enum([
   'internal-error',
   /** The command does not fit the adjudication's current state, stage or attempt. */
   'not-now',
+  'movement-frozen',
+  'step-rate',
   /** A roll for an adjudication that is not awaiting one (already rolled, or no check). */
   'not-awaiting-roll',
   /** Manual dice that do not match the request; nothing was recorded. */

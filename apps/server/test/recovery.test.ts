@@ -151,8 +151,18 @@ describe('journal recovery (ADR 0017 section 2)', () => {
       clock,
     );
     expect(declared.outcome).toBe('accepted');
-    expect(durable.submit(guest, move('hero-2', 1, 3, 'queued-1'), clock).outcome).toBe('queued');
-    // Let every deadline pass: the system ends the adjudication and the queued move runs.
+    expect(
+      durable.submit(
+        guest,
+        {
+          id: 'queued-1',
+          type: 'DeclareIntent',
+          payload: { actorId: 'hero-2', intentType: 'improvise', targetIds: [], text: 'I listen.' },
+        },
+        clock,
+      ).outcome,
+    ).toBe('queued');
+    // Let every deadline pass: the system ends the adjudication and the next intent runs.
     for (let i = 0; i < 5 && durable.getState().attention !== null; i += 1) {
       clock += 10 * 60_000;
       sessionHost.tick();
