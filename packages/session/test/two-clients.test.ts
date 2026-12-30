@@ -1,3 +1,4 @@
+import { createSeededRng, randomInt, rngStateFromSeed } from '@btb/core';
 import {
   decodeServerMessage,
   encodeMessage,
@@ -6,7 +7,13 @@ import {
   type ServerMessage,
 } from '@btb/protocol';
 import { describe, expect, it } from 'vitest';
-import { createSessionHost } from '../src';
+import {
+  createSessionHost,
+  checkInvariants,
+  createSaveFile,
+  restoreSession,
+  type GameSession,
+} from '../src';
 import { fixtureSession, move, selectGm } from './helpers';
 
 /**
@@ -202,3 +209,127 @@ describe('two clients, one authoritative session', () => {
     expect(bob.raw.join('\n')).not.toContain(command.id);
   });
 });
+
+// F12. Keep the command source separate from the authoritative dice generator.
+// The fixture's secret room cannot be discovered by a walk or a settings change.
+it.each([71, 254, 31337])(
+  'keeps both clients private and replayable through mixed commands (seed %i)',
+  (seed) => {
+    const random = createSeededRng(rngStateFromSeed(seed));
+    const draw = (max: number) => randomInt(random, 0, max);
+    const replay = fixtureSession(seed);
+    let live = fixtureSession(seed);
+    let now = 0;
+    function join(session: GameSession) {
+      // Capture at submit, since a ledger-only refusal is not a broadcast.
+      const host = createSessionHost(
+        {
+          ...session,
+          submit(issuer, command, at) {
+            const result = session.submit(issuer, command, at);
+            for (const batch of result.batches) replay.replay(batch);
+            return result;
+          },
+        },
+        {
+          now: () => now,
+          onInternalError(error) {
+            throw error;
+          },
+        },
+      );
+      function connect(player: string, actor: string) {
+        const client = new SimulatedClient();
+        return { player, actor, client, connection: host.connect(player, client.receive) };
+      }
+      return [connect('host', 'hero-1'), connect('guest', 'hero-2')] as const;
+    }
+    let players = join(live);
+    const outcomes = new Set<string>();
+    function send(index: number, command: Command, repeat = false) {
+      const sender = players[index]!;
+      const other = players[1 - index]!;
+      const before = live.getState();
+      const received = other.client.inbox.length;
+      const previous = sender.client.ofType('command-result').length;
+      now += 250;
+      sender.connection.receive(encodeMessage({ type: 'command', command }));
+      const results = sender.client.ofType('command-result');
+      expect(results).toHaveLength(previous + 1);
+      const ack = results.at(-1);
+      expect(ack?.commandId).toBe(command.id);
+      expect(!!ack?.replayed).toBe(repeat);
+      outcomes.add(sender.player + '-' + ack!.outcome);
+      if (repeat || ack!.outcome === 'rejected') {
+        expect(live.getState()).toEqual(before);
+        expect(other.client.inbox).toHaveLength(received);
+      }
+      expect(checkInvariants(live.world, live.getState(), live.getCommandLedger())).toEqual([]);
+      expect(replay.getState()).toEqual(live.getState());
+      expect(replay.getCommandLedger()).toEqual(live.getCommandLedger());
+      for (const { player, client } of players) {
+        const wire = client.raw.splice(0).join('\n');
+        const forbidden = player === 'host' ? 'private-guest-' : 'private-host-';
+        expect(wire).not.toContain(forbidden);
+        expect(wire).not.toMatch(/lurker|vault|"rng"|"fingerprint"/i);
+        expect(client.view).toEqual(replay.projectFor(player));
+      }
+    }
+    const first: Command = { ...move('hero-1', 5, 2), id: 'private-host-first' };
+    const denied: Command = { ...move('hero-1', 4, 2), id: 'private-guest-denied' };
+    send(0, first);
+    send(1, denied);
+    send(0, { ...move('hero-2', 3, 3), id: 'private-host-denied' });
+    send(1, { ...move('hero-2', 3, 2), id: 'private-guest-first' });
+    for (let step = 0; step < 24; step++) {
+      if (step === 12) {
+        const saved: unknown = JSON.parse(JSON.stringify(createSaveFile(live)));
+        const restored = restoreSession(saved, live.world.content);
+        if (!restored.ok) throw Error(restored.problems.join(', '));
+        for (const { connection } of players) connection.close();
+        live = restored.session;
+        players = join(live);
+        send(0, first, true);
+        send(1, denied, true);
+      }
+      const index = draw(1);
+      const { player, actor } = players[index]!;
+      const id = 'private-' + player + '-' + step;
+      const creature = live.getState().creatures[actor]!;
+      const from = creature.position;
+      let command: Command;
+      switch (draw(4)) {
+        case 0:
+          command = {
+            id,
+            type: 'ChangeCampaignSettings',
+            payload: { overrides: { rollTimeoutSeconds: 30 + draw(90) } },
+          };
+          break;
+        case 1:
+          command = {
+            id,
+            type: 'StepCharacter',
+            payload: {
+              characterId: actor,
+              locationId: creature.locationId,
+              from,
+              destination: { ...from, x: from.x + (draw(1) ? 120 : -120) },
+            },
+          };
+          break;
+        case 2:
+          command = { ...move(players[1 - index]!.actor, 1 + draw(3), 2), id };
+          break;
+        default:
+          command = { ...move(actor, 1 + draw(8), 1 + draw(3)), id };
+      }
+      send(index, command);
+      if (draw(4) === 0) send(index, command, true);
+    }
+    expect(outcomes).toEqual(
+      new Set(['host-accepted', 'host-rejected', 'guest-accepted', 'guest-rejected']),
+    );
+    expect(replay.getEventLog()).toEqual(live.getEventLog());
+  },
+);

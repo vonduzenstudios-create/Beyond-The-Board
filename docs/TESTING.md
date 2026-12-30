@@ -77,14 +77,17 @@ production build, and the client-build guard. GitHub Actions runs the same comma
     and cannot issue player commands.
   - `atomicity.test.ts` (F10): a reducer failure on the second event of a command commits nothing
     and records nothing; the host answers `internal-error` and keeps serving.
-  - `two-clients.test.ts`: replayed results on the wire, a host message carrying a GM issuer still
-    acts as the host, other players never receive a command's id.
+  - `two-clients.test.ts` (F12) mixes seeded steps, grid moves, host settings and invalid
+    commands. After each submission it checks both recipients, state invariants and replay,
+    including the command ledger. A mid-run save and restore exercises retries of both
+    accepted and rejected commands. A player cannot claim GM authority or see another
+    player's command ID.
   - `adjudication.test.ts`: ADR 0016 scenarios S1 to S20 and S23 with a scripted GM. S6: in every
     phase (pending, clarifying, awaiting-roll, rolled, presenting, narrated, free) another player's
-    resync is answered at once with nothing queued, logged or recorded, their move queues and its
-    cancellation is accepted at once, and the host's skip runs immediately.
-    (`test/table.ts`): the guard and the queue, stale answers, free exploration, queued moves
-    revalidated, cancellation and replacement, assistance, the player's roll, double rolls, manual
+    resync is answered at once. While the GM holds attention, movement is refused immediately.
+    See `step-character.test.ts` and `travel.test.ts` for the movement freeze (ADR 0016).
+    The scenarios cover the guard and the queue, stale answers, free exploration,
+    cancellation and replacement, assistance, the player's roll, double rolls, manual
     entry, automatic rolls on timeout and disconnect, change after the roll, presentation (host
     skip, silent clients, failed narration), timeouts, unanswered clarifications, duplicate GM
     answers, the watermark, invalid output and retries.
@@ -120,8 +123,7 @@ production build, and the client-build guard. GitHub Actions runs the same comma
   narration replaced by the chronicle); GM selection.
 - Benchmarks and R9 tooling are documented in `docs/GM_EVALUATION_PLAN.md`. The offline
   runner cannot evaluate Aldric. Live evaluation is on hold and tests never make paid calls.
-- Still missing: a two-player random-command property test checking invariants, replay equality
-  and leaks; hidden blockers once line of sight lands (F11).
+- Still missing are tests for hidden blockers once line of sight lands (F11).
 - `server` (ADR 0017 journal and recovery):
   - `journal.test.ts`: ledger-only entries read in journal position order; a torn final entry, a
     damaged last line or zero padding is discarded; a checksummed last line that fails to parse or
@@ -350,15 +352,20 @@ with Shift). Step on the closed hatch and check that you stay upstairs. Open
 it, step off and back onto the hatch to descend. Walk onto the first stair to
 return. Try a floor click on either end too. Holding a movement key through
 arrival must not send you back. The session still checks the entire route,
-including the far landing and any combat movement cost.
+including the far landing and space for companions. Cross-map travel is unavailable in combat.
 
 For #238, walk around the cask stacks in the cellar, then try walking straight
 into a stack and the bin. Check the east passage and the stairs. Outside, follow
 the street west past the inn to the smithy and take the western crossing. Come
 back over the main bridge. Check both sides of the yard. The street grid uses
 `minCol` for the column of the first character in each row so the original door,
-actor and stair coordinates stay fixed. The northern area sharing the underground
-map footprint remains scenery, as do the other buildings' interiors.
+actor and stair coordinates stay fixed.
+
+For #245, continue north across the street above the cellar. Check that the surface
+and underground positions at the same coordinates have independent obstacles. Travel
+through each open connection in both directions, using both walking and **Travel**.
+Verify the same door state after returning and check that a blocked landing keeps
+everyone on the original map. Other buildings' interiors remain scenery.
 
 When retiring occupied floor in a published map, list the old squares in
 `formerFloor` under the previous region key. On restore, a single-square figure
@@ -421,8 +428,11 @@ playtest still uses scripted dialogue. Automated checks never need an API key.
 
 **Optional desktop throws (#76)**
 
-Use the same free scripted session. Close any handout. At an initiative prompt on foot, check
-that Roll and manual entry work as before. Press **F** to return to the table. Pan, rotate and
+Use the same free session for mechanical checks. Close any handout. At an initiative prompt
+on foot, check that Roll and manual entry work. Face a clear stretch of known floor and
+choose **Throw on floor**. Check the readout and die against the committed roll. On a
+fresh prompt switch perspectives before committing and verify that the prompt survives.
+Press **F** to return to the table if needed. Pan, rotate and
 zoom the board, then select **Throw on glass**. The whole octagon should fit beside the panel.
 Compare the top face and readout with the raw die in chat, before modifiers. Check the framing
 returns. On a two-d20 attack check both values and the gold marker on the kept die. For a tie,

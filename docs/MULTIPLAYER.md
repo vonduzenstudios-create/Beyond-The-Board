@@ -1,10 +1,16 @@
 # Multiplayer
 
-Status: the session model and protocol are multiplayer-ready and tested with two simulated clients.
-Networking (rooms, invitations, WebSocket transport, reconnect, presence, voice) is **planned** for
-phase 12; the server itself arrives in phase 3.
+The session host supports multiple controlled characters, per-player projections and
+WebSocket connections. The full cross-platform multiplayer milestone is still planned.
+See [the desktop measurements](PERFORMANCE_BUDGET.md#five-connected-players) for the
+scope of the five-client loopback sample.
 
 ## What exists
+
+- The game server uses the same host over WebSocket. Reconnection receives a fresh
+  projected view. A player with characters on two maps can change local focus without
+  moving either character or exposing the second board to another player (ADR 0036).
+  Board transforms stay local.
 
 - **Session host** (`packages/session/src/host.ts`): accepts connections by player id. On connect a
   player gets a `welcome` with their own projected view. Accepted commands broadcast `update`
@@ -33,14 +39,13 @@ codec and checks: initial views, broadcast of accepted moves, sender-only reject
 conflicting commands, sync requests, replayed results for resent commands, that a host connection
 cannot act as the GM, that other players never see a command's id, malformed messages, and that no
 raw message to either client contains hidden information (RNG state, secret regions, unseen
-creatures).
+creatures). The seeded sequences also check invariants, batch replay, host-only settings,
+restoration and retries.
 
 ## Planned
 
-- `apps/server` hosting sessions over WebSocket, with the same host code.
 - Rooms, invitations and host controls; evaluate Colyseus for rooms and reconnection only (no
   Schema state sync), against a thin `ws` server.
-- Reconnect restores state from the projected view plus missed events.
+- Catch up on missed events beyond the fresh view received on reconnect.
 - Cosmetic presence (heads, hands, pointing) on a separate, rate-limited channel the session never
   sees.
-- Per-player board transforms stay local; they are never sent.
