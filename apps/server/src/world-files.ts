@@ -86,7 +86,7 @@ export const WORLD_PATH =
 export function worldFileHandler(
   worldsRoot: string | undefined,
   allowOrigin: (origin: string) => boolean,
-  authorize: (token: string) => Access | undefined,
+  authorize: (token: string, locationId: string) => Access | undefined,
 ): (request: IncomingMessage, response: ServerResponse) => boolean {
   return (request, response) => {
     const url = new URL(request.url ?? '/', 'http://server');
@@ -113,7 +113,7 @@ export function worldFileHandler(
     const [, locationId = '', file = ''] = match;
     headers['cache-control'] = 'private, no-store';
     const token = /^Bearer (.+)$/.exec(request.headers.authorization ?? '')?.[1];
-    const access = token ? authorize(token) : undefined;
+    const access = token ? authorize(token, locationId) : undefined;
     const dir =
       worldsRoot && access?.location === locationId
         ? join(worldsRoot, locationId, 'pack')

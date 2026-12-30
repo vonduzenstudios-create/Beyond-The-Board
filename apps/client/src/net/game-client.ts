@@ -1,5 +1,7 @@
 import {
   decodeServerMessage,
+  playerProjection,
+  welcomeVersion,
   encodeMessage,
   PROTOCOL_VERSION,
   type Command,
@@ -28,6 +30,7 @@ export interface ViewUpdate {
   readonly events: readonly GameEvent[];
   /** True for a full resync (welcome), where presentation should snap rather than animate. */
   readonly snapshot: boolean;
+  readonly focusChanged?: boolean;
 }
 
 /**
@@ -40,6 +43,8 @@ export class GameClient {
   private readonly speechListeners = new Set<(speech: GmSpeech) => void>();
   /** Host clock minus local clock, from the last message that carried host time. */
   private hostOffset = 0;
+  private latest: PlayerView | undefined;
+  private focusId: string | undefined;
   private sessionId: string | undefined;
   private readonly sessionListeners = new Set<() => void>();
   private readonly warned = new Set<string>();
@@ -103,8 +108,43 @@ export class GameClient {
     return () => this.listeners.delete(listener);
   }
 
+  /** A local choice only. A reconnect can renew the view without moving this player's focus. */
+  focusCharacter(id: string): void {
+    const view = this.latest;
+    if (
+      !view ||
+      this.ui.connection.value !== 'connected' ||
+      id === this.focusId ||
+      !view.you.characterIds.includes(id) ||
+      !this.boardFor(view, id)
+    )
+      return;
+    this.focusId = id;
+    this.publish({ view, events: [], snapshot: false });
+  }
+
+  private boardFor(view: PlayerView, id: string) {
+    return view.locations.find((board) =>
+      board.creatures.some((c) => c.entityId === id && c.controlledBy === view.you.playerId),
+    );
+  }
+
   private readonly receive = (raw: string): void => {
     const decoded = decodeServerMessage(raw);
+    const version = decoded.success
+      ? decoded.data.type === 'welcome'
+        ? decoded.data.protocolVersion
+        : undefined
+      : welcomeVersion(raw);
+    if (version !== undefined && version !== PROTOCOL_VERSION) {
+      this.ui.connection.value = 'error';
+      this.ui.notify(
+        'This page and the game server are different versions. Reload the page, and update the server if it still happens.',
+        'warning',
+      );
+      console.error(`[btb] protocol mismatch: host ${version}, client ${PROTOCOL_VERSION}`);
+      return;
+    }
     if (!decoded.success) {
       console.error('[btb] invalid server message', decoded.error.issues);
       this.ui.notify('Received an invalid message from the game session.', 'warning');
@@ -115,19 +155,10 @@ export class GameClient {
       case 'welcome':
         for (const reject of this.refusals.values()) reject();
         this.refusals.clear();
-        if (message.protocolVersion !== PROTOCOL_VERSION) {
-          this.ui.connection.value = 'error';
-          this.ui.notify(
-            'This page and the game server are different versions. Reload the page, and update the server if it still happens.',
-            'warning',
-          );
-          console.error(
-            `[btb] protocol mismatch: host ${message.protocolVersion}, client ${PROTOCOL_VERSION}`,
-          );
-          return;
-        }
         this.hostOffset = message.hostTime - Date.now();
         if (this.sessionId !== undefined && this.sessionId !== message.view.sessionId) {
+          this.latest = undefined;
+          this.focusId = undefined;
           this.ui.connection.value = 'connecting';
           this.sessionId = message.view.sessionId;
           for (const listener of this.sessionListeners) listener();
@@ -171,7 +202,32 @@ export class GameClient {
   };
 
   private publish(update: ViewUpdate): void {
-    this.ui.view.value = update.view;
-    for (const listener of this.listeners) listener(update);
+    const view = update.view;
+    this.latest = view;
+    const ids = view.you.characterIds;
+    const controlled = (id: string) => !!this.boardFor(view, id);
+    const id =
+      this.focusId && ids.includes(this.focusId) && controlled(this.focusId)
+        ? this.focusId
+        : ids.find(controlled);
+    this.focusId = id;
+    const previous = this.ui.view.value;
+    const focused = id
+      ? {
+          ...playerProjection(view),
+          ...this.boardFor(view, id)!,
+          you: { ...view.you, characterIds: [id, ...ids.filter((other) => other !== id)] },
+        }
+      : view;
+    const focusChanged =
+      !!previous &&
+      (previous.you.characterIds[0] !== id || previous.location.id !== focused.location.id);
+    if (focusChanged) {
+      this.ui.selectedCreatureId.value = null;
+      this.ui.tooltip.value = null;
+    }
+    this.ui.view.value = focused;
+    const published = { ...update, view: focused, ...(focusChanged ? { focusChanged } : {}) };
+    for (const listener of this.listeners) listener(published);
   }
 }

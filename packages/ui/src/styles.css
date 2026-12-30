@@ -105,6 +105,16 @@ summary:focus-visible {
 .hud__location {
   color: var(--ink-dim);
 }
+.hud__focus {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  white-space: nowrap;
+}
+.hud__focus select {
+  max-width: min(18rem, 50vw);
+  color: var(--ink);
+}
 .hud__gm {
   display: flex;
   align-items: center;

@@ -312,10 +312,30 @@ export const EncounterViewSchema = z.object({
 export type EncounterView = z.infer<typeof EncounterViewSchema>;
 
 import { PreparationSchema, CampSchema, CompanionSchema, ExtendedBookSchema } from './extended';
-export const PlayerViewSchema = z.object({
+/** Only what the player may see on one occupied board (ADR 0036). */
+export const LocationViewSchema = z.object({
   camps: z.array(CampSchema).optional(),
   companions: z.array(CompanionSchema).optional(),
   extendedBooks: z.array(ExtendedBookSchema).optional(),
+  location: z.object({
+    id: ContentIdSchema,
+    name: z.string(),
+    map: MapViewSchema,
+    /** Available floor changes, only after both the approach and stairs are visible. */
+    stairs: z
+      .array(z.object({ from: ContentIdSchema, via: ContentIdSchema, label: z.string() }))
+      .optional(),
+  }),
+  offers: z.array(OfferViewSchema).optional(),
+  creatures: z.array(CreatureViewSchema),
+  objects: z.array(ObjectViewSchema),
+  /** The fight under way (ADR 0035); absent or null outside combat. */
+  encounter: EncounterViewSchema.nullable().optional(),
+});
+export type LocationView = z.infer<typeof LocationViewSchema>;
+
+const PlayerProjectionSchema = z.object({
+  locations: z.array(LocationViewSchema).min(1),
   /** Sequence number of the last event reflected in this view. */
   seq: z.number().int().nonnegative(),
   sessionId: RuntimeIdSchema,
@@ -338,18 +358,6 @@ export const PlayerViewSchema = z.object({
     effective: CampaignSettingsSchema,
     overrides: CampaignSettingOverridesSchema,
   }),
-  location: z.object({
-    id: ContentIdSchema,
-    name: z.string(),
-    map: MapViewSchema,
-    /** Available floor changes, only after both the approach and stairs are visible. */
-    stairs: z
-      .array(z.object({ from: ContentIdSchema, via: ContentIdSchema, label: z.string() }))
-      .optional(),
-  }),
-  offers: z.array(OfferViewSchema).optional(),
-  creatures: z.array(CreatureViewSchema),
-  objects: z.array(ObjectViewSchema),
   /** The party's objectives, in authored order (ADR 0024). GM-only objectives are left out. */
   objectives: z.array(
     z.object({
@@ -408,8 +416,6 @@ export const PlayerViewSchema = z.object({
       seq: z.number().int().positive().optional(),
     }),
   ),
-  /** The fight under way (ADR 0035); absent or null outside combat. */
-  encounter: EncounterViewSchema.nullable().optional(),
   /** Actions, rolls and room descriptions you received, oldest first, by event sequence. */
   transcript: z.array(
     z.object({
@@ -419,4 +425,27 @@ export const PlayerViewSchema = z.object({
     }),
   ),
 });
+export type PlayerProjection = z.infer<typeof PlayerProjectionSchema>;
+
+/** Local convenience fields for the board in focus. Never send a second copy of that board. */
+export const PlayerViewSchema = PlayerProjectionSchema.transform((view) => ({
+  ...view,
+  ...view.locations[0]!,
+}));
 export type PlayerView = z.infer<typeof PlayerViewSchema>;
+
+/** Drop even the optional fields of the previous board before switching or encoding. */
+export function playerProjection(view: PlayerView): PlayerProjection {
+  const {
+    location: _location,
+    creatures: _creatures,
+    objects: _objects,
+    offers: _offers,
+    companions: _companions,
+    camps: _camps,
+    extendedBooks: _books,
+    encounter: _encounter,
+    ...shared
+  } = view;
+  return shared;
+}

@@ -336,7 +336,7 @@ function regionAt(view: PlayerView, position: { x: number; z: number }): string 
  * map says), or close by. Someone in another room is not spoken to unless named.
  */
 function present(view: PlayerView, creatureId: string): boolean {
-  const me = view.creatures.find((creature) => view.you.characterIds.includes(creature.entityId));
+  const me = view.creatures.find((creature) => view.you.characterIds[0] === creature.entityId);
   const other = view.creatures.find((creature) => creature.entityId === creatureId);
   if (!me || !other) return false;
   const distance = Math.hypot(other.position.x - me.position.x, other.position.z - me.position.z);
@@ -349,7 +349,7 @@ function present(view: PlayerView, creatureId: string): boolean {
 
 /** The nearest other creature present for a conversation. */
 function nearestCreature(view: PlayerView): Target | undefined {
-  const me = view.creatures.find((creature) => view.you.characterIds.includes(creature.entityId));
+  const me = view.creatures.find((creature) => view.you.characterIds[0] === creature.entityId);
   if (!me) return undefined;
   let best: { target: Target; distance: number } | undefined;
   for (const creature of view.creatures) {
@@ -604,7 +604,7 @@ export function suggestRoute(text: string, view: PlayerView, selectedAttack?: st
   const plain = MOVEMENT.exec(lower);
   if (plain || VERTICAL_MOVEMENT.test(lower)) {
     if (HEDGED.test(lower)) return { kind: 'intent' };
-    const me = view.creatures.find((creature) => view.you.characterIds.includes(creature.entityId));
+    const me = view.creatures.find((creature) => view.you.characterIds[0] === creature.entityId);
     const here = me ? regionAt(view, me.position) : undefined;
     if (plain) {
       const destination = lower
@@ -1013,6 +1013,7 @@ export function doorAction(view: PlayerView, actor: string | undefined, door: Vi
 }
 
 export interface PlayModel {
+  clearFocus(): void;
   readonly travel: (id: string) => void;
   readonly prepareAction: (text: string, target?: string) => boolean;
   readonly draft: Signal<string>;
@@ -1629,6 +1630,14 @@ export function createPlayModel(deps: PlayDeps): PlayModel {
     },
     skip() {
       if (canSkip.value) deps.submit({ type: 'SkipPresentation', payload: {} });
+    },
+    clearFocus() {
+      draft.value = '';
+      partner.value = undefined;
+      chosenIntent.value = null;
+      chosenRoute.value = null;
+      chosenTargets.value = null;
+      manualValues.value = [];
     },
     receive(events) {
       for (const event of events) {

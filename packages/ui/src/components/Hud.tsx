@@ -3,6 +3,7 @@ import { TERMS } from '@btb/core';
 import type { UiState } from '../view-models/ui-state';
 
 export interface HudActions {
+  readonly focusCharacter?: (id: string) => void;
   readonly changeGameMaster: () => void;
   readonly toggleGrid: () => void;
   readonly togglePerf: () => void;
@@ -24,6 +25,14 @@ export function Hud({
   readonly actions: HudActions;
 }) {
   const view = ui.view.value;
+  const characters =
+    view?.locations?.flatMap((board) =>
+      board.creatures
+        .filter(
+          (c) => c.controlledBy === view.you.playerId && view.you.characterIds.includes(c.entityId),
+        )
+        .map((c) => ({ id: c.entityId, name: c.name, location: board.location.name })),
+    ) ?? [];
   const xr = ui.xrStatus.value;
   const vrLabel =
     xr === 'supported'
@@ -38,7 +47,25 @@ export function Hud({
   return (
     <header class="hud">
       <span class="hud__brand">{TERMS.productName}</span>
-      {view && <span class="hud__location">{view.location.name}</span>}
+      {view &&
+        (characters.length > 1 && actions.focusCharacter ? (
+          <label class="hud__location hud__focus">
+            Play as
+            <select
+              class="hud__select"
+              value={view.you.characterIds[0]}
+              onChange={(event) => actions.focusCharacter?.(event.currentTarget.value)}
+            >
+              {characters.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name} · {c.location}
+                </option>
+              ))}
+            </select>
+          </label>
+        ) : (
+          <span class="hud__location">{view.location.name}</span>
+        ))}
       <span class="hud__gm">
         {gm ? (
           <>

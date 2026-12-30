@@ -273,7 +273,7 @@ export async function bootstrap({
         !view?.encounter &&
         !play.draft.value.trim() &&
         !play.clarification.value &&
-        view?.you.characterIds.length === 1 &&
+        view?.you.characterIds[0] &&
         view.objects.some((o) => o.id === objectId && o.kind === 'door')
       )
         play.useDoor(objectId);
@@ -306,6 +306,7 @@ export async function bootstrap({
       const mine = view?.creatures.filter((c) => c.controlledBy === view.you.playerId);
       return (
         mine?.find((c) => c.entityId === ui.selectedCreatureId.value)?.entityId ??
+        view?.you.characterIds[0] ??
         mine?.[0]?.entityId
       );
     },
@@ -609,7 +610,17 @@ export async function bootstrap({
       return template ? characterResourceLimits(template, content) : undefined;
     },
   });
-  client.onUpdate((update) => play.receive(update.events));
+  client.onUpdate((update) => {
+    if (update.focusChanged) {
+      walk.exit();
+      pointer.cancelPress();
+      interaction.cancel();
+      play.clearFocus();
+      const id = update.view.you.characterIds[0];
+      if (id) interaction.selectCreature(id);
+    }
+    play.receive(update.events);
+  });
   // Targets chosen by chip, by click or guessed from the words are marked on the board alike.
   effect(() => scene.board.setTargetedObjects(play.targetIds.value));
   client.onNarration((chunk) =>
@@ -715,6 +726,7 @@ export async function bootstrap({
           : {}),
         changeGameMaster: () => gmSelection.reopen(),
         toggleGrid,
+        focusCharacter: (id) => client.focusCharacter(id),
         togglePerf,
         toggleHelp: () => {
           ui.helpOpen.value = !ui.helpOpen.value;

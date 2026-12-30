@@ -395,7 +395,9 @@ export class WorldPresentation {
     const mine = new Set(view.you.characterIds);
     const focus =
       view.creatures.find(
-        (creature) => mine.has(creature.entityId) && creature.entityId === focusEntityId,
+        (creature) =>
+          mine.has(creature.entityId) &&
+          creature.entityId === (focusEntityId ?? view.you.characterIds[0]),
       ) ?? view.creatures.find((creature) => mine.has(creature.entityId));
     if (!focus) return undefined;
     const col = Math.floor((focus.position.x * METERS_PER_UNIT) / METERS_PER_CELL);

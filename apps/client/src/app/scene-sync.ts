@@ -56,7 +56,7 @@ export function syncSceneWithView(
       );
     }
     scene.board.syncCreatures(view.creatures, figureFor);
-    if (snapshot) {
+    if (snapshot || update.focusChanged) {
       for (const creature of view.creatures) scene.board.snapCreature(creature);
       scene.board.syncObjects(view.objects, false);
       scene.worldPresentation?.sync(view);

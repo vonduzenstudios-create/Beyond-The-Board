@@ -453,7 +453,11 @@ export class WalkMode {
     if (!view) return undefined;
     const selected = this.deps.ui.selectedCreatureId.value;
     const mine = view.creatures.filter((c) => c.controlledBy === view.you.playerId);
-    return mine.find((c) => c.entityId === selected) ?? mine[0];
+    return (
+      mine.find((c) => c.entityId === selected) ??
+      mine.find((c) => c.entityId === view.you.characterIds[0]) ??
+      mine[0]
+    );
   }
 
   private readonly onKeyDown = (event: KeyboardEvent): void => {

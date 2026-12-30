@@ -94,6 +94,7 @@ export class BoardInteraction implements PointerIntentHandlers {
         return;
       }
       if (creature?.controlledBy === view.you.playerId) {
+        if (view.you.characterIds.length > 1) this.client.focusCharacter(creature.entityId);
         this.setSelected(creature.entityId);
         return;
       }
@@ -159,7 +160,9 @@ export class BoardInteraction implements PointerIntentHandlers {
     // Solo exploration needs no preliminary click on a tiny figure. Combat still selects by turn.
     return (
       controlled.find((c) => c.entityId === id) ??
-      (!view.encounter && controlled.length === 1 ? controlled[0] : undefined)
+      (!view.encounter
+        ? controlled.find((c) => c.entityId === view.you.characterIds[0])
+        : undefined)
     );
   }
 
