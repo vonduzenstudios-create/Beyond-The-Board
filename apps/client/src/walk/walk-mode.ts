@@ -58,6 +58,8 @@ export function facingDoor(objects: PlayerView['objects'], eye: Pick<Walker, 'x'
 }
 
 export interface WalkModeDeps {
+  readonly skipThrow?: () => boolean;
+  readonly throwing?: () => boolean;
   readonly aim?: () => void;
   readonly talk?: (id: string) => void;
   readonly useDoor: (id: string, actor: string) => void;
@@ -156,6 +158,21 @@ export class WalkMode {
         duration: 180,
         easing: 'ease-out',
       });
+  }
+
+  get throwEye() {
+    if (
+      !this.walking ||
+      this.crossing ||
+      this.sharing ||
+      !this.characterId ||
+      this.pending ||
+      this.dirty ||
+      this.returning
+    )
+      return;
+    const { x, z, yaw } = this.walker;
+    return { id: this.characterId, x, z, yaw };
   }
 
   get active(): boolean {
@@ -277,7 +294,8 @@ export class WalkMode {
     const world = scene.worldPresentation;
     const view = ui.view.value;
     const character = view?.creatures.find((c) => c.entityId === this.characterId);
-    this.sight.hidden = !world || ui.helpOpen.value || typing(document.activeElement);
+    this.sight.hidden =
+      !!this.deps.throwing?.() || !world || ui.helpOpen.value || typing(document.activeElement);
     if (this.crossing && !world && character) {
       this.clearInput();
       return;
@@ -577,6 +595,11 @@ export class WalkMode {
       return;
     }
     if (!this.walking) return;
+    if (key === 'escape' && this.deps.skipThrow?.()) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      return;
+    }
     if (this.sharing && (key === 'e' || key === 't')) {
       event.preventDefault();
       event.stopImmediatePropagation();

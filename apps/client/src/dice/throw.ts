@@ -1,3 +1,4 @@
+import { MINIATURE_SCALE, type ThrowFloor } from './floor';
 import {
   DEFAULT_TABLE,
   DiceTable,
@@ -26,6 +27,7 @@ import {
   RingGeometry,
   Scene,
   SRGBColorSpace,
+  Vector3,
   type WebGLRenderer,
 } from 'three';
 import type { ThrowAnimation } from '../app/glass-roll';
@@ -39,7 +41,7 @@ const tray = {
   depth: EDGE * 2,
 };
 
-export function planThrow(result: CombatDice, random: () => number) {
+export function planThrow(result: CombatDice, random: () => number, floor?: ThrowFloor) {
   const requests = result.rawDice.flatMap(({ sides, value }): DieRequest[] => {
     if (sides !== 100) return [{ shape: createDie(`d${sides}`), target: value }];
     const { tens, units } = splitPercentile(value);
@@ -48,11 +50,23 @@ export function planThrow(result: CombatDice, random: () => number) {
       { shape: createD10({ zero: 0 }), target: units },
     ];
   });
-  const table = new DiceTable({ ...DEFAULT_TABLE, tray });
+  // Human dice keep their dimensions. Move the containment walls inward to
+  // the safe patch in the map rather than shrinking the dice to fit the room.
+  const size = floor ? floor.side / MINIATURE_SCALE : 0;
+  const surface = floor
+    ? { ...DEFAULT_TABLE.tray, width: size, depth: size, containmentHeight: 0.052 }
+    : tray;
+  const table = new DiceTable({ ...DEFAULT_TABLE, tray: surface });
   try {
     // Start below the hall camera's near cut. Only the toss varies, never the result.
     const toss = randomThrow(tray, random, 1.15);
-    const release = { ...toss, position: vec(-0.108, 0.068, toss.position.z) };
+    const release = floor
+      ? {
+          ...toss,
+          position: vec(requests.length === 1 ? -size * 0.12 : 0, 0.033, 0),
+          linearVelocity: vec(toss.linearVelocity.x * 0.46, 0.09, toss.linearVelocity.z * 0.6),
+        }
+      : { ...toss, position: vec(-0.108, 0.068, toss.position.z) };
     const throws = groupThrows(
       release,
       requests.map((r) => r.shape),
@@ -116,15 +130,16 @@ function readout(plan: ReturnType<typeof planThrow>) {
   return strip;
 }
 
-/** A separate depth pass anchored to the hall, never to the zoomable board. Only the
- * eight rails, floor, lid and other dice exist in the cosmetic simulation. */
+/** The hall renders above the portal. First person keeps the scene's depth buffer. */
 export async function prepareThrow(
   result: CombatDice,
   renderer: WebGLRenderer,
   table: TabletopScene,
+  walk?: { floor: ThrowFloor; valid: () => boolean },
 ): Promise<ThrowAnimation> {
   await initPhysics();
-  const plan = planThrow(result, Math.random);
+  if (walk && !walk.valid()) throw new Error('Throw surface changed');
+  const plan = planThrow(result, Math.random, walk?.floor);
   const overlay = new Scene();
   const light = new DirectionalLight(0xffefd6, 2.2);
   light.position.set(-2, 5, 2);
@@ -142,8 +157,10 @@ export async function prepareThrow(
     frame.add(mesh);
     return mesh;
   }
-  flat(new CircleGeometry(radius, 8, Math.PI / 8), 0x07171e, 0.27);
-  flat(new RingGeometry(radius - 0.0015, radius, 8, 1, Math.PI / 8), 0xffd586, 0.9);
+  if (!walk) {
+    flat(new CircleGeometry(radius, 8, Math.PI / 8), 0x07171e, 0.27);
+    flat(new RingGeometry(radius - 0.0015, radius, 8, 1, Math.PI / 8), 0xffd586, 0.9);
+  }
   const parts = plan.map((die, i) => {
     const mesh = createDieMesh(die.shape, i % 2 === 0 ? IVORY : CRIMSON);
     frame.add(mesh);
@@ -155,13 +172,50 @@ export async function prepareThrow(
   const duration = Math.max(...plan.map((d) => d.trajectory.duration));
   const strip = readout(plan);
   frame.add(strip);
+  let camera = table.camera;
+  if (walk) {
+    // Keep the lens at the miniature's eye. A temporary camera frames the
+    // landing beside the panel without disturbing the player's own look.
+    camera = table.camera.clone();
+    const map = table.board.mapFrame;
+    map.updateWorldMatrix(true, false);
+    const scale = map.getWorldScale(new Vector3()).x;
+    const { x, z } = walk.floor;
+    frame.position.copy(map.localToWorld(new Vector3(x, 0, z)));
+    map.getWorldQuaternion(frame.quaternion);
+    frame.scale.setScalar(scale * MINIATURE_SCALE);
+    camera.lookAt(map.localToWorld(new Vector3(x, 0.7, z)));
+    camera.fov = 84;
+    camera.updateProjectionMatrix();
+    const compact = window.innerWidth <= 760;
+    const visible = compact ? 1 : 1 - Math.min(450 / window.innerWidth, 0.46);
+    camera.projectionMatrix.elements[8] = 1 - visible;
+    camera.projectionMatrix.elements[9] = compact ? -0.33 : 0;
+    camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
+    camera.updateMatrixWorld();
+    // The raw values are a readout, never a second roll or chat entry.
+    // Keep them facing the eye even when the physical top faces are oblique.
+    frame.remove(strip);
+    overlay.add(strip);
+    strip.material.depthTest = false;
+    strip.renderOrder = 10;
+    const d = camera.near * 3;
+    const height = 2 * d * Math.tan((camera.fov * Math.PI) / 360);
+    const stripScale = Math.min(height * 3.0, height * camera.aspect * visible * 3.6);
+    strip.scale.setScalar(stripScale);
+    strip.quaternion.copy(camera.quaternion);
+    strip.position.copy(camera.localToWorld(new Vector3(0, height * (compact ? 0.13 : 0.26), -d)));
+  }
   let time = 0;
   return {
+    ...(walk ? { camera, valid: walk.valid } : {}),
     draw(dt) {
       const portal = table.worldPresentation?.manifest.hall.portal;
       if (!portal) return false;
-      frame.position.set(...portal.center);
-      frame.scale.setScalar(portal.apothem / EDGE);
+      if (!walk) {
+        frame.position.set(...portal.center);
+        frame.scale.setScalar(portal.apothem / EDGE);
+      }
       strip.visible = time >= duration;
       for (const { die, mesh, shadow, ring } of parts) {
         const pose = die.trajectory.sample(time);
@@ -179,8 +233,8 @@ export async function prepareThrow(
       const autoClear = renderer.autoClear;
       try {
         renderer.autoClear = false;
-        renderer.clearDepth();
-        renderer.render(overlay, table.camera);
+        if (!walk) renderer.clearDepth();
+        renderer.render(overlay, camera);
       } finally {
         renderer.autoClear = autoClear;
       }

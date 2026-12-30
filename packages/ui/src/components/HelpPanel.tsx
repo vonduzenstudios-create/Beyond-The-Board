@@ -16,15 +16,19 @@ export function HelpPanel({
     <aside class="help" aria-label="Controls">
       <h2>Controls</h2>
       <dl>
-        <dt>F / WASD</dt>
-        <dd>Switch between table and first person. Walk with WASD, turn with mouse or arrows.</dd>
-        <dt>E</dt>
+        <dt>F · Walk or return to the table</dt>
         <dd>
-          Open or close a nearby door. Walk through it. Open a hatch and choose the stair action to
-          change floors.
+          Move with WASD and hold Shift to hurry. Look with the mouse, drag or arrow keys. Click
+          with the crosshair to select a target. Escape frees the cursor. Shift-click picks without
+          capturing the mouse. Combat uses the grid.
         </dd>
-        <dt>T</dt>
-        <dd>Face someone to talk. Type or dictate, then press Enter. Esc frees the mouse.</dd>
+        <dt>E · Doors and hatches</dt>
+        <dd>
+          Face a door to open or close it. Step onto open stairs or a hatch to change floors. You
+          can also choose a destination in Travel.
+        </dd>
+        <dt>T · Talk while walking</dt>
+        <dd>Face someone to talk. Type or dictate, then press Enter.</dd>
         <dt>Attack</dt>
         <dd>
           Roll initiative first. On your turn, open Spellbook and click a foe under a weapon, or
@@ -42,12 +46,11 @@ export function HelpPanel({
           Dodge makes you harder to hit. Disengage before leaving melee reach to avoid an
           Opportunity Attack. Help distracts a foe within 5 ft for an ally’s attack.
         </dd>
-        <dt>F · Walk or return to the table</dt>
+        <dt>Throw dice</dt>
         <dd>
-          In a 3D location, move with WASD and hold Shift to hurry. Look with the mouse, drag or
-          arrow keys. E works a door and T starts a conversation. Click with the crosshair to select
-          a target. Escape frees the cursor. Shift-click picks without capturing the mouse. Combat
-          uses the grid.
+          Throw on glass at the table or face a clear stretch of floor while walking. Press Escape
+          or switch views to skip the animation. The result stays in the log. You can also roll
+          instantly or enter your own dice.
         </dd>
         <dt>Click a miniature</dt>
         <dd>

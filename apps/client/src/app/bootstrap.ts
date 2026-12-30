@@ -2,7 +2,8 @@ import { loadPublishedWorld, isPublishedLocation } from './published-world';
 import { openingFor, recordedEngine, tableWelcome } from '../speech/recordings';
 import { openingCaptions } from './opening-captions';
 import { WorldRequest } from './world-request';
-import { fitsGlass, GlassRoll } from './glass-roll';
+import { throwFloor } from '../dice/floor';
+import { fitsGlass, GlassRoll, physicalDice } from './glass-roll';
 import {
   DesktopPointer,
   KEY_BINDINGS,
@@ -328,17 +329,77 @@ export async function bootstrap({
     },
   );
   const glassAvailable = signal(false);
+  const onFloor = signal(false);
+  const clearThrow = signal(false);
   const glass = new GlassRoll(async (dice) => {
+    const walking = walk.active;
     const { prepareThrow } = await import('../dice/throw');
-    return prepareThrow(dice, renderer, scene);
+    if (walking !== walk.active) throw new Error('Perspective changed');
+    if (!walking) return prepareThrow(dice, renderer, scene);
+    const eye = walk.throwEye,
+      view = ui.view.peek();
+    const count = physicalDice(dice.rawDice.map((d) => d.sides));
+    const floor = eye && view && throwFloor(view, eye, scene.board.walkFixtures, count);
+    if (!floor || !eye || !view) {
+      // Initiative can move an opponent before the first animation frame.
+      if (eye && view) ui.notify('The landing is no longer clear. Your roll is in the log.');
+      throw new Error('No clear floor');
+    }
+    let verified = view;
+    const pack = scene.worldPresentation;
+    return prepareThrow(dice, renderer, scene, {
+      floor,
+      valid: () => {
+        const next = walk.throwEye,
+          current = ui.view.peek();
+        if (
+          !current ||
+          current.location.id !== view.location.id ||
+          pack !== scene.worldPresentation ||
+          next?.id !== eye.id ||
+          next.x !== eye.x ||
+          next.z !== eye.z ||
+          next.yaw !== eye.yaw
+        )
+          return false;
+        if (verified === current) return true;
+        const area = throwFloor(current, next, scene.board.walkFixtures, count);
+        if (!area || area.x !== floor.x || area.z !== floor.z || area.side !== floor.side)
+          return false;
+        verified = current;
+        return true;
+      },
+    });
   });
-  client.onUpdate((update) => glass.receive(update));
+  client.onUpdate((update) => {
+    if (update.focusChanged) glass.skip();
+    else glass.receive(update);
+  });
+  // Aiming with the player's regular camera while the throw camera is in
+  // use would target something other than what is under the cursor.
+  canvas.addEventListener(
+    'pointerdown',
+    (event) => {
+      if (!walk.active || !glass.active) return;
+      event.stopImmediatePropagation();
+      event.preventDefault();
+      pointer.cancelPress();
+      glass.skip();
+    },
+    { capture: true },
+  );
   client.onSessionChange(() => glass.skip());
   window.addEventListener('keydown', (event) => {
     if (event.key === 'Escape' || (event.code === 'KeyT' && event.defaultPrevented)) glass.skip();
   });
   document.addEventListener('visibilitychange', () => glass.skip());
-  const walk = new WalkMode({
+  const walk: WalkMode = new WalkMode({
+    throwing: () => glass.active,
+    skipThrow: () => {
+      if (!glass.active) return false;
+      glass.skip();
+      return true;
+    },
     aim: () =>
       interaction.select(
         new Ray(
@@ -367,7 +428,8 @@ export async function bootstrap({
     canvas,
     onModeChange: () => {
       pointer.cancelPress();
-      glass.skip();
+      glass.changePerspective();
+      onFloor.value = walk.active;
       ui.tooltip.value = null;
       scene.board.setObjectHover(null);
       portal.suspend(walk.active);
@@ -610,7 +672,9 @@ export async function bootstrap({
     ui,
     combat,
     glass: {
-      available: (slots) => glassAvailable.value && fitsGlass(slots),
+      onFloor: () => onFloor.value,
+      available: (slots) =>
+        glassAvailable.value && fitsGlass(slots) && (!onFloor.value || clearThrow.value),
       submit: (command) => {
         speech.noteLocalCommand(command.type);
         client.submit(command, (id) => glass.expect(id));
@@ -795,6 +859,8 @@ export async function bootstrap({
     });
   }
 
+  let placementKey = '';
+  let placementWorld = scene.worldPresentation;
   const timer = new Timer();
   timer.connect(document);
   renderer.setAnimationLoop((timestamp) => {
@@ -804,12 +870,11 @@ export async function bootstrap({
     glassAvailable.value =
       !!scene.worldPresentation &&
       cameraReady() &&
-      !walk.active &&
       !handouts.current.value &&
       !ui.helpOpen.value &&
       ui.connection.value === 'connected';
     if (!glassAvailable.value) glass.skip();
-    portal.setThrowView(glass.active);
+    portal.setThrowView(glass.active && !walk.active);
     // The procedural board is a fallback, never a loading frame for the hall.
     if (gated && gate?.isConnected && !scene.worldPresentation) return;
     if (desktop()) {
@@ -820,7 +885,25 @@ export async function bootstrap({
     controllers.update();
     scene.update(dt);
     walk.update(dt);
-    renderer.render(scene.scene, scene.camera);
+    const eye = walk.throwEye,
+      view = ui.view.peek(),
+      slots = play.rollPrompt.peek()?.slots;
+    const count = slots && physicalDice(slots);
+    const floorKey =
+      eye && view && count
+        ? JSON.stringify([view.sessionId, view.location.id, view.seq, count, eye])
+        : '';
+    if (floorKey !== placementKey || scene.worldPresentation !== placementWorld) {
+      placementWorld = scene.worldPresentation;
+      placementKey = floorKey;
+      clearThrow.value = !!(
+        eye &&
+        view &&
+        count &&
+        throwFloor(view, eye, scene.board.walkFixtures, count)
+      );
+    }
+    renderer.render(scene.scene, glass.camera ?? scene.camera);
     glass.draw(dt);
     if (gated && gate?.isConnected && enter?.disabled && enter.onclick && scene.worldPresentation) {
       gate.classList.add('hall-ready');

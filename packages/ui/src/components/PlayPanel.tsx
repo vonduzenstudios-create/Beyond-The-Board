@@ -657,9 +657,9 @@ function RollPanel({ play, prompt }: { readonly play: PlayModel; readonly prompt
               type="button"
               class="button"
               onClick={play.rollOnGlass.value}
-              title="Watch the dice land on the table. Press Escape to skip."
+              title="Watch the dice land. Press Escape to skip."
             >
-              Throw on glass
+              {play.rollOnFloor.value ? 'Throw on floor' : 'Throw on glass'}
             </button>
           )}
         </div>

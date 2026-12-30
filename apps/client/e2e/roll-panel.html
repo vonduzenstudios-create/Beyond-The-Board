@@ -132,7 +132,9 @@
         actionUsed = false;
         show(null);
       }
+      const combat = createCombatModel({ ui, submit });
       const play = createPlayModel({
+        combat,
         ui,
         submit,
         hostNow: Date.now,
@@ -143,7 +145,7 @@
         h(PlayPanel, {
           ui,
           play,
-          combat: createCombatModel({ ui, submit }),
+          combat,
           handouts: createHandoutReader(),
         }),
         document.getElementById('ui'),

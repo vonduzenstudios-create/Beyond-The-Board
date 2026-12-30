@@ -1,7 +1,9 @@
+import { METERS_PER_CELL as CELL } from '@btb/core';
+import { MINIATURE_SCALE } from '../src/dice/floor';
 import { cosmeticRandom, initPhysics, resultFace, visualOrientation } from '@btb/dice';
 import type { CombatDice, GameEvent } from '@btb/protocol';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
-import { GlassRoll, fitsGlass } from '../src/app/glass-roll';
+import { GlassRoll, fitsGlass, physicalDice } from '../src/app/glass-roll';
 import { planThrow } from '../src/dice/throw';
 
 const roll: CombatDice = {
@@ -131,5 +133,86 @@ describe('the visible tabletop faces', () => {
     expect(faces({ ...roll, rawDice: [{ sides: 100, value: 100 }], kept: [100] })).toEqual(
       Array(2).fill({ value: 0, kept: false, tie: false }),
     );
+  });
+});
+describe('first-person throws use the same committed request', () => {
+  beforeAll(async () => initPhysics());
+
+  it('keeps a pending command while switching cameras, skips once in flight and never replays', async () => {
+    const active = animation();
+    const prepare = vi.fn().mockResolvedValue(active);
+    const glass = new GlassRoll(prepare);
+    glass.expect('ours');
+    glass.changePerspective();
+    const result = update(event('InitiativeRolled'));
+    glass.receive(result);
+    await Promise.resolve();
+    glass.draw(0.1);
+    expect(active.draw).toHaveBeenCalledOnce();
+    glass.changePerspective();
+    glass.receive(result);
+    glass.receive(sync);
+    glass.draw(1);
+    expect(active.dispose).toHaveBeenCalledOnce();
+    expect(active.draw).toHaveBeenCalledOnce();
+    expect(prepare).toHaveBeenCalledExactlyOnceWith(roll);
+  });
+  it('disposes a stale load and stops presenting when the surface is revoked', async () => {
+    const stale = animation(),
+      next = { ...animation(), valid: vi.fn(() => true) };
+    const glass = new GlassRoll(vi.fn().mockResolvedValueOnce(stale).mockResolvedValueOnce(next));
+    glass.expect('ours');
+    glass.receive(update(event('CheckRolled')));
+    glass.changePerspective();
+    await Promise.resolve();
+    expect(stale.dispose).toHaveBeenCalledOnce();
+    glass.expect('new');
+    glass.receive(update(event('CheckRolled', roll, 'new')));
+    await Promise.resolve();
+    expect(glass.active).toBe(true);
+    next.valid.mockReturnValue(false);
+    expect(glass.camera).toBeUndefined();
+    expect(glass.active).toBe(false);
+    expect(next.dispose).toHaveBeenCalledOnce();
+  });
+  it('keeps human dice inside the available floor and preserves committed faces including percentile pairs', () => {
+    const groups: CombatDice['rawDice'][] = [
+      [{ sides: 20, value: 7 }],
+      roll.rawDice,
+      [{ sides: 100, value: 100 }],
+      [
+        { sides: 6, value: 5 },
+        { sides: 6, value: 1 },
+        { sides: 6, value: 3 },
+      ],
+      [
+        { sides: 4, value: 3 },
+        { sides: 6, value: 4 },
+        { sides: 8, value: 2 },
+        { sides: 12, value: 11 },
+      ],
+    ];
+    for (const rawDice of groups) {
+      const n = physicalDice(rawDice.map((d) => d.sides));
+      const side = (n === 1 ? 2 : n === 4 ? 4 : 3) * CELL - 0.2;
+      const dice = planThrow({ ...roll, rawDice }, cosmeticRandom(120 + n), { x: 0, z: 0, side });
+      expect(dice.length).toBe(n);
+      expect(
+        dice.map(
+          (d) =>
+            resultFace(d.shape, visualOrientation(d.trajectory.finalOrientation(), d.symmetry))
+              .label,
+        ),
+      ).toEqual(rawDice[0]?.sides === 100 ? [0, 0] : rawDice.map((d) => d.value));
+      for (const { trajectory, shape } of dice) {
+        if (shape.name === 'd20') expect(shape.inradius * 2 * MINIATURE_SCALE).toBeCloseTo(1.2);
+        let edge = 0;
+        for (let i = 0; i < trajectory.frames; i++) {
+          const { x, z } = trajectory.pose(i).position;
+          edge = Math.max(edge, Math.abs(x), Math.abs(z));
+        }
+        expect(edge * MINIATURE_SCALE).toBeLessThan(side / 2);
+      }
+    }
   });
 });
