@@ -130,7 +130,7 @@ describe('Walking on the visible hatch and stairs', () => {
     interaction.select(new Ray());
     expect(submit).toHaveBeenCalledWith({
       type: 'MoveCharacter',
-      payload: { characterId: 'hero', destination: tile(22) },
+      payload: { characterId: 'hero', destination: tile(22), faceTravel: true },
     });
   });
   it.each([

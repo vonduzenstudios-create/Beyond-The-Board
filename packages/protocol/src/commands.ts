@@ -73,6 +73,8 @@ export const MoveCharacterCommandSchema = command(
   'MoveCharacter',
   z.object({
     characterId: ContentIdSchema,
+    /** Face the final committed path segment when moving a miniature. */
+    faceTravel: z.boolean().optional(),
     /** Destination anchor cell for tabletop and tactical moves. */
     destination: GridCellSchema,
     /**

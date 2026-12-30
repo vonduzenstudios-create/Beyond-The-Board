@@ -1,6 +1,6 @@
 import { arrive, knownGate } from './arrival';
 import type { Position } from '@btb/core';
-import { activity, effectOn } from '../combat-tools';
+import { activity, effectOn, movementCostFactor } from '../combat-tools';
 import { clearPath, encounterOnApproach, opportunityAttacks, moveEvent } from '../combat';
 import { footprintCells, GRID_STEP_COST_FEET } from '@btb/rules';
 import {
@@ -136,6 +136,7 @@ function moveEvents(
   turnId: number | undefined,
   allowStairs = true,
   precise?: Position,
+  faceTravel = false,
 ): HandlerOutcome {
   const size = footprintCells(requireTemplate(world, mover.templateId).size);
   const notNow = combatMoveProblem(world, state, mover, undefined, turnId);
@@ -205,7 +206,7 @@ function moveEvents(
     (e) => e.kind === 'grapple' && e.creatureId === mover.entityId,
   );
   const dragged = hold && state.creatures[hold.targetId];
-  let multiplier = effectOn(state, mover.entityId, 'prone') ? 2 : 1;
+  const multiplier = movementCostFactor(world, state, mover.entityId);
   if (dragged) {
     const targetSize = requireTemplate(world, dragged.templateId).size;
     const previous = creatureFootprint(world, dragged)[0]!;
@@ -219,7 +220,6 @@ function moveEvents(
         'unreachable',
         'No clear trail to drag the target. Release the grapple to move alone.',
       );
-    if (targetSize !== 'tiny') multiplier++;
   }
   path = { ...path, costFeet: path.costFeet * multiplier };
   const tooFar = combatMoveProblem(world, state, mover, path.costFeet, turnId);
@@ -244,7 +244,15 @@ function moveEvents(
     };
     allowStairs = false;
   }
-  const to = precise ?? positionForAnchor(destination, size, mover.position.y);
+  let to = precise ?? positionForAnchor(destination, size, mover.position.y);
+  if (faceTravel && path.cells.length) {
+    const previous = path.cells.at(-2) ?? start;
+    const last = path.cells.at(-1)!;
+    const degrees = Math.round(
+      (Math.atan2(last.col - previous.col, previous.row - last.row) * 180) / Math.PI,
+    );
+    to = { ...to, heading: (degrees + 360) % 360 };
+  }
   const fromRegions = regionIdsOf(world, mover);
   const events: PendingEvent[] = [
     ...reactions.events,
@@ -391,6 +399,9 @@ export const moveCharacter: CommandDefinition<'MoveCharacter'> = {
       mover,
       command.payload.destination,
       command.payload.turnId,
+      true,
+      undefined,
+      command.payload.faceTravel,
     );
   },
 };

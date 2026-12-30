@@ -157,6 +157,8 @@ export class GameClient {
         this.refusals.clear();
         this.hostOffset = message.hostTime - Date.now();
         if (this.sessionId !== undefined && this.sessionId !== message.view.sessionId) {
+          this.ui.inspectedCreatureId.value = null;
+          this.ui.tooltip.value = null;
           this.latest = undefined;
           this.focusId = undefined;
           this.ui.connection.value = 'connecting';
@@ -223,6 +225,7 @@ export class GameClient {
       !!previous &&
       (previous.you.characterIds[0] !== id || previous.location.id !== focused.location.id);
     if (focusChanged) {
+      this.ui.inspectedCreatureId.value = null;
       this.ui.selectedCreatureId.value = null;
       this.ui.tooltip.value = null;
     }

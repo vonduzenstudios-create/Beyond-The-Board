@@ -101,3 +101,19 @@ and command ledger. Validate a converted view of the snapshot, replay its
 original journal, then convert the result. The server checkpoints the new
 layout before accepting new moves. The saved `separatedMaps` marker prevents
 a newly occupied street cell being interpreted as underground on restart.
+
+## Moving a miniature
+
+A primary press on a controlled miniature reserves that pointer for moving it.
+A click opens its sheet. A drag shows a path on the projected board. The figure
+stays at the confirmed position until a committed movement arrives. Recheck the
+character, location, turn, occupancy and remaining movement on release. Empty
+ground and modified drags keep their normal camera controls.
+
+The host projects the acting character's movement cost multiplier to their
+controller. The same function prices the actual move, including crawling and
+dragging. A tabletop move may request `faceTravel`. The host records the last
+committed segment's heading in the destination position, measured in whole
+degrees clockwise from map north. A heading only changes the displayed
+orientation and the initial camera direction. It has no effect on visibility,
+movement, attack rules or checks. Positions in earlier saves remain valid.

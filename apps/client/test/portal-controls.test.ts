@@ -38,7 +38,7 @@ it('fits the glass during a throw and returns to the same seat and map transform
   expect(board.getTransform()).toEqual(map);
 });
 
-function table() {
+function table(claim = false) {
   const window = new EventTarget();
   vi.stubGlobal('window', window);
   vi.stubGlobal('document', {});
@@ -71,7 +71,14 @@ function table() {
     },
   } as unknown as WorldPresentation;
   const scene = { board, camera, worldPresentation: world } as unknown as TabletopScene;
-  const handlers = { select: vi.fn(), hover: vi.fn(), cancel: vi.fn() };
+  const handlers = {
+    beginDrag: vi.fn(() => claim),
+    drop: vi.fn(),
+    cancelDrag: vi.fn(),
+    select: vi.fn(),
+    hover: vi.fn(),
+    cancel: vi.fn(),
+  };
   const pointer = new DesktopPointer(canvas, camera, handlers);
   let enabled = true;
   const portal = new PortalControls(
@@ -261,4 +268,26 @@ it('does not leak held keys or drag input through a change of camera owner', () 
   portal.update(0.1);
   expect(camera.position.y).toBeCloseTo(1.66);
   expect(board.getTransform()).toEqual(before);
+});
+
+it('reserves a miniature drag without panning, releases on cancel and leaves modified drags to the board', () => {
+  const { send, board, handlers } = table(true);
+  const before = board.getTransform();
+  send('pointerdown', 400, 420);
+  send('pointermove', 480, 425);
+  send('pointerup', 480, 425);
+  expect(handlers.drop).toHaveBeenCalledOnce();
+  expect(handlers.select).not.toHaveBeenCalled();
+  expect(board.getTransform()).toEqual(before);
+  send('pointerdown', 400, 420);
+  send('pointermove', 480, 425);
+  send('pointercancel', 480, 425);
+  send('pointerup', 480, 425);
+  expect(handlers.cancelDrag).toHaveBeenCalledOnce();
+  expect(handlers.drop).toHaveBeenCalledOnce();
+  send('pointerdown', 400, 420, 0, 0, true);
+  send('pointermove', 500, 420, 0, 0, true);
+  send('pointerup', 500, 420, 0, 0, true);
+  expect(board.getTransform()).not.toEqual(before);
+  expect(handlers.drop).toHaveBeenCalledOnce();
 });

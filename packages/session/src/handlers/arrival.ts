@@ -137,6 +137,7 @@ export function arrive(
     const destination = (creature === actor ? [landing] : neighbours).find(fits);
     if (!destination) return reject('unreachable', 'There is no safe space to arrive together.');
     const to = positionForAnchor(destination, size);
+    if (creature.position.heading !== undefined) to.heading = creature.position.heading;
     for (const c of footprintAt(to, size)) {
       occupied.add(cellKey(c));
       reached.push(c);

@@ -5,7 +5,7 @@ import { campFor } from './handlers/rest';
 import { companionFor } from './handlers/familiar';
 import { extendedBook } from './handlers/extended';
 import { spellChoices } from './combat-choices';
-import { armorClassOf, effectOn } from './combat-tools';
+import { armorClassOf, effectOn, movementCostFactor } from './combat-tools';
 import { footprintCells, isBloodied } from '@btb/rules';
 import { isConscious, profileOf } from './vitality';
 import { combatLoadout } from './combat-magic';
@@ -471,6 +471,9 @@ export function encounterView(
             turnId: turn.turnId,
             creatureId: turn.creatureId,
             movementLeftFeet: paralyzed ? 0 : turn.movementLeftFeet,
+            ...(controls(turn.creatureId)
+              ? { movementCostFactor: movementCostFactor(world, state, turn.creatureId) }
+              : {}),
             ...(paralyzed ? { paralyzed: true, speedFeet: 0 } : {}),
             ...(turnCreature && loadout
               ? {

@@ -4102,6 +4102,8 @@ describe('turn-bound rulings and grapples (#148)', () => {
         }),
       );
       if (!t.state.encounter?.effects?.some((e) => e.kind === 'grapple')) continue;
+      expect(t.session.projectFor('host').encounter?.turn?.movementCostFactor).toBe(2);
+      expect(t.session.projectFor('guest').encounter?.turn?.movementCostFactor).toBeUndefined();
       const move = (col: number) =>
         t.player('host', {
           type: 'MoveCharacter',

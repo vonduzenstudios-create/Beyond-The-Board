@@ -36,6 +36,7 @@ export class MiniatureView {
   private readonly base: Mesh;
   private readonly waypoints: Vector3[] = [];
   private readonly size: number;
+  private finalYaw = 0;
 
   constructor(creature: CreatureView, figure: Figure, materials: SharedMaterials) {
     this.entityId = creature.entityId;
@@ -55,6 +56,14 @@ export class MiniatureView {
           color: FACTION_COLORS[creature.faction],
           position: [0, 0.11, 0],
           scale: [radius * 1.9, 0.03, radius * 1.9],
+        },
+        // An ivory notch on the front of the base reads from overhead too.
+        {
+          geometry: P.cone,
+          color: '#fff1b9',
+          position: [0, 0.15, radius * 0.87],
+          rotation: [Math.PI / 2, 0, 0],
+          scale: [0.22 * this.size, 0.21 * this.size, 0.055],
         },
       ]),
       materials.lit,
@@ -79,6 +88,7 @@ export class MiniatureView {
   snapTo(creature: CreatureView): void {
     this.waypoints.length = 0;
     positionToMeters(creature.position, this.root.position);
+    this.root.rotation.y = this.finalYaw = this.yawFor(creature);
     this.setDown(creature.down === true);
   }
 
@@ -94,6 +104,8 @@ export class MiniatureView {
    */
   takeOver(previous: MiniatureView): void {
     this.root.position.copy(previous.root.position);
+    this.root.rotation.y = previous.root.rotation.y;
+    this.finalYaw = previous.finalYaw;
     this.waypoints.length = 0;
     this.waypoints.push(...previous.waypoints.map((point) => point.clone()));
   }
@@ -105,6 +117,7 @@ export class MiniatureView {
     fixtures: readonly WalkFixture[] = [],
   ): void {
     this.waypoints.length = 0;
+    this.finalYaw = this.yawFor(final);
     const offset = ((this.size - 1) / 2) * 1.524;
     for (const cell of path) {
       const point = cellCenterMeters(cell);
@@ -113,6 +126,12 @@ export class MiniatureView {
       );
     }
     this.waypoints.push(fitStandingPoint(positionToMeters(final.position), fixtures));
+  }
+
+  private yawFor(creature: CreatureView) {
+    return creature.position.heading === undefined
+      ? this.root.rotation.y
+      : Math.PI - (creature.position.heading * Math.PI) / 180;
   }
 
   /** Whether a committed move is still being walked. */
@@ -127,11 +146,17 @@ export class MiniatureView {
       const target = this.waypoints[0];
       if (!target) break;
       const distance = this.root.position.distanceTo(target);
+      if (distance > 0.001)
+        this.root.rotation.y = Math.atan2(
+          target.x - this.root.position.x,
+          target.z - this.root.position.z,
+        );
       const speed = 1.524 / STEP_SECONDS;
       const step = speed * remaining;
       if (step >= distance) {
         this.root.position.copy(target);
         this.waypoints.shift();
+        if (!this.waypoints.length) this.root.rotation.y = this.finalYaw;
         remaining -= distance / speed;
       } else {
         this.root.position.lerp(target, step / distance);

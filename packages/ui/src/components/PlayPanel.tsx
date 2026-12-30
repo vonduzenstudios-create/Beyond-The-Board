@@ -52,6 +52,7 @@ export function PlayPanel({
 }: PlayPanelProps) {
   const view = ui.view.value;
   if (!view?.gameMasterId) return null;
+  const inspected = view.creatures.find((c) => c.entityId === ui.inspectedCreatureId.value);
   const offers = view.offers?.filter((o) => o.actorId === play.actorId.value);
   const nearby = objectsHere(view, play.actorId.value);
   const stairs = view.location.stairs?.find(
@@ -68,7 +69,29 @@ export function PlayPanel({
   return (
     <aside class={view.encounter ? 'play play--battle' : 'play'} aria-label="Play">
       {combat && <CombatPanel combat={combat} play={play} />}
-      {character && <CharacterCard sheet={character} play={play} />}
+      {inspected && inspected.controlledBy !== view.you.playerId && (
+        <section class="play__drawer" aria-label="Miniature">
+          <button
+            type="button"
+            onClick={() => {
+              ui.inspectedCreatureId.value = null;
+            }}
+            aria-label="Close inspection"
+          >
+            Close
+          </button>
+          <strong>{inspected.name}</strong>
+          {inspected.description && <p>{inspected.description}</p>}
+          <p>
+            {[inspected.down ? 'Down' : inspected.attitude, ...inspected.effects]
+              .filter(Boolean)
+              .join(' · ')}
+          </p>
+        </section>
+      )}
+      {character && (
+        <CharacterCard key={play.actorId.value} ui={ui} sheet={character} play={play} />
+      )}
       <AdventureTools
         key={view.adventureId}
         view={view}
@@ -657,15 +680,33 @@ function RollPanel({ play, prompt }: { readonly play: PlayModel; readonly prompt
 }
 
 function CharacterCard({
+  ui,
   sheet,
   play,
 }: {
   readonly sheet: CharacterSheet;
+  readonly ui: UiState;
   readonly play: PlayModel;
 }) {
   const tracker = play.tracker.value;
+  const inspected = ui.inspectedCreatureId.value === play.actorId.value;
+  const details = useRef<HTMLDetailsElement>(null);
+  useLayoutEffect(() => {
+    const drawer = details.current;
+    if (!inspected || !drawer || drawer.open) return;
+    drawer.open = true;
+    return () => {
+      drawer.open = false;
+    };
+  }, [inspected]);
   return (
-    <details class="play__drawer">
+    <details
+      ref={details}
+      class="play__drawer"
+      onToggle={(event) => {
+        if (!event.currentTarget.open && inspected) ui.inspectedCreatureId.value = null;
+      }}
+    >
       <summary>
         Character sheet · {sheet.name}
         {tracker && ` · ${tracker.hitPoints.remaining}/${tracker.hitPoints.maximum} HP`}

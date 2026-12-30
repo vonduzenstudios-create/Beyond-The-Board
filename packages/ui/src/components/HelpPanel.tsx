@@ -44,12 +44,17 @@ export function HelpPanel({
         </dd>
         <dt>Click a miniature</dt>
         <dd>
-          On your turn, clicking a foe attacks with the selected weapon. Otherwise, select a
-          miniature.
+          On your turn, clicking a foe attacks with the selected weapon. Otherwise, inspect what
+          your character knows or open your own sheet.
+        </dd>
+        <dt>Drag your miniature</dt>
+        <dd>
+          Preview its path and release on a clear square. Escape cancels the move. The pale mark on
+          the base points forward.
         </dd>
         <dt>Click a square</dt>
         <dd>Move the selected character there</dd>
-        <dt>Left drag / wheel</dt>
+        <dt>Drag empty ground / wheel</dt>
         <dd>Pan / zoom the world inside the portal. On a plain board, orbit / zoom the camera.</dd>
         {bindings.map((binding) => (
           <Fragment key={binding.keys}>

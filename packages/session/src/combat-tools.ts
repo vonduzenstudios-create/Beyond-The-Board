@@ -146,3 +146,15 @@ export function save(
   const total = resolveRoll(request, virtualDice(state, request, events)).total;
   return { total, success: total >= dc };
 }
+
+/** SRD 5.2.1. Crawling and dragging a non-Tiny creature each add
+ * one foot of cost per foot moved. Project only the resulting cost. */
+export function movementCostFactor(world: SessionWorld, state: SessionState, id: string) {
+  const hold = state.encounter?.effects?.find((e) => e.kind === 'grapple' && e.creatureId === id);
+  const dragged = hold && state.creatures[hold.targetId];
+  return (
+    1 +
+    (effectOn(state, id, 'prone') ? 1 : 0) +
+    (dragged && requireTemplate(world, dragged.templateId).size !== 'tiny' ? 1 : 0)
+  );
+}

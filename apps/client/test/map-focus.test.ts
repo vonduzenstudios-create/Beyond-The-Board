@@ -1,3 +1,6 @@
+import { Ray } from 'three';
+import type { BoardView, BoardPick } from '@btb/rendering';
+import { BoardInteraction } from '../src/interaction/board-interaction';
 import { createUiState, createPlayModel, ownTemplateId } from '@btb/ui';
 import { loadContent } from '@btb/content';
 import { adventureData, rawContent } from '@btb/content/testing';
@@ -192,5 +195,93 @@ it('recognizes a stale welcome before attempting to use its old single-map paylo
     expect(ui.view.value).toBeUndefined();
   } finally {
     log.mockRestore();
+  }
+});
+
+it('drags a second character along the previewed path and records the facing on save', () => {
+  vi.stubGlobal('window', new EventTarget());
+  try {
+    const { client, ui, session, send, welcome, receive, bundle } = table(false);
+    receive(welcome(session.projectFor('one')));
+    const start = ui.view.value!.creatures.find((c) => c.entityId === 'hero-2')!.position;
+    let pick: BoardPick = { kind: 'creature', entityId: 'hero-2', cell: { col: 2, row: 1 } };
+    const board = {
+      pick: () => pick,
+      setObjectHover: vi.fn(),
+      setSelected: vi.fn(),
+      setHover: vi.fn(),
+      setPathPreview: vi.fn(),
+    };
+    const interaction = new BoardInteraction(board as unknown as BoardView, ui, client, vi.fn());
+    const ray = new Ray();
+    expect(interaction.beginDrag(ray)).toBe(true);
+    expect(ui.view.value?.you.characterIds[0]).toBe('hero-2');
+    pick = { kind: 'cell', cell: { col: 2, row: 2 } };
+    interaction.hover(ray, 'mouse');
+    expect(board.setPathPreview).toHaveBeenLastCalledWith([pick.cell], true);
+    expect(send).not.toHaveBeenCalled();
+    interaction.drop(ray);
+    expect(send).toHaveBeenCalledOnce();
+    const decoded = decodeClientMessage(send.mock.calls[0]![0]);
+    if (!decoded.success || decoded.data.type !== 'command') throw Error('no command');
+    expect(decoded.data.command).toMatchObject({
+      type: 'MoveCharacter',
+      payload: { characterId: 'hero-2', destination: pick.cell, faceTravel: true },
+    });
+    expect(ui.view.value!.creatures.find((c) => c.entityId === 'hero-2')!.position).toEqual(start);
+    expect(session.submit(playerIssuer('one'), decoded.data.command, 2).outcome).toBe('accepted');
+    const saved = restoreSession(createSaveFile(session), bundle);
+    if (!saved.ok) throw Error(saved.problems.join(', '));
+    expect(saved.session.getState().creatures['hero-2']?.position).toMatchObject({
+      heading: 180,
+      x: 1500,
+      z: 1500,
+    });
+    expect(saved.session.getState().creatures['hero-1']?.position.heading).toBeUndefined();
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
+it('cancels stale or occupied drops and inspects only a projected creature', () => {
+  vi.stubGlobal('window', new EventTarget());
+  try {
+    const { client, ui, send, welcome, receive } = table(false);
+    receive(welcome());
+    const hero: BoardPick = { kind: 'creature', entityId: 'hero-1', cell: { col: 1, row: 1 } };
+    let pick: BoardPick = hero;
+    const board = {
+      pick: () => pick,
+      setObjectHover: vi.fn(),
+      setSelected: vi.fn(),
+      setHover: vi.fn(),
+      setPathPreview: vi.fn(),
+    };
+    const interaction = new BoardInteraction(board as unknown as BoardView, ui, client, vi.fn());
+    const ray = new Ray();
+    interaction.select(ray);
+    expect(ui.inspectedCreatureId.value).toBe('hero-1');
+    expect(interaction.beginDrag(ray)).toBe(true);
+    pick = { kind: 'cell', cell: { col: 2, row: 1 } };
+    interaction.hover(ray, 'mouse');
+    expect(board.setPathPreview).toHaveBeenLastCalledWith(null, false);
+    interaction.drop(ray);
+    pick = hero;
+    expect(interaction.beginDrag(ray)).toBe(true);
+    interaction.cancel();
+    pick = { kind: 'cell', cell: { col: 1, row: 2 } };
+    interaction.drop(ray);
+    expect(send).not.toHaveBeenCalled();
+    pick = { kind: 'creature', entityId: 'other', cell: { col: 3, row: 1 } };
+    expect(interaction.beginDrag(ray)).toBe(false);
+    interaction.select(ray);
+    expect(ui.inspectedCreatureId.value).toBe('other');
+    pick = { kind: 'creature', entityId: 'not-seen', cell: { col: 3, row: 1 } };
+    interaction.select(ray);
+    interaction.hover(ray, 'mouse');
+    expect(ui.inspectedCreatureId.value).toBeNull();
+    expect(ui.tooltip.value).toBeNull();
+    expect(send).not.toHaveBeenCalled();
+  } finally {
+    vi.unstubAllGlobals();
   }
 });
