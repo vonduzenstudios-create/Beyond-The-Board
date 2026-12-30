@@ -54,6 +54,24 @@ const manifest = {
       sky: '#9fc4de',
       offset: [7 * CELL, 10.68 + 26 * CELL],
       regions: ['common-room', 'street', 'rear-yard', 'cellar-stairs'],
+      // Hearth 11 surface study, relative to the centre of the inn. The second table
+      // straddles a grid edge. Keep its aisle open and the stools at the ends round.
+      walkFixtures: [
+        ...[-2.518, -0.498].flatMap((x) => [
+          [x, -0.731, 0.59, 1.66, 0.016],
+          [x, -2.966, 0, 0, 0.334],
+          [x, 1.504, 0, 0, 0.345],
+        ]),
+        [3.167, -0.21, 0.556, 2.821, 0.035],
+        [-5.363, -0.762, 0.809, 1.083, 0.035],
+        // The timber on the south wall projects into the room at eye height.
+        [-1.83, 4.264, 0.57, 0.08, 0.008],
+      ].map(([x, z, w, h, radius]) => ({
+        region: 'common-room',
+        center: [x, z - 10.68],
+        halfSize: [w, h],
+        radius,
+      })),
       revealedWith: {},
       tableHidden: [],
       hiddenWhileIn: { Roof: ['common-room', 'cellar-stairs'] },

@@ -1,7 +1,7 @@
 import { footprintCells } from '@btb/rules';
 import { METERS_PER_CELL, METERS_PER_UNIT } from '@btb/core';
 import type { CreatureView, PlayerView } from '@btb/protocol';
-import type { TabletopScene, WorldPresentation } from '@btb/rendering';
+import { fitStandingPoint, type TabletopScene, type WorldPresentation } from '@btb/rendering';
 import { anchorCellAt, gridMapFromView, type GridCell, type GridMap } from '@btb/spatial';
 import type { UiState } from '@btb/ui';
 import { Color, Euler, Quaternion, Vector3 } from 'three';
@@ -190,6 +190,7 @@ export class WalkMode {
         character.position.z * METERS_PER_UNIT,
       );
     this.walker.placeAt(at.x, at.z);
+    fitStandingPoint(this.walker, scene.board.walkFixtures);
     this.following = false;
     camera.fov = 71;
     camera.updateProjectionMatrix();
@@ -273,6 +274,7 @@ export class WalkMode {
         character.position.x * METERS_PER_UNIT,
         character.position.z * METERS_PER_UNIT,
       );
+      fitStandingPoint(this.walker, scene.board.walkFixtures);
     }
     const turn = view.encounter?.turn;
     if (
@@ -287,6 +289,7 @@ export class WalkMode {
         character.position.x * METERS_PER_UNIT,
         character.position.z * METERS_PER_UNIT,
       );
+      fitStandingPoint(this.walker, scene.board.walkFixtures);
     }
     if (typing(document.activeElement)) this.clearInput();
     const look = (key: string) => Number(this.looking.has(key));
@@ -309,19 +312,6 @@ export class WalkMode {
     const moving = input.forward !== 0 || input.strafe !== 0;
     this.idle = moving ? 0 : this.idle + dt;
     if (moving) this.following = false;
-    if (moving && !this.pending) {
-      // Others' squares are theirs: walk round them (the session would refuse the move anyway).
-      const taken = new Set(
-        view.creatures
-          .filter((c) => c.entityId !== character.entityId)
-          .map((c) => {
-            const cell = cellOf(c);
-            return `${cell.col},${cell.row}`;
-          }),
-      );
-      this.walker.step(grid, input, dt, (cell) => taken.has(`${cell.col},${cell.row}`));
-    }
-
     const size = footprintCells(character.size);
     const standing = anchorCellAt(character.position, size);
     const rollback = () => {
@@ -332,6 +322,7 @@ export class WalkMode {
         character.position.x * METERS_PER_UNIT,
         character.position.z * METERS_PER_UNIT,
       );
+      fitStandingPoint(this.walker, scene.board.walkFixtures);
     };
     if (this.pending) {
       this.pending.age += dt;
@@ -346,6 +337,26 @@ export class WalkMode {
         this.idle = FOLLOW_AFTER;
       }
     }
+    // A confirmed step can continue on this frame without a pause at each grid line.
+    if (moving && !this.pending && this.held.size) {
+      // Others' squares are theirs: walk round them (the session would refuse the move anyway).
+      const taken = new Set(
+        view.creatures
+          .filter((c) => c.entityId !== character.entityId)
+          .map((c) => {
+            const cell = cellOf(c);
+            return `${cell.col},${cell.row}`;
+          }),
+      );
+      this.walker.step(
+        grid,
+        input,
+        dt,
+        (cell) => taken.has(`${cell.col},${cell.row}`),
+        scene.board.walkFixtures,
+      );
+    }
+
     const offset = (size - 1) / 2;
     const here = {
       col: Math.floor(this.walker.x / METERS_PER_CELL - offset),

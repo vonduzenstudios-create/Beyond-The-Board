@@ -5,7 +5,9 @@ offline GM output and comparisons with other profiles or models. Without verifie
 Aldric-on-Haiku evidence, GM behavior is unverified. See [Appendix A](../PROJECT_VISION.md).
 
 The server keeps the credential on the host computer (ADR 0021). Confirm current owner
-authorization and the applicable budget before any live play. #71 and #72 remain on hold.
+authorization and the applicable budget before any live play. The owner resumed #71 on
+2026-12-30 with revised local limits. Preserve the original round start and ledger. #72
+remains on hold. The owner starts live play. Automated tests never spend credits.
 
 **Status:** implemented and tested without any paid call. The first paid request happens only when
 you start the server with `--live` and play an action, or run the benchmark with

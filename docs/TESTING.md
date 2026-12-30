@@ -339,6 +339,19 @@ motion and muting. Only Aldric is enabled for this opening (#110). Use
 The published adventure data can be inspected in the download. The game still reveals
 discoveries through the session. No separate server or credentials are needed.
 
+For #234, enter first person with F. Approach the gap between the two long tables from
+either end and walk through, brushing a stool as you enter. Turn around and come back.
+Stop halfway through, switch to the table and back, and check that the figure and eye
+stay in the aisle. Walk diagonally against a wall, then into a closed door. You should
+slide along the wall and stop at the door. This checks movement only.
+
+For a new scene, optional `walkFixtures` in the world pack describe visible static furniture
+by revealed region. Supply a `center` and nonnegative `halfSize` in scene metres (x, z).
+An optional `radius` rounds the outside of that box. Zero extents and a positive radius
+give a disc. Keep an actual floor route on the session map wherever an aisle is visible.
+The player centre must stay on known floor and cross legal edges. The pack only refines
+clearance and the miniature's placement inside its cell.
+
 ### Desktop slice acceptance (#95)
 
 Use the free entry at the root URL in a fresh browser context. Record one continuous session

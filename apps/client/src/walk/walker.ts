@@ -1,7 +1,7 @@
-import { METERS_PER_CELL } from '@btb/core';
-import { isEdgeOpen, isFloor, type GridCell, type GridMap } from '@btb/spatial';
+import { METERS_PER_CELL as CELL } from '@btb/core';
+import { metersToCell, separate, WALK_RADIUS, type WalkFixture } from '@btb/rendering';
+import { canStep, isEdgeOpen, isFloor, type GridCell, type GridMap } from '@btb/spatial';
 
-/** Movement wanted this frame: forward and strafe in -1..1, and whether to hurry. */
 export interface WalkInput {
   readonly forward: number;
   readonly strafe: number;
@@ -11,19 +11,62 @@ export interface WalkInput {
 const WALK_SPEED = 2.414;
 const RUN_SPEED = 4.24;
 const MAX_PITCH = 1.46;
-
-function cellAt(x: number, z: number): GridCell {
-  return { col: Math.floor(x / METERS_PER_CELL), row: Math.floor(z / METERS_PER_CELL) };
-}
-
-const sameCell = (a: GridCell, b: GridCell): boolean => a.col === b.col && a.row === b.row;
+const HALF = CELL / 2;
+// Keep the centre just inside its legal square even at an exact grid boundary.
+const SKIN = 0.0001;
+const MAX_STEP = 0.035;
+const sameCell = (a: GridCell, b: GridCell) => a.col === b.col && a.row === b.row;
 
 /**
- * A walker in a location's map frame (meters, x east, z south): where the first-person eye is,
- * which way it looks, and local collision against the walls and floor the player's map view
- * shows. Presentation only: the session decides where the character really stands (the walk
- * mode asks it with MoveCharacter whenever the walker enters a new cell).
+ * Include the ends of walls in neighbouring cells. A circular body can catch a
+ * corner before its centre is level with either face. Rock and unseen floor
+ * remain solid even when a measured fixture replaces their extra padding.
  */
+function contacts(
+  map: GridMap,
+  here: GridCell,
+  blocked: (cell: GridCell) => boolean,
+  fixtures: readonly WalkFixture[],
+  radius: number,
+) {
+  const result: WalkFixture[] = fixtures.map((f) => ({ ...f, radius: f.radius + radius }));
+  for (let row = here.row - 1; row <= here.row + 1; row++) {
+    for (let col = here.col - 1; col <= here.col + 1; col++) {
+      const cell = { col, row };
+      const x = (col + 0.5) * CELL,
+        z = (row + 0.5) * CELL;
+      if (!isFloor(map, cell)) {
+        const measured = fixtures.find(
+          (f) => Math.abs(x - f.x) <= f.halfX && Math.abs(z - f.z) <= f.halfZ,
+        );
+        if (measured) {
+          // Round the approach to the aisle without padding it shut. The second
+          // box keeps the centre out of the whole blocked cell even at its tips.
+          // Steer onto the side cell a substep before reaching the grid corner.
+          // This avoids requesting a forbidden diagonal across the blocked cell.
+          const alongZ = measured.halfZ >= measured.halfX;
+          const short = HALF - radius + 0.005;
+          const long = HALF + MAX_STEP;
+          result.push({ x, z, halfX: alongZ ? short : long, halfZ: alongZ ? long : short, radius });
+        }
+        result.push({ x, z, halfX: HALF, halfZ: HALF, radius: measured ? SKIN : radius });
+        continue;
+      }
+      if (!sameCell(here, cell) && blocked(cell)) {
+        result.push({ x, z, halfX: HALF, halfZ: HALF, radius: SKIN });
+      }
+      const east = { col: col + 1, row },
+        south = { col, row: row + 1 };
+      if (isFloor(map, east) && !isEdgeOpen(map, cell, east))
+        result.push({ x: x + HALF, z, halfX: 0, halfZ: HALF, radius });
+      if (isFloor(map, south) && !isEdgeOpen(map, cell, south))
+        result.push({ x, z: z + HALF, halfX: HALF, halfZ: 0, radius });
+    }
+  }
+  return result;
+}
+
+/** Local first-person prediction. The session still decides every cell change. */
 export class Walker {
   x = 0;
   z = 0;
@@ -31,7 +74,7 @@ export class Walker {
   yaw = 0;
   pitch = 0;
 
-  constructor(private readonly radius = 0.3) {}
+  constructor(private readonly radius = WALK_RADIUS) {}
 
   placeAt(x: number, z: number): void {
     this.x = x;
@@ -44,82 +87,47 @@ export class Walker {
   }
 
   get cell(): GridCell {
-    return cellAt(this.x, this.z);
+    return metersToCell(this.x, this.z);
   }
 
-  /** Moves by the input for `dt` seconds, sliding along walls. Returns whether it moved. */
   step(
     map: GridMap,
     input: WalkInput,
     dt: number,
     blocked: (cell: GridCell) => boolean = () => false,
+    fixtures: readonly WalkFixture[] = [],
   ): boolean {
     const length = Math.hypot(input.forward, input.strafe);
-    if (length === 0) return false;
-    const speed = (input.run ? RUN_SPEED : WALK_SPEED) * dt;
-    const forward = input.forward / Math.max(1, length);
-    const strafe = input.strafe / Math.max(1, length);
-    const sin = Math.sin(this.yaw);
-    const cos = Math.cos(this.yaw);
-    const dx = (-sin * forward + cos * strafe) * speed;
-    const dz = (-cos * forward - sin * strafe) * speed;
-    let moved = false;
-    if (dx !== 0 && this.canStand(map, this.x + dx, this.z, blocked)) {
-      this.x += dx;
-      moved = true;
+    if (!length || dt <= 0 || !Number.isFinite(dt)) return false;
+    const distance = (input.run ? RUN_SPEED : WALK_SPEED) * Math.min(dt, 0.1);
+    // Short steps keep a frame hitch from tunnelling through a thin wall or stool.
+    const count = Math.ceil(distance / MAX_STEP);
+    const speed = distance / (count * Math.max(1, length));
+    const sin = Math.sin(this.yaw),
+      cos = Math.cos(this.yaw);
+    const dx = (-sin * input.forward + cos * input.strafe) * speed;
+    const dz = (-cos * input.forward - sin * input.strafe) * speed;
+    const start = this.cell;
+    const surfaces = contacts(map, start, blocked, fixtures, this.radius);
+    const beforeX = this.x,
+      beforeZ = this.z;
+    for (let i = 0; i < count; i++) {
+      const next = { x: this.x + dx, z: this.z + dz };
+      // Resolve simultaneous contacts in a concave corner or narrow aisle.
+      let clear = false;
+      for (let pass = 0; pass < 6; pass++) {
+        let touched = false;
+        for (const surface of surfaces) if (separate(next, surface, 0)) touched = true;
+        if (!touched) {
+          clear = true;
+          break;
+        }
+      }
+      if (!clear) break;
+      const dest = metersToCell(next.x, next.z);
+      if (!sameCell(start, dest) && (!canStep(map, start, dest) || blocked(dest))) break;
+      this.placeAt(next.x, next.z);
     }
-    if (dz !== 0 && this.canStand(map, this.x, this.z + dz, blocked)) {
-      this.z += dz;
-      moved = true;
-    }
-    return moved;
-  }
-
-  /**
-   * Whether the walker fits at (x, z): from its current cell to the new one through an open edge
-   * onto floor that no one else stands on, with its body clear of walls on every side.
-   */
-  canStand(
-    map: GridMap,
-    x: number,
-    z: number,
-    blocked: (cell: GridCell) => boolean = () => false,
-  ): boolean {
-    const from = this.cell;
-    const centre = cellAt(x, z);
-    if (!this.reachable(map, from, centre)) return false;
-    if (!sameCell(from, centre) && blocked(centre)) return false;
-    const r = this.radius;
-    for (const [ox, oz] of [
-      [r, 0],
-      [-r, 0],
-      [0, r],
-      [0, -r],
-    ] as const) {
-      if (!this.reachable(map, centre, cellAt(x + ox, z + oz))) return false;
-    }
-    return true;
-  }
-
-  private reachable(map: GridMap, from: GridCell, to: GridCell): boolean {
-    if (!isFloor(map, to)) return false;
-    if (sameCell(from, to)) return true;
-    const dc = to.col - from.col;
-    const dr = to.row - from.row;
-    if (Math.abs(dc) + Math.abs(dr) === 1) return isEdgeOpen(map, from, to);
-    if (Math.abs(dc) === 1 && Math.abs(dr) === 1) {
-      // A corner: open both ways round it, so no wall corner is cut.
-      const a = { col: from.col + dc, row: from.row };
-      const b = { col: from.col, row: from.row + dr };
-      return (
-        isFloor(map, a) &&
-        isFloor(map, b) &&
-        isEdgeOpen(map, from, a) &&
-        isEdgeOpen(map, a, to) &&
-        isEdgeOpen(map, from, b) &&
-        isEdgeOpen(map, b, to)
-      );
-    }
-    return false;
+    return Math.hypot(this.x - beforeX, this.z - beforeZ) > 1e-9;
   }
 }

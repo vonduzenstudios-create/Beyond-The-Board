@@ -1,4 +1,5 @@
 import { PortalGlass } from './portal-glass';
+import { mapFixtures } from './walk-fixtures';
 import { METERS_PER_CELL, METERS_PER_UNIT } from '@btb/core';
 import type { WorldPackManifest, WorldPackScene } from '@btb/content';
 import type { PlayerView } from '@btb/protocol';
@@ -56,6 +57,7 @@ export class WorldPresentation {
   private lastView?: PlayerView;
   private lastFocus: string | undefined;
   private activeScene: string | undefined;
+  private fixtureRegions: PlayerView['location']['map']['regions'] | undefined;
   private stencilled = new WeakSet<Material>();
   private readonly copies = new Map<Material, Material>();
   private gameMasterNode: Object3D | undefined;
@@ -239,9 +241,15 @@ export class WorldPresentation {
       this.sceneOf(focusRegion) ?? this.activeScene ?? this.scenes.keys().next().value;
     if (sceneId !== this.activeScene) {
       this.activeScene = sceneId;
+      this.fixtureRegions = undefined;
       const active = sceneId ? this.scenes.get(sceneId) : undefined;
       for (const [id, { root }] of this.scenes) root.visible = id === sceneId;
       if (active) this.fitTo(active.def, view);
+    }
+    if (this.fixtureRegions !== view.location.map.regions) {
+      this.fixtureRegions = view.location.map.regions;
+      const active = sceneId && this.scenes.get(sceneId);
+      this.board.setWalkFixtures(active ? mapFixtures(active.def, known) : []);
     }
     for (const { def, root } of this.scenes.values()) {
       const names = new Set([
@@ -350,6 +358,7 @@ export class WorldPresentation {
   }
 
   dispose(): void {
+    this.board.setWalkFixtures([]);
     this.glass.dispose();
     this.mask.geometry.dispose();
     this.mask.traverse((mesh) => {

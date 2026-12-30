@@ -74,6 +74,28 @@ function board() {
   return { view, asked, figureFor, mini };
 }
 
+it('keeps a miniature clear of furniture after a pack load, a walk and a restored save', () => {
+  const { view, figureFor } = board();
+  const actor = { ...disguised, position: { x: 900, y: 0, z: 900 } };
+  const where = () => view.creatureFramePosition('figure')!.x;
+  view.syncCreatures([actor], figureFor);
+  const centre = where();
+  view.setWalkFixtures([{ x: centre + 0.25, z: centre, halfX: 0.5, halfZ: 2, radius: 0 }]);
+  const clear = where();
+  expect(clear).toBeGreaterThan(1.524);
+  expect(clear).toBeLessThan(centre - 0.55);
+  view.snapCreature(actor);
+  expect(where()).toBe(clear);
+  const next = { ...actor, position: { ...actor.position, z: 1500 } };
+  view.syncCreatures([next], figureFor);
+  view.playMove('figure', [{ col: 1, row: 2 }], next);
+  view.update(0.5);
+  expect(where()).toBe(clear);
+  view.setWalkFixtures([]);
+  expect(where()).toBe(centre);
+  view.dispose();
+});
+
 describe('board miniatures and disguises (ADR 0024 R5)', () => {
   it('replaces the plain miniature when the creature is seen through, keeping place and selection', () => {
     const { view, asked, figureFor, mini } = board();

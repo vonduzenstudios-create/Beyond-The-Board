@@ -54,6 +54,7 @@ function projectPack(dir: string, access: Access) {
       {
         ...scene,
         regions,
+        walkFixtures: scene.walkFixtures?.filter((f) => regions.includes(f.region)),
         file: first.file,
         additionalFiles: rest.map((c) => c.file),
         tableHidden: scene.tableHidden.filter(shown),

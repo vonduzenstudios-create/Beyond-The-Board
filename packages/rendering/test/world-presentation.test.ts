@@ -50,6 +50,7 @@ const manifest = WorldPackManifestSchema.parse({
       file: 'down.glb',
       offset: [0, 0],
       regions: ['cellar', 'vault'],
+      walkFixtures: [{ region: 'vault', center: [1, 2], halfSize: [0.4, 0.8] }],
       revealedWith: { 'V wall': 'vault', 'C ceiling': 'cellar' },
       tableHidden: ['C ceiling'],
       hiddenWhileIn: { 'V wall': ['hall'] },
@@ -161,14 +162,16 @@ describe('world pack presentation (ADR 0034)', () => {
   });
 
   it('draws pieces of a secret region only once it is revealed', () => {
-    const { world, scenes } = setup();
+    const { world, scenes, board } = setup();
     const wall = scenes.get('downstairs')!.getObjectByName('V_wall')!;
     world.sync(view({ row: 1 }));
     expect(wall.visible).toBe(false);
+    expect(board.walkFixtures).toEqual([]);
     world.setWalking(true);
     expect(wall.visible).toBe(false);
     world.setWalking(false);
     world.sync(view({ row: 1, vaultKnown: true }));
+    expect(board.walkFixtures).toMatchObject([{ x: 1, z: 2, halfX: 0.4, halfZ: 0.8 }]);
     expect(wall.visible).toBe(true);
   });
 
