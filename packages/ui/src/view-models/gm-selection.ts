@@ -29,7 +29,7 @@ export interface GmSelectionDeps {
   readonly profiles: readonly GameMasterProfile[];
   readonly scenarios: readonly ComparisonScenario[];
   readonly view: ReadonlySignal<PlayerView | undefined>;
-  changeCampaignSettings?(overrides: CampaignSettingOverrides): void;
+  readonly changeCampaignSettings?: (overrides: CampaignSettingOverrides) => void;
   selectGameMaster(id: string): void;
 }
 
