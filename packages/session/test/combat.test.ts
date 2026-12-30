@@ -25,7 +25,8 @@ import longsword from '../../../content/items/longsword.json';
 import dagger from '../../../content/items/dagger.json';
 import shortsword from '../../../content/items/shortsword.json';
 import shortbow from '../../../content/items/shortbow.json';
-import { SessionStateSchema } from '../src/state';
+import { SessionStateSchema, type SessionState } from '../src/state';
+import { applyEvent } from '../src/reducers';
 import { applyPending } from '../src/adjudication/consequences';
 import {
   clearPath,
@@ -662,7 +663,7 @@ describe('starting a fight and Initiative', () => {
 });
 
 describe('difficult terrain during a turn', () => {
-  function roughArena() {
+  function roughArena(rat: Record<string, unknown> = RAT) {
     const data = arena();
     const [location] = data.locations as { map: Record<string, unknown> }[];
     location!.map.difficultTerrain = [
@@ -673,8 +674,93 @@ describe('difficult terrain during a turn', () => {
       [3, 2],
       [3, 3],
     ];
-    return content({ adventure: data });
+    return content({ adventure: data, rat });
   }
+
+  // Automated turns and lethal interruptions both pass the turn in the same
+  // command. Inspect the exact committed event before the next turn resets Speed.
+  function atMove(t: Table, before: SessionState, id: string) {
+    let state = before;
+    for (const { event } of t.session.getEventLog()) {
+      if (event.seq <= before.lastSeq) continue;
+      state = applyEvent(state, event);
+      if (event.type === 'CreatureMoved' && event.payload.entityId === id) {
+        expect(state.encounter?.turn?.creatureId).toBe(id);
+        return {
+          move: event.payload,
+          left: state.encounter?.turn?.movementLeftFeet,
+          position: state.creatures[id]!.position,
+        };
+      }
+    }
+    throw Error('Expected a committed move for ' + id);
+  }
+
+  it('limits a 15 ft automated turn to one 10 ft step before the next patch', () => {
+    const t = table(1, roughArena({ ...RAT, speedFeet: 15 }));
+    const before = t.state;
+    startFight(t);
+    const turn = t.state.encounter!.turn!;
+    t.ok(
+      t.player('host', {
+        type: 'EndTurn',
+        payload: { characterId: 'hero-1', turnId: turn.turnId },
+      }),
+    );
+    const { move, left, position } = atMove(t, before, 'rat-1');
+    expect(move.path).toEqual([{ col: 3, row: 1 }]);
+    expect(position).toMatchObject({ x: 2100, z: 900 });
+    expect(move.distanceFeet).toBe(10);
+    expect(left).toBe(5);
+  });
+
+  it('charges just the difficult steps and ordinary steps crossed before an interrupting attack', () => {
+    const t = table(
+      1,
+      roughArena({
+        ...RAT,
+        combat: {
+          armorClass: 12,
+          hitPoints: 7,
+          initiative: 2,
+          attacks: [
+            {
+              id: 'bite',
+              name: 'Bite',
+              type: 'melee',
+              bonus: 20,
+              damage: { average: 15, type: 'piercing' },
+            },
+          ],
+        },
+      }),
+    );
+    startFight(t);
+    const turnId = t.state.encounter!.turn!.turnId;
+    t.ok(t.player('host', { type: 'CombatDash', payload: { characterId: 'hero-1', turnId } }));
+    const before = t.state;
+    expect(before.encounter?.turn?.movementLeftFeet).toBe(60);
+    t.ok(
+      t.player('host', {
+        type: 'MoveCharacter',
+        payload: { characterId: 'hero-1', turnId, destination: { col: 6, row: 2 } },
+      }),
+    );
+    const { move, left, position } = atMove(t, before, 'hero-1');
+    expect(
+      t.session
+        .getEventLog()
+        .some(
+          ({ event }) =>
+            event.type === 'AttackRolled' && event.payload.reaction && event.payload.hit,
+        ),
+    ).toBe(true);
+    expect(move.path).toHaveLength(4);
+    expect(move.path.at(-1)).toEqual({ col: 5, row: 2 });
+    expect(position).toMatchObject({ x: 3300, z: 1500 });
+    expect(move.distanceFeet).toBe(30);
+    expect(left).toBe(30);
+  });
 
   it('charges the path once, refuses overspending, and preserves the remaining budget in saves and replay', () => {
     const bundle = roughArena();
