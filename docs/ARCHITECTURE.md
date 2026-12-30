@@ -1,8 +1,8 @@
 # Architecture
 
-Status as of 2026-12-15: phases 1 and 2, plus phase 3 step 1 (the session side of adjudication). Anything marked _planned_ does
-not exist yet. Reasons for each decision are in `docs/decisions/`; the full review is in
-`docs/ARCHITECTURE_REVIEW.md`.
+Updated 2026-12-30 for the integrated desktop build. See
+[architecture decisions](decisions/README.md) for rationale and
+[the architecture review](ARCHITECTURE_REVIEW.md) for the original findings.
 
 ## Runtime topology
 
@@ -63,7 +63,8 @@ the same final numbers.
 
 ## Data flow for a move
 
-1. The player clicks a miniature, then a cell. `board-interaction` previews the path with the same
+1. The player drags a miniature or selects it and clicks a cell.
+   `board-interaction` previews the path with the same
    `spatial` pathfinding and `occupancyFor` the server uses, on a map rebuilt from the player's
    `MapView`, so the preview never knows more than the player.
 2. `GameClient.submit` sends `{ type: 'command', command: MoveCharacter }` with a fresh id.
@@ -164,13 +165,42 @@ model's chips); the session decides what that action does.
 World packs (ADR 0034, _implemented_ for the slice, task #95). A host with a private content root
 serves `worlds/<location>/pack/` (manifest `world.json`, schema in `packages/content`, plus GLB
 files) at `/world/<location>/`. When connected to a server, the client loads the pack for the
-location in its view; `WorldPresentation` (`packages/rendering/src/world`) replaces the
+focused location in its view; `WorldPresentation` (`packages/rendering/src/world`) replaces the
 procedural tavern with the pack's hall, hangs the board under the table's octagonal portal
 (stencil masked), draws the pack's scene for the region your character is in, reveals region
 nodes as the projected map grows and swings doors from projected object state. Without a pack
 the procedural scene is unchanged. Also implemented (ADR 0034 §6): the walk-in to your seat, the
 GM's portal introduction (`gm-speech` message, mock-built, outside the event log) and walk
-mode (first person, each new cell a `MoveCharacter`).
+mode. The desktop controls below extend this slice.
+
+### Desktop views and travel
+
+The session projects one board per distinct controlled location in `PlayerView.locations`
+(ADR 0036). Choosing a controlled character changes client focus. The camera, local targets
+and pack selection follow that character. The session still validates control, occupancy,
+known floor, gates and travel for every command. A player who stays behind receives only
+their own projection. The pack server checks access to the requested board separately.
+
+Outside combat the first-person camera predicts a short walk on the projected map.
+`StepCharacter` includes the location and expected starting position. The session checks
+the path and commits the fixed-point endpoint. On rejection the camera eases back to the
+confirmed point. The miniature and eye use the same map frame and position at 120 units
+per foot. Positions can include an optional heading. Combat uses grid moves. Looking around
+and switching views are local controls.
+
+Ordinary rooms share a map. A step, a tabletop move or Travel can use a known connector
+to another map. The session validates the approach, gate, landing and followers, then
+commits the crossing together. A blocked landing leaves the party in place. Coordinates
+belong to a location so the surface and cellar can overlap. Restoration uses the old
+region and location when converting a save made before the split (ADR 0036).
+
+### Dice in play
+
+The desktop client can show a committed roll on the tabletop glass or on clear, known
+floor in first person (ADRs 0025 and 0026). The renderer has no authority over the result.
+Switching views before committing preserves the prompt. Switching during a throw or
+losing the landing surface ends the animation. The log retains one result across
+reconnection. The development dice lab remains separate from play.
 
 ## Phase 3: adjudication and durability
 
@@ -183,14 +213,14 @@ browser. The Claude provider, the durable spend ledger and the client's WebSocke
 **implemented** (step 4, ADR 0021); paid calls wait for the owner's authorization.
 
 - **GM attention and the shared action queue.** While one player's creative action is with the GM,
-  other players' consequential commands (move, NPC interaction, inventory, abilities) are accepted
-  as `queued`, revalidated against the current world when their turn comes, and cancellable.
+  player movement and travel are refused immediately through presentation (ADR 0016).
+  Other declared intentions can wait, be cancelled and be revalidated when their turn comes.
   Looking around, the personal board view, perspectives, sheets, inventory browsing, preparing
   actions and chat stay available. Reactions, assistance, cooperation and GM-requested
   participation go through explicit windows. This is a gameplay rule held in session state, not a
   lock: the server, rendering and networking stay responsive.
 - **The player rolls.** Committing a check and rolling it are separate stages. The player rolls
-  virtually (Roll button in phase 3, physical virtual dice in phase 5) or enters real dice by hand
+  virtually with Roll or a physical animation, or enters real dice by hand
   (ADR 0019); both feed one rules function. A timeout or disconnect rolls virtually; a check cannot
   be escaped and a roll cannot be repeated.
 - **Presentation.** After the outcome is committed, the GM's narration streams while attention is
@@ -216,10 +246,9 @@ browser. The Claude provider, the durable spend ledger and the client's WebSocke
 
 ## Planned, not built
 
-Physical dice in play (a development-only d20 prototype exists: `dice-lab.html`, ADR 0025; the
-development character gallery is `characters.html`, C5a+), rules
-engine, full combat (a minimal fight exists, ADR 0035),
-first person, voice, VR UI panels, VR board manipulation, content secrecy split at build time.
+The full rules engine, full combat (a minimal fight exists, ADR 0035), voice, VR UI panels,
+VR board manipulation and the content secrecy split at build time remain future work.
+The character gallery (`characters.html`) is a development tool.
 See `docs/ROADMAP.md`.
 
 Adventure modules (ADR 0024, accepted). Implemented (R2): declared state, closed conditions,

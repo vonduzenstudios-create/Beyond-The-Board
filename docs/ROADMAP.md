@@ -7,6 +7,35 @@ Other profiles and past comparisons below describe history only. No roster work 
 
 Phases follow `docs/ARCHITECTURE_REVIEW.md` section 7, as approved on 2026-12-15.
 
+## Desktop acceptance, 2026-12-30
+
+The owner approved #117 through #123 under the [desktop plan](PHASE_4_DESKTOP_PLAN.md).
+The following checks cover the integrated client and free software regressions. They
+do not evaluate Aldric. The live evaluation (#72), tier B (#73) and VR remain on hold.
+
+- **Control and visibility** (#117, #119). A player can focus either controlled character
+  on a split party, inspect figures, drag a miniature and see a legal path and facing.
+  Projection tests cover the other player, hidden rooms and access to world packs.
+- **Movement** (#118, #120). Both views use the session position. A regression compares
+  the eye and miniature at fixed-point precision after a free step and a grid return,
+  including replay and save restoration. Tests cover obstacles, occupancy, unknown floor,
+  rejection while the GM decides, combat, room entry and reconciliation.
+- **World and interface** (#120). The reference comparison covered the tabletop portal,
+  eye height, continuous door crossings, view changes, keyboard fallback and panel layout
+  from 760 to 1440 pixels. Captures and detailed comparisons stay local. Physical mouse
+  capture and sustained play on other machines remain unverified.
+- **Travel** (#122, #245). The surface and cellar now have separate maps. Return trips
+  through the hatch and stairs, closed routes, companion placement, a player remaining
+  behind and pre-split saves have regression coverage. The deployed client was checked
+  in both directions. This opens outdoor routes without adding interiors.
+- **Dice** (#121). Changing perspective before a throw keeps the prompt. Changing during
+  a throw ends its presentation. Reconnection preserves one committed result. The
+  separate desktop lab passed 106 mouse throws and its simultaneous roll checks.
+- **Integration** (#123). The Ratcatcher and Old Crypt regressions remain part of CI.
+  See [desktop measurements](PERFORMANCE_BUDGET.md#desktop-acceptance-2026-12-30)
+  for frame timing, render counts and limits of the samples. The historic Enter VR
+  emulator check and headset measurements remain unverified under the VR hold.
+
 ## Desktop checkpoint, 2026-12-22
 
 The [official playtest](https://vonduzenstudios-create.github.io/Beyond-The-Board/)
@@ -25,7 +54,7 @@ manual dice. Keep the recording and screenshots local. See [the repeatable check
 2. **#76, desktop dice.** The tabletop playtest builds on the full set (#88) and simultaneous
    throws (#102). #114 added the optional **Throw on glass** action at the table.
    Keep Roll and manual entry available. Mouse pickup stays in the lab. First-person throws
-   belong to P4.5.
+   are available on suitable projected floor (#121).
 3. **#71, Aldric on Haiku, recorded.** Preserve the original ledger, round start,
    owner-approved local limits and fixed character. Keep the record private. The
    timing prerequisite is complete. Broader Phase 3 acceptance remains separate.
@@ -33,8 +62,8 @@ manual dice. Keep the recording and screenshots local. See [the repeatable check
    The Training Yard exercises the four level 5 choices under ADR 0033. Keep the
    existing campaign defaults and the level 3 slice choices.
 5. **#77, desktop planning.** The [phase 4 plan](PHASE_4_DESKTOP_PLAN.md#4-proposed-tasks)
-   lists the seven work packages and their dependencies. Check each task for its own
-   approval. The separate live evaluation (#72) and tier B (#73) stay held.
+   lists the seven work packages and their dependencies. All seven received owner
+   approval on 2026-12-30. The separate live evaluation (#72) and tier B (#73) stay held.
 
 ## Phase overview
 
@@ -48,7 +77,7 @@ with multiplayer in phase 12. These are design checkpoints. Implementation remai
 | 1     | Foundation: monorepo, tooling, CI, docs, core, protocol, session, content schemas, five GM profiles | **done**                         |
 | 2     | First playable tabletop                                                                             | **done** (headset unverified)    |
 | 3     | Text-only AI GM slice with Aldric on live Haiku, server and cost limits                             | **in progress** (owner playtest) |
-| 4     | Desktop: miniatures, movement, first person, travel between locations                               | planned                          |
+| 4     | Desktop: miniatures, movement, first person, travel between locations                               | **desktop checked** (#123)       |
 | 5     | Physical dice                                                                                       | planned                          |
 | 6     | Rules engine core, effect system, four characters                                                   | planned                          |
 | 7     | Encounters, initiative, enemy tactics, interaction system, six more characters                      | planned                          |
@@ -65,14 +94,9 @@ whole desktop flow from arrival at the table to a mock combat. Implemented: worl
 game, the welcome, character then GM choice (ADR 0033), the GM's portal introduction,
 walk mode, dialogue and mock combat (ADR 0035). See the recorded run above.
 
-Phase 4 desktop plan (2026-12-16, task #77): a draft for the owner's review in
-`docs/PHASE_4_DESKTOP_PLAN.md` covering miniatures, movement, first person, F9 and the dice
-surface on desktop, with VR work deferred. The owner answered all its questions on 2026-12-16:
-phase 4 is desktop only (the Quest smoke test moves to the deferred VR work), free first-person
-movement outside combat and grid-based combat, movement frozen while the GM decides, giant dice in
-first person, and travel between maps in scope. The existing private world and interface
-references are the baseline. The slice integrates the world pack and a subset of the controls.
-The #71 prerequisite is complete. Phase 4 requires approval for each task.
+The desktop work in #77 builds on the private world and interface references.
+Free movement outside combat, grid movement during combat, a freeze during GM decisions,
+first-person dice and travel between maps are implemented. See the desktop checks above.
 
 Deferred VR work (owner, 2026-12-16): new VR engineering, controller work, VR first person and
 throwing, the early Quest packaging smoke test (formerly in phase 4) and headset testing. Not
@@ -85,7 +109,7 @@ concealed door stays plain wall until found, and a door swings only once the ses
 and the figure walking up has arrived, away from that figure. Pointing at a door names it and a
 click toggles it as a target, like its chip. `door-preview.html` runs the game offline with the
 mock GM on a neutral fixture. **Implemented** on the existing cut-away walls with temporary
-geometry; the full-height walls, final art and first person remain phase 4 (task #77). Choosing,
+geometry. First person now uses the world pack where available (#120). Choosing,
 approaching and opening the intended door is task #86.
 
 Mock combat for the first playable slice (2026-12-16, task #95, part S4, part of phase 7
@@ -183,7 +207,7 @@ implemented unless it says so.
 | Owner review    | Player-initiated rolls (virtual and manual entry), presentation stage, journal position, long-term idempotency, AI execution paths | Phase 3                                                                            | Session side **implemented**                     |
 | F7              | Per-recipient event projection                                                                                                     | Early phase 3, before the first command that moves or changes a non-party creature | **Implemented**                                  |
 | F8              | Knowledge holders (party and character)                                                                                            | Early phase 3, before the first discovery or private-narration consequence         | **Implemented**                                  |
-| F9              | Several locations per player in the projection                                                                                     | Phase 4. Phase 3 AI context is keyed to the acting character and its location      | Planned                                          |
+| F9              | Several locations per player in the projection                                                                                     | Phase 4. Phase 3 AI context is keyed to the acting character and its location      | **Implemented** (#117, ADR 0036)                 |
 | F11             | Rejections must not reveal hidden blockers                                                                                         | With line of sight (rules engine, phase 6 or 7)                                    | Planned                                          |
 | F12             | Missing tests                                                                                                                      | With each fix; the list of tests still missing is in `docs/TESTING.md`             | Mostly done (PR 3, phase 3 step 1)               |
 

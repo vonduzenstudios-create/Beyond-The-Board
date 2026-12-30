@@ -7,6 +7,8 @@ import { loadContent } from '@btb/content';
 import { roomsRawContent } from '@btb/content/testing';
 import {
   createGameSession,
+  createSaveFile,
+  restoreSession,
   createInitialState,
   createWorld,
   playerIssuer,
@@ -15,7 +17,7 @@ import {
 
 import { createUiState } from '@btb/ui';
 import { decodeClientMessage, PROTOCOL_VERSION, type Command } from '@btb/protocol';
-import type { TabletopScene } from '@btb/rendering';
+import { BoardView, createSharedMaterials, type TabletopScene } from '@btb/rendering';
 import { Group, PerspectiveCamera, Scene } from 'three';
 import { afterEach, it, expect, vi } from 'vitest';
 import { GameClient, type ViewUpdate } from '../src/net/game-client';
@@ -168,6 +170,8 @@ function table(combat = false, requestPointerLock?: () => Promise<void>) {
         },
   );
   return {
+    client,
+    content: result.bundle,
     aim,
     target,
     cancelPress,
@@ -612,4 +616,80 @@ it('keeps a procedural fallback at the table and releases the old walk on pack l
   expect(t.walk.active).toBe(false);
   expect(t.sent).toHaveLength(1);
   expect(t.scene.camera.fov).toBe(50);
+});
+
+it('keeps the live eye, miniature, save and replay together across a free step and a tabletop return', () => {
+  const t = table();
+  const board = new BoardView(createSharedMaterials());
+  const actor = 'hero-1';
+  const { session, scene, walk, client } = t;
+  Object.assign(scene, { board, setGameMaster: vi.fn() });
+  const stop = syncSceneWithView(scene, client, t.content.gameMasters);
+  const update = (since: number) =>
+    t.receive(
+      JSON.stringify({
+        type: 'update',
+        view: session.projectFor('p1'),
+        events: session.eventsFor('p1', since),
+        hostTime: 1,
+      }),
+    );
+  const saveAndRestore = () => {
+    const restored = restoreSession(createSaveFile(session), t.content);
+    if (!restored.ok) throw new Error(restored.problems.join(', '));
+    expect(restored.session.getState()).toEqual(session.getState());
+    return restored.session;
+  };
+  const replay = createGameSession(session.world, session.getState(), [...session.getEventLog()]);
+  const deliver = (cmd: Command) => {
+    const since = session.getState().lastSeq;
+    const result = session.submit(playerIssuer('p1'), cmd, since + 1);
+    expect(result.outcome).toBe('accepted');
+    for (const batch of result.batches) replay.replay(batch);
+    t.receive(
+      JSON.stringify({ type: 'command-result', commandId: cmd.id, outcome: result.outcome }),
+    );
+    update(since);
+    board.update(1);
+    expect(replay.getState()).toEqual(session.getState());
+  };
+  const compare = () => {
+    t.frames(1);
+    const point = session.getState().creatures[actor]!.position;
+    const eye = board.mapFrame.worldToLocal(scene.camera.position.clone());
+    const mini = board.creatureFramePosition(actor)!;
+    for (const axis of ['x', 'z'] as const) {
+      expect(Math.round(eye[axis] / METERS_PER_UNIT)).toBe(point[axis]);
+      expect(Math.round(mini[axis] / METERS_PER_UNIT)).toBe(point[axis]);
+    }
+    expect(eye.y).toBeCloseTo(1.6);
+  };
+  try {
+    update(session.getState().lastSeq);
+    t.target.dispatchEvent(Object.assign(new Event('keyup'), { key: 'd' }));
+    deliver(t.sent[0]!);
+    expect(session.getState().creatures[actor]!.position).toMatchObject({ x: 1237, z: 1500 });
+    compare();
+    walk.exit();
+    saveAndRestore();
+    client.submit({
+      type: 'MoveCharacter',
+      payload: { characterId: actor, faceTravel: true, destination: { col: 1, row: 2 } },
+    });
+    deliver(t.sent[1]!);
+    const returned = session.getState().creatures[actor]!.position;
+    expect(returned).toMatchObject({ x: 900, z: 1500, heading: 270 });
+    expect(Math.round(board.creatureFramePosition(actor)!.x / METERS_PER_UNIT)).toBe(returned.x);
+    const view = saveAndRestore().projectFor('p1');
+    t.receive(
+      JSON.stringify({ type: 'welcome', protocolVersion: PROTOCOL_VERSION, view, hostTime: 2 }),
+    );
+    walk.enter();
+    compare();
+    expect(t.sent).toHaveLength(2);
+  } finally {
+    walk.exit();
+    stop();
+    board.dispose();
+  }
 });
