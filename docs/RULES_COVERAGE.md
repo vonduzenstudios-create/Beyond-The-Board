@@ -281,6 +281,14 @@ Reckless Attack and Frenzy remain outside this change. The definitions
 in `packages/content/test` only describe the test build. A campaign character,
 full rules text for the catalog under ADR 0031 and character art remain separate.
 
+## Combat armor and ability checks (#291)
+
+[SRD 5.2.1](https://media.dndbeyond.com/compendium-images/srd/5.2/SRD_CC_v5.2.1.pdf#page=92)
+pp. 49, 92 and 138. An attack with a weapon or a punch uses the general
+armor penalty for its ability. The Stealth column only applies to a matching check.
+Hiding, breaking a grapple and giving first aid take class and armor effects from
+the same sources as ordinary checks. Guidance adds a separate die when it applies.
+
 ## Physical saving throws (#287)
 
 [SRD 5.2.1](https://media.dndbeyond.com/compendium-images/srd/5.2/SRD_CC_v5.2.1.pdf#page=92)

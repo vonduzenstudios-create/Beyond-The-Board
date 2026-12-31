@@ -1,16 +1,9 @@
 import { ammunitionFor } from '../ammunition';
-import {
-  abilityModifier,
-  damageRequest,
-  attackRequest,
-  resolveRoll,
-  skillModifiers,
-  savingThrowModifiers,
-} from '@btb/rules';
+import { abilityModifier, damageRequest, resolveRoll, savingThrowModifiers } from '@btb/rules';
 import type { CommandOf } from '@btb/protocol';
 import {
   activity,
-  guidedCheck,
+  combatSkillCheck,
   effectOn,
   statsOf,
   save,
@@ -200,12 +193,7 @@ export function tactics(
       })
     )
       return invalid('Move behind total cover and out of enemy sight to Hide.');
-    const request = guidedCheck(
-      state,
-      id,
-      'stealth',
-      attackRequest(skillModifiers(stats, 'stealth')),
-    );
+    const request = combatSkillCheck(world, state, actor, 'stealth');
     const total = resolveRoll(request, virtualDice(state, request, events)).total;
     return accept(
       ...events,

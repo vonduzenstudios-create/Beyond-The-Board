@@ -27,7 +27,7 @@ import {
 import type { CommandOf, ExtendedChoice } from '@btb/protocol';
 import incense from '../../../content/items/incense.json';
 import holyWater from '../../../content/items/holy-water.json';
-import { guidedCheck, save, savingThrowRequest } from '../src/combat-tools';
+import { combatSkillCheck, guidedCheck, save, savingThrowRequest } from '../src/combat-tools';
 import { waveAreas } from '../src/combat-choices';
 import { combatAction } from '../src/handlers/combat';
 import { companionFor } from '../src/handlers/familiar';
@@ -1454,6 +1454,56 @@ describe('Initiative contributions (#278)', () => {
     for (const batch of result.batches) save.session.replay(batch);
     expect(save.session.getState()).toEqual(t.state);
   });
+  it('applies the worn armor sources to attacks and immediate checks exactly once (#291)', () => {
+    const t = caster();
+    const world = t.session.world;
+    const actor = t.state.creatures['hero-1']!;
+    const trained = t.state.creatures['hero-2']!;
+    for (const id of ['club', 'unarmed-strike']) {
+      const attack = findAttack(world, actor, id)!;
+      expect(attack.edges.map((e) => e.effect)).toEqual(['disadvantage']);
+      expect(attack.edges[0]?.label).toContain('without Heavy armor training');
+      const removed = {
+        ...actor,
+        gear: gearOf(world, actor).map((entry) => ({ ...entry, equipped: false })),
+      };
+      expect(findAttack(world, removed, id)?.edges).toEqual([]);
+    }
+    for (const id of ['longsword', 'shortbow', 'unarmed-strike'])
+      expect(findAttack(world, trained, id)?.edges).toEqual([]);
+    const check = (who: typeof actor, skill: 'acrobatics' | 'stealth' | 'medicine') =>
+      combatSkillCheck(world, t.state, who, skill);
+    expect(check(actor, 'stealth').edges).toHaveLength(2);
+    expect(check(actor, 'acrobatics').edges).toHaveLength(1);
+    expect(check(actor, 'medicine').edges).toBeUndefined();
+    expect(check(trained, 'stealth').edges?.map((e) => e.label)).toEqual(['Chain Mail (Stealth)']);
+    expect(check(trained, 'acrobatics').edges).toBeUndefined();
+  });
+
+  it('applies Remarkable Athlete on an Athletics escape with Guidance and Poisoned (#291)', () => {
+    const { t } = champion();
+    const state = SessionStateSchema.parse(t.state);
+    const actor = state.creatures['hero-2']!;
+    const check = () => combatSkillCheck(t.session.world, state, actor, 'athletics');
+    expect(check().terms[0]?.keep?.which).toBe('highest');
+    state.encounter!.effects = [
+      {
+        kind: 'guidance',
+        targetId: actor.entityId,
+        creatureId: 'hero-1',
+        round: 1,
+        detail: 'athletics',
+      },
+      { kind: 'poisoned', targetId: actor.entityId, creatureId: 'rat-1', round: 1 },
+    ];
+    expect(check().edges?.map((e) => e.effect)).toEqual(['advantage', 'disadvantage']);
+    expect(check().terms).toEqual([
+      { count: 1, sides: 20 },
+      { count: 1, sides: 4 },
+    ]);
+    expect(check().purpose).toBe('ability-check');
+  });
+
   it('uses the worn untrained armor for Dexterity but never applies its Stealth penalty to Initiative', () => {
     const t = caster();
     const r = t.state.encounter!.roll!.request;

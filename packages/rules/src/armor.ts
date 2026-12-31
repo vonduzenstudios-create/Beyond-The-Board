@@ -347,6 +347,15 @@ export function defenses(
   };
 }
 
+/** SRD p. 92. Attacks and saves use only general D20 penalties.
+ * Check-specific effects (such as Stealth) never penalize an attack or save. */
+export function armorTestEdges(penalties: readonly Penalty[], ability: Ability): RollEdge[] {
+  return armorCheckEdges(
+    penalties.filter((p) => p.target === 'd20-tests'),
+    { ability },
+  );
+}
+
 /**
  * The Disadvantage armour penalties put on one ability check (C2c): untrained armour on any check
  * using Strength or Dexterity, whatever the skill or tool (SRD 5.2.1 p. 92, "any D20 Test that
