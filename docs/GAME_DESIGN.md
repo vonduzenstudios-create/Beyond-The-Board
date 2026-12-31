@@ -45,6 +45,17 @@ rolls and combat, updates, places or narration. The list uses completed entries
 already visible to that player. Private exchanges are excluded. This view cannot
 change history, and its reach is limited to the entries retained in the current view.
 
+## Desktop checks on GitHub
+
+The read-only CI job uses [one Playwright page](../apps/client/e2e/hosted-desktop.e2e.mjs)
+on a GitHub-hosted runner. Pull requests exercise the candidate build. After a
+merge to main, CI waits for the [official playtest](https://vonduzenstudios-create.github.io/Beyond-The-Board/)
+to serve the matching entry script. It opens the character sheet, sets five temporary
+HP, takes seven damage and heals the two HP lost. The browser uses a fresh context
+with no connection to a game server. This checks software behavior only.
+Aldric's responses require independent live Haiku evidence. Runner graphics timings
+do not establish desktop or headset performance.
+
 ## Status
 
 | Area         | Available now                                                                                                                                                                                       | Remaining work                                                                         |

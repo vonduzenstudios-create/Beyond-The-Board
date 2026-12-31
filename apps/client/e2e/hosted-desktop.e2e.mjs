@@ -1,0 +1,130 @@
+/**
+ * One browser page, only on a hosted Actions runner. Exercise static-client mechanics
+ * in a disposable context. No server session, narration assertions or GM evaluation.
+ */
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { createRequire } from 'node:module';
+import { setTimeout as delay } from 'node:timers/promises';
+import { fileURLToPath } from 'node:url';
+import { preview } from 'vite';
+
+assert.equal(process.env.GITHUB_ACTIONS, 'true');
+assert.equal(process.env.RUNNER_ENVIRONMENT, 'github-hosted');
+assert.equal(process.env.ANTHROPIC_API_KEY, '');
+const { chromium } = createRequire(import.meta.url)('playwright-core');
+const official = 'https://vonduzenstudios-create.github.io/Beyond-The-Board/';
+const pages =
+  process.env.GITHUB_EVENT_NAME === 'push' && process.env.GITHUB_REF === 'refs/heads/main';
+const dist = new URL('../dist/', import.meta.url);
+const entry = (html) => html.match(/src=["'](?:\.\/)?(assets\/index-[\w-]+\.js)["']/)?.[1];
+const expected = entry(await readFile(new URL('index.html', dist), 'utf8'));
+assert.ok(expected, 'Missing built entry script');
+
+async function waitForRelease() {
+  // Pages deploys in its own workflow. A previous release must never certify this build.
+  const end = Date.now() + 240_000;
+  while (Date.now() < end) {
+    try {
+      const response = await fetch(official, {
+        headers: { 'Cache-Control': 'no-cache' },
+        signal: AbortSignal.timeout(15_000),
+      });
+      if (response.ok && entry(await response.text()) === expected) return;
+    } catch (error) {
+      console.warn('Waiting for Pages:', error.message);
+    }
+    await delay(8_000);
+  }
+  throw new Error('Pages did not serve ' + expected);
+}
+
+async function exercise(browser, base) {
+  const page = await browser.newPage({
+    viewport: { width: 1360, height: 900 },
+    reducedMotion: 'reduce',
+    serviceWorkers: 'block',
+  });
+  page.setDefaultTimeout(45_000);
+  const errors = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  // The only network requests allowed are reads inside the exact site being checked.
+  await page.route('**/*', (route) => {
+    const url = route.request().url();
+    return (url.startsWith(base) && route.request().method() === 'GET') || /^(blob|data):/.test(url)
+      ? route.continue()
+      : route.abort();
+  });
+  await page.routeWebSocket('**/*', (socket) => socket.close());
+  const main = page.waitForResponse(new URL(expected, base).href);
+  const response = await page.goto(base, { waitUntil: 'domcontentloaded' });
+  assert.ok(response?.ok(), 'Game index unavailable');
+  const js = await main;
+  assert.ok(
+    js.ok() && (await js.body()).equals(await readFile(new URL(expected, dist))),
+    'The browser loaded a different client',
+  );
+  const button = (name) => page.getByRole('button', { name }).first();
+  await button(/Enter the hall/i).click({ timeout: 90_000 });
+  await page.keyboard.press('Escape');
+  await button(/^Play as/i).click({ timeout: 90_000 });
+  await button(/^Play with Aldric/i).click();
+  await page.locator('.play').waitFor({ timeout: 100_000 });
+  const skip = page.locator('.subtitles__close');
+  if (await skip.isVisible()) await skip.click();
+  const summary = page
+    .locator('.play__drawer > summary')
+    .filter({ hasText: 'Character sheet' })
+    .first();
+  await summary.click();
+  const tracker = page.locator('.play__drawer .tracker').first();
+  const hp = tracker.locator('.tracker__value').first();
+  const original = (await hp.innerText()).trim();
+  const match = original.match(/^(\d+)\s*\/\s*(\d+)$/);
+  assert.ok(match && Number(match[1]) > 2, 'Expected a healthy starting character');
+  const [current, maximum] = match.slice(1).map(Number);
+  const value = tracker.getByLabel('New temporary HP balance');
+  await value.fill('5');
+  await tracker.getByRole('button', { name: 'Set temp HP', exact: true }).click();
+  await tracker.getByRole('button', { name: 'Replace', exact: true }).waitFor();
+  assert.equal((await hp.innerText()).trim(), original);
+  const amount = tracker.getByLabel('Hit Points amount');
+  await amount.fill('7');
+  await tracker.getByRole('button', { name: 'Damage', exact: true }).click();
+  await tracker.getByRole('button', { name: 'Set temp HP', exact: true }).waitFor();
+  assert.equal((await hp.innerText()).trim(), current - 2 + ' / ' + maximum);
+  await amount.fill('2');
+  await tracker.getByRole('button', { name: 'Heal', exact: true }).click();
+  await tracker.getByText(original, { exact: true }).first().waitFor();
+  assert.equal((await hp.innerText()).trim(), original);
+  assert.deepEqual(errors, []);
+  console.info(
+    'Desktop controls verified',
+    pages ? 'Pages' : 'candidate',
+    expected,
+    '5 temporary HP, 7 damage, 2 healed',
+  );
+}
+
+let server;
+let browser;
+try {
+  if (pages) await waitForRelease();
+  else
+    server = await preview({
+      root: fileURLToPath(new URL('..', import.meta.url)),
+      configFile: false,
+      preview: { host: '127.0.0.1', port: 4173, strictPort: true },
+    });
+  browser = await chromium.launch({
+    channel: 'chrome',
+    args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--mute-audio'],
+  });
+  await exercise(browser, pages ? official : 'http://127.0.0.1:4173/');
+} finally {
+  try {
+    await browser?.close();
+  } finally {
+    server?.httpServer.close();
+  }
+}
