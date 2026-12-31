@@ -201,6 +201,26 @@ export function findPath(
   goal: GridCell,
   options: GridPathOptions = {},
 ): PathResult | null {
+  return searchPath(map, start, goal, options);
+}
+
+/** Cheapest legal stopping point matching a predicate. One uniform-cost search
+ * instead of a separate path search for every square in a weapon's range. */
+export function findPathToAny(
+  map: GridMap,
+  start: GridCell,
+  accept: (candidate: GridCell) => boolean,
+  options: GridPathOptions = {},
+): PathResult | null {
+  return searchPath(map, start, accept, options);
+}
+
+function searchPath(
+  map: GridMap,
+  start: GridCell,
+  goal: GridCell | ((candidate: GridCell) => boolean),
+  options: GridPathOptions,
+): PathResult | null {
   const size = options.footprint ?? 1;
   const impassable = options.impassable ?? new Set<CellKey>();
   const noStopping = options.noStopping ?? new Set<CellKey>();
@@ -214,15 +234,15 @@ export function findPath(
       return isFloor(map, cell) && !impassable.has(key) && !(stopping && noStopping.has(key));
     });
 
-  if (!footprintClear(goal, true)) return null;
+  if (typeof goal !== 'function' && !footprintClear(goal, true)) return null;
   const startKey = cellKey(start);
-  const goalKey = cellKey(goal);
-  if (startKey === goalKey) return { cells: [], costFeet: 0 };
-
+  const goalKey = typeof goal === 'function' ? undefined : cellKey(goal);
   const heuristic = (cell: GridCell): number =>
-    Math.max(Math.abs(cell.col - goal.col), Math.abs(cell.row - goal.row)) *
-    GRID_STEP_COST_FEET *
-    (factor ?? 1);
+    typeof goal === 'function'
+      ? 0
+      : Math.max(Math.abs(cell.col - goal.col), Math.abs(cell.row - goal.row)) *
+        GRID_STEP_COST_FEET *
+        (factor ?? 1);
 
   const cost = new Map<CellKey, number>([[startKey, 0]]);
   const cameFrom = new Map<CellKey, GridCell>();
@@ -233,7 +253,11 @@ export function findPath(
     const current = open.pop();
     if (!current) break;
     const currentKey = cellKey(current);
-    if (currentKey === goalKey) {
+    if (
+      typeof goal === 'function'
+        ? footprintClear(current, true) && goal(current)
+        : currentKey === goalKey
+    ) {
       const cells: GridCell[] = [];
       let cursor: GridCell | undefined = current;
       while (cursor && cellKey(cursor) !== startKey) {

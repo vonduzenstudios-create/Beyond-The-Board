@@ -176,6 +176,12 @@ to compare the route cost with movement remaining. Check that a detour can save 
 and that the turn budget survives reconnect. Outside a fight check the same floor with
 free walking. No check requires a GM call.
 
+### Automated weapon choice (#263)
+
+Neutral combat tests cover a mixed loadout, melee within reach, ties between targets,
+shots beyond normal range, moving into range and choosing a legal attack square around
+a wall. Spatial tests cover a shared weighted search with stopping and cost limits.
+
 ### Death saves (#261)
 
 GitHub runs the rules, session and desktop component tests for zero HP. Check the

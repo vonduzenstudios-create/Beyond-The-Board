@@ -47,6 +47,7 @@ import {
   combatStepCost,
   type PathResult,
   findPath,
+  findPathToAny,
   occupancyFor,
   occupantOf,
   positionForAnchor,
@@ -649,31 +650,55 @@ export function clearPath(
   const stairs =
     mode === 'sight' ? world.locations.get(a.locationId)?.definition.stairs : undefined;
   return cellsOf(world, a).some((from) =>
-    cellsOf(world, b).some((to) => {
-      const dx = to.col - from.col,
-        dy = to.row - from.row;
-      let x = 0,
-        y = 0,
-        current = from;
-      while (x < Math.abs(dx) || y < Math.abs(dy)) {
-        const diff = (1 + 2 * x) * Math.abs(dy) - (1 + 2 * y) * Math.abs(dx);
-        if (diff <= 0) x++;
-        if (diff >= 0) y++;
-        const next = { col: from.col + x * Math.sign(dx), row: from.row + y * Math.sign(dy) };
-        if (!canStep(map, current, next)) return false;
-        // A stair connector represents a floor change. It can be seen,
-        // but is not a flat corridor with a view through to the next floor.
-        if (
-          stairs &&
-          (next.col !== to.col || next.row !== to.row) &&
-          stairs.some((s) => s.via === map.regions[regionIndexAt(map, next)]?.id)
-        )
-          return false;
-        current = next;
-      }
-      return true;
-    }),
+    cellsOf(world, b).some((to) => clearLine(map, from, to, stairs)),
   );
+}
+
+function clearLine(
+  map: GridMap,
+  from: GridCell,
+  to: GridCell,
+  stairs?: readonly { via: string }[],
+): boolean {
+  const dx = to.col - from.col,
+    dy = to.row - from.row;
+  let x = 0,
+    y = 0,
+    current = from;
+  while (x < Math.abs(dx) || y < Math.abs(dy)) {
+    const diff = (1 + 2 * x) * Math.abs(dy) - (1 + 2 * y) * Math.abs(dx);
+    if (diff <= 0) x++;
+    if (diff >= 0) y++;
+    const next = { col: from.col + x * Math.sign(dx), row: from.row + y * Math.sign(dy) };
+    if (!canStep(map, current, next)) return false;
+    // A stair connector represents a floor change. It can be seen,
+    // but is not a flat corridor with a view through to the next floor.
+    if (
+      stairs &&
+      (next.col !== to.col || next.row !== to.row) &&
+      stairs.some((s) => s.via === map.regions[regionIndexAt(map, next)]?.id)
+    )
+      return false;
+    current = next;
+  }
+  return true;
+}
+
+/** Count distance and cover along the same pair of squares. A large creature
+ * cannot use reach from one square with the unobstructed shot from another. */
+function openDistance(
+  map: GridMap,
+  from: readonly GridCell[],
+  to: readonly GridCell[],
+  limit: number,
+): number {
+  let best = Infinity;
+  for (const a of from)
+    for (const b of to) {
+      const distance = distanceFeet([a], [b]);
+      if (distance <= limit && distance < best && clearLine(map, a, b)) best = distance;
+    }
+  return best;
 }
 
 function cellsOf(world: SessionWorld, creature: CreatureRecord): GridCell[] {
@@ -708,22 +733,18 @@ export function reachProblem(
   attack: CombatAttack,
 ): string | undefined {
   if (target.locationId !== attacker.locationId) return 'That target is not here.';
-  const distance = distanceFeet(cellsOf(world, attacker), cellsOf(world, target));
-  if (attack.type === 'melee') {
-    const reach = attack.reachFeet ?? 5;
-    if (distance > reach)
-      return `${attack.name} reaches ${reach} ft; the target is ${distance} ft away.`;
-    if (reach === 5) {
-      const map = currentMap(world, state, attacker.locationId);
-      if (!adjacentOpen(map, cellsOf(world, attacker), cellsOf(world, target))) {
-        return 'A wall is in the way.';
-      }
-    }
-    return undefined;
-  }
-  const range = attack.range!;
-  if (distance > range.long)
-    return `${attack.name} reaches ${range.long} ft at most; the target is ${distance} ft away.`;
+  const from = cellsOf(world, attacker),
+    to = cellsOf(world, target);
+  const distance = distanceFeet(from, to);
+  const limit = attack.type === 'melee' ? (attack.reachFeet ?? 5) : attack.range!.long;
+  if (distance > limit)
+    return attack.type === 'melee'
+      ? `${attack.name} reaches ${limit} ft; the target is ${distance} ft away.`
+      : `${attack.name} reaches ${limit} ft at most; the target is ${distance} ft away.`;
+  if (
+    !Number.isFinite(openDistance(currentMap(world, state, attacker.locationId), from, to, limit))
+  )
+    return 'A wall is in the way.';
   return undefined;
 }
 
@@ -872,7 +893,12 @@ export function attackEdges(
   if (effects.some((e) => e.kind === 'guiding-bolt'))
     edges.push({ effect: 'advantage', label: 'Guiding Bolt', provenance: 'srd-5.2.1' });
   if (attack.type === 'ranged' && side) {
-    const distance = distanceFeet(cellsOf(world, attacker), cellsOf(world, target));
+    const distance = openDistance(
+      currentMap(world, state, attacker.locationId),
+      cellsOf(world, attacker),
+      cellsOf(world, target),
+      attack.range!.long,
+    );
     if (distance > attack.range!.normal) {
       edges.push({ effect: 'disadvantage', label: 'Beyond normal range', provenance: 'srd-5.2.1' });
     }
@@ -1808,17 +1834,32 @@ function approach(
     Math.floor((attack.type === 'melee' ? (attack.reachFeet ?? 5) : attack.range!.normal) / 5),
   );
   const targetCells = creatureFootprint(world, target);
-  const melee5 = attack.type === 'melee' && (attack.reachFeet ?? 5) === 5;
-  let best: PathResult | undefined;
   const combatCostFactor = movementCostFactor(world, state, mover.entityId);
-  for (let row = 0; row < map.height; row += 1) {
-    for (let col = map.minCol; col < map.minCol + map.width; col += 1) {
+  if (attack.type === 'ranged' || reachCells > 1) {
+    return (
+      findPathToAny(
+        map,
+        start,
+        (anchor) =>
+          Number.isFinite(openDistance(map, cellsAt(anchor, size), targetCells, reachCells * 5)),
+        { footprint: size, impassable, noStopping, combatCostFactor },
+      ) ?? undefined
+    );
+  }
+  // Preserve the original row-by-row tie break for adjacent melee.
+  let best: PathResult | undefined;
+  const cols = targetCells.map((p) => p.col),
+    rows = targetCells.map((p) => p.row);
+  const bottom = Math.min(map.height - 1, Math.max(...rows) + 1);
+  const right = Math.min(map.minCol + map.width - 1, Math.max(...cols) + 1);
+  for (let row = Math.max(0, Math.min(...rows) - size); row <= bottom; row += 1) {
+    for (let col = Math.max(map.minCol, Math.min(...cols) - size); col <= right; col += 1) {
       const anchor = { col, row };
       const footprint = cellsAt(anchor, size);
       if (distanceFeet(footprint, targetCells) > reachCells * 5) continue;
       // The same reach rule as the attack itself: from this spot, with the whole footprint, a
       // 5-foot melee attack needs a step with no wall between (reachProblem).
-      if (melee5 && !adjacentOpen(map, footprint, targetCells)) continue;
+      if (!adjacentOpen(map, footprint, targetCells)) continue;
       const path = findPath(map, start, anchor, {
         footprint: size,
         impassable,
@@ -1877,7 +1918,59 @@ export function escapeGrapple(
   ];
 }
 
-/** One automated combatant's turn: retreat if its side gives up, else close in and attack. */
+interface AttackPlan {
+  attack: CombatAttack;
+  target: CreatureRecord;
+  path: PathResult;
+}
+
+/** Prefer melee in reach, then a clear normal-range shot. Preserve the authored
+ * weapon order on ties and use a stable target order, never hidden HP or AC. */
+function planAttack(
+  world: SessionWorld,
+  state: SessionState,
+  map: GridMap,
+  mover: CreatureRecord,
+  attacks: readonly CombatAttack[],
+  opponents: CreatureRecord[],
+  budget: number,
+): AttackPlan | undefined {
+  const here = cellsOf(world, mover);
+  const targets = opponents
+    .map((target) => ({ target, cells: cellsOf(world, target) }))
+    .sort((a, b) => a.target.entityId.localeCompare(b.target.entityId));
+  let immediate: AttackPlan | undefined;
+  let rank = Infinity,
+    bestDistance = Infinity;
+  for (const attack of attacks) {
+    const limit = attack.type === 'melee' ? (attack.reachFeet ?? 5) : attack.range!.long;
+    for (const { target, cells } of targets) {
+      const feet = openDistance(map, here, cells, limit);
+      if (!Number.isFinite(feet)) continue;
+      const tier = attack.type === 'melee' ? 0 : feet <= attack.range!.normal ? 1 : 2;
+      if (tier < rank || (tier === rank && feet < bestDistance)) {
+        rank = tier;
+        bestDistance = feet;
+        immediate = { attack, target, path: { cells: [], costFeet: 0 } };
+      }
+    }
+  }
+  if (rank < 2 || !budget) return immediate;
+  // No clear normal attack now. Improve a long shot only when a better
+  // attack is reachable this turn. Never sacrifice the shot for a partial move.
+  let closest: AttackPlan | undefined;
+  for (const attack of attacks) {
+    for (const { target } of targets) {
+      const path = approach(world, state, map, mover, target, attack);
+      if (path && (!closest || path.costFeet < closest.path.costFeet))
+        closest = { target, attack, path };
+    }
+  }
+  if (immediate && (!closest || closest.path.costFeet > budget)) return immediate;
+  return closest;
+}
+
+/** One automated combatant's turn, with forced actions and retreat taking priority. */
 function automatedTurnEvents(world: SessionWorld, state: SessionState, at: number): PendingEvent[] {
   const encounter = state.encounter!;
   const turn = encounter.turn!;
@@ -2035,19 +2128,9 @@ function automatedTurnEvents(world: SessionWorld, state: SessionState, at: numbe
     (c) => !effectOn(current, c.entityId, 'hidden'),
   );
   if (opponents.length === 0) return events;
-  const attack = profile.attacks.find((a) => a.type === 'melee') ?? profile.attacks[0];
-  if (!attack) return events;
-  // The nearest opponent it can reach, by path; ties by id.
-  let choice: { target: CreatureRecord; path: PathResult } | undefined;
-  for (const target of opponents.sort((a, b) => a.entityId.localeCompare(b.entityId))) {
-    if (!reachProblem(world, current, mover, target, attack)) {
-      choice = { target, path: { cells: [], costFeet: 0 } };
-      break;
-    }
-    const path = approach(world, current, map, mover, target, attack);
-    if (path && (!choice || path.costFeet < choice.path.costFeet)) choice = { target, path };
-  }
+  const choice = planAttack(world, current, map, mover, profile.attacks, opponents, budget);
   if (!choice) return events;
+  const { attack } = choice;
   if (choice.path.cells.length > 0) walk(choice.path);
   const attacker = current.creatures[mover.entityId]!;
   if (current !== state)

@@ -141,6 +141,21 @@ checks the helper's authority, reach and action. The session records the outcome
 event log. Old saves at zero HP without counters start at zero successes and failures.
 See [rules coverage](../RULES_COVERAGE.md#player-death-saves-and-first-aid-261).
 
+## Tactical attack selection (#263)
+
+This updates the initial approach-and-attack policy. Automated combatants use the
+attacks in their profile. Prefer melee already in reach, then a clear shot within
+normal range. A possible long shot is worth keeping if the better position is
+out of budget. Otherwise use the cheapest legal approach. Ties use authored
+attack order and target ID. This is an implementation choice, independent of
+GM decisions. Retreat and forced behavior still come first.
+
+A weapon must have a clear path within reach or range from the same pair of
+footprint cells. The host checks this on planned approaches, when authorizing
+an attack and after readied reactions. Checking several possible firing squares
+uses one weighted path search per target and attack. No partial cover bonus,
+ammunition tracking or change to exploration movement is implied.
+
 ## Consequences
 
 - One fight per encounter, one encounter at a time; a module opts in per fight.
