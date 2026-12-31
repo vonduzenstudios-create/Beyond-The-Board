@@ -76,6 +76,7 @@ export class BoardView {
   private readonly selection: Mesh;
   private readonly pathMarkers: InstancedMesh;
   private readonly pathMaterial: MeshBasicMaterial;
+  private readonly spellArea: InstancedMesh<PlaneGeometry, MeshBasicMaterial>;
   private readonly hoverMaterial;
   private transform: BoardTransform = DEFAULT_BOARD_TRANSFORM;
   private fitScale = 1 / 60;
@@ -121,10 +122,18 @@ export class BoardView {
     this.pathMarkers = new InstancedMesh(marker, this.pathMaterial, MAX_PATH_MARKERS);
     this.pathMarkers.count = 0;
     this.pathMarkers.renderOrder = 3;
-    this.frame.add(this.hover, this.selection, this.pathMarkers);
+    const tile = new PlaneGeometry(METERS_PER_CELL * 0.92, METERS_PER_CELL * 0.92);
+    tile.rotateX(-Math.PI / 2);
+    this.spellArea = new InstancedMesh(tile, materials.overlay.clone(), 9);
+    this.spellArea.name = 'spell-area';
+    this.spellArea.count = 0;
+    this.spellArea.renderOrder = 3;
+    this.spellArea.frustumCulled = false;
+    this.frame.add(this.hover, this.selection, this.pathMarkers, this.spellArea);
   }
 
   setMap(view: MapView): void {
+    this.spellArea.count = 0;
     this.mapView = view;
     this.gridMap = gridMapFromView(view);
     this.map.setView(view, this.doorways);
@@ -398,6 +407,7 @@ export class BoardView {
     this.setSelected(this.selected);
     this.setHover(null, true);
     this.pathMarkers.visible = entityId === null;
+    this.spellArea.visible = entityId === null;
     const hidden = entityId ? this.minis.get(entityId) : undefined;
     if (hidden) hidden.root.visible = false;
   }
@@ -419,6 +429,23 @@ export class BoardView {
     if (!cell) return;
     cellCenterMeters(cell, this.hover.position).setY(0.02);
     (this.hover.material as MeshBasicMaterial).color.copy(valid ? VALID : INVALID);
+  }
+
+  /** Projected area in board coordinates, independent of walking and grid overlays. */
+  setSpellArea(cells: readonly GridCell[], friendlyFire: boolean): void {
+    const tiles = this.spellArea;
+    tiles.count = 0;
+    if (!this.gridMap || !cells.length) return;
+    tiles.material.color.setHex(friendlyFire ? 0xff684d : 0x49c6fc);
+    const p = new Vector3(),
+      m = new Matrix4();
+    for (const cell of cells) {
+      if (tiles.count >= 9) break;
+      if (!isFloor(this.gridMap, cell)) continue;
+      cellCenterMeters(cell, p).setY(0.035);
+      tiles.setMatrixAt(tiles.count++, m.makeTranslation(p.x, p.y, p.z));
+    }
+    tiles.instanceMatrix.needsUpdate = true;
   }
 
   setPathPreview(cells: readonly GridCell[] | null, valid: boolean): void {
@@ -547,6 +574,9 @@ export class BoardView {
     this.hover.geometry.dispose();
     this.hoverMaterial.dispose();
     this.selection.geometry.dispose();
+    this.spellArea.dispose();
+    this.spellArea.geometry.dispose();
+    this.spellArea.material.dispose();
     this.pathMarkers.dispose();
     this.pathMaterial.dispose();
     this.root.removeFromParent();

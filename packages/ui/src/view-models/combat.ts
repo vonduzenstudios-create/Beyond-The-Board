@@ -896,6 +896,17 @@ export interface CombatModel {
   readonly endTurn: () => void;
   readonly beginCasting: (characterId: string, seq: number, choice: ExtendedChoice) => void;
   readonly tableView: ReadonlySignal<PlayerView | undefined>;
+  readonly areaPreview: ReadonlySignal<
+    | {
+        spell: CombatSpell;
+        direction: string;
+        cells: readonly { col: number; row: number }[];
+        allies: readonly string[];
+        targets: readonly string[];
+      }
+    | undefined
+  >;
+  readonly previewArea: (spell: CombatSpell, direction?: string) => void;
   readonly rest: (payload: CommandOf<'LongRest'>['payload']) => void;
   readonly survival: (payload: CommandOf<'SurvivalAction'>['payload']) => void;
   readonly recover: (payload: CommandOf<'Recover'>['payload']) => void;
@@ -925,6 +936,34 @@ export function createCombatModel(deps: {
     );
   };
   const chosenAttack = signal<string | undefined>(undefined);
+  const selectedArea = signal<
+    { spell: CombatSpell; direction: string; view: PlayerView } | undefined
+  >(undefined);
+  const areaPreview = computed(() => {
+    const chosen = selectedArea.value,
+      current = view(),
+      fight = current?.encounter;
+    if (
+      !chosen ||
+      current !== chosen.view ||
+      !fight?.turn?.yours ||
+      fight.roll ||
+      !fight.spells?.includes(chosen.spell)
+    )
+      return undefined;
+    const area = chosen.spell.areas?.find((a) => a.direction === chosen.direction);
+    if (!area) return undefined;
+    const allies = area.targets.filter((id) =>
+      fight.combatants.some((c) => c.side === 'party' && c.creatureId === id),
+    );
+    return {
+      spell: chosen.spell,
+      direction: chosen.direction,
+      cells: area.cells ?? [],
+      targets: area.targets,
+      allies,
+    };
+  });
 
   const rows = computed<readonly CombatantRow[]>(() => {
     const current = encounter.value;
@@ -1094,6 +1133,12 @@ export function createCombatModel(deps: {
       deps.submit({ type: 'BeginCasting', payload: { characterId, seq, choice } });
     },
     tableView: deps.ui.view,
+    areaPreview,
+    previewArea(spell, direction) {
+      const current = view();
+      if (direction && current) selectedArea.value = { view: current, spell, direction };
+      else if (selectedArea.peek()?.spell === spell) selectedArea.value = undefined;
+    },
     rest(payload) {
       deps.submit({ type: 'LongRest', payload });
     },

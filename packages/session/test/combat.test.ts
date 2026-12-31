@@ -15,6 +15,7 @@ import type { CommandOf, ExtendedChoice } from '@btb/protocol';
 import incense from '../../../content/items/incense.json';
 import holyWater from '../../../content/items/holy-water.json';
 import { guidedCheck, save } from '../src/combat-tools';
+import { waveAreas } from '../src/combat-choices';
 import { combatAction } from '../src/handlers/combat';
 import { companionFor } from '../src/handlers/familiar';
 import { playerIssuer } from '../src';
@@ -1799,6 +1800,22 @@ describe('automated approach (review round 1)', () => {
     },
   );
 
+  it('keeps blocked squares out of both the spell preview and the target list', () => {
+    const t = new Table({
+      seed: 1,
+      content: content({ adventure: wallArena() }),
+      players: [{ playerId: 'host', displayName: 'Host', isHost: true, characterIds: ['hero-1'] }],
+    });
+    t.ok(t.player('host', { type: 'StartEncounter', payload: { characterId: 'hero-1' } }));
+    const actor = t.state.creatures['hero-1']!;
+    const areas = waveAreas(t.session.world, t.state, actor);
+    expect(areas.find((a) => a.direction === 'west')).toMatchObject({ cells: [], targets: [] });
+    expect(areas.find((a) => a.direction === 'south')?.cells).toEqual([
+      { col: 2, row: 2 },
+      { col: 2, row: 3 },
+    ]);
+  });
+
   it('walks around a wall to a legal spot and bites, instead of standing still', () => {
     const t = new Table({
       seed: 1,
@@ -3382,7 +3399,9 @@ describe('SRD combat actions', () => {
     const spell = t.session
       .projectFor('host')
       .encounter!.spells!.find((s) => s.id === 'thunderwave')!;
-    expect(spell.areas!.find((a) => a.direction === 'north')!.targets).toContain('hero-2');
+    const north = spell.areas!.find((a) => a.direction === 'north')!;
+    expect(north.targets).toContain('hero-2');
+    expect(north.cells).toContainEqual({ col: 1, row: 1 });
     // This ally was down before initiative and already passed the first save.
     expect(t.state.creatures['hero-2']?.survival).toEqual({
       status: 'dying',
@@ -3414,10 +3433,16 @@ describe('SRD combat actions', () => {
     const spell = t.session
       .projectFor('host')
       .encounter!.spells!.find((s) => s.id === 'thunderwave')!;
-    expect(spell.areas!.find((a) => a.direction === 'east')!.targets.sort()).toEqual([
-      'rat-1',
-      'rat-2',
-    ]);
+    const east = spell.areas!.find((a) => a.direction === 'east')!;
+    expect(east.cells).toHaveLength(9);
+    expect(east.cells).toEqual(
+      expect.arrayContaining([
+        { col: 4, row: 1 },
+        { col: 4, row: 3 },
+      ]),
+    );
+    expect(spell.areas!.find((a) => a.direction === 'west')!.cells).toEqual([]);
+    expect(east.targets.sort()).toEqual(['rat-1', 'rat-2']);
     const wave = (detail: string) =>
       t.player('host', {
         type: 'CombatAction',

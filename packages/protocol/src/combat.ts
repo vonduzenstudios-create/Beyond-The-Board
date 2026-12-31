@@ -49,7 +49,18 @@ export const CombatSpellSchema = z.object({
   destinations: z
     .array(z.object({ col: z.number().int(), row: z.number().int(), feet: z.number().int() }))
     .optional(),
-  areas: z.array(z.object({ direction: z.string(), targets: z.array(ContentIdSchema) })).optional(),
+  areas: z
+    .array(
+      z.object({
+        direction: z.string(),
+        targets: z.array(ContentIdSchema),
+        cells: z
+          .array(z.object({ col: z.number().int(), row: z.number().int() }))
+          .max(9)
+          .optional(),
+      }),
+    )
+    .optional(),
   limit: z.number().int().optional(),
   id: ContentIdSchema,
   name: z.string(),

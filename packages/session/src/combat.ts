@@ -654,7 +654,7 @@ export function clearPath(
   );
 }
 
-function clearLine(
+export function clearLine(
   map: GridMap,
   from: GridCell,
   to: GridCell,

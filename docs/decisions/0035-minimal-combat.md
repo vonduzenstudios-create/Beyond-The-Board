@@ -156,6 +156,16 @@ an attack and after readied reactions. Checking several possible firing squares
 uses one weighted path search per target and attack. No partial cover bonus,
 ammunition tracking or change to exploration movement is implied.
 
+## Thunderwave area preview (#264)
+
+An optional array of up to nine visible cells accompanies each projected direction.
+Derive the area on the party's known map and include a creature once when any of its
+squares lies in the area. Use that same calculation at cast time. The client selects
+a direction and shows its footprint and any allies, then sends the existing cast
+command. No targets or preview geometry supplied by a client determine who is hit.
+A new view invalidates the local selection. Protocol 29 remains compatible with
+clients using only the direction and target names. See the coverage table for limits.
+
 ## Consequences
 
 - One fight per encounter, one encounter at a time; a module opts in per fight.
