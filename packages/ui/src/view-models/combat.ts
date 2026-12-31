@@ -856,7 +856,9 @@ const OUTCOMES: Readonly<Record<EncounterOutcome, string>> = {
 };
 
 function diceText(dice: CombatDice): string {
-  const kept = dice.kept.join(' + ');
+  const kept = dice.kept
+    .map((face) => (dice.greatWeaponFighting && face < 3 ? face + '→3' : String(face)))
+    .join(' + ');
   const mod =
     dice.modifierTotal === 0
       ? ''
@@ -973,6 +975,8 @@ export interface CombatModel {
   readonly chooseReckless: (enabled: boolean) => void;
   readonly gripId: ReadonlySignal<string | undefined>;
   readonly savageId: ReadonlySignal<string | undefined>;
+  readonly greatId: ReadonlySignal<string | undefined>;
+  readonly chooseGreat: (id: string | undefined) => void;
   readonly chooseSavage: (id: string | undefined) => void;
   readonly chooseGrip: (id: string | undefined) => void;
   readonly masteryId: ReadonlySignal<string | undefined>;
@@ -1125,7 +1129,7 @@ export function createCombatModel(deps: {
   const reckless = computed(
     () => !!yourTurn.value && !!encounter.value?.turn?.canReckless && recklessView.value === view(),
   );
-  type StrikeOption = 'grip' | 'mastery' | 'savage';
+  type StrikeOption = 'grip' | 'mastery' | 'savage' | 'great';
   const nextStrike = signal<
     ({ view: PlayerView; id: string } & Partial<Record<StrikeOption, boolean>>) | undefined
   >(undefined);
@@ -1137,6 +1141,7 @@ export function createCombatModel(deps: {
     computed(() => (selected.value?.[option] ? selected.value.id : undefined));
   const gripId = choiceFor('grip'),
     masteryId = choiceFor('mastery'),
+    greatId = choiceFor('great'),
     savageId = choiceFor('savage');
   function chooseStrikeOption(option: StrikeOption, id: string | undefined) {
     const current = view();
@@ -1147,12 +1152,19 @@ export function createCombatModel(deps: {
         ? weapon.twoHandedDamage
         : option === 'mastery'
           ? masteryHint(weapon)
-          : weapon.savageAttacker);
+          : option === 'great'
+            ? weapon.greatWeaponFighting && (!weapon.twoHandedDamage || gripId.value === id)
+            : weapon.savageAttacker);
     const prior = selected.value;
     if (id && current && yourTurn.value && allowed) {
       chosenAttack.value = id;
       nextStrike.value = { ...(prior?.id === id ? prior : {}), view: current, id, [option]: true };
-    } else if (prior) nextStrike.value = { ...prior, [option]: false };
+    } else if (prior)
+      nextStrike.value = {
+        ...prior,
+        [option]: false,
+        ...(option === 'grip' ? { great: false } : {}),
+      };
   }
   function submitAttack(command: Extract<CommandInput, { type: 'CombatAttack' }>) {
     const { attackId, characterId, turnId } = command.payload;
@@ -1163,6 +1175,11 @@ export function createCombatModel(deps: {
     const options = {
       ...(active && reckless.value ? { reckless: true as const } : {}),
       ...(weapon?.twoHandedDamage && gripId.value === attackId ? { twoHanded: true as const } : {}),
+      ...(weapon?.greatWeaponFighting &&
+      greatId.value === attackId &&
+      (!weapon.twoHandedDamage || gripId.value === attackId)
+        ? { greatWeaponFighting: true as const }
+        : {}),
       ...(weapon?.savageAttacker && savageId.value === attackId
         ? { savageAttacker: true as const }
         : {}),
@@ -1245,6 +1262,8 @@ export function createCombatModel(deps: {
     gripId,
     masteryId,
     savageId,
+    greatId,
+    chooseGreat: (id) => chooseStrikeOption('great', id),
     submitAttack,
     chooseGrip: (id) => chooseStrikeOption('grip', id),
     chooseMastery: (id) => chooseStrikeOption('mastery', id),

@@ -864,6 +864,62 @@ it('shares the Savage Attacker choice, keeps the grip independent and clears bot
   expect(check('Next attack · Savage Attacker').checked).toBe(false);
   expect(check('Next attack · Two hands').checked).toBe(false);
 });
+it('requires two hands with a Versatile weapon before enabling Great Weapon Fighting (#382)', async () => {
+  const sent = await mountFight((f) =>
+    Object.assign(f.attacks[0]!, {
+      name: 'Longsword',
+      greatWeaponFighting: true,
+      twoHandedDamage: '1d10 + 3 slashing',
+    }),
+  );
+  const check = (label: string) =>
+    root.querySelector<HTMLInputElement>('input[aria-label="' + label + ' with Longsword"]')!;
+  const style = () => check('Next attack · Great Weapon Fighting');
+  const toggleGrip = () => act(() => check('Next attack · Two hands').click());
+  expect(style().disabled).toBe(true);
+  await toggleGrip();
+  await act(() => style().click());
+  await toggleGrip();
+  expect(style().checked).toBe(false);
+  await toggleGrip();
+  await act(() => button('Spellbook').click());
+  await act(() => check('Use Great Weapon Fighting').click());
+  await act(() => button('Spellbook').click());
+  expect(style().checked).toBe(true);
+  await act(() => button('Attack Wolf in slot 2 with Longsword').click());
+  expect(sent).toMatchObject([
+    {
+      type: 'CombatAttack',
+      payload: { attackId: 'blade', greatWeaponFighting: true, twoHanded: true },
+    },
+  ]);
+  expect(style().checked).toBe(false);
+});
+it('shows exactly how Great Weapon Fighting changed the chosen faces', () => {
+  const text = combatLogText(
+    {
+      kind: 'damage',
+      attackerId: 'ally',
+      targetId: 'foe',
+      damageType: 'slashing',
+      amount: 13,
+      critical: false,
+      down: false,
+      dice: {
+        method: 'manual',
+        initiatedBy: 'player',
+        rawDice: [6, 1, 4, 4].map((value) => ({ sides: 6 as const, value })),
+        kept: [6, 1],
+        modifierTotal: 4,
+        total: 13,
+        savageSetSize: 2,
+        greatWeaponFighting: true,
+      },
+    },
+    () => 'Foe',
+  );
+  expect(text).toContain('6 + 1→3 + 4 = 13 (Savage Attacker · 6 + 1 or 4 + 4)');
+});
 it('binds tactics to the current turn', async () => {
   const sent = await mountFight();
   await act(() => button('Dodge').click());

@@ -1,2 +1,2 @@
 /** Bumped whenever a message shape changes incompatibly. Clients and hosts must match. */
-export const PROTOCOL_VERSION = 43;
+export const PROTOCOL_VERSION = 44;

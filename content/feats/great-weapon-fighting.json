@@ -16,10 +16,8 @@
     {
       "name": "Great Weapon Fighting",
       "summary": "Treat 1s and 2s on damage dice as 3s with a Two-Handed or Versatile Melee weapon held in two hands.",
-      "automation": {
-        "status": "unavailable",
-        "needs": ["attacks", "damage"]
-      }
+      "automation": { "status": "applied" },
+      "grants": [{ "kind": "combat-feature", "feature": "great-weapon-fighting" }]
     }
   ]
 }

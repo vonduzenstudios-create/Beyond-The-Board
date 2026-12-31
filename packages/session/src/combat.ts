@@ -267,6 +267,7 @@ function diceOf(
     rawDice: rawDice.map((die) => ({ ...die })),
     kept: resolved.terms.flatMap((term) => [...term.kept]),
     ...(request.savageAttacker ? { savageSetSize: request.terms[0]!.count } : {}),
+    ...(request.greatWeaponFighting ? { greatWeaponFighting: true as const } : {}),
     modifierTotal: resolved.modifierTotal,
     total: resolved.total,
     natural: resolved.terms[0]?.kept[0] ?? 0,
@@ -1177,6 +1178,29 @@ export function versatileAttack(
   };
 }
 
+/** SRD p. 88. A Versatile attack must have passed the two-hand grip
+ * check. Neither an occupied hand nor a ranged weapon qualifies. */
+export function canGreatWeaponFight(
+  world: SessionWorld,
+  state: SessionState,
+  actor: CreatureRecord,
+  weapon: CombatAttack,
+  gripped: boolean,
+) {
+  return (
+    weapon.type === 'melee' &&
+    weapon.damage.kind === 'dice' &&
+    !weapon.blockedByShield &&
+    (weapon.requiresTwoHands || (weapon.versatileDice && gripped)) &&
+    !state.encounter?.effects?.some(
+      (e) => e.kind === 'grapple' && e.creatureId === actor.entityId,
+    ) &&
+    !!characterBuild(requireTemplate(world, actor.templateId), world.content)?.combatFeatures.has(
+      'great-weapon-fighting',
+    )
+  );
+}
+
 export function canReckless(world: SessionWorld, state: SessionState, actor: CreatureRecord) {
   const turn = state.encounter?.turn;
   return (
@@ -1504,6 +1528,7 @@ function attackResultEvents(
     | 'graze'
     | 'twoHanded'
     | 'savageAttacker'
+    | 'greatWeaponFighting'
   > & { reaction?: boolean; request: DiceRequest },
   dice: CombatDice & { natural: number },
   at: number,
@@ -1582,6 +1607,7 @@ function attackResultEvents(
     attack.name +
     (graze ? ' · Graze' : '') +
     (hit && roll.savageAttacker ? ' · Savage Attacker' : '') +
+    (hit && roll.greatWeaponFighting ? ' · Great Weapon Fighting' : '') +
     (outcome.critical && dice.natural === 19 ? ' · Improved Critical' : '') +
     (hit && attack.sap ? ' · Sap' : '') +
     (hit && roll.sneakDice
@@ -1702,6 +1728,7 @@ function attackResultEvents(
     weaponDamageModifiers(attack, !!roll.bonusAttack),
     critical,
   );
+  if (roll.greatWeaponFighting) request.greatWeaponFighting = true;
   if (roll.savageAttacker) {
     // The first term already accounts for a Critical Hit. Duplicate that
     // whole set before appending any extra damage from other features.

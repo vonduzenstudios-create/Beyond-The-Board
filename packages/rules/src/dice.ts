@@ -123,6 +123,11 @@ export const DiceRequestSchema = z
     /** SRD 5.2.1 p. 87. The player elects to use the higher weapon set.
      * The first two terms are the alternatives. Remaining dice apply once. */
     savageAttacker: z.literal(true).optional(),
+    /** SRD 5.2.1 p. 88. Raw and kept arrays retain the physical faces. */
+    greatWeaponFighting: z.literal(true).optional(),
+  })
+  .refine((r) => !r.greatWeaponFighting || r.purpose === 'damage', {
+    message: 'Great Weapon Fighting applies to damage only.',
   })
   .refine(
     (request) => {
@@ -215,13 +220,16 @@ export function resolveRoll(request: DiceRequest, dice: readonly RawDie[]): Reso
     const order = [...rolled].sort((a, b) => (term.keep!.which === 'highest' ? b - a : a - b));
     return { sides: term.sides, rolled, kept: order.slice(0, term.keep.count) };
   });
+  // Compare the adjusted totals. A kept face is still the face that
+  // actually landed, so the log, manual entry and throws agree.
+  const sum = (t: ResolvedTerm) =>
+    t.kept.reduce((a, b) => a + (request.greatWeaponFighting ? Math.max(3, b) : b), 0);
   if (request.savageAttacker) {
-    const sum = (t: ResolvedTerm) => t.kept.reduce((a, b) => a + b, 0);
     // Keep the first set on a tie. Retain every physical face for replay.
     const ignored = sum(terms[0]!) >= sum(terms[1]!) ? 1 : 0;
     terms[ignored] = { ...terms[ignored]!, kept: [] };
   }
-  const diceTotal = terms.reduce((sum, term) => sum + term.kept.reduce((a, b) => a + b, 0), 0);
+  const diceTotal = terms.reduce((total, term) => total + sum(term), 0);
   const modifierTotal = request.modifiers.reduce((sum, modifier) => sum + modifier.value, 0);
   return { terms, modifierTotal, total: diceTotal + modifierTotal };
 }
@@ -229,11 +237,14 @@ export function resolveRoll(request: DiceRequest, dice: readonly RawDie[]): Reso
 /** "2d20 (keep highest 1) + 1d4", for prompts and errors. */
 export function describeDice(request: DiceRequest): string {
   const terms = request.savageAttacker ? request.terms.slice(1) : request.terms;
-  return terms
+  const description = terms
     .map((term, index) => {
       const base = `${term.count}d${term.sides}`;
       if (index === 0 && request.savageAttacker) return base + ' twice (keep the higher set)';
       return term.keep ? `${base} (keep ${term.keep.which} ${term.keep.count})` : base;
     })
     .join(' + ');
+  return request.greatWeaponFighting
+    ? description + ' (Great Weapon Fighting · count 1s and 2s as 3s)'
+    : description;
 }

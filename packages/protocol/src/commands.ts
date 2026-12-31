@@ -421,6 +421,7 @@ export const CombatAttackCommandSchema = command(
     reckless: z.literal(true).optional(),
     twoHanded: z.literal(true).optional(),
     savageAttacker: z.literal(true).optional(),
+    greatWeaponFighting: z.literal(true).optional(),
   }),
 );
 

@@ -168,6 +168,8 @@ export interface CombatAttack {
   readonly blockedByShield?: true;
   /** SRD 5.2.1 p. 88. Retain the ability modifier for the Light attack. */
   readonly twoWeaponFighting?: boolean;
+  /** A Melee weapon that requires two hands, before checking training. */
+  readonly requiresTwoHands?: boolean;
   readonly vex?: boolean;
   /** SRD 5.2.1 p. 90. A hit hinders the target's next attack even at zero damage. */
   readonly sap?: boolean;

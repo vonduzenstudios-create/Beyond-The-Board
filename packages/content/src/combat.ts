@@ -60,6 +60,7 @@ function fromWeapon(
     nick: mastered && weapon.spec.mastery === 'nick',
     finesse: weapon.spec.properties.finesse,
     light: weapon.spec.properties.light,
+    ...(type === 'melee' && weapon.spec.properties.twoHanded ? { requiresTwoHands: true } : {}),
     name: weapon.name,
     attackAbility: attack.ability === 'strength' ? 'strength' : 'dexterity',
     ...(type === 'melee' && damage.versatileDice ? { versatileDice: damage.versatileDice } : {}),
