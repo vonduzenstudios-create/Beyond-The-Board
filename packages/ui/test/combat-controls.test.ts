@@ -713,6 +713,51 @@ it.each([
     },
   ]);
 });
+it('shares the Versatile grip for exactly one matching attack', async () => {
+  const sent = await mountFight((f) => {
+    f.attacks[0]!.name = 'Quarterstaff';
+    f.attacks[0]!.damage = '1d6 + 1 bludgeoning';
+    f.attacks[0]!.twoHandedDamage = '1d8 + 1 bludgeoning';
+  });
+  const choice = () =>
+    root.querySelector<HTMLInputElement>(
+      'input[aria-label="Next attack · Two hands with Quarterstaff"]',
+    )!;
+  expect(choice().checked).toBe(false);
+  await act(() => choice().click());
+  const change = async (name: string) =>
+    act(() =>
+      Array.from(root.querySelectorAll<HTMLButtonElement>('button[role="radio"]'))
+        .find((b) => b.textContent?.includes(name))!
+        .click(),
+    );
+  await change('Shortbow');
+  await change('Quarterstaff');
+  expect(choice().checked).toBe(false);
+  await act(() => choice().click());
+  await act(() => button('Spellbook').click());
+  expect(
+    root.querySelector<HTMLInputElement>('input[aria-label="Use two hands with Quarterstaff"]')
+      ?.checked,
+  ).toBe(true);
+  await act(() => button('Spellbook').click());
+  const attack = () => button('Attack Wolf in slot 2 with Quarterstaff');
+  await act(() => attack().click());
+  expect(choice().checked).toBe(false);
+  await act(() => attack().click());
+  expect(sent).toEqual(
+    [true, false].map((use) => ({
+      type: 'CombatAttack',
+      payload: {
+        turnId: 45,
+        characterId: 'c0',
+        attackId: 'blade',
+        targetId: 'c1',
+        ...(use ? { twoHanded: true } : {}),
+      },
+    })),
+  );
+});
 it('binds tactics to the current turn', async () => {
   const sent = await mountFight();
   await act(() => button('Dodge').click());

@@ -32,6 +32,7 @@ import {
   hasAttackAlly,
   sneakDice,
   lightAttack,
+  versatileAttack,
   extraAttackIndex,
   findAttack,
   weaponReach,
@@ -692,8 +693,10 @@ export function encounterView(
               dice = count;
               return [c.creatureId];
             });
+            const grip = offhand ? undefined : versatileAttack(state, turnCreature, weapon);
             return {
               ...option,
+              ...(grip ? { twoHandedDamage: damageText(grip) } : {}),
               ...(targetIssues.length ? { targetIssues } : {}),
               ...(halfCoverTargets.length ? { halfCoverTargets } : {}),
               ...(dice ? { sneak: { targets, dice } } : {}),

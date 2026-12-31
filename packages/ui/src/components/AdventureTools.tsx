@@ -3,6 +3,7 @@ import type { PlayerView, CombatSpell } from '@btb/protocol';
 import { RestPanel, CompanionPanel } from './Camp';
 import { ExhaustionPanel } from './Recovery';
 import { ExtendedSpells } from './ExtendedSpells';
+import { GripChoice } from './CombatPanel';
 import { useEffect, useState } from 'preact/hooks';
 import { signed, type CharacterSheet } from '../view-models/character';
 import {
@@ -826,6 +827,7 @@ function AttackBook({ combat, close }: { combat: CombatModel; close: () => void 
               {weapon.name} {signed(weapon.attackBonus)}
               {weapon.ammunition && ' · Ammo ' + weapon.ammunition.left}
             </strong>
+            <GripChoice combat={combat} weapon={weapon} book />
             {(weapon.slow || weapon.grazeDamage !== undefined) && (
               <label class="play__small">
                 <input
@@ -841,7 +843,9 @@ function AttackBook({ combat, close }: { combat: CombatModel; close: () => void 
             )}
             <small>
               {weapon.offhand && (weapon.nick ? 'Nick · ' : 'Bonus attack · ')}
-              {weapon.damage} ·{' '}
+              {combat.gripId.value === weapon.attackId
+                ? weapon.twoHandedDamage
+                : weapon.damage} ·{' '}
               {weapon.type === 'melee'
                 ? 'Reach ' + (weapon.reachFeet ?? 5) + ' ft'
                 : 'Range ' + weapon.range?.normal + '/' + weapon.range?.long + ' ft'}

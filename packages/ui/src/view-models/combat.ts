@@ -948,6 +948,8 @@ export interface CombatModel {
   /** The attack a click on a foe uses: the one chosen, else the first. */
   readonly attackId: ReadonlySignal<string | undefined>;
   readonly chooseAttack: (attackId: string) => void;
+  readonly gripId: ReadonlySignal<string | undefined>;
+  readonly chooseGrip: (id: string | undefined) => void;
   readonly masteryId: ReadonlySignal<string | undefined>;
   readonly chooseMastery: (id: string | undefined) => void;
   readonly submitAttack: (command: Extract<CommandInput, { type: 'CombatAttack' }>) => void;
@@ -1076,6 +1078,10 @@ export function createCombatModel(deps: {
 
   // The Spellbook, initiative buttons, board and typed orders all use the
   // same one-shot choice. Never add it to a replacement turn or another attack.
+  const grip = signal<{ view: PlayerView; id: string } | undefined>(undefined);
+  const gripId = computed(() =>
+    grip.value?.view === view() && yourTurn.value ? grip.value?.id : undefined,
+  );
   const mastery = signal<{ view: PlayerView; id: string } | undefined>(undefined);
   const masteryId = computed(() =>
     mastery.value?.view === view() && yourTurn.value ? mastery.value?.id : undefined,
@@ -1088,13 +1094,29 @@ export function createCombatModel(deps: {
       turnId === encounter.value?.turn?.turnId
         ? encounter.value?.attacks.find((w) => w.attackId === attackId)
         : undefined;
+    const twoHanded =
+      gripId.value === attackId &&
+      characterId === yourTurn.value &&
+      turnId === encounter.value?.turn?.turnId;
+    grip.value = undefined;
     mastery.value = undefined;
     const property = weapon?.slow
       ? { slow: true as const }
       : weapon?.grazeDamage
         ? { graze: true as const }
         : undefined;
-    deps.submit(property ? { ...command, payload: { ...command.payload, ...property } } : command);
+    deps.submit(
+      property || twoHanded
+        ? {
+            ...command,
+            payload: {
+              ...command.payload,
+              ...property,
+              ...(twoHanded ? { twoHanded: true as const } : {}),
+            },
+          }
+        : command,
+    );
   }
 
   const attackId = computed(() => {
@@ -1161,6 +1183,16 @@ export function createCombatModel(deps: {
     status,
     yourTurn,
     attackId,
+    gripId,
+    chooseGrip(id) {
+      const current = view();
+      const weapon = current?.encounter?.attacks.find((a) => a.attackId === id);
+      if (id && current && yourTurn.value && weapon?.twoHandedDamage) {
+        chosenAttack.value = id;
+        if (masteryId.value !== id) mastery.value = undefined;
+        grip.value = { view: current, id };
+      } else grip.value = undefined;
+    },
     masteryId,
     submitAttack,
     chooseMastery(id) {
@@ -1168,10 +1200,12 @@ export function createCombatModel(deps: {
       const weapon = current?.encounter?.attacks.find((a) => a.attackId === id);
       if (id && current && yourTurn.value && weapon && masteryHint(weapon)) {
         chosenAttack.value = id;
+        if (gripId.value !== id) grip.value = undefined;
         mastery.value = { view: current, id };
       } else mastery.value = undefined;
     },
     chooseAttack(id) {
+      if (gripId.value !== id) grip.value = undefined;
       if (masteryId.value !== id) mastery.value = undefined;
       chosenAttack.value = id;
     },

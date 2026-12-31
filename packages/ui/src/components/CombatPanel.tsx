@@ -1,6 +1,6 @@
 import { CompanionPanel, SensesPanel } from './Camp';
 import { useState } from 'preact/hooks';
-import type { CommandOf } from '@btb/protocol';
+import type { CommandOf, AttackOption } from '@btb/protocol';
 import { signed } from '../view-models/character';
 import type { PlayModel } from '../view-models/play';
 import {
@@ -12,6 +12,30 @@ import {
   type CombatantRow,
 } from '../view-models/combat';
 
+export function GripChoice({
+  combat,
+  weapon,
+  book = false,
+}: {
+  combat: CombatModel;
+  weapon: AttackOption;
+  book?: boolean;
+}) {
+  if (!weapon.twoHandedDamage) return null;
+  return (
+    <label class={book ? 'play__small' : 'combat__mastery'}>
+      <input
+        type="checkbox"
+        aria-label={(book ? 'Use two hands with ' : 'Next attack · Two hands with ') + weapon.name}
+        checked={combat.gripId.value === weapon.attackId}
+        onChange={(e) => combat.chooseGrip(e.currentTarget.checked ? weapon.attackId : undefined)}
+      />
+      <span>
+        Two hands · {weapon.twoHandedDamage} (one hand · {weapon.damage})
+      </span>
+    </label>
+  );
+}
 function PreserveLife({ combat }: { combat: CombatModel }) {
   const [input, setInput] = useState<Record<string, string>>({});
   const turn = combat.encounter.value!.turn!;
@@ -417,6 +441,7 @@ export function CombatPanel({
             <span>{masteryHint(weapon)}</span>
           </label>
         )}
+        {canAttack && weapon && <GripChoice combat={combat} weapon={weapon} />}
         <ol class="combat__order" aria-label="Initiative order">
           {combat.rows.value.map((row, index) => {
             const choice = order?.choices?.find(

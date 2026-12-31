@@ -165,6 +165,7 @@ export const PendingCombatRollSchema = z.object({
   nonlethal: z.boolean().optional(),
   slow: z.literal(true).optional(),
   graze: z.literal(true).optional(),
+  twoHanded: z.literal(true).optional(),
   /** Save after rolling damage. This is a class feature, not a spell attack. */
   divineSpark: z.object({ type: z.enum(['radiant', 'necrotic']), dc: z.number().int() }).optional(),
   /** The defender committed a Reaction to this hit before damage. */
@@ -201,6 +202,7 @@ export const AttackOptionSchema = z.object({
   sap: z.literal(true).optional(),
   slow: z.literal(true).optional(),
   grazeDamage: z.number().int().positive().optional(),
+  twoHandedDamage: z.string().optional(),
   sneak: z.object({ dice: z.number().int(), targets: z.array(ContentIdSchema) }).optional(),
   afterAim: z.array(ContentIdSchema).optional(),
   nick: z.boolean().optional(),

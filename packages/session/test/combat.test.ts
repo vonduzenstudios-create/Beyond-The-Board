@@ -2659,6 +2659,101 @@ describe('Improved Critical (#276)', () => {
   });
 });
 
+describe('Versatile weapons (#343)', () => {
+  const id = 'hero-2';
+  function ready(shield = false) {
+    const base = FIGHTER['character'] as Record<string, unknown>;
+    const fighter = {
+      ...FIGHTER,
+      character: {
+        ...base,
+        equipment: [
+          { item: 'longsword' },
+          { item: 'shortbow' },
+          { item: 'arrows' },
+          ...(shield ? [{ item: 'shield', equipped: true }] : []),
+        ],
+      },
+    };
+    const bundle = content({ creatures: [fighter] });
+    const t = table(1, bundle);
+    startFight(t, { 'hero-1': 1, [id]: 20 });
+    const payload = { characterId: id, ...turnOf(t, id) };
+    t.ok(
+      t.player('guest', {
+        type: 'MoveCharacter',
+        payload: { ...payload, destination: { col: 3, row: 1 } },
+      }),
+    );
+    const attack = (both: boolean, attackId = 'longsword') =>
+      t.player('guest', {
+        type: 'CombatAttack',
+        payload: {
+          ...payload,
+          targetId: 'rat-1',
+          attackId,
+          ...(both ? { twoHanded: true as const } : {}),
+        },
+      });
+    const choice = () =>
+      PlayerViewSchema.parse(t.session.projectFor('guest')).encounter!.attacks.find(
+        (a) => a.attackId === 'longsword',
+      );
+    return { bundle, t, attack, choice };
+  }
+  it.each([
+    [true, 16, 10, 1],
+    [false, 16, 8, 1],
+    [true, 20, 10, 2],
+  ] as const)(
+    'two hands %s, attack roll %i, pending dice and replay',
+    (both, roll, sides, count) => {
+      const { bundle, t, attack, choice } = ready();
+      expect(choice()).toMatchObject({
+        damage: '1d8 + 3 slashing',
+        twoHandedDamage: '1d10 + 3 slashing',
+      });
+      t.ok(attack(both));
+      expect(t.state.encounter!.roll!.twoHanded).toBe(both ? true : undefined);
+      const first = restoreSession(JSON.parse(JSON.stringify(createSaveFile(t.session))), bundle);
+      if (!first.ok) throw Error(first.problems.join(', '));
+      const hit = rollPending(t, d20(roll));
+      for (const batch of hit.batches) first.session.replay(batch);
+      expect(first.session.getState()).toEqual(t.state);
+      expect(t.state.encounter!.roll!.request.terms).toEqual([{ count, sides }]);
+      expect(t.state.encounter!.roll!.attackId).toBe('longsword');
+      const saved = restoreSession(JSON.parse(JSON.stringify(createSaveFile(t.session))), bundle);
+      if (!saved.ok) throw Error(saved.problems.join(', '));
+      const result = rollPending(t, {
+        method: 'manual',
+        dice: Array.from({ length: count }, () => ({ sides, value: 1 })),
+      });
+      for (const batch of result.batches) saved.session.replay(batch);
+      expect(saved.session.getState()).toEqual(t.state);
+      expect(t.state.creatures['rat-1']!.expended?.hitPointsLost).toBe(3 + count);
+    },
+  );
+  it.each([true, false])(
+    'keeps the ordinary swing with a shield or a grapple, shield %s',
+    (shield) => {
+      const { t, choice, attack } = ready(shield);
+      if (!shield)
+        (t.state.encounter!.effects ??= []).push({
+          kind: 'grapple',
+          creatureId: id,
+          targetId: 'rat-1',
+          round: 1,
+        });
+      expect(choice()?.twoHandedDamage).toBeUndefined();
+      const before = t.state;
+      t.rejected(attack(true), 'not-now');
+      t.rejected(attack(true, 'unarmed-strike'), 'not-now');
+      expect(t.state).toEqual(before);
+      t.ok(attack(false));
+    },
+  );
+});
+
 describe('ammunition', () => {
   const id = 'hero-2';
   function bow(t: Table) {

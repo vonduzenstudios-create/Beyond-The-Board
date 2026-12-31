@@ -61,6 +61,7 @@ function fromWeapon(
     finesse: weapon.spec.properties.finesse,
     light: weapon.spec.properties.light,
     name: weapon.name,
+    ...(type === 'melee' && damage.versatileDice ? { versatileDice: damage.versatileDice } : {}),
     type,
     provenance: weapon.provenance,
     attackBonus: attack.attackBonus,
