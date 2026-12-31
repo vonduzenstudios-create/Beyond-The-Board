@@ -92,7 +92,11 @@ system for phase 6; it does not exist yet.
     for a feat). An `option` may grant (Wood Elf's Speed); such a choice must be used by an applied
     or calculated trait, like every mechanical choice. New grants and contributions:
     `hit-point-maximum` (Dwarven Toughness, 1 per level) and `carrying-size` (Powerful Build).
-    Darkvision, Trance and Naturally Stealthy are `described`; resistances, save Advantage,
+    Darkvision is calculated from the longest applicable grant (#317). Drow use
+    their lineage range. The character sheet reports the winning source with
+    its provenance. This calculation leaves region discovery, lighting and
+    familiar senses unchanged. See [SRD 5.2.1 pp. 84–86](https://media.dndbeyond.com/compendium-images/srd/5.2/SRD_CC_v5.2.1.pdf#page=84).
+    Trance and Naturally Stealthy were initially described. Resistances, save Advantage,
     breath, flight, lineage spells, Luck and Heroic Inspiration are `unavailable` and name the
     systems they need. A choice is asked from the lowest level of the benefits that use it: below
     that level an answer (or an answer for the feat it would give) is rejected as premature, and

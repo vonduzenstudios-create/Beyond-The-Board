@@ -153,6 +153,7 @@ export interface CharacterDetails {
   /** Skills with Expertise, by display name. */
   readonly expertise: readonly string[];
   readonly passivePerception: SheetTotal;
+  readonly darkvision?: SheetTotal;
   readonly initiative: SheetTotal;
   /** The Hit Point maximum before temporary effects. */
   readonly hitPointMaximum: SheetTotal;
@@ -471,6 +472,9 @@ function characterDetails(
     }),
     expertise: (stats.expertise ?? []).map(skillName),
     passivePerception: passivePerception(stats),
+    ...(build?.darkvision
+      ? { darkvision: { total: build.darkvision.value, parts: [build.darkvision] } }
+      : {}),
     initiative: { total: totalOf(initiative), parts: initiative },
     hitPointMaximum: hitPoints.maximum,
     hitPointDice: hitPoints.hitPointDice.map((pool) => `${pool.count}d${pool.die}`).join(' + '),

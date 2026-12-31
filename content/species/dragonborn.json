@@ -99,9 +99,8 @@
     {
       "name": "Darkvision",
       "summary": "Darkvision with a range of 60 feet.",
-      "automation": {
-        "status": "described"
-      }
+      "automation": { "status": "calculated" },
+      "grants": [{ "kind": "darkvision", "feet": 60 }]
     },
     {
       "name": "Draconic Flight",

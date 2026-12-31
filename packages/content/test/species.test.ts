@@ -138,6 +138,40 @@ describe('species definitions (pp. 83-86)', () => {
     expect(built).toBe(10 + 1 + 3 + 2 + 6 + 1 + 2 + 1 + 6);
   });
 
+  it('selects one Darkvision range for each species, lineage and size (#317)', () => {
+    for (const species of allSpecies()) {
+      const choice = species.choices.find((c) => c.kind === 'option');
+      const options = choice?.kind === 'option' ? choice.options.map((o) => o.id) : [undefined];
+      for (const option of options)
+        for (const size of species.sizes) {
+          const speedFeet = option === 'wood-elf' ? 35 : species.speedFeet;
+          const data = rogue(species.id, answersFor(species, option), { size, speedFeet });
+          const bundle = bundleOf(data);
+          const range = characterBuild(bundle.creatures.get('r')!, bundle)?.darkvision;
+          const expected =
+            option === 'drow' || ['orc', 'dwarf'].includes(species.id)
+              ? 120
+              : ['dragonborn', 'elf', 'gnome', 'tiefling'].includes(species.id)
+                ? 60
+                : undefined;
+          expect(range?.value, [species.id, option, size].join(' ')).toBe(expected);
+          if (expected)
+            expect(range).toMatchObject({
+              provenance: 'srd-5.2.1',
+              label: option === 'drow' ? 'Elven Lineage (Drow)' : 'Darkvision',
+            });
+        }
+    }
+  });
+
+  it.each([0, -5, 11, 1.5, '120'])('rejects a malformed Darkvision range %s', (feet) => {
+    const dwarf = speciesData('dwarf');
+    const traits = (dwarf.traits as Record<string, unknown>[]).map((t) =>
+      t.name === 'Darkvision' ? { ...t, grants: [{ kind: 'darkvision', feet }] } : t,
+    );
+    expect(SpeciesDefinitionSchema.safeParse({ ...dwarf, traits }).success).toBe(false);
+  });
+
   it('labels every trait with how far it is automated', () => {
     const statuses = Object.fromEntries(
       allSpecies().map((s) => [

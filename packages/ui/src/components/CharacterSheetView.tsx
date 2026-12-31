@@ -199,6 +199,14 @@ function Vitals({
           <Total value={details.passivePerception} />
         </dd>
       </div>
+      {details.darkvision && (
+        <div>
+          <dt>Darkvision</dt>
+          <dd>
+            <Total value={details.darkvision} /> ft
+          </dd>
+        </div>
+      )}
       <div>
         <dt>Proficiency</dt>
         <dd>{signed(proficiencyBonus)}</dd>
@@ -224,6 +232,12 @@ function Rest({ details }: { readonly details: CharacterDetails }) {
           <Breakdown name="Initiative" value={details.initiative} sign />
           <Breakdown name="Passive Perception" value={details.passivePerception} />
           <Breakdown name="Speed (feet)" value={details.speed} />
+          {details.darkvision && (
+            <Breakdown name="Darkvision range (feet)" value={details.darkvision} />
+          )}
+          {details.darkvision && (
+            <li>Darkvision range is calculated. Map discovery still follows the party.</li>
+          )}
         </ul>
       </Section>
       {details.penalties.length > 0 && (

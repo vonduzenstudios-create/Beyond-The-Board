@@ -24,9 +24,8 @@
     {
       "name": "Darkvision",
       "summary": "Darkvision with a range of 120 feet.",
-      "automation": {
-        "status": "described"
-      }
+      "automation": { "status": "calculated" },
+      "grants": [{ "kind": "darkvision", "feet": 120 }]
     },
     {
       "name": "Relentless Endurance",
