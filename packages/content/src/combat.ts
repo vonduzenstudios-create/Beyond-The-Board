@@ -2,6 +2,7 @@ import { characterBuild } from './build';
 import {
   initiativeModifiers,
   armorCheckEdges,
+  boundedLabel,
   type RollEdge,
   type CombatAttack,
   type RollModifier,
@@ -76,7 +77,7 @@ export function combatProfile(
       if (effect.target === 'advantage' && effect.on.roll === 'initiative') {
         initiativeEdges.push({
           effect: 'advantage',
-          label: effect.label,
+          label: boundedLabel(effect.label),
           provenance: effect.provenance,
         });
       }

@@ -4,7 +4,7 @@ import { ammunitionFor, recoverable } from '../src/ammunition';
 import { classFiles, creatureData, originFiles, rawContent } from '@btb/content/testing';
 import { CommandSchema, PlayerViewSchema, type RollInput } from '@btb/protocol';
 import { describe, expect, it } from 'vitest';
-import { initiativeRequest } from '@btb/rules';
+import { initiativeRequest, ROLL_EDGE_LABEL_MAX } from '@btb/rules';
 import {
   checkInvariants,
   combatLoadout,
@@ -28,6 +28,7 @@ import { companionFor } from '../src/handlers/familiar';
 import { playerIssuer } from '../src';
 import { attackEdges, findAttack, continueCombat, reachProblem } from '../src/combat';
 import chainMail from '../../../content/items/chain-mail.json';
+import championData from '../../../content/subclasses/champion.json';
 import shieldItem from '../../../content/items/shield.json';
 import arrows from '../../../content/items/arrows.json';
 import club from '../../../content/items/club.json';
@@ -240,6 +241,7 @@ function content(
   options: {
     adventure?: Record<string, unknown>;
     rat?: Record<string, unknown>;
+    initiativeName?: string;
     creatures?: Record<string, unknown>[];
   } = {},
 ): ContentBundle {
@@ -270,7 +272,23 @@ function content(
       })),
     ],
     classes: classes.classes,
-    subclasses: classes.subclasses,
+    subclasses: options.initiativeName
+      ? classes.subclasses.map((file) =>
+          (file.data as { id: string }).id === championData.id
+            ? {
+                ...file,
+                data: {
+                  ...championData,
+                  features: championData.features.map((feature) =>
+                    feature.name === 'Remarkable Athlete (Initiative)'
+                      ? { ...feature, name: options.initiativeName }
+                      : feature,
+                  ),
+                },
+              }
+            : file,
+        )
+      : classes.subclasses,
     items: [
       chainMail,
       shieldItem,
@@ -1346,7 +1364,7 @@ describe('Initiative contributions (#278)', () => {
       { sides: 20, value: 18 },
     ],
   };
-  function champion() {
+  function champion(initiativeName?: string) {
     const base = (FIGHTER as { character: { choices: object } }).character;
     const fighter = {
       ...FIGHTER,
@@ -1356,12 +1374,24 @@ describe('Initiative contributions (#278)', () => {
         choices: { ...base.choices, 'fighter.subclass': 'champion' },
       },
     };
-    const bundle = content({ creatures: [fighter] });
+    const bundle = content({ creatures: [fighter], ...(initiativeName ? { initiativeName } : {}) });
     const t = table(1, bundle);
     t.ok(t.player('host', start));
     rollPending(t, d20(20));
     return { t, bundle };
   }
+  it('keeps a pending roll with a long custom feature name valid through projection and restore', () => {
+    const name = 'Fast reflexes '.repeat(20).trim();
+    const { t, bundle } = champion(name);
+    const view = PlayerViewSchema.parse(t.session.projectFor('guest'));
+    const edge = t.state.encounter!.roll!.request.edges![0]!;
+    expect(edge.label).toMatch(/^Fast reflexes .*…$/);
+    expect([...edge.label].length).toBeLessThanOrEqual(ROLL_EDGE_LABEL_MAX);
+    expect(view.encounter?.roll?.request.edges).toEqual([edge]);
+    const saved = restoreSession(JSON.parse(JSON.stringify(createSaveFile(t.session))), bundle);
+    if (!saved.ok) throw Error(saved.problems.join(', '));
+    expect(saved.session.getState()).toEqual(t.state);
+  });
   function caster() {
     const hero = {
       ...wizard,

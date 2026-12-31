@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { abilityCheckModifiers, totalOf } from '@btb/rules';
+import { abilityCheckModifiers, totalOf, ROLL_EDGES_MAX } from '@btb/rules';
 import {
   characterBuild,
   characterDefenses,
@@ -15,6 +15,7 @@ import {
   type ContentBundle,
 } from '../src';
 import chainMail from '../../../content/items/chain-mail.json';
+import championData from '../../../content/subclasses/champion.json';
 import dagger from '../../../content/items/dagger.json';
 import greatsword from '../../../content/items/greatsword.json';
 import handaxe from '../../../content/items/handaxe.json';
@@ -280,6 +281,28 @@ describe('Fighter and Champion (C3d)', () => {
       label: 'Archery',
       provenance: 'srd-5.2.1',
     });
+  });
+
+  it('reserves room on the Initiative request for armor penalties at content validation', () => {
+    const feature = championData.features.find(
+      (f) => f.name === 'Remarkable Athlete (Initiative)',
+    )!;
+    const custom = (count: number) =>
+      load([fighter()], true, {
+        ...championData,
+        features: [
+          ...championData.features.filter((f) => f !== feature),
+          ...Array.from({ length: count }, (_, i) => ({ ...feature, name: 'Initiative ' + i })),
+        ],
+      });
+    expect(custom(ROLL_EDGES_MAX - 1).ok).toBe(true);
+    const tooMany = custom(ROLL_EDGES_MAX);
+    expect(
+      !tooMany.ok &&
+        tooMany.problems.some((p) =>
+          p.message.includes('Too many sources of Advantage on Initiative'),
+        ),
+    ).toBe(true);
   });
 
   it('records Remarkable Athlete as Advantage on Initiative and Strength (Athletics)', () => {
