@@ -1,7 +1,7 @@
 import { arrive, knownGate } from './arrival';
 import type { Position } from '@btb/core';
 import { activity, effectOn, movementCostFactor } from '../combat-tools';
-import { clearPath, encounterOnApproach, opportunityAttacks, moveEvent } from '../combat';
+import { canSpotInOpen, encounterOnApproach, opportunityAttacks, moveEvent } from '../combat';
 import { footprintCells, GRID_STEP_COST_FEET } from '@btb/rules';
 import {
   anchorCellAt,
@@ -289,13 +289,7 @@ function moveEvents(
       const walking = { ...mover, position: positionForAnchor(cell, size, mover.position.y) };
       return state.encounter?.combatants.some((c) => {
         const foe = state.creatures[c.creatureId];
-        return (
-          c.side === 'foes' &&
-          !c.fled &&
-          foe &&
-          isConscious(world, foe) &&
-          clearPath(world, state, foe, walking)
-        );
+        return c.side === 'foes' && !c.fled && foe && canSpotInOpen(world, state, foe, walking);
       });
     })
   )

@@ -607,6 +607,24 @@ export function nextTurnEvents(world: SessionWorld, state: SessionState): Pendin
 
 export { combatSpeed };
 
+/** Could this observer spot a creature entering the open here?
+ * Hidden is the condition being checked, so it cannot disqualify the subject.
+ * This check never grants party knowledge of a creature or a room. */
+export function canSpotInOpen(
+  world: SessionWorld,
+  state: SessionState,
+  observer: CreatureRecord,
+  subject: CreatureRecord,
+) {
+  return (
+    !observer.vanished &&
+    !subject.vanished &&
+    isConscious(world, observer) &&
+    !effectOn(state, observer.entityId, 'blinded') &&
+    clearPath(world, state, observer, subject, 'sight')
+  );
+}
+
 /** Ordinary sight of another participant in an already public scene.
  * Use the same sight path as familiar observations. No inference about
  * where the person came from or what the observer heard. */
@@ -617,13 +635,9 @@ export function publiclyVisibleTo(
   subject: CreatureRecord,
 ): boolean {
   return (
-    !observer.vanished &&
-    !subject.vanished &&
-    isConscious(world, observer) &&
-    !effectOn(state, observer.entityId, 'blinded') &&
     !effectOn(state, subject.entityId, 'hidden') &&
     isCreatureVisibleToParty(world, state, subject) &&
-    clearPath(world, state, observer, subject, 'sight')
+    canSpotInOpen(world, state, observer, subject)
   );
 }
 
@@ -2286,7 +2300,7 @@ function automatedTurnEvents(world: SessionWorld, state: SessionState, at: numbe
   }
 
   for (const other of opponentsOf(world, current, side)) {
-    if (effectOn(current, other.entityId, 'hidden') && clearPath(world, current, mover, other))
+    if (effectOn(current, other.entityId, 'hidden') && canSpotInOpen(world, current, mover, other))
       push(activity(current, other.entityId, 'is spotted', { remove: ['hidden'] }));
   }
   const opponents = opponentsOf(world, current, side).filter(

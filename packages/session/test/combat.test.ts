@@ -4739,6 +4739,79 @@ describe('SRD combat actions', () => {
       payload: { turnId: t.state.encounter!.turn!.turnId, targetId, condition, active },
     });
   }
+  describe('seeing a hidden opponent (#319)', () => {
+    function hiddenHero() {
+      // Pick the first successful Stealth check from deterministic session seeds.
+      for (let seed = 1; seed <= 32; seed++) {
+        const t = table(seed);
+        startFight(t);
+        const turn = { characterId: 'hero-1', turnId: t.state.encounter!.turn!.turnId };
+        const hide = () =>
+          t.player('host', { type: 'CombatAction', payload: { ...turn, action: 'hide' } });
+        t.ok(condition(t, 'rat-1', 'blinded'));
+        t.rejected(hide(), 'not-now');
+        t.ok(condition(t, 'rat-2', 'blinded'));
+        t.ok(hide());
+        if (
+          t.state.encounter?.effects?.some((e) => e.kind === 'hidden' && e.targetId === 'hero-1')
+        ) {
+          const move = () =>
+            t.player('host', {
+              type: 'MoveCharacter',
+              payload: { ...turn, destination: { col: 2, row: 2 } },
+            });
+          const view = (who: string) =>
+            PlayerViewSchema.parse(t.session.projectFor(who)).encounter!.combatants.find(
+              (c) => c.creatureId === 'hero-1',
+            )!.conditions;
+          return { t, turn, move, view };
+        }
+      }
+      throw Error('No successful Hide');
+    }
+    it('keeps the mover hidden from blind opponents, with the same view after replay and restore', () => {
+      const { t, move, view } = hiddenHero();
+      const before = t.state;
+      t.ok(move());
+      expect(view('host')).toContain('hidden');
+      expect(view('guest')).toContain('hidden');
+      const events = t.session
+        .getEventLog()
+        .filter((r) => r.event.seq > before.lastSeq)
+        .map((r) => r.event);
+      expect(events.reduce(applyEvent, before).encounter).toEqual(t.state.encounter);
+      const saved = restoreSession(JSON.parse(JSON.stringify(createSaveFile(t.session))), CONTENT);
+      expect(saved.ok && saved.session.getState()).toEqual(t.state);
+    });
+    it('spots movement when even one foe regains sight', () => {
+      const { t, move, view } = hiddenHero();
+      t.ok(condition(t, 'rat-2', 'blinded', false));
+      t.ok(move());
+      expect(view('host')).not.toContain('hidden');
+      expect(view('guest')).not.toContain('hidden');
+      expect(JSON.stringify(t.state.transcript)).toContain('steps into view');
+    });
+    it.each([false, true])(
+      'checks sight again on automated turns (sight restored %s)',
+      (restored) => {
+        const { t, turn, view } = hiddenHero();
+        if (restored) t.ok(condition(t, 'rat-2', 'blinded', false));
+        t.ok(t.player('host', { type: 'EndTurn', payload: turn }));
+        const next = t.state.encounter?.turn;
+        if (next?.creatureId === 'hero-2')
+          t.ok(
+            t.player('guest', {
+              type: 'EndTurn',
+              payload: { characterId: 'hero-2', turnId: next.turnId },
+            }),
+          );
+        expect(t.state.encounter?.round).toBe(2);
+        expect(view('host')?.includes('hidden')).toBe(!restored);
+        expect(JSON.stringify(t.state.transcript).includes('is spotted')).toBe(restored);
+      },
+    );
+  });
+
   it.each([
     ['deafened', 'listen for movement'],
     ['blinded', 'look for a tripwire'],
