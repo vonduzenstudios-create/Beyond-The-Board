@@ -1,6 +1,6 @@
 import { arrive, knownGate } from './arrival';
 import type { Position } from '@btb/core';
-import { activity, effectOn, movementCostFactor } from '../combat-tools';
+import { activity, effectOn, movementCostFactor, hasNimbleness } from '../combat-tools';
 import { canSpotInOpen, encounterOnApproach, opportunityAttacks, moveEvent } from '../combat';
 import { footprintCells, GRID_STEP_COST_FEET } from '@btb/rules';
 import {
@@ -15,6 +15,7 @@ import {
   NO_REGION,
   occupancyFor,
   occupantOf,
+  withOccupiedTerrain,
   positionForAnchor,
   regionIndexAt,
   type GridCell,
@@ -23,6 +24,7 @@ import { applyPending } from '../adjudication/consequences';
 import {
   creatureFootprint,
   newlyRevealedRegionIds,
+  isCreatureVisibleToParty,
   partyKnownMap,
   regionIdsOf,
 } from '../knowledge';
@@ -40,16 +42,31 @@ import {
   type PendingEvent,
 } from './types';
 
-function obstacles(world: SessionWorld, state: SessionState, mover: CreatureRecord) {
+function obstacles(
+  world: SessionWorld,
+  state: SessionState,
+  mover: CreatureRecord,
+  combat: boolean,
+) {
   const here = Object.values(state.creatures).filter(
     (other) => other.locationId === mover.locationId,
   );
+  const nimble = combat && hasNimbleness(world, mover);
   // A creature at 0 Hit Points can be moved through but not stopped on (ADR 0035).
   const occupancy = occupancyFor(
     occupantOf(mover, []),
     here
       .filter((other) => !isDown(world, other))
-      .map((other) => occupantOf(other, creatureFootprint(world, other))),
+      .map((other) =>
+        occupantOf(
+          other,
+          creatureFootprint(world, other),
+          nimble && isCreatureVisibleToParty(world, state, other)
+            ? requireTemplate(world, other.templateId).size
+            : undefined,
+        ),
+      ),
+    nimble ? requireTemplate(world, mover.templateId).size : undefined,
   );
   for (const other of here) {
     if (other.entityId === mover.entityId || !isDown(world, other)) continue;
@@ -161,11 +178,12 @@ function moveEvents(
   const size = footprintCells(requireTemplate(world, mover.templateId).size);
   const notNow = combatMoveProblem(world, state, mover, undefined, turnId);
   if (notNow) return notNow;
-  const known = partyKnownMap(world, state, mover.locationId);
+  const occupied = obstacles(world, state, mover, turnId !== undefined);
+  const known = withOccupiedTerrain(partyKnownMap(world, state, mover.locationId), occupied);
   if (!isFloor(known, destination)) {
     return reject('not-visible', 'That space is not explored floor.');
   }
-  const { impassable, noStopping } = obstacles(world, state, mover);
+  const { impassable, noStopping } = occupied;
   const stairs = world.locations.get(mover.locationId)?.definition.stairs;
   const start = anchorCellAt(mover.position, size);
   const factor =
@@ -472,10 +490,12 @@ function nearestReachable(
   regionId: string,
 ): GridCell | undefined {
   const size = footprintCells(requireTemplate(world, mover.templateId).size);
-  const map = partyKnownMap(world, state, mover.locationId);
+  const combat = state.encounter?.turn?.creatureId === mover.entityId;
+  const occupied = obstacles(world, state, mover, combat);
+  const map = withOccupiedTerrain(partyKnownMap(world, state, mover.locationId), occupied);
   const index = map.regions.findIndex((region) => region.id === regionId);
   const start = anchorCellAt(mover.position, size);
-  const { impassable, noStopping } = obstacles(world, state, mover);
+  const { impassable, noStopping } = occupied;
   const cells: GridCell[] = [];
   for (let row = 0; row < map.height; row += 1) {
     for (let col = map.minCol; col < map.minCol + map.width; col += 1) {
@@ -489,7 +509,6 @@ function nearestReachable(
       a.row - b.row ||
       a.col - b.col,
   );
-  const combat = state.encounter?.turn?.creatureId === mover.entityId;
   const options = {
     footprint: size,
     impassable,

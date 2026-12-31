@@ -1223,6 +1223,101 @@ describe('difficult terrain during a turn', () => {
     throw Error('Expected a committed move for ' + id);
   }
 
+  function narrowPassage(nimble: boolean, size: 'small' | 'medium', rough: boolean) {
+    const adventure = arena();
+    const [location] = adventure.locations as { map: Record<string, unknown> }[];
+    location!.map.layout = ['##########', '#A#BBBBBB#', '#AABBBBBB#', '#A#BBBBBB#', '##########'];
+    location!.map.edges = [
+      {
+        between: [
+          [2, 2],
+          [3, 2],
+        ],
+        kind: 'doorway',
+      },
+    ];
+    if (rough) location!.map.difficultTerrain = [[2, 2]];
+    const placements = adventure.placements as { cell: number[] }[];
+    placements[2]!.cell = [2, 2];
+    const bundle = content({
+      adventure,
+      rat: { ...RAT, size },
+      creatures: nimble
+        ? [{ ...rogue, id: 'hero', character: { ...rogue.character, equipment: [] } }]
+        : [],
+    });
+    const t = table(1, bundle);
+    startFight(t);
+    const turn = t.state.encounter!.turn!;
+    const move = (col: number) =>
+      t.player('host', {
+        type: 'MoveCharacter',
+        payload: { characterId: 'hero-1', turnId: turn.turnId, destination: { col, row: 2 } },
+      });
+    return { t, turn, bundle, move };
+  }
+  it('enters the next region through the same occupied corridor and pays the same cost (#364)', () => {
+    const { t, turn } = narrowPassage(true, 'medium', false);
+    const before = t.state;
+    t.ok(
+      t.player('host', {
+        type: 'EnterRegion',
+        payload: { characterId: 'hero-1', turnId: turn.turnId, regionId: 'tunnel' },
+      }),
+    );
+    const { move, left } = atMove(t, before, 'hero-1');
+    expect(move).toMatchObject({
+      distanceFeet: 15,
+      path: [
+        { col: 2, row: 2 },
+        { col: 3, row: 2 },
+      ],
+      toRegions: ['tunnel'],
+    });
+    expect(left).toBe(turn.movementLeftFeet - 15);
+  });
+  it.each([false, true])(
+    'lets a Halfling pass a larger foe and prices the square once, existing difficult ground %s',
+    (rough) => {
+      const { t, turn, bundle, move } = narrowPassage(true, 'medium', rough);
+      expect(
+        PlayerViewSchema.parse(t.session.projectFor('host')).encounter!.turn?.halflingNimbleness,
+      ).toBe(true);
+      expect(t.session.projectFor('guest').encounter!.turn?.halflingNimbleness).toBeUndefined();
+      t.rejected(move(2), 'occupied');
+      const before = t.state;
+      const result = t.ok(move(3));
+      const { move: travel, left } = atMove(t, before, 'hero-1');
+      expect(travel).toMatchObject({
+        distanceFeet: 15,
+        path: [
+          { col: 2, row: 2 },
+          { col: 3, row: 2 },
+        ],
+      });
+      expect(left).toBe(turn.movementLeftFeet - 15);
+      expect(
+        result.batches
+          .flatMap((b) => b.events)
+          .map((r) => r.event)
+          .reduce(applyEvent, before),
+      ).toEqual(t.state);
+      const restored = restoreSession(
+        JSON.parse(JSON.stringify(createSaveFile(t.session))),
+        bundle,
+      );
+      expect(restored.ok && restored.session.getState()).toEqual(t.state);
+    },
+  );
+  it.each([
+    [false, 'medium'],
+    [true, 'small'],
+  ] as const)('blocks a narrow passage without the size advantage (%s, %s)', (nimble, size) => {
+    const { t, move } = narrowPassage(nimble, size, false);
+    const before = t.state;
+    t.rejected(move(3), 'unreachable');
+    expect(t.state).toEqual(before);
+  });
   it('limits a 15 ft automated turn to one 10 ft step before the next patch', () => {
     const t = table(1, roughArena({ ...RAT, speedFeet: 15 }));
     const before = t.state;

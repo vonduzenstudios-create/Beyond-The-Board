@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   canMoveThroughOccupant,
+  nimblePassage,
   DEFAULT_CAMPAIGN_SETTINGS,
   footprintCells,
   grappleCostsExtra,
@@ -35,6 +36,10 @@ describe('moving through occupied spaces (SRD 5.2.1)', () => {
   it('allows allies and blocks hostile creatures', () => {
     expect(canMoveThroughOccupant('ally')).toBe(true);
     expect(canMoveThroughOccupant('hostile')).toBe(false);
+    expect(nimblePassage('small', 'tiny')).toBe(false);
+    expect(nimblePassage('small', 'small')).toBe(false);
+    expect(nimblePassage('small', 'medium')).toBe(true);
+    expect(nimblePassage('small', 'huge')).toBe(true);
   });
 });
 

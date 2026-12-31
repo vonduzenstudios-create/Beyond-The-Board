@@ -23,11 +23,9 @@
     },
     {
       "name": "Halfling Nimbleness",
-      "summary": "Move through the space of a creature a size larger than you.",
-      "automation": {
-        "status": "unavailable",
-        "needs": ["combat"]
-      }
+      "summary": "On a combat route, pass through a larger creature without stopping there. A non-ally’s square costs 5 extra feet unless it is already difficult terrain.",
+      "automation": { "status": "applied" },
+      "grants": [{ "kind": "combat-feature", "feature": "halfling-nimbleness" }]
     },
     {
       "name": "Luck",

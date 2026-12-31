@@ -7,7 +7,13 @@ import { campFor } from './handlers/rest';
 import { companionFor } from './handlers/familiar';
 import { extendedBook } from './handlers/extended';
 import { spellChoices, preserveLifeChoices, divineSparkChoices } from './combat-choices';
-import { armorClassOf, effectOn, movementCostFactor, tacticalShiftFeet } from './combat-tools';
+import {
+  armorClassOf,
+  effectOn,
+  movementCostFactor,
+  tacticalShiftFeet,
+  hasNimbleness,
+} from './combat-tools';
 import { footprintCells, isBloodied, combatSpellRule } from '@btb/rules';
 import { isConscious, profileOf } from './vitality';
 import { changeCost, gearBusy, gearOf } from './gear';
@@ -574,6 +580,9 @@ export function encounterView(
             movementLeftFeet: paralyzed ? 0 : turn.movementLeftFeet,
             ...(controls(turn.creatureId)
               ? { movementCostFactor: movementCostFactor(world, state, turn.creatureId) }
+              : {}),
+            ...(turnCreature && controls(turn.creatureId) && hasNimbleness(world, turnCreature)
+              ? { halflingNimbleness: true as const }
               : {}),
             ...(paralyzed ? { paralyzed: true, speedFeet: 0 } : {}),
             ...(turnCreature && loadout
