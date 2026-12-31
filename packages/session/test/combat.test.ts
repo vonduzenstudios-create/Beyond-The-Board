@@ -5745,6 +5745,49 @@ describe('SRD combat actions', () => {
     });
     expect(t.state.encounter?.effects?.[0]?.kind).toBe('help');
   });
+  it('only applies Dodge and close interference if the enemy can see the attacker (#321)', () => {
+    const t = table();
+    startFight(t, { 'hero-1': 1, 'hero-2': 20 });
+    const id = 'hero-2',
+      victim = 'rat-1';
+    const before = SessionStateSchema.parse(t.state);
+    const shoot = (s: SessionState) => {
+      const a = s.creatures[id]!,
+        d = s.creatures[victim]!;
+      return attackEdges(t.session.world, s, a, d, findAttack(t.session.world, a, 'shortbow')!);
+    };
+    const interference = 'Ranged attack with an enemy within 5 ft';
+    const dodge = { kind: 'dodge' as const, creatureId: victim, targetId: victim, round: 1 };
+    before.encounter!.effects = [dodge];
+    expect(shoot(before).map((e) => e.label)).toEqual(['Dodge']);
+    t.ok(
+      t.player('guest', {
+        type: 'MoveCharacter',
+        payload: { characterId: id, ...turnOf(t, id), destination: { col: 3, row: 1 } },
+      }),
+    );
+    const close = SessionStateSchema.parse(t.state);
+    close.encounter!.effects = [dodge];
+    expect(shoot(close).map((e) => e.label)).toEqual(['Dodge', interference]);
+    close.encounter!.effects.push({ kind: 'hidden', creatureId: id, targetId: id, round: 1 });
+    expect(shoot(close).map((e) => e.label)).toEqual(['Hidden']);
+    expect(edgeOf(shoot(close))).toBe('advantage');
+    close.encounter!.effects = [
+      dodge,
+      { kind: 'blinded', creatureId: victim, targetId: victim, round: 1 },
+    ];
+    expect(shoot(close).map((e) => e.label)).toEqual(['Blinded target']);
+    close.encounter!.effects = [
+      dodge,
+      { kind: 'paralyzed', creatureId: victim, targetId: victim, round: 1 },
+    ];
+    expect(shoot(close).map((e) => e.label)).toEqual(['Paralyzed target']);
+    close.encounter!.effects = [
+      dodge,
+      { kind: 'grapple', creatureId: id, targetId: victim, round: 1 },
+    ];
+    expect(shoot(close).map((e) => e.label)).toEqual([interference]);
+  });
   it('keeps Dodge through the enemy attacks and uses Help only within 5 feet', () => {
     const t = table();
     startFight(t);
