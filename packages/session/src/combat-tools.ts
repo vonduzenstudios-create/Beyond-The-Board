@@ -125,6 +125,7 @@ export function unarmed(world: SessionWorld, actor: CreatureRecord): CombatAttac
   return {
     id: 'unarmed-strike',
     name: 'Unarmed Strike',
+    attackAbility: 'strength',
     type: 'melee',
     provenance: 'srd-5.2.1',
     reachFeet: 5,

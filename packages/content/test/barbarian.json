@@ -94,11 +94,9 @@
     {
       "level": 2,
       "name": "Reckless Attack",
-      "summary": "Trade easier Strength attacks for increased exposure to incoming attacks.",
-      "automation": {
-        "status": "unavailable",
-        "needs": ["combat", "attacks"]
-      }
+      "summary": "Choose with your first attack roll. Until your next turn, your Strength attacks have Advantage and attacks against you have Advantage.",
+      "automation": { "status": "applied" },
+      "grants": [{ "kind": "combat-feature", "feature": "reckless-attack" }]
     },
     {
       "level": 3,

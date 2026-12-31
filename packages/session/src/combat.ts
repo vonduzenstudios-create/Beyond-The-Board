@@ -938,6 +938,11 @@ export function attackEdges(
   attack: CombatAttack,
 ): RollEdge[] {
   const edges: RollEdge[] = [...attack.edges];
+  // SRD 5.2.1 p. 29. Only the outgoing edge depends on the weapon ability.
+  if (attack.attackAbility === 'strength' && effectOn(state, attacker.entityId, 'reckless'))
+    edges.push({ effect: 'advantage', label: 'Reckless Attack', provenance: 'srd-5.2.1' });
+  if (effectOn(state, target.entityId, 'reckless'))
+    edges.push({ effect: 'advantage', label: 'Reckless target', provenance: 'srd-5.2.1' });
   for (const kind of ['blinded', 'poisoned'] as const)
     if (effectOn(state, attacker.entityId, kind))
       edges.push({
@@ -1131,6 +1136,20 @@ export function versatileAttack(
     name: attack.name + ' · two hands',
     damage: { ...attack.damage, dice: attack.versatileDice },
   };
+}
+
+export function canReckless(world: SessionWorld, state: SessionState, actor: CreatureRecord) {
+  const turn = state.encounter?.turn;
+  return (
+    !!turn &&
+    turn.creatureId === actor.entityId &&
+    !turn.attacked &&
+    !state.encounter?.roll &&
+    !effectOn(state, actor.entityId, 'reckless') &&
+    !!characterBuild(requireTemplate(world, actor.templateId), world.content)?.combatFeatures.has(
+      'reckless-attack',
+    )
+  );
 }
 
 /** A different copy also qualifies. Nick spends this extra attack without a Bonus Action. */

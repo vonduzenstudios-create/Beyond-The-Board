@@ -947,6 +947,7 @@ export function applyEvent(state: SessionState, event: GameEvent): SessionState 
           turn: encounter.turn
             ? {
                 ...encounter.turn,
+                ...(encounter.turn.creatureId === attackerId ? { attacked: true as const } : {}),
                 ...(sneakDice
                   ? { sneakUsed: [...(encounter.turn.sneakUsed ?? []), attackerId] }
                   : {}),

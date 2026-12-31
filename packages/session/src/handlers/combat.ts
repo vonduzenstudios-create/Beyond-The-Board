@@ -9,6 +9,7 @@ import { applyPending } from '../adjudication/consequences';
 import {
   attackRollRequest,
   extraAttackCost,
+  canReckless,
   clearPath,
   combatSpeed,
   hasAttackAlly,
@@ -184,14 +185,29 @@ export const combatAttack: CommandDefinition<'CombatAttack'> = {
       return reject('unknown-target', 'That creature is already down.');
     const reach = reachProblem(world, state, attacker, target, attack);
     if (reach) return reject('unreachable', reach);
-    const extra = sneak === false ? 0 : sneakDice(world, state, attacker, target, attack);
+    if (command.payload.reckless && !canReckless(world, state, attacker))
+      return reject('not-now', 'Declare Reckless Attack with your first attack roll this turn.');
+    const declarations = command.payload.reckless
+      ? [
+          activity(state, characterId, 'declares Reckless Attack', {
+            effect: {
+              kind: 'reckless',
+              creatureId: characterId,
+              targetId: characterId,
+              round: encounter.round,
+            },
+          }),
+        ]
+      : [];
+    const committed = declarations.length ? applyPending(state, declarations) : state;
+    const extra = sneak === false ? 0 : sneakDice(world, committed, attacker, target, attack);
     if (sneak && !extra)
       return reject(
         'not-now',
         'Sneak Attack needs a Finesse or Ranged weapon, Advantage or an ally next to the target, no Disadvantage and an unused Sneak Attack this turn.',
       );
     const timeout = effectiveSettings(world, state).rollTimeoutSeconds;
-    return accept({
+    return accept(...declarations, {
       type: 'CombatRollRequested',
       payload: {
         encounterId: encounter.encounterId,
@@ -207,7 +223,7 @@ export const combatAttack: CommandDefinition<'CombatAttack'> = {
         ...(command.payload.graze ? { graze: true as const } : {}),
         ...(attackAction ? { attackAction } : {}),
         ...(nonlethal ? { nonlethal: true } : {}),
-        request: attackRollRequest(world, state, attacker, target, attack),
+        request: attackRollRequest(world, committed, attacker, target, attack),
         deadlineAt: timeout > 0 ? at + timeout * 1000 : null,
       },
       audience: { kind: 'party' },

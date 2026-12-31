@@ -758,6 +758,23 @@ it('shares the Versatile grip for exactly one matching attack', async () => {
     })),
   );
 });
+it('requires a choice for Reckless Attack and explains incoming Advantage', async () => {
+  const sent = await mountFight((f) => {
+    f.turn!.canReckless = true;
+    f.attacks[0]!.name = 'Longsword';
+  });
+  const input = () =>
+    root.querySelector<HTMLInputElement>('input[aria-label="Declare Reckless Attack"]')!;
+  expect(input().checked).toBe(false);
+  expect(root.textContent).toContain('Attacks against you also have Advantage.');
+  await act(() => input().click());
+  expect(sent).toHaveLength(0);
+  await act(() => button('Attack Wolf in slot 2 with Longsword').click());
+  expect(sent).toMatchObject([
+    { type: 'CombatAttack', payload: { attackId: 'blade', reckless: true } },
+  ]);
+  expect(input().checked).toBe(false);
+});
 it('binds tactics to the current turn', async () => {
   const sent = await mountFight();
   await act(() => button('Dodge').click());

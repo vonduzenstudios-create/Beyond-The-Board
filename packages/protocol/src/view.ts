@@ -325,6 +325,7 @@ export const EncounterViewSchema = z.object({
       blockedAdjacentTargets: z.array(ContentIdSchema).optional(),
       canEscape: z.boolean().optional(),
       canAim: z.boolean().optional(),
+      canReckless: z.literal(true).optional(),
       preserveLife: z
         .object({
           uses: z.number().int().nonnegative(),

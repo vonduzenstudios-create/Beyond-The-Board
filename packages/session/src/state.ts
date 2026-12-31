@@ -372,6 +372,8 @@ export const EncounterRecordSchema = z.object({
       differentLightWeapons: z.boolean().optional(),
       lightAttackUsed: z.boolean().optional(),
       sneakUsed: z.array(ContentIdSchema).optional(),
+      /** An attack roll by the active creature on this turn, hit or miss. */
+      attacked: z.literal(true).optional(),
       bonusUsed: z.boolean().optional(),
       slotUsed: z.boolean().optional(),
       disengaged: z.boolean().optional(),

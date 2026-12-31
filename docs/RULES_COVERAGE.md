@@ -293,8 +293,12 @@ the currently worn armor. Heavy armor prevents it. Neither changes a species' ba
 
 A neutral Soldier Human fixture exercises the class choices, Berserker path, level
 breakpoints and Rage charges over both kinds of rest and save restoration.
-See `classes.test.ts` and `character-resources.test.ts`. Active Rage,
-Reckless Attack and Frenzy remain outside this change. The definitions
+See `classes.test.ts` and `character-resources.test.ts`. Reckless Attack
+(#344, SRD p. 29) is available from level two on the first direct weapon
+or unarmed attack roll of a turn. Until the next turn starts, the Barbarian
+has Advantage on Strength attacks, and attacks against the Barbarian have
+Advantage even if the first attack missed. The player must opt in. Active
+Rage and Frenzy remain outside this change. The definitions
 in `packages/content/test` only describe the test build. A campaign character,
 full rules text for the catalog under ADR 0031 and character art remain separate.
 

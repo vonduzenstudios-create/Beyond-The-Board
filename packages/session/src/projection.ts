@@ -34,6 +34,7 @@ import {
   lightAttack,
   versatileAttack,
   extraAttackIndex,
+  canReckless,
   findAttack,
   weaponReach,
   rangedCover,
@@ -535,13 +536,15 @@ export function encounterView(
                 i === all.findIndex((v) => v.kind === e.kind),
             )
             .map((e) =>
-              e.kind === 'sap'
-                ? 'Sap · next attack at Disadvantage'
-                : e.kind === 'slow'
-                  ? 'Slow · Speed reduced by 10 ft'
-                  : e.kind === 'guidance'
-                    ? 'guidance · ' + e.detail?.replaceAll('-', ' ')
-                    : e.kind.replaceAll('-', ' '),
+              e.kind === 'reckless'
+                ? 'Reckless Attack · incoming attacks have Advantage'
+                : e.kind === 'sap'
+                  ? 'Sap · next attack at Disadvantage'
+                  : e.kind === 'slow'
+                    ? 'Slow · Speed reduced by 10 ft'
+                    : e.kind === 'guidance'
+                      ? 'guidance · ' + e.detail?.replaceAll('-', ' ')
+                      : e.kind.replaceAll('-', ' '),
             ),
           ...(creature?.exhaustion ? ['Exhaustion ' + creature.exhaustion] : []),
           ...(creature?.aid ? ['aid'] : []),
@@ -605,6 +608,9 @@ export function encounterView(
             surged: turn.surged,
             canAim: !!loadout?.steadyAim && !turn.moved && !turn.bonusUsed,
             aimed: turn.aimed,
+            ...(loadout && turnCreature && canReckless(world, state, turnCreature)
+              ? { canReckless: true as const }
+              : {}),
             prone: !!effectOn(state, turn.creatureId, 'prone'),
             hidden: !!effectOn(state, turn.creatureId, 'hidden'),
             ready: !!effectOn(state, turn.creatureId, 'ready'),

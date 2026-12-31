@@ -216,6 +216,7 @@ describe('Barbarian and Berserker (SRD 5.2.1 pp. 28–30)', () => {
       expect(build.resources.map((r) => [r.resource.id, r.uses])).toEqual([['rage', charges]]);
       expect(build.weaponMasteries.size).toBe(masteries);
       expect(build.combatFeatures.has('extra-attack')).toBe(level >= 5);
+      expect(build.combatFeatures.has('reckless-attack')).toBe(level >= 2);
       expect(build.combatFeatures.has('tactical-shift')).toBe(false);
       expect(build.skills.has('nature')).toBe(level >= 3);
       expect(
