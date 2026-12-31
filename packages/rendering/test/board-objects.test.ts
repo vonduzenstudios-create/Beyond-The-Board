@@ -148,6 +148,30 @@ describe('doors on the board', () => {
     expect(view.objectView('oak-door')).toBeInstanceOf(DoorView);
   });
 
+  it('keeps the blast preview separate from movement and clears it on map changes', () => {
+    const v = board();
+    const overlay = () => v.root.getObjectByName('spell-area');
+    v.setSpellArea(
+      [
+        { col: 1, row: 1 },
+        { col: 2, row: 1 },
+        { col: 1, row: 3 },
+      ],
+      true,
+    );
+    expect(overlay()).toMatchObject({ count: 2 });
+    v.setPathPreview(null, true);
+    v.setGridVisible(false);
+    expect(overlay()).toMatchObject({ count: 2, visible: true });
+    v.setMap(mapView());
+    expect(overlay()).toMatchObject({ count: 0 });
+    v.setSpellArea([{ col: 1, row: 1 }], false);
+    expect(overlay()).toMatchObject({ count: 1 });
+    v.setSpellArea([], false);
+    expect(overlay()).toMatchObject({ count: 0 });
+    v.dispose();
+  });
+
   it('marks difficult squares with the grid even when a pack replaces the floor', () => {
     const view = board();
     view.setTerrainVisible(false);

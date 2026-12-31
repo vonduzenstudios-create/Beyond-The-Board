@@ -9,8 +9,9 @@ import {
   distanceFeet,
   isCellVisibleToParty,
   isCreatureVisibleToParty,
+  partyKnownMap,
 } from './knowledge';
-import { clearPath } from './combat';
+import { clearLine, clearPath } from './combat';
 import { effectOn } from './combat-tools';
 import { isConscious } from './vitality';
 import { survivalOf } from './survival';
@@ -48,29 +49,42 @@ export function teleportSpaces(world: SessionWorld, state: SessionState, actor: 
 
 export function waveAreas(world: SessionWorld, state: SessionState, actor: CreatureRecord) {
   const origin = creatureFootprint(world, actor)[0]!;
+  // The same projected floor the player can see. Even the ray to a revealed
+  // square cannot probe a wall or an intervening room the party hasn't seen.
+  const map = partyKnownMap(world, state, actor.locationId);
   return ['north', 'east', 'south', 'west'].map((direction, index) => {
     const dx = [0, 1, 0, -1][index]!,
       dy = [-1, 0, 1, 0][index]!;
+    const cells: GridCell[] = [];
+    for (let forward = 1; forward <= 3; forward++)
+      for (let side = -1; side <= 1; side++) {
+        const cell = {
+          col: origin.col + forward * dx - side * dy,
+          row: origin.row + forward * dy + side * dx,
+        };
+        if (isFloor(map, cell) && clearLine(map, origin, cell)) cells.push(cell);
+      }
     const targets = state.encounter!.combatants.flatMap((c) => {
       const target = state.creatures[c.creatureId];
-      const survival = target && survivalOf(world, target);
       if (
         c.fled ||
         !target ||
-        (!isConscious(world, target) && (!survival || survival.status === 'dead')) ||
+        target.locationId !== actor.locationId ||
+        target.entityId === actor.entityId ||
         !isCreatureVisibleToParty(world, state, target)
       )
         return [];
-      return creatureFootprint(world, target).some((cell) => {
-        const x = cell.col - origin.col,
-          y = cell.row - origin.row;
-        const forward = x * dx + y * dy;
-        return forward >= 1 && forward <= 3 && Math.abs(x * dy - y * dx) <= 1;
-      }) && clearPath(world, state, actor, target)
+      if (!isConscious(world, target)) {
+        const survival = survivalOf(world, target);
+        if (!survival || survival.status === 'dead') return [];
+      }
+      return creatureFootprint(world, target).some((t) =>
+        cells.some((c) => c.col === t.col && c.row === t.row),
+      )
         ? [target.entityId]
         : [];
     });
-    return { direction, targets };
+    return { direction, cells, targets };
   });
 }
 

@@ -708,6 +708,10 @@ export async function bootstrap({
   });
   // Targets chosen by chip, by click or guessed from the words are marked on the board alike.
   effect(() => scene.board.setTargetedObjects(play.targetIds.value));
+  effect(() => {
+    const area = combat.areaPreview.value;
+    scene.board.setSpellArea(area?.cells ?? [], !!area?.allies.length);
+  });
   client.onNarration((chunk) =>
     play.receiveNarration(chunk.adjudicationId, chunk.delta, chunk.done),
   );

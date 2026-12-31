@@ -176,6 +176,13 @@ to compare the route cost with movement remaining. Check that a detour can save 
 and that the turn budget survives reconnect. Outside a fight check the same floor with
 free walking. No check requires a GM call.
 
+### Thunderwave preview (#264)
+
+Neutral tests check the board cells, included allies, blocked paths, a fallen ally,
+an empty direction and one save per target. The desktop tests separate selecting a
+direction from casting. The overlay clears on board changes and does not interfere
+with movement previews. Chat targeting continues to use the same direction command.
+
 ### Automated weapon choice (#263)
 
 Neutral combat tests cover a mixed loadout, melee within reach, ties between targets,

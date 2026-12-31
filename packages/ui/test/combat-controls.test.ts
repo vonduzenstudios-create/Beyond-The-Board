@@ -336,6 +336,30 @@ it('routes aiming, unarmed actions and commands by name without guessing a targe
     { payload: { spellId: 'command', detail: 'halt', targetId: 'c2' } },
   ]);
 });
+it('drops a preview when the projected turn or board changes without sending a command', async () => {
+  const ui = createUiState();
+  await mountFight((f) => {
+    f.spells![0]!.areas = [{ direction: 'north', targets: ['c0'], cells: [{ col: 0, row: 1 }] }];
+  }, ui);
+  const sent: CommandInput[] = [];
+  const combat = createCombatModel({ ui, submit: (c) => sent.push(c) });
+  const view = ui.view.value!;
+  const spell = view.encounter!.spells![0]!;
+  combat.previewArea(spell, 'north');
+  expect(combat.areaPreview.value).toMatchObject({ cells: [{ col: 0, row: 1 }], allies: ['c0'] });
+  await act(() => {
+    ui.view.value = { ...view, seq: view.seq + 1 };
+  });
+  expect(combat.areaPreview.value).toBeUndefined();
+  combat.previewArea(spell, 'north');
+  expect(combat.areaPreview.value?.direction).toBe('north');
+  await act(() => {
+    ui.view.value = { ...view, location: { ...view.location, id: 'elsewhere' }, encounter: null };
+  });
+  expect(combat.areaPreview.value).toBeUndefined();
+  expect(sent).toEqual([]);
+});
+
 it('previews a cube before casting, including allies, and supports the same direction in chat', async () => {
   const sent = await mountFight((f) => {
     f.spells!.push({
@@ -345,13 +369,33 @@ it('previews a cube before casting, including allies, and supports the same dire
       level: 1,
       slots: [1],
       kind: 'cube',
-      areas: [{ direction: 'east', targets: ['c1', 'c0'] }],
+      areas: [
+        {
+          direction: 'east',
+          targets: ['c1', 'c0'],
+          cells: [
+            { col: 0, row: 1 },
+            { col: 1, row: 1 },
+          ],
+        },
+        { direction: 'west', targets: [], cells: [] },
+      ],
     });
   });
   await act(() => button('Spellbook').click());
   await act(() => button('Thunderwave').click());
   expect(sent).toEqual([]);
-  await act(() => button('east · Wolf · 2, Ally · Hero · 1').click());
+  const east = button('east · Wolf · 2, Ally · Hero · 1');
+  await act(() => east.click());
+  expect(east.getAttribute('aria-pressed')).toBe('true');
+  expect(root.textContent).toContain('2 squares');
+  expect(root.textContent).toContain('Allies in blast');
+  await act(() => button('west · Empty').click());
+  expect(button('Cast Thunderwave west').disabled).toBe(true);
+  expect(root.textContent).not.toContain('Allies in blast');
+  await act(() => east.click());
+  expect(sent).toEqual([]);
+  await act(() => button('Cast Thunderwave east').click());
   await draft('I cast Thunderwave east.');
   await act(() => button('Cast').click());
   expect(sent[0]).toEqual(sent[1]);

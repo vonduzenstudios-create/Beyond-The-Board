@@ -344,6 +344,14 @@ function SpellRow({
   const levels = spell.slots;
   const level = levels.includes(selected) ? selected : (levels[0] ?? spell.level);
   const problem = spellProblem(spell, turn, level);
+  const preview = combat.areaPreview.value;
+  const area = preview?.spell === spell ? preview : undefined;
+  useEffect(
+    () => () => {
+      if (spell.areas) combat.previewArea(spell);
+    },
+    [spell, combat, open, problem],
+  );
   const [picks, setPicks] = useState<string[]>([]);
   const [split, setSplit] = useState(false);
   const [word, setWord] = useState(
@@ -482,12 +490,38 @@ function SpellRow({
               type="button"
               class="chip"
               key={a.direction}
-              disabled={!a.targets.length}
-              onClick={() => cast(undefined, a.direction)}
+              aria-pressed={area?.direction === a.direction}
+              onClick={() =>
+                combat.previewArea(spell, area?.direction === a.direction ? undefined : a.direction)
+              }
             >
               {a.direction} · {a.targets.map(name).join(', ') || 'Empty'}
             </button>
           ))}
+          {spell.areas &&
+            (area ? (
+              <>
+                <small role="status">
+                  {area.direction}
+                  {area.spell.areas?.find((a) => a.direction === area.direction)?.cells
+                    ? ' · ' + area.cells.length + (area.cells.length === 1 ? ' square' : ' squares')
+                    : ''}
+                  {area.allies.length
+                    ? ' · Allies in blast · ' + area.allies.map(name).join(', ')
+                    : ''}
+                </small>
+                <button
+                  type="button"
+                  class="chip"
+                  disabled={!area.targets.length}
+                  onClick={() => cast(undefined, area.direction)}
+                >
+                  Cast {spell.name} {area.direction}
+                </button>
+              </>
+            ) : (
+              <small>Choose a direction to preview the blast.</small>
+            ))}
           {spell.destinations && (
             <label>
               Column, row · distance
