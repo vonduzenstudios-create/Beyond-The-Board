@@ -146,6 +146,8 @@ export interface WeaponRef {
 }
 
 export interface WeaponAttack {
+  /** The equipped shield occupies the second hand needed to attack or load. */
+  readonly blockedByShield?: true;
   readonly weapon: WeaponRef;
   /** The ability used for the attack and damage rolls: the higher one for Finesse. */
   readonly ability: Ability;
@@ -182,6 +184,7 @@ export function weaponAttack(
   proficient: boolean,
   /** Bonuses to attack rolls, such as Archery's +2 with Ranged weapons (C3d). */
   contributions: readonly Contribution[] = [],
+  wearingShield = false,
 ): WeaponAttack {
   const spec = weapon.spec;
   const strength = abilityModifier(abilityScore(stats, 'strength'));
@@ -226,13 +229,17 @@ export function weaponAttack(
   const range = spec.properties.ammunition?.range ?? spec.properties.thrown?.range;
   return {
     weapon,
+    // SRD 5.2.1 pp. 89–92. No mounted combat or preloaded ammunition.
+    ...(wearingShield && (spec.properties.twoHanded || spec.properties.ammunition)
+      ? { blockedByShield: true as const }
+      : {}),
     ability,
     proficient,
     attackBonus: { total: totalOf(attackParts), parts: attackParts },
     damage: {
       dice: 'dice' in spec.damage ? spec.damage.dice : undefined,
       flat: 'flat' in spec.damage ? spec.damage.flat : undefined,
-      versatileDice: spec.properties.versatile,
+      versatileDice: wearingShield ? undefined : spec.properties.versatile,
       type: spec.damage.type,
       modifier: { total: totalOf(damageParts), parts: damageParts },
     },

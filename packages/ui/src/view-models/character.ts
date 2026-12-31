@@ -522,7 +522,9 @@ function characterDetails(
           ? { mastery: capitalize(attack.mastery), masteryNote: masteryNote(attack.mastery) }
           : {}),
         proficient: attack.proficient,
-        edges: attack.edges.map((edge) => `${capitalize(edge.effect)} (${edge.label})`),
+        edges: attack.blockedByShield
+          ? ['Stow your shield between encounters to use this weapon.']
+          : attack.edges.map((edge) => `${capitalize(edge.effect)} (${edge.label})`),
       };
     }),
     equipment: character.equipment.map((entry) => {

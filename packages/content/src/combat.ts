@@ -50,6 +50,7 @@ function fromWeapon(
   if (type === 'ranged' && !attack.range) return undefined;
   return {
     id: weapon.id,
+    ...(attack.blockedByShield ? { blockedByShield: true as const } : {}),
     vex: mastered && weapon.spec.mastery === 'vex',
     sap: mastered && weapon.spec.mastery === 'sap',
     slow: mastered && weapon.spec.mastery === 'slow',

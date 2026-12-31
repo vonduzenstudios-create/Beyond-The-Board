@@ -587,6 +587,117 @@ describe('equipment between encounters', () => {
     expect(owner(t).canEquip).toBeUndefined();
     t.rejected(t.player('guest', equip(t, mail.instanceId, false)), 'not-now');
   });
+  describe('a worn shield (#338)', () => {
+    const id = 'hero-2';
+    const archer = (sword: boolean) => ({
+      ...FIGHTER,
+      character: {
+        ...(FIGHTER['character'] as Record<string, unknown>),
+        equipment: [
+          { item: 'shield', equipped: true },
+          { item: 'shortbow' },
+          { item: 'arrows' },
+          ...(sword ? [{ item: 'longsword' }] : []),
+        ],
+      },
+    });
+    const start = (t: Table) => startFight(t, { 'hero-1': 1, [id]: 20 });
+    const bow = (t: Table) =>
+      t.player('guest', {
+        type: 'CombatAttack',
+        payload: { characterId: id, targetId: 'rat-2', attackId: 'shortbow', ...turnOf(t, id) },
+      });
+    const options = (t: Table) =>
+      t.session.projectFor('guest').encounter!.attacks.map((a) => a.attackId);
+
+    it.each([true, false])(
+      'filters new attacks before spending an action or an arrow, sword %s',
+      (sword) => {
+        const t = table(1, content({ creatures: [archer(sword)] }));
+        start(t);
+        expect(options(t)).toEqual([sword ? 'longsword' : 'unarmed-strike']);
+        const before = t.state;
+        t.rejected(bow(t), 'unknown-target');
+        t.rejected(
+          t.player('guest', {
+            type: 'CombatAction',
+            payload: {
+              characterId: id,
+              action: 'ready',
+              detail: 'shortbow',
+              turnId: t.state.encounter!.turn!.turnId,
+            },
+          }),
+          'not-now',
+        );
+        expect(t.state).toEqual(before);
+        expect(ammunitionFor(t.session.world, t.state.creatures[id]!, 'shortbow')!.left).toBe(20);
+      },
+    );
+    it('restores the bow after stowing, including on replay', () => {
+      const bundle = content({ creatures: [archer(false)] });
+      const t = table(1, bundle);
+      const before = createSaveFile(t.session);
+      const change = t.ok(
+        t.player(
+          'guest',
+          equip(t, owner(t).gear!.find((g) => g.item === 'shield')!.instanceId, false),
+        ),
+      );
+      const restored = restoreSession(before, bundle);
+      if (!restored.ok) throw Error(restored.problems.join(', '));
+      for (const batch of change.batches) restored.session.replay(batch);
+      expect(restored.session.getState()).toEqual(t.state);
+      start(t);
+      expect(options(t)).toEqual(['shortbow']);
+      t.ok(bow(t));
+
+      // An older save could commit an attack with a shield equipped.
+      const legacy = JSON.parse(JSON.stringify(createSaveFile(t.session))) as {
+        state: { creatures: Record<string, { gear: { item: string; equipped: boolean }[] }> };
+      };
+      legacy.state.creatures[id]!.gear.find((g) => g.item === 'shield')!.equipped = true;
+      const pending = restoreSession(legacy, bundle);
+      if (!pending.ok) throw Error(pending.problems.join(', '));
+      const { session } = pending;
+      for (const input of [d20(16), { method: 'manual', dice: [{ sides: 6, value: 2 }] }]) {
+        const roll = session.getState().encounter!.roll!;
+        t.ok(
+          session.submit(
+            playerIssuer('guest'),
+            CommandSchema.parse({
+              type: 'RollCombat',
+              id: 'resolve-' + session.getState().lastSeq,
+              payload: { characterId: id, rollId: roll.rollId, input },
+            }),
+            t.now,
+          ),
+        );
+      }
+      expect(session.getState().creatures['rat-2']!.expended?.hitPointsLost).toBeGreaterThan(0);
+      expect(
+        ammunitionFor(session.world, session.getState().creatures[id]!, 'shortbow')!.left,
+      ).toBe(19);
+    });
+    it('uses an unarmed strike on an automated turn if the bow is blocked', () => {
+      const foe = { ...archer(false), id: 'rat' };
+      const t = table(1, content({ rat: foe }));
+      startFight(t);
+      t.ok(
+        t.player('host', {
+          type: 'EndTurn',
+          payload: { characterId: 'hero-1', turnId: t.state.encounter!.turn!.turnId },
+        }),
+      );
+      const attack = t.session
+        .getEventLog()
+        .find(
+          ({ event }) =>
+            event.type === 'AttackRolled' && event.payload.attackerId.startsWith('rat-'),
+        );
+      expect(attack?.event.payload).toMatchObject({ attackId: 'unarmed-strike' });
+    });
+  });
   it('distinguishes two shields and refuses a second worn copy', () => {
     const fighter = {
       ...FIGHTER,

@@ -596,6 +596,7 @@ export function characterWeaponAttacks(
   // Bonuses such as Archery's +2 with Ranged weapons (C3d).
   const contributions = templateBuild(template, catalog)?.contributions ?? [];
   const attacks: WeaponAttack[] = [];
+  const wearingShield = !!startingWornEquipment(template, catalog.items).shield;
   const penalties = (currentDefenses ?? characterDefenses(template, catalog))?.penalties ?? [];
   // A pack stands for its contents (ADR 0029): read the same expanded entries as carried weight.
   for (const entry of startingCarriedEntries(template, catalog.items) ?? []) {
@@ -611,7 +612,13 @@ export function characterWeaponAttacks(
       provenance: weapon.provenance,
       spec: weapon.weapon,
     };
-    const attack = weaponAttack(stats, ref, weaponProficient(proficiencies, ref), contributions);
+    const attack = weaponAttack(
+      stats,
+      ref,
+      weaponProficient(proficiencies, ref),
+      contributions,
+      wearingShield,
+    );
     attacks.push({
       ...attack,
       edges: [...attack.edges, ...armorTestEdges(penalties, attack.ability)],
