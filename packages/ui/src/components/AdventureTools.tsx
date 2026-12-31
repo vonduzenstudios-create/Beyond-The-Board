@@ -430,9 +430,10 @@ function SpellRow({
   const problem = spellProblem(spell, turn, level);
   const preview = combat.areaPreview.value;
   const area = preview?.spell === spell ? preview : undefined;
+  const landing = area?.landing;
   useEffect(
     () => () => {
-      if (spell.areas) combat.previewArea(spell);
+      if (spell.areas || spell.destinations) combat.previewArea(spell);
     },
     [spell, combat, open, problem],
   );
@@ -445,9 +446,7 @@ function SpellRow({
         ? 'perception'
         : spell.kind === 'command'
           ? 'halt'
-          : spell.kind === 'teleport'
-            ? ''
-            : 'piercing',
+          : 'piercing',
   );
   const choices =
     spell.id === 'blindness-deafness'
@@ -607,32 +606,52 @@ function SpellRow({
               <small>Choose a direction to preview the blast.</small>
             ))}
           {spell.destinations && (
-            <label>
-              Column, row · distance
-              <select
-                aria-label="Misty Step destination"
-                value={word}
-                onChange={(e) => setWord(e.currentTarget.value)}
-              >
-                <option value="">Pick a square</option>
-                {spell.destinations.map((d) => (
-                  <option value={d.col + ',' + d.row} key={d.col + ',' + d.row}>
-                    {d.col}, {d.row} · {d.feet} ft
-                  </option>
-                ))}
-              </select>
+            <>
+              <label>
+                Column, row · distance
+                <select
+                  aria-label="Misty Step destination"
+                  value={landing ? landing.col + ',' + landing.row : ''}
+                  onChange={(e) => {
+                    const key = e.currentTarget.value;
+                    combat.previewArea(
+                      spell,
+                      spell.destinations?.find((d) => d.col + ',' + d.row === key),
+                    );
+                  }}
+                >
+                  <option value="">Pick a square</option>
+                  {spell.destinations.map((d) => (
+                    <option value={d.col + ',' + d.row} key={d.col + ',' + d.row}>
+                      {d.col}, {d.row} · {d.feet} ft
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <small role="status">
+                {landing
+                  ? 'Misty Step landing · ' +
+                    landing.col +
+                    ', ' +
+                    landing.row +
+                    ' · ' +
+                    landing.feet +
+                    ' ft'
+                  : spell.destinations.length
+                    ? 'Choose a square to preview your landing.'
+                    : 'No available landing square.'}
+              </small>
               <button
                 type="button"
                 class="chip"
-                disabled={!spell.destinations.some((d) => d.col + ',' + d.row === word)}
+                disabled={!landing}
                 onClick={() => {
-                  const d = spell.destinations?.find((d) => d.col + ',' + d.row === word);
-                  if (d) cast(undefined, undefined, { col: d.col, row: d.row });
+                  if (landing) cast(undefined, undefined, { col: landing.col, row: landing.row });
                 }}
               >
                 Teleport
               </button>
-            </label>
+            </>
           )}
           {!!choices.length && (
             <select

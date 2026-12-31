@@ -1007,6 +1007,83 @@ it('routes aiming, unarmed actions and commands by name without guessing a targe
     { payload: { spellId: 'command', detail: 'halt', targetId: 'c2' } },
   ]);
 });
+function addTeleport(f: NonNullable<PlayerView['encounter']>) {
+  f.spells!.push({
+    ...f.spells![0]!,
+    id: 'misty-step',
+    name: 'Misty Step',
+    kind: 'teleport',
+    bonus: true,
+    level: 2,
+    slots: [2, 3],
+    destinations: [
+      { col: -2, row: 1, feet: 10 },
+      { col: 1, row: -5, feet: 25 },
+    ],
+  });
+}
+
+it('marks only the current projected landing and forgets it on a new view', async () => {
+  const ui = createUiState();
+  await mountFight(addTeleport, ui);
+  const sent: CommandInput[] = [];
+  const combat = createCombatModel({ ui, submit: (c) => sent.push(c) });
+  const view = ui.view.value!,
+    spell = view.encounter!.spells!.at(-1)!;
+  combat.previewArea(spell, { col: 1, row: -5 });
+  expect(combat.areaPreview.value).toMatchObject({
+    cells: [{ col: 1, row: -5 }],
+    targets: [],
+    allies: [],
+    landing: { feet: 25 },
+  });
+  combat.previewArea(spell, { col: 1, row: 5 });
+  expect(combat.areaPreview.value).toBeUndefined();
+  combat.previewArea(spell, { col: -2, row: 1 });
+  await act(() => {
+    ui.view.value = { ...view };
+  });
+  expect(combat.areaPreview.value).toBeUndefined();
+  expect(sent).toEqual([]);
+});
+
+it('previews Misty Step on signed squares before committing the same spell as chat', async () => {
+  const ui = createUiState();
+  const sent = await mountFight(addTeleport, ui);
+  await act(() => button('Spellbook').click());
+  await act(() => button('Misty Step').click());
+  const choose = async (value: string) =>
+    act(() => {
+      const field = root.querySelector<HTMLSelectElement>(
+        'select[aria-label="Misty Step destination"]',
+      )!;
+      field.value = value;
+      field.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+  expect(button('Teleport').disabled).toBe(true);
+  await choose('1,-5');
+  expect(root.textContent).toContain('Misty Step landing · 1, -5 · 25 ft');
+  await act(() => button('Misty Step').click());
+  await act(() => button('Misty Step').click());
+  expect(button('Teleport').disabled).toBe(true);
+  await choose('-2,1');
+  expect(root.textContent).toContain('Misty Step landing · -2, 1 · 10 ft');
+  expect(sent).toEqual([]);
+  await act(() => button('Teleport').click());
+  await draft('I cast Misty Step to -2, 1.');
+  await act(() => button('Cast').click());
+  expect(sent).toHaveLength(2);
+  expect(sent[0]).toEqual(sent[1]);
+  expect(sent[0]).toMatchObject({
+    payload: { action: 'cast', spellId: 'misty-step', level: 2, destination: { col: -2, row: 1 } },
+  });
+  const order = (line: string) => combatOrder(line, ui.view.value!);
+  expect(order('Use Misty Step to square 1,-5 at level 3')).toMatchObject({
+    command: { payload: { level: 3, destination: { col: 1, row: -5 } } },
+  });
+  expect(order('Cast Misty Step to 1, 5')?.command).toBeUndefined();
+  expect(order('Cast Misty Step to -2, 1 at level 4')?.command).toBeUndefined();
+});
 it('drops a preview when the projected turn or board changes without sending a command', async () => {
   const ui = createUiState();
   await mountFight((f) => {
