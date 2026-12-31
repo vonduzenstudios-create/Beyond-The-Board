@@ -41,7 +41,7 @@ it('chooses only nearby doors ahead of the eye', () => {
   expect(facingDoor(objects, { x: 0.76, z: 12, yaw: 0 })).toBeUndefined();
 });
 afterEach(() => vi.unstubAllGlobals());
-function table(combat = false, requestPointerLock?: () => Promise<void>) {
+function table(combat = false, requestPointerLock?: () => Promise<void>, takeStep = true) {
   const result = loadContent(roomsRawContent());
   if (!result.ok) throw new Error(result.problems.map((p) => p.message).join('\n'));
   const world = createWorld(result.bundle, 'test-rooms');
@@ -106,10 +106,15 @@ function table(combat = false, requestPointerLock?: () => Promise<void>) {
   });
   const cancelPress = vi.fn();
   vi.stubGlobal('window', target);
+  let hint!: HTMLDivElement;
   vi.stubGlobal('document', {
     addEventListener: vi.fn(),
     createElement: () => ({ style: {} }),
-    body: { append: () => {} },
+    body: {
+      append: (first: HTMLDivElement) => {
+        hint = first;
+      },
+    },
   });
   const setCreatureHidden = vi.fn();
   const scene = {
@@ -151,25 +156,28 @@ function table(combat = false, requestPointerLock?: () => Promise<void>) {
   };
   frames(1);
   const start = scene.camera.position.x;
-  hold();
-  frames(14);
-  expect(sent).toHaveLength(1);
-  expect(sent[0]).toMatchObject(
-    combat
-      ? {
-          type: 'MoveCharacter',
-          payload: { immediateOnly: true, destination: { col: 2, row: 2 } },
-        }
-      : {
-          type: 'StepCharacter',
-          payload: {
-            locationId: ui.view.value.location.id,
-            from: { x: 900, z: 1500 },
-            destination: { x: 1237, z: 1500, heading: 0 },
+  if (takeStep) {
+    hold();
+    frames(14);
+    expect(sent).toHaveLength(1);
+    expect(sent[0]).toMatchObject(
+      combat
+        ? {
+            type: 'MoveCharacter',
+            payload: { immediateOnly: true, destination: { col: 2, row: 2 } },
+          }
+        : {
+            type: 'StepCharacter',
+            payload: {
+              locationId: ui.view.value.location.id,
+              from: { x: 900, z: 1500 },
+              destination: { x: 1237, z: 1500, heading: 0 },
+            },
           },
-        },
-  );
+    );
+  }
   return {
+    hint,
     client,
     content: result.bundle,
     aim,
@@ -399,6 +407,84 @@ it('discards delayed loads on location changes, discovery and reconnect', () => 
     requests.begin({ ...a, you: { ...a.you, characterIds: ['someone-else'] } }, 'changed-token')
       ?.crossing,
   ).toBe(false);
+});
+
+it.each([1, 2, 3])(
+  'stops at difficult ground before submitting an unaffordable step at cost factor %i',
+  (factor) => {
+    const t = table(true, undefined, false);
+    const view = t.ui.view.value!;
+    const turn = view.encounter!.turn!;
+    turn.movementLeftFeet = 5 * factor;
+    turn.movementCostFactor = factor;
+    t.ui.view.value = {
+      ...view,
+      seq: view.seq + 1,
+      location: { ...view.location, map: { ...view.location.map, difficultTerrain: [[2, 2]] } },
+    };
+    t.hold();
+    t.frames(20);
+    const edge = t.scene.camera.position.x;
+    expect(edge).toBeGreaterThan(t.start);
+    expect(edge).toBeLessThan(1200 * METERS_PER_UNIT);
+    expect(t.hint.textContent).toContain(`needs ${5 * factor + 5} ft · ${5 * factor} ft left`);
+    t.frames(20);
+    expect(t.scene.camera.position.x).toBeCloseTo(edge);
+    expect(t.sent).toHaveLength(0);
+
+    t.ui.view.value!.encounter!.turn!.movementLeftFeet += 5;
+    t.frames(2);
+    expect(t.sent).toHaveLength(1);
+    expect(t.sent[0]).toMatchObject({
+      type: 'MoveCharacter',
+      payload: { destination: { col: 2, row: 2 }, turnId: 10 },
+    });
+    expect(t.hint.textContent).toContain('WASD');
+  },
+);
+
+it('keeps the eye still with no movement and requires fresh input after a roll', () => {
+  const t = table(true, undefined, false);
+  const encounter = t.ui.view.value!.encounter!;
+  const turn = encounter.turn!;
+  turn.movementLeftFeet = 0;
+  t.hold();
+  t.frames(13);
+  expect(t.scene.camera.position.x).toBeCloseTo(t.start);
+  expect(t.hint.textContent).toContain('0 ft left');
+  turn.movementLeftFeet = 5;
+  encounter.roll = {
+    rollId: 1,
+    kind: 'attack',
+    creatureId: 'hero-1',
+    yours: true,
+    deadlineAt: null,
+    request: { purpose: 'attack', terms: [{ count: 1, sides: 20 }], modifiers: [] },
+  };
+  t.hold();
+  t.frames(13);
+  expect(t.hint.textContent).toContain('Waiting for a roll');
+  encounter.roll = null;
+  t.frames(13);
+  expect(t.sent).toHaveLength(0);
+  expect(t.scene.camera.position.x).toBeCloseTo(t.start);
+  t.hold();
+  t.frames(13);
+  expect(t.sent).toHaveLength(1);
+});
+
+it('keeps arrow look when crawling is too expensive', () => {
+  const t = table(true, undefined, false);
+  const turn = t.ui.view.value!.encounter!.turn!;
+  turn.prone = true;
+  turn.movementLeftFeet = 5;
+  const start = t.scene.camera.quaternion.clone();
+  t.target.dispatchEvent(Object.assign(new Event('keydown'), { key: 'ArrowLeft' }));
+  t.hold();
+  t.frames(12);
+  expect(start.angleTo(t.scene.camera.quaternion)).toBeGreaterThan(0.1);
+  expect(t.hint.textContent).toContain('needs 10 ft');
+  expect(t.sent).toHaveLength(0);
 });
 
 it('binds a walk step to its turn and drops the prediction on turn change', () => {

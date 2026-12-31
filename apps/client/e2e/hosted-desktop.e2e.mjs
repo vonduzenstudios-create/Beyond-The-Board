@@ -97,12 +97,21 @@ async function exercise(browser, base) {
   await tracker.getByRole('button', { name: 'Heal', exact: true }).click();
   await tracker.getByText(original, { exact: true }).first().waitFor();
   assert.equal((await hp.innerText()).trim(), original);
+  await summary.click();
+  await page.keyboard.press('f');
+  const walking = page.locator('.walk-hint');
+  await walking.waitFor({ state: 'visible' });
+  assert.match(await walking.innerText(), /WASD to walk/);
+  await page.locator('.walk-sight').waitFor({ state: 'visible' });
+  await page.keyboard.press('f');
+  await walking.waitFor({ state: 'hidden' });
+  await page.locator('.walk-sight').waitFor({ state: 'hidden' });
   assert.deepEqual(errors, []);
   console.info(
     'Desktop controls verified',
     pages ? 'Pages' : 'candidate',
     expected,
-    '5 temporary HP, 7 damage, 2 healed',
+    '5 temporary HP, 7 damage, 2 healed, first person and back',
   );
 }
 

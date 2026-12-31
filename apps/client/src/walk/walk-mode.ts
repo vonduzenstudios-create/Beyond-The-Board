@@ -1,9 +1,11 @@
-import { footprintCells } from '@btb/rules';
+import { footprintCells, GRID_STEP_COST_FEET } from '@btb/rules';
 import { METERS_PER_CELL, METERS_PER_UNIT, type Position } from '@btb/core';
 import type { CreatureView, PlayerView } from '@btb/protocol';
 import { fitStandingPoint, type TabletopScene, type WorldPresentation } from '@btb/rendering';
 import {
   anchorCellAt,
+  cellsEqual,
+  combatStepCost,
   footprintAt,
   gridMapFromView,
   type GridCell,
@@ -19,6 +21,10 @@ import { stairDestination } from './stair-step';
 const LOOK_RADIANS_PER_PIXEL = 0.00356;
 /** Seconds a move may stay unanswered before the eye goes back to where the character stands. */
 const MOVE_TIMEOUT = 2.5;
+
+function stepHint(cost: number, left: number): string {
+  return `This step needs ${cost} ft · ${left} ft left · Look with the arrow keys · F returns to table`;
+}
 
 const KEYS: Record<string, 'forward' | 'back' | 'left' | 'right'> = {
   w: 'forward',
@@ -408,7 +414,30 @@ export class WalkMode {
       fitStandingPoint(this.walker, scene.board.walkFixtures);
     }
     this.accepted = confirmed;
+    // Never carry a held key across a roll or an exhausted turn. Looking stays available.
+    const locked =
+      view.encounter &&
+      (!turn?.yours ||
+        turn.creatureId !== character.entityId ||
+        character.down ||
+        turn.paralyzed ||
+        turn.aimed ||
+        turn.speedFeet === 0 ||
+        !!view.encounter.roll);
+    const factor = turn?.movementCostFactor ?? (turn?.prone ? 2 : 1);
+    const minimum = GRID_STEP_COST_FEET * factor;
+    const tooShort = turn && turn.movementLeftFeet < minimum;
+    let hint = this.walkHint;
+    if (locked || tooShort) {
+      this.held.clear();
+      if (view.encounter?.roll) hint = 'Waiting for a roll. You can still look around.';
+      else if (turn?.creatureId !== character.entityId)
+        hint = 'Waiting for your turn. You can still look around.';
+      else if (locked) hint = 'You cannot move right now. You can still look around.';
+      else if (turn) hint = stepHint(minimum, turn.movementLeftFeet);
+    }
     if (this.returning) {
+      if (this.hint.textContent !== hint) this.hint.textContent = hint;
       const target = fitStandingPoint(
         new Vector3(confirmed.x * METERS_PER_UNIT, 0, confirmed.z * METERS_PER_UNIT),
         scene.board.walkFixtures,
@@ -429,6 +458,11 @@ export class WalkMode {
       run: this.run,
     };
     const moving = input.forward !== 0 || input.strafe !== 0;
+    const offset = (size - 1) / 2;
+    const anchor = (x: number, z: number) => ({
+      col: Math.floor(x / METERS_PER_CELL - offset),
+      row: Math.floor(z / METERS_PER_CELL - offset),
+    });
     if (moving && !this.pending) {
       const taken = new Set(
         view.creatures
@@ -446,18 +480,25 @@ export class WalkMode {
           dt,
           (cell) => taken.has(cell.col + ',' + cell.row),
           scene.board.walkFixtures,
+          turn
+            ? (x, z) => {
+                const next = anchor(x, z);
+                if (cellsEqual(next, standing)) return true;
+                const cost = combatStepCost(grid, next, size, factor);
+                if (cost <= turn.movementLeftFeet) return true;
+                hint = stepHint(cost, turn.movementLeftFeet);
+                return false;
+              }
+            : undefined,
         )
       ) {
         this.dirty = true;
       }
       if (this.dirty) this.elapsed += dt;
     }
+    if (this.hint.textContent !== hint) this.hint.textContent = hint;
     if (this.dirty && !this.pending) {
-      const offset = (size - 1) / 2;
-      const here = {
-        col: Math.floor(this.walker.x / METERS_PER_CELL - offset),
-        row: Math.floor(this.walker.z / METERS_PER_CELL - offset),
-      };
+      const here = anchor(this.walker.x, this.walker.z);
       const away = here.col !== standing.col || here.row !== standing.row;
       if (
         away &&

@@ -96,6 +96,7 @@ export class Walker {
     dt: number,
     blocked: (cell: GridCell) => boolean = () => false,
     fixtures: readonly WalkFixture[] = [],
+    allowPosition?: (x: number, z: number) => boolean,
   ): boolean {
     const length = Math.hypot(input.forward, input.strafe);
     if (!length || dt <= 0 || !Number.isFinite(dt)) return false;
@@ -126,6 +127,8 @@ export class Walker {
       if (!clear) break;
       const dest = metersToCell(next.x, next.z);
       if (!sameCell(start, dest) && (!canStep(map, start, dest) || blocked(dest))) break;
+      // Check the resolved point, so sliding along an obstacle never pays for the wall.
+      if (allowPosition && !allowPosition(next.x, next.z)) break;
       this.placeAt(next.x, next.z);
     }
     return Math.hypot(this.x - beforeX, this.z - beforeZ) > 1e-9;
