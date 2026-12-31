@@ -3225,7 +3225,7 @@ describe('hands while grappling (#384)', () => {
     const bundle = content({ creatures: [fighter] });
     const t = table(1, bundle);
     startFight(t, { 'hero-1': 1, [id]: 20 });
-    const payload = { characterId: id, ...turnOf(t, id) };
+    const payload = { characterId: id, turnId: t.state.encounter!.turn!.turnId };
     t.ok(
       t.player('guest', {
         type: 'MoveCharacter',
