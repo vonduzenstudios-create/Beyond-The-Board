@@ -337,7 +337,10 @@ export class BoardInteraction implements PointerIntentHandlers {
           c,
           footprintAt(c.position, footprintCells(c.size)),
           c.size,
-          !!c.down || incapacitated.has(c.entityId),
+          // A creature knocked out before initiative is not on the combat roster.
+          !!c.down ||
+            incapacitated.has(c.entityId) ||
+            (!!turn && c.effects?.includes('knocked-out')),
         ),
       ),
       !!turn?.halflingNimbleness,

@@ -262,11 +262,12 @@ it.each([
   },
 );
 it.each([
-  ['medium', true, 15],
-  ['tiny', false, 10],
+  ['medium', 'incapacitated', 15],
+  ['medium', 'knocked-out', 15],
+  ['tiny', 'standing', 10],
 ] as const)(
-  'previews the correct price passing a %s opponent (#379)',
-  (size, incapacitated, cost) => {
+  'previews the correct price passing a %s opponent, %s (#379)',
+  (size, condition, cost) => {
     vi.stubGlobal('window', new EventTarget());
     try {
       const { client, ui, session, send } = table(false);
@@ -288,12 +289,19 @@ it.each([
             controlledBy: null,
             faction: 'hostile' as const,
             size,
+            effects: condition === 'knocked-out' ? ['knocked-out' as const] : [],
             position: { ...hero.position, x: 1500, z: row * 600 + 300 },
           })),
         ],
         encounter: {
           turn,
-          combatants: [1, 2, 3].map((row) => ({ creatureId: 'guard-' + row, incapacitated })),
+          combatants:
+            condition === 'knocked-out'
+              ? []
+              : [1, 2, 3].map((row) => ({
+                  creatureId: 'guard-' + row,
+                  ...(condition === 'incapacitated' ? { incapacitated: true as const } : {}),
+                })),
         } as unknown as PlayerView['encounter'],
       };
       let pick: BoardPick = { kind: 'creature', entityId: hero.entityId, cell: { col: 1, row: 1 } };
