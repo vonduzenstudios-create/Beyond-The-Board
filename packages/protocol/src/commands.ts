@@ -371,6 +371,7 @@ export const CombatActionCommandSchema = command(
       'cancel-ready',
       'drop-concentration',
       'shield-auto',
+      'uncanny-auto',
       'aim',
       'second-wind',
       'action-surge',

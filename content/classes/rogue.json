@@ -165,11 +165,9 @@
     },
     {
       "name": "Uncanny Dodge",
-      "summary": "Reaction: halve the damage of an attack that hits you from an attacker you can see.",
-      "automation": {
-        "status": "unavailable",
-        "needs": ["reactions", "attacks", "damage"]
-      },
+      "summary": "Enable Uncanny Dodge during your turn to spend your Reaction on the first visible attack that hits you. Halve its damage, rounding down. Disable it to keep your Reaction.",
+      "automation": { "status": "applied" },
+      "grants": [{ "kind": "combat-feature", "feature": "uncanny-dodge" }],
       "level": 5
     }
   ]

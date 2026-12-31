@@ -393,7 +393,7 @@ export function effectsAtTurn(encounter: EncounterRecord, id: string, round: num
     const source = order.indexOf(effect.creatureId);
     if (source < 0) return false;
     if (
-      ['shield-auto', 'grapple', 'prone', 'hidden'].includes(effect.kind) ||
+      ['shield-auto', 'uncanny-auto', 'grapple', 'prone', 'hidden'].includes(effect.kind) ||
       (effect.source !== 'ray-of-sickness' &&
         !effect.duration &&
         ['blinded', 'deafened', 'paralyzed', 'poisoned'].includes(effect.kind))

@@ -513,7 +513,9 @@ export function encounterView(
         conditions: [
           ...(encounter.effects ?? [])
             .filter(
-              (e) => e.targetId === c.creatureId && !['reaction', 'shield-auto'].includes(e.kind),
+              (e) =>
+                e.targetId === c.creatureId &&
+                !['reaction', 'shield-auto', 'uncanny-auto'].includes(e.kind),
             )
             .filter(
               (e, i, all) =>
@@ -581,6 +583,9 @@ export function encounterView(
             hidden: !!effectOn(state, turn.creatureId, 'hidden'),
             ready: !!effectOn(state, turn.creatureId, 'ready'),
             shieldAuto: !!effectOn(state, turn.creatureId, 'shield-auto'),
+            ...(controls(turn.creatureId) && loadout?.uncannyDodge
+              ? { uncannyAuto: !!effectOn(state, turn.creatureId, 'uncanny-auto') }
+              : {}),
             grappling: encounter.effects?.some(
               (e) => e.kind === 'grapple' && e.creatureId === turn.creatureId,
             ),

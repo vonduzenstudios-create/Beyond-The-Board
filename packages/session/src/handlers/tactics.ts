@@ -36,6 +36,7 @@ export function tactics(
     steadyAim: boolean;
     cunningAction: boolean;
     shield: boolean;
+    uncannyDodge: boolean;
   },
 ) {
   const { characterId: id, action, detail } = p;
@@ -88,6 +89,20 @@ export function tactics(
     case 'disengage':
     case 'help':
       return;
+    case 'uncanny-auto':
+      if (!features.uncannyDodge) return invalid('You do not have Uncanny Dodge.');
+      return accept(
+        activity(
+          state,
+          id,
+          on('uncanny-auto')
+            ? 'stops automatic Uncanny Dodge'
+            : 'will use Uncanny Dodge on the first visible hit with a free Reaction',
+          on('uncanny-auto')
+            ? { remove: ['uncanny-auto'] }
+            : { effect: { ...self, kind: 'uncanny-auto' } },
+        ),
+      );
     case 'shield-auto':
       if (!features.shield) return invalid('Shield must be prepared.');
       return accept(

@@ -515,6 +515,17 @@ it('selects a higher slot explicitly and supports self healing', async () => {
     { payload: { level: 1, targetId: 'c0', spellId: 'healing-word' } },
   ]);
 });
+it.each([false, true])('sets the reaction from a Rogue turn (enabled %s)', async (enabled) => {
+  const sent = await mountFight((f) => {
+    f.turn!.uncannyAuto = enabled;
+  });
+  const toggle = button(enabled ? 'Disable Uncanny Dodge' : 'Enable Uncanny Dodge');
+  expect(toggle.getAttribute('aria-pressed')).toBe(String(enabled));
+  await act(() => toggle.click());
+  expect(sent).toMatchObject([
+    { type: 'CombatAction', payload: { characterId: 'c0', turnId: 45, action: 'uncanny-auto' } },
+  ]);
+});
 it('binds tactics to the current turn', async () => {
   const sent = await mountFight();
   await act(() => button('Dodge').click());

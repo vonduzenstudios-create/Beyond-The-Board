@@ -316,6 +316,8 @@ export const EncounterViewSchema = z.object({
       cunningAction: z.boolean().optional(),
       concentration: z.string().optional(),
       shieldAuto: z.boolean().optional(),
+      /** Present only for an eligible controller. */
+      uncannyAuto: z.boolean().optional(),
       grappling: z.boolean().optional(),
       speedFeet: z.number().int().nonnegative().optional(),
       paralyzed: z.boolean().optional(),
