@@ -171,7 +171,13 @@ describe('feature statuses that matter at the table', () => {
     expect(status('demo-fighter', 'Extra Attack')?.needs).toEqual([]);
     expect(status('demo-rogue', 'Sneak Attack')?.status).toBe('applied');
     expect(status('demo-cleric', 'Divine Order: Thaumaturge')?.label).toBe('In play');
-    expect(status('demo-wizard', 'Darkvision')?.label).toBe('GM rules on it');
+    expect(status('demo-wizard', 'Darkvision')?.label).toBe('Calculated');
+    for (const suffix of ['', '-3']) {
+      expect(sheetOf('demo-fighter' + suffix).details?.darkvision?.total).toBe(120);
+      expect(sheetOf('demo-wizard' + suffix).details?.darkvision?.total).toBe(60);
+      expect(sheetOf('demo-rogue' + suffix).details?.darkvision).toBeUndefined();
+      expect(sheetOf('demo-cleric' + suffix).details?.darkvision).toBeUndefined();
+    }
     expect(status('demo-wizard', 'Scholar')?.label).toBe('In play');
     expect(status('demo-wizard', 'Memorize Spell')?.label).toBe('In play');
     expect(status('demo-wizard', 'Arcane Recovery')?.label).toBe('In play');

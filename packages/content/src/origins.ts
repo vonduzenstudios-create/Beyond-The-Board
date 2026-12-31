@@ -112,6 +112,11 @@ export const GrantSchema = z.discriminatedUnion('kind', [
     kind: z.literal('carrying-size'),
     steps: z.literal(1),
   }),
+  /** A fixed range. A lineage may extend it without adding two ranges together. */
+  z.strictObject({
+    kind: z.literal('darkvision'),
+    feet: z.number().int().positive().multipleOf(5).max(600),
+  }),
   /** The Speed becomes this many feet (Wood Elf, C3b). */
   z.strictObject({
     kind: z.literal('speed'),

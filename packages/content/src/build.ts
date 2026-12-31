@@ -185,6 +185,8 @@ export interface CharacterBuild {
    * Athlete's Advantage, Second-Story Work's Climb Speed.
    */
   readonly contributions: readonly Contribution[];
+  /** Farthest granted Darkvision range in feet, with the source that sets it. */
+  readonly darkvision?: RollModifier;
   /**
    * The species (C3b) with the traits that apply at the character's level, and the Speed it
    * gives; absent for a character without one.
@@ -807,6 +809,10 @@ class Builder {
       case 'carrying-size':
         this.contributions.push({ target: 'carrying-size', steps: grant.steps, label, provenance });
         return;
+      case 'darkvision':
+        if (!this.darkvision || grant.feet > this.darkvision.value)
+          this.darkvision = { value: grant.feet, label, provenance };
+        return;
       case 'speed':
         this.speed = { feet: grant.feet, label, provenance };
         return;
@@ -916,6 +922,7 @@ class Builder {
     }
   }
 
+  darkvision: RollModifier | undefined;
   speed: { feet: number; label: string; provenance: Provenance } | undefined;
 }
 
@@ -1139,6 +1146,7 @@ export function characterBuild(
     coverage: builder.coverage,
     feats: builder.feats,
     contributions: builder.contributions,
+    ...(builder.darkvision ? { darkvision: builder.darkvision } : {}),
     species,
     spellcasting,
     problems,

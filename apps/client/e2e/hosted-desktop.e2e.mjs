@@ -67,7 +67,11 @@ async function exercise(browser, base) {
   const button = (name) => page.getByRole('button', { name }).first();
   await button(/Enter the hall/i).click({ timeout: 90_000 });
   await page.keyboard.press('Escape');
-  await button(/^Play as/i).click({ timeout: 90_000 });
+  await page
+    .getByRole('option', { name: /Nora Flintmantle/ })
+    .first()
+    .click({ timeout: 90_000 });
+  await button(/^Play as Nora/i).click({ timeout: 90_000 });
   await button(/^Play with Aldric/i).click();
   await page.locator('.play').waitFor({ timeout: 100_000 });
   const skip = page.locator('.subtitles__close');
@@ -77,6 +81,12 @@ async function exercise(browser, base) {
     .filter({ hasText: 'Character sheet' })
     .first();
   await summary.click();
+  const senses = page
+    .locator('.play__drawer .sheet__vitals > div')
+    .filter({ has: page.getByText('Darkvision', { exact: true }) })
+    .first();
+  await senses.waitFor({ state: 'visible' });
+  assert.equal((await senses.locator('dd').innerText()).trim(), '120 ft');
   const features = page
     .locator('.play__drawer .sheet__section')
     .filter({ has: page.getByText('Features and traits', { exact: true }) })
@@ -123,7 +133,7 @@ async function exercise(browser, base) {
     'Desktop controls verified',
     pages ? 'Pages' : 'candidate',
     expected,
-    '5 temporary HP, 7 damage, 2 healed, first person and back, active class feature',
+    '5 temporary HP, 7 damage, 2 healed, first person and back, active class feature, Darkvision 120 ft',
   );
 }
 

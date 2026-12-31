@@ -19,7 +19,8 @@
       "options": [
         {
           "id": "drow",
-          "name": "Drow"
+          "name": "Drow",
+          "grants": [{ "kind": "darkvision", "feet": 120 }]
         },
         {
           "id": "high-elf",
@@ -53,9 +54,8 @@
     {
       "name": "Darkvision",
       "summary": "Darkvision with a range of 60 feet (120 feet for a Drow).",
-      "automation": {
-        "status": "described"
-      }
+      "automation": { "status": "calculated" },
+      "grants": [{ "kind": "darkvision", "feet": 60 }]
     },
     {
       "name": "Elven Lineage",
