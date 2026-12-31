@@ -3276,6 +3276,12 @@ describe('SRD combat actions', () => {
       .projectFor('host')
       .encounter!.spells!.find((s) => s.id === 'thunderwave')!;
     expect(spell.areas!.find((a) => a.direction === 'north')!.targets).toContain('hero-2');
+    // This ally was down before initiative and already passed the first save.
+    expect(t.state.creatures['hero-2']?.survival).toEqual({
+      status: 'dying',
+      successes: 1,
+      failures: 0,
+    });
     t.ok(
       t.player('host', {
         type: 'CombatAction',
@@ -3292,7 +3298,7 @@ describe('SRD combat actions', () => {
     rollPending(t, manual(8, 2, 2));
     expect(t.state.creatures['hero-2']?.survival).toEqual({
       status: 'dying',
-      successes: 0,
+      successes: 1,
       failures: 1,
     });
   });
