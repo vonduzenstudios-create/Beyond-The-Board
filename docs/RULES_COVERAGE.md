@@ -281,8 +281,11 @@ Pact Magic grants slots at a single level. At level five there are two
 level-three slots. A completed Short or Long Rest restores them. Cancelling
 the rest keeps them spent. Ordinary spell slots keep their own recovery.
 
-Magical Cunning has a Long Rest counter. The rite, Eldritch Invocations
-and Dark One’s Blessing remain unavailable. No new selectable character.
+Magical Cunning (#348, p. 72) works once per Long Rest at level two or
+higher. Between fights and rests the controller confirms the one-minute
+rite. The host restores spent Pact Magic slots up to half the maximum,
+rounded up. Eldritch Invocations and Dark One’s Blessing remain unavailable.
+No new selectable character.
 
 ## Barbarian build mechanics (#283)
 

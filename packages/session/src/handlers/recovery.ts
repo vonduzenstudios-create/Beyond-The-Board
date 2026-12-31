@@ -85,6 +85,28 @@ export const recover: CommandDefinition<'Recover'> = {
       return accept(event);
     }
     if (p.slots) return reject('out-of-bounds', 'Choose spell slots only for Arcane Recovery.');
+    if (action === 'cunning') {
+      const rite = info.cunning;
+      if (!rite?.count || rite.unavailable)
+        return deny(rite?.unavailable ?? 'Use Magical Cunning between rests.');
+      if (die !== undefined || manual !== undefined)
+        return reject('out-of-bounds', 'Magical Cunning does not use Hit Dice.');
+      const key = { kind: 'spell-slot' as const, level: rite.level };
+      const restored = withExpended(
+        actor.expended,
+        key,
+        expendedOf(actor.expended, key) - rite.count,
+      );
+      out.expended = withExpended(restored, { kind: 'uses', resourceId: 'magical-cunning' }, 1);
+      out.label =
+        'completes Magical Cunning · 1 minute · restores ' +
+        rite.count +
+        ' level ' +
+        rite.level +
+        ' Pact Magic ' +
+        (rite.count === 1 ? 'slot' : 'slots');
+      return accept(event);
+    }
     if (action === 'begin') {
       if (actor.resting || info.short) return deny('Finish or cancel the current rest first.');
       out.label = 'begins a Short Rest · one uninterrupted hour';

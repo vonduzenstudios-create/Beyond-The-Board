@@ -66,6 +66,32 @@ export function campFor(world: SessionWorld, actor: CreatureRecord): Camp | unde
     if (budget && budget > 0 && budget <= 10)
       camp.recovery.arcane = arcaneOptions(world, actor, budget);
   }
+  // SRD 5.2.1 p. 72. Only the active Pact Magic level can benefit.
+  if (
+    camp.recovery &&
+    !actor.resting &&
+    !actor.shortRest &&
+    build?.spellFeatures.has('magical-cunning') &&
+    build.resources.some((r) => r.resource.id === 'magical-cunning')
+  ) {
+    const slots = build.spellcasting.find((source) => source.pactMagic)?.slots;
+    const index = slots?.findIndex((limit) => limit > 0) ?? -1;
+    if (slots && index >= 0) {
+      const level = index + 1;
+      const spent = expendedOf(actor.expended, { kind: 'spell-slot', level });
+      const used = expendedOf(actor.expended, { kind: 'uses', resourceId: 'magical-cunning' });
+      const count = used ? 0 : Math.min(spent, Math.ceil(slots[index]! / 2));
+      camp.recovery.cunning = {
+        level,
+        count,
+        ...(used
+          ? { unavailable: 'Finish a Long Rest to use Magical Cunning again.' }
+          : !spent
+            ? { unavailable: 'All Pact Magic slots are available.' }
+            : {}),
+      };
+    }
+  }
   const caster = build?.spellFeatures.has('spellcasting')
     ? build.spellcasting.find((s) => s.slots.length && (s.key === 'cleric' || s.key === 'wizard'))
     : undefined;

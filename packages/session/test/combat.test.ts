@@ -7708,6 +7708,96 @@ describe('casting between fights', () => {
       payload: { characterId: id, seq: t.state.lastSeq, action, ...extra },
     });
   }
+  describe('Magical Cunning (#348)', () => {
+    function setupRite(level = 5) {
+      const bundle = content({ creatures: [warlockData(level)] });
+      const t = table(1, bundle);
+      const use = (extra: Partial<CommandOf<'Recover'>['payload']> = {}, who = 'host') =>
+        t.player(who, {
+          type: 'Recover',
+          payload: { characterId: id, action: 'cunning', seq: t.state.lastSeq, ...extra },
+        });
+      const info = () =>
+        PlayerViewSchema.parse(t.session.projectFor('host')).camps!.find(
+          (c) => c.characterId === id,
+        )!.recovery?.cunning;
+      const spend = (expended: number) =>
+        t.ok(
+          t.player('host', {
+            type: 'CorrectCharacterResource',
+            payload: {
+              characterId: id,
+              resource: { kind: 'spell-slot', level: Math.ceil(level / 2) },
+              expended,
+            },
+          }),
+        );
+      return { t, bundle, use, info, spend };
+    }
+    it.each([
+      [2, 1],
+      [5, 2],
+    ] as const)(
+      'restores only one Pact Magic slot at level %i and resets on a Long Rest',
+      (level, spent) => {
+        const { t, bundle, use, info, spend } = setupRite(level);
+        const slot = Math.ceil(level / 2);
+        expect(info()).toMatchObject({ count: 0, level: slot });
+        t.rejected(use(), 'not-now');
+        const seq = t.state.lastSeq;
+        spend(spent);
+        expect(info()).toEqual({ count: 1, level: slot });
+        t.rejected(use({ seq }), 'not-now');
+        t.rejected(use({}, 'guest'), 'not-authorized');
+        t.rejected(use({ slots: [slot] }), 'out-of-bounds');
+        t.rejected(use({ die: 8 }), 'out-of-bounds');
+        const before = t.state;
+        const batch = t.ok(use());
+        const actor = () => t.state.creatures[id]!;
+        expect(actor().expended?.spellSlots[String(slot)] ?? 0).toBe(spent - 1);
+        expect(actor().expended?.uses['magical-cunning']).toBe(1);
+        expect(info()?.unavailable).toContain('Long Rest');
+        expect(
+          batch.batches
+            .flatMap((b) => b.events)
+            .map((r) => r.event)
+            .reduce(applyEvent, before),
+        ).toEqual(t.state);
+        const restored = restoreSession(
+          JSON.parse(JSON.stringify(createSaveFile(t.session))),
+          bundle,
+        );
+        expect(restored.ok && restored.session.getState()).toEqual(t.state);
+        t.rejected(use(), 'not-now');
+        t.ok(use({ action: 'begin' }));
+        t.ok(use({ action: 'finish' }));
+        t.ok(use({ action: 'done' }));
+        expect(info()?.unavailable).toContain('Long Rest');
+        t.ok(rest(t, 'begin'));
+        t.ok(rest(t, 'finish'));
+        spend(1);
+        t.ok(use());
+        expect(actor().expended?.spellSlots).toEqual({});
+      },
+    );
+    it('requires the feature and a free table between rests', () => {
+      const first = setupRite(1);
+      first.spend(1);
+      expect(first.info()).toBeUndefined();
+      first.t.rejected(first.use(), 'not-now');
+      const { t, use, info, spend } = setupRite();
+      spend(2);
+      t.ok(use({ action: 'begin' }));
+      expect(info()).toBeUndefined();
+      t.rejected(use(), 'not-now');
+      t.ok(use({ action: 'cancel' }));
+      t.ok(rest(t, 'begin'));
+      t.rejected(use(), 'not-now');
+      t.ok(rest(t, 'cancel'));
+      startFight(t);
+      t.rejected(use(), 'not-now');
+    });
+  });
   describe('Arcane Recovery (#312)', () => {
     function spent(which = 'wizard-with-book') {
       const { t, bundle } = setup(which);
