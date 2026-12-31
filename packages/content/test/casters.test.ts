@@ -30,8 +30,10 @@ import {
   criminalRogueData,
   originFiles,
   warlockData,
+  bardData,
   rangerData,
 } from './fixtures';
+import bardDefinition from './bard.json';
 import rangerDefinition from './ranger.json';
 
 /**
@@ -107,6 +109,88 @@ describe('Ranger and Hunter (#366, SRD 5.2.1 pp. 57–61)', () => {
         }).success,
       ).toBe(false);
     }
+  });
+});
+describe('Bard and College of Lore (#371, SRD 5.2.1 pp. 31–35)', () => {
+  it.each([
+    [1, [2], 4, 2, 12],
+    [2, [3], 5, 2, 12],
+    [3, [4, 2], 6, 2, 12],
+    [4, [4, 3], 7, 3, 13],
+    [5, [4, 3, 2], 9, 3, 14],
+  ] as const)(
+    'derives the spells, Inspiration and training at level %i',
+    (level, slots, prepared, uses, dc) => {
+      const bundle = bundleOf(bardData(level));
+      const actor = bundle.creatures.get('hero')!;
+      const build = characterBuild(actor, bundle)!;
+      expect(build.problems).toEqual([]);
+      expect(build.coverage).toEqual([]);
+      expect([...build.tools.keys()].sort()).toEqual(['dice-set', 'drum', 'flute', 'viol']);
+      expect([...build.expertise.keys()].sort()).toEqual(
+        level >= 2 ? ['history', 'performance'] : [],
+      );
+      expect(build.skills.size).toBe(level >= 3 ? 9 : 6);
+      expect(build.skills.has('deception')).toBe(level >= 3);
+      const caster = build.spellcasting.find((spell) => spell.key === 'bard')!;
+      expect(caster.numbers).toMatchObject({
+        ability: 'charisma',
+        saveDc: { total: dc },
+        attackBonus: { total: dc - 8 },
+      });
+      expect(caster.prepared).toHaveLength(prepared);
+      expect(caster.cantrips).toHaveLength(level >= 4 ? 3 : 2);
+      expect(characterResourceLimits(actor, bundle)).toMatchObject({
+        spellSlots: slots,
+        uses: [{ id: 'bardic-inspiration', uses }],
+      });
+      expect(build.resources[0]).toMatchObject({
+        uses,
+        amount: level >= 5 ? 8 : 6,
+        resource: { recovery: { shortRest: level >= 5 ? 'all' : 'none', longRest: 'all' } },
+      });
+    },
+  );
+  it('grants at least one use even with a negative modifier', () => {
+    const bundle = bundleOf({
+      ...bardData(1),
+      abilities: {
+        strength: 15,
+        dexterity: 14,
+        constitution: 13,
+        intelligence: 12,
+        wisdom: 10,
+        charisma: 8,
+      },
+    });
+    expect(characterResourceLimits(bundle.creatures.get('hero')!, bundle)!.uses[0]!.uses).toBe(1);
+  });
+  it('rejects bad training, wrong spell lists, early Expertise and invalid recovery upgrades', () => {
+    for (const instruments of [
+      ['flute', 'drum'],
+      ['lute', 'lute', 'drum'],
+      ['flute', 'drum', 'gaming-set'],
+      ['musical-instrument', 'flute', 'horn'],
+    ]) {
+      expect(problemsOf(bardData(1, { 'bard.instruments': instruments }))).not.toEqual([]);
+    }
+    expect(problemsOf(bardData(2, { 'bard.expertise': ['history', 'deception'] }))).not.toEqual([]);
+    expect(
+      problemsOf(bardData(3, { 'bard.subclass.skills': ['insight', 'insight', 'deception'] })),
+    ).not.toEqual([]);
+    expect(problemsOf(bardData(1, { 'bard.cantrips': ['light', 'fire-bolt'] }))).not.toEqual([]);
+    expect(
+      problemsOf(
+        bardData(1, { 'bard.prepared': ['hold-person', 'bane', 'charm-person', 'cure-wounds'] }),
+      ),
+    ).not.toEqual([]);
+    for (const shortRestAllFrom of [1, 6])
+      expect(
+        ClassDefinitionSchema.safeParse({
+          ...bardDefinition,
+          resources: [{ ...bardDefinition.resources[0], shortRestAllFrom }],
+        }).success,
+      ).toBe(false);
   });
 });
 describe('Pact Magic (#341, SRD 5.2.1 pp. 70–76)', () => {
