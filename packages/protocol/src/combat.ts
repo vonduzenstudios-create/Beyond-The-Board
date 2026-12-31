@@ -77,6 +77,7 @@ export const CombatSpellSchema = z.object({
   bonus: z.boolean(),
   healing: z.boolean(),
   summary: z.string(),
+  halfCoverTargets: z.array(ContentIdSchema).optional(),
   targets: z.array(ContentIdSchema).optional(),
 });
 export type CombatSpell = z.infer<typeof CombatSpellSchema>;
@@ -186,6 +187,8 @@ export const AttackOptionSchema = z.object({
   targetIssues: z
     .array(z.object({ targetId: ContentIdSchema, reason: z.enum(['blocked', 'distance']) }))
     .optional(),
+  /** Visible targets with Half Cover. No intervening creature IDs or Armor Classes. */
+  halfCoverTargets: z.array(ContentIdSchema).optional(),
   sneak: z.object({ dice: z.number().int(), targets: z.array(ContentIdSchema) }).optional(),
   afterAim: z.array(ContentIdSchema).optional(),
   nick: z.boolean().optional(),

@@ -32,7 +32,8 @@ import { waveAreas } from '../src/combat-choices';
 import { combatAction } from '../src/handlers/combat';
 import { companionFor } from '../src/handlers/familiar';
 import { playerIssuer } from '../src';
-import { attackEdges, findAttack, continueCombat, reachProblem } from '../src/combat';
+import { attackEdges, findAttack, continueCombat, reachProblem, rangedCover } from '../src/combat';
+import { currentMap } from '../src/knowledge';
 import chainMail from '../../../content/items/chain-mail.json';
 import championData from '../../../content/subclasses/champion.json';
 import shieldItem from '../../../content/items/shield.json';
@@ -1367,6 +1368,106 @@ describe('turns, movement and attacks', () => {
     );
     expect(t.state.encounter!.roll!.request.terms).toEqual([{ count: 1, sides: 20 }]);
   });
+});
+
+describe('Half Cover from a visible combatant (#302)', () => {
+  function shot(two = false, large = false) {
+    const adventure = arena();
+    const placements = adventure['placements'] as { cell: number[] }[];
+    placements[0]!.cell = [2, 1];
+    if (two) placements[3]!.cell = [3, 1];
+    if (large) {
+      placements[0]!.cell = [3, 1];
+      placements[3]!.cell = [1, 2];
+      placements[2]!.cell = [4, 1];
+    }
+    const t = table(
+      1,
+      content({
+        adventure,
+        rat: {
+          ...RAT,
+          ...(large ? { size: 'large' } : {}),
+          combat: { ...(RAT['combat'] as Record<string, unknown>), initiative: -10 },
+        },
+      }),
+    );
+    startFight(t, { 'hero-1': 1, 'hero-2': 20 });
+    return t;
+  }
+  const bow = (t: Table) =>
+    PlayerViewSchema.parse(t.session.projectFor('guest')).encounter!.attacks.find(
+      (a) => a.attackId === 'shortbow',
+    )!;
+  function fire(t: Table, die: number) {
+    t.ok(
+      t.player('guest', {
+        type: 'CombatAttack',
+        payload: {
+          characterId: 'hero-2',
+          turnId: t.state.encounter!.turn!.turnId,
+          attackId: 'shortbow',
+          targetId: 'rat-1',
+        },
+      }),
+    );
+    rollPending(t, d20(die));
+    return t.session
+      .eventsFor('guest', 0)
+      .find((e) => e.type === 'AttackRolled' && e.payload.attackerId === 'hero-2')!;
+  }
+  it('allows a covered shot, moves the AC threshold, and never reveals the enemy AC', () => {
+    const t = shot();
+    expect(bow(t).halfCoverTargets).toContain('rat-1');
+    expect(bow(t).targetIssues).toBeUndefined();
+    expect(t.session.projectFor('host').encounter!.attacks).toEqual([]);
+    const attack = fire(t, 8); // 8 + 4 equals the base AC of 12.
+    expect(attack.payload).toMatchObject({ hit: false, halfCover: true });
+    expect(attack.payload).not.toHaveProperty('armorClass');
+    expect(t.session.projectFor('host').transcript.at(-1)?.item).toMatchObject({
+      kind: 'attack',
+      halfCover: true,
+      hit: false,
+    });
+    expect(fire(shot(true), 10).payload).toMatchObject({ hit: true, halfCover: true }); // 14. Cover never stacks.
+  });
+  it('rechecks the shot after a step, and considers another open target square', () => {
+    const t = shot();
+    t.ok(
+      t.player('guest', {
+        type: 'MoveCharacter',
+        payload: {
+          characterId: 'hero-2',
+          turnId: t.state.encounter!.turn!.turnId,
+          destination: { col: 1, row: 2 },
+        },
+      }),
+    );
+    expect(bow(t).halfCoverTargets ?? []).not.toContain('rat-1');
+    const attack = fire(t, 8);
+    expect(attack.payload).toMatchObject({ hit: true });
+    expect(attack.payload).not.toHaveProperty('halfCover');
+    expect(bow(shot(false, true)).halfCoverTargets ?? []).not.toContain('rat-1');
+  });
+  it.each(['hidden', 'prone'] as const)(
+    'does not expose a %s intervening combatant as cover',
+    (kind) => {
+      const t = shot();
+      const state = SessionStateSchema.parse(t.state);
+      const world = t.session.world;
+      const archer = state.creatures['hero-2']!,
+        target = state.creatures['rat-1']!;
+      state.encounter!.effects = [{ kind, creatureId: 'hero-1', targetId: 'hero-1', round: 1 }];
+      expect(
+        rangedCover(
+          world,
+          state,
+          archer,
+          currentMap(world, state, archer.locationId),
+        )(target, findAttack(world, archer, 'shortbow')!),
+      ).toBe(false);
+    },
+  );
 });
 
 describe('Initiative contributions (#278)', () => {
@@ -4236,6 +4337,7 @@ describe('SRD combat actions', () => {
     seed = 1,
     water = false,
     rat: Record<string, unknown> = RAT,
+    adventure = arena(),
   ) {
     const caster = {
       ...which,
@@ -4247,6 +4349,7 @@ describe('SRD combat actions', () => {
     };
     const bundle = content({
       creatures: [caster],
+      adventure,
       rat: water ? { ...rat, creatureType: 'undead' } : rat,
     });
     const t = table(seed, bundle);
@@ -5100,6 +5203,29 @@ describe('SRD combat actions', () => {
     expect(t.state.encounter?.turn?.actionUsed).toBe(true);
     expect(t.state.creatures['hero-1']?.expended?.spellSlots).toEqual({ '1': 1 });
   });
+  it('includes a creature in the line of a ranged spell attack in the same AC rule', () => {
+    const adventure = arena();
+    const placements = adventure['placements'] as { cell: number[] }[];
+    placements[0]!.cell = [1, 1];
+    placements[1]!.cell = [2, 1];
+    const rat = {
+      ...RAT,
+      combat: { ...(RAT['combat'] as Record<string, unknown>), initiative: -10 },
+    };
+    const { t, cast } = magic(cleric, false, 1, false, rat, adventure);
+    const options = t.session.projectFor('host').encounter!.spells!;
+    expect(options.find((s) => s.id === 'guiding-bolt')?.halfCoverTargets).toContain('rat-1');
+    expect(options.find((s) => s.id === 'sacred-flame')?.halfCoverTargets).toBeUndefined();
+    t.ok(cast('guiding-bolt'));
+    const bonus = t.state.encounter!.roll!.request.modifiers.reduce((n, m) => n + m.value, 0);
+    rollPending(t, d20(12 - bonus));
+    const hit = t.session
+      .eventsFor('host', 0)
+      .find((e) => e.type === 'AttackRolled' && e.payload.attackerId === 'hero-1');
+    expect(hit?.payload).toMatchObject({ hit: false, halfCover: true });
+    expect(hit?.payload).not.toHaveProperty('armorClass');
+  });
+
   it('uses the same damage defenses for a spell attack while charging its slot', () => {
     const rat = {
       ...RAT,

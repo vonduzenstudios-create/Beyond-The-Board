@@ -503,7 +503,9 @@ function ActionEntry({
                 ? ' · No ammo'
                 : target.blockedPath
                   ? ' · Blocked'
-                  : target.problem && ' · Out of reach'}
+                  : target.problem
+                    ? ' · Out of reach'
+                    : target.cover}
             </button>
           ))}
         </div>

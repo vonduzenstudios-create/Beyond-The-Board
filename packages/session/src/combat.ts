@@ -37,6 +37,7 @@ import {
   skillModifiers,
   footprintCells,
   GRID_STEP_COST_FEET,
+  HALF_COVER_BONUS,
   initiativeRequest,
   manualDiceProblem,
   resolveRoll,
@@ -651,6 +652,7 @@ export function clearLine(
   from: GridCell,
   to: GridCell,
   stairs?: readonly { via: string }[],
+  crossed?: (cell: GridCell) => void,
 ): boolean {
   const dx = to.col - from.col,
     dy = to.row - from.row;
@@ -663,6 +665,7 @@ export function clearLine(
     if (diff >= 0) y++;
     const next = { col: from.col + x * Math.sign(dx), row: from.row + y * Math.sign(dy) };
     if (!canStep(map, current, next)) return false;
+    if (next.col !== to.col || next.row !== to.row) crossed?.(next);
     // A stair connector represents a floor change. It can be seen,
     // but is not a flat corridor with a view through to the next floor.
     if (
@@ -674,6 +677,69 @@ export function clearLine(
     current = next;
   }
   return true;
+}
+
+/** Build once per attacking creature and snapshot. Use the party-visible,
+ * upright combatants only so a concealed bystander cannot change a hint.
+ * The board convention is a center line through an occupied cell (ADR 0035).
+ * Check alternate footprint pairs in the attack's actual range band. */
+export function rangedCover(
+  world: SessionWorld,
+  state: SessionState,
+  attacker: CreatureRecord,
+  map: GridMap,
+) {
+  let cached: Map<string, string> | undefined;
+  const key = (cell: GridCell) => cell.col + ',' + cell.row;
+  const from = cellsOf(world, attacker);
+  function collect() {
+    const occupied = new Map<string, string>();
+    for (const entry of state.encounter?.combatants ?? []) {
+      const id = entry.creatureId;
+      const other = state.creatures[id];
+      if (
+        !other ||
+        id === attacker.entityId ||
+        other.locationId !== attacker.locationId ||
+        entry.fled ||
+        involvesUnseenFoe(world, state, id) ||
+        effectOn(state, id, 'hidden') ||
+        effectOn(state, id, 'prone') ||
+        !isConscious(world, other)
+      )
+        continue;
+      for (const cell of cellsOf(world, other)) occupied.set(key(cell), id);
+    }
+    return occupied;
+  }
+  return (target: CreatureRecord, attack: CombatAttack): boolean => {
+    if (attack.type !== 'ranged' || !attack.range || attacker.locationId !== target.locationId)
+      return false;
+    const occupied = (cached ??= collect());
+    if (!occupied.size) return false;
+    let normalCovered = false,
+      longCovered = false,
+      longClear = false;
+    for (const end of cellsOf(world, target))
+      for (const start of from) {
+        const feet = distanceFeet([start], [end]);
+        if (feet > attack.range.long) continue;
+        let blocked = false;
+        if (
+          !clearLine(map, start, end, undefined, (cell) => {
+            const id = occupied.get(key(cell));
+            if (id && id !== target.entityId) blocked = true;
+          })
+        )
+          continue;
+        if (feet <= attack.range.normal) {
+          if (!blocked) return false;
+          normalCovered = true;
+        } else if (blocked) longCovered = true;
+        else longClear = true;
+      }
+    return normalCovered || (longCovered && !longClear);
+  };
 }
 
 /** Count distance and cover along the same pair of squares. A large creature
@@ -1243,7 +1309,15 @@ function attackResultEvents(
     : findAttack(world, attacker, roll.attackId!)!;
   const events: PendingEvent[] = [];
   if (!target) return events;
-  let ac = armorClassOf(world, state, target);
+  const halfCover =
+    attack.type === 'ranged' &&
+    rangedCover(
+      world,
+      state,
+      attacker,
+      currentMap(world, state, attacker.locationId),
+    )(target, attack);
+  let ac = armorClassOf(world, state, target) + (halfCover ? HALF_COVER_BONUS : 0);
   const source = {
     spell: !!roll.spell,
     improvedCritical:
@@ -1340,6 +1414,7 @@ function attackResultEvents(
       modifiers: roll.request.modifiers.map((m) => ({ label: m.label, value: m.value })),
       edge: edgeOf(roll.request.edges ?? []),
       ...(sideOfCombatant(state, target.entityId) === 'party' ? { armorClass: ac } : {}),
+      ...(halfCover ? { halfCover: true as const } : {}),
       hit,
       critical,
       ...(seen.unseen ? { unseen: true as const } : {}),

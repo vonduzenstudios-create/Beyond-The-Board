@@ -6,6 +6,7 @@ import type { PlayModel } from '../view-models/play';
 import {
   reachHint,
   weaponBlocked,
+  coverText,
   type CombatModel,
   type CombatantRow,
 } from '../view-models/combat';
@@ -277,6 +278,10 @@ export function CombatPanel({
               (order?.choices && !choice) || (attack && attack.payload.targetId !== row.creatureId);
             const problem = weapon && reachHint(weapon, row.feet, row.creatureId);
             const blocked = weapon && weaponBlocked(weapon, row.creatureId);
+            const cover =
+              weapon && !problem && canAttack && row.side === 'foes'
+                ? coverText(weapon, row.creatureId)
+                : '';
             return (
               <li
                 key={row.creatureId}
@@ -307,6 +312,7 @@ export function CombatPanel({
                       : HEALTH[row.health]}
                   {row.hitPoints?.temporary && ` + ${row.hitPoints.temporary} temp`}
                   {row.feet !== undefined && row.status === 'fighting' && ' · ' + row.feet + ' ft'}
+                  {cover && <strong>{cover}</strong>}
                   {canAttack && weapon?.sneak?.targets.includes(row.creatureId) && (
                     <strong class="combat__sneak"> · Sneak Attack +{weapon.sneak.dice}d6</strong>
                   )}
@@ -355,7 +361,7 @@ export function CombatPanel({
                             ? ' · Blocked'
                             : problem
                               ? ' · Out of reach'
-                              : '')
+                              : cover)
                       }
                       onClick={() => play.attackFoe(row.creatureId)}
                     >

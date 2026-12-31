@@ -184,6 +184,25 @@ limit and a blocked path. The session still validates each submitted attack agai
 the current authoritative state. This does not implement partial cover or modify
 free-form declarations.
 
+## Half Cover from intervening combatants (#302)
+
+The [SRD, p. 15](https://media.dndbeyond.com/compendium-images/srd/5.2/SRD_CC_v5.2.1.pdf#page=15) grants a single +2 to Armor Class
+for Half Cover. For ranged weapon and ranged spell attack rolls, apply that
+bonus before deciding if Shield can prevent a hit. The event and log disclose
+the benefit without exposing a foe's AC. Weapon and ranged spell attack options indicate which visible
+targets have cover. They remain valid targets.
+
+The following board convention is an implementation decision. Use the same
+center line and wall checks as reach. A visible upright combatant between the
+attacker and target covers the shot. Omit creatures that are hidden, unseen,
+prone, fled, knocked out or down. An open alternative in the same range band
+avoids cover. Prefer normal range whenever available so a long shot cannot
+supply a clear line to a normal attack. A blocked or out-of-range line never
+counts. The preview uses the party map and the server resolves the current
+shot against the actual map. No intervening creature identifiers travel with
+the hint. This increment covers ranged attack rolls. Fixed terrain heights,
+melee reach, three-quarters cover and bonuses to Dexterity saves remain separate.
+
 ## Consequences
 
 - One fight per encounter, one encounter at a time; a module opts in per fight.

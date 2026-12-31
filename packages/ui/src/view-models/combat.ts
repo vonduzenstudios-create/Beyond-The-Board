@@ -15,7 +15,7 @@ import type {
 import { campOrder, extendedOrder } from './extended';
 import { computed, signal, type ReadonlySignal } from '@preact/signals-core';
 import { TERMS, UNITS_PER_CELL } from '@btb/core';
-import { SkillSchema, skillName, footprintCells } from '@btb/rules';
+import { SkillSchema, skillName, footprintCells, HALF_COVER_BONUS } from '@btb/rules';
 import type { UiState } from './ui-state';
 
 /**
@@ -34,6 +34,7 @@ export interface TargetChoice {
   readonly feet: number | undefined;
   readonly problem: string | undefined;
   readonly blockedPath?: boolean;
+  readonly cover?: string;
   readonly emptyWeapon?: boolean;
   readonly command: Extract<CommandInput, { type: 'CombatAttack' | 'CombatAction' }>;
 }
@@ -76,6 +77,11 @@ function separation(actor: CreatureView | undefined, target: CreatureView | unde
       Math.abs(cell(actor.position.z) - cell(target.position.z)),
     )
   );
+}
+
+export const HALF_COVER_TEXT = 'Half Cover (+' + HALF_COVER_BONUS + ' AC)';
+export function coverText(weapon: Pick<AttackOption, 'halfCoverTargets'>, id: string) {
+  return weapon.halfCoverTargets?.includes(id) ? ' · ' + HALF_COVER_TEXT : '';
 }
 
 export function weaponBlocked(weapon: AttackOption, id: string) {
@@ -501,6 +507,7 @@ function actionOrder(
         name: target.name,
         slot: i + 1,
         feet,
+        ...(spell ? { cover: coverText(spell, target.entityId) } : {}),
         problem:
           !spell && turn.blockedAdjacentTargets?.includes(target.entityId)
             ? 'No clear path within reach.'
@@ -757,6 +764,9 @@ export function combatOrder(
     slot: number,
     feet,
     blockedPath: weaponBlocked(choice, creature.entityId),
+    ...(coverText(choice, creature.entityId)
+      ? { cover: coverText(choice, creature.entityId) }
+      : {}),
     emptyWeapon: choice.ammunition?.left === 0,
     problem:
       reachHint(choice, feet, creature.entityId) ??
@@ -845,7 +855,8 @@ export function combatLogText(item: CombatItem, nameOf: (id: string) => string):
             : '';
       const result = item.critical ? 'a Critical Hit!' : item.hit ? 'a hit.' : 'a miss.';
       const ac = item.armorClass !== undefined ? ` against AC ${item.armorClass}` : '';
-      return `${nameOf(item.attackerId)} attacks ${nameOf(item.targetId)} with ${item.attackName}${edge}: ${diceText(item.dice)}${ac}, ${result}`;
+      const cover = item.halfCover ? ' · ' + HALF_COVER_TEXT : '';
+      return `${nameOf(item.attackerId)} attacks ${nameOf(item.targetId)} with ${item.attackName}${edge}: ${diceText(item.dice)}${ac}${cover}, ${result}`;
     }
     case 'combat-action':
       return (
