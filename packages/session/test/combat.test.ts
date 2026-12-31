@@ -37,6 +37,8 @@ import chainMail from '../../../content/items/chain-mail.json';
 import championData from '../../../content/subclasses/champion.json';
 import shieldItem from '../../../content/items/shield.json';
 import arrows from '../../../content/items/arrows.json';
+import staffFocus from '../../../content/items/arcane-focus-staff.json';
+import quarterstaff from '../../../content/items/quarterstaff.json';
 import bolts from '../../../content/items/bolts.json';
 import lightCrossbow from '../../../content/items/light-crossbow.json';
 import club from '../../../content/items/club.json';
@@ -300,6 +302,8 @@ function content(
     items: [
       chainMail,
       shieldItem,
+      staffFocus,
+      quarterstaff,
       arrows,
       bolts,
       lightCrossbow,
@@ -1581,9 +1585,15 @@ describe('Extra Attack (#285)', () => {
       character: {
         ...base,
         classes: [{ class: 'fighter', level }],
-        equipment: ['shortsword', 'dagger', 'shortbow', 'arrows', 'light-crossbow', 'bolts'].map(
-          (item) => ({ item }),
-        ),
+        equipment: [
+          'shortsword',
+          'dagger',
+          'shortbow',
+          'arrows',
+          'light-crossbow',
+          'bolts',
+          'arcane-focus-staff',
+        ].map((item) => ({ item })),
         choices: {
           ...base.choices,
           'fighter.weapon-mastery': ['shortsword', 'dagger', 'shortbow'],
@@ -1641,6 +1651,59 @@ describe('Extra Attack (#285)', () => {
     t.ok(strike('unarmed-strike', 'rat-2'));
     miss();
     expect(view().turn?.extraAttacks).toBeUndefined();
+    t.rejected(strike('shortsword'), 'not-your-turn');
+  });
+
+  it('restores the remaining maneuver after a strike with a focus used as a quarterstaff', () => {
+    const { t, bundle, strike, miss, move, view } = ready();
+    t.ok(move());
+    t.ok(strike('quarterstaff'));
+    miss();
+    expect(view().turn?.extraAttacks).toBe(1);
+    const restored = restoreSession(createSaveFile(t.session), bundle);
+    expect(restored.ok && restored.session.getState().encounter?.turn?.extraAttacks).toEqual([
+      'quarterstaff',
+    ]);
+  });
+
+  it.each(['grapple', 'trip', 'shove'] as const)(
+    'can use %s first, then change targets for the second strike',
+    (action) => {
+      const { t, turn, move, strike, miss, view } = ready();
+      const contest = () =>
+        t.player('guest', {
+          type: 'CombatAction',
+          payload: { ...turn, action, targetId: 'rat-1' },
+        });
+      t.rejected(contest(), 'unreachable');
+      expect(view().turn?.actionUsed).toBe(false);
+      t.ok(move());
+      t.ok(contest());
+      expect(view().turn).toMatchObject({ actionUsed: true, extraAttacks: 1 });
+      t.ok(strike('shortsword', 'rat-2'));
+      miss();
+      t.rejected(contest(), 'not-now');
+    },
+  );
+  it('can trade a follow-up for an unarmed option but not for Help or Hide', () => {
+    const { t, turn, move, strike, miss, view, surge } = ready();
+    const act = (action: 'hide' | 'help' | 'grapple', targetId?: string) =>
+      t.player('guest', {
+        type: 'CombatAction',
+        payload: { ...turn, action, targetId },
+      });
+    t.ok(strike('shortbow'));
+    miss();
+    t.rejected(act('grapple', 'rat-1'), 'unreachable');
+    t.ok(move());
+    t.rejected(act('hide'), 'not-now');
+    t.rejected(act('help', 'rat-1'), 'not-your-turn');
+    expect(view().turn?.extraAttacks).toBe(1);
+    t.ok(surge());
+    t.ok(act('grapple', 'rat-1'));
+    expect(view().turn?.extraAttacks).toBeUndefined();
+    expect(view().turn?.actionUsed).toBe(false);
+    t.ok(t.player('guest', { type: 'CombatDash', payload: turn }));
     t.rejected(strike('shortsword'), 'not-your-turn');
   });
 

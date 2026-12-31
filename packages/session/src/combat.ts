@@ -988,6 +988,30 @@ export function extraAttackIndex(
   return openings.findIndex((first) => !loading || first !== attackId);
 }
 
+/** When Extra Attack applies, spend a compatible follow-up before opening
+ * another Attack action. Without an allowance the caller checks ordinary action cost. */
+export function extraAttackCost(
+  world: SessionWorld,
+  state: SessionState,
+  actor: CreatureRecord,
+  attackId: string,
+) {
+  const turn = state.encounter?.turn;
+  if (
+    turn?.creatureId !== actor.entityId ||
+    !characterBuild(requireTemplate(world, actor.templateId), world.content)?.combatFeatures.has(
+      'extra-attack',
+    )
+  )
+    return;
+  const openings = turn.extraAttacks ?? [];
+  const index = extraAttackIndex(world, openings, attackId);
+  if (index >= 0)
+    return { actionUsed: turn.actionUsed, extraAttacks: openings.filter((_, i) => i !== index) };
+  if (!turn.actionUsed) return { actionUsed: true, extraAttacks: [...openings, attackId] };
+  return;
+}
+
 /** A different copy also qualifies. Nick spends this extra attack without a Bonus Action. */
 export function lightAttack(
   world: SessionWorld,

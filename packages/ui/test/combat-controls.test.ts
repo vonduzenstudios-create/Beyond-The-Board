@@ -148,6 +148,30 @@ function button(name: string) {
   return match;
 }
 
+it('offers follow-up maneuvers at the same reach as a punch, without reopening other actions', async () => {
+  const ui = createUiState();
+  const sent = await mountFight((fight) => {
+    fight.turn!.actionUsed = true;
+    fight.turn!.extraAttacks = 1;
+    fight.attacks[0]!.extraAttack = true;
+  }, ui);
+  const choices = [...root.querySelectorAll('button')].filter(
+    (b) => b.textContent.trim() === 'Grapple',
+  );
+  expect(choices.map((b) => b.disabled)).toEqual([false, true]);
+  expect(root.textContent).toContain('More attacks');
+  expect(root.textContent).not.toContain('Hide behind cover');
+  const view = ui.view.value!;
+  expect(combatOrder('I grapple the wolf 2', view)?.command).toMatchObject({
+    payload: { action: 'grapple', targetId: 'c1' },
+  });
+  expect(combatOrder('I distract the wolf 2', view)?.command).toBeUndefined();
+  await act(() => choices[0]!.click());
+  expect(sent).toMatchObject([
+    { type: 'CombatAction', payload: { action: 'grapple', targetId: 'c1', turnId: 45 } },
+  ]);
+});
+
 it('keeps only legal Extra Attack weapons selectable after spending the action', async () => {
   const sent = await mountFight((fight) => {
     fight.turn!.actionUsed = true;
