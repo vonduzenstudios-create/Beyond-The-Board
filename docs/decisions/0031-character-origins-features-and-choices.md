@@ -258,7 +258,14 @@ Cleric and Wizard Spellcasting, Disciple of Life and Potent Cantrip apply to
 spells on a Long Rest. Typed `spell-feature` grants select class preparation
 and the two subclass effects independently of their display names. The sheet distinguishes maximum uses from the current
 balance in the tracker. Completing a rest recovers eligible resources. Other
-features, including Arcane Recovery and Preserve Life, retain their own status.
+features, including Preserve Life, retain their own status.
+
+Arcane Recovery (#312) uses the existing class budget, resource counter and
+Short Rest window. The controller chooses a displayed combination of expended
+slots. One RecoveryChanged event records the resulting resource balances and
+a readable action. A player may also decline. This extends the Recover action
+and its event vocabulary, so hosts and clients use protocol 33 together. Older
+saves use the same resource records.
 
 ## Consequences
 

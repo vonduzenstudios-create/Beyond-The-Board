@@ -60,11 +60,9 @@
     },
     {
       "name": "Arcane Recovery",
-      "summary": "Once per Long Rest, after a Short Rest, recover slots of combined level up to half your Wizard level (round up), none 6+.",
-      "automation": {
-        "status": "unavailable",
-        "needs": ["spellcasting", "rests", "resources"]
-      },
+      "summary": "Study your spellbook after a Short Rest to recover spent slots of levels 1 to 5. Their combined level can reach half your Wizard level, rounded up. Once per Long Rest.",
+      "automation": { "status": "applied" },
+      "grants": [{ "kind": "spell-feature", "feature": "arcane-recovery" }],
       "level": 1
     },
     {

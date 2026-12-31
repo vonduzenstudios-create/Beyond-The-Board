@@ -19,7 +19,7 @@ export function RecoveryPanel({
   combat: CombatModel;
   seq: number;
 }) {
-  const { dice, short, constitution, missing, exhaustion } = camp.recovery!;
+  const { dice, short, constitution, missing, exhaustion, arcane } = camp.recovery!;
   const [manual, enter] = useState('');
   const base = { characterId: camp.characterId, seq };
   function change(action: 'begin' | 'finish' | 'cancel' | 'done') {
@@ -60,6 +60,34 @@ export function RecoveryPanel({
       )}
       {short === 'spending' && (
         <>
+          {arcane && (
+            <section aria-label="Arcane Recovery">
+              <strong>Arcane Recovery</strong>
+              {arcane.unavailable ? (
+                <p>{arcane.unavailable}</p>
+              ) : (
+                <>
+                  <p>
+                    Study your spellbook and choose one combination of spent slots. Combined level
+                    up to {arcane.budget}. Once per Long Rest.
+                  </p>
+                  <div class="play__chips">
+                    {arcane.options.map((slots) => (
+                      <button
+                        key={slots.join('-')}
+                        type="button"
+                        class="chip"
+                        onClick={() => combat.recover({ ...base, action: 'arcane', slots })}
+                      >
+                        Restore {slots.map((n) => 'level ' + n).join(' + ')}
+                      </button>
+                    ))}
+                  </div>
+                  <p>Finish recovery to skip this choice and keep the use.</p>
+                </>
+              )}
+            </section>
+          )}
           {canRoll ? (
             <>
               <p>
@@ -111,7 +139,7 @@ export function RecoveryPanel({
             <p>{missing ? 'No Hit Dice left.' : 'No healing needed.'}</p>
           )}
           <button type="button" class="chip" onClick={() => change('done')}>
-            Done with Hit Dice
+            {arcane ? 'Done with Hit Dice · Finish recovery' : 'Done with Hit Dice'}
           </button>
         </>
       )}

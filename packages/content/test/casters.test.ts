@@ -422,7 +422,7 @@ describe('Wizard and Evoker (C3e)', () => {
       'Skill Proficiencies@1:applied',
       'Spellcasting@1:applied',
       'Ritual Adept@1:unavailable',
-      'Arcane Recovery@1:unavailable',
+      'Arcane Recovery@1:applied',
       'Scholar@2:applied',
       'Wizard Subclass@3:applied',
       'Evocation Savant@3:calculated',

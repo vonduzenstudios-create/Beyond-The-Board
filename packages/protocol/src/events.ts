@@ -629,7 +629,7 @@ export const RecoveryChangedEventSchema = event(
   z.object({
     characterId: ContentIdSchema,
     label: z.string(),
-    action: z.enum(['begin', 'finish', 'cancel', 'spend', 'done', 'exhaustion']),
+    action: z.enum(['begin', 'finish', 'cancel', 'spend', 'done', 'exhaustion', 'arcane']),
     die: z.number().int().positive().optional(),
     roll: z.number().int().positive().optional(),
     expended: ExpendedResourcesSchema.optional(),
