@@ -244,6 +244,10 @@
     ]
   },
   "lower": {
+    "difficultTerrain": [
+      [8, 17],
+      [8, 18]
+    ],
     "regions": {
       "D": {
         "id": "yard-ascent",
