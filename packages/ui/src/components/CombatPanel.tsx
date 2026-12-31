@@ -130,6 +130,8 @@ export function CombatPanel({
   }
   const yourTurn = combat.yourTurn.value;
   const turn = encounter.turn;
+  const outOfTouch = (r: { feet: number | undefined; creatureId: string }) =>
+    (r.feet ?? 0) > 5 || !!turn?.blockedAdjacentTargets?.includes(r.creatureId);
   const route = play.route.value;
   const order = route.kind === 'combat' ? route : undefined;
   const attack = order?.command?.type === 'CombatAttack' ? order.command : undefined;
@@ -448,29 +450,24 @@ export function CombatPanel({
                       )}
                     </div>
                     <small>
-                      Unarmed strikes and knockouts need a target within 5 ft. Grapple needs a free
-                      hand.
+                      Unarmed strikes require a clear path within 5 ft. Knockouts use the melee
+                      weapon’s reach. Grapple needs a free hand.
                     </small>
                     {combat.rows.value.map(
                       (r, i) =>
                         r.side === 'foes' &&
                         r.status === 'fighting' && (
-                          <fieldset
-                            key={r.creatureId}
-                            disabled={
-                              (r.feet ?? 0) > 5 ||
-                              turn.blockedAdjacentTargets?.includes(r.creatureId)
-                            }
-                            class="play__chips"
-                          >
+                          <fieldset key={r.creatureId} class="play__chips">
                             <legend>
                               {r.name} · {i + 1}{' '}
                               {r.feet !== undefined ? ' · ' + r.feet + ' ft' : ''}
-                              {turn.blockedAdjacentTargets?.includes(r.creatureId) && ' · Blocked'}
+                              {turn.blockedAdjacentTargets?.includes(r.creatureId) &&
+                                ' · Unarmed blocked'}
                             </legend>
                             <button
                               type="button"
                               class="chip"
+                              disabled={outOfTouch(r)}
                               onClick={() => combat.attack(r.creatureId, 'unarmed-strike')}
                             >
                               Punch
@@ -478,6 +475,7 @@ export function CombatPanel({
                             <button
                               type="button"
                               class="chip"
+                              disabled={outOfTouch(r)}
                               onClick={() => tactic('shove', false, r.creatureId)}
                             >
                               Shove
@@ -485,6 +483,7 @@ export function CombatPanel({
                             <button
                               type="button"
                               class="chip"
+                              disabled={outOfTouch(r)}
                               onClick={() => tactic('trip', false, r.creatureId)}
                             >
                               Trip
@@ -492,6 +491,7 @@ export function CombatPanel({
                             <button
                               type="button"
                               class="chip"
+                              disabled={outOfTouch(r)}
                               onClick={() => tactic('grapple', false, r.creatureId)}
                             >
                               Grapple
@@ -523,10 +523,7 @@ export function CombatPanel({
                               type="button"
                               class="chip"
                               key={r.creatureId}
-                              disabled={
-                                (r.feet ?? 0) > 5 ||
-                                turn.blockedAdjacentTargets?.includes(r.creatureId)
-                              }
+                              disabled={outOfTouch(r)}
                               onClick={() => tactic('help', false, r.creatureId)}
                             >
                               {r.name} · {i + 1}
