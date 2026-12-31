@@ -4,6 +4,7 @@ import { ammunitionFor, recoverable } from '../src/ammunition';
 import { classFiles, creatureData, originFiles, rawContent } from '@btb/content/testing';
 import { CommandSchema, PlayerViewSchema, type RollInput } from '@btb/protocol';
 import { describe, expect, it } from 'vitest';
+import { initiativeRequest } from '@btb/rules';
 import {
   checkInvariants,
   combatLoadout,
@@ -729,7 +730,15 @@ function rollPending(t: Table, input: RollInput = { method: 'virtual' }) {
 function startFight(t: Table, initiative: Record<string, number> = { 'hero-1': 20, 'hero-2': 1 }) {
   t.ok(t.player('host', { type: 'StartEncounter', payload: { characterId: 'hero-1' } }));
   while (t.state.encounter?.roll?.kind === 'initiative') {
-    rollPending(t, d20(initiative[t.state.encounter.roll.creatureId] ?? 10));
+    const roll = t.state.encounter.roll;
+    const value = initiative[roll.creatureId] ?? 10;
+    rollPending(t, {
+      method: 'manual',
+      dice: Array.from({ length: roll.request.terms[0]!.count }, () => ({
+        sides: 20 as const,
+        value,
+      })),
+    });
   }
 }
 
@@ -1325,6 +1334,98 @@ describe('turns, movement and attacks', () => {
       }),
     );
     expect(t.state.encounter!.roll!.request.terms).toEqual([{ count: 1, sides: 20 }]);
+  });
+});
+
+describe('Initiative contributions (#278)', () => {
+  const start = { type: 'StartEncounter', payload: { characterId: 'hero-1' } } as const;
+  const pair: RollInput = {
+    method: 'manual',
+    dice: [
+      { sides: 20, value: 4 },
+      { sides: 20, value: 18 },
+    ],
+  };
+  function champion() {
+    const base = (FIGHTER as { character: { choices: object } }).character;
+    const fighter = {
+      ...FIGHTER,
+      character: {
+        ...base,
+        classes: [{ class: 'fighter', level: 3 }],
+        choices: { ...base.choices, 'fighter.subclass': 'champion' },
+      },
+    };
+    const bundle = content({ creatures: [fighter] });
+    const t = table(1, bundle);
+    t.ok(t.player('host', start));
+    rollPending(t, d20(20));
+    return { t, bundle };
+  }
+  function caster() {
+    const hero = {
+      ...wizard,
+      id: 'hero',
+      character: { ...wizard.character, equipment: [{ item: 'club' }, { item: 'chain-mail' }] },
+    };
+    const t = table(1, content({ creatures: [hero] }));
+    const mail = t.session
+      .projectFor('host')
+      .creatures.find((c) => c.entityId === 'hero-1')!
+      .gear!.find((g) => g.item === 'chain-mail')!;
+    t.ok(
+      t.player('host', {
+        type: 'EquipItem',
+        payload: {
+          seq: t.state.lastSeq,
+          characterId: 'hero-1',
+          item: { kind: 'item', instanceId: mail.instanceId },
+          equipped: true,
+        },
+      }),
+    );
+    t.ok(t.player('host', start));
+    return t;
+  }
+  it('gives the Champion two dice and keeps the higher die through a saved roll', () => {
+    const { t, bundle } = champion();
+    const roll = t.state.encounter!.roll!;
+    expect(roll.creatureId).toBe('hero-2');
+    expect(roll.request.terms).toEqual([
+      { count: 2, sides: 20, keep: { which: 'highest', count: 1 } },
+    ]);
+    expect(roll.request.edges?.map((e) => e.label)).toEqual(['Remarkable Athlete (Initiative)']);
+    t.rejected(
+      t.player('guest', {
+        type: 'RollCombat',
+        payload: { characterId: 'hero-2', rollId: roll.rollId, input: d20(18) },
+      }),
+      'invalid-dice-entry',
+    );
+    const save = restoreSession(JSON.parse(JSON.stringify(createSaveFile(t.session))), bundle);
+    if (!save.ok) throw Error(save.problems.join(', '));
+    const result = rollPending(t, pair);
+    const score = t.state.encounter!.combatants.find((c) => c.creatureId === 'hero-2')!.initiative;
+    expect(score).toBe(18 + roll.request.modifiers.reduce((n, m) => n + m.value, 0));
+    for (const batch of result.batches) save.session.replay(batch);
+    expect(save.session.getState()).toEqual(t.state);
+  });
+  it('uses the worn untrained armor for Dexterity but never applies its Stealth penalty to Initiative', () => {
+    const t = caster();
+    const r = t.state.encounter!.roll!.request;
+    expect(r.edges?.map((e) => e.effect)).toEqual(['disadvantage']);
+    expect(r.terms[0]?.keep?.which).toBe('lowest');
+    const positive = champion().t.state.encounter!.roll!.request.edges!;
+    const both = initiativeRequest(r.modifiers, [...positive, ...r.edges!]);
+    expect(both.edges).toHaveLength(2);
+    expect(both.terms).toEqual([{ count: 1, sides: 20 }]);
+    rollPending(t, pair);
+    expect(t.state.encounter!.combatants.find((c) => c.creatureId === 'hero-1')!.initiative).toBe(
+      4 + r.modifiers.reduce((n, m) => n + m.value, 0),
+    );
+    const ordinary = t.state.encounter!.roll!.request;
+    expect(ordinary.edges ?? []).toHaveLength(0);
+    expect(ordinary.terms).toEqual([{ count: 1, sides: 20 }]);
   });
 });
 

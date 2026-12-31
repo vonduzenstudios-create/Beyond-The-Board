@@ -485,7 +485,7 @@ describe('class and subclass features at level 5', () => {
     const features = statusOf('demo-fighter');
     expect(features.get('Fighting Style')).toBe('applied');
     expect(features.get('Remarkable Athlete')).toBe('applied');
-    expect(features.get('Remarkable Athlete (Initiative)')).toBe('calculated');
+    expect(features.get('Remarkable Athlete (Initiative)')).toBe('applied');
     expect(features.get('Extra Attack')).toBe('unavailable');
     expect(features.get('Improved Critical')).toBe('applied');
     expect(

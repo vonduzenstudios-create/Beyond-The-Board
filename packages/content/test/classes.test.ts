@@ -5,6 +5,7 @@ import {
   characterDefenses,
   characterHitPoints,
   characterInitiative,
+  combatProfile,
   characterWeaponAttacks,
   ClassDefinitionSchema,
   creatureStatistics,
@@ -202,7 +203,7 @@ describe('Fighter and Champion (C3d)', () => {
       'Fighter Subclass@3:applied',
       'Improved Critical@3:applied',
       'Remarkable Athlete@3:applied',
-      'Remarkable Athlete (Initiative)@3:calculated',
+      'Remarkable Athlete (Initiative)@3:applied',
       'Remarkable Athlete (after a Critical Hit)@3:unavailable',
       'Ability Score Improvement@4:applied',
       'Weapon Mastery@4:unavailable',
@@ -287,7 +288,10 @@ describe('Fighter and Champion (C3d)', () => {
     const advantages = characterBuild(champion, bundle)!.contributions.filter(
       (c) => c.target === 'advantage',
     );
-    // Strength (Athletics) is applied by check resolution (C3h); Initiative stays calculated.
+    // Only the Initiative contribution belongs to this roll, even in trained heavy armor.
+    expect(combatProfile(champion, bundle)?.initiativeEdges).toEqual([
+      { effect: 'advantage', label: 'Remarkable Athlete (Initiative)', provenance: 'srd-5.2.1' },
+    ]);
     expect(advantages.map((c) => (c.target === 'advantage' ? [c.label, c.on] : undefined))).toEqual(
       [
         ['Remarkable Athlete', { roll: 'ability-check', ability: 'strength', skill: 'athletics' }],

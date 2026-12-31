@@ -38,7 +38,7 @@
       "name": "Remarkable Athlete (Initiative)",
       "summary": "Advantage on Initiative rolls.",
       "automation": {
-        "status": "calculated"
+        "status": "applied"
       },
       "grants": [
         {
