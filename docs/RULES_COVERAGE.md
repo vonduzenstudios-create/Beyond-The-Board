@@ -276,10 +276,21 @@ the currently worn armor. Heavy armor prevents it. Neither changes a species' ba
 
 A neutral Soldier Human fixture exercises the class choices, Berserker path, level
 breakpoints and Rage charges over both kinds of rest and save restoration.
-See `classes.test.ts` and `character-resources.test.ts`. Active Rage, Danger Sense,
+See `classes.test.ts` and `character-resources.test.ts`. Active Rage,
 Reckless Attack and Frenzy remain outside this change. The definitions
 in `packages/content/test` only describe the test build. A campaign character,
 full rules text for the catalog under ADR 0031 and character art remain separate.
+
+## Physical saving throws (#287)
+
+[SRD 5.2.1](https://media.dndbeyond.com/compendium-images/srd/5.2/SRD_CC_v5.2.1.pdf#page=92)
+pp. 29, 92, 181 and 191. Strength and Dexterity saves fail automatically under
+paralysis or unconsciousness. Otherwise, wearing armor without its training
+imposes Disadvantage. The Stealth penalty alone has no effect here.
+Danger Sense grants Advantage on Dexterity saves from Barbarian level two.
+Dodge also grants it while Speed is positive. Spending all available movement
+does not reduce Speed. Multiple sources use the usual cancellation rule.
+Bless still adds a separate die when there is a roll.
 
 ## Extra Attack (#285)
 

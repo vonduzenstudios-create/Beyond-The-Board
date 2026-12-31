@@ -88,10 +88,8 @@
       "level": 2,
       "name": "Danger Sense",
       "summary": "Dexterity saves have Advantage unless incapacitated.",
-      "automation": {
-        "status": "unavailable",
-        "needs": ["saving-throws", "conditions"]
-      }
+      "automation": { "status": "applied" },
+      "grants": [{ "kind": "combat-feature", "feature": "danger-sense" }]
     },
     {
       "level": 2,

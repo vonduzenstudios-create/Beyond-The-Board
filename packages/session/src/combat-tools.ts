@@ -1,7 +1,8 @@
-import { creatureStatistics } from '@btb/content';
+import { characterBuild, characterDefenses, creatureStatistics } from '@btb/content';
 import type { CombatEffect } from '@btb/protocol';
 import {
   abilityModifier,
+  armorCheckEdges,
   attackRequest,
   savingThrowModifiers,
   resolveRoll,
@@ -16,7 +17,8 @@ import {
 import { createSeededRng } from '@btb/core';
 import type { PendingEvent } from './handlers/types';
 import type { SessionState, CreatureRecord } from './state';
-import { profileOf, exhaustionPenalty } from './vitality';
+import { profileOf, exhaustionPenalty, isConscious } from './vitality';
+import { equippedTemplate } from './gear';
 import { requireTemplate, type SessionWorld } from './world';
 
 export function effectOn(state: SessionState, id: string, kind: CombatEffect['kind']) {
@@ -118,6 +120,62 @@ export function blessRoll(state: SessionState, id: string, request: DiceRequest)
   if (effectOn(state, id, 'bless')) request.terms.push({ count: 1, sides: 4 });
   return request;
 }
+export function combatSpeed(
+  world: SessionWorld,
+  state: SessionState,
+  creature: CreatureRecord,
+  effects = state.encounter?.effects,
+) {
+  if (
+    state.encounter?.turn?.creatureId === creature.entityId &&
+    state.encounter.turn.aimed &&
+    effects === state.encounter.effects
+  )
+    return 0;
+  if (
+    effects?.some(
+      (e) => (e.kind === 'grapple' || e.kind === 'paralyzed') && e.targetId === creature.entityId,
+    )
+  )
+    return 0;
+  const slow = effects?.some((e) => e.kind === 'ray-of-frost' && e.targetId === creature.entityId);
+  return Math.max(0, profileOf(world, creature)!.speedFeet - (slow ? 10 : 0));
+}
+
+/** SRD 5.2.1 pp. 29, 92, 181, 191. Resolve automatic failures before
+ * drawing any dice. A reason for Advantage and a penalty can cancel. */
+export function savingThrowRequest(
+  world: SessionWorld,
+  state: SessionState,
+  target: CreatureRecord,
+  ability: Ability,
+): DiceRequest | string {
+  const edges: RollEdge[] = [];
+  if (ability === 'strength' || ability === 'dexterity') {
+    if (effectOn(state, target.entityId, 'paralyzed')) return 'automatic failure (Paralyzed)';
+    if (!isConscious(world, target)) return 'automatic failure (Unconscious)';
+    const template = equippedTemplate(world, target);
+    const penalties = characterDefenses(template, world.content)?.penalties ?? [];
+    // Stealth penalties affect checks only. Untrained armor affects all physical D20 Tests.
+    edges.push(
+      ...armorCheckEdges(
+        penalties.filter((p) => p.target === 'd20-tests'),
+        { ability },
+      ),
+    );
+    if (ability === 'dexterity') {
+      if (characterBuild(template, world.content)?.combatFeatures.has('danger-sense'))
+        edges.push({ effect: 'advantage', label: 'Danger Sense', provenance: 'srd-5.2.1' });
+      if (effectOn(state, target.entityId, 'dodge') && combatSpeed(world, state, target) > 0)
+        edges.push({ effect: 'advantage', label: 'Dodge', provenance: 'srd-5.2.1' });
+    }
+  }
+  return blessRoll(state, target.entityId, {
+    ...attackRequest(savingThrowModifiers(statsOf(world, target), ability), edges),
+    purpose: 'saving-throw',
+  });
+}
+
 export function save(
   world: SessionWorld,
   state: SessionState,
@@ -126,23 +184,8 @@ export function save(
   dc: number,
   events: PendingEvent[],
 ) {
-  if (
-    (ability === 'strength' || ability === 'dexterity') &&
-    effectOn(state, target.entityId, 'paralyzed')
-  )
-    return { total: 'automatic failure (Paralyzed)', success: false };
-  const edges: RollEdge[] = [];
-  if (
-    ability === 'dexterity' &&
-    effectOn(state, target.entityId, 'dodge') &&
-    !effectOn(state, target.entityId, 'grapple')
-  )
-    edges.push({ effect: 'advantage', label: 'Dodge', provenance: 'srd-5.2.1' });
-  const request: DiceRequest = {
-    ...attackRequest(savingThrowModifiers(statsOf(world, target), ability), edges),
-    purpose: 'saving-throw',
-  };
-  blessRoll(state, target.entityId, request);
+  const request = savingThrowRequest(world, state, target, ability);
+  if (typeof request === 'string') return { total: request, success: false };
   const total = resolveRoll(request, virtualDice(state, request, events)).total;
   return { total, success: total >= dc };
 }

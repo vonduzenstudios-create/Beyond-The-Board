@@ -5,6 +5,7 @@ import { ammunitionFor, ammunitionSpent } from './ammunition';
 import { damageSurvival, rollDeathSave, survivalOf } from './survival';
 import {
   activity,
+  combatSpeed,
   armorClassOf,
   blessRoll,
   guidedCheck,
@@ -599,27 +600,7 @@ export function nextTurnEvents(world: SessionWorld, state: SessionState): Pendin
 
 // Reach, range and attack modifiers.
 
-export function combatSpeed(
-  world: SessionWorld,
-  state: SessionState,
-  creature: CreatureRecord,
-  effects = state.encounter?.effects,
-) {
-  if (
-    state.encounter?.turn?.creatureId === creature.entityId &&
-    state.encounter.turn.aimed &&
-    effects === state.encounter.effects
-  )
-    return 0;
-  if (
-    effects?.some(
-      (e) => (e.kind === 'grapple' || e.kind === 'paralyzed') && e.targetId === creature.entityId,
-    )
-  )
-    return 0;
-  const slow = effects?.some((e) => e.kind === 'ray-of-frost' && e.targetId === creature.entityId);
-  return Math.max(0, profileOf(world, creature)!.speedFeet - (slow ? 10 : 0));
-}
+export { combatSpeed };
 
 /** Ordinary sight of another participant in an already public scene.
  * Use the same sight path as familiar observations. No inference about
