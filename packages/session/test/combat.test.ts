@@ -1226,7 +1226,16 @@ describe('difficult terrain during a turn', () => {
   function narrowPassage(nimble: boolean, size: 'small' | 'medium', rough: boolean) {
     const adventure = arena();
     const [location] = adventure.locations as { map: Record<string, unknown> }[];
-    location!.map.layout = ['##########', '#A#AAAABB#', '#AAAAAABB#', '#A#AAAABB#', '##########'];
+    location!.map.layout = ['##########', '#A#BBBBBB#', '#AABBBBBB#', '#A#BBBBBB#', '##########'];
+    location!.map.edges = [
+      {
+        between: [
+          [2, 2],
+          [3, 2],
+        ],
+        kind: 'doorway',
+      },
+    ];
     if (rough) location!.map.difficultTerrain = [[2, 2]];
     const placements = adventure.placements as { cell: number[] }[];
     placements[2]!.cell = [2, 2];
@@ -1247,6 +1256,26 @@ describe('difficult terrain during a turn', () => {
       });
     return { t, turn, bundle, move };
   }
+  it('enters the next region through the same occupied corridor and pays the same cost (#364)', () => {
+    const { t, turn } = narrowPassage(true, 'medium', false);
+    const before = t.state;
+    t.ok(
+      t.player('host', {
+        type: 'EnterRegion',
+        payload: { characterId: 'hero-1', turnId: turn.turnId, regionId: 'tunnel' },
+      }),
+    );
+    const { move, left } = atMove(t, before, 'hero-1');
+    expect(move).toMatchObject({
+      distanceFeet: 15,
+      path: [
+        { col: 2, row: 2 },
+        { col: 3, row: 2 },
+      ],
+      toRegions: ['tunnel'],
+    });
+    expect(left).toBe(turn.movementLeftFeet - 15);
+  });
   it.each([false, true])(
     'lets a Halfling pass a larger foe and prices the square once, existing difficult ground %s',
     (rough) => {

@@ -46,11 +46,12 @@ function obstacles(
   world: SessionWorld,
   state: SessionState,
   mover: CreatureRecord,
-  nimble = false,
+  combat: boolean,
 ) {
   const here = Object.values(state.creatures).filter(
     (other) => other.locationId === mover.locationId,
   );
+  const nimble = combat && hasNimbleness(world, mover);
   // A creature at 0 Hit Points can be moved through but not stopped on (ADR 0035).
   const occupancy = occupancyFor(
     occupantOf(mover, []),
@@ -177,12 +178,7 @@ function moveEvents(
   const size = footprintCells(requireTemplate(world, mover.templateId).size);
   const notNow = combatMoveProblem(world, state, mover, undefined, turnId);
   if (notNow) return notNow;
-  const occupied = obstacles(
-    world,
-    state,
-    mover,
-    turnId !== undefined && hasNimbleness(world, mover),
-  );
+  const occupied = obstacles(world, state, mover, turnId !== undefined);
   const known = withOccupiedTerrain(partyKnownMap(world, state, mover.locationId), occupied);
   if (!isFloor(known, destination)) {
     return reject('not-visible', 'That space is not explored floor.');
@@ -494,10 +490,12 @@ function nearestReachable(
   regionId: string,
 ): GridCell | undefined {
   const size = footprintCells(requireTemplate(world, mover.templateId).size);
-  const map = partyKnownMap(world, state, mover.locationId);
+  const combat = state.encounter?.turn?.creatureId === mover.entityId;
+  const occupied = obstacles(world, state, mover, combat);
+  const map = withOccupiedTerrain(partyKnownMap(world, state, mover.locationId), occupied);
   const index = map.regions.findIndex((region) => region.id === regionId);
   const start = anchorCellAt(mover.position, size);
-  const { impassable, noStopping } = obstacles(world, state, mover);
+  const { impassable, noStopping } = occupied;
   const cells: GridCell[] = [];
   for (let row = 0; row < map.height; row += 1) {
     for (let col = map.minCol; col < map.minCol + map.width; col += 1) {
@@ -511,7 +509,6 @@ function nearestReachable(
       a.row - b.row ||
       a.col - b.col,
   );
-  const combat = state.encounter?.turn?.creatureId === mover.entityId;
   const options = {
     footprint: size,
     impassable,
