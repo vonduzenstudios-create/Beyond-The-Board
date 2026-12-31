@@ -1279,7 +1279,7 @@ export function resolveCombatRoll(
             roll.creatureId,
             roll.targetId!,
             attack,
-            roll.spell?.half ? Math.floor(dice.total / 2) : dice.total,
+            roll.spell?.half || roll.uncannyDodge ? Math.floor(dice.total / 2) : dice.total,
             dice,
             roll.critical ?? false,
             roll.nonlethal,
@@ -1484,6 +1484,31 @@ function attackResultEvents(
     return events;
   }
   if (!hit && !roll.spell?.potent) return events;
+  // SRD p. 63. Check sight before this attack reveals its source. Shield
+  // can turn a hit into a miss first. Save spells and Graze never reach
+  // this choice as hits. The setting lasts only for this encounter.
+  const dodge =
+    hit &&
+    !reactionSpent &&
+    !!effectOn(state, target.entityId, 'uncanny-auto') &&
+    !effectOn(state, target.entityId, 'paralyzed') &&
+    publiclyVisibleTo(world, state, target, attacker) &&
+    !!characterBuild(requireTemplate(world, target.templateId), world.content)?.combatFeatures.has(
+      'uncanny-dodge',
+    );
+  if (dodge)
+    events.push(
+      activity(state, target.entityId, 'uses Uncanny Dodge · halves attack damage', {
+        cost: 'reaction',
+        effect: {
+          kind: 'reaction',
+          creatureId: target.entityId,
+          targetId: target.entityId,
+          round: encounter.round,
+        },
+      }),
+    );
+  const afterDodge = (amount: number) => (dodge ? Math.floor(amount / 2) : amount);
   const damage = attack.damage;
   if (damage.kind === 'average') {
     events.push(
@@ -1493,7 +1518,7 @@ function attackResultEvents(
         attacker.entityId,
         target.entityId,
         attack,
-        damage.amount,
+        afterDodge(damage.amount),
         undefined,
         critical,
         roll.nonlethal,
@@ -1524,7 +1549,7 @@ function attackResultEvents(
         attacker.entityId,
         target.entityId,
         attack,
-        damageDice.total,
+        afterDodge(damageDice.total),
         damageDice,
         critical,
       ),
@@ -1542,6 +1567,7 @@ function attackResultEvents(
       attackName,
       ...(roll.nonlethal ? { nonlethal: true } : {}),
       ...(roll.slow && attack.slow ? { slow: true as const } : {}),
+      ...(dodge ? { uncannyDodge: true as const } : {}),
       critical,
       ...(roll.spell ? { spell: { ...roll.spell, half: !hit } } : {}),
       request,

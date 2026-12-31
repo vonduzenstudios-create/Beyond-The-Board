@@ -566,6 +566,22 @@ export function CombatPanel({
                   )}
                 </>
               )}
+              {turn.uncannyAuto !== undefined && (
+                <div>
+                  <button
+                    class="chip"
+                    type="button"
+                    aria-pressed={turn.uncannyAuto}
+                    onClick={() => tactic('uncanny-auto')}
+                  >
+                    {turn.uncannyAuto ? 'Disable Uncanny Dodge' : 'Enable Uncanny Dodge'}
+                  </button>
+                  <p class="play__small">
+                    While enabled this fight, spend your Reaction on the first hit you can see to
+                    halve its damage.
+                  </p>
+                </div>
+              )}
               {turn.cunningAction && !turn.bonusUsed && (
                 <>
                   <button

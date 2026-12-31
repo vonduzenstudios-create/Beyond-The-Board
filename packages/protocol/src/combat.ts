@@ -94,6 +94,7 @@ export const CombatEffectSchema = z.object({
     'sanctuary',
     'shield',
     'shield-auto',
+    'uncanny-auto',
     'spiritual-weapon',
     'resistance',
     'command',
@@ -164,6 +165,8 @@ export const PendingCombatRollSchema = z.object({
   nonlethal: z.boolean().optional(),
   slow: z.literal(true).optional(),
   graze: z.literal(true).optional(),
+  /** The defender committed a Reaction to this hit before damage. */
+  uncannyDodge: z.literal(true).optional(),
   /** Server-selected prepared source, paid level and remaining attacks against this target. */
   spell: z
     .object({

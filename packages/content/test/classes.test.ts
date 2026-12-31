@@ -687,7 +687,7 @@ describe('Rogue and Thief (C3d)', () => {
       'Second-Story Work: Jumper:described',
       'Ability Score Improvement:applied',
       'Cunning Strike:unavailable',
-      'Uncanny Dodge:unavailable',
+      'Uncanny Dodge:applied',
     ]);
     expectLevelOrder(build.features, 'Thief (Rogue)', 3);
     // Thieves' Tools from both Criminal and Rogue: overlapping fixed grants keep each source.

@@ -103,6 +103,7 @@ export function combatLoadout(world: SessionWorld, actor: CreatureRecord) {
     spells,
     steadyAim: !!build?.combatFeatures.has('steady-aim'),
     cunningAction: !!build?.combatFeatures.has('cunning-action'),
+    uncannyDodge: !!build?.combatFeatures.has('uncanny-dodge'),
   };
 }
 

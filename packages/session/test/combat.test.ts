@@ -63,6 +63,7 @@ import {
 import { departureEvents } from '../src/departure';
 import { Table } from './table';
 import rogue from '../../../content/creatures/demo-rogue-3.json';
+import rogueFive from '../../../content/creatures/demo-rogue.json';
 import wizard from '../../../content/creatures/demo-wizard-3.json';
 import wizardFive from '../../../content/creatures/demo-wizard.json';
 import shockingGrasp from '../../../content/spells/shocking-grasp.json';
@@ -5824,6 +5825,125 @@ describe('SRD combat actions', () => {
         ?.status,
     ).toBe('fighting');
   });
+  describe('Uncanny Dodge (#325)', () => {
+    function fight(seed = 1, eligible = true, bonus = 18) {
+      const base = eligible ? rogueFive : rogue;
+      const hero = {
+        ...base,
+        id: 'hero',
+        character: { ...base.character, equipment: [{ item: 'club' }] },
+      };
+      const dart = {
+        id: 'dart',
+        name: 'Dart',
+        type: 'ranged',
+        bonus,
+        range: { normal: 20, long: 40 },
+        damage: { average: 5, type: 'piercing' },
+      };
+      const rat = {
+        ...RAT,
+        combat: { armorClass: 12, hitPoints: 7, initiative: 2, attacks: [dart] },
+      };
+      const bundle = content({ creatures: [hero], rat });
+      const t = table(seed, bundle);
+      startFight(t);
+      const id = 'hero-1';
+      const view = (who = 'host') =>
+        PlayerViewSchema.parse(t.session.projectFor(who)).encounter!.turn;
+      const toggle = (who = 'host', turnId = t.state.encounter!.turn!.turnId) =>
+        t.player(who, {
+          type: 'CombatAction',
+          payload: { characterId: id, turnId, action: 'uncanny-auto' },
+        });
+      const round = () => {
+        const before = t.state;
+        const end = () => {
+          const { creatureId: characterId, turnId } = t.state.encounter!.turn!;
+          t.ok(
+            t.player(PLAYER_OF[characterId]!, {
+              type: 'EndTurn',
+              payload: { characterId, turnId },
+            }),
+          );
+        };
+        end();
+        if (t.state.encounter?.turn?.creatureId === 'hero-2') end();
+        const events = t.session
+          .getEventLog()
+          .filter((r) => r.event.seq > before.lastSeq)
+          .map((r) => r.event);
+        const reactions = events.filter(
+          (e) => e.type === 'CombatActionTaken' && e.payload.label.includes('uses Uncanny Dodge'),
+        );
+        const damage = events.flatMap((e) =>
+          e.type === 'DamageDealt' && e.payload.targetId === id ? [e.payload.amount] : [],
+        );
+        return { events, damage, reactions, before };
+      };
+      return { t, id, bundle, view, toggle, round };
+    }
+    it('gates the free switch by level, controller and turn and leaves it off by default', () => {
+      const low = fight(1, false);
+      expect(low.view()?.uncannyAuto).toBeUndefined();
+      low.t.rejected(low.toggle(), 'not-now');
+      const { t, toggle, view, round } = fight();
+      expect(view()?.uncannyAuto).toBe(false);
+      expect(view('guest')?.uncannyAuto).toBeUndefined();
+      t.rejected(toggle('guest'), 'not-authorized');
+      t.rejected(toggle('host', 1), 'not-your-turn');
+      t.ok(toggle());
+      expect(view()).toMatchObject({ uncannyAuto: true, actionUsed: false });
+      expect(view()?.bonusUsed).toBeFalsy();
+      t.ok(toggle());
+      expect(view()?.uncannyAuto).toBe(false);
+      expect(round().reactions).toHaveLength(0);
+    });
+    it('halves one hit rounded down per Reaction, recovers next turn and replays the result', () => {
+      for (let seed = 1; seed <= 20; seed++) {
+        const { t, id, toggle, view, round, bundle } = fight(seed);
+        t.ok(toggle());
+        const saved = restoreSession(JSON.parse(JSON.stringify(createSaveFile(t.session))), bundle);
+        expect(saved.ok && saved.session.getState()).toEqual(t.state);
+        const first = round();
+        if (first.damage.length !== 2) continue;
+        expect(first.damage).toEqual([2, 5]);
+        expect(first.reactions).toHaveLength(1);
+        expect(first.events.reduce(applyEvent, first.before).creatures[id]).toEqual(
+          t.state.creatures[id],
+        );
+        expect(view()?.uncannyAuto).toBe(true);
+        const next = round();
+        if (!next.damage.length) continue;
+        expect(next.damage[0]).toBe(2);
+        expect(next.reactions).toHaveLength(1);
+        return;
+      }
+      throw Error('No pair of visible hits');
+    });
+    it.each(['blinded', 'paralyzed'] as const)('does not react while %s', (kind) => {
+      const { t, id, toggle, round } = fight();
+      t.ok(toggle());
+      t.ok(condition(t, id, kind));
+      const { damage, reactions } = round();
+      expect(reactions).toHaveLength(0);
+      expect(damage.length).toBeGreaterThan(0);
+      expect(damage.every((n) => n === 5)).toBe(true);
+    });
+    it('does not spend a Reaction on misses', () => {
+      for (let seed = 1; seed <= 12; seed++) {
+        const { t, toggle, round } = fight(seed, true, -5);
+        t.ok(toggle());
+        const { events, reactions } = round();
+        const attacks = events.filter((e) => e.type === 'AttackRolled');
+        if (attacks.length !== 2 || attacks.some((a) => a.payload.hit)) continue;
+        expect(reactions).toHaveLength(0);
+        return;
+      }
+      throw Error('No pair of misses');
+    });
+  });
+
   it('permits a rogue to Disengage and still Help an ally, without a second bonus action', () => {
     const hero = {
       ...rogue,
