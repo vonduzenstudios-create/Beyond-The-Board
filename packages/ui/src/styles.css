@@ -429,7 +429,7 @@ summary:focus-visible {
   overflow-y: auto;
   right: 0.8rem;
   top: 3.4rem;
-  width: 22rem;
+  width: min(27rem, calc(100% - 1.6rem));
   padding: 0.8rem 1rem;
   border-radius: 10px;
   background: var(--panel);
@@ -440,6 +440,17 @@ summary:focus-visible {
   margin: 0 0 0.5rem;
   font-size: 1.05rem;
 }
+.help__pace {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem;
+}
+#walk-pace-info {
+  margin: 0.4rem 0 0.9rem;
+  color: var(--ink-dim);
+}
 .help dl {
   display: grid;
   grid-template-columns: auto 1fr;
@@ -448,7 +459,8 @@ summary:focus-visible {
 }
 .help dt {
   font-weight: 600;
-  white-space: nowrap;
+  max-width: 10rem;
+  overflow-wrap: anywhere;
 }
 .help dd {
   margin: 0;

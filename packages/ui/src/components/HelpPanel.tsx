@@ -1,4 +1,5 @@
 import { Fragment } from 'preact';
+import type { UiState } from '../view-models/ui-state';
 
 export interface KeyBinding {
   readonly keys: string;
@@ -7,14 +8,36 @@ export interface KeyBinding {
 
 export function HelpPanel({
   bindings,
+  walkPercent,
   onClose,
 }: {
   readonly bindings: readonly KeyBinding[];
+  readonly walkPercent: UiState['walkPercent'];
   readonly onClose: () => void;
 }) {
   return (
     <aside class="help" aria-label="Controls">
       <h2>Controls</h2>
+      <label class="help__pace">
+        First-person walking speed
+        <select
+          class="hud__select"
+          aria-label="First-person walking speed"
+          aria-describedby="walk-pace-info"
+          value={String(walkPercent.value)}
+          onChange={(event) => {
+            const percent = Number(event.currentTarget.value);
+            if (percent === 100 || percent === 75 || percent === 50) walkPercent.value = percent;
+          }}
+        >
+          <option value="100">100% · Default</option>
+          <option value="75">75% · Slower</option>
+          <option value="50">50% · Half speed</option>
+        </select>
+      </label>
+      <p id="walk-pace-info">
+        Adjust walking and hurrying in this browser. Combat movement costs stay the same.
+      </p>
       <dl>
         <dt>F · Walk or return to the table</dt>
         <dd>

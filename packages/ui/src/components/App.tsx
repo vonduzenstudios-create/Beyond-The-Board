@@ -103,7 +103,13 @@ export function App({
       {!arriving && choosingGm && <GmSelectionScreen model={gmSelection} />}
       <Subtitles ui={ui} />
       {ui.perfVisible.value && <PerfOverlay ui={ui} />}
-      {ui.helpOpen.value && <HelpPanel bindings={keyBindings} onClose={actions.toggleHelp} />}
+      {ui.helpOpen.value && (
+        <HelpPanel
+          bindings={keyBindings}
+          walkPercent={ui.walkPercent}
+          onClose={actions.toggleHelp}
+        />
+      )}
       <Notices ui={ui} />
       <Tooltip ui={ui} />
     </>

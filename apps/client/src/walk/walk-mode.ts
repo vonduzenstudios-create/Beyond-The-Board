@@ -20,6 +20,31 @@ import { samePosition, walkPosition } from './walk-position';
 import { Walker } from './walker';
 import { stairDestination, stairApproach } from './stair-step';
 
+/** Keep this desktop comfort preference out of campaign settings and saves. */
+export function rememberWalkingSpeed(
+  percent: UiState['walkPercent'],
+  storage: () => Pick<Storage, 'getItem' | 'setItem'> = () => localStorage,
+) {
+  const key = 'btb.walkPercent';
+  try {
+    const value = storage().getItem(key);
+    if (value === '50' || value === '75' || value === '100')
+      percent.value = value === '50' ? 50 : value === '75' ? 75 : 100;
+  } catch {
+    // Storage may be disabled. The control still works for this session.
+  }
+  let current = percent.value;
+  return percent.subscribe((next) => {
+    if (next === current) return;
+    current = next;
+    try {
+      storage().setItem(key, String(next));
+    } catch {
+      // Retain the session preference even if the write fails.
+    }
+  });
+}
+
 const LOOK_RADIANS_PER_PIXEL = 0.00356;
 /** Seconds a move may stay unanswered before the eye goes back to where the character stands. */
 const MOVE_TIMEOUT = 2.5;
@@ -581,6 +606,7 @@ export class WalkMode {
       forward: Number(this.held.has('forward')) - Number(this.held.has('back')),
       strafe: Number(this.held.has('right')) - Number(this.held.has('left')),
       run: this.run,
+      pacePercent: this.deps.ui.walkPercent.value,
     };
     const moving = input.forward !== 0 || input.strafe !== 0;
     const offset = (size - 1) / 2;

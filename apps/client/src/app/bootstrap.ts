@@ -50,7 +50,7 @@ import { installXrEmulatorIfRequested } from '../dev/xr-emulator';
 import { startLocalGame } from '../local/local-game';
 import { GameClient } from '../net/game-client';
 import { PortalControls } from '../interaction/portal-controls';
-import { WalkMode } from '../walk/walk-mode';
+import { WalkMode, rememberWalkingSpeed } from '../walk/walk-mode';
 import { Arrival } from './arrival';
 import { SpeechDirector } from '../speech/director';
 import { browserEngine } from '../speech/engine';
@@ -135,6 +135,7 @@ export async function bootstrap({
   await installXrEmulatorIfRequested();
 
   const ui = createUiState();
+  rememberWalkingSpeed(ui.walkPercent);
   const content = loadBundledContent(preview ? [preview.adventure] : []);
 
   // Spoken narration (interim playtesting aid, ADR 0022): client-side only, never sent anywhere.

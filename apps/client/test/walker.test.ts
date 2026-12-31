@@ -37,6 +37,21 @@ describe('Walker', () => {
     }
   });
 
+  it.each([15, 30, 60, 120])(
+    'scales walking and hurrying by the personal pace at %i fps',
+    (fps) => {
+      for (const pacePercent of [50, 75, 100] as const) {
+        for (const run of [false, true]) {
+          const walker = new Walker();
+          walker.placeAt(...centre(0, 1));
+          const before = walker.x;
+          for (let i = 0; i < fps; i++) walker.step(map, { ...east, run, pacePercent }, 1 / fps);
+          expect(walker.x - before).toBeCloseTo(((run ? 3.4 : 1.9) * pacePercent) / 100, 6);
+        }
+      }
+    },
+  );
+
   it.each([15, 30, 60, 120])('glides round a glancing corner without clipping at %i fps', (fps) => {
     const w = new Walker();
     const x = 3 * METERS_PER_CELL,
