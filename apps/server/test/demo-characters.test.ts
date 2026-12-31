@@ -481,13 +481,16 @@ describe('class and subclass features at level 5', () => {
     return new Map(build.features.map(({ feature }) => [feature.name, feature.automation.status]));
   };
 
-  it('Fighter (Champion): Defense and Remarkable Athlete apply; attacks wait for combat', () => {
+  it('Fighter (Champion) applies Defense, Remarkable Athlete and Improved Critical', () => {
     const features = statusOf('demo-fighter');
     expect(features.get('Fighting Style')).toBe('applied');
     expect(features.get('Remarkable Athlete')).toBe('applied');
     expect(features.get('Remarkable Athlete (Initiative)')).toBe('calculated');
     expect(features.get('Extra Attack')).toBe('unavailable');
-    expect(features.get('Improved Critical')).toBe('unavailable');
+    expect(features.get('Improved Critical')).toBe('applied');
+    expect(
+      characterBuild(template('demo-fighter'), loaded)!.combatFeatures.has('improved-critical'),
+    ).toBe(true);
     expect(features.get('Tactical Shift')).toBe('unavailable');
     const build = characterBuild(template('demo-fighter'), loaded)!;
     expect(build.feats.map((f) => f.feat.id).sort()).toEqual([

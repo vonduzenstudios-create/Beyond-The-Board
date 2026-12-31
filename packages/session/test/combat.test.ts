@@ -1328,6 +1328,69 @@ describe('turns, movement and attacks', () => {
   });
 });
 
+describe('Improved Critical (#276)', () => {
+  function attack(weapon: string, champion: boolean) {
+    const base = (FIGHTER as { character: { choices: object } }).character;
+    const fighter = {
+      ...FIGHTER,
+      character: {
+        ...base,
+        classes: [{ class: 'fighter', level: 3 }],
+        choices: { ...base.choices, 'fighter.subclass': 'champion' },
+      },
+    };
+    const bundle = champion ? content({ creatures: [fighter] }) : CONTENT;
+    const t = table(1, bundle);
+    const id = 'hero-2';
+    startFight(t, { 'hero-1': 1, [id]: 20 });
+    t.ok(
+      t.player('guest', {
+        type: 'MoveCharacter',
+        payload: { characterId: id, destination: { col: 3, row: 1 }, ...turnOf(t, id) },
+      }),
+    );
+    t.ok(
+      t.player('guest', {
+        type: 'CombatAttack',
+        payload: { characterId: id, attackId: weapon, targetId: 'rat-1', ...turnOf(t, id) },
+      }),
+    );
+    rollPending(t, d20(19));
+    const row = t.session.getEventLog().find((r) => r.event.type === 'AttackRolled')!.event;
+    if (row.type !== 'AttackRolled') throw Error('Expected attack');
+    return { t, bundle, attack: row.payload };
+  }
+  it('doubles weapon dice on the Champion’s 19, preserves the modifier and restores pending damage', () => {
+    const { t, bundle, attack: rolled } = attack('longsword', true);
+    expect(rolled).toMatchObject({ critical: true, hit: true });
+    expect(rolled.attackName).toContain('Improved Critical');
+    const pending = t.state.encounter!.roll!;
+    expect(pending.request.terms).toEqual([{ count: 2, sides: 8 }]);
+    const saved = restoreSession(JSON.parse(JSON.stringify(createSaveFile(t.session))), bundle);
+    if (!saved.ok) throw Error(saved.problems.join(', '));
+    const damage = rollPending(t, {
+      method: 'manual',
+      dice: [
+        { sides: 8, value: 1 },
+        { sides: 8, value: 2 },
+      ],
+    });
+    expect(t.state.creatures['rat-1']?.expended?.hitPointsLost).toBe(6);
+    for (const batch of damage.batches) saved.session.replay(batch);
+    expect(saved.session.getState()).toEqual(t.state);
+  });
+  it('applies to unarmed strikes without doubling flat damage', () => {
+    const { t, attack: rolled } = attack('unarmed-strike', true);
+    expect(rolled).toMatchObject({ critical: true, hit: true });
+    expect(t.state.creatures['rat-1']?.expended?.hitPointsLost).toBe(4);
+  });
+  it('retains the normal damage roll without the subclass', () => {
+    const { t, attack: rolled } = attack('longsword', false);
+    expect(rolled).toMatchObject({ critical: false, hit: true });
+    expect(t.state.encounter!.roll!.request.terms).toEqual([{ count: 1, sides: 8 }]);
+  });
+});
+
 describe('ammunition', () => {
   const id = 'hero-2';
   function bow(t: Table) {

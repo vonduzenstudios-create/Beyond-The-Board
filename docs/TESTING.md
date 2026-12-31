@@ -189,6 +189,12 @@ requests, load, speed, casting, a replay from a character without stored gear,
 and a round trip with runtime items. The desktop test verifies the button for
 a worn piece addresses the correct instance after grouping the list.
 
+### Champion Improved Critical (#276)
+
+Check an ordinary Fighter and a Champion on the same kept 19. Verify weapon
+damage and replay from the pending roll, unarmed flat damage, spell exclusion,
+and whether the automatic Shield reaction could prevent the hit.
+
 ### Event review (#274)
 
 The host opens Journal and selects Event review. The desktop suite exercises
