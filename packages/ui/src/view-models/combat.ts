@@ -919,6 +919,7 @@ export interface CombatModel {
   >;
   readonly previewArea: (spell: CombatSpell, direction?: string) => void;
   readonly rest: (payload: CommandOf<'LongRest'>['payload']) => void;
+  readonly equip: (payload: CommandOf<'EquipItem'>['payload']) => void;
   readonly survival: (payload: CommandOf<'SurvivalAction'>['payload']) => void;
   readonly recover: (payload: CommandOf<'Recover'>['payload']) => void;
   readonly exhaustion: (payload: CommandOf<'SetExhaustion'>['payload']) => void;
@@ -1152,6 +1153,9 @@ export function createCombatModel(deps: {
     },
     rest(payload) {
       deps.submit({ type: 'LongRest', payload });
+    },
+    equip(payload) {
+      deps.submit({ type: 'EquipItem', payload });
     },
     survival(payload) {
       deps.submit({ type: 'SurvivalAction', payload });

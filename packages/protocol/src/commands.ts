@@ -6,6 +6,7 @@ import {
   CheckSpecSchema,
   ConsequenceSchema,
   IntentTypeSchema,
+  ItemInstanceRefSchema,
   RawDieSchema,
 } from '@btb/rules';
 import { z } from 'zod';
@@ -416,6 +417,15 @@ export const CombatDashCommandSchema = command(
   z.object({ characterId: ContentIdSchema, turnId: CombatTurnIdSchema }),
 );
 
+export const EquipItemCommandSchema = command(
+  'EquipItem',
+  z.strictObject({
+    characterId: ContentIdSchema,
+    seq: z.number().int().nonnegative(),
+    item: ItemInstanceRefSchema,
+    equipped: z.boolean(),
+  }),
+);
 export const SurvivalActionCommandSchema = command(
   'SurvivalAction',
   z.object({
@@ -570,6 +580,7 @@ export const CommandSchema = z.discriminatedUnion('type', [
   CombatDashCommandSchema,
   CombatActionCommandSchema,
   LongRestCommandSchema,
+  EquipItemCommandSchema,
   SurvivalActionCommandSchema,
   RecoverCommandSchema,
   SetExhaustionCommandSchema,

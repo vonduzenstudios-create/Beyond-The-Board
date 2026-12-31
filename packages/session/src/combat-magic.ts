@@ -10,7 +10,8 @@ import {
 } from '@btb/rules';
 import { expendedOf, resourceLimitsOf } from './resources';
 import type { CreatureRecord } from './state';
-import { requireTemplate, type SessionWorld } from './world';
+import { equippedTemplate } from './gear';
+import type { SessionWorld } from './world';
 
 export interface Prepared {
   option: CombatSpell;
@@ -22,7 +23,7 @@ export interface Prepared {
 
 /** Rest choices replace the original list for the sheet and the casting engine alike. */
 export function preparedBuild(world: SessionWorld, actor: CreatureRecord) {
-  const template = requireTemplate(world, actor.templateId);
+  const template = equippedTemplate(world, actor);
   const prep = actor.preparation;
   return characterBuild(
     prep && template.character
@@ -40,7 +41,7 @@ export function preparedBuild(world: SessionWorld, actor: CreatureRecord) {
 
 /** Never promote an unprepared book entry or accept numbers sent by the client. */
 export function combatLoadout(world: SessionWorld, actor: CreatureRecord) {
-  const template = requireTemplate(world, actor.templateId);
+  const template = equippedTemplate(world, actor);
   const build = preparedBuild(world, actor);
   const spells: Prepared[] = [];
   const feature = (name: string) => !!build?.features.some((f) => f.feature.name === name);

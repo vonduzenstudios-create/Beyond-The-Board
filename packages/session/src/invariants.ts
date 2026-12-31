@@ -3,6 +3,7 @@ import { cellKey, isFloor } from '@btb/spatial';
 import { TERMINAL_STATUSES } from '@btb/protocol';
 import { creatureFootprint } from './knowledge';
 import { hitPointsOf } from './vitality';
+import { gearProblems } from './gear';
 import { formerRegion } from './restore-floor';
 import { ledgerProblems, type CommandLedger } from './ledger';
 import { expendedProblems } from './resources';
@@ -52,7 +53,7 @@ export function checkInvariants(
       occupied.set(key, creature.entityId);
     }
     // Tracked resources (ADR 0032): within the derived limits of the current content.
-    problems.push(...expendedProblems(world, creature));
+    problems.push(...expendedProblems(world, creature), ...gearProblems(world, creature));
     if (creature.survival) {
       const hp = hitPointsOf(world, creature);
       if (

@@ -1,7 +1,8 @@
 import { abilityModifier } from '@btb/rules';
 import { combatProfile, type CombatProfile } from '@btb/content';
 import type { CreatureRecord } from './state';
-import { requireTemplate, type SessionWorld } from './world';
+import { equippedTemplate } from './gear';
+import type { SessionWorld } from './world';
 
 /**
  * Whether a creature is up (ADR 0035): its combat numbers and the Hit Points it has lost (the
@@ -15,7 +16,7 @@ export function profileOf(
 ): CombatProfile | undefined {
   const profile = creature.familiarOf
     ? familiarProfile(creature.templateId)
-    : combatProfile(requireTemplate(world, creature.templateId), world.content);
+    : combatProfile(equippedTemplate(world, creature), world.content);
   if (!profile || (!creature.aid && !creature.mageArmor && !creature.exhaustion)) return profile;
   return {
     ...profile,

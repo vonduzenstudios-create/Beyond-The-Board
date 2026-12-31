@@ -5,13 +5,14 @@ import { ContentIdSchema, PositionSchema, RngStateSchema, RuntimeIdSchema } from
 import {
   AbilitySchema,
   SurvivalSchema,
+  EquipmentRecordSchema,
   AttitudeSchema,
   CampaignSettingOverridesSchema,
   CheckSpecSchema,
   ConsequenceSchema,
   DamageTypeSchema,
   DiceRequestSchema,
-  ItemRefSchema,
+  AdventureItemRefSchema as ItemRefSchema,
   IntentTypeSchema,
   ObjectStateSchema,
   PreconditionSchema,
@@ -587,6 +588,15 @@ export const CombatTurnStartedEventSchema = event(
   }),
 );
 
+export const EquipmentChangedEventSchema = event(
+  'EquipmentChanged',
+  z.object({
+    characterId: ContentIdSchema,
+    gear: z.array(EquipmentRecordSchema).max(100),
+    endsSpell: z.boolean(),
+    label: z.string().min(1),
+  }),
+);
 export const SurvivalResolvedEventSchema = event(
   'SurvivalResolved',
   z.object({
@@ -804,6 +814,7 @@ export const GameEventSchema = z.discriminatedUnion('type', [
   CombatDashedEventSchema,
   RestChangedEventSchema,
   RecoveryChangedEventSchema,
+  EquipmentChangedEventSchema,
   SurvivalResolvedEventSchema,
   CompanionChangedEventSchema,
   CastingStartedEventSchema,

@@ -3,6 +3,7 @@ import { ContentIdSchema, FigureSchema, PositionSchema, RuntimeIdSchema } from '
 import {
   AbilitySchema,
   SurvivalSchema,
+  EquipmentRecordSchema,
   AttitudeSchema,
   CampaignSettingOverridesSchema,
   CampaignSettingsSchema,
@@ -71,6 +72,11 @@ export const CreatureViewSchema = z.object({
   expended: ExpendedResourcesSchema.optional(),
   /** At 0 Hit Points (combat, ADR 0035): dead for a monster, Unconscious for anyone else. */
   down: z.boolean().optional(),
+  gear: z
+    .array(EquipmentRecordSchema.extend({ cost: z.string().optional() }))
+    .max(100)
+    .optional(),
+  canEquip: z.literal(true).optional(),
   survival: SurvivalSchema.optional(),
   /** Characters controlled by the recipient who can help this ally right now. */
   rescuers: z.array(ContentIdSchema).optional(),

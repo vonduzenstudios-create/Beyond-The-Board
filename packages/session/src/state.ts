@@ -24,11 +24,12 @@ import {
 import {
   AttitudeSchema,
   SurvivalSchema,
+  EquipmentRecordSchema,
   CampaignSettingOverridesSchema,
   CheckSpecSchema,
   DiceRequestSchema,
   IntentTypeSchema,
-  ItemRefSchema,
+  AdventureItemRefSchema as ItemRefSchema,
   ObjectStateSchema,
   PreconditionSchema,
   RawDieSchema,
@@ -79,6 +80,7 @@ export const CreatureRecordSchema = z.object({
    * when nothing is spent, and in saves from before tracking.
    */
   expended: ExpendedResourcesSchema.optional(),
+  gear: z.array(EquipmentRecordSchema).max(100).optional(),
   survival: SurvivalSchema.optional(),
   aid: z.number().int().positive().optional(),
   mageArmor: z.boolean().optional(),

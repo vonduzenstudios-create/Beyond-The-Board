@@ -176,6 +176,13 @@ to compare the route cost with movement remaining. Check that a detour can save 
 and that the turn budget survives reconnect. Outside a fight check the same floor with
 free walking. No check requires a GM call.
 
+### Equipment changes (#268)
+
+Neutral character tests check armor, two distinct shields, unauthorized and stale
+requests, load, speed, casting, a replay from a character without stored gear,
+and a round trip with runtime items. The desktop test verifies the button for
+a worn piece addresses the correct instance after grouping the list.
+
 ### Weapon paths (#266)
 
 The session tests compare attack options to a refused command through a wall, separate

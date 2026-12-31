@@ -17,6 +17,7 @@ import { isConscious } from './vitality';
 import { survivalOf } from './survival';
 import type { CreatureRecord, SessionState } from './state';
 import { requireTemplate, type SessionWorld } from './world';
+import { equippedTemplate } from './gear';
 
 export function teleportSpaces(world: SessionWorld, state: SessionState, actor: CreatureRecord) {
   const map = currentMap(world, state, actor.locationId),
@@ -135,10 +136,7 @@ export function spellChoices(
   if (option.kind === 'ruling') return option;
   if (option.id === 'protection-from-evil-and-good') {
     const water = world.content.items.get('holy-water');
-    const carried = startingCarriedEntries(
-      requireTemplate(world, actor.templateId),
-      world.content.items,
-    );
+    const carried = startingCarriedEntries(equippedTemplate(world, actor), world.content.items);
     const flasks =
       carried?.reduce((n, e) => n + (e.itemId === 'holy-water' ? e.quantity : 0), 0) ?? 0;
     if ((water?.costCp ?? 0) < 2500 || flasks <= (actor.holyWaterSpent ?? 0))
@@ -179,7 +177,7 @@ export function spellChoices(
       return [];
     if (
       option.id === 'mage-armor' &&
-      startingWornEquipment(requireTemplate(world, target.templateId), world.content.items).armor
+      startingWornEquipment(equippedTemplate(world, target), world.content.items).armor
     )
       return [];
     if (

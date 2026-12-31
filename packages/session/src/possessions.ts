@@ -1,15 +1,16 @@
-import { itemKey, type ItemRef } from '@btb/rules';
+import { itemKey, type ItemRef, type AdventureItemRef } from '@btb/rules';
+import { gearOf } from './gear';
 import { keyHoldersOf } from './adjudication/consequences';
 import { knowledgeOf, type SessionState } from './state';
 import type { SessionWorld } from './world';
 
 /**
  * Who has what, read from the one authoritative record (ADR 0023 custody, ADR 0024 R4): an
- * object's `carriedBy` and the key holders in `keys`. Content descriptions say how someone looked
+ * object's `carriedBy`, key holders in `keys` and character gear. Descriptions say how someone looked
  * when the adventure began; they never decide what anyone holds now. Pure; reads state only.
  */
 
-/** What a creature holds now: the portable objects it carries and the keys it has. */
+/** The portable objects, keys and individual equipment stacks held by this creature. */
 export function itemsHeldBy(
   world: SessionWorld,
   state: SessionState,
@@ -24,11 +25,22 @@ export function itemsHeldBy(
       items.push({ kind: 'key', objectId: object.id });
     }
   }
+  const actor = state.creatures[creatureId];
+  if (actor?.faction === 'party') {
+    for (const { instanceId } of gearOf(world, actor)) items.push({ kind: 'item', instanceId });
+  }
   return items;
 }
 
 /** Who holds an item now (several creatures may hold copies of a key). */
 export function holdersOfItem(world: SessionWorld, state: SessionState, item: ItemRef): string[] {
+  if (item.kind === 'item')
+    return Object.values(state.creatures)
+      .filter(
+        (c) =>
+          c.faction === 'party' && gearOf(world, c).some((g) => g.instanceId === item.instanceId),
+      )
+      .map((c) => c.entityId);
   if (item.kind === 'key') return keyHoldersOf(world, state, item.objectId);
   const carrier = state.objects[item.objectId]?.carriedBy ?? null;
   return carrier === null ? [] : [carrier];
@@ -36,6 +48,8 @@ export function holdersOfItem(world: SessionWorld, state: SessionState, item: It
 
 /** How an item is named to players: "the key to the iron door", "the lantern". */
 export function itemLabel(world: SessionWorld, item: ItemRef): string {
+  if (item.kind === 'item')
+    return world.content.items.get(item.instanceId.split(':').at(-1)!)?.name ?? 'Equipment';
   const name = (
     world.adventure.objects.find((object) => object.id === item.objectId)?.name ?? item.objectId
   ).toLowerCase();
@@ -48,7 +62,11 @@ export function itemLabel(world: SessionWorld, item: ItemRef): string {
  */
 export function witnessedHandovers(
   state: SessionState,
-): readonly { readonly item: ItemRef; readonly from: string | null; readonly to: string }[] {
+): readonly {
+  readonly item: AdventureItemRef;
+  readonly from: string | null;
+  readonly to: string;
+}[] {
   return knowledgeOf(state, 'party').handovers;
 }
 
@@ -109,9 +127,9 @@ export function visiblePossessions(
   state: SessionState,
   creatureId: string,
 ): {
-  readonly carrying: { readonly item: ItemRef; readonly label: string }[];
+  readonly carrying: { readonly item: AdventureItemRef; readonly label: string }[];
   readonly handedOver: {
-    readonly item: ItemRef;
+    readonly item: AdventureItemRef;
     readonly label: string;
     /** How its authored `carrying` described it on this creature, if it did. */
     readonly looks?: string;
@@ -119,10 +137,13 @@ export function visiblePossessions(
   }[];
 } {
   const described = describedCarrying(world, creatureId);
+  // Runtime equipment is shown on the controller's sheet. This narrative
+  // context describes adventure custody and witnessed handovers only.
   const carrying = itemsHeldBy(world, state, creatureId)
+    .filter((item): item is AdventureItemRef => item.kind !== 'item')
     .filter((item) => holdingVisible(world, state, creatureId, item))
     .map((item) => ({ item, label: described.get(itemKey(item)) ?? itemLabel(world, item) }));
-  const given = new Map<string, ItemRef>();
+  const given = new Map<string, AdventureItemRef>();
   for (const handover of witnessedHandovers(state)) {
     if (handover.from === creatureId) given.set(itemKey(handover.item), handover.item);
   }

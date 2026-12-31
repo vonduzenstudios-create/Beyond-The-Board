@@ -9,6 +9,7 @@ import { creatureFootprint, distanceFeet, isCreatureVisibleToParty } from '../kn
 import { isConscious } from '../vitality';
 import { resourceLimitsOf, expendedOf, withExpended } from '../resources';
 import { requireTemplate, type SessionWorld } from '../world';
+import { equippedTemplate } from '../gear';
 import type { SessionState, CreatureRecord } from '../state';
 import { accept, reject, type CommandDefinition, type PendingEvent } from './types';
 
@@ -47,10 +48,7 @@ export function extendedBook(
       return [{ ...option, targets, limit: 5, ...(unavailable ? { unavailable } : {}) }];
     }
     if (option.id === 'find-familiar') {
-      const entries = startingCarriedEntries(
-        requireTemplate(world, actor.templateId),
-        world.content.items,
-      );
+      const entries = startingCarriedEntries(equippedTemplate(world, actor), world.content.items);
       const incense =
         entries?.reduce((n, e) => n + (e.itemId === 'incense' ? e.quantity : 0), 0) ?? 0;
       if (

@@ -1,4 +1,4 @@
-import { itemKey, type ItemRef } from '@btb/rules';
+import { itemKey, type AdventureItemRef as ItemRef } from '@btb/rules';
 import {
   shownName,
   trueName,

@@ -34,6 +34,7 @@ export function applyEvent(state: SessionState, event: GameEvent): SessionState 
     event.type === 'RestChanged' ||
     event.type === 'RecoveryChanged' ||
     event.type === 'SurvivalResolved' ||
+    event.type === 'EquipmentChanged' ||
     (event.type === 'IntentDeclared' && event.payload.intentType !== 'talk')
   ) {
     for (const c of Object.values(state.creatures)) {
@@ -153,6 +154,19 @@ export function applyEvent(state: SessionState, event: GameEvent): SessionState 
         seq: event.seq,
         holder: { kind: 'party' },
         item: { kind: 'combat-action', creatureId: p.characterId, label: p.label },
+      });
+    }
+    case 'EquipmentChanged': {
+      const { characterId, gear, endsSpell, label } = event.payload;
+      const dressed = updateCreature(next, characterId, (c) => ({
+        ...c,
+        gear,
+        ...(endsSpell ? { mageArmor: undefined } : {}),
+      }));
+      return withTranscript(dressed, {
+        seq: event.seq,
+        holder: { kind: 'party' },
+        item: { kind: 'combat-action', creatureId: characterId, label },
       });
     }
     case 'SurvivalResolved': {
@@ -297,6 +311,7 @@ export function applyEvent(state: SessionState, event: GameEvent): SessionState 
         const {
           expended: _cleared,
           survival: _survival,
+          gear: _gear,
           aid: _aid,
           mageArmor: _armor,
           rested: _rested,
