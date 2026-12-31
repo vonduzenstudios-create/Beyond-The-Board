@@ -78,7 +78,13 @@ function footprintCells(anchor: GridCell, size: number): GridCell[] {
   return cells;
 }
 
-function canFootprintStep(map: GridMap, from: GridCell, to: GridCell, size: number): boolean {
+/** Check known floor and walls for every cell. Occupants are handled separately. */
+export function canFootprintStep(
+  map: GridMap,
+  from: GridCell,
+  to: GridCell,
+  size: number,
+): boolean {
   const dc = to.col - from.col;
   const dr = to.row - from.row;
   return footprintCells(from, size).every((cell) =>
