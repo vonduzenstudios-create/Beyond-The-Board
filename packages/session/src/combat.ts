@@ -530,8 +530,10 @@ export function nextTurnEvents(world: SessionWorld, state: SessionState): Pendin
   const order = encounter.order;
   const turn = encounter.turn;
   const saves: PendingEvent[] = [];
-  if (turn) {
-    const target = state.creatures[turn.creatureId]!;
+  // Flight can remove the acting creature before its turn closes. Other
+  // combatants' effects remain live, but the departed actor has no saves.
+  const target = turn && state.creatures[turn.creatureId];
+  if (target) {
     for (const e of encounter.effects ?? []) {
       if (e.targetId !== target.entityId || !e.dc || !isConscious(world, target)) continue;
       const kind = e.kind;

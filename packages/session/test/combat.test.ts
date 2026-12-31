@@ -3538,6 +3538,11 @@ describe('a retreat out of sight (review round 2)', () => {
     startFight(t, { 'hero-1': 1, 'hero-2': 20 });
     untilTurnOf(t, 'hero-2');
     critOn(t, 'rat-2');
+    // A surviving effect on a different target must not require a departed
+    // actor to still be present when advancing to the next initiative slot.
+    expect(t.state.encounter!.effects).toContainEqual(
+      expect.objectContaining({ kind: 'sap', targetId: 'rat-2' }),
+    );
     for (let i = 0; i < 4 && !t.state.encountersFled['rats']?.includes('rat-1'); i++) {
       const turn = t.state.encounter!.turn!;
       t.ok(
