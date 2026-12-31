@@ -689,7 +689,9 @@ export const CombatActionTakenEventSchema = event(
     breakConcentration: z.boolean().optional(),
     casting: z.boolean().optional(),
     aid: z.number().int().optional(),
-    use: z.enum(['second-wind', 'action-surge']).optional(),
+    use: z.enum(['second-wind', 'action-surge', 'channel-divinity']).optional(),
+    /** Fixed healing by a feature. Does not create a dice result. */
+    restoredHP: z.number().int().positive().optional(),
     mageArmor: z.boolean().optional(),
     consumeHolyWater: z.boolean().optional(),
     initiateSource: z.string().optional(),

@@ -744,6 +744,22 @@ export function applyEvent(state: SessionState, event: GameEvent): SessionState 
           ...c,
           holyWaterSpent: (c.holyWaterSpent ?? 0) + 1,
         }));
+      if (p.targetId && p.restoredHP) {
+        const amount = p.restoredHP;
+        paid = updateCreature(paid, p.targetId, (c) => {
+          const { expended: old, ...rest } = c;
+          const expended = withExpended(
+            old,
+            { kind: 'hit-points' },
+            Math.max(0, (old?.hitPointsLost ?? 0) - amount),
+          );
+          return {
+            ...rest,
+            survival: undefined,
+            ...(isEmptyExpended(expended) ? {} : { expended }),
+          };
+        });
+      }
       if (p.targetId && (p.aid || p.mageArmor))
         paid = updateCreature(paid, p.targetId, (c) => ({
           ...c,

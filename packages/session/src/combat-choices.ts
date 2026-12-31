@@ -13,11 +13,66 @@ import {
 } from './knowledge';
 import { clearLine, clearPath } from './combat';
 import { effectOn } from './combat-tools';
-import { isConscious } from './vitality';
+import { isConscious, hitPointsOf } from './vitality';
 import { survivalOf } from './survival';
 import type { CreatureRecord, SessionState } from './state';
 import { requireTemplate, type SessionWorld } from './world';
 import { equippedTemplate } from './gear';
+
+function channelProblem(
+  world: SessionWorld,
+  state: SessionState,
+  actor: CreatureRecord,
+  uses: number,
+) {
+  const turn = state.encounter!.turn!;
+  if (!uses) return 'Finish a rest to recover Channel Divinity.';
+  if (turn.actionUsed || turn.surged) return 'Channel Divinity requires your Magic action.';
+  const carried = startingCarriedEntries(equippedTemplate(world, actor), world.content.items);
+  if (
+    !carried?.some((e) => {
+      if (e.itemId === undefined) return false;
+      const item = world.content.items.get(e.itemId);
+      return item?.kind === 'focus' && item.focus.type === 'holy-symbol';
+    })
+  )
+    return 'Channel Divinity requires a Holy Symbol.';
+  return undefined;
+}
+
+/** SRD 5.2.1 pp. 37, 40. Public party combatants only. This is a Magic
+ * action without casting a spell. No sight requirement or Disciple of Life. */
+export function preserveLifeChoices(
+  world: SessionWorld,
+  state: SessionState,
+  actor: CreatureRecord,
+  feature: { level: number; uses: number },
+) {
+  const base = { uses: feature.uses, pool: feature.level * 5 };
+  const blocked = (unavailable: string) => ({ ...base, unavailable, targets: [] });
+  const problem = channelProblem(world, state, actor, feature.uses);
+  if (problem) return blocked(problem);
+  const targets = state.encounter!.combatants.flatMap((c) => {
+    if (c.fled || c.side !== 'party') return [];
+    const target = state.creatures[c.creatureId];
+    if (
+      !target ||
+      target.vanished ||
+      target.exhaustion === 6 ||
+      target.survival?.status === 'dead' ||
+      !isCreatureVisibleToParty(world, state, target)
+    )
+      return [];
+    const hp = hitPointsOf(world, target);
+    if (!hp) return [];
+    const limit = Math.floor(hp.maximum / 2) - (hp.maximum - hp.lost);
+    if (limit <= 0 || !clearPath(world, state, actor, target, 'effect', 30)) return [];
+    return [{ targetId: target.entityId, limit }];
+  });
+  return targets.length
+    ? { ...base, targets, unavailable: undefined }
+    : blocked('No party member below half HP within 30 ft.');
+}
 
 export function teleportSpaces(world: SessionWorld, state: SessionState, actor: CreatureRecord) {
   const map = currentMap(world, state, actor.locationId),

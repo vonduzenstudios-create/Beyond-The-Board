@@ -1346,6 +1346,27 @@ summary:focus-visible {
 .combat__weapon small {
   margin: 0.15rem 0 0.3rem;
 }
+.combat__preserve {
+  flex: 1 0 100%;
+  min-width: 0;
+  padding: 0.45rem 0;
+}
+.combat__preserve summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.combat__preserve label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.35rem;
+}
+.combat__preserve input {
+  width: 4.5rem;
+  font: inherit;
+  padding: 0.25rem 0.35rem;
+}
 .combat__turn .chip {
   flex: auto;
 }

@@ -1,4 +1,5 @@
 import { ammunitionFor } from '../ammunition';
+import { preserveLifeChoices } from '../combat-choices';
 import { shiftWithSecondWind } from './move-character';
 import { abilityModifier, damageRequest, resolveRoll, savingThrowModifiers } from '@btb/rules';
 import type { CommandOf } from '@btb/protocol';
@@ -33,6 +34,7 @@ export function tactics(
   actor: CreatureRecord,
   p: CommandOf<'CombatAction'>['payload'],
   features: {
+    preserveLife: { level: number; uses: number } | undefined;
     secondWind: number;
     tacticalShift: boolean;
     actionSurge: number;
@@ -56,6 +58,44 @@ export function tactics(
       return accept(
         activity(state, id, 'uses Action Surge · one extra action except Magic', { use: action }),
       );
+    case 'preserve-life': {
+      const feature = features.preserveLife;
+      if (!feature?.level) return invalid('You do not have Preserve Life.');
+      const choice = preserveLifeChoices(world, state, actor, feature);
+      if (choice.unavailable) return invalid(choice.unavailable);
+      const allocations = p.allocations;
+      if (
+        !allocations?.length ||
+        new Set(allocations.map((a) => a.targetId)).size !== allocations.length ||
+        allocations.reduce((n, a) => n + a.amount, 0) > choice.pool ||
+        allocations.some(
+          (a) =>
+            !choice.targets.some(
+              (t) =>
+                t.targetId === a.targetId &&
+                a.amount > 0 &&
+                Number.isInteger(a.amount) &&
+                a.amount <= t.limit,
+            ),
+        )
+      )
+        return reject(
+          'out-of-bounds',
+          'Choose eligible party members and stay within the healing limits.',
+        );
+      return accept(
+        activity(state, id, 'uses Channel Divinity for Preserve Life', {
+          use: 'channel-divinity',
+          cost: 'action',
+        }),
+        ...allocations.map((a) =>
+          activity(state, id, 'restores ' + a.amount + ' HP to', {
+            targetId: a.targetId,
+            restoredHP: a.amount,
+          }),
+        ),
+      );
+    }
     case 'second-wind': {
       const level = requireTemplate(world, actor.templateId).character?.classes.find(
         (c) => c.class === 'fighter',

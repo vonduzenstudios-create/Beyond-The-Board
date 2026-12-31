@@ -28,6 +28,8 @@ import type { CommandOf, ExtendedChoice } from '@btb/protocol';
 import incense from '../../../content/items/incense.json';
 import spellbookItem from '../../../content/items/spellbook.json';
 import holyWater from '../../../content/items/holy-water.json';
+import holySymbol from '../../../content/items/holy-symbol-amulet.json';
+import { shortRecovery } from '../src/handlers/rest';
 import { combatSkillCheck, guidedCheck, save, savingThrowRequest } from '../src/combat-tools';
 import { waveAreas } from '../src/combat-choices';
 import { combatAction } from '../src/handlers/combat';
@@ -320,6 +322,7 @@ function content(
       dagger,
       shortsword,
       holyWater,
+      holySymbol,
       incense,
       spellbookItem,
     ].map((data) => ({
@@ -4830,6 +4833,128 @@ describe('a companion at 0 Hit Points (review round 3, Codex)', () => {
   });
 });
 
+describe('Preserve Life (#330)', () => {
+  function life(symbol = true, spent = 0) {
+    const hero = {
+      ...cleric,
+      id: 'hero',
+      character: {
+        ...cleric.character,
+        equipment: [{ item: 'club' }, ...(symbol ? [{ item: 'holy-symbol-amulet' }] : [])],
+      },
+    };
+    const bundle = content({ creatures: [hero] });
+    const t = table(1, bundle);
+    const id = 'hero-1',
+      ally = 'hero-2';
+    // 1/21 and 0/12. The odd maximum must round down. A dying
+    // ally is a valid recipient and recovers without a death save.
+    for (const [characterId, expended] of [
+      [id, 20],
+      [ally, 12],
+    ] as const)
+      t.ok(
+        t.player(PLAYER_OF[characterId]!, {
+          type: 'CorrectCharacterResource',
+          payload: { characterId, resource: { kind: 'hit-points' }, expended },
+        }),
+      );
+    if (spent)
+      t.ok(
+        t.player('host', {
+          type: 'CorrectCharacterResource',
+          payload: {
+            characterId: id,
+            resource: { kind: 'uses', resourceId: 'channel-divinity' },
+            expended: spent,
+          },
+        }),
+      );
+    startFight(t);
+    const turn = { characterId: id, turnId: t.state.encounter!.turn!.turnId };
+    const view = (who = 'host') =>
+      PlayerViewSchema.parse(t.session.projectFor(who)).encounter!.turn?.preserveLife;
+    const use = (
+      allocations: { targetId: string; amount: number }[],
+      who = 'host',
+      turnId = turn.turnId,
+    ) =>
+      t.player(who, {
+        type: 'CombatAction',
+        payload: { ...turn, turnId, action: 'preserve-life', allocations },
+      });
+    const self = { targetId: id, amount: 9 },
+      friend = { targetId: ally, amount: 6 };
+    return { t, bundle, turn, id, ally, view, use, self, friend };
+  }
+  it('spends one use and one Magic action for the whole split, even when the caster is healed', () => {
+    const { t, bundle, id, ally, view, use, self, friend } = life();
+    expect(view()).toMatchObject({ pool: 15, uses: 2 });
+    expect(view()?.targets).toEqual(
+      expect.arrayContaining([
+        { targetId: id, limit: 9 },
+        { targetId: ally, limit: 6 },
+      ]),
+    );
+    expect(view('guest')).toBeUndefined();
+    const before = t.state;
+    t.ok(use([self, friend]));
+    const actor = t.state.creatures[id]!;
+    expect(actor.expended).toMatchObject({
+      hitPointsLost: 11,
+      uses: { 'channel-divinity': 1 },
+      spellSlots: {},
+    });
+    expect(t.state.creatures[ally]?.expended?.hitPointsLost).toBe(6);
+    expect(t.state.creatures[ally]?.survival).toBeUndefined();
+    expect(t.state.encounter?.turn?.actionUsed).toBe(true);
+    expect(t.state.encounter?.turn?.bonusUsed).toBeFalsy();
+    expect(t.state.encounter?.roll).toBeNull();
+    const events = t.session
+      .getEventLog()
+      .filter(({ event }) => event.seq > before.lastSeq)
+      .map(({ event }) => event);
+    expect(events.filter((e) => e.type === 'CombatActionTaken')).toHaveLength(3);
+    expect(events.some((e) => e.type === 'CombatRollRequested')).toBe(false);
+    expect(events.reduce(applyEvent, before)).toEqual(t.state);
+    for (const who of ['guest', 'host'])
+      expect(JSON.stringify(t.session.projectFor(who).transcript)).toContain('restores 6 HP');
+    const restored = restoreSession(JSON.parse(JSON.stringify(createSaveFile(t.session))), bundle);
+    expect(restored.ok && restored.session.getState()).toEqual(t.state);
+    expect(
+      shortRecovery(t.session.world, actor).expended?.uses['channel-divinity'],
+    ).toBeUndefined();
+  });
+  it('rejects duplicate, excessive, invalid, stale and unauthorized choices without a partial heal', () => {
+    const { t, use, self, friend, turn } = life();
+    const before = t.state;
+    for (const bad of [
+      [self, { ...friend, amount: 7 }],
+      [{ ...self, amount: 10 }],
+      [self, { ...friend, targetId: 'rat-1' }],
+      [
+        { ...friend, amount: 1 },
+        { ...friend, amount: 1 },
+      ],
+    ]) {
+      t.rejected(use(bad), 'out-of-bounds');
+    }
+    t.rejected(use([self], 'guest'), 'not-authorized');
+    t.rejected(use([self], 'host', turn.turnId + 1), 'not-your-turn');
+    expect(t.state).toEqual(before);
+    t.ok(use([{ ...friend, amount: 1 }]));
+    t.rejected(use([self]), 'not-now');
+  });
+  it.each([
+    [false, 0, 'Holy Symbol'],
+    [true, 2, 'Channel Divinity'],
+  ] as const)('requires the symbol and a charge (%s, %s)', (symbol, used, reason) => {
+    const { t, view, use, friend } = life(symbol, used);
+    expect(view()?.unavailable).toContain(reason);
+    t.rejected(use([friend]), 'not-now');
+    expect(t.state.encounter?.turn?.actionUsed).toBeFalsy();
+  });
+});
 describe('SRD combat actions', () => {
   function magic(
     which: typeof wizard | typeof cleric = wizard,
