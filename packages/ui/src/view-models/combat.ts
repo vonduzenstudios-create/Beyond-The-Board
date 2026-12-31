@@ -33,6 +33,7 @@ export interface TargetChoice {
   readonly slot: number;
   readonly feet: number | undefined;
   readonly problem: string | undefined;
+  readonly blockedPath?: boolean;
   readonly command: Extract<CommandInput, { type: 'CombatAttack' | 'CombatAction' }>;
 }
 
@@ -76,7 +77,14 @@ function separation(actor: CreatureView | undefined, target: CreatureView | unde
   );
 }
 
-export function reachHint(weapon: AttackOption, feet: number | undefined) {
+export function weaponBlocked(weapon: AttackOption, id: string) {
+  return weapon.targetIssues?.some((i) => i.targetId === id && i.reason === 'blocked') ?? false;
+}
+
+export function reachHint(weapon: AttackOption, feet: number | undefined, targetId?: string) {
+  const issue = weapon.targetIssues?.find((i) => i.targetId === targetId);
+  if (issue?.reason === 'blocked')
+    return 'No clear path for ' + weapon.name + '. Move to a different angle.';
   const limit = weapon.type === 'melee' ? (weapon.reachFeet ?? 5) : weapon.range?.long;
   if (feet !== undefined && limit !== undefined && feet > limit)
     return (
@@ -87,6 +95,8 @@ export function reachHint(weapon: AttackOption, feet: number | undefined) {
       feet +
       ' ft away. Move closer or switch weapons.'
     );
+  if (issue?.reason === 'distance')
+    return 'Out of reach for ' + weapon.name + '. Move closer or switch weapons.';
   return undefined;
 }
 
@@ -735,8 +745,9 @@ export function combatOrder(
     name: creature.name,
     slot: number,
     feet,
+    blockedPath: weaponBlocked(choice, creature.entityId),
     problem:
-      reachHint(choice, feet) ??
+      reachHint(choice, feet, creature.entityId) ??
       (verb === 'sneak attack' && !choice.sneak?.targets.includes(creature.entityId)
         ? 'Sneak Attack unavailable.'
         : undefined),
@@ -1095,7 +1106,7 @@ export function createCombatModel(deps: {
         (current?.turn?.actionUsed && !weapon.offhand)
       )
         return;
-      const problem = reachHint(weapon, target.feet);
+      const problem = reachHint(weapon, target.feet, targetId);
       if (problem) {
         deps.ui.notify(problem);
         return;

@@ -165,6 +165,32 @@ it('opens Spellbook for a non-caster and attacks the chosen foe with the clicked
   expect(button('Spellbook').getAttribute('aria-expanded')).toBe('false');
 });
 
+it('keeps blocked shots unavailable across the weapon list, typed targets and the tracker', async () => {
+  const sent = await mountFight((f) => {
+    f.attacks[1]!.targetIssues = [{ targetId: 'c1', reason: 'blocked' }];
+  });
+  await act(() => button('Spellbook').click());
+  const blocked = button('Shortbow attack against Wolf · 2 · 5 ft · Blocked');
+  expect(blocked.disabled).toBe(true);
+  expect(blocked.title).toContain('No clear path');
+  await act(() => button('Spellbook').click());
+  await draft('I am shooting the wolf.');
+  const buttons = root.querySelectorAll<HTMLButtonElement>(
+    '[aria-label="Choose attack target"] button',
+  );
+  expect(buttons).toHaveLength(2);
+  expect(buttons[0]!.disabled).toBe(true);
+  expect(buttons[0]!.textContent).toContain('Blocked');
+  expect(buttons[1]!.disabled).toBe(false);
+  const tracker = button('Attack Wolf in slot 2 with Shortbow · Blocked');
+  expect(tracker.disabled).toBe(true);
+  expect(sent).toEqual([]);
+  await act(() => button('Attack Wolf in slot 3 with Shortbow').click());
+  expect(sent).toMatchObject([
+    { type: 'CombatAttack', payload: { targetId: 'c2', attackId: 'bow' } },
+  ]);
+});
+
 it('uses the drafted shot when the player clicks Attack in the tracker', async () => {
   const sent = await mountFight();
   const text = root.querySelector('textarea')!;

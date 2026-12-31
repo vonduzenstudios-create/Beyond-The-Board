@@ -8,6 +8,7 @@ import { signed, type CharacterSheet } from '../view-models/character';
 import {
   spellSide,
   reachHint,
+  weaponBlocked,
   castCommand,
   spellProblem,
   type CombatModel,
@@ -744,7 +745,12 @@ function AttackBook({ combat, close }: { combat: CombatModel; close: () => void 
             <div class="play__chips">
               {combat.rows.value.map((row, i) => {
                 if (row.side !== 'foes' || row.status !== 'fighting') return null;
-                const problem = reachHint(weapon, row.feet);
+                const problem = reachHint(weapon, row.feet, row.creatureId);
+                const hint = weaponBlocked(weapon, row.creatureId)
+                  ? ' · Blocked'
+                  : problem
+                    ? ' · Out of reach'
+                    : '';
                 const label =
                   row.name +
                   ' · ' +
@@ -757,9 +763,7 @@ function AttackBook({ combat, close }: { combat: CombatModel; close: () => void 
                     class="chip chip--target"
                     disabled={!!problem}
                     title={problem}
-                    aria-label={
-                      weapon.name + ' attack against ' + label + (problem ? ' · Out of reach' : '')
-                    }
+                    aria-label={weapon.name + ' attack against ' + label + hint}
                     onClick={() => {
                       combat.chooseAttack(weapon.attackId);
                       combat.attack(row.creatureId, weapon.attackId);
@@ -769,7 +773,7 @@ function AttackBook({ combat, close }: { combat: CombatModel; close: () => void 
                     {label}
                     {weapon.sneak?.targets.includes(row.creatureId) &&
                       ' · Sneak Attack +' + weapon.sneak.dice + 'd6'}
-                    {problem && ' · Out of reach'}
+                    {hint}
                   </button>
                 );
               })}

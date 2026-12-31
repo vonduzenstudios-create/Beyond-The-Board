@@ -166,6 +166,15 @@ command. No targets or preview geometry supplied by a client determine who is hi
 A new view invalidates the local selection. Protocol 29 remains compatible with
 clients using only the direction and target names. See the coverage table for limits.
 
+## Weapon reach feedback (#266)
+
+For the active controller, each weapon can carry optional reach problems against
+visible, standing foes. Compute these hints with the same reach and footprint rules as
+an attack, using only the party's projected map. Keep the distinction between a range
+limit and a blocked path. The session still validates each submitted attack against
+the current authoritative state. This does not implement partial cover or modify
+free-form declarations.
+
 ## Consequences
 
 - One fight per encounter, one encounter at a time; a module opts in per fight.

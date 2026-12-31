@@ -31,7 +31,7 @@ import {
   sneakDice,
   lightAttack,
   findAttack,
-  reachProblem,
+  weaponReach,
   attackOptions,
   hitPointsOf,
   involvesUnseenFoe,
@@ -47,6 +47,8 @@ import {
   isObjectVisibleToParty,
   objectCells,
   partyMapView,
+  partyKnownMap,
+  creatureFootprint,
 } from './knowledge';
 import {
   activeAdjudication,
@@ -431,6 +433,10 @@ export function encounterView(
   const controls = (id: string) => state.creatures[id]?.controlledBy === playerId;
   const turnCreature = turn ? state.creatures[turn.creatureId] : undefined;
   const paralyzed = !!turn && !!effectOn(state, turn.creatureId, 'paralyzed');
+  const attackMap =
+    turnCreature && !paralyzed && controls(turnCreature.entityId)
+      ? partyKnownMap(world, state, turnCreature.locationId)
+      : undefined;
   const loadout =
     turnCreature && !paralyzed && controls(turnCreature.entityId)
       ? combatLoadout(world, turnCreature)
@@ -542,8 +548,9 @@ export function encounterView(
         }
       : {}),
     attacks:
-      turnCreature && !paralyzed && controls(turnCreature.entityId)
+      turnCreature && attackMap
         ? attackOptions(world, turnCreature).map((option) => {
+            const targetIssues: { targetId: string; reason: 'distance' | 'blocked' }[] = [];
             const weapon = findAttack(world, turnCreature, option.attackId)!;
             const offhand = lightAttack(world, state, turnCreature, weapon);
             const afterAim: string[] = [];
@@ -569,12 +576,17 @@ export function encounterView(
             const targets = ordered.flatMap((c) => {
               if (c.side !== 'foes' || c.fled || unseen(c.creatureId)) return [];
               const target = state.creatures[c.creatureId];
-              if (
-                !target ||
-                !isConscious(world, target) ||
-                reachProblem(world, state, turnCreature, target, weapon)
-              )
+              if (!target || !isConscious(world, target)) return [];
+              const { reason } = weaponReach(
+                attackMap,
+                creatureFootprint(world, turnCreature),
+                creatureFootprint(world, target),
+                weapon,
+              );
+              if (reason) {
+                targetIssues.push({ targetId: c.creatureId, reason });
                 return [];
+              }
               if (aimed && sneakDice(world, aimed, turnCreature, target, weapon))
                 afterAim.push(c.creatureId);
               const count = sneakDice(world, state, turnCreature, target, weapon);
@@ -584,6 +596,7 @@ export function encounterView(
             });
             return {
               ...option,
+              ...(targetIssues.length ? { targetIssues } : {}),
               ...(dice ? { sneak: { targets, dice } } : {}),
               ...(afterAim.length ? { afterAim } : {}),
               ...(offhand ? { offhand: true, nick: weapon.nick } : {}),

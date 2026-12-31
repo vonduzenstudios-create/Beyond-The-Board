@@ -3,7 +3,12 @@ import { useState } from 'preact/hooks';
 import type { CommandOf } from '@btb/protocol';
 import { signed } from '../view-models/character';
 import type { PlayModel } from '../view-models/play';
-import { reachHint, type CombatModel, type CombatantRow } from '../view-models/combat';
+import {
+  reachHint,
+  weaponBlocked,
+  type CombatModel,
+  type CombatantRow,
+} from '../view-models/combat';
 
 const maneuvers = {
   search: 'Search for signs of danger',
@@ -197,7 +202,8 @@ export function CombatPanel({
             );
             const mismatch =
               (order?.choices && !choice) || (attack && attack.payload.targetId !== row.creatureId);
-            const problem = weapon && reachHint(weapon, row.feet);
+            const problem = weapon && reachHint(weapon, row.feet, row.creatureId);
+            const blocked = weapon && weaponBlocked(weapon, row.creatureId);
             return (
               <li
                 key={row.creatureId}
@@ -260,7 +266,7 @@ export function CombatPanel({
                     <button
                       type="button"
                       class="chip chip--target"
-                      disabled={!canAttack || !!mismatch || !weapon}
+                      disabled={!canAttack || !!mismatch || !weapon || !!problem}
                       title={problem ?? weapon?.name}
                       aria-label={
                         'Attack ' +
@@ -269,11 +275,11 @@ export function CombatPanel({
                         (index + 1) +
                         ' with ' +
                         (weapon?.name ?? 'weapon') +
-                        (problem ? ' · Out of reach' : '')
+                        (blocked ? ' · Blocked' : problem ? ' · Out of reach' : '')
                       }
                       onClick={() => play.attackFoe(row.creatureId)}
                     >
-                      {problem ? 'Too far' : 'Attack'}
+                      {blocked ? 'Blocked' : problem ? 'Too far' : 'Attack'}
                     </button>
                   )}
                 {!!row.conditions?.length && (
@@ -475,6 +481,8 @@ export function CombatPanel({
                               <button
                                 type="button"
                                 class="chip"
+                                disabled={!!reachHint(weapon, r.feet, r.creatureId)}
+                                title={reachHint(weapon, r.feet, r.creatureId)}
                                 onClick={() => combat.attack(r.creatureId, weapon.attackId, true)}
                               >
                                 Knock out · {weapon.name}
