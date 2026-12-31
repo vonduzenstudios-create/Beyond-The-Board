@@ -990,6 +990,14 @@ export function attackEdges(
       label: 'Prone target',
       provenance: 'srd-5.2.1',
     });
+  if (
+    effectOn(state, target.entityId, 'grapple')?.creatureId === attacker.entityId &&
+    characterBuild(requireTemplate(world, attacker.templateId), world.content)?.combatFeatures.has(
+      'grappler-advantage',
+    )
+  ) {
+    edges.push({ effect: 'advantage', label: 'Grappler', provenance: 'srd-5.2.1' });
+  }
   const held = effectOn(state, attacker.entityId, 'grapple');
   if (held && held.creatureId !== target.entityId)
     edges.push({ effect: 'disadvantage', label: 'Grappled', provenance: 'srd-5.2.1' });

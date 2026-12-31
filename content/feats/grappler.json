@@ -45,18 +45,14 @@
     {
       "name": "Attack Advantage",
       "summary": "Advantage on attack rolls against a creature you are grappling.",
-      "automation": {
-        "status": "unavailable",
-        "needs": ["attacks", "conditions"]
-      }
+      "automation": { "status": "applied" },
+      "grants": [{ "kind": "combat-feature", "feature": "grappler-advantage" }]
     },
     {
       "name": "Fast Wrestler",
       "summary": "Moving a creature you grapple that is your size or smaller costs no extra movement.",
-      "automation": {
-        "status": "unavailable",
-        "needs": ["combat", "conditions"]
-      }
+      "automation": { "status": "applied" },
+      "grants": [{ "kind": "combat-feature", "feature": "fast-wrestler" }]
     }
   ]
 }
