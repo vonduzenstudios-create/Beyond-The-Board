@@ -369,6 +369,89 @@ it.each([false, true])(
   },
 );
 
+it('shares a Graze choice with Spellbook and consumes it on just the next matching attack', async () => {
+  const sent = await mountFight((f) => {
+    f.attacks[0]!.name = 'Greatsword';
+    f.attacks[0]!.grazeDamage = 3;
+  });
+  const choice = () =>
+    root.querySelector<HTMLInputElement>(
+      'input[aria-label="Next attack · Graze with Greatsword"]',
+    )!;
+  expect(choice().checked).toBe(false);
+  await act(() => choice().click());
+  await act(() => button('Spellbook').click());
+  expect(
+    root.querySelector<HTMLInputElement>('input[aria-label="Use Graze with Greatsword"]')?.checked,
+  ).toBe(true);
+  await act(() => button('Spellbook').click());
+  const attack = () => button('Attack Wolf in slot 2 with Greatsword');
+  await act(() => attack().click());
+  expect(choice().checked).toBe(false);
+  await act(() => attack().click());
+  expect(sent).toEqual(
+    [true, false].map((use) => ({
+      type: 'CombatAttack',
+      payload: {
+        turnId: 45,
+        characterId: 'c0',
+        attackId: 'blade',
+        targetId: 'c1',
+        ...(use ? { graze: true } : {}),
+      },
+    })),
+  );
+});
+it('adds Slow to a typed attack only after choosing a reachable target', async () => {
+  const sent = await mountFight((f) => {
+    f.attacks[1]!.slow = true;
+    f.attacks[1]!.targetIssues = [{ targetId: 'c1', reason: 'blocked' }];
+  });
+  await draft('I am shooting the wolf.');
+  const choice = root.querySelector<HTMLInputElement>(
+    'input[aria-label="Next attack · Slow with Shortbow"]',
+  )!;
+  await act(() => choice.click());
+  const blocked = button('Attack Wolf in slot 2 with Shortbow · Blocked');
+  expect(blocked.disabled).toBe(true);
+  expect(choice.checked).toBe(true);
+  expect(sent).toEqual([]);
+  await act(() => button('Attack Wolf in slot 3 with Shortbow').click());
+  expect(sent).toEqual([
+    {
+      type: 'CombatAttack',
+      payload: { attackId: 'bow', characterId: 'c0', turnId: 45, targetId: 'c2', slow: true },
+    },
+  ]);
+});
+it('clears an unspent mastery on a weapon or turn change', async () => {
+  const ui = createUiState();
+  await mountFight((f) => {
+    f.attacks[0]!.grazeDamage = 3;
+  }, ui);
+  const selected = () => root.querySelector<HTMLInputElement>('.combat__mastery input')!;
+  const switchTo = async (name: string) =>
+    act(() =>
+      Array.from(root.querySelectorAll<HTMLButtonElement>('button[role="radio"]'))
+        .find((b) => b.textContent?.includes(name))!
+        .click(),
+    );
+  await act(() => selected().click());
+  await switchTo('Shortbow');
+  await switchTo('Dagger');
+  expect(selected().checked).toBe(false);
+  await act(() => selected().click());
+  await act(() => {
+    const v = ui.view.value!;
+    ui.view.value = {
+      ...v,
+      seq: 3,
+      encounter: { ...v.encounter!, turn: { ...v.encounter!.turn!, turnId: 99 } },
+    };
+  });
+  expect(selected().checked).toBe(false);
+});
+
 it('explains Sap only for the selected mastered weapon', async () => {
   await mountFight((f) => {
     f.attacks[0]!.name = 'Flail';

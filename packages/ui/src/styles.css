@@ -1330,6 +1330,26 @@ summary:focus-visible {
   gap: 0.2rem;
   padding: 0.45rem;
 }
+.combat__mastery {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  cursor: pointer;
+  padding: 0.4rem 0.5rem;
+  border: 1px solid var(--panel-edge);
+  border-radius: 0.4rem;
+  font-size: 0.89rem;
+  line-height: 1.35;
+}
+.combat__mastery:has(input:checked) {
+  background: var(--panel);
+  border-color: currentColor;
+}
+.combat__mastery input {
+  flex: 0 0 auto;
+  width: 1rem;
+  height: 1rem;
+}
 .combat__round {
   color: var(--ink-dim);
   font-weight: 500;

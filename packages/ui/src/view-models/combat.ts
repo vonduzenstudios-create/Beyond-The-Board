@@ -84,6 +84,20 @@ export function coverText(weapon: Pick<AttackOption, 'halfCoverTargets'>, id: st
   return weapon.halfCoverTargets?.includes(id) ? ' · ' + HALF_COVER_TEXT : '';
 }
 
+export function masteryHint(weapon: AttackOption) {
+  if (weapon.slow)
+    return 'Slow on this attack · damage reduces Speed by 10 ft until your next turn.';
+  if (weapon.grazeDamage)
+    return (
+      'Graze on a miss · ' +
+      weapon.grazeDamage +
+      ' ' +
+      weapon.damageType +
+      ' damage before reductions.'
+    );
+  return undefined;
+}
+
 export function weaponBlocked(weapon: AttackOption, id: string) {
   return weapon.targetIssues?.some((i) => i.targetId === id && i.reason === 'blocked') ?? false;
 }
@@ -934,18 +948,16 @@ export interface CombatModel {
   /** The attack a click on a foe uses: the one chosen, else the first. */
   readonly attackId: ReadonlySignal<string | undefined>;
   readonly chooseAttack: (attackId: string) => void;
+  readonly masteryId: ReadonlySignal<string | undefined>;
+  readonly chooseMastery: (id: string | undefined) => void;
+  readonly submitAttack: (command: Extract<CommandInput, { type: 'CombatAttack' }>) => void;
   /** Foes you could attack now (the session checks reach). */
   readonly targets: ReadonlySignal<readonly { readonly id: string; readonly name: string }[]>;
   /** A visible hostile creature and no fight yet: you may start one. */
   readonly canStart: ReadonlySignal<boolean>;
   readonly isHost: ReadonlySignal<boolean>;
   readonly start: () => void;
-  readonly attack: (
-    targetId: string,
-    weaponId?: string,
-    nonlethal?: boolean,
-    useMastery?: boolean,
-  ) => void;
+  readonly attack: (targetId: string, weaponId?: string, nonlethal?: boolean) => void;
   readonly act: (command: Extract<CommandInput, { type: 'CombatAction' }>) => void;
   readonly dash: () => void;
   readonly endTurn: () => void;
@@ -1062,6 +1074,29 @@ export function createCombatModel(deps: {
     return current.turn.creatureId;
   });
 
+  // The Spellbook, initiative buttons, board and typed orders all use the
+  // same one-shot choice. Never add it to a replacement turn or another attack.
+  const mastery = signal<{ view: PlayerView; id: string } | undefined>(undefined);
+  const masteryId = computed(() =>
+    mastery.value?.view === view() && yourTurn.value ? mastery.value?.id : undefined,
+  );
+  function submitAttack(command: Extract<CommandInput, { type: 'CombatAttack' }>) {
+    const { attackId, characterId, turnId } = command.payload;
+    const weapon =
+      masteryId.value === attackId &&
+      characterId === yourTurn.value &&
+      turnId === encounter.value?.turn?.turnId
+        ? encounter.value?.attacks.find((w) => w.attackId === attackId)
+        : undefined;
+    mastery.value = undefined;
+    const property = weapon?.slow
+      ? { slow: true as const }
+      : weapon?.grazeDamage
+        ? { graze: true as const }
+        : undefined;
+    deps.submit(property ? { ...command, payload: { ...command.payload, ...property } } : command);
+  }
+
   const attackId = computed(() => {
     const attacks =
       encounter.value?.attacks.filter(
@@ -1126,7 +1161,18 @@ export function createCombatModel(deps: {
     status,
     yourTurn,
     attackId,
+    masteryId,
+    submitAttack,
+    chooseMastery(id) {
+      const current = view();
+      const weapon = current?.encounter?.attacks.find((a) => a.attackId === id);
+      if (id && current && yourTurn.value && weapon && masteryHint(weapon)) {
+        chosenAttack.value = id;
+        mastery.value = { view: current, id };
+      } else mastery.value = undefined;
+    },
     chooseAttack(id) {
+      if (masteryId.value !== id) mastery.value = undefined;
       chosenAttack.value = id;
     },
     targets,
@@ -1136,7 +1182,7 @@ export function createCombatModel(deps: {
       const characterId = ownCharacter();
       if (characterId) deps.submit({ type: 'StartEncounter', payload: { characterId } });
     },
-    attack(targetId, weaponId, nonlethal, useMastery) {
+    attack(targetId, weaponId, nonlethal) {
       const characterId = yourTurn.value;
       const chosen = weaponId ?? attackId.value;
       const current = encounter.value;
@@ -1170,7 +1216,7 @@ export function createCombatModel(deps: {
         return;
       }
       // The turn id binds the choice to this turn: sent late, it is refused, not replayed.
-      deps.submit({
+      submitAttack({
         type: 'CombatAttack',
         payload: {
           characterId,
@@ -1178,8 +1224,6 @@ export function createCombatModel(deps: {
           attackId: weapon.attackId,
           turnId,
           ...(nonlethal ? { nonlethal: true } : {}),
-          ...(useMastery && weapon.slow ? { slow: true as const } : {}),
-          ...(useMastery && weapon.grazeDamage ? { graze: true as const } : {}),
           ...(weapon.offhand ? { bonusAttack: true } : {}),
         },
       });

@@ -66,7 +66,8 @@ export type CommandInput = Command extends infer C
 
 export interface PlayDeps {
   readonly ui: UiState;
-  readonly combat?: Pick<CombatModel, 'attackId' | 'attack'>;
+  readonly combat?: Pick<CombatModel, 'attackId' | 'attack'> &
+    Partial<Pick<CombatModel, 'submitAttack'>>;
   readonly submit: (command: CommandInput) => void;
   /** The optional desktop presentation submits exactly the same virtual command. */
   readonly glass?: {
@@ -1547,7 +1548,9 @@ export function createPlayModel(deps: PlayDeps): PlayModel {
             ui.notify(target?.problem ?? where.label);
             return;
           }
-          deps.submit(command);
+          if (command.type === 'CombatAttack' && deps.combat?.submitAttack)
+            deps.combat.submitAttack(command);
+          else deps.submit(command);
         } else if (where.kind === 'look') {
           deps.submit({ type: 'LookAround', payload: { characterId: actor } });
         } else {
