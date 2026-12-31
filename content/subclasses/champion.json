@@ -15,10 +15,8 @@
     {
       "name": "Improved Critical",
       "summary": "Weapon attacks and Unarmed Strikes score a Critical Hit on a 19 or 20.",
-      "automation": {
-        "status": "unavailable",
-        "needs": ["attacks"]
-      },
+      "automation": { "status": "applied" },
+      "grants": [{ "kind": "combat-feature", "feature": "improved-critical" }],
       "level": 3
     },
     {

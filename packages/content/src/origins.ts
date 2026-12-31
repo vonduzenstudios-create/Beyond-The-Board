@@ -77,6 +77,7 @@ export const GrantSchema = z.discriminatedUnion('kind', [
       'steady-aim',
       'cunning-action',
       'action-surge',
+      'improved-critical',
       'second-wind',
     ]),
   }),

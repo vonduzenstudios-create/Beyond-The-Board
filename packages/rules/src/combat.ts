@@ -86,11 +86,28 @@ export interface AttackOutcome {
   readonly natural: number;
 }
 
-/** Whether an attack roll hits (p. 7): natural 20 hits and crits, natural 1 misses. */
-export function attackOutcome(natural: number, total: number, armorClass: number): AttackOutcome {
-  if (natural === 20) return { hit: true, critical: true, natural };
+/** SRD 5.2.1 pp. 7, 49 and 179. Improved Critical applies to weapons and
+ * Unarmed Strikes only. Test the kept die before modifiers and Armor Class. */
+export function attackOutcome(
+  natural: number,
+  total: number,
+  armorClass: number,
+  source?: { improvedCritical: boolean; spell: boolean },
+): AttackOutcome {
+  if (natural === 20 || (natural === 19 && source?.improvedCritical && !source.spell))
+    return { hit: true, critical: true, natural };
   if (natural === 1) return { hit: false, critical: false, natural };
   return { hit: total >= armorClass, critical: false, natural };
+}
+
+/** The automatic Shield option spends a reaction only if the AC bonus
+ * can prevent a hit. Natural criticals cannot be stopped this way. */
+export function shieldCanPrevent(
+  outcome: AttackOutcome,
+  total: number,
+  armorClass: number,
+): boolean {
+  return outcome.hit && !outcome.critical && total < armorClass + 5;
 }
 
 /** Damage dealt by a rolled total: never negative (p. 16). */

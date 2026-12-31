@@ -200,7 +200,7 @@ describe('Fighter and Champion (C3d)', () => {
       'Action Surge@2:applied',
       'Tactical Mind@2:unavailable',
       'Fighter Subclass@3:applied',
-      'Improved Critical@3:unavailable',
+      'Improved Critical@3:applied',
       'Remarkable Athlete@3:applied',
       'Remarkable Athlete (Initiative)@3:calculated',
       'Remarkable Athlete (after a Critical Hit)@3:unavailable',

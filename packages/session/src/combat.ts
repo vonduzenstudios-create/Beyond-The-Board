@@ -26,6 +26,7 @@ import type {
 } from '@btb/protocol';
 import {
   attackOutcome,
+  shieldCanPrevent,
   attackRequest,
   damageDealt,
   damageRequest,
@@ -1221,6 +1222,16 @@ function attackResultEvents(
   const events: PendingEvent[] = [];
   if (!target) return events;
   let ac = armorClassOf(world, state, target);
+  const source = {
+    spell: !!roll.spell,
+    improvedCritical:
+      dice.natural === 19 &&
+      !!characterBuild(
+        requireTemplate(world, attacker.templateId),
+        world.content,
+      )?.combatFeatures.has('improved-critical'),
+  };
+  let outcome = attackOutcome(dice.natural, dice.total, ac, source);
   const marker = effectOn(state, target.entityId, 'shield-auto');
   const reactionSpent = encounter.effects?.some(
     (e) => e.kind === 'reaction' && e.creatureId === target.entityId,
@@ -1230,16 +1241,14 @@ function attackResultEvents(
     !effectOn(state, target.entityId, 'paralyzed') &&
     !reactionSpent &&
     !effectOn(state, target.entityId, 'shield') &&
-    dice.natural !== 20 &&
-    dice.natural !== 1 &&
-    dice.total >= ac &&
-    dice.total < ac + 5 &&
+    shieldCanPrevent(outcome, dice.total, ac) &&
     !(encounter.turn?.creatureId === target.entityId && encounter.turn.slotUsed)
   ) {
     const slot = combatLoadout(world, target).spells.find((s) => s.option.id === 'shield')?.option
       .slots[0];
     if (slot) {
       ac += 5;
+      outcome = attackOutcome(dice.natural, dice.total, ac, source);
       const base = {
         creatureId: target.entityId,
         targetId: target.entityId,
@@ -1258,7 +1267,6 @@ function attackResultEvents(
       );
     }
   }
-  const outcome = attackOutcome(dice.natural, dice.total, ac);
   const hit = outcome.hit;
   const critical =
     outcome.critical ||
@@ -1267,6 +1275,7 @@ function attackResultEvents(
       distanceFeet(cellsOf(world, attacker), cellsOf(world, target)) <= 5);
   const attackName =
     attack.name +
+    (outcome.critical && dice.natural === 19 ? ' · Improved Critical' : '') +
     (hit && roll.sneakDice
       ? ' + Sneak Attack (' + roll.sneakDice * (critical ? 2 : 1) + 'd6)'
       : '');
