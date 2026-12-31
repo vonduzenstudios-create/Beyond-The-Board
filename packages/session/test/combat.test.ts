@@ -2628,8 +2628,8 @@ describe('Great Weapon Fighting (#382)', () => {
       for (const batch of [...hit.batches, ...result.batches]) saved.session.replay(batch);
       expect(saved.session.getState()).toEqual(t.state);
       const event = result.batches
-        .flatMap((b) => b.events)
-        .find((r) => r.event.type === 'DamageDealt')?.event;
+        .flatMap((b) => b.events.map((r) => r.event))
+        .find((e) => e.type === 'DamageDealt');
       const dice = event?.payload.dice;
       if (!dice) throw Error('No damage dice');
       const raw = dice.rawDice.map((d) => d.value);
