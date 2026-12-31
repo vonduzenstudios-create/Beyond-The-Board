@@ -156,8 +156,9 @@ it('keeps only legal Extra Attack weapons selectable after spending the action',
   });
   expect(root.querySelector('.combat__status')?.textContent).toContain('Extra Attack ready');
   await act(() => button('Spellbook').click());
-  expect(root.querySelector('.combat__weapon')?.textContent).toContain('Shortbow');
-  expect(root.querySelectorAll('.combat__weapon')).toHaveLength(1);
+  const weapons = root.querySelector('[aria-label="Weapon attacks"]')!;
+  expect(weapons.textContent).toContain('Shortbow');
+  expect(weapons.querySelectorAll('.combat__weapon')).toHaveLength(1);
   await act(() => button('Shortbow attack against Wolf · 3 · 10 ft').click());
   expect(sent).toEqual([
     {
