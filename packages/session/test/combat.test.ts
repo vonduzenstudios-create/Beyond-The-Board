@@ -7597,9 +7597,9 @@ describe('turn-bound rulings and grapples (#148)', () => {
         const prone: SessionState = {
           ...t.state,
           encounter: {
-            ...t.state.encounter!,
+            ...t.state.encounter,
             effects: [
-              ...(t.state.encounter!.effects ?? []),
+              ...(t.state.encounter.effects ?? []),
               { kind: 'prone', creatureId: id, targetId: id, round: 1 },
             ],
           },
