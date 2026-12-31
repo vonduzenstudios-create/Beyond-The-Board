@@ -123,19 +123,9 @@
     },
     {
       "name": "Channel Divinity",
-      "summary": "Divine Spark (1d8 + Wisdom modifier healing or damage) or Turn Undead; 2 uses at levels 2–5, one back on a Short Rest, all on a Long Rest.",
-      "automation": {
-        "status": "unavailable",
-        "needs": [
-          "resources",
-          "rests",
-          "action-economy",
-          "hit-points",
-          "damage",
-          "saving-throws",
-          "conditions"
-        ]
-      },
+      "summary": "Use a Holy Symbol and a Magic action for Divine Spark. Heal another ally or deal Radiant or Necrotic damage to a foe within 30 feet. Life Domain Clerics also unlock Preserve Life at level 3. Turn Undead still needs a ruling.",
+      "automation": { "status": "applied" },
+      "grants": [{ "kind": "combat-feature", "feature": "divine-spark" }],
       "level": 2
     },
     {

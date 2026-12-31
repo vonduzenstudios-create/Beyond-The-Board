@@ -44,6 +44,10 @@ export function combatLoadout(world: SessionWorld, actor: CreatureRecord) {
   const template = equippedTemplate(world, actor);
   const build = preparedBuild(world, actor);
   const spells: Prepared[] = [];
+  const cleric = build?.combatFeatures.has('divine-spark')
+    ? build.spellcasting.find((s) => s.key === 'cleric')
+    : undefined;
+  const clericLevel = template.character?.classes.find((c) => c.class === 'cleric')?.level ?? 0;
   if (
     build?.spellcasting.length &&
     template.character &&
@@ -100,10 +104,19 @@ export function combatLoadout(world: SessionWorld, actor: CreatureRecord) {
   return {
     preserveLife: build?.combatFeatures.has('preserve-life')
       ? {
-          level: template.character?.classes.find((c) => c.class === 'cleric')?.level ?? 0,
+          level: clericLevel,
           uses: useCount('channel-divinity'),
         }
       : undefined,
+    divineSpark:
+      cleric && clericLevel >= 2
+        ? {
+            uses: useCount('channel-divinity'),
+            dc: cleric.numbers.saveDc.total,
+            modifier: cleric.numbers.attackBonus.parts[0]!.value,
+            count: 1 + [7, 13, 18].filter((n) => clericLevel >= n).length,
+          }
+        : undefined,
     secondWind: useCount('second-wind'),
     tacticalShift: !!build?.combatFeatures.has('tactical-shift'),
     actionSurge: useCount('action-surge'),

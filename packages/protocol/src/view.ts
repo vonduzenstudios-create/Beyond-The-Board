@@ -335,6 +335,17 @@ export const EncounterViewSchema = z.object({
           ),
         })
         .optional(),
+      divineSpark: z
+        .object({
+          uses: z.number().int().nonnegative(),
+          unavailable: z.string().optional(),
+          healing: z.array(ContentIdSchema),
+          foes: z.array(ContentIdSchema),
+          modifier: z.number().int(),
+          dc: z.number().int(),
+          count: z.number().int().positive(),
+        })
+        .optional(),
       secondWind: z.number().int().optional(),
       /** Optional movement budget with Second Wind. Controller only. */
       tacticalShiftFeet: z.number().int().positive().optional(),

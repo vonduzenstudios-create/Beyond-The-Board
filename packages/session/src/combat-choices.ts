@@ -11,7 +11,7 @@ import {
   isCreatureVisibleToParty,
   partyKnownMap,
 } from './knowledge';
-import { clearLine, clearPath } from './combat';
+import { clearLine, clearPath, publiclyVisibleTo } from './combat';
 import { effectOn } from './combat-tools';
 import { isConscious, hitPointsOf } from './vitality';
 import { survivalOf } from './survival';
@@ -72,6 +72,36 @@ export function preserveLifeChoices(
   return targets.length
     ? { ...base, targets, unavailable: undefined }
     : blocked('No party member below half HP within 30 ft.');
+}
+
+/** SRD 5.2.1 p. 37. Use the Cleric's own sight. No self targeting. */
+export function divineSparkChoices(
+  world: SessionWorld,
+  state: SessionState,
+  actor: CreatureRecord,
+  feature: { uses: number; dc: number; modifier: number; count: number },
+) {
+  const healing: string[] = [],
+    foes: string[] = [];
+  let unavailable = channelProblem(world, state, actor, feature.uses);
+  if (!unavailable) {
+    for (const c of state.encounter!.combatants) {
+      if (c.fled || actor.entityId === c.creatureId) continue;
+      const target = state.creatures[c.creatureId];
+      if (
+        !target ||
+        target.exhaustion === 6 ||
+        target.survival?.status === 'dead' ||
+        !publiclyVisibleTo(world, state, actor, target, 30)
+      )
+        continue;
+      if (c.side === 'party' && hitPointsOf(world, target)?.lost) healing.push(target.entityId);
+      if (c.side === 'foes' && isConscious(world, target)) foes.push(target.entityId);
+    }
+    if (!healing.length && !foes.length)
+      unavailable = 'No wounded ally or foe in sight within 30 ft.';
+  }
+  return { ...feature, healing, foes, unavailable };
 }
 
 export function teleportSpaces(world: SessionWorld, state: SessionState, actor: CreatureRecord) {

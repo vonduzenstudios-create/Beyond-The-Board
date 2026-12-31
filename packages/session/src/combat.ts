@@ -634,11 +634,12 @@ export function publiclyVisibleTo(
   state: SessionState,
   observer: CreatureRecord,
   subject: CreatureRecord,
+  rangeFeet = Infinity,
 ): boolean {
   return (
     !effectOn(state, subject.entityId, 'hidden') &&
     isCreatureVisibleToParty(world, state, subject) &&
-    canSpotInOpen(world, state, observer, subject)
+    canSpotInOpen(world, state, observer, subject, rangeFeet)
   );
 }
 
@@ -1206,6 +1207,44 @@ export function resolveCombatRoll(
     case 'damage': {
       const now = after([]);
       const actor = now.creatures[roll.creatureId]!;
+      if (roll.divineSpark) {
+        const target = now.creatures[roll.targetId!]!,
+          { type, dc } = roll.divineSpark;
+        const check = save(world, now, target, 'constitution', dc, events);
+        events.push(
+          activity(
+            now,
+            target.entityId,
+            'Divine Spark · Constitution save ' +
+              check.total +
+              ' vs DC ' +
+              dc +
+              (check.success ? ' succeeds, half damage' : ' fails'),
+          ),
+        );
+        const amount = check.success ? Math.floor(dice.total / 2) : dice.total;
+        const result = damageEvent(
+          world,
+          after([]),
+          actor.entityId,
+          target.entityId,
+          { name: 'Divine Spark', damage: { type } },
+          amount,
+          dice,
+          false,
+        );
+        events.push(...result);
+        if (
+          result.some((e) => e.type === 'DamageDealt' && e.payload.amount > 0) &&
+          effectOn(now, actor.entityId, 'sanctuary')
+        )
+          events.push(
+            activity(now, actor.entityId, 'ends Sanctuary by dealing damage', {
+              remove: ['sanctuary'],
+            }),
+          );
+        break;
+      }
       const attack = roll.spell
         ? pendingSpellAttack(world, actor, roll)
         : findAttack(world, actor, roll.attackId!)!;
@@ -1583,7 +1622,9 @@ function damageEvent(
   state: SessionState,
   attackerId: string,
   targetId: string,
-  attack: CombatAttack,
+  attack: Pick<CombatAttack, 'name' | 'vex' | 'slow'> & {
+    damage: Pick<CombatAttack['damage'], 'type'>;
+  },
   total: number,
   dice: (CombatDice & { natural?: number }) | undefined,
   critical: boolean,

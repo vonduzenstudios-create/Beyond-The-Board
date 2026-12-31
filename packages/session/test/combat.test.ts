@@ -6182,6 +6182,126 @@ describe('SRD combat actions', () => {
     });
   });
 
+  describe('Divine Spark (#332)', () => {
+    function spark(seed = 1, ward = false) {
+      const hero = {
+        ...cleric,
+        id: 'hero',
+        character: {
+          ...cleric.character,
+          equipment: [{ item: 'club' }, { item: 'holy-symbol-amulet' }],
+        },
+      };
+      const rat = ward
+        ? {
+            ...RAT,
+            combat: {
+              ...(RAT['combat'] as Record<string, unknown>),
+              damageDefenses: { resistances: ['necrotic'] },
+            },
+          }
+        : RAT;
+      const bundle = content({ creatures: [hero], rat });
+      const t = table(seed, bundle);
+      t.ok(
+        t.player('guest', {
+          type: 'CorrectCharacterResource',
+          payload: { characterId: 'hero-2', resource: { kind: 'hit-points' }, expended: 10 },
+        }),
+      );
+      startFight(t);
+      const turn = { characterId: 'hero-1', turnId: t.state.encounter!.turn!.turnId };
+      const view = (who = 'host') =>
+        PlayerViewSchema.parse(t.session.projectFor(who)).encounter!.turn;
+      const use = (detail = 'heal', targetId = 'hero-2') =>
+        t.player('host', {
+          type: 'CombatAction',
+          payload: { ...turn, action: 'divine-spark', targetId, detail },
+        });
+      return { t, bundle, use, view };
+    }
+    it('heals with Wisdom without a slot, spell healing bonus, or second Channel Divinity use', () => {
+      const { t, use, view, bundle } = spark();
+      expect(view()?.divineSpark).toMatchObject({
+        dc: 13,
+        count: 1,
+        modifier: 3,
+        uses: 2,
+        healing: ['hero-2'],
+      });
+      expect(view('guest')?.divineSpark).toBeUndefined();
+      t.ok(use());
+      expect(t.state.encounter?.roll?.request.purpose).toBe('healing');
+      t.rejected(use(), 'not-now');
+      const saved = restoreSession(JSON.parse(JSON.stringify(createSaveFile(t.session))), bundle);
+      expect(saved.ok && saved.session.getState()).toEqual(t.state);
+      rollPending(t, manual(8, 1, 2));
+      expect(t.state.creatures['hero-2']?.expended?.hitPointsLost).toBe(5);
+      expect(t.state.creatures['hero-1']?.expended).toMatchObject({
+        spellSlots: {},
+        uses: { 'channel-divinity': 1 },
+      });
+      expect(view()).toMatchObject({
+        actionUsed: true,
+        divineSpark: { uses: 1 },
+        preserveLife: { uses: 1 },
+      });
+    });
+    it.each(['radiant', 'necrotic'] as const)(
+      'resolves a save and applies defenses to %s after halving',
+      (type) => {
+        const totals = new Set<number>();
+        for (let seed = 1; seed <= 40 && totals.size < 2; seed++) {
+          const { t, use, bundle } = spark(seed, true);
+          t.ok(use(type, 'rat-1'));
+          const before = t.state;
+          expect(before.encounter?.roll).toMatchObject({
+            kind: 'damage',
+            divineSpark: { dc: 13, type },
+          });
+          const restored = restoreSession(
+            JSON.parse(JSON.stringify(createSaveFile(t.session))),
+            bundle,
+          );
+          expect(restored.ok && restored.session.getState()).toEqual(before);
+          rollPending(t, manual(8, 1, 4));
+          const events = t.session
+            .getEventLog()
+            .filter(({ event }) => event.seq > before.lastSeq)
+            .map(({ event }) => event);
+          const saved = events.some(
+            (e) =>
+              e.type === 'CombatActionTaken' && e.payload.label.includes('succeeds, half damage'),
+          );
+          const amount = Math.floor((saved ? 3 : 7) / (type === 'necrotic' ? 2 : 1));
+          totals.add(amount);
+          expect(events.find((e) => e.type === 'DamageDealt')?.payload).toMatchObject({
+            amount,
+            damageType: type,
+            critical: false,
+          });
+          expect(events.some((e) => e.type === 'AttackRolled')).toBe(false);
+          expect(events.reduce(applyEvent, before)).toEqual(t.state);
+        }
+        expect(totals.size).toBe(2);
+      },
+    );
+    it('rejects self-targeting, wrong sides, non-options and targets lost to blindness before committing', () => {
+      const { t, use, view } = spark();
+      for (const [mode, target] of [
+        ['heal', 'hero-1'],
+        ['heal', 'rat-1'],
+        ['radiant', 'hero-2'],
+        ['force', 'rat-1'],
+      ] as const)
+        t.rejected(use(mode, target), 'out-of-bounds');
+      t.ok(condition(t, 'hero-1', 'blinded'));
+      expect(view()?.divineSpark?.foes).toEqual([]);
+      t.rejected(use('radiant', 'rat-1'), 'not-now');
+      expect(view()?.divineSpark?.uses).toBe(2);
+      expect(view()?.actionUsed).toBe(false);
+    });
+  });
   it('permits a rogue to Disengage and still Help an ally, without a second bonus action', () => {
     const hero = {
       ...rogue,

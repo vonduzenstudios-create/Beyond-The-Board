@@ -234,7 +234,7 @@ describe('Cleric and Life Domain (C3e)', () => {
       'Skill Proficiencies@1:applied',
       'Spellcasting@1:applied',
       'Divine Order: Protector@1:applied',
-      'Channel Divinity@2:unavailable',
+      'Channel Divinity@2:applied',
       'Cleric Subclass@3:applied',
       'Disciple of Life@3:applied',
       'Life Domain Spells@3:calculated',
