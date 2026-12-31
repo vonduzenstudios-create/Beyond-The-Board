@@ -3,11 +3,24 @@ import {
   canMoveThroughOccupant,
   DEFAULT_CAMPAIGN_SETTINGS,
   footprintCells,
+  grappleCostsExtra,
   resolveCampaignSettings,
   spaceFeet,
 } from '../src';
 
 describe('creature size (SRD 5.2.1)', () => {
+  it.each([
+    ['small', 'tiny', false, false],
+    ['large', 'small', false, false],
+    ['medium', 'small', false, true],
+    ['medium', 'small', true, false],
+    ['medium', 'medium', false, true],
+    ['medium', 'medium', true, false],
+    ['small', 'medium', true, true],
+    ['medium', 'large', true, true],
+  ] as const)('dragging as %s against %s, Fast Wrestler %s', (actor, target, fast, extra) => {
+    expect(grappleCostsExtra(actor, target, fast)).toBe(extra);
+  });
   it('maps sizes to space and grid footprint', () => {
     expect(spaceFeet('tiny')).toBe(2.5);
     expect(footprintCells('tiny')).toBe(1);

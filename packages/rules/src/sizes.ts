@@ -29,6 +29,18 @@ export function largerSize(size: CreatureSize, steps: number): CreatureSize {
   return sizes[Math.min(sizes.length - 1, sizes.indexOf(size) + steps)]!;
 }
 
+/** SRD 5.2.1 pp. 87 and 182. Compare size categories, not grid
+ * footprints. Small and Medium both occupy a single square. */
+export function grappleCostsExtra(
+  grappler: CreatureSize,
+  target: CreatureSize,
+  fastWrestler: boolean,
+): boolean {
+  const sizes = CreatureSizeSchema.options;
+  const difference = sizes.indexOf(grappler) - sizes.indexOf(target);
+  return target !== 'tiny' && difference < 2 && !(fastWrestler && difference >= 0);
+}
+
 /** Width of the square space a creature controls, in feet. */
 export function spaceFeet(size: CreatureSize): number {
   return SPACE_FEET[size];

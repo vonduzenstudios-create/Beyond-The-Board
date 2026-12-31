@@ -37,7 +37,13 @@ import spellbookItem from '../../../content/items/spellbook.json';
 import holyWater from '../../../content/items/holy-water.json';
 import holySymbol from '../../../content/items/holy-symbol-amulet.json';
 import { shortRecovery } from '../src/handlers/rest';
-import { combatSkillCheck, guidedCheck, save, savingThrowRequest } from '../src/combat-tools';
+import {
+  movementCostFactor,
+  combatSkillCheck,
+  guidedCheck,
+  save,
+  savingThrowRequest,
+} from '../src/combat-tools';
 import { waveAreas } from '../src/combat-choices';
 import { combatAction } from '../src/handlers/combat';
 import { companionFor } from '../src/handlers/familiar';
@@ -7532,6 +7538,105 @@ describe('turn-bound rulings and grapples (#148)', () => {
     expect(events.map((e) => e.type)).not.toContain('CombatantFled');
     expect(events.map((e) => e.type)).not.toContain('AttackRolled');
   });
+  it.each([true, false])(
+    'applies Grappler only to the held foe and separates terrain, crawling and dragging costs (trained %s)',
+    (trained) => {
+      const base = (FIGHTER as { character: { choices: object } }).character;
+      const hero = {
+        ...FIGHTER,
+        id: 'hero',
+        character: {
+          ...base,
+          classes: [{ class: 'fighter', level: 5 }],
+          choices: {
+            ...base.choices,
+            'fighter.weapon-mastery-4': ['dagger'],
+            'fighter.subclass': 'champion',
+            'fighter.feat-4': trained ? 'grappler' : 'ability-score-improvement',
+            'fighter.feat-4.increase': { strength: trained ? 1 : 2 },
+          },
+        },
+      };
+      const adventure = arena();
+      (adventure['placements'] as { cell: number[] }[])[2]!.cell = [2, 1];
+      (adventure['locations'] as { map: Record<string, unknown> }[])[0]!.map.difficultTerrain = [
+        [2, 2],
+      ];
+      const bundle = content({ adventure, creatures: [hero], rat: { ...RAT, size: 'medium' } });
+      for (let seed = 1; seed <= 30; seed++) {
+        const t = table(seed, bundle);
+        startFight(t);
+        const id = 'hero-1',
+          targetId = 'rat-1';
+        const baseTurn = { characterId: id, turnId: t.state.encounter!.turn!.turnId };
+        const start = t.state.encounter!.turn!.movementLeftFeet;
+        const turn = (who = 'host') =>
+          PlayerViewSchema.parse(t.session.projectFor(who)).encounter!.turn!;
+        t.ok(
+          t.player('host', {
+            type: 'CombatAction',
+            payload: { ...baseTurn, action: 'grapple', targetId },
+          }),
+        );
+        if (!t.state.encounter?.effects?.some((e) => e.kind === 'grapple')) continue;
+        const hasEdge = (attacker: string, target: string) => {
+          const actor = t.state.creatures[attacker]!;
+          return attackEdges(
+            t.session.world,
+            t.state,
+            actor,
+            t.state.creatures[target]!,
+            findAttack(t.session.world, actor, 'longsword')!,
+          ).some((e) => e.label === 'Grappler');
+        };
+        expect(hasEdge(id, targetId)).toBe(trained);
+        expect(hasEdge(id, 'rat-2')).toBe(false);
+        expect(hasEdge('hero-2', targetId)).toBe(false);
+        expect(turn().movementCostFactor).toBe(trained ? 1 : 2);
+        expect(turn('guest').movementCostFactor).toBeUndefined();
+        const prone: SessionState = {
+          ...t.state,
+          encounter: {
+            ...t.state.encounter,
+            effects: [
+              ...(t.state.encounter.effects ?? []),
+              { kind: 'prone', creatureId: id, targetId: id, round: 1 },
+            ],
+          },
+        };
+        expect(movementCostFactor(t.session.world, prone, id)).toBe(trained ? 2 : 3);
+        const saved = restoreSession(JSON.parse(JSON.stringify(createSaveFile(t.session))), bundle);
+        if (!saved.ok) throw Error(saved.problems.join(', '));
+        const move = t.ok(
+          t.player('host', {
+            type: 'MoveCharacter',
+            payload: { ...baseTurn, destination: { col: 2, row: 2 } },
+          }),
+        );
+        for (const batch of move.batches) saved.session.replay(batch);
+        expect(saved.session.getState()).toEqual(t.state);
+        expect(turn().movementLeftFeet).toBe(start - (trained ? 10 : 15));
+        t.ok(
+          t.player('host', {
+            type: 'CombatAttack',
+            payload: { ...baseTurn, targetId, attackId: 'longsword' },
+          }),
+        );
+        expect(t.state.encounter?.roll?.request.terms[0]!.count).toBe(trained ? 2 : 1);
+        rollPending(t, {
+          method: 'manual',
+          dice: Array.from({ length: trained ? 2 : 1 }, () => ({ sides: 20 as const, value: 1 })),
+        });
+        t.ok(
+          t.player('host', { type: 'CombatAction', payload: { ...baseTurn, action: 'release' } }),
+        );
+        expect(turn().movementCostFactor).toBe(1);
+        expect(hasEdge(id, targetId)).toBe(false);
+        return;
+      }
+      throw Error('No failed grapple save');
+    },
+  );
   it('drags a grappled target along the vacated trail at double cost, without an Opportunity Attack by that target', () => {
     const adventure = arena();
     (adventure['placements'] as { cell: number[] }[])[2]!.cell = [2, 1];

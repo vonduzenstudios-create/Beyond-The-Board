@@ -3,6 +3,7 @@ import type { CombatEffect } from '@btb/protocol';
 import {
   abilityModifier,
   armorCheckEdges,
+  grappleCostsExtra,
   armorTestEdges,
   checkAdvantageEdges,
   checkBonusModifiers,
@@ -246,14 +247,20 @@ export function save(
   return { total, success: total >= dc };
 }
 
-/** SRD 5.2.1. Crawling and dragging a non-Tiny creature each add
- * one foot of cost per foot moved. Project only the resulting cost. */
+/** SRD 5.2.1 pp. 87, 182. Dragging and crawling are separate
+ * costs. Terrain is added by the pathfinder for each step. */
 export function movementCostFactor(world: SessionWorld, state: SessionState, id: string) {
+  const base = effectOn(state, id, 'prone') ? 2 : 1;
   const hold = state.encounter?.effects?.find((e) => e.kind === 'grapple' && e.creatureId === id);
+  const actor = state.creatures[id];
   const dragged = hold && state.creatures[hold.targetId];
-  return (
-    1 +
-    (effectOn(state, id, 'prone') ? 1 : 0) +
-    (dragged && requireTemplate(world, dragged.templateId).size !== 'tiny' ? 1 : 0)
+  if (!actor || !dragged) return base;
+  const template = requireTemplate(world, actor.templateId);
+  const fast = !!characterBuild(template, world.content)?.combatFeatures.has('fast-wrestler');
+  const extra = grappleCostsExtra(
+    template.size,
+    requireTemplate(world, dragged.templateId).size,
+    fast,
   );
+  return base + (extra ? 1 : 0);
 }
