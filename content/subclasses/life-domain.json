@@ -35,11 +35,9 @@
     },
     {
       "name": "Preserve Life",
-      "summary": "Channel Divinity, Magic action: divide 5 × Cleric level Hit Points among Bloodied creatures within 30 feet, up to half their maximum.",
-      "automation": {
-        "status": "unavailable",
-        "needs": ["resources", "action-economy", "hit-points"]
-      },
+      "summary": "Spend one Channel Divinity as a Magic action. Split 5 HP per Cleric level among Bloodied party members within 30 feet, including yourself, up to half their maximum.",
+      "automation": { "status": "applied" },
+      "grants": [{ "kind": "combat-feature", "feature": "preserve-life" }],
       "level": 3
     },
     {

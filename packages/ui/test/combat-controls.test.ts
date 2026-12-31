@@ -553,6 +553,51 @@ it('arms Tactical Shift for this view only and accepts an explicit destination',
     },
   ]);
 });
+it('keeps Preserve Life allocations local until a valid split is committed', async () => {
+  const sent = await mountFight((f) => {
+    f.turn!.preserveLife = {
+      pool: 15,
+      uses: 2,
+      targets: [
+        { targetId: 'c0', limit: 11 },
+        { targetId: 'c1', limit: 6 },
+      ],
+    };
+    f.combatants[1]!.side = 'party';
+  });
+  const enter = async (name: string, n: number) => {
+    const field = root.querySelector<HTMLInputElement>(
+      'input[aria-label="Restore HP to ' + name + '"]',
+    )!;
+    await act(() => {
+      field.value = String(n);
+      field.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+  };
+  expect(button('Spend 1 use · restore 0 HP').disabled).toBe(true);
+  await enter('Hero', 12);
+  expect(button('Spend 1 use · restore 12 HP').disabled).toBe(true);
+  await enter('Hero', 11);
+  await enter('Wolf', 5);
+  expect(button('Spend 1 use · restore 16 HP').disabled).toBe(true);
+  expect(sent).toHaveLength(0);
+  await enter('Hero', 10);
+  await act(() => button('Spend 1 use · restore 15 HP').click());
+  expect(sent).toMatchObject([
+    {
+      type: 'CombatAction',
+      payload: {
+        action: 'preserve-life',
+        characterId: 'c0',
+        turnId: 45,
+        allocations: [
+          { targetId: 'c0', amount: 10 },
+          { targetId: 'c1', amount: 5 },
+        ],
+      },
+    },
+  ]);
+});
 it('binds tactics to the current turn', async () => {
   const sent = await mountFight();
   await act(() => button('Dodge').click());

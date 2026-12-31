@@ -374,6 +374,7 @@ export const CombatActionCommandSchema = command(
       'uncanny-auto',
       'aim',
       'second-wind',
+      'preserve-life',
       'action-surge',
       'search',
       'study',
@@ -382,6 +383,11 @@ export const CombatActionCommandSchema = command(
       'escape',
       'ready-counter',
     ]),
+    allocations: z
+      .array(z.object({ targetId: ContentIdSchema, amount: z.number().int().positive() }))
+      .min(1)
+      .max(100)
+      .optional(),
     targets: z.array(ContentIdSchema).max(12).optional(),
     detail: z.string().max(120).optional(),
     destination: z.object({ col: z.number().int(), row: z.number().int() }).optional(),

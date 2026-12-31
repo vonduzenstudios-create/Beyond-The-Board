@@ -325,6 +325,16 @@ export const EncounterViewSchema = z.object({
       blockedAdjacentTargets: z.array(ContentIdSchema).optional(),
       canEscape: z.boolean().optional(),
       canAim: z.boolean().optional(),
+      preserveLife: z
+        .object({
+          uses: z.number().int().nonnegative(),
+          pool: z.number().int().positive(),
+          unavailable: z.string().optional(),
+          targets: z.array(
+            z.object({ targetId: ContentIdSchema, limit: z.number().int().positive() }),
+          ),
+        })
+        .optional(),
       secondWind: z.number().int().optional(),
       /** Optional movement budget with Second Wind. Controller only. */
       tacticalShiftFeet: z.number().int().positive().optional(),

@@ -6,7 +6,7 @@ import { offersFor } from './offers';
 import { campFor } from './handlers/rest';
 import { companionFor } from './handlers/familiar';
 import { extendedBook } from './handlers/extended';
-import { spellChoices } from './combat-choices';
+import { spellChoices, preserveLifeChoices } from './combat-choices';
 import { armorClassOf, effectOn, movementCostFactor, tacticalShiftFeet } from './combat-tools';
 import { footprintCells, isBloodied, combatSpellRule } from '@btb/rules';
 import { isConscious, profileOf } from './vitality';
@@ -584,6 +584,16 @@ export function encounterView(
             slotUsed: turn.slotUsed,
             disengaged: turn.disengaged,
             cunningAction: loadout?.cunningAction,
+            ...(loadout?.preserveLife?.level && turnCreature
+              ? {
+                  preserveLife: preserveLifeChoices(
+                    world,
+                    state,
+                    turnCreature,
+                    loadout.preserveLife,
+                  ),
+                }
+              : {}),
             ...(loadout?.secondWind ? { secondWind: loadout.secondWind } : {}),
             ...(shiftFeet >= 5 ? { tacticalShiftFeet: shiftFeet } : {}),
             ...(loadout?.actionSurge ? { actionSurge: loadout.actionSurge } : {}),

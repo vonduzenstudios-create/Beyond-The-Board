@@ -238,7 +238,7 @@ describe('Cleric and Life Domain (C3e)', () => {
       'Cleric Subclass@3:applied',
       'Disciple of Life@3:applied',
       'Life Domain Spells@3:calculated',
-      'Preserve Life@3:unavailable',
+      'Preserve Life@3:applied',
       'Ability Score Improvement@4:applied',
       'Sear Undead@5:unavailable',
       'Life Domain Spells@5:calculated',

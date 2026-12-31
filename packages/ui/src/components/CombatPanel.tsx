@@ -11,6 +11,76 @@ import {
   type CombatantRow,
 } from '../view-models/combat';
 
+function PreserveLife({ combat }: { combat: CombatModel }) {
+  const [input, setInput] = useState<Record<string, string>>({});
+  const turn = combat.encounter.value!.turn!;
+  const choice = turn.preserveLife!;
+  const entries = choice.targets.map((t) => ({ ...t, amount: Number(input[t.targetId] || 0) }));
+  const total = entries.reduce((sum, e) => sum + e.amount, 0);
+  const valid =
+    total > 0 &&
+    total <= choice.pool &&
+    entries.every((e) => Number.isInteger(e.amount) && e.amount >= 0 && e.amount <= e.limit);
+  const send = () => {
+    if (!valid) return;
+    combat.act({
+      type: 'CombatAction',
+      payload: {
+        characterId: turn.creatureId,
+        turnId: turn.turnId,
+        action: 'preserve-life',
+        allocations: entries
+          .filter((e) => e.amount > 0)
+          .map(({ targetId, amount }) => ({ targetId, amount })),
+      },
+    });
+  };
+  return (
+    <details class="combat__preserve">
+      <summary>Preserve Life · {choice.pool} HP</summary>
+      <p class="play__small">Magic action · Channel Divinity × {choice.uses}</p>
+      {choice.unavailable ? (
+        <p class="play__small">{choice.unavailable}</p>
+      ) : (
+        <>
+          <p class="play__small">
+            Divide healing within 30 ft. Each ally can reach half their maximum HP.
+          </p>
+          {entries.map(({ targetId, limit }) => {
+            const name = combat.rows.value.find((r) => r.creatureId === targetId)?.name ?? 'Ally';
+            return (
+              <label key={targetId}>
+                <span>
+                  {name} · up to {limit} HP
+                </span>
+                <input
+                  type="number"
+                  min="0"
+                  max={limit}
+                  step="1"
+                  aria-label={'Restore HP to ' + name}
+                  placeholder="0"
+                  value={input[targetId] ?? ''}
+                  onInput={(e) => setInput({ ...input, [targetId]: e.currentTarget.value })}
+                />
+              </label>
+            );
+          })}
+          <p class="play__small" role="status">
+            {total > choice.pool
+              ? 'Over the healing limit by ' + (total - choice.pool) + ' HP'
+              : !valid && total !== 0
+                ? 'Use whole HP within the listed limits.'
+                : choice.pool - total + ' HP left to assign'}
+          </p>
+          <button type="button" class="chip" disabled={!valid} onClick={send}>
+            Spend 1 use · restore {total} HP
+          </button>
+        </>
+      )}
+    </details>
+  );
+}
 const maneuvers = {
   search: 'Search for signs of danger',
   study: 'Study a detail or recall lore',
@@ -423,6 +493,9 @@ export function CombatPanel({
           )}
           {turn && (
             <div class="play__chips" role="group" aria-label="Combat actions">
+              {turn.preserveLife && (
+                <PreserveLife key={turn.turnId + '-' + view?.seq} combat={combat} />
+              )}
               {!!turn.actionSurge && turn.actionUsed && !turn.surged && (
                 <button
                   type="button"
