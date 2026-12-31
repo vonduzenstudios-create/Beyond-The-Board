@@ -7,9 +7,36 @@ import { afterEach, expect, it } from 'vitest';
 import { RestPanel, CompanionPanel } from '../src/components/Camp';
 import { PlayPanel } from '../src/components/PlayPanel';
 import { createHandoutReader } from '../src/view-models/adventure';
-import { createCombatModel, combatOrder } from '../src/view-models/combat';
+import { createCombatModel, combatOrder, combatLogText } from '../src/view-models/combat';
 import { suggestIntent, createPlayModel, type CommandInput } from '../src/view-models/play';
 import { createUiState } from '../src/view-models/ui-state';
+
+it('separates restored health from the full healing dice and reads older plain log entries', () => {
+  const item = { kind: 'combat-action' as const, creatureId: 'ally', label: 'regains 2 HP' };
+  const nameOf = () => 'Ally';
+  expect(
+    combatLogText(
+      {
+        ...item,
+        dice: {
+          method: 'manual',
+          initiatedBy: 'player',
+          rawDice: [
+            { sides: 8, value: 3 },
+            { sides: 8, value: 7 },
+          ],
+          kept: [3, 7],
+          modifierTotal: 4,
+          total: 14,
+        },
+      },
+      nameOf,
+    ),
+  ).toBe('Ally regains 2 HP (healing roll 3 + 7 + 4 = 14, own dice).');
+  expect(combatLogText({ ...item, label: 'regains 2 HP (rolled 14)' }, nameOf)).toBe(
+    'Ally regains 2 HP (rolled 14).',
+  );
+});
 
 const root = document.createElement('div');
 afterEach(() => {

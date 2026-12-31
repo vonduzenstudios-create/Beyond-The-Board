@@ -23,6 +23,7 @@ function diceOf(event: GameEvent): CombatDice | undefined {
   switch (event.type) {
     case 'CheckRolled':
     case 'InitiativeRolled':
+    case 'CombatHealing':
     case 'AttackRolled':
       return event.payload;
     case 'DamageDealt':

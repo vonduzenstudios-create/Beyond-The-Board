@@ -24,7 +24,13 @@ const sync = { snapshot: true, events: [] };
 const animation = () => ({ draw: vi.fn(() => true), dispose: vi.fn() });
 
 describe('the desktop glass watches only one committed command', () => {
-  it.each(['CheckRolled', 'AttackRolled', 'InitiativeRolled', 'DamageDealt'] as const)(
+  it.each([
+    'CheckRolled',
+    'AttackRolled',
+    'InitiativeRolled',
+    'DamageDealt',
+    'CombatHealing',
+  ] as const)(
     'presents %s once even in a batch with another roll or a repeated update',
     async (type) => {
       const throwView = animation();
@@ -109,6 +115,47 @@ describe('the visible tabletop faces', () => {
     expect(fitsGlass([20, 20, 100, 4])).toBe(false);
     expect(fitsGlass([])).toBe(false);
   });
+  it('shows the original healing die even when the target only recovers part of the roll', async () => {
+    const result: CombatDice = {
+      method: 'virtual',
+      initiatedBy: 'player',
+      rawDice: [{ sides: 10, value: 9 }],
+      kept: [9],
+      modifierTotal: 2,
+      total: 11,
+    };
+    const healing = {
+      ...event('CombatHealing', result),
+      payload: {
+        ...result,
+        encounterId: 'encounter',
+        creatureId: 'hero',
+        targetId: 'hero',
+        amount: 6,
+        hitPointsLost: 0,
+      },
+    } as GameEvent;
+    const shown: number[] = [];
+    const glass = new GlassRoll((dice) => {
+      for (const die of planThrow(dice, cosmeticRandom(2026))) {
+        shown.push(
+          resultFace(die.shape, visualOrientation(die.trajectory.finalOrientation(), die.symmetry))
+            .label,
+        );
+      }
+      return Promise.resolve(animation());
+    });
+    glass.expect('ours');
+    glass.changePerspective();
+    glass.receive(update(healing));
+    await Promise.resolve();
+    expect(shown).toEqual([9]);
+    glass.receive(sync);
+    glass.receive(update(healing));
+    expect(shown).toEqual([9]);
+    expect(glass.active).toBe(false);
+  });
+
   it('uses committed faces for advantage, disadvantage, ties and 100', () => {
     const faces = (result: CombatDice) =>
       planThrow(result, cosmeticRandom(2026)).map((die) => ({
