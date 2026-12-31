@@ -13,6 +13,7 @@ import {
   occupantOf,
   type GridCell,
   type GridMap,
+  type PathResult,
 } from '@btb/spatial';
 import type { UiState } from '@btb/ui';
 import { Raycaster, type Ray } from 'three';
@@ -112,7 +113,7 @@ export class BoardInteraction implements PointerIntentHandlers {
     const pick = this.pick(ray);
     if (pick?.kind !== 'cell' || !pick.cell) return;
     const destination = stairDestination(view, this.mapFor(view), actor, pick.cell);
-    if (!this.previewPath(view, actor, destination)) {
+    if (!this.previewPath(view, actor, destination)?.withinBudget) {
       this.ui.notify('Choose an unoccupied space within reach.');
       return;
     }
@@ -143,8 +144,22 @@ export class BoardInteraction implements PointerIntentHandlers {
       selected,
       stairDestination(view, this.mapFor(view), selected, cell),
     );
-    this.board.setHover(cell, path !== null);
-    this.board.setPathPreview(path, path !== null);
+    const valid = path?.withinBudget ?? false;
+    this.board.setHover(cell, valid);
+    this.board.setPathPreview(valid && path ? path.cells : null, valid);
+    if (source === 'mouse' && pick.kind === 'cell' && path && view.encounter?.turn) {
+      const slow = this.mapFor(view).difficultTerrain?.has(cellKey(cell));
+      this.ui.tooltip.value = {
+        text:
+          (slow ? 'Difficult terrain · ' : '') +
+          path.costFeet +
+          ' ft to move · ' +
+          view.encounter.turn.movementLeftFeet +
+          ' ft available',
+        x: this.pointer.x,
+        y: this.pointer.y,
+      };
+    }
   }
 
   select(ray: Ray, source?: PointerSource | 'aim'): void {
@@ -260,7 +275,7 @@ export class BoardInteraction implements PointerIntentHandlers {
     view: PlayerView,
     mover: CreatureView,
     destination: GridCell,
-  ): GridCell[] | null {
+  ): (PathResult & { withinBudget: boolean }) | null {
     const map = this.mapFor(view);
     if (view.attention || mover.down || view.encounter?.roll || !isFloor(map, destination))
       return null;
@@ -277,27 +292,20 @@ export class BoardInteraction implements PointerIntentHandlers {
       for (const cell of footprintAt(c.position, footprintCells(c.size)))
         noStopping.add(cellKey(cell));
     }
+    const turn = view.encounter?.turn;
+    if (view.encounter && (turn?.creatureId !== mover.entityId || turn.paralyzed)) return null;
     const path = findPath(map, anchorCellAt(mover.position, size), destination, {
       footprint: size,
       impassable,
       noStopping,
+      ...(turn ? { combatCostFactor: turn.movementCostFactor ?? (turn.prone ? 2 : 1) } : {}),
     });
     if (!path || path.cells.length === 0) return null;
-    // In a fight, only as far as your movement left this turn.
-    const turn = view.encounter?.turn;
-    if (
-      view.encounter &&
-      (turn?.creatureId !== mover.entityId ||
-        turn.paralyzed ||
-        path.costFeet * (turn.movementCostFactor ?? (turn.prone ? 2 : 1)) > turn.movementLeftFeet)
-    ) {
-      return null;
-    }
-    return [...path.cells];
+    return { ...path, withinBudget: !turn || path.costFeet <= turn.movementLeftFeet };
   }
 
   private mapFor(view: PlayerView): GridMap {
-    const key = `${view.location.id}:${view.seq}`;
+    const key = `${view.sessionId}:${view.location.id}:${view.seq}`;
     if (!this.map || key !== this.mapKey) {
       this.map = gridMapFromView(view.location.map);
       this.mapKey = key;
@@ -315,6 +323,19 @@ export class BoardInteraction implements PointerIntentHandlers {
       this.ui.tooltip.value = object
         ? { text: object.name, x: this.pointer.x, y: this.pointer.y }
         : null;
+      return;
+    }
+    if (
+      source === 'mouse' &&
+      view &&
+      pick?.kind === 'cell' &&
+      this.mapFor(view).difficultTerrain?.has(cellKey(pick.cell))
+    ) {
+      this.ui.tooltip.value = {
+        text: 'Difficult terrain · +5 ft in combat',
+        x: this.pointer.x,
+        y: this.pointer.y,
+      };
       return;
     }
     if (source !== 'mouse' || !view || pick?.kind !== 'creature') {

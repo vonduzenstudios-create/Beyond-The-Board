@@ -37,7 +37,7 @@ export function syncSceneWithView(
 
   return client.onUpdate((update: ViewUpdate) => {
     const { view, events, snapshot } = update;
-    const signature = `${view.location.id}|${view.location.map.rows.join('')}|${view.location.map.walls.length}`;
+    const signature = `${view.sessionId}|${view.location.id}|${view.location.map.rows.join('')}|${view.location.map.walls.length}|${view.location.map.difficultTerrain?.join(';') ?? ''}`;
     if (signature !== mapSignature) {
       scene.board.setMap(view.location.map);
       mapSignature = signature;

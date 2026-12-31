@@ -198,6 +198,43 @@ it('recognizes a stale welcome before attempting to use its old single-map paylo
   }
 });
 
+it('previews difficult ground, prevents an unaffordable drop and adds crawling only once', () => {
+  vi.stubGlobal('window', new EventTarget());
+  try {
+    const { client, ui, session, send } = table(false);
+    const view = session.projectFor('one');
+    const turn = { creatureId: 'hero-1', turnId: 1, movementLeftFeet: 10, movementCostFactor: 2 };
+    ui.view.value = {
+      ...view,
+      location: { ...view.location, map: { ...view.location.map, difficultTerrain: [[1, 2]] } },
+      encounter: { turn, combatants: [] } as unknown as PlayerView['encounter'],
+    };
+    const hero: BoardPick = { kind: 'creature', entityId: 'hero-1', cell: { col: 1, row: 1 } };
+    let pick: BoardPick = hero;
+    const board = {
+      pick: () => pick,
+      setObjectHover: vi.fn(),
+      setSelected: vi.fn(),
+      setHover: vi.fn(),
+      setPathPreview: vi.fn(),
+    };
+    const interaction = new BoardInteraction(board as unknown as BoardView, ui, client, vi.fn());
+    const ray = new Ray();
+    expect(interaction.beginDrag(ray)).toBe(true);
+    pick = { kind: 'cell', cell: { col: 1, row: 2 } };
+    interaction.hover(ray, 'mouse');
+    expect(ui.tooltip.value?.text).toContain('Difficult terrain · 15 ft');
+    expect(board.setPathPreview).toHaveBeenLastCalledWith(null, false);
+    interaction.drop(ray);
+    expect(send).not.toHaveBeenCalled();
+    turn.movementLeftFeet = 15;
+    interaction.hover(ray, 'mouse');
+    expect(board.setPathPreview).toHaveBeenLastCalledWith([pick.cell], true);
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
+
 it('drags a second character along the previewed path and records the facing on save', () => {
   vi.stubGlobal('window', new EventTarget());
   try {

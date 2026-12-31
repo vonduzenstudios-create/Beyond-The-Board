@@ -5,6 +5,7 @@ import {
   armorClassOf,
   blessRoll,
   guidedCheck,
+  movementCostFactor,
   statsOf,
   effectOn,
   unarmed,
@@ -28,6 +29,7 @@ import {
   edgeOf,
   skillModifiers,
   footprintCells,
+  GRID_STEP_COST_FEET,
   initiativeRequest,
   manualDiceProblem,
   resolveRoll,
@@ -40,6 +42,9 @@ import {
   anchorCellAt,
   canStep,
   cellKey,
+  combatPathCost,
+  combatStepCost,
+  type PathResult,
   findPath,
   occupancyFor,
   occupantOf,
@@ -1719,8 +1724,15 @@ export function affordable(
   budgetFeet: number,
   noStopping: ReadonlySet<string>,
   size: number,
+  map?: GridMap,
+  factor = 1,
 ): GridCell[] {
-  const steps = Math.min(cells.length, Math.floor(budgetFeet / 5));
+  let steps = 0;
+  for (const cell of cells) {
+    budgetFeet -= map ? combatStepCost(map, cell, size, factor) : GRID_STEP_COST_FEET;
+    if (budgetFeet < 0) break;
+    steps++;
+  }
   for (let count = steps; count > 0; count -= 1) {
     const stop = cellsAt(cells[count - 1]!, size);
     if (!stop.some((cell) => noStopping.has(cellKey(cell)))) return cells.slice(0, count);
@@ -1733,6 +1745,9 @@ export function moveEvent(
   state: SessionState,
   mover: CreatureRecord,
   cells: readonly GridCell[],
+  // Pass a map only for voluntary movement. Shoves, teleportation and snapping
+  // to the grid keep their physical distance independent of ground cost.
+  walkingMap?: GridMap,
 ): PendingEvent {
   const size = footprintCells(requireTemplate(world, mover.templateId).size);
   const to = positionForAnchor(cells.at(-1)!, size, mover.position.y);
@@ -1744,7 +1759,9 @@ export function moveEvent(
       from: mover.position,
       to,
       path: cells.map((cell) => ({ col: cell.col, row: cell.row })),
-      distanceFeet: cells.length * 5,
+      distanceFeet: walkingMap
+        ? combatPathCost(walkingMap, cells, size, movementCostFactor(world, state, mover.entityId))
+        : cells.length * GRID_STEP_COST_FEET,
       fromRegions: regionIdsOf(world, mover),
       toRegions: regionIdsOf(world, { ...mover, position: to }),
     },
@@ -1762,7 +1779,7 @@ function approach(
   mover: CreatureRecord,
   target: CreatureRecord,
   attack: CombatAttack,
-): GridCell[] | undefined {
+): PathResult | undefined {
   const size = footprintCells(requireTemplate(world, mover.templateId).size);
   const start = anchorCellAt(mover.position, size);
   const { impassable, noStopping } = moverObstacles(world, state, mover);
@@ -1772,7 +1789,8 @@ function approach(
   );
   const targetCells = creatureFootprint(world, target);
   const melee5 = attack.type === 'melee' && (attack.reachFeet ?? 5) === 5;
-  let best: GridCell[] | undefined;
+  let best: PathResult | undefined;
+  const combatCostFactor = movementCostFactor(world, state, mover.entityId);
   for (let row = 0; row < map.height; row += 1) {
     for (let col = map.minCol; col < map.minCol + map.width; col += 1) {
       const anchor = { col, row };
@@ -1781,9 +1799,13 @@ function approach(
       // The same reach rule as the attack itself: from this spot, with the whole footprint, a
       // 5-foot melee attack needs a step with no wall between (reachProblem).
       if (melee5 && !adjacentOpen(map, footprint, targetCells)) continue;
-      const path = findPath(map, start, anchor, { footprint: size, impassable, noStopping });
-      if (!path) continue;
-      if (!best || path.cells.length < best.length) best = [...path.cells];
+      const path = findPath(map, start, anchor, {
+        footprint: size,
+        impassable,
+        noStopping,
+        combatCostFactor,
+      });
+      if (path && (!best || path.costFeet < best.costFeet)) best = path;
     }
   }
   return best;
@@ -1872,6 +1894,14 @@ function automatedTurnEvents(world: SessionWorld, state: SessionState, at: numbe
     stands.audience = combatAudience(world, state, mover.entityId).audience;
     push(stands);
   }
+  const combatCostFactor = movementCostFactor(world, current, mover.entityId);
+  const walk = (path: PathResult, limit = budget) => {
+    const { noStopping } = moverObstacles(world, current, mover);
+    const size = footprintCells(requireTemplate(world, mover.templateId).size);
+    const steps = affordable(path.cells, limit, noStopping, size, map, combatCostFactor);
+    if (steps.length) push(moveEvent(world, current, mover, steps, map));
+    return steps.length === path.cells.length;
+  };
   if (command) {
     const source = current.creatures[command.creatureId];
     if (!source || !budget) return events;
@@ -1879,11 +1909,10 @@ function automatedTurnEvents(world: SessionWorld, state: SessionState, at: numbe
     const obstacles = moverObstacles(world, current, mover);
     if (command.detail === 'approach') {
       const path = approach(world, current, map, mover, source, unarmed(world, mover));
-      const steps = path ? affordable(path, budget, obstacles.noStopping, size) : [];
-      if (steps.length) push(moveEvent(world, current, mover, steps));
+      if (path) walk(path);
     } else {
       const start = anchorCellAt(mover.position, size);
-      let best: GridCell[] = [];
+      let best: PathResult | undefined;
       const distance = (c: GridCell) => distanceFeet(cellsAt(c, size), cellsOf(world, source));
       let greatest = distance(start);
       const radius = Math.floor((2 * budget) / 5);
@@ -1903,13 +1932,14 @@ function automatedTurnEvents(world: SessionWorld, state: SessionState, at: numbe
             ...obstacles,
             footprint: size,
             maxCostFeet: 2 * budget,
+            combatCostFactor,
           });
           if (path) {
-            best = [...path.cells];
+            best = path;
             greatest = distance(dest);
           }
         }
-      if (best.length) push(moveEvent(world, current, mover, best));
+      if (best) walk(best, 2 * budget);
     }
     return events;
   }
@@ -1936,7 +1966,7 @@ function automatedTurnEvents(world: SessionWorld, state: SessionState, at: numbe
     const size = footprintCells(requireTemplate(world, mover.templateId).size);
     const start = anchorCellAt(mover.position, size);
     const { impassable, noStopping } = moverObstacles(world, current, mover);
-    let best: GridCell[] | undefined;
+    let best: PathResult | undefined;
     for (let row = 0; row < map.height; row += 1) {
       for (let col = map.minCol; col < map.minCol + map.width; col += 1) {
         if (regionIndexAt(map, { col, row }) !== index) continue;
@@ -1944,17 +1974,15 @@ function automatedTurnEvents(world: SessionWorld, state: SessionState, at: numbe
           map,
           start,
           { col, row },
-          { footprint: size, impassable, noStopping },
+          { footprint: size, impassable, noStopping, combatCostFactor },
         );
-        if (path && (!best || path.cells.length < best.length)) best = [...path.cells];
+        if (path && (!best || path.costFeet < best.costFeet)) best = path;
       }
     }
     if (best !== undefined) {
       // Retreating foes Disengage before moving.
-      const steps = affordable(best, budget, noStopping, size);
-      if (steps.length > 0) push(moveEvent(world, current, mover, steps));
+      const arrived = walk(best);
       const moved = current.creatures[mover.entityId]!;
-      const arrived = best.length === 0 || steps.length === best.length;
       if (arrived) {
         const seen = combatAudience(world, current, mover.entityId);
         push({
@@ -1990,22 +2018,17 @@ function automatedTurnEvents(world: SessionWorld, state: SessionState, at: numbe
   const attack = profile.attacks.find((a) => a.type === 'melee') ?? profile.attacks[0];
   if (!attack) return events;
   // The nearest opponent it can reach, by path; ties by id.
-  let choice: { target: CreatureRecord; path: GridCell[] } | undefined;
+  let choice: { target: CreatureRecord; path: PathResult } | undefined;
   for (const target of opponents.sort((a, b) => a.entityId.localeCompare(b.entityId))) {
     if (!reachProblem(world, current, mover, target, attack)) {
-      choice = { target, path: [] };
+      choice = { target, path: { cells: [], costFeet: 0 } };
       break;
     }
     const path = approach(world, current, map, mover, target, attack);
-    if (path && (!choice || path.length < choice.path.length)) choice = { target, path };
+    if (path && (!choice || path.costFeet < choice.path.costFeet)) choice = { target, path };
   }
   if (!choice) return events;
-  if (choice.path.length > 0) {
-    const { noStopping } = moverObstacles(world, current, mover);
-    const size = footprintCells(requireTemplate(world, mover.templateId).size);
-    const steps = affordable(choice.path, budget, noStopping, size);
-    if (steps.length > 0) push(moveEvent(world, current, mover, steps));
-  }
+  if (choice.path.cells.length > 0) walk(choice.path);
   const attacker = current.creatures[mover.entityId]!;
   if (current !== state)
     push(...readiedAttacks(world, current, attacker, at, { approachFrom: mover }));

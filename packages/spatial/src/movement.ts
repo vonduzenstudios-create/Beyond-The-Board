@@ -1,5 +1,5 @@
 import { UNITS_PER_CELL, UNITS_PER_FOOT, type Position } from '@btb/core';
-import { GRID_STEP_COST_FEET } from '@btb/rules';
+import { GRID_STEP_COST_FEET, DIFFICULT_TERRAIN_MULTIPLIER } from '@btb/rules';
 import { anchorCellAt, cellKey, NEIGHBOR_OFFSETS, type CellKey, type GridCell } from './cells';
 import { isEdgeOpen, isFloor, type GridMap } from './grid-map';
 
@@ -35,6 +35,33 @@ export interface PathOptions {
   readonly noStopping?: ReadonlySet<CellKey>;
   /** Give up beyond this cost. Exploration moves have no limit; encounters pass remaining speed. */
   readonly maxCostFeet?: number;
+}
+
+export interface GridPathOptions extends PathOptions {
+  /** Only voluntary combat movement spends Speed. Includes crawling and dragging. */
+  readonly combatCostFactor?: number;
+}
+
+/** SRD 5.2.1 pp. 14, 179, 181. Difficult ground adds one base step, even
+ * when crawling. For large footprints we check the destination once. */
+export function combatStepCost(map: GridMap, cell: GridCell, size = 1, factor = 1): number {
+  const terrain = map.difficultTerrain;
+  const slow =
+    terrain &&
+    (size === 1
+      ? terrain.has(cellKey(cell))
+      : footprintCells(cell, size).some((c) => terrain.has(cellKey(c))));
+  return GRID_STEP_COST_FEET * (factor + (slow ? DIFFICULT_TERRAIN_MULTIPLIER - 1 : 0));
+}
+
+export function combatPathCost(
+  map: GridMap,
+  cells: readonly GridCell[],
+  size = 1,
+  factor = 1,
+): number {
+  if (!map.difficultTerrain) return cells.length * GRID_STEP_COST_FEET * factor;
+  return cells.reduce((cost, cell) => cost + combatStepCost(map, cell, size, factor), 0);
 }
 
 export interface PathResult {
@@ -172,12 +199,14 @@ export function findPath(
   map: GridMap,
   start: GridCell,
   goal: GridCell,
-  options: PathOptions = {},
+  options: GridPathOptions = {},
 ): PathResult | null {
   const size = options.footprint ?? 1;
   const impassable = options.impassable ?? new Set<CellKey>();
   const noStopping = options.noStopping ?? new Set<CellKey>();
   const maxCost = options.maxCostFeet ?? Number.POSITIVE_INFINITY;
+  const factor = options.combatCostFactor;
+  if (factor !== undefined && (!Number.isInteger(factor) || factor < 1)) return null;
 
   const footprintClear = (anchor: GridCell, stopping: boolean): boolean =>
     footprintCells(anchor, size).every((cell) => {
@@ -191,7 +220,9 @@ export function findPath(
   if (startKey === goalKey) return { cells: [], costFeet: 0 };
 
   const heuristic = (cell: GridCell): number =>
-    Math.max(Math.abs(cell.col - goal.col), Math.abs(cell.row - goal.row)) * GRID_STEP_COST_FEET;
+    Math.max(Math.abs(cell.col - goal.col), Math.abs(cell.row - goal.row)) *
+    GRID_STEP_COST_FEET *
+    (factor ?? 1);
 
   const cost = new Map<CellKey, number>([[startKey, 0]]);
   const cameFrom = new Map<CellKey, GridCell>();
@@ -216,7 +247,9 @@ export function findPath(
     for (const [dc, dr] of NEIGHBOR_OFFSETS) {
       const next: GridCell = { col: current.col + dc, row: current.row + dr };
       const nextKey = cellKey(next);
-      const nextCost = currentCost + GRID_STEP_COST_FEET;
+      const nextCost =
+        currentCost +
+        (factor === undefined ? GRID_STEP_COST_FEET : combatStepCost(map, next, size, factor));
       if (nextCost > maxCost) continue;
       if (nextCost >= (cost.get(nextKey) ?? Number.POSITIVE_INFINITY)) continue;
       if (!canFootprintStep(map, current, next, size)) continue;

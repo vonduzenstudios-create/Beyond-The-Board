@@ -1,6 +1,12 @@
 import { canDeliver, spiritOf } from '../familiar-link';
 import type { Companion, CommandOf } from '@btb/protocol';
-import { anchorCellAt, canStep, positionForAnchor, type GridCell } from '@btb/spatial';
+import {
+  anchorCellAt,
+  canStep,
+  combatPathCost,
+  positionForAnchor,
+  type GridCell,
+} from '@btb/spatial';
 import { applyPending } from '../adjudication/consequences';
 import {
   combatSpeed,
@@ -15,7 +21,7 @@ import {
 } from '../combat';
 import { teleportSpaces } from '../combat-choices';
 import { combatLoadout } from '../combat-magic';
-import { activity, effectOn } from '../combat-tools';
+import { activity, effectOn, movementCostFactor } from '../combat-tools';
 import {
   creatureFootprint,
   distanceFeet,
@@ -98,6 +104,13 @@ function route(
     path.push(to);
     cell = to;
   }
+  const turn = state.encounter?.turn;
+  if (
+    turn?.creatureId === spirit.entityId &&
+    combatPathCost(known, path, 1, movementCostFactor(world, state, spirit.entityId)) >
+      turn.movementLeftFeet
+  )
+    return;
   return path;
 }
 // SRD 5.2.1 Help. Project the same legal targets we accept on the server.
@@ -394,7 +407,16 @@ export const familiarOrder: CommandDefinition<'FamiliarOrder'> = {
       owner.familiar.form === 'owl'
         ? { events: [] as PendingEvent[], steps: path.length }
         : opportunityAttacks(world, state, spirit, path);
-    if (steps) events.push(moveEvent(world, state, spirit, path.slice(0, steps)));
+    if (steps)
+      events.push(
+        moveEvent(
+          world,
+          state,
+          spirit,
+          path.slice(0, steps),
+          turn ? partyKnownMap(world, state, spirit.locationId) : undefined,
+        ),
+      );
     if (turn) events.push(...settleCombatEvents(world, applyPending(state, events), at));
     return accept(...events);
   },

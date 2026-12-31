@@ -7,6 +7,7 @@ import {
   anchorCellAt,
   canStep,
   cellKey,
+  combatPathCost,
   edgeKey,
   findPath,
   traceStep,
@@ -148,7 +149,24 @@ function moveEvents(
   const { impassable, noStopping } = obstacles(world, state, mover);
   const stairs = world.locations.get(mover.locationId)?.definition.stairs;
   const start = anchorCellAt(mover.position, size);
-  const options = { footprint: size, impassable, noStopping };
+  const factor =
+    turnId === undefined ? undefined : movementCostFactor(world, state, mover.entityId);
+  const options = {
+    footprint: size,
+    impassable,
+    noStopping,
+    ...(factor !== undefined ? { combatCostFactor: factor } : {}),
+  };
+  const prefix = (cells: readonly GridCell[], length: number) => {
+    const taken = cells.slice(0, length);
+    return {
+      cells: taken,
+      costFeet:
+        factor === undefined
+          ? taken.length * GRID_STEP_COST_FEET
+          : combatPathCost(known, taken, size, factor),
+    };
+  };
   let path = precise
     ? traceStep(known, mover.position, precise, options)
     : findPath(known, start, destination, options);
@@ -172,10 +190,7 @@ function moveEvents(
       const end = { ...mover, position: positionForAnchor(destination, size, mover.position.y) };
       if (creatureFootprint(world, end).some((c) => noStopping.has(cellKey(c))))
         return reject('occupied', 'The crossing is occupied.');
-      path = {
-        cells: path.cells.slice(0, crossing + 1),
-        costFeet: (crossing + 1) * GRID_STEP_COST_FEET,
-      };
+      path = prefix(path.cells, crossing + 1);
       precise = undefined;
     }
   }
@@ -197,7 +212,7 @@ function moveEvents(
           'occupied',
           'The fight would begin in an occupied space. Choose another approach.',
         );
-      path = { cells: path.cells.slice(0, index + 1), costFeet: (index + 1) * GRID_STEP_COST_FEET };
+      path = prefix(path.cells, index + 1);
     }
   }
   // SRD 5.2.1 Grappled, Movable. One-cell targets follow in the vacated
@@ -206,7 +221,6 @@ function moveEvents(
     (e) => e.kind === 'grapple' && e.creatureId === mover.entityId,
   );
   const dragged = hold && state.creatures[hold.targetId];
-  const multiplier = movementCostFactor(world, state, mover.entityId);
   if (dragged) {
     const targetSize = requireTemplate(world, dragged.templateId).size;
     const previous = creatureFootprint(world, dragged)[0]!;
@@ -221,7 +235,6 @@ function moveEvents(
         'No clear trail to drag the target. Release the grapple to move alone.',
       );
   }
-  path = { ...path, costFeet: path.costFeet * multiplier };
   const tooFar = combatMoveProblem(world, state, mover, path.costFeet, turnId);
   if (tooFar) return tooFar;
 
@@ -238,10 +251,7 @@ function moveEvents(
       steps--;
     if (!steps) return accept(...reactions.events);
     destination = path.cells[steps - 1]!;
-    path = {
-      cells: path.cells.slice(0, steps),
-      costFeet: steps * GRID_STEP_COST_FEET * multiplier,
-    };
+    path = prefix(path.cells, steps);
     allowStairs = false;
   }
   let to = precise ?? positionForAnchor(destination, size, mover.position.y);
@@ -459,10 +469,28 @@ function nearestReachable(
       a.row - b.row ||
       a.col - b.col,
   );
+  const combat = state.encounter?.turn?.creatureId === mover.entityId;
+  const options = {
+    footprint: size,
+    impassable,
+    noStopping,
+    ...(combat ? { combatCostFactor: movementCostFactor(world, state, mover.entityId) } : {}),
+  };
+  let best: { cell: GridCell; cost: number } | undefined;
   for (const cell of cells) {
-    if (findPath(map, start, cell, { footprint: size, impassable, noStopping })) return cell;
+    if (
+      best &&
+      Math.max(Math.abs(cell.col - start.col), Math.abs(cell.row - start.row)) *
+        GRID_STEP_COST_FEET >=
+        best.cost
+    )
+      break;
+    const path = findPath(map, start, cell, options);
+    if (!path) continue;
+    if (!combat || !map.difficultTerrain) return cell;
+    if (!best || path.costFeet < best.cost) best = { cell, cost: path.costFeet };
   }
-  return undefined;
+  return best?.cell;
 }
 
 /**

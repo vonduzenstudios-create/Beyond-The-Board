@@ -26,6 +26,15 @@ pendulum weight was stolen, a nervous warden, a hidden stair and a jammed winch.
 module. Field names marked _planned_ follow ADR 0024 (accepted) and may still change during
 implementation.
 
+## Difficult ground
+
+An optional `"difficultTerrain": [[2, 3], [3, 3]]` on a map labels floor by logical
+column and row. Use unique integer pairs with the same coordinates as placements.
+Negative columns are valid on maps extending west. A split plan can mark its surface
+or lower layer independently. Marks on the original map follow their original region.
+Unknown floor, rock and duplicate entries fail validation. Only revealed marks reach
+the player. The tactical grid draws amber hatching. Free walking remains unchanged.
+
 ## 1. Five layers
 
 Keep each piece of information in exactly one layer.
