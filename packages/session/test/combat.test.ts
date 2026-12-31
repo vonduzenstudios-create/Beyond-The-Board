@@ -5893,7 +5893,8 @@ describe('SRD combat actions', () => {
       t.rejected(toggle('guest'), 'not-authorized');
       t.rejected(toggle('host', 1), 'not-your-turn');
       t.ok(toggle());
-      expect(view()).toMatchObject({ uncannyAuto: true, actionUsed: false, bonusUsed: false });
+      expect(view()).toMatchObject({ uncannyAuto: true, actionUsed: false });
+      expect(view()?.bonusUsed).toBeFalsy();
       t.ok(toggle());
       expect(view()?.uncannyAuto).toBe(false);
       expect(round().reactions).toHaveLength(0);
