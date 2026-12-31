@@ -14,27 +14,29 @@ import {
   type GridMap,
 } from '@btb/spatial';
 import { doorAction, type UiState } from '@btb/ui';
+import type { Signal } from '@preact/signals';
 import { Color, Euler, Quaternion, Vector3 } from 'three';
 import type { GameClient } from '../net/game-client';
 import { samePosition, walkPosition } from './walk-position';
 import { Walker } from './walker';
 import { stairDestination, stairApproach } from './stair-step';
 
-/** Keep this desktop comfort preference out of campaign settings and saves. */
-export function rememberWalkingSpeed(
-  percent: UiState['walkPercent'],
-  storage: () => Pick<Storage, 'getItem' | 'setItem'> = () => localStorage,
+type WalkStorage = () => Pick<Storage, 'getItem' | 'setItem'>;
+function rememberControl<T extends number | boolean>(
+  control: Signal<T>,
+  storage: WalkStorage,
+  key: string,
+  choices: readonly T[],
 ) {
-  const key = 'btb.walkPercent';
   try {
     const value = storage().getItem(key);
-    if (value === '50' || value === '75' || value === '100')
-      percent.value = value === '50' ? 50 : value === '75' ? 75 : 100;
+    const chosen = choices.find((choice) => String(choice) === value);
+    if (chosen !== undefined) control.value = chosen;
   } catch {
     // Storage may be disabled. The control still works for this session.
   }
-  let current = percent.value;
-  return percent.subscribe((next) => {
+  let current = control.value;
+  return control.subscribe((next) => {
     if (next === current) return;
     current = next;
     try {
@@ -43,6 +45,20 @@ export function rememberWalkingSpeed(
       // Retain the session preference even if the write fails.
     }
   });
+}
+
+/** Independent desktop preferences. Neither is part of a campaign save. */
+export function rememberWalkingSpeed(
+  percent: UiState['walkPercent'],
+  storage: WalkStorage = () => localStorage,
+) {
+  return rememberControl(percent, storage, 'btb.walkPercent', [50, 75, 100]);
+}
+export function rememberSnapTurn(
+  snap: UiState['snapTurn'],
+  storage: WalkStorage = () => localStorage,
+) {
+  return rememberControl(snap, storage, 'btb.snapTurn', [false, true]);
 }
 
 const LOOK_RADIANS_PER_PIXEL = 0.00356;
@@ -830,7 +846,17 @@ export class WalkMode {
       if (this.mouseLook || this.locked) this.releaseMouse();
       else this.exit();
     } else if (key.startsWith('arrow')) {
-      this.looking.add(key);
+      if ((key === 'arrowleft' || key === 'arrowright') && this.deps.ui.snapTurn.value) {
+        // Apply the increment on the first keydown only. Key-up may come
+        // before the next frame and OS auto-repeat must not spin the camera.
+        if (
+          !event.repeat &&
+          !this.deps.ui.helpOpen.value &&
+          !typing(document.activeElement) &&
+          !this.crossing
+        )
+          this.walker.look(((key === 'arrowleft' ? 1 : -1) * Math.PI) / 4, 0);
+      } else this.looking.add(key);
     } else if (key === 'shift') {
       this.run = true;
     } else {

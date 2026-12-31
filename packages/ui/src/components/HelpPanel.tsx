@@ -9,15 +9,36 @@ export interface KeyBinding {
 export function HelpPanel({
   bindings,
   walkPercent,
+  snapTurn,
   onClose,
 }: {
   readonly bindings: readonly KeyBinding[];
   readonly walkPercent: UiState['walkPercent'];
+  readonly snapTurn: UiState['snapTurn'];
   readonly onClose: () => void;
 }) {
   return (
     <aside class="help" aria-label="Controls">
       <h2>Controls</h2>
+      <label class="help__pace">
+        First-person arrow keys
+        <select
+          aria-label="First-person arrow keys"
+          class="hud__select"
+          aria-describedby="walk-turn-info"
+          value={snapTurn.value ? 'snap' : 'smooth'}
+          onChange={(e) => {
+            snapTurn.value = e.currentTarget.value === 'snap';
+          }}
+        >
+          <option value="smooth">Smooth · Default</option>
+          <option value="snap">Snap · 45°</option>
+        </select>
+      </label>
+      <p id="walk-turn-info">
+        In Snap mode, each press of Left or Right turns the camera 45°. Mouse look and vertical
+        arrows stay smooth.
+      </p>
       <label class="help__pace">
         First-person walking speed
         <select

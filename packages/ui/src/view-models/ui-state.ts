@@ -58,6 +58,7 @@ export interface UiState {
   } | null>;
   readonly notices: Signal<readonly Notice[]>;
   readonly helpOpen: Signal<boolean>;
+  readonly snapTurn: Signal<boolean>;
   /** Personal camera travel speed. Never changes a character's Speed. */
   readonly walkPercent: Signal<50 | 75 | 100>;
   /**
@@ -91,6 +92,7 @@ export function createUiState(): UiState {
     tooltip: signal(null),
     notices,
     helpOpen: signal(false),
+    snapTurn: signal(false),
     walkPercent: signal<50 | 75 | 100>(100),
     arriving: signal(false),
     subtitle: signal(null),
