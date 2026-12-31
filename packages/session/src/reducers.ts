@@ -847,7 +847,15 @@ export function applyEvent(state: SessionState, event: GameEvent): SessionState 
           item: {
             kind: 'combat-action',
             creatureId: p.targetId,
-            label: 'regains ' + p.amount + ' HP (rolled ' + p.total + ')',
+            label: 'regains ' + p.amount + ' HP',
+            dice: {
+              rawDice: p.rawDice,
+              kept: p.kept,
+              method: p.method,
+              initiatedBy: p.initiatedBy,
+              modifierTotal: p.modifierTotal,
+              total: p.total,
+            },
           },
         },
       );

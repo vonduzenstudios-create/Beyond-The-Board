@@ -245,6 +245,8 @@ export const TranscriptItemSchema = z.discriminatedUnion('kind', [
   }),
   z.object({
     kind: z.literal('combat-action'),
+    /** The original healing throw, independent of capped recovery. */
+    dice: CombatDiceSchema.optional(),
     saveSource: ContentIdSchema.optional(),
     creatureId: ContentIdSchema,
     label: z.string(),

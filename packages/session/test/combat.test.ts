@@ -5107,6 +5107,20 @@ it('spends Second Wind and Action Surge once and limits healing to the missing H
   t.ok(act('second-wind'));
   expect(t.state.encounter?.roll?.request.modifiers[0]?.value).toBe(2);
   rollPending(t, { method: 'manual', dice: [{ sides: 10, value: 9 }] });
+  const healing = PlayerViewSchema.parse(t.session.projectFor('host')).transcript.at(-1)?.item;
+  expect(healing).toEqual({
+    kind: 'combat-action',
+    creatureId: 'hero-1',
+    label: 'regains 6 HP',
+    dice: {
+      method: 'manual',
+      initiatedBy: 'player',
+      rawDice: [{ sides: 10, value: 9 }],
+      kept: [9],
+      modifierTotal: 2,
+      total: 11,
+    },
+  });
   t.rejected(act('second-wind'), 'not-now');
   t.ok(act('dodge'));
   t.ok(act('action-surge'));

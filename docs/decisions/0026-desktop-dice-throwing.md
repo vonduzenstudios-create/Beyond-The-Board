@@ -137,3 +137,12 @@ already have occupied it. A lost landing skips the animation. A pending roll sur
 a perspective change. Once committed, leaving the view cancels preparation or playback.
 Reconnect never starts an animation from the log. An ordinary Roll and manual dice
 remain available even where a throw has no safe landing.
+
+## Healing dice (#289)
+
+The existing physical throw applies to a player's committed virtual combat healing
+roll. Use the original die faces on the glass and the floor. The combat log shows
+the rolled dice and modifier separately from the Hit Points restored, which can be
+lower when a target is near full health. The optional dice field leaves older
+transcript entries readable. The normal command id, visibility, manual input and
+reconnect rules still apply.
