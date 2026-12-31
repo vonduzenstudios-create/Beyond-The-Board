@@ -755,6 +755,7 @@ export const DamageDealtEventSchema = event(
     attackName: z.string(),
     amount: z.number().int().nonnegative(),
     damageType: DamageTypeSchema,
+    absorbed: z.number().int().positive().max(EXPENDED_MAX).optional(),
     dice: CombatDiceSchema.optional(),
     critical: z.boolean(),
     hitPointsLost: z.number().int().min(0).max(EXPENDED_MAX).optional(),

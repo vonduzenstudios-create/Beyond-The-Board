@@ -39,9 +39,13 @@ export function damageAtZero(
   maximum: number,
   amount: number,
   critical: boolean,
+  absorbed = 0,
 ): Survival | undefined {
-  if (amount <= 0 || current?.status === 'dead' || amount < hpBefore) return current;
-  if (amount - hpBefore >= maximum) return { status: 'dead' };
+  // Taking damage while at zero still counts, even if temporary HP absorb it.
+  // Only the overflow towards real HP can cause instant death.
+  const loss = Math.max(0, amount - absorbed);
+  if (amount <= 0 || current?.status === 'dead' || loss < hpBefore) return current;
+  if (loss - hpBefore >= maximum) return { status: 'dead' };
   if (hpBefore > 0) return DYING;
   return fail(current?.status === 'dying' ? current : DYING, critical ? 2 : 1);
 }

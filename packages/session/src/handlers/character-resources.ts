@@ -39,7 +39,27 @@ export const correctCharacterResource: CommandDefinition<'CorrectCharacterResour
       );
     }
     const from = expendedOf(character.expended, resource);
-    if (from === expended) return reject('no-change', 'That is already recorded.');
+    const temporary = resource.kind === 'hit-points' ? resource.temporary : undefined;
+    if (temporary) {
+      if (character.faction !== 'party' || character.familiarOf)
+        return reject('not-authorized', 'Only party characters track temporary HP.');
+      if (temporary.from !== (character.temporaryHp ?? 0) || temporary.priorLoss !== from)
+        return reject(
+          'not-now',
+          'Hit Points changed. Check the current values before trying again.',
+        );
+      // A replacement preserves real HP. Simultaneous HP loss must use up the pool first.
+      if (
+        temporary.damage
+          ? temporary.to > temporary.from ||
+            expended < from ||
+            (expended > from && temporary.to !== 0)
+          : expended !== from
+      )
+        return reject('out-of-bounds', 'Spend temporary HP before losing Hit Points.');
+    }
+    if (from === expended && temporary?.from === temporary?.to)
+      return reject('no-change', 'That is already recorded.');
     return accept({
       type: 'CharacterResourceCorrected',
       payload: {

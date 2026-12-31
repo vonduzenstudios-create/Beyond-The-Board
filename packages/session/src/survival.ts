@@ -80,6 +80,7 @@ export function damageSurvival(
   hp: { lost: number; maximum: number },
   amount: number,
   critical: boolean,
+  absorbed = 0,
 ) {
   if (
     target.controlledBy === null ||
@@ -90,7 +91,7 @@ export function damageSurvival(
   )
     return;
   const before = Math.max(0, hp.maximum - hp.lost);
-  const result = damageAtZero(target.survival, before, hp.maximum, amount, critical);
+  const result = damageAtZero(target.survival, before, hp.maximum, amount, critical, absorbed);
   if (result) return survivalEvent(target, result, before ? 'Reduced to 0 HP' : 'Damage at 0 HP');
   return;
 }

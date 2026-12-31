@@ -1343,7 +1343,13 @@ export function createPlayModel(deps: PlayDeps): PlayModel {
     const limits = limitsCache.get(own.templateId);
     if (!limits) return undefined;
     const creature = current?.creatures.find((c) => c.entityId === own.entityId);
-    return resourceTracker(own.entityId, limits, creature?.expended);
+    return resourceTracker(
+      own.entityId,
+      limits,
+      creature?.expended,
+      creature?.temporaryHp,
+      creature?.hitPointBonus,
+    );
   });
 
   const canSkip = computed(() => {

@@ -15,7 +15,19 @@ export const EXPENDED_MAX = 999;
  * Divinity). The limits are always derived from content, never sent or stored.
  */
 export const ResourceRefSchema = z.discriminatedUnion('kind', [
-  z.object({ kind: z.literal('hit-points') }),
+  z.object({
+    kind: z.literal('hit-points'),
+    /** Optional absolute balance change. Guard both values against a stale sheet or resend. */
+    temporary: z
+      .object({
+        from: z.number().int().min(0).max(EXPENDED_MAX),
+        to: z.number().int().min(0).max(EXPENDED_MAX),
+        priorLoss: z.number().int().min(0).max(EXPENDED_MAX),
+        /** A replacement alone does not interrupt a rest. */
+        damage: z.literal(true).optional(),
+      })
+      .optional(),
+  }),
   z.object({ kind: z.literal('spell-slot'), level: z.number().int().min(1).max(9) }),
   z.object({ kind: z.literal('uses'), resourceId: ContentIdSchema }),
 ]);

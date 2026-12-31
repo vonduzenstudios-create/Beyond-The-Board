@@ -859,7 +859,8 @@ export function combatLogText(item: CombatItem, nameOf: (id: string) => string):
     case 'damage': {
       const how = item.dice ? ` (${diceText(item.dice)})` : '';
       const down = item.down ? ` ${nameOf(item.targetId)} goes down.` : '';
-      return `${nameOf(item.targetId)} takes ${item.amount} ${item.damageType} damage${how}.${down}`;
+      const absorbed = item.absorbed ? ` Temporary HP absorb ${item.absorbed}.` : '';
+      return `${nameOf(item.targetId)} takes ${item.amount} ${item.damageType} damage${how}.${absorbed}${down}`;
     }
     case 'fled':
       return `${nameOf(item.creatureId)} flees the fight.`;
@@ -890,7 +891,13 @@ export interface CombatantRow {
   readonly feet: number | undefined;
   readonly status: 'fighting' | 'down' | 'fled';
   readonly health: 'unhurt' | 'hurt' | 'bloodied' | 'down';
-  readonly hitPoints: { readonly current: number; readonly maximum: number } | undefined;
+  readonly hitPoints:
+    | {
+        readonly current: number;
+        readonly maximum: number;
+        readonly temporary?: number | undefined;
+      }
+    | undefined;
   readonly armorClass: number | undefined;
   readonly conditions?: string[] | undefined;
   readonly active: boolean;

@@ -462,11 +462,12 @@ above. Hit Points stay between 0 and the maximum. Nothing is cast, rested or aut
 gains no power over them. The table sees every correction in its log. Wren and NPC stat blocks
 have nothing tracked; Tamsin tracks Hit Points only (a level 3 Thief has no slots or uses).
 
-| Mechanic                                                                       | Provenance       | Status      | Notes                                                                                          |
-| ------------------------------------------------------------------------------ | ---------------- | ----------- | ---------------------------------------------------------------------------------------------- |
-| Current Hit Points (Hit Points lost, 0 to the maximum), recorded by the player | `implementation` | implemented | Honor system. Temporary Hit Points, Hit Point Dice spent, damage and healing effects: planned. |
-| Spell slots spent by level, recorded by the player                             | `implementation` | implemented | Honor system. See #152 for supported spells and rest recovery.                                 |
-| Limited uses spent, recorded by the player                                     | `implementation` | implemented | Honor system. Spending through features and rest recovery: planned.                            |
+| Mechanic                                                                       | Provenance       | Status      | Notes                                                                                  |
+| ------------------------------------------------------------------------------ | ---------------- | ----------- | -------------------------------------------------------------------------------------- |
+| Current Hit Points (Hit Points lost, 0 to the maximum), recorded by the player | `implementation` | implemented | Honor system. The sheet reflects Aid. Heal and Set change real HP only.                |
+| Temporary Hit Points                                                           | `srd-5.2.1`      | implemented | Replace one balance, absorb damage before HP, clear on completing a Long Rest (p. 18). |
+| Spell slots spent by level, recorded by the player                             | `implementation` | implemented | Honor system. See #152 for supported spells and rest recovery.                         |
+| Limited uses spent, recorded by the player                                     | `implementation` | implemented | Honor system. Spending through features and rest recovery: planned.                    |
 
 ## Combat casting and actions (#144, ADR 0035)
 

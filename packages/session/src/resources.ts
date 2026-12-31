@@ -133,6 +133,11 @@ export function resourceLabel(limits: ResourceLimits, resource: ResourceRef): st
  * so a save that no longer fits the content is refused rather than silently changed.
  */
 export function expendedProblems(world: SessionWorld, creature: CreatureRecord): string[] {
+  if (
+    creature.temporaryHp &&
+    (creature.faction !== 'party' || creature.familiarOf || !resourceLimitsOf(world, creature))
+  )
+    return [`${creature.entityId} has temporary HP without a tracked party character`];
   const expended = creature.expended;
   if (!expended) return [];
   const id = creature.entityId;

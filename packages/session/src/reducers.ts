@@ -68,7 +68,8 @@ export function applyEvent(state: SessionState, event: GameEvent): SessionState 
       if (!c.resting && !c.shortRest) continue;
       if (
         event.type === 'CharacterResourceCorrected' &&
-        (event.payload.resource.kind !== 'hit-points' || event.payload.to <= event.payload.from)
+        (event.payload.resource.kind !== 'hit-points' ||
+          (event.payload.to <= event.payload.from && !event.payload.resource.temporary?.damage))
       )
         continue;
       if (
@@ -227,6 +228,7 @@ export function applyEvent(state: SessionState, event: GameEvent): SessionState 
         const {
           expended: _spent,
           prayerReceived: _prayer,
+          temporaryHp: _temporary,
           spentInitiate: _initiate,
           hitDiceUsed: _hitDice,
           exhaustion,
@@ -319,6 +321,7 @@ export function applyEvent(state: SessionState, event: GameEvent): SessionState 
           gear: _gear,
           searchLocation: _searchLocation,
           aid: _aid,
+          temporaryHp: _temporary,
           mageArmor: _armor,
           rested: _rested,
           resting: _resting,
@@ -970,6 +973,13 @@ export function applyEvent(state: SessionState, event: GameEvent): SessionState 
         })).creatures;
       const expended = withExpended(target.expended, { kind: 'hit-points' }, p.hitPointsLost);
       const { expended: _old, ...rest } = target;
+      if (p.absorbed) {
+        const remaining = (target.temporaryHp ?? 0) - p.absorbed;
+        if (remaining < 0 || p.absorbed > p.amount)
+          throw new Error('Invalid temporary HP absorption');
+        if (remaining) rest.temporaryHp = remaining;
+        else delete rest.temporaryHp;
+      }
       return withTranscriptUnless(
         p.unseen,
         withEncounter(
@@ -1001,6 +1011,7 @@ export function applyEvent(state: SessionState, event: GameEvent): SessionState 
             targetId: p.targetId,
             amount: p.amount,
             damageType: p.damageType,
+            ...(p.absorbed ? { absorbed: p.absorbed } : {}),
             ...(p.dice ? { dice: p.dice } : {}),
             critical: p.critical,
             down: p.down,
@@ -1069,8 +1080,13 @@ export function applyEvent(state: SessionState, event: GameEvent): SessionState 
       if (!creature) throw new Error(`Event for unknown creature ${p.characterId}`);
       const { expended: _old, ...rest } = creature;
       const expended = withExpended(creature.expended, p.resource, p.to);
-      const down = p.resource.kind === 'hit-points' && p.to >= p.maximum;
-      if (p.resource.kind === 'hit-points' && !down) delete rest.survival;
+      if (p.resource.kind === 'hit-points' && p.resource.temporary) {
+        if (p.resource.temporary.to) rest.temporaryHp = p.resource.temporary.to;
+        else delete rest.temporaryHp;
+      }
+      const hpChanged = p.resource.kind === 'hit-points' && p.from !== p.to;
+      const down = hpChanged && p.to >= p.maximum;
+      if (hpChanged && !down) delete rest.survival;
       return withTranscript(
         {
           ...next,

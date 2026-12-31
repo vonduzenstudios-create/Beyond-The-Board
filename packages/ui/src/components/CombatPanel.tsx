@@ -305,6 +305,7 @@ export function CombatPanel({
                     : row.hitPoints
                       ? `${row.hitPoints.current}/${row.hitPoints.maximum} HP`
                       : HEALTH[row.health]}
+                  {row.hitPoints?.temporary && ` + ${row.hitPoints.temporary} temp`}
                   {row.feet !== undefined && row.status === 'fighting' && ' · ' + row.feet + ' ft'}
                   {canAttack && weapon?.sneak?.targets.includes(row.creatureId) && (
                     <strong class="combat__sneak"> · Sneak Attack +{weapon.sneak.dice}d6</strong>

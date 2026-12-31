@@ -716,6 +716,7 @@ function CharacterCard({
       <summary>
         Character sheet · {sheet.name}
         {tracker && ` · ${tracker.hitPoints.remaining}/${tracker.hitPoints.maximum} HP`}
+        {!!tracker?.temporaryHp && ` + ${tracker.temporaryHp} temp`}
       </summary>
       {tracker && <ResourceTrackerView tracker={tracker} correct={play.correctResource} />}
       <CharacterSheetBody sheet={sheet} />

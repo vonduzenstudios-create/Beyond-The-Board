@@ -2006,6 +2006,65 @@ describe('ammunition', () => {
 });
 
 describe('enemy tactics and the end of the fight', () => {
+  it('absorbs part of an incoming bite after resistance and records the actual HP loss', () => {
+    const rat = {
+      ...RAT,
+      combat: {
+        ...(RAT['combat'] as Record<string, unknown>),
+        attacks: [
+          {
+            id: 'bite',
+            name: 'Bite',
+            type: 'melee',
+            bonus: 20,
+            damage: { average: 5, type: 'piercing' },
+          },
+        ],
+      },
+    };
+    const hero = {
+      ...HERO,
+      combat: {
+        ...(HERO['combat'] as Record<string, unknown>),
+        damageDefenses: { resistances: ['piercing'] },
+      },
+    };
+    const bundle = content({ rat, creatures: [hero] });
+    const t = table(3, bundle);
+    t.ok(
+      t.player('host', {
+        type: 'CorrectCharacterResource',
+        payload: {
+          characterId: 'hero-1',
+          resource: { kind: 'hit-points', temporary: { from: 0, to: 1, priorLoss: 0 } },
+          expended: 0,
+        },
+      }),
+    );
+    startFight(t, { 'hero-1': 20, 'hero-2': 1 });
+    const first = t.session.projectFor('guest').encounter!.combatants;
+    expect(first.find((c) => c.creatureId === 'hero-1')?.hitPoints).toMatchObject({
+      current: 12,
+      maximum: 12,
+      temporary: 1,
+    });
+    expect(first.find((c) => c.side === 'foes')?.hitPoints).toBeUndefined();
+    const turnId = t.state.encounter!.turn!.turnId;
+    for (const col of [3, 2])
+      t.ok(
+        t.player('host', {
+          type: 'MoveCharacter',
+          payload: { characterId: 'hero-1', turnId, destination: { col, row: 2 } },
+        }),
+      );
+    const damage = t.session
+      .getEventLog()
+      .find((r) => r.event.type === 'DamageDealt' && r.event.payload.targetId === 'hero-1');
+    expect(damage?.event.payload).toMatchObject({ amount: 2, absorbed: 1, hitPointsLost: 1 });
+    expect(t.state.creatures['hero-1']?.temporaryHp).toBeUndefined();
+    const saved = restoreSession(JSON.parse(JSON.stringify(createSaveFile(t.session))), bundle);
+    expect(saved.ok && saved.session.getState()).toEqual(t.state);
+  });
   it('rats close in and bite, with Advantage when another rat is beside the target', () => {
     const t = table(3);
     startFight(t, { 'hero-1': 2, 'hero-2': 2 });
@@ -4625,9 +4684,12 @@ describe('SRD combat actions', () => {
     t.ok(multi(['hero-1', 'hero-2']));
     expect(t.state.creatures['hero-1']!.expended!.spellSlots).toEqual({ [spell.level]: 1 });
     expect(party().every((c) => c.conditions!.includes(id))).toBe(true);
-    if (id === 'aid')
+    if (id === 'aid') {
       expect(party().map((c) => c.hitPoints!.current)).toEqual(hp.map((h) => h + 5));
-    else {
+      expect(
+        t.session.projectFor('host').creatures.find((c) => c.entityId === 'hero-1')?.hitPointBonus,
+      ).toBe(5);
+    } else {
       expect(t.session.projectFor('host').encounter!.turn?.concentration).toBe('bless');
       t.ok(
         t.player('host', {
@@ -4700,6 +4762,51 @@ describe('SRD combat actions', () => {
     }
     expect(blocks).toBeGreaterThan(0);
     expect(hits).toBeGreaterThan(0);
+  });
+  it('still checks concentration when temporary HP absorb all damage', () => {
+    let checks = 0;
+    for (let seed = 1; seed <= 8 && checks === 0; seed++) {
+      const { t, turn } = magic(cleric, false, seed);
+      const characterId = 'hero-1';
+      const payload = { characterId, turnId: turn.turnId };
+      const priorLoss = t.state.creatures[characterId]?.expended?.hitPointsLost ?? 0;
+      t.ok(
+        t.player('host', {
+          type: 'CorrectCharacterResource',
+          payload: {
+            characterId,
+            resource: { kind: 'hit-points', temporary: { from: 0, to: 30, priorLoss } },
+            expended: priorLoss,
+          },
+        }),
+      );
+      const spell = t.session.projectFor('host').encounter!.spells!.find((s) => s.id === 'bless')!;
+      t.ok(
+        t.player('host', {
+          type: 'CombatAction',
+          payload: {
+            ...payload,
+            action: 'cast',
+            spellId: 'bless',
+            source: spell.source,
+            targets: ['hero-1', 'hero-2'],
+          },
+        }),
+      );
+      t.ok(t.player('host', { type: 'EndTurn', payload }));
+      checks += t.session
+        .getEventLog()
+        .filter(
+          (r) =>
+            r.event.type === 'CombatActionTaken' && r.event.payload.label.includes('Concentration'),
+        ).length;
+      if (checks) {
+        const actor = t.state.creatures[characterId]!;
+        expect(actor.temporaryHp).toBeLessThan(30);
+        expect(actor.expended?.hitPointsLost ?? 0).toBe(priorLoss);
+      }
+    }
+    expect(checks).toBeGreaterThan(0);
   });
   it('uses a separate save on each hit and clears every Bless target on a failed Concentration save', () => {
     let saves = 0,

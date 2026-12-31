@@ -31,4 +31,7 @@ it('handles knockdown, massive damage, critical hits and losing stability', () =
   expect(damageAtZero(stable, 0, 10, 1, true)).toEqual({ ...DYING, failures: 2 });
   expect(damageAtZero({ ...DYING, failures: 2 }, 0, 10, 1, false)).toEqual({ status: 'dead' });
   expect(damageAtZero(stable, 0, 10, 10, false)).toEqual({ status: 'dead' });
+  expect(damageAtZero(stable, 0, 10, 10, false, 10)).toEqual({ ...DYING, failures: 1 });
+  expect(damageAtZero(undefined, 5, 10, 15, false, 2)).toEqual(DYING);
+  expect(damageAtZero(undefined, 5, 10, 7, false, 3)).toBeUndefined();
 });

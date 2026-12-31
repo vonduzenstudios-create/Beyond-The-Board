@@ -195,6 +195,10 @@ function projectLocation(
         effects: [...creature.effects],
         ...(creature.escortedBy !== undefined ? { escortedBy: creature.escortedBy } : {}),
         ...(isDown(world, creature) ? { down: true } : {}),
+        ...(creature.faction === 'party' && creature.temporaryHp
+          ? { temporaryHp: creature.temporaryHp }
+          : {}),
+        ...(creature.faction === 'party' && creature.aid ? { hitPointBonus: creature.aid } : {}),
         ...(creature.faction === 'party' && creature.expended
           ? {
               expended: {
@@ -522,7 +526,11 @@ export function encounterView(
         health,
         ...(c.side === 'party' && hp && creature
           ? {
-              hitPoints: { current: hp.maximum - hp.lost, maximum: hp.maximum },
+              hitPoints: {
+                current: hp.maximum - hp.lost,
+                maximum: hp.maximum,
+                ...(creature.temporaryHp ? { temporary: creature.temporaryHp } : {}),
+              },
               armorClass: armorClassOf(world, state, creature),
             }
           : {}),

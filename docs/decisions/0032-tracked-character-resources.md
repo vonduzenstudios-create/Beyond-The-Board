@@ -74,3 +74,20 @@ Protocol version 15 (new command, event, view field and transcript item).
   C4 characters in play (C5d). Wren has nothing tracked; Tamsin tracks Hit Points only.
 - A burst of corrections takes transcript room (80 entries kept in state; the event log keeps
   all).
+
+## Temporary Hit Points (#297)
+
+A player may replace their character's temporary HP in the same tracker. The
+[SRD 5.2.1, p. 18](https://media.dndbeyond.com/compendium-images/srd/5.2/SRD_CC_v5.2.1.pdf#page=18) keeps this balance separate from
+healing and maximum HP. The player decides whether to replace the current amount.
+Entering zero clears it. Short Rests keep it and completed Long Rests clear it.
+
+The optional `temporary` field on a Hit Point correction carries the previous
+balance, intended balance and previous HP loss. Validation checks both previous
+values before recording one shared event, including when damage crosses from
+temporary HP into normal HP. Heal and Set retain their existing meaning as direct
+corrections to real HP. Manual corrections remain bookkeeping. Combat resolves
+defenses first, then spends temporary HP. Damage still prompts Concentration checks
+even when fully absorbed. Only overflow counts toward massive damage. The server
+keeps the balance on the creature and omits it at zero, including on older saves.
+Adding temporary HP never wakes or stabilizes a downed creature.

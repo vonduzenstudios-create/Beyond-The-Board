@@ -6,6 +6,8 @@ import { act } from 'preact/test-utils';
 import { afterEach, expect, it } from 'vitest';
 import { RestPanel, CompanionPanel } from '../src/components/Camp';
 import { PlayPanel } from '../src/components/PlayPanel';
+import { ResourceTrackerView } from '../src/components/ResourceTrackerView';
+import { resourceTracker } from '../src/view-models/resources';
 import { createHandoutReader } from '../src/view-models/adventure';
 import { createCombatModel, combatOrder, combatLogText } from '../src/view-models/combat';
 import { suggestIntent, createPlayModel, type CommandInput } from '../src/view-models/play';
@@ -42,6 +44,64 @@ const root = document.createElement('div');
 afterEach(() => {
   render(null, root);
   root.remove();
+});
+
+it('distinguishes replacing, damaging, and healing on the sheet', async () => {
+  const sent: unknown[] = [];
+  const tracker = resourceTracker(
+    'hero',
+    { hitPointMaximum: 20, uses: [], spellSlots: [] },
+    { hitPointsLost: 4, spellSlots: {}, uses: {} },
+    5,
+  );
+  document.body.append(root);
+  await act(() => {
+    render(
+      h(ResourceTrackerView, {
+        tracker,
+        correct: (resource, expended) => sent.push({ resource, expended }),
+      }),
+      root,
+    );
+  });
+  const apply = async (label: string, amount: string, button: string) => {
+    const field = root.querySelector<HTMLInputElement>('input[aria-label="' + label + '"]')!;
+    await act(() => {
+      field.value = amount;
+      field.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    await act(() => {
+      Array.from(root.querySelectorAll('button'))
+        .find((b) => b.textContent === button)!
+        .click();
+    });
+  };
+  await apply('New temporary HP balance', '3', 'Replace');
+  await apply('Hit Points amount', '7', 'Damage');
+  await apply('Hit Points amount', '2', 'Heal');
+  expect(sent).toEqual([
+    { resource: { kind: 'hit-points', temporary: { from: 5, to: 3, priorLoss: 4 } }, expended: 4 },
+    {
+      resource: { kind: 'hit-points', temporary: { from: 5, to: 0, damage: true, priorLoss: 4 } },
+      expended: 6,
+    },
+    { resource: { kind: 'hit-points' }, expended: 2 },
+  ]);
+  expect(
+    combatLogText(
+      {
+        kind: 'damage',
+        attackerId: 'foe',
+        targetId: 'hero',
+        damageType: 'cold',
+        amount: 7,
+        absorbed: 5,
+        critical: false,
+        down: false,
+      },
+      () => 'Hero',
+    ),
+  ).toBe('Hero takes 7 cold damage. Temporary HP absorb 5.');
 });
 
 async function mountFight(

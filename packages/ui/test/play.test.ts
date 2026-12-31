@@ -9,7 +9,7 @@ import {
   suggestRoute,
   type CommandInput,
 } from '../src/view-models/play';
-import { expendedFor, resourceCorrectionText } from '../src/view-models/resources';
+import { expendedFor, hpCorrection, resourceCorrectionText } from '../src/view-models/resources';
 import { createUiState } from '../src/view-models/ui-state';
 import { createCombatModel } from '../src/view-models/combat';
 
@@ -1759,6 +1759,56 @@ describe('tracked resources (C5b)', () => {
     return { model, sent };
   }
 
+  it('keeps temporary HP separate from Aid and sends one correction for a partial absorption', () => {
+    const current = withHero({ hitPointsLost: 8, spellSlots: {}, uses: {} });
+    const { model, sent } = tracked({
+      ...current,
+      creatures: current.creatures.map((c) => ({ ...c, temporaryHp: 6, hitPointBonus: 5 })),
+    });
+    const tracker = model.tracker.value!;
+    expect(tracker.hitPoints).toMatchObject({ remaining: 35, maximum: 43 });
+    expect(tracker.temporaryHp).toBe(6);
+    expect(hpCorrection(tracker, 'damage', 2)).toMatchObject({
+      resource: { temporary: { to: 4 } },
+      expended: 8,
+    });
+    expect(hpCorrection(tracker, 'temporary', 5)).toMatchObject({
+      resource: { temporary: { to: 5 } },
+      expended: 8,
+    });
+    expect(hpCorrection(tracker, 'temporary', 6)).toBeUndefined();
+    for (const amount of [-1, 0.5, NaN, 1000])
+      expect(hpCorrection(tracker, 'temporary', amount)).toBeUndefined();
+    const correction = hpCorrection(tracker, 'damage', 9)!;
+    model.correctResource(correction.resource, correction.expended);
+    expect(sent).toEqual([
+      {
+        type: 'CorrectCharacterResource',
+        payload: {
+          characterId: 'hero',
+          expended: 11,
+          resource: {
+            kind: 'hit-points',
+            temporary: { from: 6, to: 0, damage: true, priorLoss: 8 },
+          },
+        },
+      },
+    ]);
+    expect(
+      resourceCorrectionText(
+        {
+          kind: 'resource',
+          characterId: 'hero',
+          resource: correction.resource,
+          label: 'Hit Points',
+          from: 8,
+          to: 11,
+          maximum: 43,
+        },
+        'Hero',
+      ),
+    ).toBe('Hero: Hit Points 32 of 43 (was 35) · Temporary HP 0 (was 6).');
+  });
   it('shows what is left from the derived limits and what the view says is spent', () => {
     const { model } = tracked(
       withHero({ hitPointsLost: 8, spellSlots: { '3': 1 }, uses: { 'channel-divinity': 2 } }),

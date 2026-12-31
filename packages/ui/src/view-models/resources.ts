@@ -1,4 +1,6 @@
 import type { ResourceLimits } from '@btb/content';
+import { EXPENDED_MAX } from '@btb/protocol';
+import { absorbDamage } from '@btb/rules';
 import type { ExpendedResources, ResourceRef, TranscriptItem } from '@btb/protocol';
 
 /**
@@ -20,6 +22,7 @@ export interface TrackedResource {
 export interface ResourceTracker {
   readonly characterId: string;
   readonly hitPoints: TrackedResource;
+  readonly temporaryHp: number;
   /** Spell levels the character has slots of, lowest first. */
   readonly spellSlots: readonly TrackedResource[];
   readonly uses: readonly TrackedResource[];
@@ -29,6 +32,8 @@ export function resourceTracker(
   characterId: string,
   limits: ResourceLimits,
   expended: ExpendedResources | undefined,
+  temporaryHp = 0,
+  hitPointBonus = 0,
 ): ResourceTracker {
   const tracked = (resource: ResourceRef, label: string, maximum: number): TrackedResource => {
     const spent = Math.min(maximum, spentOf(expended, resource));
@@ -36,7 +41,12 @@ export function resourceTracker(
   };
   return {
     characterId,
-    hitPoints: tracked({ kind: 'hit-points' }, 'Hit Points', limits.hitPointMaximum),
+    hitPoints: tracked(
+      { kind: 'hit-points' },
+      'Hit Points',
+      limits.hitPointMaximum + hitPointBonus,
+    ),
+    temporaryHp,
     spellSlots: limits.spellSlots.flatMap((count, index) =>
       count > 0
         ? [
@@ -51,6 +61,30 @@ export function resourceTracker(
     uses: limits.uses.map((entry) =>
       tracked({ kind: 'uses', resourceId: entry.id }, entry.name, entry.uses),
     ),
+  };
+}
+
+/** Damage and replacement are each one absolute correction. A stale sheet
+ * cannot spend a newer pool or restore damage taken since the edit. */
+export function hpCorrection(
+  tracker: ResourceTracker,
+  action: 'damage' | 'temporary',
+  value: number,
+): { resource: ResourceRef; expended: number } | undefined {
+  if (!Number.isInteger(value) || value < 0 || value > EXPENDED_MAX) return;
+  const { hitPoints, temporaryHp: from } = tracker;
+  const dealt = absorbDamage(value, from);
+  const to = action === 'damage' ? dealt.temporary : value;
+  const priorLoss = hitPoints.expended;
+  const expended =
+    action === 'damage' ? Math.min(hitPoints.maximum, priorLoss + dealt.loss) : priorLoss;
+  if (from === to && priorLoss === expended) return;
+  return {
+    resource: {
+      kind: 'hit-points',
+      temporary: { from, to, priorLoss, ...(action === 'damage' ? { damage: true as const } : {}) },
+    },
+    expended,
   };
 }
 
@@ -88,5 +122,11 @@ export function resourceCorrectionText(
   const now = item.maximum - item.to;
   const was = item.maximum - item.from;
   const left = item.resource.kind === 'hit-points' ? '' : ' left';
-  return `${character}: ${item.label} ${now} of ${item.maximum}${left} (was ${was}).`;
+  const hp = `${item.label} ${now} of ${item.maximum}${left} (was ${was})`;
+  const temporary = item.resource.kind === 'hit-points' ? item.resource.temporary : undefined;
+  if (temporary && temporary.from !== temporary.to) {
+    const balance = `Temporary HP ${temporary.to} (was ${temporary.from})`;
+    return `${character}: ${item.from === item.to ? '' : hp + ' · '}${balance}.`;
+  }
+  return `${character}: ${hp}.`;
 }
