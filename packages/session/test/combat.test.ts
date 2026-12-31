@@ -1583,8 +1583,8 @@ describe('Extra Attack (#285)', () => {
     early.t.ok(early.strike('shortbow'));
     early.miss();
     early.t.rejected(early.strike('shortbow'), 'not-your-turn');
-    const altered = JSON.parse(JSON.stringify(createSaveFile(early.t.session)));
-    altered.state.encounter.turn.extraAttacks = ['shortbow'];
+    const altered = createSaveFile(early.t.session);
+    altered.state.encounter!.turn!.extraAttacks = ['shortbow'];
     expect(restoreSession(altered, early.bundle).ok).toBe(false);
     const { t, turn, strike } = ready();
     t.ok(t.player('guest', { type: 'CombatDash', payload: turn }));
