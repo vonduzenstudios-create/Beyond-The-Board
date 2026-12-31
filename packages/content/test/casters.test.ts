@@ -225,6 +225,8 @@ describe('Cleric and Life Domain (C3e)', () => {
     const bundle = bundleOf(template);
     const build = characterBuild(bundle.creatures.get('cleric')!, bundle)!;
     expect([...build.spellFeatures].sort()).toEqual(['disciple-of-life', 'spellcasting']);
+    for (const feature of ['channel-divinity', 'divine-spark', 'preserve-life'] as const)
+      expect(build.combatFeatures.has(feature)).toBe(true);
     expect(build.coverage).toEqual([]);
     expect(
       build.features.map(

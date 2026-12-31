@@ -124,6 +124,7 @@
     {
       "name": "Channel Divinity",
       "summary": "Two uses. Recover one on a Short Rest and both on a Long Rest. These uses are shared across your Channel Divinity options.",
+      "grants": [{ "kind": "combat-feature", "feature": "channel-divinity" }],
       "automation": { "status": "applied" },
       "level": 2
     },

@@ -97,7 +97,7 @@ export function combatLoadout(world: SessionWorld, actor: CreatureRecord) {
     }
   }
   const useCount = (resourceId: 'second-wind' | 'action-surge' | 'channel-divinity') => {
-    if (resourceId !== 'channel-divinity' && !build?.combatFeatures.has(resourceId)) return 0;
+    if (!build?.combatFeatures.has(resourceId)) return 0;
     const max = resourceLimitsOf(world, actor)?.uses.find((r) => r.id === resourceId)?.uses ?? 0;
     return Math.max(0, max - expendedOf(actor.expended, { kind: 'uses', resourceId }));
   };
