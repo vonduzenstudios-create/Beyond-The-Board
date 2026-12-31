@@ -190,6 +190,7 @@ export interface CharacterDetails {
     readonly equipped: boolean;
     /** Ammunition is sold and listed in bundles: pieces per bundle (Arrows: 20, p. 96). */
     readonly bundleOf?: number;
+    readonly remaining?: number;
   }[];
   /** "518 GP". */
   readonly coins: string;
@@ -228,6 +229,7 @@ export function characterSheet(
   template: CreatureTemplate,
   catalog?: OriginCatalog,
   recovery?: {
+    spentAmmo?: readonly number[] | undefined;
     exhaustion?: number | undefined;
     dice?: readonly { die: number; left: number; count: number }[] | undefined;
   },
@@ -235,7 +237,18 @@ export function characterSheet(
   // Final scores and sourced proficiencies for a character built from origins (C3a).
   const stats = creatureStatistics(template, catalog);
   const abilities = abilitySummary(stats);
-  const base = isCharacterCatalog(catalog) ? characterDetails(template, catalog) : undefined;
+  const printed = isCharacterCatalog(catalog) ? characterDetails(template, catalog) : undefined;
+  const base =
+    printed && recovery?.spentAmmo
+      ? {
+          ...printed,
+          equipment: printed.equipment.map((e, i) =>
+            e.bundleOf
+              ? { ...e, remaining: e.quantity * e.bundleOf - (recovery.spentAmmo?.[i] ?? 0) }
+              : e,
+          ),
+        }
+      : printed;
   const details =
     base && recovery ? recoveredDetails(base, recovery.exhaustion ?? 0, recovery.dice) : base;
   // A built character's skill totals include feature bonuses (Thaumaturge), as checks resolve them;

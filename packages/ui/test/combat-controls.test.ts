@@ -191,6 +191,18 @@ it('keeps blocked shots unavailable across the weapon list, typed targets and th
   ]);
 });
 
+it('shows an empty quiver before the player tries to roll', async () => {
+  const sent = await mountFight((f) => {
+    f.attacks[1]!.ammunition = { type: 'arrow', left: 0 };
+  });
+  await act(() => button('Spellbook').click());
+  expect(button('Shortbow attack against Wolf · 2 · 5 ft · No ammo').disabled).toBe(true);
+  await act(() => button('Spellbook').click());
+  await draft('I am shooting the wolf.');
+  expect(button('Attack Wolf in slot 2 with Shortbow · No ammo').disabled).toBe(true);
+  expect(sent).toEqual([]);
+});
+
 it('uses the drafted shot when the player clicks Attack in the tracker', async () => {
   const sent = await mountFight();
   const text = root.querySelector('textarea')!;

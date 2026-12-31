@@ -1,5 +1,6 @@
 import { loadContent, characterLoad, type ContentBundle } from '@btb/content';
-import { equippedTemplate } from '../src/gear';
+import { equippedTemplate, gearOf } from '../src/gear';
+import { ammunitionFor, recoverable } from '../src/ammunition';
 import { classFiles, creatureData, originFiles, rawContent } from '@btb/content/testing';
 import { CommandSchema, PlayerViewSchema, type RollInput } from '@btb/protocol';
 import { describe, expect, it } from 'vitest';
@@ -27,6 +28,7 @@ import { playerIssuer } from '../src';
 import { attackEdges, findAttack, continueCombat, reachProblem } from '../src/combat';
 import chainMail from '../../../content/items/chain-mail.json';
 import shieldItem from '../../../content/items/shield.json';
+import arrows from '../../../content/items/arrows.json';
 import club from '../../../content/items/club.json';
 import longsword from '../../../content/items/longsword.json';
 import dagger from '../../../content/items/dagger.json';
@@ -190,6 +192,7 @@ const FIGHTER = creatureData('fighter', {
       { item: 'chain-mail', equipped: true },
       { item: 'longsword' },
       { item: 'shortbow' },
+      { item: 'arrows' },
     ],
     choices: {
       'background.ability-scores': { strength: 2, constitution: 1 },
@@ -270,6 +273,7 @@ function content(
     items: [
       chainMail,
       shieldItem,
+      arrows,
       club,
       longsword,
       shortbow,
@@ -1166,6 +1170,133 @@ describe('turns, movement and attacks', () => {
       }),
     );
     expect(t.state.encounter!.roll!.request.terms).toEqual([{ count: 1, sides: 20 }]);
+  });
+});
+
+describe('ammunition', () => {
+  const id = 'hero-2';
+  function bow(t: Table) {
+    return t.player('guest', {
+      type: 'CombatAttack',
+      payload: { characterId: id, targetId: 'rat-2', attackId: 'shortbow', ...turnOf(t, id) },
+    });
+  }
+  function left(t: Table) {
+    return ammunitionFor(t.session.world, t.state.creatures[id]!, 'shortbow')!.left;
+  }
+  function armed(spent: number) {
+    const t = table();
+    const hero = t.state.creatures[id]!;
+    const gear = gearOf(t.session.world, hero).map((g) =>
+      g.item === 'arrows' ? { ...g, spent } : g,
+    );
+    t.state.creatures[id] = { ...hero, gear };
+    startFight(t, { 'hero-1': 1, 'hero-2': 20 });
+    return t;
+  }
+  it('pools matching shots across bundles and leaves the other pieces spent', () => {
+    const t = table();
+    const actor = t.state.creatures[id]!;
+    const world = t.session.world;
+    const first = gearOf(world, actor).find((g) => g.item === 'arrows')!;
+    const gear = [
+      { ...first, spent: 20, fired: 1 },
+      { ...first, instanceId: 'other', spent: 6, fired: 2 },
+    ];
+    const archer = { ...actor, gear };
+    expect(ammunitionFor(world, archer, 'shortbow')).toMatchObject({
+      left: 14,
+      instanceId: 'other',
+    });
+    const after = recoverable(world, archer);
+    expect(after.count).toBe(1);
+    expect(ammunitionFor(world, { ...actor, gear: after.gear }, 'shortbow')?.left).toBe(15);
+    expect(recoverable(world, { ...actor, gear: after.gear }).count).toBe(0);
+  });
+  it('rejects impossible piece counts on restore', () => {
+    const t = armed(19);
+    const saved = JSON.parse(JSON.stringify(createSaveFile(t.session))) as {
+      state: { creatures: Record<string, { gear: { item: string; spent: number }[] }> };
+    };
+    saved.state.creatures[id]!.gear.find((e) => e.item === 'arrows')!.spent = 21;
+    const restored = restoreSession(saved, CONTENT);
+    expect(restored.ok).toBe(false);
+  });
+  it('spends the last arrow on the attack roll, then still resolves damage after restore', () => {
+    const t = armed(19);
+    expect(left(t)).toBe(1);
+    t.ok(bow(t));
+    expect(left(t)).toBe(1);
+    rollPending(t, d20(16));
+    expect(left(t)).toBe(0);
+    expect(t.state.encounter?.roll?.kind).toBe('damage');
+    const restored = restoreSession(JSON.parse(JSON.stringify(createSaveFile(t.session))), CONTENT);
+    if (!restored.ok) throw Error(restored.problems.join(', '));
+    const damage = rollPending(t, { method: 'manual', dice: [{ sides: 6, value: 2 }] });
+    for (const batch of damage.batches) restored.session.replay(batch);
+    expect(restored.session.getState()).toEqual(t.state);
+    expect(t.state.creatures['rat-2']?.expended?.hitPointsLost).toBeGreaterThan(0);
+    expect(left(t)).toBe(0);
+    expect(t.session.getEventLog().filter((r) => r.event.type === 'AmmunitionSpent')).toHaveLength(
+      1,
+    );
+  });
+  it('refuses both direct and readied attacks with an empty quiver before spending an action', () => {
+    const t = armed(20);
+    expect(
+      t.session.projectFor('guest').encounter!.attacks.find((a) => a.attackId === 'shortbow')
+        ?.ammunition,
+    ).toEqual({ type: 'arrow', left: 0 });
+    const before = t.state;
+    t.rejected(bow(t), 'not-now');
+    t.rejected(
+      t.player('guest', {
+        type: 'CombatAction',
+        payload: {
+          characterId: id,
+          action: 'ready',
+          detail: 'shortbow',
+          turnId: t.state.encounter!.turn!.turnId,
+        },
+      }),
+      'not-now',
+    );
+    expect(t.state).toEqual(before);
+  });
+  it('spends on misses and permits one post-fight search for half of this fight’s shots', () => {
+    const t = armed(5);
+    for (let n = 0; n < 2; n++) {
+      if (n) {
+        t.ok(
+          t.player('guest', {
+            type: 'EndTurn',
+            payload: { characterId: id, turnId: t.state.encounter!.turn!.turnId },
+          }),
+        );
+        untilTurnOf(t, id);
+      }
+      t.ok(bow(t));
+      const count = t.state.encounter!.roll!.request.terms[0]!.count;
+      rollPending(t, {
+        method: 'manual',
+        dice: Array.from({ length: count }, () => ({ sides: 20 as const, value: 1 })),
+      });
+    }
+    expect(left(t)).toBe(13);
+    const search = () =>
+      ({ type: 'RecoverAmmunition', payload: { characterId: id, seq: t.state.lastSeq } }) as const;
+    t.rejected(t.player('guest', search()), 'not-now');
+    t.ok(t.player('host', { type: 'EndEncounter', payload: { encounterId: 'rats' } }));
+    expect(
+      t.session.projectFor('guest').creatures.find((c) => c.entityId === id)?.recoverableAmmo,
+    ).toBe(1);
+    t.rejected(t.player('host', search()), 'not-authorized');
+    const stale = search();
+    t.ok(t.player('guest', stale));
+    expect(left(t)).toBe(14);
+    t.rejected(t.player('guest', stale), 'not-now');
+    t.rejected(t.player('guest', search()), 'not-now');
+    expect(checkInvariants(t.session.world, t.state, t.session.getCommandLedger())).toEqual([]);
   });
 });
 
@@ -4351,7 +4482,7 @@ describe('SRD rogue combat and actions', () => {
               },
             }
           : {}),
-        equipment: ['shortsword', 'dagger', 'shortbow', 'club'].map((item) => ({
+        equipment: ['shortsword', 'dagger', 'shortbow', 'club', 'arrows'].map((item) => ({
           item,
           ...(nick && item === 'dagger' ? { quantity: 2 } : {}),
         })),
@@ -4516,6 +4647,26 @@ describe('SRD rogue combat and actions', () => {
       t.session.projectFor('host').encounter!.combatants.find((c) => c.creatureId === 'rat-1')
         ?.status,
     ).toBe('down');
+  });
+  it('spends ammunition when the readied shot fires, never when it is readied', () => {
+    const { t, payload, close } = scout();
+    close();
+    const left = () =>
+      ammunitionFor(t.session.world, t.state.creatures['hero-1']!, 'shortbow')!.left;
+    t.ok(
+      t.player('host', {
+        type: 'CombatAction',
+        payload: { ...payload, action: 'ready-counter', detail: 'shortbow' },
+      }),
+    );
+    expect(left()).toBe(20);
+    t.ok(
+      t.player('host', {
+        type: 'MoveCharacter',
+        payload: { ...payload, destination: { col: 2, row: 2 } },
+      }),
+    );
+    expect(left()).toBe(19);
   });
   it('counters a provoking attack at the old square before moving, only once', () => {
     const { t, payload, close } = scout();

@@ -141,6 +141,18 @@ export function AdventureTools({ view, play, character, handouts, combat }: Prop
               {details && (
                 <>
                   <h3>Pack</h3>
+                  {wearer?.recoverableAmmo && combat ? (
+                    <button
+                      type="button"
+                      class="chip"
+                      disabled={!!play.blocked.value}
+                      onClick={() =>
+                        combat.recoverAmmo({ seq: view.seq, characterId: wearer.entityId })
+                      }
+                    >
+                      Recover ammunition · {wearer.recoverableAmmo} · Search 1 min
+                    </button>
+                  ) : null}
                   <p>
                     {details.coins}
                     {details.load &&
@@ -150,8 +162,8 @@ export function AdventureTools({ view, play, character, handouts, combat }: Prop
                     .filter((e) => !e.equipped)
                     .map((e, i) => (
                       <div class="adventure-row" key={i}>
-                        {e.name} × {e.quantity * (e.bundleOf ?? 1)}
-                        {draft('Use', 'I use my ' + e.name + '.')}
+                        {e.name} × {e.remaining ?? e.quantity * (e.bundleOf ?? 1)}
+                        {e.remaining !== 0 && draft('Use', 'I use my ' + e.name + '.')}
                       </div>
                     ))}
                 </>
@@ -179,8 +191,8 @@ export function AdventureTools({ view, play, character, handouts, combat }: Prop
                       const verb = worn ? 'Stow' : 'Wear';
                       return (
                         <div key={gear?.instanceId ?? i} class="adventure-row">
-                          {e.name} × {e.quantity * (e.bundleOf ?? 1)}
-                          {gear?.cost && wearer && combat ? (
+                          {e.name} × {e.remaining ?? e.quantity * (e.bundleOf ?? 1)}
+                          {e.remaining === 0 ? null : gear?.cost && wearer && combat ? (
                             <button
                               type="button"
                               class="chip"
@@ -768,6 +780,7 @@ function AttackBook({ combat, close }: { combat: CombatModel; close: () => void 
           <div class="combat__weapon" key={weapon.attackId}>
             <strong>
               {weapon.name} {signed(weapon.attackBonus)}
+              {weapon.ammunition && ' · Ammo ' + weapon.ammunition.left}
             </strong>
             <small>
               {weapon.offhand
@@ -783,11 +796,14 @@ function AttackBook({ combat, close }: { combat: CombatModel; close: () => void 
               {combat.rows.value.map((row, i) => {
                 if (row.side !== 'foes' || row.status !== 'fighting') return null;
                 const problem = reachHint(weapon, row.feet, row.creatureId);
-                const hint = weaponBlocked(weapon, row.creatureId)
-                  ? ' · Blocked'
-                  : problem
-                    ? ' · Out of reach'
-                    : '';
+                const hint =
+                  weapon.ammunition?.left === 0
+                    ? ' · No ammo'
+                    : weaponBlocked(weapon, row.creatureId)
+                      ? ' · Blocked'
+                      : problem
+                        ? ' · Out of reach'
+                        : '';
                 const label =
                   row.name +
                   ' · ' +

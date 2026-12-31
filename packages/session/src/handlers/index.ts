@@ -7,6 +7,7 @@ import { correctCharacterResource } from './character-resources';
 import { recover, setExhaustion } from './recovery';
 import { survivalAction } from './survival';
 import { equipItem } from './equip-item';
+import { recoverAmmunition } from './recover-ammunition';
 import { chooseCharacter } from './choose-character';
 import {
   autoRollCombat,
@@ -96,6 +97,7 @@ const COMMANDS: { readonly [T in CommandType]: CommandDefinition<T> } = {
   Recover: recover,
   SurvivalAction: survivalAction,
   EquipItem: equipItem,
+  RecoverAmmunition: recoverAmmunition,
   SetExhaustion: setExhaustion,
   FamiliarOrder: familiarOrder,
   FinishCasting: finishCasting,

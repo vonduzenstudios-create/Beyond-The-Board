@@ -735,6 +735,7 @@ export async function bootstrap({
           }
         : source;
     const recovery = {
+      spentAmmo: gear?.map((e) => e.spent ?? 0),
       exhaustion: current?.exhaustion,
       dice: template?.character
         ? remainingHitDice(template.character.classes, current?.hitDiceUsed)

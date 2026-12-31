@@ -12,6 +12,9 @@ export const EquipmentRecordSchema = z.strictObject({
   item: ContentIdSchema,
   quantity: z.number().int().positive().max(1000),
   equipped: z.boolean(),
+  /** Expended pieces and the part fired in the current or just-finished encounter. */
+  spent: z.number().int().nonnegative().optional(),
+  fired: z.number().int().positive().optional(),
 });
 export type EquipmentRecord = z.infer<typeof EquipmentRecordSchema>;
 

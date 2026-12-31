@@ -231,8 +231,20 @@ The cost comes from the [SRD 5.2.1 armor table](https://media.dndbeyond.com/comp
 (`srd-5.2.1`). Players confirm the elapsed time or action, as with resting.
 Single-item armor and shield entries can be worn or stowed. Worn flags affect
 the existing defense, training and movement calculations. Carried weight stays
-the same. Donning armor ends Mage Armor. Stacks, pack contents, consuming
-ammunition and handing a runtime item to another character remain outside this step.
+the same. Donning armor ends Mage Armor. Transfers, stacked wearables and
+changes to individual pack contents are outside this step.
+
+### Ammunition in play (#270)
+
+For a character's weapon with the Ammunition property, each attack roll
+spends one matching piece, even on a miss. A readied attack spends it when
+it fires. Damage on the last shot still resolves. A one-minute search after
+combat recovers half the pieces used, rounded down (SRD 5.2.1, pp. 89, 96,
+`srd-5.2.1`). Track each kind separately across loose bundles. The search
+is available once at the battle location until the character's next fight.
+As with armor, the player confirms the time. Bundle load stays at its
+catalog weight. Packed supplies, free hands, Loading and monster ammunition
+are outside this step.
 
 ## Weapons, ammunition, tools and foci (C3c, ADR 0031)
 
@@ -249,7 +261,7 @@ in a character's starting equipment (`characterWeaponAttacks`); fights use them 
 | Damage: dice plus the same ability modifier; fixed damage (Blowgun) adds none; Versatile two-handed dice                               | `srd-5.2.1`      | calculated  | Damage Rolls (p. 16); Versatile (p. 90).                                                                                                                                              |
 | Heavy: Disadvantage below Strength 13 (Melee) or Dexterity 13 (Ranged)                                                                 | `srd-5.2.1`      | calculated  | Heavy (p. 89). Recorded as an edge on the derived attack.                                                                                                                             |
 | Reach (10 feet), normal and long range                                                                                                 | `srd-5.2.1`      | calculated  | Reach, Range (p. 90).                                                                                                                                                                 |
-| Ammunition, Loading, Light extra attack, Two-Handed, mastery properties                                                                | `srd-5.2.1`      | unavailable | Need attacks and combat; mastery also needs Weapon Mastery (C3d).                                                                                                                     |
+| Loading, Light extra attack, Two-Handed, mastery properties                                                                            | `srd-5.2.1`      | unavailable | Remaining weapon properties are tracked separately.                                                                                                                                   |
 | Ammunition: Arrows, Bolts, Firearm and Sling Bullets, Needles, sold in bundles                                                         | `srd-5.2.1`      | implemented | Ammunition table (p. 96). Each item is the bundle as sold (20 Arrows, 1 lb., 1 GP).                                                                                                   |
 | Tools: 17 Artisan's Tools, 6 other tools, 4 Gaming Sets and 10 Musical Instruments as items                                            | `srd-5.2.1`      | implemented | Tools (pp. 93 to 94). Ability, Utilize DCs and Craft lists recorded for the GM; crafting and Utilize are not modelled. Each variant is its own item.                                  |
 | Arcane Focus (5 forms), Druidic Focus (3), Holy Symbol (3, held, worn or borne); staffs are Quarterstaffs                              | `srd-5.2.1`      | implemented | Arcane Focus (p. 96), Druidic Focus and Holy Symbol (p. 97). Who may use a focus arrives with spellcasting (C3g).                                                                     |
@@ -377,8 +389,8 @@ ability scores (base and each increase), saves, skills, Passive Perception, Spee
 Hit Point maximum and Initiative, shown in the rows and in a "How totals add up" section. Skill
 totals are the check totals the session resolves (ability, proficiency or Expertise, and feature
 bonuses such as the Thaumaturge's), with the Advantage or Disadvantage that always applies
-(Remarkable Athlete, armour). Features cite their definition's SRD page. Ammunition is listed in
-the bundles it is sold in (Arrows: 20 per bundle, p. 96). Every feature, species trait and feat benefit shows its automation status
+(Remarkable Athlete, armour). Features cite their definition's SRD page. Ammunition shows remaining pieces
+in the runtime sheet. Every feature, species trait and feat benefit shows its automation status
 (`applied` "In play", `calculated`, `described` "GM rules on it", `unavailable` "Not yet: needs
 …"). Hit Points, spell slots and resource uses on the sheet are maxima; current values are
 tracked separately (C5b, below). A stat block, or a character read without the catalog, keeps the card it had
@@ -497,7 +509,7 @@ SRD 5.2.1.
 | Retreat: once a share of the foes is down, the rest flee to a region and leave                                                          | `campaign`       | implemented | Authored on the encounter (`retreat`).                                                                                                                                         |
 | Automated melee and ranged attack selection (#263)                                                                                      | `implementation` | implemented | Prefer clear attacks, then legal approaches by movement cost. Forced actions and retreat have priority.                                                                        |
 | Encounter end sets declared adventure state                                                                                             | `campaign`       | implemented | `onEnd` on the encounter, along declared transitions only.                                                                                                                     |
-| Additional conditions, spell effects and reactions, ammunition, thrown weapon attacks                                                   | `srd-5.2.1`      | unavailable | Phase 6 and 7. Listed in ADR 0035.                                                                                                                                             |
+| Additional conditions, spell effects and reactions, thrown weapon attacks                                                               | `srd-5.2.1`      | unavailable | Phase 6 and 7. Listed in ADR 0035.                                                                                                                                             |
 
 ## Difficult terrain (#259)
 

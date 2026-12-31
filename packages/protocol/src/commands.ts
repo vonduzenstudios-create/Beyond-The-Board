@@ -417,6 +417,10 @@ export const CombatDashCommandSchema = command(
   z.object({ characterId: ContentIdSchema, turnId: CombatTurnIdSchema }),
 );
 
+export const RecoverAmmunitionCommandSchema = command(
+  'RecoverAmmunition',
+  z.strictObject({ characterId: ContentIdSchema, seq: z.number().int().nonnegative() }),
+);
 export const EquipItemCommandSchema = command(
   'EquipItem',
   z.strictObject({
@@ -580,6 +584,7 @@ export const CommandSchema = z.discriminatedUnion('type', [
   CombatDashCommandSchema,
   CombatActionCommandSchema,
   LongRestCommandSchema,
+  RecoverAmmunitionCommandSchema,
   EquipItemCommandSchema,
   SurvivalActionCommandSchema,
   RecoverCommandSchema,

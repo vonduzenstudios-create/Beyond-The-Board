@@ -37,6 +37,7 @@ it('uses the worn instance at its original index and never sends a gear change t
           entityId: 'hero',
           controlledBy: 'owner',
           gear,
+          recoverableAmmo: 2,
           canEquip,
           position: { x: 300, y: 0, z: 300 },
         },
@@ -80,7 +81,22 @@ it('uses the worn instance at its original index and never sends a gear change t
         },
       },
     ]);
+    await act(() =>
+      [...host.querySelectorAll('button')].find((b) => b.textContent === 'Inventory')!.click(),
+    );
+    await act(() =>
+      [...host.querySelectorAll('button')]
+        .find((b) => b.textContent?.includes('Recover ammunition'))!
+        .click(),
+    );
+    expect(sent[1]).toEqual({
+      type: 'RecoverAmmunition',
+      payload: { characterId: 'hero', seq: 23 },
+    });
     expect(play.draft.value).toBe('');
+    await act(() =>
+      [...host.querySelectorAll('button')].find((b) => b.textContent === 'Equipment')!.click(),
+    );
     await draw(false);
     expect(button().disabled).toBe(true);
   } finally {

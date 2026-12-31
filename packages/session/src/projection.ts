@@ -11,6 +11,7 @@ import { armorClassOf, effectOn, movementCostFactor } from './combat-tools';
 import { footprintCells, isBloodied } from '@btb/rules';
 import { isConscious, profileOf } from './vitality';
 import { changeCost, gearBusy, gearOf } from './gear';
+import { recoverable } from './ammunition';
 import { combatLoadout } from './combat-magic';
 import { anchorCellAt, positionForAnchor } from '@btb/spatial';
 import { eligibleCharacterTemplates } from '@btb/content';
@@ -132,6 +133,13 @@ function projectLocation(
         creature.controlledBy === playerId && creature.faction === 'party' && template.character
           ? gearOf(world, creature).map((entry) => ({ ...entry, cost: changeCost(world, entry) }))
           : undefined;
+      const recoverableAmmo =
+        gear &&
+        creature.searchLocation === creature.locationId &&
+        !gearBusy(state, creature) &&
+        isConscious(world, creature)
+          ? recoverable(world, creature).count
+          : 0;
       const survival = survivalOf(world, creature);
       const rescuers =
         survival?.status === 'dying'
@@ -144,6 +152,7 @@ function projectLocation(
           : [];
       return {
         ...(gear ? { gear } : {}),
+        ...(recoverableAmmo ? { recoverableAmmo } : {}),
         ...(gear && !gearBusy(state, creature) && isConscious(world, creature)
           ? { canEquip: true as const }
           : {}),
@@ -710,6 +719,8 @@ export function projectEventFor(
         return undefined;
       }
       return creatureVisible(event.payload.entityId) ? event : undefined;
+    case 'AmmunitionSpent':
+      return undefined;
     case 'EquipmentChanged':
       return creatureVisible(event.payload.characterId) &&
         state.creatures[event.payload.characterId]?.controlledBy === playerId

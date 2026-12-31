@@ -77,6 +77,7 @@ export const CreatureViewSchema = z.object({
     .max(100)
     .optional(),
   canEquip: z.literal(true).optional(),
+  recoverableAmmo: z.number().int().positive().optional(),
   survival: SurvivalSchema.optional(),
   /** Characters controlled by the recipient who can help this ally right now. */
   rescuers: z.array(ContentIdSchema).optional(),

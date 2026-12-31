@@ -1,6 +1,7 @@
 import { characterBuild, type Encounter } from '@btb/content';
 import { pendingSpellAttack } from './combat-magic';
 import { gearOf } from './gear';
+import { ammunitionFor, ammunitionSpent } from './ammunition';
 import { damageSurvival, rollDeathSave, survivalOf } from './survival';
 import {
   activity,
@@ -82,8 +83,8 @@ import { hitPointsOf, isConscious, isDown, profileOf } from './vitality';
  * their own dice); everyone else is rolled virtually and acts by authored tactics in the same
  * batch, so the fight only ever waits for a player. Hit Points are the C5b record.
  *
- * Not implemented yet, and labelled so: Death Saving Throws (a character at 0 Hit Points is out
- * of the fight until healed), general conditions, cover, surprise, some class features, ammunition, thrown weapons.
+ * Character ammunition is spent on a resolved weapon attack roll. See RULES_COVERAGE
+ * for the supported conditions, saves, features and remaining combat rules.
  */
 
 /** The most turns one submission may run before it stops (a guard against a loop). */
@@ -1263,6 +1264,10 @@ function attackResultEvents(
       : '');
   const { natural: _natural, ...shown } = dice;
   const seen = combatAudience(world, state, attacker.entityId, target.entityId);
+  if (!roll.spell) {
+    const spent = ammunitionSpent(world, attacker, attack.id);
+    if (spent) events.push(spent);
+  }
   events.push({
     type: 'AttackRolled',
     payload: {
@@ -1597,6 +1602,7 @@ function readiedAttacks(
     const weapon = findAttack(world, reactor, ready.detail);
     if (
       !weapon ||
+      ammunitionFor(world, reactor, weapon.id)?.left === 0 ||
       ('approachFrom' in trigger &&
         !reachProblem(world, state, reactor, trigger.approachFrom, weapon)) ||
       reachProblem(world, current, reactor, attacker, weapon)
@@ -2142,7 +2148,8 @@ function automatedTurnEvents(world: SessionWorld, state: SessionState, at: numbe
     (c) => !effectOn(current, c.entityId, 'hidden'),
   );
   if (opponents.length === 0) return events;
-  const choice = planAttack(world, current, map, mover, profile.attacks, opponents, budget);
+  const attacks = profile.attacks.filter((a) => ammunitionFor(world, mover, a.id)?.left !== 0);
+  const choice = planAttack(world, current, map, mover, attacks, opponents, budget);
   if (!choice) return events;
   const { attack } = choice;
   if (choice.path.cells.length > 0) walk(choice.path);
@@ -2184,14 +2191,18 @@ function damageText(attack: CombatAttack): string {
 }
 
 export function attackOptions(world: SessionWorld, creature: CreatureRecord): AttackOption[] {
-  return (profileOf(world, creature)?.attacks ?? []).map((attack) => ({
-    attackId: attack.id,
-    name: attack.name,
-    type: attack.type,
-    attackBonus: attack.attackBonus.total - 2 * (creature.exhaustion ?? 0),
-    damage: damageText(attack),
-    damageType: attack.damage.type,
-    ...(attack.reachFeet !== undefined ? { reachFeet: attack.reachFeet } : {}),
-    ...(attack.range ? { range: { normal: attack.range.normal, long: attack.range.long } } : {}),
-  }));
+  return (profileOf(world, creature)?.attacks ?? []).map((attack) => {
+    const ammo = ammunitionFor(world, creature, attack.id);
+    return {
+      ...(ammo ? { ammunition: { left: ammo.left, type: ammo.type } } : {}),
+      attackId: attack.id,
+      name: attack.name,
+      type: attack.type,
+      attackBonus: attack.attackBonus.total - 2 * (creature.exhaustion ?? 0),
+      damage: damageText(attack),
+      damageType: attack.damage.type,
+      ...(attack.reachFeet !== undefined ? { reachFeet: attack.reachFeet } : {}),
+      ...(attack.range ? { range: { normal: attack.range.normal, long: attack.range.long } } : {}),
+    };
+  });
 }

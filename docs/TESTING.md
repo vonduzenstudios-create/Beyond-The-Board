@@ -176,6 +176,12 @@ to compare the route cost with movement remaining. Check that a detour can save 
 and that the turn budget survives reconnect. Outside a fight check the same floor with
 free walking. No check requires a GM call.
 
+### Ammunition (#270)
+
+Use the combat and equipment suites. Check last-shot damage across a reload,
+spending on misses, an unfired and a triggered readied attack, empty-quiver
+buttons, the one-minute search and stale or unauthorized commands.
+
 ### Equipment changes (#268)
 
 Neutral character tests check armor, two distinct shields, unauthorized and stale

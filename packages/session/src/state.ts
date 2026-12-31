@@ -81,6 +81,7 @@ export const CreatureRecordSchema = z.object({
    */
   expended: ExpendedResourcesSchema.optional(),
   gear: z.array(EquipmentRecordSchema).max(100).optional(),
+  searchLocation: ContentIdSchema.optional(),
   survival: SurvivalSchema.optional(),
   aid: z.number().int().positive().optional(),
   mageArmor: z.boolean().optional(),

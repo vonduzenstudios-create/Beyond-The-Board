@@ -34,6 +34,7 @@ export interface TargetChoice {
   readonly feet: number | undefined;
   readonly problem: string | undefined;
   readonly blockedPath?: boolean;
+  readonly emptyWeapon?: boolean;
   readonly command: Extract<CommandInput, { type: 'CombatAttack' | 'CombatAction' }>;
 }
 
@@ -82,6 +83,8 @@ export function weaponBlocked(weapon: AttackOption, id: string) {
 }
 
 export function reachHint(weapon: AttackOption, feet: number | undefined, targetId?: string) {
+  if (weapon.ammunition?.left === 0)
+    return 'No matching ammunition left. Choose a different weapon.';
   const issue = weapon.targetIssues?.find((i) => i.targetId === targetId);
   if (issue?.reason === 'blocked')
     return 'No clear path for ' + weapon.name + '. Move to a different angle.';
@@ -746,6 +749,7 @@ export function combatOrder(
     slot: number,
     feet,
     blockedPath: weaponBlocked(choice, creature.entityId),
+    emptyWeapon: choice.ammunition?.left === 0,
     problem:
       reachHint(choice, feet, creature.entityId) ??
       (verb === 'sneak attack' && !choice.sneak?.targets.includes(creature.entityId)
@@ -919,6 +923,7 @@ export interface CombatModel {
   >;
   readonly previewArea: (spell: CombatSpell, direction?: string) => void;
   readonly rest: (payload: CommandOf<'LongRest'>['payload']) => void;
+  readonly recoverAmmo: (payload: CommandOf<'RecoverAmmunition'>['payload']) => void;
   readonly equip: (payload: CommandOf<'EquipItem'>['payload']) => void;
   readonly survival: (payload: CommandOf<'SurvivalAction'>['payload']) => void;
   readonly recover: (payload: CommandOf<'Recover'>['payload']) => void;
@@ -1153,6 +1158,9 @@ export function createCombatModel(deps: {
     },
     rest(payload) {
       deps.submit({ type: 'LongRest', payload });
+    },
+    recoverAmmo(payload) {
+      deps.submit({ type: 'RecoverAmmunition', payload });
     },
     equip(payload) {
       deps.submit({ type: 'EquipItem', payload });

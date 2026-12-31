@@ -308,10 +308,12 @@ function Rest({ details }: { readonly details: CharacterDetails }) {
             <li key={`${e.name}-${index}`}>
               {e.quantity > 1 ? `${e.quantity} × ` : ''}
               {e.name}
-              {e.bundleOf !== undefined &&
-                (e.quantity > 1
-                  ? ` (bundles of ${e.bundleOf}: ${e.quantity * e.bundleOf} in all)`
-                  : ` (bundle of ${e.bundleOf})`)}
+              {e.remaining !== undefined
+                ? ' · ' + e.remaining + ' remaining'
+                : e.bundleOf !== undefined &&
+                  (e.quantity > 1
+                    ? ` (bundles of ${e.bundleOf}: ${e.quantity * e.bundleOf} in all)`
+                    : ` (bundle of ${e.bundleOf})`)}
               {e.equipped && ' (equipped)'}
             </li>
           ))}
