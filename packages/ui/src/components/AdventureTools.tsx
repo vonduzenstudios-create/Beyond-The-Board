@@ -16,6 +16,7 @@ import {
 import type { HandoutReader } from '../view-models/adventure';
 import { currentRegion, type PlayModel } from '../view-models/play';
 import { ResourceTrackerView } from './ResourceTrackerView';
+import { EventReview } from './EventReview';
 
 interface Props {
   view: PlayerView;
@@ -49,6 +50,10 @@ export function AdventureTools({ view, play, character, handouts, combat }: Prop
     return () => window.removeEventListener('keydown', keydown);
   }, []);
   const [search, setSearch] = useState('');
+  const [review, setReview] = useState(false);
+  useEffect(() => {
+    if (tab !== 'Journal' || !view.you.isHost) setReview(false);
+  }, [tab, view.you.isHost]);
   const details = character?.details;
   const wearer = view.creatures.find(
     (c) => c.entityId === character?.entityId && c.controlledBy === view.you.playerId,
@@ -289,41 +294,67 @@ export function AdventureTools({ view, play, character, handouts, combat }: Prop
           )}
           {tab === 'Journal' && (
             <>
-              <h3>Journal · {view.journal.length}</h3>
-              <input
-                type="search"
-                value={search}
-                aria-label="Search journal"
-                placeholder="Search discoveries"
-                onInput={(e) => setSearch(e.currentTarget.value)}
-              />
-              {entries.length === 0 && (
-                <p>{view.journal.length ? 'No matching entries.' : 'Nothing learned yet.'}</p>
-              )}
-              <ul class="play__journal">
-                {entries.map((entry, i) => (
-                  <li key={i}>
-                    <strong>{entry.title}</strong>
-                    {entry.private && <span class="badge">Only you</span>}
-                    <p>{entry.text}</p>
-                  </li>
-                ))}
-              </ul>
-              {view.handouts.length > 0 && <h4>Handouts</h4>}
-              {view.handouts.map((h) => (
-                <div class="adventure-row" key={h.id}>
-                  {h.title}
-                  {h.private && <span class="badge">Only you</span>}
+              {view.you.isHost && (
+                <div class="adventure-nav" role="group" aria-label="Journal view">
                   <button
                     type="button"
                     class="chip"
-                    aria-label={'Read ' + h.title}
-                    onClick={() => handouts.show(h.id)}
+                    aria-pressed={!review}
+                    onClick={() => setReview(false)}
                   >
-                    Read
+                    Discoveries
+                  </button>
+                  <button
+                    type="button"
+                    class="chip"
+                    aria-pressed={review}
+                    onClick={() => setReview(true)}
+                  >
+                    Event review
                   </button>
                 </div>
-              ))}
+              )}
+              {view.you.isHost && review ? (
+                <EventReview log={play.log.value} />
+              ) : (
+                <>
+                  <h3>Journal · {view.journal.length}</h3>
+                  <input
+                    type="search"
+                    value={search}
+                    aria-label="Search journal"
+                    placeholder="Search discoveries"
+                    onInput={(e) => setSearch(e.currentTarget.value)}
+                  />
+                  {entries.length === 0 && (
+                    <p>{view.journal.length ? 'No matching entries.' : 'Nothing learned yet.'}</p>
+                  )}
+                  <ul class="play__journal">
+                    {entries.map((entry, i) => (
+                      <li key={i}>
+                        <strong>{entry.title}</strong>
+                        {entry.private && <span class="badge">Only you</span>}
+                        <p>{entry.text}</p>
+                      </li>
+                    ))}
+                  </ul>
+                  {view.handouts.length > 0 && <h4>Handouts</h4>}
+                  {view.handouts.map((h) => (
+                    <div class="adventure-row" key={h.id}>
+                      {h.title}
+                      {h.private && <span class="badge">Only you</span>}
+                      <button
+                        type="button"
+                        class="chip"
+                        aria-label={'Read ' + h.title}
+                        onClick={() => handouts.show(h.id)}
+                      >
+                        Read
+                      </button>
+                    </div>
+                  ))}
+                </>
+              )}
             </>
           )}
           {tab === 'Travel' && (
