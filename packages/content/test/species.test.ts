@@ -229,7 +229,9 @@ describe('automated traits', () => {
       provenance: 'srd-5.2.1',
     });
     expect(combatProfile(...args)?.damageDefenses).toEqual({ resistances: ['poison'] });
-    expect(combatProfile(...withBundle(rogue('halfling')))?.damageDefenses).toBeUndefined();
+    expect(
+      combatProfile(...withBundle(rogue('halfling', {}, { size: 'small' })))?.damageDefenses,
+    ).toBeUndefined();
   });
   it('validates damage types separately from conditions', () => {
     const block = {

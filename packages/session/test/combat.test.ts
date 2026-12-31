@@ -4927,7 +4927,14 @@ describe('SRD combat actions', () => {
     });
     rollPending(t, manual(6, 4, 5));
     expect(
-      t.session.getEventLog().find((e) => e.event.type === 'DamageDealt')?.event.payload,
+      t.session
+        .getEventLog()
+        .find(
+          ({ event }) =>
+            event.type === 'DamageDealt' &&
+            event.payload.attackerId === 'hero-1' &&
+            event.payload.targetId === 'rat-1',
+        )?.event.payload,
     ).toMatchObject({ amount: 0, down: false, damageType: 'radiant' });
     expect(t.state.creatures['hero-1']?.expended?.spellSlots).toEqual({ '1': 1 });
     expect(t.state.creatures['rat-1']?.expended?.hitPointsLost ?? 0).toBe(0);
