@@ -1227,7 +1227,7 @@ describe('difficult terrain during a turn', () => {
     throw Error('Expected a committed move for ' + id);
   }
 
-  function narrowPassage(nimble: boolean, size: 'small' | 'medium', rough: boolean) {
+  function narrowPassage(nimble: boolean, size: 'tiny' | 'small' | 'medium', rough: boolean) {
     const adventure = arena();
     const [location] = adventure.locations as { map: Record<string, unknown> }[];
     location!.map.layout = ['##########', '#A#BBBBBB#', '#AABBBBBB#', '#A#BBBBBB#', '##########'];
@@ -1322,6 +1322,60 @@ describe('difficult terrain during a turn', () => {
     t.rejected(move(3), 'unreachable');
     expect(t.state).toEqual(before);
   });
+  it.each([false, true])(
+    'passes a Tiny creature without a terrain penalty of its own, underlying terrain %s (#379)',
+    (rough) => {
+      const { t, bundle, move, turn } = narrowPassage(false, 'tiny', rough);
+      t.rejected(move(2), 'occupied');
+      const before = t.state;
+      t.ok(move(3));
+      const { move: travel, left } = atMove(t, before, 'hero-1');
+      expect(travel.distanceFeet).toBe(rough ? 15 : 10);
+      expect(left).toBe(turn.movementLeftFeet - (rough ? 15 : 10));
+      const saved = restoreSession(JSON.parse(JSON.stringify(createSaveFile(t.session))), bundle);
+      expect(saved.ok && saved.session.getState()).toEqual(t.state);
+    },
+  );
+
+  it.each([false, true])(
+    'charges an automatic mover once for a down opponent on a narrow path, underlying terrain %s (#379)',
+    (rough) => {
+      const adventure = arena();
+      const [room] = adventure.locations as { map: Record<string, unknown> }[];
+      room!.map.layout = ['##########', '#A##AAABB#', '#AAAAAABB#', '#A##AAABB#', '##########'];
+      if (rough) room!.map.difficultTerrain = [[3, 2]];
+      const placements = adventure.placements as { cell: number[] }[];
+      placements[1]!.cell = [3, 2];
+      placements[2]!.cell = [4, 2];
+      placements[3]!.cell = [6, 3];
+      const t = table(1, content({ adventure, rat: { ...RAT, speedFeet: 15 } }));
+      t.ok(
+        t.player('guest', {
+          type: 'CorrectCharacterResource',
+          payload: { characterId: 'hero-2', resource: { kind: 'hit-points' }, expended: 12 },
+        }),
+      );
+      startFight(t);
+      expect(
+        t.session.projectFor('host').encounter?.combatants.find((c) => c.creatureId === 'hero-2')
+          ?.incapacitated,
+      ).toBe(true);
+      const before = t.state;
+      t.ok(
+        t.player('host', {
+          type: 'EndTurn',
+          payload: { characterId: 'hero-1', turnId: before.encounter!.turn!.turnId },
+        }),
+      );
+      const { move, left } = atMove(t, before, 'rat-1');
+      expect(move.path).toEqual([
+        { col: 3, row: 2 },
+        { col: 2, row: 2 },
+      ]);
+      expect(move.distanceFeet).toBe(15);
+      expect(left).toBe(0);
+    },
+  );
   it('limits a 15 ft automated turn to one 10 ft step before the next patch', () => {
     const t = table(1, roughArena({ ...RAT, speedFeet: 15 }));
     const before = t.state;

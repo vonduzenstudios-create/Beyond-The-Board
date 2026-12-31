@@ -288,6 +288,7 @@ export const EncounterViewSchema = z.object({
       side: CombatSideSchema,
       initiative: z.number().int().optional(),
       status: z.enum(['fighting', 'down', 'fled']),
+      incapacitated: z.literal(true).optional(),
       conditions: z.array(z.string()).optional(),
       health: z.enum(['unhurt', 'hurt', 'bloodied', 'down']),
       hitPoints: z

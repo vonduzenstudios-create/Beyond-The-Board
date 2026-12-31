@@ -261,6 +261,72 @@ it.each([
     }
   },
 );
+it.each([
+  ['medium', true, 15],
+  ['tiny', false, 10],
+] as const)(
+  'previews the correct price passing a %s opponent (#379)',
+  (size, incapacitated, cost) => {
+    vi.stubGlobal('window', new EventTarget());
+    try {
+      const { client, ui, session, send } = table(false);
+      const view = session.projectFor('one');
+      const hero = view.creatures.find((c) => c.entityId === 'hero-1')!;
+      const turn = {
+        creatureId: hero.entityId,
+        turnId: 1,
+        movementLeftFeet: cost - 5,
+        halflingNimbleness: false,
+      };
+      ui.view.value = {
+        ...view,
+        creatures: [
+          { ...hero, size: 'medium' },
+          ...[1, 2, 3].map((row) => ({
+            ...hero,
+            entityId: 'guard-' + row,
+            controlledBy: null,
+            faction: 'hostile' as const,
+            size,
+            position: { ...hero.position, x: 1500, z: row * 600 + 300 },
+          })),
+        ],
+        encounter: {
+          turn,
+          combatants: [1, 2, 3].map((row) => ({ creatureId: 'guard-' + row, incapacitated })),
+        } as unknown as PlayerView['encounter'],
+      };
+      let pick: BoardPick = { kind: 'creature', entityId: hero.entityId, cell: { col: 1, row: 1 } };
+      const board = {
+        pick: () => pick,
+        setObjectHover: vi.fn(),
+        setSelected: vi.fn(),
+        setHover: vi.fn(),
+        setPathPreview: vi.fn(),
+      };
+      const interaction = new BoardInteraction(board as unknown as BoardView, ui, client, vi.fn());
+      const ray = new Ray();
+      expect(interaction.beginDrag(ray)).toBe(true);
+      pick = { kind: 'cell', cell: { col: 3, row: 1 } };
+      interaction.hover(ray, 'mouse');
+      expect(ui.tooltip.value?.text).toContain(cost + ' ft to move');
+      expect(board.setPathPreview).toHaveBeenLastCalledWith(null, false);
+      turn.movementLeftFeet = cost;
+      interaction.hover(ray, 'mouse');
+      expect(board.setPathPreview).toHaveBeenLastCalledWith(
+        [expect.objectContaining({ col: 2 }), pick.cell],
+        true,
+      );
+      pick = { kind: 'cell', cell: { col: 2, row: 1 } };
+      interaction.hover(ray, 'mouse');
+      expect(board.setPathPreview).toHaveBeenLastCalledWith(null, false);
+      interaction.drop(ray);
+      expect(send).not.toHaveBeenCalled();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  },
+);
 it('previews difficult ground, prevents an unaffordable drop and adds crawling only once', () => {
   vi.stubGlobal('window', new EventTarget());
   try {

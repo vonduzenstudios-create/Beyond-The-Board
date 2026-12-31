@@ -327,19 +327,22 @@ export class BoardInteraction implements PointerIntentHandlers {
     const size = footprintCells(mover.size);
     // As the session does: a creature that is down can be passed but not stopped on.
     const turn = view.encounter?.turn;
+    const incapacitated = new Set(
+      view.encounter?.combatants?.filter((c) => c.incapacitated).map((c) => c.creatureId),
+    );
     const occupied = occupancyFor(
-      occupantOf(mover, []),
-      view.creatures
-        .filter((c) => !c.down)
-        .map((c) => occupantOf(c, footprintAt(c.position, footprintCells(c.size)), c.size)),
-      turn?.halflingNimbleness ? mover.size : undefined,
+      occupantOf(mover, [], turn ? mover.size : undefined),
+      view.creatures.map((c) =>
+        occupantOf(
+          c,
+          footprintAt(c.position, footprintCells(c.size)),
+          c.size,
+          !!c.down || incapacitated.has(c.entityId),
+        ),
+      ),
+      !!turn?.halflingNimbleness,
     );
     const { impassable, noStopping } = occupied;
-    for (const c of view.creatures) {
-      if (!c.down || c.entityId === mover.entityId) continue;
-      for (const cell of footprintAt(c.position, footprintCells(c.size)))
-        noStopping.add(cellKey(cell));
-    }
     if (view.encounter && (turn?.creatureId !== mover.entityId || turn.paralyzed)) return null;
     const path = findPath(
       withOccupiedTerrain(map, occupied),

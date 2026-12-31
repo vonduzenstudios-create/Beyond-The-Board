@@ -29,6 +29,13 @@ export function nimblePassage(mover: CreatureSize, other: CreatureSize): boolean
   return sizes.indexOf(other) > sizes.indexOf(mover);
 }
 
+/** SRD 5.2.1 p. 14. Only for crossing a square during voluntary combat movement.
+ * Friendly passage and the ban on stopping are handled by the occupancy grid. */
+export function sizeAllowsPassage(mover: CreatureSize, other: CreatureSize): boolean {
+  const sizes = CreatureSizeSchema.options;
+  return other === 'tiny' || Math.abs(sizes.indexOf(mover) - sizes.indexOf(other)) >= 2;
+}
+
 /** Whether a mover may pass through a space occupied by a creature with this disposition. */
 export function canMoveThroughOccupant(disposition: Disposition): boolean {
   return disposition === 'ally';
