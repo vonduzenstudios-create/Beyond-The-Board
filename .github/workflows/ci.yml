@@ -28,3 +28,11 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm check
+      # Keep browser checks off development machines. No application dependencies change.
+      - name: Check desktop controls in one hosted Chrome page
+        timeout-minutes: 9
+        env:
+          NODE_PATH: ${{ runner.temp }}/btb-browser/node_modules
+        run: |
+          npm install --prefix "$RUNNER_TEMP/btb-browser" --ignore-scripts --no-audit --no-fund --no-save playwright-core@1.66.1
+          node apps/client/e2e/hosted-desktop.e2e.mjs
