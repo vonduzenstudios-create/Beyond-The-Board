@@ -18,6 +18,8 @@ import orc from '../../../content/species/orc.json';
 import tiefling from '../../../content/species/tiefling.json';
 import fighter from '../../../content/classes/fighter.json';
 import warlock from './warlock.json';
+import ranger from './ranger.json';
+import hunter from './hunter.json';
 import fiend from './fiend.json';
 import barbarian from './barbarian.json';
 import berserker from './berserker.json';
@@ -1396,11 +1398,11 @@ export function classFiles(): {
 } {
   return {
     spells: spellFiles(),
-    classes: [fighter, rogue, cleric, wizard, barbarian, warlock].map((data) => ({
+    classes: [fighter, rogue, cleric, wizard, barbarian, warlock, ranger].map((data) => ({
       path: `classes/${data.id}.json`,
       data,
     })),
-    subclasses: [champion, thief, lifeDomain, evoker, berserker, fiend].map((data) => ({
+    subclasses: [champion, thief, lifeDomain, evoker, berserker, fiend, hunter].map((data) => ({
       path: `subclasses/${data.id}.json`,
       data,
     })),
@@ -1413,6 +1415,61 @@ export function classFiles(): {
       twoWeaponFighting,
     ].map((data) => ({ path: `feats/${data.id}.json`, data })),
   };
+}
+
+/** Test-only Ranger with the Hunter subclass. SRD 5.2.1 pp. 57–61. */
+export function rangerData(
+  level = 5,
+  choices: Record<string, unknown> = {},
+): Record<string, unknown> {
+  return creatureData('hero', {
+    abilities: {
+      strength: 10,
+      dexterity: 14,
+      constitution: 13,
+      intelligence: 12,
+      wisdom: 15,
+      charisma: 8,
+    },
+    character: {
+      classes: [{ class: 'ranger', level }],
+      background: 'soldier',
+      species: 'human',
+      abilityMethod: 'standard-array',
+      choices: {
+        'background.ability-scores': { dexterity: 2, constitution: 1 },
+        'background.tool': 'dice-set',
+        'origin.languages': ['dwarvish', 'giant'],
+        'species.skillful': ['perception'],
+        'species.versatile': 'alert',
+        'ranger.skills': ['insight', 'survival', 'stealth'],
+        'ranger.weapon-mastery': ['longsword', 'dagger'],
+        'ranger.prepared': [
+          'cure-wounds',
+          'detect-magic',
+          'goodberry',
+          'alarm',
+          'entangle',
+          'aid',
+        ].slice(0, level + 1),
+        ...(level >= 2
+          ? {
+              'ranger.expertise': ['survival'],
+              'ranger.languages': ['elvish', 'halfling'],
+              'ranger.fighting-style': 'archery',
+            }
+          : {}),
+        ...(level >= 3 ? { 'ranger.subclass': 'hunter' } : {}),
+        ...(level >= 4
+          ? {
+              'ranger.feat-4': 'ability-score-improvement',
+              'ranger.feat-4.increase': { wisdom: 2 },
+            }
+          : {}),
+        ...choices,
+      },
+    },
+  });
 }
 
 /** Test-only Soldier Human for Pact Magic, SRD 5.2.1 pp. 70–76. */

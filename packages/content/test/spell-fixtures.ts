@@ -1,5 +1,8 @@
 import type { RawContentFile } from '../src';
 import baneSpell from '../../../content/spells/bane.json';
+import alarmSpell from '../../../content/spells/alarm.json';
+import entangleSpell from '../../../content/spells/entangle.json';
+import markSpell from './hunters-mark.json';
 import charmPersonSpell from '../../../content/spells/charm-person.json';
 import chillTouchSpell from '../../../content/spells/chill-touch.json';
 import prestidigitationSpell from '../../../content/spells/prestidigitation.json';
@@ -62,6 +65,9 @@ import webSpell from '../../../content/spells/web.json';
 export function spellFiles(): RawContentFile[] {
   return [
     baneSpell,
+    alarmSpell,
+    entangleSpell,
+    markSpell,
     charmPersonSpell,
     chillTouchSpell,
     prestidigitationSpell,

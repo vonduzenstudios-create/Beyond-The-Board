@@ -10,6 +10,7 @@ import { ammunitionFor, recoverable } from '../src/ammunition';
 import {
   barbarianData,
   warlockData,
+  rangerData,
   classFiles,
   creatureData,
   originFiles,
@@ -8312,6 +8313,50 @@ describe('casting between fights', () => {
       t.rejected(recover('arcane', { slots: [1] }), 'not-now');
       expect(t.state.creatures[id]?.expended?.uses['arcane-recovery']).toBeUndefined();
     });
+  });
+  it('keeps Ranger slots and Favored Enemy charges spent until a Long Rest (#366)', () => {
+    const bundle = content({ creatures: [rangerData()] });
+    const t = table(1, bundle);
+    const actor = () => t.state.creatures[id]!;
+    const uses = (expended: number) =>
+      t.player('host', {
+        type: 'CorrectCharacterResource',
+        payload: {
+          characterId: id,
+          resource: { kind: 'uses', resourceId: 'favored-enemy' },
+          expended,
+        },
+      });
+    t.rejected(uses(4), 'out-of-bounds');
+    t.ok(uses(3));
+    t.ok(
+      t.player('host', {
+        type: 'CorrectCharacterResource',
+        payload: { characterId: id, resource: { kind: 'spell-slot', level: 2 }, expended: 1 },
+      }),
+    );
+    for (const action of ['begin', 'finish', 'done'] as const)
+      t.ok(
+        t.player('host', {
+          type: 'Recover',
+          payload: { characterId: id, action, seq: t.state.lastSeq },
+        }),
+      );
+    expect(actor().expended).toMatchObject({
+      spellSlots: { '2': 1 },
+      uses: { 'favored-enemy': 3 },
+    });
+    expect(
+      combatLoadout(t.session.world, actor()).spells.some((s) => s.option.id === 'hunters-mark'),
+    ).toBe(false);
+    t.ok(rest(t, 'begin'));
+    const saved = restoreSession(JSON.parse(JSON.stringify(createSaveFile(t.session))), bundle);
+    if (!saved.ok) throw Error(saved.problems.join(', '));
+    const result = t.ok(rest(t, 'finish'));
+    for (const batch of result.batches) saved.session.replay(batch);
+    expect(saved.session.getState()).toEqual(t.state);
+    expect(actor().expended?.uses['favored-enemy']).toBeUndefined();
+    expect(actor().expended?.spellSlots['2']).toBeUndefined();
   });
   it('recovers Pact Magic only upon finishing the rest, without restoring Magical Cunning (#341)', () => {
     const bundle = content({ creatures: [warlockData()] });

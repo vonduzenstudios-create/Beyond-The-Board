@@ -846,7 +846,12 @@ export const SpellcastingDefinitionSchema = z.strictObject({
   feature: NonEmptyTextSchema,
   reference: RulesReferenceSchema,
   ability: AbilitySchema,
-  cantrips: BreakpointsSchema,
+  // No base cantrips is a single explicit zero for a Ranger.
+  // Values for spell slots, preparation and resources stay positive.
+  cantrips: z.union([
+    BreakpointsSchema,
+    z.tuple([z.strictObject({ level: z.literal(1), value: z.literal(0) })]),
+  ]),
   prepared: BreakpointsSchema,
   /** Spell slots by class level: the first entry for level 1 slots, the next for level 2, ... */
   slots: z.array(BreakpointsSchema).min(1).max(9),
@@ -972,6 +977,9 @@ export const ClassDefinitionSchema = z
     if (spellcasting) {
       const problem = (message: string, path: (string | number)[]) =>
         context.addIssue({ code: 'custom', message, path: ['spellcasting', ...path] });
+      if (spellcasting.cantrips[0]?.value === 0 && definition.id !== 'ranger') {
+        problem('Only Ranger uses the zero base cantrip schedule.', ['cantrips']);
+      }
       if (spellcasting.pactMagic && (definition.id !== 'warlock' || spellcasting.spellbook)) {
         problem('Pact Magic requires a Warlock without a spellbook', ['pactMagic']);
       }

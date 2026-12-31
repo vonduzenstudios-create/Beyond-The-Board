@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "provenance": "srd-5.2.1",
+  "id": "hunters-mark",
+  "name": "Hunter’s Mark",
+  "reference": {
+    "document": "srd-5.2.1",
+    "page": 141
+  },
+  "level": 1,
+  "school": "divination",
+  "classes": ["ranger"],
+  "castingTime": "Bonus Action",
+  "ritual": false,
+  "range": "90 feet",
+  "components": {
+    "verbal": true,
+    "somatic": false
+  },
+  "duration": "Concentration, up to 1 hour",
+  "concentration": true,
+  "summary": "Always prepared by the Ranger. Casting is unavailable in this fixture.",
+  "description": "Test-only reference for Favored Enemy preparation and free use limits, SRD 5.2.1 pages 58 and 141."
+}

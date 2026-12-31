@@ -288,6 +288,20 @@ rite. The host restores spent Pact Magic slots up to half the maximum,
 rounded up. Eldritch Invocations and Dark One’s Blessing remain unavailable.
 No new selectable character.
 
+## Ranger and Hunter build checks (#366)
+
+The [neutral Ranger](../packages/content/test/ranger.json) uses the Fighting
+Style feat option. The fixture checks two weapon masteries, three skills,
+Deft Explorer, one feat at level four and Extra Attack at five. Base
+spellcasting uses Wisdom and grants no cantrips. At level five the Ranger
+chooses six spells and has four level 1 and two level 2 slots.
+
+Hunter’s Mark is always prepared in the build. A separate counter tracks
+two free uses, increasing to three at level five. A Long Rest restores them.
+Casting Hunter’s Mark, the Hunter’s subclass effects, changing preparation
+and Druidic Warrior remain unavailable. The test definitions add no roster
+entry. See [SRD 5.2.1 pp. 57–61 and 141](https://media.dndbeyond.com/compendium-images/srd/5.2/SRD_CC_v5.2.1.pdf#page=57).
+
 ## Barbarian build mechanics (#283)
 
 [SRD 5.2.1](https://media.dndbeyond.com/compendium-images/srd/5.2/SRD_CC_v5.2.1.pdf#page=28)

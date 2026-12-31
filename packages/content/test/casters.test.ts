@@ -24,7 +24,15 @@ import spellbook from '../../../content/items/spellbook.json';
 import clericData from '../../../content/classes/cleric.json';
 import magicInitiateFeat from '../../../content/feats/magic-initiate.json';
 import blessSpell from '../../../content/spells/bless.json';
-import { classFiles, creatureData, criminalRogueData, originFiles, warlockData } from './fixtures';
+import {
+  classFiles,
+  creatureData,
+  criminalRogueData,
+  originFiles,
+  warlockData,
+  rangerData,
+} from './fixtures';
+import rangerDefinition from './ranger.json';
 
 /**
  * Cleric (SRD 5.2.1 pp. 36 to 38) with the Life Domain (p. 40) and Wizard (pp. 77 to 79) with the
@@ -34,6 +42,73 @@ import { classFiles, creatureData, criminalRogueData, originFiles, warlockData }
 
 const ITEMS = [chainMail, dagger, longsword, mace, spellbook];
 
+describe('Ranger and Hunter (#366, SRD 5.2.1 pp. 57–61)', () => {
+  it.each([
+    [1, [2], 2, 12],
+    [2, [2], 2, 12],
+    [3, [3], 2, 12],
+    [4, [3], 2, 13],
+    [5, [4, 2], 3, 14],
+  ] as const)(
+    'derives Wisdom casting and independent features at level %i',
+    (level, slots, uses, dc) => {
+      const bundle = bundleOf(rangerData(level));
+      const actor = bundle.creatures.get('hero')!;
+      const build = characterBuild(actor, bundle)!;
+      const limits = characterResourceLimits(actor, bundle)!;
+      expect(build.problems).toEqual([]);
+      expect(build.coverage).toEqual([]);
+      expect(build.expertise.has('survival')).toBe(level >= 2);
+      expect(build.languages.has('elvish')).toBe(level >= 2);
+      expect(build.languages.has('halfling')).toBe(level >= 2);
+      expect(build.feats.some((f) => f.feat.id === 'archery')).toBe(level >= 2);
+      expect(build.features.some((f) => f.feature.name === 'Hunter’s Lore')).toBe(level >= 3);
+      expect(build.combatFeatures.has('extra-attack')).toBe(level >= 5);
+      expect([...build.weaponMasteries.keys()].sort()).toEqual(['dagger', 'longsword']);
+      const source = build.spellcasting.find((s) => s.key === 'ranger')!;
+      expect(source).toMatchObject({
+        slots,
+        cantrips: [],
+        numbers: { ability: 'wisdom', saveDc: { total: dc }, attackBonus: { total: dc - 8 } },
+      });
+      expect(source.prepared.filter((s) => s.alwaysPrepared).map((s) => s.spell.id)).toEqual([
+        'hunters-mark',
+      ]);
+      expect(source.prepared.filter((s) => !s.alwaysPrepared)).toHaveLength(level + 1);
+      expect(source.prepared.some((s) => s.spell.level === 2)).toBe(level === 5);
+      expect(limits.spellSlots).toEqual(slots);
+      expect(limits.uses.map((r) => [r.id, r.uses])).toEqual([['favored-enemy', uses]]);
+    },
+  );
+  it('rejects early choices and invalid prepared spells, and does not grant a cantrip', () => {
+    for (const picks of [
+      { 'ranger.prepared': ['hunters-mark', 'alarm'] },
+      { 'ranger.prepared': ['cure-wounds', 'aid'] },
+      { 'ranger.prepared': ['cure-wounds', 'magic-missile'] },
+      { 'ranger.prepared': ['alarm'] },
+      { 'ranger.cantrips': ['druidcraft'] },
+      { 'ranger.fighting-style': 'archery' },
+    ])
+      expect(problemsOf(rangerData(1, picks))).not.toEqual([]);
+    expect(problemsOf(rangerData(2, { 'ranger.expertise': ['arcana'] }))).not.toEqual([]);
+    expect(problemsOf(rangerData(3, { 'ranger.subclass': 'fiend' }))).not.toEqual([]);
+    const zero = [{ level: 1, value: 0 }];
+    expect(
+      ClassDefinitionSchema.safeParse({
+        ...clericData,
+        spellcasting: { ...clericData.spellcasting, cantrips: zero },
+      }).success,
+    ).toBe(false);
+    for (const change of [{ slots: [zero] }, { prepared: zero }]) {
+      expect(
+        ClassDefinitionSchema.safeParse({
+          ...rangerDefinition,
+          spellcasting: { ...rangerDefinition.spellcasting, ...change },
+        }).success,
+      ).toBe(false);
+    }
+  });
+});
 describe('Pact Magic (#341, SRD 5.2.1 pp. 70–76)', () => {
   it.each([
     [1, [1], 2, 2, 0, 12],

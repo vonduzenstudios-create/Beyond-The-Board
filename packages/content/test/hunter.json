@@ -1,0 +1,34 @@
+{
+  "schemaVersion": 1,
+  "provenance": "srd-5.2.1",
+  "featuresThroughLevel": 5,
+  "reference": {
+    "document": "srd-5.2.1",
+    "page": 61
+  },
+  "id": "hunter",
+  "name": "Hunter",
+  "class": "ranger",
+  "summary": "Ranger subclass at level 3.",
+  "description": "Neutral test choice based on SRD 5.2.1 page 61. Hunter features remain unavailable.",
+  "features": [
+    {
+      "level": 3,
+      "name": "Hunter’s Lore",
+      "summary": "Learning a marked creature’s defenses is pending.",
+      "automation": {
+        "status": "unavailable",
+        "needs": ["combat", "spellcasting"]
+      }
+    },
+    {
+      "level": 3,
+      "name": "Hunter’s Prey",
+      "summary": "Colossus Slayer and Horde Breaker remain pending.",
+      "automation": {
+        "status": "unavailable",
+        "needs": ["combat", "damage"]
+      }
+    }
+  ]
+}
