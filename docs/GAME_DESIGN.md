@@ -37,6 +37,11 @@ before narration. The updated world determines the party's next choices.
 
 Use **F** to switch between the table and first person. The compass shows
 the direction you face and, on your combat turn, your remaining movement.
+For tight corners, open **Help → First-person walking speed** and choose
+75% or 50%. The browser remembers your choice when storage is available.
+The setting scales both walking and hurrying. Turning, collision clearance
+and combat movement costs stay the same. Choose 100% to restore the default.
+
 A typical combat step costs 5 feet, or 10 feet to enter difficult terrain.
 Crawling or dragging can change the price. Normal exploration has no
 movement budget.
@@ -96,9 +101,10 @@ The read-only CI job uses [one Playwright page](../apps/client/e2e/hosted-deskto
 on a GitHub-hosted runner. Pull requests exercise the candidate build. After a
 merge to main, CI waits for the [official playtest](https://vonduzenstudios-create.github.io/Beyond-The-Board/)
 to serve the matching entry script. It opens the character sheet, checks the
-active class feature label, Nora’s 120 ft Darkvision and Greatsword mastery,
+active class feature label, Nora’s 120 ft Darkvision, Savage Attacker and Greatsword mastery,
 sets five temporary HP, takes seven damage and heals the two HP lost. It then
-switches to first person, turns with an arrow key and verifies that the on-screen
+checks the speed control, reopens Help to verify the choice, switches to
+first person, turns with an arrow key and verifies that the on-screen
 bearing changes before returning to the table. The browser uses a fresh context
 with no connection to a game server. This checks software behavior only.
 Aldric's responses require independent live Haiku evidence. Runner graphics timings

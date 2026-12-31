@@ -6,6 +6,7 @@ export interface WalkInput {
   readonly forward: number;
   readonly strafe: number;
   readonly run: boolean;
+  readonly pacePercent?: 50 | 75 | 100;
 }
 
 const WALK_SPEED = 1.9;
@@ -100,7 +101,8 @@ export class Walker {
   ): boolean {
     const length = Math.hypot(input.forward, input.strafe);
     if (!length || dt <= 0 || !Number.isFinite(dt)) return false;
-    const distance = (input.run ? RUN_SPEED : WALK_SPEED) * Math.min(dt, 0.1);
+    const pace = (input.pacePercent ?? 100) / 100;
+    const distance = (input.run ? RUN_SPEED : WALK_SPEED) * pace * Math.min(dt, 0.1);
     // Short steps keep a frame hitch from tunnelling through a thin wall or stool.
     const count = Math.ceil(distance / MAX_STEP);
     const speed = distance / (count * Math.max(1, length));

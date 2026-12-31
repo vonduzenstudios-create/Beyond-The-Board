@@ -58,6 +58,8 @@ export interface UiState {
   } | null>;
   readonly notices: Signal<readonly Notice[]>;
   readonly helpOpen: Signal<boolean>;
+  /** Personal camera travel speed. Never changes a character's Speed. */
+  readonly walkPercent: Signal<50 | 75 | 100>;
   /**
    * Walking in to the table (slice #95): the choices and the play panel wait until you are
    * seated.
@@ -89,6 +91,7 @@ export function createUiState(): UiState {
     tooltip: signal(null),
     notices,
     helpOpen: signal(false),
+    walkPercent: signal<50 | 75 | 100>(100),
     arriving: signal(false),
     subtitle: signal(null),
     notify(text, tone = 'info') {

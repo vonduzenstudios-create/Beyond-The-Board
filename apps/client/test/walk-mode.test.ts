@@ -22,7 +22,7 @@ import { Group, PerspectiveCamera, Scene } from 'three';
 import { afterEach, it, expect, vi } from 'vitest';
 import { GameClient, type ViewUpdate } from '../src/net/game-client';
 import { syncSceneWithView } from '../src/app/scene-sync';
-import { facingDoor, WalkMode, walkBearing } from '../src/walk/walk-mode';
+import { facingDoor, WalkMode, walkBearing, rememberWalkingSpeed } from '../src/walk/walk-mode';
 it('chooses only nearby doors ahead of the eye', () => {
   const door = {
     id: 'gate',
@@ -491,6 +491,51 @@ for (const outcome of ['rejected', 'queued', 'timeout']) {
     expect(t.walk.active).toBe(false);
   });
 }
+it('applies a personal pace immediately while moving and keeps the combat destination', () => {
+  const t = table(true, undefined, false);
+  t.ui.walkPercent.value = 50;
+  t.hold();
+  t.frames(4);
+  expect(t.scene.camera.position.x - t.start).toBeCloseTo(1.9 * 0.2 * 0.5);
+  const first = t.scene.camera.position.x;
+  t.ui.walkPercent.value = 75;
+  t.frames(4);
+  expect(t.scene.camera.position.x - first).toBeCloseTo(1.9 * 0.2 * 0.75);
+  expect(t.sent).toEqual([]);
+  t.frames(10);
+  expect(t.sent).toHaveLength(1);
+  expect(t.sent[0]).toMatchObject({
+    type: 'MoveCharacter',
+    payload: { immediateOnly: true, destination: { col: 2, row: 2 } },
+  });
+});
+
+it('remembers only allowed walking speeds and works with storage disabled', () => {
+  const pace = createUiState().walkPercent;
+  let stored = '300';
+  const save = vi.fn((_key: string, value: string) => {
+    stored = value;
+  });
+  const get = () => ({ getItem: () => stored, setItem: save });
+  const stop = rememberWalkingSpeed(pace, get);
+  expect(pace.value).toBe(100);
+  expect(save).not.toHaveBeenCalled();
+  pace.value = 75;
+  expect(save).toHaveBeenCalledWith('btb.walkPercent', '75');
+  stop();
+  const fresh = createUiState().walkPercent;
+  const disconnect = rememberWalkingSpeed(fresh, get);
+  expect(fresh.value).toBe(75);
+  disconnect();
+  const blocked = createUiState().walkPercent;
+  const finish = rememberWalkingSpeed(blocked, () => {
+    throw Error('blocked');
+  });
+  expect(blocked.value).toBe(100);
+  blocked.value = 50;
+  expect(blocked.value).toBe(50);
+  finish();
+});
 it('waits for the confirmed player view before taking another step', () => {
   const t = table();
   const result = t.session.submit(playerIssuer('p1'), t.sent[0]!, 1);

@@ -138,6 +138,18 @@ async function exercise(browser, base) {
   await tracker.getByText(original, { exact: true }).first().waitFor();
   assert.equal((await hp.innerText()).trim(), original);
   await summary.click();
+  const help = page.getByRole('button', { name: 'Help', exact: true }).first();
+  await help.click();
+  const pace = page.getByRole('combobox', { name: 'First-person walking speed' });
+  assert.equal(await pace.inputValue(), '100');
+  await pace.selectOption('50');
+  await help.click();
+  await pace.waitFor({ state: 'hidden' });
+  await help.click();
+  assert.equal(await pace.inputValue(), '50');
+  await pace.selectOption('75');
+  await help.click();
+  await pace.waitFor({ state: 'hidden' });
   await page.keyboard.press('f');
   const walking = page.locator('.walk-hint');
   await walking.waitFor({ state: 'visible' });
@@ -160,7 +172,7 @@ async function exercise(browser, base) {
     'Desktop controls verified',
     pages ? 'Pages' : 'candidate',
     expected,
-    '5 temporary HP, 7 damage, 2 healed, first person and back, active class feature, Darkvision 120 ft, Graze, keyboard turn, Savage Attacker',
+    '5 temporary HP, 7 damage, 2 healed, first person and back, active class feature, Darkvision 120 ft, Graze, keyboard turn, Savage Attacker, walking speed',
   );
 }
 
