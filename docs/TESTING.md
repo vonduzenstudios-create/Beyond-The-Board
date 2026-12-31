@@ -189,6 +189,13 @@ requests, load, speed, casting, a replay from a character without stored gear,
 and a round trip with runtime items. The desktop test verifies the button for
 a worn piece addresses the correct instance after grouping the list.
 
+### Initiative (#278)
+
+Compare an ordinary roll, a trained Champion and a caster in untrained armor.
+Test which die is kept, numerical bonuses, the rejection of a single die for a
+two-die request and replay of an outstanding Initiative roll. Opposing sources
+leave one die, with both reasons visible. Stealth penalties alone have no effect.
+
 ### Champion Improved Critical (#276)
 
 Check an ordinary Fighter and a Champion on the same kept 19. Verify weapon

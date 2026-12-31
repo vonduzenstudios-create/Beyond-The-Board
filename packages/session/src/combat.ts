@@ -403,7 +403,8 @@ export function continueCombat(
       const next = encounter.combatants.find((c) => c.initiative === null);
       if (next) {
         const creature = current.creatures[next.creatureId]!;
-        const request = initiativeRequest(profileOf(world, creature)!.initiative);
+        const profile = profileOf(world, creature)!;
+        const request = initiativeRequest(profile.initiative, profile.initiativeEdges);
         if (!automated(current, next.creatureId) && standing(world, current, next)) {
           push({
             type: 'CombatRollRequested',

@@ -1,6 +1,9 @@
 import { characterBuild } from './build';
 import {
   initiativeModifiers,
+  armorCheckEdges,
+  boundedLabel,
+  type RollEdge,
   type CombatAttack,
   type RollModifier,
   type WeaponAttack,
@@ -25,6 +28,7 @@ export interface CombatProfile {
   readonly armorClass: number;
   readonly hitPointMaximum: number;
   readonly initiative: readonly RollModifier[];
+  readonly initiativeEdges?: readonly RollEdge[];
   /** Speed in feet on its turn. */
   readonly speedFeet: number;
   /** For ties in Initiative (an implementation order, `INITIATIVE_TIE_PROVENANCE`). */
@@ -65,7 +69,19 @@ export function combatProfile(
     const defenses = characterDefenses(template, catalog);
     const hitPoints = characterHitPoints(template, catalog);
     if (!defenses || !hitPoints) return undefined;
-    const masteries = characterBuild(template, catalog)?.weaponMasteries;
+    const build = characterBuild(template, catalog);
+    const masteries = build?.weaponMasteries;
+    // Initiative is a Dexterity check without a skill. Stealth-only penalties stay out.
+    const initiativeEdges = armorCheckEdges(defenses.penalties, { ability: 'dexterity' });
+    for (const effect of build?.contributions ?? []) {
+      if (effect.target === 'advantage' && effect.on.roll === 'initiative') {
+        initiativeEdges.push({
+          effect: 'advantage',
+          label: boundedLabel(effect.label),
+          provenance: effect.provenance,
+        });
+      }
+    }
     const attacks: CombatAttack[] = [];
     for (const weaponAttack of characterWeaponAttacks(template, catalog) ?? []) {
       const attack = fromWeapon(weaponAttack, !!masteries?.has(weaponAttack.weapon.id));
@@ -76,6 +92,7 @@ export function combatProfile(
       armorClass: defenses.armorClass.total,
       hitPointMaximum: hitPoints.maximum.total,
       initiative: characterInitiative(template, catalog),
+      ...(initiativeEdges.length ? { initiativeEdges } : {}),
       speedFeet: defenses.speed.total,
       dexterity,
       attacks,

@@ -215,18 +215,24 @@ export const CHECK_FEATURE_ADVANTAGES_MAX = ROLL_EDGES_MAX - CHECK_OTHER_EDGES_M
 export function checkContributionProblems(contributions: readonly Contribution[]): string[] {
   const bonuses = new Map<string, number>();
   const advantages = new Map<string, number>();
+  let initiativeAdvantages = 0;
   const kindOf = (ability: Ability, skill: Skill) =>
     `${ABILITY_NAMES[ability]} (${skillName(skill)})`;
   for (const c of contributions) {
     if (c.target === 'check-bonus') {
       const kind = kindOf(c.ability, c.skill);
       bonuses.set(kind, (bonuses.get(kind) ?? 0) + 1);
+    } else if (c.target === 'advantage' && c.on.roll === 'initiative') {
+      initiativeAdvantages++;
     } else if (c.target === 'advantage' && c.on.roll === 'ability-check') {
       const kind = kindOf(c.on.ability, c.on.skill);
       advantages.set(kind, (advantages.get(kind) ?? 0) + 1);
     }
   }
   const problems: string[] = [];
+  // Reserve one source for the Dexterity penalty from untrained armor.
+  if (initiativeAdvantages > ROLL_EDGES_MAX - 1)
+    problems.push(`Too many sources of Advantage on Initiative (maximum ${ROLL_EDGES_MAX - 1}).`);
   for (const [kind, count] of bonuses) {
     if (count > CHECK_FEATURE_BONUSES_MAX) {
       problems.push(

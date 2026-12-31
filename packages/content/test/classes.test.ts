@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { abilityCheckModifiers, totalOf } from '@btb/rules';
+import { abilityCheckModifiers, totalOf, ROLL_EDGES_MAX } from '@btb/rules';
 import {
   characterBuild,
   characterDefenses,
   characterHitPoints,
   characterInitiative,
+  combatProfile,
   characterWeaponAttacks,
   ClassDefinitionSchema,
   creatureStatistics,
@@ -14,6 +15,7 @@ import {
   type ContentBundle,
 } from '../src';
 import chainMail from '../../../content/items/chain-mail.json';
+import championData from '../../../content/subclasses/champion.json';
 import dagger from '../../../content/items/dagger.json';
 import greatsword from '../../../content/items/greatsword.json';
 import handaxe from '../../../content/items/handaxe.json';
@@ -202,7 +204,7 @@ describe('Fighter and Champion (C3d)', () => {
       'Fighter Subclass@3:applied',
       'Improved Critical@3:applied',
       'Remarkable Athlete@3:applied',
-      'Remarkable Athlete (Initiative)@3:calculated',
+      'Remarkable Athlete (Initiative)@3:applied',
       'Remarkable Athlete (after a Critical Hit)@3:unavailable',
       'Ability Score Improvement@4:applied',
       'Weapon Mastery@4:unavailable',
@@ -281,13 +283,38 @@ describe('Fighter and Champion (C3d)', () => {
     });
   });
 
+  it('reserves room on the Initiative request for armor penalties at content validation', () => {
+    const feature = championData.features.find(
+      (f) => f.name === 'Remarkable Athlete (Initiative)',
+    )!;
+    const custom = (count: number) =>
+      load([fighter()], true, {
+        ...championData,
+        features: [
+          ...championData.features.filter((f) => f !== feature),
+          ...Array.from({ length: count }, (_, i) => ({ ...feature, name: 'Initiative ' + i })),
+        ],
+      });
+    expect(custom(ROLL_EDGES_MAX - 1).ok).toBe(true);
+    const tooMany = custom(ROLL_EDGES_MAX);
+    expect(
+      !tooMany.ok &&
+        tooMany.problems.some((p) =>
+          p.message.includes('Too many sources of Advantage on Initiative'),
+        ),
+    ).toBe(true);
+  });
+
   it('records Remarkable Athlete as Advantage on Initiative and Strength (Athletics)', () => {
     const bundle = bundleOf(fighter());
     const champion = bundle.creatures.get('champion')!;
     const advantages = characterBuild(champion, bundle)!.contributions.filter(
       (c) => c.target === 'advantage',
     );
-    // Strength (Athletics) is applied by check resolution (C3h); Initiative stays calculated.
+    // Only the Initiative contribution belongs to this roll, even in trained heavy armor.
+    expect(combatProfile(champion, bundle)?.initiativeEdges).toEqual([
+      { effect: 'advantage', label: 'Remarkable Athlete (Initiative)', provenance: 'srd-5.2.1' },
+    ]);
     expect(advantages.map((c) => (c.target === 'advantage' ? [c.label, c.on] : undefined))).toEqual(
       [
         ['Remarkable Athlete', { roll: 'ability-check', ability: 'strength', skill: 'athletics' }],
