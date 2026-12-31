@@ -107,6 +107,7 @@ export function App({
         <HelpPanel
           bindings={keyBindings}
           walkPercent={ui.walkPercent}
+          snapTurn={ui.snapTurn}
           onClose={actions.toggleHelp}
         />
       )}

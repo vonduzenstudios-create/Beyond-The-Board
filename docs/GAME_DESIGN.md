@@ -42,6 +42,10 @@ For tight corners, open **Help → First-person walking speed** and choose
 The setting scales both walking and hurrying. Turning, collision clearance
 and combat movement costs stay the same. Choose 100% to restore the default.
 
+**Help → First-person arrow keys** switches between smooth keyboard turning
+and a 45° snap on each press of Left or Right. The camera can still look up
+and down smoothly. Mouse look stays continuous in both modes.
+
 A typical combat step costs 5 feet, or 10 feet to enter difficult terrain.
 Crawling or dragging can change the price. Normal exploration has no
 movement budget.

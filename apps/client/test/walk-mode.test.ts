@@ -22,7 +22,13 @@ import { Group, PerspectiveCamera, Scene } from 'three';
 import { afterEach, it, expect, vi } from 'vitest';
 import { GameClient, type ViewUpdate } from '../src/net/game-client';
 import { syncSceneWithView } from '../src/app/scene-sync';
-import { facingDoor, WalkMode, walkBearing, rememberWalkingSpeed } from '../src/walk/walk-mode';
+import {
+  facingDoor,
+  WalkMode,
+  walkBearing,
+  rememberWalkingSpeed,
+  rememberSnapTurn,
+} from '../src/walk/walk-mode';
 it('chooses only nearby doors ahead of the eye', () => {
   const door = {
     id: 'gate',
@@ -535,6 +541,66 @@ it('remembers only allowed walking speeds and works with storage disabled', () =
   blocked.value = 50;
   expect(blocked.value).toBe(50);
   finish();
+});
+it.each([false, true])('snaps once per horizontal keydown without moving, combat %s', (combat) => {
+  const t = table(combat, undefined, false);
+  const position = t.scene.camera.position.clone();
+  const before = t.ui.view.value;
+  t.ui.snapTurn.value = true;
+  const key = (key: string, repeat = false) =>
+    t.target.dispatchEvent(Object.assign(new Event('keydown'), { key, repeat }));
+  expect(t.hint.textContent).toContain('Facing north · ');
+  key('ArrowRight');
+  t.frames(1);
+  expect(t.hint.textContent).toContain('Facing northeast · ');
+  key('ArrowRight', true);
+  t.frames(16);
+  expect(t.hint.textContent).toContain('Facing northeast · ');
+  t.target.dispatchEvent(Object.assign(new Event('keyup'), { key: 'ArrowRight' }));
+  key('ArrowLeft');
+  t.target.dispatchEvent(Object.assign(new Event('keyup'), { key: 'ArrowLeft' }));
+  t.frames(1);
+  expect(t.hint.textContent).toContain('Facing north · ');
+  t.ui.helpOpen.value = true;
+  key('ArrowLeft');
+  t.frames(1);
+  t.ui.helpOpen.value = false;
+  Object.assign(document, { activeElement: { tagName: 'TEXTAREA' } });
+  key('ArrowRight');
+  t.frames(1);
+  Object.assign(document, { activeElement: null });
+  t.frames(1);
+  expect(t.hint.textContent).toContain('Facing north · ');
+  const facing = t.scene.camera.quaternion.clone();
+  key('ArrowUp');
+  t.frames(2);
+  expect(t.scene.camera.quaternion.angleTo(facing)).toBeCloseTo(0.145);
+  expect(t.scene.camera.position.distanceTo(position)).toBeCloseTo(0);
+  expect(t.sent).toEqual([]);
+  expect(t.ui.view.value).toBe(before);
+  t.walk.exit();
+});
+it('stores a personal turning preference independently of walking pace', () => {
+  const prefs = new Map([
+    ['btb.walkPercent', '50'],
+    ['btb.snapTurn', 'invalid'],
+  ]);
+  const get = () => ({
+    getItem: (key: string) => prefs.get(key) ?? null,
+    setItem: (key: string, value: string) => {
+      prefs.set(key, value);
+    },
+  });
+  const ui = createUiState();
+  const stop = rememberSnapTurn(ui.snapTurn, get);
+  expect(ui.snapTurn.value).toBe(false);
+  ui.snapTurn.value = true;
+  stop();
+  const fresh = createUiState();
+  const end = rememberSnapTurn(fresh.snapTurn, get);
+  expect(fresh.snapTurn.value).toBe(true);
+  expect(prefs.get('btb.walkPercent')).toBe('50');
+  end();
 });
 it('waits for the confirmed player view before taking another step', () => {
   const t = table();

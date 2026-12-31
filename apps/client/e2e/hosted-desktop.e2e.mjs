@@ -142,11 +142,15 @@ async function exercise(browser, base) {
   await help.click();
   const pace = page.getByRole('combobox', { name: 'First-person walking speed' });
   assert.equal(await pace.inputValue(), '100');
+  const turning = page.getByRole('combobox', { name: 'First-person arrow keys' });
+  assert.equal(await turning.inputValue(), 'smooth');
+  await turning.selectOption('snap');
   await pace.selectOption('50');
   await help.click();
   await pace.waitFor({ state: 'hidden' });
   await help.click();
   assert.equal(await pace.inputValue(), '50');
+  assert.equal(await turning.inputValue(), 'snap');
   await pace.selectOption('75');
   await help.click();
   await pace.waitFor({ state: 'hidden' });
@@ -160,7 +164,21 @@ async function exercise(browser, base) {
   await page.keyboard.down('ArrowRight');
   try {
     await walking.filter({ hasNotText: bearing[0] }).waitFor({ state: 'visible', timeout: 60000 });
-    assert.match(await walking.innerText(), /^Facing [a-z]+ · .*WASD/);
+    const directions = [
+      'north',
+      'northeast',
+      'east',
+      'southeast',
+      'south',
+      'southwest',
+      'west',
+      'northwest',
+    ];
+    const start = directions.indexOf(bearing[1]);
+    assert.ok(start >= 0);
+    assert.ok(
+      (await walking.innerText()).startsWith('Facing ' + directions[(start + 1) % 8] + ' · '),
+    );
   } finally {
     await page.keyboard.up('ArrowRight');
   }
@@ -172,7 +190,7 @@ async function exercise(browser, base) {
     'Desktop controls verified',
     pages ? 'Pages' : 'candidate',
     expected,
-    '5 temporary HP, 7 damage, 2 healed, first person and back, active class feature, Darkvision 120 ft, Graze, keyboard turn, Savage Attacker, walking speed',
+    '5 temporary HP, 7 damage, 2 healed, first person and back, active class feature, Darkvision 120 ft, Graze, keyboard turn, Savage Attacker, walking speed, snap turn',
   );
 }
 
