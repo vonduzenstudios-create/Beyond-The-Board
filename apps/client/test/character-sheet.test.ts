@@ -234,7 +234,7 @@ describe('feature statuses that matter at the table', () => {
       expect(status(id, 'Spellcasting')?.label).toBe('In play');
     expect(status('demo-wizard', 'Potent Cantrip')?.status).toBe('applied');
     expect(status('demo-cleric', 'Disciple of Life')?.status).toBe('applied');
-    expect(status('demo-wizard', 'Ritual Adept')?.status).toBe('unavailable');
+    expect(status('demo-wizard', 'Ritual Adept')?.status).toBe('applied');
     expect(status('demo-cleric', 'Preserve Life')?.status).toBe('applied');
   });
 

@@ -8852,6 +8852,96 @@ describe('casting between fights', () => {
       expect(poisoned()).toBe(false);
     },
   );
+  describe('Ritual Adept (#350)', () => {
+    function reader(book = true, initiate = false) {
+      const base = wizard.character;
+      const choices = base.choices;
+      const hero = {
+        ...wizard,
+        id: 'hero',
+        character: {
+          ...base,
+          equipment: book ? [{ item: 'spellbook' }] : [],
+          choices: {
+            ...choices,
+            'wizard.spellbook': choices['wizard.spellbook'].map((spell) =>
+              spell === 'sleep' ? 'find-familiar' : spell,
+            ),
+            'background.feat.spell': [initiate ? 'find-familiar' : 'protection-from-evil-and-good'],
+          },
+        },
+      };
+      const bundle = content({ creatures: [hero] });
+      const t = table(1, bundle);
+      const options = (who = 'host') =>
+        PlayerViewSchema.parse(t.session.projectFor(who))
+          .extendedBooks?.find((b) => b.characterId === id)
+          ?.spells.filter((s) => s.id === 'find-familiar') ?? [];
+      const begin = (ritual = true, who = 'host') =>
+        t.player(who, {
+          type: 'BeginCasting',
+          payload: {
+            characterId: id,
+            seq: t.state.lastSeq,
+            choice: { spellId: 'find-familiar', familiar: { form: 'owl', spirit: 'fey' }, ritual },
+          },
+        });
+      const finish = (complete: boolean) =>
+        t.player('host', {
+          type: 'FinishCasting',
+          payload: { characterId: id, castingId: t.state.casting!.castingId, complete },
+        });
+      return { t, bundle, options, begin, finish };
+    }
+    it('offers the unprepared ritual only with a carried book, without exposing the list', () => {
+      const missing = reader(false);
+      expect(missing.options()).toEqual([]);
+      missing.t.rejected(order(missing.t, 'incense'), 'not-now');
+      missing.t.rejected(missing.begin(), 'not-now');
+      const { t, options, begin } = reader();
+      expect(options('guest')).toEqual([]);
+      expect(options()[0]?.unavailable).toContain('incense');
+      t.rejected(begin(), 'not-now');
+      t.ok(order(t, 'incense'));
+      expect(options()).toMatchObject([{ source: 'wizard', ritualOnly: true, slots: [] }]);
+      expect(
+        combatLoadout(t.session.world, t.state.creatures[id]!).spells.some(
+          (s) => s.option.id === 'find-familiar',
+        ),
+      ).toBe(false);
+      t.rejected(begin(true, 'guest'), 'not-authorized');
+      t.rejected(begin(false), 'not-now');
+      expect(t.state.casting).toBeUndefined();
+    });
+    it('replays completion after an interruption without a slot or a change in preparation', () => {
+      const { t, bundle, options, begin, finish } = reader();
+      t.ok(order(t, 'incense'));
+      t.ok(begin());
+      expect(t.state.casting!.minutes).toBe(70);
+      t.ok(finish(false));
+      expect(t.state.creatures[id]!.incenseSpent).toBeUndefined();
+      t.ok(begin());
+      const saved = restoreSession(JSON.parse(JSON.stringify(createSaveFile(t.session))), bundle);
+      if (!saved.ok) throw Error(saved.problems.join(', '));
+      const result = t.ok(finish(true));
+      for (const batch of result.batches) saved.session.replay(batch);
+      expect(saved.session.getState()).toEqual(t.state);
+      const hero = t.state.creatures[id]!;
+      expect(hero).toMatchObject({ familiar: summon.familiar, incenseSpent: 1 });
+      expect(hero.expended?.spellSlots['1']).toBeUndefined();
+      expect(hero.spentInitiate).toBeUndefined();
+      expect(hero.preparation).toBeUndefined();
+      expect(options()[0]?.unavailable).toContain('incense');
+    });
+    it('keeps an existing Magic Initiate option instead of duplicating the book spell', () => {
+      const { t, options, begin } = reader(true, true);
+      t.ok(order(t, 'incense'));
+      expect(options()).toMatchObject([{ freeInitiate: true }]);
+      expect(options()[0]?.ritualOnly).toBeUndefined();
+      t.ok(begin(false));
+      expect(t.state.casting!.minutes).toBe(60);
+    });
+  });
   it('uses Magic Initiate and the material on a nonritual familiar, and no slot', () => {
     const { t, begin, finish } = setup('wizard', true);
     t.ok(begin({ ...summon, ritual: false }));

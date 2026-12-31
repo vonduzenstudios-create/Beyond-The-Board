@@ -21,7 +21,10 @@ export function extendedBook(
   actor: CreatureRecord,
 ): ExtendedBook | undefined {
   if (!actor.controlledBy || state.encounter) return;
-  const spells = combatLoadout(world, actor).spells.flatMap(({ option }): CombatSpell[] => {
+  const { spells: prepared, bookRitual } = combatLoadout(world, actor);
+  const options = prepared.map(({ option }) => option);
+  if (bookRitual) options.push(bookRitual);
+  const spells = options.flatMap((option): CombatSpell[] => {
     if (option.kind !== 'lengthy') return [];
     if (!isConscious(world, actor))
       return [{ ...option, unavailable: 'An unconscious character cannot cast.' }];
@@ -78,7 +81,7 @@ function validate(
   choice: ExtendedChoice,
 ) {
   const spell = extendedBook(world, state, actor)?.spells.find((s) => s.id === choice.spellId);
-  if (!spell) return 'Choose a prepared spell between encounters.';
+  if (!spell) return 'Choose an available spell between encounters.';
   if (spell.unavailable) return spell.unavailable;
   if (choice.spellId === 'prayer-of-healing') {
     if (!spell.slots.includes(choice.level)) return 'Choose an available slot.';
@@ -88,6 +91,8 @@ function validate(
     )
       return 'Choose distinct eligible party members within 30 ft.';
   }
+  if (choice.spellId === 'find-familiar' && !choice.ritual && spell.ritualOnly)
+    return 'Read this spell from your spellbook as a ritual.';
   if (choice.spellId === 'find-familiar' && !choice.ritual && !spell.slots.includes(1))
     return 'No level 1 use available. Cast as a ritual instead.';
   return spell;

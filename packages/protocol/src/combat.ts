@@ -47,6 +47,7 @@ export const CombatSpellSchema = z.object({
     .optional(),
   unavailable: z.string().optional(),
   freeInitiate: z.boolean().optional(),
+  ritualOnly: z.literal(true).optional(),
   cures: z.record(ContentIdSchema, z.array(z.string())).optional(),
   concentration: z.boolean().optional(),
   familiarTargets: z.array(ContentIdSchema).optional(),

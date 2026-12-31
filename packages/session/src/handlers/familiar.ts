@@ -321,8 +321,9 @@ export const familiarOrder: CommandDefinition<'FamiliarOrder'> = {
     if (!state.encounter && !isConscious(world, owner))
       return deny('Your character is unconscious.');
     if (!state.encounter && action === 'incense') {
+      const { spells, bookRitual } = combatLoadout(world, owner);
       if (
-        !combatLoadout(world, owner).spells.some((s) => s.option.id === 'find-familiar') ||
+        (!bookRitual && !spells.some((s) => s.option.id === 'find-familiar')) ||
         (world.content.items.get('incense')?.costCp ?? 0) < 1000 ||
         (owner.incenseAcquired ?? 0) > (owner.incenseSpent ?? 0)
       )
