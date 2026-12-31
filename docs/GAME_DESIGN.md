@@ -55,6 +55,12 @@ pending rolls and restored saves. The [controls tests](../packages/ui/test/comba
 cover selections and commands. The [walking tests](../apps/client/test/walk-mode.test.ts)
 exercise direction, input and movement feedback.
 
+Eli can preview a **Misty Step** destination from the Spellbook before
+choosing **Teleport**. The board marks the landing and the Spellbook shows
+the distance. Signed coordinates work in text too, for example “I cast
+Misty Step to -2, 1” when that square is available. The host checks the
+destination when you cast.
+
 ## Campaign controls
 
 The host can adjust check difficulty, DC visibility and automatic roll timing before

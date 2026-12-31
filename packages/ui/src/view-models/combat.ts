@@ -313,11 +313,15 @@ function specialOrder(
     /^(?:cast|use) thunderwave(?: (?:to the |toward the |facing )?(north|south|east|west))(?: at level (\d))?$/.exec(
       line,
     );
-  const teleport = /^(?:cast|use) misty step (?:to )?(?:square )?(\d+)[, ]+(\d+)$/.exec(line);
+  const teleport =
+    /^(?:cast|use) misty step (?:to )?(?:square )?(-?\d+)(?:, ?| )(-?\d+)(?: at level (\d))?$/.exec(
+      line,
+    );
   if (area || teleport) {
     const spell = fight.spells?.find((s) => s.kind === (area ? 'cube' : 'teleport'));
     if (!spell) return wait('Check your prepared spells.');
-    const level = area?.[2] ? Number(area[2]) : spell.level;
+    const slot = area?.[2] ?? teleport?.[3];
+    const level = slot ? Number(slot) : spell.level;
     const problem = turn && spellProblem(spell, turn, level);
     if (problem) return wait(problem);
     if (area) {
@@ -980,14 +984,18 @@ export interface CombatModel {
   readonly areaPreview: ReadonlySignal<
     | {
         spell: CombatSpell;
-        direction: string;
+        direction?: string;
+        landing?: { col: number; row: number; feet: number };
         cells: readonly { col: number; row: number }[];
         allies: readonly string[];
         targets: readonly string[];
       }
     | undefined
   >;
-  readonly previewArea: (spell: CombatSpell, direction?: string) => void;
+  readonly previewArea: (
+    spell: CombatSpell,
+    choice?: string | { col: number; row: number },
+  ) => void;
   /** Choose the destination on the board. Any change of view cancels this choice. */
   readonly shifting: ReadonlySignal<boolean>;
   readonly chooseShift: (active: boolean) => void;
@@ -1027,7 +1035,8 @@ export function createCombatModel(deps: {
     () => !!view()?.encounter?.turn?.tacticalShiftFeet && view() === shiftFrom.value,
   );
   const selectedArea = signal<
-    { spell: CombatSpell; direction: string; view: PlayerView } | undefined
+    | { spell: CombatSpell; choice: string | { col: number; row: number }; view: PlayerView }
+    | undefined
   >(undefined);
   const areaPreview = computed(() => {
     const chosen = selectedArea.value,
@@ -1041,14 +1050,27 @@ export function createCombatModel(deps: {
       !fight.spells?.includes(chosen.spell)
     )
       return undefined;
-    const area = chosen.spell.areas?.find((a) => a.direction === chosen.direction);
+    const { choice, spell } = chosen;
+    if (typeof choice !== 'string') {
+      if (spell.kind !== 'teleport' || current.attention) return undefined;
+      const landing = spell.destinations?.find((d) => d.col === choice.col && d.row === choice.row);
+      if (!landing) return undefined;
+      return {
+        spell,
+        landing,
+        cells: [{ col: landing.col, row: landing.row }],
+        targets: [],
+        allies: [],
+      };
+    }
+    const area = spell.areas?.find((a) => a.direction === choice);
     if (!area) return undefined;
     const allies = area.targets.filter((id) =>
       fight.combatants.some((c) => c.side === 'party' && c.creatureId === id),
     );
     return {
       spell: chosen.spell,
-      direction: chosen.direction,
+      direction: choice,
       cells: area.cells ?? [],
       targets: area.targets,
       allies,
@@ -1312,9 +1334,9 @@ export function createCombatModel(deps: {
       } else shiftFrom.value = undefined;
     },
     areaPreview,
-    previewArea(spell, direction) {
+    previewArea(spell, choice) {
       const current = view();
-      if (direction && current) selectedArea.value = { view: current, spell, direction };
+      if (choice && current) selectedArea.value = { view: current, spell, choice };
       else if (selectedArea.peek()?.spell === spell) selectedArea.value = undefined;
     },
     rest(payload) {
