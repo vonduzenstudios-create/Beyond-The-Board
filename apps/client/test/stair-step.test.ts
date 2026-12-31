@@ -1,7 +1,14 @@
 import { METERS_PER_CELL } from '@btb/core';
 import type { TabletopScene } from '@btb/rendering';
 import { createGameSession, createInitialState, createWorld, playerIssuer } from '@btb/session';
-import { anchorCellAt, gridMapFromView, positionForAnchor, withEdgeChanges } from '@btb/spatial';
+import {
+  anchorCellAt,
+  combatStepCost,
+  findPath,
+  gridMapFromView,
+  positionForAnchor,
+  withEdgeChanges,
+} from '@btb/spatial';
 import { createUiState } from '@btb/ui';
 import { Group, PerspectiveCamera, Ray, Scene } from 'three';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -51,6 +58,25 @@ function setup(
 
 afterEach(() => vi.unstubAllGlobals());
 describe('Walking on the visible hatch and stairs', () => {
+  it('charges for difficult ground only in cellar combat and leaves the landing clear', () => {
+    expect(setup(24).view.location.map.difficultTerrain).toBeUndefined();
+    const { view, grid } = setup(18);
+    const north = { col: 8, row: 17 };
+    const south = { col: 8, row: 18 };
+    expect(view.location.map.difficultTerrain).toEqual([
+      [8, 17],
+      [8, 18],
+    ]);
+    for (const [from, to] of [
+      [north, south],
+      [south, north],
+    ] as const) {
+      expect(findPath(grid, from, to)?.costFeet).toBe(5);
+      expect(findPath(grid, from, to, { combatCostFactor: 1 })?.costFeet).toBe(10);
+    }
+    expect(combatStepCost(grid, tile(18))).toBe(5);
+  });
+
   it('lets a character retreat after the hatch opens while already on a tread', () => {
     const closed = setup(19, 'closed');
     expect(stairDestination(closed.view, closed.grid, closed.actor, tile(20))).toEqual(tile(20));
