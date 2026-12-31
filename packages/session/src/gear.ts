@@ -28,11 +28,11 @@ export function equippedTemplate(world: SessionWorld, actor: CreatureRecord): Cr
   };
 }
 
-/** This operation changes only worn flags. Do not let restores inject items,
+/** Only worn flags and ammunition counters can change. Do not let restores inject items,
  * edit quantities, or use another creature's identifiers. */
 export function gearProblems(world: SessionWorld, actor: CreatureRecord): string[] {
   const gear = actor.gear;
-  if (!gear) return [];
+  if (!gear) return actor.searchLocation ? ['No ammunition record for search.'] : [];
   const template = requireTemplate(world, actor.templateId);
   const initial = startingGear(actor, template);
   if (
@@ -48,6 +48,21 @@ export function gearProblems(world: SessionWorld, actor: CreatureRecord): string
     })
   )
     return ['Equipment differs from the character’s original items.'];
+  for (const stack of gear) {
+    if (stack.spent === undefined && stack.fired === undefined) continue;
+    const definition = world.content.items.get(stack.item);
+    if (
+      definition?.kind !== 'ammunition' ||
+      (stack.spent ?? 0) > definition.ammunition.count * stack.quantity ||
+      (stack.fired ?? 0) > (stack.spent ?? 0)
+    )
+      return ['Invalid ammunition count.'];
+  }
+  if (
+    !!actor.searchLocation !== gear.some((g) => g.fired) ||
+    (actor.searchLocation && !world.locations.has(actor.searchLocation))
+  )
+    return ['Invalid ammunition search location.'];
   return startingEquipmentProblems(equippedTemplate(world, actor), world.content);
 }
 

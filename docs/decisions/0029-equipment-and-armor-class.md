@@ -115,7 +115,7 @@ This implements the wearable part of decisions 2, 3 and 16. Each starting stack
 has an instance ID scoped by character, template, ordinal and item definition.
 Before the first change, old snapshots and new characters both derive these records
 from starting gear. After a change the session owns that character's gear. Validate
-the original identities and quantities until transfers and consumption are supported.
+the original identities and bundle quantities until transfers are supported.
 Character replacement drops these records with the other per-character resources.
 
 Read equipment through the possessions and gear helpers. Adventure custody still
@@ -126,6 +126,15 @@ size and stacking limits. The player confirms the displayed time or action. No w
 clock advances. A committed event updates the sheet and the same derivations used
 for checks, spell access and combat. Only the controller receives the gear list.
 Protocol 30 requires matching client and server versions.
+
+## Ammunition expenditure (#270)
+
+On protocol 31, a direct ammunition stack also records spent pieces and shots
+in the current encounter. This preserves starting stack identity and the catalog
+bundle unit. Use the same session lookup for availability, shot resolution and
+the owner's projections. A search removes the spent pieces it recovers and clears
+the encounter counts. Old gear without counters is full. Only the controller
+sees the inventory. The spend event is server-only.
 
 ## Original consequences
 

@@ -1,5 +1,11 @@
 import { ContentIdSchema } from '@btb/core';
-import { DamageTypeSchema, DiceRequestSchema, RawDieSchema, RollMethodSchema } from '@btb/rules';
+import {
+  AmmunitionTypeSchema,
+  DamageTypeSchema,
+  DiceRequestSchema,
+  RawDieSchema,
+  RollMethodSchema,
+} from '@btb/rules';
 import { z } from 'zod';
 
 /**
@@ -173,6 +179,9 @@ export type PendingCombatRoll = z.infer<typeof PendingCombatRollSchema>;
 
 /** One way a character you control can attack, for the combat panel. */
 export const AttackOptionSchema = z.object({
+  ammunition: z
+    .object({ left: z.number().int().nonnegative(), type: AmmunitionTypeSchema })
+    .optional(),
   /** Only visible fighting opponents on the party's projected map. */
   targetIssues: z
     .array(z.object({ targetId: ContentIdSchema, reason: z.enum(['blocked', 'distance']) }))

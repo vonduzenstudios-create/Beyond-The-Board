@@ -156,11 +156,16 @@ export function applyEvent(state: SessionState, event: GameEvent): SessionState 
         item: { kind: 'combat-action', creatureId: p.characterId, label: p.label },
       });
     }
+    case 'AmmunitionSpent': {
+      const { characterId, gear, locationId } = event.payload;
+      return updateCreature(next, characterId, (c) => ({ ...c, gear, searchLocation: locationId }));
+    }
     case 'EquipmentChanged': {
       const { characterId, gear, endsSpell, label } = event.payload;
       const dressed = updateCreature(next, characterId, (c) => ({
         ...c,
         gear,
+        ...(event.payload.searched ? { searchLocation: undefined } : {}),
         ...(endsSpell ? { mageArmor: undefined } : {}),
       }));
       return withTranscript(dressed, {
@@ -312,6 +317,7 @@ export function applyEvent(state: SessionState, event: GameEvent): SessionState 
           expended: _cleared,
           survival: _survival,
           gear: _gear,
+          searchLocation: _searchLocation,
           aid: _aid,
           mageArmor: _armor,
           rested: _rested,
@@ -604,6 +610,16 @@ export function applyEvent(state: SessionState, event: GameEvent): SessionState 
       }));
     case 'EncounterStarted': {
       const p = event.payload;
+      // A new fight ends the previous search window for its participants.
+      for (const participant of p.combatants) {
+        const c = next.creatures[participant.creatureId];
+        if (!c?.searchLocation || !c.gear) continue;
+        const gear = c.gear.map(({ fired: _fired, ...entry }) => entry);
+        next.creatures = {
+          ...next.creatures,
+          [c.entityId]: { ...c, gear, searchLocation: undefined, rev: c.rev + 1 },
+        };
+      }
       return withTranscript(
         {
           ...next,

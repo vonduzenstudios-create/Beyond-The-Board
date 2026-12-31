@@ -1,4 +1,5 @@
 import { activity, effectOn } from '../combat-tools';
+import { ammunitionFor } from '../ammunition';
 import { cast } from './cast';
 import { tacticalRuling } from './tactical-ruling';
 import { tactics } from './tactics';
@@ -149,6 +150,8 @@ export const combatAttack: CommandDefinition<'CombatAttack'> = {
       return reject('not-your-turn', 'You have used your action this turn.');
     const attack = findAttack(world, attacker, attackId);
     if (!attack) return reject('unknown-target', 'Your character has no such attack.');
+    if (ammunitionFor(world, attacker, attack.id)?.left === 0)
+      return reject('not-now', 'No matching ammunition left. Choose a different weapon.');
     if (bonusAttack && !lightAttack(world, state, attacker, attack))
       return reject('not-now', 'First attack with a different Light weapon this turn.');
     if (nonlethal && attack.type !== 'melee')

@@ -499,7 +499,11 @@ function ActionEntry({
             >
               {target.name} · {target.slot}
               {target.feet !== undefined && ' · ' + target.feet + ' ft'}
-              {target.blockedPath ? ' · Blocked' : target.problem && ' · Out of reach'}
+              {target.emptyWeapon
+                ? ' · No ammo'
+                : target.blockedPath
+                  ? ' · Blocked'
+                  : target.problem && ' · Out of reach'}
             </button>
           ))}
         </div>

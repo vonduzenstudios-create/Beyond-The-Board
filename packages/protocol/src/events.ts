@@ -588,12 +588,21 @@ export const CombatTurnStartedEventSchema = event(
   }),
 );
 
+export const AmmunitionSpentEventSchema = event(
+  'AmmunitionSpent',
+  z.object({
+    characterId: ContentIdSchema,
+    locationId: ContentIdSchema,
+    gear: z.array(EquipmentRecordSchema).max(100),
+  }),
+);
 export const EquipmentChangedEventSchema = event(
   'EquipmentChanged',
   z.object({
     characterId: ContentIdSchema,
     gear: z.array(EquipmentRecordSchema).max(100),
     endsSpell: z.boolean(),
+    searched: z.literal(true).optional(),
     label: z.string().min(1),
   }),
 );
@@ -815,6 +824,7 @@ export const GameEventSchema = z.discriminatedUnion('type', [
   RestChangedEventSchema,
   RecoveryChangedEventSchema,
   EquipmentChangedEventSchema,
+  AmmunitionSpentEventSchema,
   SurvivalResolvedEventSchema,
   CompanionChangedEventSchema,
   CastingStartedEventSchema,

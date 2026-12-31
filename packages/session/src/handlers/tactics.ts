@@ -1,3 +1,4 @@
+import { ammunitionFor } from '../ammunition';
 import {
   abilityModifier,
   damageRequest,
@@ -152,6 +153,8 @@ export function tactics(
   if (action === 'ready' || action === 'ready-counter') {
     const weapon = detail && findAttack(world, actor, detail);
     if (!weapon) return invalid('Choose a weapon for the readied attack.');
+    if (ammunitionFor(world, actor, weapon.id)?.left === 0)
+      return invalid('No matching ammunition left. Choose a different weapon.');
     if (encounter.effects?.some((e) => e.kind === 'reaction' && e.creatureId === id))
       return invalid('Your Reaction is spent.');
     return accept(

@@ -193,6 +193,7 @@ export function CombatPanel({
             {weapon?.offhand && (weapon.nick ? ' · Nick' : ' · Light bonus attack')}
             {turn?.disengaged ? ' · Disengaged' : ''}
             {canAttack && weapon ? ' · ' + weapon.name : ''}
+            {weapon?.ammunition && ' · Ammo ' + weapon.ammunition.left}
           </p>
         )}
         <ol class="combat__order" aria-label="Initiative order">
@@ -275,11 +276,23 @@ export function CombatPanel({
                         (index + 1) +
                         ' with ' +
                         (weapon?.name ?? 'weapon') +
-                        (blocked ? ' · Blocked' : problem ? ' · Out of reach' : '')
+                        (weapon?.ammunition?.left === 0
+                          ? ' · No ammo'
+                          : blocked
+                            ? ' · Blocked'
+                            : problem
+                              ? ' · Out of reach'
+                              : '')
                       }
                       onClick={() => play.attackFoe(row.creatureId)}
                     >
-                      {blocked ? 'Blocked' : problem ? 'Too far' : 'Attack'}
+                      {weapon?.ammunition?.left === 0
+                        ? 'No ammo'
+                        : blocked
+                          ? 'Blocked'
+                          : problem
+                            ? 'Too far'
+                            : 'Attack'}
                     </button>
                   )}
                 {!!row.conditions?.length && (
@@ -417,6 +430,7 @@ export function CombatPanel({
                         <button
                           type="button"
                           class="chip"
+                          disabled={weapon.ammunition?.left === 0}
                           onClick={() => tactic('ready-counter', false, undefined, weapon.attackId)}
                         >
                           Ready {weapon.name} after I’m attacked
@@ -426,6 +440,7 @@ export function CombatPanel({
                         <button
                           type="button"
                           class="chip"
+                          disabled={weapon.ammunition?.left === 0}
                           onClick={() => tactic('ready', false, undefined, weapon.attackId)}
                         >
                           Ready {weapon.name} for approach
