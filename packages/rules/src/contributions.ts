@@ -1,5 +1,6 @@
 import type { Ability, Skill } from './abilities';
 import type { Provenance } from './provenance';
+import type { DamageType } from './damage-types';
 
 /**
  * Contributions (ADR 0028 §8, ADR 0029 §7, ADR 0031): the one input through which anything other
@@ -37,6 +38,12 @@ export interface ArmorClassBase {
  * (ADR 0010). Only the targets a current source needs exist.
  */
 export type Contribution =
+  | {
+      readonly target: 'damage-resistance';
+      readonly damageType: DamageType;
+      readonly label: string;
+      readonly provenance: Provenance;
+    }
   | { readonly target: 'armor-class-base'; readonly base: ArmorClassBase }
   | {
       /** A bonus to Initiative rolls, such as the Alert feat's Proficiency Bonus (C3a). */

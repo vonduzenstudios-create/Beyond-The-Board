@@ -19,43 +19,53 @@
       "options": [
         {
           "id": "black",
-          "name": "Black (Acid)"
+          "name": "Black (Acid)",
+          "grants": [{ "kind": "damage-resistance", "damageType": "acid" }]
         },
         {
           "id": "blue",
-          "name": "Blue (Lightning)"
+          "name": "Blue (Lightning)",
+          "grants": [{ "kind": "damage-resistance", "damageType": "lightning" }]
         },
         {
           "id": "brass",
-          "name": "Brass (Fire)"
+          "name": "Brass (Fire)",
+          "grants": [{ "kind": "damage-resistance", "damageType": "fire" }]
         },
         {
           "id": "bronze",
-          "name": "Bronze (Lightning)"
+          "name": "Bronze (Lightning)",
+          "grants": [{ "kind": "damage-resistance", "damageType": "lightning" }]
         },
         {
           "id": "copper",
-          "name": "Copper (Acid)"
+          "name": "Copper (Acid)",
+          "grants": [{ "kind": "damage-resistance", "damageType": "acid" }]
         },
         {
           "id": "gold",
-          "name": "Gold (Fire)"
+          "name": "Gold (Fire)",
+          "grants": [{ "kind": "damage-resistance", "damageType": "fire" }]
         },
         {
           "id": "green",
-          "name": "Green (Poison)"
+          "name": "Green (Poison)",
+          "grants": [{ "kind": "damage-resistance", "damageType": "poison" }]
         },
         {
           "id": "red",
-          "name": "Red (Fire)"
+          "name": "Red (Fire)",
+          "grants": [{ "kind": "damage-resistance", "damageType": "fire" }]
         },
         {
           "id": "silver",
-          "name": "Silver (Cold)"
+          "name": "Silver (Cold)",
+          "grants": [{ "kind": "damage-resistance", "damageType": "cold" }]
         },
         {
           "id": "white",
-          "name": "White (Cold)"
+          "name": "White (Cold)",
+          "grants": [{ "kind": "damage-resistance", "damageType": "cold" }]
         }
       ]
     }
@@ -82,8 +92,7 @@
       "name": "Damage Resistance",
       "summary": "Resistance to your ancestry's damage type.",
       "automation": {
-        "status": "unavailable",
-        "needs": ["damage"]
+        "status": "applied"
       },
       "uses": ["ancestry"]
     },

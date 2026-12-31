@@ -62,6 +62,13 @@ export const CombatStatBlockSchema = z
   .strictObject({
     armorClass: z.number().int().min(1).max(30),
     hitPoints: z.number().int().min(1).max(999),
+    damageDefenses: z
+      .strictObject({
+        resistances: z.array(DamageTypeSchema).max(DamageTypeSchema.options.length).optional(),
+        immunities: z.array(DamageTypeSchema).max(DamageTypeSchema.options.length).optional(),
+        vulnerabilities: z.array(DamageTypeSchema).max(DamageTypeSchema.options.length).optional(),
+      })
+      .optional(),
     /** The Initiative modifier as written; omitted, the Dexterity modifier. */
     initiative: z.number().int().min(-10).max(20).optional(),
     attacks: z.array(StatBlockAttackSchema).min(1).max(6),

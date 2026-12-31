@@ -2262,6 +2262,60 @@ describe('secrecy (review round 1)', () => {
     }
   });
 
+  it.each([
+    { damageDefenses: { resistances: ['slashing', 'slashing'] }, amount: 2 },
+    { damageDefenses: { immunities: ['slashing'] }, amount: 0 },
+    { damageDefenses: { vulnerabilities: ['slashing'] }, amount: 10 },
+    { damageDefenses: { resistances: ['slashing'], vulnerabilities: ['slashing'] }, amount: 4 },
+    { damageDefenses: { immunities: ['cold'] }, amount: 5 },
+  ])(
+    'applies $damageDefenses to a longsword before Hit Point loss without revealing the profile',
+    ({ damageDefenses, amount }) => {
+      const rat = {
+        ...RAT,
+        combat: { ...(RAT['combat'] as Record<string, unknown>), damageDefenses },
+      };
+      const t = table(1, content({ rat }));
+      startFight(t, { 'hero-1': 1, 'hero-2': 20 });
+      t.ok(
+        t.player('guest', {
+          type: 'MoveCharacter',
+          payload: {
+            characterId: 'hero-2',
+            destination: { col: 3, row: 1 },
+            ...turnOf(t, 'hero-2'),
+          },
+        }),
+      );
+      t.ok(
+        t.player('guest', {
+          type: 'CombatAttack',
+          payload: {
+            characterId: 'hero-2',
+            targetId: 'rat-1',
+            attackId: 'longsword',
+            turnId: t.state.encounter!.turn!.turnId,
+          },
+        }),
+      );
+      rollPending(t, d20(17));
+      rollPending(t, { method: 'manual', dice: [{ sides: 8, value: 2 }] }); // 2 + 3.
+      const damage = t.session.getEventLog().find((r) => r.event.type === 'DamageDealt')!.event
+        .payload;
+      expect(damage).toMatchObject({
+        amount,
+        hitPointsLost: Math.min(amount, 7),
+        down: amount >= 7,
+      });
+      expect(t.state.creatures['rat-1']?.expended?.hitPointsLost ?? 0).toBe(Math.min(amount, 7));
+      for (const id of ['host', 'guest']) {
+        const events = t.session.eventsFor(id, 0);
+        expect(events.find((e) => e.type === 'DamageDealt')?.payload).toMatchObject({ amount });
+        expect(JSON.stringify([events, t.session.projectFor(id)])).not.toContain('damageDefenses');
+      }
+    },
+  );
+
   it('keeps a foe’s Hit Point total and maximum on the server, also on overkill', () => {
     const t = table();
     startFight(t, { 'hero-1': 1, 'hero-2': 20 });
@@ -4037,6 +4091,7 @@ describe('SRD combat actions', () => {
     allyDown = false,
     seed = 1,
     water = false,
+    rat: Record<string, unknown> = RAT,
   ) {
     const caster = {
       ...which,
@@ -4048,7 +4103,7 @@ describe('SRD combat actions', () => {
     };
     const bundle = content({
       creatures: [caster],
-      ...(water ? { rat: { ...RAT, creatureType: 'undead' } } : {}),
+      rat: water ? { ...rat, creatureType: 'undead' } : rat,
     });
     const t = table(seed, bundle);
     if (allyDown)
@@ -4853,6 +4908,38 @@ describe('SRD combat actions', () => {
     expect(t.state.encounter?.turn?.actionUsed).toBe(true);
     expect(t.state.creatures['hero-1']?.expended?.spellSlots).toEqual({ '1': 1 });
   });
+  it('uses the same damage defenses for a spell attack while charging its slot', () => {
+    const rat = {
+      ...RAT,
+      combat: {
+        ...(RAT['combat'] as Record<string, unknown>),
+        damageDefenses: { immunities: ['radiant'] },
+      },
+    };
+    const { t, cast } = magic(cleric, false, 1, false, rat);
+    t.ok(cast('guiding-bolt'));
+    rollPending(t, {
+      method: 'manual',
+      dice: [
+        { sides: 20, value: 17 },
+        { sides: 20, value: 17 },
+      ],
+    });
+    rollPending(t, manual(6, 4, 5));
+    expect(
+      t.session
+        .getEventLog()
+        .find(
+          ({ event }) =>
+            event.type === 'DamageDealt' &&
+            event.payload.attackerId === 'hero-1' &&
+            event.payload.targetId === 'rat-1',
+        )?.event.payload,
+    ).toMatchObject({ amount: 0, down: false, damageType: 'radiant' });
+    expect(t.state.creatures['hero-1']?.expended?.spellSlots).toEqual({ '1': 1 });
+    expect(t.state.creatures['rat-1']?.expended?.hitPointsLost ?? 0).toBe(0);
+  });
+
   it('grants Advantage on the next attack after a hit with Guiding Bolt, even if the attack misses', () => {
     const { t, cast, turn } = magic(cleric);
     t.ok(cast('guiding-bolt'));

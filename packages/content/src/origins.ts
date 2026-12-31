@@ -3,6 +3,7 @@ import {
   AbilitySchema,
   ClassIdSchema,
   CreatureSizeSchema,
+  DamageTypeSchema,
   hasVariants,
   LanguageSchema,
   ProvenanceSchema,
@@ -88,6 +89,7 @@ export const GrantSchema = z.discriminatedUnion('kind', [
     kind: z.literal('initiative-bonus'),
     value: z.literal('proficiency-bonus'),
   }),
+  z.strictObject({ kind: z.literal('damage-resistance'), damageType: DamageTypeSchema }),
   /** Hit Point maximum +1 per character level (Dwarven Toughness, C3b). */
   z.strictObject({
     kind: z.literal('hit-point-maximum'),

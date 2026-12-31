@@ -5,6 +5,8 @@ import {
   characterHitPoints,
   characterInitiative,
   characterLoad,
+  combatProfile,
+  CombatStatBlockSchema,
   creatureStatistics,
   CreatureTemplateSchema,
   FeatDefinitionSchema,
@@ -144,15 +146,15 @@ describe('species definitions (pp. 83-86)', () => {
       ]),
     );
     expect(statuses).toEqual({
-      dragonborn: ['Draconic Ancestry', 'Darkvision'],
-      dwarf: ['Darkvision', 'Dwarven Toughness'],
+      dragonborn: ['Draconic Ancestry', 'Damage Resistance', 'Darkvision'],
+      dwarf: ['Darkvision', 'Dwarven Resilience', 'Dwarven Toughness'],
       elf: ['Darkvision', 'Elven Lineage', 'Keen Senses', 'Trance'],
       gnome: ['Darkvision'],
       goliath: ['Powerful Build: Carrying Capacity'],
       halfling: ['Naturally Stealthy'],
       human: ['Skillful', 'Versatile'],
       orc: ['Darkvision'],
-      tiefling: ['Darkvision'],
+      tiefling: ['Darkvision', 'Fiendish Legacy'],
     });
   });
 
@@ -218,6 +220,66 @@ describe('size and Speed (p. 84)', () => {
 });
 
 describe('automated traits', () => {
+  it('derives a poison defense from the species grant and retains its source', () => {
+    const args = withBundle(rogue('dwarf'));
+    expect(characterBuild(...args)?.contributions).toContainEqual({
+      target: 'damage-resistance',
+      damageType: 'poison',
+      label: 'Dwarven Resilience',
+      provenance: 'srd-5.2.1',
+    });
+    expect(combatProfile(...args)?.damageDefenses).toEqual({ resistances: ['poison'] });
+    expect(
+      combatProfile(...withBundle(rogue('halfling', {}, { size: 'small' })))?.damageDefenses,
+    ).toBeUndefined();
+  });
+  it('validates damage types separately from conditions', () => {
+    const block = {
+      armorClass: 10,
+      hitPoints: 5,
+      attacks: [
+        {
+          id: 'bite',
+          name: 'Bite',
+          type: 'melee',
+          bonus: 3,
+          damage: { average: 2, type: 'piercing' },
+        },
+      ],
+    };
+    expect(
+      CombatStatBlockSchema.safeParse({ ...block, damageDefenses: { immunities: ['poison'] } })
+        .success,
+    ).toBe(true);
+    expect(
+      CombatStatBlockSchema.safeParse({ ...block, damageDefenses: { immunities: ['poisoned'] } })
+        .success,
+    ).toBe(false);
+  });
+  it('uses the selected ancestry or legacy for level-one damage resistance', () => {
+    const expected = {
+      dragonborn: {
+        black: 'acid',
+        blue: 'lightning',
+        brass: 'fire',
+        bronze: 'lightning',
+        copper: 'acid',
+        gold: 'fire',
+        green: 'poison',
+        red: 'fire',
+        silver: 'cold',
+        white: 'cold',
+      },
+      tiefling: { abyssal: 'poison', chthonic: 'necrotic', infernal: 'fire' },
+    };
+    for (const [id, options] of Object.entries(expected)) {
+      const species = allSpecies().find((s) => s.id === id)!;
+      for (const [option, damageType] of Object.entries(options)) {
+        const build = withBundle(rogue(id, answersFor(species, option), {}, 1));
+        expect(combatProfile(...build)?.damageDefenses?.resistances, option).toEqual([damageType]);
+      }
+    }
+  });
   it('adds Dwarven Toughness to the Hit Point maximum once, at 1 per level', () => {
     // Rogue 5, Con 14: 8 + 4 x 5 + 2 x 5 = 38; Dwarven Toughness +5.
     const plain = criminalRogueData('r');

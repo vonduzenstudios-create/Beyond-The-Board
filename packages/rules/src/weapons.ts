@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { abilityModifier, type Ability } from './abilities';
 import type { Contribution } from './contributions';
+import { DamageTypeSchema, type DamageType } from './damage-types';
 import type { RollEdge, RollModifier } from './dice';
 import type { Provenance } from './provenance';
 import { abilityScore, totalOf, type CreatureStatistics } from './statistics';
@@ -12,23 +13,7 @@ import { abilityScore, totalOf, type CreatureStatistics } from './statistics';
  * derived and shown only: there are no attacks in play yet.
  */
 
-/** Damage types ("Rules Glossary", Damage Types). */
-export const DamageTypeSchema = z.enum([
-  'acid',
-  'bludgeoning',
-  'cold',
-  'fire',
-  'force',
-  'lightning',
-  'necrotic',
-  'piercing',
-  'poison',
-  'psychic',
-  'radiant',
-  'slashing',
-  'thunder',
-]);
-export type DamageType = z.infer<typeof DamageTypeSchema>;
+export { DamageTypeSchema, type DamageType };
 
 export const WeaponCategorySchema = z.enum(['simple', 'martial']);
 export type WeaponCategory = z.infer<typeof WeaponCategorySchema>;
