@@ -6,7 +6,7 @@ import { offersFor } from './offers';
 import { campFor } from './handlers/rest';
 import { companionFor } from './handlers/familiar';
 import { extendedBook } from './handlers/extended';
-import { spellChoices, preserveLifeChoices } from './combat-choices';
+import { spellChoices, preserveLifeChoices, divineSparkChoices } from './combat-choices';
 import { armorClassOf, effectOn, movementCostFactor, tacticalShiftFeet } from './combat-tools';
 import { footprintCells, isBloodied, combatSpellRule } from '@btb/rules';
 import { isConscious, profileOf } from './vitality';
@@ -593,6 +593,9 @@ export function encounterView(
                     loadout.preserveLife,
                   ),
                 }
+              : {}),
+            ...(loadout?.divineSpark && turnCreature
+              ? { divineSpark: divineSparkChoices(world, state, turnCreature, loadout.divineSpark) }
               : {}),
             ...(loadout?.secondWind ? { secondWind: loadout.secondWind } : {}),
             ...(shiftFeet >= 5 ? { tacticalShiftFeet: shiftFeet } : {}),

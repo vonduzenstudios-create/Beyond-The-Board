@@ -225,6 +225,8 @@ describe('Cleric and Life Domain (C3e)', () => {
     const bundle = bundleOf(template);
     const build = characterBuild(bundle.creatures.get('cleric')!, bundle)!;
     expect([...build.spellFeatures].sort()).toEqual(['disciple-of-life', 'spellcasting']);
+    for (const feature of ['channel-divinity', 'divine-spark', 'preserve-life'] as const)
+      expect(build.combatFeatures.has(feature)).toBe(true);
     expect(build.coverage).toEqual([]);
     expect(
       build.features.map(
@@ -234,7 +236,9 @@ describe('Cleric and Life Domain (C3e)', () => {
       'Skill Proficiencies@1:applied',
       'Spellcasting@1:applied',
       'Divine Order: Protector@1:applied',
-      'Channel Divinity@2:unavailable',
+      'Channel Divinity@2:applied',
+      'Divine Spark@2:applied',
+      'Turn Undead@2:unavailable',
       'Cleric Subclass@3:applied',
       'Disciple of Life@3:applied',
       'Life Domain Spells@3:calculated',

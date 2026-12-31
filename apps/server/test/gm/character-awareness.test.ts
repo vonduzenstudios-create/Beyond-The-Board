@@ -114,7 +114,10 @@ describe('built character inputs to Aldric', () => {
     expect(cleric.spells!.flatMap((s) => s.prepared)).toContainEqual(
       expect.objectContaining({ name: 'Bless', alwaysPrepared: true }),
     );
-    expect(cleric.features).toContainEqual({ name: 'Channel Divinity', status: 'unavailable' });
+    for (const name of ['Channel Divinity', 'Divine Spark', 'Preserve Life'])
+      expect(cleric.features).toContainEqual({ name, status: 'applied' });
+    for (const name of ['Turn Undead', 'Sear Undead'])
+      expect(cleric.features).toContainEqual({ name, status: 'unavailable' });
   });
 
   it('keeps the sheet out of interpretation, shared narration and both combined paths', () => {

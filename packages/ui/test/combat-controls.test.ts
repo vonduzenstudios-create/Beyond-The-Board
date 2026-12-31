@@ -598,6 +598,24 @@ it('keeps Preserve Life allocations local until a valid split is committed', asy
     },
   ]);
 });
+it.each([
+  ['Heal Wolf', 'heal', 'c1'],
+  ['Radiant damage to Wolf · 3', 'radiant', 'c2'],
+  ['Necrotic damage to Wolf · 3', 'necrotic', 'c2'],
+] as const)('asks for Divine Spark via %s', async (label, detail, targetId) => {
+  const sent = await mountFight((f) => {
+    f.combatants[1]!.side = 'party';
+    f.turn!.divineSpark = { count: 1, dc: 13, uses: 1, modifier: 3, healing: ['c1'], foes: ['c2'] };
+  });
+  expect(root.textContent).toContain('Constitution save DC 13 for half damage');
+  await act(() => button(label).click());
+  expect(sent).toEqual([
+    {
+      type: 'CombatAction',
+      payload: { action: 'divine-spark', characterId: 'c0', turnId: 45, detail, targetId },
+    },
+  ]);
+});
 it('binds tactics to the current turn', async () => {
   const sent = await mountFight();
   await act(() => button('Dodge').click());

@@ -81,6 +81,65 @@ function PreserveLife({ combat }: { combat: CombatModel }) {
     </details>
   );
 }
+function DivineSpark({ combat }: { combat: CombatModel }) {
+  const turn = combat.encounter.value!.turn!,
+    spark = turn.divineSpark!;
+  const name = (id: string) => combat.rows.value.find((r) => r.creatureId === id)?.name ?? 'Target';
+  const use = (targetId: string, detail: 'heal' | 'radiant' | 'necrotic') =>
+    combat.act({
+      type: 'CombatAction',
+      payload: {
+        characterId: turn.creatureId,
+        turnId: turn.turnId,
+        action: 'divine-spark',
+        targetId,
+        detail,
+      },
+    });
+  return (
+    <details class="combat__preserve">
+      <summary>
+        Divine Spark · {spark.count}d8 {signed(spark.modifier)}
+      </summary>
+      <p class="play__small">Magic action · Channel Divinity × {spark.uses} · 30 ft</p>
+      {spark.unavailable && <p class="play__small">{spark.unavailable}</p>}
+      {spark.healing.map((id) => (
+        <button type="button" class="chip" key={id} onClick={() => use(id, 'heal')}>
+          Heal {name(id)}
+        </button>
+      ))}
+      {!!spark.foes.length && (
+        <p class="play__small">Constitution save DC {spark.dc} for half damage</p>
+      )}
+      {spark.foes.map((id) => {
+        const label =
+          name(id) + ' · ' + (combat.rows.value.findIndex((r) => r.creatureId === id) + 1);
+        return (
+          <div key={id} class="play__chips">
+            <span>{label}</span>
+            <button
+              type="button"
+              class="chip"
+              aria-label={'Radiant damage to ' + label}
+              onClick={() => use(id, 'radiant')}
+            >
+              Radiant
+            </button>
+            <button
+              type="button"
+              class="chip"
+              aria-label={'Necrotic damage to ' + label}
+              onClick={() => use(id, 'necrotic')}
+            >
+              Necrotic
+            </button>
+          </div>
+        );
+      })}
+    </details>
+  );
+}
+
 const maneuvers = {
   search: 'Search for signs of danger',
   study: 'Study a detail or recall lore',
@@ -496,6 +555,7 @@ export function CombatPanel({
               {turn.preserveLife && (
                 <PreserveLife key={turn.turnId + '-' + view?.seq} combat={combat} />
               )}
+              {turn.divineSpark && <DivineSpark combat={combat} />}
               {!!turn.actionSurge && turn.actionUsed && !turn.surged && (
                 <button
                   type="button"

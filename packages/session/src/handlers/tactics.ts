@@ -1,5 +1,5 @@
 import { ammunitionFor } from '../ammunition';
-import { preserveLifeChoices } from '../combat-choices';
+import { preserveLifeChoices, divineSparkChoices } from '../combat-choices';
 import { shiftWithSecondWind } from './move-character';
 import { abilityModifier, damageRequest, resolveRoll, savingThrowModifiers } from '@btb/rules';
 import type { CommandOf } from '@btb/protocol';
@@ -35,6 +35,7 @@ export function tactics(
   p: CommandOf<'CombatAction'>['payload'],
   features: {
     preserveLife: { level: number; uses: number } | undefined;
+    divineSpark: { uses: number; dc: number; modifier: number; count: number } | undefined;
     secondWind: number;
     tacticalShift: boolean;
     actionSurge: number;
@@ -94,6 +95,45 @@ export function tactics(
             restoredHP: a.amount,
           }),
         ),
+      );
+    }
+    case 'divine-spark': {
+      if (!features.divineSpark) return invalid('You do not have Divine Spark.');
+      const choice = divineSparkChoices(world, state, actor, features.divineSpark);
+      if (choice.unavailable) return invalid(choice.unavailable);
+      const targetId = p.targetId;
+      if (
+        (detail !== 'heal' && detail !== 'radiant' && detail !== 'necrotic') ||
+        !targetId ||
+        !(detail === 'heal' ? choice.healing : choice.foes).includes(targetId)
+      )
+        return reject('out-of-bounds', 'Choose a visible Divine Spark target within 30 ft.');
+      const request = damageRequest(
+        { count: choice.count, die: 8 },
+        [{ label: 'Wisdom', value: choice.modifier, provenance: 'srd-5.2.1' }],
+        false,
+      );
+      if (detail === 'heal') request.purpose = 'healing';
+      return accept(
+        activity(state, id, 'uses Channel Divinity for Divine Spark · ' + detail + ' on', {
+          use: 'channel-divinity',
+          cost: 'action',
+          targetId,
+        }),
+        {
+          type: 'CombatRollRequested',
+          audience: { kind: 'party' },
+          payload: {
+            encounterId: encounter.encounterId,
+            creatureId: id,
+            targetId,
+            attackName: 'Divine Spark',
+            kind: detail === 'heal' ? 'healing' : 'damage',
+            request,
+            deadlineAt: rollDeadline(world, state, at),
+            ...(detail === 'heal' ? {} : { divineSpark: { type: detail, dc: choice.dc } }),
+          },
+        },
       );
     }
     case 'second-wind': {

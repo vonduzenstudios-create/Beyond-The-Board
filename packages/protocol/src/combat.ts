@@ -165,6 +165,8 @@ export const PendingCombatRollSchema = z.object({
   nonlethal: z.boolean().optional(),
   slow: z.literal(true).optional(),
   graze: z.literal(true).optional(),
+  /** Save after rolling damage. This is a class feature, not a spell attack. */
+  divineSpark: z.object({ type: z.enum(['radiant', 'necrotic']), dc: z.number().int() }).optional(),
   /** The defender committed a Reaction to this hit before damage. */
   uncannyDodge: z.literal(true).optional(),
   /** Server-selected prepared source, paid level and remaining attacks against this target. */

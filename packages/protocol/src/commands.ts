@@ -374,6 +374,7 @@ export const CombatActionCommandSchema = command(
       'uncanny-auto',
       'aim',
       'second-wind',
+      'divine-spark',
       'preserve-life',
       'action-surge',
       'search',

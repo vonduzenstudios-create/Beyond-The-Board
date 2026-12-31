@@ -123,19 +123,22 @@
     },
     {
       "name": "Channel Divinity",
-      "summary": "Divine Spark (1d8 + Wisdom modifier healing or damage) or Turn Undead; 2 uses at levels 2–5, one back on a Short Rest, all on a Long Rest.",
-      "automation": {
-        "status": "unavailable",
-        "needs": [
-          "resources",
-          "rests",
-          "action-economy",
-          "hit-points",
-          "damage",
-          "saving-throws",
-          "conditions"
-        ]
-      },
+      "summary": "Two uses. Recover one on a Short Rest and both on a Long Rest. These uses are shared across your Channel Divinity options.",
+      "grants": [{ "kind": "combat-feature", "feature": "channel-divinity" }],
+      "automation": { "status": "applied" },
+      "level": 2
+    },
+    {
+      "name": "Divine Spark",
+      "summary": "Use a Holy Symbol and a Magic action to heal an ally or deal Radiant or Necrotic damage to a foe within 30 feet.",
+      "automation": { "status": "applied" },
+      "grants": [{ "kind": "combat-feature", "feature": "divine-spark" }],
+      "level": 2
+    },
+    {
+      "name": "Turn Undead",
+      "summary": "This Channel Divinity option still needs a ruling.",
+      "automation": { "status": "unavailable", "needs": ["saving-throws", "conditions"] },
       "level": 2
     },
     {
