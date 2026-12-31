@@ -410,6 +410,12 @@ class Builder {
         for (const instrument of instruments) this.grant(this.tools, instrument, chosen);
         return;
       }
+      case 'metamagic': {
+        const picks = distinctList(value, choice.count);
+        if (!picks || !picks.every((id) => choice.from.includes(id)))
+          this.problems.push(`${key}: choose ${choice.count} different Metamagic options`);
+        return;
+      }
       case 'skill': {
         const picks = distinctList(value, choice.count);
         const allowed: readonly string[] =
@@ -837,13 +843,17 @@ class Builder {
       case 'tool-proficiency':
         this.grant(this.tools, grant.tool, { label, provenance });
         return;
+      case 'draconic-resilience':
       case 'barbarian-unarmored-defense':
         this.contributions.push({
           target: 'armor-class-base',
           base: {
             id: grant.kind,
             base: 10,
-            abilities: ['dexterity', 'constitution'],
+            abilities: [
+              'dexterity',
+              grant.kind === 'draconic-resilience' ? 'charisma' : 'constitution',
+            ],
             requires: { noArmor: true },
             label,
             provenance,

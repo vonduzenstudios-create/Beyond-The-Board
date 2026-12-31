@@ -18,6 +18,8 @@ import orc from '../../../content/species/orc.json';
 import tiefling from '../../../content/species/tiefling.json';
 import fighter from '../../../content/classes/fighter.json';
 import warlock from './warlock.json';
+import sorcerer from './sorcerer.json';
+import draconic from './draconic-sorcery.json';
 import paladin from './paladin.json';
 import devotion from './oath-of-devotion.json';
 import bard from './bard.json';
@@ -1402,18 +1404,36 @@ export function classFiles(): {
 } {
   return {
     spells: spellFiles(),
-    classes: [fighter, rogue, cleric, wizard, barbarian, warlock, ranger, bard, paladin].map(
-      (data) => ({
-        path: `classes/${data.id}.json`,
-        data,
-      }),
-    ),
-    subclasses: [champion, thief, lifeDomain, evoker, berserker, fiend, hunter, lore, devotion].map(
-      (data) => ({
-        path: `subclasses/${data.id}.json`,
-        data,
-      }),
-    ),
+    classes: [
+      fighter,
+      rogue,
+      cleric,
+      wizard,
+      barbarian,
+      warlock,
+      ranger,
+      bard,
+      paladin,
+      sorcerer,
+    ].map((data) => ({
+      path: `classes/${data.id}.json`,
+      data,
+    })),
+    subclasses: [
+      champion,
+      thief,
+      lifeDomain,
+      evoker,
+      berserker,
+      fiend,
+      hunter,
+      lore,
+      devotion,
+      draconic,
+    ].map((data) => ({
+      path: `subclasses/${data.id}.json`,
+      data,
+    })),
     feats: [
       abilityScoreImprovement,
       grappler,
@@ -1579,6 +1599,66 @@ export function paladinData(
           ? {
               'paladin.feat-4': 'ability-score-improvement',
               'paladin.feat-4.increase': { charisma: 2 },
+            }
+          : {}),
+        ...choices,
+      },
+    },
+  });
+}
+
+/** Neutral Sorcerer and Draconic Sorcery. SRD 5.2.1 pp. 64–70. */
+export function sorcererData(
+  level = 5,
+  choices: Record<string, unknown> = {},
+  equipment: Record<string, unknown>[] = [],
+): Record<string, unknown> {
+  return creatureData('hero', {
+    abilities: {
+      strength: 8,
+      dexterity: 14,
+      constitution: 13,
+      intelligence: 12,
+      wisdom: 10,
+      charisma: 15,
+    },
+    character: {
+      classes: [{ class: 'sorcerer', level }],
+      equipment,
+      background: 'soldier',
+      species: 'human',
+      abilityMethod: 'standard-array',
+      choices: {
+        'background.ability-scores': { dexterity: 2, constitution: 1 },
+        'background.tool': 'dice-set',
+        'origin.languages': ['dwarvish', 'giant'],
+        'species.skillful': ['perception'],
+        'species.versatile': 'alert',
+        'sorcerer.skills': ['deception', 'arcana'],
+        'sorcerer.cantrips': [
+          'fire-bolt',
+          'chill-touch',
+          'mage-hand',
+          'ray-of-frost',
+          'prestidigitation',
+        ].slice(0, level >= 4 ? 5 : 4),
+        'sorcerer.prepared': [
+          'detect-magic',
+          'burning-hands',
+          'thunderwave',
+          'shield',
+          'invisibility',
+          'web',
+          'suggestion',
+          'fireball',
+          'dispel-magic',
+        ].slice(0, [2, 4, 6, 7, 9][level - 1]),
+        ...(level >= 2 ? { 'sorcerer.metamagic': ['quickened', 'careful'] } : {}),
+        ...(level >= 3 ? { 'sorcerer.subclass': 'draconic-sorcery' } : {}),
+        ...(level >= 4
+          ? {
+              'sorcerer.feat-4': 'ability-score-improvement',
+              'sorcerer.feat-4.increase': { charisma: 2 },
             }
           : {}),
         ...choices,

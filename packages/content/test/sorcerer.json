@@ -1,0 +1,278 @@
+{
+  "schemaVersion": 1,
+  "provenance": "srd-5.2.1",
+  "featuresThroughLevel": 5,
+  "reference": {
+    "document": "srd-5.2.1",
+    "page": 64
+  },
+  "id": "sorcerer",
+  "name": "Sorcerer",
+  "summary": "Sorcerer build checks through level 5.",
+  "description": "Neutral character progression for SRD 5.2.1 pages 64–67. Counts and choices are tracked separately from active powers.",
+  "choices": [
+    {
+      "id": "skills",
+      "kind": "skill",
+      "count": 2,
+      "from": ["arcana", "deception", "insight", "intimidation", "persuasion", "religion"]
+    },
+    {
+      "id": "metamagic",
+      "kind": "metamagic",
+      "count": 2,
+      "from": [
+        "careful",
+        "distant",
+        "empowered",
+        "extended",
+        "heightened",
+        "quickened",
+        "seeking",
+        "subtle",
+        "transmuted",
+        "twinned"
+      ]
+    },
+    {
+      "id": "subclass",
+      "kind": "subclass"
+    },
+    {
+      "id": "feat-4",
+      "kind": "feat"
+    }
+  ],
+  "features": [
+    {
+      "level": 1,
+      "name": "Skill Proficiencies",
+      "summary": "Choose two Sorcerer skills.",
+      "automation": {
+        "status": "applied"
+      },
+      "uses": ["skills"]
+    },
+    {
+      "level": 1,
+      "name": "Spellcasting",
+      "summary": "Cast Sorcerer spells using Charisma.",
+      "automation": {
+        "status": "applied"
+      },
+      "grants": [
+        {
+          "kind": "spell-feature",
+          "feature": "spellcasting"
+        }
+      ]
+    },
+    {
+      "level": 1,
+      "name": "Innate Sorcery",
+      "summary": "Track uses independently of Sorcery Points. Activation remains pending.",
+      "automation": {
+        "status": "unavailable",
+        "needs": ["spellcasting"]
+      }
+    },
+    {
+      "level": 2,
+      "name": "Font of Magic",
+      "summary": "Track Sorcery Points without converting spell slots.",
+      "automation": {
+        "status": "unavailable",
+        "needs": ["spellcasting"]
+      }
+    },
+    {
+      "level": 2,
+      "name": "Metamagic",
+      "summary": "Choose two options. Applying an option to a spell remains pending.",
+      "automation": {
+        "status": "unavailable",
+        "needs": ["spellcasting"]
+      },
+      "uses": ["metamagic"]
+    },
+    {
+      "level": 3,
+      "name": "Sorcerer Subclass",
+      "summary": "Choose a Sorcerer subclass.",
+      "automation": {
+        "status": "applied"
+      },
+      "uses": ["subclass"]
+    },
+    {
+      "level": 4,
+      "name": "Ability Score Improvement",
+      "summary": "Select a feat for which the character qualifies.",
+      "automation": {
+        "status": "applied"
+      },
+      "uses": ["feat-4"]
+    },
+    {
+      "level": 5,
+      "name": "Sorcerous Restoration",
+      "summary": "Track the limit. Restoring points at the end of a Short Rest remains optional and is unavailable here.",
+      "automation": {
+        "status": "unavailable",
+        "needs": ["spellcasting"]
+      }
+    }
+  ],
+  "resources": [
+    {
+      "id": "innate-sorcery",
+      "name": "Innate Sorcery",
+      "feature": "Innate Sorcery",
+      "reference": {
+        "document": "srd-5.2.1",
+        "page": 66
+      },
+      "uses": [
+        {
+          "level": 1,
+          "value": 2
+        }
+      ],
+      "recovery": {
+        "shortRest": "none",
+        "longRest": "all"
+      }
+    },
+    {
+      "id": "sorcery-points",
+      "name": "Sorcery Points",
+      "feature": "Font of Magic",
+      "reference": {
+        "document": "srd-5.2.1",
+        "page": 66
+      },
+      "uses": [
+        {
+          "level": 2,
+          "value": 2
+        },
+        {
+          "level": 3,
+          "value": 3
+        },
+        {
+          "level": 4,
+          "value": 4
+        },
+        {
+          "level": 5,
+          "value": 5
+        }
+      ],
+      "recovery": {
+        "shortRest": "none",
+        "longRest": "all"
+      }
+    },
+    {
+      "id": "sorcerous-restoration",
+      "name": "Sorcerous Restoration",
+      "feature": "Sorcerous Restoration",
+      "reference": {
+        "document": "srd-5.2.1",
+        "page": 66
+      },
+      "uses": [
+        {
+          "level": 5,
+          "value": 1
+        }
+      ],
+      "recovery": {
+        "shortRest": "none",
+        "longRest": "all"
+      },
+      "amount": {
+        "label": "Sorcery Points recoverable",
+        "byLevel": [
+          {
+            "level": 5,
+            "value": 2
+          }
+        ]
+      }
+    }
+  ],
+  "spellcasting": {
+    "feature": "Spellcasting",
+    "reference": {
+      "document": "srd-5.2.1",
+      "page": 65
+    },
+    "ability": "charisma",
+    "cantrips": [
+      {
+        "level": 1,
+        "value": 4
+      },
+      {
+        "level": 4,
+        "value": 5
+      }
+    ],
+    "prepared": [
+      {
+        "level": 1,
+        "value": 2
+      },
+      {
+        "level": 2,
+        "value": 4
+      },
+      {
+        "level": 3,
+        "value": 6
+      },
+      {
+        "level": 4,
+        "value": 7
+      },
+      {
+        "level": 5,
+        "value": 9
+      }
+    ],
+    "slots": [
+      [
+        {
+          "level": 1,
+          "value": 2
+        },
+        {
+          "level": 2,
+          "value": 3
+        },
+        {
+          "level": 3,
+          "value": 4
+        }
+      ],
+      [
+        {
+          "level": 3,
+          "value": 2
+        },
+        {
+          "level": 4,
+          "value": 3
+        }
+      ],
+      [
+        {
+          "level": 5,
+          "value": 2
+        }
+      ]
+    ]
+  }
+}

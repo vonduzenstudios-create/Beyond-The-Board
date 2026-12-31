@@ -1,0 +1,61 @@
+{
+  "schemaVersion": 1,
+  "provenance": "srd-5.2.1",
+  "featuresThroughLevel": 5,
+  "reference": {
+    "document": "srd-5.2.1",
+    "page": 69
+  },
+  "id": "draconic-sorcery",
+  "name": "Draconic Sorcery",
+  "class": "sorcerer",
+  "summary": "Sorcerer subclass at level 3.",
+  "description": "Neutral test data for Draconic Resilience and preparation grants, SRD 5.2.1 pages 69–70.",
+  "features": [
+    {
+      "level": 3,
+      "name": "Draconic Resilience",
+      "summary": "Add one Hit Point per Sorcerer level and consider the Dexterity and Charisma base when unarmored.",
+      "automation": {
+        "status": "applied"
+      },
+      "grants": [
+        {
+          "kind": "hit-point-maximum",
+          "value": "character-level"
+        },
+        {
+          "kind": "draconic-resilience"
+        }
+      ]
+    },
+    {
+      "level": 3,
+      "name": "Draconic Spells at Level 3",
+      "summary": "Always prepared separately from the normal selection.",
+      "automation": {
+        "status": "applied"
+      },
+      "grants": [
+        {
+          "kind": "always-prepared",
+          "spells": ["alter-self", "chromatic-orb", "command", "dragons-breath"]
+        }
+      ]
+    },
+    {
+      "level": 5,
+      "name": "Draconic Spells at Level 5",
+      "summary": "Always prepared separately from the normal selection.",
+      "automation": {
+        "status": "applied"
+      },
+      "grants": [
+        {
+          "kind": "always-prepared",
+          "spells": ["fear", "fly"]
+        }
+      ]
+    }
+  ]
+}

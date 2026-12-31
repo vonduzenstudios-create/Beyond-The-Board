@@ -131,11 +131,16 @@ do not establish desktop or headset performance.
 
 ## Content in this milestone
 
-The [Barbarian](../packages/content/test/barbarian.json) and
-[Warlock](../packages/content/test/warlock.json) are neutral test builds.
-They exercise selected class rules through level 5 and do not add
-selectable characters. See [rules coverage](RULES_COVERAGE.md) for the
-supported features and remaining work.
+The six remaining demonstration classes have neutral build tests through
+level 5. These cover selected mechanics for the
+[Barbarian](../packages/content/test/barbarian.json),
+[Warlock](../packages/content/test/warlock.json),
+[Ranger](../packages/content/test/ranger.json),
+[Bard](../packages/content/test/bard.json),
+[Paladin](../packages/content/test/paladin.json) and
+[Sorcerer](../packages/content/test/sorcerer.json). Creating their playable
+characters, original art and remaining abilities is separate work.
+See [rules coverage](RULES_COVERAGE.md) for the tested features.
 
 - **The Ratcatcher** is the published desktop playtest. Its campaign choices stay at
   level 3. The street and underground maps share connections while retaining their own

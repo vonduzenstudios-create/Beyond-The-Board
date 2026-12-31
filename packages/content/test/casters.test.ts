@@ -30,6 +30,7 @@ import {
   criminalRogueData,
   originFiles,
   warlockData,
+  sorcererData,
   paladinData,
   bardData,
   rangerData,
@@ -275,6 +276,91 @@ describe('Paladin and Oath of Devotion (#374, SRD 5.2.1 pp. 53–56)', () => {
         spellcasting: { ...paladinDefinition.spellcasting, prepared: [{ level: 1, value: 25 }] },
       }).success,
     ).toBe(false);
+  });
+});
+describe('Sorcerer and Draconic Sorcery (#376, SRD 5.2.1 pp. 64–70)', () => {
+  it.each([
+    [1, [2], 2, 12, 8, 13],
+    [2, [3], 4, 12, 14, 13],
+    [3, [4, 2], 6, 12, 23, 15],
+    [4, [4, 3], 7, 13, 30, 16],
+    [5, [4, 3, 2], 9, 14, 37, 16],
+  ] as const)(
+    'derives spells, resilience and resources at level %i',
+    (level, slots, count, dc, hp, ac) => {
+      const bundle = bundleOf(sorcererData(level));
+      const actor = bundle.creatures.get('hero')!;
+      const build = characterBuild(actor, bundle)!;
+      const limits = characterResourceLimits(actor, bundle)!;
+      expect(build.problems).toEqual([]);
+      expect(build.coverage).toEqual([]);
+      expect(limits.hitPointMaximum).toBe(hp);
+      expect(characterDefenses(actor, bundle)!.armorClass.total).toBe(ac);
+      expect(limits.spellSlots).toEqual(slots);
+      const caster = build.spellcasting.find((s) => s.key === 'sorcerer')!;
+      expect(caster.numbers).toMatchObject({
+        ability: 'charisma',
+        saveDc: { total: dc },
+        attackBonus: { total: dc - 8 },
+      });
+      expect(caster.cantrips).toHaveLength(level >= 4 ? 5 : 4);
+      expect(caster.prepared.filter((s) => !s.alwaysPrepared)).toHaveLength(count);
+      expect(
+        caster.prepared
+          .filter((s) => s.alwaysPrepared)
+          .map((s) => s.spell.id)
+          .sort(),
+      ).toEqual(
+        [
+          ...(level >= 3 ? ['alter-self', 'chromatic-orb', 'command', 'dragons-breath'] : []),
+          ...(level >= 5 ? ['fear', 'fly'] : []),
+        ].sort(),
+      );
+      expect(Object.fromEntries(limits.uses.map((u) => [u.id, u.uses]))).toEqual({
+        'innate-sorcery': 2,
+        ...(level >= 2 ? { 'sorcery-points': level } : {}),
+        ...(level === 5 ? { 'sorcerous-restoration': 1 } : {}),
+      });
+      if (level === 5)
+        expect(build.resources.find((r) => r.resource.id === 'sorcerous-restoration')?.amount).toBe(
+          2,
+        );
+    },
+  );
+  it.each([true, false])(
+    'checks Draconic Resilience against actual armor, equipped %s',
+    (equipped) => {
+      const bundle = bundleOf(sorcererData(5, {}, [{ item: 'chain-mail', equipped }]));
+      const actor = bundle.creatures.get('hero')!;
+      expect(
+        characterDefenses(actor, bundle)!.armorClass.eligible.some(
+          (c) => c.id === 'draconic-resilience',
+        ),
+      ).toBe(!equipped);
+      expect(characterResourceLimits(actor, bundle)!.hitPointMaximum).toBe(37);
+    },
+  );
+  it('checks distinct Metamagic options, spell eligibility and level gates', () => {
+    for (const metamagic of [['twinned'], ['twinned', 'twinned'], ['wrong', 'extended']])
+      expect(problemsOf(sorcererData(2, { 'sorcerer.metamagic': metamagic }))).not.toEqual([]);
+    expect(
+      problemsOf(sorcererData(1, { 'sorcerer.metamagic': ['twinned', 'extended'] })),
+    ).not.toEqual([]);
+    for (const pick of ['alter-self', 'cure-wounds', 'fireball'])
+      expect(
+        problemsOf(
+          sorcererData(3, {
+            'sorcerer.prepared': [
+              'shield',
+              'web',
+              'burning-hands',
+              'detect-magic',
+              'invisibility',
+              pick,
+            ],
+          }),
+        ),
+      ).not.toEqual([]);
   });
 });
 describe('Pact Magic (#341, SRD 5.2.1 pp. 70–76)', () => {

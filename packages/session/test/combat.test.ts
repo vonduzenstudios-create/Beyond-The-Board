@@ -10,6 +10,7 @@ import { ammunitionFor, recoverable } from '../src/ammunition';
 import {
   barbarianData,
   warlockData,
+  sorcererData,
   paladinData,
   bardData,
   rangerData,
@@ -8534,6 +8535,41 @@ describe('casting between fights', () => {
         }),
       );
     expect(actor().expended?.uses).toEqual({ ...spent, 'paladin-channel-divinity': 1 });
+    t.ok(rest(t, 'begin'));
+    const saved = restoreSession(JSON.parse(JSON.stringify(createSaveFile(t.session))), bundle);
+    if (!saved.ok) throw Error(saved.problems.join(', '));
+    const result = t.ok(rest(t, 'finish'));
+    for (const batch of result.batches) saved.session.replay(batch);
+    expect(saved.session.getState()).toEqual(t.state);
+    expect(actor().expended?.uses ?? {}).toEqual({});
+  });
+  it('keeps Sorcerous Restoration optional and clears each Sorcerer pool after a Long Rest (#376)', () => {
+    const bundle = content({ creatures: [sorcererData()] });
+    const t = table(1, bundle);
+    const actor = () => t.state.creatures[id]!;
+    const use = (resourceId: string, expended: number) =>
+      t.player('host', {
+        type: 'CorrectCharacterResource',
+        payload: {
+          characterId: id,
+          resource: { kind: 'uses', resourceId },
+          expended,
+        },
+      });
+    const spent = { 'innate-sorcery': 2, 'sorcery-points': 5 };
+    for (const [key, limit] of Object.entries(spent)) {
+      t.rejected(use(key, limit + 1), 'out-of-bounds');
+      t.ok(use(key, limit));
+    }
+    for (const action of ['begin', 'finish', 'done'] as const)
+      t.ok(
+        t.player('host', {
+          type: 'Recover',
+          payload: { characterId: id, action, seq: t.state.lastSeq },
+        }),
+      );
+    expect(actor().expended?.uses).toEqual(spent);
+    t.ok(use('sorcerous-restoration', 1));
     t.ok(rest(t, 'begin'));
     const saved = restoreSession(JSON.parse(JSON.stringify(createSaveFile(t.session))), bundle);
     if (!saved.ok) throw Error(saved.problems.join(', '));
