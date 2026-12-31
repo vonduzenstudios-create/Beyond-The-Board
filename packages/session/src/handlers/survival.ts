@@ -1,7 +1,7 @@
 import { attackRequest, resolveRoll, skillModifiers } from '@btb/rules';
 import { clearPath } from '../combat';
 import { activity, effectOn, guidedCheck, statsOf, virtualDice } from '../combat-tools';
-import { creatureFootprint, distanceFeet, isCreatureVisibleToParty } from '../knowledge';
+import { isCreatureVisibleToParty } from '../knowledge';
 import { recoveryHours, rollDeathSave, survivalEvent, survivalOf } from '../survival';
 import { isConscious } from '../vitality';
 import type { CreatureRecord, SessionState } from '../state';
@@ -38,10 +38,7 @@ export function canStabilize(
       ))
   )
     return false;
-  return (
-    distanceFeet(creatureFootprint(world, actor), creatureFootprint(world, target)) <= 5 &&
-    clearPath(world, state, actor, target)
-  );
+  return clearPath(world, state, actor, target, 'effect', 5);
 }
 
 export const survivalAction: CommandDefinition<'SurvivalAction'> = {

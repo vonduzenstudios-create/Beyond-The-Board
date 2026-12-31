@@ -502,22 +502,24 @@ function actionOrder(
         slot: i + 1,
         feet,
         problem:
-          via && !spell?.familiarTargets?.includes(target.entityId)
-            ? 'Your familiar cannot touch that target.'
-            : feet !== undefined &&
-                feet > range &&
-                !spell?.familiarTargets?.includes(target.entityId)
-              ? label + ' reaches ' + range + ' ft. Target is ' + feet + ' ft away.'
-              : spell?.targets && !spell.targets.includes(target.entityId)
-                ? spell.cures
-                  ? 'No condition to cure on that target.'
-                  : 'Out of range or blocked.'
-                : spell?.cures &&
-                    (cure
-                      ? !spell.cures[target.entityId]?.includes(cure)
-                      : spell.cures[target.entityId]?.length !== 1)
-                  ? 'Choose one condition to cure in the Spellbook.'
-                  : undefined,
+          !spell && turn.blockedAdjacentTargets?.includes(target.entityId)
+            ? 'No clear path within reach.'
+            : via && !spell?.familiarTargets?.includes(target.entityId)
+              ? 'Your familiar cannot touch that target.'
+              : feet !== undefined &&
+                  feet > range &&
+                  !spell?.familiarTargets?.includes(target.entityId)
+                ? label + ' reaches ' + range + ' ft. Target is ' + feet + ' ft away.'
+                : spell?.targets && !spell.targets.includes(target.entityId)
+                  ? spell.cures
+                    ? 'No condition to cure on that target.'
+                    : 'Out of range or blocked.'
+                  : spell?.cures &&
+                      (cure
+                        ? !spell.cures[target.entityId]?.includes(cure)
+                        : spell.cures[target.entityId]?.length !== 1)
+                    ? 'Choose one condition to cure in the Spellbook.'
+                    : undefined,
         command: spell
           ? castCommand(turn, spell, level, target.entityId, {
               ...(via ? { viaFamiliar: true } : {}),

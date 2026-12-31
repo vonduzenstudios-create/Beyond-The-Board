@@ -353,6 +353,24 @@ it('keeps initiative visible but waits for a ruling to finish before allowing St
   expect(sent).toMatchObject([{ type: 'CombatAction', payload: { turnId: 45, action: 'aim' } }]);
 });
 
+it('shows a blocked close target on Help and unarmed actions and stops typed orders', async () => {
+  const sent = await mountFight((f) => {
+    f.turn!.hasAttackAlly = true;
+    f.turn!.blockedAdjacentTargets = ['c1'];
+  });
+  const help = [...root.querySelectorAll('button')].find(
+    (b) => b.textContent === 'Wolf · 2 · Blocked',
+  );
+  expect(help?.disabled).toBe(true);
+  const punch = [...root.querySelectorAll('button')].find((b) => b.textContent === 'Punch');
+  expect(punch?.closest('fieldset')?.disabled).toBe(true);
+  for (const command of ['I grapple the wolf 2', 'I distract the wolf 2']) {
+    await draft(command);
+    expect(root.textContent).toContain('No clear path within reach.');
+  }
+  expect(sent).toEqual([]);
+});
+
 it('routes aiming, unarmed actions and commands by name without guessing a target', async () => {
   const sent = await mountFight((f) => {
     f.spells!.push({

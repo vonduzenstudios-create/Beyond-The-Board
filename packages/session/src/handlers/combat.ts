@@ -268,8 +268,8 @@ export const combatAction: CommandDefinition<'CombatAction'> = {
         'unreachable',
         'Range is ' + range + ' ft. That target is ' + feet + ' ft away.',
       );
-    if (!clearPath(world, state, actor, target))
-      return reject('unreachable', 'A wall blocks the target.');
+    if (!clearPath(world, state, actor, target, 'effect', range))
+      return reject('unreachable', 'No clear path within reach.');
     if (action === 'help') {
       if (!hasAttackAlly(world, state, characterId))
         return reject('not-now', 'Help needs an ally who can attack.');

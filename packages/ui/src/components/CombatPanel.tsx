@@ -457,12 +457,16 @@ export function CombatPanel({
                         r.status === 'fighting' && (
                           <fieldset
                             key={r.creatureId}
-                            disabled={(r.feet ?? 0) > 5}
+                            disabled={
+                              (r.feet ?? 0) > 5 ||
+                              turn.blockedAdjacentTargets?.includes(r.creatureId)
+                            }
                             class="play__chips"
                           >
                             <legend>
                               {r.name} · {i + 1}{' '}
                               {r.feet !== undefined ? ' · ' + r.feet + ' ft' : ''}
+                              {turn.blockedAdjacentTargets?.includes(r.creatureId) && ' · Blocked'}
                             </legend>
                             <button
                               type="button"
@@ -519,10 +523,14 @@ export function CombatPanel({
                               type="button"
                               class="chip"
                               key={r.creatureId}
-                              disabled={(r.feet ?? 0) > 5}
+                              disabled={
+                                (r.feet ?? 0) > 5 ||
+                                turn.blockedAdjacentTargets?.includes(r.creatureId)
+                              }
                               onClick={() => tactic('help', false, r.creatureId)}
                             >
                               {r.name} · {i + 1}
+                              {turn.blockedAdjacentTargets?.includes(r.creatureId) && ' · Blocked'}
                             </button>
                           ),
                       )}

@@ -304,6 +304,161 @@ function table(seed = 1, bundle = CONTENT): Table {
   });
 }
 
+describe('one clear path within range (#272)', () => {
+  // Caster at (1,2). Only (2,3) of the four large target squares is adjacent.
+  // Closing (1,3) blocks that diagonal but leaves a longer line east to (3,3).
+  function corner(blocked: boolean, foe = false) {
+    const caster = {
+      ...wizard,
+      id: 'hero',
+      character: { ...wizard.character, equipment: [{ item: 'club' }] },
+    };
+    const ally = { ...HERO, id: 'fighter', size: foe ? 'medium' : 'large' };
+    const places = [
+      { entityId: 'hero-1', templateId: 'hero', locationId: 'pit', cell: [1, 2], faction: 'party' },
+      {
+        entityId: 'hero-2',
+        templateId: 'fighter',
+        locationId: 'pit',
+        cell: foe ? [1, 1] : [2, 3],
+        faction: 'party',
+      },
+      {
+        entityId: 'rat-1',
+        templateId: 'rat',
+        locationId: 'pit',
+        cell: foe ? [2, 3] : [5, 1],
+        faction: 'hostile',
+        npc: { attitude: 'hostile', description: 'A foe.', gmNotes: 'Hungry.' },
+      },
+      {
+        entityId: 'rat-2',
+        templateId: 'rat',
+        locationId: 'pit',
+        cell: [6, 3],
+        faction: 'hostile',
+        npc: { attitude: 'hostile', description: 'A foe.', gmNotes: 'Hungry.' },
+      },
+    ];
+    const adventure = arena({
+      placements: places,
+      encounters: [
+        {
+          id: 'rats',
+          name: 'Rats',
+          locationId: 'pit',
+          foes: ['rat-1', 'rat-2'],
+          provenance: 'homebrew',
+        },
+      ],
+      locations: [
+        {
+          id: 'pit',
+          name: 'Pit',
+          map: {
+            layout: [
+              '##########',
+              '#AAAAAAAA#',
+              '#AAAAAAAA#',
+              blocked ? '##AAAAAAA#' : '#AAAAAAAA#',
+              '#AAAAAAAA#',
+              '##########',
+            ],
+            regions: { A: { id: 'floor', name: 'Floor' } },
+          },
+        },
+      ],
+    });
+    const t = table(
+      1,
+      content({ adventure, creatures: [caster, ally], rat: foe ? { ...RAT, size: 'large' } : RAT }),
+    );
+    startFight(t);
+    return t;
+  }
+  it.each([true, false])(
+    'checks the same squares in the Touch preview and command, wall=%s',
+    (blocked) => {
+      const t = corner(blocked);
+      const caster = t.state.creatures['hero-1']!,
+        ally = t.state.creatures['hero-2']!;
+      expect(clearPath(t.session.world, t.state, caster, ally)).toBe(true);
+      const view = t.session.projectFor('host').encounter!;
+      const spell = view.spells!.find((s) => s.id === 'mage-armor')!;
+      expect(spell.targets?.includes('hero-2')).toBe(!blocked);
+      const before = JSON.parse(JSON.stringify(t.state)) as SessionState;
+      const result = t.player('host', {
+        type: 'CombatAction',
+        payload: {
+          characterId: 'hero-1',
+          turnId: t.state.encounter!.turn!.turnId,
+          action: 'cast',
+          spellId: spell.id,
+          level: 1,
+          targetId: 'hero-2',
+          source: spell.source,
+        },
+      });
+      if (blocked) {
+        t.rejected(result, 'unknown-target');
+        expect(t.state).toEqual(before);
+      } else {
+        t.ok(result);
+        expect(t.state.creatures['hero-2']!.mageArmor).toBe(true);
+      }
+    },
+  );
+  it.each([true, false])(
+    'offers first aid only across an accessible corner, wall=%s',
+    (blocked) => {
+      const t = corner(blocked);
+      t.ok(
+        t.player('guest', {
+          type: 'CorrectCharacterResource',
+          payload: { characterId: 'hero-2', resource: { kind: 'hit-points' }, expended: 12 },
+        }),
+      );
+      const view = t.session.projectFor('host');
+      const patient = view.creatures.find((c) => c.entityId === 'hero-2')!;
+      expect(patient.survival?.status).toBe('dying');
+      expect(patient.rescuers).toEqual(blocked ? undefined : ['hero-1']);
+      const before = JSON.parse(JSON.stringify(t.state)) as SessionState;
+      const result = t.player('host', {
+        type: 'SurvivalAction',
+        payload: { action: 'stabilize', seq: view.seq, characterId: 'hero-1', targetId: 'hero-2' },
+      });
+      if (blocked) {
+        t.rejected(result, 'not-now');
+        expect(t.state).toEqual(before);
+      } else t.ok(result);
+    },
+  );
+  it.each([true, false])(
+    'checks close Help from the same side of the corner, wall=%s',
+    (blocked) => {
+      const t = corner(blocked, true);
+      expect(t.session.projectFor('host').encounter!.turn!.blockedAdjacentTargets).toEqual(
+        blocked ? ['rat-1'] : undefined,
+      );
+      expect(t.session.projectFor('guest').encounter!.turn!.blockedAdjacentTargets).toBeUndefined();
+      const before = JSON.parse(JSON.stringify(t.state)) as SessionState;
+      const result = t.player('host', {
+        type: 'CombatAction',
+        payload: {
+          characterId: 'hero-1',
+          turnId: t.state.encounter!.turn!.turnId,
+          action: 'help',
+          targetId: 'rat-1',
+        },
+      });
+      if (blocked) {
+        t.rejected(result, 'unreachable');
+        expect(t.state).toEqual(before);
+      } else t.ok(result);
+    },
+  );
+});
+
 describe('equipment between encounters', () => {
   const owner = (t: Table, id = 'hero-2') =>
     t.session.projectFor(PLAYER_OF[id]!).creatures.find((c) => c.entityId === id)!;
