@@ -60,9 +60,7 @@ export function itemLabel(world: SessionWorld, item: ItemRef): string {
  * The party's witnessed handovers (party knowledge), oldest first. What the party saw is safe to
  * narrate; what an NPC holds unseen is not.
  */
-export function witnessedHandovers(
-  state: SessionState,
-): readonly {
+export function witnessedHandovers(state: SessionState): readonly {
   readonly item: AdventureItemRef;
   readonly from: string | null;
   readonly to: string;

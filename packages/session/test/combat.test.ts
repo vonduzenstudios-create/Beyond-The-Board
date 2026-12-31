@@ -1,7 +1,7 @@
 import { loadContent, characterLoad, type ContentBundle } from '@btb/content';
 import { equippedTemplate } from '../src/gear';
 import { classFiles, creatureData, originFiles, rawContent } from '@btb/content/testing';
-import { PlayerViewSchema, type RollInput } from '@btb/protocol';
+import { CommandSchema, PlayerViewSchema, type RollInput } from '@btb/protocol';
 import { describe, expect, it } from 'vitest';
 import {
   checkInvariants,
@@ -400,6 +400,51 @@ describe('equipment between encounters', () => {
       ),
     ).toContain('Equipment differs from the character’s original items.');
     expect(owner(t).gear?.map((g) => g.equipped)).toEqual([true, false, false]);
+  });
+  it('keeps Mage Armor for a shield but ends it for worn armor, even after stowing and restoring', () => {
+    const caster = {
+      ...wizard,
+      id: 'hero',
+      character: {
+        ...wizard.character,
+        equipment: [{ item: 'shield' }, { item: 'chain-mail' }, { item: 'club' }],
+      },
+    };
+    const bundle = content({ creatures: [caster] });
+    const t = table(1, bundle);
+    const id = 'hero-1';
+    const saved = JSON.parse(JSON.stringify(createSaveFile(t.session))) as {
+      state: { creatures: Record<string, { mageArmor?: boolean }> };
+    };
+    saved.state.creatures[id]!.mageArmor = true;
+    const loaded = restoreSession(saved, bundle);
+    if (!loaded.ok) throw Error(loaded.problems.join(', '));
+    const { session } = loaded;
+    const change = (item: string, equipped: boolean) => {
+      const instanceId = owner(t, id).gear!.find((g) => g.item === item)!.instanceId;
+      const command = equip(t, instanceId, equipped, id);
+      const seq = session.getState().lastSeq;
+      t.ok(
+        session.submit(
+          playerIssuer('host'),
+          CommandSchema.parse({
+            ...command,
+            id: 'equip-' + seq,
+            payload: { ...command.payload, seq },
+          }),
+          t.now,
+        ),
+      );
+    };
+    change('shield', true);
+    expect(session.getState().creatures[id]?.mageArmor).toBe(true);
+    change('chain-mail', true);
+    expect(session.getState().creatures[id]?.mageArmor).toBeFalsy();
+    change('chain-mail', false);
+    expect(session.getState().creatures[id]?.mageArmor).toBeFalsy();
+    const restored = restoreSession(JSON.parse(JSON.stringify(createSaveFile(session))), bundle);
+    if (!restored.ok) throw Error(restored.problems.join(', '));
+    expect(restored.session.getState().creatures[id]!.mageArmor).toBeFalsy();
   });
   it('updates speed and spell access when an untrained caster puts on heavy armor', () => {
     const caster = {
