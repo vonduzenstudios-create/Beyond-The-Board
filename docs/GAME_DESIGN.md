@@ -1,7 +1,7 @@
 # Game design
 
 [PROJECT_VISION.md](../PROJECT_VISION.md) defines the product. Appendix A takes precedence.
-This summary describes the desktop build as of 2026-12-30. See the [roadmap](ROADMAP.md)
+This summary describes the desktop build. See the [roadmap](ROADMAP.md)
 for milestones and [rules coverage](RULES_COVERAGE.md) for individual mechanics.
 
 ## The pitch
@@ -32,6 +32,28 @@ Choose a character, sit down with Aldric and explore. Describe an action or use 
 The session resolves routine mechanics directly. A ruling can lead to clarification, an
 outcome or a committed check. After any roll, the session validates the consequences
 before narration. The updated world determines the party's next choices.
+
+## Moving and fighting
+
+Use **F** to switch between the table and first person. The compass shows
+the direction you face and, on your combat turn, your remaining movement.
+A typical combat step costs 5 feet, or 10 feet to enter difficult terrain.
+Crawling or dragging can change the price. Normal exploration has no
+movement budget.
+
+Choose a weapon in initiative or Spellbook before picking a target. When
+available, Slow, Graze and the two-handed grip of a Versatile weapon are
+choices for the next attack. A worn shield occupies a hand. Stow it in
+Gear between fights to free that hand. A level 5 Fighter can make a second
+attack and use Tactical Shift with Second Wind. A level 5 Rogue can opt
+into Uncanny Dodge. A Life Domain Cleric chooses between individual healing
+or damage with Divine Spark and dividing healing with Preserve Life. Both
+use Channel Divinity.
+
+The [combat tests](../packages/session/test/combat.test.ts) cover costs,
+pending rolls and restored saves. The [controls tests](../packages/ui/test/combat-controls.test.ts)
+cover selections and commands. The [walking tests](../apps/client/test/walk-mode.test.ts)
+exercise direction, input and movement feedback.
 
 ## Campaign controls
 
@@ -87,6 +109,12 @@ do not establish desktop or headset performance.
 | VR           | Historical seated emulator path                                                                                                                             | Deferred. No headset performance claims.                                               |
 
 ## Content in this milestone
+
+The [Barbarian](../packages/content/test/barbarian.json) and
+[Warlock](../packages/content/test/warlock.json) are neutral test builds.
+They exercise selected class rules through level 5 and do not add
+selectable characters. See [rules coverage](RULES_COVERAGE.md) for the
+supported features and remaining work.
 
 - **The Ratcatcher** is the published desktop playtest. Its campaign choices stay at
   level 3. The street and underground maps share connections while retaining their own
