@@ -2067,7 +2067,8 @@ interface AttackPlan {
 }
 
 /** Prefer melee in reach, then a clear normal-range shot. Preserve the authored
- * weapon order on ties and use a stable target order, never hidden HP or AC. */
+ * weapon order on ties. For equally close shots with the same weapon, use
+ * visible cover before stable target order, never hidden HP or AC. */
 function planAttack(
   world: SessionWorld,
   state: SessionState,
@@ -2082,6 +2083,7 @@ function planAttack(
     .map((target) => ({ target, cells: cellsOf(world, target) }))
     .sort((a, b) => a.target.entityId.localeCompare(b.target.entityId));
   let immediate: AttackPlan | undefined;
+  const covered = rangedCover(world, state, mover, map);
   let rank = Infinity,
     bestDistance = Infinity;
   for (const attack of attacks) {
@@ -2090,7 +2092,14 @@ function planAttack(
       const feet = openDistance(map, here, cells, limit);
       if (!Number.isFinite(feet)) continue;
       const tier = attack.type === 'melee' ? 0 : feet <= attack.range!.normal ? 1 : 2;
-      if (tier < rank || (tier === rank && feet < bestDistance)) {
+      const clearerShot =
+        tier === rank &&
+        feet === bestDistance &&
+        attack.type === 'ranged' &&
+        immediate?.attack === attack &&
+        covered(immediate.target, attack) &&
+        !covered(target, attack);
+      if (tier < rank || (tier === rank && feet < bestDistance) || clearerShot) {
         rank = tier;
         bestDistance = feet;
         immediate = { attack, target, path: { cells: [], costFeet: 0 } };
