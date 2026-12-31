@@ -162,6 +162,8 @@ export function isBloodied(hitPointsLost: number, maximum: number): boolean {
 /** A creature's attack as combat reads it, from a weapon (C3c) or a stat block. */
 export interface CombatAttack {
   readonly nick?: boolean;
+  /** SRD 5.2.1 p. 88. Retain the ability modifier for the Light attack. */
+  readonly twoWeaponFighting?: boolean;
   readonly vex?: boolean;
   /** SRD 5.2.1 p. 90. A hit hinders the target's next attack even at zero damage. */
   readonly sap?: boolean;

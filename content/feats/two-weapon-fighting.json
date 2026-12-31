@@ -16,10 +16,8 @@
     {
       "name": "Two-Weapon Fighting",
       "summary": "Add your ability modifier to the damage of the extra attack from a Light weapon.",
-      "automation": {
-        "status": "unavailable",
-        "needs": ["attacks", "damage", "action-economy"]
-      }
+      "automation": { "status": "applied" },
+      "grants": [{ "kind": "combat-feature", "feature": "two-weapon-fighting" }]
     }
   ]
 }

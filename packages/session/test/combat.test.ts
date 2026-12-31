@@ -41,7 +41,14 @@ import { waveAreas } from '../src/combat-choices';
 import { combatAction } from '../src/handlers/combat';
 import { companionFor } from '../src/handlers/familiar';
 import { playerIssuer } from '../src';
-import { attackEdges, findAttack, continueCombat, reachProblem, rangedCover } from '../src/combat';
+import {
+  attackEdges,
+  findAttack,
+  continueCombat,
+  reachProblem,
+  rangedCover,
+  weaponDamageModifiers,
+} from '../src/combat';
 import { currentMap } from '../src/knowledge';
 import chainMail from '../../../content/items/chain-mail.json';
 import championData from '../../../content/subclasses/champion.json';
@@ -6566,6 +6573,110 @@ it.each([true, false])(
     t.rejected(attack(true), 'not-now');
   },
 );
+describe('Two-Weapon Fighting (#337)', () => {
+  it.each([
+    [false, false, 16],
+    [true, false, 16],
+    [false, true, 16],
+    [true, true, 20],
+  ] as const)(
+    'keeps the correct ability once (style %s, Nick %s, d20 %s)',
+    (style, nick, natural) => {
+      const base = (FIGHTER as { character: { choices: object } }).character;
+      const hero = {
+        ...FIGHTER,
+        id: 'hero',
+        character: {
+          ...base,
+          equipment: [{ item: 'shortsword' }, { item: 'dagger' }],
+          choices: {
+            ...base.choices,
+            'fighter.fighting-style': style ? 'two-weapon-fighting' : 'defense',
+            'fighter.weapon-mastery': ['shortsword', nick ? 'dagger' : 'longsword', 'club'],
+          },
+        },
+      };
+      const bundle = content({ creatures: [hero] });
+      const t = table(1, bundle);
+      startFight(t);
+      const turn = { characterId: 'hero-1', turnId: t.state.encounter!.turn!.turnId };
+      t.ok(
+        t.player('host', {
+          type: 'MoveCharacter',
+          payload: { ...turn, destination: { col: 3, row: 2 } },
+        }),
+      );
+      const attack = (bonusAttack: boolean) =>
+        t.player('host', {
+          type: 'CombatAttack',
+          payload: {
+            ...turn,
+            attackId: bonusAttack ? 'dagger' : 'shortsword',
+            bonusAttack,
+            targetId: 'rat-1',
+          },
+        });
+      const option = () =>
+        PlayerViewSchema.parse(t.session.projectFor('host')).encounter!.attacks.find(
+          (a) => a.attackId === 'dagger',
+        )!;
+      expect(option().damage).toBe('1d4 + 3 piercing');
+      t.ok(attack(false));
+      rollPending(t, d20(1));
+      expect(option()).toMatchObject({
+        offhand: true,
+        nick,
+        damage: style ? '1d4 + 3 piercing' : '1d4 piercing',
+      });
+      t.ok(attack(true));
+      rollPending(t, d20(natural));
+      expect(!!t.state.encounter?.turn?.bonusUsed).toBe(!nick);
+      const before = t.state;
+      const count = natural === 20 ? 2 : 1;
+      expect(before.encounter?.roll?.request.terms).toMatchObject([{ count, sides: 4 }]);
+      expect(before.encounter?.roll?.request.modifiers.map((m) => m.value)).toEqual(
+        style ? [3] : [],
+      );
+      const restored = restoreSession(
+        JSON.parse(JSON.stringify(createSaveFile(t.session))),
+        bundle,
+      );
+      expect(restored.ok && restored.session.getState()).toEqual(before);
+      rollPending(t, {
+        method: 'manual',
+        dice: Array.from({ length: count }, () => ({ sides: 4 as const, value: 1 })),
+      });
+      const events = t.session
+        .getEventLog()
+        .filter(({ event }) => event.seq > before.lastSeq)
+        .map(({ event }) => event);
+      expect(events.find((e) => e.type === 'DamageDealt')?.payload.amount).toBe(
+        count + (style ? 3 : 0),
+      );
+      expect(events.reduce(applyEvent, before)).toEqual(t.state);
+      t.rejected(attack(true), 'not-now');
+    },
+  );
+
+  it.each([true, false])('keeps a negative Light modifier exactly once (style %s)', (style) => {
+    const t = table();
+    const weapon = findAttack(t.session.world, t.state.creatures['hero-2']!, 'longsword')!;
+    const modifier = [{ value: -1, label: 'Strength', provenance: 'srd-5.2.1' as const }];
+    const light = {
+      ...weapon,
+      light: true,
+      twoWeaponFighting: style,
+      damage: {
+        kind: 'dice' as const,
+        dice: { count: 1, die: 4 as const },
+        type: 'piercing' as const,
+        modifier,
+      },
+    };
+    expect(weaponDamageModifiers(light, true)).toEqual(modifier);
+  });
+});
+
 it('spends Second Wind and Action Surge once and limits healing to the missing HP', () => {
   const hero = {
     ...FIGHTER,
