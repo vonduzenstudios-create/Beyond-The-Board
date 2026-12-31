@@ -1,0 +1,42 @@
+{
+  "schemaVersion": 1,
+  "provenance": "srd-5.2.1",
+  "featuresThroughLevel": 5,
+  "reference": {
+    "document": "srd-5.2.1",
+    "page": 35
+  },
+  "id": "college-of-lore",
+  "name": "College of Lore",
+  "class": "bard",
+  "summary": "Bard subclass at level 3.",
+  "description": "Neutral test choice based on SRD 5.2.1 page 35. Cutting Words remains unavailable.",
+  "features": [
+    {
+      "level": 3,
+      "name": "Bonus Proficiencies",
+      "summary": "Choose three additional skills.",
+      "automation": {
+        "status": "applied"
+      },
+      "uses": ["skills"]
+    },
+    {
+      "level": 3,
+      "name": "Cutting Words",
+      "summary": "The Reaction to reduce a roll remains pending.",
+      "automation": {
+        "status": "unavailable",
+        "needs": ["combat"]
+      }
+    }
+  ],
+  "choices": [
+    {
+      "id": "skills",
+      "kind": "skill",
+      "count": 3,
+      "from": "any"
+    }
+  ]
+}

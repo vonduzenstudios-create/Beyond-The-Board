@@ -302,6 +302,18 @@ Casting Hunter’s Mark, the Hunter’s subclass effects, changing preparation
 and Druidic Warrior remain unavailable. The test definitions add no roster
 entry. See [SRD 5.2.1 pp. 57–61 and 141](https://media.dndbeyond.com/compendium-images/srd/5.2/SRD_CC_v5.2.1.pdf#page=57).
 
+## Bard and College of Lore build checks (#371)
+
+The [neutral Bard](../packages/content/test/bard.json) and [College of Lore](../packages/content/test/lore.json)
+exercise choices and spells through level five. Instrument training uses three
+different instruments. Inspiration uses the final Charisma modifier with a
+minimum of one use. The die grows from d6 to d8 at level five, when a completed
+Short Rest also restores the pool. Long Rests restore it at all tested levels.
+
+[SRD 5.2.1 pp. 31–35](https://media.dndbeyond.com/compendium-images/srd/5.2/SRD_CC_v5.2.1.pdf#page=31).
+No new roster entry. Granting Inspiration, exchanging slots, applying Jack of
+All Trades and using Cutting Words remain separate work.
+
 ## Barbarian build mechanics (#283)
 
 [SRD 5.2.1](https://media.dndbeyond.com/compendium-images/srd/5.2/SRD_CC_v5.2.1.pdf#page=28)

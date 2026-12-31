@@ -397,6 +397,19 @@ class Builder {
         }
         return;
       }
+      case 'instrument': {
+        const picks = distinctList(value, choice.count);
+        const variants = TOOL_VARIANTS['musical-instrument'];
+        const instruments = picks
+          ?.map((pick) => variants.find((option) => option === pick))
+          .filter((instrument) => instrument !== undefined);
+        if (instruments?.length !== choice.count) {
+          this.problems.push(`${key}: choose ${choice.count} different musical instruments`);
+          return;
+        }
+        for (const instrument of instruments) this.grant(this.tools, instrument, chosen);
+        return;
+      }
       case 'skill': {
         const picks = distinctList(value, choice.count);
         const allowed: readonly string[] =
@@ -1144,7 +1157,13 @@ export function characterBuild(
     spellFeatures: builder.spellFeatures,
     weaponMasteries: builder.weaponMasteries,
     features: builder.features,
-    resources: builder.resources,
+    // A level-four feat can change the modifier regardless of which class granted it.
+    resources: builder.resources.map((entry) => {
+      const ability = entry.resource.usesAbility;
+      return ability
+        ? { ...entry, uses: Math.max(entry.uses, abilityModifier(abilities.scores[ability])) }
+        : entry;
+    }),
     coverage: builder.coverage,
     feats: builder.feats,
     contributions: builder.contributions,
@@ -1309,8 +1328,12 @@ function takeClass(builder: Builder, id: string, level: number): void {
     const uses = valueAtLevel(resource.uses, level);
     if (uses === undefined) continue;
     const amount = resource.amount ? valueAtLevel(resource.amount.byLevel, level) : undefined;
+    const fullRecovery =
+      resource.shortRestAllFrom !== undefined && level >= resource.shortRestAllFrom;
     builder.resources.push({
-      resource,
+      resource: fullRecovery
+        ? { ...resource, recovery: { ...resource.recovery, shortRest: 'all' } }
+        : resource,
       source: definition.name,
       provenance: definition.provenance,
       uses,

@@ -10,6 +10,7 @@ import { ammunitionFor, recoverable } from '../src/ammunition';
 import {
   barbarianData,
   warlockData,
+  bardData,
   rangerData,
   classFiles,
   creatureData,
@@ -8358,6 +8359,48 @@ describe('casting between fights', () => {
     expect(actor().expended?.uses['favored-enemy']).toBeUndefined();
     expect(actor().expended?.spellSlots['2']).toBeUndefined();
   });
+  it.each([4, 5])(
+    'restores Inspiration at level %i without converting spell slots (#371)',
+    (level) => {
+      const t = table(1, content({ creatures: [bardData(level)] }));
+      const usage = () => t.state.creatures[id]!.expended;
+      const limit = (expended: number) =>
+        t.player('host', {
+          type: 'CorrectCharacterResource',
+          payload: {
+            characterId: id,
+            resource: { kind: 'uses', resourceId: 'bardic-inspiration' },
+            expended,
+          },
+        });
+      t.rejected(limit(4), 'out-of-bounds');
+      t.ok(limit(3));
+      t.ok(
+        t.player('host', {
+          type: 'CorrectCharacterResource',
+          payload: { characterId: id, resource: { kind: 'spell-slot', level: 1 }, expended: 1 },
+        }),
+      );
+      const recover = (action: 'begin' | 'finish' | 'done') =>
+        t.ok(
+          t.player('host', {
+            type: 'Recover',
+            payload: { characterId: id, action, seq: t.state.lastSeq },
+          }),
+        );
+      recover('begin');
+      expect(usage()?.uses['bardic-inspiration']).toBe(3);
+      recover('finish');
+      recover('done');
+      expect(usage()?.uses['bardic-inspiration']).toBe(level === 5 ? undefined : 3);
+      expect(usage()?.spellSlots['1']).toBe(1);
+      if (level === 5) t.ok(limit(2));
+      t.ok(rest(t, 'begin'));
+      t.ok(rest(t, 'finish'));
+      expect(usage()?.uses['bardic-inspiration']).toBeUndefined();
+      expect(usage()?.spellSlots['1']).toBeUndefined();
+    },
+  );
   it('recovers Pact Magic only upon finishing the rest, without restoring Magical Cunning (#341)', () => {
     const bundle = content({ creatures: [warlockData()] });
     const t = table(1, bundle);

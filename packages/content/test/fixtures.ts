@@ -18,6 +18,8 @@ import orc from '../../../content/species/orc.json';
 import tiefling from '../../../content/species/tiefling.json';
 import fighter from '../../../content/classes/fighter.json';
 import warlock from './warlock.json';
+import bard from './bard.json';
+import lore from './lore.json';
 import ranger from './ranger.json';
 import hunter from './hunter.json';
 import fiend from './fiend.json';
@@ -1398,14 +1400,16 @@ export function classFiles(): {
 } {
   return {
     spells: spellFiles(),
-    classes: [fighter, rogue, cleric, wizard, barbarian, warlock, ranger].map((data) => ({
+    classes: [fighter, rogue, cleric, wizard, barbarian, warlock, ranger, bard].map((data) => ({
       path: `classes/${data.id}.json`,
       data,
     })),
-    subclasses: [champion, thief, lifeDomain, evoker, berserker, fiend, hunter].map((data) => ({
-      path: `subclasses/${data.id}.json`,
-      data,
-    })),
+    subclasses: [champion, thief, lifeDomain, evoker, berserker, fiend, hunter, lore].map(
+      (data) => ({
+        path: `subclasses/${data.id}.json`,
+        data,
+      }),
+    ),
     feats: [
       abilityScoreImprovement,
       grappler,
@@ -1464,6 +1468,64 @@ export function rangerData(
           ? {
               'ranger.feat-4': 'ability-score-improvement',
               'ranger.feat-4.increase': { wisdom: 2 },
+            }
+          : {}),
+        ...choices,
+      },
+    },
+  });
+}
+
+/** Neutral Bard and College of Lore. SRD 5.2.1 pp. 31–35. */
+export function bardData(
+  level = 5,
+  choices: Record<string, unknown> = {},
+): Record<string, unknown> {
+  return creatureData('hero', {
+    abilities: {
+      strength: 8,
+      dexterity: 14,
+      constitution: 13,
+      intelligence: 12,
+      wisdom: 10,
+      charisma: 15,
+    },
+    character: {
+      classes: [{ class: 'bard', level }],
+      background: 'soldier',
+      species: 'human',
+      abilityMethod: 'standard-array',
+      choices: {
+        'background.ability-scores': { dexterity: 2, constitution: 1 },
+        'background.tool': 'dice-set',
+        'origin.languages': ['dwarvish', 'giant'],
+        'species.skillful': ['perception'],
+        'species.versatile': 'alert',
+        'bard.skills': ['history', 'arcana', 'performance'],
+        'bard.instruments': ['flute', 'drum', 'viol'],
+        ...(level >= 2 ? { 'bard.expertise': ['history', 'performance'] } : {}),
+        'bard.cantrips': ['light', 'mage-hand', 'prestidigitation'].slice(0, level >= 4 ? 3 : 2),
+        'bard.prepared': [
+          'detect-magic',
+          'charm-person',
+          'bane',
+          'cure-wounds',
+          'healing-word',
+          'invisibility',
+          'hold-person',
+          'dispel-magic',
+          'mass-healing-word',
+        ].slice(0, level === 5 ? 9 : level + 3),
+        ...(level >= 3
+          ? {
+              'bard.subclass': 'college-of-lore',
+              'bard.subclass.skills': ['insight', 'persuasion', 'deception'],
+            }
+          : {}),
+        ...(level >= 4
+          ? {
+              'bard.feat-4': 'ability-score-improvement',
+              'bard.feat-4.increase': { charisma: 2 },
             }
           : {}),
         ...choices,

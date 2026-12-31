@@ -1,0 +1,233 @@
+{
+  "schemaVersion": 1,
+  "provenance": "srd-5.2.1",
+  "featuresThroughLevel": 5,
+  "reference": {
+    "document": "srd-5.2.1",
+    "page": 31
+  },
+  "id": "bard",
+  "name": "Bard",
+  "summary": "Bard build checks through level 5.",
+  "description": "Neutral data for SRD 5.2.1 pages 31–32. Instrument choices, skills, spells and Bardic Inspiration limits.",
+  "choices": [
+    {
+      "id": "skills",
+      "kind": "skill",
+      "count": 3,
+      "from": "any"
+    },
+    {
+      "id": "instruments",
+      "kind": "instrument",
+      "count": 3
+    },
+    {
+      "id": "expertise",
+      "kind": "expertise",
+      "count": 2
+    },
+    {
+      "id": "subclass",
+      "kind": "subclass"
+    },
+    {
+      "id": "feat-4",
+      "kind": "feat"
+    }
+  ],
+  "features": [
+    {
+      "level": 1,
+      "name": "Skill Proficiencies",
+      "summary": "Choose three skills.",
+      "automation": {
+        "status": "applied"
+      },
+      "uses": ["skills"]
+    },
+    {
+      "level": 1,
+      "name": "Tool Proficiencies",
+      "summary": "Train in three different musical instruments.",
+      "automation": {
+        "status": "applied"
+      },
+      "uses": ["instruments"]
+    },
+    {
+      "level": 1,
+      "name": "Bardic Inspiration",
+      "summary": "Track uses and die size. Giving the die to another character remains pending.",
+      "automation": {
+        "status": "unavailable",
+        "needs": ["combat"]
+      }
+    },
+    {
+      "level": 1,
+      "name": "Spellcasting",
+      "summary": "Use Charisma for Bard spells.",
+      "automation": {
+        "status": "applied"
+      },
+      "grants": [
+        {
+          "kind": "spell-feature",
+          "feature": "spellcasting"
+        }
+      ]
+    },
+    {
+      "level": 2,
+      "name": "Expertise",
+      "summary": "Specialize in two proficient skills.",
+      "automation": {
+        "status": "applied"
+      },
+      "uses": ["expertise"]
+    },
+    {
+      "level": 2,
+      "name": "Jack of All Trades",
+      "summary": "Adding half the proficiency bonus on eligible checks remains pending.",
+      "automation": {
+        "status": "described"
+      }
+    },
+    {
+      "level": 3,
+      "name": "Bard Subclass",
+      "summary": "Select a Bard subclass.",
+      "automation": {
+        "status": "applied"
+      },
+      "uses": ["subclass"]
+    },
+    {
+      "level": 4,
+      "name": "Ability Score Improvement",
+      "summary": "Select a feat for which the character qualifies.",
+      "automation": {
+        "status": "applied"
+      },
+      "uses": ["feat-4"]
+    },
+    {
+      "level": 5,
+      "name": "Font of Inspiration",
+      "summary": "A Short Rest restores all uses. Slot exchanges remain pending.",
+      "automation": {
+        "status": "described"
+      }
+    }
+  ],
+  "resources": [
+    {
+      "id": "bardic-inspiration",
+      "name": "Bardic Inspiration",
+      "feature": "Bardic Inspiration",
+      "reference": {
+        "document": "srd-5.2.1",
+        "page": 31
+      },
+      "uses": [
+        {
+          "level": 1,
+          "value": 1
+        }
+      ],
+      "usesAbility": "charisma",
+      "amount": {
+        "label": "Die size",
+        "byLevel": [
+          {
+            "level": 1,
+            "value": 6
+          },
+          {
+            "level": 5,
+            "value": 8
+          }
+        ]
+      },
+      "shortRestAllFrom": 5,
+      "recovery": {
+        "shortRest": "none",
+        "longRest": "all"
+      }
+    }
+  ],
+  "spellcasting": {
+    "feature": "Spellcasting",
+    "reference": {
+      "document": "srd-5.2.1",
+      "page": 31
+    },
+    "ability": "charisma",
+    "cantrips": [
+      {
+        "level": 1,
+        "value": 2
+      },
+      {
+        "level": 4,
+        "value": 3
+      }
+    ],
+    "prepared": [
+      {
+        "level": 1,
+        "value": 4
+      },
+      {
+        "level": 2,
+        "value": 5
+      },
+      {
+        "level": 3,
+        "value": 6
+      },
+      {
+        "level": 4,
+        "value": 7
+      },
+      {
+        "level": 5,
+        "value": 9
+      }
+    ],
+    "slots": [
+      [
+        {
+          "level": 1,
+          "value": 2
+        },
+        {
+          "level": 2,
+          "value": 3
+        },
+        {
+          "level": 3,
+          "value": 4
+        }
+      ],
+      [
+        {
+          "level": 3,
+          "value": 2
+        },
+        {
+          "level": 4,
+          "value": 3
+        }
+      ],
+      [
+        {
+          "level": 5,
+          "value": 2
+        }
+      ]
+    ]
+  }
+}

@@ -253,6 +253,11 @@ export const ChoicePointSchema = z.discriminatedUnion('kind', [
   }),
   z.strictObject({
     id: ChoiceIdSchema,
+    kind: z.literal('instrument'),
+    count: Count,
+  }),
+  z.strictObject({
+    id: ChoiceIdSchema,
     kind: z.literal('skill'),
     count: Count,
     /** The skills to choose from, or any skill (Skillful, C3b). */
@@ -355,6 +360,7 @@ export type Benefit = z.infer<typeof BenefitSchema>;
 const MECHANICAL_CHOICES = new Set<ChoicePoint['kind']>([
   'ability-increase',
   'skill-or-tool',
+  'instrument',
   'skill',
   'feat',
   'expertise',
@@ -807,6 +813,10 @@ export const ResourceDefinitionSchema = z.strictObject({
   reference: RulesReferenceSchema,
   /** Uses by class level (the class's features table). */
   uses: BreakpointsSchema,
+  /** When present, uses are the final ability modifier with the table value as a floor. */
+  usesAbility: AbilitySchema.optional(),
+  /** From this class level a Short Rest restores every use (Font of Inspiration). */
+  shortRestAllFrom: z.number().int().min(2).max(20).optional(),
   /** What finishing a rest restores: `one` expended use, `all` of them, or `none`. */
   recovery: z.strictObject({
     shortRest: z.enum(['none', 'one', 'all']),
@@ -947,6 +957,17 @@ export const ClassDefinitionSchema = z
       // option's, through `when`) or of one of several same-named features would be granted
       // by level alone (C3f review).
       const firstUse = resource.uses[0];
+      if (
+        resource.shortRestAllFrom !== undefined &&
+        firstUse &&
+        (resource.shortRestAllFrom <= firstUse.level ||
+          resource.shortRestAllFrom > definition.featuresThroughLevel ||
+          resource.recovery.shortRest === 'all')
+      )
+        problem(
+          'Short Rest upgrade must improve recovery after uses begin and within covered levels',
+          ['shortRestAllFrom'],
+        );
       const firstAmount = resource.amount?.byLevel[0];
       const featureProblem = namedFeatureProblem(
         definition.features,
