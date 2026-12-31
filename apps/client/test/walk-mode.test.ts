@@ -129,9 +129,14 @@ function table(combat = false, requestPointerLock?: () => Promise<void>, takeSte
   } as unknown as TabletopScene;
   let ready = false;
   const aim = vi.fn();
+  const useDoor = vi.fn(),
+    talk = vi.fn(),
+    canTalk = vi.fn((_id: string) => true);
   const walk = new WalkMode({
     aim,
-    useDoor: vi.fn(),
+    useDoor,
+    talk,
+    canTalk,
     ui,
     client,
     scene,
@@ -180,6 +185,9 @@ function table(combat = false, requestPointerLock?: () => Promise<void>, takeSte
     hint,
     client,
     content: result.bundle,
+    useDoor,
+    talk,
+    canTalk,
     aim,
     target,
     cancelPress,
@@ -197,6 +205,135 @@ function table(combat = false, requestPointerLock?: () => Promise<void>, takeSte
       receive(JSON.stringify({ type: 'command-result', commandId: sent[0]!.id, outcome })),
   };
 }
+it('shows the same projected door that E selects and follows changes while standing still', () => {
+  const t = table(false, undefined, false);
+  const view = t.ui.view.value!;
+  const show = (state: 'open' | 'closed' | 'locked', passage = false) => {
+    t.ui.view.value = {
+      ...view,
+      objects: [
+        {
+          id: 'oak',
+          name: 'Oak gate',
+          kind: 'door',
+          description: '',
+          cells: [
+            { col: 1, row: 1 },
+            { col: 1, row: 2 },
+          ],
+          state,
+          ...(passage ? { use: 'passage' as const } : {}),
+        },
+      ],
+    };
+    t.frames(1);
+    return t.hint.textContent!;
+  };
+  expect(show('closed')).toContain('E · Open Oak gate');
+  expect(t.useDoor).not.toHaveBeenCalled();
+  for (const repeat of [false, true])
+    t.target.dispatchEvent(Object.assign(new Event('keydown'), { key: 'e', repeat }));
+  expect(t.useDoor).toHaveBeenCalledExactlyOnceWith('oak', 'hero-1');
+  expect(show('open')).toContain('E · Close Oak gate');
+  expect(show('locked')).toContain('Oak gate · Locked');
+  expect(show('open', true)).toContain('Walk through Oak gate');
+  expect(t.hint.textContent).not.toContain('E ·');
+  t.target.dispatchEvent(Object.assign(new Event('keydown'), { key: 'ArrowRight' }));
+  t.frames(20);
+  expect(t.hint.textContent).not.toContain('Oak gate');
+  expect(t.sent).toHaveLength(0);
+  t.walk.exit();
+});
+it('shows the closest eligible conversation partner and clears a departed target', () => {
+  const t = table(false, undefined, false);
+  const view = t.ui.view.value!;
+  const actor = view.creatures.find((c) => c.entityId === 'hero-1')!;
+  const person = (entityId: string, name: string, z: number) => ({
+    ...actor,
+    entityId,
+    name,
+    position: { ...actor.position, z },
+    faction: 'neutral' as const,
+  });
+  const creatures = [actor, person('near', 'Sentry', 900), person('other', 'Trader', 300)];
+  t.ui.view.value = { ...view, creatures };
+  t.frames(1);
+  expect(t.hint.textContent).toContain('T · Talk to Sentry');
+  t.canTalk.mockImplementation((id) => id === 'other');
+  t.frames(1);
+  expect(t.hint.textContent).toContain('T · Talk to Trader');
+  const press = () => t.target.dispatchEvent(Object.assign(new Event('keydown'), { key: 't' }));
+  press();
+  expect(t.talk).toHaveBeenCalledExactlyOnceWith('other');
+  t.ui.view.value = { ...view, creatures: [actor] };
+  t.frames(1);
+  expect(t.hint.textContent).not.toContain('Trader');
+  press();
+  expect(t.talk).toHaveBeenCalledOnce();
+  expect(t.sent).toHaveLength(0);
+  t.walk.exit();
+});
+it.each(['combat', 'ruling', 'familiar'] as const)(
+  'suppresses nearby interactions during %s',
+  (mode) => {
+    const t = table(mode === 'combat', undefined, false);
+    const v = t.ui.view.value!;
+    const hero = v.creatures.find((c) => c.entityId === 'hero-1')!;
+    const other = {
+      ...hero,
+      entityId: 'guard',
+      name: 'Guard',
+      faction: 'neutral' as const,
+      position: { ...hero.position, z: 900 },
+    };
+    t.ui.view.value = {
+      ...v,
+      creatures: [hero, other, { ...hero, entityId: 'owl', name: 'Owl' }],
+      objects: [
+        {
+          id: 'oak',
+          name: 'Oak gate',
+          kind: 'door',
+          description: '',
+          cells: [
+            { col: 1, row: 1 },
+            { col: 1, row: 2 },
+          ],
+          state: 'closed',
+        },
+      ],
+      ...(mode === 'ruling'
+        ? { attention: { phase: 'presenting' as const, adjudicationId: 1, characterId: 'other' } }
+        : {}),
+      ...(mode === 'familiar'
+        ? {
+            companions: [
+              {
+                entityId: 'owl',
+                characterId: hero.entityId,
+                turn: false,
+                steps: [],
+                familiar: { form: 'owl' as const, spirit: 'fey' as const },
+                senses: {
+                  active: true,
+                  available: false,
+                  special: 'Darkvision 120 ft',
+                  canSee: true,
+                  canHear: true,
+                },
+              },
+            ],
+          }
+        : {}),
+    };
+    t.frames(1);
+    expect(t.hint.textContent).not.toContain('Oak gate');
+    expect(t.hint.textContent).not.toContain('Talk to Guard');
+    t.target.dispatchEvent(Object.assign(new Event('keydown'), { key: 't' }));
+    expect(t.talk).not.toHaveBeenCalled();
+    t.walk.exit();
+  },
+);
 function moveMouse(t: ReturnType<typeof table>) {
   const q = t.scene.camera.quaternion.clone();
   t.target.dispatchEvent(Object.assign(new Event('mousemove'), { movementX: 50, movementY: 0 }));

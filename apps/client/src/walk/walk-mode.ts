@@ -11,7 +11,7 @@ import {
   type GridCell,
   type GridMap,
 } from '@btb/spatial';
-import type { UiState } from '@btb/ui';
+import { doorAction, type UiState } from '@btb/ui';
 import { Color, Euler, Quaternion, Vector3 } from 'three';
 import type { GameClient } from '../net/game-client';
 import { samePosition, walkPosition } from './walk-position';
@@ -84,6 +84,8 @@ export interface WalkModeDeps {
   readonly throwing?: () => boolean;
   readonly aim?: () => void;
   readonly talk?: (id: string) => void;
+  readonly canTalk?: (id: string) => boolean;
+  readonly doorsBlocked?: () => boolean;
   readonly useDoor: (id: string, actor: string) => void;
   readonly cameraReady: () => boolean;
   readonly scene: TabletopScene;
@@ -177,6 +179,46 @@ export class WalkMode {
   private showHint(message: string) {
     const text = 'Facing ' + walkBearing(this.walker.yaw) + ' · ' + message;
     if (this.hint.textContent !== text) this.hint.textContent = text;
+  }
+
+  /** Use the play panel's current conversation choices before ranking by distance. */
+  private facingPerson(view: PlayerView): CreatureView | undefined {
+    if (!this.deps.talk || view.encounter || view.attention || this.sharing) return;
+    const { x, z, yaw } = this.walker;
+    let nearest: CreatureView | undefined;
+    let distance = 4 * METERS_PER_CELL;
+    const east = -Math.sin(yaw),
+      south = -Math.cos(yaw);
+    for (const person of view.creatures) {
+      if (person.faction !== 'neutral') continue;
+      const dx = person.position.x * METERS_PER_UNIT - x,
+        dz = person.position.z * METERS_PER_UNIT - z;
+      const d = Math.hypot(dx, dz);
+      if (
+        d >= distance ||
+        dx * east + dz * south < d * 0.55 ||
+        this.deps.canTalk?.(person.entityId) === false
+      )
+        continue;
+      nearest = person;
+      distance = d;
+    }
+    return nearest;
+  }
+
+  private nearbyHint(view: PlayerView): string {
+    if (view.encounter || view.attention || this.sharing || this.sight.hidden) return this.walkHint;
+    const door = this.deps.doorsBlocked?.() ? undefined : facingDoor(view.objects, this.walker);
+    const person = this.facingPerson(view);
+    if (!door && !person) return this.walkHint;
+    let action = '';
+    if (door) {
+      if (door.use === 'passage') action = 'Walk through ' + door.name;
+      else if (door.state === 'locked') action = door.name + ' · Locked';
+      else action = 'E · ' + doorAction(view, this.characterId, door);
+    }
+    const talk = person ? 'T · Talk to ' + person.name : '';
+    return [action, talk, 'WASD to walk', 'F returns to table'].filter(Boolean).join(' · ');
   }
 
   private transition(): void {
@@ -518,7 +560,7 @@ export class WalkMode {
       }
       if (this.dirty) this.elapsed += dt;
     }
-    this.showHint(hint);
+    this.showHint(view.encounter ? hint : this.nearbyHint(view));
     if (this.dirty && !this.pending) {
       const here = anchor(this.walker.x, this.walker.z);
       const away = here.col !== standing.col || here.row !== standing.row;
@@ -673,24 +715,12 @@ export class WalkMode {
       event.stopImmediatePropagation();
       if (event.repeat || this.deps.ui.helpOpen.value) return;
       const view = this.deps.ui.view.value;
-      const npc = view?.creatures
-        .filter((c) => c.faction === 'neutral')
-        .map((c) => {
-          const dx = c.position.x * METERS_PER_UNIT - this.walker.x,
-            dz = c.position.z * METERS_PER_UNIT - this.walker.z;
-          return {
-            c,
-            distance: Math.hypot(dx, dz),
-            forward: -dx * Math.sin(this.walker.yaw) - dz * Math.cos(this.walker.yaw),
-          };
-        })
-        .filter((t) => t.distance < 4 * METERS_PER_CELL && t.forward >= t.distance * 0.55)
-        .sort((a, b) => a.distance - b.distance)[0];
+      const npc = view && this.facingPerson(view);
       if (!npc) this.deps.ui.notify('Face someone nearby to talk.');
       else {
         this.clearInput();
         this.releaseMouse();
-        this.deps.talk(npc.c.entityId);
+        this.deps.talk(npc.entityId);
       }
       return;
     }

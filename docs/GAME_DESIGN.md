@@ -45,6 +45,14 @@ rolls and combat, updates, places or narration. The list uses completed entries
 already visible to that player. Private exchanges are excluded. This view cannot
 change history, and its reach is limited to the entries retained in the current view.
 
+## First-person interactions
+
+During exploration the walking hint names the nearby door in front of you.
+Use **E** to open or close it. Locked doors and walk-through passages have
+their own hints. **T** selects the named conversation partner and focuses
+the text box. It leaves the message for you to write and send. Turning or
+moving can change these targets. The play panel still offers other choices.
+
 ## Desktop checks on GitHub
 
 The read-only CI job uses [one Playwright page](../apps/client/e2e/hosted-desktop.e2e.mjs)
