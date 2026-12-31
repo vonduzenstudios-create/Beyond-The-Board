@@ -51,11 +51,9 @@
     },
     {
       "name": "Ritual Adept",
-      "summary": "Cast a Ritual spell from your spellbook without preparing it, reading from the book.",
-      "automation": {
-        "status": "unavailable",
-        "needs": ["spellcasting"]
-      },
+      "summary": "Read a supported ritual from a carried spellbook without preparing it. Extended casting supports Find Familiar.",
+      "automation": { "status": "applied" },
+      "grants": [{ "kind": "spell-feature", "feature": "ritual-adept" }],
       "level": 1
     },
     {

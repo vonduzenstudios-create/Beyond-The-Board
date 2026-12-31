@@ -101,6 +101,7 @@ export const GrantSchema = z.discriminatedUnion('kind', [
       'potent-cantrip',
       'arcane-recovery',
       'memorize-spell',
+      'ritual-adept',
       'magical-cunning',
     ]),
   }),

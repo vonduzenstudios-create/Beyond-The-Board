@@ -471,6 +471,7 @@ describe('Wizard and Evoker (C3e)', () => {
     const build = characterBuild(evoker, bundle)!;
     expect(build.spellFeatures.has('spellcasting')).toBe(true);
     expect(build.spellFeatures.has('potent-cantrip')).toBe(true);
+    expect(build.spellFeatures.has('ritual-adept')).toBe(true);
     expect(
       build.features.map(
         (f) => `${f.feature.name}@${f.feature.level}:${f.feature.automation.status}`,
@@ -478,7 +479,7 @@ describe('Wizard and Evoker (C3e)', () => {
     ).toEqual([
       'Skill Proficiencies@1:applied',
       'Spellcasting@1:applied',
-      'Ritual Adept@1:unavailable',
+      'Ritual Adept@1:applied',
       'Arcane Recovery@1:applied',
       'Scholar@2:applied',
       'Wizard Subclass@3:applied',

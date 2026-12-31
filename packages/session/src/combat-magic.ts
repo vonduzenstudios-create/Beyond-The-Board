@@ -10,7 +10,7 @@ import {
 } from '@btb/rules';
 import { expendedOf, resourceLimitsOf } from './resources';
 import type { CreatureRecord } from './state';
-import { equippedTemplate } from './gear';
+import { equippedTemplate, gearOf } from './gear';
 import type { SessionWorld } from './world';
 
 export interface Prepared {
@@ -44,6 +44,7 @@ export function combatLoadout(world: SessionWorld, actor: CreatureRecord) {
   const template = equippedTemplate(world, actor);
   const build = preparedBuild(world, actor);
   const spells: Prepared[] = [];
+  let bookRitual: CombatSpell | undefined;
   const cleric = build?.combatFeatures.has('divine-spark')
     ? build.spellcasting.find((s) => s.key === 'cleric')
     : undefined;
@@ -95,6 +96,34 @@ export function combatLoadout(world: SessionWorld, actor: CreatureRecord) {
         });
       }
     }
+    // SRD 5.2.1 pp. 78, 105. Reading from a spellbook permits only
+    // the ritual. Keep the spell out of prepared and combat spell lists.
+    if (
+      build.spellFeatures.has('ritual-adept') &&
+      !spells.some((s) => s.option.id === 'find-familiar') &&
+      gearOf(world, actor).some((g) => g.item === 'spellbook' && g.quantity > 0)
+    ) {
+      const wizard = build.spellcasting.find((s) => s.key === 'wizard');
+      const spell = wizard?.spellbook?.find(
+        (e) => e.spell.id === 'find-familiar' && e.spell.ritual,
+      )?.spell;
+      const rule = spell && combatSpellRule(spell.id, spell.level, total);
+      if (wizard && spell && rule?.kind === 'lengthy') {
+        bookRitual = {
+          source: wizard.key,
+          id: spell.id,
+          name: spell.name,
+          level: spell.level,
+          kind: rule.kind,
+          ritualOnly: true,
+          slots: [],
+          rangeFeet: rule.rangeFeet,
+          bonus: false,
+          healing: false,
+          summary: 'Ritual Adept · read from your spellbook · 70 min',
+        };
+      }
+    }
   }
   const useCount = (resourceId: 'second-wind' | 'action-surge' | 'channel-divinity') => {
     if (!build?.combatFeatures.has(resourceId)) return 0;
@@ -121,6 +150,7 @@ export function combatLoadout(world: SessionWorld, actor: CreatureRecord) {
     tacticalShift: !!build?.combatFeatures.has('tactical-shift'),
     actionSurge: useCount('action-surge'),
     spells,
+    bookRitual,
     steadyAim: !!build?.combatFeatures.has('steady-aim'),
     cunningAction: !!build?.combatFeatures.has('cunning-action'),
     uncannyDodge: !!build?.combatFeatures.has('uncanny-dodge'),

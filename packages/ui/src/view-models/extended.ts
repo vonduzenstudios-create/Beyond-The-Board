@@ -73,6 +73,8 @@ export function extendedOrder(line: string, view: PlayerView): CombatOrder | und
   const f = /^(?:(as a ritual) )?(?:for |to summon )(?:a |an )?(\w+) (\w+)$/.exec(tail);
   const familiar = FamiliarSchema.safeParse({ spirit: f?.[2], form: f?.[3] });
   if (!familiar.success) return wait('Choose a spirit and form in Spells.');
+  if (option.ritualOnly && !f?.[1])
+    return wait('Choose Ritual in Spells or specify “as a ritual” to read from your spellbook.');
   return start({ spellId: 'find-familiar', ritual: !!f?.[1], familiar: familiar.data });
 }
 

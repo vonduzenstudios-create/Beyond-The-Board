@@ -80,6 +80,7 @@ export function ExtendedSpells({
             const level = s.slots.includes(slot) ? slot : (s.slots[0] ?? 2);
             const selected = targets.filter((id) => s.targets?.includes(id));
             const summon = FamiliarSchema.parse({ form, spirit });
+            const asRitual = !!s.ritualOnly || ritual;
             return (
               <details key={s.source + s.id} class="extended-spell">
                 <summary>
@@ -224,7 +225,8 @@ export function ExtendedSpells({
                     <label>
                       <input
                         type="checkbox"
-                        checked={ritual}
+                        checked={asRitual}
+                        disabled={s.ritualOnly}
                         onChange={(e) => setRitual(e.currentTarget.checked)}
                       />{' '}
                       Ritual · 70 min · no slot
@@ -232,11 +234,13 @@ export function ExtendedSpells({
                     <button
                       type="button"
                       class="chip"
-                      disabled={!ritual && !s.slots.includes(1)}
-                      onClick={() => start({ spellId: 'find-familiar', ritual, familiar: summon })}
+                      disabled={!asRitual && !s.slots.includes(1)}
+                      onClick={() =>
+                        start({ spellId: 'find-familiar', ritual: asRitual, familiar: summon })
+                      }
                     >
                       Begin Find Familiar
-                      {ritual ? '' : s.freeInitiate ? ' · Magic Initiate' : ' · Level 1'}
+                      {asRitual ? '' : s.freeInitiate ? ' · Magic Initiate' : ' · Level 1'}
                     </button>
                   </>
                 )}

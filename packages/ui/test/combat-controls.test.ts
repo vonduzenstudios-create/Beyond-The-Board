@@ -5,6 +5,8 @@ import { h, render } from 'preact';
 import { act } from 'preact/test-utils';
 import { afterEach, expect, it } from 'vitest';
 import { RestPanel, CompanionPanel } from '../src/components/Camp';
+import { ExtendedSpells } from '../src/components/ExtendedSpells';
+import { extendedOrder } from '../src/view-models/extended';
 import { PlayPanel } from '../src/components/PlayPanel';
 import { ResourceTrackerView } from '../src/components/ResourceTrackerView';
 import { resourceTracker } from '../src/view-models/resources';
@@ -46,6 +48,45 @@ afterEach(() => {
   root.remove();
 });
 
+it('locks book-only Find Familiar to a ritual for clicks and explicit declarations', async () => {
+  const sent: CommandInput[] = [];
+  const combat = createCombatModel({ ui: createUiState(), submit: (c) => sent.push(c) });
+  const book = {
+    characterId: 'c0',
+    spells: [
+      {
+        id: 'find-familiar',
+        name: 'Find Familiar',
+        source: 'wizard',
+        level: 1,
+        slots: [],
+        bonus: false,
+        healing: false,
+        rangeFeet: 10,
+        ritualOnly: true as const,
+        summary: 'Ritual Adept',
+      },
+    ],
+  };
+  const view = {
+    seq: 7,
+    you: { characterIds: ['c0'] },
+    extendedBooks: [book],
+  } as unknown as PlayerView;
+  await act(() => render(h(ExtendedSpells, { view, book, combat }), root));
+  const checkbox = root.querySelector<HTMLInputElement>('input[type="checkbox"]')!;
+  expect(checkbox.checked).toBe(true);
+  expect(checkbox.disabled).toBe(true);
+  expect(extendedOrder('cast find familiar for a fey owl', view)?.command).toBeUndefined();
+  await act(() => button('Begin Find Familiar').click());
+  expect(sent).toEqual([
+    extendedOrder('cast find familiar as a ritual for a fey owl', view)?.command,
+  ]);
+  expect(sent[0]).toMatchObject({
+    type: 'BeginCasting',
+    payload: { seq: 7, choice: { ritual: true } },
+  });
+});
 it('distinguishes replacing, damaging, and healing on the sheet', async () => {
   const sent: unknown[] = [];
   const tracker = resourceTracker(
