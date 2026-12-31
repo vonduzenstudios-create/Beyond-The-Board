@@ -18,7 +18,7 @@ import { Color, Euler, Quaternion, Vector3 } from 'three';
 import type { GameClient } from '../net/game-client';
 import { samePosition, walkPosition } from './walk-position';
 import { Walker } from './walker';
-import { stairDestination } from './stair-step';
+import { stairDestination, stairApproach } from './stair-step';
 
 const LOOK_RADIANS_PER_PIXEL = 0.00356;
 /** Seconds a move may stay unanswered before the eye goes back to where the character stands. */
@@ -232,11 +232,27 @@ export class WalkMode {
     return nearest;
   }
 
-  private nearbyHint(view: PlayerView): string {
+  private stairHint: { view: PlayerView; grid: GridMap; id: string; text: string } | undefined;
+  private nearbyHint(view: PlayerView, grid: GridMap, actor: CreatureView): string {
     if (view.encounter || view.attention || this.sharing || this.sight.hidden) return this.walkHint;
     const door = this.deps.doorsBlocked?.() ? undefined : facingDoor(view.objects, this.walker);
     const person = this.facingPerson(view);
-    if (!door && !person) return this.walkHint;
+    const cached = this.stairHint;
+    if (cached?.view !== view || cached.grid !== grid || cached.id !== actor.entityId) {
+      const approach = stairApproach(view, grid, actor);
+      let text = '';
+      if (approach) {
+        const here = anchorCellAt(actor.position, 1);
+        const bearing = walkBearing(
+          Math.atan2(here.col - approach.tile.col, here.row - approach.tile.row),
+        );
+        text = 'Stairs · step ' + bearing + ' · ' + approach.label;
+      }
+      this.stairHint = { view, grid, id: actor.entityId, text };
+    }
+    const stairs =
+      this.pending || this.returning || this.deps.doorsBlocked?.() ? '' : this.stairHint?.text;
+    if (!door && !person && !stairs) return this.walkHint;
     let action = '';
     if (door) {
       if (door.use === 'passage') action = 'Walk through ' + door.name;
@@ -244,7 +260,7 @@ export class WalkMode {
       else action = 'E · ' + doorAction(view, this.characterId, door);
     }
     const talk = person ? 'T · Talk to ' + person.name : '';
-    return [action, talk, 'WASD to walk', 'F returns to table'].filter(Boolean).join(' · ');
+    return [stairs, action, talk, 'WASD to walk', 'F returns to table'].filter(Boolean).join(' · ');
   }
 
   private transition(): void {
@@ -605,7 +621,7 @@ export class WalkMode {
       }
       if (this.dirty) this.elapsed += dt;
     }
-    this.showHint(view.encounter ? hint : this.nearbyHint(view));
+    this.showHint(view.encounter ? hint : this.nearbyHint(view, grid, character));
     if (this.dirty && !this.pending) {
       const here = anchor(this.walker.x, this.walker.z);
       const away = here.col !== standing.col || here.row !== standing.row;
