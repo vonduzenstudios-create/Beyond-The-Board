@@ -296,6 +296,22 @@ it('opens Spellbook for a non-caster and attacks the chosen foe with the clicked
   expect(button('Spellbook').getAttribute('aria-expanded')).toBe('false');
 });
 
+it('explains Sap only for the selected mastered weapon', async () => {
+  await mountFight((f) => {
+    f.attacks[0]!.name = 'Flail';
+    f.attacks[0]!.sap = true;
+  });
+  await act(() => button('Spellbook').click());
+  const status = () => root.querySelector('.combat__status')?.textContent;
+  expect(status()).toContain('Sap on hit');
+  expect(status()).toContain('before your next turn');
+  const bow = Array.from(root.querySelectorAll<HTMLButtonElement>('button[role="radio"]')).find(
+    (el) => el.textContent?.includes('Shortbow'),
+  )!;
+  await act(() => bow.click());
+  expect(status()).not.toContain('Sap on hit');
+});
+
 it('shows Half Cover in weapon and typed target options while allowing the shot', async () => {
   const sent = await mountFight((f) => {
     f.attacks[1]!.halfCoverTargets = ['c2'];

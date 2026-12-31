@@ -930,6 +930,8 @@ export function attackEdges(
         provenance: 'srd-5.2.1',
       });
   }
+  if (effectOn(state, attacker.entityId, 'sap'))
+    edges.push({ effect: 'disadvantage', label: 'Sap', provenance: 'srd-5.2.1' });
   if (effectOn(state, attacker.entityId, 'aim'))
     edges.push({ effect: 'advantage', label: 'Steady Aim', provenance: 'srd-5.2.1' });
   if (
@@ -1372,6 +1374,7 @@ function attackResultEvents(
   const attackName =
     attack.name +
     (outcome.critical && dice.natural === 19 ? ' · Improved Critical' : '') +
+    (hit && attack.sap ? ' · Sap' : '') +
     (hit && roll.sneakDice
       ? ' + Sneak Attack (' + roll.sneakDice * (critical ? 2 : 1) + 'd6)'
       : '');
@@ -1415,6 +1418,7 @@ function attackResultEvents(
       edge: edgeOf(roll.request.edges ?? []),
       ...(sideOfCombatant(state, target.entityId) === 'party' ? { armorClass: ac } : {}),
       ...(halfCover ? { halfCover: true as const } : {}),
+      ...(hit && attack.sap ? { sap: true as const } : {}),
       hit,
       critical,
       ...(seen.unseen ? { unseen: true as const } : {}),
@@ -2318,6 +2322,7 @@ export function attackOptions(
     const ammo = ammunitionFor(world, creature, attack.id);
     return {
       ...(ammo ? { ammunition: { left: ammo.left, type: ammo.type } } : {}),
+      ...(attack.sap ? { sap: true as const } : {}),
       attackId: attack.id,
       name: attack.name,
       type: attack.type,

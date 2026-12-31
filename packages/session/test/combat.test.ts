@@ -10,7 +10,7 @@ import {
 } from '@btb/content/testing';
 import { CommandSchema, PlayerViewSchema, type RollInput } from '@btb/protocol';
 import { describe, expect, it } from 'vitest';
-import { initiativeRequest, ROLL_EDGE_LABEL_MAX } from '@btb/rules';
+import { edgeOf, initiativeRequest, ROLL_EDGE_LABEL_MAX } from '@btb/rules';
 import {
   checkInvariants,
   combatLoadout,
@@ -47,7 +47,7 @@ import longsword from '../../../content/items/longsword.json';
 import dagger from '../../../content/items/dagger.json';
 import shortsword from '../../../content/items/shortsword.json';
 import shortbow from '../../../content/items/shortbow.json';
-import { SessionStateSchema, type SessionState } from '../src/state';
+import { SessionStateSchema, effectsAtTurn, type SessionState } from '../src/state';
 import { applyEvent } from '../src/reducers';
 import { applyPending } from '../src/adjudication/consequences';
 import {
@@ -1998,6 +1998,132 @@ describe('Extra Attack (#285)', () => {
     const { t, turn, strike } = ready();
     t.ok(t.player('guest', { type: 'CombatDash', payload: turn }));
     t.rejected(strike('shortbow'), 'not-your-turn');
+  });
+});
+
+describe('Sap mastery (#307)', () => {
+  function swing(mastered = true, roll = 17) {
+    const base = (FIGHTER as { character: { choices: object } }).character;
+    const fighter = mastered
+      ? FIGHTER
+      : {
+          ...FIGHTER,
+          character: {
+            ...base,
+            choices: { ...base.choices, 'fighter.weapon-mastery': ['dagger', 'shortbow', 'club'] },
+          },
+        };
+    const rat = {
+      ...RAT,
+      combat: {
+        ...(RAT['combat'] as Record<string, unknown>),
+        damageDefenses: { immunities: ['slashing'] },
+      },
+    };
+    const bundle = content({ creatures: [fighter], rat });
+    const t = table(1, bundle);
+    const id = 'hero-2';
+    startFight(t, { 'hero-1': 1, [id]: 20 });
+    const payload = { characterId: id, ...turnOf(t, id) };
+    t.ok(
+      t.player('guest', {
+        type: 'MoveCharacter',
+        payload: { ...payload, destination: { col: 3, row: 1 } },
+      }),
+    );
+    const attacks = PlayerViewSchema.parse(t.session.projectFor('guest')).encounter!.attacks;
+    expect(!!attacks.find((x) => x.attackId === 'longsword')!.sap).toBe(mastered);
+    expect(attacks.find((x) => x.attackId === 'shortbow')!.sap).toBeUndefined();
+    t.ok(
+      t.player('guest', {
+        type: 'CombatAttack',
+        payload: { ...payload, targetId: 'rat-1', attackId: 'longsword' },
+      }),
+    );
+    rollPending(t, d20(roll));
+    const row = t.session.getEventLog().find((r) => r.event.type === 'AttackRolled')!.event;
+    if (row.type !== 'AttackRolled') throw Error('Missing attack');
+    return { t, bundle, row };
+  }
+  it('applies on a hit before damage, survives immunity and restoration and affects only one attack', () => {
+    const { t, bundle, row } = swing();
+    expect(row.payload).toMatchObject({ hit: true, sap: true, attackName: 'Longsword · Sap' });
+    expect(
+      t.session.projectFor('host').encounter!.combatants.find((c) => c.creatureId === 'rat-1')
+        ?.conditions,
+    ).toContain('Sap · next attack at Disadvantage');
+    rollPending(t, { method: 'manual', dice: [{ sides: 8, value: 2 }] });
+    expect(t.state.creatures['rat-1']?.expended?.hitPointsLost ?? 0).toBe(0);
+    const saved = restoreSession(JSON.parse(JSON.stringify(createSaveFile(t.session))), bundle);
+    expect(saved.ok && saved.session.getState()).toEqual(t.state);
+    const state = SessionStateSchema.parse(t.state);
+    const rat = state.creatures['rat-1']!;
+    const target = state.creatures['hero-2']!;
+    const weapon = findAttack(t.session.world, rat, 'bite')!;
+    const penalties = (s: SessionState) =>
+      attackEdges(t.session.world, s, rat, target, weapon).filter((e) => e.label === 'Sap');
+    expect(penalties(state)).toEqual([
+      { effect: 'disadvantage', label: 'Sap', provenance: 'srd-5.2.1' },
+    ]);
+    const again = applyPending(state, [
+      { type: 'AttackRolled', audience: { kind: 'party' }, payload: row.payload },
+    ]);
+    expect(again.encounter!.effects!.filter((e) => e.kind === 'sap')).toHaveLength(1);
+    const also = applyPending(again, [
+      {
+        type: 'AttackRolled',
+        audience: { kind: 'party' },
+        payload: { ...row.payload, attackerId: 'hero-1' },
+      },
+    ]);
+    expect(penalties(also)).toHaveLength(1);
+    also.encounter!.effects!.push({
+      kind: 'blinded',
+      creatureId: 'rat-1',
+      targetId: 'hero-2',
+      round: 1,
+    });
+    const edge = (s: SessionState) => edgeOf(attackEdges(t.session.world, s, rat, target, weapon));
+    expect(edge(also)).toBe('none');
+    const { sap: _sap, ...miss } = row.payload;
+    const after = applyPending(also, [
+      {
+        type: 'AttackRolled',
+        audience: { kind: 'party' },
+        payload: {
+          ...miss,
+          attackerId: 'rat-1',
+          targetId: 'hero-1',
+          attackId: 'bite',
+          attackName: 'Bite',
+          edge: 'none',
+          hit: false,
+          reaction: true,
+        },
+      },
+    ]);
+    expect(penalties(after)).toEqual([]);
+    expect(edge(after)).toBe('advantage');
+  });
+  it('expires when the source turn arrives including a reaction before its own turn', () => {
+    const { t } = swing();
+    const encounter = SessionStateSchema.parse(t.state).encounter!;
+    encounter.order = ['hero-1', 'hero-2', 'rat-1', 'rat-2'];
+    const hasSap = (id: string, round: number) =>
+      effectsAtTurn(encounter, id, round)?.some((e) => e.kind === 'sap');
+    expect(hasSap('rat-1', encounter.round)).toBe(true);
+    expect(hasSap('hero-1', encounter.round + 1)).toBe(true);
+    expect(hasSap('hero-2', encounter.round + 1)).toBe(false);
+    encounter.turn!.creatureId = 'hero-1';
+    expect(hasSap('hero-2', encounter.round)).toBe(false);
+  });
+  it.each([
+    [true, 1],
+    [false, 17],
+  ] as const)('does not apply without a mastered hit (%s, %i)', (mastered, roll) => {
+    const { t, row } = swing(mastered, roll);
+    expect(row.payload.sap).toBeUndefined();
+    expect(t.state.encounter?.effects?.some((e) => e.kind === 'sap')).toBeFalsy();
   });
 });
 

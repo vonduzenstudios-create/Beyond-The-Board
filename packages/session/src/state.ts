@@ -400,7 +400,12 @@ export function effectsAtTurn(encounter: EncounterRecord, id: string, round: num
     )
       return true;
     if (effect.kind === 'aim') return false;
-    if (effect.kind === 'reaction' || effect.kind === 'shield' || effect.kind === 'command') {
+    if (
+      effect.kind === 'reaction' ||
+      effect.kind === 'shield' ||
+      effect.kind === 'command' ||
+      effect.kind === 'sap'
+    ) {
       // Unlike an action, a reaction may have been spent before its owner's
       // turn in this very round. Refresh as soon as that position passes.
       const passed =

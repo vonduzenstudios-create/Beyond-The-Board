@@ -160,6 +160,8 @@ export function isBloodied(hitPointsLost: number, maximum: number): boolean {
 export interface CombatAttack {
   readonly nick?: boolean;
   readonly vex?: boolean;
+  /** SRD 5.2.1 p. 90. A hit hinders the target's next attack even at zero damage. */
+  readonly sap?: boolean;
   readonly finesse?: boolean;
   readonly light?: boolean;
   readonly id: string;

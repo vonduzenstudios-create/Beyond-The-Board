@@ -267,6 +267,9 @@ export function CombatPanel({
             {turn?.disengaged ? ' · Disengaged' : ''}
             {canAttack && weapon ? ' · ' + weapon.name : ''}
             {weapon?.ammunition && ' · Ammo ' + weapon.ammunition.left}
+            {canAttack &&
+              weapon?.sap &&
+              ' · Sap on hit. Disadvantage on the target’s next attack before your next turn.'}
           </p>
         )}
         <ol class="combat__order" aria-label="Initiative order">
@@ -409,6 +412,7 @@ export function CombatPanel({
                     onClick={() => combat.chooseAttack(attack.attackId)}
                   >
                     {attack.name} {signed(attack.attackBonus)}
+                    {attack.sap && ' · Sap'}
                   </button>
                 ))}
             </div>

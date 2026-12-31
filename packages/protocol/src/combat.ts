@@ -103,6 +103,7 @@ export const CombatEffectSchema = z.object({
     'ready',
     'aim',
     'vex',
+    'sap',
     'guidance',
     'protection-from-evil-and-good',
     'blinded',
@@ -189,6 +190,7 @@ export const AttackOptionSchema = z.object({
     .optional(),
   /** Visible targets with Half Cover. No intervening creature IDs or Armor Classes. */
   halfCoverTargets: z.array(ContentIdSchema).optional(),
+  sap: z.literal(true).optional(),
   sneak: z.object({ dice: z.number().int(), targets: z.array(ContentIdSchema) }).optional(),
   afterAim: z.array(ContentIdSchema).optional(),
   nick: z.boolean().optional(),
