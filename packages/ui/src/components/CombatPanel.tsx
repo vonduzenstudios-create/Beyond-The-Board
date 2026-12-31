@@ -7,6 +7,7 @@ import {
   reachHint,
   weaponBlocked,
   coverText,
+  masteryHint,
   type CombatModel,
   type CombatantRow,
 } from '../view-models/combat';
@@ -396,14 +397,25 @@ export function CombatPanel({
             {turn?.disengaged ? ' · Disengaged' : ''}
             {canAttack && weapon ? ' · ' + weapon.name : ''}
             {weapon?.ammunition && ' · Ammo ' + weapon.ammunition.left}
-            {canAttack && weapon?.slow && ' · Choose Slow in Spellbook before selecting a target.'}
-            {canAttack &&
-              weapon?.grazeDamage !== undefined &&
-              ' · Choose Graze in Spellbook for damage on a miss.'}
             {canAttack &&
               weapon?.sap &&
               ' · Sap on hit. Disadvantage on the target’s next attack before your next turn.'}
           </p>
+        )}
+        {canAttack && weapon && masteryHint(weapon) && (
+          <label class="combat__mastery">
+            <input
+              type="checkbox"
+              aria-label={
+                'Next attack · ' + (weapon.slow ? 'Slow' : 'Graze') + ' with ' + weapon.name
+              }
+              checked={combat.masteryId.value === weapon.attackId}
+              onChange={(e) =>
+                combat.chooseMastery(e.currentTarget.checked ? weapon.attackId : undefined)
+              }
+            />
+            <span>{masteryHint(weapon)}</span>
+          </label>
         )}
         <ol class="combat__order" aria-label="Initiative order">
           {combat.rows.value.map((row, index) => {

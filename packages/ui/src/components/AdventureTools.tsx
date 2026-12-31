@@ -10,6 +10,7 @@ import {
   reachHint,
   weaponBlocked,
   coverText,
+  masteryHint,
   castCommand,
   spellProblem,
   type CombatModel,
@@ -798,12 +799,9 @@ function SpellRow({
 /** Only attacks the session actually offers are actionable here. No local
  * rolls, slot spending or guesses based on names on the character sheet. */
 function AttackBook({ combat, close }: { combat: CombatModel; close: () => void }) {
-  const [selectedMastery, selectMastery] = useState<string>();
   const encounter = combat.encounter.value;
   if (!encounter) return null;
   if (!combat.yourTurn.value) return <p>{combat.status.value}</p>;
-  const keyFor = (weaponId: string) =>
-    [encounter.encounterId, encounter.turn?.turnId, weaponId].join(':');
   if (
     encounter.turn?.actionUsed &&
     encounter.turn.extraAttacks &&
@@ -833,18 +831,12 @@ function AttackBook({ combat, close }: { combat: CombatModel; close: () => void 
                 <input
                   type="checkbox"
                   aria-label={(weapon.slow ? 'Use Slow with ' : 'Use Graze with ') + weapon.name}
-                  checked={selectedMastery === keyFor(weapon.attackId)}
+                  checked={combat.masteryId.value === weapon.attackId}
                   onChange={(e) =>
-                    selectMastery(e.currentTarget.checked ? keyFor(weapon.attackId) : undefined)
+                    combat.chooseMastery(e.currentTarget.checked ? weapon.attackId : undefined)
                   }
                 />{' '}
-                {weapon.slow
-                  ? 'Slow on this attack · damage reduces Speed by 10 ft until your next turn.'
-                  : 'Graze on a miss · ' +
-                    weapon.grazeDamage +
-                    ' ' +
-                    weapon.damageType +
-                    ' damage before reductions.'}
+                {masteryHint(weapon)}
               </label>
             )}
             <small>
@@ -884,13 +876,7 @@ function AttackBook({ combat, close }: { combat: CombatModel; close: () => void 
                     aria-label={weapon.name + ' attack against ' + label + hint}
                     onClick={() => {
                       combat.chooseAttack(weapon.attackId);
-                      combat.attack(
-                        row.creatureId,
-                        weapon.attackId,
-                        false,
-                        selectedMastery === keyFor(weapon.attackId),
-                      );
-                      selectMastery(undefined);
+                      combat.attack(row.creatureId, weapon.attackId);
                       close();
                     }}
                   >

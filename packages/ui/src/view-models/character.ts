@@ -341,9 +341,9 @@ function masteryNote(property: WeaponMastery): string {
     case 'nick':
       return 'The extra Light attack uses your Attack action and leaves your Bonus Action free.';
     case 'graze':
-      return 'Choose Graze in Spellbook to deal your positive attack ability modifier in damage on a miss.';
+      return 'Choose Graze in Spellbook or beside your selected weapon to deal your positive attack ability modifier in damage on a miss.';
     case 'slow':
-      return 'Choose Slow in Spellbook to reduce Speed by 10 ft on a damaging hit until your next turn.';
+      return 'Choose Slow in Spellbook or beside your selected weapon to reduce Speed by 10 ft on a damaging hit until your next turn.';
     case 'sap':
       return 'A hit gives the target Disadvantage on its next attack before your next turn.';
     case 'vex':

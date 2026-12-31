@@ -505,6 +505,11 @@ The following entries extend the initial combat slice. Combat spells shows prepa
 | Command                               | `srd-5.2.1` | partial     | Wisdom saves. Halt and Grovel, approach and flight on the grid. Drop ends the target’s turn. Held gear is not simulated.                                                                                                                                          |
 | Bless, Resistance, Spiritual Weapon   | `srd-5.2.1` | partial     | Concentration for up to ten rounds in the encounter. Constitution saves on damage. Choose a damage type for Resistance. The force moves toward the chosen target on a repeat Bonus Action.                                                                        |
 
+**Choosing a mastery (#335).** Use the checkbox above initiative or in
+Spellbook. Choose a target on the board, in the list or with an attack
+command. The choice applies to one matching attack. Changing weapons or
+receiving a fresh view clears it. A blocked target cannot consume it.
+
 **Graze (#323).** Select Graze before attacking with a mastered weapon. On a
 miss, apply the positive modifier of the ability used for the attack as damage
 of the weapon's type. Use no damage die, hit effect or bonus. Reductions,
