@@ -442,6 +442,20 @@ export function CombatPanel({
           </label>
         )}
         {canAttack && weapon && <GripChoice combat={combat} weapon={weapon} />}
+        {canAttack && turn?.canReckless && (
+          <label class="combat__mastery">
+            <input
+              type="checkbox"
+              aria-label="Declare Reckless Attack"
+              checked={combat.reckless.value}
+              onChange={(e) => combat.chooseReckless(e.currentTarget.checked)}
+            />
+            <span>
+              Reckless Attack · Until your next turn, your Strength attacks have Advantage. Attacks
+              against you also have Advantage.
+            </span>
+          </label>
+        )}
         <ol class="combat__order" aria-label="Initiative order">
           {combat.rows.value.map((row, index) => {
             const choice = order?.choices?.find(

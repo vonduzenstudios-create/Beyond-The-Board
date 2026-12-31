@@ -162,6 +162,8 @@ export function isBloodied(hitPointsLost: number, maximum: number): boolean {
 /** A creature's attack as combat reads it, from a weapon (C3c) or a stat block. */
 export interface CombatAttack {
   readonly nick?: boolean;
+  /** The ability used by a weapon or Unarmed Strike, excluding spell attacks. */
+  readonly attackAbility?: 'strength' | 'dexterity';
   /** Keep legacy pending rolls resolvable, but prevent new attacks. */
   readonly blockedByShield?: true;
   /** SRD 5.2.1 p. 88. Retain the ability modifier for the Light attack. */

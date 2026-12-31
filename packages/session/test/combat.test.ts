@@ -1844,6 +1844,119 @@ describe('species benefits in combat (#298)', () => {
   );
 });
 
+describe('Reckless Attack (#344)', () => {
+  const id = 'hero-1';
+  function ready(level = 5) {
+    const fighter = barbarianData(
+      level,
+      [{ item: 'longsword' }, { item: 'shortbow' }, { item: 'arrows' }],
+      {
+        'barbarian.weapon-mastery': ['dagger', 'shortbow'],
+        ...(level >= 4 ? { 'barbarian.weapon-mastery-4': ['club'] } : {}),
+      },
+    );
+    const bundle = content({ creatures: [fighter] });
+    const t = table(1, bundle);
+    startFight(t);
+    const payload = { characterId: id, ...turnOf(t, id) };
+    const strike = (reckless = true, attackId = 'longsword') =>
+      t.player('host', {
+        type: 'CombatAttack',
+        payload: {
+          ...payload,
+          targetId: 'rat-1',
+          attackId,
+          ...(reckless ? { reckless: true as const } : {}),
+        },
+      });
+    const can = (who = 'host') =>
+      PlayerViewSchema.parse(t.session.projectFor(who)).encounter!.turn?.canReckless;
+    const approach = () =>
+      t.ok(
+        t.player('host', {
+          type: 'MoveCharacter',
+          payload: { ...payload, destination: { col: 3, row: 2 } },
+        }),
+      );
+    return { t, bundle, can, strike, approach };
+  }
+  it('commits the tradeoff on a miss and keeps it through Extra Attack, replay and restore', () => {
+    const { t, bundle, can, strike, approach } = ready();
+    expect(can()).toBe(true);
+    expect(can('guest')).toBeUndefined();
+    t.rejected(strike(), 'unreachable');
+    expect(t.state.encounter?.effects?.some((e) => e.kind === 'reckless')).toBeFalsy();
+    approach();
+    const before = t.state;
+    t.ok(strike());
+    expect(t.state.encounter?.roll?.request.terms[0]?.count).toBe(2);
+    const saved = restoreSession(JSON.parse(JSON.stringify(createSaveFile(t.session))), bundle);
+    if (!saved.ok) throw Error(saved.problems.join(', '));
+    const miss = rollPending(t, {
+      method: 'manual',
+      dice: [
+        { sides: 20, value: 1 },
+        { sides: 20, value: 1 },
+      ],
+    });
+    for (const batch of miss.batches) saved.session.replay(batch);
+    expect(saved.session.getState()).toEqual(t.state);
+    expect(
+      t.session
+        .getEventLog()
+        .filter((r) => r.event.seq > before.lastSeq)
+        .map((r) => r.event)
+        .reduce(applyEvent, before),
+    ).toEqual(t.state);
+    expect(can()).toBeUndefined();
+    const world = t.session.world,
+      actor = t.state.creatures[id]!,
+      rat = t.state.creatures['rat-1']!;
+    const edges = (who: typeof actor, target: typeof actor, weapon: string) =>
+      attackEdges(world, t.state, who, target, findAttack(world, who, weapon)!);
+    expect(edges(actor, rat, 'shortbow').some((e) => e.label === 'Reckless Attack')).toBe(false);
+    expect(edges(actor, rat, 'unarmed-strike').some((e) => e.label === 'Reckless Attack')).toBe(
+      true,
+    );
+    expect(edges(rat, actor, 'bite').some((e) => e.label === 'Reckless target')).toBe(true);
+    const encounter = t.state.encounter!;
+    expect(
+      effectsAtTurn(encounter, 'rat-1', encounter.round)?.some((e) => e.kind === 'reckless'),
+    ).toBe(true);
+    expect(
+      effectsAtTurn(encounter, id, encounter.round + 1)?.some((e) => e.kind === 'reckless'),
+    ).toBe(false);
+    t.rejected(strike(), 'not-now');
+    t.ok(strike(false));
+    expect(t.state.encounter?.roll?.request.terms[0]?.count).toBe(2);
+  });
+  it('cannot opt in after a first ordinary attack or before level two', () => {
+    const low = ready(1);
+    low.approach();
+    expect(low.can()).toBeUndefined();
+    low.t.rejected(low.strike(), 'not-now');
+    const { t, approach, strike, can } = ready();
+    approach();
+    t.ok(strike(false));
+    rollPending(t, d20(1));
+    expect(can()).toBeUndefined();
+    t.rejected(strike(), 'not-now');
+  });
+  it('cancels Disadvantage without removing the risk', () => {
+    const { t, approach, strike } = ready(2);
+    approach();
+    (t.state.encounter!.effects ??= []).push({
+      kind: 'poisoned',
+      creatureId: id,
+      targetId: id,
+      round: 1,
+    });
+    t.ok(strike());
+    expect(t.state.encounter?.roll?.request.terms[0]?.count).toBe(1);
+    expect(t.state.encounter?.effects?.some((e) => e.kind === 'reckless')).toBe(true);
+  });
+});
+
 describe('Physical saving throws (#287)', () => {
   const id = 'hero-1';
   function barbarian(level: number, equipped = false) {

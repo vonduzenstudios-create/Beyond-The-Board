@@ -948,6 +948,8 @@ export interface CombatModel {
   /** The attack a click on a foe uses: the one chosen, else the first. */
   readonly attackId: ReadonlySignal<string | undefined>;
   readonly chooseAttack: (attackId: string) => void;
+  readonly reckless: ReadonlySignal<boolean>;
+  readonly chooseReckless: (enabled: boolean) => void;
   readonly gripId: ReadonlySignal<string | undefined>;
   readonly chooseGrip: (id: string | undefined) => void;
   readonly masteryId: ReadonlySignal<string | undefined>;
@@ -1078,6 +1080,10 @@ export function createCombatModel(deps: {
 
   // The Spellbook, initiative buttons, board and typed orders all use the
   // same one-shot choice. Never add it to a replacement turn or another attack.
+  const recklessView = signal<PlayerView | undefined>(undefined);
+  const reckless = computed(
+    () => !!yourTurn.value && !!encounter.value?.turn?.canReckless && recklessView.value === view(),
+  );
   const grip = signal<{ view: PlayerView; id: string } | undefined>(undefined);
   const gripId = computed(() =>
     grip.value?.view === view() && yourTurn.value ? grip.value?.id : undefined,
@@ -1088,6 +1094,13 @@ export function createCombatModel(deps: {
   );
   function submitAttack(command: Extract<CommandInput, { type: 'CombatAttack' }>) {
     const { attackId, characterId, turnId } = command.payload;
+    if (
+      reckless.value &&
+      characterId === yourTurn.value &&
+      turnId === encounter.value?.turn?.turnId
+    )
+      command = { ...command, payload: { ...command.payload, reckless: true } };
+    recklessView.value = undefined;
     const weapon =
       masteryId.value === attackId &&
       characterId === yourTurn.value &&
@@ -1183,6 +1196,10 @@ export function createCombatModel(deps: {
     status,
     yourTurn,
     attackId,
+    reckless,
+    chooseReckless(enabled) {
+      recklessView.value = enabled && encounter.value?.turn?.canReckless ? view() : undefined;
+    },
     gripId,
     chooseGrip(id) {
       const current = view();
