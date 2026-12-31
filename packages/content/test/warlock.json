@@ -9,7 +9,7 @@
   "id": "warlock",
   "name": "Warlock",
   "summary": "Neutral fixture for Pact Magic and class choices through level 5.",
-  "description": "Warlock progression for build tests based on SRD 5.2.1 pages 70–72. Invocation choices and the Magical Cunning rite remain outside the fixture.",
+  "description": "Warlock progression for build tests based on SRD 5.2.1 pages 70–72. Invocation choices remain outside the fixture.",
   "choices": [
     {
       "id": "skills",
@@ -70,11 +70,9 @@
     {
       "level": 2,
       "name": "Magical Cunning",
-      "summary": "One use per Long Rest. Only the counter is tracked.",
-      "automation": {
-        "status": "unavailable",
-        "needs": ["resources"]
-      }
+      "summary": "Once per Long Rest, complete a one-minute rite to regain spent Pact Magic slots up to half the maximum rounded up.",
+      "automation": { "status": "applied" },
+      "grants": [{ "kind": "spell-feature", "feature": "magical-cunning" }]
     },
     {
       "level": 3,

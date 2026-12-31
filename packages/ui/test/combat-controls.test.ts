@@ -1425,6 +1425,31 @@ it('clicks and declares the same familiar delivery, keeping direct casts free of
   expect(sent[0]?.payload).toMatchObject({ targetId: 'c2', viaFamiliar: true });
   expect(cast('I cast Cure Wounds on slot 3.')).toEqual(sent[0]);
 });
+it('confirms a Magical Cunning rite without letting the client choose the count or level', async () => {
+  const sent: CommandInput[] = [];
+  const combat = createCombatModel({ ui: createUiState(), submit: (c) => sent.push(c) });
+  const recovery = {
+    exhaustion: 0,
+    constitution: 2,
+    missing: 0,
+    dice: [{ count: 5, left: 5, die: 8 }],
+    cunning: { count: 1, level: 3 },
+  };
+  const camp = { characterId: 'c0', rested: false, hours: 8, recovery };
+  await act(() => render(h(RestPanel, { camp, combat, seq: 18 }), root));
+  expect(root.textContent).toContain('1 level 3 Pact Magic slot');
+  await act(() => button('Confirm one-minute rite').click());
+  expect(sent).toEqual([
+    { type: 'Recover', payload: { characterId: 'c0', seq: 18, action: 'cunning' } },
+  ]);
+  const used = {
+    ...camp,
+    recovery: { ...recovery, cunning: { level: 3, count: 0, unavailable: 'Finish a Long Rest.' } },
+  };
+  await act(() => render(h(RestPanel, { camp: used, combat, seq: 19 }), root));
+  expect(root.textContent).toContain('Finish a Long Rest.');
+  expect(root.textContent).not.toContain('Confirm one-minute rite');
+});
 it('offers Arcane Recovery at full HP and sends one selection with the current sequence', async () => {
   const sent: CommandInput[] = [];
   const combat = createCombatModel({ ui: createUiState(), submit: (c) => sent.push(c) });

@@ -54,6 +54,13 @@ export const CampSchema = z.object({
     .object({
       short: z.enum(['resting', 'spending']).optional(),
       memorize: z.literal(true).optional(),
+      cunning: z
+        .object({
+          level: z.number().int().min(1).max(5),
+          count: z.number().int().min(0).max(4),
+          unavailable: z.string().optional(),
+        })
+        .optional(),
       arcane: z
         .object({
           budget: z.number().int().min(1).max(10),

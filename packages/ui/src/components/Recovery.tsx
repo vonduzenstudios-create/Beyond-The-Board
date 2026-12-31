@@ -33,6 +33,29 @@ export function RecoveryPanel({
   const canRoll = missing > 0 && dice.some((d) => d.left);
   return (
     <>
+      {camp.recovery?.cunning && !short && !camp.pending && (
+        <section aria-label="Magical Cunning">
+          <h3>Magical Cunning · 1 minute</h3>
+          {camp.recovery.cunning.unavailable ? (
+            <p>{camp.recovery.cunning.unavailable}</p>
+          ) : (
+            <>
+              <p>
+                Once per Long Rest. Confirm after completing the rite to regain{' '}
+                {camp.recovery.cunning.count} level {camp.recovery.cunning.level} Pact Magic{' '}
+                {camp.recovery.cunning.count === 1 ? 'slot' : 'slots'}.
+              </p>
+              <button
+                class="chip"
+                type="button"
+                onClick={() => combat.recover({ ...base, action: 'cunning' })}
+              >
+                Confirm one-minute rite
+              </button>
+            </>
+          )}
+        </section>
+      )}
       <h3>Short Rest · 1 hour</h3>
       <p>
         Hit Dice · {dice.map((d) => d.left + '/' + d.count + ' d' + d.die).join(' · ')} ·{' '}
