@@ -79,10 +79,8 @@
     {
       "name": "Powerful Build: Grappled",
       "summary": "Advantage on ability checks to end the Grappled condition.",
-      "automation": {
-        "status": "unavailable",
-        "needs": ["conditions"]
-      }
+      "automation": { "status": "applied" },
+      "grants": [{ "kind": "combat-feature", "feature": "powerful-build-escape" }]
     }
   ]
 }

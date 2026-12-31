@@ -1950,7 +1950,7 @@ export function escapeGrapple(
     encounter = state.encounter!,
     turn = encounter.turn!;
   const events: PendingEvent[] = [];
-  const request = combatSkillCheck(world, state, actor, detail);
+  const request = combatSkillCheck(world, state, actor, detail, 'escape-grapple');
   const result = resolveRoll(request, virtualDice(state, request, events));
   const escaped = result.total >= dc;
   const speed = turn.aimed
