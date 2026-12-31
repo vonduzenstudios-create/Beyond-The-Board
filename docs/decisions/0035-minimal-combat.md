@@ -130,6 +130,17 @@ ammunition counts, thrown weapons, difficult terrain, healing, and NPC abilities
 (the companion's heal and damage reduction in the Ratcatcher). The phase 7 combat system replaces
 the automated tactics with GM-directed turns.
 
+## Player survival amendment (#261)
+
+Protocol 29 carries death saves and first aid. This supersedes the initial exclusion of
+death saves and stabilization. Keep the encounter outcome when nobody can fight, including
+solo defeat. Use the existing initiative order and session dice during combat. Between
+fights resolve one save per player command, or allow an ally to help, and confirm elapsed
+time for stable recovery as with rests. These actions bind to the current sequence. Combat
+checks the helper's authority, reach and action. The session records the outcome in the
+event log. Old saves at zero HP without counters start at zero successes and failures.
+See [rules coverage](../RULES_COVERAGE.md#player-death-saves-and-first-aid-261).
+
 ## Consequences
 
 - One fight per encounter, one encounter at a time; a module opts in per fight.

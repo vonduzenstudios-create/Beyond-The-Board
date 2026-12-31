@@ -1,0 +1,84 @@
+import type { PlayerView } from '@btb/protocol';
+import type { CombatModel } from '../view-models/combat';
+
+export function SurvivalPanel({
+  view,
+  combat,
+}: {
+  view: PlayerView;
+  combat: Pick<CombatModel, 'survival'>;
+}) {
+  const fallen = view.creatures.filter((c) => c.survival);
+  if (!fallen.length) return null;
+  const seq = view.seq;
+
+  return (
+    <section class="play__drawer" aria-label="First aid">
+      {fallen.map((c) => {
+        const s = c.survival!;
+        const free = c.canResolveSurvival && c.controlledBy === view.you.playerId;
+        const characterId = c.entityId;
+        return (
+          <div key={characterId}>
+            <strong>{c.name} · 0 HP</strong>
+            {s.status === 'dead' ? (
+              <p>Dead. Ordinary healing cannot revive this character.</p>
+            ) : s.status === 'stable' ? (
+              <>
+                <p>
+                  Stable and unconscious. Regain 1 HP after {s.hours}{' '}
+                  {s.hours === 1 ? 'hour' : 'hours'} without further damage.
+                </p>
+                {free && (
+                  <button
+                    class="button button--small"
+                    type="button"
+                    onClick={() => combat.survival({ seq, characterId, action: 'wake' })}
+                  >
+                    Confirm {s.hours} h passed · Wake
+                  </button>
+                )}
+              </>
+            ) : (
+              <>
+                <p role="status">
+                  Death saves · {s.successes}/3 successes · {s.failures}/3 failures
+                </p>
+                {view.encounter && (
+                  <small>Rolls automatically at the start of the character’s turn.</small>
+                )}
+                {free && (
+                  <button
+                    class="button button--small"
+                    type="button"
+                    onClick={() => combat.survival({ seq, characterId, action: 'death-save' })}
+                  >
+                    Roll next death save
+                  </button>
+                )}
+                {c.rescuers?.map((id) => (
+                  <button
+                    key={id}
+                    class="button button--small"
+                    type="button"
+                    onClick={() =>
+                      combat.survival({
+                        seq,
+                        characterId: id,
+                        action: 'stabilize',
+                        targetId: characterId,
+                      })
+                    }
+                  >
+                    {view.creatures.find((other) => other.entityId === id)?.name} · Stabilize ·
+                    Medicine DC 10{view.encounter ? ' · Action' : ''}
+                  </button>
+                ))}
+              </>
+            )}
+          </div>
+        );
+      })}
+    </section>
+  );
+}

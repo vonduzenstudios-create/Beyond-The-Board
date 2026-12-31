@@ -1,5 +1,7 @@
 import { adventureAt } from './world';
 import { knownGate } from './handlers/arrival';
+import { survivalOf } from './survival';
+import { canStabilize } from './handlers/survival';
 import { offersFor } from './offers';
 import { campFor } from './handlers/rest';
 import { companionFor } from './handlers/familiar';
@@ -123,7 +125,28 @@ function projectLocation(
           ...(creature.escortedBy !== undefined ? { escortedBy: creature.escortedBy } : {}),
         };
       }
+      const survival = survivalOf(world, creature);
+      const rescuers =
+        survival?.status === 'dying'
+          ? player.characterIds.filter((id) => {
+              const actor = state.creatures[id];
+              return (
+                actor?.controlledBy === playerId && canStabilize(world, state, actor, creature)
+              );
+            })
+          : [];
       return {
+        ...(survival ? { survival } : {}),
+        ...(survival &&
+        survival.status !== 'dead' &&
+        creature.controlledBy === playerId &&
+        !state.encounter &&
+        !state.attention &&
+        !state.casting &&
+        state.gameMasterId
+          ? { canResolveSurvival: true as const }
+          : {}),
+        ...(rescuers.length ? { rescuers } : {}),
         entityId: creature.entityId,
         templateId: creature.templateId,
         name: creature.name ?? template.name,
@@ -665,6 +688,8 @@ export function projectEventFor(
         return undefined;
       }
       return creatureVisible(event.payload.entityId) ? event : undefined;
+    case 'SurvivalResolved':
+      return creatureVisible(event.payload.characterId) ? event : undefined;
     case 'TemporaryEffectChanged':
       return creatureVisible(event.payload.entityId) ? event : undefined;
     case 'ObjectStateChanged': {

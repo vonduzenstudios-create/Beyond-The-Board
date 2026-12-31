@@ -503,6 +503,25 @@ The client and session use the same cost function on revealed terrain. Automated
 choose routes by movement cost and stop at a legal square within budget. See
 `difficult-terrain.test.ts`, `combat.test.ts`, `map-focus.test.ts` and `board-objects.test.ts`.
 
+## Player death saves and first aid (#261)
+
+[SRD 5.2.1, pp. 17–18](https://media.dndbeyond.com/compendium-images/srd/5.2/SRD_CC_v5.2.1.pdf#page=17).
+A player character at zero HP makes a death save at their initiative slot. The session
+records the d20 and total, including applicable Bless and Exhaustion. Three successes
+stabilize the character and three failures mean death. A natural 1 adds two failures.
+A natural 20 restores one HP and the character can take their turn. Massive damage,
+damage at zero and critical hits are checked after damage reduction. Ordinary healing
+is for living targets. A positive HP correction stays available under ADR 0032.
+
+An adjacent ally can spend Help on a DC 10 Wisdom (Medicine) check through a clear path.
+Once stable, the character is unconscious until healing or recovery after 1d4 hours.
+
+Implementation choices follow the existing encounter and time model. Only player-controlled
+party characters use these counters. A party wipe still ends combat. Between fights the
+controlling player resolves each remaining save in order or confirms elapsed recovery time.
+There is no background clock, resurrection spell or deletion of a character or save.
+The session rolls directly as for condition saves. The desktop shows the results in the log.
+
 ## Planned
 
 | Area                                                                                     | Phase | Notes                                                                                                                                                                                                                                   |
@@ -515,7 +534,7 @@ choose routes by movement cost and stop at a legal square within budget. See
 | Effects: damage, healing, saves, conditions, areas, durations, concentration, resources  | 6     | Data-driven, each with provenance.                                                                                                                                                                                                      |
 | Characters: classes, species, SRD 5.2.1 backgrounds, weapons and other equipment, spells | 6, 7  | Backgrounds and Origin feats: C3a. Species: C3b. Weapons: C3c. Fighter, Rogue: C3d. Cleric, Wizard: C3e. Resources: C3f. Spellcasting foundations: C3g. Four level 5 characters: C4. Original backstories for every prebuilt character. |
 | Full combat: other actions, reactions, opportunity attacks, cover, line of sight         | 7     |                                                                                                                                                                                                                                         |
-| Environmental exhaustion triggers and death saves                                        | 7, 8  |                                                                                                                                                                                                                                         |
+| Environmental exhaustion triggers                                                        | 7, 8  |                                                                                                                                                                                                                                         |
 
 ## SRD attribution
 

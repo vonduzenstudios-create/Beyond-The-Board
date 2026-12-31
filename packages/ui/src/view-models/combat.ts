@@ -897,6 +897,7 @@ export interface CombatModel {
   readonly beginCasting: (characterId: string, seq: number, choice: ExtendedChoice) => void;
   readonly tableView: ReadonlySignal<PlayerView | undefined>;
   readonly rest: (payload: CommandOf<'LongRest'>['payload']) => void;
+  readonly survival: (payload: CommandOf<'SurvivalAction'>['payload']) => void;
   readonly recover: (payload: CommandOf<'Recover'>['payload']) => void;
   readonly exhaustion: (payload: CommandOf<'SetExhaustion'>['payload']) => void;
   readonly familiar: (payload: CommandOf<'FamiliarOrder'>['payload']) => void;
@@ -1095,6 +1096,9 @@ export function createCombatModel(deps: {
     tableView: deps.ui.view,
     rest(payload) {
       deps.submit({ type: 'LongRest', payload });
+    },
+    survival(payload) {
+      deps.submit({ type: 'SurvivalAction', payload });
     },
     recover(payload) {
       deps.submit({ type: 'Recover', payload });

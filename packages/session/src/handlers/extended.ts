@@ -30,6 +30,7 @@ export function extendedBook(
           (c) =>
             c.faction === 'party' &&
             c.exhaustion !== 6 &&
+            c.survival?.status !== 'dead' &&
             c.locationId === actor.locationId &&
             !c.prayerReceived &&
             isCreatureVisibleToParty(world, state, c) &&

@@ -42,17 +42,17 @@ See [rules coverage](RULES_COVERAGE.md) for the campaign rules.
 
 ## Status
 
-| Area         | Available now                                                                                                                          | Remaining work                                                                         |
-| ------------ | -------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
-| Desktop play | Tavern, portal, individual board controls, miniature inspection and dragging, facing, free walking, grid combat, stairs and map travel | Broader device and sustained performance checks                                        |
-| Visibility   | Region discovery, projected boards for split parties, obstacle checks for targeting                                                    | General lighting, sight and partial cover rules                                        |
-| Rolls        | Instant roll, manual entry, physical throws on glass or clear floor, shared result history where visible                               | Mouse pickup remains in the dice lab. Shared spectator playback is a separate feature. |
-| Characters   | Character choice, sheets, inventory, equipment, resources, prepared spells and rests                                                   | Six more level-five demonstration characters and their feature coverage                |
-| Encounters   | Initiative, movement budgets, difficult terrain, attacks, spell targeting, some conditions, reactions, automated turns and recovery    | Death saves, stabilization and broader tactical choices                                |
-| Adventures   | Authored objectives, gates, interactions, knowledge, handouts, escorts and endings                                                     | Traditions remains a separate demonstration adventure.                                 |
-| Sessions     | WebSocket host, snapshots, journal recovery, reconnect, per-player projections and command replay                                      | Player-facing checkpoint management and full multiplayer                               |
-| Speech       | Recorded opening, browser speech, dictation where available, subtitles, mute and replay                                                | Broader voice and spatial audio work                                                   |
-| VR           | Historical seated emulator path                                                                                                        | Deferred. No headset performance claims.                                               |
+| Area         | Available now                                                                                                                                                   | Remaining work                                                                         |
+| ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| Desktop play | Tavern, portal, individual board controls, miniature inspection and dragging, facing, free walking, grid combat, stairs and map travel                          | Broader device and sustained performance checks                                        |
+| Visibility   | Region discovery, projected boards for split parties, obstacle checks for targeting                                                                             | General lighting, sight and partial cover rules                                        |
+| Rolls        | Instant roll, manual entry, physical throws on glass or clear floor, shared result history where visible                                                        | Mouse pickup remains in the dice lab. Shared spectator playback is a separate feature. |
+| Characters   | Character choice, sheets, inventory, equipment, resources, prepared spells and rests                                                                            | Six more level-five demonstration characters and their feature coverage                |
+| Encounters   | Initiative, movement budgets, difficult terrain, attacks, spell targeting, some conditions, reactions, automated turns, recovery, death saves and stabilization | Broader tactical choices                                                               |
+| Adventures   | Authored objectives, gates, interactions, knowledge, handouts, escorts and endings                                                                              | Traditions remains a separate demonstration adventure.                                 |
+| Sessions     | WebSocket host, snapshots, journal recovery, reconnect, per-player projections and command replay                                                               | Player-facing checkpoint management and full multiplayer                               |
+| Speech       | Recorded opening, browser speech, dictation where available, subtitles, mute and replay                                                                         | Broader voice and spatial audio work                                                   |
+| VR           | Historical seated emulator path                                                                                                                                 | Deferred. No headset performance claims.                                               |
 
 ## Content in this milestone
 

@@ -33,6 +33,7 @@ export function applyEvent(state: SessionState, event: GameEvent): SessionState 
     event.type === 'CastingStarted' ||
     event.type === 'RestChanged' ||
     event.type === 'RecoveryChanged' ||
+    event.type === 'SurvivalResolved' ||
     (event.type === 'IntentDeclared' && event.payload.intentType !== 'talk')
   ) {
     for (const c of Object.values(state.creatures)) {
@@ -154,6 +155,24 @@ export function applyEvent(state: SessionState, event: GameEvent): SessionState 
         item: { kind: 'combat-action', creatureId: p.characterId, label: p.label },
       });
     }
+    case 'SurvivalResolved': {
+      const { characterId, result, label } = event.payload;
+      const resolved = updateCreature(next, characterId, (c) => {
+        if (result !== 'recover') return { ...c, survival: result };
+        const { survival: _old, expended: spent, ...rest } = c;
+        const expended = withExpended(
+          spent,
+          { kind: 'hit-points' },
+          Math.max(0, (spent?.hitPointsLost ?? 0) - 1),
+        );
+        return isEmptyExpended(expended) ? rest : { ...rest, expended };
+      });
+      return withTranscript(resolved, {
+        seq: event.seq,
+        holder: { kind: 'party' },
+        item: { kind: 'combat-action', creatureId: characterId, label },
+      });
+    }
     case 'RecoveryChanged': {
       const p = event.payload;
       const result = updateCreature(next, p.characterId, (c) => {
@@ -238,6 +257,7 @@ export function applyEvent(state: SessionState, event: GameEvent): SessionState 
         result = updateCreature(result, row.targetId, (c) => ({
           ...c,
           prayerReceived: true,
+          survival: undefined,
           ...(c.controlledBy ? { shortRest: 'spending' as const } : {}),
           expended: row.expended,
         }));
@@ -276,6 +296,7 @@ export function applyEvent(state: SessionState, event: GameEvent): SessionState 
       return updateCreature(next, event.payload.characterId, (creature) => {
         const {
           expended: _cleared,
+          survival: _survival,
           aid: _aid,
           mageArmor: _armor,
           rested: _rested,
@@ -689,7 +710,7 @@ export function applyEvent(state: SessionState, event: GameEvent): SessionState 
       if (p.targetId && (p.aid || p.mageArmor))
         paid = updateCreature(paid, p.targetId, (c) => ({
           ...c,
-          ...(p.aid ? { aid: p.aid } : {}),
+          ...(p.aid ? { aid: p.aid, survival: undefined } : {}),
           ...(p.mageArmor ? { mageArmor: true } : {}),
         }));
       const added = p.effects ?? (p.effect ? [p.effect] : []);
@@ -779,6 +800,7 @@ export function applyEvent(state: SessionState, event: GameEvent): SessionState 
               [p.targetId]: {
                 ...rest,
                 rev: target.rev + 1,
+                ...(p.amount > 0 ? { survival: undefined } : {}),
                 ...(isEmptyExpended(expended) ? {} : { expended }),
               },
             },
@@ -996,6 +1018,7 @@ export function applyEvent(state: SessionState, event: GameEvent): SessionState 
       const { expended: _old, ...rest } = creature;
       const expended = withExpended(creature.expended, p.resource, p.to);
       const down = p.resource.kind === 'hit-points' && p.to >= p.maximum;
+      if (p.resource.kind === 'hit-points' && !down) delete rest.survival;
       return withTranscript(
         {
           ...next,
