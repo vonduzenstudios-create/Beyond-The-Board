@@ -530,6 +530,11 @@ For this encounter slice, conscious party members are assumed willing for benefi
 
 ## Long Rests, familiar turns and spell conditions (#152, ADR 0035)
 
+During combat the familiar compass shows how much movement each five-foot step costs.
+The summoner sees prices for known terrain, including a shortfall. The host checks
+the entire route again when an order arrives. The compass waits for pending rolls
+and rulings. Outside combat the same arrows are unpriced. See #308.
+
 Use the [SRD 5.2.1](https://media.dndbeyond.com/compendium-images/srd/5.2/SRD_CC_v5.2.1.pdf) entries for Long Rest, Trance, Find Familiar, the named Beast forms, Blindness/Deafness, Hold Person and Ray of Sickness.
 
 - In **Rest**, begin a Long Rest while conscious with at least 1 HP. Confirm the fictional interval at the table, including the 16 hours between finishing a rest and starting the next. Rest for eight hours with at least six asleep and no more than two hours of light activity. An elf can use four hours of Trance. Initiative interrupts a rest. Resume immediately with an extra hour per interruption. Report at least one hour already rested for tracked Short Rest benefits. For damage, non-cantrip spellcasting and an hour of exertion off the board, report the interruption manually. Movement, resource corrections and new non-dialogue scene actions cancel the open confirmation.

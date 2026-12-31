@@ -864,6 +864,52 @@ it('shows the required duration including each interruption and the cost of reca
   );
   expect(root.textContent).toContain('within 30 ft. No incense or spell slot needed');
 });
+it('shows the five-foot familiar step separately from its cost and disables an over-budget direction', async () => {
+  const ui = createUiState(),
+    sent: CommandInput[] = [];
+  const combat = createCombatModel({ ui, submit: (c) => sent.push(c) });
+  const companion = {
+    characterId: 'c0',
+    entityId: 'pet',
+    steps: ['south'],
+    speed: 5,
+    turn: true,
+    feet: 5,
+    familiar: { form: 'owl', spirit: 'fey' } as const,
+    stepCosts: [
+      { direction: 'east', feet: 10 },
+      { direction: 'south', feet: 5 },
+    ],
+  };
+  const view = {
+    seq: 13,
+    you: { characterIds: ['c0'] },
+    creatures: [
+      { entityId: 'c0', name: 'Owner' },
+      { entityId: 'pet', name: 'Owl' },
+    ],
+    objects: [],
+    companions: [companion],
+  } as unknown as PlayerView;
+  await act(() => render(h(CompanionPanel, { companion, view, combat }), root));
+  const east = root.querySelector<HTMLButtonElement>('button[aria-label^="Move familiar east"]')!;
+  expect(east.disabled).toBe(true);
+  expect(east.getAttribute('aria-label')).toContain('5 ft · costs 10 ft · not enough movement');
+  expect(east.textContent).toContain('10 ft');
+  const south = button('Move familiar south 5 ft · costs 5 ft');
+  expect(south.disabled).toBe(false);
+  await act(() => south.click());
+  expect(sent).toEqual([
+    {
+      type: 'FamiliarOrder',
+      payload: { seq: 13, characterId: 'c0', action: 'move', direction: 'south' },
+    },
+  ]);
+  const blocked = combatOrder('I send my owl east.', view);
+  expect(blocked?.command).toBeUndefined();
+  expect(blocked?.label).toContain('first step costs 10 ft');
+  expect(combatOrder('I send my owl south.', view)?.label).toContain('costs 5 ft');
+});
 it('separates referee follow-ups from declarations for the player and familiar', () => {
   const view = {
     seq: 12,

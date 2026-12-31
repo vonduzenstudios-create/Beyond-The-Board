@@ -199,6 +199,17 @@ export function campOrder(line: string, view: PlayerView): CombatOrder | undefin
   if (move) {
     const direction = move[2] as NonNullable<CommandOf<'FamiliarOrder'>['payload']['direction']>;
     const feet = Number(move[1] ?? move[3] ?? 5);
+    const first = companion.stepCosts?.find((c) => c.direction === direction)?.feet;
+    if (view.attention || view.encounter?.roll)
+      return wait('Wait for the table before moving your familiar.');
+    if (first !== undefined && first > (companion.speed ?? 0))
+      return wait(
+        'The first step costs ' +
+          first +
+          ' ft. Your familiar has ' +
+          (companion.speed ?? 0) +
+          ' ft left.',
+      );
     if (
       !companion.entityId ||
       !companion.steps.includes(direction) ||
@@ -210,7 +221,14 @@ export function campOrder(line: string, view: PlayerView): CombatOrder | undefin
       return wait('Choose an open direction and an available distance in 5 ft steps.');
     return send(
       { action: 'move', direction, feet },
-      'Move ' + companion.familiar.form + ' ' + direction + ' ' + feet + ' ft',
+      'Move ' +
+        companion.familiar.form +
+        ' ' +
+        direction +
+        ' ' +
+        feet +
+        ' ft' +
+        (feet === 5 && first !== undefined ? ' · costs ' + first + ' ft' : ''),
     );
   }
   if (companion.turn && ((order?.[1] === 'end' && order[2]) || /^end (my |the )?turn$/.test(line)))

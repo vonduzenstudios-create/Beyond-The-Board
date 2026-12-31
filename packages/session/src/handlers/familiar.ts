@@ -87,31 +87,29 @@ function route(
   spirit: CreatureRecord,
   direction: string,
   feet: number,
+  known = partyKnownMap(world, state, owner.locationId),
 ) {
   const vector = Object.entries(directions).find(([name]) => name === direction)?.[1];
   if (!vector || owner.locationId !== spirit.locationId) return;
-  const known = partyKnownMap(world, state, owner.locationId);
   const path: GridCell[] = [];
   let cell = anchorCellAt(spirit.position, 1);
   for (let n = 0; n < feet; n += 5) {
     const to = { col: cell.col + vector[0], row: cell.row + vector[1] };
-    if (
-      !canStep(known, cell, to) ||
-      occupied(world, state, owner, to) ||
-      distanceFeet(creatureFootprint(world, owner), [to]) > 100
-    )
+    if (!canStep(known, cell, to) || distanceFeet(creatureFootprint(world, owner), [to]) > 100)
       return;
     path.push(to);
     cell = to;
   }
   const turn = state.encounter?.turn;
-  if (
-    turn?.creatureId === spirit.entityId &&
-    combatPathCost(known, path, 1, movementCostFactor(world, state, spirit.entityId)) >
-      turn.movementLeftFeet
-  )
-    return;
-  return path;
+  const cost =
+    turn?.creatureId === spirit.entityId
+      ? combatPathCost(known, path, 1, movementCostFactor(world, state, spirit.entityId))
+      : feet;
+  // When over budget the price may explain a disabled step. Do not expose
+  // occupancy through that price. Only check for creatures on payable paths.
+  if (turn && cost > turn.movementLeftFeet) return { cost, path: undefined };
+  if (path.some((to) => occupied(world, state, owner, to))) return;
+  return { cost, path };
 }
 // SRD 5.2.1 Help. Project the same legal targets we accept on the server.
 function helpTargets(world: SessionWorld, state: SessionState, spirit: CreatureRecord) {
@@ -217,10 +215,24 @@ export function companionFor(
   const enabled =
     (!state.encounter || active) &&
     !state.casting &&
-    (active || !owner.resting) &&
-    speed >= 5 &&
+    !state.attention &&
+    !state.encounter?.roll &&
+    (active || (!owner.resting && isConscious(world, owner))) &&
+    isConscious(world, spirit) &&
+    (active || speed >= 5) &&
     feet <= 100 &&
     !effectOn(state, spirit.entityId, 'paralyzed');
+  const steps: string[] = [];
+  const stepCosts: NonNullable<Companion['stepCosts']> = [];
+  if (enabled) {
+    const known = partyKnownMap(world, state, owner.locationId);
+    for (const direction of Object.keys(directions)) {
+      const offer = route(world, state, owner, spirit, direction, 5, known);
+      if (!offer) continue;
+      if (offer.path) steps.push(direction);
+      if (active) stepCosts.push({ direction, feet: offer.cost });
+    }
+  }
   return {
     characterId: owner.entityId,
     familiar,
@@ -248,9 +260,8 @@ export function companionFor(
     !effectOn(state, spirit.entityId, 'paralyzed')
       ? { helpTargets: helpTargets(world, state, spirit) }
       : {}),
-    steps: enabled
-      ? Object.keys(directions).filter((d) => route(world, state, owner, spirit, d, 5))
-      : [],
+    steps,
+    ...(stepCosts.length ? { stepCosts } : {}),
   };
 }
 export const familiarOrder: CommandDefinition<'FamiliarOrder'> = {
@@ -395,7 +406,7 @@ export const familiarOrder: CommandDefinition<'FamiliarOrder'> = {
       p.direction &&
       feet <= (view.speed ?? 0) &&
       view.steps.includes(p.direction) &&
-      route(world, state, owner, spirit, p.direction, feet);
+      route(world, state, owner, spirit, p.direction, feet)?.path;
     if (!path)
       return deny('Choose an open path on explored floor within movement and telepathy range.');
     const { events, steps } =

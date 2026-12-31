@@ -93,6 +93,11 @@ export const CompanionSchema = z.object({
   turn: z.boolean(),
   helpTargets: z.array(ContentIdSchema).optional(),
   steps: z.array(z.string()),
+  /** Prices for a single known five-foot step. Only steps is permission to move. */
+  stepCosts: z
+    .array(z.object({ direction: z.string(), feet: z.number().int().positive() }))
+    .max(8)
+    .optional(),
 });
 export type Companion = z.infer<typeof CompanionSchema>;
 export const ExtendedBookSchema = z.object({
