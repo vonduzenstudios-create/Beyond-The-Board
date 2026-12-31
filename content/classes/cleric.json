@@ -123,9 +123,21 @@
     },
     {
       "name": "Channel Divinity",
-      "summary": "Divine Spark uses a Holy Symbol and a Magic action to heal an ally or deal Radiant or Necrotic damage to a foe within 30 feet. Turn Undead still needs a ruling.",
+      "summary": "Two uses. Recover one on a Short Rest and both on a Long Rest. These uses are shared across your Channel Divinity options.",
+      "automation": { "status": "applied" },
+      "level": 2
+    },
+    {
+      "name": "Divine Spark",
+      "summary": "Use a Holy Symbol and a Magic action to heal an ally or deal Radiant or Necrotic damage to a foe within 30 feet.",
       "automation": { "status": "applied" },
       "grants": [{ "kind": "combat-feature", "feature": "divine-spark" }],
+      "level": 2
+    },
+    {
+      "name": "Turn Undead",
+      "summary": "This Channel Divinity option still needs a ruling.",
+      "automation": { "status": "unavailable", "needs": ["saving-throws", "conditions"] },
       "level": 2
     },
     {
