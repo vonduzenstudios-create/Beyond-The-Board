@@ -1,9 +1,14 @@
-import { loadContent, type ContentBundle } from '@btb/content';
+import { loadContent, characterLoad, type ContentBundle } from '@btb/content';
+import { equippedTemplate } from '../src/gear';
 import { classFiles, creatureData, originFiles, rawContent } from '@btb/content/testing';
-import { PlayerViewSchema, type RollInput } from '@btb/protocol';
+import { CommandSchema, PlayerViewSchema, type RollInput } from '@btb/protocol';
 import { describe, expect, it } from 'vitest';
 import {
   checkInvariants,
+  combatLoadout,
+  itemsHeldBy,
+  holdersOfItem,
+  profileOf,
   createGameSession,
   createInitialState,
   createSaveFile,
@@ -21,6 +26,7 @@ import { companionFor } from '../src/handlers/familiar';
 import { playerIssuer } from '../src';
 import { attackEdges, findAttack, continueCombat, reachProblem } from '../src/combat';
 import chainMail from '../../../content/items/chain-mail.json';
+import shieldItem from '../../../content/items/shield.json';
 import club from '../../../content/items/club.json';
 import longsword from '../../../content/items/longsword.json';
 import dagger from '../../../content/items/dagger.json';
@@ -261,12 +267,20 @@ function content(
     ],
     classes: classes.classes,
     subclasses: classes.subclasses,
-    items: [chainMail, club, longsword, shortbow, dagger, shortsword, holyWater, incense].map(
-      (data) => ({
-        path: `items/${data.id}.json`,
-        data,
-      }),
-    ),
+    items: [
+      chainMail,
+      shieldItem,
+      club,
+      longsword,
+      shortbow,
+      dagger,
+      shortsword,
+      holyWater,
+      incense,
+    ].map((data) => ({
+      path: `items/${data.id}.json`,
+      data,
+    })),
   });
   if (!result.ok) throw new Error(result.problems.map((p) => p.message).join('\n'));
   return result.bundle;
@@ -285,6 +299,173 @@ function table(seed = 1, bundle = CONTENT): Table {
     ],
   });
 }
+
+describe('equipment between encounters', () => {
+  const owner = (t: Table, id = 'hero-2') =>
+    t.session.projectFor(PLAYER_OF[id]!).creatures.find((c) => c.entityId === id)!;
+  function equip(t: Table, instanceId: string, equipped: boolean, id = 'hero-2') {
+    return {
+      type: 'EquipItem',
+      payload: {
+        seq: t.state.lastSeq,
+        characterId: id,
+        item: { kind: 'item', instanceId },
+        equipped,
+      },
+    } as const;
+  }
+  const profile = (t: Table, id = 'hero-2') => profileOf(t.session.world, t.state.creatures[id]!)!;
+  it('seeds a legacy character once, preserves identity, weight and quantities, and replays armor changes', () => {
+    const t = table(),
+      world = t.session.world,
+      hero = () => t.state.creatures['hero-2']!;
+    const before = createSaveFile(t.session);
+    expect(hero().gear).toBeUndefined();
+    expect(
+      t.session.projectFor('host').creatures.find((c) => c.entityId === 'hero-2')?.gear,
+    ).toBeUndefined();
+    const gear = owner(t).gear!;
+    const mail = gear.find((g) => g.item === 'chain-mail')!;
+    expect(mail).toMatchObject({ equipped: true, cost: '5 min' });
+    const ref = { kind: 'item' as const, instanceId: mail.instanceId };
+    expect(itemsHeldBy(world, t.state, 'hero-2')).toContainEqual(ref);
+    expect(holdersOfItem(world, t.state, ref)).toEqual(['hero-2']);
+    const load = () =>
+      characterLoad(equippedTemplate(world, hero()), world.content)?.carried.totalLb;
+    const pounds = load();
+    expect(pounds).toBeGreaterThan(0);
+    const original = profile(t);
+    const change = equip(t, mail.instanceId, false);
+    t.rejected(t.player('host', change), 'not-authorized');
+    t.rejected(t.player('guest', equip(t, 'missing', true)), 'unknown-target');
+    t.rejected(
+      t.player('guest', equip(t, gear.find((g) => g.item === 'longsword')!.instanceId, true)),
+      'not-now',
+    );
+    const changed = t.ok(t.player('guest', change));
+    const record = t.session.getEventLog().findLast((r) => r.event.type === 'EquipmentChanged')!;
+    expect(projectEventFor(world, t.state, record, 'host')).toBeUndefined();
+    expect(projectEventFor(world, t.state, record, 'guest')?.type).toBe('EquipmentChanged');
+    const after = owner(t);
+    expect(after.gear?.find((g) => g.item === 'chain-mail')).toMatchObject({
+      equipped: false,
+      cost: '10 min',
+      instanceId: mail.instanceId,
+    });
+    expect(profile(t).armorClass).toBeLessThan(original.armorClass);
+    expect(profile(t).attacks).toEqual(original.attacks);
+    expect(load()).toBe(pounds);
+    expect(holdersOfItem(world, t.state, ref)).toEqual(['hero-2']);
+    t.rejected(t.player('guest', change), 'not-now');
+    t.rejected(t.player('guest', equip(t, mail.instanceId, false)), 'no-change');
+    const restored = restoreSession(before, CONTENT);
+    if (!restored.ok) throw Error(restored.problems.join(', '));
+    for (const batch of changed.batches) restored.session.replay(batch);
+    expect(restored.session.getState()).toEqual(t.state);
+    const saved = restoreSession(JSON.parse(JSON.stringify(createSaveFile(t.session))), CONTENT);
+    if (!saved.ok) throw Error(saved.problems.join(', '));
+    expect(saved.session.getState()).toEqual(t.state);
+    t.ok(t.player('guest', equip(t, mail.instanceId, true)));
+    expect(profile(t).armorClass).toBe(original.armorClass);
+    startFight(t);
+    expect(owner(t).canEquip).toBeUndefined();
+    t.rejected(t.player('guest', equip(t, mail.instanceId, false)), 'not-now');
+  });
+  it('distinguishes two shields and refuses a second worn copy', () => {
+    const fighter = {
+      ...FIGHTER,
+      character: {
+        ...(FIGHTER['character'] as Record<string, unknown>),
+        equipment: [{ item: 'shield' }, { item: 'shield' }, { item: 'longsword' }],
+      },
+    };
+    const t = table(1, content({ creatures: [fighter] }));
+    const [first, second] = owner(t).gear!;
+    expect(first!.cost).toBe('Utilize action');
+    expect(first!.instanceId).not.toBe(second!.instanceId);
+    const ac = profile(t).armorClass;
+    t.ok(t.player('guest', equip(t, first!.instanceId, true)));
+    expect(profile(t).armorClass).toBe(ac + 2);
+    t.rejected(t.player('guest', equip(t, second!.instanceId, true)), 'not-now');
+    const current = t.state.creatures['hero-2']!;
+    const injected = {
+      ...current,
+      gear: current.gear!.map((g) => ({ ...g, quantity: g.quantity + 1 })),
+    };
+    expect(
+      checkInvariants(
+        t.session.world,
+        { ...t.state, creatures: { ...t.state.creatures, 'hero-2': injected } },
+        t.session.getCommandLedger(),
+      ),
+    ).toContain('Equipment differs from the character’s original items.');
+    expect(owner(t).gear?.map((g) => g.equipped)).toEqual([true, false, false]);
+  });
+  it('keeps Mage Armor for a shield but ends it for worn armor, even after stowing and restoring', () => {
+    const caster = {
+      ...wizard,
+      id: 'hero',
+      character: {
+        ...wizard.character,
+        equipment: [{ item: 'shield' }, { item: 'chain-mail' }, { item: 'club' }],
+      },
+    };
+    const bundle = content({ creatures: [caster] });
+    const t = table(1, bundle);
+    const id = 'hero-1';
+    const saved = JSON.parse(JSON.stringify(createSaveFile(t.session))) as {
+      state: { creatures: Record<string, { mageArmor?: boolean }> };
+    };
+    saved.state.creatures[id]!.mageArmor = true;
+    const loaded = restoreSession(saved, bundle);
+    if (!loaded.ok) throw Error(loaded.problems.join(', '));
+    const { session } = loaded;
+    const change = (item: string, equipped: boolean) => {
+      const instanceId = owner(t, id).gear!.find((g) => g.item === item)!.instanceId;
+      const command = equip(t, instanceId, equipped, id);
+      const seq = session.getState().lastSeq;
+      t.ok(
+        session.submit(
+          playerIssuer('host'),
+          CommandSchema.parse({
+            ...command,
+            id: 'equip-' + seq,
+            payload: { ...command.payload, seq },
+          }),
+          t.now,
+        ),
+      );
+    };
+    change('shield', true);
+    expect(session.getState().creatures[id]?.mageArmor).toBe(true);
+    change('chain-mail', true);
+    expect(session.getState().creatures[id]?.mageArmor).toBeFalsy();
+    change('chain-mail', false);
+    expect(session.getState().creatures[id]?.mageArmor).toBeFalsy();
+    const restored = restoreSession(JSON.parse(JSON.stringify(createSaveFile(session))), bundle);
+    if (!restored.ok) throw Error(restored.problems.join(', '));
+    expect(restored.session.getState().creatures[id]!.mageArmor).toBeFalsy();
+  });
+  it('updates speed and spell access when an untrained caster puts on heavy armor', () => {
+    const caster = {
+      ...wizard,
+      id: 'hero',
+      character: { ...wizard.character, equipment: [{ item: 'chain-mail' }, { item: 'club' }] },
+    };
+    const t = table(1, content({ creatures: [caster] }));
+    const id = 'hero-1',
+      mail = owner(t, id).gear!.find((g) => g.item === 'chain-mail')!;
+    const spells = () => combatLoadout(t.session.world, t.state.creatures[id]!).spells;
+    const speed = profile(t, id).speedFeet;
+    expect(spells().length).toBeGreaterThan(0);
+    t.ok(t.player('host', equip(t, mail.instanceId, true, id)));
+    expect(spells()).toHaveLength(0);
+    expect(profile(t, id).speedFeet).toBeLessThan(speed);
+    t.ok(t.player('host', equip(t, mail.instanceId, false, id)));
+    expect(spells().length).toBeGreaterThan(0);
+    expect(profile(t, id).speedFeet).toBe(speed);
+  });
+});
 
 describe('crossing a passage after combat (#115)', () => {
   function passage(hasSpace: boolean) {

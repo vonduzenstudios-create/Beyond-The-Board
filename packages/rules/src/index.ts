@@ -2,6 +2,7 @@ export * from './provenance';
 export * from './sizes';
 export * from './movement';
 export * from './survival';
+export * from './gear';
 export * from './campaign-settings';
 export * from './ruling-categories';
 export * from './abilities';

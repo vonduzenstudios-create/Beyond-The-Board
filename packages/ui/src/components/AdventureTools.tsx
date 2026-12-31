@@ -50,6 +50,9 @@ export function AdventureTools({ view, play, character, handouts, combat }: Prop
   }, []);
   const [search, setSearch] = useState('');
   const details = character?.details;
+  const wearer = view.creatures.find(
+    (c) => c.entityId === character?.entityId && c.controlledBy === view.you.playerId,
+  );
   const actor = play.actorId.value;
   const camp = view.camps?.find((c) => c.characterId === actor);
   const companion = view.companions?.find((c) => c.characterId === actor);
@@ -137,7 +140,7 @@ export function AdventureTools({ view, play, character, handouts, combat }: Prop
               ))}
               {details && (
                 <>
-                  <h3>Starting pack</h3>
+                  <h3>Pack</h3>
                   <p>
                     {details.coins}
                     {details.load &&
@@ -157,24 +160,52 @@ export function AdventureTools({ view, play, character, handouts, combat }: Prop
           )}
           {tab === 'Equipment' && (
             <>
-              <h3>Starting equipment</h3>
-              <p>Ask the GM about changes. Sheet bonuses stay as printed.</p>
+              <h3>Equipment</h3>
+              {wearer?.gear?.some((g) => g.cost) && (
+                <p>
+                  {wearer.canEquip
+                    ? 'Wear or stow armor and shields after spending the listed time. Stow the current piece before replacing it.'
+                    : 'Change armor and shields when free between fights.'}
+                </p>
+              )}
               {!details && <p>No equipment listed for this character.</p>}
               {details &&
                 [true, false].map((worn) => (
                   <div key={String(worn)}>
                     <h4>{worn ? 'Equipped' : 'In pack'}</h4>
-                    {details.equipment
-                      .filter((e) => e.equipped === worn)
-                      .map((e, i) => (
-                        <div key={i} class="adventure-row">
+                    {details.equipment.map((e, i) => {
+                      if (e.equipped !== worn) return null;
+                      const gear = wearer?.gear?.[i];
+                      const verb = worn ? 'Stow' : 'Wear';
+                      return (
+                        <div key={gear?.instanceId ?? i} class="adventure-row">
                           {e.name} × {e.quantity * (e.bundleOf ?? 1)}
-                          {draft(
-                            worn ? 'Stow' : 'Ready',
-                            'I ' + (worn ? 'stow' : 'ready') + ' my ' + e.name + '.',
+                          {gear?.cost && wearer && combat ? (
+                            <button
+                              type="button"
+                              class="chip"
+                              disabled={!wearer.canEquip || !!play.blocked.value}
+                              aria-label={verb + ' ' + e.name + ' · ' + gear.cost}
+                              onClick={() =>
+                                combat.equip({
+                                  seq: view.seq,
+                                  characterId: wearer.entityId,
+                                  item: { kind: 'item', instanceId: gear.instanceId },
+                                  equipped: !gear.equipped,
+                                })
+                              }
+                            >
+                              {verb} · {gear.cost}
+                            </button>
+                          ) : (
+                            draft(
+                              worn ? 'Stow' : 'Ready',
+                              'I ' + (worn ? 'stow' : 'ready') + ' my ' + e.name + '.',
+                            )
                           )}
                         </div>
-                      ))}
+                      );
+                    })}
                   </div>
                 ))}
             </>
@@ -316,12 +347,18 @@ export function AdventureTools({ view, play, character, handouts, combat }: Prop
               })}
             </>
           )}
-          {['Inventory', 'Equipment', 'Spells'].includes(tab) && (
+          {tab === 'Equipment' && wearer?.gear?.some((g) => g.cost) ? (
             <small>
-              {play.draft.value.trim()
-                ? 'Finish your current action before drafting another.'
-                : 'Actions go into the text box for review.'}
+              Armor and shield changes apply immediately. Other actions go into the text box.
             </small>
+          ) : (
+            ['Inventory', 'Equipment', 'Spells'].includes(tab) && (
+              <small>
+                {play.draft.value.trim()
+                  ? 'Finish your current action before drafting another.'
+                  : 'Actions go into the text box for review.'}
+              </small>
+            )
           )}
         </div>
       )}

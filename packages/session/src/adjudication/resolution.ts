@@ -28,6 +28,7 @@ import { isConscious } from '../vitality';
 import type { PendingEvent } from '../handlers/types';
 import type { AdjudicationRecord, CreatureRecord, SessionState } from '../state';
 import { requireTemplate, type SessionWorld } from '../world';
+import { equippedTemplate } from '../gear';
 import {
   changedSinceBasis,
   effectiveSettings,
@@ -216,8 +217,7 @@ export function checkAdvantage(
     edges.push({ effect: 'advantage', label: helpLabel(helpers), provenance: 'srd-5.2.1' });
   }
   // Armour penalties come from the shared derivation (rules + content), never recomputed here.
-  // Until equipment can change in play, the authored starting equipment is what is worn.
-  const defenses = characterDefenses(requireTemplate(world, actor.templateId), world.content);
+  const defenses = characterDefenses(equippedTemplate(world, actor), world.content);
   if (defenses) edges.push(...armorCheckEdges(defenses.penalties, check));
   return { edges, consumed };
 }

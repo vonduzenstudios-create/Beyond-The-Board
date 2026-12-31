@@ -13,7 +13,7 @@ import {
   type Consequence,
   type ConsequenceBound,
   type ConsequenceInput,
-  type ItemRef,
+  type AdventureItemRef as ItemRef,
   type ActionPurpose,
   type RulingCategory,
   type Skill,

@@ -1,6 +1,7 @@
 import { ContentIdSchema } from '@btb/core';
 import { z } from 'zod';
 import { AbilitySchema, SkillSchema, ToolSchema } from './abilities';
+import { ItemInstanceRefSchema } from './gear';
 import type { Provenance } from './provenance';
 import type { RulesLeniency } from './campaign-settings';
 
@@ -74,14 +75,16 @@ export function objectBlocksPassage(state: ObjectState): boolean {
  * Custody is independent of an object's state: taking a casket does not open it, and receiving a
  * key does not unlock anything.
  */
-export const ItemRefSchema = z.discriminatedUnion('kind', [
+export const AdventureItemRefSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('object'), objectId: ContentIdSchema }),
   z.object({ kind: z.literal('key'), objectId: ContentIdSchema }),
 ]);
+export type AdventureItemRef = z.infer<typeof AdventureItemRefSchema>;
+export const ItemRefSchema = z.union([AdventureItemRefSchema, ItemInstanceRefSchema]);
 export type ItemRef = z.infer<typeof ItemRefSchema>;
 
 export function itemKey(item: ItemRef): string {
-  return `${item.kind}:${item.objectId}`;
+  return item.kind === 'item' ? 'item:' + item.instanceId : `${item.kind}:${item.objectId}`;
 }
 
 /**
@@ -153,7 +156,7 @@ export const ConsequenceSchema = z.discriminatedUnion('category', [
   }),
   z.object({
     category: z.literal('custody'),
-    item: ItemRefSchema,
+    item: AdventureItemRefSchema,
     /** The creature who ends up holding it. */
     to: ContentIdSchema,
     /** Who held it before; checked against the current holder. Omitted: the one holder. */
@@ -238,7 +241,7 @@ export const ConsequenceBoundSchema = z.discriminatedUnion('category', [
   }),
   z.object({
     category: z.literal('custody'),
-    items: z.array(ItemRefSchema).min(1).max(4),
+    items: z.array(AdventureItemRefSchema).min(1).max(4),
     recipients: z.array(ContentIdSchema).min(1).max(4),
   }),
   z.object({

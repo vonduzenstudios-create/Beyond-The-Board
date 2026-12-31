@@ -722,14 +722,27 @@ export async function bootstrap({
     const own = ownTemplateId(ui.view.value);
     const current = ui.view.value?.creatures.find((c) => c.entityId === own?.entityId);
     const prep = current?.preparation;
-    const template = own && content.creatures.get(own.templateId);
+    const source = own && content.creatures.get(own.templateId);
+    const gear = current?.gear;
+    const template =
+      source?.character && gear
+        ? {
+            ...source,
+            character: {
+              ...source.character,
+              equipment: gear.map(({ item, quantity, equipped }) => ({ item, quantity, equipped })),
+            },
+          }
+        : source;
     const recovery = {
       exhaustion: current?.exhaustion,
       dice: template?.character
         ? remainingHitDice(template.character.classes, current?.hitDiceUsed)
         : undefined,
     };
-    const key = own ? `${own.entityId}|${own.templateId}|${JSON.stringify([prep, recovery])}` : '';
+    const key = own
+      ? `${own.entityId}|${own.templateId}|${JSON.stringify([prep, recovery, gear])}`
+      : '';
     if (sheet?.key !== key) {
       sheet = {
         key,

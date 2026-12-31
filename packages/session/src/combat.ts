@@ -1,5 +1,6 @@
 import { characterBuild, type Encounter } from '@btb/content';
 import { pendingSpellAttack } from './combat-magic';
+import { gearOf } from './gear';
 import { damageSurvival, rollDeathSave, survivalOf } from './survival';
 import {
   activity,
@@ -999,10 +1000,7 @@ export function lightAttack(
     return false;
   return (
     turn.lightWeapon !== attack.id ||
-    (requireTemplate(world, actor.templateId).character?.equipment ?? []).reduce(
-      (n, e) => n + (e.item === attack.id ? (e.quantity ?? 1) : 0),
-      0,
-    ) > 1
+    gearOf(world, actor).reduce((n, e) => n + (e.item === attack.id ? (e.quantity ?? 1) : 0), 0) > 1
   );
 }
 export function findAttack(

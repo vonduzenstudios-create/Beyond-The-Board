@@ -5,7 +5,7 @@ import {
   ActionPurposeSchema,
   AttitudeSchema,
   ConsequenceSchema,
-  ItemRefSchema,
+  AdventureItemRefSchema as ItemRefSchema,
   ObjectStateSchema,
   ProvenanceSchema,
   SkillSchema,

@@ -1,6 +1,11 @@
 import { ContentIdSchema } from '@btb/core';
-import { AttitudeSchema, ItemRefSchema, ObjectStateSchema, type Attitude } from '@btb/rules';
-import type { ItemRef, ObjectState } from '@btb/rules';
+import {
+  AttitudeSchema,
+  AdventureItemRefSchema as ItemRefSchema,
+  ObjectStateSchema,
+  type Attitude,
+} from '@btb/rules';
+import type { AdventureItemRef as ItemRef, ObjectState } from '@btb/rules';
 import { z } from 'zod';
 
 /**

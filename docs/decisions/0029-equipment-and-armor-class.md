@@ -109,7 +109,25 @@ second inventory beside it.
 16. **Until equipment changes in play, the authored starting equipment is what is worn.** When
     runtime item instances arrive, the session reads its own record instead (decision 3).
 
-## Consequences
+## Runtime equipment (#268)
+
+This implements the wearable part of decisions 2, 3 and 16. Each starting stack
+has an instance ID scoped by character, template, ordinal and item definition.
+Before the first change, old snapshots and new characters both derive these records
+from starting gear. After a change the session owns that character's gear. Validate
+the original identities and quantities until transfers and consumption are supported.
+Character replacement drops these records with the other per-character resources.
+
+Read equipment through the possessions and gear helpers. Adventure custody still
+accepts only authored keys and objects. Equipment is not offered as an adventure
+item or a new GM consequence. The controller can change a single worn flag between
+encounters. The session checks authority, timing, current sequence, inventory, stack
+size and stacking limits. The player confirms the displayed time or action. No world
+clock advances. A committed event updates the sheet and the same derivations used
+for checks, spell access and combat. Only the controller receives the gear list.
+Protocol 30 requires matching client and server versions.
+
+## Original consequences
 
 - No change to protocol, saves, session state, GM context or existing adventure content. Wren and
   the adventures have no character section, so they derive no defenses.
