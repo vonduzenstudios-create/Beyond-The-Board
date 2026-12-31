@@ -1360,18 +1360,18 @@ function takeSpellcasting(builder: Builder, definition: ClassDefinition, level: 
     }));
 
   const cantripsKey = `${id}.cantrips`;
-  const cantrips = known(
-    cantripsKey,
-    builder.spellPicks(
-      cantripsKey,
-      builder.answer(cantripsKey),
-      cantripCount + added.extraCantrips,
-      {
-        list: id,
-        level: 0,
-      },
-    ),
-  );
+  const count = cantripCount + added.extraCantrips;
+  // No answer key is consumed when there are no cantrip choices.
+  const cantrips =
+    count === 0
+      ? []
+      : known(
+          cantripsKey,
+          builder.spellPicks(cantripsKey, builder.answer(cantripsKey), count, {
+            list: id,
+            level: 0,
+          }),
+        );
 
   let spellbook: KnownSpell[] | undefined;
   // Prepared spells are checked against a valid book only: an invalid one is reported once.

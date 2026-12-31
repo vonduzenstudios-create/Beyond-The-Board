@@ -1,0 +1,241 @@
+{
+  "schemaVersion": 1,
+  "provenance": "srd-5.2.1",
+  "featuresThroughLevel": 5,
+  "reference": {
+    "document": "srd-5.2.1",
+    "page": 57
+  },
+  "id": "ranger",
+  "name": "Ranger",
+  "summary": "Ranger build checks through level 5.",
+  "description": "Neutral feature data for SRD 5.2.1 pages 57–59. Tests use the Fighting Style feat path. Druidic Warrior and casting Hunter’s Mark are outside this fixture.",
+  "choices": [
+    {
+      "id": "skills",
+      "kind": "skill",
+      "count": 3,
+      "from": [
+        "animal-handling",
+        "athletics",
+        "insight",
+        "investigation",
+        "nature",
+        "perception",
+        "stealth",
+        "survival"
+      ]
+    },
+    {
+      "id": "weapon-mastery",
+      "kind": "weapon-mastery",
+      "count": 2,
+      "proficientOnly": true
+    },
+    {
+      "id": "expertise",
+      "kind": "expertise",
+      "count": 1
+    },
+    {
+      "id": "languages",
+      "kind": "language",
+      "count": 2,
+      "from": "any"
+    },
+    {
+      "id": "fighting-style",
+      "kind": "feat",
+      "category": "fighting-style"
+    },
+    {
+      "id": "subclass",
+      "kind": "subclass"
+    },
+    {
+      "id": "feat-4",
+      "kind": "feat"
+    }
+  ],
+  "features": [
+    {
+      "level": 1,
+      "name": "Skill Proficiencies",
+      "summary": "Choose three Ranger skills.",
+      "automation": {
+        "status": "applied"
+      },
+      "uses": ["skills"]
+    },
+    {
+      "level": 1,
+      "name": "Weapon Mastery",
+      "summary": "Select two proficient weapons.",
+      "automation": {
+        "status": "applied"
+      },
+      "uses": ["weapon-mastery"]
+    },
+    {
+      "level": 1,
+      "name": "Spellcasting",
+      "summary": "Prepare Ranger spells using Wisdom. The class has no base cantrips.",
+      "automation": {
+        "status": "applied"
+      },
+      "grants": [
+        {
+          "kind": "spell-feature",
+          "feature": "spellcasting"
+        }
+      ]
+    },
+    {
+      "level": 1,
+      "name": "Favored Enemy",
+      "summary": "Prepare Hunter’s Mark separately. Track the free uses without applying the spell.",
+      "automation": {
+        "status": "calculated"
+      },
+      "grants": [
+        {
+          "kind": "always-prepared",
+          "spells": ["hunters-mark"]
+        }
+      ]
+    },
+    {
+      "level": 2,
+      "name": "Deft Explorer",
+      "summary": "Choose a proficient skill for Expertise and two further languages.",
+      "automation": {
+        "status": "applied"
+      },
+      "uses": ["expertise", "languages"]
+    },
+    {
+      "level": 2,
+      "name": "Fighting Style",
+      "summary": "Choose a Fighting Style feat.",
+      "automation": {
+        "status": "applied"
+      },
+      "uses": ["fighting-style"]
+    },
+    {
+      "level": 3,
+      "name": "Ranger Subclass",
+      "summary": "Choose a Ranger subclass.",
+      "automation": {
+        "status": "applied"
+      },
+      "uses": ["subclass"]
+    },
+    {
+      "level": 4,
+      "name": "Ability Score Improvement",
+      "summary": "Select a feat for which the character qualifies.",
+      "automation": {
+        "status": "applied"
+      },
+      "uses": ["feat-4"]
+    },
+    {
+      "level": 5,
+      "name": "Extra Attack",
+      "summary": "A second attack is available with the Attack action on your turn.",
+      "automation": {
+        "status": "applied"
+      },
+      "grants": [
+        {
+          "kind": "combat-feature",
+          "feature": "extra-attack"
+        }
+      ]
+    }
+  ],
+  "resources": [
+    {
+      "id": "favored-enemy",
+      "name": "Favored Enemy",
+      "feature": "Favored Enemy",
+      "reference": {
+        "document": "srd-5.2.1",
+        "page": 58
+      },
+      "uses": [
+        {
+          "level": 1,
+          "value": 2
+        },
+        {
+          "level": 5,
+          "value": 3
+        }
+      ],
+      "recovery": {
+        "shortRest": "none",
+        "longRest": "all"
+      }
+    }
+  ],
+  "spellcasting": {
+    "feature": "Spellcasting",
+    "reference": {
+      "document": "srd-5.2.1",
+      "page": 58
+    },
+    "ability": "wisdom",
+    "cantrips": [
+      {
+        "level": 1,
+        "value": 0
+      }
+    ],
+    "prepared": [
+      {
+        "level": 1,
+        "value": 2
+      },
+      {
+        "level": 2,
+        "value": 3
+      },
+      {
+        "level": 3,
+        "value": 4
+      },
+      {
+        "level": 4,
+        "value": 5
+      },
+      {
+        "level": 5,
+        "value": 6
+      }
+    ],
+    "slots": [
+      [
+        {
+          "level": 1,
+          "value": 2
+        },
+        {
+          "level": 3,
+          "value": 3
+        },
+        {
+          "level": 5,
+          "value": 4
+        }
+      ],
+      [
+        {
+          "level": 5,
+          "value": 2
+        }
+      ]
+    ]
+  }
+}
