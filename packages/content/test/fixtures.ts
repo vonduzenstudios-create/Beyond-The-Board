@@ -1449,8 +1449,8 @@ export function rangerData(
           'detect-magic',
           'goodberry',
           'alarm',
+          'entangle',
           'aid',
-          'lesser-restoration',
         ].slice(0, level + 1),
         ...(level >= 2
           ? {

@@ -75,6 +75,7 @@ describe('Ranger and Hunter (#366, SRD 5.2.1 pp. 57–61)', () => {
         'hunters-mark',
       ]);
       expect(source.prepared.filter((s) => !s.alwaysPrepared)).toHaveLength(level + 1);
+      expect(source.prepared.some((s) => s.spell.level === 2)).toBe(level === 5);
       expect(limits.spellSlots).toEqual(slots);
       expect(limits.uses.map((r) => [r.id, r.uses])).toEqual([['favored-enemy', uses]]);
     },
