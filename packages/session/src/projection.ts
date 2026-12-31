@@ -8,11 +8,11 @@ import { companionFor } from './handlers/familiar';
 import { extendedBook } from './handlers/extended';
 import { spellChoices } from './combat-choices';
 import { armorClassOf, effectOn, movementCostFactor } from './combat-tools';
-import { footprintCells, isBloodied } from '@btb/rules';
+import { footprintCells, isBloodied, combatSpellRule } from '@btb/rules';
 import { isConscious, profileOf } from './vitality';
 import { changeCost, gearBusy, gearOf } from './gear';
 import { recoverable } from './ammunition';
-import { combatLoadout } from './combat-magic';
+import { combatLoadout, spellAttack } from './combat-magic';
 import { anchorCellAt, positionForAnchor } from '@btb/spatial';
 import { eligibleCharacterTemplates } from '@btb/content';
 import type {
@@ -35,6 +35,7 @@ import {
   extraAttackIndex,
   findAttack,
   weaponReach,
+  rangedCover,
   adjacentOpen,
   attackOptions,
   hitPointsOf,
@@ -470,6 +471,8 @@ export function encounterView(
   const unseen = (id: string) => involvesUnseenFoe(world, state, id);
   // Use only the party's map and visible combatants. Do not name obstructions.
   const from = turnCreature ? creatureFootprint(world, turnCreature) : [];
+  const cover =
+    turnCreature && attackMap ? rangedCover(world, state, turnCreature, attackMap) : undefined;
   const blockedAdjacentTargets = attackMap
     ? ordered.flatMap((c) => {
         if (c.side !== 'foes' || c.fled || unseen(c.creatureId)) return [];
@@ -586,9 +589,17 @@ export function encounterView(
       : null,
     ...(loadout && turnCreature
       ? {
-          spells: loadout.spells.map(({ option }) =>
-            spellChoices(world, state, turnCreature, option),
-          ),
+          spells: loadout.spells.map((prepared) => {
+            const choice = spellChoices(world, state, turnCreature, prepared.option);
+            if (!cover || !choice.targets?.length) return choice;
+            const rule = combatSpellRule(choice.id, choice.level, prepared.characterLevel);
+            if (!rule || rule.mode !== 'attack' || rule.kind === 'weapon') return choice;
+            const attack = spellAttack(prepared, rule);
+            const halfCoverTargets = choice.targets.filter((id) =>
+              cover(state.creatures[id]!, attack),
+            );
+            return halfCoverTargets.length ? { ...choice, halfCoverTargets } : choice;
+          }),
         }
       : {}),
     attacks:
@@ -600,6 +611,7 @@ export function encounterView(
             const extraAttack = extraAttackIndex(world, turn?.extraAttacks, weapon.id) >= 0;
             const offhand = !extraAttack && lightAttack(world, state, turnCreature, weapon);
             const afterAim: string[] = [];
+            const halfCoverTargets: string[] = [];
             const aimed =
               loadout?.steadyAim && turn && !turn.moved && !turn.bonusUsed && !turn.actionUsed
                 ? {
@@ -633,6 +645,7 @@ export function encounterView(
                 targetIssues.push({ targetId: c.creatureId, reason });
                 return [];
               }
+              if (cover?.(target, weapon)) halfCoverTargets.push(c.creatureId);
               if (aimed && sneakDice(world, aimed, turnCreature, target, weapon))
                 afterAim.push(c.creatureId);
               const count = sneakDice(world, state, turnCreature, target, weapon);
@@ -643,6 +656,7 @@ export function encounterView(
             return {
               ...option,
               ...(targetIssues.length ? { targetIssues } : {}),
+              ...(halfCoverTargets.length ? { halfCoverTargets } : {}),
               ...(dice ? { sneak: { targets, dice } } : {}),
               ...(afterAim.length ? { afterAim } : {}),
               ...(extraAttack ? { extraAttack: true } : {}),

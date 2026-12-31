@@ -17,6 +17,9 @@ import type { DamageDice, DamageType } from './weapons';
  */
 export const COMBAT_PROVENANCE: Provenance = 'srd-5.2.1';
 
+/** SRD 5.2.1 p. 15. Multiple sources of Half Cover apply only once. */
+export const HALF_COVER_BONUS = 2;
+
 /**
  * How ties in Initiative are broken: the SRD leaves it to the GM and the players (p. 13). This
  * engine orders tied combatants by higher Dexterity score, then party before foes, then by id, so

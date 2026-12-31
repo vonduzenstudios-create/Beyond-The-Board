@@ -9,6 +9,7 @@ import {
   spellSide,
   reachHint,
   weaponBlocked,
+  coverText,
   castCommand,
   spellProblem,
   type CombatModel,
@@ -729,7 +730,8 @@ function SpellRow({
                 row.name +
                 ' · ' +
                 (i + 1) +
-                (row.feet !== undefined ? ' · ' + row.feet + ' ft' : '');
+                (row.feet !== undefined ? ' · ' + row.feet + ' ft' : '') +
+                coverText(spell, row.creatureId);
               if (spell.familiarTargets?.includes(row.creatureId)) {
                 const routes = spell.directTargets?.includes(row.creatureId)
                   ? [false, true]
@@ -844,7 +846,7 @@ function AttackBook({ combat, close }: { combat: CombatModel; close: () => void 
                       ? ' · Blocked'
                       : problem
                         ? ' · Out of reach'
-                        : '';
+                        : coverText(weapon, row.creatureId);
                 const label =
                   row.name +
                   ' · ' +

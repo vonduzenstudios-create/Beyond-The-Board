@@ -296,6 +296,31 @@ it('opens Spellbook for a non-caster and attacks the chosen foe with the clicked
   expect(button('Spellbook').getAttribute('aria-expanded')).toBe('false');
 });
 
+it('shows Half Cover in weapon and typed target options while allowing the shot', async () => {
+  const sent = await mountFight((f) => {
+    f.attacks[1]!.halfCoverTargets = ['c2'];
+  });
+  await act(() => button('Spellbook').click());
+  expect(button('Shortbow attack against Wolf · 3 · 10 ft · Half Cover (+2 AC)').disabled).toBe(
+    false,
+  );
+  await act(() => button('Spellbook').click());
+  await draft('I am shooting the wolf.');
+  const buttons = root.querySelectorAll<HTMLButtonElement>(
+    '[aria-label="Choose attack target"] button',
+  );
+  expect(buttons[0]!.textContent).not.toContain('Cover');
+  expect(buttons[1]!.textContent).toContain('Half Cover (+2 AC)');
+  expect(button('Attack Wolf in slot 3 with Shortbow · Half Cover (+2 AC)').disabled).toBe(false);
+  await act(() => buttons[1]!.click());
+  expect(sent).toEqual([
+    {
+      type: 'CombatAttack',
+      payload: { turnId: 45, characterId: 'c0', attackId: 'bow', targetId: 'c2' },
+    },
+  ]);
+});
+
 it('keeps blocked shots unavailable across the weapon list, typed targets and the tracker', async () => {
   const sent = await mountFight((f) => {
     f.attacks[1]!.targetIssues = [{ targetId: 'c1', reason: 'blocked' }];

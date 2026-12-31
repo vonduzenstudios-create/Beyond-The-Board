@@ -735,6 +735,7 @@ export const AttackRolledEventSchema = event(
     edge: z.enum(['advantage', 'disadvantage', 'none']),
     /** Only when the target fights on the party's side; a foe's Armor Class stays unknown. */
     armorClass: z.number().int().optional(),
+    halfCover: z.literal(true).optional(),
     hit: z.boolean(),
     critical: z.boolean(),
     unseen: UnseenSchema,

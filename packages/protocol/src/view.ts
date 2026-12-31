@@ -243,6 +243,7 @@ export const TranscriptItemSchema = z.discriminatedUnion('kind', [
     dice: CombatDiceSchema,
     edge: z.enum(['advantage', 'disadvantage', 'none']),
     armorClass: z.number().int().optional(),
+    halfCover: z.literal(true).optional(),
     hit: z.boolean(),
     critical: z.boolean(),
   }),
