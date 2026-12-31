@@ -192,8 +192,7 @@ export function spellChoices(
     }
     if (repeat) return weaponPosition(world, state, actor, target, true) ? [target.entityId] : [];
     const inReach = (from: CreatureRecord, feet: number) =>
-      distanceFeet(creatureFootprint(world, from), creatureFootprint(world, target)) <= feet &&
-      clearPath(world, state, from, target);
+      clearPath(world, state, from, target, 'effect', feet);
     const direct = inReach(actor, option.rangeFeet);
     const via = through && inReach(through, 5);
     if (direct) directTargets.push(target.entityId);

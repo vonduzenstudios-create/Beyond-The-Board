@@ -141,6 +141,15 @@ checks the helper's authority, reach and action. The session records the outcome
 event log. Old saves at zero HP without counters start at zero successes and failures.
 See [rules coverage](../RULES_COVERAGE.md#player-death-saves-and-first-aid-261).
 
+### Clear paths within range (#272)
+
+When a spell or action requires both reach and an open path, the same pair
+of occupied squares must satisfy both. This applies to direct and familiar
+spell delivery, nearby Help, first aid and interference with a ranged attack.
+The corner test is the same one used for weapons. A longer unobstructed
+path still counts for an observation without a range limit. No additional
+position checks apply to conversation or ordinary exploration.
+
 ## Tactical attack selection (#263)
 
 This updates the initial approach-and-attack policy. Automated combatants use the

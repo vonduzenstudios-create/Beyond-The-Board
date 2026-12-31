@@ -189,6 +189,13 @@ requests, load, speed, casting, a replay from a character without stored gear,
 and a round trip with runtime items. The desktop test verifies the button for
 a worn piece addresses the correct instance after grouping the list.
 
+### Corner targeting (#272)
+
+A large target has a near corner and an open square farther away. Repeat the
+Touch spell and Help action with the near corner open and blocked. The longer
+path stays clear in both cases. When the corner is blocked the refusal must
+leave the turn, resources and event sequence intact.
+
 ### Weapon paths (#266)
 
 The session tests compare attack options to a refused command through a wall, separate

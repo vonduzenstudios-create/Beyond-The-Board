@@ -123,8 +123,7 @@ function helpTargets(world: SessionWorld, state: SessionState, spirit: CreatureR
       foe &&
       isConscious(world, foe) &&
       !involvesUnseenFoe(world, state, creatureId) &&
-      distanceFeet(creatureFootprint(world, spirit), creatureFootprint(world, foe)) <= 5 &&
-      clearPath(world, state, spirit, foe)
+      clearPath(world, state, spirit, foe, 'effect', 5)
       ? [creatureId]
       : [];
   });
@@ -182,11 +181,7 @@ function sensesFor(
       creatureFootprint(world, spirit),
       creatureFootprint(world, other),
     );
-    if (
-      canSee &&
-      (form !== 'bat' || distance <= 60) &&
-      clearPath(world, state, spirit, other, 'sight')
-    ) {
+    if (canSee && clearPath(world, state, spirit, other, 'sight', form === 'bat' ? 60 : Infinity)) {
       const area = areaOf(other.entityId);
       visible.push(name + ' · ' + distance + ' ft' + (area ? ' · ' + area : ''));
     }

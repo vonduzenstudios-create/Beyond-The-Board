@@ -646,13 +646,18 @@ export function clearPath(
   a: CreatureRecord,
   b: CreatureRecord,
   mode: 'effect' | 'sight' = 'effect',
+  rangeFeet = Infinity,
 ) {
   if (a.locationId !== b.locationId) return false;
   const map = currentMap(world, state, a.locationId);
   const stairs =
     mode === 'sight' ? world.locations.get(a.locationId)?.definition.stairs : undefined;
   return cellsOf(world, a).some((from) =>
-    cellsOf(world, b).some((to) => clearLine(map, from, to, stairs)),
+    cellsOf(world, b).some(
+      (to) =>
+        (rangeFeet === Infinity || distanceFeet([from], [to]) <= rangeFeet) &&
+        clearLine(map, from, to, stairs),
+    ),
   );
 }
 
@@ -708,7 +713,11 @@ function cellsOf(world: SessionWorld, creature: CreatureRecord): GridCell[] {
 }
 
 /** Within 5 feet with no wall between (a diagonal never cuts a wall's corner). */
-function adjacentOpen(map: GridMap, a: readonly GridCell[], b: readonly GridCell[]): boolean {
+export function adjacentOpen(
+  map: GridMap,
+  a: readonly GridCell[],
+  b: readonly GridCell[],
+): boolean {
   return a.some((p) => b.some((q) => canStep(map, p, q)));
 }
 
@@ -831,8 +840,7 @@ export function interferesWithRangedAttacks(
   return (
     !effectOn(state, enemy.entityId, 'blinded') &&
     !effectOn(state, enemy.entityId, 'paralyzed') &&
-    distanceFeet(cellsOf(world, attacker), cellsOf(world, enemy)) <= 5 &&
-    clearPath(world, state, enemy, attacker)
+    clearPath(world, state, enemy, attacker, 'effect', 5)
   );
 }
 

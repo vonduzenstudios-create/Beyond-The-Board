@@ -305,6 +305,7 @@ export const EncounterViewSchema = z.object({
       speedFeet: z.number().int().nonnegative().optional(),
       paralyzed: z.boolean().optional(),
       hasAttackAlly: z.boolean().optional(),
+      blockedAdjacentTargets: z.array(ContentIdSchema).optional(),
       canEscape: z.boolean().optional(),
       canAim: z.boolean().optional(),
       secondWind: z.number().int().optional(),

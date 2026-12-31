@@ -34,6 +34,7 @@ import {
   lightAttack,
   findAttack,
   weaponReach,
+  adjacentOpen,
   attackOptions,
   hitPointsOf,
   involvesUnseenFoe,
@@ -50,6 +51,7 @@ import {
   objectCells,
   partyMapView,
   partyKnownMap,
+  distanceFeet,
   creatureFootprint,
 } from './knowledge';
 import {
@@ -461,6 +463,19 @@ export function encounterView(
       : undefined;
   // A foe out of the party's sight is left out, and so is its turn (ADR 0035).
   const unseen = (id: string) => involvesUnseenFoe(world, state, id);
+  // Use only the party's map and visible combatants. Do not name obstructions.
+  const from = turnCreature ? creatureFootprint(world, turnCreature) : [];
+  const blockedAdjacentTargets = attackMap
+    ? ordered.flatMap((c) => {
+        if (c.side !== 'foes' || c.fled || unseen(c.creatureId)) return [];
+        const target = state.creatures[c.creatureId];
+        if (!target || !isConscious(world, target)) return [];
+        const to = creatureFootprint(world, target);
+        return distanceFeet(from, to) <= 5 && !adjacentOpen(attackMap, from, to)
+          ? [c.creatureId]
+          : [];
+      })
+    : [];
   const fledOrSeen = (c: (typeof ordered)[number]) =>
     c.fled
       ? c.witnessedFlight === true
@@ -526,6 +541,7 @@ export function encounterView(
               ? {
                   speedFeet: combatSpeed(world, state, turnCreature),
                   hasAttackAlly: hasAttackAlly(world, state, turn.creatureId),
+                  ...(blockedAdjacentTargets.length ? { blockedAdjacentTargets } : {}),
                   canEscape: !!effectOn(state, turn.creatureId, 'grapple')?.dc,
                 }
               : {}),

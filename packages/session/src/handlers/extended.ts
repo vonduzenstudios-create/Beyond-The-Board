@@ -5,7 +5,7 @@ import type { ExtendedBook, ExtendedChoice, CombatSpell } from '@btb/protocol';
 import { combatLoadout } from '../combat-magic';
 import { clearPath } from '../combat';
 import { virtualDice } from '../combat-tools';
-import { creatureFootprint, distanceFeet, isCreatureVisibleToParty } from '../knowledge';
+import { isCreatureVisibleToParty } from '../knowledge';
 import { isConscious } from '../vitality';
 import { resourceLimitsOf, expendedOf, withExpended } from '../resources';
 import { requireTemplate, type SessionWorld } from '../world';
@@ -36,8 +36,7 @@ export function extendedBook(
             !c.prayerReceived &&
             isCreatureVisibleToParty(world, state, c) &&
             resourceLimitsOf(world, c) &&
-            distanceFeet(creatureFootprint(world, actor), creatureFootprint(world, c)) <= 30 &&
-            clearPath(world, state, actor, c),
+            clearPath(world, state, actor, c, 'effect', 30),
         )
         .map((c) => c.entityId);
       const unavailable = !targets.length

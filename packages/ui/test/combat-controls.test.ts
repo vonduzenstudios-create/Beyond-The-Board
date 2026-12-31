@@ -353,6 +353,42 @@ it('keeps initiative visible but waits for a ruling to finish before allowing St
   expect(sent).toMatchObject([{ type: 'CombatAction', payload: { turnId: 45, action: 'aim' } }]);
 });
 
+it('shows a blocked close target on Help and unarmed actions and stops typed orders', async () => {
+  const sent = await mountFight((f) => {
+    f.turn!.hasAttackAlly = true;
+    f.turn!.blockedAdjacentTargets = ['c1'];
+  });
+  const help = [...root.querySelectorAll('button')].find(
+    (b) => b.textContent === 'Wolf · 2 · Blocked',
+  );
+  expect(help?.disabled).toBe(true);
+  const punch = [...root.querySelectorAll('button')].find((b) => b.textContent === 'Punch');
+  expect(punch?.disabled).toBe(true);
+  for (const command of ['I grapple the wolf 2', 'I distract the wolf 2']) {
+    await draft(command);
+    expect(root.textContent).toContain('No clear path within reach.');
+  }
+  expect(sent).toEqual([]);
+});
+
+it('keeps the knockout available when only the longer weapon can reach', async () => {
+  const sent = await mountFight((f) => {
+    f.turn!.blockedAdjacentTargets = ['c1'];
+    f.attacks[0]!.name = 'Glaive';
+    f.attacks[0]!.reachFeet = 10;
+  });
+  const buttons = [...root.querySelectorAll('button')];
+  const strike = buttons.find((b) => b.textContent === 'Punch')!;
+  const knockout = buttons.find((b) => b.textContent === 'Knock out · Glaive')!;
+  expect(strike.disabled).toBe(true);
+  expect(knockout.closest('fieldset')?.disabled).toBe(false);
+  expect(knockout.disabled).toBe(false);
+  await act(() => knockout.click());
+  expect(sent).toMatchObject([
+    { type: 'CombatAttack', payload: { targetId: 'c1', attackId: 'blade', nonlethal: true } },
+  ]);
+});
+
 it('routes aiming, unarmed actions and commands by name without guessing a target', async () => {
   const sent = await mountFight((f) => {
     f.spells!.push({
