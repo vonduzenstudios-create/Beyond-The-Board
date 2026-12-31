@@ -40,6 +40,11 @@ choosing Aldric or by reopening **Change** between fights. The controls use the 
 session settings. The host can keep or restore defaults without changing other overrides.
 See [rules coverage](RULES_COVERAGE.md) for the campaign rules.
 
+A host can open **Journal → Event review** to look up recent shared actions,
+rolls and combat, updates, places or narration. The list uses completed entries
+already visible to that player. Private exchanges are excluded. This view cannot
+change history, and its reach is limited to the entries retained in the current view.
+
 ## Status
 
 | Area         | Available now                                                                                                                                                                                       | Remaining work                                                                         |

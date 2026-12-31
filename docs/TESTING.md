@@ -189,6 +189,13 @@ requests, load, speed, casting, a replay from a character without stored gear,
 and a round trip with runtime items. The desktop test verifies the button for
 a worn piece addresses the correct instance after grouping the list.
 
+### Event review (#274)
+
+The host opens Journal and selects Event review. The desktop suite exercises
+filters, older entries, a refreshed view, an empty record and the loss of host
+access. Check that private and unfinished entries are absent and that no command
+is submitted or draft changed.
+
 ### Corner targeting (#272)
 
 A large target has a near corner and an open square farther away. Repeat the

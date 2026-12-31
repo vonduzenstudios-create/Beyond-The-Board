@@ -526,6 +526,7 @@ summary:focus-visible {
   flex: auto;
   padding: 0.25rem 0.4rem;
 }
+.adventure-nav [aria-pressed='true'],
 .adventure-nav [aria-expanded='true'] {
   background: var(--accent);
   color: #241707;
@@ -807,6 +808,41 @@ summary:focus-visible {
 .play__drawer summary {
   cursor: pointer;
   font-weight: 600;
+}
+.event-review__filters {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin: 0.6rem 0;
+}
+.event-review__filters input {
+  flex: 1 1 12rem;
+  min-width: 0;
+}
+.event-review__filters select {
+  color: inherit;
+  background: var(--panel);
+  border: 1px solid var(--panel-edge);
+  padding: 0.4rem;
+  max-width: 100%;
+}
+.event-review__entries {
+  list-style: none;
+  margin: 0.5rem 0;
+  padding: 0;
+  overflow-wrap: anywhere;
+}
+.event-review__entries li {
+  border-top: 1px solid var(--panel-edge);
+  padding: 0.5rem 0;
+}
+.event-review__entries strong {
+  color: var(--accent);
+  font-size: 0.88em;
+}
+.event-review__entries p {
+  white-space: pre-wrap;
 }
 .play__journal {
   margin: 0.4rem 0 0;
