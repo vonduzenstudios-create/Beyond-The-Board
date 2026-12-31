@@ -408,6 +408,7 @@ export const CombatAttackCommandSchema = command(
     sneak: z.boolean().optional(),
     bonusAttack: z.boolean().optional(),
     nonlethal: z.boolean().optional(),
+    slow: z.literal(true).optional(),
   }),
 );
 

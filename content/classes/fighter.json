@@ -79,7 +79,7 @@
     },
     {
       "name": "Weapon Mastery",
-      "summary": "Three trained weapons. Nick, Sap and Vex work in combat on matching weapons. Changing choices after a Long Rest is pending.",
+      "summary": "Three trained weapons. Nick, Sap, Slow and Vex work in combat on matching weapons. Changing choices after a Long Rest is pending.",
       "automation": { "status": "applied" },
       "uses": ["weapon-mastery"],
       "level": 1

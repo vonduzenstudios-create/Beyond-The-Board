@@ -515,13 +515,19 @@ export function encounterView(
             .filter(
               (e) => e.targetId === c.creatureId && !['reaction', 'shield-auto'].includes(e.kind),
             )
-            .filter((e, i, all) => e.kind !== 'sap' || i === all.findIndex((v) => v.kind === 'sap'))
+            .filter(
+              (e, i, all) =>
+                (e.kind !== 'sap' && e.kind !== 'slow') ||
+                i === all.findIndex((v) => v.kind === e.kind),
+            )
             .map((e) =>
               e.kind === 'sap'
                 ? 'Sap · next attack at Disadvantage'
-                : e.kind === 'guidance'
-                  ? 'guidance · ' + e.detail?.replaceAll('-', ' ')
-                  : e.kind.replaceAll('-', ' '),
+                : e.kind === 'slow'
+                  ? 'Slow · Speed reduced by 10 ft'
+                  : e.kind === 'guidance'
+                    ? 'guidance · ' + e.detail?.replaceAll('-', ' ')
+                    : e.kind.replaceAll('-', ' '),
             ),
           ...(creature?.exhaustion ? ['Exhaustion ' + creature.exhaustion] : []),
           ...(creature?.aid ? ['aid'] : []),

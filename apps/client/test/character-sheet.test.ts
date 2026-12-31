@@ -165,6 +165,9 @@ describe('feature statuses that matter at the table', () => {
   it('marks applied, calculated and unavailable features as the build does', () => {
     expect(status('demo-fighter', 'Remarkable Athlete')?.label).toBe('In play');
     expect(status('demo-fighter', 'Extra Attack')?.label).toBe('In play');
+    expect(
+      sheetOf('demo-fighter-3').details!.attacks.find((a) => a.name === 'Javelin')?.masteryNote,
+    ).toContain('Choose Slow');
     expect(status('demo-fighter', 'Extra Attack')?.needs).toEqual([]);
     expect(status('demo-rogue', 'Sneak Attack')?.status).toBe('applied');
     expect(status('demo-cleric', 'Divine Order: Thaumaturge')?.label).toBe('In play');

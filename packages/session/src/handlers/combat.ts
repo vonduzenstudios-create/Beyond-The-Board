@@ -160,6 +160,8 @@ export const combatAttack: CommandDefinition<'CombatAttack'> = {
       );
     const attack = findAttack(world, attacker, attackId);
     if (!attack) return reject('unknown-target', 'Your character has no such attack.');
+    if (command.payload.slow && !attack.slow)
+      return reject('not-now', 'Choose a weapon with the Slow mastery.');
     if (ammunitionFor(world, attacker, attack.id)?.left === 0)
       return reject('not-now', 'No matching ammunition left. Choose a different weapon.');
     if (bonusAttack && !lightAttack(world, state, attacker, attack))
@@ -194,6 +196,7 @@ export const combatAttack: CommandDefinition<'CombatAttack'> = {
         attackName: attack.name + (extra ? ' + Sneak Attack (' + extra + 'd6)' : ''),
         ...(extra ? { sneakDice: extra } : {}),
         ...(bonusAttack ? { bonusAttack: true, nick: attack.nick } : {}),
+        ...(command.payload.slow ? { slow: true as const } : {}),
         ...(attackAction ? { attackAction } : {}),
         ...(nonlethal ? { nonlethal: true } : {}),
         request: attackRollRequest(world, state, attacker, target, attack),

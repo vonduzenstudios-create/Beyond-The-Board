@@ -20,6 +20,9 @@ export const COMBAT_PROVENANCE: Provenance = 'srd-5.2.1';
 /** SRD 5.2.1 p. 15. Multiple sources of Half Cover apply only once. */
 export const HALF_COVER_BONUS = 2;
 
+/** SRD 5.2.1 p. 90. All Slow mastery hits share one Speed penalty. */
+export const SLOW_MASTERY_FEET = 10;
+
 /**
  * How ties in Initiative are broken: the SRD leaves it to the GM and the players (p. 13). This
  * engine orders tied combatants by higher Dexterity score, then party before foes, then by id, so
@@ -162,6 +165,7 @@ export interface CombatAttack {
   readonly vex?: boolean;
   /** SRD 5.2.1 p. 90. A hit hinders the target's next attack even at zero damage. */
   readonly sap?: boolean;
+  readonly slow?: boolean;
   readonly finesse?: boolean;
   readonly light?: boolean;
   readonly id: string;

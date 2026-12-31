@@ -296,6 +296,47 @@ it('opens Spellbook for a non-caster and attacks the chosen foe with the clicked
   expect(button('Spellbook').getAttribute('aria-expanded')).toBe('false');
 });
 
+it.each([true, false])(
+  'keeps the Slow choice on the appropriate attack (choose %s)',
+  async (use) => {
+    const sent = await mountFight((f) => {
+      f.attacks[1]!.slow = true;
+      f.attacks[1]!.name = 'Sling';
+    });
+    await act(() => button('Spellbook').click());
+    const box = root.querySelector<HTMLInputElement>('input[aria-label="Use Slow with Sling"]')!;
+    expect(box.checked).toBe(false);
+    if (use) await act(() => box.click());
+    await act(() => button('Sling attack against Wolf · 3 · 10 ft').click());
+    expect(sent).toEqual([
+      {
+        type: 'CombatAttack',
+        payload: {
+          turnId: 45,
+          characterId: 'c0',
+          attackId: 'bow',
+          targetId: 'c2',
+          ...(use ? { slow: true } : {}),
+        },
+      },
+    ]);
+    const log = combatLogText(
+      {
+        kind: 'damage',
+        attackerId: 'c0',
+        targetId: 'c2',
+        damageType: 'bludgeoning',
+        amount: 1,
+        critical: false,
+        down: false,
+        ...(use ? { slow: true as const } : {}),
+      },
+      (id) => id,
+    );
+    expect(log.includes('Slow reduces Speed by 10 ft')).toBe(use);
+  },
+);
+
 it('explains Sap only for the selected mastered weapon', async () => {
   await mountFight((f) => {
     f.attacks[0]!.name = 'Flail';

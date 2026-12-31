@@ -871,7 +871,8 @@ export function combatLogText(item: CombatItem, nameOf: (id: string) => string):
       const how = item.dice ? ` (${diceText(item.dice)})` : '';
       const down = item.down ? ` ${nameOf(item.targetId)} goes down.` : '';
       const absorbed = item.absorbed ? ` Temporary HP absorb ${item.absorbed}.` : '';
-      return `${nameOf(item.targetId)} takes ${item.amount} ${item.damageType} damage${how}.${absorbed}${down}`;
+      const slow = item.slow ? ' Slow reduces Speed by 10 ft until the wielder’s next turn.' : '';
+      return `${nameOf(item.targetId)} takes ${item.amount} ${item.damageType} damage${how}.${absorbed}${down}${slow}`;
     }
     case 'fled':
       return `${nameOf(item.creatureId)} flees the fight.`;
@@ -932,7 +933,12 @@ export interface CombatModel {
   readonly canStart: ReadonlySignal<boolean>;
   readonly isHost: ReadonlySignal<boolean>;
   readonly start: () => void;
-  readonly attack: (targetId: string, weaponId?: string, nonlethal?: boolean) => void;
+  readonly attack: (
+    targetId: string,
+    weaponId?: string,
+    nonlethal?: boolean,
+    slow?: boolean,
+  ) => void;
   readonly act: (command: Extract<CommandInput, { type: 'CombatAction' }>) => void;
   readonly dash: () => void;
   readonly endTurn: () => void;
@@ -1116,7 +1122,7 @@ export function createCombatModel(deps: {
       const characterId = ownCharacter();
       if (characterId) deps.submit({ type: 'StartEncounter', payload: { characterId } });
     },
-    attack(targetId, weaponId, nonlethal) {
+    attack(targetId, weaponId, nonlethal, slow) {
       const characterId = yourTurn.value;
       const chosen = weaponId ?? attackId.value;
       const current = encounter.value;
@@ -1158,6 +1164,7 @@ export function createCombatModel(deps: {
           attackId: weapon.attackId,
           turnId,
           ...(nonlethal ? { nonlethal: true } : {}),
+          ...(slow && weapon.slow ? { slow: true as const } : {}),
           ...(weapon.offhand ? { bonusAttack: true } : {}),
         },
       });

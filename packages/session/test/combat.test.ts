@@ -2003,6 +2003,104 @@ describe('Extra Attack (#285)', () => {
   });
 });
 
+describe('Slow mastery (#314)', () => {
+  function strike(use = true, roll = 17, immune = false) {
+    const base = (FIGHTER as { character: { equipment: { item: string }[] } }).character;
+    const fighter = {
+      ...FIGHTER,
+      character: { ...base, equipment: [...base.equipment, { item: 'club' }] },
+    };
+    const rat = immune
+      ? {
+          ...RAT,
+          combat: {
+            ...(RAT['combat'] as Record<string, unknown>),
+            damageDefenses: { immunities: ['bludgeoning'] },
+          },
+        }
+      : RAT;
+    const bundle = content({ creatures: [fighter], rat });
+    const t = table(1, bundle);
+    const id = 'hero-2';
+    startFight(t, { 'hero-1': 1, [id]: 20 });
+    const payload = { characterId: id, ...turnOf(t, id) };
+    t.ok(
+      t.player('guest', {
+        type: 'MoveCharacter',
+        payload: { ...payload, destination: { col: 3, row: 1 } },
+      }),
+    );
+    const choices = PlayerViewSchema.parse(t.session.projectFor('guest')).encounter!.attacks;
+    expect(choices.find((x) => x.attackId === 'club')!.slow).toBe(true);
+    expect(choices.find((x) => x.attackId === 'longsword')!.slow).toBeUndefined();
+    const attack = (attackId: string) =>
+      t.player('guest', {
+        type: 'CombatAttack',
+        payload: {
+          ...payload,
+          attackId,
+          targetId: 'rat-1',
+          ...(use ? { slow: true as const } : {}),
+        },
+      });
+    if (use) t.rejected(attack('longsword'), 'not-now');
+    t.ok(attack('club'));
+    expect(!!t.state.encounter!.roll!.slow).toBe(use);
+    rollPending(t, d20(roll));
+    if (roll !== 1) {
+      const saved = restoreSession(JSON.parse(JSON.stringify(createSaveFile(t.session))), bundle);
+      expect(saved.ok && !!saved.session.getState().encounter!.roll!.slow).toBe(use);
+      rollPending(t, { method: 'manual', dice: [{ sides: 4, value: 1 }] });
+    }
+    return { t, bundle };
+  }
+  it('charges a single penalty for active Slow sources, respects other effects, then expires each in initiative', () => {
+    const { t, bundle } = strike();
+    const state = SessionStateSchema.parse(t.state),
+      encounter = state.encounter!;
+    const target = state.creatures['rat-1']!;
+    const speed = () => combatSpeed(t.session.world, state, target);
+    expect(speed()).toBe(20);
+    expect(
+      t.session.projectFor('host').encounter!.combatants.find((c) => c.creatureId === 'rat-1')
+        ?.conditions,
+    ).toContain('Slow · Speed reduced by 10 ft');
+    const saved = restoreSession(JSON.parse(JSON.stringify(createSaveFile(t.session))), bundle);
+    expect(saved.ok && saved.session.getState()).toEqual(t.state);
+    encounter.effects!.push({
+      kind: 'slow',
+      creatureId: 'hero-1',
+      targetId: target.entityId,
+      round: 1,
+    });
+    expect(speed()).toBe(20);
+    encounter.effects!.push({
+      kind: 'ray-of-frost',
+      creatureId: 'hero-1',
+      targetId: target.entityId,
+      round: 1,
+    });
+    expect(speed()).toBe(10);
+    encounter.order = ['hero-1', 'hero-2', 'rat-1', 'rat-2'];
+    const next = nextTurnEvents(t.session.world, state);
+    expect(next.find((e) => e.type === 'CombatTurnStarted')?.payload).toMatchObject({
+      creatureId: 'rat-1',
+      movementFeet: 10,
+    });
+    const remaining = effectsAtTurn(encounter, 'hero-2', encounter.round + 1);
+    expect(remaining?.some((e) => e.kind === 'slow')).toBe(false);
+  });
+  it.each([
+    { use: false, roll: 17, immune: false },
+    { use: true, roll: 1, immune: false },
+    { use: true, roll: 17, immune: true },
+  ])('only applies on selected damaging hits %o', ({ use, roll, immune }) => {
+    const { t } = strike(use, roll, immune);
+    expect(combatSpeed(t.session.world, t.state, t.state.creatures['rat-1']!)).toBe(30);
+    expect(t.state.encounter?.effects?.some((e) => e.kind === 'slow')).toBeFalsy();
+  });
+});
+
 describe('Sap mastery (#307)', () => {
   function swing(mastered = true, roll = 17) {
     const base = (FIGHTER as { character: { choices: object } }).character;

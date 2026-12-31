@@ -10,6 +10,7 @@ import {
   skillModifiers,
   attackRequest,
   savingThrowModifiers,
+  SLOW_MASTERY_FEET,
   resolveRoll,
   rollVirtualDice,
   type Skill,
@@ -181,8 +182,12 @@ export function combatSpeed(
     )
   )
     return 0;
-  const slow = effects?.some((e) => e.kind === 'ray-of-frost' && e.targetId === creature.entityId);
-  return Math.max(0, profileOf(world, creature)!.speedFeet - (slow ? 10 : 0));
+  const frost = effects?.some((e) => e.kind === 'ray-of-frost' && e.targetId === creature.entityId);
+  const slow = effects?.some((e) => e.kind === 'slow' && e.targetId === creature.entityId);
+  return Math.max(
+    0,
+    profileOf(world, creature)!.speedFeet - (frost ? 10 : 0) - (slow ? SLOW_MASTERY_FEET : 0),
+  );
 }
 
 /** SRD 5.2.1 pp. 29, 92, 181, 191. Resolve automatic failures before

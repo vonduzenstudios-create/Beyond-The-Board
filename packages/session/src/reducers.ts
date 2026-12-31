@@ -1016,7 +1016,22 @@ export function applyEvent(state: SessionState, event: GameEvent): SessionState 
             roll: settled(encounter.roll, 'damage', p.attackerId),
             effects: p.down
               ? effectsAfterDown(encounter, p.targetId, target.familiarOf)
-              : encounter.effects,
+              : p.slow
+                ? [
+                    ...(encounter.effects ?? []).filter(
+                      (e) =>
+                        e.kind !== 'slow' ||
+                        e.creatureId !== p.attackerId ||
+                        e.targetId !== p.targetId,
+                    ),
+                    {
+                      kind: 'slow' as const,
+                      creatureId: p.attackerId,
+                      targetId: p.targetId,
+                      round: encounter.round,
+                    },
+                  ]
+                : encounter.effects,
           }),
         ),
         {
@@ -1029,6 +1044,7 @@ export function applyEvent(state: SessionState, event: GameEvent): SessionState 
             amount: p.amount,
             damageType: p.damageType,
             ...(p.absorbed ? { absorbed: p.absorbed } : {}),
+            ...(p.slow ? { slow: true as const } : {}),
             ...(p.dice ? { dice: p.dice } : {}),
             critical: p.critical,
             down: p.down,

@@ -501,6 +501,13 @@ The following entries extend the initial combat slice. Combat spells shows prepa
 | Command                               | `srd-5.2.1` | partial     | Wisdom saves. Halt and Grovel, approach and flight on the grid. Drop ends the target’s turn. Held gear is not simulated.                                                                                                                                          |
 | Bless, Resistance, Spiritual Weapon   | `srd-5.2.1` | partial     | Concentration for up to ten rounds in the encounter. Constitution saves on damage. Choose a damage type for Resistance. The force moves toward the chosen target on a repeat Bonus Action.                                                                        |
 
+**Slow (#314).** Select Slow for a mastered weapon in Spellbook before picking
+a target. A damaging hit reduces the target’s Speed by ten feet until the
+wielder’s next turn. Repeated uses of Slow share a single penalty. Ray of Frost
+remains separate. Ordinary attacks retain their existing behavior. Only
+attacks offered by the game qualify. This does not add thrown attacks.
+[SRD 5.2.1 pp. 90–91](https://media.dndbeyond.com/compendium-images/srd/5.2/SRD_CC_v5.2.1.pdf#page=90).
+
 ## Tactical actions and prepared spells (#148, ADR 0035)
 
 The table covers SRD 5.2.1 combat for the level-three party. A ruling spends the action once, when a check is committed or the attempt resolves without a roll. A declined or cancelled attempt before commitment costs nothing.

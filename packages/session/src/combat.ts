@@ -1257,6 +1257,7 @@ export function resolveCombatRoll(
             dice,
             roll.critical ?? false,
             roll.nonlethal,
+            roll.slow,
           ),
         );
       }
@@ -1300,7 +1301,14 @@ function attackResultEvents(
   state: SessionState,
   roll: Pick<
     PendingCombatRoll,
-    'creatureId' | 'targetId' | 'attackId' | 'spell' | 'sneakDice' | 'bonusAttack' | 'nonlethal'
+    | 'creatureId'
+    | 'targetId'
+    | 'attackId'
+    | 'spell'
+    | 'sneakDice'
+    | 'bonusAttack'
+    | 'nonlethal'
+    | 'slow'
   > & { reaction?: boolean; request: DiceRequest },
   dice: CombatDice & { natural: number },
   at: number,
@@ -1441,6 +1449,7 @@ function attackResultEvents(
         undefined,
         critical,
         roll.nonlethal,
+        roll.slow,
       ),
     );
     return events;
@@ -1484,6 +1493,7 @@ function attackResultEvents(
       attackId: attack.id,
       attackName,
       ...(roll.nonlethal ? { nonlethal: true } : {}),
+      ...(roll.slow && attack.slow ? { slow: true as const } : {}),
       critical,
       ...(roll.spell ? { spell: { ...roll.spell, half: !hit } } : {}),
       request,
@@ -1504,6 +1514,7 @@ function damageEvent(
   dice: (CombatDice & { natural?: number }) | undefined,
   critical: boolean,
   nonlethal = false,
+  slow = false,
 ): PendingEvent[] {
   const events: PendingEvent[] = [];
   const encounter = state.encounter!;
@@ -1551,6 +1562,9 @@ function damageEvent(
       amount,
       damageType: attack.damage.type,
       ...(absorbed ? { absorbed } : {}),
+      ...(slow && attack.slow && amount > 0 && !knockout && lost < hp.maximum
+        ? { slow: true as const }
+        : {}),
       ...(shown ? { dice: shown } : {}),
       critical,
       // A foe's running total and maximum stay on the server: projection drops them (ADR 0035).
@@ -2334,6 +2348,7 @@ export function attackOptions(
     return {
       ...(ammo ? { ammunition: { left: ammo.left, type: ammo.type } } : {}),
       ...(attack.sap ? { sap: true as const } : {}),
+      ...(attack.slow ? { slow: true as const } : {}),
       attackId: attack.id,
       name: attack.name,
       type: attack.type,
