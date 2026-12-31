@@ -17,6 +17,8 @@ import human from '../../../content/species/human.json';
 import orc from '../../../content/species/orc.json';
 import tiefling from '../../../content/species/tiefling.json';
 import fighter from '../../../content/classes/fighter.json';
+import barbarian from './barbarian.json';
+import berserker from './berserker.json';
 import rogue from '../../../content/classes/rogue.json';
 import cleric from '../../../content/classes/cleric.json';
 import wizard from '../../../content/classes/wizard.json';
@@ -1382,7 +1384,7 @@ export function originFiles(): {
  * The SRD Fighter and Rogue with the Champion and Thief subclasses, the General and Fighting
  * Style feats they can take (C3d), and the Cleric and Wizard with the Life Domain and Evoker
  * (C3e) and the spells the tests choose (C3g), as raw files. Kept apart from `originFiles` so that origin
- * tests keep a class without features (core traits only).
+ * tests keep a class without features (core traits only). Includes a test-only Barbarian path.
  */
 export function classFiles(): {
   classes: RawContentFile[];
@@ -1392,11 +1394,11 @@ export function classFiles(): {
 } {
   return {
     spells: spellFiles(),
-    classes: [fighter, rogue, cleric, wizard].map((data) => ({
+    classes: [fighter, rogue, cleric, wizard, barbarian].map((data) => ({
       path: `classes/${data.id}.json`,
       data,
     })),
-    subclasses: [champion, thief, lifeDomain, evoker].map((data) => ({
+    subclasses: [champion, thief, lifeDomain, evoker, berserker].map((data) => ({
       path: `subclasses/${data.id}.json`,
       data,
     })),
@@ -1409,6 +1411,54 @@ export function classFiles(): {
       twoWeaponFighting,
     ].map((data) => ({ path: `feats/${data.id}.json`, data })),
   };
+}
+
+/** A test-only Soldier Human. SRD 5.2.1 pp. 28–30. No campaign character or narrative. */
+export function barbarianData(
+  level = 5,
+  equipment: Record<string, unknown>[] = [],
+  choices: Record<string, unknown> = {},
+): Record<string, unknown> {
+  return creatureData('hero', {
+    abilities: {
+      strength: 15,
+      dexterity: 14,
+      constitution: 13,
+      intelligence: 8,
+      wisdom: 10,
+      charisma: 12,
+    },
+    character: {
+      classes: [{ class: 'barbarian', level }],
+      background: 'soldier',
+      species: 'human',
+      abilityMethod: 'standard-array',
+      equipment,
+      choices: {
+        'background.ability-scores': { strength: 2, constitution: 1 },
+        'background.tool': 'dice-set',
+        'origin.languages': ['dwarvish', 'giant'],
+        'species.skillful': ['perception'],
+        'species.versatile': 'alert',
+        'barbarian.skills': ['animal-handling', 'survival'],
+        'barbarian.weapon-mastery': ['greatsword', 'handaxe'],
+        ...(level >= 3
+          ? {
+              'barbarian.primal-knowledge': ['nature'],
+              'barbarian.subclass': 'berserker',
+            }
+          : {}),
+        ...(level >= 4
+          ? {
+              'barbarian.feat-4': 'ability-score-improvement',
+              'barbarian.feat-4.increase': { constitution: 2 },
+              'barbarian.weapon-mastery-4': ['longbow'],
+            }
+          : {}),
+        ...choices,
+      },
+    },
+  });
 }
 
 /**

@@ -267,6 +267,20 @@ in a character's starting equipment (`characterWeaponAttacks`); fights use them 
 | Arcane Focus (5 forms), Druidic Focus (3), Holy Symbol (3, held, worn or borne); staffs are Quarterstaffs                              | `srd-5.2.1`      | implemented | Arcane Focus (p. 96), Druidic Focus and Holy Symbol (p. 97). Who may use a focus arrives with spellcasting (C3g).                                                                     |
 | Spellbook                                                                                                                              | `srd-5.2.1`      | implemented | Wizard, Spellbook and Spellcasting Focus (p. 78): a 3 lb focus item for Wizard spells (C3e). The SRD gives no price: `costCp` is `null`. Its contents arrive with spellcasting (C3g). |
 
+## Barbarian build mechanics (#283)
+
+[SRD 5.2.1](https://media.dndbeyond.com/compendium-images/srd/5.2/SRD_CC_v5.2.1.pdf#page=28)
+pp. 28–30. The build supports a Dexterity and Constitution defense option when
+unarmored, including with a shield. The level-five Speed increase depends on
+the currently worn armor. Heavy armor prevents it. Neither changes a species' base Speed.
+
+A neutral Soldier Human fixture exercises the class choices, Berserker path, level
+breakpoints and Rage charges over both kinds of rest and save restoration.
+See `classes.test.ts` and `character-resources.test.ts`. Active Rage, Danger Sense,
+Reckless Attack, Frenzy and Extra Attack remain outside this change. The definitions
+in `packages/content/test` only describe the test build. A campaign character,
+full rules text for the catalog under ADR 0031 and character art remain separate.
+
 ## Class features (C3d, ADR 0031)
 
 Class and subclass definitions (`content/classes/`, `content/subclasses/`) add skill choices, fixed

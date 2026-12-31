@@ -1,0 +1,200 @@
+{
+  "schemaVersion": 1,
+  "provenance": "srd-5.2.1",
+  "featuresThroughLevel": 5,
+  "id": "barbarian",
+  "name": "Barbarian",
+  "reference": {
+    "document": "srd-5.2.1",
+    "page": 28
+  },
+  "summary": "Barbarian choices, defenses, movement and limited uses through level 5.",
+  "description": "Neutral build fixture for the Barbarian feature table and class rules on pages 28–29 of SRD 5.2.1.",
+  "choices": [
+    {
+      "id": "skills",
+      "kind": "skill",
+      "count": 2,
+      "from": ["animal-handling", "athletics", "intimidation", "nature", "perception", "survival"]
+    },
+    {
+      "id": "weapon-mastery",
+      "kind": "weapon-mastery",
+      "count": 2
+    },
+    {
+      "id": "subclass",
+      "kind": "subclass"
+    },
+    {
+      "id": "primal-knowledge",
+      "kind": "skill",
+      "count": 1,
+      "from": ["animal-handling", "athletics", "intimidation", "nature", "perception", "survival"]
+    },
+    {
+      "id": "feat-4",
+      "kind": "feat"
+    },
+    {
+      "id": "weapon-mastery-4",
+      "kind": "weapon-mastery",
+      "count": 1
+    }
+  ],
+  "features": [
+    {
+      "level": 1,
+      "name": "Skill Proficiencies",
+      "summary": "Pick two skills from the Barbarian list.",
+      "automation": {
+        "status": "applied"
+      },
+      "uses": ["skills"]
+    },
+    {
+      "level": 1,
+      "name": "Rage",
+      "summary": "Track uses separately. The active combat bonuses, restrictions and duration still require adjudication.",
+      "automation": {
+        "status": "unavailable",
+        "needs": ["combat", "damage"]
+      }
+    },
+    {
+      "level": 1,
+      "name": "Unarmored Defense",
+      "summary": "Without armor, add Constitution and Dexterity modifiers to 10 for another AC option. A shield is allowed.",
+      "automation": {
+        "status": "applied"
+      },
+      "grants": [
+        {
+          "kind": "barbarian-unarmored-defense"
+        }
+      ]
+    },
+    {
+      "level": 1,
+      "name": "Weapon Mastery",
+      "summary": "Choose two weapon types.",
+      "automation": {
+        "status": "unavailable",
+        "needs": ["attacks"]
+      },
+      "uses": ["weapon-mastery"]
+    },
+    {
+      "level": 2,
+      "name": "Danger Sense",
+      "summary": "Dexterity saves have Advantage unless incapacitated.",
+      "automation": {
+        "status": "unavailable",
+        "needs": ["saving-throws", "conditions"]
+      }
+    },
+    {
+      "level": 2,
+      "name": "Reckless Attack",
+      "summary": "Trade easier Strength attacks for increased exposure to incoming attacks.",
+      "automation": {
+        "status": "unavailable",
+        "needs": ["combat", "attacks"]
+      }
+    },
+    {
+      "level": 3,
+      "name": "Barbarian Subclass",
+      "summary": "Select a Barbarian path.",
+      "automation": {
+        "status": "applied"
+      },
+      "uses": ["subclass"]
+    },
+    {
+      "level": 3,
+      "name": "Primal Knowledge",
+      "summary": "Choose a further class skill.",
+      "automation": {
+        "status": "applied"
+      },
+      "uses": ["primal-knowledge"]
+    },
+    {
+      "level": 3,
+      "name": "Primal Knowledge during Rage",
+      "summary": "Certain skill checks can use Strength during Rage.",
+      "automation": {
+        "status": "unavailable",
+        "needs": ["combat"]
+      }
+    },
+    {
+      "level": 4,
+      "name": "Ability Score Improvement",
+      "summary": "Take a feat for which you qualify.",
+      "automation": {
+        "status": "applied"
+      },
+      "uses": ["feat-4"]
+    },
+    {
+      "level": 4,
+      "name": "Weapon Mastery",
+      "summary": "Choose one additional weapon type.",
+      "automation": {
+        "status": "unavailable",
+        "needs": ["attacks"]
+      },
+      "uses": ["weapon-mastery-4"]
+    },
+    {
+      "level": 5,
+      "name": "Extra Attack",
+      "summary": "A regular Attack action on your turn allows two attacks.",
+      "automation": {
+        "status": "unavailable",
+        "needs": ["action-economy"]
+      }
+    },
+    {
+      "level": 5,
+      "name": "Fast Movement",
+      "summary": "Gain 10 feet of Speed unless wearing heavy armor.",
+      "automation": {
+        "status": "applied"
+      },
+      "grants": [
+        {
+          "kind": "fast-movement",
+          "feet": 10
+        }
+      ]
+    }
+  ],
+  "resources": [
+    {
+      "id": "rage",
+      "name": "Rage",
+      "feature": "Rage",
+      "reference": {
+        "document": "srd-5.2.1",
+        "page": 28
+      },
+      "uses": [
+        {
+          "level": 1,
+          "value": 2
+        },
+        {
+          "level": 3,
+          "value": 3
+        }
+      ],
+      "recovery": {
+        "shortRest": "one",
+        "longRest": "all"
+      }
+    }
+  ]
+}
