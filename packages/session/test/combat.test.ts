@@ -1,4 +1,10 @@
-import { loadContent, characterLoad, type ContentBundle } from '@btb/content';
+import {
+  loadContent,
+  characterLoad,
+  ClassDefinitionSchema,
+  type ContentBundle,
+} from '@btb/content';
+import { resourceLimitsOf } from '../src/resources';
 import { equippedTemplate, gearOf } from '../src/gear';
 import { ammunitionFor, recoverable } from '../src/ammunition';
 import {
@@ -6183,7 +6189,7 @@ describe('SRD combat actions', () => {
   });
 
   describe('Divine Spark (#332)', () => {
-    function spark(seed = 1, ward = false) {
+    function spark(seed = 1, ward = false, channel = true) {
       const hero = {
         ...cleric,
         id: 'hero',
@@ -6201,7 +6207,25 @@ describe('SRD combat actions', () => {
             },
           }
         : RAT;
-      const bundle = content({ creatures: [hero], rat });
+      const base = content({ creatures: [hero], rat });
+      const classes = new Map(base.classes);
+      if (!channel) {
+        // Keep the resource table and both option grants. Only the shared
+        // Channel Divinity grant is missing in this neutral definition.
+        const definition = classes.get('cleric')!;
+        classes.set(
+          'cleric',
+          ClassDefinitionSchema.parse({
+            ...definition,
+            features: definition.features.map((feature) =>
+              feature.name === 'Channel Divinity'
+                ? { ...feature, grants: [], automation: { status: 'described' } }
+                : feature,
+            ),
+          }),
+        );
+      }
+      const bundle = { ...base, classes };
       const t = table(seed, bundle);
       t.ok(
         t.player('guest', {
@@ -6220,6 +6244,32 @@ describe('SRD combat actions', () => {
         });
       return { t, bundle, use, view };
     }
+    it('requires the shared grant for either option even if resource capacity is present', () => {
+      const { t, view, use } = spark(1, false, false);
+      const actor = t.state.creatures['hero-1']!;
+      expect(resourceLimitsOf(t.session.world, actor)?.uses).toContainEqual(
+        expect.objectContaining({ id: 'channel-divinity', uses: 2 }),
+      );
+      expect(view()?.divineSpark).toMatchObject({ uses: 0, healing: [], foes: [] });
+      expect(view()?.preserveLife).toMatchObject({ uses: 0, targets: [] });
+      const before = t.state;
+      t.rejected(use(), 'not-now');
+      t.rejected(
+        t.player('host', {
+          type: 'CombatAction',
+          payload: {
+            characterId: actor.entityId,
+            turnId: t.state.encounter!.turn!.turnId,
+            action: 'preserve-life',
+            allocations: [{ targetId: 'hero-2', amount: 1 }],
+          },
+        }),
+        'not-now',
+      );
+      expect(t.state).toEqual(before);
+      expect(view()?.actionUsed).toBe(false);
+      expect(t.state.creatures[actor.entityId]!.expended?.uses['channel-divinity']).toBeUndefined();
+    });
     it('heals with Wisdom without a slot, spell healing bonus, or second Channel Divinity use', () => {
       const { t, use, view, bundle } = spark();
       expect(view()?.divineSpark).toMatchObject({
