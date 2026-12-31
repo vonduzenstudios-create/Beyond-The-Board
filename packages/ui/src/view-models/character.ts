@@ -480,7 +480,7 @@ function characterDetails(
       name: languageName(language),
       sources: unique(sources.map((source) => source.label)),
     })),
-    attacks: (characterWeaponAttacks(template, catalog) ?? []).map((attack) => {
+    attacks: (characterWeaponAttacks(template, catalog, defenses) ?? []).map((attack) => {
       const type = capitalize(attack.damage.type);
       const modifier = attack.damage.modifier.total;
       const damage = attack.damage.dice

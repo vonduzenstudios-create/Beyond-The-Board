@@ -8,7 +8,7 @@ import {
   combatSpeed,
   armorClassOf,
   blessRoll,
-  guidedCheck,
+  combatSkillCheck,
   movementCostFactor,
   statsOf,
   effectOn,
@@ -1941,12 +1941,7 @@ export function escapeGrapple(
     encounter = state.encounter!,
     turn = encounter.turn!;
   const events: PendingEvent[] = [];
-  const request = guidedCheck(
-    state,
-    id,
-    detail,
-    attackRequest(skillModifiers(statsOf(world, actor), detail)),
-  );
+  const request = combatSkillCheck(world, state, actor, detail);
   const result = resolveRoll(request, virtualDice(state, request, events));
   const escaped = result.total >= dc;
   const speed = turn.aimed

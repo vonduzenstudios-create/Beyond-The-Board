@@ -83,7 +83,7 @@ export function combatProfile(
       }
     }
     const attacks: CombatAttack[] = [];
-    for (const weaponAttack of characterWeaponAttacks(template, catalog) ?? []) {
+    for (const weaponAttack of characterWeaponAttacks(template, catalog, defenses) ?? []) {
       const attack = fromWeapon(weaponAttack, !!masteries?.has(weaponAttack.weapon.id));
       // Two daggers are one way to attack.
       if (attack && !attacks.some((known) => known.id === attack.id)) attacks.push(attack);

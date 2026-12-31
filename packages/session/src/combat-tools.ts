@@ -3,6 +3,11 @@ import type { CombatEffect } from '@btb/protocol';
 import {
   abilityModifier,
   armorCheckEdges,
+  armorTestEdges,
+  checkAdvantageEdges,
+  checkBonusModifiers,
+  SKILL_ABILITIES,
+  skillModifiers,
   attackRequest,
   savingThrowModifiers,
   resolveRoll,
@@ -54,6 +59,31 @@ export function guidedCheck(
   return { ...request, terms: [...request.terms, { count: 1, sides: 4 }] };
 }
 
+/** Immediate combat checks use the same feature and equipment contributions
+ * as other ability checks. Guidance, Poisoned and Exhaustion apply once. */
+export function combatSkillCheck(
+  world: SessionWorld,
+  state: SessionState,
+  actor: CreatureRecord,
+  skill: Skill,
+): DiceRequest {
+  const template = equippedTemplate(world, actor);
+  const contributions = characterBuild(template, world.content)?.contributions ?? [];
+  const check = { skill, ability: SKILL_ABILITIES[skill] };
+  const modifiers = [
+    ...skillModifiers(statsOf(world, actor), skill),
+    ...checkBonusModifiers(contributions, check),
+  ];
+  const edges = [
+    ...checkAdvantageEdges(contributions, check),
+    ...armorCheckEdges(characterDefenses(template, world.content)?.penalties ?? [], check),
+  ];
+  return guidedCheck(state, actor.entityId, skill, {
+    ...attackRequest(modifiers, edges),
+    purpose: 'ability-check',
+  });
+}
+
 export function activity(
   state: SessionState,
   id: string,
@@ -87,7 +117,10 @@ export function unarmed(world: SessionWorld, actor: CreatureRecord): CombatAttac
     type: 'melee',
     provenance: 'srd-5.2.1',
     reachFeet: 5,
-    edges: [],
+    edges: armorTestEdges(
+      characterDefenses(equippedTemplate(world, actor), world.content)?.penalties ?? [],
+      'strength',
+    ),
     attackBonus: {
       total: strength + stats.proficiencyBonus,
       parts: [
@@ -156,13 +189,7 @@ export function savingThrowRequest(
     if (!isConscious(world, target)) return 'automatic failure (Unconscious)';
     const template = equippedTemplate(world, target);
     const penalties = characterDefenses(template, world.content)?.penalties ?? [];
-    // Stealth penalties affect checks only. Untrained armor affects all physical D20 Tests.
-    edges.push(
-      ...armorCheckEdges(
-        penalties.filter((p) => p.target === 'd20-tests'),
-        { ability },
-      ),
-    );
+    edges.push(...armorTestEdges(penalties, ability));
     if (ability === 'dexterity') {
       if (characterBuild(template, world.content)?.combatFeatures.has('danger-sense'))
         edges.push({ effect: 'advantage', label: 'Danger Sense', provenance: 'srd-5.2.1' });

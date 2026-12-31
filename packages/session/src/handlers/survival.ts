@@ -1,6 +1,6 @@
-import { attackRequest, resolveRoll, skillModifiers } from '@btb/rules';
+import { resolveRoll } from '@btb/rules';
 import { clearPath } from '../combat';
-import { activity, effectOn, guidedCheck, statsOf, virtualDice } from '../combat-tools';
+import { activity, effectOn, combatSkillCheck, virtualDice } from '../combat-tools';
 import { isCreatureVisibleToParty } from '../knowledge';
 import { recoveryHours, rollDeathSave, survivalEvent, survivalOf } from '../survival';
 import { isConscious } from '../vitality';
@@ -55,12 +55,7 @@ export const survivalAction: CommandDefinition<'SurvivalAction'> = {
       const target = p.targetId && state.creatures[p.targetId];
       if (!target || !canStabilize(world, state, actor, target))
         return reject('not-now', 'Choose a dying ally within reach while you can act.');
-      const request = guidedCheck(
-        state,
-        actor.entityId,
-        'medicine',
-        attackRequest(skillModifiers(statsOf(world, actor), 'medicine')),
-      );
+      const request = combatSkillCheck(world, state, actor, 'medicine');
       const total = resolveRoll(request, virtualDice(state, request, events)).total;
       if (state.encounter)
         events.push(

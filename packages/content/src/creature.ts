@@ -1,6 +1,7 @@
 import { ContentIdSchema } from '@btb/core';
 import {
   abilityMethodProblems,
+  armorTestEdges,
   AbilityMethodSchema,
   AbilitySchema,
   AbilityScoresSchema,
@@ -580,12 +581,13 @@ export function characterLoad(
  * Attack bonus and damage with each weapon in a character's starting equipment (C3c), in list
  * order with packs expanded into their contents: a weapon, or a focus that is also one (an Arcane
  * Focus staff is a Quarterstaff). Weapon
- * proficiency comes from the initial class. Calculated only: there are no attacks in play yet.
+ * proficiency comes from class and feature grants. Worn armor can affect the attack roll.
  * Undefined for a stat block, whose attacks arrive with monster statistics.
  */
 export function characterWeaponAttacks(
   template: CreatureTemplate,
   catalog: CharacterCatalog,
+  currentDefenses?: Defenses,
 ): WeaponAttack[] | undefined {
   const character = template.character;
   if (!character) return undefined;
@@ -594,6 +596,7 @@ export function characterWeaponAttacks(
   // Bonuses such as Archery's +2 with Ranged weapons (C3d).
   const contributions = templateBuild(template, catalog)?.contributions ?? [];
   const attacks: WeaponAttack[] = [];
+  const penalties = (currentDefenses ?? characterDefenses(template, catalog))?.penalties ?? [];
   // A pack stands for its contents (ADR 0029): read the same expanded entries as carried weight.
   for (const entry of startingCarriedEntries(template, catalog.items) ?? []) {
     const definition = entry.itemId === undefined ? undefined : catalog.items.get(entry.itemId);
@@ -608,7 +611,11 @@ export function characterWeaponAttacks(
       provenance: weapon.provenance,
       spec: weapon.weapon,
     };
-    attacks.push(weaponAttack(stats, ref, weaponProficient(proficiencies, ref), contributions));
+    const attack = weaponAttack(stats, ref, weaponProficient(proficiencies, ref), contributions);
+    attacks.push({
+      ...attack,
+      edges: [...attack.edges, ...armorTestEdges(penalties, attack.ability)],
+    });
   }
   return attacks;
 }
