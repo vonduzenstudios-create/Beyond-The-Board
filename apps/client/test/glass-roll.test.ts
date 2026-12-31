@@ -156,6 +156,66 @@ describe('the visible tabletop faces', () => {
     expect(glass.active).toBe(false);
   });
 
+  it.each([false, true])(
+    'keeps the complete weapon set on the correct dice, floor %s (#381)',
+    (onFloor) => {
+      const floor = onFloor ? { x: 0, z: 0, side: 4 * CELL - 0.2 } : undefined;
+      for (const [values, kept, selected] of [
+        [[5, 1, 5, 4], [5, 4], 'B'],
+        [[6, 2, 6, 1], [6, 2], 'A'],
+        [[2, 5, 4, 3], [2, 5], 'A'],
+        [[6, 6, 6, 6], [6, 6], 'A'],
+      ] as const) {
+        const dice: CombatDice = {
+          ...roll,
+          rawDice: values.map((value) => ({ sides: 6, value })),
+          kept: [...kept],
+          savageSetSize: 2,
+          total: kept[0] + kept[1] + 5,
+        };
+        const original = JSON.stringify(dice);
+        const plan = planThrow(dice, cosmeticRandom(124), floor);
+        expect(plan.map((d) => d.set)).toEqual(['A', 'A', 'B', 'B']);
+        expect(plan.map((d) => d.kept)).toEqual([
+          selected === 'A',
+          selected === 'A',
+          selected === 'B',
+          selected === 'B',
+        ]);
+        expect(plan.map((d) => d.caption)).toEqual(
+          selected === 'A'
+            ? ['A KEPT', 'A KEPT', 'SET B', 'SET B']
+            : ['SET A', 'SET A', 'B KEPT', 'B KEPT'],
+        );
+        expect(
+          plan.map(
+            (d) =>
+              resultFace(d.shape, visualOrientation(d.trajectory.finalOrientation(), d.symmetry))
+                .label,
+          ),
+        ).toEqual(values);
+        expect(JSON.stringify(dice)).toBe(original);
+      }
+    },
+  );
+  it('leaves additional dice outside the choice and never guesses a missing set', () => {
+    const dice: CombatDice = {
+      ...roll,
+      savageSetSize: 1,
+      rawDice: [2, 4, 4].map((value) => ({ sides: 6, value })),
+      kept: [4, 4],
+      total: 13,
+    };
+    const plan = planThrow(dice, cosmeticRandom(123));
+    expect(plan.map((d) => [d.set, d.kept])).toEqual([
+      ['A', false],
+      ['B', true],
+      [undefined, false],
+    ]);
+    expect(
+      planThrow({ ...dice, kept: [3, 4] }, cosmeticRandom(123)).every((d) => !d.kept && !d.set),
+    ).toBe(true);
+  });
   it('uses committed faces for advantage, disadvantage, ties and 100', () => {
     const faces = (result: CombatDice) =>
       planThrow(result, cosmeticRandom(2026)).map((die) => ({

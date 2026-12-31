@@ -41,6 +41,28 @@ const tray = {
   depth: EDGE * 2,
 };
 
+/** Savage Attacker, SRD p. 87. The log keeps one complete weapon set first,
+ * then any separate damage dice. Match the entire sequence so repeated faces
+ * cannot mark both sets. For identical sets the session keeps the first. */
+function weaponSets(result: CombatDice) {
+  const n = result.savageSetSize;
+  if (
+    !n ||
+    result.rawDice.length < 2 * n ||
+    result.kept.length < n ||
+    result.rawDice.slice(0, 2 * n).some((d) => d.sides === 100)
+  )
+    return undefined;
+  const matches = (start: number) =>
+    result.rawDice.slice(start, start + n).every((d, i) => d.value === result.kept[i]);
+  const winner = matches(0) ? 'A' : matches(n) ? 'B' : undefined;
+  return winner ? { n, winner } : undefined;
+}
+
+function dieStyle(set: string | undefined, index: number) {
+  return (set ? set === 'A' : index % 2 === 0) ? IVORY : CRIMSON;
+}
+
 export function planThrow(result: CombatDice, random: () => number, floor?: ThrowFloor) {
   const requests = result.rawDice.flatMap(({ sides, value }): DieRequest[] => {
     if (sides !== 100) return [{ shape: createDie(`d${sides}`), target: value }];
@@ -77,11 +99,27 @@ export function planThrow(result: CombatDice, random: () => number, floor?: Thro
       result.rawDice.length === 2 &&
       result.rawDice.every((d) => d.sides === 20) &&
       result.kept.length === 1;
-    return plan.dice.map((die) => ({
-      ...die,
-      kept: choice && die.target === result.kept[0],
-      tie: choice && result.rawDice[0]!.value === result.rawDice[1]!.value,
-    }));
+    const sets = weaponSets(result);
+    return plan.dice.map((die, i) => {
+      const set = sets && i < 2 * sets.n ? (i < sets.n ? 'A' : 'B') : undefined;
+      const kept = sets ? set === sets.winner : choice && die.target === result.kept[0];
+      const tie = !sets && choice && result.rawDice[0]!.value === result.rawDice[1]!.value;
+      return {
+        ...die,
+        kept,
+        tie,
+        set,
+        caption: set
+          ? kept
+            ? set + ' KEPT'
+            : 'SET ' + set
+          : tie
+            ? 'TIE'
+            : kept
+              ? 'KEPT'
+              : die.shape.name,
+      };
+    });
   } finally {
     table.dispose();
   }
@@ -95,8 +133,8 @@ function readout(plan: ReturnType<typeof planThrow>) {
   canvas.height = 110;
   const ctx = canvas.getContext('2d');
   if (!ctx) throw new Error('2D canvas unavailable');
-  plan.forEach(({ shape, target, kept, tie }, i) => {
-    const style = i % 2 === 0 ? IVORY : CRIMSON;
+  plan.forEach(({ shape, target, kept, set, caption }, i) => {
+    const style = dieStyle(set, i);
     const x = i * 260;
     ctx.beginPath();
     ctx.roundRect(x + 7, 5, 246, 100, 28);
@@ -109,7 +147,7 @@ function readout(plan: ReturnType<typeof planThrow>) {
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.font = 'bold 34px system-ui';
-    ctx.fillText(tie ? 'TIE' : kept ? 'KEPT' : shape.name, x + 74, 54);
+    ctx.fillText(caption, x + 74, 54, 120);
     ctx.font = 'bold 70px Georgia';
     const value = shape.name === 'd%' && target === 0 ? '00' : String(target);
     ctx.fillText(value, x + 181, 56);
@@ -162,7 +200,7 @@ export async function prepareThrow(
     flat(new RingGeometry(radius - 0.0015, radius, 8, 1, Math.PI / 8), 0xffd586, 0.9);
   }
   const parts = plan.map((die, i) => {
-    const mesh = createDieMesh(die.shape, i % 2 === 0 ? IVORY : CRIMSON);
+    const mesh = createDieMesh(die.shape, dieStyle(die.set, i));
     frame.add(mesh);
     const r = die.shape.circumradius;
     const shadow = flat(new CircleGeometry(r, 32), 0x090805, 0.6);
