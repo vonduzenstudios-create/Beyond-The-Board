@@ -647,7 +647,7 @@ export function applyEvent(state: SessionState, event: GameEvent): SessionState 
       );
     }
     case 'CombatRollRequested': {
-      const { encounterId: _id, ...roll } = event.payload;
+      const { encounterId: _id, attackAction, ...roll } = event.payload;
       return withEncounter(next, (encounter) => ({
         ...encounter,
         roll: { rollId: event.seq, ...roll },
@@ -661,7 +661,7 @@ export function applyEvent(state: SessionState, event: GameEvent): SessionState 
                       lightWeapon: undefined,
                       ...(roll.nick ? {} : { bonusUsed: true }),
                     }
-                  : { actionUsed: true }),
+                  : (attackAction ?? { actionUsed: true })),
               }
             : encounter.turn,
       }));
@@ -911,9 +911,22 @@ export function applyEvent(state: SessionState, event: GameEvent): SessionState 
                   ? bonusAttack
                     ? { bonusUsed: true }
                     : {
-                        actionUsed: true,
+                        // Player weapon attacks were paid for at declaration. A follow-up
+                        // must preserve a fresh action granted by Action Surge.
+                        actionUsed:
+                          encounter.roll?.kind === 'attack' &&
+                          !encounter.roll.spell &&
+                          encounter.roll.creatureId === attackerId
+                            ? encounter.turn.actionUsed
+                            : true,
                         ...(lightWeapon && !encounter.turn.lightAttackUsed
-                          ? { lightWeapon: _attack }
+                          ? {
+                              lightWeapon: _attack,
+                              ...(encounter.turn.lightWeapon &&
+                              encounter.turn.lightWeapon !== _attack
+                                ? { differentLightWeapons: true }
+                                : {}),
+                            }
                           : {}),
                       }
                   : {}),

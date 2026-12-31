@@ -148,6 +148,25 @@ function button(name: string) {
   return match;
 }
 
+it('keeps only legal Extra Attack weapons selectable after spending the action', async () => {
+  const sent = await mountFight((fight) => {
+    fight.turn!.actionUsed = true;
+    fight.turn!.extraAttacks = 1;
+    fight.attacks[1]!.extraAttack = true;
+  });
+  expect(root.querySelector('.combat__status')?.textContent).toContain('Extra Attack ready');
+  await act(() => button('Spellbook').click());
+  expect(root.querySelector('.combat__weapon')?.textContent).toContain('Shortbow');
+  expect(root.querySelectorAll('.combat__weapon')).toHaveLength(1);
+  await act(() => button('Shortbow attack against Wolf · 3 · 10 ft').click());
+  expect(sent).toEqual([
+    {
+      type: 'CombatAttack',
+      payload: { turnId: 45, characterId: 'c0', attackId: 'bow', targetId: 'c2' },
+    },
+  ]);
+});
+
 it('opens Spellbook for a non-caster and attacks the chosen foe with the clicked weapon', async () => {
   const sent = await mountFight();
   await act(() => button('Spellbook').click());

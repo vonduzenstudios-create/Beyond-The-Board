@@ -32,6 +32,7 @@ import {
   hasAttackAlly,
   sneakDice,
   lightAttack,
+  extraAttackIndex,
   findAttack,
   weaponReach,
   adjacentOpen,
@@ -546,6 +547,7 @@ export function encounterView(
                 }
               : {}),
             actionUsed: turn.actionUsed,
+            ...(turn.extraAttacks?.length ? { extraAttacks: turn.extraAttacks.length } : {}),
             bonusUsed: turn.bonusUsed,
             slotUsed: turn.slotUsed,
             disengaged: turn.disengaged,
@@ -583,10 +585,12 @@ export function encounterView(
       : {}),
     attacks:
       turnCreature && attackMap
-        ? attackOptions(world, turnCreature).map((option) => {
+        ? attackOptions(world, turnCreature, !!turn?.extraAttacks?.length).map((option) => {
             const targetIssues: { targetId: string; reason: 'distance' | 'blocked' }[] = [];
             const weapon = findAttack(world, turnCreature, option.attackId)!;
-            const offhand = lightAttack(world, state, turnCreature, weapon);
+            // Prefer a full attack over a reduced-damage Light attack with the same weapon.
+            const extraAttack = extraAttackIndex(world, turn?.extraAttacks, weapon.id) >= 0;
+            const offhand = !extraAttack && lightAttack(world, state, turnCreature, weapon);
             const afterAim: string[] = [];
             const aimed =
               loadout?.steadyAim && turn && !turn.moved && !turn.bonusUsed && !turn.actionUsed
@@ -633,6 +637,7 @@ export function encounterView(
               ...(targetIssues.length ? { targetIssues } : {}),
               ...(dice ? { sneak: { targets, dice } } : {}),
               ...(afterAim.length ? { afterAim } : {}),
+              ...(extraAttack ? { extraAttack: true } : {}),
               ...(offhand ? { offhand: true, nick: weapon.nick } : {}),
             };
           })

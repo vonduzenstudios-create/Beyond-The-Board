@@ -215,6 +215,7 @@ describe('Barbarian and Berserker (SRD 5.2.1 pp. 28–30)', () => {
       expect(build.coverage).toEqual([]);
       expect(build.resources.map((r) => [r.resource.id, r.uses])).toEqual([['rage', charges]]);
       expect(build.weaponMasteries.size).toBe(masteries);
+      expect(build.combatFeatures.has('extra-attack')).toBe(level >= 5);
       expect(build.skills.has('nature')).toBe(level >= 3);
       expect(
         build.features.some(
@@ -295,7 +296,7 @@ describe('Fighter and Champion (C3d)', () => {
       'Remarkable Athlete (after a Critical Hit)@3:unavailable',
       'Ability Score Improvement@4:applied',
       'Weapon Mastery@4:unavailable',
-      'Extra Attack@5:unavailable',
+      'Extra Attack@5:applied',
       'Tactical Shift@5:unavailable',
     ]);
     expectLevelOrder(build.features, 'Champion (Fighter)', 4);

@@ -190,6 +190,8 @@ export const AttackOptionSchema = z.object({
   afterAim: z.array(ContentIdSchema).optional(),
   nick: z.boolean().optional(),
   offhand: z.boolean().optional(),
+  /** A remaining attack of an Attack action can use this weapon. */
+  extraAttack: z.boolean().optional(),
   attackId: ContentIdSchema,
   name: z.string(),
   type: z.enum(['melee', 'ranged']),

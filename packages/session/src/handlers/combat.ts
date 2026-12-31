@@ -1,3 +1,5 @@
+import { characterBuild } from '@btb/content';
+import { requireTemplate } from '../world';
 import { activity, effectOn } from '../combat-tools';
 import { ammunitionFor } from '../ammunition';
 import { cast } from './cast';
@@ -8,6 +10,7 @@ import { creatureFootprint, distanceFeet } from '../knowledge';
 import { applyPending } from '../adjudication/consequences';
 import {
   attackRollRequest,
+  extraAttackIndex,
   clearPath,
   combatSpeed,
   hasAttackAlly,
@@ -146,8 +149,22 @@ export const combatAttack: CommandDefinition<'CombatAttack'> = {
     if (problem) return problem;
     const encounter = state.encounter;
     const { bonusAttack, nonlethal, sneak } = command.payload;
-    if (!bonusAttack && encounter.turn!.actionUsed)
-      return reject('not-your-turn', 'You have used your action this turn.');
+    const turn = encounter.turn!;
+    const hasExtra =
+      !bonusAttack &&
+      characterBuild(
+        requireTemplate(world, attacker.templateId),
+        world.content,
+      )?.combatFeatures.has('extra-attack');
+    const openings = turn.extraAttacks ?? [];
+    const followUp = hasExtra ? extraAttackIndex(world, openings, attackId) : -1;
+    if (!bonusAttack && turn.actionUsed && followUp < 0)
+      return reject(
+        'not-your-turn',
+        hasExtra && openings.length
+          ? 'Loading allows one shot per action. Choose another weapon or strike unarmed.'
+          : 'You have used your action this turn.',
+      );
     const attack = findAttack(world, attacker, attackId);
     if (!attack) return reject('unknown-target', 'Your character has no such attack.');
     if (ammunitionFor(world, attacker, attack.id)?.left === 0)
@@ -184,6 +201,17 @@ export const combatAttack: CommandDefinition<'CombatAttack'> = {
         attackName: attack.name + (extra ? ' + Sneak Attack (' + extra + 'd6)' : ''),
         ...(extra ? { sneakDice: extra } : {}),
         ...(bonusAttack ? { bonusAttack: true, nick: attack.nick } : {}),
+        ...(hasExtra
+          ? {
+              attackAction: {
+                actionUsed: turn.actionUsed || followUp < 0,
+                extraAttacks:
+                  followUp >= 0
+                    ? openings.filter((_, index) => index !== followUp)
+                    : [...openings, attackId],
+              },
+            }
+          : {}),
         ...(nonlethal ? { nonlethal: true } : {}),
         request: attackRollRequest(world, state, attacker, target, attack),
         deadlineAt: timeout > 0 ? at + timeout * 1000 : null,
