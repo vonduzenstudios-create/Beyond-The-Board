@@ -451,6 +451,8 @@ export const RecoverCommandSchema = command(
     slots: z.array(z.number().int().min(1).max(5)).min(1).max(10).optional(),
     die: z.union([z.literal(6), z.literal(8), z.literal(10), z.literal(12)]).optional(),
     manual: z.number().int().positive().max(12).optional(),
+    /** One optional Wizard spell swap when closing Short Rest recovery. */
+    memorize: z.object({ from: ContentIdSchema, to: ContentIdSchema }).strict().optional(),
   }),
 );
 export const SetExhaustionCommandSchema = command(

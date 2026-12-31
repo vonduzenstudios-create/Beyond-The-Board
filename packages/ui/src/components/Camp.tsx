@@ -7,7 +7,11 @@ export function RestPanel({ camp, combat, seq }: { camp: Camp; combat: CombatMod
   const [elapsed, confirm] = useState(false);
   const [restedHour, reportHour] = useState(false);
   const { characterId, pending, preparation } = camp;
-  const [picks, choose] = useState(preparation?.ids ?? []);
+  // During a resumed Long Rest, Memorize Spell can change the host list
+  // without changing the rest ID. Keep edits only for their original list.
+  const base = JSON.stringify([characterId, pending?.restId, preparation?.key, preparation?.ids]);
+  const [draft, choose] = useState<{ base: string; ids: string[] }>();
+  const picks = draft?.base === base ? draft.ids : (preparation?.ids ?? []);
   const changed = picks.some((id, i) => id !== preparation?.ids[i]);
   const hours = (pending?.hours ?? camp.hours) + (pending?.interrupted ? 1 : 0);
   const extra = hours - camp.hours;
@@ -72,7 +76,10 @@ export function RestPanel({ camp, combat, seq }: { camp: Camp; combat: CombatMod
                   <select
                     value={id}
                     onChange={(e) =>
-                      choose(picks.map((v, j) => (j === i ? e.currentTarget.value : v)))
+                      choose({
+                        base,
+                        ids: picks.map((v, j) => (j === i ? e.currentTarget.value : v)),
+                      })
                     }
                   >
                     {preparation.choices.map((s) => (
@@ -82,6 +89,7 @@ export function RestPanel({ camp, combat, seq }: { camp: Camp; combat: CombatMod
                         disabled={s.id !== id && picks.includes(s.id)}
                       >
                         {s.name}
+                        {s.sheetOnly ? ' · Sheet only' : ''}
                       </option>
                     ))}
                   </select>

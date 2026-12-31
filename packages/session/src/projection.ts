@@ -771,6 +771,18 @@ export function projectEventFor(
         return undefined;
       }
       return creatureVisible(event.payload.entityId) ? event : undefined;
+    // Rest announcements are shared. Match the snapshot's controller-only
+    // preparation list on both the live stream and reconnect.
+    case 'RestChanged': {
+      if (state.creatures[event.payload.characterId]?.controlledBy === playerId) return event;
+      const { preparation: _preparation, ...payload } = event.payload;
+      return { ...event, payload };
+    }
+    case 'RecoveryChanged': {
+      if (state.creatures[event.payload.characterId]?.controlledBy === playerId) return event;
+      const { preparation: _preparation, ...payload } = event.payload;
+      return { ...event, payload };
+    }
     case 'AmmunitionSpent':
       return undefined;
     case 'EquipmentChanged':

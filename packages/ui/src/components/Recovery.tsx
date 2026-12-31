@@ -21,6 +21,11 @@ export function RecoveryPanel({
 }) {
   const { dice, short, constitution, missing, exhaustion, arcane } = camp.recovery!;
   const [manual, enter] = useState('');
+  const [from, replace] = useState('');
+  const [to, learn] = useState('');
+  const book = camp.recovery?.memorize ? camp.preparation : undefined;
+  const swapReady =
+    book?.ids.includes(from) && !book.ids.includes(to) && book.choices.some((s) => s.id === to);
   const base = { characterId: camp.characterId, seq };
   function change(action: 'begin' | 'finish' | 'cancel' | 'done') {
     combat.recover({ ...base, action });
@@ -138,8 +143,66 @@ export function RecoveryPanel({
           ) : (
             <p>{missing ? 'No Hit Dice left.' : 'No healing needed.'}</p>
           )}
+          {book && (
+            <section aria-label="Memorize Spell">
+              <strong>Memorize Spell</strong>
+              <p>
+                Study your spellbook to replace one prepared spell. Sheet only means the game cannot
+                cast that spell yet.
+              </p>
+              <label>
+                Replace{' '}
+                <select
+                  aria-label="Prepared spell to replace"
+                  value={from}
+                  onChange={(e) => replace(e.currentTarget.value)}
+                >
+                  <option value="">Choose a prepared spell</option>
+                  {book.choices
+                    .filter((s) => book.ids.includes(s.id))
+                    .map((s) => (
+                      <option key={s.id} value={s.id}>
+                        {s.name}
+                        {s.sheetOnly ? ' · Sheet only' : ''}
+                      </option>
+                    ))}
+                </select>
+              </label>
+              <label>
+                With{' '}
+                <select
+                  aria-label="Replacement from spellbook"
+                  value={to}
+                  onChange={(e) => learn(e.currentTarget.value)}
+                >
+                  <option value="">Choose from spellbook</option>
+                  {book.choices
+                    .filter((s) => !book.ids.includes(s.id))
+                    .map((s) => (
+                      <option key={s.id} value={s.id}>
+                        {s.name}
+                        {s.sheetOnly ? ' · Sheet only' : ''}
+                      </option>
+                    ))}
+                </select>
+              </label>
+              <p>Spend Hit Dice or use Arcane Recovery before finishing.</p>
+              <button
+                class="chip"
+                type="button"
+                disabled={!swapReady}
+                onClick={() => combat.recover({ ...base, action: 'done', memorize: { from, to } })}
+              >
+                Replace spell and finish recovery
+              </button>
+            </section>
+          )}
           <button type="button" class="chip" onClick={() => change('done')}>
-            {arcane ? 'Done with Hit Dice · Finish recovery' : 'Done with Hit Dice'}
+            {book
+              ? 'Done with Hit Dice · Finish without changing spells'
+              : arcane
+                ? 'Done with Hit Dice · Finish recovery'
+                : 'Done with Hit Dice'}
           </button>
         </>
       )}

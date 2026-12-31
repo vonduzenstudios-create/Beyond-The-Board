@@ -88,7 +88,13 @@ export const GrantSchema = z.discriminatedUnion('kind', [
   }),
   z.strictObject({
     kind: z.literal('spell-feature'),
-    feature: z.enum(['spellcasting', 'disciple-of-life', 'potent-cantrip', 'arcane-recovery']),
+    feature: z.enum([
+      'spellcasting',
+      'disciple-of-life',
+      'potent-cantrip',
+      'arcane-recovery',
+      'memorize-spell',
+    ]),
   }),
   /** A bonus to Initiative (Alert, C3a). */
   z.strictObject({

@@ -1166,6 +1166,122 @@ it('offers Arcane Recovery at full HP and sends one selection with the current s
   });
 });
 
+it('shows the Wizard one swap, explains sheet-only choices and keeps declining separate', async () => {
+  const sent: CommandInput[] = [];
+  const combat = createCombatModel({ ui: createUiState(), submit: (c) => sent.push(c) });
+  const recovery = {
+    short: 'spending' as const,
+    exhaustion: 0,
+    constitution: 2,
+    missing: 0,
+    dice: [],
+    memorize: true as const,
+  };
+  const preparation = {
+    key: 'wizard.prepared' as const,
+    ids: ['shield'],
+    choices: [
+      { id: 'shield', name: 'Shield' },
+      { id: 'sleep', name: 'Sleep', sheetOnly: true as const },
+    ],
+  };
+  const camp = { characterId: 'c0', rested: false, hours: 4, recovery, preparation };
+  await act(() => render(h(RestPanel, { camp, combat, seq: 22 }), root));
+  const finish = () => button('Replace spell and finish recovery');
+  expect(finish().disabled).toBe(true);
+  const select = async (label: string, value: string) => {
+    const field = root.querySelector<HTMLSelectElement>('select[aria-label="' + label + '"]')!;
+    expect(field.options.length).toBe(2);
+    await act(() => {
+      field.value = value;
+      field.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+  };
+  await select('Prepared spell to replace', 'shield');
+  expect(finish().disabled).toBe(true);
+  expect(root.textContent).toContain('Sleep · Sheet only');
+  await select('Replacement from spellbook', 'sleep');
+  expect(finish().disabled).toBe(false);
+  await act(() => finish().click());
+  await act(() => button('Done with Hit Dice · Finish without changing spells').click());
+  expect(sent).toEqual([
+    {
+      type: 'Recover',
+      payload: {
+        characterId: 'c0',
+        action: 'done',
+        seq: 22,
+        memorize: { from: 'shield', to: 'sleep' },
+      },
+    },
+    { type: 'Recover', payload: { characterId: 'c0', action: 'done', seq: 22 } },
+  ]);
+});
+
+it('keeps a spell memorized during a resumed Long Rest when finishing without further edits', async () => {
+  const sent: CommandInput[] = [];
+  const combat = createCombatModel({ ui: createUiState(), submit: (c) => sent.push(c) });
+  const pending = { restId: 21, hours: 5 };
+  const preparation = {
+    key: 'wizard.prepared' as const,
+    ids: ['shield'],
+    choices: [
+      { id: 'shield', name: 'Shield' },
+      { id: 'sleep', name: 'Sleep', sheetOnly: true as const },
+      { id: 'web', name: 'Web', sheetOnly: true as const },
+    ],
+  };
+  const recovery = {
+    short: 'spending' as const,
+    exhaustion: 0,
+    constitution: 2,
+    missing: 0,
+    dice: [],
+    memorize: true as const,
+  };
+  const camp = { characterId: 'c0', rested: false, hours: 4, recovery, preparation, pending };
+  await act(() => render(h(RestPanel, { camp, combat, seq: 21 }), root));
+  const pick = async (selector: string, value: string) => {
+    const field = root.querySelector<HTMLSelectElement>(selector)!;
+    await act(() => {
+      field.value = value;
+      field.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+  };
+  const long = 'details select';
+  await pick(long, 'web');
+  await act(() =>
+    render(
+      h(RestPanel, {
+        camp: { ...camp, preparation: { ...preparation, ids: ['shield'] } },
+        combat,
+        seq: 22,
+      }),
+      root,
+    ),
+  );
+  expect(root.querySelector<HTMLSelectElement>(long)?.value).toBe('web');
+  await pick('select[aria-label="Prepared spell to replace"]', 'shield');
+  await pick('select[aria-label="Replacement from spellbook"]', 'sleep');
+  await act(() => button('Replace spell and finish recovery').click());
+  expect(sent[0]).toMatchObject({
+    type: 'Recover',
+    payload: { action: 'done', memorize: { from: 'shield', to: 'sleep' } },
+  });
+  const updated = {
+    ...camp,
+    recovery: { exhaustion: 0, constitution: 2, missing: 0, dice: [] },
+    preparation: { ...preparation, ids: ['sleep'] },
+  };
+  await act(() => render(h(RestPanel, { camp: updated, combat, seq: 23 }), root));
+  expect(root.querySelector<HTMLSelectElement>(long)?.value).toBe('sleep');
+  await act(() => button('Finish Long Rest').click());
+  expect(sent[1]).toEqual({
+    type: 'LongRest',
+    payload: { characterId: 'c0', seq: 23, action: 'finish', restId: 21 },
+  });
+});
+
 it('validates an own Hit Die and sends one result before offering another', async () => {
   const ui = createUiState(),
     sent: CommandInput[] = [];

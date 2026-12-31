@@ -206,6 +206,8 @@ export function applyEvent(state: SessionState, event: GameEvent): SessionState 
         if (p.action === 'spend' && p.die)
           return { ...c, hitDiceUsed: [...(c.hitDiceUsed ?? []), p.die], expended: p.expended };
         if (p.action === 'finish') return { ...c, shortRest: 'spending', expended: p.expended };
+        if (p.action === 'done' && p.preparation)
+          return { ...c, shortRest: undefined, preparation: p.preparation };
         return { ...c, shortRest: p.action === 'begin' ? 'resting' : undefined };
       });
       return withTranscript(result, {

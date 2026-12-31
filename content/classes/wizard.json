@@ -94,11 +94,9 @@
     },
     {
       "name": "Memorize Spell",
-      "summary": "After a Short Rest, replace one prepared level 1+ Wizard spell with another from your spellbook.",
-      "automation": {
-        "status": "unavailable",
-        "needs": ["spellcasting", "rests"]
-      },
+      "summary": "Study your spellbook as you finish Short Rest recovery to change one prepared level 1+ Wizard spell. Some choices are available on the sheet only.",
+      "automation": { "status": "applied" },
+      "grants": [{ "kind": "spell-feature", "feature": "memorize-spell" }],
       "level": 5
     }
   ],

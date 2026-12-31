@@ -560,7 +560,7 @@ describe('class and subclass features at level 5', () => {
     expect(features.get('Scholar')).toBe('applied');
     expect(features.get('Evocation Savant')).toBe('calculated');
     expect(features.get('Potent Cantrip')).toBe('applied');
-    expect(features.get('Memorize Spell')).toBe('unavailable');
+    expect(features.get('Memorize Spell')).toBe('applied');
     const build = characterBuild(template('demo-wizard'), loaded)!;
     expect(build.species?.answers).toMatchObject({ lineage: 'high-elf' });
     expect(build.feats.map((f) => f.feat.id).sort()).toEqual([

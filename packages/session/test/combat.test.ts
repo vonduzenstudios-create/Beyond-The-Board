@@ -63,6 +63,8 @@ import { departureEvents } from '../src/departure';
 import { Table } from './table';
 import rogue from '../../../content/creatures/demo-rogue-3.json';
 import wizard from '../../../content/creatures/demo-wizard-3.json';
+import wizardFive from '../../../content/creatures/demo-wizard.json';
+import shockingGrasp from '../../../content/spells/shocking-grasp.json';
 import cleric from '../../../content/creatures/demo-cleric-3.json';
 import extra0 from '../../../content/spells/minor-illusion.json';
 import extra1 from '../../../content/spells/find-familiar.json';
@@ -278,7 +280,7 @@ function content(
     species: origins.species,
     spells: [
       ...origins.spells,
-      ...[extra0, extra1, extra2, extra3, extra4, extra5].map((data) => ({
+      ...[extra0, extra1, extra2, extra3, extra4, extra5, shockingGrasp].map((data) => ({
         path: 'spells/' + data.id + '.json',
         data,
       })),
@@ -6606,6 +6608,139 @@ describe('casting between fights', () => {
       t.ok(recover('done'));
       t.rejected(recover('arcane', { slots: [1] }), 'not-now');
       expect(t.state.creatures[id]?.expended?.uses['arcane-recovery']).toBeUndefined();
+    });
+  });
+  describe('Memorize Spell (#315)', () => {
+    function study(level = 5, book = true) {
+      const template = level === 5 ? wizardFive : wizard;
+      const hero = {
+        ...template,
+        id: 'hero',
+        character: {
+          ...template.character,
+          equipment: [{ item: 'club' }, ...(book ? [{ item: 'spellbook' }] : [])],
+        },
+      };
+      const bundle = content({ creatures: [hero] });
+      const t = table(1, bundle);
+      const recover = (
+        action: CommandOf<'Recover'>['payload']['action'],
+        extra: Partial<CommandOf<'Recover'>['payload']> = {},
+        who = 'host',
+      ) =>
+        t.player(who, {
+          type: 'Recover',
+          payload: { characterId: id, action, seq: t.state.lastSeq, ...extra },
+        });
+      const camp = () =>
+        PlayerViewSchema.parse(t.session.projectFor('host')).camps!.find(
+          (c) => c.characterId === id,
+        )!;
+      const slots = () => t.state.creatures[id]?.expended;
+      const spells = () =>
+        combatLoadout(t.session.world, t.state.creatures[id]!).spells.map((s) => s.option.id);
+      return { t, recover, camp, bundle, slots, spells };
+    }
+    const memorize = { from: 'magic-missile', to: 'sleep' };
+    function expectPrivateChoices(t: Table, type: 'RestChanged' | 'RecoveryChanged') {
+      const record = t.session
+        .getEventLog()
+        .find((r) => r.event.type === type && r.event.payload.preparation)!;
+      const view = (player: string) => projectEventFor(t.session.world, t.state, record, player);
+      expect(view('host')?.payload).toHaveProperty(
+        'preparation',
+        t.state.creatures[id]?.preparation,
+      );
+      expect(view('guest')?.type).toBe(type);
+      expect(view('guest')?.payload).not.toHaveProperty('preparation');
+      expect(
+        t.session.projectFor('guest').creatures.find((c) => c.entityId === id)?.preparation,
+      ).toBeUndefined();
+    }
+    it('offers a carried book at level five, preserves other benefits and allows only one replacement', () => {
+      const { t, recover, camp, bundle, slots, spells } = study();
+      const original = camp().preparation!.ids;
+      expect(spells()).toContain('magic-missile');
+      t.ok(
+        t.player('host', {
+          type: 'CorrectCharacterResource',
+          payload: { characterId: id, resource: { kind: 'spell-slot', level: 1 }, expended: 2 },
+        }),
+      );
+      t.ok(recover('begin'));
+      const stale = t.state.lastSeq;
+      expect(camp().recovery?.memorize).toBeUndefined();
+      t.rejected(recover('done', { memorize }), 'not-now');
+      t.ok(recover('finish'));
+      t.ok(recover('arcane', { slots: [1] }));
+      const before = slots();
+      expect(before?.spellSlots['1']).toBe(1);
+      expect(camp().recovery?.memorize).toBe(true);
+      expect(camp().preparation?.choices).toContainEqual({
+        name: 'Sleep',
+        id: 'sleep',
+        sheetOnly: true,
+      });
+      t.rejected(recover('done', { memorize }, 'guest'), 'not-authorized');
+      t.rejected(recover('done', { memorize, seq: stale }), 'not-now');
+      t.rejected(recover('spend', { memorize, die: 6 }), 'not-now');
+      t.rejected(recover('done', { memorize, slots: [1] }), 'out-of-bounds');
+      for (const bad of [
+        { ...memorize, from: 'find-familiar' },
+        { ...memorize, to: 'fire-bolt' },
+        { ...memorize, to: 'shield' },
+        { ...memorize, to: 'cure-wounds' },
+        { ...memorize, to: 'ray-of-sickness' },
+      ])
+        t.rejected(recover('done', { memorize: bad }), 'out-of-bounds');
+      const prior = t.state;
+      t.ok(recover('done', { memorize }));
+      expectPrivateChoices(t, 'RecoveryChanged');
+      expect(camp().preparation?.ids).toEqual(
+        original.map((s) => (s === memorize.from ? memorize.to : s)),
+      );
+      expect(camp().recovery?.short).toBeUndefined();
+      expect(spells()).not.toContain('magic-missile');
+      expect(spells()).not.toContain('sleep');
+      expect(slots()).toEqual(before);
+      const events = t.session
+        .getEventLog()
+        .filter((r) => r.event.seq > prior.lastSeq)
+        .map((r) => r.event);
+      expect(events.reduce(applyEvent, prior).creatures[id]).toEqual(t.state.creatures[id]);
+      const saved = restoreSession(JSON.parse(JSON.stringify(createSaveFile(t.session))), bundle);
+      expect(saved.ok && saved.session.getState()).toEqual(t.state);
+      const back = { memorize: { from: 'sleep', to: 'magic-missile' } };
+      t.rejected(recover('done', back), 'not-now');
+      t.ok(recover('begin'));
+      t.ok(recover('finish'));
+      t.ok(recover('done', back));
+      expect(camp().preparation?.ids).toEqual(original);
+      expect(spells()).toContain('magic-missile');
+      expect(slots()).toEqual(before);
+    });
+    it.each([
+      { level: 3, book: true },
+      { level: 5, book: false },
+    ])('checks the feature and the spellbook at level $level', ({ level, book }) => {
+      const { t, camp, recover } = study(level, book);
+      t.ok(recover('begin'));
+      t.ok(recover('finish'));
+      expect(camp().recovery?.memorize).toBeUndefined();
+      t.rejected(recover('done', { memorize }), 'not-now');
+      t.ok(recover('done'));
+      expect(t.state.creatures[id]?.preparation).toBeUndefined();
+    });
+    it('makes a sheet-only spell available on a Long Rest and keeps it when declining the next swap', () => {
+      const { t, camp, recover } = study();
+      t.ok(rest(t, 'begin'));
+      const ids = camp().preparation!.ids.map((s) => (s === memorize.from ? memorize.to : s));
+      t.ok(rest(t, 'finish', { preparation: { key: 'wizard.prepared', ids } }));
+      expectPrivateChoices(t, 'RestChanged');
+      t.ok(recover('begin'));
+      t.ok(recover('finish'));
+      t.ok(recover('done'));
+      expect(camp().preparation?.ids).toEqual(ids);
     });
   });
   it('spends class dice one by one after an hour, persists them and restores them with one level on a Long Rest', () => {
