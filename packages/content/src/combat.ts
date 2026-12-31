@@ -46,6 +46,7 @@ function fromWeapon(attack: WeaponAttack, mastered: boolean): CombatAttack | und
   return {
     id: weapon.id,
     vex: mastered && weapon.spec.mastery === 'vex',
+    sap: mastered && weapon.spec.mastery === 'sap',
     nick: mastered && weapon.spec.mastery === 'nick',
     finesse: weapon.spec.properties.finesse,
     light: weapon.spec.properties.light,

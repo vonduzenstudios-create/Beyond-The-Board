@@ -887,6 +887,7 @@ export function applyEvent(state: SessionState, event: GameEvent): SessionState 
         edge,
         armorClass,
         halfCover,
+        sap,
         hit,
         critical,
         modifiers: _m,
@@ -901,7 +902,17 @@ export function applyEvent(state: SessionState, event: GameEvent): SessionState 
           effects: [
             ...(encounter.effects ?? []).filter(
               (e) =>
-                !(e.targetId === attackerId && ['hidden', 'sanctuary', 'aim'].includes(e.kind)) &&
+                // Rolling spends Sap even on a miss or when Advantage cancels the penalty.
+                !(
+                  e.targetId === attackerId &&
+                  ['hidden', 'sanctuary', 'aim', 'sap'].includes(e.kind)
+                ) &&
+                !(
+                  sap &&
+                  e.kind === 'sap' &&
+                  e.creatureId === attackerId &&
+                  e.targetId === targetId
+                ) &&
                 (e.targetId !== targetId ||
                   !(
                     e.kind === 'guiding-bolt' ||
@@ -910,6 +921,9 @@ export function applyEvent(state: SessionState, event: GameEvent): SessionState 
                   )),
             ),
             ...(effect ? [effect] : []),
+            ...(sap
+              ? [{ kind: 'sap' as const, creatureId: attackerId, targetId, round: encounter.round }]
+              : []),
           ],
           turn: encounter.turn
             ? {
