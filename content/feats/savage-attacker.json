@@ -12,11 +12,9 @@
   "benefits": [
     {
       "name": "Savage Attacker",
-      "summary": "Once per turn, roll a weapon's damage dice twice and use either roll.",
-      "automation": {
-        "status": "unavailable",
-        "needs": ["attacks", "damage"]
-      }
+      "summary": "Before a direct weapon attack, choose to roll its damage dice twice on a hit and keep the higher set. Once per turn.",
+      "automation": { "status": "applied" },
+      "grants": [{ "kind": "combat-feature", "feature": "savage-attacker" }]
     }
   ]
 }

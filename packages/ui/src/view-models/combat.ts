@@ -850,10 +850,18 @@ function diceText(dice: CombatDice): string {
       : dice.modifierTotal > 0
         ? ` + ${dice.modifierTotal}`
         : ` − ${-dice.modifierTotal}`;
+  const n = dice.savageSetSize;
+  const faces = dice.rawDice.map((d) => d.value);
   const rolled =
-    dice.rawDice.length > dice.kept.length
-      ? ` (rolled ${dice.rawDice.map((d) => d.value).join(', ')})`
-      : '';
+    n && faces.length >= 2 * n
+      ? ' (Savage Attacker · ' +
+        faces.slice(0, n).join(' + ') +
+        ' or ' +
+        faces.slice(n, 2 * n).join(' + ') +
+        ')'
+      : faces.length > dice.kept.length
+        ? ' (rolled ' + faces.join(', ') + ')'
+        : '';
   const how = dice.method === 'manual' ? ', own dice' : dice.initiatedBy === 'system' ? '' : '';
   return `${kept}${mod} = ${dice.total}${rolled}${how}`;
 }
@@ -951,6 +959,8 @@ export interface CombatModel {
   readonly reckless: ReadonlySignal<boolean>;
   readonly chooseReckless: (enabled: boolean) => void;
   readonly gripId: ReadonlySignal<string | undefined>;
+  readonly savageId: ReadonlySignal<string | undefined>;
+  readonly chooseSavage: (id: string | undefined) => void;
   readonly chooseGrip: (id: string | undefined) => void;
   readonly masteryId: ReadonlySignal<string | undefined>;
   readonly chooseMastery: (id: string | undefined) => void;
@@ -1084,52 +1094,53 @@ export function createCombatModel(deps: {
   const reckless = computed(
     () => !!yourTurn.value && !!encounter.value?.turn?.canReckless && recklessView.value === view(),
   );
-  const grip = signal<{ view: PlayerView; id: string } | undefined>(undefined);
-  const gripId = computed(() =>
-    grip.value?.view === view() && yourTurn.value ? grip.value?.id : undefined,
-  );
-  const mastery = signal<{ view: PlayerView; id: string } | undefined>(undefined);
-  const masteryId = computed(() =>
-    mastery.value?.view === view() && yourTurn.value ? mastery.value?.id : undefined,
-  );
+  type StrikeOption = 'grip' | 'mastery' | 'savage';
+  const nextStrike = signal<
+    ({ view: PlayerView; id: string } & Partial<Record<StrikeOption, boolean>>) | undefined
+  >(undefined);
+  const selected = computed(() => {
+    const choice = nextStrike.value;
+    return choice && choice.view === view() && yourTurn.value ? choice : undefined;
+  });
+  const choiceFor = (option: StrikeOption) =>
+    computed(() => (selected.value?.[option] ? selected.value.id : undefined));
+  const gripId = choiceFor('grip'),
+    masteryId = choiceFor('mastery'),
+    savageId = choiceFor('savage');
+  function chooseStrikeOption(option: StrikeOption, id: string | undefined) {
+    const current = view();
+    const weapon = current?.encounter?.attacks.find((a) => a.attackId === id);
+    const allowed =
+      weapon &&
+      (option === 'grip'
+        ? weapon.twoHandedDamage
+        : option === 'mastery'
+          ? masteryHint(weapon)
+          : weapon.savageAttacker);
+    const prior = selected.value;
+    if (id && current && yourTurn.value && allowed) {
+      chosenAttack.value = id;
+      nextStrike.value = { ...(prior?.id === id ? prior : {}), view: current, id, [option]: true };
+    } else if (prior) nextStrike.value = { ...prior, [option]: false };
+  }
   function submitAttack(command: Extract<CommandInput, { type: 'CombatAttack' }>) {
     const { attackId, characterId, turnId } = command.payload;
-    if (
-      reckless.value &&
-      characterId === yourTurn.value &&
-      turnId === encounter.value?.turn?.turnId
-    )
-      command = { ...command, payload: { ...command.payload, reckless: true } };
+    const active = characterId === yourTurn.value && turnId === encounter.value?.turn?.turnId;
+    const weapon = active
+      ? encounter.value?.attacks.find((w) => w.attackId === attackId)
+      : undefined;
+    const options = {
+      ...(active && reckless.value ? { reckless: true as const } : {}),
+      ...(weapon?.twoHandedDamage && gripId.value === attackId ? { twoHanded: true as const } : {}),
+      ...(weapon?.savageAttacker && savageId.value === attackId
+        ? { savageAttacker: true as const }
+        : {}),
+      ...(masteryId.value === attackId && weapon?.slow ? { slow: true as const } : {}),
+      ...(masteryId.value === attackId && weapon?.grazeDamage ? { graze: true as const } : {}),
+    };
     recklessView.value = undefined;
-    const weapon =
-      masteryId.value === attackId &&
-      characterId === yourTurn.value &&
-      turnId === encounter.value?.turn?.turnId
-        ? encounter.value?.attacks.find((w) => w.attackId === attackId)
-        : undefined;
-    const twoHanded =
-      gripId.value === attackId &&
-      characterId === yourTurn.value &&
-      turnId === encounter.value?.turn?.turnId;
-    grip.value = undefined;
-    mastery.value = undefined;
-    const property = weapon?.slow
-      ? { slow: true as const }
-      : weapon?.grazeDamage
-        ? { graze: true as const }
-        : undefined;
-    deps.submit(
-      property || twoHanded
-        ? {
-            ...command,
-            payload: {
-              ...command.payload,
-              ...property,
-              ...(twoHanded ? { twoHanded: true as const } : {}),
-            },
-          }
-        : command,
-    );
+    nextStrike.value = undefined;
+    deps.submit({ ...command, payload: { ...command.payload, ...options } });
   }
 
   const attackId = computed(() => {
@@ -1201,29 +1212,14 @@ export function createCombatModel(deps: {
       recklessView.value = enabled && encounter.value?.turn?.canReckless ? view() : undefined;
     },
     gripId,
-    chooseGrip(id) {
-      const current = view();
-      const weapon = current?.encounter?.attacks.find((a) => a.attackId === id);
-      if (id && current && yourTurn.value && weapon?.twoHandedDamage) {
-        chosenAttack.value = id;
-        if (masteryId.value !== id) mastery.value = undefined;
-        grip.value = { view: current, id };
-      } else grip.value = undefined;
-    },
     masteryId,
+    savageId,
     submitAttack,
-    chooseMastery(id) {
-      const current = view();
-      const weapon = current?.encounter?.attacks.find((a) => a.attackId === id);
-      if (id && current && yourTurn.value && weapon && masteryHint(weapon)) {
-        chosenAttack.value = id;
-        if (gripId.value !== id) grip.value = undefined;
-        mastery.value = { view: current, id };
-      } else mastery.value = undefined;
-    },
+    chooseGrip: (id) => chooseStrikeOption('grip', id),
+    chooseMastery: (id) => chooseStrikeOption('mastery', id),
+    chooseSavage: (id) => chooseStrikeOption('savage', id),
     chooseAttack(id) {
-      if (gripId.value !== id) grip.value = undefined;
-      if (masteryId.value !== id) mastery.value = undefined;
+      if (selected.value?.id !== id) nextStrike.value = undefined;
       chosenAttack.value = id;
     },
     targets,

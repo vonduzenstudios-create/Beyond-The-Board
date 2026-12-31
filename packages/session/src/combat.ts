@@ -264,6 +264,7 @@ function diceOf(
     initiatedBy,
     rawDice: rawDice.map((die) => ({ ...die })),
     kept: resolved.terms.flatMap((term) => [...term.kept]),
+    ...(request.savageAttacker ? { savageSetSize: request.terms[0]!.count } : {}),
     modifierTotal: resolved.modifierTotal,
     total: resolved.total,
     natural: resolved.terms[0]?.kept[0] ?? 0,
@@ -1124,6 +1125,27 @@ export function extraAttackCost(
   return;
 }
 
+/** Savage Attacker, SRD 5.2.1 p. 87. This option is only available for
+ * a direct attack by the active player with a weapon that rolls damage. */
+export function canUseSavageAttacker(
+  world: SessionWorld,
+  state: SessionState,
+  actor: CreatureRecord,
+  weapon: CombatAttack,
+): boolean {
+  const turn = state.encounter?.turn;
+  return (
+    !!turn &&
+    turn.creatureId === actor.entityId &&
+    !turn.savageUsed &&
+    weapon.id !== 'unarmed-strike' &&
+    weapon.damage.kind === 'dice' &&
+    !!characterBuild(requireTemplate(world, actor.templateId), world.content)?.combatFeatures.has(
+      'savage-attacker',
+    )
+  );
+}
+
 /** The second hand must be free. The worn shield was checked by the
  * weapon derivation. Grip changes neither the weapon ID nor its modifiers. */
 export function versatileAttack(
@@ -1387,7 +1409,15 @@ export function resolveCombatRoll(
             now,
             roll.creatureId,
             roll.targetId!,
-            roll.twoHanded ? { ...attack, name: attack.name + ' · two hands' } : attack,
+            roll.twoHanded || roll.request.savageAttacker
+              ? {
+                  ...attack,
+                  name:
+                    attack.name +
+                    (roll.twoHanded ? ' · two hands' : '') +
+                    (roll.request.savageAttacker ? ' · Savage Attacker' : ''),
+                }
+              : attack,
             roll.spell?.half || roll.uncannyDodge ? Math.floor(dice.total / 2) : dice.total,
             dice,
             roll.critical ?? false,
@@ -1446,6 +1476,7 @@ function attackResultEvents(
     | 'slow'
     | 'graze'
     | 'twoHanded'
+    | 'savageAttacker'
   > & { reaction?: boolean; request: DiceRequest },
   dice: CombatDice & { natural: number },
   at: number,
@@ -1523,6 +1554,7 @@ function attackResultEvents(
   const attackName =
     attack.name +
     (graze ? ' · Graze' : '') +
+    (hit && roll.savageAttacker ? ' · Savage Attacker' : '') +
     (outcome.critical && dice.natural === 19 ? ' · Improved Critical' : '') +
     (hit && attack.sap ? ' · Sap' : '') +
     (hit && roll.sneakDice
@@ -1643,6 +1675,12 @@ function attackResultEvents(
     weaponDamageModifiers(attack, !!roll.bonusAttack),
     critical,
   );
+  if (roll.savageAttacker) {
+    // The first term already accounts for a Critical Hit. Duplicate that
+    // whole set before appending any extra damage from other features.
+    request.savageAttacker = true;
+    request.terms.push({ ...request.terms[0]! });
+  }
   if (roll.sneakDice) request.terms.push({ count: roll.sneakDice * (critical ? 2 : 1), sides: 6 });
   if (roll.reaction || automated(state, attacker.entityId)) {
     const rolled: PendingEvent[] = [];

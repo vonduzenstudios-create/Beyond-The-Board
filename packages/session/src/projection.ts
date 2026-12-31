@@ -35,6 +35,7 @@ import {
   versatileAttack,
   extraAttackIndex,
   canReckless,
+  canUseSavageAttacker,
   findAttack,
   weaponReach,
   rangedCover,
@@ -703,6 +704,9 @@ export function encounterView(
             return {
               ...option,
               ...(grip ? { twoHandedDamage: damageText(grip) } : {}),
+              ...(canUseSavageAttacker(world, state, turnCreature, weapon)
+                ? { savageAttacker: true as const }
+                : {}),
               ...(targetIssues.length ? { targetIssues } : {}),
               ...(halfCoverTargets.length ? { halfCoverTargets } : {}),
               ...(dice ? { sneak: { targets, dice } } : {}),

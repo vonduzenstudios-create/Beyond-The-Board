@@ -12,7 +12,7 @@ import {
   type CombatantRow,
 } from '../view-models/combat';
 
-export function GripChoice({
+export function WeaponChoices({
   combat,
   weapon,
   book = false,
@@ -21,19 +21,47 @@ export function GripChoice({
   weapon: AttackOption;
   book?: boolean;
 }) {
-  if (!weapon.twoHandedDamage) return null;
+  if (!weapon.twoHandedDamage && !weapon.savageAttacker) return null;
+  const style = book ? 'play__small' : 'combat__mastery';
   return (
-    <label class={book ? 'play__small' : 'combat__mastery'}>
-      <input
-        type="checkbox"
-        aria-label={(book ? 'Use two hands with ' : 'Next attack · Two hands with ') + weapon.name}
-        checked={combat.gripId.value === weapon.attackId}
-        onChange={(e) => combat.chooseGrip(e.currentTarget.checked ? weapon.attackId : undefined)}
-      />
-      <span>
-        Two hands · {weapon.twoHandedDamage} (one hand · {weapon.damage})
-      </span>
-    </label>
+    <>
+      {weapon.twoHandedDamage && (
+        <label class={style}>
+          <input
+            type="checkbox"
+            aria-label={
+              (book ? 'Use two hands with ' : 'Next attack · Two hands with ') + weapon.name
+            }
+            checked={combat.gripId.value === weapon.attackId}
+            onChange={(e) =>
+              combat.chooseGrip(e.currentTarget.checked ? weapon.attackId : undefined)
+            }
+          />
+          <span>
+            Two hands · {weapon.twoHandedDamage} (one hand · {weapon.damage})
+          </span>
+        </label>
+      )}
+      {weapon.savageAttacker && (
+        <label class={style}>
+          <input
+            type="checkbox"
+            aria-label={
+              (book ? 'Use Savage Attacker with ' : 'Next attack · Savage Attacker with ') +
+              weapon.name
+            }
+            checked={combat.savageId.value === weapon.attackId}
+            onChange={(e) =>
+              combat.chooseSavage(e.currentTarget.checked ? weapon.attackId : undefined)
+            }
+          />
+          <span>
+            Savage Attacker · On a hit, roll weapon dice twice and keep the higher set. Once per
+            turn.
+          </span>
+        </label>
+      )}
+    </>
   );
 }
 function PreserveLife({ combat }: { combat: CombatModel }) {
@@ -441,7 +469,7 @@ export function CombatPanel({
             <span>{masteryHint(weapon)}</span>
           </label>
         )}
-        {canAttack && weapon && <GripChoice combat={combat} weapon={weapon} />}
+        {canAttack && weapon && <WeaponChoices combat={combat} weapon={weapon} />}
         {canAttack && turn?.canReckless && (
           <label class="combat__mastery">
             <input

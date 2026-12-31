@@ -10,6 +10,7 @@ import {
   attackRollRequest,
   extraAttackCost,
   canReckless,
+  canUseSavageAttacker,
   clearPath,
   combatSpeed,
   hasAttackAlly,
@@ -162,6 +163,11 @@ export const combatAttack: CommandDefinition<'CombatAttack'> = {
       );
     const attack = findAttack(world, attacker, attackId);
     if (!attack) return reject('unknown-target', 'Your character has no such attack.');
+    if (command.payload.savageAttacker && !canUseSavageAttacker(world, state, attacker, attack))
+      return reject(
+        'not-now',
+        'Savage Attacker needs an unused benefit and a weapon with damage dice.',
+      );
     const grip = command.payload.twoHanded ? versatileAttack(state, attacker, attack) : undefined;
     if (command.payload.twoHanded && (!grip || bonusAttack))
       return reject('not-now', 'Choose a Versatile melee weapon and keep both hands free.');
@@ -217,6 +223,7 @@ export const combatAttack: CommandDefinition<'CombatAttack'> = {
         attackId,
         attackName: (grip ?? attack).name + (extra ? ' + Sneak Attack (' + extra + 'd6)' : ''),
         ...(grip ? { twoHanded: true as const } : {}),
+        ...(command.payload.savageAttacker ? { savageAttacker: true as const } : {}),
         ...(extra ? { sneakDice: extra } : {}),
         ...(bonusAttack ? { bonusAttack: true, nick: attack.nick } : {}),
         ...(command.payload.slow ? { slow: true as const } : {}),

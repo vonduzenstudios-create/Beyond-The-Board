@@ -4,6 +4,7 @@ import {
   abilityModifier,
   consequenceWithinBound,
   describeDice,
+  DiceRequestSchema,
   diceSlots,
   manualDiceProblem,
   resolveRoll,
@@ -21,6 +22,48 @@ const persuasionWithAdvantage: DiceRequest = {
 };
 
 describe('resolveRoll (ADR 0019)', () => {
+  it.each([
+    [
+      [6, 1, 4, 4],
+      [4, 4],
+    ],
+    [
+      [3, 6, 5, 1],
+      [3, 6],
+    ],
+    [
+      [2, 6, 4, 4],
+      [2, 6],
+    ],
+  ] as const)(
+    'keeps one entire Savage Attacker set from %j and applies separate damage once',
+    (faces, chosen) => {
+      const request = DiceRequestSchema.parse({
+        purpose: 'damage',
+        savageAttacker: true,
+        terms: [
+          { count: 2, sides: 6 },
+          { count: 2, sides: 6 },
+          { count: 1, sides: 6 },
+        ],
+        modifiers: [{ label: 'Strength', value: 3, provenance: 'srd-5.2.1' }],
+      });
+      const dice = [...faces, 2].map((value) => ({ sides: 6 as const, value }));
+      const result = resolveRoll(request, dice);
+      expect(result.terms.flatMap((t) => t.rolled)).toEqual([...faces, 2]);
+      expect(result.terms.flatMap((t) => t.kept)).toEqual([...chosen, 2]);
+      expect(result.total).toBe(chosen[0] + chosen[1] + 5);
+      expect(describeDice(request)).toBe('2d6 twice (keep the higher set) + 1d6');
+      expect(manualDiceProblem(request, dice.slice(1))).toBeTruthy();
+      expect(DiceRequestSchema.safeParse({ ...request, purpose: 'attack' }).success).toBe(false);
+      expect(
+        DiceRequestSchema.safeParse({ ...request, terms: request.terms.slice(1) }).success,
+      ).toBe(false);
+      expect(
+        DiceRequestSchema.safeParse({ ...request, terms: request.terms.slice(0, 1) }).success,
+      ).toBe(false);
+    },
+  );
   it('keeps the higher die with advantage and adds every modifier: 8 and 17 with +5 is 22', () => {
     const result = resolveRoll(persuasionWithAdvantage, [
       { sides: 20, value: 8 },

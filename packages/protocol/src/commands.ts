@@ -420,6 +420,7 @@ export const CombatAttackCommandSchema = command(
     graze: z.literal(true).optional(),
     reckless: z.literal(true).optional(),
     twoHanded: z.literal(true).optional(),
+    savageAttacker: z.literal(true).optional(),
   }),
 );
 
