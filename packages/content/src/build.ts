@@ -115,6 +115,8 @@ export interface SpellcastingSource {
   readonly spellbook?: readonly KnownSpell[] | undefined;
   /** Spell slots by spell level (index 0 = level 1) for a class; empty for a feat. */
   readonly slots: readonly number[];
+  /** SRD 5.2.1 p. 71. Only the active slot level recovers on a Short Rest. */
+  readonly pactMagic?: true;
 }
 
 /** Where one proficiency or language comes from. Overlapping fixed grants keep every source. */
@@ -1435,7 +1437,10 @@ function takeSpellcasting(builder: Builder, definition: ClassDefinition, level: 
     cantrips,
     prepared: [...known(preparedKey, preparedPicks), ...added.alwaysPrepared],
     spellbook,
-    slots,
+    ...(spellcasting.pactMagic ? { pactMagic: true as const } : {}),
+    // Preserve slot indices across level changes. A fifth-level Warlock
+    // has [0,0,2], so no first- or second-level slot may be spent.
+    slots: spellcasting.pactMagic ? slots.map((n, i) => (i + 1 === highest ? n : 0)) : slots,
   });
 }
 

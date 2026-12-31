@@ -270,7 +270,7 @@ function Rest({ details }: { readonly details: CharacterDetails }) {
             {source.ability} · spell save DC <Total value={source.saveDc} /> · spell attack{' '}
             <Total value={source.attackBonus} sign />
             {source.slots.length > 0 &&
-              ` · slots ${source.slots.map((count, i) => `level ${i + 1}: ${count}`).join(', ')}`}
+              ` · slots ${source.slots.flatMap((count, i) => (count ? [`level ${i + 1}: ${count}`] : [])).join(', ')}`}
           </p>
           <SpellList title="Cantrips" spells={source.cantrips} />
           <SpellList title="Prepared" spells={source.prepared} />

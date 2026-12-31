@@ -9,6 +9,7 @@ import { equippedTemplate, gearOf } from '../src/gear';
 import { ammunitionFor, recoverable } from '../src/ammunition';
 import {
   barbarianData,
+  warlockData,
   classFiles,
   creatureData,
   originFiles,
@@ -7600,6 +7601,55 @@ describe('casting between fights', () => {
       t.rejected(recover('arcane', { slots: [1] }), 'not-now');
       expect(t.state.creatures[id]?.expended?.uses['arcane-recovery']).toBeUndefined();
     });
+  });
+  it('recovers Pact Magic only upon finishing the rest, without restoring Magical Cunning (#341)', () => {
+    const bundle = content({ creatures: [warlockData()] });
+    const t = table(1, bundle);
+    const actor = () => t.state.creatures[id]!;
+    const spend = (level: number, expended: number) =>
+      t.player('host', {
+        type: 'CorrectCharacterResource',
+        payload: { characterId: id, resource: { kind: 'spell-slot', level }, expended },
+      });
+    const recover = (action: CommandOf<'Recover'>['payload']['action']) =>
+      t.player('host', {
+        type: 'Recover',
+        payload: { characterId: id, action, seq: t.state.lastSeq },
+      });
+    const options = () =>
+      combatLoadout(t.session.world, actor()).spells.find((s) => s.option.id === 'command')?.option
+        .slots;
+    expect(options()).toEqual([3]);
+    t.rejected(spend(1, 1), 'unknown-target');
+    t.rejected(spend(2, 1), 'unknown-target');
+    t.rejected(spend(3, 3), 'out-of-bounds');
+    t.ok(spend(3, 2));
+    t.ok(
+      t.player('host', {
+        type: 'CorrectCharacterResource',
+        payload: {
+          characterId: id,
+          resource: { kind: 'uses', resourceId: 'magical-cunning' },
+          expended: 1,
+        },
+      }),
+    );
+    expect(options()).toEqual([]);
+    t.ok(recover('begin'));
+    t.ok(recover('cancel'));
+    expect(actor().expended?.spellSlots).toEqual({ '3': 2 });
+    t.ok(recover('begin'));
+    const saved = restoreSession(JSON.parse(JSON.stringify(createSaveFile(t.session))), bundle);
+    if (!saved.ok) throw Error(saved.problems.join(', '));
+    const finished = t.ok(recover('finish'));
+    for (const batch of finished.batches) saved.session.replay(batch);
+    expect(saved.session.getState()).toEqual(t.state);
+    expect(options()).toEqual([3]);
+    expect(actor().expended).toMatchObject({ spellSlots: {}, uses: { 'magical-cunning': 1 } });
+    t.ok(recover('done'));
+    t.ok(rest(t, 'begin'));
+    t.ok(rest(t, 'finish'));
+    expect(actor().expended?.uses['magical-cunning']).toBeUndefined();
   });
   describe('Memorize Spell (#315)', () => {
     function study(level = 5, book = true) {
