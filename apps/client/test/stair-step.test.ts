@@ -16,7 +16,7 @@ import { loadBundledContent } from '../src/app/content';
 import { BoardInteraction } from '../src/interaction/board-interaction';
 import type { GameClient } from '../src/net/game-client';
 import { stairDestination } from '../src/walk/stair-step';
-import { WalkMode } from '../src/walk/walk-mode';
+import { difficultGroundHint, WalkMode } from '../src/walk/walk-mode';
 
 const world = createWorld(loadBundledContent(), 'ratcatcher');
 const tile = (row: number) => ({ col: 10, row });
@@ -75,6 +75,14 @@ describe('Walking on the visible hatch and stairs', () => {
       expect(findPath(grid, from, to, { combatCostFactor: 1 })?.costFeet).toBe(10);
     }
     expect(combatStepCost(grid, tile(18))).toBe(5);
+    expect(difficultGroundHint(grid, north, 1, 1)).toContain(
+      'Difficult ground south · 10 ft to enter',
+    );
+    expect(difficultGroundHint(grid, south, 1, 2)).toContain(
+      'Difficult ground north · 15 ft to enter',
+    );
+    expect(difficultGroundHint(withEdgeChanges(grid, [], ['8,17:s']), north, 1, 1)).toBe('');
+    expect(difficultGroundHint(setup(24).grid, north, 1, 1)).toBe('');
   });
 
   it('lets a character retreat after the hatch opens while already on a tread', () => {

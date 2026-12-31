@@ -53,6 +53,11 @@ their own hints. **T** selects the named conversation partner and focuses
 the text box. It leaves the message for you to write and send. Turning or
 moving can change these targets. The play panel still offers other choices.
 
+On your combat turn the compass also lists nearby difficult ground by map
+direction and the cost to enter it. This uses the visible floor and walls.
+Other creatures might still block the step. Outside combat, the hint shows
+no movement costs.
+
 ## Desktop checks on GitHub
 
 The read-only CI job uses [one Playwright page](../apps/client/e2e/hosted-desktop.e2e.mjs)

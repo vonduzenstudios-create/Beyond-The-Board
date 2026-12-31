@@ -598,6 +598,9 @@ it.each([1, 2, 3])(
       seq: view.seq + 1,
       location: { ...view.location, map: { ...view.location.map, difficultTerrain: [[2, 2]] } },
     };
+    t.frames(1);
+    expect(t.hint.textContent).toContain(`Difficult ground east · ${5 * factor + 5} ft to enter`);
+    expect(t.sent).toHaveLength(0);
     t.hold();
     t.frames(20);
     const edge = t.scene.camera.position.x;
@@ -616,6 +619,36 @@ it.each([1, 2, 3])(
       payload: { destination: { col: 2, row: 2 }, turnId: 10 },
     });
     expect(t.hint.textContent).toContain('WASD');
+  },
+);
+
+it.each([true, false])(
+  'only quotes adjacent terrain during your own combat turn, combat %s',
+  (combat) => {
+    const t = table(combat, undefined, false);
+    const view = t.ui.view.value!;
+    const projected = {
+      ...view,
+      location: {
+        ...view.location,
+        map: { ...view.location.map, difficultTerrain: [[2, 2] as [number, number]] },
+      },
+    };
+    t.ui.view.value = projected;
+    t.frames(1);
+    expect(t.hint.textContent.includes('Difficult ground')).toBe(combat);
+    if (combat) {
+      t.ui.view.value = view;
+      t.frames(1);
+      expect(t.hint.textContent).not.toContain('Difficult ground');
+      projected.encounter!.turn!.yours = false;
+      t.ui.view.value = projected;
+      t.frames(1);
+      expect(t.hint.textContent).toContain('Waiting for your turn');
+      expect(t.hint.textContent).not.toContain('Difficult ground');
+    }
+    expect(t.sent).toHaveLength(0);
+    t.walk.exit();
   },
 );
 

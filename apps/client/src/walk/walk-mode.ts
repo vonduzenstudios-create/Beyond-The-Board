@@ -4,6 +4,8 @@ import type { CreatureView, PlayerView } from '@btb/protocol';
 import { fitStandingPoint, type TabletopScene, type WorldPresentation } from '@btb/rendering';
 import {
   anchorCellAt,
+  canFootprintStep,
+  NEIGHBOR_OFFSETS,
   cellsEqual,
   combatStepCost,
   footprintAt,
@@ -36,6 +38,28 @@ const bearings = [
 export function walkBearing(yaw: number): string {
   const eighth = Math.round((-yaw * 4) / Math.PI);
   return bearings[((eighth % 8) + 8) % 8]!;
+}
+
+/** A terrain price, never a promise that a step is free of obstacles. */
+export function difficultGroundHint(
+  grid: GridMap,
+  from: GridCell,
+  size: number,
+  factor: number,
+): string {
+  if (!grid.difficultTerrain) return '';
+  const directions: string[] = [];
+  let cost = 0;
+  for (const [dc, dr] of NEIGHBOR_OFFSETS) {
+    const to = { col: from.col + dc, row: from.row + dr };
+    const feet = combatStepCost(grid, to, size, factor);
+    if (feet <= GRID_STEP_COST_FEET * factor || !canFootprintStep(grid, from, to, size)) continue;
+    cost = feet;
+    directions.push(walkBearing(Math.atan2(-dc, -dr)));
+  }
+  return directions.length
+    ? ' · Difficult ground ' + directions.join(', ') + ' · ' + cost + ' ft to enter'
+    : '';
 }
 
 function stepHint(cost: number, left: number): string {
@@ -133,7 +157,9 @@ export class WalkMode {
   private turnId: number | undefined;
   private cancelStep: (() => void) | undefined;
   private pending: { cell: GridCell; age: number; exact?: Position } | undefined;
-  private map: { key: string; grid: GridMap } | undefined;
+  private map: { key: string; source: PlayerView['location']['map']; grid: GridMap } | undefined;
+  private ground:
+    { grid: GridMap; cell: GridCell; size: number; factor: number; hint: string } | undefined;
   private characterId: string | undefined;
   private saved:
     | {
@@ -499,6 +525,25 @@ export class WalkMode {
         hint = 'Waiting for your turn. You can still look around.';
       else if (locked) hint = 'You cannot move right now. You can still look around.';
       else if (turn) hint = stepHint(minimum, turn.movementLeftFeet);
+    } else if (turn?.yours && grid.difficultTerrain && !this.pending && !this.returning) {
+      let ground = this.ground;
+      if (
+        !ground ||
+        ground.grid !== grid ||
+        ground.size !== size ||
+        ground.factor !== factor ||
+        !cellsEqual(ground.cell, standing)
+      ) {
+        ground = {
+          grid,
+          cell: standing,
+          size,
+          factor,
+          hint: difficultGroundHint(grid, standing, size, factor),
+        };
+        this.ground = ground;
+      }
+      hint += ground.hint;
     }
     if (this.returning) {
       this.showHint(hint);
@@ -673,7 +718,12 @@ export class WalkMode {
 
   private gridFor(view: PlayerView): GridMap {
     const key = `${view.location.id}:${view.seq}`;
-    if (this.map?.key !== key) this.map = { key, grid: gridMapFromView(view.location.map) };
+    // Reconnecting can replace the projected map at the same sequence.
+    const source = view.location.map;
+    if (this.map?.key !== key || this.map.source !== source) {
+      this.map = { key, source, grid: gridMapFromView(source) };
+      this.ground = undefined;
+    }
     return this.map.grid;
   }
 
