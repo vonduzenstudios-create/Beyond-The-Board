@@ -14,7 +14,7 @@ import {
   escapeGrapple,
   extraAttackCost,
   rollDeadline,
-  clearPath,
+  canSpotInOpen,
   combatSpeed,
   findAttack,
   pushAway,
@@ -182,14 +182,7 @@ export function tactics(
     if (
       encounter.combatants.some((c) => {
         const enemy = state.creatures[c.creatureId];
-        return (
-          c.side === 'foes' &&
-          !c.fled &&
-          enemy &&
-          isConscious(world, enemy) &&
-          !effectOn(state, enemy.entityId, 'blinded') &&
-          clearPath(world, state, enemy, actor)
-        );
+        return c.side === 'foes' && !c.fled && enemy && canSpotInOpen(world, state, enemy, actor);
       })
     )
       return invalid('Move behind total cover and out of enemy sight to Hide.');
