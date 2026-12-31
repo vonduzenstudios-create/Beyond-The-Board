@@ -31,6 +31,8 @@ import chainMail from '../../../content/items/chain-mail.json';
 import championData from '../../../content/subclasses/champion.json';
 import shieldItem from '../../../content/items/shield.json';
 import arrows from '../../../content/items/arrows.json';
+import bolts from '../../../content/items/bolts.json';
+import lightCrossbow from '../../../content/items/light-crossbow.json';
 import club from '../../../content/items/club.json';
 import longsword from '../../../content/items/longsword.json';
 import dagger from '../../../content/items/dagger.json';
@@ -293,6 +295,8 @@ function content(
       chainMail,
       shieldItem,
       arrows,
+      bolts,
+      lightCrossbow,
       club,
       longsword,
       shortbow,
@@ -1456,6 +1460,135 @@ describe('Initiative contributions (#278)', () => {
     const ordinary = t.state.encounter!.roll!.request;
     expect(ordinary.edges ?? []).toHaveLength(0);
     expect(ordinary.terms).toEqual([{ count: 1, sides: 20 }]);
+  });
+});
+
+describe('Extra Attack (#285)', () => {
+  function ready(level = 5) {
+    const base = (FIGHTER as { character: { choices: object } }).character;
+    const fighter = {
+      ...FIGHTER,
+      character: {
+        ...base,
+        classes: [{ class: 'fighter', level }],
+        equipment: ['shortsword', 'dagger', 'shortbow', 'arrows', 'light-crossbow', 'bolts'].map(
+          (item) => ({ item }),
+        ),
+        choices: {
+          ...base.choices,
+          'fighter.weapon-mastery': ['shortsword', 'dagger', 'shortbow'],
+          'fighter.weapon-mastery-4': ['light-crossbow'],
+          'fighter.subclass': 'champion',
+          'fighter.feat-4': 'ability-score-improvement',
+          'fighter.feat-4.increase': { strength: 2 },
+        },
+      },
+    };
+    const bundle = content({ creatures: [fighter] });
+    const t = table(1, bundle);
+    const id = 'hero-2';
+    startFight(t, { 'hero-1': 1, [id]: 20 });
+    const turn = { characterId: id, turnId: t.state.encounter!.turn!.turnId };
+    const strike = (attackId: string, targetId = 'rat-1', bonusAttack = false) =>
+      t.player('guest', {
+        type: 'CombatAttack',
+        payload: { ...turn, attackId, targetId, bonusAttack },
+      });
+    const miss = () => {
+      const count = t.state.encounter!.roll!.request.terms[0]!.count;
+      rollPending(t, {
+        method: 'manual',
+        dice: Array.from({ length: count }, () => ({ sides: 20 as const, value: 1 })),
+      });
+    };
+    const surge = () =>
+      t.player('guest', { type: 'CombatAction', payload: { ...turn, action: 'action-surge' } });
+    const move = () =>
+      t.player('guest', {
+        type: 'MoveCharacter',
+        payload: { ...turn, destination: { col: 3, row: 2 } },
+      });
+    const view = () => PlayerViewSchema.parse(t.session.projectFor('guest')).encounter!;
+    return { t, bundle, turn, strike, miss, surge, move, view };
+  }
+
+  it('allows movement and a change of target on a miss, without refreshing Dash or Dodge', () => {
+    const { t, bundle, turn, strike, miss, move, view } = ready();
+    t.ok(strike('shortbow'));
+    miss();
+    expect(view().turn).toMatchObject({ actionUsed: true, extraAttacks: 1 });
+    const saved = restoreSession(JSON.parse(JSON.stringify(createSaveFile(t.session))), bundle);
+    if (!saved.ok) throw Error(saved.problems.join(', '));
+    expect(saved.session.getState()).toEqual(t.state);
+    t.rejected(t.player('guest', { type: 'CombatDash', payload: turn }), 'not-your-turn');
+    t.rejected(
+      t.player('guest', { type: 'CombatAction', payload: { ...turn, action: 'dodge' } }),
+      'not-your-turn',
+    );
+    t.rejected(strike('shortsword'), 'unreachable');
+    t.ok(move());
+    expect(view().attacks.find((a) => a.attackId === 'unarmed-strike')?.extraAttack).toBe(true);
+    t.ok(strike('unarmed-strike', 'rat-2'));
+    miss();
+    expect(view().turn?.extraAttacks).toBeUndefined();
+    t.rejected(strike('shortsword'), 'not-your-turn');
+  });
+
+  it('keeps Action Surge and Nick separate from each full follow-up', () => {
+    const { t, strike, miss, move, view, surge } = ready();
+    t.ok(move());
+    t.ok(strike('shortsword'));
+    miss();
+    expect(view().attacks.find((a) => a.attackId === 'dagger')).toMatchObject({
+      extraAttack: true,
+    });
+    t.ok(surge());
+    t.ok(strike('dagger', 'rat-2', true));
+    miss();
+    expect(view().turn).toMatchObject({ actionUsed: false, extraAttacks: 1 });
+    t.ok(strike('shortsword'));
+    miss();
+    expect(view().turn?.actionUsed).toBe(false);
+    t.ok(strike('shortsword'));
+    miss();
+    t.ok(strike('shortsword'));
+    miss();
+    expect(view().turn?.bonusUsed).toBeFalsy();
+    t.rejected(strike('shortsword'), 'not-your-turn');
+    t.rejected(strike('dagger', 'rat-2', true), 'not-now');
+  });
+
+  it('permits one crossbow shot per action and keeps both other attacks through Surge', () => {
+    const { t, strike, miss, view, surge } = ready();
+    const crossbow = () => view().attacks.find((a) => a.attackId === 'light-crossbow')!;
+    t.ok(strike('light-crossbow'));
+    miss();
+    expect(crossbow().extraAttack).toBeUndefined();
+    expect(crossbow().ammunition?.left).toBe(19);
+    t.rejected(strike('light-crossbow'), 'not-your-turn');
+    t.ok(surge());
+    t.ok(strike('light-crossbow'));
+    miss();
+    expect(view().turn?.extraAttacks).toBe(2);
+    expect(crossbow().ammunition?.left).toBe(18);
+    t.ok(strike('shortbow'));
+    miss();
+    t.ok(strike('shortbow', 'rat-2'));
+    miss();
+    t.rejected(strike('shortbow'), 'not-your-turn');
+  });
+
+  it('does not grant an extra attack at level four or for spending an action on Dash', () => {
+    const early = ready(4);
+    early.t.ok(early.strike('shortbow'));
+    early.miss();
+    early.t.rejected(early.strike('shortbow'), 'not-your-turn');
+    const altered = createSaveFile(early.t.session);
+    altered.state.encounter!.turn!.extraAttacks = ['shortbow'];
+    expect(restoreSession(altered, early.bundle).ok).toBe(false);
+    const { t, turn, strike } = ready();
+    t.ok(t.player('guest', { type: 'CombatDash', payload: turn }));
+    t.rejected(strike('shortbow'), 'not-your-turn');
   });
 });
 

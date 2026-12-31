@@ -261,7 +261,7 @@ in a character's starting equipment (`characterWeaponAttacks`); fights use them 
 | Damage: dice plus the same ability modifier; fixed damage (Blowgun) adds none; Versatile two-handed dice                               | `srd-5.2.1`      | calculated  | Damage Rolls (p. 16); Versatile (p. 90).                                                                                                                                              |
 | Heavy: Disadvantage below Strength 13 (Melee) or Dexterity 13 (Ranged)                                                                 | `srd-5.2.1`      | calculated  | Heavy (p. 89). Recorded as an edge on the derived attack.                                                                                                                             |
 | Reach (10 feet), normal and long range                                                                                                 | `srd-5.2.1`      | calculated  | Reach, Range (p. 90).                                                                                                                                                                 |
-| Loading, Light extra attack, Two-Handed, mastery properties                                                                            | `srd-5.2.1`      | unavailable | Remaining weapon properties are tracked separately.                                                                                                                                   |
+| Two-Handed and remaining mastery properties                                                                                            | `srd-5.2.1`      | unavailable | Remaining weapon properties are tracked separately.                                                                                                                                   |
 | Ammunition: Arrows, Bolts, Firearm and Sling Bullets, Needles, sold in bundles                                                         | `srd-5.2.1`      | implemented | Ammunition table (p. 96). Each item is the bundle as sold (20 Arrows, 1 lb., 1 GP).                                                                                                   |
 | Tools: 17 Artisan's Tools, 6 other tools, 4 Gaming Sets and 10 Musical Instruments as items                                            | `srd-5.2.1`      | implemented | Tools (pp. 93 to 94). Ability, Utilize DCs and Craft lists recorded for the GM; crafting and Utilize are not modelled. Each variant is its own item.                                  |
 | Arcane Focus (5 forms), Druidic Focus (3), Holy Symbol (3, held, worn or borne); staffs are Quarterstaffs                              | `srd-5.2.1`      | implemented | Arcane Focus (p. 96), Druidic Focus and Holy Symbol (p. 97). Who may use a focus arrives with spellcasting (C3g).                                                                     |
@@ -277,9 +277,24 @@ the currently worn armor. Heavy armor prevents it. Neither changes a species' ba
 A neutral Soldier Human fixture exercises the class choices, Berserker path, level
 breakpoints and Rage charges over both kinds of rest and save restoration.
 See `classes.test.ts` and `character-resources.test.ts`. Active Rage, Danger Sense,
-Reckless Attack, Frenzy and Extra Attack remain outside this change. The definitions
+Reckless Attack and Frenzy remain outside this change. The definitions
 in `packages/content/test` only describe the test build. A campaign character,
 full rules text for the catalog under ADR 0031 and character art remain separate.
+
+## Extra Attack (#285)
+
+[SRD 5.2.1](https://media.dndbeyond.com/compendium-images/srd/5.2/SRD_CC_v5.2.1.pdf#page=48)
+pp. 29, 48 and 90. A level-five Fighter or Barbarian can follow a weapon attack
+or damaging Unarmed Strike on their turn with a second strike in the same action.
+Each Attack action has its own allowance, even with Action Surge. A miss counts.
+Ordinary movement, a different target and a different weapon remain legal.
+A Light attack, a reaction or a spell does not grant another attack.
+
+The session tracks the opening weapon for each unfinished Attack action. Loading
+allows one shot per action with the same weapon. Identical copies share one attack
+option, so this check uses the catalog id. When both a full attack and a Light
+attack qualify, the controls offer the full attack first. Extra Attack for grapple
+and shove options and higher-level features remain separate.
 
 ## Class features (C3d, ADR 0031)
 
@@ -306,7 +321,7 @@ Verified against the SRD 5.2.1 PDF: Fighter (pp. 47 to 48), Champion (p. 49), Ro
 | Remarkable Athlete: Advantage on Strength (Athletics) checks                                                      | `srd-5.2.1`      | implemented | Champion (p. 49). Applied by check resolution as a labelled Advantage source (C3h): only Strength checks with Athletics; never stacks, cancels against Disadvantage (p. 8).                  |
 | Remarkable Athlete on Initiative                                                                                  | `srd-5.2.1`      | implemented | Champion (p. 49). Initiative (p. 13) also checks armor training for Dexterity (pp. 92, 177). Opposing sources cancel (p. 8). Movement after a critical is unavailable.                       |
 | Second-Story Work: Climb Speed equal to Speed                                                                     | `srd-5.2.1`      | calculated  | Thief (p. 64). Shown with the defenses; Jumper is described.                                                                                                                                 |
-| Tactical Mind, Extra Attack, Tactical Shift                                                                       | `srd-5.2.1`      | unavailable | Fighter (p. 48). These features require further combat support.                                                                                                                              |
+| Tactical Mind, Tactical Shift                                                                                     | `srd-5.2.1`      | unavailable | Fighter (p. 48). These features require further combat support.                                                                                                                              |
 | Champion Improved Critical                                                                                        | `srd-5.2.1`      | implemented | Champion (p. 49), Critical Hit (pp. 16, 179). A kept 19 or 20 on a weapon attack or Unarmed Strike scores a critical. Double the dice only. Spell attacks keep the ordinary threshold.       |
 | Cunning Strike, Uncanny Dodge, Fast Hands                                                                         | `srd-5.2.1`      | unavailable | Rogue and Thief (pp. 61 to 64). Need attacks, damage, action economy, reactions, saving throws, conditions.                                                                                  |
 | Features above level 5; classes without a definition                                                              | `implementation` | planned     | A coverage note, never a rejection (owner amendment to C3). Cleric and Wizard: C3e.                                                                                                          |

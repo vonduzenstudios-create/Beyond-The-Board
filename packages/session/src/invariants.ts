@@ -1,4 +1,4 @@
-import { eligibleCharacterTemplates, npcTopic } from '@btb/content';
+import { characterBuild, eligibleCharacterTemplates, npcTopic } from '@btb/content';
 import { cellKey, isFloor } from '@btb/spatial';
 import { TERMINAL_STATUSES } from '@btb/protocol';
 import { creatureFootprint } from './knowledge';
@@ -271,6 +271,25 @@ export function checkInvariants(
     }
     if (encounter.turn && !encounter.order.includes(encounter.turn.creatureId)) {
       problems.push(`Turn of ${encounter.turn.creatureId}, who is not in the order`);
+    }
+    const turn = encounter.turn;
+    if (turn?.extraAttacks?.length) {
+      const creature = state.creatures[turn.creatureId];
+      const template = creature && world.content.creatures.get(creature.templateId);
+      const actionsSpent = Number(turn.actionUsed) + Number(!!turn.surged);
+      if (
+        !template ||
+        !characterBuild(template, world.content)?.combatFeatures.has('extra-attack') ||
+        turn.extraAttacks.length > actionsSpent ||
+        turn.extraAttacks.some(
+          (id) =>
+            id !== 'unarmed-strike' &&
+            !template.character?.equipment.some(
+              (e) => e.item === id && world.content.items.get(id)?.kind === 'weapon',
+            ),
+        )
+      )
+        problems.push(`Invalid Extra Attack allowance for ${turn.creatureId}`);
     }
     if (encounter.roll && !ids.has(encounter.roll.creatureId)) {
       problems.push(`Combat roll for ${encounter.roll.creatureId}, who is not fighting`);

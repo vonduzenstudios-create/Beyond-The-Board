@@ -713,6 +713,7 @@ export function combatOrder(
     ? [
         {
           attackId: 'unarmed-strike',
+          extraAttack: !!turn.extraAttacks,
           name: 'Unarmed Strike',
           type: 'melee',
           attackBonus: 0,
@@ -725,7 +726,7 @@ export function combatOrder(
           (!weapon || a.name.toLowerCase() === weapon) &&
           (verb !== 'shoot' || a.type === 'ranged') &&
           ((verb !== 'stab' && verb !== 'knock out') || a.type === 'melee') &&
-          (!turn.actionUsed || a.offhand),
+          (!turn.actionUsed || a.extraAttack || a.offhand),
       );
   const eligible =
     verb === 'sneak attack'
@@ -740,7 +741,12 @@ export function combatOrder(
     return wait(
       'No matching Sneak Attack. Check for Advantage or an ally beside the foe, and avoid Disadvantage.',
     );
-  if (turn.actionUsed && !choice?.offhand) return wait('Action spent. Move or end your turn.');
+  if (turn.actionUsed && !choice?.extraAttack && !choice?.offhand)
+    return wait(
+      turn.extraAttacks
+        ? 'Choose a different weapon or an unarmed strike for Extra Attack.'
+        : 'Action spent. Move or end your turn.',
+    );
   if (!choice) return wait('Choose a weapon from the combat panel or name it after “with”.');
   const fixed =
     (eligible.length === 1 || verb === 'sneak attack') && fight.attacks.length > 1
@@ -1019,7 +1025,9 @@ export function createCombatModel(deps: {
 
   const attackId = computed(() => {
     const attacks =
-      encounter.value?.attacks.filter((a) => !encounter.value?.turn?.actionUsed || a.offhand) ?? [];
+      encounter.value?.attacks.filter(
+        (a) => !encounter.value?.turn?.actionUsed || a.extraAttack || a.offhand,
+      ) ?? [];
     const chosen = chosenAttack.value;
     return attacks.some((a) => a.attackId === chosen) ? chosen : attacks[0]?.attackId;
   });
@@ -1040,7 +1048,9 @@ export function createCombatModel(deps: {
     const turn = current.turn;
     if (!turn) return '';
     if (turn.yours) {
-      const action = turn.actionUsed ? 'action used' : 'action ready';
+      const action =
+        (turn.actionUsed ? 'action used' : 'action ready') +
+        (turn.extraAttacks ? ', Extra Attack ready' : '');
       return `Round ${current.round}. Your turn: ${turn.movementLeftFeet} ft of movement left, ${action}.`;
     }
     return `Round ${current.round}. ${nameOf(turn.creatureId)}’s turn.`;
@@ -1096,6 +1106,7 @@ export function createCombatModel(deps: {
         chosen === 'unarmed-strike'
           ? {
               attackId: chosen,
+              extraAttack: !!current?.turn?.extraAttacks,
               name: 'Unarmed Strike',
               type: 'melee',
               attackBonus: 0,
@@ -1111,7 +1122,7 @@ export function createCombatModel(deps: {
         !weapon ||
         !target ||
         !turnId ||
-        (current?.turn?.actionUsed && !weapon.offhand)
+        (current?.turn?.actionUsed && !weapon.extraAttack && !weapon.offhand)
       )
         return;
       const problem = reachHint(weapon, target.feet, targetId);

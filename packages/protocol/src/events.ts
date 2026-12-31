@@ -558,7 +558,16 @@ export const EncounterStartedEventSchema = event(
 /** A roll waits for a player (Initiative, attack or damage); `rollId` is this event's seq. */
 export const CombatRollRequestedEventSchema = event(
   'CombatRollRequested',
-  PendingCombatRollSchema.omit({ rollId: true }).extend({ encounterId: ContentIdSchema }),
+  PendingCombatRollSchema.omit({ rollId: true }).extend({
+    encounterId: ContentIdSchema,
+    /** Only the session assigns the action cost, once at declaration. */
+    attackAction: z
+      .object({
+        actionUsed: z.boolean(),
+        extraAttacks: z.array(ContentIdSchema).max(2),
+      })
+      .optional(),
+  }),
 );
 
 export const InitiativeRolledEventSchema = event(

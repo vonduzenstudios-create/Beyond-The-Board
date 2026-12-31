@@ -152,10 +152,8 @@
       "level": 5,
       "name": "Extra Attack",
       "summary": "A regular Attack action on your turn allows two attacks.",
-      "automation": {
-        "status": "unavailable",
-        "needs": ["action-economy"]
-      }
+      "automation": { "status": "applied" },
+      "grants": [{ "kind": "combat-feature", "feature": "extra-attack" }]
     },
     {
       "level": 5,

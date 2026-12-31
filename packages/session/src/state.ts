@@ -361,10 +361,13 @@ export const EncounterRecordSchema = z.object({
       creatureId: ContentIdSchema,
       movementLeftFeet: z.number().int().nonnegative(),
       actionUsed: z.boolean(),
+      /** Opening weapon of each Attack action with one strike left. Includes Action Surge. */
+      extraAttacks: z.array(ContentIdSchema).max(2).optional(),
       moved: z.boolean().optional(),
       surged: z.boolean().optional(),
       aimed: z.boolean().optional(),
       lightWeapon: z.string().optional(),
+      differentLightWeapons: z.boolean().optional(),
       lightAttackUsed: z.boolean().optional(),
       sneakUsed: z.array(ContentIdSchema).optional(),
       bonusUsed: z.boolean().optional(),

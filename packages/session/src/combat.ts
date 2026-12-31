@@ -994,6 +994,19 @@ export function sneakDice(
   );
   return edge === 'advantage' || ally ? Math.ceil(level / 2) : 0;
 }
+/** SRD pp. 29, 48, 90. Track each Attack action independently. A Loading
+ * weapon can fire once per action. Our weapon options group copies by item id. */
+export function extraAttackIndex(
+  world: SessionWorld,
+  openings: readonly string[] | undefined,
+  attackId: string,
+): number {
+  if (!openings?.length) return -1;
+  const item = world.content.items.get(attackId);
+  const loading = item?.kind === 'weapon' && item.weapon.properties.loading;
+  return openings.findIndex((first) => !loading || first !== attackId);
+}
+
 /** A different copy also qualifies. Nick spends this extra attack without a Bonus Action. */
 export function lightAttack(
   world: SessionWorld,
@@ -1010,6 +1023,7 @@ export function lightAttack(
   )
     return false;
   return (
+    turn.differentLightWeapons ||
     turn.lightWeapon !== attack.id ||
     gearOf(world, actor).reduce((n, e) => n + (e.item === attack.id ? (e.quantity ?? 1) : 0), 0) > 1
   );
@@ -2208,8 +2222,15 @@ function damageText(attack: CombatAttack): string {
   return `${damage.dice.count}d${damage.dice.die}${sign} ${damage.type}`;
 }
 
-export function attackOptions(world: SessionWorld, creature: CreatureRecord): AttackOption[] {
-  return (profileOf(world, creature)?.attacks ?? []).map((attack) => {
+export function attackOptions(
+  world: SessionWorld,
+  creature: CreatureRecord,
+  includeUnarmed = false,
+): AttackOption[] {
+  const attacks = [...(profileOf(world, creature)?.attacks ?? [])];
+  if (includeUnarmed && !attacks.some((a) => a.id === 'unarmed-strike'))
+    attacks.push(unarmed(world, creature));
+  return attacks.map((attack) => {
     const ammo = ammunitionFor(world, creature, attack.id);
     return {
       ...(ammo ? { ammunition: { left: ammo.left, type: ammo.type } } : {}),

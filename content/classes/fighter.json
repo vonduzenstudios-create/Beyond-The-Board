@@ -134,10 +134,8 @@
     {
       "name": "Extra Attack",
       "summary": "Attack twice when you take the Attack action.",
-      "automation": {
-        "status": "unavailable",
-        "needs": ["attacks", "action-economy"]
-      },
+      "automation": { "status": "applied" },
+      "grants": [{ "kind": "combat-feature", "feature": "extra-attack" }],
       "level": 5
     },
     {

@@ -142,7 +142,8 @@ export function CombatPanel({
   const selectedCommand = order?.command ?? order?.choices?.[0]?.command;
   const actionKind =
     selectedCommand?.type === 'CombatAction' ? selectedCommand.payload.action : undefined;
-  const canAttack = !!yourTurn && (!turn?.actionUsed || !!weapon?.offhand) && !actionOrder;
+  const canAttack =
+    !!yourTurn && (!turn?.actionUsed || !!weapon?.extraAttack || !!weapon?.offhand) && !actionOrder;
   const tactic = (
     action: CommandOf<'CombatAction'>['payload']['action'],
     bonus = false,
@@ -189,6 +190,12 @@ export function CombatPanel({
               : turn?.actionUsed
                 ? 'Action spent'
                 : 'Action ready'}
+            {!!turn?.extraAttacks && (
+              <strong>
+                {' '}
+                · Extra Attack ready{turn.extraAttacks > 1 ? ' × ' + turn.extraAttacks : ''}
+              </strong>
+            )}
             {turn?.bonusUsed ? ' · Bonus spent' : ''}
             {turn?.concentration && ' · Concentrating on ' + turn.concentration}
             {turn?.aimed && ' · Steady Aim'}
@@ -315,7 +322,7 @@ export function CombatPanel({
           {canAttack && encounter.attacks.length > 0 && (
             <div class="play__chips" role="radiogroup" aria-label="Attack with">
               {encounter.attacks
-                .filter((a) => !turn?.actionUsed || a.offhand)
+                .filter((a) => !turn?.actionUsed || a.extraAttack || a.offhand)
                 .map((attack) => (
                   <button
                     key={attack.attackId}
@@ -563,27 +570,29 @@ export function CombatPanel({
                 ? weapon.nick
                   ? 'Nick · Extra Light attack, no bonus cost.'
                   : 'Bonus attack with a different Light weapon.'
-                : turn?.canAim && weapon?.afterAim?.length
-                  ? 'Steady Aim grants Advantage but leaves 0 ft.'
-                  : actionOrder
-                    ? order?.label
-                    : encounter.spells?.some(
-                          (s) =>
-                            !s.unavailable &&
-                            (s.bonus
-                              ? !turn?.bonusUsed && (!s.level || s.repeat || !turn?.slotUsed)
-                              : !turn?.actionUsed),
-                        )
-                      ? 'Open Spellbook or type “I cast … on …”.'
-                      : turn?.actionUsed
-                        ? turn.movementLeftFeet > 0
-                          ? 'Move or end your turn.'
-                          : turn.cunningAction && !turn.bonusUsed && turn.speedFeet
-                            ? 'Bonus Dash to move, or end your turn.'
-                            : 'No movement left. End your turn when ready.'
-                        : order?.fixedWeapon
-                          ? 'Edit your order to change weapons.'
-                          : 'Pick a weapon, then Attack beside a foe.'}
+                : turn?.extraAttacks && !actionOrder
+                  ? 'Extra Attack · Choose an eligible weapon or strike unarmed. You can move first.'
+                  : turn?.canAim && weapon?.afterAim?.length
+                    ? 'Steady Aim grants Advantage but leaves 0 ft.'
+                    : actionOrder
+                      ? order?.label
+                      : encounter.spells?.some(
+                            (s) =>
+                              !s.unavailable &&
+                              (s.bonus
+                                ? !turn?.bonusUsed && (!s.level || s.repeat || !turn?.slotUsed)
+                                : !turn?.actionUsed),
+                          )
+                        ? 'Open Spellbook or type “I cast … on …”.'
+                        : turn?.actionUsed
+                          ? turn.movementLeftFeet > 0
+                            ? 'Move or end your turn.'
+                            : turn.cunningAction && !turn.bonusUsed && turn.speedFeet
+                              ? 'Bonus Dash to move, or end your turn.'
+                              : 'No movement left. End your turn when ready.'
+                          : order?.fixedWeapon
+                            ? 'Edit your order to change weapons.'
+                            : 'Pick a weapon, then Attack beside a foe.'}
             </p>
             <button
               type="button"

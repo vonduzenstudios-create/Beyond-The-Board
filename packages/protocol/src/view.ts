@@ -295,6 +295,7 @@ export const EncounterViewSchema = z.object({
       /** Actual cost of a grid step in units of five feet, for the acting player. */
       movementCostFactor: z.number().int().min(1).max(3).optional(),
       actionUsed: z.boolean(),
+      extraAttacks: z.number().int().min(1).max(2).optional(),
       bonusUsed: z.boolean().optional(),
       slotUsed: z.boolean().optional(),
       disengaged: z.boolean().optional(),

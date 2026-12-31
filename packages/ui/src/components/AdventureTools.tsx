@@ -799,14 +799,24 @@ function AttackBook({ combat, close }: { combat: CombatModel; close: () => void 
   const encounter = combat.encounter.value;
   if (!encounter) return null;
   if (!combat.yourTurn.value) return <p>{combat.status.value}</p>;
-  if (encounter.turn?.actionUsed && !encounter.attacks.some((a) => a.offhand))
+  if (
+    encounter.turn?.actionUsed &&
+    encounter.turn.extraAttacks &&
+    !encounter.attacks.some((a) => a.extraAttack || a.offhand)
+  )
+    return (
+      <p>
+        Extra Attack ready. Use an unarmed strike. Loading prevents another shot with that weapon.
+      </p>
+    );
+  if (encounter.turn?.actionUsed && !encounter.attacks.some((a) => a.extraAttack || a.offhand))
     return <p>Action spent.</p>;
   return (
     <section aria-label="Weapon attacks">
       <h3>Weapon attacks</h3>
       <p>Choose a target under a weapon to roll its attack.</p>
       {encounter.attacks
-        .filter((w) => !encounter.turn?.actionUsed || w.offhand)
+        .filter((w) => !encounter.turn?.actionUsed || w.extraAttack || w.offhand)
         .map((weapon) => (
           <div class="combat__weapon" key={weapon.attackId}>
             <strong>
