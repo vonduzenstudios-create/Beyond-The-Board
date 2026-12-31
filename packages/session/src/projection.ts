@@ -530,6 +530,9 @@ export function encounterView(
       return {
         creatureId: c.creatureId,
         side: c.side,
+        ...(!c.fled && (down || effectOn(state, c.creatureId, 'paralyzed'))
+          ? { incapacitated: true as const }
+          : {}),
         conditions: [
           ...(encounter.effects ?? [])
             .filter(

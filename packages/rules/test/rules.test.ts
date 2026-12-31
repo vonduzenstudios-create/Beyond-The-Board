@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   canMoveThroughOccupant,
   nimblePassage,
+  sizeAllowsPassage,
   DEFAULT_CAMPAIGN_SETTINGS,
   footprintCells,
   grappleCostsExtra,
@@ -40,6 +41,11 @@ describe('moving through occupied spaces (SRD 5.2.1)', () => {
     expect(nimblePassage('small', 'small')).toBe(false);
     expect(nimblePassage('small', 'medium')).toBe(true);
     expect(nimblePassage('small', 'huge')).toBe(true);
+    expect(sizeAllowsPassage('small', 'tiny')).toBe(true);
+    expect(sizeAllowsPassage('tiny', 'small')).toBe(false);
+    expect(sizeAllowsPassage('medium', 'large')).toBe(false);
+    expect(sizeAllowsPassage('medium', 'huge')).toBe(true);
+    expect(sizeAllowsPassage('large', 'small')).toBe(true);
   });
 });
 

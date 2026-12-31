@@ -10,6 +10,7 @@ import {
   blessRoll,
   combatSkillCheck,
   movementCostFactor,
+  hasNimbleness,
   statsOf,
   effectOn,
   unarmed,
@@ -56,6 +57,7 @@ import {
   findPath,
   findPathToAny,
   occupancyFor,
+  withOccupiedTerrain,
   occupantOf,
   positionForAnchor,
   regionIndexAt,
@@ -1881,7 +1883,7 @@ function forcedMove(
   count: number,
 ): PendingEvent[] {
   const map = currentMap(world, state, target.locationId);
-  const { impassable, noStopping } = moverObstacles(world, state, target);
+  const { impassable, noStopping } = moverObstacles(world, state, target, 'forced');
   const size = footprintCells(requireTemplate(world, target.templateId).size);
   const from = creatureFootprint(world, actor)[0]!;
   let to = anchorCellAt(target.position, size);
@@ -2142,23 +2144,39 @@ function retreating(world: SessionWorld, state: SessionState): Encounter['retrea
   return down * 100 >= authored.whenDownAtLeastPercent * foes.length ? authored : undefined;
 }
 
-/** Occupancy for an automated mover; creatures that are down can be passed but not stopped on. */
-export function moverObstacles(world: SessionWorld, state: SessionState, mover: CreatureRecord) {
-  const here = Object.values(state.creatures).filter(
-    (other) => other.locationId === mover.locationId,
-  );
-  const standingOthers = here.filter((other) => !isDown(world, other));
-  const occupancy = occupancyFor(
-    occupantOf(moverSideOccupant(state, mover), []),
-    standingOthers.map((other) =>
-      occupantOf(moverSideOccupant(state, other), creatureFootprint(world, other)),
+/** SRD 5.2.1 p. 14. Declared movement uses the same public size and condition
+ * rules as the board. Automatic movers use their combat side. Shoves do not
+ * grant voluntary passage through a different-sized creature. */
+export function moverObstacles(
+  world: SessionWorld,
+  state: SessionState,
+  mover: CreatureRecord,
+  mode: 'automatic' | 'player' | 'forced' = 'automatic',
+) {
+  const voluntary = mode !== 'forced';
+  const asOccupant = (c: CreatureRecord) => (mode === 'player' ? c : moverSideOccupant(state, c));
+  return occupancyFor(
+    occupantOf(
+      asOccupant(mover),
+      [],
+      voluntary ? requireTemplate(world, mover.templateId).size : undefined,
     ),
+    Object.values(state.creatures)
+      .filter((c) => c.locationId === mover.locationId && c.entityId !== mover.entityId)
+      .map((other) => {
+        const known =
+          voluntary && (mode === 'automatic' || isCreatureVisibleToParty(world, state, other));
+        return occupantOf(
+          asOccupant(other),
+          creatureFootprint(world, other),
+          known ? requireTemplate(world, other.templateId).size : undefined,
+          isDown(world, other) ||
+            (known &&
+              (!isConscious(world, other) || !!effectOn(state, other.entityId, 'paralyzed'))),
+        );
+      }),
+    voluntary && hasNimbleness(world, mover),
   );
-  for (const other of here) {
-    if (other.entityId === mover.entityId || !isDown(world, other)) continue;
-    for (const cell of creatureFootprint(world, other)) occupancy.noStopping.add(cellKey(cell));
-  }
-  return occupancy;
 }
 
 /** In combat, foes count as hostile to the party's side for movement, whatever their faction. */
@@ -2399,7 +2417,11 @@ function automatedTurnEvents(world: SessionWorld, state: SessionState, at: numbe
   if (!mover || mover.familiarOf || effectOn(state, mover.entityId, 'paralyzed')) return [];
   const side = sideOfCombatant(state, mover.entityId)!;
   const profile = profileOf(world, mover)!;
-  const map = currentMap(world, state, mover.locationId);
+  // Keep one cost surface for destination scoring, path truncation and the movement event.
+  const map = withOccupiedTerrain(
+    currentMap(world, state, mover.locationId),
+    moverObstacles(world, state, mover),
+  );
   const events: PendingEvent[] = [];
   let current = state;
   const push = (...more: PendingEvent[]) => {

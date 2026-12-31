@@ -1,5 +1,6 @@
 import {
   canMoveThroughOccupant,
+  sizeAllowsPassage,
   nimblePassage,
   type CreatureSize,
   type Disposition,
@@ -17,6 +18,7 @@ export interface Occupant {
   readonly escortedBy?: string;
   readonly cells: readonly GridCell[];
   readonly size?: CreatureSize;
+  readonly incapacitated?: boolean;
 }
 
 export interface MoverOccupancy {
@@ -52,9 +54,11 @@ export function occupantOf(
   },
   cells: readonly GridCell[],
   size?: CreatureSize,
+  incapacitated = false,
 ): Occupant {
   return {
     id: creature.entityId,
+    ...(incapacitated ? { incapacitated } : {}),
     ...(size ? { size } : {}),
     faction: creature.faction,
     ...(creature.escortedBy !== undefined ? { escortedBy: creature.escortedBy } : {}),
@@ -67,9 +71,9 @@ export function occupantOf(
  * both the session (validation) and the client (preview) so they agree.
  */
 export function occupancyFor(
-  mover: Pick<Occupant, 'id' | 'faction' | 'escortedBy'>,
+  mover: Pick<Occupant, 'id' | 'faction' | 'escortedBy' | 'size'>,
   occupants: readonly Occupant[],
-  nimbleSize?: CreatureSize,
+  nimble = false,
 ): MoverOccupancy {
   const impassable = new Set<CellKey>();
   const noStopping = new Set<CellKey>();
@@ -85,12 +89,18 @@ export function occupancyFor(
           ? 'neutral'
           : 'hostile';
     const ally = canMoveThroughOccupant(disposition);
-    const pass = !ally && nimbleSize && other.size && nimblePassage(nimbleSize, other.size);
-    const target = ally || pass ? noStopping : impassable;
+    const pass =
+      ally ||
+      other.incapacitated ||
+      (mover.size &&
+        other.size &&
+        (sizeAllowsPassage(mover.size, other.size) ||
+          (nimble && nimblePassage(mover.size, other.size))));
+    const target = pass ? noStopping : impassable;
     for (const cell of other.cells) {
       const key = cellKey(cell);
       target.add(key);
-      if (pass) difficult.add(key);
+      if (pass && !ally && mover.size && other.size && other.size !== 'tiny') difficult.add(key);
     }
   }
   return { impassable, noStopping, ...(difficult.size ? { difficult } : {}) };

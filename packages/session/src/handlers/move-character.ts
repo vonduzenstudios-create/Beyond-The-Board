@@ -1,7 +1,13 @@
 import { arrive, knownGate } from './arrival';
 import type { Position } from '@btb/core';
-import { activity, effectOn, movementCostFactor, hasNimbleness } from '../combat-tools';
-import { canSpotInOpen, encounterOnApproach, opportunityAttacks, moveEvent } from '../combat';
+import { activity, effectOn, movementCostFactor } from '../combat-tools';
+import {
+  canSpotInOpen,
+  moverObstacles,
+  encounterOnApproach,
+  opportunityAttacks,
+  moveEvent,
+} from '../combat';
 import { footprintCells, GRID_STEP_COST_FEET } from '@btb/rules';
 import {
   anchorCellAt,
@@ -24,7 +30,6 @@ import { applyPending } from '../adjudication/consequences';
 import {
   creatureFootprint,
   newlyRevealedRegionIds,
-  isCreatureVisibleToParty,
   partyKnownMap,
   regionIdsOf,
 } from '../knowledge';
@@ -48,31 +53,16 @@ function obstacles(
   mover: CreatureRecord,
   combat: boolean,
 ) {
-  const here = Object.values(state.creatures).filter(
-    (other) => other.locationId === mover.locationId,
-  );
-  const nimble = combat && hasNimbleness(world, mover);
-  // A creature at 0 Hit Points can be moved through but not stopped on (ADR 0035).
-  const occupancy = occupancyFor(
+  if (combat) return moverObstacles(world, state, mover, 'player');
+  // Ordinary exploration does not impose turn-based passage or terrain rules.
+  return occupancyFor(
     occupantOf(mover, []),
-    here
-      .filter((other) => !isDown(world, other))
+    Object.values(state.creatures)
+      .filter((c) => c.locationId === mover.locationId)
       .map((other) =>
-        occupantOf(
-          other,
-          creatureFootprint(world, other),
-          nimble && isCreatureVisibleToParty(world, state, other)
-            ? requireTemplate(world, other.templateId).size
-            : undefined,
-        ),
+        occupantOf(other, creatureFootprint(world, other), undefined, isDown(world, other)),
       ),
-    nimble ? requireTemplate(world, mover.templateId).size : undefined,
   );
-  for (const other of here) {
-    if (other.entityId === mover.entityId || !isDown(world, other)) continue;
-    for (const cell of creatureFootprint(world, other)) occupancy.noStopping.add(cellKey(cell));
-  }
-  return occupancy;
 }
 
 /**
