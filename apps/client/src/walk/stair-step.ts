@@ -29,6 +29,7 @@ export function stairApproach(view: PlayerView, grid: GridMap, actor: CreatureVi
       if (exit) return { tile, label: exit.label };
     }
   }
+  return undefined;
 }
 
 /** Translate a deliberate step or floor pick, never the position received on arrival.
