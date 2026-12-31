@@ -798,9 +798,12 @@ function SpellRow({
 /** Only attacks the session actually offers are actionable here. No local
  * rolls, slot spending or guesses based on names on the character sheet. */
 function AttackBook({ combat, close }: { combat: CombatModel; close: () => void }) {
+  const [slow, selectSlow] = useState<string>();
   const encounter = combat.encounter.value;
   if (!encounter) return null;
   if (!combat.yourTurn.value) return <p>{combat.status.value}</p>;
+  const keyFor = (weaponId: string) =>
+    [encounter.encounterId, encounter.turn?.turnId, weaponId].join(':');
   if (
     encounter.turn?.actionUsed &&
     encounter.turn.extraAttacks &&
@@ -825,6 +828,19 @@ function AttackBook({ combat, close }: { combat: CombatModel; close: () => void 
               {weapon.name} {signed(weapon.attackBonus)}
               {weapon.ammunition && ' · Ammo ' + weapon.ammunition.left}
             </strong>
+            {weapon.slow && (
+              <label class="play__small">
+                <input
+                  type="checkbox"
+                  aria-label={'Use Slow with ' + weapon.name}
+                  checked={slow === keyFor(weapon.attackId)}
+                  onChange={(e) =>
+                    selectSlow(e.currentTarget.checked ? keyFor(weapon.attackId) : undefined)
+                  }
+                />{' '}
+                Slow on this attack · damage reduces Speed by 10 ft until your next turn.
+              </label>
+            )}
             <small>
               {weapon.offhand
                 ? (weapon.nick ? 'Nick · ' : 'Bonus attack · ') +
@@ -862,7 +878,13 @@ function AttackBook({ combat, close }: { combat: CombatModel; close: () => void 
                     aria-label={weapon.name + ' attack against ' + label + hint}
                     onClick={() => {
                       combat.chooseAttack(weapon.attackId);
-                      combat.attack(row.creatureId, weapon.attackId);
+                      combat.attack(
+                        row.creatureId,
+                        weapon.attackId,
+                        false,
+                        slow === keyFor(weapon.attackId),
+                      );
+                      selectSlow(undefined);
                       close();
                     }}
                   >

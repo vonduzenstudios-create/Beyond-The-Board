@@ -263,6 +263,7 @@ export const TranscriptItemSchema = z.discriminatedUnion('kind', [
     amount: z.number().int().nonnegative(),
     damageType: DamageTypeSchema,
     absorbed: z.number().int().positive().max(EXPENDED_MAX).optional(),
+    slow: z.literal(true).optional(),
     dice: CombatDiceSchema.optional(),
     critical: z.boolean(),
     down: z.boolean(),

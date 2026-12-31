@@ -267,6 +267,7 @@ export function CombatPanel({
             {turn?.disengaged ? ' · Disengaged' : ''}
             {canAttack && weapon ? ' · ' + weapon.name : ''}
             {weapon?.ammunition && ' · Ammo ' + weapon.ammunition.left}
+            {canAttack && weapon?.slow && ' · Choose Slow in Spellbook before selecting a target.'}
             {canAttack &&
               weapon?.sap &&
               ' · Sap on hit. Disadvantage on the target’s next attack before your next turn.'}
