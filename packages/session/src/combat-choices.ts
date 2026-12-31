@@ -31,6 +31,7 @@ function channelProblem(
   const carried = startingCarriedEntries(equippedTemplate(world, actor), world.content.items);
   if (
     !carried?.some((e) => {
+      if (e.itemId === undefined) return false;
       const item = world.content.items.get(e.itemId);
       return item?.kind === 'focus' && item.focus.type === 'holy-symbol';
     })
