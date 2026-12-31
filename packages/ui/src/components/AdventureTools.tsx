@@ -798,7 +798,7 @@ function SpellRow({
 /** Only attacks the session actually offers are actionable here. No local
  * rolls, slot spending or guesses based on names on the character sheet. */
 function AttackBook({ combat, close }: { combat: CombatModel; close: () => void }) {
-  const [slow, selectSlow] = useState<string>();
+  const [selectedMastery, selectMastery] = useState<string>();
   const encounter = combat.encounter.value;
   if (!encounter) return null;
   if (!combat.yourTurn.value) return <p>{combat.status.value}</p>;
@@ -828,17 +828,23 @@ function AttackBook({ combat, close }: { combat: CombatModel; close: () => void 
               {weapon.name} {signed(weapon.attackBonus)}
               {weapon.ammunition && ' · Ammo ' + weapon.ammunition.left}
             </strong>
-            {weapon.slow && (
+            {(weapon.slow || weapon.grazeDamage !== undefined) && (
               <label class="play__small">
                 <input
                   type="checkbox"
-                  aria-label={'Use Slow with ' + weapon.name}
-                  checked={slow === keyFor(weapon.attackId)}
+                  aria-label={(weapon.slow ? 'Use Slow with ' : 'Use Graze with ') + weapon.name}
+                  checked={selectedMastery === keyFor(weapon.attackId)}
                   onChange={(e) =>
-                    selectSlow(e.currentTarget.checked ? keyFor(weapon.attackId) : undefined)
+                    selectMastery(e.currentTarget.checked ? keyFor(weapon.attackId) : undefined)
                   }
                 />{' '}
-                Slow on this attack · damage reduces Speed by 10 ft until your next turn.
+                {weapon.slow
+                  ? 'Slow on this attack · damage reduces Speed by 10 ft until your next turn.'
+                  : 'Graze on a miss · ' +
+                    weapon.grazeDamage +
+                    ' ' +
+                    weapon.damageType +
+                    ' damage before reductions.'}
               </label>
             )}
             <small>
@@ -882,9 +888,9 @@ function AttackBook({ combat, close }: { combat: CombatModel; close: () => void 
                         row.creatureId,
                         weapon.attackId,
                         false,
-                        slow === keyFor(weapon.attackId),
+                        selectedMastery === keyFor(weapon.attackId),
                       );
-                      selectSlow(undefined);
+                      selectMastery(undefined);
                       close();
                     }}
                   >

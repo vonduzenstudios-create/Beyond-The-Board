@@ -1283,7 +1283,7 @@ export function resolveCombatRoll(
             dice,
             roll.critical ?? false,
             roll.nonlethal,
-            roll.slow,
+            roll.slow ? 'slow' : undefined,
           ),
         );
       }
@@ -1335,6 +1335,7 @@ function attackResultEvents(
     | 'bonusAttack'
     | 'nonlethal'
     | 'slow'
+    | 'graze'
   > & { reaction?: boolean; request: DiceRequest },
   dice: CombatDice & { natural: number },
   at: number,
@@ -1407,8 +1408,10 @@ function attackResultEvents(
     (hit &&
       !!effectOn(state, target.entityId, 'paralyzed') &&
       distanceFeet(cellsOf(world, attacker), cellsOf(world, target)) <= 5);
+  const graze = !hit && roll.graze && !roll.spell ? attack.grazeDamage : undefined;
   const attackName =
     attack.name +
+    (graze ? ' · Graze' : '') +
     (outcome.critical && dice.natural === 19 ? ' · Improved Critical' : '') +
     (hit && attack.sap ? ' · Sap' : '') +
     (hit && roll.sneakDice
@@ -1461,6 +1464,25 @@ function attackResultEvents(
     },
     audience: seen.audience,
   });
+  // Graze is damage on a miss. Do not promote the miss to a hit or roll
+  // a damage die. Resolve it after the ordinary attack and any Shield reaction.
+  if (graze) {
+    events.push(
+      ...damageEvent(
+        world,
+        applyPending(state, events),
+        attacker.entityId,
+        target.entityId,
+        attack,
+        graze,
+        undefined,
+        false,
+        roll.nonlethal,
+        'graze',
+      ),
+    );
+    return events;
+  }
   if (!hit && !roll.spell?.potent) return events;
   const damage = attack.damage;
   if (damage.kind === 'average') {
@@ -1475,7 +1497,7 @@ function attackResultEvents(
         undefined,
         critical,
         roll.nonlethal,
-        roll.slow,
+        roll.slow ? 'slow' : undefined,
       ),
     );
     return events;
@@ -1540,14 +1562,19 @@ function damageEvent(
   dice: (CombatDice & { natural?: number }) | undefined,
   critical: boolean,
   nonlethal = false,
-  slow = false,
+  mastery?: 'slow' | 'graze',
 ): PendingEvent[] {
   const events: PendingEvent[] = [];
   const encounter = state.encounter!;
   const target = state.creatures[targetId]!;
   const profile = profileOf(world, target)!;
   const hp = hitPointsOf(world, target, profile)!;
-  const defenses = profile.damageDefenses;
+  // Graze permits damage reductions, but only the attack ability may
+  // increase its damage (SRD 5.2.1 p. 90).
+  const defenses =
+    mastery === 'graze'
+      ? { ...profile.damageDefenses, vulnerabilities: undefined }
+      : profile.damageDefenses;
   const type = attack.damage.type;
   // A creature immune to this damage does not spend its once-per-turn Resistance spell roll.
   let reduction = 0;
@@ -1588,7 +1615,7 @@ function damageEvent(
       amount,
       damageType: attack.damage.type,
       ...(absorbed ? { absorbed } : {}),
-      ...(slow && attack.slow && amount > 0 && !knockout && lost < hp.maximum
+      ...(mastery === 'slow' && attack.slow && amount > 0 && !knockout && lost < hp.maximum
         ? { slow: true as const }
         : {}),
       ...(shown ? { dice: shown } : {}),
@@ -2375,6 +2402,7 @@ export function attackOptions(
       ...(ammo ? { ammunition: { left: ammo.left, type: ammo.type } } : {}),
       ...(attack.sap ? { sap: true as const } : {}),
       ...(attack.slow ? { slow: true as const } : {}),
+      ...(attack.grazeDamage ? { grazeDamage: attack.grazeDamage } : {}),
       attackId: attack.id,
       name: attack.name,
       type: attack.type,

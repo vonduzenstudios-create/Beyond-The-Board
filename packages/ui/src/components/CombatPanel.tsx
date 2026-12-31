@@ -269,6 +269,9 @@ export function CombatPanel({
             {weapon?.ammunition && ' · Ammo ' + weapon.ammunition.left}
             {canAttack && weapon?.slow && ' · Choose Slow in Spellbook before selecting a target.'}
             {canAttack &&
+              weapon?.grazeDamage !== undefined &&
+              ' · Choose Graze in Spellbook for damage on a miss.'}
+            {canAttack &&
               weapon?.sap &&
               ' · Sap on hit. Disadvantage on the target’s next attack before your next turn.'}
           </p>

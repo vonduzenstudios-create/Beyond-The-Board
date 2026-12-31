@@ -163,6 +163,7 @@ export const PendingCombatRollSchema = z.object({
   bonusAttack: z.boolean().optional(),
   nonlethal: z.boolean().optional(),
   slow: z.literal(true).optional(),
+  graze: z.literal(true).optional(),
   /** Server-selected prepared source, paid level and remaining attacks against this target. */
   spell: z
     .object({
@@ -194,6 +195,7 @@ export const AttackOptionSchema = z.object({
   halfCoverTargets: z.array(ContentIdSchema).optional(),
   sap: z.literal(true).optional(),
   slow: z.literal(true).optional(),
+  grazeDamage: z.number().int().positive().optional(),
   sneak: z.object({ dice: z.number().int(), targets: z.array(ContentIdSchema) }).optional(),
   afterAim: z.array(ContentIdSchema).optional(),
   nick: z.boolean().optional(),

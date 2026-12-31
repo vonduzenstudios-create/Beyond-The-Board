@@ -45,6 +45,7 @@ import bolts from '../../../content/items/bolts.json';
 import lightCrossbow from '../../../content/items/light-crossbow.json';
 import club from '../../../content/items/club.json';
 import longsword from '../../../content/items/longsword.json';
+import greatsword from '../../../content/items/greatsword.json';
 import dagger from '../../../content/items/dagger.json';
 import shortsword from '../../../content/items/shortsword.json';
 import shortbow from '../../../content/items/shortbow.json';
@@ -313,6 +314,7 @@ function content(
       lightCrossbow,
       club,
       longsword,
+      greatsword,
       shortbow,
       dagger,
       shortsword,
@@ -2002,6 +2004,129 @@ describe('Extra Attack (#285)', () => {
     const { t, turn, strike } = ready();
     t.ok(t.player('guest', { type: 'CombatDash', payload: turn }));
     t.rejected(strike('shortbow'), 'not-your-turn');
+  });
+});
+
+describe('Graze mastery (#323)', () => {
+  function ready(defense?: string, training = true, weak = false) {
+    const base = (FIGHTER as { character: { choices: object; equipment: { item: string }[] } })
+      .character;
+    const fighter = {
+      ...FIGHTER,
+      ...(weak
+        ? {
+            abilities: {
+              strength: 8,
+              dexterity: 14,
+              constitution: 13,
+              intelligence: 15,
+              wisdom: 10,
+              charisma: 12,
+            },
+          }
+        : {}),
+      character: {
+        ...base,
+        equipment: [...base.equipment, { item: 'greatsword' }],
+        choices: {
+          ...base.choices,
+          ...(training ? { 'fighter.weapon-mastery': ['greatsword', 'shortbow', 'club'] } : {}),
+        },
+      },
+    };
+    const rat = defense
+      ? {
+          ...RAT,
+          combat: {
+            ...(RAT['combat'] as Record<string, unknown>),
+            damageDefenses: { [defense]: ['slashing'] },
+          },
+        }
+      : RAT;
+    const bundle = content({ creatures: [fighter], rat });
+    const t = table(1, bundle);
+    const id = 'hero-2';
+    startFight(t, { 'hero-1': 1, [id]: 20 });
+    const payload = { characterId: id, ...turnOf(t, id) };
+    t.ok(
+      t.player('guest', {
+        type: 'MoveCharacter',
+        payload: { ...payload, destination: { col: 3, row: 1 } },
+      }),
+    );
+    const choices = PlayerViewSchema.parse(t.session.projectFor('guest')).encounter!.attacks;
+    const graze = choices.find((a) => a.attackId === 'greatsword')?.grazeDamage;
+    const swing = (use = true, attackId = 'greatsword') =>
+      t.player('guest', {
+        type: 'CombatAttack',
+        payload: {
+          ...payload,
+          attackId,
+          targetId: 'rat-1',
+          ...(use ? { graze: true as const } : {}),
+        },
+      });
+    const loss = () => t.state.creatures['rat-1']?.expended?.hitPointsLost ?? 0;
+    return { t, bundle, swing, graze, loss };
+  }
+  it.each([
+    { defense: undefined, amount: 3 },
+    { defense: 'immunities', amount: 0 },
+    { defense: 'resistances', amount: 1 },
+    { defense: 'vulnerabilities', amount: 3 },
+  ])('resolves just the ability damage on a miss ($defense)', ({ defense, amount }) => {
+    const { t, bundle, swing, graze, loss } = ready(defense);
+    expect(graze).toBe(3);
+    t.rejected(swing(true, 'longsword'), 'not-now');
+    t.ok(swing());
+    const prior = t.state;
+    expect(prior.encounter?.roll?.graze).toBe(true);
+    const saved = restoreSession(JSON.parse(JSON.stringify(createSaveFile(t.session))), bundle);
+    expect(saved.ok && saved.session.getState()).toEqual(prior);
+    rollPending(t, d20(1));
+    expect(t.state.encounter?.roll).toBeFalsy();
+    expect(t.state.encounter?.turn?.actionUsed).toBe(true);
+    expect(loss()).toBe(amount);
+    const events = t.session
+      .getEventLog()
+      .filter((r) => r.event.seq > prior.lastSeq)
+      .map((r) => r.event);
+    expect(events.find((e) => e.type === 'AttackRolled')?.payload).toMatchObject({
+      hit: false,
+      critical: false,
+      attackName: 'Greatsword · Graze',
+    });
+    const hits = events.filter((e) => e.type === 'DamageDealt');
+    expect(hits).toHaveLength(1);
+    expect(hits[0]?.payload).toMatchObject({ damageType: 'slashing', amount, critical: false });
+    expect(hits[0]?.payload.dice).toBeUndefined();
+    expect(events.reduce(applyEvent, prior).creatures).toEqual(t.state.creatures);
+  });
+  it('leaves a declined miss alone and rolls normal damage after a hit', () => {
+    const miss = ready();
+    miss.t.ok(miss.swing(false));
+    rollPending(miss.t, d20(1));
+    expect(miss.loss()).toBe(0);
+    const { t, swing, loss } = ready();
+    t.ok(swing());
+    rollPending(t, d20(17));
+    expect(loss()).toBe(0);
+    expect(t.state.encounter?.roll?.kind).toBe('damage');
+    rollPending(t, {
+      method: 'manual',
+      dice: [
+        { sides: 6, value: 1 },
+        { sides: 6, value: 1 },
+      ],
+    });
+    expect(loss()).toBe(5);
+  });
+  it('does not offer Graze without training or a positive ability modifier', () => {
+    for (const { t, swing, graze } of [ready(undefined, false), ready(undefined, true, true)]) {
+      expect(graze).toBeUndefined();
+      t.rejected(swing(), 'not-now');
+      expect(t.state.encounter?.turn?.actionUsed).toBe(false);
+    }
   });
 });
 

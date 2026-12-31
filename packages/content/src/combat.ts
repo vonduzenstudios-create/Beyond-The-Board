@@ -1,6 +1,7 @@
 import { characterBuild } from './build';
 import {
   initiativeModifiers,
+  abilityModifier,
   armorCheckEdges,
   boundedLabel,
   type RollEdge,
@@ -38,7 +39,11 @@ export interface CombatProfile {
   readonly attacks: readonly CombatAttack[];
 }
 
-function fromWeapon(attack: WeaponAttack, mastered: boolean): CombatAttack | undefined {
+function fromWeapon(
+  attack: WeaponAttack,
+  mastered: boolean,
+  modifier: number,
+): CombatAttack | undefined {
   const { weapon, damage } = attack;
   // A Melee weapon is used in melee; throwing it is not supported yet.
   const type = weapon.spec.type;
@@ -48,6 +53,9 @@ function fromWeapon(attack: WeaponAttack, mastered: boolean): CombatAttack | und
     vex: mastered && weapon.spec.mastery === 'vex',
     sap: mastered && weapon.spec.mastery === 'sap',
     slow: mastered && weapon.spec.mastery === 'slow',
+    ...(mastered && weapon.spec.mastery === 'graze' && modifier > 0
+      ? { grazeDamage: modifier }
+      : {}),
     nick: mastered && weapon.spec.mastery === 'nick',
     finesse: weapon.spec.properties.finesse,
     light: weapon.spec.properties.light,
@@ -91,7 +99,11 @@ export function combatProfile(
     }
     const attacks: CombatAttack[] = [];
     for (const weaponAttack of characterWeaponAttacks(template, catalog, defenses) ?? []) {
-      const attack = fromWeapon(weaponAttack, !!masteries?.has(weaponAttack.weapon.id));
+      const attack = fromWeapon(
+        weaponAttack,
+        !!masteries?.has(weaponAttack.weapon.id),
+        abilityModifier(stats.abilities?.[weaponAttack.ability] ?? 10),
+      );
       // Two daggers are one way to attack.
       if (attack && !attacks.some((known) => known.id === attack.id)) attacks.push(attack);
     }

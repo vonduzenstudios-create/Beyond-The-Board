@@ -166,6 +166,8 @@ export interface CombatAttack {
   /** SRD 5.2.1 p. 90. A hit hinders the target's next attack even at zero damage. */
   readonly sap?: boolean;
   readonly slow?: boolean;
+  /** SRD 5.2.1 p. 90. The selected attack ability, without weapon or roll bonuses. */
+  readonly grazeDamage?: number;
   readonly finesse?: boolean;
   readonly light?: boolean;
   readonly id: string;
