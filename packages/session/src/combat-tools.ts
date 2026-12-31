@@ -247,6 +247,13 @@ export function save(
   return { total, success: total >= dc };
 }
 
+export function hasNimbleness(world: SessionWorld, actor: CreatureRecord) {
+  return !!characterBuild(
+    requireTemplate(world, actor.templateId),
+    world.content,
+  )?.combatFeatures.has('halfling-nimbleness');
+}
+
 /** SRD 5.2.1 pp. 87, 182. Dragging and crawling are separate
  * costs. Terrain is added by the pathfinder for each step. */
 export function movementCostFactor(world: SessionWorld, state: SessionState, id: string) {
