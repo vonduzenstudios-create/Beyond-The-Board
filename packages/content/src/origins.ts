@@ -146,6 +146,8 @@ export const GrantSchema = z.discriminatedUnion('kind', [
   }),
   /** Unarmored Defense and Fast Movement (Barbarian, SRD 5.2.1 p. 29). */
   z.strictObject({ kind: z.literal('barbarian-unarmored-defense') }),
+  /** Draconic Resilience, SRD 5.2.1 p. 69. The HP grant uses the existing single-class level. */
+  z.strictObject({ kind: z.literal('draconic-resilience') }),
   z.strictObject({ kind: z.literal('fast-movement'), feet: z.literal(10) }),
   /** +N Armor Class while wearing armour (Defense, C3d). */
   z.strictObject({
@@ -256,6 +258,19 @@ export const ChoicePointSchema = z.discriminatedUnion('kind', [
     kind: z.literal('instrument'),
     count: Count,
   }),
+  // The build records these choices without enabling spell modifications.
+  z
+    .strictObject({
+      id: ChoiceIdSchema,
+      kind: z.literal('metamagic'),
+      count: Count,
+      from: z.array(ChoiceIdSchema).min(2).max(20),
+    })
+    .refine(
+      (choice) =>
+        new Set(choice.from).size === choice.from.length && choice.count <= choice.from.length,
+      { message: 'Metamagic requires enough distinct options' },
+    ),
   z.strictObject({
     id: ChoiceIdSchema,
     kind: z.literal('skill'),

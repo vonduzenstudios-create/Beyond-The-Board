@@ -327,6 +327,19 @@ Channel Divinity use and a Long Rest resets all four pools.
 The playable roster is unchanged. Applying Lay On Hands, Divine Smite,
 Find Steed, Blessed Warrior and oath powers remain separate.
 
+## Sorcerer and Draconic Sorcery build checks (#376)
+
+The [Sorcerer](../packages/content/test/sorcerer.json) and
+[Draconic Sorcery](../packages/content/test/draconic-sorcery.json) neutral
+fixtures cover the first five levels. Draconic Resilience adds a Hit Point
+per Sorcerer level and offers an unarmored base using Dexterity and Charisma.
+The single-class builder checks two distinct Metamagic choices. Innate
+Sorcery, Sorcery Points and Sorcerous Restoration have separate limits.
+
+[SRD 5.2.1 pp. 64–70](https://media.dndbeyond.com/compendium-images/srd/5.2/SRD_CC_v5.2.1.pdf#page=64).
+The playable roster stays unchanged. Slot conversion and activating the
+Sorcerer powers remain separate. Short Rest never spends restoration by itself.
+
 ## Barbarian build mechanics (#283)
 
 [SRD 5.2.1](https://media.dndbeyond.com/compendium-images/srd/5.2/SRD_CC_v5.2.1.pdf#page=28)
