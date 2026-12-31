@@ -75,6 +75,10 @@ their own hints. **T** selects the named conversation partner and focuses
 the text box. It leaves the message for you to write and send. Turning or
 moving can change these targets. The play panel still offers other choices.
 
+Near known stairs, the compass shows the map direction of the next
+step and the travel label. The prompt disappears when the visible route
+is blocked. The session checks the far landing when you move.
+
 On your combat turn the compass also lists nearby difficult ground by map
 direction and the cost to enter it. This uses the visible floor and walls.
 Other creatures might still block the step. Outside combat, the hint shows

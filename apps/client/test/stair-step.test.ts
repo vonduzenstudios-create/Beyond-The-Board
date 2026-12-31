@@ -15,7 +15,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { loadBundledContent } from '../src/app/content';
 import { BoardInteraction } from '../src/interaction/board-interaction';
 import type { GameClient } from '../src/net/game-client';
-import { stairDestination } from '../src/walk/stair-step';
+import { stairApproach, stairDestination } from '../src/walk/stair-step';
 import { difficultGroundHint, WalkMode } from '../src/walk/walk-mode';
 
 const world = createWorld(loadBundledContent(), 'ratcatcher');
@@ -85,6 +85,51 @@ describe('Walking on the visible hatch and stairs', () => {
     expect(difficultGroundHint(setup(24).grid, north, 1, 1)).toBe('');
   });
 
+  it('only names an adjacent usable stair from a visible approach', () => {
+    for (const start of [18, 24]) {
+      for (const gate of ['closed', 'locked'] as const) {
+        const { view, grid, actor } = setup(start, gate);
+        expect(stairApproach(view, grid, actor)).toBeUndefined();
+      }
+      const { view, grid, actor } = setup(start, 'broken');
+      expect(
+        stairApproach({ ...view, location: { ...view.location, stairs: [] } }, grid, actor),
+      ).toBeUndefined();
+      expect(
+        stairApproach(
+          { ...view, attention: { phase: 'adjudicating', adjudicationId: 3, characterId: 'hero' } },
+          grid,
+          actor,
+        ),
+      ).toBeUndefined();
+      expect(
+        stairApproach(
+          {
+            ...view,
+            encounter: {
+              encounterId: 'fight',
+              round: 1,
+              name: 'Fight',
+              combatants: [],
+              attacks: [],
+              turn: null,
+              roll: null,
+            },
+          },
+          grid,
+          actor,
+        ),
+      ).toBeUndefined();
+      const step = tile(start === 18 ? 19 : 23);
+      const approach = stairApproach(view, grid, actor);
+      expect(approach?.tile).toEqual(step);
+      expect(view.location.stairs!.map((s) => s.label)).toContain(approach?.label);
+      const closed = withEdgeChanges(grid, [], [start === 18 ? '10,18:s' : '10,23:s']);
+      expect(stairApproach(view, closed, actor)).toBeUndefined();
+      const blocker = { ...actor, entityId: 'blocker', position: positionForAnchor(step, 1) };
+      expect(stairApproach({ ...view, creatures: [actor, blocker] }, grid, actor)).toBeUndefined();
+    }
+  });
   it('lets a character retreat after the hatch opens while already on a tread', () => {
     const closed = setup(19, 'closed');
     expect(stairDestination(closed.view, closed.grid, closed.actor, tile(20))).toEqual(tile(20));
@@ -176,11 +221,16 @@ describe('Walking on the visible hatch and stairs', () => {
     (start, key, entry, landing) => {
       const { ui, session, issuer } = setup(start);
       const events = new EventTarget();
+      let hint!: HTMLDivElement;
       vi.stubGlobal('window', events);
       vi.stubGlobal('document', {
         addEventListener: vi.fn(),
         createElement: () => ({ style: {} }),
-        body: { append: vi.fn() },
+        body: {
+          append: (node: HTMLDivElement) => {
+            hint = node;
+          },
+        },
       });
       const camera = new PerspectiveCamera();
       const standing = () => anchorCellAt(session.getState().creatures.hero!.position, 1);
@@ -218,6 +268,11 @@ describe('Walking on the visible hatch and stairs', () => {
         useDoor: vi.fn(),
       });
       walk.enter();
+      walk.update(0.05);
+      expect(hint.textContent).toContain(
+        'Stairs · step ' + (key === 'w' ? 'north' : 'south') + ' · ',
+      );
+      expect(sent).not.toHaveBeenCalled();
       const hold = (repeat: boolean) =>
         events.dispatchEvent(Object.assign(new Event('keydown'), { key, repeat }));
       hold(false);
