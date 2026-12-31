@@ -185,7 +185,7 @@ describe('species definitions (pp. 83-86)', () => {
       elf: ['Darkvision', 'Elven Lineage', 'Keen Senses', 'Trance'],
       gnome: ['Darkvision', 'Gnomish Cunning'],
       goliath: ['Powerful Build: Carrying Capacity', 'Powerful Build: Grappled'],
-      halfling: ['Naturally Stealthy'],
+      halfling: ['Halfling Nimbleness', 'Naturally Stealthy'],
       human: ['Skillful', 'Versatile'],
       orc: ['Darkvision'],
       tiefling: ['Darkvision', 'Fiendish Legacy'],
