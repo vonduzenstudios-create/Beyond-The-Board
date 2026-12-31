@@ -3206,6 +3206,97 @@ describe('Improved Critical (#276)', () => {
   });
 });
 
+describe('hands while grappling (#384)', () => {
+  const id = 'hero-2';
+  function ready(shield = false, holding = true) {
+    const fighter = {
+      ...FIGHTER,
+      character: {
+        ...(FIGHTER['character'] as Record<string, unknown>),
+        equipment: [
+          { item: 'longsword' },
+          { item: 'greatsword' },
+          { item: 'shortbow' },
+          { item: 'arrows' },
+          ...(shield ? [{ item: 'shield', equipped: true }] : []),
+        ],
+      },
+    };
+    const bundle = content({ creatures: [fighter] });
+    const t = table(1, bundle);
+    startFight(t, { 'hero-1': 1, [id]: 20 });
+    const payload = { characterId: id, ...turnOf(t, id) };
+    t.ok(
+      t.player('guest', {
+        type: 'MoveCharacter',
+        payload: { ...payload, destination: { col: 3, row: 1 } },
+      }),
+    );
+    (t.state.encounter!.effects ??= []).push({
+      kind: 'grapple',
+      creatureId: holding ? id : 'rat-1',
+      targetId: holding ? 'rat-1' : id,
+      round: 1,
+      dc: 12,
+    });
+    const choices = () =>
+      t.session
+        .projectFor('guest')
+        .encounter!.attacks.map((a) => a.attackId)
+        .sort();
+    const strike = (attackId: string) =>
+      t.player('guest', {
+        type: 'CombatAttack',
+        payload: { ...payload, targetId: 'rat-1', attackId },
+      });
+    return { t, bundle, payload, choices, strike };
+  }
+  it.each([true, false])(
+    'blocks two-handed weapons during the hold and counts a worn shield, shield %s',
+    (shield) => {
+      const { t, bundle, payload, choices, strike } = ready(shield);
+      const usable = shield ? 'unarmed-strike' : 'longsword';
+      expect(choices()).toEqual([usable]);
+      const before = JSON.parse(JSON.stringify(createSaveFile(t.session)));
+      for (const id of ['greatsword', 'shortbow', ...(shield ? ['longsword'] : [])]) {
+        t.rejected(strike(id), 'unknown-target');
+        t.rejected(
+          t.player('guest', {
+            type: 'CombatAction',
+            payload: { ...payload, action: 'ready', detail: id },
+          }),
+          'not-now',
+        );
+      }
+      expect(ammunitionFor(t.session.world, t.state.creatures[id]!, 'shortbow')!.left).toBe(20);
+      const saved = restoreSession(before, bundle);
+      if (!saved.ok) throw Error(saved.problems.join(', '));
+      expect(saved.session.projectFor('guest').encounter!.attacks.map((a) => a.attackId)).toEqual([
+        usable,
+      ]);
+      const hit = t.ok(strike(usable));
+      for (const batch of hit.batches) saved.session.replay(batch);
+      expect(saved.session.getState()).toEqual(t.state);
+    },
+  );
+  it('restores both hands immediately on release and allows a readied shot', () => {
+    const { t, choices, payload } = ready();
+    t.ok(t.player('guest', { type: 'CombatAction', payload: { ...payload, action: 'release' } }));
+    expect(choices()).toEqual(['greatsword', 'longsword', 'shortbow']);
+    t.ok(
+      t.player('guest', {
+        type: 'CombatAction',
+        payload: { ...payload, action: 'ready', detail: 'shortbow' },
+      }),
+    );
+  });
+  it('does not lock the hands of the creature being held', () => {
+    const { t, choices, strike } = ready(false, false);
+    expect(choices()).toEqual(['greatsword', 'longsword', 'shortbow']);
+    t.ok(strike('greatsword'));
+  });
+});
+
 describe('Versatile weapons (#343)', () => {
   const id = 'hero-2';
   function ready(shield = false) {

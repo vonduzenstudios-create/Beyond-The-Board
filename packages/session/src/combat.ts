@@ -809,7 +809,7 @@ export function attackReaches(
   target: CreatureRecord,
   attackId: string,
 ): boolean {
-  const attack = findAttack(world, attacker, attackId);
+  const attack = findAttack(world, attacker, attackId, state);
   return (
     !!attack && isConscious(world, target) && !reachProblem(world, state, attacker, target, attack)
   );
@@ -1246,22 +1246,54 @@ function committedAttack(
   return profileOf(world, creature)?.attacks.find((attack) => attack.id === attackId);
 }
 
+/** SRD pp. 89–90, 182. A character maintaining a grapple has one
+ * hand occupied. The held creature doesn't. Stat block attacks can
+ * represent other body parts, and unarmed strikes need no free hand. */
+function canWield(
+  world: SessionWorld,
+  state: SessionState | undefined,
+  actor: CreatureRecord,
+  attack: CombatAttack,
+) {
+  if (attack.blockedByShield) return false;
+  if (
+    attack.id === 'unarmed-strike' ||
+    !state?.encounter?.effects?.some((e) => e.kind === 'grapple' && e.creatureId === actor.entityId)
+  )
+    return true;
+  if (!requireTemplate(world, actor.templateId).character) return true;
+  const item = world.content.items.get(attack.id);
+  if (item?.kind !== 'weapon') return true;
+  const properties = item.weapon.properties;
+  return (
+    !properties.twoHanded &&
+    !properties.ammunition &&
+    !gearOf(world, actor).some(
+      (g) => g.equipped && world.content.items.get(g.item)?.kind === 'shield',
+    )
+  );
+}
+
+/** Pass the encounter state for new attacks. The equipment profile alone is
+ * also useful for inspecting a character outside a fight. */
 export function findAttack(
   world: SessionWorld,
   creature: CreatureRecord,
   attackId: string,
+  state?: SessionState,
 ): CombatAttack | undefined {
   const attack = committedAttack(world, creature, attackId);
-  return attack?.blockedByShield ? undefined : attack;
+  return attack && canWield(world, state, creature, attack) ? attack : undefined;
 }
 
-/** Keep an unarmed option when the shield leaves no usable weapon. */
+/** Keep an unarmed option when the character has no free weapon hand. */
 function availableAttacks(
   world: SessionWorld,
+  state: SessionState,
   creature: CreatureRecord,
   attacks: readonly CombatAttack[],
 ) {
-  const choices = attacks.filter((a) => !a.blockedByShield);
+  const choices = attacks.filter((a) => canWield(world, state, creature, a));
   if (!choices.length && attacks.length) choices.push(unarmed(world, creature));
   return choices;
 }
@@ -2025,7 +2057,7 @@ function readiedAttacks(
       continue;
     const reactor = current.creatures[ready.creatureId];
     if (!reactor || !isConscious(world, reactor)) continue;
-    const weapon = findAttack(world, reactor, ready.detail);
+    const weapon = findAttack(world, reactor, ready.detail, current);
     if (
       !weapon ||
       ammunitionFor(world, reactor, weapon.id)?.left === 0 ||
@@ -2097,7 +2129,12 @@ export function opportunityAttacks(
         )
       )
         continue;
-      const attack = availableAttacks(world, enemy, profileOf(world, enemy)?.attacks ?? []).find(
+      const attack = availableAttacks(
+        world,
+        current,
+        enemy,
+        profileOf(world, enemy)?.attacks ?? [],
+      ).find(
         (a) =>
           a.type === 'melee' &&
           !reachProblem(world, current, enemy, before, a) &&
@@ -2598,7 +2635,7 @@ function automatedTurnEvents(world: SessionWorld, state: SessionState, at: numbe
     (c) => !effectOn(current, c.entityId, 'hidden'),
   );
   if (opponents.length === 0) return events;
-  const attacks = availableAttacks(world, mover, profile.attacks).filter(
+  const attacks = availableAttacks(world, current, mover, profile.attacks).filter(
     (a) => ammunitionFor(world, mover, a.id)?.left !== 0,
   );
   const choice = planAttack(world, current, map, mover, attacks, opponents, budget);
@@ -2656,10 +2693,16 @@ export function damageText(attack: CombatAttack, lightExtra = false): string {
 
 export function attackOptions(
   world: SessionWorld,
+  state: SessionState,
   creature: CreatureRecord,
   includeUnarmed = false,
 ): AttackOption[] {
-  const attacks = availableAttacks(world, creature, profileOf(world, creature)?.attacks ?? []);
+  const attacks = availableAttacks(
+    world,
+    state,
+    creature,
+    profileOf(world, creature)?.attacks ?? [],
+  );
   if (includeUnarmed && !attacks.some((a) => a.id === 'unarmed-strike'))
     attacks.push(unarmed(world, creature));
   return attacks.map((attack) => {

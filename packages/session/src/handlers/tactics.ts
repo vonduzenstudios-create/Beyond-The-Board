@@ -272,7 +272,7 @@ export function tactics(
     return accept(...escapeGrapple(world, state, actor, hold.dc, detail));
   }
   if (action === 'ready' || action === 'ready-counter') {
-    const weapon = detail && findAttack(world, actor, detail);
+    const weapon = detail && findAttack(world, actor, detail, state);
     if (!weapon) return invalid('Choose a weapon for the readied attack.');
     if (ammunitionFor(world, actor, weapon.id)?.left === 0)
       return invalid('No matching ammunition left. Choose a different weapon.');

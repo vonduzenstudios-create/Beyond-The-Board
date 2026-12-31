@@ -707,7 +707,11 @@ export function CombatPanel({
                   Steady Aim{weapon?.afterAim?.length ? ' · Sneak Attack' : ''}
                 </button>
               )}
-              {turn.grappling && <small>Move to drag your target, or release first.</small>}
+              {turn.grappling && (
+                <small>
+                  Move to drag your target. Release the grapple to free a hand for weapons.
+                </small>
+              )}
               {turn.grappling && (
                 <button type="button" class="chip" onClick={() => tactic('release')}>
                   Release
