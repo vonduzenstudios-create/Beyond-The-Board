@@ -410,6 +410,11 @@ export async function bootstrap({
         'aim',
       ),
     useDoor: (id, actor) => play.useDoor(id, actor),
+    canTalk: (id) =>
+      !play.blocked.value &&
+      !play.clarification.value &&
+      play.targets.value.some((t) => t.kind === 'creature' && t.id === id),
+    doorsBlocked: () => !!play.blocked.value,
     talk: (id) => {
       if (
         play.blocked.value ||
