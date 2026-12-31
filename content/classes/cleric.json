@@ -123,7 +123,7 @@
     },
     {
       "name": "Channel Divinity",
-      "summary": "Use a Holy Symbol and a Magic action for Divine Spark. Heal another ally or deal Radiant or Necrotic damage to a foe within 30 feet. Life Domain Clerics also unlock Preserve Life at level 3. Turn Undead still needs a ruling.",
+      "summary": "Divine Spark uses a Holy Symbol and a Magic action to heal an ally or deal Radiant or Necrotic damage to a foe within 30 feet. Turn Undead still needs a ruling.",
       "automation": { "status": "applied" },
       "grants": [{ "kind": "combat-feature", "feature": "divine-spark" }],
       "level": 2
