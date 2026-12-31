@@ -615,13 +615,14 @@ export function canSpotInOpen(
   state: SessionState,
   observer: CreatureRecord,
   subject: CreatureRecord,
+  rangeFeet = Infinity,
 ) {
   return (
     !observer.vanished &&
     !subject.vanished &&
     isConscious(world, observer) &&
     !effectOn(state, observer.entityId, 'blinded') &&
-    clearPath(world, state, observer, subject, 'sight')
+    clearPath(world, state, observer, subject, 'sight', rangeFeet)
   );
 }
 
@@ -896,6 +897,21 @@ export function helpedAgainst(state: SessionState, attackerId: string, targetId:
   );
 }
 
+/** SRD 5.2.1 pp. 15, 181. Resolve at attack time before a hidden attacker
+ * gives away their position. This checks the observer, not party knowledge. */
+function seesAttacker(
+  world: SessionWorld,
+  state: SessionState,
+  observer: CreatureRecord,
+  attacker: CreatureRecord,
+  rangeFeet = Infinity,
+) {
+  return (
+    !effectOn(state, attacker.entityId, 'hidden') &&
+    canSpotInOpen(world, state, observer, attacker, rangeFeet)
+  );
+}
+
 /** SRD 5.2.1 p. 15. Test each fighting enemy, not just the intended target.
  * The narrator can use this same check on visible combatants only. */
 export function interferesWithRangedAttacks(
@@ -905,9 +921,7 @@ export function interferesWithRangedAttacks(
   enemy: CreatureRecord,
 ): boolean {
   return (
-    !effectOn(state, enemy.entityId, 'blinded') &&
-    !effectOn(state, enemy.entityId, 'paralyzed') &&
-    clearPath(world, state, enemy, attacker, 'effect', 5)
+    !effectOn(state, enemy.entityId, 'paralyzed') && seesAttacker(world, state, enemy, attacker, 5)
   );
 }
 
@@ -977,10 +991,8 @@ export function attackEdges(
   const effects = state.encounter?.effects?.filter((e) => e.targetId === target.entityId) ?? [];
   if (
     effects.some((e) => e.kind === 'dodge') &&
-    !effectOn(state, target.entityId, 'blinded') &&
-    isConscious(world, target) &&
     combatSpeed(world, state, target) > 0 &&
-    clearPath(world, state, target, attacker)
+    seesAttacker(world, state, target, attacker)
   )
     edges.push({ effect: 'disadvantage', label: 'Dodge', provenance: 'srd-5.2.1' });
   if (helpedAgainst(state, attacker.entityId, target.entityId))
