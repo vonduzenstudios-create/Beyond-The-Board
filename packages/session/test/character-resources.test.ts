@@ -212,6 +212,101 @@ describe('derived limits (C5b)', () => {
 });
 
 describe('recording and correcting resources (C5b)', () => {
+  it('replaces temporary HP, guards both balances and keeps unconscious characters down', () => {
+    const table = new Table({ content: FIGHTER });
+    const ref = (from: number, to: number, priorLoss = 0): ResourceRef => ({
+      kind: 'hit-points',
+      temporary: { from, to, priorLoss },
+    });
+    const hero = () => table.state.creatures['hero-1']!;
+    table.rejected(correct(table, 'guest', ref(0, 9), 0), 'not-authorized');
+    table.ok(correct(table, 'host', ref(0, 9), 0));
+    table.ok(correct(table, 'host', ref(9, 5), 0));
+    expect(hero().temporaryHp).toBe(5);
+    table.rejected(correct(table, 'host', ref(9, 1), 0), 'not-now');
+    table.rejected(correct(table, 'host', ref(5, 3), 2), 'out-of-bounds');
+    table.rejected(correct(table, 'host', ref(5, 0), 2), 'out-of-bounds');
+    table.ok(
+      correct(
+        table,
+        'host',
+        { kind: 'hit-points', temporary: { from: 5, to: 0, priorLoss: 0, damage: true } },
+        2,
+      ),
+    );
+    expect(hero().temporaryHp).toBeUndefined();
+    expect(expendedOf(table)?.hitPointsLost).toBe(2);
+    table.rejected(correct(table, 'host', ref(0, 3), 0), 'not-now');
+    table.ok(correct(table, 'host', HP, 44));
+    table.ok(correct(table, 'host', ref(0, 6, 44), 44));
+    const view = PlayerViewSchema.parse(table.session.projectFor('guest'));
+    expect(view.creatures.find((c) => c.entityId === 'hero-1')).toMatchObject({
+      temporaryHp: 6,
+      down: true,
+    });
+    expect(view.creatures.filter((c) => c.entityId !== 'hero-1').every((c) => !c.temporaryHp)).toBe(
+      true,
+    );
+    const saved = restoreSession(copy(createSaveFile(table.session)), FIGHTER);
+    expect(saved.ok && saved.session.getState().creatures['hero-1']?.temporaryHp).toBe(6);
+    table.ok(correct(table, 'host', HP, 0));
+    expect(hero().temporaryHp).toBe(6);
+  });
+  it('interrupts a rest on fully absorbed damage but not on a replacement', () => {
+    const table = new Table({ content: FIGHTER });
+    const characterId = 'hero-1';
+    const record = (from: number, to: number, damage?: true) =>
+      correct(
+        table,
+        'host',
+        { kind: 'hit-points', temporary: { from, to, priorLoss: 0, damage } },
+        0,
+      );
+    table.ok(record(0, 8));
+    table.ok(
+      table.player('host', {
+        type: 'LongRest',
+        payload: { characterId, action: 'begin', seq: table.state.lastSeq },
+      }),
+    );
+    table.ok(record(8, 5));
+    expect(table.state.creatures[characterId]?.resting?.interrupted).toBeFalsy();
+    table.ok(record(5, 2, true));
+    expect(table.state.creatures[characterId]?.resting?.interrupted).toBe(true);
+  });
+  it('keeps the balance on a short rest, clears it on a completed long rest', () => {
+    const table = new Table({ content: FIGHTER });
+    const characterId = 'hero-1';
+    table.ok(
+      correct(
+        table,
+        'host',
+        { kind: 'hit-points', temporary: { from: 0, to: 8, priorLoss: 0 } },
+        0,
+      ),
+    );
+    for (const action of ['begin', 'finish', 'done'] as const)
+      table.ok(
+        table.player('host', {
+          type: 'Recover',
+          payload: { characterId, action, seq: table.state.lastSeq },
+        }),
+      );
+    expect(table.state.creatures[characterId]?.temporaryHp).toBe(8);
+    for (const action of ['begin', 'finish'] as const)
+      table.ok(
+        table.player('host', {
+          type: 'LongRest',
+          payload: {
+            characterId,
+            action,
+            seq: table.state.lastSeq,
+            restId: table.state.creatures[characterId]?.resting?.restId,
+          },
+        }),
+      );
+    expect(table.state.creatures[characterId]?.temporaryHp).toBeUndefined();
+  });
   it('spends Second Wind three times, then refuses a fourth', () => {
     const table = new Table({ content: FIGHTER });
     for (const spent of [1, 2, 3]) table.ok(correct(table, 'host', uses('second-wind'), spent));

@@ -29,6 +29,7 @@ import {
   attackOutcome,
   shieldCanPrevent,
   attackRequest,
+  absorbDamage,
   damageAfterDefenses,
   damageDealt,
   damageRequest,
@@ -1449,8 +1450,9 @@ function damageEvent(
     );
   }
   const amount = damageAfterDefenses(total, type, defenses, reduction);
-  const knockout = amount > 0 && nonlethal && hp.lost + amount >= hp.maximum;
-  const lost = knockout ? hp.maximum - 1 : Math.min(hp.maximum, hp.lost + amount);
+  const { absorbed, loss } = absorbDamage(amount, target.temporaryHp);
+  const knockout = loss > 0 && nonlethal && hp.lost < hp.maximum && hp.lost + loss >= hp.maximum;
+  const lost = knockout ? hp.maximum - 1 : Math.min(hp.maximum, hp.lost + loss);
   const party = sideOfCombatant(state, targetId) === 'party';
   const seen = combatAudience(world, state, attackerId, targetId);
   let shown: CombatDice | undefined;
@@ -1467,6 +1469,7 @@ function damageEvent(
       attackName: attack.name,
       amount,
       damageType: attack.damage.type,
+      ...(absorbed ? { absorbed } : {}),
       ...(shown ? { dice: shown } : {}),
       critical,
       // A foe's running total and maximum stay on the server: projection drops them (ADR 0035).
@@ -1478,7 +1481,7 @@ function damageEvent(
     audience: seen.audience,
   });
   if (!knockout && lost >= hp.maximum) {
-    const survival = damageSurvival(target, hp, amount, critical);
+    const survival = damageSurvival(target, hp, amount, critical, absorbed);
     if (survival) events.push(survival);
   }
   if (knockout)

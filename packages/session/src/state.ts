@@ -14,6 +14,7 @@ import {
   CombatChoiceSchema,
   CommandSchema,
   EncounterOutcomeSchema,
+  EXPENDED_MAX,
   ExpendedResourcesSchema,
   HolderSchema,
   PendingCombatRollSchema,
@@ -80,6 +81,7 @@ export const CreatureRecordSchema = z.object({
    * when nothing is spent, and in saves from before tracking.
    */
   expended: ExpendedResourcesSchema.optional(),
+  temporaryHp: z.number().int().positive().max(EXPENDED_MAX).optional(),
   gear: z.array(EquipmentRecordSchema).max(100).optional(),
   searchLocation: ContentIdSchema.optional(),
   survival: SurvivalSchema.optional(),

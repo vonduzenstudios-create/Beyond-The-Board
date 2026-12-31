@@ -70,6 +70,9 @@ export const CreatureViewSchema = z.object({
    */
   preparation: PreparationSchema.optional(),
   expended: ExpendedResourcesSchema.optional(),
+  temporaryHp: z.number().int().positive().max(EXPENDED_MAX).optional(),
+  /** Aid raises the current maximum independently of temporary HP. */
+  hitPointBonus: z.number().int().positive().optional(),
   /** At 0 Hit Points (combat, ADR 0035): dead for a monster, Unconscious for anyone else. */
   down: z.boolean().optional(),
   gear: z
@@ -258,6 +261,7 @@ export const TranscriptItemSchema = z.discriminatedUnion('kind', [
     targetId: ContentIdSchema,
     amount: z.number().int().nonnegative(),
     damageType: DamageTypeSchema,
+    absorbed: z.number().int().positive().max(EXPENDED_MAX).optional(),
     dice: CombatDiceSchema.optional(),
     critical: z.boolean(),
     down: z.boolean(),
@@ -284,7 +288,13 @@ export const EncounterViewSchema = z.object({
       status: z.enum(['fighting', 'down', 'fled']),
       conditions: z.array(z.string()).optional(),
       health: z.enum(['unhurt', 'hurt', 'bloodied', 'down']),
-      hitPoints: z.object({ current: z.number().int(), maximum: z.number().int() }).optional(),
+      hitPoints: z
+        .object({
+          current: z.number().int(),
+          maximum: z.number().int(),
+          temporary: z.number().int().positive().max(EXPENDED_MAX).optional(),
+        })
+        .optional(),
       armorClass: z.number().int().optional(),
     }),
   ),

@@ -137,6 +137,17 @@ export function damageAfterDefenses(
   return amount;
 }
 
+/** SRD 5.2.1 p. 18. Apply after damage defenses. Taking damage still
+ * matters for concentration even when the loss of real HP is zero. */
+export function absorbDamage(damage: number, temporary = 0) {
+  const absorbed = Math.min(damageDealt(damage), Math.max(0, temporary));
+  return {
+    absorbed,
+    temporary: Math.max(0, temporary - absorbed),
+    loss: damageDealt(damage - absorbed),
+  };
+}
+
 /** Bloodied: half its Hit Points or fewer (p. 16). Display only; it has no effect by itself. */
 export function isBloodied(hitPointsLost: number, maximum: number): boolean {
   return maximum - hitPointsLost <= Math.floor(maximum / 2);
