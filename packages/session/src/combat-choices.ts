@@ -104,7 +104,12 @@ export function divineSparkChoices(
   return { ...feature, healing, foes, unavailable };
 }
 
-export function teleportSpaces(world: SessionWorld, state: SessionState, actor: CreatureRecord) {
+export function teleportSpaces(
+  world: SessionWorld,
+  state: SessionState,
+  actor: CreatureRecord,
+  path: 'sight' | 'effect' = 'effect',
+) {
   const map = currentMap(world, state, actor.locationId),
     size = footprintCells(requireTemplate(world, actor.templateId).size);
   const here = anchorCellAt(actor.position, size);
@@ -128,7 +133,7 @@ export function teleportSpaces(world: SessionWorld, state: SessionState, actor: 
         )
       )
         continue;
-      if (clearPath(world, state, actor, moved)) spaces.push({ ...to, feet });
+      if (clearPath(world, state, actor, moved, path)) spaces.push({ ...to, feet });
     }
   return spaces.sort((a, b) => a.feet - b.feet);
 }
@@ -200,18 +205,18 @@ export function spellChoices(
   actor: CreatureRecord,
   option: CombatSpell,
 ): CombatSpell {
-  if (
-    effectOn(state, actor.entityId, 'blinded') &&
-    [
-      'blindness-deafness',
-      'hold-person',
-      'command',
-      'healing-word',
-      'magic-missile',
-      'misty-step',
-      'sacred-flame',
-    ].includes(option.id)
-  )
+  // A shared discovery may include the far side of a stair. The caster
+  // still needs a sight line for spells that specify a visible target.
+  const needsSight = [
+    'blindness-deafness',
+    'hold-person',
+    'command',
+    'healing-word',
+    'magic-missile',
+    'misty-step',
+    'sacred-flame',
+  ].includes(option.id);
+  if (needsSight && effectOn(state, actor.entityId, 'blinded'))
     return { ...option, targets: [], unavailable: 'Blinded. This spell requires sight.' };
   if (option.kind === 'lengthy')
     return {
@@ -232,7 +237,10 @@ export function spellChoices(
       };
   }
   if (option.kind === 'teleport')
-    return { ...option, destinations: teleportSpaces(world, state, actor) };
+    return {
+      ...option,
+      destinations: teleportSpaces(world, state, actor, needsSight ? 'sight' : 'effect'),
+    };
   if (option.kind === 'cube') return { ...option, areas: waveAreas(world, state, actor) };
   if (option.kind === 'shield') return option;
   const party = option.healing || option.kind === 'party' || option.kind === 'resistance';
@@ -277,7 +285,7 @@ export function spellChoices(
     }
     if (repeat) return weaponPosition(world, state, actor, target, true) ? [target.entityId] : [];
     const inReach = (from: CreatureRecord, feet: number) =>
-      clearPath(world, state, from, target, 'effect', feet);
+      clearPath(world, state, from, target, needsSight ? 'sight' : 'effect', feet);
     const direct = inReach(actor, option.rangeFeet);
     const via = through && inReach(through, 5);
     if (direct) directTargets.push(target.entityId);

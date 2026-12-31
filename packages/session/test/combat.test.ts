@@ -916,29 +916,32 @@ function startFight(t: Table, initiative: Record<string, number> = { 'hero-1': 2
   }
 }
 
+function stairArena() {
+  const a = arena();
+  const room = (a.locations as Record<string, unknown>[])[0]!;
+  room.stairs = [{ from: 'floor', via: 'stairs', label: 'Ascend', landing: [10, 2] }];
+  room.map = {
+    layout: ['############', '#AAAAAA#BBB#', '#AAAAAACBBB#', '#AAAAAA#BBB#', '############'],
+    regions: {
+      A: { id: 'floor', name: 'Floor' },
+      B: { id: 'tunnel', name: 'Tunnel' },
+      C: { id: 'stairs', name: 'Stairs' },
+    },
+    edges: [6, 7].map((x) => ({
+      between: [
+        [x, 2],
+        [x + 1, 2],
+      ],
+      kind: 'doorway',
+    })),
+  };
+  return a;
+}
+
 describe('approach movement', () => {
   function guardedArena(col: number, required = 'nesting', stairs = false) {
-    const a = arena();
+    const a = stairs ? stairArena() : arena();
     const encounter = (a.encounters as Record<string, unknown>[])[0]!;
-    const room = (a.locations as Record<string, unknown>[])[0]!;
-    if (stairs) {
-      room.stairs = [{ from: 'floor', via: 'stairs', label: 'Ascend', landing: [10, 2] }];
-      room.map = {
-        layout: ['############', '#AAAAAA#BBB#', '#AAAAAACBBB#', '#AAAAAA#BBB#', '############'],
-        regions: {
-          A: { id: 'floor', name: 'Floor' },
-          B: { id: 'tunnel', name: 'Tunnel' },
-          C: { id: 'stairs', name: 'Stairs' },
-        },
-        edges: [6, 7].map((x) => ({
-          between: [
-            [x, 2],
-            [x + 1, 2],
-          ],
-          kind: 'doorway',
-        })),
-      };
-    }
     encounter.approach = { when: ['pit-rats', required], cells: [[col, 2]] };
     return table(1, content({ adventure: a }));
   }
@@ -5892,6 +5895,47 @@ describe('SRD combat actions', () => {
       expect(everythingSent(t, bundle)).toContain(id);
     },
   );
+  it('requires personal sight even if the party has revealed the far side of the stair (#363)', () => {
+    const map = stairArena();
+    const cells = map.placements as { cell: number[] }[];
+    cells[0]!.cell = [3, 2];
+    cells[1]!.cell = [9, 1];
+    cells[3]!.cell = [9, 2];
+    const { t, cast, turn } = magic(wizard, false, 1, false, RAT, map);
+    const view = t.session.projectFor('host');
+    const spells = view.encounter!.spells!;
+    expect(view.creatures.some((c) => c.entityId === 'rat-2')).toBe(true);
+    const missile = spells.find((s) => s.id === 'magic-missile')!;
+    expect(missile.targets).toContain('rat-1');
+    expect(missile.targets).not.toContain('rat-2');
+    const step = spells.find((s) => s.id === 'misty-step')!;
+    const available = (col: number) => step.destinations!.some((d) => d.col === col && d.row === 2);
+    expect(available(7)).toBe(true);
+    expect(available(8)).toBe(false);
+    const teleport = (col: number) =>
+      t.player('host', {
+        type: 'CombatAction',
+        payload: {
+          characterId: 'hero-1',
+          turnId: turn.turnId,
+          action: 'cast',
+          source: step.source,
+          spellId: step.id,
+          destination: { col, row: 2 },
+        },
+      });
+    const before = t.state;
+    t.rejected(cast('magic-missile', 'rat-2'), 'unknown-target');
+    t.rejected(teleport(8), 'not-now');
+    expect(t.state).toEqual(before);
+    t.ok(teleport(6));
+    expect(t.state.encounter!.turn).toMatchObject({
+      bonusUsed: true,
+      slotUsed: true,
+      actionUsed: false,
+      movementLeftFeet: turn.movementLeftFeet,
+    });
+  });
   it('keeps unprepared pages out, checks teleport spaces and leaves movement and the action intact', () => {
     const { t, turn } = magic();
     const spells = t.session.projectFor('host').encounter!.spells!;
