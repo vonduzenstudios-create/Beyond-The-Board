@@ -267,6 +267,15 @@ a readable action. A player may also decline. This extends the Recover action
 and its event vocabulary, so hosts and clients use protocol 33 together. Older
 saves use the same resource records.
 
+Memorize Spell (#315) attaches one optional swap to finishing recovery. The
+host checks both spell IDs against the current Wizard choices. The reducer
+uses the existing preparation record. Closing the recovery window in the same
+event prevents a second swap. Protocol 34 ensures older hosts cannot silently
+discard the choice. Wizard preparation includes book spells that have no
+automated casting rule, explicitly labeled in both rest panels. Both rest events
+show the changed preparation list only to the character's controller, matching
+the snapshot. The rest announcement remains visible to the party.
+
 ## Consequences
 
 - No change to protocol, saves, session state, events or the GM prompt for existing content. Wren

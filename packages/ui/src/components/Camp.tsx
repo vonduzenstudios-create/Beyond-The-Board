@@ -82,6 +82,7 @@ export function RestPanel({ camp, combat, seq }: { camp: Camp; combat: CombatMod
                         disabled={s.id !== id && picks.includes(s.id)}
                       >
                         {s.name}
+                        {s.sheetOnly ? ' · Sheet only' : ''}
                       </option>
                     ))}
                   </select>

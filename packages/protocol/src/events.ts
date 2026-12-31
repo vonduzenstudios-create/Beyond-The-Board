@@ -634,6 +634,7 @@ export const RecoveryChangedEventSchema = event(
     roll: z.number().int().positive().optional(),
     expended: ExpendedResourcesSchema.optional(),
     level: z.number().int().min(0).max(6).optional(),
+    preparation: PreparationSchema.optional(),
   }),
 );
 export const RestChangedEventSchema = event(

@@ -428,7 +428,7 @@ describe('Wizard and Evoker (C3e)', () => {
       'Evocation Savant@3:calculated',
       'Potent Cantrip@3:applied',
       'Ability Score Improvement@4:applied',
-      'Memorize Spell@5:unavailable',
+      'Memorize Spell@5:applied',
       'Evocation Savant@5:calculated',
     ]);
     const stats = creatureStatistics(evoker, bundle);

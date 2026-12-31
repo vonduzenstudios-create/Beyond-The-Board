@@ -53,6 +53,7 @@ export const CampSchema = z.object({
   recovery: z
     .object({
       short: z.enum(['resting', 'spending']).optional(),
+      memorize: z.literal(true).optional(),
       arcane: z
         .object({
           budget: z.number().int().min(1).max(10),
@@ -73,7 +74,9 @@ export const CampSchema = z.object({
   rested: z.boolean(),
   pending: RestSchema.optional(),
   preparation: PreparationSchema.extend({
-    choices: z.array(z.object({ id: ContentIdSchema, name: z.string() })),
+    choices: z.array(
+      z.object({ id: ContentIdSchema, name: z.string(), sheetOnly: z.literal(true).optional() }),
+    ),
   }).optional(),
 });
 export type Camp = z.infer<typeof CampSchema>;

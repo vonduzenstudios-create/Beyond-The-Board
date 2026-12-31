@@ -15,7 +15,8 @@ export const recover: CommandDefinition<'Recover'> = {
     const actor = state.creatures[characterId];
     if (issuer.kind !== 'player' || actor?.controlledBy !== issuer.playerId)
       return reject('not-authorized', 'Choose your own character.');
-    const info = campFor(world, actor)?.recovery;
+    const camp = campFor(world, actor);
+    const info = camp?.recovery;
     const deny = (reason: string) => reject('not-now', reason);
     if (!info || state.encounter || state.casting || state.attention || p.seq !== state.lastSeq)
       return deny('Check Rest again when conscious and free between fights.');
@@ -26,6 +27,32 @@ export const recover: CommandDefinition<'Recover'> = {
       payload: { action, characterId, label: '' },
     };
     const out = event.payload;
+    if (p.memorize) {
+      const list = camp?.preparation;
+      if (
+        action !== 'done' ||
+        info.short !== 'spending' ||
+        !info.memorize ||
+        list?.key !== 'wizard.prepared'
+      )
+        return deny('Study your spellbook when finishing Short Rest recovery.');
+      const { from, to } = p.memorize;
+      if (
+        p.slots ||
+        die !== undefined ||
+        manual !== undefined ||
+        !list.ids.includes(from) ||
+        list.ids.includes(to) ||
+        !list.choices.some((s) => s.id === to)
+      )
+        return reject(
+          'out-of-bounds',
+          'Replace one prepared Wizard spell with another from your spellbook.',
+        );
+      out.preparation = { key: list.key, ids: list.ids.map((id) => (id === from ? to : id)) };
+      out.label = 'finishes Short Rest recovery · changes one prepared Wizard spell';
+      return accept(event);
+    }
     if (action === 'arcane') {
       if (info.short !== 'spending' || !info.arcane || info.arcane.unavailable)
         return deny(

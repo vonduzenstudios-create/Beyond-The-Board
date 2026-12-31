@@ -82,12 +82,24 @@ export function campFor(world: SessionWorld, actor: CreatureRecord): Camp | unde
             caster.slots[spell.level - 1] &&
             !fixed.has(spell.id) &&
             (caster.key === 'cleric'
-              ? spell.classes.includes('cleric')
-              : caster.spellbook?.some((entry) => entry.spell.id === spell.id)) &&
-            combatSpellRule(spell.id, spell.level, 1)),
+              ? spell.classes.includes('cleric') && combatSpellRule(spell.id, spell.level, 1)
+              : caster.spellbook?.some((entry) => entry.spell.id === spell.id))),
       )
-      .map(({ name, id }) => ({ id, name }))
+      .map(({ name, id, level }) => ({
+        id,
+        name,
+        ...(!combatSpellRule(id, level, 1) ? { sheetOnly: true as const } : {}),
+      }))
       .sort((a, b) => a.name.localeCompare(b.name));
+    // SRD 5.2.1 p. 78. The class feature unlocks at level 5.
+    if (
+      camp.recovery?.short === 'spending' &&
+      caster.key === 'wizard' &&
+      build?.spellFeatures.has('memorize-spell') &&
+      gearOf(world, actor).some((g) => g.item === 'spellbook' && g.quantity > 0) &&
+      choices.some((s) => !ids.includes(s.id))
+    )
+      camp.recovery.memorize = true;
     camp.preparation = {
       key: caster.key === 'cleric' ? 'cleric.prepared' : 'wizard.prepared',
       ids,
