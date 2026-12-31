@@ -113,11 +113,8 @@
     },
     {
       "name": "Weapon Mastery",
-      "summary": "Use the mastery properties of two kinds of weapons you are proficient with; change them after a Long Rest.",
-      "automation": {
-        "status": "unavailable",
-        "needs": ["attacks"]
-      },
+      "summary": "Two trained weapons. Nick, Sap and Vex work in combat on matching weapons. Changing choices after a Long Rest is pending.",
+      "automation": { "status": "applied" },
       "uses": ["weapon-mastery"],
       "level": 1
     },

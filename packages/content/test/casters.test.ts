@@ -224,6 +224,7 @@ describe('Cleric and Life Domain (C3e)', () => {
     expect(problemsOf(template)).toEqual([]);
     const bundle = bundleOf(template);
     const build = characterBuild(bundle.creatures.get('cleric')!, bundle)!;
+    expect([...build.spellFeatures].sort()).toEqual(['disciple-of-life', 'spellcasting']);
     expect(build.coverage).toEqual([]);
     expect(
       build.features.map(
@@ -231,11 +232,11 @@ describe('Cleric and Life Domain (C3e)', () => {
       ),
     ).toEqual([
       'Skill Proficiencies@1:applied',
-      'Spellcasting@1:unavailable',
+      'Spellcasting@1:applied',
       'Divine Order: Protector@1:applied',
       'Channel Divinity@2:unavailable',
       'Cleric Subclass@3:applied',
-      'Disciple of Life@3:unavailable',
+      'Disciple of Life@3:applied',
       'Life Domain Spells@3:calculated',
       'Preserve Life@3:unavailable',
       'Ability Score Improvement@4:applied',
@@ -411,19 +412,21 @@ describe('Wizard and Evoker (C3e)', () => {
     const bundle = bundleOf(template);
     const evoker = bundle.creatures.get('wizard')!;
     const build = characterBuild(evoker, bundle)!;
+    expect(build.spellFeatures.has('spellcasting')).toBe(true);
+    expect(build.spellFeatures.has('potent-cantrip')).toBe(true);
     expect(
       build.features.map(
         (f) => `${f.feature.name}@${f.feature.level}:${f.feature.automation.status}`,
       ),
     ).toEqual([
       'Skill Proficiencies@1:applied',
-      'Spellcasting@1:unavailable',
+      'Spellcasting@1:applied',
       'Ritual Adept@1:unavailable',
       'Arcane Recovery@1:unavailable',
       'Scholar@2:applied',
       'Wizard Subclass@3:applied',
       'Evocation Savant@3:calculated',
-      'Potent Cantrip@3:unavailable',
+      'Potent Cantrip@3:applied',
       'Ability Score Improvement@4:applied',
       'Memorize Spell@5:unavailable',
       'Evocation Savant@5:calculated',

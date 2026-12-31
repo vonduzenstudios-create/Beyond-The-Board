@@ -239,9 +239,10 @@ function Rest({ details }: { readonly details: CharacterDetails }) {
             <li key={`${a.name}-${index}`}>
               <strong>{a.name}</strong> <Total value={a.attackBonus} sign /> to hit, {a.damage}
               {a.versatile && ` (${a.versatile})`}
-              {a.mastery && ` · Mastery: ${a.mastery}`}
+              {a.mastery && ` · ${a.mastery}`}
               {!a.proficient && ' · not proficient'}
               {a.edges.length > 0 && ` · ${a.edges.join(', ')}`}
+              {a.masteryNote && <div class="play__small">{a.masteryNote}</div>}
             </li>
           ))}
         </ul>
@@ -261,8 +262,8 @@ function Rest({ details }: { readonly details: CharacterDetails }) {
           <SpellList title="Prepared" spells={source.prepared} />
           {source.spellbook && <SpellList title="Spellbook" spells={source.spellbook} />}
           <p class="play__small">
-            In combat, choose a spell and target in Spellbook. Slots are spent automatically.
-            Outside combat, draft a request under Spells and track slots manually.
+            Choose supported spells in Spellbook during combat or Spells outside combat. Check the
+            tracker before recording any slot cost by hand.
           </p>
         </Section>
       ))}
@@ -284,7 +285,8 @@ function Rest({ details }: { readonly details: CharacterDetails }) {
             ))}
           </ul>
           <p class="play__small">
-            Maximums. In play, record uses spent with the tracker; rests are not automated.
+            These are maximums. Check the tracker for uses left. Finish a rest in Rest to recover
+            eligible uses.
           </p>
         </Section>
       )}

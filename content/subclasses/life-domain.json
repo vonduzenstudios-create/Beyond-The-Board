@@ -14,11 +14,9 @@
   "features": [
     {
       "name": "Disciple of Life",
-      "summary": "Spells cast with a slot that restore Hit Points restore 2 + the slot's level more.",
-      "automation": {
-        "status": "unavailable",
-        "needs": ["spellcasting", "hit-points"]
-      },
+      "summary": "Supported healing spells cast with a slot restore extra HP equal to 2 plus the slot level.",
+      "automation": { "status": "applied" },
+      "grants": [{ "kind": "spell-feature", "feature": "disciple-of-life" }],
       "level": 3
     },
     {

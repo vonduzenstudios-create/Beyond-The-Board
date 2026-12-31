@@ -245,6 +245,21 @@ system for phase 6; it does not exist yet.
     `CHECK_FEATURE_ADVANTAGES_MAX` (5) feature sources of Advantage, the 12 edges less the seven
     other kinds of source. A `check-bonus` grant lists each skill once.
 
+## Feature status on the live character sheet (#311)
+
+The status convention in §5 still applies. The earlier implementation notes
+in §§12–16 describe the first release of those systems. Current combat reads
+the Fighter and Rogue mastery choices to resolve Nick, Sap and Vex. The Attacks
+section distinguishes a trained property that needs manual handling from
+one resolved by the session. Mastery changes after a Long Rest remain pending.
+
+Cleric and Wizard Spellcasting, Disciple of Life and Potent Cantrip apply to
+[supported spells](../RULES_COVERAGE.md). Players can review eligible prepared
+spells on a Long Rest. Typed `spell-feature` grants select class preparation
+and the two subclass effects independently of their display names. The sheet distinguishes maximum uses from the current
+balance in the tracker. Completing a rest recovers eligible resources. Other
+features, including Arcane Recovery and Preserve Life, retain their own status.
+
 ## Consequences
 
 - No change to protocol, saves, session state, events or the GM prompt for existing content. Wren

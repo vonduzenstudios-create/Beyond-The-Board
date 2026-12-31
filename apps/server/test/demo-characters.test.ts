@@ -536,7 +536,7 @@ describe('class and subclass features at level 5', () => {
     const features = statusOf('demo-cleric');
     expect(features.get('Divine Order: Thaumaturge')).toBe('applied');
     expect(features.has('Divine Order: Protector')).toBe(false);
-    expect(features.get('Disciple of Life')).toBe('unavailable');
+    expect(features.get('Disciple of Life')).toBe('applied');
     expect(features.get('Sear Undead')).toBe('unavailable');
     const build = characterBuild(template('demo-cleric'), loaded)!;
     // Wisdom modifier +4, at least +1 (p. 37).
@@ -555,11 +555,11 @@ describe('class and subclass features at level 5', () => {
     ]);
   });
 
-  it('Wizard (Evoker): Scholar Expertise applies; casting waits for the spell system', () => {
+  it('Wizard (Evoker): Scholar and Potent Cantrip apply to supported choices', () => {
     const features = statusOf('demo-wizard');
     expect(features.get('Scholar')).toBe('applied');
     expect(features.get('Evocation Savant')).toBe('calculated');
-    expect(features.get('Potent Cantrip')).toBe('unavailable');
+    expect(features.get('Potent Cantrip')).toBe('applied');
     expect(features.get('Memorize Spell')).toBe('unavailable');
     const build = characterBuild(template('demo-wizard'), loaded)!;
     expect(build.species?.answers).toMatchObject({ lineage: 'high-elf' });
