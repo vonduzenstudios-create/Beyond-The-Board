@@ -3257,7 +3257,7 @@ describe('hands while grappling (#384)', () => {
       const { t, bundle, payload, choices, strike } = ready(shield);
       const usable = shield ? 'unarmed-strike' : 'longsword';
       expect(choices()).toEqual([usable]);
-      const before = JSON.parse(JSON.stringify(createSaveFile(t.session)));
+      const before: unknown = JSON.parse(JSON.stringify(createSaveFile(t.session)));
       for (const id of ['greatsword', 'shortbow', ...(shield ? ['longsword'] : [])]) {
         t.rejected(strike(id), 'unknown-target');
         t.rejected(
