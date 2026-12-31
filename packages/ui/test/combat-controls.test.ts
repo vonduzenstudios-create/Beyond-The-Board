@@ -896,7 +896,7 @@ it('shows the five-foot familiar step separately from its cost and disables an o
   expect(east.disabled).toBe(true);
   expect(east.getAttribute('aria-label')).toContain('5 ft · costs 10 ft · not enough movement');
   expect(east.textContent).toContain('10 ft');
-  const south = root.querySelector<HTMLButtonElement>('button[aria-label^="Move familiar south"]')!;
+  const south = button('Move familiar south 5 ft · costs 5 ft');
   expect(south.disabled).toBe(false);
   await act(() => south.click());
   expect(sent).toEqual([
