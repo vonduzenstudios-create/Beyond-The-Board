@@ -418,6 +418,7 @@ export const CombatAttackCommandSchema = command(
     nonlethal: z.boolean().optional(),
     slow: z.literal(true).optional(),
     graze: z.literal(true).optional(),
+    twoHanded: z.literal(true).optional(),
   }),
 );
 

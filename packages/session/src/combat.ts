@@ -1111,6 +1111,28 @@ export function extraAttackCost(
   return;
 }
 
+/** The second hand must be free. The worn shield was checked by the
+ * weapon derivation. Grip changes neither the weapon ID nor its modifiers. */
+export function versatileAttack(
+  state: SessionState,
+  actor: CreatureRecord,
+  attack: CombatAttack,
+): CombatAttack | undefined {
+  if (
+    !attack.versatileDice ||
+    attack.damage.kind !== 'dice' ||
+    attack.type !== 'melee' ||
+    attack.blockedByShield ||
+    state.encounter?.effects?.some((e) => e.kind === 'grapple' && e.creatureId === actor.entityId)
+  )
+    return;
+  return {
+    ...attack,
+    name: attack.name + ' · two hands',
+    damage: { ...attack.damage, dice: attack.versatileDice },
+  };
+}
+
 /** A different copy also qualifies. Nick spends this extra attack without a Bonus Action. */
 export function lightAttack(
   world: SessionWorld,
@@ -1338,7 +1360,7 @@ export function resolveCombatRoll(
             now,
             roll.creatureId,
             roll.targetId!,
-            attack,
+            roll.twoHanded ? { ...attack, name: attack.name + ' · two hands' } : attack,
             roll.spell?.half || roll.uncannyDodge ? Math.floor(dice.total / 2) : dice.total,
             dice,
             roll.critical ?? false,
@@ -1396,6 +1418,7 @@ function attackResultEvents(
     | 'nonlethal'
     | 'slow'
     | 'graze'
+    | 'twoHanded'
   > & { reaction?: boolean; request: DiceRequest },
   dice: CombatDice & { natural: number },
   at: number,
@@ -1403,9 +1426,10 @@ function attackResultEvents(
   const encounter = state.encounter!;
   const attacker = state.creatures[roll.creatureId]!;
   const target = state.creatures[roll.targetId!];
-  const attack = roll.spell
+  const base = roll.spell
     ? pendingSpellAttack(world, attacker, roll)
     : committedAttack(world, attacker, roll.attackId!)!;
+  const attack = roll.twoHanded ? (versatileAttack(state, attacker, base) ?? base) : base;
   const events: PendingEvent[] = [];
   if (!target) return events;
   const halfCover =
@@ -1625,6 +1649,7 @@ function attackResultEvents(
       targetId: target.entityId,
       attackId: attack.id,
       attackName,
+      ...(roll.twoHanded ? { twoHanded: true as const } : {}),
       ...(roll.nonlethal ? { nonlethal: true } : {}),
       ...(roll.slow && attack.slow ? { slow: true as const } : {}),
       ...(dodge ? { uncannyDodge: true as const } : {}),
