@@ -146,3 +146,12 @@ the rolled dice and modifier separately from the Hit Points restored, which can 
 lower when a target is near full health. The optional dice field leaves older
 transcript entries readable. The normal command id, visibility, manual input and
 reconnect rules still apply.
+
+## Savage Attacker dice (#381)
+
+A damage throw can compare two weapon sets. Use the recorded kept faces
+in order to identify the chosen set. Equal faces in both sets do not mark
+both dice. Identical sets follow the session's first-set tie rule. The glass
+and floor show set A in ivory and set B in crimson, with a gold ring and
+a kept label on the selected dice. Additional dice stay separate. The same
+four-physical-dice limit applies and the combat log carries the full result.
