@@ -432,7 +432,7 @@ it.each([1, 2, 3])(
     expect(t.scene.camera.position.x).toBeCloseTo(edge);
     expect(t.sent).toHaveLength(0);
 
-    t.ui.view.value!.encounter!.turn!.movementLeftFeet += 5;
+    turn.movementLeftFeet += 5;
     t.frames(2);
     expect(t.sent).toHaveLength(1);
     expect(t.sent[0]).toMatchObject({
