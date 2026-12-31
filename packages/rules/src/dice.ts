@@ -109,17 +109,37 @@ export function edgeOf(edges: readonly RollEdge[]): 'advantage' | 'disadvantage'
   return advantage ? 'advantage' : 'disadvantage';
 }
 
-export const DiceRequestSchema = z.object({
-  /** An ability check, an Initiative roll, an attack roll or a damage roll (combat, ADR 0035). */
-  purpose: z.enum(['ability-check', 'initiative', 'attack', 'damage', 'healing', 'saving-throw']),
-  terms: z.array(DiceTermSchema).min(1).max(6),
-  modifiers: z.array(RollModifierSchema).max(ROLL_MODIFIERS_MAX),
-  /**
-   * Every source of Advantage or Disadvantage considered, cancelled ones included (C2c). Omitted
-   * when there are none, and in requests recorded before C2c.
-   */
-  edges: z.array(RollEdgeSchema).max(ROLL_EDGES_MAX).optional(),
-});
+export const DiceRequestSchema = z
+  .object({
+    /** An ability check, an Initiative roll, an attack roll or a damage roll (combat, ADR 0035). */
+    purpose: z.enum(['ability-check', 'initiative', 'attack', 'damage', 'healing', 'saving-throw']),
+    terms: z.array(DiceTermSchema).min(1).max(6),
+    modifiers: z.array(RollModifierSchema).max(ROLL_MODIFIERS_MAX),
+    /**
+     * Every source of Advantage or Disadvantage considered, cancelled ones included (C2c). Omitted
+     * when there are none, and in requests recorded before C2c.
+     */
+    edges: z.array(RollEdgeSchema).max(ROLL_EDGES_MAX).optional(),
+    /** SRD 5.2.1 p. 87. The player elects to use the higher weapon set.
+     * The first two terms are the alternatives. Remaining dice apply once. */
+    savageAttacker: z.literal(true).optional(),
+  })
+  .refine(
+    (request) => {
+      if (!request.savageAttacker) return true;
+      const [a, b] = request.terms;
+      return (
+        request.purpose === 'damage' &&
+        !!a &&
+        !!b &&
+        !a.keep &&
+        !b.keep &&
+        a.count === b.count &&
+        a.sides === b.sides
+      );
+    },
+    { message: 'Savage Attacker requires two identical weapon damage terms.' },
+  );
 export type DiceRequest = z.infer<typeof DiceRequestSchema>;
 
 /** One physical or virtual die as rolled. A percentile die is one value from 1 to 100. */
@@ -195,6 +215,12 @@ export function resolveRoll(request: DiceRequest, dice: readonly RawDie[]): Reso
     const order = [...rolled].sort((a, b) => (term.keep!.which === 'highest' ? b - a : a - b));
     return { sides: term.sides, rolled, kept: order.slice(0, term.keep.count) };
   });
+  if (request.savageAttacker) {
+    const sum = (t: ResolvedTerm) => t.kept.reduce((a, b) => a + b, 0);
+    // Keep the first set on a tie. Retain every physical face for replay.
+    const ignored = sum(terms[0]!) >= sum(terms[1]!) ? 1 : 0;
+    terms[ignored] = { ...terms[ignored]!, kept: [] };
+  }
   const diceTotal = terms.reduce((sum, term) => sum + term.kept.reduce((a, b) => a + b, 0), 0);
   const modifierTotal = request.modifiers.reduce((sum, modifier) => sum + modifier.value, 0);
   return { terms, modifierTotal, total: diceTotal + modifierTotal };
@@ -202,9 +228,11 @@ export function resolveRoll(request: DiceRequest, dice: readonly RawDie[]): Reso
 
 /** "2d20 (keep highest 1) + 1d4", for prompts and errors. */
 export function describeDice(request: DiceRequest): string {
-  return request.terms
-    .map((term) => {
+  const terms = request.savageAttacker ? request.terms.slice(1) : request.terms;
+  return terms
+    .map((term, index) => {
       const base = `${term.count}d${term.sides}`;
+      if (index === 0 && request.savageAttacker) return base + ' twice (keep the higher set)';
       return term.keep ? `${base} (keep ${term.keep.which} ${term.keep.count})` : base;
     })
     .join(' + ');

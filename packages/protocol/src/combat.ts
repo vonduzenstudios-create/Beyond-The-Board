@@ -149,6 +149,8 @@ export const CombatDiceSchema = z.object({
   initiatedBy: z.enum(['player', 'system']),
   rawDice: z.array(RawDieSchema),
   kept: z.array(z.number().int()),
+  /** Each of the two Savage Attacker weapon sets uses this many raw dice. */
+  savageSetSize: z.number().int().min(1).max(20).optional(),
   modifierTotal: z.number().int(),
   total: z.number().int(),
 });
@@ -168,6 +170,7 @@ export const PendingCombatRollSchema = z.object({
   slow: z.literal(true).optional(),
   graze: z.literal(true).optional(),
   twoHanded: z.literal(true).optional(),
+  savageAttacker: z.literal(true).optional(),
   /** Save after rolling damage. This is a class feature, not a spell attack. */
   divineSpark: z.object({ type: z.enum(['radiant', 'necrotic']), dc: z.number().int() }).optional(),
   /** The defender committed a Reaction to this hit before damage. */
@@ -205,6 +208,7 @@ export const AttackOptionSchema = z.object({
   slow: z.literal(true).optional(),
   grazeDamage: z.number().int().positive().optional(),
   twoHandedDamage: z.string().optional(),
+  savageAttacker: z.literal(true).optional(),
   sneak: z.object({ dice: z.number().int(), targets: z.array(ContentIdSchema) }).optional(),
   afterAim: z.array(ContentIdSchema).optional(),
   nick: z.boolean().optional(),

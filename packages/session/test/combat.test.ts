@@ -2368,6 +2368,159 @@ describe('Extra Attack and Tactical Shift (#285, #328)', () => {
   });
 });
 
+describe('Savage Attacker (#359)', () => {
+  function ready() {
+    const base = (FIGHTER as { character: { choices: object } }).character;
+    const fighter = {
+      ...FIGHTER,
+      character: {
+        ...base,
+        classes: [{ class: 'fighter', level: 5 }],
+        equipment: [{ item: 'greatsword' }, { item: 'longsword' }],
+        choices: {
+          ...base.choices,
+          'fighter.weapon-mastery-4': ['greatsword'],
+          'fighter.subclass': 'champion',
+          'fighter.feat-4': 'ability-score-improvement',
+          'fighter.feat-4.increase': { strength: 2 },
+        },
+      },
+    };
+    const bundle = content({
+      creatures: [fighter],
+      rat: { ...RAT, combat: { ...(RAT['combat'] as object), hitPoints: 80 } },
+    });
+    const t = table(1, bundle),
+      id = 'hero-2';
+    startFight(t, { 'hero-1': 1, [id]: 20 });
+    const payload = { characterId: id, turnId: t.state.encounter!.turn!.turnId };
+    t.ok(
+      t.player('guest', {
+        type: 'MoveCharacter',
+        payload: { ...payload, destination: { col: 3, row: 1 } },
+      }),
+    );
+    const strike = (use = true, attackId = 'greatsword') =>
+      t.player('guest', {
+        type: 'CombatAttack',
+        payload: {
+          ...payload,
+          targetId: 'rat-1',
+          attackId,
+          ...(use ? { savageAttacker: true as const } : {}),
+        },
+      });
+    const offered = () =>
+      PlayerViewSchema.parse(t.session.projectFor('guest')).encounter!.attacks.find(
+        (a) => a.attackId === 'greatsword',
+      )?.savageAttacker;
+    return { t, bundle, strike, offered, payload };
+  }
+  it.each([false, true])(
+    'commits both weapon sets, keeps one and charges once on a hit, critical %s',
+    (critical) => {
+      const { t, bundle, strike, offered, payload } = ready();
+      expect(offered()).toBe(true);
+      t.rejected(strike(true, 'unarmed-strike'), 'not-now');
+      t.ok(strike());
+      const waiting = restoreSession(JSON.parse(JSON.stringify(createSaveFile(t.session))), bundle);
+      if (!waiting.ok) throw Error(waiting.problems.join(', '));
+      const hit = rollPending(t, d20(critical ? 20 : 16));
+      for (const batch of hit.batches) waiting.session.replay(batch);
+      expect(waiting.session.getState()).toEqual(t.state);
+      const count = critical ? 4 : 2;
+      const request = t.state.encounter!.roll!.request;
+      expect(request.savageAttacker).toBe(true);
+      expect(request.terms).toEqual([
+        { count, sides: 6 },
+        { count, sides: 6 },
+      ]);
+      const saved = restoreSession(JSON.parse(JSON.stringify(createSaveFile(t.session))), bundle);
+      if (!saved.ok) throw Error(saved.problems.join(', '));
+      const faces = critical ? [6, 1, 1, 1, 3, 3, 3, 3] : [6, 1, 4, 4];
+      const dice = faces.map((value) => ({ sides: 6 as const, value }));
+      const result = rollPending(t, { method: 'manual', dice });
+      for (const batch of result.batches) saved.session.replay(batch);
+      expect(saved.session.getState()).toEqual(t.state);
+      const event = result.batches
+        .flatMap((b) => b.events)
+        .find((r) => r.event.type === 'DamageDealt')?.event;
+      const total = (critical ? 12 : 8) + 4;
+      expect(event?.payload).toMatchObject({
+        amount: total,
+        dice: {
+          rawDice: dice,
+          savageSetSize: count,
+          kept: faces.slice(count),
+          modifierTotal: 4,
+          total,
+        },
+      });
+      expect(offered()).toBeUndefined();
+      t.rejected(strike(), 'not-now');
+      t.ok(strike(false));
+      rollPending(t, d20(1));
+      expect(offered()).toBeUndefined();
+      t.ok(
+        t.player('guest', {
+          type: 'CombatAction',
+          payload: { ...payload, action: 'action-surge' },
+        }),
+      );
+      t.rejected(strike(), 'not-now');
+      t.ok(strike(false));
+      rollPending(t, d20(16));
+      expect(t.state.encounter?.roll?.request.terms).toEqual([{ count: 2, sides: 6 }]);
+      rollPending(t);
+      t.ok(t.player('guest', { type: 'EndTurn', payload }));
+      untilTurnOf(t, payload.characterId);
+      expect(offered()).toBe(true);
+    },
+  );
+  it('keeps both Versatile weapon sets at the chosen grip, even after a Graze miss', () => {
+    const { t, offered, payload } = ready();
+    const attack = (choice: { attackId: string; twoHanded?: true; graze?: true }) =>
+      t.player('guest', {
+        type: 'CombatAttack',
+        payload: { ...payload, targetId: 'rat-1', savageAttacker: true, ...choice },
+      });
+    t.ok(attack({ attackId: 'greatsword', graze: true }));
+    rollPending(t, d20(1));
+    expect(offered()).toBe(true);
+    t.ok(attack({ attackId: 'longsword', twoHanded: true }));
+    rollPending(t, d20(17));
+    expect(t.state.encounter?.roll?.request.terms).toEqual([
+      { count: 1, sides: 10 },
+      { count: 1, sides: 10 },
+    ]);
+    rollPending(t, {
+      method: 'manual',
+      dice: [
+        { sides: 10, value: 5 },
+        { sides: 10, value: 7 },
+      ],
+    });
+    expect(t.state.creatures['rat-1']!.expended?.hitPointsLost).toBe(4 + 7 + 4);
+  });
+  it('preserves the option after a miss and retains raw virtual dice for the next hit', () => {
+    const { t, strike, offered } = ready();
+    t.ok(strike());
+    rollPending(t, d20(1));
+    expect(offered()).toBe(true);
+    t.ok(strike());
+    rollPending(t, d20(14));
+    const before = t.state;
+    const result = rollPending(t);
+    const events = result.batches.flatMap((b) => b.events.map((r) => r.event));
+    const damage = events.find((e) => e.type === 'DamageDealt');
+    const dice = damage?.payload.dice;
+    if (!dice) throw Error('Missing weapon dice');
+    expect(dice.rawDice).toHaveLength(4);
+    const [a, b, c, d] = dice.rawDice.map((x) => x.value);
+    expect(dice.total).toBe(Math.max(a! + b!, c! + d!) + 4);
+    expect(events.reduce(applyEvent, before)).toEqual(t.state);
+  });
+});
 describe('Graze mastery (#323)', () => {
   function ready(defense?: string, training = true, weak = false) {
     const base = (FIGHTER as { character: { choices: object; equipment: { item: string }[] } })
@@ -7111,6 +7264,22 @@ describe('SRD rogue combat and actions', () => {
     t.ok(attack('shortbow'));
     expect(t.state.encounter?.roll?.request.terms).toEqual([{ sides: 20, count: 1 }]);
     expect(t.state.encounter?.roll?.sneakDice).toBeFalsy();
+  });
+  it('refuses a Savage Attacker declaration without the feat, leaving the attack available', () => {
+    const { t, payload, attack } = scout();
+    expect(t.session.projectFor('host').encounter!.attacks.some((a) => a.savageAttacker)).toBe(
+      false,
+    );
+    const before = t.state;
+    t.rejected(
+      t.player('host', {
+        type: 'CombatAttack',
+        payload: { ...payload, attackId: 'shortbow', targetId: 'rat-1', savageAttacker: true },
+      }),
+      'not-now',
+    );
+    expect(t.state).toEqual(before);
+    t.ok(attack('shortbow'));
   });
   it('previews and locks Steady Aim, checks eligibility before rolling and doubles all dice on a critical', () => {
     const { t, attack, aim, payload } = scout();

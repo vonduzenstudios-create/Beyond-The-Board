@@ -658,18 +658,24 @@ export function applyEvent(state: SessionState, event: GameEvent): SessionState 
         ...encounter,
         roll: { rollId: event.seq, ...roll },
         turn:
-          roll.kind === 'attack' && !roll.spell && encounter.turn?.creatureId === roll.creatureId
-            ? {
-                ...encounter.turn,
-                ...(roll.bonusAttack
-                  ? {
-                      lightAttackUsed: true,
-                      lightWeapon: undefined,
-                      ...(roll.nick ? {} : { bonusUsed: true }),
-                    }
-                  : (attackAction ?? { actionUsed: true })),
-              }
-            : encounter.turn,
+          roll.kind === 'damage' &&
+          roll.request.savageAttacker &&
+          encounter.turn?.creatureId === roll.creatureId
+            ? { ...encounter.turn, savageUsed: true as const }
+            : roll.kind === 'attack' &&
+                !roll.spell &&
+                encounter.turn?.creatureId === roll.creatureId
+              ? {
+                  ...encounter.turn,
+                  ...(roll.bonusAttack
+                    ? {
+                        lightAttackUsed: true,
+                        lightWeapon: undefined,
+                        ...(roll.nick ? {} : { bonusUsed: true }),
+                      }
+                    : (attackAction ?? { actionUsed: true })),
+                }
+              : encounter.turn,
       }));
     }
     case 'InitiativeRolled': {

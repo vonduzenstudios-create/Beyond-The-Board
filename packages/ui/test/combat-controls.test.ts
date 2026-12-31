@@ -87,6 +87,30 @@ it('locks book-only Find Familiar to a ritual for clicks and explicit declaratio
     payload: { seq: 7, choice: { ritual: true } },
   });
 });
+it('shows both complete Savage Attacker sets beside the damage actually counted', () => {
+  const text = combatLogText(
+    {
+      kind: 'damage',
+      attackerId: 'ally',
+      targetId: 'foe',
+      damageType: 'slashing',
+      amount: 12,
+      critical: false,
+      down: false,
+      dice: {
+        method: 'manual',
+        initiatedBy: 'player',
+        rawDice: [6, 1, 4, 4].map((value) => ({ sides: 6 as const, value })),
+        kept: [4, 4],
+        modifierTotal: 4,
+        total: 12,
+        savageSetSize: 2,
+      },
+    },
+    () => 'Foe',
+  );
+  expect(text).toContain('4 + 4 + 4 = 12 (Savage Attacker · 6 + 1 or 4 + 4)');
+});
 it('distinguishes replacing, damaging, and healing on the sheet', async () => {
   const sent: unknown[] = [];
   const tracker = resourceTracker(
@@ -815,6 +839,30 @@ it('requires a choice for Reckless Attack and explains incoming Advantage', asyn
     { type: 'CombatAttack', payload: { attackId: 'blade', reckless: true } },
   ]);
   expect(input().checked).toBe(false);
+});
+it('shares the Savage Attacker choice, keeps the grip independent and clears both on attack', async () => {
+  const sent = await mountFight((f) =>
+    Object.assign(f.attacks[0]!, {
+      name: 'Longsword',
+      savageAttacker: true,
+      twoHandedDamage: '1d10 + 3 slashing',
+    }),
+  );
+  const check = (label: string) =>
+    root.querySelector<HTMLInputElement>('input[aria-label="' + label + ' with Longsword"]')!;
+  expect(check('Next attack · Savage Attacker').checked).toBe(false);
+  await act(() => check('Next attack · Two hands').click());
+  await act(() => check('Next attack · Savage Attacker').click());
+  await act(() => button('Spellbook').click());
+  expect(check('Use Savage Attacker').checked).toBe(true);
+  expect(check('Use two hands').checked).toBe(true);
+  await act(() => button('Spellbook').click());
+  await act(() => button('Attack Wolf in slot 2 with Longsword').click());
+  expect(sent).toMatchObject([
+    { type: 'CombatAttack', payload: { attackId: 'blade', savageAttacker: true, twoHanded: true } },
+  ]);
+  expect(check('Next attack · Savage Attacker').checked).toBe(false);
+  expect(check('Next attack · Two hands').checked).toBe(false);
 });
 it('binds tactics to the current turn', async () => {
   const sent = await mountFight();

@@ -98,6 +98,12 @@ async function exercise(browser, base) {
     .first();
   await active.waitFor({ state: 'visible' });
   assert.equal((await active.locator('.sheet__status').innerText()).trim(), 'In play');
+  const savage = features
+    .locator('li')
+    .filter({ has: page.getByText('Savage Attacker', { exact: true }) });
+  await savage.waitFor({ state: 'visible' });
+  assert.equal((await savage.locator('.sheet__status').innerText()).trim(), 'In play');
+  assert.match(await savage.innerText(), /keep the higher set/);
   await features.locator('summary').click();
   const attacks = page
     .locator('.play__drawer .sheet__section')
@@ -154,7 +160,7 @@ async function exercise(browser, base) {
     'Desktop controls verified',
     pages ? 'Pages' : 'candidate',
     expected,
-    '5 temporary HP, 7 damage, 2 healed, first person and back, active class feature, Darkvision 120 ft, Graze, keyboard turn',
+    '5 temporary HP, 7 damage, 2 healed, first person and back, active class feature, Darkvision 120 ft, Graze, keyboard turn, Savage Attacker',
   );
 }
 
