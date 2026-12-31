@@ -278,13 +278,15 @@ export type SpeedBase = number | RollModifier;
 export function derivedSpeed(
   speed: SpeedBase,
   contributions: readonly Contribution[],
+  worn: WornEquipment = {},
 ): { readonly total: number; readonly parts: readonly RollModifier[] } {
   const parts: RollModifier[] = [
     typeof speed === 'number' ? { value: speed, label: 'Speed', provenance: 'srd-5.2.1' } : speed,
   ];
   for (const c of contributions) {
-    if (c.target === 'speed')
-      parts.push({ value: c.value, label: c.label, provenance: c.provenance });
+    if (c.target !== 'speed') continue;
+    if (c.requires?.noHeavyArmor && worn.armor?.spec.category === 'heavy') continue;
+    parts.push({ value: c.value, label: c.label, provenance: c.provenance });
   }
   const sum = totalOf(parts);
   if (sum < 0) parts.push({ value: -sum, label: SPEED_FLOOR_LABEL, provenance: 'implementation' });
@@ -325,7 +327,7 @@ export function defenses(
   choose?: string,
 ): Defenses {
   const contributions = [...equipmentContributions(stats, worn, training), ...other];
-  const speed = derivedSpeed(speedFeet, contributions);
+  const speed = derivedSpeed(speedFeet, contributions, worn);
   const climb = contributions.find((c) => c.target === 'climb-speed');
   return {
     armorClass: armorClass(stats, worn, contributions, choose),

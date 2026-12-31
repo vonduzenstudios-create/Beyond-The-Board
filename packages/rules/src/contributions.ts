@@ -101,6 +101,7 @@ export type Contribution =
     }
   | {
       readonly target: 'speed';
+      readonly requires?: { readonly noHeavyArmor: true };
       readonly value: number;
       readonly label: string;
       readonly provenance: Provenance;

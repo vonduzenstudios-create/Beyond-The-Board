@@ -110,6 +110,9 @@ export const GrantSchema = z.discriminatedUnion('kind', [
       message: 'a fixed tool names one variant',
     }),
   }),
+  /** Unarmored Defense and Fast Movement (Barbarian, SRD 5.2.1 p. 29). */
+  z.strictObject({ kind: z.literal('barbarian-unarmored-defense') }),
+  z.strictObject({ kind: z.literal('fast-movement'), feet: z.literal(10) }),
   /** +N Armor Class while wearing armour (Defense, C3d). */
   z.strictObject({
     kind: z.literal('armor-class-while-armored'),

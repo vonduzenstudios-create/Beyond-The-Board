@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "provenance": "srd-5.2.1",
+  "featuresThroughLevel": 5,
+  "id": "berserker",
+  "name": "Path of the Berserker",
+  "class": "barbarian",
+  "reference": {
+    "document": "srd-5.2.1",
+    "page": 30
+  },
+  "summary": "Berserker through level 5.",
+  "description": "Neutral subclass fixture for the Berserker feature on page 30 of SRD 5.2.1.",
+  "features": [
+    {
+      "level": 3,
+      "name": "Frenzy",
+      "summary": "Reckless Attack during Rage can increase damage on the first Strength hit of your turn.",
+      "automation": {
+        "status": "unavailable",
+        "needs": ["combat", "damage"]
+      }
+    }
+  ]
+}

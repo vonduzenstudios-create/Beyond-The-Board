@@ -1,5 +1,11 @@
 import { characterResourceLimits, loadContent, type ContentBundle } from '@btb/content';
-import { classFiles, creatureData, originFiles, rawContent } from '@btb/content/testing';
+import {
+  barbarianData,
+  classFiles,
+  creatureData,
+  originFiles,
+  rawContent,
+} from '@btb/content/testing';
 import { GameEventSchema, PlayerViewSchema, type GameEvent, type ResourceRef } from '@btb/protocol';
 import { describe, expect, it } from 'vitest';
 import { checkInvariants, createGameSession, createSaveFile, restoreSession } from '../src';
@@ -145,6 +151,40 @@ function correct(
 const copy = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
 
 const expendedOf = (table: Table, id = 'hero-1') => table.state.creatures[id]!.expended;
+
+it('tracks Rage uses across a save, a Short Rest and a Long Rest (SRD 5.2.1 p. 28)', () => {
+  const bundle = content(barbarianData());
+  const table = new Table({ content: bundle });
+  const characterId = 'hero-1';
+  table.ok(correct(table, 'host', uses('rage'), 3));
+  table.rejected(correct(table, 'host', uses('rage'), 4), 'out-of-bounds');
+  const recover = (action: 'begin' | 'finish' | 'done') =>
+    table.player('host', {
+      type: 'Recover',
+      payload: { characterId, action, seq: table.state.lastSeq },
+    });
+  table.ok(recover('begin'));
+  table.ok(recover('finish'));
+  table.ok(recover('done'));
+  expect(expendedOf(table)?.uses.rage).toBe(2);
+  const restored = restoreSession(copy(createSaveFile(table.session)), bundle);
+  expect(
+    restored.ok && restored.session.getState().creatures[characterId]?.expended?.uses.rage,
+  ).toBe(2);
+  for (const action of ['begin', 'finish'] as const)
+    table.ok(
+      table.player('host', {
+        type: 'LongRest',
+        payload: {
+          characterId,
+          action,
+          seq: table.state.lastSeq,
+          restId: table.state.creatures[characterId]?.resting?.restId,
+        },
+      }),
+    );
+  expect(expendedOf(table)?.uses.rage ?? 0).toBe(0);
+});
 
 describe('derived limits (C5b)', () => {
   it('match the hand-worked SRD values', () => {

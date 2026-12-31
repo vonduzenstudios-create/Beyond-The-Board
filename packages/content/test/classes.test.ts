@@ -26,7 +26,15 @@ import fighterData from '../../../content/classes/fighter.json';
 import clericData from '../../../content/classes/cleric.json';
 import wizardData from '../../../content/classes/wizard.json';
 import thiefData from '../../../content/subclasses/thief.json';
-import { classFiles, creatureData, criminalRogueData, originFiles } from './fixtures';
+import shield from '../../../content/items/shield.json';
+import leather from '../../../content/items/leather-armor.json';
+import {
+  barbarianData,
+  classFiles,
+  creatureData,
+  criminalRogueData,
+  originFiles,
+} from './fixtures';
 
 /**
  * Class features (C3d, ADR 0031 §12): the SRD 5.2.1 Fighter (pp. 47-48) with the Champion (p. 49)
@@ -34,7 +42,17 @@ import { classFiles, creatureData, criminalRogueData, originFiles } from './fixt
  * Style feats they take (pp. 87-88). Expected numbers are worked out by hand from the SRD text.
  */
 
-const ITEMS = [chainMail, dagger, greatsword, handaxe, longbow, longsword, shortbow];
+const ITEMS = [
+  chainMail,
+  dagger,
+  greatsword,
+  handaxe,
+  longbow,
+  longsword,
+  shortbow,
+  shield,
+  leather,
+];
 
 function load(
   creatures: Record<string, unknown>[],
@@ -180,6 +198,75 @@ function expectLevelOrder(
   const classAtThree = features.filter((f) => f.source !== subclass && f.feature.level === 3);
   expect(features.slice(firstSub - classAtThree.length, firstSub)).toEqual(classAtThree);
 }
+
+describe('Barbarian and Berserker (SRD 5.2.1 pp. 28–30)', () => {
+  it.each([
+    [1, 2, 2, 14, 30],
+    [2, 2, 2, 14, 30],
+    [3, 3, 2, 14, 30],
+    [4, 3, 3, 15, 30],
+    [5, 3, 3, 15, 40],
+  ])(
+    'derives the choices and passive benefits at level %i',
+    (level, charges, masteries, ac, speed) => {
+      const bundle = bundleOf(barbarianData(level));
+      const actor = bundle.creatures.get('hero')!;
+      const build = characterBuild(actor, bundle)!;
+      expect(build.coverage).toEqual([]);
+      expect(build.resources.map((r) => [r.resource.id, r.uses])).toEqual([['rage', charges]]);
+      expect(build.weaponMasteries.size).toBe(masteries);
+      expect(build.skills.has('nature')).toBe(level >= 3);
+      expect(
+        build.features.some(
+          (f) => f.feature.name === 'Frenzy' && f.feature.automation.status === 'unavailable',
+        ),
+      ).toBe(level >= 3);
+      expect(combatProfile(actor, bundle)).toMatchObject({ armorClass: ac, speedFeet: speed });
+    },
+  );
+
+  it('uses the increased Constitution for HP, carries a martial weapon and allows a shield', () => {
+    const bundle = bundleOf(
+      barbarianData(5, [{ item: 'shield', equipped: true }, { item: 'longsword' }]),
+    );
+    const actor = bundle.creatures.get('hero')!;
+    const profile = combatProfile(actor, bundle)!;
+    // d12 + four fixed gains of seven + five times the new Constitution modifier.
+    expect(profile.hitPointMaximum).toBe(55);
+    expect(profile.attacks.map((a) => a.id)).toContain('longsword');
+    expect(characterDefenses(actor, bundle)!.armorClass).toMatchObject({
+      total: 17,
+      base: 'barbarian-unarmored-defense',
+    });
+  });
+
+  it.each([
+    ['chain-mail', true, 16, 30],
+    ['leather-armor', true, 13, 40],
+    ['chain-mail', false, 15, 40],
+  ] as const)(
+    'checks worn armor for each benefit (%s, equipped %s)',
+    (item, equipped, armorClass, speedFeet) => {
+      const bundle = bundleOf(barbarianData(5, [{ item, equipped }]));
+      const actor = bundle.creatures.get('hero')!;
+      expect(combatProfile(actor, bundle)).toMatchObject({ armorClass, speedFeet });
+      const defenses = characterDefenses(actor, bundle)!;
+      expect(defenses.armorClass.eligible.some((c) => c.id === 'barbarian-unarmored-defense')).toBe(
+        !equipped,
+      );
+      expect(defenses.speed.parts.some((p) => p.label === 'Fast Movement')).toBe(speedFeet === 40);
+    },
+  );
+
+  it('rejects duplicate skills, unsupported class skills and another class’s path', () => {
+    for (const answer of [
+      { 'barbarian.primal-knowledge': ['survival'] },
+      { 'barbarian.skills': ['arcana', 'nature'] },
+      { 'barbarian.subclass': 'champion' },
+    ])
+      expect(problemsOf(barbarianData(5, [], answer))).not.toEqual([]);
+  });
+});
 
 describe('Fighter and Champion (C3d)', () => {
   it('builds a level-5 Champion with every feature labelled and its choices applied once', () => {

@@ -803,6 +803,28 @@ class Builder {
       case 'tool-proficiency':
         this.grant(this.tools, grant.tool, { label, provenance });
         return;
+      case 'barbarian-unarmored-defense':
+        this.contributions.push({
+          target: 'armor-class-base',
+          base: {
+            id: grant.kind,
+            base: 10,
+            abilities: ['dexterity', 'constitution'],
+            requires: { noArmor: true },
+            label,
+            provenance,
+          },
+        });
+        return;
+      case 'fast-movement':
+        this.contributions.push({
+          target: 'speed',
+          value: grant.feet,
+          requires: { noHeavyArmor: true },
+          label,
+          provenance,
+        });
+        return;
       case 'armor-class-while-armored':
         this.contributions.push({
           target: 'armor-class',
