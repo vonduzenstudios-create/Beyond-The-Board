@@ -1814,6 +1814,14 @@ summary:focus-visible {
   min-height: 2rem;
 }
 
+.spirit-compass .chip small {
+  display: block;
+  font-size: 0.7rem;
+  line-height: 1.2;
+  padding-bottom: 0.14rem;
+  white-space: nowrap;
+}
+
 .combat .spirit-orders {
   display: grid;
   grid-template-columns: auto 1fr;

@@ -6254,6 +6254,7 @@ describe('casting between fights', () => {
     seed = 1,
     humanoid = false,
     unarmoredAlly = false,
+    adventure = arena(),
   ) {
     const template = which === 'cleric' ? cleric : wizard;
     const hero = {
@@ -6265,6 +6266,7 @@ describe('casting between fights', () => {
       },
     };
     const bundle = content({
+      adventure,
       creatures: unarmoredAlly ? [hero, { ...hero, id: 'fighter' }] : [hero],
       ...(humanoid ? { rat: { ...RAT, creatureType: 'humanoid' } } : {}),
     });
@@ -6646,6 +6648,7 @@ describe('casting between fights', () => {
     expect(
       companionFor(t.session.world, duringAnswer, t.state.creatures[id]!)?.senses?.available,
     ).toBe(true);
+    expect(companionFor(t.session.world, duringAnswer, t.state.creatures[id]!)?.steps).toEqual([]);
     expect(pet().senses?.visible).toBeUndefined();
     t.rejected(order(t, 'senses', {}, 'guest'), 'not-authorized');
     t.ok(order(t, 'senses'));
@@ -6880,6 +6883,48 @@ describe('casting between fights', () => {
       expect(helped()).toBe(false);
     },
   );
+  it('prices familiar steps on explored terrain, charges only in combat and keeps prices with the owner', () => {
+    const arenaData = arena();
+    const [location] = arenaData.locations as { map: Record<string, unknown> }[];
+    location!.map.difficultTerrain = [1, 2, 3].flatMap((row) => [1, 2, 3].map((col) => [col, row]));
+    const { t, begin, finish, bundle } = setup('wizard', true, 1, false, false, arenaData);
+    t.ok(begin(summon));
+    t.ok(finish());
+    const pet = () => PlayerViewSchema.parse(t.session.projectFor('host')).companions![0]!;
+    const entityId = pet().entityId!;
+    expect(pet().steps.length).toBeGreaterThan(0);
+    expect(pet().stepCosts).toBeUndefined();
+    startFight(t);
+    if (!pet().turn) untilTurnOf(t, entityId);
+    const before = pet();
+    expect(before.turn).toBe(true);
+    expect(t.session.projectFor('guest').companions).toEqual([]);
+    const direction = before.steps[0] as 'east';
+    expect(before.stepCosts).toContainEqual({ direction, feet: 10 });
+    const short = SessionStateSchema.parse(t.state);
+    const combat = short.encounter!;
+    const turn = combat.turn!;
+    turn.movementLeftFeet = 5;
+    const preview = () => companionFor(t.session.world, short, short.creatures[id]!)!;
+    expect(preview().steps).not.toContain(direction);
+    expect(preview().stepCosts).toContainEqual({ direction, feet: 10 });
+    turn.movementLeftFeet = 20;
+    combat.effects = [{ kind: 'prone', creatureId: entityId, targetId: entityId, round: 1 }];
+    expect(preview().stepCosts).toContainEqual({ direction, feet: 15 });
+    combat.roll = {
+      rollId: 1,
+      kind: 'attack',
+      creatureId: id,
+      deadlineAt: null,
+      request: { purpose: 'attack', terms: [{ count: 1, sides: 20 }], modifiers: [] },
+    };
+    expect(preview().steps).toEqual([]);
+    expect(preview().stepCosts).toBeUndefined();
+    t.ok(order(t, 'move', { direction }));
+    expect(pet().speed).toBe(before.speed! - 10);
+    const restore = restoreSession(JSON.parse(JSON.stringify(createSaveFile(t.session))), bundle);
+    expect(restore.ok && restore.session.projectFor('host').companions?.[0]).toEqual(pet());
+  });
   it('gives the owl its own initiative and movement without giving it a weapon or the owner another action', () => {
     const { t, begin, finish } = setup('wizard', true);
     t.ok(begin(summon));

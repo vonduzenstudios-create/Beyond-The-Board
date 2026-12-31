@@ -269,29 +269,43 @@ export function CompanionPanel({
           {!view.encounter && <SensesPanel companion={c} combat={combat} view={view} />}
           <div class="spirit-row">
             <div class="spirit-compass">
-              {compass.map((d, i) =>
-                d ? (
+              {compass.map((d, i) => {
+                if (!d) return <span key={i}>5 ft</span>;
+                const price = c.stepCosts?.find((option) => option.direction === d)?.feet;
+                const over = price !== undefined && price > (c.speed ?? 0);
+                const label =
+                  'Move familiar ' +
+                  d +
+                  ' 5 ft' +
+                  (price === undefined
+                    ? ''
+                    : ' · costs ' + price + ' ft' + (over ? ' · not enough movement' : ''));
+                return (
                   <button
                     key={d}
                     type="button"
                     class="chip"
-                    title={'Move familiar ' + d + ' 5 ft'}
-                    aria-label={'Move familiar ' + d + ' 5 ft'}
-                    disabled={!c.steps.includes(d)}
+                    title={label}
+                    aria-label={label}
+                    disabled={
+                      over || !c.steps.includes(d) || !!view.attention || !!view.encounter?.roll
+                    }
                     onClick={() => send('move', d)}
                   >
                     {'↖↑↗←·→↙↓↘'[i]}
+                    {price !== undefined && <small>{price} ft</small>}
                   </button>
-                ) : (
-                  <span key={i}>5 ft</span>
-                ),
-              )}
+                );
+              })}
             </div>
             <div>
               <strong>
                 {c.speed} ft{' '}
                 {c.turn ? 'left · ' + c.feet + ' ft ' + (c.bearing ?? 'away') : 'speed'}
               </strong>
+              {!!c.stepCosts?.length && (
+                <p>Each arrow moves 5 ft. Numbers show the movement cost.</p>
+              )}
               {(!c.turn || (c.feet ?? 0) > 100) && (
                 <p>
                   {(c.feet ?? 0) > 100
