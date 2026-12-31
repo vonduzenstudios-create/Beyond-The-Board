@@ -445,7 +445,9 @@ export const RecoverCommandSchema = command(
   z.object({
     characterId: ContentIdSchema,
     seq: z.number().int().nonnegative(),
-    action: z.enum(['begin', 'finish', 'cancel', 'spend', 'done']),
+    action: z.enum(['begin', 'finish', 'cancel', 'spend', 'done', 'arcane']),
+    /** Levels of individual slots to restore together in one use. */
+    slots: z.array(z.number().int().min(1).max(5)).min(1).max(10).optional(),
     die: z.union([z.literal(6), z.literal(8), z.literal(10), z.literal(12)]).optional(),
     manual: z.number().int().positive().max(12).optional(),
   }),

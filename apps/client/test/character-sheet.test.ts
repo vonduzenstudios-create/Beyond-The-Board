@@ -170,6 +170,7 @@ describe('feature statuses that matter at the table', () => {
     expect(status('demo-cleric', 'Divine Order: Thaumaturge')?.label).toBe('In play');
     expect(status('demo-wizard', 'Darkvision')?.label).toBe('GM rules on it');
     expect(status('demo-wizard', 'Scholar')?.label).toBe('In play');
+    expect(status('demo-wizard', 'Arcane Recovery')?.label).toBe('In play');
   });
 
   it('distinguishes working masteries from trained properties awaiting automation', () => {

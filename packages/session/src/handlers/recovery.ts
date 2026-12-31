@@ -1,7 +1,7 @@
 import { hitDieHealing } from '@btb/rules';
 import { virtualDice } from '../combat-tools';
 import { requireTemplate } from '../world';
-import { withExpended } from '../resources';
+import { expendedOf, withExpended } from '../resources';
 import { campFor, shortRecovery } from './rest';
 import { accept, reject, type PendingEvent, type CommandDefinition } from './types';
 
@@ -26,6 +26,38 @@ export const recover: CommandDefinition<'Recover'> = {
       payload: { action, characterId, label: '' },
     };
     const out = event.payload;
+    if (action === 'arcane') {
+      if (info.short !== 'spending' || !info.arcane || info.arcane.unavailable)
+        return deny(
+          info.arcane?.unavailable ?? 'Use Arcane Recovery when you finish a Short Rest.',
+        );
+      const slots = p.slots?.slice().sort((a, b) => a - b);
+      if (
+        die !== undefined ||
+        manual !== undefined ||
+        !slots?.length ||
+        !info.arcane.options.some(
+          (option) => option.length === slots.length && option.every((n, i) => n === slots[i]),
+        )
+      )
+        return reject('out-of-bounds', 'Choose a listed combination of spent spell slots.');
+      let expended = withExpended(
+        actor.expended,
+        { kind: 'uses', resourceId: 'arcane-recovery' },
+        1,
+      );
+      for (const level of slots) {
+        const key = { kind: 'spell-slot' as const, level };
+        expended = withExpended(expended, key, expendedOf(expended, key) - 1);
+      }
+      out.expended = expended;
+      out.label =
+        'uses Arcane Recovery · restores ' +
+        slots.map((n) => 'level ' + n).join(' + ') +
+        (slots.length === 1 ? ' slot' : ' slots');
+      return accept(event);
+    }
+    if (p.slots) return reject('out-of-bounds', 'Choose spell slots only for Arcane Recovery.');
     if (action === 'begin') {
       if (actor.resting || info.short) return deny('Finish or cancel the current rest first.');
       out.label = 'begins a Short Rest · one uninterrupted hour';

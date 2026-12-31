@@ -26,6 +26,7 @@ import {
 } from '../src';
 import type { CommandOf, ExtendedChoice } from '@btb/protocol';
 import incense from '../../../content/items/incense.json';
+import spellbookItem from '../../../content/items/spellbook.json';
 import holyWater from '../../../content/items/holy-water.json';
 import { combatSkillCheck, guidedCheck, save, savingThrowRequest } from '../src/combat-tools';
 import { waveAreas } from '../src/combat-choices';
@@ -315,6 +316,7 @@ function content(
       shortsword,
       holyWater,
       incense,
+      spellbookItem,
     ].map((data) => ({
       path: `items/${data.id}.json`,
       data,
@@ -6290,7 +6292,11 @@ describe('casting between fights', () => {
       id: 'hero',
       character: {
         ...template.character,
-        equipment: [{ item: 'club' }, ...(supply ? [{ item: 'incense' }] : [])],
+        equipment: [
+          { item: 'club' },
+          ...(supply ? [{ item: 'incense' }] : []),
+          ...(which === 'wizard-with-book' ? [{ item: 'spellbook' }] : []),
+        ],
       },
     };
     const bundle = content({
@@ -6402,6 +6408,108 @@ describe('casting between fights', () => {
       payload: { characterId: id, seq: t.state.lastSeq, action, ...extra },
     });
   }
+  describe('Arcane Recovery (#312)', () => {
+    function spent(which = 'wizard-with-book') {
+      const { t, bundle } = setup(which);
+      const recover = (
+        action: CommandOf<'Recover'>['payload']['action'],
+        extra: Partial<CommandOf<'Recover'>['payload']> = {},
+        who = 'host',
+      ) =>
+        t.player(who, {
+          type: 'Recover',
+          payload: { characterId: id, action, seq: t.state.lastSeq, ...extra },
+        });
+      const offer = () =>
+        PlayerViewSchema.parse(t.session.projectFor('host')).camps!.find(
+          (c) => c.characterId === id,
+        )!.recovery?.arcane;
+      for (const level of [1, 2])
+        t.ok(
+          t.player('host', {
+            type: 'CorrectCharacterResource',
+            payload: {
+              characterId: id,
+              resource: { kind: 'spell-slot', level },
+              expended: level === 1 ? 2 : 1,
+            },
+          }),
+        );
+      t.ok(
+        t.player('host', {
+          type: 'CorrectCharacterResource',
+          payload: { characterId: id, resource: { kind: 'hit-points' }, expended: 6 },
+        }),
+      );
+      return { t, bundle, recover, offer };
+    }
+    it.each([{ slots: [1, 1] }, { slots: [2] }, { slots: [1] }])(
+      'restores the selected slots $slots together',
+      ({ slots }) => {
+        const { t, bundle, recover, offer } = spent();
+        expect(offer()).toBeUndefined();
+        t.rejected(recover('arcane', { slots }), 'not-now');
+        t.ok(recover('begin'));
+        const stale = t.state.lastSeq;
+        t.ok(recover('finish'));
+        expect(offer()).toMatchObject({ budget: 2, options: [[1], [1, 1], [2]] });
+        t.rejected(recover('arcane', { slots }, 'guest'), 'not-authorized');
+        t.rejected(recover('arcane', { slots, seq: stale }), 'not-now');
+        for (const invalid of [[1, 2], [3], [1, 1, 1], [2, 2]])
+          t.rejected(recover('arcane', { slots: invalid }), 'out-of-bounds');
+        t.rejected(recover('arcane', { slots, die: 6 }), 'out-of-bounds');
+        t.rejected(recover('arcane'), 'out-of-bounds');
+        const prior = t.state;
+        t.ok(recover('arcane', { slots }));
+        const after = t.state.creatures[id]!;
+        expect(after.hitDiceUsed).toBeUndefined();
+        expect(after.shortRest).toBe('spending');
+        expect(after.expended?.hitPointsLost).toBe(6);
+        expect(after.expended?.uses['arcane-recovery']).toBe(1);
+        expect(after.expended?.spellSlots['1'] ?? 0).toBe(2 - slots.filter((s) => s === 1).length);
+        expect(after.expended?.spellSlots['2'] ?? 0).toBe(1 - slots.filter((s) => s === 2).length);
+        expect(offer()?.unavailable).toContain('Already used');
+        const events = t.session
+          .getEventLog()
+          .filter((r) => r.event.seq > prior.lastSeq)
+          .map((r) => r.event);
+        expect(events.map((e) => e.type)).toEqual(['RecoveryChanged']);
+        expect(events.reduce(applyEvent, prior).creatures[id]).toEqual(after);
+        const saved = restoreSession(JSON.parse(JSON.stringify(createSaveFile(t.session))), bundle);
+        expect(saved.ok && saved.session.getState()).toEqual(t.state);
+        t.rejected(recover('arcane', { slots }), 'not-now');
+        t.ok(recover('spend', { die: 6, manual: 2 }));
+        expect(t.state.creatures[id]?.expended?.hitPointsLost).toBe(2);
+        t.ok(recover('done'));
+        t.ok(recover('begin'));
+        t.ok(recover('finish'));
+        expect(offer()?.unavailable).toContain('Already used');
+        t.ok(recover('done'));
+        t.ok(rest(t, 'begin'));
+        t.ok(rest(t, 'finish'));
+        expect(t.state.creatures[id]?.expended).toBeUndefined();
+        t.ok(recover('begin'));
+        t.ok(recover('finish'));
+        expect(offer()?.unavailable).toContain('No eligible');
+      },
+    );
+    it.each(['wizard', 'cleric'])('requires the feature and the book for %s', (which) => {
+      const { t, recover, offer } = spent(which);
+      t.ok(recover('begin'));
+      t.ok(recover('finish'));
+      if (which === 'wizard') expect(offer()?.unavailable).toContain('spellbook');
+      else expect(offer()).toBeUndefined();
+      t.rejected(recover('arcane', { slots: [2] }), 'not-now');
+    });
+    it('can finish without spending the use', () => {
+      const { t, recover } = spent();
+      t.ok(recover('begin'));
+      t.ok(recover('finish'));
+      t.ok(recover('done'));
+      t.rejected(recover('arcane', { slots: [1] }), 'not-now');
+      expect(t.state.creatures[id]?.expended?.uses['arcane-recovery']).toBeUndefined();
+    });
+  });
   it('spends class dice one by one after an hour, persists them and restores them with one level on a Long Rest', () => {
     const { t, bundle } = setup('wizard');
     const info = () =>

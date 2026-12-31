@@ -1092,6 +1092,39 @@ it('clicks and declares the same familiar delivery, keeping direct casts free of
   expect(sent[0]?.payload).toMatchObject({ targetId: 'c2', viaFamiliar: true });
   expect(cast('I cast Cure Wounds on slot 3.')).toEqual(sent[0]);
 });
+it('offers Arcane Recovery at full HP and sends one selection with the current sequence', async () => {
+  const sent: CommandInput[] = [];
+  const combat = createCombatModel({ ui: createUiState(), submit: (c) => sent.push(c) });
+  const recovery = {
+    short: 'spending' as const,
+    exhaustion: 0,
+    constitution: 2,
+    missing: 0,
+    dice: [{ count: 3, left: 3, die: 6 }],
+    arcane: { budget: 2, options: [[1], [1, 1], [2]] },
+  };
+  const camp = { characterId: 'c0', rested: false, hours: 4, recovery };
+  await act(() => render(h(RestPanel, { camp, combat, seq: 21 }), root));
+  expect(root.textContent).toContain('Combined level up to 2');
+  expect(button('Restore level 2').disabled).toBe(false);
+  await act(() => button('Restore level 1 + level 1').click());
+  expect(sent).toEqual([
+    { type: 'Recover', payload: { characterId: 'c0', action: 'arcane', seq: 21, slots: [1, 1] } },
+  ]);
+  const used = {
+    ...camp,
+    recovery: { ...recovery, arcane: { budget: 2, options: [], unavailable: 'Already used.' } },
+  };
+  await act(() => render(h(RestPanel, { camp: used, combat, seq: 22 }), root));
+  expect(root.textContent).toContain('Already used.');
+  expect(root.textContent).not.toContain('Restore level');
+  await act(() => button('Done with Hit Dice · Finish recovery').click());
+  expect(sent[1]).toEqual({
+    type: 'Recover',
+    payload: { characterId: 'c0', action: 'done', seq: 22 },
+  });
+});
+
 it('validates an own Hit Die and sends one result before offering another', async () => {
   const ui = createUiState(),
     sent: CommandInput[] = [];

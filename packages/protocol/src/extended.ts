@@ -53,6 +53,13 @@ export const CampSchema = z.object({
   recovery: z
     .object({
       short: z.enum(['resting', 'spending']).optional(),
+      arcane: z
+        .object({
+          budget: z.number().int().min(1).max(10),
+          options: z.array(z.array(z.number().int().min(1).max(5)).min(1).max(10)),
+          unavailable: z.string().optional(),
+        })
+        .optional(),
       dice: z.array(
         z.object({ die: z.number().int(), count: z.number().int(), left: z.number().int() }),
       ),

@@ -2,10 +2,40 @@ import { characterBuild, creatureStatistics } from '@btb/content';
 import type { Camp } from '@btb/protocol';
 import { combatSpellRule, remainingHitDice, abilityModifier } from '@btb/rules';
 import { expendedOf, withExpended } from '../resources';
+import { gearOf } from '../gear';
 import type { CreatureRecord } from '../state';
 import { isConscious } from '../vitality';
 import { requireTemplate, type SessionWorld } from '../world';
 import { accept, reject, type CommandDefinition } from './types';
+
+// SRD 5.2.1 p. 78. The Wizard's resource defines the combined level budget.
+// Enumerate nondecreasing choices so identical slots are never counted twice.
+function arcaneOptions(world: SessionWorld, actor: CreatureRecord, budget: number) {
+  const options: number[][] = [];
+  if (expendedOf(actor.expended, { kind: 'uses', resourceId: 'arcane-recovery' }))
+    return {
+      budget,
+      options,
+      unavailable: 'Already used. Finish a Long Rest to use Arcane Recovery again.',
+    };
+  if (!gearOf(world, actor).some((g) => g.item === 'spellbook' && g.quantity > 0))
+    return { budget, options, unavailable: 'You need your spellbook to use Arcane Recovery.' };
+  const pick = (start: number, remaining: number, slots: number[]) => {
+    for (let level = start; level <= Math.min(5, remaining); level++) {
+      const spent = expendedOf(actor.expended, { kind: 'spell-slot', level });
+      if (spent <= slots.filter((n) => n === level).length) continue;
+      const next = [...slots, level];
+      options.push(next);
+      pick(level, remaining - level, next);
+    }
+  };
+  pick(1, budget, []);
+  return {
+    budget,
+    options,
+    ...(!options.length ? { unavailable: 'No eligible spell slots are spent.' } : {}),
+  };
+}
 
 // SRD 5.2.1, Long Rest and Trance. Elapsed fictional time is confirmed at the table.
 export function campFor(world: SessionWorld, actor: CreatureRecord): Camp | undefined {
@@ -27,6 +57,15 @@ export function campFor(world: SessionWorld, actor: CreatureRecord): Camp | unde
     ...(actor.resting ? { pending: actor.resting } : {}),
   };
   const build = characterBuild(template, world.content);
+  if (
+    actor.shortRest === 'spending' &&
+    camp.recovery &&
+    build?.spellFeatures.has('arcane-recovery')
+  ) {
+    const budget = build?.resources.find((r) => r.resource.id === 'arcane-recovery')?.amount;
+    if (budget && budget > 0 && budget <= 10)
+      camp.recovery.arcane = arcaneOptions(world, actor, budget);
+  }
   const caster = build?.spellFeatures.has('spellcasting')
     ? build.spellcasting.find((s) => s.slots.length && (s.key === 'cleric' || s.key === 'wizard'))
     : undefined;
