@@ -80,6 +80,7 @@ function separation(actor: CreatureView | undefined, target: CreatureView | unde
 }
 
 export const HALF_COVER_TEXT = 'Half Cover (+' + HALF_COVER_BONUS + ' AC)';
+export const DEX_COVER_TEXT = 'Half Cover (+' + HALF_COVER_BONUS + ' Dex save)';
 export function coverText(weapon: Pick<AttackOption, 'halfCoverTargets'>, id: string) {
   return weapon.halfCoverTargets?.includes(id) ? ' · ' + HALF_COVER_TEXT : '';
 }
@@ -310,7 +311,7 @@ function specialOrder(
       : wait('Choose a weapon to ready.');
   }
   const area =
-    /^(?:cast|use) thunderwave(?: (?:to the |toward the |facing )?(north|south|east|west))(?: at level (\d))?$/.exec(
+    /^(?:cast|use) (thunderwave|burning hands)(?: (?:to the |toward the |facing )?(north|south|east|west))(?: at level (\d))?$/.exec(
       line,
     );
   const teleport =
@@ -318,19 +319,26 @@ function specialOrder(
       line,
     );
   if (area || teleport) {
-    const spell = fight.spells?.find((s) => s.kind === (area ? 'cube' : 'teleport'));
+    const spell = fight.spells?.find((s) =>
+      area ? s.id === area[1]!.replace(' ', '-') : s.kind === 'teleport',
+    );
     if (!spell) return wait('Check your prepared spells.');
-    const slot = area?.[2] ?? teleport?.[3];
+    const slot = area?.[3] ?? teleport?.[3];
     const level = slot ? Number(slot) : spell.level;
     const problem = turn && spellProblem(spell, turn, level);
     if (problem) return wait(problem);
     if (area) {
-      const targets = spell.areas?.find((a) => a.direction === area[1])?.targets;
+      const choice = spell.areas?.find((a) => a.direction === area[2]);
+      const targets = choice?.targets;
       if (!targets?.length) return wait('No visible target in that direction.');
-      const names = targets.map((id) => view.creatures.find((c) => c.entityId === id)?.name);
+      const names = targets.map(
+        (id) =>
+          (view.creatures.find((c) => c.entityId === id)?.name ?? 'Creature') +
+          (choice?.halfCoverTargets?.includes(id) ? ' · ' + DEX_COVER_TEXT : ''),
+      );
       return {
-        ...send('cast', { spellId: spell.id, source: spell.source, level, detail: area[1] }),
-        label: spell.name + ' ' + area[1] + ' → ' + names.join(', '),
+        ...send('cast', { spellId: spell.id, source: spell.source, level, detail: area[2] }),
+        label: spell.name + ' ' + area[2] + ' → ' + names.join(', '),
       };
     }
     const destination = spell.destinations?.find(
@@ -486,7 +494,8 @@ function actionOrder(
     return wait('Choose a skill. Try “I cast Guidance on myself for Perception”.');
   if (spell?.kind === 'shield')
     return wait('Use “Enable Shield” to react automatically when it will block a hit.');
-  if (spell?.kind === 'cube') return wait('Choose north, south, east or west for Thunderwave.');
+  if (spell?.kind === 'cube' || spell?.kind === 'cone')
+    return wait('Choose north, south, east or west for ' + spell.name + '.');
   if (spell?.kind === 'teleport')
     return wait('Choose a destination in the Spellbook or say Misty Step to column, row.');
   if (spell?.kind === 'command' && !detail)

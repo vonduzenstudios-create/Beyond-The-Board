@@ -92,7 +92,7 @@ export function cast(
   }
   const area = option.areas?.find((a) => a.direction === p.detail);
   const ids =
-    option.kind === 'cube'
+    option.kind === 'cube' || option.kind === 'cone'
       ? (area?.targets ?? [])
       : (p.targets ?? (p.targetId ? [p.targetId] : []));
   const targetId = ids[0],
@@ -100,7 +100,7 @@ export function cast(
   if (!target || !targetId || (!area && ids.some((x) => !option.targets?.includes(x))))
     return reject(
       'unknown-target',
-      area || option.kind === 'cube'
+      area || option.kind === 'cube' || option.kind === 'cone'
         ? 'Choose a direction containing a creature.'
         : 'Choose a visible target in range with a clear path.',
     );
@@ -349,6 +349,7 @@ export function cast(
         potent: prepared.potent,
         half: saved,
         ...(area || ids.length > 1 ? { targets: ids } : {}),
+        ...(area?.halfCoverTargets?.length ? { halfCoverTargets: area.halfCoverTargets } : {}),
       },
       deadlineAt: rollDeadline(world, state, at),
     },

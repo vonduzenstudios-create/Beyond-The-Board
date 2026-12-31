@@ -11,7 +11,7 @@ import {
   isCreatureVisibleToParty,
   partyKnownMap,
 } from './knowledge';
-import { clearLine, clearPath, publiclyVisibleTo } from './combat';
+import { clearLine, clearPath, publiclyVisibleTo, coverBlockers } from './combat';
 import { effectOn } from './combat-tools';
 import { isConscious, hitPointsOf } from './vitality';
 import { survivalOf } from './survival';
@@ -138,7 +138,13 @@ export function teleportSpaces(
   return spaces.sort((a, b) => a.feet - b.feet);
 }
 
-export function waveAreas(world: SessionWorld, state: SessionState, actor: CreatureRecord) {
+export function waveAreas(
+  world: SessionWorld,
+  state: SessionState,
+  actor: CreatureRecord,
+  cone = false,
+) {
+  const blocks = cone ? coverBlockers(world, state, actor) : null;
   const origin = creatureFootprint(world, actor)[0]!;
   // The same projected floor the player can see. Even the ray to a revealed
   // square cannot probe a wall or an intervening room the party hasn't seen.
@@ -149,6 +155,9 @@ export function waveAreas(world: SessionWorld, state: SessionState, actor: Creat
     const cells: GridCell[] = [];
     for (let forward = 1; forward <= 3; forward++)
       for (let side = -1; side <= 1; side++) {
+        // SRD 5.2.1 p. 179. Include a square if its center is inside or on the
+        // boundary. The cone is as wide as it is long at this distance.
+        if (cone && Math.abs(side) * 2 > forward) continue;
         const cell = {
           col: origin.col + forward * dx - side * dy,
           row: origin.row + forward * dy + side * dx,
@@ -175,7 +184,21 @@ export function waveAreas(world: SessionWorld, state: SessionState, actor: Creat
         ? [target.entityId]
         : [];
     });
-    return { direction, cells, targets };
+    // A large target needs only one clear line to an affected part of its footprint.
+    const halfCoverTargets = blocks
+      ? targets.filter((id) =>
+          creatureFootprint(world, state.creatures[id]!)
+            .filter((cell) => cells.some((c) => c.col === cell.col && c.row === cell.row))
+            .every((cell) => {
+              let covered = false;
+              clearLine(map, origin, cell, undefined, (through) => {
+                if (blocks(through, id)) covered = true;
+              });
+              return covered;
+            }),
+        )
+      : [];
+    return { direction, cells, targets, ...(halfCoverTargets.length ? { halfCoverTargets } : {}) };
   });
 }
 
@@ -241,7 +264,8 @@ export function spellChoices(
       ...option,
       destinations: teleportSpaces(world, state, actor, needsSight ? 'sight' : 'effect'),
     };
-  if (option.kind === 'cube') return { ...option, areas: waveAreas(world, state, actor) };
+  if (option.kind === 'cube' || option.kind === 'cone')
+    return { ...option, areas: waveAreas(world, state, actor, option.kind === 'cone') };
   if (option.kind === 'shield') return option;
   const party = option.healing || option.kind === 'party' || option.kind === 'resistance';
   const marker = option.kind === 'weapon' && effectOn(state, actor.entityId, 'spiritual-weapon');

@@ -6114,6 +6114,105 @@ describe('SRD combat actions', () => {
       failures: 1,
     });
   });
+  function fireCone(blocked = false, cover = false) {
+    const adventure = arena();
+    const [room] = adventure.locations as { map: { layout: string[] } }[];
+    if (blocked) room!.map.layout[2] = '#A#AAAABB#';
+    if (cover) (adventure.placements as { cell: number[] }[])[1]!.cell = [2, 2];
+    const choices = wizard.character.choices;
+    const prepared = {
+      ...wizard,
+      character: {
+        ...wizard.character,
+        choices: {
+          ...choices,
+          'wizard.prepared': choices['wizard.prepared'].map((id) =>
+            id === 'shield' ? 'burning-hands' : id,
+          ),
+        },
+      },
+    };
+    const { t, turn, bundle } = magic(prepared, false, 1, false, RAT, adventure);
+    const spell = t.session
+      .projectFor('host')
+      .encounter!.spells!.find((s) => s.id === 'burning-hands')!;
+    const east = spell.areas!.find((a) => a.direction === 'east')!;
+    const castCone = (detail: string, level = 1) =>
+      t.player('host', {
+        type: 'CombatAction',
+        payload: {
+          characterId: 'hero-1',
+          turnId: turn.turnId,
+          action: 'cast',
+          spellId: spell.id,
+          source: spell.source,
+          detail,
+          level,
+        },
+      });
+    return { t, bundle, spell, east, castCone };
+  }
+  it('cuts off a fire cone behind a wall and spends nothing on a blocked direction (#372)', () => {
+    const { t, east, castCone } = fireCone(true);
+    expect(east.cells).toEqual([]);
+    expect(east.targets).toEqual([]);
+    const before = t.state;
+    t.rejected(castCone('east'), 'unknown-target');
+    expect(t.state).toBe(before);
+  });
+  it('uses one centered cone of known squares and the selected slot (#372)', () => {
+    const { t, spell, east, castCone } = fireCone();
+    expect(spell.kind).toBe('cone');
+    expect(east.cells).toHaveLength(7);
+    expect(east.cells).not.toContainEqual({ col: 2, row: 1 });
+    expect(east.cells).toContainEqual({ col: 3, row: 1 });
+    expect(east.halfCoverTargets).toBeUndefined();
+    expect([...east.targets].sort()).toEqual(['rat-1', 'rat-2']);
+    const before = t.state;
+    t.rejected(castCone('west'), 'unknown-target');
+    t.rejected(castCone('east', 3), 'not-now');
+    expect(t.state).toBe(before);
+    t.ok(castCone('east'));
+    expect(t.state.encounter!.roll!.request.terms).toEqual([{ sides: 6, count: 3 }]);
+  });
+  it('locks Half Cover and every affected creature before resolving simultaneous fire damage (#372)', () => {
+    const { t, bundle, east, castCone } = fireCone(false, true);
+    expect([...east.targets].sort()).toEqual(['hero-2', 'rat-1', 'rat-2']);
+    expect([...east.halfCoverTargets!].sort()).toEqual(['rat-1', 'rat-2']);
+    const positions = () => east.targets.map((id) => t.state.creatures[id]!.position);
+    const before = positions();
+    const request = savingThrowRequest(
+      t.session.world,
+      t.state,
+      t.state.creatures['rat-1']!,
+      'dexterity',
+      true,
+    );
+    if (typeof request === 'string') throw Error(request);
+    expect(request.modifiers.filter((m) => m.label === 'Half Cover')).toEqual([
+      { label: 'Half Cover', value: 2, provenance: 'srd-5.2.1' },
+    ]);
+    t.ok(castCone('east', 2));
+    expect(t.state.encounter!.roll!.request.terms).toEqual([{ sides: 6, count: 4 }]);
+    expect(t.state.creatures['hero-1']?.expended?.spellSlots['2']).toBe(1);
+    const snapshot = restoreSession(JSON.parse(JSON.stringify(createSaveFile(t.session))), bundle);
+    if (!snapshot.ok) throw Error(snapshot.problems.join(', '));
+    const result = rollPending(t, manual(6, 4, 1));
+    for (const batch of result.batches) snapshot.session.replay(batch);
+    expect(snapshot.session.getState()).toEqual(t.state);
+    expect(positions()).toEqual(before);
+    for (const id of east.targets)
+      expect([2, 4]).toContain(t.state.creatures[id]?.expended?.hitPointsLost);
+    const labels = t.session
+      .getEventLog()
+      .flatMap(({ event: e }) =>
+        e.type === 'CombatActionTaken' && e.payload.label.includes('Dexterity save')
+          ? [e.payload.label]
+          : [],
+      );
+    expect(labels).toHaveLength(3);
+    expect(labels.filter((l) => l.includes('Half Cover (+2)'))).toHaveLength(2);
+  });
   it('rolls Thunderwave once for its whole area and resolves a separate save per creature', () => {
     const { t, turn } = magic();
     const spell = t.session

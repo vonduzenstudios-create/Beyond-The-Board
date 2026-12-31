@@ -1108,6 +1108,43 @@ it('drops a preview when the projected turn or board changes without sending a c
   expect(sent).toEqual([]);
 });
 
+it('distinguishes a fire cone from a cube and warns about allies and cover before casting (#372)', async () => {
+  const sent = await mountFight((f) => {
+    for (const [id, name, kind] of [
+      ['thunderwave', 'Thunderwave', 'cube'],
+      ['burning-hands', 'Burning Hands', 'cone'],
+    ] as const)
+      f.spells!.push({
+        ...f.spells![0]!,
+        id,
+        name,
+        kind,
+        level: 1,
+        slots: [1],
+        areas: [
+          {
+            direction: 'east',
+            targets: ['c1', 'c0'],
+            cells: [{ col: 2, row: 1 }],
+            ...(kind === 'cone' ? { halfCoverTargets: ['c1'] } : {}),
+          },
+        ],
+      });
+  });
+  await act(() => button('Spellbook').click());
+  await act(() => button('Burning Hands').click());
+  await act(() => button('east · Wolf · 2 · Half Cover (+2 Dex save), Ally · Hero · 1').click());
+  expect(root.textContent).toContain('Allies in blast');
+  expect(sent).toEqual([]);
+  await act(() => button('Cast Burning Hands east').click());
+  await draft('I cast Burning Hands east at level 1.');
+  expect(root.textContent).toContain('Half Cover (+2 Dex save)');
+  await act(() => button('Cast').click());
+  expect(sent[0]).toEqual(sent[1]);
+  expect(sent[0]).toMatchObject({
+    payload: { spellId: 'burning-hands', detail: 'east', level: 1 },
+  });
+});
 it('previews a cube before casting, including allies, and supports the same direction in chat', async () => {
   const sent = await mountFight((f) => {
     f.spells!.push({

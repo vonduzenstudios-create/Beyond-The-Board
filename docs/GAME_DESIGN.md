@@ -55,6 +55,11 @@ into Uncanny Dodge. A Life Domain Cleric chooses between individual healing
 or damage with Divine Spark and dividing healing with Preserve Life. Both
 use Channel Divinity.
 
+Eli can prepare Burning Hands from his spellbook after a Long Rest. In combat
+select a direction to check the cone, including allies and targets with Half
+Cover. Confirm the cast or type “I cast Burning Hands east.” The host rolls
+one damage total and checks a separate Dexterity save for each creature.
+
 The [combat tests](../packages/session/test/combat.test.ts) cover costs,
 pending rolls and restored saves. The [controls tests](../packages/ui/test/combat-controls.test.ts)
 cover selections and commands. The [walking tests](../apps/client/test/walk-mode.test.ts)
@@ -118,7 +123,7 @@ do not establish desktop or headset performance.
 | Visibility   | Region discovery, party maps, weapon reach and visible creatures providing Half Cover on ranged shots                                                       | General lighting, sight, terrain cover and three-quarters cover                        |
 | Rolls        | Instant roll, manual entry, physical throws on glass or clear floor, shared result history where visible                                                    | Mouse pickup remains in the dice lab. Shared spectator playback is a separate feature. |
 | Characters   | Character choice, sheets, inventory, wearing or stowing armor and shields, ammunition spending and recovery, resources, prepared spells and rests           | Six more level-five demonstration characters and their feature coverage                |
-| Encounters   | Initiative, difficult terrain, Extra Attack, spell targeting, conditions, reactions, damage defenses, temporary HP, recovery, death saves and stabilization | Broader tactical choices, terrain cover and Dexterity save bonuses                     |
+| Encounters   | Initiative, difficult terrain, Extra Attack, spell targeting, conditions, reactions, damage defenses, temporary HP, recovery, death saves and stabilization | Broader tactical choices, terrain cover and wider Dexterity save support               |
 | Adventures   | Authored objectives, gates, interactions, knowledge, handouts, escorts and endings                                                                          | Traditions remains a separate demonstration adventure.                                 |
 | Sessions     | WebSocket host, snapshots, journal recovery, reconnect, per-player projections and command replay                                                           | Player-facing checkpoint management and full multiplayer                               |
 | Speech       | Recorded opening, browser speech, dictation where available, subtitles, mute and replay                                                                     | Broader voice and spatial audio work                                                   |
