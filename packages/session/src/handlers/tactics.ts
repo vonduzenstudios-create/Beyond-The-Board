@@ -19,6 +19,7 @@ import {
 } from '../combat-tools';
 import {
   escapeGrapple,
+  extraAttackCost,
   rollDeadline,
   clearPath,
   combatSpeed,
@@ -141,7 +142,11 @@ export function tactics(
   const bonus = !!p.bonus;
   if (bonus && !(action === 'hide' && features.cunningAction))
     return invalid('That requires an action.');
-  if (bonus ? turn.bonusUsed : turn.actionUsed)
+  const attackAction =
+    action === 'grapple' || action === 'shove' || action === 'trip'
+      ? extraAttackCost(world, state, actor, 'unarmed-strike')
+      : undefined;
+  if (bonus ? turn.bonusUsed : turn.actionUsed && !attackAction)
     return invalid(bonus ? 'Bonus Action already spent.' : 'Action already spent.');
   if (action === 'escape') {
     const hold = on('grapple');
@@ -255,6 +260,7 @@ export function tactics(
   events.push(
     activity(state, id, label, {
       cost: 'action',
+      ...(attackAction ? { attackAction } : {}),
       targetId: target.entityId,
       remove: ['hidden'],
       ...(!result.success && action !== 'shove'

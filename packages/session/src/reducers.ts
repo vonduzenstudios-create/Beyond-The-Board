@@ -795,7 +795,7 @@ export function applyEvent(state: SessionState, event: GameEvent): SessionState 
                   ...(p.cost === 'bonus'
                     ? { bonusUsed: true }
                     : p.cost === 'action'
-                      ? { actionUsed: true }
+                      ? (p.attackAction ?? { actionUsed: true })
                       : {}),
                   ...(p.effect?.kind === 'aim' ? { aimed: true } : {}),
                   ...(p.slot ? { slotUsed: true } : {}),

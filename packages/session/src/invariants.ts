@@ -1,4 +1,9 @@
-import { characterBuild, eligibleCharacterTemplates, npcTopic } from '@btb/content';
+import {
+  characterBuild,
+  characterWeaponAttacks,
+  eligibleCharacterTemplates,
+  npcTopic,
+} from '@btb/content';
 import { cellKey, isFloor } from '@btb/spatial';
 import { TERMINAL_STATUSES } from '@btb/protocol';
 import { creatureFootprint } from './knowledge';
@@ -277,16 +282,15 @@ export function checkInvariants(
       const creature = state.creatures[turn.creatureId];
       const template = creature && world.content.creatures.get(creature.templateId);
       const actionsSpent = Number(turn.actionUsed) + Number(!!turn.surged);
+      // A focus can serve as a weapon and a pack can supply one. Use the same
+      // expanded attack ids as the actual character profile.
+      const weapons = template && characterWeaponAttacks(template, world.content);
       if (
         !template ||
         !characterBuild(template, world.content)?.combatFeatures.has('extra-attack') ||
         turn.extraAttacks.length > actionsSpent ||
         turn.extraAttacks.some(
-          (id) =>
-            id !== 'unarmed-strike' &&
-            !template.character?.equipment.some(
-              (e) => e.item === id && world.content.items.get(id)?.kind === 'weapon',
-            ),
+          (id) => id !== 'unarmed-strike' && !weapons?.some((attack) => attack.weapon.id === id),
         )
       )
         problems.push(`Invalid Extra Attack allowance for ${turn.creatureId}`);

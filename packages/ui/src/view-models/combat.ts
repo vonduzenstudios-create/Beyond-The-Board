@@ -467,7 +467,7 @@ function actionOrder(
   const level = spell?.repeat ? spell.slots[0]! : cast?.[4] ? Number(cast[4]) : (spell?.level ?? 0);
   const problem = spell
     ? spellProblem(spell, turn, level)
-    : turn.actionUsed
+    : turn.actionUsed && !(strike && turn.extraAttacks)
       ? 'Action spent.'
       : undefined;
   if (problem) return wait(problem);

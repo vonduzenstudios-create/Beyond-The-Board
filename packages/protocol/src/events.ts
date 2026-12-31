@@ -555,18 +555,19 @@ export const EncounterStartedEventSchema = event(
   }),
 );
 
+/** The session assigns the cost of each part of an Attack action at declaration.
+ * Shove and grapple pay the same cost without a pending attack roll. */
+const AttackActionSchema = z.object({
+  actionUsed: z.boolean(),
+  extraAttacks: z.array(ContentIdSchema).max(2),
+});
+
 /** A roll waits for a player (Initiative, attack or damage); `rollId` is this event's seq. */
 export const CombatRollRequestedEventSchema = event(
   'CombatRollRequested',
   PendingCombatRollSchema.omit({ rollId: true }).extend({
     encounterId: ContentIdSchema,
-    /** Only the session assigns the action cost, once at declaration. */
-    attackAction: z
-      .object({
-        actionUsed: z.boolean(),
-        extraAttacks: z.array(ContentIdSchema).max(2),
-      })
-      .optional(),
+    attackAction: AttackActionSchema.optional(),
   }),
 );
 
@@ -679,6 +680,7 @@ export const CombatActionTakenEventSchema = event(
     targetId: ContentIdSchema.optional(),
     label: z.string(),
     cost: z.enum(['action', 'bonus', 'reaction', 'free']),
+    attackAction: AttackActionSchema.optional(),
     effects: z.array(CombatEffectSchema).optional(),
     remove: z.array(CombatEffectSchema.shape.kind).optional(),
     breakConcentration: z.boolean().optional(),

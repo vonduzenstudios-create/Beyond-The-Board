@@ -163,6 +163,69 @@ export function CombatPanel({
         },
       });
   };
+  const unarmedOptions = turn && (!turn.actionUsed || !!turn.extraAttacks) && (
+    <>
+      <small>
+        Unarmed strikes require a clear path within 5 ft. Knockouts use the melee weapon’s reach.
+        Grapple needs a free hand.
+      </small>
+      {combat.rows.value.map(
+        (r, i) =>
+          r.side === 'foes' &&
+          r.status === 'fighting' && (
+            <fieldset key={r.creatureId} class="play__chips">
+              <legend>
+                {r.name} · {i + 1} {r.feet !== undefined ? ' · ' + r.feet + ' ft' : ''}
+                {turn.blockedAdjacentTargets?.includes(r.creatureId) && ' · Unarmed blocked'}
+              </legend>
+              <button
+                type="button"
+                class="chip"
+                disabled={outOfTouch(r)}
+                onClick={() => combat.attack(r.creatureId, 'unarmed-strike')}
+              >
+                Punch
+              </button>
+              <button
+                type="button"
+                class="chip"
+                disabled={outOfTouch(r)}
+                onClick={() => tactic('shove', false, r.creatureId)}
+              >
+                Shove
+              </button>
+              <button
+                type="button"
+                class="chip"
+                disabled={outOfTouch(r)}
+                onClick={() => tactic('trip', false, r.creatureId)}
+              >
+                Trip
+              </button>
+              <button
+                type="button"
+                class="chip"
+                disabled={outOfTouch(r)}
+                onClick={() => tactic('grapple', false, r.creatureId)}
+              >
+                Grapple
+              </button>
+              {weapon?.type === 'melee' && (
+                <button
+                  type="button"
+                  class="chip"
+                  disabled={!!reachHint(weapon, r.feet, r.creatureId)}
+                  title={reachHint(weapon, r.feet, r.creatureId)}
+                  onClick={() => combat.attack(r.creatureId, weapon.attackId, true)}
+                >
+                  Knock out · {weapon.name}
+                </button>
+              )}
+            </fieldset>
+          ),
+      )}
+    </>
+  );
   return (
     <>
       <section class="combat combat--active" aria-labelledby="combat-title">
@@ -396,6 +459,12 @@ export function CombatPanel({
                   End Concentration
                 </button>
               )}
+              {turn.actionUsed && !!turn.extraAttacks && (
+                <details class="combat__extras">
+                  <summary>More attacks</summary>
+                  {unarmedOptions}
+                </details>
+              )}
               {!turn.actionUsed && (
                 <>
                   <button
@@ -456,67 +525,7 @@ export function CombatPanel({
                         </button>
                       )}
                     </div>
-                    <small>
-                      Unarmed strikes require a clear path within 5 ft. Knockouts use the melee
-                      weapon’s reach. Grapple needs a free hand.
-                    </small>
-                    {combat.rows.value.map(
-                      (r, i) =>
-                        r.side === 'foes' &&
-                        r.status === 'fighting' && (
-                          <fieldset key={r.creatureId} class="play__chips">
-                            <legend>
-                              {r.name} · {i + 1}{' '}
-                              {r.feet !== undefined ? ' · ' + r.feet + ' ft' : ''}
-                              {turn.blockedAdjacentTargets?.includes(r.creatureId) &&
-                                ' · Unarmed blocked'}
-                            </legend>
-                            <button
-                              type="button"
-                              class="chip"
-                              disabled={outOfTouch(r)}
-                              onClick={() => combat.attack(r.creatureId, 'unarmed-strike')}
-                            >
-                              Punch
-                            </button>
-                            <button
-                              type="button"
-                              class="chip"
-                              disabled={outOfTouch(r)}
-                              onClick={() => tactic('shove', false, r.creatureId)}
-                            >
-                              Shove
-                            </button>
-                            <button
-                              type="button"
-                              class="chip"
-                              disabled={outOfTouch(r)}
-                              onClick={() => tactic('trip', false, r.creatureId)}
-                            >
-                              Trip
-                            </button>
-                            <button
-                              type="button"
-                              class="chip"
-                              disabled={outOfTouch(r)}
-                              onClick={() => tactic('grapple', false, r.creatureId)}
-                            >
-                              Grapple
-                            </button>
-                            {weapon?.type === 'melee' && (
-                              <button
-                                type="button"
-                                class="chip"
-                                disabled={!!reachHint(weapon, r.feet, r.creatureId)}
-                                title={reachHint(weapon, r.feet, r.creatureId)}
-                                onClick={() => combat.attack(r.creatureId, weapon.attackId, true)}
-                              >
-                                Knock out · {weapon.name}
-                              </button>
-                            )}
-                          </fieldset>
-                        ),
-                    )}
+                    {unarmedOptions}
                   </details>
                   {turn.hasAttackAlly && (
                     <details>

@@ -304,8 +304,12 @@ A Light attack, a reaction or a spell does not grant another attack.
 The session tracks the opening weapon for each unfinished Attack action. Loading
 allows one shot per action with the same weapon. Identical copies share one attack
 option, so this check uses the catalog id. When both a full attack and a Light
-attack qualify, the controls offer the full attack first. Extra Attack for grapple
-and shove options and higher-level features remain separate.
+attack qualify, the controls offer the full attack first. Higher-level features remain separate.
+
+The Unarmed Strike choices on p. 190 also count (#288). Grapple, shove away or
+knock prone can open or finish the Attack action. A successful defense still
+uses the strike. A rejected target does not. Help, Hide and escaping a grapple
+remain full actions unless another feature explicitly changes their cost.
 
 ## Class features (C3d, ADR 0031)
 
