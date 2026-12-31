@@ -172,6 +172,32 @@ describe('feature statuses that matter at the table', () => {
     expect(status('demo-wizard', 'Scholar')?.label).toBe('In play');
   });
 
+  it('distinguishes working masteries from trained properties awaiting automation', () => {
+    for (const id of ['demo-fighter', 'demo-fighter-3', 'demo-rogue', 'demo-rogue-3']) {
+      const choices = sheetOf(id).details!.features.filter((f) => f.name === 'Weapon Mastery');
+      expect(choices.length).toBeGreaterThan(0);
+      expect(
+        choices.every((f) => f.automation.label === 'In play' && !f.automation.needs.length),
+      ).toBe(true);
+    }
+    const attacks = sheetOf('demo-fighter').details!.attacks;
+    expect(attacks.find((a) => a.name === 'Flail')?.masteryNote).toContain('Disadvantage');
+    expect(attacks.find((a) => a.name === 'Greatsword')?.masteryNote).toContain('does not resolve');
+    expect(
+      sheetOf('demo-rogue').details!.attacks.find((a) => a.mastery === 'Vex')?.masteryNote,
+    ).toContain('Advantage');
+    expect(sheetOf('demo-cleric').details!.attacks.every((a) => !a.masteryNote)).toBe(true);
+  });
+
+  it('labels supported casting and recovery features without enabling unrelated options', () => {
+    for (const id of ['demo-wizard', 'demo-cleric', 'demo-wizard-3', 'demo-cleric-3'])
+      expect(status(id, 'Spellcasting')?.label).toBe('In play');
+    expect(status('demo-wizard', 'Potent Cantrip')?.status).toBe('applied');
+    expect(status('demo-cleric', 'Disciple of Life')?.status).toBe('applied');
+    expect(status('demo-wizard', 'Ritual Adept')?.status).toBe('unavailable');
+    expect(status('demo-cleric', 'Preserve Life')?.status).toBe('unavailable');
+  });
+
   it('shows the Life Domain spells as always prepared and the Wizard’s spellbook', () => {
     const cleric = sheetOf('demo-cleric').details!.spellcasting.find((s) => s.label === 'Cleric')!;
     expect(

@@ -26,9 +26,10 @@ export function campFor(world: SessionWorld, actor: CreatureRecord): Camp | unde
     },
     ...(actor.resting ? { pending: actor.resting } : {}),
   };
-  const caster = characterBuild(template, world.content)?.spellcasting.find(
-    (s) => s.slots.length && (s.key === 'cleric' || s.key === 'wizard'),
-  );
+  const build = characterBuild(template, world.content);
+  const caster = build?.spellFeatures.has('spellcasting')
+    ? build.spellcasting.find((s) => s.slots.length && (s.key === 'cleric' || s.key === 'wizard'))
+    : undefined;
   if (caster) {
     const fixed = new Set(caster.prepared.filter((s) => s.alwaysPrepared).map((s) => s.spell.id));
     const ids =

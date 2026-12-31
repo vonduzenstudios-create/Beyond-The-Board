@@ -79,11 +79,8 @@
     },
     {
       "name": "Weapon Mastery",
-      "summary": "Use the mastery properties of three kinds of Simple or Martial weapons; change one after a Long Rest.",
-      "automation": {
-        "status": "unavailable",
-        "needs": ["attacks"]
-      },
+      "summary": "Three trained weapons. Nick, Sap and Vex work in combat on matching weapons. Changing choices after a Long Rest is pending.",
+      "automation": { "status": "applied" },
       "uses": ["weapon-mastery"],
       "level": 1
     },
@@ -123,11 +120,8 @@
     },
     {
       "name": "Weapon Mastery",
-      "summary": "Use the mastery properties of one more kind of weapon (four in all).",
-      "automation": {
-        "status": "unavailable",
-        "needs": ["attacks"]
-      },
+      "summary": "A fourth weapon gains mastery. See Attacks for the properties in play.",
+      "automation": { "status": "applied" },
       "uses": ["weapon-mastery-4"],
       "level": 4
     },

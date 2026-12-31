@@ -52,11 +52,9 @@
     },
     {
       "name": "Potent Cantrip",
-      "summary": "A cantrip that misses or is saved against still deals half its damage, without other effects.",
-      "automation": {
-        "status": "unavailable",
-        "needs": ["spellcasting", "attacks", "damage", "saving-throws"]
-      },
+      "summary": "When a supported damaging cantrip misses or its target saves, the target takes half damage and avoids the other effects.",
+      "automation": { "status": "applied" },
+      "grants": [{ "kind": "spell-feature", "feature": "potent-cantrip" }],
       "level": 3
     }
   ]

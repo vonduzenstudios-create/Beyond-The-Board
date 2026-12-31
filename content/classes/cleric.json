@@ -52,11 +52,9 @@
     },
     {
       "name": "Spellcasting",
-      "summary": "Cleric cantrips (3, 4 from level 4), prepared spells and spell slots; Wisdom; Holy Symbol as focus.",
-      "automation": {
-        "status": "unavailable",
-        "needs": ["spellcasting", "rests"]
-      },
+      "summary": "Use Wisdom for Cleric spells. Spellbook lists supported casts and slot costs. Review prepared spells when you finish a Long Rest.",
+      "automation": { "status": "applied" },
+      "grants": [{ "kind": "spell-feature", "feature": "spellcasting" }],
       "level": 1
     },
     {

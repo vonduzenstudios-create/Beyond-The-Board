@@ -42,6 +42,7 @@ import {
   type Provenance,
   type RollModifier,
   type Skill,
+  type WeaponMastery,
   type WeaponProficiency,
 } from '@btb/rules';
 
@@ -52,8 +53,7 @@ import {
  * total with its labelled parts, every feature with its automation status. Nothing is computed
  * here that the derivations (`content/src/creature.ts`, `content/src/build.ts`, `packages/rules`)
  * do not already compute; this only arranges their results for display. Plain data, so a later VR
- * panel can read the same model. Current Hit Points, spent slots and spent uses are not tracked
- * yet: every number here is a maximum or a definition.
+ * panel can read the same model. The live tracker supplies current HP and remaining uses.
  */
 export interface CharacterSheet {
   readonly entityId: string;
@@ -154,7 +154,7 @@ export interface CharacterDetails {
   readonly expertise: readonly string[];
   readonly passivePerception: SheetTotal;
   readonly initiative: SheetTotal;
-  /** The Hit Point maximum (fixed Hit Points); current Hit Points are not tracked yet. */
+  /** The Hit Point maximum before temporary effects. */
   readonly hitPointMaximum: SheetTotal;
   /** "5d10". */
   readonly hitPointDice: string;
@@ -179,6 +179,7 @@ export interface CharacterDetails {
     readonly versatile?: string;
     /** The weapon's mastery property, when the character has chosen it. */
     readonly mastery?: string;
+    readonly masteryNote?: string;
     readonly proficient: boolean;
     /** Advantage or Disadvantage that always applies, such as a Heavy weapon below Strength 13. */
     readonly edges: readonly string[];
@@ -331,6 +332,20 @@ function automation(value: Automation): SheetAutomation {
     label: AUTOMATION_LABELS[value.status],
     needs: value.status === 'unavailable' ? value.needs.map((need) => need.replace(/-/g, ' ')) : [],
   };
+}
+
+/** Describe only the properties resolved by the session. SRD 5.2.1 p. 90. */
+function masteryNote(property: WeaponMastery): string {
+  switch (property) {
+    case 'nick':
+      return 'The extra Light attack uses your Attack action and leaves your Bonus Action free.';
+    case 'sap':
+      return 'A hit gives the target Disadvantage on its next attack before your next turn.';
+    case 'vex':
+      return 'Deal damage on a hit to gain Advantage on your next attack against that target through the end of your next turn.';
+    default:
+      return 'Trained. The game does not resolve this property yet.';
+  }
 }
 
 function characterDetails(
@@ -495,7 +510,9 @@ function characterDetails(
               versatile: `${diceText(attack.damage.versatileDice)}${modifierText(modifier)} two-handed`,
             }
           : {}),
-        ...(masteries.has(attack.weapon.id) ? { mastery: capitalize(attack.mastery) } : {}),
+        ...(masteries.has(attack.weapon.id)
+          ? { mastery: capitalize(attack.mastery), masteryNote: masteryNote(attack.mastery) }
+          : {}),
         proficient: attack.proficient,
         edges: attack.edges.map((edge) => `${capitalize(edge.effect)} (${edge.label})`),
       };

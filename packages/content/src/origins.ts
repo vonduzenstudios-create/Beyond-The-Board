@@ -86,6 +86,10 @@ export const GrantSchema = z.discriminatedUnion('kind', [
       'second-wind',
     ]),
   }),
+  z.strictObject({
+    kind: z.literal('spell-feature'),
+    feature: z.enum(['spellcasting', 'disciple-of-life', 'potent-cantrip']),
+  }),
   /** A bonus to Initiative (Alert, C3a). */
   z.strictObject({
     kind: z.literal('initiative-bonus'),
@@ -174,7 +178,11 @@ export const GrantSchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('extra-cantrips'), count: z.number().int().min(1).max(5) }),
 ]);
 /** Grants that add to a class's Spellcasting feature, so only class and subclass features give them. */
-export const CLASS_SPELL_GRANTS = new Set<Grant['kind']>(['always-prepared', 'extra-cantrips']);
+export const CLASS_SPELL_GRANTS = new Set<Grant['kind']>([
+  'always-prepared',
+  'extra-cantrips',
+  'spell-feature',
+]);
 export type Grant = z.infer<typeof GrantSchema>;
 
 /** Kebab-case id of a choice point within its definition. */

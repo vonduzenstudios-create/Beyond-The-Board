@@ -144,8 +144,9 @@ export interface CharacterBuild {
     readonly armor: 'light' | 'medium' | 'heavy' | 'shield';
     readonly source: GrantSource;
   }[];
-  /** Weapon definition ids whose mastery properties the character can use (C3d), by answer key. */
   readonly combatFeatures: ReadonlySet<Extract<Grant, { kind: 'combat-feature' }>['feature']>;
+  readonly spellFeatures: ReadonlySet<Extract<Grant, { kind: 'spell-feature' }>['feature']>;
+  /** Weapon definition ids whose mastery properties the character can use (C3d), by answer key. */
   readonly weaponMasteries: ReadonlyMap<string, GrantSource>;
   /**
    * The class features and subclass features that apply at the character's level, in level order,
@@ -247,6 +248,7 @@ class Builder {
   readonly chosen = new Map<string, unknown>();
   readonly expertise = new Map<Skill, GrantSource>();
   readonly combatFeatures = new Set<Extract<Grant, { kind: 'combat-feature' }>['feature']>();
+  readonly spellFeatures = new Set<Extract<Grant, { kind: 'spell-feature' }>['feature']>();
   readonly weaponMasteries = new Map<string, GrantSource>();
   readonly features: CharacterBuild['features'][number][] = [];
   readonly coverage: string[] = [];
@@ -772,6 +774,9 @@ class Builder {
 
   applyGrant(grant: Grant, label: string, provenance: Provenance): void {
     switch (grant.kind) {
+      case 'spell-feature':
+        this.spellFeatures.add(grant.feature);
+        return;
       case 'combat-feature':
         this.combatFeatures.add(grant.feature);
         return;
@@ -1127,6 +1132,7 @@ export function characterBuild(
     weaponProficiencies: builder.weaponProficiencies,
     armorTraining: builder.armorTraining,
     combatFeatures: builder.combatFeatures,
+    spellFeatures: builder.spellFeatures,
     weaponMasteries: builder.weaponMasteries,
     features: builder.features,
     resources: builder.resources,

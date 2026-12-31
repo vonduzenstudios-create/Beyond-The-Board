@@ -44,7 +44,6 @@ export function combatLoadout(world: SessionWorld, actor: CreatureRecord) {
   const template = equippedTemplate(world, actor);
   const build = preparedBuild(world, actor);
   const spells: Prepared[] = [];
-  const feature = (name: string) => !!build?.features.some((f) => f.feature.name === name);
   if (
     build?.spellcasting.length &&
     template.character &&
@@ -67,8 +66,8 @@ export function combatLoadout(world: SessionWorld, actor: CreatureRecord) {
           !actor.spentInitiate?.includes(source.key);
         spells.push({
           numbers: source.numbers,
-          life: feature('Disciple of Life'),
-          potent: !level && feature('Potent Cantrip'),
+          life: build.spellFeatures.has('disciple-of-life'),
+          potent: !level && build.spellFeatures.has('potent-cantrip'),
           characterLevel: total,
           option: {
             id,

@@ -77,6 +77,18 @@ async function exercise(browser, base) {
     .filter({ hasText: 'Character sheet' })
     .first();
   await summary.click();
+  const features = page
+    .locator('.play__drawer .sheet__section')
+    .filter({ has: page.getByText('Features and traits', { exact: true }) })
+    .first();
+  await features.locator('summary').click();
+  const active = features
+    .locator('li')
+    .filter({ has: page.getByText(/^(Weapon Mastery|Spellcasting)$/) })
+    .first();
+  await active.waitFor({ state: 'visible' });
+  assert.equal((await active.locator('.sheet__status').innerText()).trim(), 'In play');
+  await features.locator('summary').click();
   const tracker = page.locator('.play__drawer .tracker').first();
   const hp = tracker.locator('.tracker__value').first();
   const original = (await hp.innerText()).trim();
@@ -111,7 +123,7 @@ async function exercise(browser, base) {
     'Desktop controls verified',
     pages ? 'Pages' : 'candidate',
     expected,
-    '5 temporary HP, 7 damage, 2 healed, first person and back',
+    '5 temporary HP, 7 damage, 2 healed, first person and back, active class feature',
   );
 }
 

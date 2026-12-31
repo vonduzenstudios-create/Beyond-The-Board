@@ -44,11 +44,9 @@
     },
     {
       "name": "Spellcasting",
-      "summary": "Wizard cantrips (3, 4 from level 4), a spellbook of level 1+ spells, prepared spells and slots; Intelligence; Arcane Focus or spellbook.",
-      "automation": {
-        "status": "unavailable",
-        "needs": ["spellcasting", "rests"]
-      },
+      "summary": "Use Intelligence for Wizard spells. Spellbook lists supported casts and slot costs. Prepare from your book when you finish a Long Rest.",
+      "automation": { "status": "applied" },
+      "grants": [{ "kind": "spell-feature", "feature": "spellcasting" }],
       "level": 1
     },
     {

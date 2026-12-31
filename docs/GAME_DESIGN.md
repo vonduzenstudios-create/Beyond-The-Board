@@ -50,7 +50,8 @@ change history, and its reach is limited to the entries retained in the current 
 The read-only CI job uses [one Playwright page](../apps/client/e2e/hosted-desktop.e2e.mjs)
 on a GitHub-hosted runner. Pull requests exercise the candidate build. After a
 merge to main, CI waits for the [official playtest](https://vonduzenstudios-create.github.io/Beyond-The-Board/)
-to serve the matching entry script. It opens the character sheet, sets five temporary
+to serve the matching entry script. It opens the character sheet, checks the
+active class feature label, sets five temporary
 HP, takes seven damage and heals the two HP lost. It then switches to first person
 and back, checking the walking controls and sight. The browser uses a fresh context
 with no connection to a game server. This checks software behavior only.
