@@ -7,6 +7,7 @@ export interface SpellRule {
     | 'party'
     | 'teleport'
     | 'cube'
+    | 'cone'
     | 'shield'
     | 'condition'
     | 'command'
@@ -111,6 +112,15 @@ export function combatSpellRule(
       });
     case 'misty-step':
       return effect(30, 'Teleport to a visible empty space', { kind: 'teleport', bonus: true });
+    case 'burning-hands':
+      return {
+        kind: 'cone',
+        mode: 'area',
+        type: 'fire',
+        rangeFeet: 15,
+        dice: { count: level + 2, die: 6 },
+        summary: '15 ft cone · ' + (level + 2) + 'd6 fire · Dex save for half',
+      };
     case 'thunderwave':
       return {
         kind: 'cube',

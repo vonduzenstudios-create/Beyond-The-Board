@@ -203,8 +203,18 @@ avoids cover. Prefer normal range whenever available so a long shot cannot
 supply a clear line to a normal attack. A blocked or out-of-range line never
 counts. The preview uses the party map and the server resolves the current
 shot against the actual map. No intervening creature identifiers travel with
-the hint. This increment covers ranged attack rolls. Fixed terrain heights,
-melee reach, three-quarters cover and bonuses to Dexterity saves remain separate.
+the hint. Fixed terrain heights, melee reach and three-quarters cover remain separate.
+
+### Burning Hands and Dexterity saves (#372)
+
+The [SRD pp. 114 and 179](https://media.dndbeyond.com/compendium-images/srd/5.2/SRD_CC_v5.2.1.pdf#page=114)
+give the cone its width and Half Cover a +2 Dexterity save bonus. The four
+cardinal previews include square centers on the boundary. At distances of
+one, two and three squares this covers one, three and three squares before
+walls. The caster's square is outside the cone. Check each visible target
+once and use its clearest affected square. Lock cover before the shared roll
+so a creature going down during damage does not change another save.
+Sacred Flame ignores Half Cover (p. 159).
 
 ## Consequences
 

@@ -36,6 +36,7 @@ export const CombatSpellSchema = z.object({
       'party',
       'teleport',
       'cube',
+      'cone',
       'shield',
       'condition',
       'command',
@@ -60,6 +61,7 @@ export const CombatSpellSchema = z.object({
     .array(
       z.object({
         direction: z.string(),
+        halfCoverTargets: z.array(ContentIdSchema).optional(),
         targets: z.array(ContentIdSchema),
         cells: z
           .array(z.object({ col: z.number().int(), row: z.number().int() }))
@@ -181,6 +183,8 @@ export const PendingCombatRollSchema = z.object({
       source: z.string(),
       level: z.number().int(),
       rays: z.number().int(),
+      /** Locked at cast time, before resolving any of the simultaneous saves. */
+      halfCoverTargets: z.array(ContentIdSchema).optional(),
       targets: z.array(ContentIdSchema).optional(),
       potent: z.boolean().optional(),
       half: z.boolean().optional(),

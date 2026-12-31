@@ -11,6 +11,7 @@ import {
   reachHint,
   weaponBlocked,
   coverText,
+  DEX_COVER_TEXT,
   masteryHint,
   castCommand,
   spellProblem,
@@ -578,7 +579,13 @@ function SpellRow({
                 combat.previewArea(spell, area?.direction === a.direction ? undefined : a.direction)
               }
             >
-              {a.direction} · {a.targets.map(name).join(', ') || 'Empty'}
+              {a.direction} ·{' '}
+              {a.targets
+                .map(
+                  (id) =>
+                    name(id) + (a.halfCoverTargets?.includes(id) ? ' · ' + DEX_COVER_TEXT : ''),
+                )
+                .join(', ') || 'Empty'}
             </button>
           ))}
           {spell.areas &&

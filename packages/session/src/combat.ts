@@ -698,6 +698,34 @@ export function clearLine(
   return true;
 }
 
+/** SRD 5.2.1 p. 179. No invisible, hidden or prone creature can change a projected cover hint. */
+export function coverBlockers(world: SessionWorld, state: SessionState, attacker: CreatureRecord) {
+  const key = (cell: GridCell) => cell.col + ',' + cell.row;
+  const occupied = new Map<string, string>();
+  for (const entry of state.encounter?.combatants ?? []) {
+    const id = entry.creatureId;
+    const other = state.creatures[id];
+    if (
+      !other ||
+      id === attacker.entityId ||
+      other.locationId !== attacker.locationId ||
+      entry.fled ||
+      involvesUnseenFoe(world, state, id) ||
+      effectOn(state, id, 'hidden') ||
+      effectOn(state, id, 'prone') ||
+      !isConscious(world, other)
+    )
+      continue;
+    for (const cell of cellsOf(world, other)) occupied.set(key(cell), id);
+  }
+
+  if (!occupied.size) return null;
+  return (cell: GridCell, targetId: string) => {
+    const id = occupied.get(key(cell));
+    return !!id && id !== targetId;
+  };
+}
+
 /** Build once per attacking creature and snapshot. Use the party-visible,
  * upright combatants only so a concealed bystander cannot change a hint.
  * The board convention is a center line through an occupied cell (ADR 0035).
@@ -708,34 +736,14 @@ export function rangedCover(
   attacker: CreatureRecord,
   map: GridMap,
 ) {
-  let cached: Map<string, string> | undefined;
-  const key = (cell: GridCell) => cell.col + ',' + cell.row;
   const from = cellsOf(world, attacker);
-  function collect() {
-    const occupied = new Map<string, string>();
-    for (const entry of state.encounter?.combatants ?? []) {
-      const id = entry.creatureId;
-      const other = state.creatures[id];
-      if (
-        !other ||
-        id === attacker.entityId ||
-        other.locationId !== attacker.locationId ||
-        entry.fled ||
-        involvesUnseenFoe(world, state, id) ||
-        effectOn(state, id, 'hidden') ||
-        effectOn(state, id, 'prone') ||
-        !isConscious(world, other)
-      )
-        continue;
-      for (const cell of cellsOf(world, other)) occupied.set(key(cell), id);
-    }
-    return occupied;
-  }
+  let blocks: ReturnType<typeof coverBlockers> | undefined;
   return (target: CreatureRecord, attack: CombatAttack): boolean => {
     if (attack.type !== 'ranged' || !attack.range || attacker.locationId !== target.locationId)
       return false;
-    const occupied = (cached ??= collect());
-    if (!occupied.size) return false;
+    if (blocks === undefined) blocks = coverBlockers(world, state, attacker);
+    const obstructed = blocks;
+    if (!obstructed) return false;
     let normalCovered = false,
       longCovered = false,
       longClear = false;
@@ -746,8 +754,7 @@ export function rangedCover(
         let blocked = false;
         if (
           !clearLine(map, start, end, undefined, (cell) => {
-            const id = occupied.get(key(cell));
-            if (id && id !== target.entityId) blocked = true;
+            if (obstructed(cell, target.entityId)) blocked = true;
           })
         )
           continue;
@@ -1340,7 +1347,11 @@ export function resolveCombatRoll(
       const attack = roll.spell
         ? pendingSpellAttack(world, actor, roll)
         : committedAttack(world, actor, roll.attackId!)!;
-      if (roll.spell?.targets && roll.attackId === 'thunderwave') {
+      if (
+        roll.spell?.targets &&
+        (roll.attackId === 'thunderwave' || roll.attackId === 'burning-hands')
+      ) {
+        const fire = roll.attackId === 'burning-hands';
         const prepared = combatLoadout(world, actor).spells.find(
           (s) => s.option.id === roll.attackId && s.option.source === roll.spell!.source,
         )!;
@@ -1350,12 +1361,25 @@ export function resolveCombatRoll(
         // Resolve farthest first so a row of creatures can be pushed together.
         for (const id of [...roll.spell.targets].sort((a, b) => distance(b) - distance(a))) {
           const target = now.creatures[id]!;
-          const check = save(world, now, target, 'constitution', dc, events);
+          const covered = fire && !!roll.spell.halfCoverTargets?.includes(id);
+          const check = save(
+            world,
+            now,
+            target,
+            fire ? 'dexterity' : 'constitution',
+            dc,
+            events,
+            covered,
+          );
           events.push(
             activity(
               now,
               id,
-              'makes a Constitution save · ' +
+              (fire ? 'makes a Dexterity save' : 'makes a Constitution save') +
+                (covered && typeof check.total === 'number'
+                  ? ' · Half Cover (+' + HALF_COVER_BONUS + ')'
+                  : '') +
+                ' · ' +
                 check.total +
                 ' vs DC ' +
                 dc +
@@ -1374,7 +1398,8 @@ export function resolveCombatRoll(
               false,
             ),
           );
-          if (!check.success) events.push(...forcedMove(world, after([]), actor, target, 2));
+          if (!fire && !check.success)
+            events.push(...forcedMove(world, after([]), actor, target, 2));
         }
         // Check final positions only. A wave can move both ends together.
         events.push(...separatedHolds(world, after([])));
