@@ -4,6 +4,8 @@ import {
   combatPathCost,
   combatStepCost,
   findPath,
+  findPathToAny,
+  cellKey,
   gridMapFromView,
   MapDefinitionSchema,
   MapViewSchema,
@@ -13,6 +15,25 @@ import {
 } from '../src';
 
 const cell = (col: number, row = 0): GridCell => ({ col, row });
+
+it('chooses a legal firing square by total cost and honors stopping and budget constraints', () => {
+  const start = cell(0, 1);
+  const inRange = (c: GridCell) => c.col === 2;
+  const settings = { combatCostFactor: 1, maxCostFeet: 10 };
+  const route = findPathToAny(map, start, inRange, settings)!;
+  expect(route.costFeet).toBe(10);
+  expect(route.cells.at(-1)?.col).toBe(2);
+  expect(route.cells.at(-1)?.row).not.toBe(1);
+  expect(findPathToAny(map, start, inRange, { ...settings, maxCostFeet: 5 })).toBeNull();
+  expect(
+    findPathToAny(map, start, inRange, {
+      ...settings,
+      noStopping: new Set([cellKey(cell(2, 0)), cellKey(cell(2, 2))]),
+    }),
+  ).toBeNull();
+  expect(findPathToAny(map, start, () => true, settings)).toEqual({ cells: [], costFeet: 0 });
+  expect(findPathToAny(map, start, () => false, settings)).toBeNull();
+});
 const floor = { layout: ['AAAAA', 'AAAAA', 'AAAAA'], regions: { A: { id: 'road', name: 'Road' } } };
 const map = buildGridMap(
   MapDefinitionSchema.parse({

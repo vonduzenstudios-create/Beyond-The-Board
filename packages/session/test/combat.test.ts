@@ -18,7 +18,7 @@ import { guidedCheck, save } from '../src/combat-tools';
 import { combatAction } from '../src/handlers/combat';
 import { companionFor } from '../src/handlers/familiar';
 import { playerIssuer } from '../src';
-import { attackEdges, findAttack, continueCombat } from '../src/combat';
+import { attackEdges, findAttack, continueCombat, reachProblem } from '../src/combat';
 import chainMail from '../../../content/items/chain-mail.json';
 import club from '../../../content/items/club.json';
 import longsword from '../../../content/items/longsword.json';
@@ -1691,6 +1691,113 @@ describe('automated approach (review round 1)', () => {
       state: [],
     });
   }
+
+  const dart = {
+    id: 'dart',
+    name: 'Dart',
+    type: 'ranged',
+    bonus: 3,
+    range: { normal: 20, long: 40 },
+    damage: { average: 1, type: 'piercing' },
+  };
+  const jab = {
+    id: 'jab',
+    name: 'Jab',
+    type: 'melee',
+    bonus: 4,
+    damage: { average: 1, type: 'piercing' },
+  };
+  function armedRat(speedFeet: number, attacks: Record<string, unknown>[]) {
+    return { ...RAT, speedFeet, combat: { armorClass: 12, hitPoints: 7, initiative: 2, attacks } };
+  }
+
+  function firstAttack(options: {
+    speedFeet: number;
+    attacks: Record<string, unknown>[];
+    adjacent?: boolean;
+  }) {
+    const adventure = arena();
+    if (options.adjacent) (adventure.placements as { cell: number[] }[])[2]!.cell = [2, 1];
+    const t = table(1, content({ adventure, rat: armedRat(options.speedFeet, options.attacks) }));
+    startFight(t);
+    const before = t.state;
+    t.ok(
+      t.player('host', {
+        type: 'EndTurn',
+        payload: { characterId: 'hero-1', turnId: before.encounter!.turn!.turnId },
+      }),
+    );
+    const events = t.session
+      .getEventLog()
+      .map((r) => r.event)
+      .filter((e) => e.seq > before.lastSeq);
+    const attack = events.find(
+      (e) => e.type === 'AttackRolled' && e.payload.attackerId === 'rat-1',
+    );
+    const move = events.find((e) => e.type === 'CreatureMoved' && e.payload.entityId === 'rat-1');
+    return {
+      attack: attack?.type === 'AttackRolled' ? attack.payload : undefined,
+      move: move?.type === 'CreatureMoved' ? move.payload : undefined,
+    };
+  }
+
+  it('takes a clear shot now and breaks equal-distance ties by target id', () => {
+    const result = firstAttack({ speedFeet: 5, attacks: [jab, dart] });
+    expect(result.move).toBeUndefined();
+    expect(result.attack).toMatchObject({ attackId: 'dart', targetId: 'hero-1', edge: 'none' });
+  });
+
+  it('prefers adjacent melee even with a ranged attack listed first', () => {
+    const result = firstAttack({ speedFeet: 10, attacks: [dart, jab], adjacent: true });
+    expect(result.move).toBeUndefined();
+    expect(result.attack).toMatchObject({ attackId: 'jab', edge: 'none' });
+  });
+
+  it('uses a long shot when a better attack is out of reach and closes when affordable', () => {
+    const short = { ...dart, range: { normal: 5, long: 20 } };
+    const shot = firstAttack({ speedFeet: 5, attacks: [jab, short] });
+    expect(shot.move).toBeUndefined();
+    expect(shot.attack).toMatchObject({ attackId: 'dart', edge: 'disadvantage' });
+    const close = firstAttack({ speedFeet: 10, attacks: [jab, short] });
+    expect(close.move?.distanceFeet).toBe(10);
+    expect(close.attack).toMatchObject({ attackId: 'jab', edge: 'none' });
+  });
+
+  it.each([dart, { ...jab, reachFeet: 10 }])(
+    'respects walls with $name before and after movement',
+    (weapon) => {
+      function act(speedFeet: number) {
+        const t = new Table({
+          seed: 1,
+          content: content({ adventure: wallArena(), rat: armedRat(speedFeet, [weapon]) }),
+          players: [
+            { playerId: 'host', displayName: 'Host', isHost: true, characterIds: ['hero-1'] },
+          ],
+        });
+        const rat = t.state.creatures['rat-1']!,
+          hero = t.state.creatures['hero-1']!;
+        const option = findAttack(t.session.world, rat, weapon.id)!;
+        expect(reachProblem(t.session.world, t.state, rat, hero, option)).toContain('wall');
+        t.ok(t.player('host', { type: 'StartEncounter', payload: { characterId: 'hero-1' } }));
+        rollPending(t, d20(1));
+        return t.session.getEventLog().map((r) => r.event);
+      }
+      const blocked = act(5);
+      expect(blocked.some((e) => e.type === 'AttackRolled')).toBe(false);
+      expect(blocked.find((e) => e.type === 'CreatureMoved')?.payload).toMatchObject({
+        distanceFeet: 5,
+      });
+      const around = act(20);
+      const move = around.find((e) => e.type === 'CreatureMoved');
+      const attack = around.find((e) => e.type === 'AttackRolled');
+      expect(move?.type === 'CreatureMoved' && move.payload.path.at(-1)).toEqual({
+        col: 2,
+        row: 3,
+      });
+      expect(attack?.payload).toMatchObject({ attackId: weapon.id, targetId: 'hero-1' });
+      expect(move!.seq).toBeLessThan(attack!.seq);
+    },
+  );
 
   it('walks around a wall to a legal spot and bites, instead of standing still', () => {
     const t = new Table({
