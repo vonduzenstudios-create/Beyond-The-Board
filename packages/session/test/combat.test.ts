@@ -1,7 +1,13 @@
 import { loadContent, characterLoad, type ContentBundle } from '@btb/content';
 import { equippedTemplate, gearOf } from '../src/gear';
 import { ammunitionFor, recoverable } from '../src/ammunition';
-import { classFiles, creatureData, originFiles, rawContent } from '@btb/content/testing';
+import {
+  barbarianData,
+  classFiles,
+  creatureData,
+  originFiles,
+  rawContent,
+} from '@btb/content/testing';
 import { CommandSchema, PlayerViewSchema, type RollInput } from '@btb/protocol';
 import { describe, expect, it } from 'vitest';
 import { initiativeRequest, ROLL_EDGE_LABEL_MAX } from '@btb/rules';
@@ -21,7 +27,7 @@ import {
 import type { CommandOf, ExtendedChoice } from '@btb/protocol';
 import incense from '../../../content/items/incense.json';
 import holyWater from '../../../content/items/holy-water.json';
-import { guidedCheck, save } from '../src/combat-tools';
+import { guidedCheck, save, savingThrowRequest } from '../src/combat-tools';
 import { waveAreas } from '../src/combat-choices';
 import { combatAction } from '../src/handlers/combat';
 import { companionFor } from '../src/handlers/familiar';
@@ -1460,6 +1466,110 @@ describe('Initiative contributions (#278)', () => {
     const ordinary = t.state.encounter!.roll!.request;
     expect(ordinary.edges ?? []).toHaveLength(0);
     expect(ordinary.terms).toEqual([{ count: 1, sides: 20 }]);
+  });
+});
+
+describe('Physical saving throws (#287)', () => {
+  const id = 'hero-1';
+  function barbarian(level: number, equipped = false) {
+    const hero = barbarianData(level, [{ item: 'chain-mail', equipped }], {
+      'barbarian.weapon-mastery': ['dagger', 'shortbow'],
+    });
+    return table(1, content({ creatures: [hero] }));
+  }
+  function request(
+    t: Table,
+    ability: 'dexterity' | 'strength' | 'wisdom' = 'dexterity',
+    state = t.state,
+    who = id,
+  ) {
+    const roll = savingThrowRequest(t.session.world, state, state.creatures[who]!, ability);
+    if (typeof roll === 'string') throw Error(roll);
+    return roll;
+  }
+
+  it('applies Danger Sense at level two and only on Dexterity saves', () => {
+    expect(request(barbarian(1)).terms[0]?.count).toBe(1);
+    const t = barbarian(2);
+    expect(request(t)).toMatchObject({
+      purpose: 'saving-throw',
+      terms: [{ count: 2, keep: { which: 'highest' } }],
+      edges: [{ label: 'Danger Sense', provenance: 'srd-5.2.1' }],
+    });
+    expect(request(t, 'strength').edges).toBeUndefined();
+    expect(request(t, 'wisdom').edges).toBeUndefined();
+  });
+
+  it('recomputes physical penalties on equipping armor and leaves Stealth out of saves', () => {
+    const t = barbarian(2);
+    const mail = gearOf(t.session.world, t.state.creatures[id]!)[0]!;
+    const wear = (equipped: boolean) =>
+      t.ok(
+        t.player('host', {
+          type: 'EquipItem',
+          payload: {
+            characterId: id,
+            seq: t.state.lastSeq,
+            item: { kind: 'item', instanceId: mail.instanceId },
+            equipped,
+          },
+        }),
+      );
+    wear(true);
+    expect(request(t, 'strength').terms[0]).toMatchObject({ count: 2, keep: { which: 'lowest' } });
+    const dex = request(t);
+    expect(dex.edges?.map((e) => e.effect)).toEqual(['disadvantage', 'advantage']);
+    expect(dex.terms).toEqual([{ count: 1, sides: 20 }]);
+    expect(request(t, 'wisdom').edges).toBeUndefined();
+    expect(request(t, 'dexterity', t.state, 'hero-2').edges).toBeUndefined();
+    wear(false);
+    expect(request(t).terms[0]?.keep?.which).toBe('highest');
+  });
+
+  it('checks Speed rather than movement left for Dodge and keeps Bless separate', () => {
+    const t = barbarian(2);
+    startFight(t);
+    const state = SessionStateSchema.parse(t.state);
+    state.encounter!.turn!.movementLeftFeet = 0;
+    state.encounter!.effects = (['dodge', 'bless'] as const).map((kind) => ({
+      kind,
+      creatureId: id,
+      targetId: id,
+      round: 1,
+    }));
+    const roll = request(t, 'dexterity', state);
+    expect(roll.edges?.map((e) => e.label)).toEqual(['Danger Sense', 'Dodge']);
+    expect(roll.terms).toEqual([
+      { sides: 20, count: 2, keep: { which: 'highest', count: 1 } },
+      { sides: 4, count: 1 },
+    ]);
+    state.encounter!.effects.push({ kind: 'grapple', creatureId: 'rat-1', targetId: id, round: 1 });
+    expect(request(t, 'dexterity', state).edges?.map((e) => e.label)).toEqual(['Danger Sense']);
+    state.encounter!.effects.pop();
+    state.creatures[id]!.exhaustion = 5;
+    state.encounter!.effects.push({
+      kind: 'ray-of-frost',
+      creatureId: 'rat-1',
+      targetId: id,
+      round: 1,
+    });
+    expect(request(t, 'dexterity', state).edges?.map((e) => e.label)).toEqual(['Danger Sense']);
+  });
+
+  it('fails unconscious physical saves before rolling, even with Danger Sense', () => {
+    const t = barbarian(2);
+    const state = SessionStateSchema.parse(t.state);
+    const target = state.creatures[id]!;
+    target.effects.push('knocked-out');
+    for (const ability of ['strength', 'dexterity'] as const) {
+      const events: never[] = [];
+      expect(save(t.session.world, state, target, ability, -10, events)).toEqual({
+        total: 'automatic failure (Unconscious)',
+        success: false,
+      });
+      expect(events).toEqual([]);
+    }
+    expect(request(t, 'wisdom', state).purpose).toBe('saving-throw');
   });
 });
 
