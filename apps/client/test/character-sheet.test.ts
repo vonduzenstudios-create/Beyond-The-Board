@@ -16,6 +16,35 @@ function sheetOf(id: string): CharacterSheet {
   return characterSheet(id, template, content);
 }
 
+it('marks two-handed and ammunition weapons, retaining a one-handed sword with a shield (#338)', () => {
+  const base = content.creatures.get('demo-fighter')!;
+  const sheet = (equipped: boolean) =>
+    characterSheet(
+      base.id,
+      {
+        ...base,
+        character: {
+          ...base.character!,
+          equipment: ['shield', 'greatsword', 'hand-crossbow', 'longsword'].map((item) => ({
+            item,
+            quantity: 1,
+            equipped: equipped && item === 'shield',
+          })),
+        },
+      },
+      content,
+    ).details!.attacks;
+  const worn = sheet(true);
+  expect(worn.map((a) => a.name)).toEqual(['Greatsword', 'Hand Crossbow', 'Longsword']);
+  for (const attack of worn.slice(0, 2))
+    expect(attack.edges.join(' ')).toContain('Stow your shield');
+  expect(worn[2]?.edges).toEqual([]);
+  expect(worn[2]?.versatile).toBeUndefined();
+  const stowed = sheet(false);
+  expect(stowed.every((a) => !a.edges.join(' ').includes('Stow your shield'))).toBe(true);
+  expect(stowed[2]?.versatile).toContain('two-handed');
+});
+
 const EXPECTED = [
   {
     id: 'demo-fighter',

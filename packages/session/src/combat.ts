@@ -1132,13 +1132,34 @@ export function lightAttack(
     gearOf(world, actor).reduce((n, e) => n + (e.item === attack.id ? (e.quantity ?? 1) : 0), 0) > 1
   );
 }
-export function findAttack(
+/** Already committed dice from older saves must still resolve. */
+function committedAttack(
   world: SessionWorld,
   creature: CreatureRecord,
   attackId: string,
 ): CombatAttack | undefined {
   if (attackId === 'unarmed-strike') return unarmed(world, creature);
   return profileOf(world, creature)?.attacks.find((attack) => attack.id === attackId);
+}
+
+export function findAttack(
+  world: SessionWorld,
+  creature: CreatureRecord,
+  attackId: string,
+): CombatAttack | undefined {
+  const attack = committedAttack(world, creature, attackId);
+  return attack?.blockedByShield ? undefined : attack;
+}
+
+/** Keep an unarmed option when the shield leaves no usable weapon. */
+function availableAttacks(
+  world: SessionWorld,
+  creature: CreatureRecord,
+  attacks: readonly CombatAttack[],
+) {
+  const choices = attacks.filter((a) => !a.blockedByShield);
+  if (!choices.length && attacks.length) choices.push(unarmed(world, creature));
+  return choices;
 }
 
 /** The attack roll's request for an attacker, target and attack. */
@@ -1247,7 +1268,7 @@ export function resolveCombatRoll(
       }
       const attack = roll.spell
         ? pendingSpellAttack(world, actor, roll)
-        : findAttack(world, actor, roll.attackId!)!;
+        : committedAttack(world, actor, roll.attackId!)!;
       if (roll.spell?.targets && roll.attackId === 'thunderwave') {
         const prepared = combatLoadout(world, actor).spells.find(
           (s) => s.option.id === roll.attackId && s.option.source === roll.spell!.source,
@@ -1384,7 +1405,7 @@ function attackResultEvents(
   const target = state.creatures[roll.targetId!];
   const attack = roll.spell
     ? pendingSpellAttack(world, attacker, roll)
-    : findAttack(world, attacker, roll.attackId!)!;
+    : committedAttack(world, attacker, roll.attackId!)!;
   const events: PendingEvent[] = [];
   if (!target) return events;
   const halfCover =
@@ -1932,7 +1953,7 @@ export function opportunityAttacks(
         )
       )
         continue;
-      const attack = profileOf(world, enemy)?.attacks.find(
+      const attack = availableAttacks(world, enemy, profileOf(world, enemy)?.attacks ?? []).find(
         (a) =>
           a.type === 'melee' &&
           !reachProblem(world, current, enemy, before, a) &&
@@ -2413,7 +2434,9 @@ function automatedTurnEvents(world: SessionWorld, state: SessionState, at: numbe
     (c) => !effectOn(current, c.entityId, 'hidden'),
   );
   if (opponents.length === 0) return events;
-  const attacks = profile.attacks.filter((a) => ammunitionFor(world, mover, a.id)?.left !== 0);
+  const attacks = availableAttacks(world, mover, profile.attacks).filter(
+    (a) => ammunitionFor(world, mover, a.id)?.left !== 0,
+  );
   const choice = planAttack(world, current, map, mover, attacks, opponents, budget);
   if (!choice) return events;
   const { attack } = choice;
@@ -2472,7 +2495,7 @@ export function attackOptions(
   creature: CreatureRecord,
   includeUnarmed = false,
 ): AttackOption[] {
-  const attacks = [...(profileOf(world, creature)?.attacks ?? [])];
+  const attacks = availableAttacks(world, creature, profileOf(world, creature)?.attacks ?? []);
   if (includeUnarmed && !attacks.some((a) => a.id === 'unarmed-strike'))
     attacks.push(unarmed(world, creature));
   return attacks.map((attack) => {
