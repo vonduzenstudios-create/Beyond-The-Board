@@ -1523,6 +1523,91 @@ describe('Initiative contributions (#278)', () => {
   });
 });
 
+describe('species benefits in combat (#298)', () => {
+  function setup(lineage?: 'rock-gnome' | 'forest-gnome') {
+    const character = FIGHTER['character'] as Record<string, unknown>;
+    const base = Object.fromEntries(
+      Object.entries(character['choices'] as Record<string, unknown>).filter(
+        ([name]) => !name.startsWith('species.'),
+      ),
+    );
+    const creature = {
+      ...FIGHTER,
+      size: lineage ? 'small' : 'medium',
+      speedFeet: lineage ? 30 : 35,
+      character: {
+        ...character,
+        species: lineage ? 'gnome' : 'goliath',
+        choices: {
+          ...base,
+          ...(lineage
+            ? {
+                'species.lineage': lineage,
+                'species.spellcasting-ability':
+                  lineage === 'rock-gnome' ? 'intelligence' : 'charisma',
+              }
+            : { 'species.giant-ancestry': 'stones-endurance' }),
+        },
+      },
+    };
+    const t = table(1, content({ creatures: [creature] }));
+    startFight(t, { 'hero-1': 1, 'hero-2': 20 });
+    const state = SessionStateSchema.parse(t.state);
+    return { world: t.session.world, state, actor: state.creatures['hero-2']! };
+  }
+  it.each(['forest-gnome', 'rock-gnome'] as const)(
+    'grants %s Advantage on mental saves and keeps Bless separate',
+    (lineage) => {
+      const { world, state, actor } = setup(lineage);
+      state.encounter!.effects = [
+        { kind: 'bless', targetId: actor.entityId, creatureId: 'hero-1', round: 1 },
+      ];
+      for (const ability of ['intelligence', 'wisdom', 'charisma'] as const)
+        expect(savingThrowRequest(world, state, actor, ability)).toMatchObject({
+          terms: [
+            { count: 2, sides: 20, keep: { which: 'highest' } },
+            { count: 1, sides: 4 },
+          ],
+          edges: [{ effect: 'advantage', label: 'Gnomish Cunning', provenance: 'srd-5.2.1' }],
+        });
+      for (const ability of ['strength', 'dexterity', 'constitution'] as const)
+        expect(savingThrowRequest(world, state, actor, ability)).toMatchObject({
+          terms: [
+            { count: 1, sides: 20 },
+            { count: 1, sides: 4 },
+          ],
+        });
+      expect(combatSkillCheck(world, state, actor, 'medicine').edges).toBeUndefined();
+    },
+  );
+  it.each(['athletics', 'acrobatics'] as const)(
+    'uses Powerful Build only for a grapple escape with %s',
+    (skill) => {
+      const { world, state, actor } = setup();
+      const escape = () => combatSkillCheck(world, state, actor, skill, 'escape-grapple');
+      expect(escape().edges).toBeUndefined();
+      state.encounter!.effects = [
+        { kind: 'grapple', targetId: actor.entityId, creatureId: 'rat-1', round: 1, dc: 12 },
+      ];
+      expect(combatSkillCheck(world, state, actor, skill).edges).toBeUndefined();
+      expect(savingThrowRequest(world, state, actor, 'strength')).toMatchObject({
+        terms: [{ count: 1, sides: 20 }],
+      });
+      expect(escape()).toMatchObject({
+        terms: [{ count: 2, keep: { which: 'highest' } }],
+        edges: [{ effect: 'advantage', label: 'Powerful Build', provenance: 'srd-5.2.1' }],
+      });
+      state.encounter!.effects.push({
+        kind: 'poisoned',
+        targetId: actor.entityId,
+        creatureId: 'rat-1',
+        round: 1,
+      });
+      expect(escape().terms).toEqual([{ count: 1, sides: 20 }]);
+    },
+  );
+});
+
 describe('Physical saving throws (#287)', () => {
   const id = 'hero-1';
   function barbarian(level: number, equipped = false) {

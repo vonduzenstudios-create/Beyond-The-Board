@@ -44,10 +44,8 @@
     {
       "name": "Gnomish Cunning",
       "summary": "Advantage on Intelligence, Wisdom and Charisma saving throws.",
-      "automation": {
-        "status": "unavailable",
-        "needs": ["saving-throws"]
-      }
+      "automation": { "status": "applied" },
+      "grants": [{ "kind": "combat-feature", "feature": "gnomish-cunning" }]
     },
     {
       "name": "Gnomish Lineage",

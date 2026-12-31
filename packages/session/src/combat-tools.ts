@@ -66,9 +66,11 @@ export function combatSkillCheck(
   state: SessionState,
   actor: CreatureRecord,
   skill: Skill,
+  purpose?: 'escape-grapple',
 ): DiceRequest {
   const template = equippedTemplate(world, actor);
-  const contributions = characterBuild(template, world.content)?.contributions ?? [];
+  const build = characterBuild(template, world.content);
+  const contributions = build?.contributions ?? [];
   const check = { skill, ability: SKILL_ABILITIES[skill] };
   const modifiers = [
     ...skillModifiers(statsOf(world, actor), skill),
@@ -78,6 +80,14 @@ export function combatSkillCheck(
     ...checkAdvantageEdges(contributions, check),
     ...armorCheckEdges(characterDefenses(template, world.content)?.penalties ?? [], check),
   ];
+  // SRD pp. 85–86. Only checks to end the condition, never the initial save.
+  if (
+    purpose === 'escape-grapple' &&
+    (skill === 'athletics' || skill === 'acrobatics') &&
+    effectOn(state, actor.entityId, 'grapple') &&
+    build?.combatFeatures.has('powerful-build-escape')
+  )
+    edges.push({ effect: 'advantage', label: 'Powerful Build', provenance: 'srd-5.2.1' });
   return guidedCheck(state, actor.entityId, skill, {
     ...attackRequest(modifiers, edges),
     purpose: 'ability-check',
@@ -197,6 +207,14 @@ export function savingThrowRequest(
         edges.push({ effect: 'advantage', label: 'Dodge', provenance: 'srd-5.2.1' });
     }
   }
+  // Both Gnome lineages have this regardless of their spellcasting choice (p. 85).
+  if (
+    (ability === 'intelligence' || ability === 'wisdom' || ability === 'charisma') &&
+    characterBuild(equippedTemplate(world, target), world.content)?.combatFeatures.has(
+      'gnomish-cunning',
+    )
+  )
+    edges.push({ effect: 'advantage', label: 'Gnomish Cunning', provenance: 'srd-5.2.1' });
   return blessRoll(state, target.entityId, {
     ...attackRequest(savingThrowModifiers(statsOf(world, target), ability), edges),
     purpose: 'saving-throw',
