@@ -502,6 +502,13 @@ The following entries extend the initial combat slice. Combat spells shows prepa
 | Command                               | `srd-5.2.1` | partial     | Wisdom saves. Halt and Grovel, approach and flight on the grid. Drop ends the target’s turn. Held gear is not simulated.                                                                                                                                          |
 | Bless, Resistance, Spiritual Weapon   | `srd-5.2.1` | partial     | Concentration for up to ten rounds in the encounter. Constitution saves on damage. Choose a damage type for Resistance. The force moves toward the chosen target on a repeat Bonus Action.                                                                        |
 
+**Graze (#323).** Select Graze before attacking with a mastered weapon. On a
+miss, apply the positive modifier of the ability used for the attack as damage
+of the weapon's type. Use no damage die, hit effect or bonus. Reductions,
+Resistance and Immunity apply. The restriction on increasing damage also
+excludes Vulnerability for this effect. An ordinary hit is unchanged.
+[SRD 5.2.1 p. 90](https://media.dndbeyond.com/compendium-images/srd/5.2/SRD_CC_v5.2.1.pdf#page=90).
+
 **Slow (#314).** Select Slow for a mastered weapon in Spellbook before picking
 a target. A damaging hit reduces the target’s Speed by ten feet until the
 wielder’s next turn. Repeated uses of Slow share a single penalty. Ray of Frost

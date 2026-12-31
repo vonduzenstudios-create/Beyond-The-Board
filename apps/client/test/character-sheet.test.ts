@@ -193,7 +193,7 @@ describe('feature statuses that matter at the table', () => {
     }
     const attacks = sheetOf('demo-fighter').details!.attacks;
     expect(attacks.find((a) => a.name === 'Flail')?.masteryNote).toContain('Disadvantage');
-    expect(attacks.find((a) => a.name === 'Greatsword')?.masteryNote).toContain('does not resolve');
+    expect(attacks.find((a) => a.name === 'Greatsword')?.masteryNote).toContain('Choose Graze');
     expect(
       sheetOf('demo-rogue').details!.attacks.find((a) => a.mastery === 'Vex')?.masteryNote,
     ).toContain('Advantage');

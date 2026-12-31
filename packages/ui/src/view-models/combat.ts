@@ -937,7 +937,7 @@ export interface CombatModel {
     targetId: string,
     weaponId?: string,
     nonlethal?: boolean,
-    slow?: boolean,
+    useMastery?: boolean,
   ) => void;
   readonly act: (command: Extract<CommandInput, { type: 'CombatAction' }>) => void;
   readonly dash: () => void;
@@ -1122,7 +1122,7 @@ export function createCombatModel(deps: {
       const characterId = ownCharacter();
       if (characterId) deps.submit({ type: 'StartEncounter', payload: { characterId } });
     },
-    attack(targetId, weaponId, nonlethal, slow) {
+    attack(targetId, weaponId, nonlethal, useMastery) {
       const characterId = yourTurn.value;
       const chosen = weaponId ?? attackId.value;
       const current = encounter.value;
@@ -1164,7 +1164,8 @@ export function createCombatModel(deps: {
           attackId: weapon.attackId,
           turnId,
           ...(nonlethal ? { nonlethal: true } : {}),
-          ...(slow && weapon.slow ? { slow: true as const } : {}),
+          ...(useMastery && weapon.slow ? { slow: true as const } : {}),
+          ...(useMastery && weapon.grazeDamage ? { graze: true as const } : {}),
           ...(weapon.offhand ? { bonusAttack: true } : {}),
         },
       });

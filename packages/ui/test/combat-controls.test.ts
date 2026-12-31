@@ -337,6 +337,38 @@ it.each([true, false])(
   },
 );
 
+it.each([false, true])(
+  'offers fixed Graze damage on a miss without sending the amount (choose %s)',
+  async (use) => {
+    const sent = await mountFight((f) => {
+      const weapon = f.attacks[0]!;
+      weapon.name = 'Greatsword';
+      weapon.grazeDamage = 3;
+      weapon.damageType = 'slashing';
+    });
+    await act(() => button('Spellbook').click());
+    const box = root.querySelector<HTMLInputElement>(
+      'input[aria-label="Use Graze with Greatsword"]',
+    )!;
+    expect(box.checked).toBe(false);
+    expect(root.textContent).toContain('Graze on a miss · 3 slashing damage before reductions.');
+    if (use) await act(() => box.click());
+    await act(() => button('Greatsword attack against Wolf · 2 · 5 ft').click());
+    expect(sent).toEqual([
+      {
+        type: 'CombatAttack',
+        payload: {
+          turnId: 45,
+          characterId: 'c0',
+          attackId: 'blade',
+          targetId: 'c1',
+          ...(use ? { graze: true } : {}),
+        },
+      },
+    ]);
+  },
+);
+
 it('explains Sap only for the selected mastered weapon', async () => {
   await mountFight((f) => {
     f.attacks[0]!.name = 'Flail';

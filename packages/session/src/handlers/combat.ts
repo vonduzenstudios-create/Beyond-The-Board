@@ -160,6 +160,8 @@ export const combatAttack: CommandDefinition<'CombatAttack'> = {
       );
     const attack = findAttack(world, attacker, attackId);
     if (!attack) return reject('unknown-target', 'Your character has no such attack.');
+    if (command.payload.graze && (!attack.grazeDamage || command.payload.slow))
+      return reject('not-now', 'Choose a trained Graze weapon with a positive ability modifier.');
     if (command.payload.slow && !attack.slow)
       return reject('not-now', 'Choose a weapon with the Slow mastery.');
     if (ammunitionFor(world, attacker, attack.id)?.left === 0)
@@ -197,6 +199,7 @@ export const combatAttack: CommandDefinition<'CombatAttack'> = {
         ...(extra ? { sneakDice: extra } : {}),
         ...(bonusAttack ? { bonusAttack: true, nick: attack.nick } : {}),
         ...(command.payload.slow ? { slow: true as const } : {}),
+        ...(command.payload.graze ? { graze: true as const } : {}),
         ...(attackAction ? { attackAction } : {}),
         ...(nonlethal ? { nonlethal: true } : {}),
         request: attackRollRequest(world, state, attacker, target, attack),

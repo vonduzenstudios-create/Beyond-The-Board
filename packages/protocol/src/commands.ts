@@ -409,6 +409,7 @@ export const CombatAttackCommandSchema = command(
     bonusAttack: z.boolean().optional(),
     nonlethal: z.boolean().optional(),
     slow: z.literal(true).optional(),
+    graze: z.literal(true).optional(),
   }),
 );
 
