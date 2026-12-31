@@ -1111,6 +1111,8 @@ describe('enemy tactics and the end of the fight', () => {
       );
     }
     expect(t.state.encountersEnded.at(-1)?.outcome).toBe('defeat');
+    for (const id of ['hero-1', 'hero-2'])
+      expect(t.state.creatures[id]?.survival?.status).toBe('dead');
     expect(t.state.adventureState['pit-rats']?.value).toBe('nesting');
   });
 });
@@ -1410,6 +1412,147 @@ describe('a character at 0 Hit Points (review round 1)', () => {
       type: 'CorrectCharacterResource',
       payload: { characterId: 'hero-2', resource: { kind: 'hit-points' }, expended },
     });
+
+  it('refuses first aid from beyond reach without spending a roll', () => {
+    const t = table();
+    t.ok(zero(t));
+    t.ok(
+      t.player('host', {
+        type: 'MoveCharacter',
+        payload: { characterId: 'hero-1', destination: { col: 3, row: 2 } },
+      }),
+    );
+    const view = t.session.projectFor('host');
+    expect(view.creatures.find((c) => c.entityId === 'hero-2')?.rescuers).toBeUndefined();
+    const before = t.state;
+    t.rejected(
+      t.player('host', {
+        type: 'SurvivalAction',
+        payload: { action: 'stabilize', seq: view.seq, characterId: 'hero-1', targetId: 'hero-2' },
+      }),
+      'not-now',
+    );
+    expect(t.state).toEqual(before);
+  });
+  it('gives only an adjacent authorized rescuer the Help action and preserves its cost', () => {
+    const t = table();
+    startFight(t);
+    t.ok(zero(t));
+    const view = t.session.projectFor('host');
+    const patient = view.creatures.find((c) => c.entityId === 'hero-2');
+    expect(patient?.survival).toEqual({ status: 'dying', successes: 0, failures: 0 });
+    expect(patient?.rescuers).toEqual(['hero-1']);
+    expect(
+      t.session.projectFor('guest').creatures.find((c) => c.entityId === 'hero-2')?.rescuers,
+    ).toBeUndefined();
+    const command = {
+      type: 'SurvivalAction',
+      payload: { seq: view.seq, characterId: 'hero-1', action: 'stabilize', targetId: 'hero-2' },
+    } as const;
+    t.rejected(t.player('guest', command), 'not-authorized');
+    t.rejected(
+      t.player('host', { ...command, payload: { ...command.payload, seq: view.seq - 1 } }),
+      'not-now',
+    );
+    t.rejected(
+      t.player('guest', {
+        type: 'SurvivalAction',
+        payload: { seq: view.seq, characterId: 'hero-2', action: 'death-save' },
+      }),
+      'not-now',
+    );
+    expect(t.state.encounter?.turn?.actionUsed).toBe(false);
+    t.ok(t.player('host', command));
+    expect(t.state.encounter?.turn?.actionUsed).toBe(true);
+    expect(t.state.creatures['hero-2']?.expended?.hitPointsLost).toBe(12);
+    t.rejected(
+      t.player('host', { ...command, payload: { ...command.payload, seq: t.state.lastSeq } }),
+      'not-now',
+    );
+    const restored = restoreSession(JSON.parse(JSON.stringify(createSaveFile(t.session))), CONTENT);
+    if (!restored.ok) throw Error(restored.problems.join(', '));
+    expect(restored.session.getState()).toEqual(t.state);
+    t.ok(zero(t, 0));
+    expect(t.state.creatures['hero-2']?.survival).toBeUndefined();
+  });
+
+  it('resolves a dying initiative slot once and replays the same result', () => {
+    const t = table();
+    startFight(t);
+    t.ok(zero(t));
+    const saved = createSaveFile(t.session);
+    const done = t.ok(
+      t.player('host', {
+        type: 'EndTurn',
+        payload: { characterId: 'hero-1', turnId: t.state.encounter!.turn!.turnId },
+      }),
+    );
+    const saves = done.batches
+      .flatMap((b) => b.events)
+      .filter(
+        ({ event }) => event.type === 'SurvivalResolved' && event.payload.characterId === 'hero-2',
+      );
+    expect(saves).toHaveLength(1);
+    const restored = restoreSession(saved, CONTENT);
+    if (!restored.ok) throw Error(restored.problems.join(', '));
+    for (const batch of done.batches) restored.session.replay(batch);
+    expect(restored.session.getState()).toEqual(t.state);
+    expect(checkInvariants(t.session.world, t.state, t.session.getCommandLedger())).toEqual([]);
+  });
+
+  it('leaves survival available after defeat and never lets stale or duplicate clicks roll twice', () => {
+    const t = table();
+    startFight(t);
+    t.ok(zero(t));
+    t.ok(
+      t.player('host', {
+        type: 'CorrectCharacterResource',
+        payload: { characterId: 'hero-1', resource: { kind: 'hit-points' }, expended: 12 },
+      }),
+    );
+    expect(t.state.encounter).toBeNull();
+    const view = t.session.projectFor('guest');
+    expect(view.creatures.find((c) => c.entityId === 'hero-2')?.canResolveSurvival).toBe(true);
+    const payload = { characterId: 'hero-2', action: 'death-save', seq: view.seq } as const;
+    const command = { id: 'survival-after-combat', type: 'SurvivalAction', payload } as const;
+    t.ok(t.player('guest', command));
+    const after = t.state;
+    expect(t.player('guest', command).outcome).toBe('duplicate');
+    t.rejected(t.player('guest', { ...command, id: 'late-save' }), 'not-now');
+    expect(t.state).toEqual(after);
+  });
+
+  it('requires confirmation of recovery time and never advances a stable hero twice', () => {
+    const t = table();
+    t.ok(zero(t));
+    // Exercise the full path from a Medicine attempt to a confirmed recovery.
+    for (let n = 0; n < 30 && t.state.creatures['hero-2']?.survival?.status !== 'stable'; n++) {
+      t.ok(
+        t.player('host', {
+          type: 'SurvivalAction',
+          payload: {
+            seq: t.state.lastSeq,
+            action: 'stabilize',
+            characterId: 'hero-1',
+            targetId: 'hero-2',
+          },
+        }),
+      );
+    }
+    const patient = t.state.creatures['hero-2']!;
+    expect(patient.survival?.status).toBe('stable');
+    expect(patient.expended?.hitPointsLost).toBe(12);
+    const action = (kind: 'wake' | 'death-save') =>
+      t.player('guest', {
+        type: 'SurvivalAction',
+        payload: { seq: t.state.lastSeq, characterId: 'hero-2', action: kind },
+      });
+    t.rejected(action('death-save'), 'not-now');
+    t.ok(action('wake'));
+    expect(t.state.creatures['hero-2']?.expended?.hitPointsLost).toBe(11);
+    expect(t.state.creatures['hero-2']?.survival).toBeUndefined();
+    t.rejected(action('wake'), 'not-now');
+  });
 
   it('a correction to 0 on your own turn moves the fight on', () => {
     const t = table();
@@ -3126,6 +3269,32 @@ describe('SRD combat actions', () => {
     t.ok(cast('mage-armor', 'hero-1'));
     expect(row().armorClass).toBe(before + 3);
     expect(row().conditions).toContain('mage armor');
+  });
+  it('keeps a dying ally within an area of effect and records damage at zero', () => {
+    const { t, turn } = magic(wizard, true);
+    const spell = t.session
+      .projectFor('host')
+      .encounter!.spells!.find((s) => s.id === 'thunderwave')!;
+    expect(spell.areas!.find((a) => a.direction === 'north')!.targets).toContain('hero-2');
+    t.ok(
+      t.player('host', {
+        type: 'CombatAction',
+        payload: {
+          turnId: turn.turnId,
+          characterId: 'hero-1',
+          action: 'cast',
+          spellId: spell.id,
+          source: spell.source,
+          detail: 'north',
+        },
+      }),
+    );
+    rollPending(t, manual(8, 2, 2));
+    expect(t.state.creatures['hero-2']?.survival).toEqual({
+      status: 'dying',
+      successes: 0,
+      failures: 1,
+    });
   });
   it('rolls Thunderwave once for its whole area and resolves a separate save per creature', () => {
     const { t, turn } = magic();

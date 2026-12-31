@@ -9,6 +9,7 @@ import { CharacterSheetBody } from './CharacterSheetView';
 import { AdventureTools } from './AdventureTools';
 import { Dictation } from './Dictation';
 import { CombatPanel } from './CombatPanel';
+import { SurvivalPanel } from './SurvivalPanel';
 import { ResourceTrackerView } from './ResourceTrackerView';
 import {
   doorAction,
@@ -69,6 +70,7 @@ export function PlayPanel({
   return (
     <aside class={view.encounter ? 'play play--battle' : 'play'} aria-label="Play">
       {combat && <CombatPanel combat={combat} play={play} />}
+      {combat && <SurvivalPanel view={view} combat={combat} />}
       {inspected && inspected.controlledBy !== view.you.playerId && (
         <section class="play__drawer" aria-label="Miniature">
           <button

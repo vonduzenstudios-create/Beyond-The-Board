@@ -2,6 +2,7 @@ import { eligibleCharacterTemplates, npcTopic } from '@btb/content';
 import { cellKey, isFloor } from '@btb/spatial';
 import { TERMINAL_STATUSES } from '@btb/protocol';
 import { creatureFootprint } from './knowledge';
+import { hitPointsOf } from './vitality';
 import { formerRegion } from './restore-floor';
 import { ledgerProblems, type CommandLedger } from './ledger';
 import { expendedProblems } from './resources';
@@ -52,6 +53,17 @@ export function checkInvariants(
     }
     // Tracked resources (ADR 0032): within the derived limits of the current content.
     problems.push(...expendedProblems(world, creature));
+    if (creature.survival) {
+      const hp = hitPointsOf(world, creature);
+      if (
+        creature.controlledBy === null ||
+        creature.faction !== 'party' ||
+        creature.familiarOf ||
+        !hp ||
+        hp.lost !== hp.maximum
+      )
+        problems.push('Invalid survival record for ' + creature.entityId);
+    }
     // Escort (ADR 0024, R6): an NPC goes with a party character in its own location.
     if (creature.escortedBy !== undefined) {
       const leader = state.creatures[creature.escortedBy];

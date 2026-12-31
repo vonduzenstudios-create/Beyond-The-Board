@@ -13,6 +13,7 @@ import {
 import { clearPath } from './combat';
 import { effectOn } from './combat-tools';
 import { isConscious } from './vitality';
+import { survivalOf } from './survival';
 import type { CreatureRecord, SessionState } from './state';
 import { requireTemplate, type SessionWorld } from './world';
 
@@ -52,10 +53,11 @@ export function waveAreas(world: SessionWorld, state: SessionState, actor: Creat
       dy = [-1, 0, 1, 0][index]!;
     const targets = state.encounter!.combatants.flatMap((c) => {
       const target = state.creatures[c.creatureId];
+      const survival = target && survivalOf(world, target);
       if (
         c.fled ||
         !target ||
-        !isConscious(world, target) ||
+        (!isConscious(world, target) && (!survival || survival.status === 'dead')) ||
         !isCreatureVisibleToParty(world, state, target)
       )
         return [];
@@ -156,6 +158,7 @@ export function spellChoices(
     if (
       !target ||
       target.exhaustion === 6 ||
+      target.survival?.status === 'dead' ||
       !isCreatureVisibleToParty(world, state, target) ||
       (!party && !isConscious(world, target))
     )

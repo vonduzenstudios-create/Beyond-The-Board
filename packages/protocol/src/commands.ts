@@ -416,6 +416,16 @@ export const CombatDashCommandSchema = command(
   z.object({ characterId: ContentIdSchema, turnId: CombatTurnIdSchema }),
 );
 
+export const SurvivalActionCommandSchema = command(
+  'SurvivalAction',
+  z.object({
+    characterId: ContentIdSchema,
+    seq: z.number().int().nonnegative(),
+    action: z.enum(['death-save', 'stabilize', 'wake']),
+    targetId: ContentIdSchema.optional(),
+  }),
+);
+
 export const RecoverCommandSchema = command(
   'Recover',
   z.object({
@@ -560,6 +570,7 @@ export const CommandSchema = z.discriminatedUnion('type', [
   CombatDashCommandSchema,
   CombatActionCommandSchema,
   LongRestCommandSchema,
+  SurvivalActionCommandSchema,
   RecoverCommandSchema,
   SetExhaustionCommandSchema,
   FamiliarOrderCommandSchema,

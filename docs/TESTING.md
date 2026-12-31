@@ -176,6 +176,13 @@ to compare the route cost with movement remaining. Check that a detour can save 
 and that the turn budget survives reconnect. Outside a fight check the same floor with
 free walking. No check requires a GM call.
 
+### Death saves (#261)
+
+GitHub runs the rules, session and desktop component tests for zero HP. Check the
+character's successes and failures in First aid, the cost of an adjacent ally's attempt,
+and the saved result after reconnect. Test post-combat recovery separately. Confirm
+elapsed time only when it has passed at the table. Tests use neutral data.
+
 ## Browser smoke test (desktop)
 
 1. `pnpm dev` and open http://localhost:5173.

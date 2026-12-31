@@ -1,5 +1,6 @@
 import { characterBuild, type Encounter } from '@btb/content';
 import { pendingSpellAttack } from './combat-magic';
+import { damageSurvival, rollDeathSave, survivalOf } from './survival';
 import {
   activity,
   armorClassOf,
@@ -174,7 +175,12 @@ export function startEncounterEvents(
   for (const creature of Object.values(state.creatures).sort((a, b) =>
     a.entityId.localeCompare(b.entityId),
   )) {
-    if (creature.locationId !== encounter.locationId || creature.exhaustion === 6) continue;
+    if (
+      creature.locationId !== encounter.locationId ||
+      creature.exhaustion === 6 ||
+      creature.survival?.status === 'dead'
+    )
+      continue;
     if (!profileOf(world, creature)) continue;
     // At 0 HP a visible ally still has a place in initiative and may be healed.
     // Keep explicit knockouts, dead monsters and unseen bystanders out.
@@ -509,7 +515,7 @@ function initiativeEvent(
   };
 }
 
-/** The next turn in Initiative order, skipping combatants who are down or fled. */
+/** Resolve each dying hero's initiative slot once, skipping stable and fallen combatants. */
 export function nextTurnEvents(world: SessionWorld, state: SessionState): PendingEvent[] {
   const encounter = state.encounter!;
   const order = encounter.order;
@@ -551,9 +557,19 @@ export function nextTurnEvents(world: SessionWorld, state: SessionState): Pendin
     const position = start + offset;
     const id = order[position % order.length]!;
     const combatant = encounter.combatants.find((c) => c.creatureId === id)!;
-    if (!standing(world, state, combatant)) continue;
+    const creature = state.creatures[id];
+    if (!creature || combatant.fled) continue;
+    if (!standing(world, state, combatant)) {
+      const track = survivalOf(world, creature);
+      if (
+        combatant.side !== 'party' ||
+        track?.status !== 'dying' ||
+        !rollDeathSave(state, creature, track, saves) ||
+        creature.effects.includes('knocked-out')
+      )
+        continue;
+    }
     const round = turn === null ? 1 : encounter.round + (position >= order.length ? 1 : 0);
-    const creature = state.creatures[id]!;
     return [
       ...saves,
       {
@@ -1373,6 +1389,10 @@ function damageEvent(
     },
     audience: seen.audience,
   });
+  if (!knockout && lost >= hp.maximum) {
+    const survival = damageSurvival(target, hp, amount, critical);
+    if (survival) events.push(survival);
+  }
   if (knockout)
     events.push({
       type: 'TemporaryEffectChanged',

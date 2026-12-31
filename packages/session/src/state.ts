@@ -23,6 +23,7 @@ import {
 } from '@btb/protocol';
 import {
   AttitudeSchema,
+  SurvivalSchema,
   CampaignSettingOverridesSchema,
   CheckSpecSchema,
   DiceRequestSchema,
@@ -78,6 +79,7 @@ export const CreatureRecordSchema = z.object({
    * when nothing is spent, and in saves from before tracking.
    */
   expended: ExpendedResourcesSchema.optional(),
+  survival: SurvivalSchema.optional(),
   aid: z.number().int().positive().optional(),
   mageArmor: z.boolean().optional(),
   familiarOf: ContentIdSchema.optional(),

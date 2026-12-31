@@ -2,6 +2,7 @@ import { OfferViewSchema } from './offers';
 import { ContentIdSchema, FigureSchema, PositionSchema, RuntimeIdSchema } from '@btb/core';
 import {
   AbilitySchema,
+  SurvivalSchema,
   AttitudeSchema,
   CampaignSettingOverridesSchema,
   CampaignSettingsSchema,
@@ -70,6 +71,10 @@ export const CreatureViewSchema = z.object({
   expended: ExpendedResourcesSchema.optional(),
   /** At 0 Hit Points (combat, ADR 0035): dead for a monster, Unconscious for anyone else. */
   down: z.boolean().optional(),
+  survival: SurvivalSchema.optional(),
+  /** Characters controlled by the recipient who can help this ally right now. */
+  rescuers: z.array(ContentIdSchema).optional(),
+  canResolveSurvival: z.literal(true).optional(),
   hitDiceUsed: z.array(z.number().int()).optional(),
   exhaustion: z.number().int().min(0).max(6).optional(),
 });

@@ -4,6 +4,7 @@ import { ExpendedResourcesSchema } from './shared';
 import { ContentIdSchema, PositionSchema, RngStateSchema, RuntimeIdSchema } from '@btb/core';
 import {
   AbilitySchema,
+  SurvivalSchema,
   AttitudeSchema,
   CampaignSettingOverridesSchema,
   CheckSpecSchema,
@@ -586,6 +587,14 @@ export const CombatTurnStartedEventSchema = event(
   }),
 );
 
+export const SurvivalResolvedEventSchema = event(
+  'SurvivalResolved',
+  z.object({
+    characterId: ContentIdSchema,
+    result: z.union([SurvivalSchema, z.literal('recover')]),
+    label: z.string().min(1),
+  }),
+);
 export const RecoveryChangedEventSchema = event(
   'RecoveryChanged',
   z.object({
@@ -795,6 +804,7 @@ export const GameEventSchema = z.discriminatedUnion('type', [
   CombatDashedEventSchema,
   RestChangedEventSchema,
   RecoveryChangedEventSchema,
+  SurvivalResolvedEventSchema,
   CompanionChangedEventSchema,
   CastingStartedEventSchema,
   CastingEndedEventSchema,
