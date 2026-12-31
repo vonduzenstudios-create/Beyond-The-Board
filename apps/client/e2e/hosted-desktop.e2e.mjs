@@ -99,6 +99,18 @@ async function exercise(browser, base) {
   await active.waitFor({ state: 'visible' });
   assert.equal((await active.locator('.sheet__status').innerText()).trim(), 'In play');
   await features.locator('summary').click();
+  const attacks = page
+    .locator('.play__drawer .sheet__section')
+    .filter({ has: page.getByText('Attacks', { exact: true }) })
+    .first();
+  await attacks.locator('summary').click();
+  const sword = attacks
+    .locator('li')
+    .filter({ has: page.getByText('Greatsword', { exact: true }) })
+    .first();
+  await sword.waitFor({ state: 'visible' });
+  assert.match(await sword.innerText(), /Choose Graze in Spellbook/);
+  await attacks.locator('summary').click();
   const tracker = page.locator('.play__drawer .tracker').first();
   const hp = tracker.locator('.tracker__value').first();
   const original = (await hp.innerText()).trim();
@@ -125,6 +137,15 @@ async function exercise(browser, base) {
   await walking.waitFor({ state: 'visible' });
   assert.match(await walking.innerText(), /WASD to walk/);
   await page.locator('.walk-sight').waitFor({ state: 'visible' });
+  const bearing = (await walking.innerText()).match(/^Facing ([a-z]+) · /);
+  assert.ok(bearing, 'Expected a map bearing in first person');
+  await page.keyboard.down('ArrowRight');
+  try {
+    await walking.filter({ hasNotText: bearing[0] }).waitFor({ state: 'visible', timeout: 60000 });
+    assert.match(await walking.innerText(), /^Facing [a-z]+ · .*WASD/);
+  } finally {
+    await page.keyboard.up('ArrowRight');
+  }
   await page.keyboard.press('f');
   await walking.waitFor({ state: 'hidden' });
   await page.locator('.walk-sight').waitFor({ state: 'hidden' });
@@ -133,7 +154,7 @@ async function exercise(browser, base) {
     'Desktop controls verified',
     pages ? 'Pages' : 'candidate',
     expected,
-    '5 temporary HP, 7 damage, 2 healed, first person and back, active class feature, Darkvision 120 ft',
+    '5 temporary HP, 7 damage, 2 healed, first person and back, active class feature, Darkvision 120 ft, Graze, keyboard turn',
   );
 }
 
