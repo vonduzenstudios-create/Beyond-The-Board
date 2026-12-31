@@ -1,2 +1,3 @@
 /** Bumped whenever a message shape changes incompatibly. Clients and hosts must match. */
-export const PROTOCOL_VERSION = 35;
+// An older host would spend Second Wind without moving the Fighter.
+export const PROTOCOL_VERSION = 36;

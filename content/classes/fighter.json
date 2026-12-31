@@ -135,10 +135,8 @@
     {
       "name": "Tactical Shift",
       "summary": "When you use Second Wind, move up to half your Speed without provoking Opportunity Attacks.",
-      "automation": {
-        "status": "unavailable",
-        "needs": ["combat", "action-economy"]
-      },
+      "automation": { "status": "applied" },
+      "grants": [{ "kind": "combat-feature", "feature": "tactical-shift" }],
       "level": 5
     }
   ],

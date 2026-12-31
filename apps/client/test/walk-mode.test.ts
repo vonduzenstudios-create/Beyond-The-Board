@@ -15,7 +15,7 @@ import {
   type GameSession,
 } from '@btb/session';
 
-import { createUiState } from '@btb/ui';
+import { createCombatModel, createUiState } from '@btb/ui';
 import { decodeClientMessage, PROTOCOL_VERSION, type Command } from '@btb/protocol';
 import { BoardView, createSharedMaterials, type TabletopScene } from '@btb/rendering';
 import { Group, PerspectiveCamera, Scene } from 'three';
@@ -590,6 +590,61 @@ it('clears predicted steps and held input for the whole ruling, including presen
   expect(t.sent).toHaveLength(2);
   t.walk.exit();
 });
+
+it.each([false, true])(
+  'uses the shift budget for the selected board move only (drag %s)',
+  (drag) => {
+    const { ui } = table(true);
+    const turn = ui.view.value!.encounter!.turn!;
+    turn.movementLeftFeet = 0;
+    turn.tacticalShiftFeet = 15;
+    turn.secondWind = 2;
+    const submit = vi.fn();
+    const combat = createCombatModel({ ui, submit });
+    const hero = { kind: 'creature', entityId: 'hero-1' };
+    const floor = { kind: 'cell', cell: { col: 2, row: 2 } };
+    let piece = drag;
+    const board = {
+      pick: () => (piece ? hero : floor),
+      setHover: vi.fn(),
+      setObjectHover: vi.fn(),
+      setSelected: vi.fn(),
+      setPathPreview: vi.fn(),
+    };
+    const interaction = new BoardInteraction(
+      board as unknown as TabletopScene['board'],
+      ui,
+      { submit } as unknown as GameClient,
+      vi.fn(),
+      vi.fn(),
+      () => true,
+      combat,
+    );
+    const ray = new Ray();
+    combat.chooseShift(true);
+    if (drag) expect(interaction.beginDrag(ray)).toBe(true);
+    piece = false;
+    interaction.hover(ray, 'mouse');
+    expect(board.setPathPreview).toHaveBeenLastCalledWith([floor.cell], true);
+    expect(ui.tooltip.value?.text).toContain('15 ft available');
+    expect(submit).not.toHaveBeenCalled();
+    if (drag) interaction.drop(ray);
+    else interaction.select(ray, 'mouse');
+    expect(submit).toHaveBeenCalledTimes(1);
+    expect(submit).toHaveBeenCalledWith({
+      type: 'CombatAction',
+      payload: {
+        turnId: 10,
+        characterId: 'hero-1',
+        action: 'second-wind',
+        destination: floor.cell,
+      },
+    });
+    expect(combat.shifting.value).toBe(false);
+    interaction.hover(ray, 'mouse');
+    expect(board.setPathPreview).toHaveBeenLastCalledWith(null, false);
+  },
+);
 
 it('prices a dragged path against the current turn and cancels it if the turn ends', () => {
   const { ui } = table(true);

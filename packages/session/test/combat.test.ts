@@ -1820,8 +1820,8 @@ describe('Physical saving throws (#287)', () => {
   });
 });
 
-describe('Extra Attack (#285)', () => {
-  function ready(level = 5) {
+describe('Extra Attack and Tactical Shift (#285, #328)', () => {
+  function ready(level = 5, rough = false, hurt = 0) {
     const base = (FIGHTER as { character: { choices: object } }).character;
     const fighter = {
       ...FIGHTER,
@@ -1847,9 +1847,28 @@ describe('Extra Attack (#285)', () => {
         },
       },
     };
-    const bundle = content({ creatures: [fighter] });
+    const adventure = arena();
+    if (rough) {
+      const [location] = adventure.locations as { map: Record<string, unknown> }[];
+      location!.map.difficultTerrain = [
+        [2, 1],
+        [2, 2],
+        [2, 3],
+        [3, 1],
+        [3, 2],
+        [3, 3],
+      ];
+    }
+    const bundle = content({ creatures: [fighter], adventure });
     const t = table(1, bundle);
     const id = 'hero-2';
+    if (hurt)
+      t.ok(
+        t.player('guest', {
+          type: 'CorrectCharacterResource',
+          payload: { characterId: id, resource: { kind: 'hit-points' }, expended: hurt },
+        }),
+      );
     startFight(t, { 'hero-1': 1, [id]: 20 });
     const turn = { characterId: id, turnId: t.state.encounter!.turn!.turnId };
     const strike = (attackId: string, targetId = 'rat-1', bonusAttack = false) =>
@@ -1874,6 +1893,100 @@ describe('Extra Attack (#285)', () => {
     const view = () => PlayerViewSchema.parse(t.session.projectFor('guest')).encounter!;
     return { t, bundle, turn, strike, miss, surge, move, view };
   }
+
+  function secondWind(
+    { t, turn }: ReturnType<typeof ready>,
+    col: number,
+    row: number,
+    who = 'guest',
+    turnId = turn.turnId,
+  ) {
+    return t.player(who, {
+      type: 'CombatAction',
+      payload: { ...turn, turnId, action: 'second-wind', destination: { col, row } },
+    });
+  }
+  it('spends a Bonus Action and one use, shifts past foes and heals without spending movement twice', () => {
+    const game = ready(5, false, 6);
+    const { t, view, move, bundle, turn } = game;
+    t.ok(move());
+    const before = t.state;
+    expect(view().turn).toMatchObject({ tacticalShiftFeet: 15, movementLeftFeet: 20 });
+    expect(
+      PlayerViewSchema.parse(t.session.projectFor('host')).encounter!.turn?.tacticalShiftFeet,
+    ).toBeUndefined();
+    t.ok(secondWind(game, 1, 1));
+    const committed = t.session
+      .getEventLog()
+      .filter(({ event }) => event.seq > before.lastSeq)
+      .map(({ event }) => event);
+    expect(committed.map((e) => e.type)).not.toContain('AttackRolled');
+    expect(committed.find((e) => e.type === 'CreatureMoved')?.payload).toMatchObject({
+      entityId: 'hero-2',
+      distanceFeet: 10,
+      tacticalShift: true,
+    });
+    expect(view().turn).toMatchObject({ movementLeftFeet: 20, bonusUsed: true, actionUsed: false });
+    expect(view().turn?.tacticalShiftFeet).toBeUndefined();
+    expect(t.state.encounter?.roll).toMatchObject({ kind: 'healing', creatureId: 'hero-2' });
+    expect(committed.reduce(applyEvent, before)).toEqual(t.state);
+    const restored = restoreSession(JSON.parse(JSON.stringify(createSaveFile(t.session))), bundle);
+    if (!restored.ok) throw Error(restored.problems.join(', '));
+    expect(restored.session.getState()).toEqual(t.state);
+    rollPending(t, { method: 'manual', dice: [{ sides: 10, value: 1 }] });
+    expect(t.state.creatures['hero-2']?.expended).toMatchObject({
+      hitPointsLost: 0,
+      uses: { 'second-wind': 1 },
+    });
+    t.rejected(secondWind(game, 2, 1), 'not-now');
+    // Leaving the same foes again without Tactical Shift still provokes.
+    t.ok(move());
+    t.ok(
+      t.player('guest', {
+        type: 'MoveCharacter',
+        payload: { ...turn, destination: { col: 1, row: 1 } },
+      }),
+    );
+    expect(
+      t.session
+        .getEventLog()
+        .some(({ event }) => event.seq > before.lastSeq && event.type === 'AttackRolled'),
+    ).toBe(true);
+  });
+
+  it('prices terrain before spending, rejects stale or occupied destinations, and can shift at full HP', () => {
+    const game = ready(5, true);
+    const { t, view, turn } = game;
+    const before = t.state;
+    t.rejected(secondWind(game, 3, 2), 'out-of-bounds');
+    t.rejected(secondWind(game, 1, 2), 'occupied');
+    t.rejected(secondWind(game, 2, 2, 'host'), 'not-authorized');
+    t.rejected(secondWind(game, 2, 2, 'guest', turn.turnId + 1), 'not-your-turn');
+    expect(t.state).toEqual(before);
+    t.ok(secondWind(game, 2, 2));
+    expect(view().roll).toBeNull();
+    expect(view().turn).toMatchObject({ movementLeftFeet: 30, bonusUsed: true, secondWind: 2 });
+    expect(t.state.creatures['hero-2']?.expended?.uses['second-wind']).toBe(1);
+  });
+
+  it('allows a separate shift after all normal movement, never before Fighter level five', () => {
+    const low = ready(4, false, 5);
+    expect(low.view().turn?.tacticalShiftFeet).toBeUndefined();
+    low.t.rejected(secondWind(low, 2, 1), 'not-now');
+    expect(low.view().turn?.bonusUsed).toBeFalsy();
+    const game = ready();
+    const { t, turn, view } = game;
+    for (const col of [2, 1, 2, 1, 2, 1])
+      t.ok(
+        t.player('guest', {
+          type: 'MoveCharacter',
+          payload: { ...turn, destination: { col, row: 1 } },
+        }),
+      );
+    expect(view().turn?.movementLeftFeet).toBe(0);
+    t.ok(secondWind(game, 3, 2));
+    expect(view().turn?.movementLeftFeet).toBe(0);
+  });
 
   it('allows movement and a change of target on a miss, without refreshing Dash or Dodge', () => {
     const { t, bundle, turn, strike, miss, move, view } = ready();

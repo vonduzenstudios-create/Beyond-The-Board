@@ -526,6 +526,33 @@ it.each([false, true])('sets the reaction from a Rogue turn (enabled %s)', async
     { type: 'CombatAction', payload: { characterId: 'c0', turnId: 45, action: 'uncanny-auto' } },
   ]);
 });
+it('arms Tactical Shift for this view only and accepts an explicit destination', async () => {
+  const ui = createUiState();
+  const sent = await mountFight((f) => {
+    f.turn!.secondWind = 2;
+    f.turn!.tacticalShiftFeet = 15;
+  }, ui);
+  await act(() => button('Tactical Shift · 15 ft').click());
+  expect(button('Cancel Tactical Shift').getAttribute('aria-pressed')).toBe('true');
+  expect(sent).toHaveLength(0);
+  await act(() => {
+    ui.view.value = { ...ui.view.value!, seq: 2 };
+  });
+  expect(button('Tactical Shift · 15 ft').getAttribute('aria-pressed')).toBe('false');
+  await draft('I use Second Wind to -1, 2.');
+  await act(() => button('Act').click());
+  expect(sent).toMatchObject([
+    {
+      type: 'CombatAction',
+      payload: {
+        characterId: 'c0',
+        turnId: 45,
+        action: 'second-wind',
+        destination: { col: -1, row: 2 },
+      },
+    },
+  ]);
+});
 it('binds tactics to the current turn', async () => {
   const sent = await mountFight();
   await act(() => button('Dodge').click());

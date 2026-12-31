@@ -282,6 +282,7 @@ export async function bootstrap({
     },
     (targetId) => play.attackFoe(targetId),
     (): boolean => !walk.active && cameraReady() && !ui.helpOpen.value,
+    combat,
   );
   const pointer = new DesktopPointer(canvas, scene.camera, interaction);
   // Your turn in a fight selects your character, so a click on the board moves it.

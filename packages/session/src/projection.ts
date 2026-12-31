@@ -7,7 +7,7 @@ import { campFor } from './handlers/rest';
 import { companionFor } from './handlers/familiar';
 import { extendedBook } from './handlers/extended';
 import { spellChoices } from './combat-choices';
-import { armorClassOf, effectOn, movementCostFactor } from './combat-tools';
+import { armorClassOf, effectOn, movementCostFactor, tacticalShiftFeet } from './combat-tools';
 import { footprintCells, isBloodied, combatSpellRule } from '@btb/rules';
 import { isConscious, profileOf } from './vitality';
 import { changeCost, gearBusy, gearOf } from './gear';
@@ -467,6 +467,16 @@ export function encounterView(
     turnCreature && !paralyzed && controls(turnCreature.entityId)
       ? combatLoadout(world, turnCreature)
       : undefined;
+  const shiftFeet =
+    turnCreature &&
+    turn &&
+    loadout?.tacticalShift &&
+    loadout.secondWind &&
+    !turn.bonusUsed &&
+    !encounter.roll &&
+    !state.attention
+      ? tacticalShiftFeet(world, state, turnCreature)
+      : 0;
   // A foe out of the party's sight is left out, and so is its turn (ADR 0035).
   const unseen = (id: string) => involvesUnseenFoe(world, state, id);
   // Use only the party's map and visible combatants. Do not name obstructions.
@@ -575,6 +585,7 @@ export function encounterView(
             disengaged: turn.disengaged,
             cunningAction: loadout?.cunningAction,
             ...(loadout?.secondWind ? { secondWind: loadout.secondWind } : {}),
+            ...(shiftFeet >= 5 ? { tacticalShiftFeet: shiftFeet } : {}),
             ...(loadout?.actionSurge ? { actionSurge: loadout.actionSurge } : {}),
             surged: turn.surged,
             canAim: !!loadout?.steadyAim && !turn.moved && !turn.bonusUsed,

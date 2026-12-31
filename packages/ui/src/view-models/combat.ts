@@ -203,6 +203,13 @@ function specialOrder(
             payload: { characterId: turn.creatureId, turnId: turn.turnId, action, ...extra },
           },
         };
+  const shift = /^(?:use )?(?:second wind|tactical shift) to (-?\d{1,6})\s*,\s*(-?\d{1,6})$/.exec(
+    line,
+  );
+  if (shift)
+    return turn?.tacticalShiftFeet
+      ? send('second-wind', { destination: { col: Number(shift[1]), row: Number(shift[2]) } })
+      : wait('Tactical Shift needs an available Second Wind and a free Bonus Action on your turn.');
   const escape =
     /^(?:escape|break free (?:from|of)) (?:the )?grapple(?: (?:with|using) (athletics|acrobatics))?$/.exec(
       line,
@@ -955,6 +962,9 @@ export interface CombatModel {
     | undefined
   >;
   readonly previewArea: (spell: CombatSpell, direction?: string) => void;
+  /** Choose the destination on the board. Any change of view cancels this choice. */
+  readonly shifting: ReadonlySignal<boolean>;
+  readonly chooseShift: (active: boolean) => void;
   readonly rest: (payload: CommandOf<'LongRest'>['payload']) => void;
   readonly recoverAmmo: (payload: CommandOf<'RecoverAmmunition'>['payload']) => void;
   readonly equip: (payload: CommandOf<'EquipItem'>['payload']) => void;
@@ -986,6 +996,10 @@ export function createCombatModel(deps: {
     );
   };
   const chosenAttack = signal<string | undefined>(undefined);
+  const shiftFrom = signal<PlayerView | undefined>(undefined);
+  const shifting = computed(
+    () => !!view()?.encounter?.turn?.tacticalShiftFeet && view() === shiftFrom.value,
+  );
   const selectedArea = signal<
     { spell: CombatSpell; direction: string; view: PlayerView } | undefined
   >(undefined);
@@ -1190,6 +1204,22 @@ export function createCombatModel(deps: {
       deps.submit({ type: 'BeginCasting', payload: { characterId, seq, choice } });
     },
     tableView: deps.ui.view,
+    shifting,
+    chooseShift(active) {
+      const current = view(),
+        turn = current?.encounter?.turn;
+      if (
+        active &&
+        current &&
+        turn?.yours &&
+        turn.tacticalShiftFeet &&
+        !current.encounter?.roll &&
+        !current.attention
+      ) {
+        deps.ui.selectedCreatureId.value = turn.creatureId;
+        shiftFrom.value = current;
+      } else shiftFrom.value = undefined;
+    },
     areaPreview,
     previewArea(spell, direction) {
       const current = view();

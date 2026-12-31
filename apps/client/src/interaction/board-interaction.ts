@@ -15,7 +15,7 @@ import {
   type GridMap,
   type PathResult,
 } from '@btb/spatial';
-import type { UiState } from '@btb/ui';
+import type { UiState, CombatModel } from '@btb/ui';
 import { Raycaster, type Ray } from 'three';
 import type { GameClient } from '../net/game-client';
 import { stairDestination } from '../walk/stair-step';
@@ -32,7 +32,15 @@ export class BoardInteraction implements PointerIntentHandlers {
   private readonly raycaster = new Raycaster();
   private map: GridMap | undefined;
   private drag?:
-    | { id: string; board: string; session: string; x: number; z: number; turn: number | undefined }
+    | {
+        id: string;
+        board: string;
+        session: string;
+        x: number;
+        z: number;
+        turn: number | undefined;
+        shifting: boolean;
+      }
     | undefined;
   private mapKey = '';
   private pointer = { x: 0, y: 0 };
@@ -45,6 +53,7 @@ export class BoardInteraction implements PointerIntentHandlers {
     private readonly toggleTarget: (objectId: string) => void,
     private readonly attackFoe?: (targetId: string) => void,
     private readonly canDrag: () => boolean = () => true,
+    private readonly shift?: Pick<CombatModel, 'shifting' | 'chooseShift'>,
   ) {
     window.addEventListener(
       'pointermove',
@@ -78,6 +87,7 @@ export class BoardInteraction implements PointerIntentHandlers {
       x: actor.position.x,
       z: actor.position.z,
       turn: view.encounter?.turn?.turnId,
+      shifting: !!this.shift?.shifting.value,
     };
     return true;
   }
@@ -99,6 +109,7 @@ export class BoardInteraction implements PointerIntentHandlers {
       view.attention ||
       view.sessionId !== drag.session ||
       view.location.id !== drag.board ||
+      drag.shifting !== !!this.shift?.shifting.value ||
       view.encounter?.turn?.turnId !== drag.turn
     )
       return;
@@ -151,10 +162,11 @@ export class BoardInteraction implements PointerIntentHandlers {
       const slow = this.mapFor(view).difficultTerrain?.has(cellKey(cell));
       this.ui.tooltip.value = {
         text:
+          (this.shift?.shifting.value ? 'Tactical Shift · ' : '') +
           (slow ? 'Difficult terrain · ' : '') +
           path.costFeet +
           ' ft to move · ' +
-          view.encounter.turn.movementLeftFeet +
+          this.budget(view.encounter.turn) +
           ' ft available',
         x: this.pointer.x,
         y: this.pointer.y,
@@ -167,6 +179,10 @@ export class BoardInteraction implements PointerIntentHandlers {
     const pick = this.pick(ray);
     if (!view || !pick || (source === 'aim' && pick.kind === 'cell')) return;
     this.ui.inspectedCreatureId.value = null;
+    if (this.shift?.shifting.value && pick.kind !== 'cell') {
+      this.ui.notify('Choose an open space for Tactical Shift or cancel the move.');
+      return;
+    }
     if (pick.kind === 'object') {
       if (view.objects.some((object) => object.id === pick.objectId)) {
         this.toggleTarget(pick.objectId);
@@ -221,6 +237,29 @@ export class BoardInteraction implements PointerIntentHandlers {
   private submitMove(view: PlayerView, selected: CreatureView, destination: GridCell): void {
     const turn = view.encounter?.turn;
     this.ui.inspectedCreatureId.value = null;
+    if (this.shift?.shifting.value) {
+      if (
+        !turn?.yours ||
+        turn.creatureId !== selected.entityId ||
+        !turn.tacticalShiftFeet ||
+        !this.previewPath(view, selected, destination)?.withinBudget
+      ) {
+        this.ui.notify('Choose an open space within Tactical Shift range.');
+        return;
+      }
+      this.shift.chooseShift(false);
+      this.board.setPathPreview(null, true);
+      this.client.submit({
+        type: 'CombatAction',
+        payload: {
+          characterId: selected.entityId,
+          turnId: turn.turnId,
+          action: 'second-wind',
+          destination,
+        },
+      });
+      return;
+    }
     this.client.submit({
       type: 'MoveCharacter',
       payload: {
@@ -234,6 +273,7 @@ export class BoardInteraction implements PointerIntentHandlers {
   }
 
   cancel(): void {
+    this.shift?.chooseShift(false);
     this.drag = undefined;
     this.ui.inspectedCreatureId.value = null;
     this.ui.tooltip.value = null;
@@ -271,6 +311,10 @@ export class BoardInteraction implements PointerIntentHandlers {
     );
   }
 
+  private budget(turn: NonNullable<NonNullable<PlayerView['encounter']>['turn']>): number {
+    return this.shift?.shifting.value ? (turn.tacticalShiftFeet ?? 0) : turn.movementLeftFeet;
+  }
+
   private previewPath(
     view: PlayerView,
     mover: CreatureView,
@@ -301,7 +345,7 @@ export class BoardInteraction implements PointerIntentHandlers {
       ...(turn ? { combatCostFactor: turn.movementCostFactor ?? (turn.prone ? 2 : 1) } : {}),
     });
     if (!path || path.cells.length === 0) return null;
-    return { ...path, withinBudget: !turn || path.costFeet <= turn.movementLeftFeet };
+    return { ...path, withinBudget: !turn || path.costFeet <= this.budget(turn) };
   }
 
   private mapFor(view: PlayerView): GridMap {
