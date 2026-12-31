@@ -97,6 +97,7 @@ function combatMoveProblem(
   mover: CreatureRecord,
   costFeet: number | undefined,
   turnId: number | undefined,
+  shiftFeet?: number,
 ): HandlerOutcome | undefined {
   // Down stays down, in a fight or after it, until healed or corrected (ADR 0035).
   if (!isConscious(world, mover)) return reject('not-now', 'An unconscious character cannot move.');
@@ -112,6 +113,10 @@ function combatMoveProblem(
   if (encounter.roll) return reject('not-now', 'A roll is waiting first.');
   if (effectOn(state, mover.entityId, 'paralyzed'))
     return reject('not-now', 'Paralyzed. Your Speed is zero.');
+  if (shiftFeet !== undefined)
+    return costFeet !== undefined && costFeet > shiftFeet
+      ? reject('out-of-bounds', 'Choose a Tactical Shift within half your Speed.')
+      : undefined;
   const left = encounter.turn!.movementLeftFeet;
   if (costFeet !== undefined && costFeet > left) {
     return reject(
@@ -122,6 +127,19 @@ function combatMoveProblem(
     );
   }
   return undefined;
+}
+
+/** Called only when spending Second Wind with the Tactical Shift feature.
+ * Reuse the full movement handler, including stairs, discovery and dragging. */
+export function shiftWithSecondWind(
+  world: SessionWorld,
+  state: SessionState,
+  mover: CreatureRecord,
+  destination: GridCell,
+  turnId: number,
+  shiftFeet: number,
+) {
+  return moveEvents(world, state, mover, destination, turnId, true, undefined, true, shiftFeet);
 }
 
 /**
@@ -138,6 +156,7 @@ function moveEvents(
   allowStairs = true,
   precise?: Position,
   faceTravel = false,
+  shiftFeet?: number,
 ): HandlerOutcome {
   const size = footprintCells(requireTemplate(world, mover.templateId).size);
   const notNow = combatMoveProblem(world, state, mover, undefined, turnId);
@@ -235,10 +254,13 @@ function moveEvents(
         'No clear trail to drag the target. Release the grapple to move alone.',
       );
   }
-  const tooFar = combatMoveProblem(world, state, mover, path.costFeet, turnId);
+  const tooFar = combatMoveProblem(world, state, mover, path.costFeet, turnId, shiftFeet);
   if (tooFar) return tooFar;
 
-  const reactions = opportunityAttacks(world, state, mover, path.cells);
+  const reactions =
+    shiftFeet === undefined
+      ? opportunityAttacks(world, state, mover, path.cells)
+      : { events: [], steps: path.cells.length };
   if (reactions.steps < path.cells.length) {
     let steps = reactions.steps;
     while (
@@ -275,6 +297,7 @@ function moveEvents(
         to,
         path: path.cells.map((cell) => ({ col: cell.col, row: cell.row })),
         distanceFeet: path.costFeet,
+        ...(shiftFeet !== undefined ? { tacticalShift: true as const } : {}),
         fromRegions,
         toRegions: regionIdsOf(world, { ...mover, position: to }),
       },
@@ -358,6 +381,9 @@ function moveEvents(
         { col, row },
         turnId,
         false,
+        undefined,
+        shiftFeet !== undefined && faceTravel,
+        shiftFeet === undefined ? undefined : shiftFeet - path.costFeet,
       );
       if (!finish.ok && state.encounter) return finish;
       if (!finish.ok)

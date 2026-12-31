@@ -326,6 +326,8 @@ export const EncounterViewSchema = z.object({
       canEscape: z.boolean().optional(),
       canAim: z.boolean().optional(),
       secondWind: z.number().int().optional(),
+      /** Optional movement budget with Second Wind. Controller only. */
+      tacticalShiftFeet: z.number().int().positive().optional(),
       actionSurge: z.number().int().optional(),
       surged: z.boolean().optional(),
       aimed: z.boolean().optional(),

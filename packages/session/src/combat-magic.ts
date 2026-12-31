@@ -99,6 +99,7 @@ export function combatLoadout(world: SessionWorld, actor: CreatureRecord) {
   };
   return {
     secondWind: useCount('second-wind'),
+    tacticalShift: !!build?.combatFeatures.has('tactical-shift'),
     actionSurge: useCount('action-surge'),
     spells,
     steadyAim: !!build?.combatFeatures.has('steady-aim'),

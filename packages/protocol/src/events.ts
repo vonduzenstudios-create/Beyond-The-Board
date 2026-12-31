@@ -93,6 +93,8 @@ export const CreatureMovedEventSchema = event(
     /** Anchor cells passed through, ending at the destination, for presentation. */
     path: z.array(GridCellSchema),
     distanceFeet: z.number().nonnegative(),
+    /** The cost counts against the shift only. Ordinary movement is preserved. */
+    tacticalShift: z.literal(true).optional(),
     /** Regions occupied before and after, for presence revisions. */
     fromRegions: z.array(ContentIdSchema).default([]),
     toRegions: z.array(ContentIdSchema).default([]),

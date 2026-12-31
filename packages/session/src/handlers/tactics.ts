@@ -1,9 +1,11 @@
 import { ammunitionFor } from '../ammunition';
+import { shiftWithSecondWind } from './move-character';
 import { abilityModifier, damageRequest, resolveRoll, savingThrowModifiers } from '@btb/rules';
 import type { CommandOf } from '@btb/protocol';
 import {
   activity,
   combatSkillCheck,
+  tacticalShiftFeet,
   effectOn,
   statsOf,
   save,
@@ -32,6 +34,7 @@ export function tactics(
   p: CommandOf<'CombatAction'>['payload'],
   features: {
     secondWind: number;
+    tacticalShift: boolean;
     actionSurge: number;
     steadyAim: boolean;
     cunningAction: boolean;
@@ -59,13 +62,38 @@ export function tactics(
       )?.level;
       if (!level || !features.secondWind || turn.bonusUsed)
         return invalid('Second Wind requires an available use and a free Bonus Action.');
-      if (!hitPointsOf(world, actor)?.lost) return invalid('You already have full Hit Points.');
+      // Validate both parts before spending either the use or the Bonus Action.
+      // A Fighter can still shift when there is nothing to heal.
+      const movement: PendingEvent[] = [];
+      if (p.destination) {
+        if (!features.tacticalShift) return invalid('You do not have Tactical Shift.');
+        const shift = shiftWithSecondWind(
+          world,
+          state,
+          actor,
+          p.destination,
+          p.turnId,
+          tacticalShiftFeet(world, state, actor),
+        );
+        if (!shift.ok) return shift;
+        movement.push(...shift.events);
+      }
+      const use = activity(
+        state,
+        id,
+        p.destination ? 'uses Second Wind and Tactical Shift' : 'uses Second Wind',
+        { use: action, cost: 'bonus' },
+      );
+      if (!hitPointsOf(world, actor)?.lost)
+        return p.destination
+          ? accept(use, ...movement)
+          : invalid('You already have full Hit Points.');
       const request = damageRequest(
         { count: 1, die: 10 },
         [{ value: level, label: 'Fighter level', provenance: 'srd-5.2.1' }],
         false,
       );
-      return accept(activity(state, id, 'uses Second Wind', { use: action, cost: 'bonus' }), {
+      return accept(use, ...movement, {
         type: 'CombatRollRequested',
         payload: {
           encounterId: encounter.encounterId,

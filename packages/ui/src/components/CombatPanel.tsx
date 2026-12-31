@@ -443,6 +443,25 @@ export function CombatPanel({
                   Second Wind · {turn.secondWind}
                 </button>
               )}
+              {!!turn.tacticalShiftFeet && (
+                <div>
+                  <button
+                    type="button"
+                    class="chip"
+                    aria-pressed={combat.shifting.value}
+                    onClick={() => combat.chooseShift(!combat.shifting.value)}
+                  >
+                    {combat.shifting.value
+                      ? 'Cancel Tactical Shift'
+                      : 'Tactical Shift · ' + turn.tacticalShiftFeet + ' ft'}
+                  </button>
+                  <p class="play__small">
+                    {combat.shifting.value
+                      ? 'Click a space or drag your miniature on the board to spend Second Wind. No Opportunity Attacks.'
+                      : 'Move with Second Wind without spending regular movement.'}
+                  </p>
+                </div>
+              )}
               {turn.canAim && !turn.actionUsed && (
                 <button
                   type="button"

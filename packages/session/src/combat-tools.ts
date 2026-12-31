@@ -164,6 +164,11 @@ export function blessRoll(state: SessionState, id: string, request: DiceRequest)
   if (effectOn(state, id, 'bless')) request.terms.push({ count: 1, sides: 4 });
   return request;
 }
+/** SRD 5.2.1 p. 48. Tactical Shift uses current Speed, independent of movement spent. */
+export function tacticalShiftFeet(world: SessionWorld, state: SessionState, actor: CreatureRecord) {
+  return Math.floor(combatSpeed(world, state, actor) / 2);
+}
+
 export function combatSpeed(
   world: SessionWorld,
   state: SessionState,

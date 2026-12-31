@@ -1492,7 +1492,9 @@ function applyCreatureMoved(
           turn: {
             ...turn,
             moved: true,
-            movementLeftFeet: Math.max(0, turn.movementLeftFeet - event.payload.distanceFeet),
+            movementLeftFeet: event.payload.tacticalShift
+              ? turn.movementLeftFeet
+              : Math.max(0, turn.movementLeftFeet - event.payload.distanceFeet),
           },
         }))
       : placed;
