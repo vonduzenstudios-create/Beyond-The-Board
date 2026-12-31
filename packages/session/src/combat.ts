@@ -1568,7 +1568,7 @@ function attackResultEvents(
   }
   const request = damageRequest(
     damage.dice,
-    roll.bonusAttack ? damage.modifier.filter((m) => m.value < 0) : damage.modifier,
+    weaponDamageModifiers(attack, !!roll.bonusAttack),
     critical,
   );
   if (roll.sneakDice) request.terms.push({ count: roll.sneakDice * (critical ? 2 : 1), sides: 6 });
@@ -2447,10 +2447,22 @@ function automatedTurnEvents(world: SessionWorld, state: SessionState, at: numbe
 
 // Views.
 
-function damageText(attack: CombatAttack): string {
+/** SRD 5.2.1 pp. 88–89. The weapon already carries the selected ability.
+ * For a Light extra attack omit its positive modifier unless trained. Keep
+ * negative modifiers once. Nick only changes the action cost. */
+export function weaponDamageModifiers(attack: CombatAttack, lightExtra: boolean) {
+  if (attack.damage.kind !== 'dice') return [];
+  const parts = attack.damage.modifier;
+  return lightExtra && !attack.twoWeaponFighting ? parts.filter((m) => m.value < 0) : parts;
+}
+
+export function damageText(attack: CombatAttack, lightExtra = false): string {
   const damage = attack.damage;
   if (damage.kind === 'average') return `${damage.amount} ${damage.type}`;
-  const modifier = damage.modifier.reduce((sum, part) => sum + part.value, 0);
+  const modifier = weaponDamageModifiers(attack, lightExtra).reduce(
+    (sum, part) => sum + part.value,
+    0,
+  );
   const sign = modifier === 0 ? '' : modifier > 0 ? ` + ${modifier}` : ` − ${-modifier}`;
   return `${damage.dice.count}d${damage.dice.die}${sign} ${damage.type}`;
 }

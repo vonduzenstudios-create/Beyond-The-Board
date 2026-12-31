@@ -840,11 +840,8 @@ function AttackBook({ combat, close }: { combat: CombatModel; close: () => void 
               </label>
             )}
             <small>
-              {weapon.offhand
-                ? (weapon.nick ? 'Nick · ' : 'Bonus attack · ') +
-                  weapon.damage.replace(/ \+ \d+/, '')
-                : weapon.damage}{' '}
-              ·{' '}
+              {weapon.offhand && (weapon.nick ? 'Nick · ' : 'Bonus attack · ')}
+              {weapon.damage} ·{' '}
               {weapon.type === 'melee'
                 ? 'Reach ' + (weapon.reachFeet ?? 5) + ' ft'
                 : 'Range ' + weapon.range?.normal + '/' + weapon.range?.long + ' ft'}

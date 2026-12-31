@@ -38,6 +38,7 @@ import {
   rangedCover,
   adjacentOpen,
   attackOptions,
+  damageText,
   hitPointsOf,
   involvesUnseenFoe,
   isDown,
@@ -698,7 +699,9 @@ export function encounterView(
               ...(dice ? { sneak: { targets, dice } } : {}),
               ...(afterAim.length ? { afterAim } : {}),
               ...(extraAttack ? { extraAttack: true } : {}),
-              ...(offhand ? { offhand: true, nick: weapon.nick } : {}),
+              ...(offhand
+                ? { offhand: true, nick: weapon.nick, damage: damageText(weapon, true) }
+                : {}),
             };
           })
         : [],

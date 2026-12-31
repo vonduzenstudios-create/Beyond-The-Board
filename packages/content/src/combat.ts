@@ -105,7 +105,12 @@ export function combatProfile(
         abilityModifier(stats.abilities?.[weaponAttack.ability] ?? 10),
       );
       // Two daggers are one way to attack.
-      if (attack && !attacks.some((known) => known.id === attack.id)) attacks.push(attack);
+      if (attack && !attacks.some((known) => known.id === attack.id))
+        attacks.push(
+          attack.light && build?.combatFeatures.has('two-weapon-fighting')
+            ? { ...attack, twoWeaponFighting: true }
+            : attack,
+        );
     }
     return {
       armorClass: defenses.armorClass.total,

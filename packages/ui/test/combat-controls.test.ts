@@ -259,6 +259,20 @@ it('offers follow-up maneuvers at the same reach as a punch, without reopening o
   ]);
 });
 
+it.each([true, false])(
+  'shows the projected extra Light damage including the fighting style (Nick %s)',
+  async (nick) => {
+    await mountFight((f) => {
+      f.turn!.actionUsed = true;
+      Object.assign(f.attacks[0]!, { offhand: true, nick, damage: '1d4 + 3 piercing' });
+    });
+    await act(() => button('Spellbook').click());
+    const light = root.querySelector('[aria-label="Weapon attacks"] .combat__weapon');
+    expect(light?.querySelector('strong')?.textContent).toContain('Dagger');
+    expect(light?.textContent).toContain((nick ? 'Nick' : 'Bonus attack') + ' · 1d4 + 3 piercing');
+  },
+);
+
 it('keeps only legal Extra Attack weapons selectable after spending the action', async () => {
   const sent = await mountFight((fight) => {
     fight.turn!.actionUsed = true;
