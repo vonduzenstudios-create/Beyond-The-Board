@@ -22,6 +22,22 @@ const LOOK_RADIANS_PER_PIXEL = 0.00356;
 /** Seconds a move may stay unanswered before the eye goes back to where the character stands. */
 const MOVE_TIMEOUT = 2.5;
 
+const bearings = [
+  'north',
+  'northeast',
+  'east',
+  'southeast',
+  'south',
+  'southwest',
+  'west',
+  'northwest',
+];
+/** The local camera looks north at yaw zero and turns left for positive angles. */
+export function walkBearing(yaw: number): string {
+  const eighth = Math.round((-yaw * 4) / Math.PI);
+  return bearings[((eighth % 8) + 8) % 8]!;
+}
+
 function stepHint(cost: number, left: number): string {
   return `This step needs ${cost} ft · ${left} ft left · Look with the arrow keys · F returns to table`;
 }
@@ -158,6 +174,11 @@ export class WalkMode {
     document.body.append(this.hint, this.sight);
   }
 
+  private showHint(message: string) {
+    const text = 'Facing ' + walkBearing(this.walker.yaw) + ' · ' + message;
+    if (this.hint.textContent !== text) this.hint.textContent = text;
+  }
+
   private transition(): void {
     if (!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)
       this.deps.canvas.animate?.([{ filter: 'brightness(0.15)' }, { filter: 'brightness(1)' }], {
@@ -242,8 +263,8 @@ export class WalkMode {
     this.applySky(world);
     // Request capture synchronously while F still carries the browser's user activation.
     if (!view.encounter) this.startMouseLook();
-    this.hint.textContent = `Walking as ${character.name}. WASD to walk · Shift to hurry · E for doors · T to talk · Esc frees cursor · F returns to table`;
-    this.walkHint = this.hint.textContent;
+    this.walkHint = `Walking as ${character.name}. WASD to walk · Shift to hurry · E for doors · T to talk · Esc frees cursor · F returns to table`;
+    this.showHint(this.walkHint);
     this.hint.hidden = false;
     this.sight.hidden = false;
     this.transition();
@@ -321,11 +342,6 @@ export class WalkMode {
       this.sharing = !!eye;
       this.resetStep();
       scene.board.setCreatureHidden(eye?.entityId ?? character.entityId);
-      this.hint.textContent = eye
-        ? 'Seeing through ' +
-          eye.name +
-          '. Look with the arrow keys or mouse. Return to your own senses to walk. F to return to the table.'
-        : this.walkHint;
       this.floor = undefined;
     }
     // Do not interpolate the eye through the gap between two floor meshes.
@@ -363,18 +379,21 @@ export class WalkMode {
       (look('arrowup') - look('arrowdown')) * dt * 1.45,
     );
     if (eye) {
+      this.showHint(
+        'Seeing through ' +
+          eye.name +
+          '. Look with the arrow keys or mouse. Return to your own senses to walk. F to return to the table.',
+      );
       this.held.clear();
       this.applySky(world);
       this.placeCamera(world, eye);
       return;
     }
-    if (!!view.attention !== this.paused) {
-      this.paused = !!view.attention;
-      this.hint.textContent = this.paused
-        ? 'Movement is paused until the Game Master finishes. You can still look around.'
-        : this.walkHint;
-    }
+    this.paused = !!view.attention;
     if (this.paused) {
+      this.showHint(
+        'Movement is paused until the Game Master finishes. You can still look around.',
+      );
       this.held.clear();
       this.resetStep();
       this.walker.placeAt(
@@ -427,17 +446,20 @@ export class WalkMode {
     const factor = turn?.movementCostFactor ?? (turn?.prone ? 2 : 1);
     const minimum = GRID_STEP_COST_FEET * factor;
     const tooShort = turn && turn.movementLeftFeet < minimum;
-    let hint = this.walkHint;
+    let hint =
+      turn?.yours && turn.creatureId === character.entityId
+        ? turn.movementLeftFeet + ' ft left · WASD to move · Arrows to look · F returns to table'
+        : this.walkHint;
     if (locked || tooShort) {
       this.held.clear();
       if (view.encounter?.roll) hint = 'Waiting for a roll. You can still look around.';
-      else if (turn?.creatureId !== character.entityId)
+      else if (!turn?.yours || turn.creatureId !== character.entityId)
         hint = 'Waiting for your turn. You can still look around.';
       else if (locked) hint = 'You cannot move right now. You can still look around.';
       else if (turn) hint = stepHint(minimum, turn.movementLeftFeet);
     }
     if (this.returning) {
-      if (this.hint.textContent !== hint) this.hint.textContent = hint;
+      this.showHint(hint);
       const target = fitStandingPoint(
         new Vector3(confirmed.x * METERS_PER_UNIT, 0, confirmed.z * METERS_PER_UNIT),
         scene.board.walkFixtures,
@@ -496,7 +518,7 @@ export class WalkMode {
       }
       if (this.dirty) this.elapsed += dt;
     }
-    if (this.hint.textContent !== hint) this.hint.textContent = hint;
+    this.showHint(hint);
     if (this.dirty && !this.pending) {
       const here = anchor(this.walker.x, this.walker.z);
       const away = here.col !== standing.col || here.row !== standing.row;

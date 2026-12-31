@@ -51,9 +51,10 @@ The read-only CI job uses [one Playwright page](../apps/client/e2e/hosted-deskto
 on a GitHub-hosted runner. Pull requests exercise the candidate build. After a
 merge to main, CI waits for the [official playtest](https://vonduzenstudios-create.github.io/Beyond-The-Board/)
 to serve the matching entry script. It opens the character sheet, checks the
-active class feature label, sets five temporary
-HP, takes seven damage and heals the two HP lost. It then switches to first person
-and back, checking the walking controls and sight. The browser uses a fresh context
+active class feature label, Nora’s 120 ft Darkvision and Greatsword mastery,
+sets five temporary HP, takes seven damage and heals the two HP lost. It then
+switches to first person, turns with an arrow key and verifies that the on-screen
+bearing changes before returning to the table. The browser uses a fresh context
 with no connection to a game server. This checks software behavior only.
 Aldric's responses require independent live Haiku evidence. Runner graphics timings
 do not establish desktop or headset performance.

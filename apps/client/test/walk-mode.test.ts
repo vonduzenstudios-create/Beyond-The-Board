@@ -22,7 +22,7 @@ import { Group, PerspectiveCamera, Scene } from 'three';
 import { afterEach, it, expect, vi } from 'vitest';
 import { GameClient, type ViewUpdate } from '../src/net/game-client';
 import { syncSceneWithView } from '../src/app/scene-sync';
-import { facingDoor, WalkMode } from '../src/walk/walk-mode';
+import { facingDoor, WalkMode, walkBearing } from '../src/walk/walk-mode';
 it('chooses only nearby doors ahead of the eye', () => {
   const door = {
     id: 'gate',
@@ -274,6 +274,42 @@ it('reserves a mouse-look click without pointer lock support and allows Shift-cl
   t.walk.exit();
 });
 
+it('reads all eight map bearings from the camera, including after full turns', () => {
+  const names = [
+    'north',
+    'northeast',
+    'east',
+    'southeast',
+    'south',
+    'southwest',
+    'west',
+    'northwest',
+  ];
+  for (const offset of [-16, 0, 24])
+    expect(names.map((_, i) => walkBearing((-(i + offset) * Math.PI) / 4))).toEqual(names);
+});
+it('only shows the acting hero’s movement and keeps the compass usable when movement is locked', () => {
+  const t = table(true);
+  t.frames(1);
+  expect(t.hint.textContent).toContain('30 ft left');
+  expect(t.hint.textContent).not.toContain('Shift to hurry');
+  const turn = t.ui.view.value!.encounter!.turn!;
+  turn.movementLeftFeet = 0;
+  t.frames(1);
+  expect(t.hint.textContent).toContain('0 ft left');
+  const start = t.hint.textContent;
+  t.target.dispatchEvent(Object.assign(new Event('keydown'), { key: 'ArrowRight' }));
+  t.frames(20);
+  expect(t.hint.textContent).not.toBe(start);
+  expect(t.hint.textContent).toContain('0 ft left');
+  turn.yours = false;
+  turn.movementLeftFeet = 25;
+  t.frames(1);
+  expect(t.hint.textContent).toContain('Waiting for your turn');
+  expect(t.hint.textContent).not.toContain('ft left');
+  t.walk.exit();
+});
+
 it('keeps a free stop inside the approved square, uses arrows for look and restores the lens', () => {
   const t = table();
   t.reply('rejected');
@@ -285,12 +321,15 @@ it('keeps a free stop inside the approved square, uses arrows for look and resto
   t.frames(2);
   t.target.dispatchEvent(Object.assign(new Event('keyup'), { key: 'd' }));
   const stopped = t.scene.camera.position.clone();
+  expect(t.hint.textContent).toContain('Facing north');
+  expect(t.hint.textContent).not.toContain('ft left');
   expect(stopped.x - start.x).toBeCloseTo(1.9 * 0.1);
   vi.spyOn(t.scene.board, 'creatureFramePosition').mockImplementation(() => start.clone());
   t.target.dispatchEvent(Object.assign(new Event('keydown'), { key: 'ArrowRight' }));
   t.frames(20);
   expect(t.scene.camera.position.equals(stopped)).toBe(true);
   expect(t.scene.camera.quaternion.angleTo(look)).toBeCloseTo(1.854);
+  expect(t.hint.textContent).toContain('Facing east');
   expect(t.sent).toHaveLength(2);
   expect(t.sent[1]).toMatchObject({
     type: 'StepCharacter',
