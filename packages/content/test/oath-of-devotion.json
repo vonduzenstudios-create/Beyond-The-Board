@@ -1,0 +1,53 @@
+{
+  "schemaVersion": 1,
+  "provenance": "srd-5.2.1",
+  "featuresThroughLevel": 5,
+  "reference": {
+    "document": "srd-5.2.1",
+    "page": 56
+  },
+  "id": "oath-of-devotion",
+  "name": "Oath of Devotion",
+  "class": "paladin",
+  "summary": "Paladin subclass at level 3.",
+  "description": "Neutral preparation checks based on SRD 5.2.1 page 56.",
+  "features": [
+    {
+      "level": 3,
+      "name": "Devotion Spells at Level 3",
+      "summary": "Always prepared separately from the normal selection.",
+      "automation": {
+        "status": "applied"
+      },
+      "grants": [
+        {
+          "kind": "always-prepared",
+          "spells": ["protection-from-evil-and-good", "shield-of-faith"]
+        }
+      ]
+    },
+    {
+      "level": 3,
+      "name": "Sacred Weapon",
+      "summary": "Imbuing a melee weapon remains pending.",
+      "automation": {
+        "status": "unavailable",
+        "needs": ["combat"]
+      }
+    },
+    {
+      "level": 5,
+      "name": "Devotion Spells at Level 5",
+      "summary": "Always prepared separately from the normal selection.",
+      "automation": {
+        "status": "applied"
+      },
+      "grants": [
+        {
+          "kind": "always-prepared",
+          "spells": ["aid", "zone-of-truth"]
+        }
+      ]
+    }
+  ]
+}

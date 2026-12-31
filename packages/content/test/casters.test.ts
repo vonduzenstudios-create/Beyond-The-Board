@@ -30,9 +30,11 @@ import {
   criminalRogueData,
   originFiles,
   warlockData,
+  paladinData,
   bardData,
   rangerData,
 } from './fixtures';
+import paladinDefinition from './paladin.json';
 import bardDefinition from './bard.json';
 import rangerDefinition from './ranger.json';
 
@@ -191,6 +193,88 @@ describe('Bard and College of Lore (#371, SRD 5.2.1 pp. 31–35)', () => {
           resources: [{ ...bardDefinition.resources[0], shortRestAllFrom }],
         }).success,
       ).toBe(false);
+  });
+});
+describe('Paladin and Oath of Devotion (#374, SRD 5.2.1 pp. 53–56)', () => {
+  it.each([
+    [1, [2], 12],
+    [2, [2], 12],
+    [3, [3], 12],
+    [4, [3], 13],
+    [5, [4, 2], 14],
+  ] as const)(
+    'tracks benefits, spell sources and independent pools at level %i',
+    (level, slots, dc) => {
+      const bundle = bundleOf(paladinData(level));
+      const actor = bundle.creatures.get('hero')!;
+      const limits = characterResourceLimits(actor, bundle)!;
+      const build = characterBuild(actor, bundle)!;
+      expect(build.problems).toEqual([]);
+      expect(build.coverage).toEqual([]);
+      expect(build.feats.some((f) => f.feat.id === 'defense')).toBe(level >= 2);
+      expect([...build.weaponMasteries.keys()].sort()).toEqual(['dagger', 'longsword']);
+      expect(build.combatFeatures.has('extra-attack')).toBe(level === 5);
+      expect(build.combatFeatures.has('divine-spark')).toBe(false);
+      const source = build.spellcasting.find((s) => s.key === 'paladin')!;
+      expect(source).toMatchObject({
+        slots,
+        cantrips: [],
+        numbers: { ability: 'charisma', saveDc: { total: dc }, attackBonus: { total: dc - 8 } },
+      });
+      expect(source.prepared.filter((s) => !s.alwaysPrepared)).toHaveLength(level + 1);
+      expect(
+        source.prepared
+          .filter((s) => s.alwaysPrepared)
+          .map((s) => s.spell.id)
+          .sort(),
+      ).toEqual(
+        [
+          ...(level >= 2 ? ['divine-smite'] : []),
+          ...(level >= 3 ? ['protection-from-evil-and-good', 'shield-of-faith'] : []),
+          ...(level >= 5 ? ['aid', 'zone-of-truth', 'find-steed'] : []),
+        ].sort(),
+      );
+      expect(limits.spellSlots).toEqual(slots);
+      expect(Object.fromEntries(limits.uses.map((u) => [u.id, u.uses]))).toEqual({
+        'lay-on-hands': 5 * level,
+        ...(level >= 2 ? { 'paladins-smite': 1 } : {}),
+        ...(level >= 3 ? { 'paladin-channel-divinity': 2 } : {}),
+        ...(level >= 5 ? { 'faithful-steed': 1 } : {}),
+      });
+    },
+  );
+  it('keeps granted preparations separate and rejects incorrect choices', () => {
+    for (const choice of [
+      { 'paladin.skills': ['insight', 'arcana'] },
+      { 'paladin.fighting-style': 'defense' },
+      { 'paladin.prepared': ['aid', 'bless'] },
+      { 'paladin.cantrips': ['light'] },
+    ])
+      expect(problemsOf(paladinData(1, choice))).not.toEqual([]);
+    expect(
+      problemsOf(paladinData(2, { 'paladin.prepared': ['divine-smite', 'bless', 'command'] })),
+    ).not.toEqual([]);
+    expect(
+      problemsOf(
+        paladinData(3, {
+          'paladin.prepared': ['shield-of-faith', 'command', 'bless', 'detect-magic'],
+        }),
+      ),
+    ).not.toEqual([]);
+    expect(problemsOf(paladinData(3, { 'paladin.subclass': 'hunter' }))).not.toEqual([]);
+    const excessive = [{ level: 1, value: 101 }];
+    expect(
+      ClassDefinitionSchema.safeParse({
+        ...paladinDefinition,
+        resources: [{ ...paladinDefinition.resources[0], uses: excessive }],
+      }).success,
+    ).toBe(false);
+    expect(
+      ClassDefinitionSchema.safeParse({
+        ...paladinDefinition,
+        spellcasting: { ...paladinDefinition.spellcasting, prepared: [{ level: 1, value: 25 }] },
+      }).success,
+    ).toBe(false);
   });
 });
 describe('Pact Magic (#341, SRD 5.2.1 pp. 70–76)', () => {

@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "provenance": "srd-5.2.1",
+  "id": "divine-smite",
+  "name": "Divine Smite",
+  "reference": {
+    "document": "srd-5.2.1",
+    "page": 125
+  },
+  "level": 1,
+  "school": "evocation",
+  "classes": ["paladin"],
+  "castingTime": "Bonus Action",
+  "ritual": false,
+  "range": "Self",
+  "components": {
+    "verbal": true,
+    "somatic": false
+  },
+  "duration": "Instantaneous",
+  "concentration": false,
+  "summary": "A separate Paladin preparation. Casting remains pending.",
+  "description": "Test-only preparation entry for SRD 5.2.1 pages 54 and 125."
+}

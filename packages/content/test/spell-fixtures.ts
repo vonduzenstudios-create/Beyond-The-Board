@@ -1,5 +1,10 @@
 import type { RawContentFile } from '../src';
 import baneSpell from '../../../content/spells/bane.json';
+import divineSmite from './divine-smite.json';
+import steedSpell from './find-steed.json';
+import protectionEvil from '../../../content/spells/protection-from-evil-and-good.json';
+import detectEvil from '../../../content/spells/detect-evil-and-good.json';
+import zoneTruth from '../../../content/spells/zone-of-truth.json';
 import alarmSpell from '../../../content/spells/alarm.json';
 import entangleSpell from '../../../content/spells/entangle.json';
 import markSpell from './hunters-mark.json';
@@ -65,6 +70,11 @@ import webSpell from '../../../content/spells/web.json';
 export function spellFiles(): RawContentFile[] {
   return [
     baneSpell,
+    divineSmite,
+    steedSpell,
+    protectionEvil,
+    detectEvil,
+    zoneTruth,
     alarmSpell,
     entangleSpell,
     markSpell,
