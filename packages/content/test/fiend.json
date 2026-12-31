@@ -1,0 +1,53 @@
+{
+  "schemaVersion": 1,
+  "provenance": "srd-5.2.1",
+  "featuresThroughLevel": 5,
+  "reference": {
+    "document": "srd-5.2.1",
+    "page": 76
+  },
+  "id": "fiend",
+  "name": "Fiend Patron",
+  "class": "warlock",
+  "summary": "Fiend Patron spell grants through level 5.",
+  "description": "Neutral fixture for the Warlock subclass on page 76 of SRD 5.2.1.",
+  "features": [
+    {
+      "level": 3,
+      "name": "Dark One’s Blessing",
+      "summary": "Temporary HP from defeating enemies is not applied automatically.",
+      "automation": {
+        "status": "unavailable",
+        "needs": ["combat", "hit-points"]
+      }
+    },
+    {
+      "level": 3,
+      "name": "Fiend Spells",
+      "summary": "Patron spells are prepared separately from the Warlock choices.",
+      "automation": {
+        "status": "calculated"
+      },
+      "grants": [
+        {
+          "kind": "always-prepared",
+          "spells": ["burning-hands", "command", "scorching-ray", "suggestion"]
+        }
+      ]
+    },
+    {
+      "level": 5,
+      "name": "Fiend Spells",
+      "summary": "Patron spells are prepared separately from the Warlock choices.",
+      "automation": {
+        "status": "calculated"
+      },
+      "grants": [
+        {
+          "kind": "always-prepared",
+          "spells": ["fireball", "stinking-cloud"]
+        }
+      ]
+    }
+  ]
+}

@@ -115,10 +115,17 @@ export function shortRecovery(
   expended = target.expended,
 ) {
   const recovered: string[] = [];
-  for (const { resource } of characterBuild(
-    requireTemplate(world, target.templateId),
-    world.content,
-  )?.resources ?? []) {
+  const build = characterBuild(requireTemplate(world, target.templateId), world.content);
+  for (const source of build?.spellcasting ?? []) {
+    if (!source.pactMagic) continue;
+    for (const [index, limit] of source.slots.entries()) {
+      const key = { kind: 'spell-slot' as const, level: index + 1 };
+      if (!limit || !expendedOf(expended, key)) continue;
+      expended = withExpended(expended, key, 0);
+      recovered.push('Pact Magic slots');
+    }
+  }
+  for (const { resource } of build?.resources ?? []) {
     const key = { kind: 'uses' as const, resourceId: resource.id },
       used = expendedOf(expended, key);
     if (!used || resource.recovery.shortRest === 'none') continue;

@@ -1,0 +1,184 @@
+{
+  "schemaVersion": 1,
+  "provenance": "srd-5.2.1",
+  "featuresThroughLevel": 5,
+  "reference": {
+    "document": "srd-5.2.1",
+    "page": 70
+  },
+  "id": "warlock",
+  "name": "Warlock",
+  "summary": "Neutral fixture for Pact Magic and class choices through level 5.",
+  "description": "Warlock progression for build tests based on SRD 5.2.1 pages 70–72. Invocation choices and the Magical Cunning rite remain outside the fixture.",
+  "choices": [
+    {
+      "id": "skills",
+      "kind": "skill",
+      "count": 2,
+      "from": [
+        "arcana",
+        "deception",
+        "history",
+        "intimidation",
+        "investigation",
+        "nature",
+        "religion"
+      ]
+    },
+    {
+      "id": "subclass",
+      "kind": "subclass"
+    },
+    {
+      "id": "feat-4",
+      "kind": "feat"
+    }
+  ],
+  "features": [
+    {
+      "level": 1,
+      "name": "Skill Proficiencies",
+      "summary": "Choose two Warlock skills.",
+      "automation": {
+        "status": "applied"
+      },
+      "uses": ["skills"]
+    },
+    {
+      "level": 1,
+      "name": "Eldritch Invocations",
+      "summary": "Invocation selection and effects are pending.",
+      "automation": {
+        "status": "unavailable",
+        "needs": ["combat", "spellcasting"]
+      }
+    },
+    {
+      "level": 1,
+      "name": "Pact Magic",
+      "summary": "Use Charisma for Warlock spells. Only the highest slot level is active. Resting restores these slots.",
+      "automation": {
+        "status": "applied"
+      },
+      "grants": [
+        {
+          "kind": "spell-feature",
+          "feature": "spellcasting"
+        }
+      ]
+    },
+    {
+      "level": 2,
+      "name": "Magical Cunning",
+      "summary": "One use per Long Rest. Only the counter is tracked.",
+      "automation": {
+        "status": "unavailable",
+        "needs": ["resources"]
+      }
+    },
+    {
+      "level": 3,
+      "name": "Warlock Subclass",
+      "summary": "Select a patron.",
+      "automation": {
+        "status": "applied"
+      },
+      "uses": ["subclass"]
+    },
+    {
+      "level": 4,
+      "name": "Ability Score Improvement",
+      "summary": "Select an eligible feat.",
+      "automation": {
+        "status": "applied"
+      },
+      "uses": ["feat-4"]
+    }
+  ],
+  "resources": [
+    {
+      "id": "magical-cunning",
+      "name": "Magical Cunning",
+      "feature": "Magical Cunning",
+      "reference": {
+        "document": "srd-5.2.1",
+        "page": 72
+      },
+      "uses": [
+        {
+          "level": 2,
+          "value": 1
+        }
+      ],
+      "recovery": {
+        "shortRest": "none",
+        "longRest": "all"
+      }
+    }
+  ],
+  "spellcasting": {
+    "feature": "Pact Magic",
+    "reference": {
+      "document": "srd-5.2.1",
+      "page": 71
+    },
+    "ability": "charisma",
+    "pactMagic": true,
+    "cantrips": [
+      {
+        "level": 1,
+        "value": 2
+      },
+      {
+        "level": 4,
+        "value": 3
+      }
+    ],
+    "prepared": [
+      {
+        "level": 1,
+        "value": 2
+      },
+      {
+        "level": 2,
+        "value": 3
+      },
+      {
+        "level": 3,
+        "value": 4
+      },
+      {
+        "level": 4,
+        "value": 5
+      },
+      {
+        "level": 5,
+        "value": 6
+      }
+    ],
+    "slots": [
+      [
+        {
+          "level": 1,
+          "value": 1
+        },
+        {
+          "level": 2,
+          "value": 2
+        }
+      ],
+      [
+        {
+          "level": 3,
+          "value": 2
+        }
+      ],
+      [
+        {
+          "level": 5,
+          "value": 2
+        }
+      ]
+    ]
+  }
+}

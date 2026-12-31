@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { abilityCheckModifiers, totalOf } from '@btb/rules';
 import {
+  characterResourceLimits,
   characterArmorTraining,
   characterBuild,
   characterDefenses,
@@ -23,7 +24,7 @@ import spellbook from '../../../content/items/spellbook.json';
 import clericData from '../../../content/classes/cleric.json';
 import magicInitiateFeat from '../../../content/feats/magic-initiate.json';
 import blessSpell from '../../../content/spells/bless.json';
-import { classFiles, creatureData, criminalRogueData, originFiles } from './fixtures';
+import { classFiles, creatureData, criminalRogueData, originFiles, warlockData } from './fixtures';
 
 /**
  * Cleric (SRD 5.2.1 pp. 36 to 38) with the Life Domain (p. 40) and Wizard (pp. 77 to 79) with the
@@ -32,6 +33,59 @@ import { classFiles, creatureData, criminalRogueData, originFiles } from './fixt
  */
 
 const ITEMS = [chainMail, dagger, longsword, mace, spellbook];
+
+describe('Pact Magic (#341, SRD 5.2.1 pp. 70–76)', () => {
+  it.each([
+    [1, [1], 2, 2, 0, 12],
+    [2, [2], 2, 3, 0, 12],
+    [3, [0, 2], 2, 4, 4, 12],
+    [4, [0, 2], 3, 5, 4, 13],
+    [5, [0, 0, 2], 3, 6, 6, 14],
+  ] as const)(
+    'only grants active slots at level %i',
+    (level, slots, cantrips, count, bonus, dc) => {
+      const bundle = bundleOf(warlockData(level));
+      const actor = bundle.creatures.get('hero')!;
+      const limits = characterResourceLimits(actor, bundle)!;
+      const build = characterBuild(actor, bundle)!;
+      const caster = build.spellcasting.find((s) => s.key === 'warlock')!;
+      expect(build.problems).toEqual([]);
+      expect(caster).toMatchObject({
+        pactMagic: true,
+        slots,
+        ability: 'charisma',
+        numbers: { saveDc: { total: dc } },
+      });
+      expect(caster.cantrips).toHaveLength(cantrips);
+      expect(caster.prepared.filter((s) => !s.alwaysPrepared)).toHaveLength(count);
+      expect(caster.prepared.filter((s) => s.alwaysPrepared)).toHaveLength(bonus);
+      expect(limits.spellSlots).toEqual(slots);
+      expect(limits.uses.map((r) => [r.id, r.uses])).toEqual(
+        level === 1 ? [] : [['magical-cunning', 1]],
+      );
+    },
+  );
+  it('rejects illegal spell levels, counts, off-list spells, and counting patron spells twice', () => {
+    for (const prepared of [['fly', 'detect-magic'], ['bane'], ['cure-wounds', 'bane']])
+      expect(problemsOf(warlockData(1, { 'warlock.prepared': prepared }))).not.toEqual([]);
+    expect(
+      problemsOf(
+        warlockData(3, {
+          'warlock.prepared': ['suggestion', 'charm-person', 'detect-magic', 'bane'],
+        }),
+      ),
+    ).not.toEqual([]);
+    expect(
+      problemsOf(warlockData(4, { 'warlock.cantrips': ['mage-hand', 'chill-touch'] })),
+    ).not.toEqual([]);
+    expect(
+      ClassDefinitionSchema.safeParse({
+        ...clericData,
+        spellcasting: { ...clericData.spellcasting, pactMagic: true },
+      }).success,
+    ).toBe(false);
+  });
+});
 
 function load(creatures: Record<string, unknown>[]) {
   const origins = originFiles();

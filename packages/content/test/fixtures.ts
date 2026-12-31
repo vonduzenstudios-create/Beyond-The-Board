@@ -17,6 +17,8 @@ import human from '../../../content/species/human.json';
 import orc from '../../../content/species/orc.json';
 import tiefling from '../../../content/species/tiefling.json';
 import fighter from '../../../content/classes/fighter.json';
+import warlock from './warlock.json';
+import fiend from './fiend.json';
 import barbarian from './barbarian.json';
 import berserker from './berserker.json';
 import rogue from '../../../content/classes/rogue.json';
@@ -1394,11 +1396,11 @@ export function classFiles(): {
 } {
   return {
     spells: spellFiles(),
-    classes: [fighter, rogue, cleric, wizard, barbarian].map((data) => ({
+    classes: [fighter, rogue, cleric, wizard, barbarian, warlock].map((data) => ({
       path: `classes/${data.id}.json`,
       data,
     })),
-    subclasses: [champion, thief, lifeDomain, evoker, berserker].map((data) => ({
+    subclasses: [champion, thief, lifeDomain, evoker, berserker, fiend].map((data) => ({
       path: `subclasses/${data.id}.json`,
       data,
     })),
@@ -1411,6 +1413,57 @@ export function classFiles(): {
       twoWeaponFighting,
     ].map((data) => ({ path: `feats/${data.id}.json`, data })),
   };
+}
+
+/** Test-only Soldier Human for Pact Magic, SRD 5.2.1 pp. 70–76. */
+export function warlockData(
+  level = 5,
+  choices: Record<string, unknown> = {},
+): Record<string, unknown> {
+  return creatureData('hero', {
+    abilities: {
+      strength: 8,
+      dexterity: 14,
+      constitution: 13,
+      intelligence: 12,
+      wisdom: 10,
+      charisma: 15,
+    },
+    character: {
+      classes: [{ class: 'warlock', level }],
+      background: 'soldier',
+      species: 'human',
+      abilityMethod: 'standard-array',
+      choices: {
+        'background.ability-scores': { dexterity: 2, constitution: 1 },
+        'background.tool': 'dice-set',
+        'origin.languages': ['dwarvish', 'giant'],
+        'species.skillful': ['perception'],
+        'species.versatile': 'alert',
+        'warlock.skills': ['history', 'arcana'],
+        'warlock.cantrips': ['chill-touch', 'mage-hand', 'prestidigitation'].slice(
+          0,
+          level >= 4 ? 3 : 2,
+        ),
+        'warlock.prepared': [
+          'detect-magic',
+          'charm-person',
+          'bane',
+          'mirror-image',
+          'invisibility',
+          'fly',
+        ].slice(0, level + 1),
+        ...(level >= 3 ? { 'warlock.subclass': 'fiend' } : {}),
+        ...(level >= 4
+          ? {
+              'warlock.feat-4': 'ability-score-improvement',
+              'warlock.feat-4.increase': { charisma: 2 },
+            }
+          : {}),
+        ...choices,
+      },
+    },
+  });
 }
 
 /** A test-only Soldier Human. SRD 5.2.1 pp. 28–30. No campaign character or narrative. */

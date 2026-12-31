@@ -843,6 +843,9 @@ export const SpellcastingDefinitionSchema = z.strictObject({
   prepared: BreakpointsSchema,
   /** Spell slots by class level: the first entry for level 1 slots, the next for level 2, ... */
   slots: z.array(BreakpointsSchema).min(1).max(9),
+  /** SRD 5.2.1 p. 71. Only the highest unlocked slot column is active.
+   * Pact slots recover on a Short Rest as well as a Long Rest. */
+  pactMagic: z.literal(true).optional(),
   spellbook: z
     .strictObject({
       initial: z.number().int().min(1).max(20),
@@ -962,6 +965,9 @@ export const ClassDefinitionSchema = z
     if (spellcasting) {
       const problem = (message: string, path: (string | number)[]) =>
         context.addIssue({ code: 'custom', message, path: ['spellcasting', ...path] });
+      if (spellcasting.pactMagic && (definition.id !== 'warlock' || spellcasting.spellbook)) {
+        problem('Pact Magic requires a Warlock without a spellbook', ['pactMagic']);
+      }
       const featureProblem = namedFeatureProblem(
         definition.features,
         spellcasting.feature,

@@ -272,6 +272,18 @@ in a character's starting equipment (`characterWeaponAttacks`); fights use them 
 | Arcane Focus (5 forms), Druidic Focus (3), Holy Symbol (3, held, worn or borne); staffs are Quarterstaffs                              | `srd-5.2.1`      | implemented | Arcane Focus (p. 96), Druidic Focus and Holy Symbol (p. 97). Who may use a focus arrives with spellcasting (C3g).                                                                                                                                   |
 | Spellbook                                                                                                                              | `srd-5.2.1`      | implemented | Wizard, Spellbook and Spellcasting Focus (p. 78): a 3 lb focus item for Wizard spells (C3e). The SRD gives no price: `costCp` is `null`. Its contents arrive with spellcasting (C3g).                                                               |
 
+## Warlock build mechanics (#341)
+
+Neutral class and Fiend Patron fixtures through level five only. SRD 5.2.1
+pp. 70–76. Derive spell attacks and saves from Charisma, validate spell
+counts and lists, and keep the patron's always-prepared spells separate.
+Pact Magic grants slots at a single level. At level five there are two
+level-three slots. A completed Short or Long Rest restores them. Cancelling
+the rest keeps them spent. Ordinary spell slots keep their own recovery.
+
+Magical Cunning has a Long Rest counter. The rite, Eldritch Invocations
+and Dark One’s Blessing remain unavailable. No new selectable character.
+
 ## Barbarian build mechanics (#283)
 
 [SRD 5.2.1](https://media.dndbeyond.com/compendium-images/srd/5.2/SRD_CC_v5.2.1.pdf#page=28)
