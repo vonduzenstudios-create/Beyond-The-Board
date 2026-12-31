@@ -3158,8 +3158,19 @@ describe('automated approach (review round 1)', () => {
     speedFeet: number;
     attacks: Record<string, unknown>[];
     adjacent?: boolean;
+    blocker?: [number, number];
   }) {
     const adventure = arena();
+    if (options.blocker) {
+      (adventure.placements as { cell: number[] }[])[3]!.cell = options.blocker;
+      // Keep the intervening ally in place even when it wins initiative at long range.
+      const [location] = adventure.locations as { map: Record<string, unknown> }[];
+      location!.map.difficultTerrain = [
+        [2, 1],
+        [2, 2],
+        [2, 3],
+      ];
+    }
     if (options.adjacent) (adventure.placements as { cell: number[] }[])[2]!.cell = [2, 1];
     const t = table(1, content({ adventure, rat: armedRat(options.speedFeet, options.attacks) }));
     startFight(t);
@@ -3188,6 +3199,23 @@ describe('automated approach (review round 1)', () => {
     const result = firstAttack({ speedFeet: 5, attacks: [jab, dart] });
     expect(result.move).toBeUndefined();
     expect(result.attack).toMatchObject({ attackId: 'dart', targetId: 'hero-1', edge: 'none' });
+  });
+
+  it.each([20, 5])('breaks equal shots with visible Half Cover at normal range %i ft', (normal) => {
+    // Both heroes are 15 ft from rat-1. Its ally can screen either hero or both.
+    const shoot = (blocker: [number, number]) =>
+      firstAttack({ speedFeet: 5, attacks: [{ ...dart, range: { normal, long: 40 } }], blocker });
+    const clear = shoot([2, 2]);
+    expect(clear.move).toBeUndefined();
+    expect(clear.attack).toMatchObject({
+      attackId: 'dart',
+      targetId: 'hero-2',
+      edge: normal === 5 ? 'disadvantage' : 'none',
+    });
+    expect(clear.attack?.halfCover).toBeUndefined();
+    expect(shoot([2, 1]).attack?.targetId).toBe('hero-1');
+    const both = shoot([3, 1]);
+    expect(both.attack).toMatchObject({ targetId: 'hero-1', halfCover: true });
   });
 
   it('prefers adjacent melee even with a ranged attack listed first', () => {

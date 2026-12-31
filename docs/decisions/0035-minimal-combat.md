@@ -156,8 +156,11 @@ This updates the initial approach-and-attack policy. Automated combatants use th
 attacks in their profile. Prefer melee already in reach, then a clear shot within
 normal range. A possible long shot is worth keeping if the better position is
 out of budget. Otherwise use the cheapest legal approach. Ties use authored
-attack order and target ID. This is an implementation choice, independent of
-GM decisions. Retreat and forced behavior still come first.
+attack order and target ID. For equally distant immediate shots with the same
+weapon and range band, prefer a target without Half Cover before using target ID
+(#309). Use the same visible combatants as the final attack. This is an
+implementation choice, independent of GM decisions. Retreat and forced
+behavior still come first.
 
 A weapon must have a clear path within reach or range from the same pair of
 footprint cells. The host checks this on planned approaches, when authorizing
