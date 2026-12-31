@@ -314,6 +314,19 @@ Short Rest also restores the pool. Long Rests restore it at all tested levels.
 No new roster entry. Granting Inspiration, exchanging slots, applying Jack of
 All Trades and using Cutting Words remain separate work.
 
+## Paladin and Oath of Devotion build checks (#374)
+
+The [Paladin](../packages/content/test/paladin.json) and
+[Oath of Devotion](../packages/content/test/oath-of-devotion.json) fixtures
+cover training, Fighting Style, weapon masteries, Charisma casting, Extra
+Attack, separate granted spells and resource limits through level five.
+Track each Lay On Hands point. A Short Rest returns one spent Paladin
+Channel Divinity use and a Long Rest resets all four pools.
+
+[SRD 5.2.1 pp. 53–56, 125, 130](https://media.dndbeyond.com/compendium-images/srd/5.2/SRD_CC_v5.2.1.pdf#page=53).
+The playable roster is unchanged. Applying Lay On Hands, Divine Smite,
+Find Steed, Blessed Warrior and oath powers remain separate.
+
 ## Barbarian build mechanics (#283)
 
 [SRD 5.2.1](https://media.dndbeyond.com/compendium-images/srd/5.2/SRD_CC_v5.2.1.pdf#page=28)

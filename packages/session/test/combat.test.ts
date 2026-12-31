@@ -10,6 +10,7 @@ import { ammunitionFor, recoverable } from '../src/ammunition';
 import {
   barbarianData,
   warlockData,
+  paladinData,
   bardData,
   rangerData,
   classFiles,
@@ -96,7 +97,7 @@ import extra0 from '../../../content/spells/minor-illusion.json';
 import extra1 from '../../../content/spells/find-familiar.json';
 import extra2 from '../../../content/spells/mending.json';
 import extra3 from '../../../content/spells/resistance.json';
-import extra4 from '../../../content/spells/protection-from-evil-and-good.json';
+
 import extra5 from '../../../content/spells/prayer-of-healing.json';
 
 /**
@@ -306,7 +307,7 @@ function content(
     species: origins.species,
     spells: [
       ...origins.spells,
-      ...[extra0, extra1, extra2, extra3, extra4, extra5, shockingGrasp].map((data) => ({
+      ...[extra0, extra1, extra2, extra3, extra5, shockingGrasp].map((data) => ({
         path: 'spells/' + data.id + '.json',
         data,
       })),
@@ -8500,6 +8501,47 @@ describe('casting between fights', () => {
       expect(usage()?.spellSlots['1']).toBeUndefined();
     },
   );
+  it('restores one Paladin Channel Divinity on a Short Rest and the four pools on a Long Rest (#374)', () => {
+    const bundle = content({ creatures: [paladinData()] });
+    const t = table(1, bundle);
+    const actor = () => t.state.creatures[id]!;
+    const uses = (resourceId: string, expended: number) =>
+      t.player('host', {
+        type: 'CorrectCharacterResource',
+        payload: {
+          characterId: id,
+          resource: { kind: 'uses', resourceId },
+          expended,
+        },
+      });
+    const spent = {
+      'lay-on-hands': 25,
+      'paladins-smite': 1,
+      'faithful-steed': 1,
+      'paladin-channel-divinity': 2,
+    };
+    for (const [key, limit] of Object.entries(spent)) {
+      t.rejected(uses(key, limit + 1), 'out-of-bounds');
+      t.ok(uses(key, limit));
+    }
+    expect(combatLoadout(t.session.world, actor()).divineSpark).toBeUndefined();
+    expect(combatLoadout(t.session.world, actor()).preserveLife).toBeUndefined();
+    for (const action of ['begin', 'finish', 'done'] as const)
+      t.ok(
+        t.player('host', {
+          type: 'Recover',
+          payload: { characterId: id, action, seq: t.state.lastSeq },
+        }),
+      );
+    expect(actor().expended?.uses).toEqual({ ...spent, 'paladin-channel-divinity': 1 });
+    t.ok(rest(t, 'begin'));
+    const saved = restoreSession(JSON.parse(JSON.stringify(createSaveFile(t.session))), bundle);
+    if (!saved.ok) throw Error(saved.problems.join(', '));
+    const result = t.ok(rest(t, 'finish'));
+    for (const batch of result.batches) saved.session.replay(batch);
+    expect(saved.session.getState()).toEqual(t.state);
+    expect(actor().expended?.uses ?? {}).toEqual({});
+  });
   it('recovers Pact Magic only upon finishing the rest, without restoring Magical Cunning (#341)', () => {
     const bundle = content({ creatures: [warlockData()] });
     const t = table(1, bundle);

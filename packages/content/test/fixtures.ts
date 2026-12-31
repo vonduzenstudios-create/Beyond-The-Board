@@ -18,6 +18,8 @@ import orc from '../../../content/species/orc.json';
 import tiefling from '../../../content/species/tiefling.json';
 import fighter from '../../../content/classes/fighter.json';
 import warlock from './warlock.json';
+import paladin from './paladin.json';
+import devotion from './oath-of-devotion.json';
 import bard from './bard.json';
 import lore from './lore.json';
 import ranger from './ranger.json';
@@ -1400,11 +1402,13 @@ export function classFiles(): {
 } {
   return {
     spells: spellFiles(),
-    classes: [fighter, rogue, cleric, wizard, barbarian, warlock, ranger, bard].map((data) => ({
-      path: `classes/${data.id}.json`,
-      data,
-    })),
-    subclasses: [champion, thief, lifeDomain, evoker, berserker, fiend, hunter, lore].map(
+    classes: [fighter, rogue, cleric, wizard, barbarian, warlock, ranger, bard, paladin].map(
+      (data) => ({
+        path: `classes/${data.id}.json`,
+        data,
+      }),
+    ),
+    subclasses: [champion, thief, lifeDomain, evoker, berserker, fiend, hunter, lore, devotion].map(
       (data) => ({
         path: `subclasses/${data.id}.json`,
         data,
@@ -1526,6 +1530,55 @@ export function bardData(
           ? {
               'bard.feat-4': 'ability-score-improvement',
               'bard.feat-4.increase': { charisma: 2 },
+            }
+          : {}),
+        ...choices,
+      },
+    },
+  });
+}
+
+/** Test-only Paladin with the Oath of Devotion. SRD 5.2.1 pp. 53–56. */
+export function paladinData(
+  level = 5,
+  choices: Record<string, unknown> = {},
+): Record<string, unknown> {
+  return creatureData('hero', {
+    abilities: {
+      strength: 14,
+      dexterity: 12,
+      constitution: 13,
+      intelligence: 8,
+      wisdom: 10,
+      charisma: 15,
+    },
+    character: {
+      classes: [{ class: 'paladin', level }],
+      background: 'soldier',
+      species: 'human',
+      abilityMethod: 'standard-array',
+      choices: {
+        'background.ability-scores': { strength: 2, constitution: 1 },
+        'background.tool': 'dice-set',
+        'origin.languages': ['dwarvish', 'giant'],
+        'species.skillful': ['perception'],
+        'species.versatile': 'alert',
+        'paladin.skills': ['insight', 'religion'],
+        'paladin.weapon-mastery': ['longsword', 'dagger'],
+        'paladin.prepared': [
+          'cure-wounds',
+          'detect-magic',
+          'bless',
+          'command',
+          'detect-evil-and-good',
+          'lesser-restoration',
+        ].slice(0, level + 1),
+        ...(level >= 2 ? { 'paladin.fighting-style': 'defense' } : {}),
+        ...(level >= 3 ? { 'paladin.subclass': 'oath-of-devotion' } : {}),
+        ...(level >= 4
+          ? {
+              'paladin.feat-4': 'ability-score-improvement',
+              'paladin.feat-4.increase': { charisma: 2 },
             }
           : {}),
         ...choices,

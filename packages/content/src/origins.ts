@@ -782,23 +782,27 @@ export const SpeciesDefinitionSchema = z
 export type SpeciesDefinition = z.infer<typeof SpeciesDefinitionSchema>;
 
 /** A value by level: each entry applies from its level until the next (C3f). */
-const BreakpointsSchema = z
-  .array(
-    z.strictObject({
-      level: z.number().int().min(1).max(20),
-      value: z.number().int().min(1).max(20),
-    }),
-  )
-  .min(1)
-  .max(20)
-  .refine(
-    (points) =>
-      points.every(
-        (point, i) =>
-          i === 0 || (point.level > points[i - 1]!.level && point.value >= points[i - 1]!.value),
-      ),
-    { message: 'breakpoints go up in level, and their values never go down' },
-  );
+const breakpoints = (ceiling: number) =>
+  z
+    .array(
+      z.strictObject({
+        level: z.number().int().min(1).max(20),
+        value: z.number().int().min(1).max(ceiling),
+      }),
+    )
+    .min(1)
+    .max(20)
+    .refine(
+      (points) =>
+        points.every(
+          (point, i) =>
+            i === 0 || (point.level > points[i - 1]!.level && point.value >= points[i - 1]!.value),
+        ),
+      { message: 'breakpoints go up in level, and their values never go down' },
+    );
+const BreakpointsSchema = breakpoints(20);
+// Lay On Hands grows to 100 points by class level 20. Slot and spell schedules keep the smaller limit.
+const ResourceUsesSchema = breakpoints(100);
 
 /**
  * A limited-use resource of a class feature (C3f, ADR 0031 §14): how many uses it has at each
@@ -812,7 +816,7 @@ export const ResourceDefinitionSchema = z.strictObject({
   feature: NonEmptyTextSchema,
   reference: RulesReferenceSchema,
   /** Uses by class level (the class's features table). */
-  uses: BreakpointsSchema,
+  uses: ResourceUsesSchema,
   /** When present, uses are the final ability modifier with the table value as a floor. */
   usesAbility: AbilitySchema.optional(),
   /** From this class level a Short Rest restores every use (Font of Inspiration). */
@@ -856,7 +860,7 @@ export const SpellcastingDefinitionSchema = z.strictObject({
   feature: NonEmptyTextSchema,
   reference: RulesReferenceSchema,
   ability: AbilitySchema,
-  // No base cantrips is a single explicit zero for a Ranger.
+  // Ranger and Paladin use one explicit zero for no base cantrips.
   // Values for spell slots, preparation and resources stay positive.
   cantrips: z.union([
     BreakpointsSchema,
@@ -998,8 +1002,12 @@ export const ClassDefinitionSchema = z
     if (spellcasting) {
       const problem = (message: string, path: (string | number)[]) =>
         context.addIssue({ code: 'custom', message, path: ['spellcasting', ...path] });
-      if (spellcasting.cantrips[0]?.value === 0 && definition.id !== 'ranger') {
-        problem('Only Ranger uses the zero base cantrip schedule.', ['cantrips']);
+      if (
+        spellcasting.cantrips[0]?.value === 0 &&
+        definition.id !== 'ranger' &&
+        definition.id !== 'paladin'
+      ) {
+        problem('Only Ranger and Paladin use the zero base cantrip schedule.', ['cantrips']);
       }
       if (spellcasting.pactMagic && (definition.id !== 'warlock' || spellcasting.spellbook)) {
         problem('Pact Magic requires a Warlock without a spellbook', ['pactMagic']);
