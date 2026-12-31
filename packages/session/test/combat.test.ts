@@ -2524,6 +2524,125 @@ describe('Extra Attack and Tactical Shift (#285, #328)', () => {
   });
 });
 
+describe('Great Weapon Fighting (#382)', () => {
+  function ready(trained = true) {
+    const base = (FIGHTER as { character: { choices: object } }).character;
+    const fighter = {
+      ...FIGHTER,
+      character: {
+        ...base,
+        classes: [{ class: 'fighter', level: 5 }],
+        equipment: [
+          { item: 'greatsword' },
+          { item: 'longsword' },
+          { item: 'shortbow' },
+          { item: 'arrows' },
+        ],
+        choices: {
+          ...base.choices,
+          'fighter.fighting-style': trained ? 'great-weapon-fighting' : 'defense',
+          'fighter.weapon-mastery-4': ['greatsword'],
+          'fighter.subclass': 'champion',
+          'fighter.feat-4': 'ability-score-improvement',
+          'fighter.feat-4.increase': { strength: 2 },
+        },
+      },
+    };
+    const bundle = content({
+      creatures: [fighter],
+      rat: { ...RAT, combat: { ...(RAT['combat'] as object), hitPoints: 80 } },
+    });
+    const t = table(1, bundle),
+      id = 'hero-2';
+    startFight(t, { 'hero-1': 1, [id]: 20 });
+    const payload = { characterId: id, turnId: t.state.encounter!.turn!.turnId };
+    t.ok(
+      t.player('guest', {
+        type: 'MoveCharacter',
+        payload: { ...payload, destination: { col: 3, row: 1 } },
+      }),
+    );
+    const strike = (attackId: string, twoHanded = false, savageAttacker = false) =>
+      t.player('guest', {
+        type: 'CombatAttack',
+        payload: {
+          ...payload,
+          targetId: 'rat-1',
+          attackId,
+          greatWeaponFighting: true,
+          ...(twoHanded ? { twoHanded: true as const } : {}),
+          ...(savageAttacker ? { savageAttacker: true as const } : {}),
+        },
+      });
+    const offered = () =>
+      PlayerViewSchema.parse(t.session.projectFor('guest'))
+        .encounter!.attacks.filter((a) => a.greatWeaponFighting)
+        .map((a) => a.attackId)
+        .sort();
+    return { t, bundle, strike, offered };
+  }
+  it('rejects untrained requests and one-handed or ranged damage without spending an attack', () => {
+    const untrained = ready(false);
+    expect(untrained.offered()).toEqual([]);
+    untrained.t.rejected(untrained.strike('greatsword'), 'not-now');
+    const { t, strike, offered } = ready();
+    expect(offered()).toEqual(['greatsword', 'longsword']);
+    t.rejected(strike('longsword'), 'not-now');
+    t.rejected(strike('shortbow'), 'not-now');
+    t.rejected(strike('unarmed-strike'), 'not-now');
+    t.ok(strike('longsword', true));
+    rollPending(t, d20(20));
+    const request = t.state.encounter!.roll!.request;
+    expect(request).toMatchObject({ greatWeaponFighting: true, terms: [{ count: 2, sides: 10 }] });
+    const hit = rollPending(t, {
+      method: 'manual',
+      dice: [
+        { sides: 10, value: 1 },
+        { sides: 10, value: 2 },
+      ],
+    });
+    const event = hit.batches
+      .flatMap((b) => b.events)
+      .find((r) => r.event.type === 'DamageDealt')?.event;
+    expect(event?.payload).toMatchObject({
+      amount: 10,
+      dice: { kept: [1, 2], greatWeaponFighting: true, total: 10 },
+    });
+  });
+  it.each([false, true])(
+    'compares whole weapon sets after adjustment, preserving the faces and replay (virtual %s)',
+    (virtual) => {
+      const { t, bundle, strike } = ready();
+      t.ok(strike('greatsword', false, true));
+      const saved = restoreSession(JSON.parse(JSON.stringify(createSaveFile(t.session))), bundle);
+      if (!saved.ok) throw Error(saved.problems.join(', '));
+      const hit = rollPending(t, d20(16));
+      const request = t.state.encounter!.roll!.request;
+      expect(request).toMatchObject({ savageAttacker: true, greatWeaponFighting: true });
+      const result = rollPending(
+        t,
+        virtual
+          ? { method: 'virtual' }
+          : { method: 'manual', dice: [6, 1, 4, 4].map((value) => ({ sides: 6 as const, value })) },
+      );
+      for (const batch of [...hit.batches, ...result.batches]) saved.session.replay(batch);
+      expect(saved.session.getState()).toEqual(t.state);
+      const event = result.batches
+        .flatMap((b) => b.events)
+        .find((r) => r.event.type === 'DamageDealt')?.event;
+      const dice = event?.payload.dice;
+      if (!dice) throw Error('No damage dice');
+      const raw = dice.rawDice.map((d) => d.value);
+      const sum = (faces: number[]) => faces.reduce((a, b) => a + Math.max(b, 3), 0);
+      const one = raw.slice(0, 2),
+        two = raw.slice(2);
+      expect(dice.kept).toEqual(sum(one) >= sum(two) ? one : two);
+      expect(dice.total).toBe(Math.max(sum(one), sum(two)) + 4);
+      if (!virtual) expect(dice.kept).toEqual([6, 1]);
+    },
+  );
+});
+
 describe('Savage Attacker (#359)', () => {
   function ready() {
     const base = (FIGHTER as { character: { choices: object } }).character;

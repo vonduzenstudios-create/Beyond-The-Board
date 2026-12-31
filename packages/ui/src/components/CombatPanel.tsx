@@ -21,7 +21,7 @@ export function WeaponChoices({
   weapon: AttackOption;
   book?: boolean;
 }) {
-  if (!weapon.twoHandedDamage && !weapon.savageAttacker) return null;
+  if (!weapon.twoHandedDamage && !weapon.savageAttacker && !weapon.greatWeaponFighting) return null;
   const style = book ? 'play__small' : 'combat__mastery';
   return (
     <>
@@ -39,6 +39,29 @@ export function WeaponChoices({
           />
           <span>
             Two hands · {weapon.twoHandedDamage} (one hand · {weapon.damage})
+          </span>
+        </label>
+      )}
+      {weapon.greatWeaponFighting && (
+        <label class={style}>
+          <input
+            type="checkbox"
+            aria-label={
+              (book
+                ? 'Use Great Weapon Fighting with '
+                : 'Next attack · Great Weapon Fighting with ') + weapon.name
+            }
+            disabled={!!weapon.twoHandedDamage && combat.gripId.value !== weapon.attackId}
+            checked={combat.greatId.value === weapon.attackId}
+            onChange={(e) =>
+              combat.chooseGreat(e.currentTarget.checked ? weapon.attackId : undefined)
+            }
+          />
+          <span>
+            Great Weapon Fighting · Count damage dice showing 1 or 2 as 3.
+            {weapon.twoHandedDamage && combat.gripId.value !== weapon.attackId
+              ? ' Choose two hands first.'
+              : ''}
           </span>
         </label>
       )}

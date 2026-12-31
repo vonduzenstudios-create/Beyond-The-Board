@@ -42,6 +42,7 @@ import {
   extraAttackIndex,
   canReckless,
   canUseSavageAttacker,
+  canGreatWeaponFight,
   findAttack,
   weaponReach,
   rangedCover,
@@ -716,6 +717,9 @@ export function encounterView(
             return {
               ...option,
               ...(grip ? { twoHandedDamage: damageText(grip) } : {}),
+              ...(!offhand && canGreatWeaponFight(world, state, turnCreature, weapon, !!grip)
+                ? { greatWeaponFighting: true as const }
+                : {}),
               ...(canUseSavageAttacker(world, state, turnCreature, weapon)
                 ? { savageAttacker: true as const }
                 : {}),

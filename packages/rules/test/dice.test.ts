@@ -22,6 +22,27 @@ const persuasionWithAdvantage: DiceRequest = {
 };
 
 describe('resolveRoll (ADR 0019)', () => {
+  it('compares adjusted weapon sets before adding other damage dice and preserves every face (#382)', () => {
+    const request = DiceRequestSchema.parse({
+      purpose: 'damage',
+      savageAttacker: true,
+      greatWeaponFighting: true,
+      terms: [
+        { count: 2, sides: 6 },
+        { count: 2, sides: 6 },
+        { count: 1, sides: 4 },
+      ],
+      modifiers: [],
+    });
+    const dice = [6, 1, 4, 4].map((value) => ({ sides: 6 as const, value }));
+    const result = resolveRoll(request, [...dice, { sides: 4, value: 2 }]);
+    expect(result.terms.flatMap((t) => t.rolled)).toEqual([6, 1, 4, 4, 2]);
+    expect(result.terms.flatMap((t) => t.kept)).toEqual([6, 1, 2]);
+    expect(result.total).toBe(12);
+    expect(describeDice(request)).toContain('count 1s and 2s as 3s');
+    const invalid = { ...request, purpose: 'healing', savageAttacker: undefined };
+    expect(DiceRequestSchema.safeParse(invalid).success).toBe(false);
+  });
   it.each([
     [
       [6, 1, 4, 4],

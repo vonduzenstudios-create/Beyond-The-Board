@@ -11,6 +11,7 @@ import {
   extraAttackCost,
   canReckless,
   canUseSavageAttacker,
+  canGreatWeaponFight,
   clearPath,
   combatSpeed,
   hasAttackAlly,
@@ -171,6 +172,14 @@ export const combatAttack: CommandDefinition<'CombatAttack'> = {
     const grip = command.payload.twoHanded ? versatileAttack(state, attacker, attack) : undefined;
     if (command.payload.twoHanded && (!grip || bonusAttack))
       return reject('not-now', 'Choose a Versatile melee weapon and keep both hands free.');
+    if (
+      command.payload.greatWeaponFighting &&
+      (bonusAttack || !canGreatWeaponFight(world, state, attacker, attack, !!grip))
+    )
+      return reject(
+        'not-now',
+        'Great Weapon Fighting requires training and a melee weapon held in both hands.',
+      );
     if (command.payload.graze && (!attack.grazeDamage || command.payload.slow))
       return reject('not-now', 'Choose a trained Graze weapon with a positive ability modifier.');
     if (command.payload.slow && !attack.slow)
@@ -224,6 +233,7 @@ export const combatAttack: CommandDefinition<'CombatAttack'> = {
         attackName: (grip ?? attack).name + (extra ? ' + Sneak Attack (' + extra + 'd6)' : ''),
         ...(grip ? { twoHanded: true as const } : {}),
         ...(command.payload.savageAttacker ? { savageAttacker: true as const } : {}),
+        ...(command.payload.greatWeaponFighting ? { greatWeaponFighting: true as const } : {}),
         ...(extra ? { sneakDice: extra } : {}),
         ...(bonusAttack ? { bonusAttack: true, nick: attack.nick } : {}),
         ...(command.payload.slow ? { slow: true as const } : {}),
