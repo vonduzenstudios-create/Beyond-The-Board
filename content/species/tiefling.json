@@ -19,15 +19,18 @@
       "options": [
         {
           "id": "abyssal",
-          "name": "Abyssal"
+          "name": "Abyssal",
+          "grants": [{ "kind": "damage-resistance", "damageType": "poison" }]
         },
         {
           "id": "chthonic",
-          "name": "Chthonic"
+          "name": "Chthonic",
+          "grants": [{ "kind": "damage-resistance", "damageType": "necrotic" }]
         },
         {
           "id": "infernal",
-          "name": "Infernal"
+          "name": "Infernal",
+          "grants": [{ "kind": "damage-resistance", "damageType": "fire" }]
         }
       ]
     },
@@ -47,10 +50,16 @@
     },
     {
       "name": "Fiendish Legacy",
-      "summary": "Your legacy's damage Resistance and cantrip, and its spells at levels 3 and 5, cast with your chosen spellcasting ability.",
+      "summary": "Resistance to the damage type granted by your legacy.",
+      "automation": { "status": "applied" },
+      "uses": ["legacy"]
+    },
+    {
+      "name": "Fiendish Legacy (spells)",
+      "summary": "Your legacy's cantrip and its spells at levels 3 and 5 use your chosen spellcasting ability.",
       "automation": {
         "status": "unavailable",
-        "needs": ["damage", "spellcasting", "rests"]
+        "needs": ["spellcasting", "rests"]
       },
       "uses": ["legacy", "spellcasting-ability"]
     },

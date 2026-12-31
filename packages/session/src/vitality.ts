@@ -46,8 +46,8 @@ export function exhaustionPenalty(creature: CreatureRecord | undefined) {
 export function hitPointsOf(
   world: SessionWorld,
   creature: CreatureRecord,
+  profile = profileOf(world, creature),
 ): { readonly lost: number; readonly maximum: number } | undefined {
-  const profile = profileOf(world, creature);
   if (!profile) return undefined;
   return { lost: creature.expended?.hitPointsLost ?? 0, maximum: profile.hitPointMaximum };
 }

@@ -5,6 +5,7 @@ import {
   boundedLabel,
   type RollEdge,
   type CombatAttack,
+  type DamageDefenses,
   type RollModifier,
   type WeaponAttack,
 } from '@btb/rules';
@@ -27,6 +28,7 @@ import {
 export interface CombatProfile {
   readonly armorClass: number;
   readonly hitPointMaximum: number;
+  readonly damageDefenses?: DamageDefenses;
   readonly initiative: readonly RollModifier[];
   readonly initiativeEdges?: readonly RollEdge[];
   /** Speed in feet on its turn. */
@@ -71,6 +73,9 @@ export function combatProfile(
     if (!defenses || !hitPoints) return undefined;
     const build = characterBuild(template, catalog);
     const masteries = build?.weaponMasteries;
+    const resistances = (build?.contributions ?? []).flatMap((c) =>
+      c.target === 'damage-resistance' ? [c.damageType] : [],
+    );
     // Initiative is a Dexterity check without a skill. Stealth-only penalties stay out.
     const initiativeEdges = armorCheckEdges(defenses.penalties, { ability: 'dexterity' });
     for (const effect of build?.contributions ?? []) {
@@ -90,6 +95,7 @@ export function combatProfile(
     }
     return {
       armorClass: defenses.armorClass.total,
+      ...(resistances.length ? { damageDefenses: { resistances } } : {}),
       hitPointMaximum: hitPoints.maximum.total,
       initiative: characterInitiative(template, catalog),
       ...(initiativeEdges.length ? { initiativeEdges } : {}),
@@ -106,6 +112,7 @@ export function combatProfile(
       : initiativeModifiers(stats);
   return {
     armorClass: block.armorClass,
+    ...(block.damageDefenses ? { damageDefenses: block.damageDefenses } : {}),
     hitPointMaximum: block.hitPoints,
     initiative,
     speedFeet: template.speedFeet,

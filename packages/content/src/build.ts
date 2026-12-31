@@ -783,6 +783,14 @@ class Builder {
           provenance,
         });
         return;
+      case 'damage-resistance':
+        this.contributions.push({
+          target: 'damage-resistance',
+          damageType: grant.damageType,
+          label,
+          provenance,
+        });
+        return;
       case 'hit-point-maximum':
         this.contributions.push({
           target: 'hit-point-maximum',

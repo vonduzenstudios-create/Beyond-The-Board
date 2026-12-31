@@ -29,6 +29,7 @@ import {
   attackOutcome,
   shieldCanPrevent,
   attackRequest,
+  damageAfterDefenses,
   damageDealt,
   damageRequest,
   edgeOf,
@@ -1425,25 +1426,30 @@ function damageEvent(
   const events: PendingEvent[] = [];
   const encounter = state.encounter!;
   const target = state.creatures[targetId]!;
-  const hp = hitPointsOf(world, target)!;
-  let amount = damageDealt(total);
+  const profile = profileOf(world, target)!;
+  const hp = hitPointsOf(world, target, profile)!;
+  const defenses = profile.damageDefenses;
+  const type = attack.damage.type;
+  // A creature immune to this damage does not spend its once-per-turn Resistance spell roll.
+  let reduction = 0;
   const resist = effectOn(state, targetId, 'resistance');
   if (
     resist &&
     resist.detail === attack.damage.type &&
     resist.turnId !== encounter.turn?.turnId &&
-    amount > 0
+    !defenses?.immunities?.includes(type) &&
+    damageDealt(total) > 0
   ) {
-    const reduction = virtualDice(state, damageRequest({ count: 1, die: 4 }, [], false), events)[0]!
+    reduction = virtualDice(state, damageRequest({ count: 1, die: 4 }, [], false), events)[0]!
       .value;
-    amount = Math.max(0, amount - reduction);
     events.push(
       activity(state, targetId, 'reduces damage by ' + reduction + ' with Resistance', {
         effect: { ...resist, turnId: encounter.turn?.turnId },
       }),
     );
   }
-  const knockout = nonlethal && hp.lost + amount >= hp.maximum;
+  const amount = damageAfterDefenses(total, type, defenses, reduction);
+  const knockout = amount > 0 && nonlethal && hp.lost + amount >= hp.maximum;
   const lost = knockout ? hp.maximum - 1 : Math.min(hp.maximum, hp.lost + amount);
   const party = sideOfCombatant(state, targetId) === 'party';
   const seen = combatAudience(world, state, attackerId, targetId);

@@ -115,6 +115,28 @@ export function damageDealt(total: number): number {
   return Math.max(0, total);
 }
 
+/** SRD 5.2.1 p. 17. These apply to damage, independently of condition immunities. */
+export interface DamageDefenses {
+  readonly resistances?: readonly DamageType[] | undefined;
+  readonly immunities?: readonly DamageType[] | undefined;
+  readonly vulnerabilities?: readonly DamageType[] | undefined;
+}
+
+/** Apply any flat reduction to modified damage first. A defense of each
+ * kind applies once per damage type even when two sources grant it. */
+export function damageAfterDefenses(
+  total: number,
+  type: DamageType,
+  defenses?: DamageDefenses,
+  reduction = 0,
+): number {
+  if (defenses?.immunities?.includes(type)) return 0;
+  let amount = damageDealt(total - Math.max(0, reduction));
+  if (defenses?.resistances?.includes(type)) amount = Math.floor(amount / 2);
+  if (defenses?.vulnerabilities?.includes(type)) amount *= 2;
+  return amount;
+}
+
 /** Bloodied: half its Hit Points or fewer (p. 16). Display only; it has no effect by itself. */
 export function isBloodied(hitPointsLost: number, maximum: number): boolean {
   return maximum - hitPointsLost <= Math.floor(maximum / 2);
