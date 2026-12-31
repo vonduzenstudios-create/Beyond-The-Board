@@ -53,8 +53,7 @@ describe('Pact Magic (#341, SRD 5.2.1 pp. 70–76)', () => {
       expect(caster).toMatchObject({
         pactMagic: true,
         slots,
-        ability: 'charisma',
-        numbers: { saveDc: { total: dc } },
+        numbers: { ability: 'charisma', saveDc: { total: dc }, attackBonus: { total: dc - 8 } },
       });
       expect(caster.cantrips).toHaveLength(cantrips);
       expect(caster.prepared.filter((s) => !s.alwaysPrepared)).toHaveLength(count);
