@@ -173,6 +173,10 @@ export type PendingCombatRoll = z.infer<typeof PendingCombatRollSchema>;
 
 /** One way a character you control can attack, for the combat panel. */
 export const AttackOptionSchema = z.object({
+  /** Only visible fighting opponents on the party's projected map. */
+  targetIssues: z
+    .array(z.object({ targetId: ContentIdSchema, reason: z.enum(['blocked', 'distance']) }))
+    .optional(),
   sneak: z.object({ dice: z.number().int(), targets: z.array(ContentIdSchema) }).optional(),
   afterAim: z.array(ContentIdSchema).optional(),
   nick: z.boolean().optional(),

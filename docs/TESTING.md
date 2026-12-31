@@ -176,6 +176,13 @@ to compare the route cost with movement remaining. Check that a detour can save 
 and that the turn budget survives reconnect. Outside a fight check the same floor with
 free walking. No check requires a GM call.
 
+### Weapon paths (#266)
+
+The session tests compare attack options to a refused command through a wall, separate
+range from cover and keep target hints off other players' views. Desktop tests check a
+blocked shot next to a clear shot in the tracker, attack list and typed declaration.
+Older projections continue to work with the distance hint alone.
+
 ### Thunderwave preview (#264)
 
 Neutral tests check the board cells, included allies, blocked paths, a fallen ally,

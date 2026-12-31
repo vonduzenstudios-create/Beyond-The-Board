@@ -724,6 +724,24 @@ export function attackReaches(
   );
 }
 
+/** One reach calculation for commands and previews. Only the map differs. */
+export function weaponReach(
+  map: GridMap,
+  from: readonly GridCell[],
+  to: readonly GridCell[],
+  attack: CombatAttack,
+) {
+  const distance = distanceFeet(from, to);
+  const limit = attack.type === 'melee' ? (attack.reachFeet ?? 5) : attack.range!.long;
+  const reason =
+    distance > limit
+      ? ('distance' as const)
+      : !Number.isFinite(openDistance(map, from, to, limit))
+        ? ('blocked' as const)
+        : undefined;
+  return { distance, limit, reason };
+}
+
 /** Why an attack cannot reach its target from where the attacker stands, if it cannot. */
 export function reachProblem(
   world: SessionWorld,
@@ -733,19 +751,17 @@ export function reachProblem(
   attack: CombatAttack,
 ): string | undefined {
   if (target.locationId !== attacker.locationId) return 'That target is not here.';
-  const from = cellsOf(world, attacker),
-    to = cellsOf(world, target);
-  const distance = distanceFeet(from, to);
-  const limit = attack.type === 'melee' ? (attack.reachFeet ?? 5) : attack.range!.long;
-  if (distance > limit)
+  const { distance, limit, reason } = weaponReach(
+    currentMap(world, state, attacker.locationId),
+    cellsOf(world, attacker),
+    cellsOf(world, target),
+    attack,
+  );
+  if (reason === 'distance')
     return attack.type === 'melee'
       ? `${attack.name} reaches ${limit} ft; the target is ${distance} ft away.`
       : `${attack.name} reaches ${limit} ft at most; the target is ${distance} ft away.`;
-  if (
-    !Number.isFinite(openDistance(currentMap(world, state, attacker.locationId), from, to, limit))
-  )
-    return 'A wall is in the way.';
-  return undefined;
+  return reason === 'blocked' ? 'A wall is in the way.' : undefined;
 }
 
 /**

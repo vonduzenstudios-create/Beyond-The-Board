@@ -1816,6 +1816,42 @@ describe('automated approach (review round 1)', () => {
     ]);
   });
 
+  it('projects an intervening wall for the active player and rejects the actual attack', () => {
+    const t = new Table({
+      seed: 1,
+      content: content({ adventure: wallArena() }),
+      players: [{ playerId: 'host', displayName: 'Host', isHost: true, characterIds: ['hero-1'] }],
+    });
+    startFight(t);
+    const view = PlayerViewSchema.parse(t.session.projectFor('host')).encounter!;
+    const id = view.turn!.turnId;
+    expect(view.attacks.find((a) => a.attackId === 'club')?.targetIssues).toEqual([
+      { targetId: 'rat-1', reason: 'blocked' },
+    ]);
+    const before = t.state;
+    t.rejected(
+      t.player('host', {
+        type: 'CombatAttack',
+        payload: { turnId: id, characterId: 'hero-1', targetId: 'rat-1', attackId: 'club' },
+      }),
+      'unreachable',
+    );
+    expect(t.state).toEqual(before);
+  });
+
+  it('keeps range distinct from cover and reserves weapon hints for the controller', () => {
+    const t = table();
+    startFight(t);
+    const hero = t.session.projectFor('host').encounter!;
+    expect(hero.attacks.find((a) => a.attackId === 'club')?.targetIssues).toEqual(
+      expect.arrayContaining([
+        { targetId: 'rat-1', reason: 'distance' },
+        { targetId: 'rat-2', reason: 'distance' },
+      ]),
+    );
+    expect(t.session.projectFor('guest').encounter!.attacks).toEqual([]);
+  });
+
   it('walks around a wall to a legal spot and bites, instead of standing still', () => {
     const t = new Table({
       seed: 1,
