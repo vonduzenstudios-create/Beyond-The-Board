@@ -227,7 +227,7 @@ it('shows the same projected door that E selects and follows changes while stand
       ],
     };
     t.frames(1);
-    return t.hint.textContent!;
+    return t.hint.textContent;
   };
   expect(show('closed')).toContain('E · Open Oak gate');
   expect(t.useDoor).not.toHaveBeenCalled();
