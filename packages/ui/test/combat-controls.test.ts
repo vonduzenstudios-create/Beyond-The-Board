@@ -267,9 +267,9 @@ it.each([true, false])(
       Object.assign(f.attacks[0]!, { offhand: true, nick, damage: '1d4 + 3 piercing' });
     });
     await act(() => button('Spellbook').click());
-    expect(root.querySelector('.combat__weapon')?.textContent).toContain(
-      (nick ? 'Nick' : 'Bonus attack') + ' · 1d4 + 3 piercing',
-    );
+    const light = root.querySelector('[aria-label="Weapon attacks"] .combat__weapon');
+    expect(light?.querySelector('strong')?.textContent).toContain('Dagger');
+    expect(light?.textContent).toContain((nick ? 'Nick' : 'Bonus attack') + ' · 1d4 + 3 piercing');
   },
 );
 
