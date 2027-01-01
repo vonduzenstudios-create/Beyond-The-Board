@@ -24,13 +24,14 @@ export function isCombatExit(view: PlayerView, grid: GridMap, cell: GridCell) {
 /** The known approach only. The host still checks the far landing.
  * Check the edge from our current cell as well as the rest of the run. */
 export function stairApproach(view: PlayerView, grid: GridMap, actor: CreatureView) {
-  if (!view.encounter) return openApproach(view, grid, actor);
+  return view.encounter ? undefined : openApproach(view, grid, actor);
 }
 
 /** A combat hint explains the closed crossing without offering the trip. */
 export function blockedStairApproach(view: PlayerView, grid: GridMap, actor: CreatureView) {
-  if (view.encounter && view.location.stairs?.some((route) => route.acrossMaps))
-    return openApproach(view, grid, actor);
+  return view.encounter && view.location.stairs?.some((route) => route.acrossMaps)
+    ? openApproach(view, grid, actor)
+    : undefined;
 }
 
 function openApproach(view: PlayerView, grid: GridMap, actor: CreatureView) {
