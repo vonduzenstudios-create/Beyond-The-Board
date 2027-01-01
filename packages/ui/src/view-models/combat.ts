@@ -125,8 +125,6 @@ export function coverText(
   );
 }
 
-/** Show visible save effects. An automatic failure applies before any
- * cover bonus or roll modifiers, as in the session save request. */
 export function areaTargetHint(
   fight: EncounterView,
   spell: CombatSpell,
@@ -134,8 +132,12 @@ export function areaTargetHint(
   id: string,
 ) {
   if (areaSaveAbility(spell.id) !== 'dexterity') return '';
-  const cover = coverText(choice, id, true);
   const target = fight.combatants.find((c) => c.creatureId === id);
+  return dexSaveHint(target, coverText(choice, id, true));
+}
+
+/** An automatic failure precedes cover and other roll modifiers in the session. */
+function dexSaveHint(target: Pick<CombatantRow, 'conditions' | 'status'> | undefined, cover = '') {
   if (!target || target.conditions?.includes('hidden')) return cover;
   if (target.conditions?.includes('paralyzed')) return ' · Paralyzed · Automatic Dex save failure';
   if (target.status === 'down') return ' · Unconscious · Automatic Dex save failure';
@@ -159,7 +161,13 @@ export function shotText(
 
 type AttackTarget = Pick<CombatantRow, 'creatureId' | 'feet' | 'conditions'>;
 
-export function spellTargetHint(spell: CombatSpell, level: number, target: AttackTarget) {
+export function spellTargetHint(
+  spell: CombatSpell,
+  level: number,
+  target: AttackTarget & Pick<CombatantRow, 'status'>,
+) {
+  // SRD 5.2.1 p. 159. Sacred Flame ignores cover, even when a save is rolled.
+  if (spell.id === 'sacred-flame') return dexSaveHint(target);
   // Character level affects cantrip damage dice, not which spells roll to hit.
   return combatSpellRule(spell.id, level, 1)?.mode === 'attack'
     ? attackTargetHint(spell, target)
@@ -879,6 +887,7 @@ function actionOrder(
                 spellTargetHint(spell, level, {
                   creatureId: target.entityId,
                   feet,
+                  status: c.status,
                   conditions: c.conditions,
                 }),
             }

@@ -1207,6 +1207,77 @@ it('does not suggest a critical Magic Missile or reveal hidden target modifiers 
   expect(sent).toEqual([]);
 });
 
+it('previews Sacred Flame saves without cover or attack effects on both routes (#651)', async () => {
+  const sent = await mountFight((f) => {
+    f.combatants[1]!.conditions = ['paralyzed', 'prone', 'restrained'];
+    f.combatants[2]!.conditions = ['restrained', 'blinded'];
+    f.spells!.push({
+      ...f.spells![0]!,
+      id: 'sacred-flame',
+      source: 'cleric',
+      name: 'Sacred Flame',
+      rangeFeet: 60,
+      summary: 'Dex save or 1d8 radiant',
+      // Even a stale attack annotation cannot grant cover on this save.
+      halfCoverTargets: ['c1'],
+      threeQuartersCoverTargets: ['c2'],
+      enemyClose: true,
+    });
+  });
+  const near = ' · Paralyzed · Automatic Dex save failure';
+  const far = ' · Restrained (Dex save Disadvantage)';
+  await act(() => button('Spellbook').click());
+  await act(() => button('Sacred Flame').click());
+  expect(button('Cast Sacred Flame on Wolf · 2 · 5 ft' + near).disabled).toBe(false);
+  expect(button('Cast Sacred Flame on Wolf · 3 · 10 ft' + far).disabled).toBe(false);
+  await act(() => button('Spellbook').click());
+  await draft('I cast Sacred Flame on the wolf.');
+  const choices = root.querySelectorAll<HTMLButtonElement>(
+    '[aria-label="Choose action target"] button',
+  );
+  expect(choices[0]!.textContent).toContain(near);
+  expect(choices[1]!.textContent).toContain(far);
+  await draft('I cast Sacred Flame on slot 2.');
+  expect(root.textContent).toContain('Sacred Flame → Wolf · 2' + near);
+  expect(sent).toEqual([]);
+  await act(() => button('Cast').click());
+  await act(() => button('Spellbook').click());
+  await act(() => button('Sacred Flame').click());
+  await act(() => button('Cast Sacred Flame on Wolf · 2 · 5 ft' + near).click());
+  expect(sent).toHaveLength(2);
+  expect(sent[0]).toEqual(sent[1]);
+  expect(sent[0]).toMatchObject({
+    payload: { characterId: 'c0', turnId: 45, spellId: 'sacred-flame', level: 0, targetId: 'c1' },
+  });
+});
+
+it('keeps hidden conditions and Constitution saves out of Dexterity hints (#651)', async () => {
+  const sent = await mountFight((f) => {
+    f.combatants[1]!.conditions = ['paralyzed'];
+    f.combatants[2]!.conditions = ['hidden', 'paralyzed', 'restrained'];
+    f.spells!.push(
+      { ...f.spells![0]!, id: 'sacred-flame', name: 'Sacred Flame', source: 'cleric' },
+      {
+        ...f.spells![1]!,
+        id: 'inflict-wounds',
+        name: 'Inflict Wounds',
+        source: 'cleric',
+        rangeFeet: 5,
+      },
+    );
+  });
+  for (const [name, slot] of [
+    ['Sacred Flame', 3],
+    ['Inflict Wounds', 2],
+  ] as const) {
+    await draft('I cast ' + name + ' on slot ' + slot + '.');
+    expect(root.textContent).toContain('→ Wolf · ' + slot);
+    expect(root.textContent).not.toContain('Automatic Dex save failure');
+    expect(root.textContent).not.toContain('Dex save Disadvantage');
+  }
+  expect(sent).toEqual([]);
+});
+
 it('keeps ranged spell warnings on the target list and the final typed choice (#440)', async () => {
   const sent = await mountFight((f) => {
     const spell = f.spells!.find((s) => s.id === 'fire-bolt')!;
