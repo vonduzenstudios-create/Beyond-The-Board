@@ -9552,12 +9552,17 @@ describe('SRD combat actions', () => {
       ).toBe(5);
     } else {
       expect(t.session.projectFor('host').encounter!.turn?.concentration).toBe('bless');
+      const focus = () =>
+        PlayerViewSchema.parse(t.session.projectFor('host')).encounter!.turn?.concentrationDetail;
+      expect(focus()).toEqual({ name: 'Bless', rounds: 10 });
+      expect(t.session.projectFor('guest').encounter!.turn?.concentrationDetail).toBeUndefined();
       t.ok(
         t.player('host', {
           type: 'CombatAction',
           payload: { turnId: turn.turnId, characterId: 'hero-1', action: 'drop-concentration' },
         }),
       );
+      expect(focus()).toBeUndefined();
       expect(t.state.encounter?.effects).toEqual([]);
     }
   });
@@ -9634,6 +9639,55 @@ describe('SRD combat actions', () => {
       expect(outcomes.size).toBe(2);
     },
   );
+  it('keeps the original remaining duration after a repeat Spiritual Weapon attack (#574)', () => {
+    const { t, cast, turn } = magic(cleric);
+    const focus = () =>
+      PlayerViewSchema.parse(t.session.projectFor('host')).encounter!.turn?.concentrationDetail;
+    t.ok(cast('spiritual-weapon'));
+    rollPending(t, d20(1));
+    expect(focus()).toEqual({ name: 'Spiritual Weapon', rounds: 10 });
+    // Keep enemy attacks from forcing an unrelated concentration save.
+    for (const foe of ['rat-1', 'rat-2']) t.ok(condition(t, foe, 'paralyzed'));
+    t.ok(
+      t.player('host', {
+        type: 'EndTurn',
+        payload: { characterId: 'hero-1', turnId: turn.turnId },
+      }),
+    );
+    untilTurnOf(t, 'hero-1');
+    for (const foe of ['rat-1', 'rat-2']) t.ok(condition(t, foe, 'paralyzed', false));
+    const view = t.session.projectFor('host').encounter!;
+    const repeat = view.spells!.find((s) => s.id === 'spiritual-weapon' && s.repeat)!;
+    t.ok(
+      t.player('host', {
+        type: 'CombatAction',
+        payload: {
+          action: 'cast',
+          characterId: 'hero-1',
+          turnId: view.turn!.turnId,
+          spellId: repeat.id,
+          source: repeat.source,
+          repeat: true,
+          targetId: 'rat-1',
+          level: repeat.level,
+        },
+      }),
+    );
+    rollPending(t, d20(1));
+    expect(focus()).toEqual({ name: 'Spiritual Weapon', rounds: 9 });
+    const snapshot = SessionStateSchema.parse(t.state),
+      fight = snapshot.encounter!;
+    const current = fight.effects!.find((e) => e.kind === 'spiritual-weapon')!;
+    fight.round = current.round + 9;
+    expect(encounterView(t.session.world, snapshot, 'host').turn?.concentrationDetail?.rounds).toBe(
+      1,
+    );
+    fight.effects = effectsAtTurn(fight, 'hero-1', fight.round + 1);
+    fight.round++;
+    expect(
+      encounterView(t.session.world, snapshot, 'host').turn?.concentrationDetail,
+    ).toBeUndefined();
+  });
   it('Spiritual Weapon uses the bonus, attacks in melee and allows an action cantrip', () => {
     const { t, cast } = magic(cleric);
     t.ok(cast('spiritual-weapon'));
@@ -14565,6 +14619,10 @@ describe('casting between fights', () => {
             concentration: true,
           }),
         );
+        expect(t.session.projectFor('host').encounter!.turn?.concentrationDetail).toEqual({
+          name: 'Hold Person',
+          rounds: 10,
+        });
         return;
       }
     }

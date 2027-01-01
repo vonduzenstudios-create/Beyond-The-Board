@@ -8,6 +8,7 @@ import {
   reachHint,
   weaponBlocked,
   shotText,
+  concentrationText,
   masteryHint,
   masteryName,
   sneakText,
@@ -705,7 +706,7 @@ export function CombatPanel({
               </strong>
             )}
             {turn?.bonusUsed ? ' · Bonus spent' : ''}
-            {turn?.concentration && ' · Concentrating on ' + turn.concentration}
+            {turn?.concentration && ' · Concentrating on ' + concentrationText(turn)}
             {turn?.aimed && ' · Steady Aim'}
             {weapon?.offhand && (weapon.nick ? ' · Nick' : ' · Light bonus attack')}
             {turn?.disengaged ? ' · Disengaged' : ''}

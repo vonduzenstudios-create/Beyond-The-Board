@@ -493,6 +493,17 @@ export function encounterView(
     encounter.order.length > 0 ? encounter.order.map((id) => byId.get(id)!) : encounter.combatants;
   const turn = encounter.turn;
   const controls = (id: string) => state.creatures[id]?.controlledBy === playerId;
+  // Multiple targets share one casting and start round. A condition can
+  // have a different name from its spell. Keep other players' view unchanged.
+  const focus =
+    turn && encounter.effects?.find((e) => e.creatureId === turn.creatureId && e.concentration);
+  const focusSpell =
+    focus && turn && controls(turn.creatureId)
+      ? world.content.spells.get(
+          focus.kind === 'paralyzed' && focus.source === 'hold-person' ? 'hold-person' : focus.kind,
+        )
+      : undefined;
+  const rounds = focus?.duration ? focus.round + focus.duration - encounter.round : 0;
   const turnCreature = turn ? state.creatures[turn.creatureId] : undefined;
   const paralyzed = !!turn && !!effectOn(state, turn.creatureId, 'paralyzed');
   const attackMap =
@@ -739,9 +750,10 @@ export function encounterView(
             grappling: encounter.effects?.some(
               (e) => e.kind === 'grapple' && e.creatureId === turn.creatureId,
             ),
-            concentration: encounter.effects
-              ?.find((e) => e.creatureId === turn.creatureId && e.concentration)
-              ?.kind.replaceAll('-', ' '),
+            concentration: focus?.kind.replaceAll('-', ' '),
+            ...(focusSpell && rounds > 0
+              ? { concentrationDetail: { name: focusSpell.name, rounds } }
+              : {}),
             yours: controls(turn.creatureId),
           }
         : null,
